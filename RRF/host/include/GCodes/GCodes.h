@@ -1,3 +1,3 @@
 #include <AsyncSerial.h>
 
-#include_next <GCodes/GCodes.h>
+#include <GCodes/GCodes.h.orig>
