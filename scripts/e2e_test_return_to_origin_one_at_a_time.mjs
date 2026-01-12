@@ -156,7 +156,7 @@ async function main() {
     });
 
     console.log('Returning motors to origin one at a time...');
-    const lengths = await returnMotorsToOriginOneAtATime(send, {
+    let lengths = await returnMotorsToOriginOneAtATime(send, {
       motorIds,
       axes: machineConfig.axes,
       mmPerDeg,
@@ -173,7 +173,7 @@ async function main() {
     console.log(lengths);
     if (lengths.some(x => Math.abs(x) > 0.5)) {
       console.log('Returning motors to origin one at a time one more time...');
-      const lengths2 = await returnMotorsToOriginOneAtATime(send, {
+      lengths = await returnMotorsToOriginOneAtATime(send, {
         motorIds,
         axes: machineConfig.axes,
         mmPerDeg,
@@ -187,10 +187,14 @@ async function main() {
           pollIntervalMs,
         },
       });
-      console.log(lengths2);
+      console.log(lengths);
     }
 
-    success = true;
+    if (lengths.every(x => Math.abs(x) < 1.0)) {
+      success = true;
+    } else {
+      success = false;
+    }
   } catch (err) {
     console.error(`E2E return-to-origin failed: ${err?.message || err}`);
   } finally {
