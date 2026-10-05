@@ -338,7 +338,8 @@
   "pipeline": true,
   "snapshotEntityMaps": [
     "torqueModeCableLoadTorques",
-    "torqueModeCableLoadCoeffs"
+    "torqueModeCableLoadStiffnesses",
+    "torqueModeCableLoadDampings"
   ],
   "commandState": true,
   "observeCommands": true,
