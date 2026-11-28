@@ -18,10 +18,11 @@ export class RemoteSpoolSystem {
   constructor() {
     this._commands = [];
     this.commandHead = 0;
+    this._idleExtraSteps = 0;
     this.commandCompactThreshold = 1024;
     this.onWorkerDrained = null;
     this.commandStepPending = false;
-    this.receivedCommand = false;
+    this.waitForWorker = false;
     Object.defineProperty(this, 'commands', {
       configurable: true,
       enumerable: true,
@@ -36,6 +37,7 @@ export class RemoteSpoolSystem {
           this._commands = [];
         }
         this.commandHead = 0;
+        this._recountIdleExtraSteps();
       },
     });
     this.axisToEntity = {};
@@ -65,6 +67,9 @@ export class RemoteSpoolSystem {
       set: (value) => {
         this.cancelWorkerDrain();
         this._worker = value || null;
+        this.waitForWorker = false;
+        this.wasPaused = false;
+        this.fastModeActive = false;
         if (!this._worker || typeof this._worker.postMessage !== 'function') {
           return;
         }
@@ -129,8 +134,41 @@ export class RemoteSpoolSystem {
     }
   }
 
+  _recountIdleExtraSteps() {
+    let extra = 0;
+    for (let i = this.commandHead; i < this._commands.length; i += 1) {
+      const cmd = this._commands[i];
+      if (cmd?.type === 'Idle') {
+        const steps = Math.floor(Number(cmd.steps));
+        extra += (Number.isFinite(steps) && steps > 0 ? steps : 0) - 1;
+      }
+    }
+    this._idleExtraSteps = extra;
+  }
+
+  addIdleSteps(steps = 1) {
+    const count = Math.floor(Number(steps));
+    if (!Number.isFinite(count) || count <= 0) {
+      return;
+    }
+    const tailIndex = this._commands.length - 1;
+    if (tailIndex >= this.commandHead && this._commands[tailIndex]?.type === 'Idle') {
+      this._commands[tailIndex].steps += count;
+      this._idleExtraSteps += count;
+      return;
+    }
+    this._commands.push({ type: 'Idle', steps: count });
+    this._idleExtraSteps += count - 1;
+  }
+
   addCommand(command) {
-    this.receivedCommand = true;
+    if (!command) {
+      return;
+    }
+    if (command.type === 'Idle') {
+      this.addIdleSteps(command.steps ?? 1);
+      return;
+    }
     this._commands.push(command);
   }
 
@@ -167,15 +205,15 @@ export class RemoteSpoolSystem {
   }
 
   getQueueLength() {
-    const available = this._commands.length - this.commandHead;
+    const available = this._commands.length - this.commandHead + this._idleExtraSteps;
     return available > 0 ? available : 0;
   }
 
   clearCommandQueue() {
-    this.receivedCommand = false;
     this.cancelWorkerDrain();
     this._commands.length = 0;
     this.commandHead = 0;
+    this._idleExtraSteps = 0;
   }
 
   cancelWorkerDrain() {
@@ -450,15 +488,33 @@ export class RemoteSpoolSystem {
     }
   }
 
-  update(world) {
-    // Streams start on the same step: once each has its first command or has no worker.
-    const started = this.streams.every((stream) => stream.receivedCommand || !stream.worker);
+  isWaitingForWorker() {
+    return Boolean(this.worker && this.waitForWorker && this.getQueueLength() === 0);
+  }
+
+  syncWorkers(world) {
     for (const stream of this.streams) {
-      stream._updateStream(world, started);
+      stream._syncStreamWorker(world);
     }
   }
 
-  _updateStream(world, started) {
+  readyForStep(world = null) {
+    if (world) {
+      this.syncWorkers(world);
+    }
+    return this.streams.every((stream) => !stream.isWaitingForWorker());
+  }
+
+  update(world) {
+    if (!this.readyForStep(world)) {
+      return;
+    }
+    for (const stream of this.streams) {
+      stream._stepStream(world);
+    }
+  }
+
+  _syncStreamWorker(world) {
     this._syncStreamPlaybackMode(world);
 
     // Size the queue for at most twice the speed physics last reached: a target the
@@ -497,21 +553,44 @@ export class RemoteSpoolSystem {
         this.wasPaused = false;
       }
     }
+  }
 
+  _stepStream(world) {
     this._ensureAxisMapping(world);
-    if (!started) {
-      return;
-    }
 
-    const command = this._commands[this.commandHead];
-    if (command === undefined) {
-      this._compactCommands(true);
+    while (this.commandHead < this._commands.length) {
+      const command = this._commands[this.commandHead];
+      if (command === undefined) {
+        this._compactCommands(true);
+        return;
+      }
+      if (command.type === 'Idle') {
+        const remaining = Math.floor(Number(command.steps));
+        if (!Number.isFinite(remaining) || remaining <= 0) {
+          this._commands[this.commandHead] = undefined;
+          this.commandHead += 1;
+          this._idleExtraSteps += 1;
+          this._compactCommands();
+          continue;
+        }
+        if (remaining > 1) {
+          command.steps = remaining - 1;
+          this._idleExtraSteps -= 1;
+        } else {
+          this._commands[this.commandHead] = undefined;
+          this.commandHead += 1;
+          this._compactCommands();
+        }
+        this.commandStepPending = true;
+        return;
+      }
+      this._commands[this.commandHead] = undefined;
+      this.commandHead += 1;
+      this.commandStepPending = true;
+      this._compactCommands();
+      this._processCommand(world, command, { recordHistory: true, emitEvents: true });
       return;
     }
-    this._commands[this.commandHead] = undefined;
-    this.commandHead += 1;
-    this.commandStepPending = true;
-    this._compactCommands();
-    this._processCommand(world, command, { recordHistory: true, emitEvents: true });
+    this._compactCommands(true);
   }
 }

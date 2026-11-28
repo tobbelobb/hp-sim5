@@ -277,9 +277,14 @@ export function runGame(world, internalSetupScene, options = {}) {
     }
   };
 
-  // Steps proceed with an empty command queue in every mode, as in linear
-  // playback: external command sources may wait for simulated time to pass.
-  const recorderReady = () => world.getResource('flightRecorder')?.readyForStep() !== false;
+  // File-job workers supply every step (including intentional idle intervals)
+  // until they finish, so physics waits for missing data instead of treating a
+  // late worker as an idle machine. Live external and interactive sources have
+  // no file-job worker gate and keep stepping with an empty queue.
+  const stepReady = () => (
+    world.getResource('flightRecorder')?.readyForStep() !== false
+    && getRemoteSystem()?.readyForStep(world) !== false
+  );
 
   const runLinearTick = (currentTime) => {
     updatePauseButtonLabel();
@@ -306,23 +311,25 @@ export function runGame(world, internalSetupScene, options = {}) {
       const deadline = performance.now() + LINEAR_TICK_BUDGET_MS;
       let steps = 0;
       while (accumulator >= dt) {
-        if (!recorderReady()) {
+        if (pauseState.paused && !doStep) {
+          accumulator = 0;
+          break;
+        }
+        if (!stepReady()) {
           break;
         }
         if (steps++ > 0 && performance.now() >= deadline) {
           break;
         }
-        if (!pauseState.paused || doStep) {
-          if (doStep) {
-            pauseState.paused = false;
-          }
-          advancePhysics(dt);
-          simTimeProcessed += dt;
-          if (doStep) {
-            pauseState.paused = true;
-            doStep = false;
-            break;
-          }
+        if (doStep) {
+          pauseState.paused = false;
+        }
+        advancePhysics(dt);
+        simTimeProcessed += dt;
+        if (doStep) {
+          pauseState.paused = true;
+          doStep = false;
+          break;
         }
         if (pauseState.paused) {
           accumulator = 0;
@@ -361,12 +368,15 @@ export function runGame(world, internalSetupScene, options = {}) {
       : null;
 
     while (true) {
-      if (!recorderReady()) {
-        // Poll again right after pending recorder acknowledgements arrive.
-        return 0;
-      }
       if (pauseState.paused && !doStep) {
         break;
+      }
+      if (!stepReady()) {
+        if (stepsRun > 0) {
+          break;
+        }
+        // Poll again right after pending recorder acknowledgements or worker commands arrive.
+        return 0;
       }
       if (doStep) {
         pauseState.paused = false;

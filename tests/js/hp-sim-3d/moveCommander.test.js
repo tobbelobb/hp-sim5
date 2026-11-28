@@ -97,3 +97,23 @@ for (const name of ['hp5', 'hp5_pulley_reduced']) {
     expect(delta.I).toBeCloseTo((name === 'hp5' ? 1 : 4) / 30);
   });
 }
+
+test('pauses mid-line during a long G1 move to keep queued commands bounded', async () => {
+  const commander = new MoveCommander();
+  commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
+  commander.setAsapMode(true);
+  const commands = [];
+  commander.sendCommand = async (command) => {
+    commands.push(command);
+    if (commands.length === 5) {
+      commander.isPaused = true;
+    }
+  };
+  const runPromise = commander.run(gcodeStream('G1 X50 F600\n'));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(commands).toHaveLength(5);
+  commander.isPaused = false;
+  commander.resolveResume?.();
+  await runPromise;
+  expect(commands.length).toBeGreaterThan(50);
+});

@@ -4,7 +4,6 @@ Keep this list in impact order. Add a row when callers compensate for a shared d
 
 | Known issue | Done when |
 | --- | --- |
-| [File playback](hp-sim-3d/app/remoteSpoolSystem.js) treats a late worker like an idle machine. | Identical inputs apply commands on the same physics steps across delivery schedules, including intentional gaps and mixed-machine jobs. |
 | [Ellipsoid collection](autocal/ellipsoid_autocal.py) forwards aliases that can replace its planned sweep. | Every spelling of a stage-owned option yields the same effective collection plan and matching dataset metadata. |
 | [Cable hysteresis](src/js/cable_joints_3d/rust_physics_engine.js) uses one material for the whole world. | Each cable follows its authored fraction and recovery time regardless of cable order. |
 | [External command buffering](hp-sim-3d/app/externalCommandSocket.js) silently discards movement on overflow. | Accepted commands execute in order or the sender learns that delivery failed. |
