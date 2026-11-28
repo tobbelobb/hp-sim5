@@ -5,7 +5,9 @@ import { createQualityController } from '../../../hp-sim-3d/app/qualityControlle
 import { QualityMonitor } from '../../../hp-sim-3d/app/quality-monitor.js';
 import { RemoteSpoolSystem } from '../../../hp-sim-3d/app/remoteSpoolSystem.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
-import { World } from '../../../src/js/cable_joints_3d/ecs.js';
+import { SpoolStateComponent, SpoolTagComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
+import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
+import { MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.js';
 
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
@@ -409,14 +411,14 @@ test.each(['reset', 'clear queue', 'replacement', 'worker error'])('%s does not 
   expect(snapshots).toHaveLength(0);
 });
 
-test('Finish ASAP uses the same post-physics completion', async () => {
+test('Finish ASAP uses the same post-physics completion and stops at EOF', async () => {
   const channels = [];
   global.MessageChannel = class {
     port1 = {};
     port2 = { postMessage() {} };
     constructor() { channels.push(this); }
   };
-  const { clock, commands, finishAsapBtn, extruder, quality, snapshots, worker, send, world } =
+  const { clock, commands, finishAsapBtn, extruder, quality, snapshots, worker, send, tick, world } =
     await setupWorkerPrint([firstSegment], 'print.can');
   extruder.machineTips.m1 = { x: 0.001, y: 0, z: 0 };
   world.registerSystem({ update: () => { clock.now += 1; } });
@@ -425,9 +427,139 @@ test('Finish ASAP uses the same post-physics completion', async () => {
   expect(quality.historyRecords).toHaveLength(0);
   finishAsapBtn.click();
   expect(snapshots).toMatchObject([{ samples: 1, physicsCommands: 1 }]);
+  expect(world.getResource('researchClock').step).toBe(1);
   channels[1].port1.onmessage();
   await Promise.resolve();
   await Promise.resolve();
   expect(commands.isFinishAsapActive()).toBe(false);
+  expect(world.getResource('researchClock').step).toBe(1);
   expect(quality.historyRecords).toHaveLength(1);
+  // Linear playback resumes normally after Finish ASAP finishes.
+  tick();
+  tick();
+  expect(world.getResource('researchClock').step).toBeGreaterThan(1);
+});
+
+test('file replay with co-timed Frame controls and Idle gaps matches across linear, delayed and Finish ASAP schedules', async () => {
+  // 13 steps: Frame([Add to reference, Move]) on step 0, Move on step 1, Idle(6) on 2..7,
+  // Move on 8..9, Idle(3) on 10..12.
+  const messages = [
+    {
+      action: 'gcode',
+      command: {
+        type: 'Frame',
+        commands: [
+          { type: 'Add to reference', A: 10 },
+          { type: 'Move', A: 11, E: 0.005 },
+        ],
+      },
+    },
+    { action: 'gcode', command: { type: 'Move', A: 12, E: 0.005 } },
+    { action: 'idle', steps: 6 },
+    { action: 'gcode', command: { type: 'Move', A: 13, E: 0.005 } },
+    { action: 'gcode', command: { type: 'Move', A: 14, E: 0.005 } },
+    { action: 'idle', steps: 3 },
+    { type: 'done' },
+  ];
+
+  const runSchedule = async (schedule) => {
+    const channels = [];
+    global.MessageChannel = class {
+      port1 = {};
+      port2 = { postMessage: jest.fn() };
+      constructor() { channels.push(this); }
+    };
+    const h = await setupWorkerPrint([firstSegment], 'gap.txt');
+    const spool = h.world.createEntity();
+    h.world.addComponent(spool, new SpoolTagComponent());
+    h.world.addComponent(spool, new SpoolStateComponent('A'));
+    h.world.addComponent(spool, new MachineTagComponent('m1'));
+    const stepper = new StepperMotorComponent();
+    h.world.addComponent(spool, stepper);
+    h.extruder.machineTips.m1 = { x: 0.001, y: 0, z: 0 };
+
+    const trace = [];
+    let extCount = 0;
+    h.world.registerSystem({
+      update: () => {
+        h.clock.now += 0.01;
+        const ext = h.extruder.extrusions.slice(extCount).map((e) => e.length);
+        extCount = h.extruder.extrusions.length;
+        trace.push({ target: stepper.commandedAngle - stepper.deltaAngle, ext });
+      },
+    });
+
+    const pumpAsap = async () => {
+      const token = channels[0].port2.postMessage.mock.calls.at(-1)?.[0];
+      channels[0].port1.onmessage?.({ data: token });
+      h.clock.now += 30;
+      channels[1].port1.onmessage?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+
+    if (schedule === 'linear-eager') {
+      messages.forEach((m) => h.worker.receive(m));
+      for (let i = 0; i < 10 && h.state.printActive; i += 1) h.tick();
+    } else if (schedule === 'linear-delayed') {
+      for (let i = 0; i < 4; i += 1) h.tick();
+      expect(trace).toHaveLength(0);
+      for (const msg of messages) {
+        if (msg.type === 'done') {
+          h.tick();
+          h.worker.receive(msg);
+        } else {
+          h.worker.receive(msg);
+          h.tick();
+          h.tick();
+        }
+      }
+      for (let i = 0; i < 5 && h.state.printActive; i += 1) h.tick();
+    } else {
+      h.finishAsapBtn.click();
+      expect(h.commands.isFinishAsapActive()).toBe(true);
+      await pumpAsap();
+      expect(trace).toHaveLength(0);
+      const body = messages.slice(0, -1);
+      for (let i = 0; i < body.length; i += 2) {
+        h.worker.receive(body[i]);
+        if (i + 1 < body.length) h.worker.receive(body[i + 1]);
+        await pumpAsap();
+      }
+      if (schedule === 'asap-late-done') {
+        // Queue is drained at step 13 while 'done' has not arrived yet.
+        await pumpAsap();
+        expect(h.world.getResource('researchClock').step).toBe(13);
+        expect(h.state.printActive).toBe(true);
+      }
+      h.worker.receive({ type: 'done' });
+      // Even if another ASAP channel tick fires after late 'done', no extra step runs.
+      await pumpAsap();
+      await pumpAsap();
+      expect(h.commands.isFinishAsapActive()).toBe(false);
+      // Assert actual final world clock (no ASAP overrun past EOF).
+      expect(h.world.getResource('researchClock').step).toBe(13);
+      expect(trace).toHaveLength(13);
+      // Linear playback resumes normally afterwards.
+      h.tick();
+      h.tick();
+      expect(h.world.getResource('researchClock').step).toBeGreaterThan(13);
+    }
+
+    expect(h.state.printActive).toBe(false);
+    expect(h.quality.historyRecords).toHaveLength(1);
+    return trace.slice(0, 13);
+  };
+
+  const linearEager = await runSchedule('linear-eager');
+  const linearDelayed = await runSchedule('linear-delayed');
+  const asapDelayed = await runSchedule('asap-delayed');
+  const asapLateDone = await runSchedule('asap-late-done');
+
+  expect(linearDelayed).toEqual(linearEager);
+  expect(asapDelayed).toEqual(linearEager);
+  expect(asapLateDone).toEqual(linearEager);
+  // Step 0 applied Add to reference (+10) and Move (11) before a single physics step -> target = 1.
+  expect(linearEager.map((s) => s.target)).toEqual([1, 2, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4]);
+  expect(linearEager.map((s) => s.ext.length)).toEqual([1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0]);
 });

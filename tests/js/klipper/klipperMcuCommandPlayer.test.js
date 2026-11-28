@@ -114,3 +114,25 @@ test.each(['txt', 'serial'])('accounts for all signed steps in draw_squares.%s',
   const extrusion = commands.reduce((sum, move) => sum + (move.E || 0), 0);
   expect(extrusion / EXTRUDER_MM_PER_STEP_KLIPPER).toBeCloseTo(38209, 6);
 });
+
+test('emits co-timed set_position and queue_step as one ordered Frame preserving bucket count', async () => {
+  const lines = [
+    stepper(0, 0),
+    stepper(3, 24),
+    'set_position oid=0 pos=100',
+    'queue_step oid=0 interval=20000 count=2 add=0',
+    // E fires at tick 450,000 (bucket 4), leaving buckets 1..3 idle (3 steps).
+    'queue_step oid=3 interval=450000 count=1 add=0',
+  ];
+  const { events, done } = await startUpload('cotimed.txt', new Blob([lines.join('\n')]).stream());
+  await done;
+
+  expect(events).toHaveLength(3);
+  expect(events[0].command.type).toBe('Frame');
+  expect(events[0].command.commands.map((cmd) => cmd.type)).toEqual(['Add to reference', 'Move']);
+  expect(events[0].command.commands[0].A / STEP_ANGLE_RAD).toBeCloseTo(100, 8);
+  expect(events[0].command.commands[1].A / STEP_ANGLE_RAD).toBeCloseTo(102, 8);
+  expect(events[1]).toEqual({ action: 'idle', steps: 3 });
+  expect(events[2].command.type).toBe('Move');
+  expect(events[2].command.E / EXTRUDER_MM_PER_STEP_KLIPPER).toBeCloseTo(1, 8);
+});
