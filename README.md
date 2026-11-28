@@ -21,6 +21,8 @@ configured providers, such as OpenCode Go with DeepSeek, are selected with
 The [research architecture map](research/architecture.md) explains which tools
 own each world, how configuration reaches physics and what gets recorded.
 
+When changing a subsystem, check the [architectural ossification tracker](OSSIFICATION.md) for workarounds to remove.
+
 For a manager that delegates research and arranges review, see
 [Research Programs](human_docs/research-programs.md). The implementation and short role prompts live in [`research-program/`](research-program/).
 
