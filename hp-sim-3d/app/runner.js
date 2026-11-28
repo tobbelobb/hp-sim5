@@ -158,6 +158,7 @@ export function runGame(world, internalSetupScene, options = {}) {
       return false;
     }
     playbackMode = normalized;
+    asapStopOnDrain = playbackMode === 'asap' && Boolean(getRemoteSystem()?.hasActiveFileJob());
     renderStrideBase = playbackMode === 'asap' ? ASAP_RENDER_STRIDE : 1;
     lastTime = 0;
     accumulator = 0;
@@ -371,6 +372,9 @@ export function runGame(world, internalSetupScene, options = {}) {
       if (pauseState.paused && !doStep) {
         break;
       }
+      if (playbackMode !== 'asap' || (asapStopOnDrain && getRemoteSystem()?.isDrained())) {
+        break;
+      }
       if (!stepReady()) {
         if (stepsRun > 0) {
           break;
@@ -384,6 +388,9 @@ export function runGame(world, internalSetupScene, options = {}) {
       advancePhysics(dt);
       totalSim += dt;
       stepsRun += 1;
+      if (playbackMode !== 'asap' || (asapStopOnDrain && getRemoteSystem()?.isDrained())) {
+        break;
+      }
       if (doStep) {
         pauseState.paused = true;
         doStep = false;
@@ -408,6 +415,9 @@ export function runGame(world, internalSetupScene, options = {}) {
     }
     maybeRender();
 
+    if (playbackMode !== 'asap' || (asapStopOnDrain && getRemoteSystem()?.isDrained())) {
+      return null;
+    }
     if (pauseState.paused && !doStep) {
       return ASAP_PAUSED_DELAY_MS;
     }
@@ -491,6 +501,9 @@ export function runGame(world, internalSetupScene, options = {}) {
       if (!shouldRunContinuously()) {
         stopLoops();
         enterIdleMode();
+        return;
+      }
+      if (delay == null) {
         return;
       }
       if (delay > 0) {
@@ -691,6 +704,7 @@ export function runGame(world, internalSetupScene, options = {}) {
   let atMaxSpeed = false;
   let hasStarted = false;
   let playbackMode = 'linear';
+  let asapStopOnDrain = false;
   let renderStrideBase = 1;
   let renderStrideOverride = null;
   let renderStride = 1;
