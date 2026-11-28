@@ -117,3 +117,29 @@ test('pauses mid-line during a long G1 move to keep queued commands bounded', as
   await runPromise;
   expect(commands.length).toBeGreaterThan(50);
 });
+
+test.each([true, false])('asynchronous pause bounds bursts on immediate extrusion-only G1 lines (asap: %s)', async (asapMode) => {
+  const commander = new MoveCommander();
+  commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
+  commander.setAsapMode(asapMode);
+  if (!asapMode) {
+    commander.setSpeedScale(512);
+  }
+  const commands = [];
+  commander.sendCommand = async (command) => {
+    commands.push(command);
+    if (commands.length === 1) {
+      setTimeout(() => { commander.isPaused = true; }, 0);
+    }
+  };
+  const source = ['M83', ...Array.from({ length: 5000 }, () => 'G1 E1')].join('\n');
+  const runPromise = commander.run(gcodeStream(source));
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(commands.length).toBeGreaterThan(0);
+  expect(commands.length).toBeLessThanOrEqual(asapMode ? commander.asapYieldInterval : commander.fastYieldInterval);
+
+  commander.isPaused = false;
+  commander.resolveResume?.();
+  await runPromise;
+  expect(commands).toHaveLength(5000);
+});
