@@ -95,6 +95,8 @@ export function createWorkerController({
     }
     if (event.data.action === 'gcode') {
       stream?.addCommand(event.data.command);
+    } else if (event.data.action === 'idle') {
+      stream?.addIdleSteps(event.data.steps);
     }
   }
 
@@ -203,8 +205,13 @@ export function createWorkerController({
     }
     remoteSystem.setStreams(streams.length > 0 ? streams.map((stream) => stream.machineIds) : [null]);
     remoteSystem.streams.forEach((stream, index) => {
+      const streamSpec = streams[index];
+      const worker = streamSpec?.worker ?? null;
       stream.clearPlaybackState();
-      stream.worker = streams[index]?.worker ?? null;
+      stream.worker = worker;
+      stream.waitForWorker = Boolean(
+        worker && streamSpec?.waitForWorker !== false && worker !== klipperRawUploadBridge
+      );
       stream.wasPaused = false;
     });
   }
