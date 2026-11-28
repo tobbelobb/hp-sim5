@@ -9,7 +9,6 @@ Keep this list in impact order. Add a row when callers compensate for a shared d
 | [External command buffering](hp-sim-3d/app/externalCommandSocket.js) silently discards movement on overflow. | Accepted commands execute in order or the sender learns that delivery failed. |
 | [Machine selection](autocal/control/primitives/machine_type.mjs) duplicates the catalogue. | Python and Node select the same firmware variant or report the same unsupported request. |
 | [Calibration metadata](autocal/anchor_seed.py) has several readers for historical M666 fields. | Seed, fit and cost calculations resolve conflicting historical fields identically. |
-| [Playback pacing](hp-sim-3d/app/remoteSpoolSystem.js) retains state from a replaced worker. | A replacement receives the pacing state required by its own queue. |
 | [Encoder selection](integrations/rrf/rrfSimulatorBridge.mjs) can reselect a timed-out client. | A healthy eligible client can answer after the preferred client times out. |
 | [Host storage](RRF/host/storage/MassStorageHost.cpp) exposes host path length to launchers. | A deeply nested virtual SD directory works without caller-created short paths. |
 | [Research runtime](scripts/research_runtime.py) couples optional browser services to the native world. | Native reset preserves browser service availability and browser exit leaves native health intact. |

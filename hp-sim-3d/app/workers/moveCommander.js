@@ -47,7 +47,6 @@ export class MoveCommander {
         this.asapMode = false;
         this.asapYieldCounter = 0;
         this.asapYieldInterval = 512;
-        this.asapYieldBudgetMs = 24;
         this.fastYieldInterval = 64;
         this.lastYieldTime = 0;
     }
@@ -195,22 +194,16 @@ export class MoveCommander {
     async _paceStep(loopStartTime) {
         if (this.asapMode || this.fastMode) {
             this.asapYieldCounter += 1;
-            if (!this.lastYieldTime) {
-                this.lastYieldTime = performance.now();
-            }
             const yieldInterval = this.asapMode ? this.asapYieldInterval : this.fastYieldInterval;
             if (this.asapYieldCounter >= yieldInterval) {
-                const now = performance.now();
-                const shouldYield = !this.asapMode || (now - this.lastYieldTime >= this.asapYieldBudgetMs);
-                if (shouldYield) {
-                    await new Promise(resolve => setTimeout(resolve, 0));
-                    this.lastYieldTime = performance.now();
-                    this.accumulated_wait_ms = 0.0;
-                }
+                await new Promise(resolve => setTimeout(resolve, 0));
+                this.lastYieldTime = performance.now();
+                this.accumulated_wait_ms = 0.0;
                 this.asapYieldCounter = 0;
             }
             return;
         }
+        this.asapYieldCounter += 1;
         const elapsed_ms = performance.now() - loopStartTime;
         const wait_time_ms = this._targetWaitMs() - elapsed_ms;
         if (wait_time_ms > 0) {
@@ -222,10 +215,18 @@ export class MoveCommander {
             await new Promise(resolve => setTimeout(resolve, sleep_ms));
             this.accumulated_wait_ms = 0.0;
             this.lastYieldTime = performance.now();
-        } else if (!this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
+            this.asapYieldCounter = 0;
+        } else if (this.asapYieldCounter >= this.fastYieldInterval || !this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
             await new Promise(resolve => setTimeout(resolve, 0));
             this.lastYieldTime = performance.now();
+            this.asapYieldCounter = 0;
         }
+    }
+
+    async _emitStep(command, loopStartTime = performance.now()) {
+        await this._waitWhilePaused();
+        await this.sendCommand(command);
+        await this._paceStep(loopStartTime);
     }
 
     async sendCommand(command) {
@@ -339,7 +340,8 @@ export class MoveCommander {
                         }
 
                         if (has_move || extrusion_delta_mm > 0.0) {
-                            await this.sendCommand(cmd);
+                            const loop_start_time = performance.now();
+                            await this._emitStep(cmd, loop_start_time);
                         }
                     }
                     this.current_pos_mm = target_pos_mm;
@@ -351,6 +353,7 @@ export class MoveCommander {
                     if (!axesXYZ.some(axis => axis in command)) {
                         continue;
                     }
+                    const loop_start_time = performance.now();
                     const target_pos_mm = { ...this.current_pos_mm };
                     axesXYZ.forEach(axis => {
                         if (axis in command) target_pos_mm[axis] = command[axis];
@@ -363,7 +366,7 @@ export class MoveCommander {
 
                     const cmd = { type: 'Add to reference' };
                     motorAxes.forEach((axis, idx) => cmd[axis] = deltas_rad[idx]);
-                    await this.sendCommand(cmd);
+                    await this._emitStep(cmd, loop_start_time);
 
                 } else if (command.type === 'G6') {
                     const line_deltas_mm = motorAxes.map(axis => command[axis] || 0);
@@ -394,9 +397,10 @@ export class MoveCommander {
 
                     this.current_angles_rad = target_angles_rad;
 
+                    const loop_start_time = performance.now();
                     const cmd = { type: 'Add to reference' };
                     motorAxes.forEach((axis, idx) => cmd[axis] = deltas_rad[idx]);
-                    await this.sendCommand(cmd);
+                    await this._emitStep(cmd, loop_start_time);
                 }
             }
             postMessage({ type: 'done' });

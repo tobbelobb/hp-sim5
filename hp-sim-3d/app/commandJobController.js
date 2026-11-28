@@ -63,6 +63,15 @@ export function createCommandJobController({
     return world.systems.find((sys) => sys instanceof RemoteSpoolSystem) || null;
   }
 
+  function getWorldDtSec() {
+    const worldDt = Number(world.getResource('dt'));
+    if (Number.isFinite(worldDt) && worldDt > 0) {
+      return worldDt;
+    }
+    const stateDt = Number(state.simDtSec);
+    return Number.isFinite(stateDt) && stateDt > 0 ? stateDt : null;
+  }
+
   function showPrintStatus(message) {
     if (!dom.printStatusEl) {
       return;
@@ -304,11 +313,12 @@ export function createCommandJobController({
         inspectionTools?.updatePositionTraceToggleUI?.();
       }
     }
+    const simDtSec = getWorldDtSec();
     await Promise.all(streams.map(async ({ worker, path, rrfConfig, preserveTiming }) => {
       const presetUrl = buildRepositoryFileUrl(path);
       console.info(`hp-sim-3d: ${getPresetActionLabel(presetKey)} selected file`, describeSelectedPresetFile(presetUrl));
-      if (state.simDtSec != null) {
-        worker.postMessage({ type: 'set_dt', dt: state.simDtSec });
+      if (simDtSec != null) {
+        worker.postMessage({ type: 'set_dt', dt: simDtSec });
       }
       if (!(await configureWorker(worker, FileFormat.RRF_CAN_BINARY, rrfConfig))) {
         handleWorkerError();
@@ -355,8 +365,9 @@ export function createCommandJobController({
     if (!startSimulation([{ worker, machineIds: null }], jobDescriptor)) {
       return;
     }
-    if (state.simDtSec != null) {
-      worker.postMessage({ type: 'set_dt', dt: state.simDtSec });
+    const simDtSec = getWorldDtSec();
+    if (simDtSec != null) {
+      worker.postMessage({ type: 'set_dt', dt: simDtSec });
     }
     if ((isRrfFormat(format) || format === FileFormat.GCODE)
       && !(await configureWorker(worker, format, resolveActiveRrfConfigPath()))) {
@@ -450,13 +461,13 @@ export function createCommandJobController({
       if (asapError) {
         throw asapError;
       }
+      if (getRemoteSystem() !== remoteSystem || remoteSystem.isDrained()) {
+        break;
+      }
       if (performance.now() < nextCheck) {
         continue;
       }
       nextCheck = performance.now() + checkIntervalMs;
-      if (getRemoteSystem() !== remoteSystem || remoteSystem.isDrained()) {
-        break;
-      }
       if (performance.now() - startTime > maxDurationMs) {
         console.warn('hp-sim-3d: Finish ASAP exceeded expected duration; returning to linear playback.');
         break;
@@ -466,15 +477,15 @@ export function createCommandJobController({
 
   async function finalizeAsapMode() {
     const renderSystem = world.getResource('renderSystem');
+    const pauseState = world.getResource('pauseState');
+    if (pauseState != null && typeof asapState.previousPauseState === 'boolean') {
+      pauseState.paused = asapState.previousPauseState;
+    }
     runtime.setRenderEveryNth(null);
     runtime.setAsapPlayback(false);
     if (asapState.renderSuspended) {
       renderSystem?.setDrawingSuspended?.(false);
       renderSystem?.update?.(world, 0);
-    }
-    const pauseState = world.getResource('pauseState');
-    if (pauseState != null && typeof asapState.previousPauseState === 'boolean') {
-      pauseState.paused = asapState.previousPauseState;
     }
     if (asapState.prevPauseDisabled !== null) {
       view?.setButtonDisabled?.(dom.pauseBtn, asapState.prevPauseDisabled);
@@ -582,8 +593,8 @@ export function createCommandJobController({
     if (!remoteSystem) {
       return null;
     }
-    if (remoteSystem.extraStreams.length > 0) {
-      console.warn('hp-sim-3d: external commands dropped while a preset plays separate streams.');
+    if (remoteSystem.hasActiveFileJob()) {
+      console.warn('hp-sim-3d: external Klipper bridge ignored while a file job owns playback.');
       return null;
     }
     const bridge = workers.getKlipperRawUploadBridge() || workers.createKlipperRawUploadBridge();
@@ -600,10 +611,10 @@ export function createCommandJobController({
     if (!remoteSystem || !Array.isArray(commands) || commands.length === 0) {
       return false;
     }
-    // The first stream drives only some machines while a preset plays separate streams.
+    // File jobs own their streams (single- or multi-stream) until they drain.
     // Dropped commands still count as handled, so callers do not retry them later.
-    if (remoteSystem.extraStreams.length > 0) {
-      console.warn('hp-sim-3d: external commands dropped while a preset plays separate streams.');
+    if (remoteSystem.hasActiveFileJob()) {
+      console.warn('hp-sim-3d: external commands dropped while a file job owns playback.');
       return true;
     }
     for (const command of commands) {

@@ -78,8 +78,12 @@ export class RemoteSpoolSystem {
             type: 'set_asap_mode',
             enable: this.asapModeActive,
           });
+          this._worker.postMessage({
+            type: 'set_fast_mode',
+            enable: false,
+          });
         } catch (err) {
-          console.warn('RemoteSpoolSystem: unable to sync ASAP mode on worker.', err);
+          console.warn('RemoteSpoolSystem: unable to sync playback pacing on worker.', err);
         }
       },
     });
@@ -105,6 +109,12 @@ export class RemoteSpoolSystem {
   // True once every stream's worker has finished and its commands have run.
   isDrained() {
     return this.streams.every((stream) => !stream.worker && !stream.onWorkerDrained && stream.getQueueLength() === 0);
+  }
+
+  // True while a file or preset job owns one or more streams (including tail drain).
+  hasActiveFileJob() {
+    return this.extraStreams.length > 0
+      || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || stream.onWorkerDrained));
   }
 
   resetAxisMapping() {
@@ -169,6 +179,14 @@ export class RemoteSpoolSystem {
       this.addIdleSteps(command.steps ?? 1);
       return;
     }
+    if (command.type === 'Frame') {
+      const entries = Array.isArray(command.commands) ? command.commands.filter(Boolean) : [];
+      if (entries.length === 0) {
+        return;
+      }
+      this._commands.push(entries.length === 1 ? entries[0] : { type: 'Frame', commands: entries });
+      return;
+    }
     this._commands.push(command);
   }
 
@@ -178,18 +196,25 @@ export class RemoteSpoolSystem {
     this.clearCommandQueue();
   }
 
+  _cloneCommand(cmd) {
+    if (cmd?.type === 'Frame' && Array.isArray(cmd.commands)) {
+      return { ...cmd, commands: cmd.commands.map((sub) => ({ ...sub })) };
+    }
+    return { ...cmd };
+  }
+
   getPlaybackState() {
     return {
-      history: this.history.map((cmd) => ({ ...cmd })),
-      queue: this._commands.slice(this.commandHead).map((cmd) => ({ ...cmd })),
+      history: this.history.map((cmd) => this._cloneCommand(cmd)),
+      queue: this._commands.slice(this.commandHead).map((cmd) => this._cloneCommand(cmd)),
     };
   }
 
   setPlaybackState(state = {}) {
     const nextHistory = Array.isArray(state.history) ? state.history : [];
     const nextQueue = Array.isArray(state.queue) ? state.queue : [];
-    this.history = nextHistory.map((cmd) => ({ ...cmd }));
-    this.commands = nextQueue.map((cmd) => ({ ...cmd }));
+    this.history = nextHistory.map((cmd) => this._cloneCommand(cmd));
+    this.commands = nextQueue.map((cmd) => this._cloneCommand(cmd));
   }
 
   setCommandExecutedListener(listener) {
@@ -588,6 +613,14 @@ export class RemoteSpoolSystem {
       this.commandHead += 1;
       this.commandStepPending = true;
       this._compactCommands();
+      if (command.type === 'Frame') {
+        if (Array.isArray(command.commands)) {
+          for (const subCommand of command.commands) {
+            this._processCommand(world, subCommand, { recordHistory: true, emitEvents: true });
+          }
+        }
+        return;
+      }
       this._processCommand(world, command, { recordHistory: true, emitEvents: true });
       return;
     }

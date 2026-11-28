@@ -62,7 +62,6 @@ export class KlipperMcuCommandPlayer {
         this.asapMode = false;
         this.asapYieldCounter = 0;
         this.asapYieldInterval = 512;
-        this.asapYieldBudgetMs = 24;
         this.fastYieldInterval = 64;
         this.idleFlushBatchSize = 64;
         this._resetState();
@@ -225,7 +224,7 @@ export class KlipperMcuCommandPlayer {
 
         const loopStart = performance.now();
 
-        let emittedCommand = false;
+        const bucketCommands = [];
         const addRefEntry = this.bucketAddToReference.get(bucketIdx);
         if (addRefEntry) {
             const addCmd = { type: 'Add to reference' };
@@ -238,8 +237,7 @@ export class KlipperMcuCommandPlayer {
                 hasDelta = true;
             }
             if (hasDelta) {
-                await this._emitCommand(addCmd);
-                emittedCommand = true;
+                bucketCommands.push(addCmd);
             }
             this.bucketAddToReference.delete(bucketIdx);
         }
@@ -288,9 +286,14 @@ export class KlipperMcuCommandPlayer {
         }
 
         if (changed) {
-            await this._emitCommand(moveCmd);
-            emittedCommand = true;
-        } else if (!emittedCommand) {
+            bucketCommands.push(moveCmd);
+        }
+
+        if (bucketCommands.length === 1) {
+            await this._emitCommand(bucketCommands[0]);
+        } else if (bucketCommands.length > 1) {
+            await this._emitCommand({ type: 'Frame', commands: bucketCommands });
+        } else {
             this.pendingIdleSteps += 1;
             if (this.pendingIdleSteps >= this.idleFlushBatchSize) {
                 await this._flushPendingIdle();
@@ -299,24 +302,18 @@ export class KlipperMcuCommandPlayer {
 
         if (this.asapMode || this.fastMode) {
             this.asapYieldCounter += 1;
-            if (!this.lastYieldTime) {
-                this.lastYieldTime = performance.now();
-            }
             const yieldInterval = this.asapMode ? this.asapYieldInterval : this.fastYieldInterval;
             if (this.asapYieldCounter >= yieldInterval) {
-                const now = performance.now();
-                const shouldYield = !this.asapMode || (now - this.lastYieldTime >= this.asapYieldBudgetMs);
-                if (shouldYield) {
-                    await this._flushPendingIdle();
-                    await new Promise((resolve) => setTimeout(resolve, 0));
-                    this.lastYieldTime = performance.now();
-                    this.accumulatedWaitMs = 0.0;
-                }
+                await this._flushPendingIdle();
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                this.lastYieldTime = performance.now();
+                this.accumulatedWaitMs = 0.0;
                 this.asapYieldCounter = 0;
             }
             return;
         }
 
+        this.asapYieldCounter += 1;
         const elapsedMs = performance.now() - loopStart;
         const waitMs = this._targetWaitMs() - elapsedMs;
         if (waitMs > 0) {
@@ -330,11 +327,13 @@ export class KlipperMcuCommandPlayer {
             await new Promise((resolve) => setTimeout(resolve, sleepMs));
             this.accumulatedWaitMs = 0.0;
             this.lastYieldTime = performance.now();
-        } else if (!this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
-            // If running behind, still yield every ~50ms to prevent blocking.
+            this.asapYieldCounter = 0;
+        } else if (this.asapYieldCounter >= this.fastYieldInterval || !this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
+            // Bound burst size and keep the worker responsive to pause/cancel messages.
             await this._flushPendingIdle();
             await new Promise((resolve) => setTimeout(resolve, 0));
             this.lastYieldTime = performance.now();
+            this.asapYieldCounter = 0;
         }
     }
 

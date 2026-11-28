@@ -41,6 +41,7 @@ export function shouldUseRawKlipperUploadPipeline(pipeline = KLIPPER_UPLOAD_PIPE
 
 export function createWorkerController({
   state,
+  getDtSec = null,
   getRemoteSystem,
   onWorkerDrained = () => {},
   onWorkerError = () => {},
@@ -54,7 +55,12 @@ export function createWorkerController({
   let moveCommanderWorker = null;
 
   function getSimDtSec() {
-    return state.simDtSec;
+    const dt = Number(getDtSec?.());
+    if (Number.isFinite(dt) && dt > 0) {
+      return dt;
+    }
+    const fallback = Number(state?.simDtSec);
+    return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
   }
 
   function postTiming(worker) {
@@ -212,7 +218,6 @@ export function createWorkerController({
       stream.waitForWorker = Boolean(
         worker && streamSpec?.waitForWorker !== false && worker !== klipperRawUploadBridge
       );
-      stream.wasPaused = false;
     });
   }
 
