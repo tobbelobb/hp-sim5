@@ -63,15 +63,6 @@ export function createCommandJobController({
     return world.systems.find((sys) => sys instanceof RemoteSpoolSystem) || null;
   }
 
-  function getWorldDtSec() {
-    const worldDt = Number(world.getResource('dt'));
-    if (Number.isFinite(worldDt) && worldDt > 0) {
-      return worldDt;
-    }
-    const stateDt = Number(state.simDtSec);
-    return Number.isFinite(stateDt) && stateDt > 0 ? stateDt : null;
-  }
-
   function showPrintStatus(message) {
     if (!dom.printStatusEl) {
       return;
@@ -313,7 +304,7 @@ export function createCommandJobController({
         inspectionTools?.updatePositionTraceToggleUI?.();
       }
     }
-    const simDtSec = getWorldDtSec();
+    const simDtSec = workers.getSimDtSec();
     await Promise.all(streams.map(async ({ worker, path, rrfConfig, preserveTiming }) => {
       const presetUrl = buildRepositoryFileUrl(path);
       console.info(`hp-sim-3d: ${getPresetActionLabel(presetKey)} selected file`, describeSelectedPresetFile(presetUrl));
@@ -365,7 +356,7 @@ export function createCommandJobController({
     if (!startSimulation([{ worker, machineIds: null }], jobDescriptor)) {
       return;
     }
-    const simDtSec = getWorldDtSec();
+    const simDtSec = workers.getSimDtSec();
     if (simDtSec != null) {
       worker.postMessage({ type: 'set_dt', dt: simDtSec });
     }

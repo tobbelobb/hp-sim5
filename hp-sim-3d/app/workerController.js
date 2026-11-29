@@ -67,8 +67,9 @@ export function createWorkerController({
     if (!worker) {
       return;
     }
-    if (getSimDtSec() != null) {
-      worker.postMessage({ type: 'set_dt', dt: getSimDtSec() });
+    const dt = getSimDtSec();
+    if (dt != null) {
+      worker.postMessage({ type: 'set_dt', dt });
     }
     worker.postMessage({ type: 'set_speed_scale', value: state.currentTimeScale });
   }
@@ -259,5 +260,6 @@ export function createWorkerController({
     applyTimeScale,
     terminateKlipperRawUploadBridge,
     getKlipperRawUploadBridge: () => klipperRawUploadBridge,
+    getSimDtSec,
   };
 }
