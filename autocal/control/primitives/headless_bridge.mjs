@@ -25,6 +25,7 @@ export async function createHeadlessBridge(url) {
     simulationClock,
     sendGcodeLine: async line => { await pending; return (await request('gcode', { line })).result; },
     broadcast: payload => { pending = pending.then(() => request('payload', { payload })); },
+    resetSimulation: async () => { await (pending = pending.then(() => request('payload', { payload: { type: 'reset' } }))); },
     waitForHpSimConnection: async () => (await pending)?.result,
     close() {},
   };

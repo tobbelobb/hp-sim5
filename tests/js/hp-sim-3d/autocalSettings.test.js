@@ -21,7 +21,8 @@ class Socket extends EventTarget {
   readyState = 0;
   samples = [];
   constructor(url) { super(); this.url = url; Socket.last = this; }
-  send(value) { this.samples.push(JSON.parse(value)); }
+  // Every simulator page greets its bridge on connection; these tests watch replies.
+  send(value) { const payload = JSON.parse(value); if (payload.type !== 'hello') this.samples.push(payload); }
   close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
   deliver(payload) { this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(payload) })); }

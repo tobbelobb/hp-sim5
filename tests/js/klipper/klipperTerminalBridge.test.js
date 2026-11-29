@@ -214,13 +214,13 @@ rotation_distance: 246.20
       expect(payloads).toHaveLength(5);
       expect(payloads[0]).toEqual({
         type: 'klipper_api_session_start',
-        session: 1,
+        session: expect.stringMatching(/:1$/),
         gcode: 'G1 A1 B1',
         clock_hz: mcuClockHzKlipperHost,
       });
       expect(payloads[1]).toEqual({
         type: 'klipper_api_stepper_batch',
-        session: 1,
+        session: expect.stringMatching(/:1$/),
         gcode: 'G1 A1 B1',
         batch: {
           name: 'stepper_a',
@@ -234,7 +234,7 @@ rotation_distance: 246.20
       });
       expect(payloads[2]).toEqual({
         type: 'klipper_api_stepper_batch',
-        session: 1,
+        session: expect.stringMatching(/:1$/),
         gcode: 'G1 A1 B1',
         batch: {
           name: 'stepper_b',
@@ -248,7 +248,7 @@ rotation_distance: 246.20
       });
       expect(payloads[3]).toEqual({
         type: 'klipper_api_session_end',
-        session: 1,
+        session: expect.stringMatching(/:1$/),
         gcode: 'G1 A1 B1',
       });
       expect(payloads[4]).toEqual({
@@ -293,7 +293,7 @@ rotation_distance: 246.20
       expect(payloads).toEqual(expect.arrayContaining([
         {
           type: 'klipper_api_trapq_batch',
-          session: 1,
+          session: expect.stringMatching(/:1$/),
           gcode: 'G1 X100',
           batch: {
             name: 'toolhead',
@@ -580,6 +580,35 @@ rotation_distance: 246.20
           reply: 'Error: M569.3: Message not received',
         },
       ]);
+    } finally {
+      bridge.close();
+      tempConfig.cleanup();
+    }
+  });
+
+  test('a known delivery failure fails the command instead of returning a firmware result', async () => {
+    const tempConfig = createTempKlipperConfig(`
+[stepper_a]
+step_pin: gpiochip1/gpio0
+dir_pin: gpiochip1/gpio1
+enable_pin: gpiochip1/gpio2
+microsteps: 16
+rotation_distance: 246.20
+`);
+    let bridge;
+    const encoderResolver = jest.fn(async () => {
+      bridge.motionGuard.observe({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: bridge.motionGuard.session });
+      throw bridge.motionGuard.fault;
+    });
+    ({ bridge } = createHarness({ encoderResolver, configPath: tempConfig.configPath }));
+    try {
+      // The encoder override does not swallow the failure behind Klipper's placeholder reply.
+      await expect(bridge.runGcodeCommand('M569.3 Pstepper_a', async () => {
+        bridge.handleGcodeOutput('Error: M569.3: Message not received\n');
+      })).rejects.toThrow('rejected motion (file_job_owns_playback)');
+      const execute = jest.fn();
+      await expect(bridge.runGcodeCommand('G1 X1', execute)).rejects.toThrow('rejected motion');
+      expect(execute).not.toHaveBeenCalled();
     } finally {
       bridge.close();
       tempConfig.cleanup();

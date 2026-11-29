@@ -612,6 +612,12 @@ function buildRuntime(args, { cliArgv = process.argv.slice(2) } = {}) {
       console.log(`> ${trimmed}`);
     }
     try {
+      // Not G-code: resets hp-sim and starts a new motion session (see motionDeliveryGuard.js).
+      if (trimmed.toUpperCase() === 'HPSIM_RESET') {
+        await bridgeContext.resetSimulation();
+        console.log('hp-sim reset acknowledged; a new motion session started.');
+        return true;
+      }
       await waitForPrimedConnection();
       await waitForKlippyReady();
       const rewritten = typeof bridgeContext.rewriteGcodeLine === 'function'

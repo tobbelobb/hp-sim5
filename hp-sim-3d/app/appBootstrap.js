@@ -234,7 +234,6 @@ export function createHpSimApp({
     runtime,
     view,
     getCommands: () => controllers.commands,
-    getExternal: () => controllers.external,
   });
   controllers.commands = createCommandJobController({
     window: ownerWindow,

@@ -83,7 +83,7 @@ async def test_reset_keeps_generation_local_steps_and_unique_recording_indices(t
         await session.handle({'type': 'command', 'command': {'type': 'Move', **dict.fromkeys('ABCD', .1)}})
         await session.advance(.1)
         assert session.world.get_resource('sceneGeneration') == 1
-        assert await session.handle({'type': 'reset'}) is None
+        assert await session.handle({'type': 'reset', 'session': 's:2'}) == {'type': 'reset_ack', 'session': 's:2', 'generation': 1}
         assert (session.epoch, session.step, session.world.get_resource('sceneGeneration')) == (1, 0, 2)
         await session.handle({'type': 'command', 'command': {'type': 'Move', **dict.fromkeys('ABCD', -.2)}})
         await session.advance(.1)

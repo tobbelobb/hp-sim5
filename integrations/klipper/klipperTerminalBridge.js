@@ -1,8 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
-import { WebSocketServer } from 'ws';
-import { createMotionDeliveryGuard } from '../shared/motionDeliveryGuard.js';
+import { createSimulatorTransport } from '../shared/simulatorTransport.mjs';
 import {
   MCU_CLOCK_HZ_KLIPPER_HOST,
 } from './klipperFirmwareModel.js';
@@ -11,7 +10,6 @@ import {
   resolveMotorToken,
 } from './klipperMotorAddressConfig.js';
 
-const MAX_PENDING_WS_PAYLOADS = 5000;
 const DEFAULT_MOTION_IDLE_MS = 650;
 const DEFAULT_MOTION_END_TIME_TOLERANCE_S = 0.010;
 const DEFAULT_ENCODER_TIMEOUT_MS = 2000;
@@ -200,226 +198,6 @@ function formatEncoderReply(values) {
   return `[${values.map((value) => formatValue(value)).join(', ')}, ]`;
 }
 
-function buildWsHelpers({
-  wsPort,
-  quiet = false,
-  onClientChange = null,
-  onBroadcast = null,
-} = {}) {
-  const wss = wsPort ? new WebSocketServer({ port: wsPort }) : null;
-  const pendingWsPayloads = [];
-  const pendingEncoderRequests = new Map();
-  let encoderRequestSeq = 1;
-  let waitingForClientNoticePrinted = false;
-  const motionGuard = createMotionDeliveryGuard();
-
-  const getReadyWsClients = () => (wss
-    ? Array.from(wss.clients).filter((client) => client.readyState === 1)
-    : []);
-
-  const hasReadyWsClients = () => getReadyWsClients().length > 0;
-
-  const enqueuePendingPayload = (payload) => {
-    if (!wss || !payload) {
-      return;
-    }
-    pendingWsPayloads.push(payload);
-    const overflow = pendingWsPayloads.length - MAX_PENDING_WS_PAYLOADS;
-    if (overflow > 0) {
-      pendingWsPayloads.splice(0, overflow);
-    }
-    if (!waitingForClientNoticePrinted && !quiet) {
-      console.log('Waiting for hp-sim WebSocket client to connect before streaming...');
-      waitingForClientNoticePrinted = true;
-    }
-  };
-
-  const broadcast = (rawPayload) => {
-    const payload = motionGuard.prepare(rawPayload);
-    if (!payload) {
-      return;
-    }
-    if (typeof onBroadcast === 'function') {
-      onBroadcast(payload);
-    }
-    if (!wss) {
-      return;
-    }
-    const readyClients = getReadyWsClients();
-    if (readyClients.length === 0) {
-      enqueuePendingPayload(payload);
-      return;
-    }
-    const data = JSON.stringify(payload);
-    readyClients.forEach((client) => {
-      client.send(data);
-    });
-  };
-
-  const flushPendingPayloads = () => {
-    if (!hasReadyWsClients() || pendingWsPayloads.length === 0) {
-      return;
-    }
-    const batch = pendingWsPayloads.splice(0, pendingWsPayloads.length);
-    if (!quiet) {
-      console.log(`Streaming ${batch.length} queued message${batch.length === 1 ? '' : 's'} to hp-sim client.`);
-    }
-    batch.forEach((payload) => broadcast(payload));
-    waitingForClientNoticePrinted = false;
-  };
-
-  const handleIncomingWsMessage = (data) => {
-    if (!data) {
-      return;
-    }
-    let payload = null;
-    try {
-      payload = typeof data === 'string' ? JSON.parse(data) : JSON.parse(data.toString());
-    } catch (_error) {
-      return;
-    }
-    if (motionGuard.observe(payload)) {
-      return;
-    }
-    if (payload?.type === 'encoder_response' && payload.requestId != null) {
-      const pending = pendingEncoderRequests.get(payload.requestId);
-      if (!pending) {
-        return;
-      }
-      pendingEncoderRequests.delete(payload.requestId);
-      if (motionGuard.fault) pending.reject(motionGuard.fault);
-      else pending.resolve(payload);
-    }
-  };
-
-  const sendEncoderRequest = (axes, timeoutMs = DEFAULT_ENCODER_TIMEOUT_MS) => {
-    motionGuard.check();
-    const readyClients = getReadyWsClients();
-    if (readyClients.length === 0) {
-      throw new Error('Message not received');
-    }
-    const requestId = encoderRequestSeq++;
-    const payload = { type: 'encoder_request', requestId, axes };
-    const data = JSON.stringify(payload);
-    readyClients.forEach((client) => {
-      try {
-        client.send(data);
-      } catch (_error) {
-        // Ignore send errors. The timeout below handles missing responses.
-      }
-    });
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        pendingEncoderRequests.delete(requestId);
-        reject(new Error('Message not received'));
-      }, Math.max(1, timeoutMs));
-      pendingEncoderRequests.set(requestId, {
-        resolve: (value) => {
-          clearTimeout(timeout);
-          pendingEncoderRequests.delete(requestId);
-          resolve(value);
-        },
-        reject: (error) => {
-          clearTimeout(timeout);
-          pendingEncoderRequests.delete(requestId);
-          reject(error);
-        },
-      });
-    });
-  };
-
-  if (wss) {
-    wss.on('connection', (socket) => {
-      flushPendingPayloads();
-      if (onClientChange) {
-        onClientChange(true);
-      }
-      socket.on('message', (data) => handleIncomingWsMessage(data));
-      socket.on('close', () => {
-        if (onClientChange) {
-          onClientChange(hasReadyWsClients());
-        }
-      });
-    });
-  }
-
-  const waitForHpSimConnection = (timeoutMs = 0) => {
-    if (!wss || hasReadyWsClients()) {
-      return Promise.resolve();
-    }
-    if (!quiet) {
-      const hint = buildKlippyBridgeWsHint(wsPort);
-      console.log(`Waiting for hp-sim WebSocket client on ws://localhost:${wsPort} ...`);
-      console.log(`  Collection is blocked until the simulator page connects. Open it with ${hint}`);
-      console.log(`  (for example http://localhost:5173/hp-sim5/hp-sim-3d/${hint}) and keep the page open.`);
-      console.log('  Press Ctrl-C to abort.');
-    }
-    let settled = false;
-    const resolveOnce = (resolve) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      resolve();
-    };
-
-    return new Promise((resolve) => {
-      const cleanup = () => {
-        wss.off('connection', onConnection);
-      };
-
-      const onConnection = () => {
-        cleanup();
-        resolveOnce(resolve);
-      };
-
-      wss.on('connection', onConnection);
-
-      const timer = timeoutMs > 0
-        ? setTimeout(() => {
-          cleanup();
-          resolveOnce(resolve);
-        }, timeoutMs)
-        : null;
-
-      process.nextTick(() => {
-        if (settled) {
-          return;
-        }
-        if (hasReadyWsClients()) {
-          if (timer) {
-            clearTimeout(timer);
-          }
-          cleanup();
-          resolveOnce(resolve);
-        }
-      });
-    });
-  };
-
-  const close = () => {
-    if (wss) {
-      wss.close();
-    }
-    for (const pending of pendingEncoderRequests.values()) {
-      pending.reject(new Error('encoder request bridge closed'));
-    }
-    pendingEncoderRequests.clear();
-    pendingWsPayloads.splice(0, pendingWsPayloads.length);
-  };
-
-  return {
-    wss,
-    hasReadyWsClients,
-    getReadyWsClients,
-    broadcast,
-    flushPendingPayloads,
-    sendEncoderRequest,
-    waitForHpSimConnection,
-    close,
-  };
-}
-
 function createSettler(session, motionIdleMs, finalize) {
   return new Promise((resolve) => {
     let timer = null;
@@ -500,7 +278,7 @@ export function createKlipperTerminalBridge({
     throw new Error('createKlipperTerminalBridge() requires a KlippyApiClient instance.');
   }
 
-  const helpers = buildWsHelpers({
+  const helpers = createSimulatorTransport({
     wsPort,
     quiet,
     onClientChange,
@@ -833,7 +611,9 @@ export function createKlipperTerminalBridge({
       } else if (resolverResult && Array.isArray(resolverResult.anglesDeg)) {
         anglesDeg = resolverResult.anglesDeg;
       }
-    } catch (_error) {
+    } catch (error) {
+      // An unanswered query keeps Klipper's own reply; motion that did not run as sent fails the command.
+      if (helpers.motionGuard.fault) throw helpers.motionGuard.fault;
       return null;
     }
     if (!anglesDeg || anglesDeg.length === 0) {
@@ -972,6 +752,7 @@ export function createKlipperTerminalBridge({
     if (!trimmed) {
       return null;
     }
+    helpers.motionGuard.check();
     const session = beginCommandSession(trimmed);
     try {
       await execute();
@@ -980,7 +761,9 @@ export function createKlipperTerminalBridge({
         session.replyLines = [encoderReply];
       }
       maybeBroadcastForceModeReply(session);
-      return await finalizeCommandSession(session);
+      const result = await finalizeCommandSession(session);
+      helpers.motionGuard.check();
+      return result;
     } catch (error) {
       abortCommandSession();
       throw error;

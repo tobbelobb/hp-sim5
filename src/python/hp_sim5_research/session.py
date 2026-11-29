@@ -253,7 +253,8 @@ class NativeSession:
                 self.step = 0
                 self.remote.clear_command_queue()
                 self.observe()
-            return None
+            # Bridges start their next motion session only on this acknowledgement.
+            return {'type': 'reset_ack', 'session': payload.get('session'), 'generation': self.epoch}
         if kind == 'set_speed_scale':
             value = payload['value']
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
