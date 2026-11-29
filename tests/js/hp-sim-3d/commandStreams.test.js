@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { resolvePresetStreams } from '../../../hp-sim-3d/app/commandPresetResolver.js';
 import { RemoteSpoolSystem } from '../../../hp-sim-3d/app/remoteSpoolSystem.js';
 import { createWorkerController } from '../../../hp-sim-3d/app/workerController.js';
@@ -7,6 +10,10 @@ import { createExternalCommandController } from '../../../hp-sim-3d/app/external
 import { SpoolStateComponent, SpoolTagComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.js';
+import { createKlipperRawBridge } from '../../../integrations/klipper/klipperSimulatorBridge.js';
+import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
+import { scheduledPrefix, scheduledStepCount } from '../../../integrations/shared/scheduledCommands.js';
+import { createResearchControls } from '../../../hp-sim-3d/app/researchControls.js';
 
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
@@ -14,6 +21,10 @@ jest.mock('../../../integrations/rrf/rrfCanPlayer.js?worker&url', () => '', { vi
 jest.mock('../../../hp-sim-3d/app/workers/moveCommander.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/workers/simulationClock.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/machineCatalog.js', () => ({ buildRepositoryFileUrl: (path) => path }));
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 test('machines share a preset stream only when they play the same file and config', () => {
   const streams = resolvePresetStreams('straightMoves', false, [
@@ -31,8 +42,9 @@ test('machines share a preset stream only when they play the same file and confi
   expect(streams[1].rrfConfig).toBe('RRF/run/vsd/sys/config_hp3.g');
 });
 
-function setupTwoStreams(machines = {}) {
+function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, onReset } = {}) {
   const world = new World();
+  world.setResource('dt', worldDt);
   const steppers = {};
   for (const machineId of ['m1', 'm2']) {
     const spool = world.createEntity();
@@ -47,8 +59,10 @@ function setupTwoStreams(machines = {}) {
   const onWorkerDrained = jest.fn();
   jest.spyOn(console, 'log').mockImplementation(() => {});
   let commands;
+  const state = { currentTimeScale: 1, jobSequenceCounter: 0, printActive: true, simDtSec: stateDt };
   const workers = createWorkerController({
-    state: { currentTimeScale: 1 },
+    state,
+    getDtSec: () => world.getResource('dt') ?? state.simDtSec,
     getRemoteSystem: () => remote,
     onWorkerDrained,
     onWorkerError: () => commands.handleWorkerError(),
@@ -59,41 +73,164 @@ function setupTwoStreams(machines = {}) {
       receive(data) { this.onmessage({ data }); }
     },
   });
-  const state = { jobSequenceCounter: 0, printActive: true };
-  commands = createCommandJobController({ world, state, dom: {}, machines, workers,
-    runtime: { resume() {}, isStageReady: () => true, getGameControls: () => null } });
+  const gameControls = onReset ? { reset: onReset } : null;
+  commands = createCommandJobController({
+    world,
+    state,
+    dom: {},
+    machines,
+    workers,
+    runtime: {
+      resume() {},
+      reset: (opts) => onReset?.(opts),
+      setTimeScale() {},
+      isStageReady: () => true,
+      getGameControls: () => gameControls,
+    },
+  });
   const [w1, w2] = workers.ensureRrfWorkers(2);
   workers.resetRemoteQueue([{ worker: w1, machineIds: ['m1'] }, { worker: w2, machineIds: ['m2'] }]);
-  const step = () => { remote.update(world); remote.afterPhysicsStep(); };
+  const step = () => {
+    if (!remote.readyForStep(world)) return false;
+    remote.update(world);
+    remote.afterPhysicsStep();
+    return true;
+  };
   const angles = () => [steppers.m1.commandedAngle, steppers.m2.commandedAngle];
-  return { world, remote, commands, state, onWorkerDrained, w1, w2, step, angles };
+  return { world, remote, workers, commands, state, onWorkerDrained, w1, w2, step, angles, steppers };
 }
 
 test('each stream drives only its own machines and the job ends when all have drained', () => {
   const { onWorkerDrained, w1, w2, step, angles } = setupTwoStreams();
   w1.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
   w2.receive({ action: 'gcode', command: { type: 'Move', A: 2 } });
-  step();
+  expect(step()).toBe(true);
   expect(angles()).toEqual([1, 2]);
 
   w1.receive({ type: 'done' });
-  step();
+  expect(step()).toBe(false);
   expect(onWorkerDrained).not.toHaveBeenCalled();
   w2.receive({ type: 'done' });
-  step();
+  expect(step()).toBe(true);
   expect(onWorkerDrained).toHaveBeenCalledTimes(1);
 });
 
-test('streams start on the same step however late their first command arrives', () => {
-  const { w1, w2, step, angles } = setupTwoStreams();
-  w1.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
-  w1.receive({ action: 'gcode', command: { type: 'Move', A: 3 } });
-  step();
-  step();
-  expect(angles()).toEqual([0, 0]);
-  w2.receive({ action: 'gcode', command: { type: 'Move', A: 2 } });
-  step();
-  expect(angles()).toEqual([1, 2]);
+test('streams stay step-locked across skewed startup, idle gaps and unequal lengths', () => {
+  const run = (skewed) => {
+    const { w1, w2, step, angles, onWorkerDrained } = setupTwoStreams();
+    const s1 = [
+      { action: 'gcode', command: { type: 'Move', A: 1 } },
+      { action: 'idle', steps: 2 },
+      { action: 'gcode', command: { type: 'Move', A: 4 } },
+      { type: 'done' },
+    ];
+    const s2 = [
+      ...Array.from({ length: 6 }, (_, i) => ({ action: 'gcode', command: { type: 'Move', A: (i + 1) * 10 } })),
+      { type: 'done' },
+    ];
+    const log = [];
+    const runAvailable = () => {
+      while (!onWorkerDrained.mock.calls.length && step()) log.push(angles());
+    };
+    if (!skewed) {
+      s1.forEach((m) => w1.receive(m));
+      s2.forEach((m) => w2.receive(m));
+      runAvailable();
+    } else {
+      s2.slice(0, 2).forEach((m) => w2.receive(m));
+      expect(step()).toBe(false);
+      expect(angles()).toEqual([0, 0]);
+      s1.slice(0, 3).forEach((m) => w1.receive(m));
+      runAvailable();
+      expect(log).toHaveLength(2);
+      s2.slice(2).forEach((m) => w2.receive(m));
+      runAvailable();
+      expect(log).toHaveLength(4);
+      expect(onWorkerDrained).not.toHaveBeenCalled();
+      w1.receive({ type: 'done' });
+      runAvailable();
+    }
+    expect(onWorkerDrained).toHaveBeenCalledTimes(1);
+    return log;
+  };
+
+  const eager = run(false);
+  const skewed = run(true);
+  expect(skewed).toEqual(eager);
+  expect(eager).toEqual([[1, 10], [1, 20], [1, 30], [4, 40], [4, 50], [4, 60]]);
+});
+
+test('Frame executes ordered controls before a single physics step', () => {
+  const { w1, w2, step, steppers } = setupTwoStreams();
+  w1.receive({
+    action: 'gcode',
+    command: {
+      type: 'Frame',
+      commands: [
+        { type: 'SetTorqueMode', axis: 'A', torqueNm: 0.05 },
+        { type: 'Move', A: 10 },
+      ],
+    },
+  });
+  w2.receive({
+    action: 'gcode',
+    command: {
+      type: 'Frame',
+      commands: [
+        { type: 'Add to reference', A: 100 },
+        { type: 'Move', A: 102 },
+      ],
+    },
+  });
+  expect(step()).toBe(true);
+  expect(steppers.m1.torqueMode).toBe(true);
+  expect(steppers.m1.commandedAngle).toBe(0);
+  expect(steppers.m2.deltaAngle).toBe(100);
+  expect(steppers.m2.commandedAngle).toBe(102);
+});
+
+test('Idle coalescing bounds memory and waiting streams still pause fast producers and resume them', () => {
+  const { remote, w1, w2, step } = setupTwoStreams();
+  const [s1] = remote.streams;
+  for (let i = 0; i < 1000; i += 1) {
+    w1.receive({ action: 'idle', steps: 100 });
+  }
+  expect(s1.commands).toHaveLength(1);
+  expect(s1.getQueueLength()).toBe(100000);
+  expect(step()).toBe(false);
+  expect(w1.messages.some((m) => m.type === 'pause')).toBe(true);
+  expect(w2.messages.some((m) => m.type === 'set_fast_mode' && m.enable === true)).toBe(true);
+  expect(s1.history).toHaveLength(0);
+
+  // Draining stream 1 below lowWaterMark resumes it.
+  s1.commands = [{ type: 'Idle', steps: 10 }];
+  w2.receive({ action: 'idle', steps: 10 });
+  expect(step()).toBe(true);
+  expect(w1.messages.some((m) => m.type === 'resume')).toBe(true);
+});
+
+test('replacing a paused or fast-mode worker sends the replacement the pacing state required by its own queue', () => {
+  const { world, remote, w1 } = setupTwoStreams();
+  const [s1] = remote.streams;
+
+  // Put s1 into paused + fast-mode-changed state on w1.
+  w1.receive({ action: 'idle', steps: 500 });
+  s1.syncWorkers(world);
+  expect(s1.wasPaused).toBe(true);
+
+  // Replacement worker on the same over-high-water queue must receive 'pause' too.
+  const replacementFull = { messages: [], postMessage(m) { this.messages.push(m); } };
+  s1.worker = replacementFull;
+  s1.syncWorkers(world);
+  expect(replacementFull.messages).toContainEqual({ type: 'pause' });
+
+  // Replacement worker on an empty queue must receive 'set_fast_mode: true', not inherit fastModeActive/wasPaused.
+  s1.clearCommandQueue();
+  const replacementEmpty = { messages: [], postMessage(m) { this.messages.push(m); } };
+  s1.worker = replacementEmpty;
+  s1.syncWorkers(world);
+  expect(replacementEmpty.messages).toContainEqual({ type: 'set_fast_mode', enable: true });
+  expect(replacementEmpty.messages.some((m) => m.type === 'pause')).toBe(false);
 });
 
 test('a failed worker fails the whole job and restores one stream for all machines', () => {
@@ -108,21 +245,77 @@ test('a failed worker fails the whole job and restores one stream for all machin
   expect(remote.machineIds).toBeNull();
   expect(remote.getQueueLength()).toBe(0);
   w2.receive({ type: 'done' });
-  step();
+  expect(step()).toBe(true);
   expect(onWorkerDrained).not.toHaveBeenCalled();
 });
 
-test('dropped external commands are not replayed once the split ends', () => {
+test('external live traffic cannot fill or replace a waiting single-stream or split file job, while live sessions step freely', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const { world, remote, commands } = setupTwoStreams();
+  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
+  createKlipperRawBridge.mockReturnValue(fakeBridge);
+
+  // 1. Split-stream preset drops external commands and refuses Klipper API bridge; dropped commands are not replayed.
+  const { world, remote, workers, commands, step, angles } = setupTwoStreams();
   const socket = createExternalCommandController({ world, commands, logger: { info() {}, log() {}, warn() {} } });
   socket.handlePayload({ type: 'command', command: { type: 'Move', A: 1 } });
   expect(commands.ensureExternalKlipperApiBridge()).toBeNull();
-  remote.setStreams();
+  workers.resetRemoteQueue();
   socket.flushQueue();
   expect(remote.getQueueLength()).toBe(0);
-  socket.handlePayload({ type: 'command', command: { type: 'Move', A: 1 } });
-  expect(remote.getQueueLength()).toBe(1);
+
+  // 2. Single-stream file upload waiting on step 0 also blocks pushExternalCommands and ensureExternalKlipperApiBridge.
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  expect(commands.pushExternalCommands([{ type: 'Move', A: 99 }])).toBe('rejected');
+  expect(commands.ensureExternalKlipperApiBridge()).toBeNull();
+  expect(remote.worker).toBe(fileWorker);
+  expect(remote.getQueueLength()).toBe(0);
+  expect(step()).toBe(false);
+  expect(angles()).toEqual([0, 0]);
+
+  // Once the file job drains, live traffic works and steps freely with empty queues.
+  fileWorker.receive({ type: 'done' });
+  expect(remote.isDrained()).toBe(true);
+  expect(commands.ensureExternalKlipperApiBridge()).toBe(fakeBridge);
+  expect(step()).toBe(true);
+  expect(commands.pushExternalCommands([{ type: 'Move', A: 7 }])).toBe('accepted');
+  expect(step()).toBe(true);
+  expect(angles()).toEqual([7, 7]);
+});
+
+test('file uploads and presets send the world dt after reset, even when state.simDtSec differs', async () => {
+  jest.spyOn(console, 'info').mockImplementation(() => {});
+  global.fetch = jest.fn(async (path) => ({ ok: true, text: async () => readFileSync(path, 'utf8') }));
+  try {
+    let worldRef;
+    const h = setupTwoStreams(
+      {
+        getMachines: () => [{ id: 'm1', sourceKey: 'hp4.usda' }],
+        getActiveSourceKeys: () => ['hp4.usda'],
+      },
+      {
+        worldDt: 0.002,
+        stateDt: 0.002,
+        onReset: () => {
+          // Simulate scene rebuild after removing an earlier 500 Hz machine: world dt becomes 250 Hz (0.004s).
+          worldRef.setResource('dt', 0.004);
+        },
+      },
+    );
+    worldRef = h.world;
+    h.state.printActive = false;
+
+    await h.commands.queueCommandFile({ name: 'test.can' });
+    const uploadDtMsgs = h.remote.worker.messages.filter((m) => m.type === 'set_dt');
+    expect(uploadDtMsgs.at(-1)).toEqual({ type: 'set_dt', dt: 0.004 });
+
+    h.state.printActive = false;
+    await h.commands.runPreset('straightMoves');
+    const presetDtMsgs = h.remote.worker.messages.filter((m) => m.type === 'set_dt');
+    expect(presetDtMsgs.at(-1)).toEqual({ type: 'set_dt', dt: 0.004 });
+  } finally {
+    delete global.fetch;
+  }
 });
 
 test('a preset whose firmware config cannot be loaded stops before playing', async () => {
@@ -142,4 +335,254 @@ test('a preset whose firmware config cannot be loaded stops before playing', asy
   } finally {
     delete global.fetch;
   }
+});
+
+test('exported headless commands feed RemoteSpoolSystem the same per-step inputs as browser worker messages, including idle gaps and Frames', async () => {
+  // A position-mode control row joins move 1 in one Frame; then a 6-step gap, move 2 and a 3-step hold.
+  const csv = [
+    'T,40.0,0.0',
+    '0,40,0,3000,0,0,10,0,0',
+    '1,40,12000,3000,0,0,10,0,0',
+    '2,40,15000,4500,0,0,0,0,0',
+  ].join('\n');
+  const dir = mkdtempSync(path.join(tmpdir(), 'headless-commands-'));
+  try {
+    writeFileSync(path.join(dir, 'gap.csv'), csv);
+    execFileSync(process.execPath, ['scripts/headless_commands.mjs', path.join(dir, 'gap.csv'), path.join(dir, 'out.json'), '0.002'],
+      { stdio: 'pipe' });
+    const nativeCommands = JSON.parse(readFileSync(path.join(dir, 'out.json'), 'utf8'));
+
+    const browserMessages = [];
+    const originalSelf = globalThis.self;
+    const originalPostMessage = globalThis.postMessage;
+    globalThis.self = { addEventListener() {} };
+    globalThis.postMessage = (message) => browserMessages.push(structuredClone(message));
+    try {
+      const { RrfCanPlayer } = await import('../../../integrations/rrf/rrfCanPlayer.js');
+      const player = new RrfCanPlayer();
+      player.setDt(0.002);
+      player.setAsapMode(true);
+      await player.run(new Blob([csv]).stream(), 'rrf-can');
+    } finally {
+      globalThis.self = originalSelf;
+      globalThis.postMessage = originalPostMessage;
+    }
+
+    // Stream 1 takes the browser worker protocol; stream 2 takes the native JSON as profile_headless does.
+    const { remote, w1, w2, step, steppers, onWorkerDrained } = setupTwoStreams();
+    browserMessages.forEach((message) => w1.receive(message));
+    nativeCommands.forEach((command) => remote.streams[1].addCommand(command));
+    w2.receive({ type: 'done' });
+    const timeline = [];
+    while (!onWorkerDrained.mock.calls.length && step()) {
+      timeline.push(['m1', 'm2'].map((id) => steppers[id].commandedAngle));
+    }
+    expect(nativeCommands.some((command) => command.type === 'Frame')).toBe(true);
+    expect(nativeCommands.some((command) => command.type === 'Idle')).toBe(true);
+    expect(timeline).toHaveLength(13);
+    for (const [browser, native] of timeline) {
+      expect(native).toBe(browser);
+    }
+    expect(timeline[2][0]).toBe(timeline[7][0]);
+    expect(timeline[8][0]).toBeGreaterThan(timeline[7][0]);
+
+    // Benchmarks schedule through the same contract and cut prefixes by physics steps.
+    expect(await scheduleFirmwareRecording(new Blob([csv]).stream(), 'rrf-can', { dt: 0.002 })).toEqual(nativeCommands);
+    const prefix = await scheduleFirmwareRecording(new Blob([csv]).stream(), 'rrf-can', { dt: 0.002, maxSteps: 5 });
+    expect(prefix).toEqual(scheduledPrefix(nativeCommands, 5));
+    expect(scheduledStepCount(prefix)).toBe(5);
+    expect(prefix.at(-1)).toEqual({ type: 'Idle', steps: 3 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+class BridgeSocket extends EventTarget {
+  static OPEN = 1;
+  readyState = 0;
+  sent = [];
+  constructor(url) { super(); this.url = url; BridgeSocket.last = this; }
+  send(value) { this.sent.push(JSON.parse(value)); }
+  close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
+  open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
+}
+
+test('a bridge that reconnects during file playback is told of rejected moves, never resumes the job, and keeps its own origin after EOF', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.useFakeTimers();
+  try {
+    const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
+    workers.resetRemoteQueue();
+    const resume = jest.fn();
+    const socket = createExternalCommandController({ world, commands, url: 'ws://bridge', WebSocketCtor: BridgeSocket,
+      runtime: { resume }, logger: { info() {}, log() {}, warn() {} } });
+    const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
+    const drain = () => { while (remote.getQueueLength() > 0 && step()); };
+
+    // An earlier bridge session leaves an origin offset behind.
+    socket.connect();
+    BridgeSocket.last.open();
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 50 } });
+    drain();
+    expect(target()).toBe(0);
+    expect(resume).toHaveBeenCalledTimes(1);
+
+    await commands.queueCommandFile({ name: 'upload.txt' });
+    const fileWorker = remote.worker;
+    BridgeSocket.last.close();
+    jest.runOnlyPendingTimers();
+    BridgeSocket.last.open();
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 3 } });
+    expect(BridgeSocket.last.sent).toContainEqual({ type: 'commands_rejected', count: 1, reason: 'file_job_owns_playback' });
+    expect(resume).toHaveBeenCalledTimes(1);
+
+    fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
+    fileWorker.receive({ type: 'done' });
+    drain();
+    expect(remote.isDrained()).toBe(true);
+    const afterFile = target();
+
+    // The reconnected bridge counts from its own zero: no jump to an older origin.
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 0 } });
+    drain();
+    expect(target()).toBe(afterFile);
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 2 } });
+    drain();
+    expect(target()).toBe(afterFile + 2);
+    expect(resume).toHaveBeenCalledTimes(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+const quietLogger = { info() {}, log() {}, warn() {} };
+
+function connectBridge(world, commands) {
+  const socket = createExternalCommandController({ world, commands, url: 'ws://bridge', WebSocketCtor: BridgeSocket, logger: quietLogger });
+  socket.connect();
+  BridgeSocket.last.open();
+  return socket;
+}
+
+test('a Klipper API session refused during a file job stays refused through its end, and the sender is told once', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
+  createKlipperRawBridge.mockReturnValue(fakeBridge);
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, commands);
+  const apiMessages = () => fakeBridge.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
+  const rejections = () => BridgeSocket.last.sent.filter((message) => message.type === 'commands_rejected');
+  const batch = { name: 'stepper_a', data: [[1, 1, 0]] };
+
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 7 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 7 });
+  fileWorker.receive({ type: 'done' });
+  expect(remote.hasActiveFileJob()).toBe(false);
+  // Ownership is free again, but the rest of the refused session must not run as a suffix.
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 7 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 7 });
+  expect(apiMessages()).toEqual([]);
+  expect(rejections()).toEqual([{ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 7, kind: 'klipper_api_session' }]);
+
+  // A batch whose session start never arrived is refused too.
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 8 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 8 });
+  expect(rejections().at(-1)).toMatchObject({ reason: 'klipper_api_session_not_started', session: 8 });
+  expect(apiMessages()).toEqual([]);
+
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 9 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 9 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 9 });
+  expect(apiMessages()).toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
+  expect(rejections()).toHaveLength(2);
+
+  // A file job that starts and drains between two batches of an accepted session ends that session.
+  fakeBridge.postMessage.mockClear();
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 10 });
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  remote.worker.receive({ type: 'done' });
+  expect(remote.hasActiveFileJob()).toBe(false);
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 10 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 10 });
+  expect(apiMessages()).toEqual(['api_motion_start']);
+  expect(rejections().at(-1)).toMatchObject({ reason: 'world_or_ownership_changed', session: 10 });
+  expect(rejections()).toHaveLength(3);
+});
+
+test('a bridge session that persists across a file job is invalidated and re-origins instead of jumping', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, { ...commands, handleUserReset: () => workers.stopAndClearWorkers() });
+  const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
+  const move = (A) => {
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A }, session: 3 });
+    while (remote.getQueueLength() > 0 && step());
+  };
+  const notices = () => BridgeSocket.last.sent.filter((message) => message.type !== 'encoder_response');
+
+  move(50);
+  move(52);
+  expect(target()).toBe(2);
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
+  move(53);
+  fileWorker.receive({ type: 'done' });
+  while (remote.getQueueLength() > 0 && step());
+  const afterFile = target();
+  // The file job took ownership: the session is invalidated and its move refused.
+  expect(notices()).toEqual([
+    { type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 3 },
+    { type: 'commands_rejected', reason: 'file_job_owns_playback', session: 3, count: 1 },
+  ]);
+
+  move(54);
+  expect(target()).toBe(afterFile);
+  move(55);
+  expect(target()).toBe(afterFile + 1);
+
+  // A reset the sender requested also needs a new origin, but does not invalidate its session.
+  socket.handlePayload({ type: 'reset' });
+  move(80);
+  expect(target()).toBe(afterFile + 1);
+  move(81);
+  expect(target()).toBe(afterFile + 2);
+  expect(notices()).toHaveLength(2);
+
+  // Settings that change nothing do not excuse a later, unrequested ownership change.
+  socket.handlePayload({ type: 'simulation_settings' });
+  workers.resetRemoteQueue();
+  move(90);
+  expect(target()).toBe(afterFile + 2);
+  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 3 });
+});
+
+test('an empty Frame still occupies one physics step', () => {
+  const remote = new RemoteSpoolSystem();
+  remote.addCommand({ type: 'Frame', commands: [null] });
+  remote.addCommand({ type: 'Move', A: 1 });
+  expect(remote.getQueueLength()).toBe(2);
+  expect(scheduledStepCount([{ type: 'Frame', commands: [] }, { type: 'Move', A: 1 }])).toBe(2);
+});
+
+test('research commands and bounded steps wait for a file job to finish its tail drain', async () => {
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
+  fileWorker.receive({ type: 'done' });
+  expect(remote.worker).toBeNull();
+  expect(remote.getQueueLength()).toBe(1);
+  expect(remote.hasMotionProducer()).toBe(true);
+
+  world.setResource('pauseState', { paused: true });
+  const api = createResearchControls({ world, runtime: { getGameControls: () => ({}) }, commands,
+    machines: { getActiveSourceKeys: () => [] }, recorder: {}, inspection: { getState: () => ({}) } });
+  await expect(api.execute('commands', { commands: [{ type: 'Move', A: 5 }] })).rejects.toThrow('Pause and finish the active worker');
+  expect(remote.getQueueLength()).toBe(1);
 });

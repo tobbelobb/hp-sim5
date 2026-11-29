@@ -244,3 +244,58 @@ describe('M569.3 encoder reply budgets', () => {
     });
   });
 });
+
+test('a reset and motion queued before the browser connects keep one matching session', async () => {
+  const wsPort = await getFreePort();
+  const context = createGcodeBridge({ server: 'http://127.0.0.1:9', wsPort, quiet: true });
+  context.broadcast({ type: 'reset' });
+  context.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+  const client = createEncoderClient(`ws://127.0.0.1:${wsPort}`, [11]);
+  const received = [];
+  client.socket.on('message', (data) => received.push(JSON.parse(data.toString())));
+  try {
+    await waitFor(() => received.length === 2);
+    expect(received.map(({ type, session }) => [type, session])).toEqual([['reset', 2], ['command', 2]]);
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 2, count: 1 }));
+    await waitFor(() => context.motionGuard.fault !== null);
+  } finally {
+    await closeSocket(client.socket);
+    context.close();
+  }
+});
+
+test('motion the simulator rejects fails the collection until hp-sim is reset, ignoring stale sessions', async () => {
+  const wsPort = await getFreePort();
+  const context = createGcodeBridge({ server: 'http://127.0.0.1:9', wsPort, quiet: true });
+  const client = createEncoderClient(`ws://127.0.0.1:${wsPort}`, [11]);
+  const motion = [];
+  client.socket.on('message', (data) => {
+    const payload = JSON.parse(data.toString());
+    if (payload.type === 'command') motion.push(payload);
+  });
+  try {
+    await waitForOpen(client.socket);
+    await waitFor(() => context.getReadyWsClients().length === 1);
+    context.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => motion.length === 1);
+    expect(motion[0].session).toBe(1);
+
+    // A notice from an earlier session cannot fail the current collection.
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 0, count: 1 }));
+    expect((await context.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([11]);
+
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 1, count: 1 }));
+    await waitFor(() => context.motionGuard.fault !== null);
+    expect(() => context.sendEncoderRequest(['A'], 500)).toThrow('rejected motion (file_job_owns_playback)');
+    await expect(context.sendGcodeLine('G1 X1')).rejects.toThrow('rejected motion');
+
+    context.broadcast({ type: 'reset' });
+    context.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
+    await waitFor(() => motion.length === 2);
+    expect(motion[1].session).toBe(2);
+    expect((await context.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([11]);
+  } finally {
+    await closeSocket(client.socket);
+    context.close();
+  }
+});

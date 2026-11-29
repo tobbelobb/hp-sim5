@@ -47,7 +47,7 @@ export class MoveCommander {
         this.asapMode = false;
         this.asapYieldCounter = 0;
         this.asapYieldInterval = 512;
-        this.asapYieldBudgetMs = 24;
+        this.fastYieldInterval = 64;
         this.lastYieldTime = 0;
     }
 
@@ -183,6 +183,52 @@ export class MoveCommander {
         return (this.dt / scale) * 1000;
     }
 
+    async _waitWhilePaused() {
+        if (!this.isPaused) {
+            return;
+        }
+        await new Promise(resolve => { this.resolveResume = resolve; });
+        this.resolveResume = null;
+    }
+
+    async _paceStep(loopStartTime) {
+        if (this.asapMode || this.fastMode) {
+            this.asapYieldCounter += 1;
+            const yieldInterval = this.asapMode ? this.asapYieldInterval : this.fastYieldInterval;
+            if (this.asapYieldCounter >= yieldInterval) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                this.lastYieldTime = performance.now();
+                this.accumulated_wait_ms = 0.0;
+                this.asapYieldCounter = 0;
+            }
+            return;
+        }
+        this.asapYieldCounter += 1;
+        const elapsed_ms = performance.now() - loopStartTime;
+        const wait_time_ms = this._targetWaitMs() - elapsed_ms;
+        if (wait_time_ms > 0) {
+            this.accumulated_wait_ms += wait_time_ms;
+        }
+        const threshold_ms = 10.0;
+        if (this.accumulated_wait_ms > threshold_ms) {
+            const sleep_ms = Math.max(0, this.accumulated_wait_ms);
+            await new Promise(resolve => setTimeout(resolve, sleep_ms));
+            this.accumulated_wait_ms = 0.0;
+            this.lastYieldTime = performance.now();
+            this.asapYieldCounter = 0;
+        } else if (this.asapYieldCounter >= this.fastYieldInterval || !this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            this.lastYieldTime = performance.now();
+            this.asapYieldCounter = 0;
+        }
+    }
+
+    async _emitStep(command, loopStartTime = performance.now()) {
+        await this._waitWhilePaused();
+        await this.sendCommand(command);
+        await this._paceStep(loopStartTime);
+    }
+
     async sendCommand(command) {
         const message = { action: 'gcode', command: command };
         if (this.websocket) {
@@ -201,9 +247,7 @@ export class MoveCommander {
 
             const lineIterator = makeLineIterator(stream);
             for await (const rawLine of lineIterator) {
-                if (this.isPaused) {
-                    await new Promise(resolve => { this.resolveResume = resolve; });
-                }
+                await this._waitWhilePaused();
 
                 const line = rawLine.split(';', 1)[0].trim();
                 const code = line.split(/\s+/, 1)[0].toUpperCase();
@@ -256,6 +300,7 @@ export class MoveCommander {
                         let final_angles_rad = null;
 
                         for (let i = 1; i <= num_steps; i++) {
+                            await this._waitWhilePaused();
                             const loop_start_time = performance.now();
                             const t = i / num_steps;
                             const interp_pos_mm_arr = add(start_pos_mm_arr, scale(subtract(target_pos_mm_arr, start_pos_mm_arr), t));
@@ -270,36 +315,7 @@ export class MoveCommander {
                                 interpolated_cmd['E'] = extrusion_per_step;
                             }
                             await this.sendCommand(interpolated_cmd);
-
-                            const elapsed_ms = performance.now() - loop_start_time;
-                            if (this.asapMode) {
-                                this.asapYieldCounter += 1;
-                                if (!this.lastYieldTime) {
-                                    this.lastYieldTime = performance.now();
-                                }
-                                if (this.asapYieldCounter >= this.asapYieldInterval) {
-                                    const now = performance.now();
-                                    if (now - this.lastYieldTime >= this.asapYieldBudgetMs) {
-                                        await new Promise(resolve => setTimeout(resolve, 0));
-                                        this.lastYieldTime = performance.now();
-                                        this.accumulated_wait_ms = 0.0;
-                                    }
-                                    this.asapYieldCounter = 0;
-                                }
-                                continue;
-                            }
-                            const wait_time_ms = this._targetWaitMs() - elapsed_ms;
-                            if (wait_time_ms > 0) {
-                                this.accumulated_wait_ms += wait_time_ms;
-                            }
-                            // In fast mode, scale down the effective wait by the playback speed
-                            const waitScale = this.fastMode ? Math.max(1, this.speedScale) : 1;
-                            const threshold_ms = 10.0;
-                            if (this.accumulated_wait_ms > threshold_ms) {
-                                const sleep_ms = Math.max(0, this.accumulated_wait_ms / waitScale);
-                                await new Promise(resolve => setTimeout(resolve, sleep_ms));
-                                this.accumulated_wait_ms = 0.0;
-                            }
+                            await this._paceStep(loop_start_time);
                         }
 
                         if (final_angles_rad) {
@@ -324,7 +340,8 @@ export class MoveCommander {
                         }
 
                         if (has_move || extrusion_delta_mm > 0.0) {
-                            await this.sendCommand(cmd);
+                            const loop_start_time = performance.now();
+                            await this._emitStep(cmd, loop_start_time);
                         }
                     }
                     this.current_pos_mm = target_pos_mm;
@@ -336,6 +353,7 @@ export class MoveCommander {
                     if (!axesXYZ.some(axis => axis in command)) {
                         continue;
                     }
+                    const loop_start_time = performance.now();
                     const target_pos_mm = { ...this.current_pos_mm };
                     axesXYZ.forEach(axis => {
                         if (axis in command) target_pos_mm[axis] = command[axis];
@@ -348,7 +366,7 @@ export class MoveCommander {
 
                     const cmd = { type: 'Add to reference' };
                     motorAxes.forEach((axis, idx) => cmd[axis] = deltas_rad[idx]);
-                    await this.sendCommand(cmd);
+                    await this._emitStep(cmd, loop_start_time);
 
                 } else if (command.type === 'G6') {
                     const line_deltas_mm = motorAxes.map(axis => command[axis] || 0);
@@ -366,49 +384,23 @@ export class MoveCommander {
                     const deltas_rad = subtract(target_angles_rad, this.current_angles_rad);
                     if (num_steps > 0) {
                         for (let i = 1; i <= num_steps; i++) {
+                            await this._waitWhilePaused();
                             const loop_start_time = performance.now();
                             const t = i / num_steps;
                             const interpolated_cmd = { type: 'Move' };
                             const interp_angles = add(this.current_angles_rad, scale(deltas_rad, t));
                             motorAxes.forEach((axis, idx) => interpolated_cmd[axis] = interp_angles[idx]);
                             await this.sendCommand(interpolated_cmd);
-
-                            const elapsed_ms = performance.now() - loop_start_time;
-                            if (this.asapMode) {
-                                this.asapYieldCounter += 1;
-                                if (!this.lastYieldTime) {
-                                    this.lastYieldTime = performance.now();
-                                }
-                                if (this.asapYieldCounter >= this.asapYieldInterval) {
-                                    const now = performance.now();
-                                    if (now - this.lastYieldTime >= this.asapYieldBudgetMs) {
-                                        await new Promise(resolve => setTimeout(resolve, 0));
-                                        this.lastYieldTime = performance.now();
-                                        this.accumulated_wait_ms = 0.0;
-                                    }
-                                    this.asapYieldCounter = 0;
-                                }
-                                continue;
-                            }
-                            const wait_time_ms = this._targetWaitMs() - elapsed_ms;
-                            if (wait_time_ms > 0) {
-                                this.accumulated_wait_ms += wait_time_ms;
-                            }
-                            const waitScale = this.fastMode ? Math.max(1, this.speedScale) : 1;
-                            const threshold_ms = 10.0;
-                            if (this.accumulated_wait_ms > threshold_ms) {
-                                const sleep_ms = Math.max(0, this.accumulated_wait_ms / waitScale);
-                                await new Promise(resolve => setTimeout(resolve, sleep_ms));
-                                this.accumulated_wait_ms = 0.0;
-                            }
+                            await this._paceStep(loop_start_time);
                         }
                     }
 
                     this.current_angles_rad = target_angles_rad;
 
+                    const loop_start_time = performance.now();
                     const cmd = { type: 'Add to reference' };
                     motorAxes.forEach((axis, idx) => cmd[axis] = deltas_rad[idx]);
-                    await this.sendCommand(cmd);
+                    await this._emitStep(cmd, loop_start_time);
                 }
             }
             postMessage({ type: 'done' });
@@ -449,9 +441,13 @@ self.addEventListener('message', async (e) => {
         console.log("worker: got filename_fetch", e.data.filename);
         try {
             const response = await fetch(e.data.filename);
+            if (!response.ok || !response.body) {
+                throw new Error(`Failed to fetch ${e.data.filename}`);
+            }
             commander.run(response.body);
         } catch (err) {
             console.error('worker: Failed to load built-in G-code:', err);
+            postMessage({ type: 'error', message: err?.message || String(err) });
         }
       } else {
         console.log("worker: filename_fetch message arrived but e.data.filename was: ", e.data.filename);
