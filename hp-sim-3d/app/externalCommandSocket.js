@@ -161,18 +161,33 @@ export function createExternalCommandController({
     return commands?.getRemoteSystem?.() || null;
   }
 
-  // Buffers only batches the simulator cannot take yet; dropped batches count as handled.
+  // Each bridge connection counts motor angles from its own origin. The origin
+  // travels with the connection's first batch the simulator takes, so a rejected
+  // batch or a stream reset cannot leave later moves on an older origin.
+  let rebasePending = false;
+
+  // pushExternalCommands answers 'rejected' (sender is told), falsy/'deferred'
+  // (buffered here until the simulator can take it) or anything else (accepted).
   function pushCommands(batch) {
     if (!Array.isArray(batch) || batch.length === 0) {
       return;
     }
-    if (!commands?.pushExternalCommands?.(batch)) {
-      const overflow = externalCommandQueue.length + batch.length - queueLimit;
+    const outgoing = rebasePending ? [{ type: 'Rebase reference' }, ...batch] : batch;
+    const result = commands?.pushExternalCommands?.(outgoing);
+    if (result === 'rejected') {
+      socketController?.send?.({ type: 'commands_rejected', count: batch.length, reason: 'file_job_owns_playback' });
+      return;
+    }
+    rebasePending = false;
+    if (!result || result === 'deferred') {
+      const overflow = externalCommandQueue.length + outgoing.length - queueLimit;
       if (overflow > 0) {
         externalCommandQueue.splice(0, overflow);
       }
-      externalCommandQueue.push(...batch);
+      externalCommandQueue.push(...outgoing);
+      return;
     }
+    runtime?.resume?.();
   }
 
   function flushQueue() {
@@ -389,10 +404,7 @@ export function createExternalCommandController({
         }
       }
     }
-    if (batch.length > 0) {
-      pushCommands(batch);
-      runtime?.resume?.();
-    }
+    pushCommands(batch);
     if (typeof payload.reply === 'string' && payload.reply.trim().length > 0) {
       logger.info('hp-sim-3d: gcode reply', payload.reply.trim());
     }
@@ -410,8 +422,7 @@ export function createExternalCommandController({
         onPayload: handlePayload,
         onOpen() {
           flushQueue();
-          // Every bridge connection counts motor angles from its own origin.
-          pushCommands([{ type: 'Rebase reference' }]);
+          rebasePending = true;
         },
       });
     }

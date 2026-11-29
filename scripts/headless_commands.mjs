@@ -8,9 +8,13 @@ const [input, output, dt = '0.002', config] = process.argv.slice(2);
 if (!input || !output || !Number.isFinite(Number(dt)) || Number(dt) <= 0) {
   throw new Error('Usage: node scripts/headless_commands.mjs INPUT OUTPUT.json [DT] [RRF_CONFIG]');
 }
+// Consume the worker's own message protocol, as the browser's workerController does.
+const commands = [];
 globalThis.self = { addEventListener() {} };
 globalThis.postMessage = (message) => {
   if (message.type === 'error') throw new Error(message.message);
+  if (message.action === 'gcode') commands.push(message.command);
+  else if (message.action === 'idle') commands.push({ type: 'Idle', steps: message.steps });
 };
 const format = detectFileFormat(input);
 let player;
@@ -26,8 +30,7 @@ if (isRrfFormat(format)) {
 }
 player.setDt(Number(dt));
 player.setAsapMode(true);
-const commands = [];
-player.sendCommand = async (command) => { commands.push(command); };
 await player.run(Readable.toWeb(fs.createReadStream(input)), format);
 fs.writeFileSync(output, JSON.stringify(commands) + '\n');
-console.log(`${commands.length} commands (${commands.length * Number(dt)} s): ${output}`);
+const steps = commands.reduce((sum, command) => sum + (command.type === 'Idle' ? command.steps : 1), 0);
+console.log(`${commands.length} commands, ${steps} steps (${steps * Number(dt)} s): ${output}`);

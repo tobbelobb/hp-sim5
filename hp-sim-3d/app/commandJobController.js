@@ -597,23 +597,22 @@ export function createCommandJobController({
     return bridge;
   }
 
+  // Returns 'accepted', 'deferred' (no simulator yet) or 'rejected': file jobs
+  // own their streams (single- or multi-stream) until they drain.
   function pushExternalCommands(commands) {
     const remoteSystem = getRemoteSystem();
     if (!remoteSystem || !Array.isArray(commands) || commands.length === 0) {
-      return false;
+      return 'deferred';
     }
-    // File jobs own their streams (single- or multi-stream) until they drain.
-    // Dropped commands still count as handled, so callers do not retry them later.
     if (remoteSystem.hasActiveFileJob()) {
-      console.warn('hp-sim-3d: external commands dropped while a file job owns playback.');
-      return true;
+      console.warn('hp-sim-3d: external commands rejected while a file job owns playback.');
+      return 'rejected';
     }
     for (const command of commands) {
       remoteSystem.addCommand(command);
     }
     setPrintActive(true);
-    maybeResumeFromPause();
-    return true;
+    return 'accepted';
   }
 
   function bindUi() {

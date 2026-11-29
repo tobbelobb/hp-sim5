@@ -24,7 +24,8 @@ node scripts/headless_commands.mjs \
 ```
 
 Use the corresponding HP3 input and config for HP3. Each JSON object occupies
-one physics timestep. `{}` holds the preceding targets. `--steps 30000` measures
+one physics timestep, except `{"type":"Idle","steps":N}`, which holds the
+preceding targets for N steps. A `Frame` applies its ordered commands on one step. `--steps 30000` measures
 60 simulated seconds; omit it for the full trajectory. For compact frozen input,
 save just the prefix to a new JSON file before benchmarking.
 
