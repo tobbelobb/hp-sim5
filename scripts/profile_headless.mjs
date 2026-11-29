@@ -69,7 +69,8 @@ export function loadWorkload(source, events = false) {
   if (!events) {
     const commands = JSON.parse(source);
     if (!Array.isArray(commands) || !commands.length) throw new Error('Expected a nonempty command array');
-    return { steps: commands.length, boundaries: [{ step: 0, commands }], kind: 'scheduled_commands' };
+    const steps = commands.reduce((sum, command) => sum + (command?.type === 'Idle' ? command.steps : 1), 0);
+    return { steps, boundaries: [{ step: 0, commands }], kind: 'scheduled_commands' };
   }
   let previous = 0, epoch, steps = 0;
   for (const line of source.trim().split('\n')) {

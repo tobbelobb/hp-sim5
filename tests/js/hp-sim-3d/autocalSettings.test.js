@@ -147,7 +147,8 @@ test('bridge commands, encoders and clock survive the optional Rerun receiver st
     bridge.deliver({ type: 'encoder_request', requestId, axes: ['B'] });
     bridge.deliver({ type: 'encoder_request', requestId: clockRequestId, axes: [] });
     expect(pushExternalCommands).toHaveBeenCalledTimes(1);
-    expect(pushExternalCommands).toHaveBeenCalledWith([command]);
+    // The connection's origin travels with its first batch.
+    expect(pushExternalCommands).toHaveBeenCalledWith(requestId === 1 ? [{ type: 'Rebase reference' }, command] : [command]);
     expect(bridge.samples.slice(-2)).toMatchObject([
       { type: 'encoder_response', requestId, axes: ['B'] },
       { type: 'encoder_response', requestId: clockRequestId, axes: [] },

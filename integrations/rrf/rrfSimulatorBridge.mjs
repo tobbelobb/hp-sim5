@@ -102,6 +102,8 @@ function buildWsHelpers({ wsPort, quiet = false, onClientChange }) {
         pendingEncoderRequests.delete(payload.requestId);
         pending.resolve(payload);
       }
+    } else if (payload?.type === 'commands_rejected') {
+      console.warn(`hp-sim rejected ${payload.count} command(s): ${payload.reason}`);
     }
   };
 

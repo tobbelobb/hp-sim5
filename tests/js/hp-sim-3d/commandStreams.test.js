@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { resolvePresetStreams } from '../../../hp-sim-3d/app/commandPresetResolver.js';
 import { RemoteSpoolSystem } from '../../../hp-sim-3d/app/remoteSpoolSystem.js';
 import { createWorkerController } from '../../../hp-sim-3d/app/workerController.js';
@@ -260,7 +263,7 @@ test('external live traffic cannot fill or replace a waiting single-stream or sp
   // 2. Single-stream file upload waiting on step 0 also blocks pushExternalCommands and ensureExternalKlipperApiBridge.
   await commands.queueCommandFile({ name: 'upload.txt' });
   const fileWorker = remote.worker;
-  expect(commands.pushExternalCommands([{ type: 'Move', A: 99 }])).toBe(true);
+  expect(commands.pushExternalCommands([{ type: 'Move', A: 99 }])).toBe('rejected');
   expect(commands.ensureExternalKlipperApiBridge()).toBeNull();
   expect(remote.worker).toBe(fileWorker);
   expect(remote.getQueueLength()).toBe(0);
@@ -272,7 +275,7 @@ test('external live traffic cannot fill or replace a waiting single-stream or sp
   expect(remote.isDrained()).toBe(true);
   expect(commands.ensureExternalKlipperApiBridge()).toBe(fakeBridge);
   expect(step()).toBe(true);
-  expect(commands.pushExternalCommands([{ type: 'Move', A: 7 }])).toBe(true);
+  expect(commands.pushExternalCommands([{ type: 'Move', A: 7 }])).toBe('accepted');
   expect(step()).toBe(true);
   expect(angles()).toEqual([7, 7]);
 });
@@ -328,5 +331,116 @@ test('a preset whose firmware config cannot be loaded stops before playing', asy
     expect(w2.messages.map((message) => message.type)).not.toContain('filename_fetch');
   } finally {
     delete global.fetch;
+  }
+});
+
+test('native headless commands replay the browser timeline step for step, including idle gaps and Frames', async () => {
+  // A position-mode control row joins move 1 in one Frame; then a 6-step gap, move 2 and a 3-step hold.
+  const csv = [
+    'T,40.0,0.0',
+    '0,40,0,3000,0,0,10,0,0',
+    '1,40,12000,3000,0,0,10,0,0',
+    '2,40,15000,4500,0,0,0,0,0',
+  ].join('\n');
+  const dir = mkdtempSync(path.join(tmpdir(), 'headless-commands-'));
+  try {
+    writeFileSync(path.join(dir, 'gap.csv'), csv);
+    execFileSync(process.execPath, ['scripts/headless_commands.mjs', path.join(dir, 'gap.csv'), path.join(dir, 'out.json'), '0.002'],
+      { stdio: 'pipe' });
+    const nativeCommands = JSON.parse(readFileSync(path.join(dir, 'out.json'), 'utf8'));
+
+    const browserMessages = [];
+    const originalSelf = globalThis.self;
+    const originalPostMessage = globalThis.postMessage;
+    globalThis.self = { addEventListener() {} };
+    globalThis.postMessage = (message) => browserMessages.push(structuredClone(message));
+    try {
+      const { RrfCanPlayer } = await import('../../../integrations/rrf/rrfCanPlayer.js');
+      const player = new RrfCanPlayer();
+      player.setDt(0.002);
+      player.setAsapMode(true);
+      await player.run(new Blob([csv]).stream(), 'rrf-can');
+    } finally {
+      globalThis.self = originalSelf;
+      globalThis.postMessage = originalPostMessage;
+    }
+
+    // Stream 1 takes the browser worker protocol; stream 2 takes the native JSON as profile_headless does.
+    const { remote, w1, w2, step, steppers, onWorkerDrained } = setupTwoStreams();
+    browserMessages.forEach((message) => w1.receive(message));
+    nativeCommands.forEach((command) => remote.streams[1].addCommand(command));
+    w2.receive({ type: 'done' });
+    const timeline = [];
+    while (!onWorkerDrained.mock.calls.length && step()) {
+      timeline.push(['m1', 'm2'].map((id) => steppers[id].commandedAngle));
+    }
+    expect(nativeCommands.some((command) => command.type === 'Frame')).toBe(true);
+    expect(nativeCommands.some((command) => command.type === 'Idle')).toBe(true);
+    expect(timeline).toHaveLength(13);
+    for (const [browser, native] of timeline) {
+      expect(native).toBe(browser);
+    }
+    expect(timeline[2][0]).toBe(timeline[7][0]);
+    expect(timeline[8][0]).toBeGreaterThan(timeline[7][0]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+class BridgeSocket extends EventTarget {
+  static OPEN = 1;
+  readyState = 0;
+  sent = [];
+  constructor(url) { super(); this.url = url; BridgeSocket.last = this; }
+  send(value) { this.sent.push(JSON.parse(value)); }
+  close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
+  open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
+}
+
+test('a bridge that reconnects during file playback is told of rejected moves, never resumes the job, and keeps its own origin after EOF', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.useFakeTimers();
+  try {
+    const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
+    workers.resetRemoteQueue();
+    const resume = jest.fn();
+    const socket = createExternalCommandController({ world, commands, url: 'ws://bridge', WebSocketCtor: BridgeSocket,
+      runtime: { resume }, logger: { info() {}, log() {}, warn() {} } });
+    const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
+    const drain = () => { while (remote.getQueueLength() > 0 && step()); };
+
+    // An earlier bridge session leaves an origin offset behind.
+    socket.connect();
+    BridgeSocket.last.open();
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 50 } });
+    drain();
+    expect(target()).toBe(0);
+    expect(resume).toHaveBeenCalledTimes(1);
+
+    await commands.queueCommandFile({ name: 'upload.txt' });
+    const fileWorker = remote.worker;
+    BridgeSocket.last.close();
+    jest.runOnlyPendingTimers();
+    BridgeSocket.last.open();
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 3 } });
+    expect(BridgeSocket.last.sent).toContainEqual({ type: 'commands_rejected', count: 1, reason: 'file_job_owns_playback' });
+    expect(resume).toHaveBeenCalledTimes(1);
+
+    fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
+    fileWorker.receive({ type: 'done' });
+    drain();
+    expect(remote.isDrained()).toBe(true);
+    const afterFile = target();
+
+    // The reconnected bridge counts from its own zero: no jump to an older origin.
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 0 } });
+    drain();
+    expect(target()).toBe(afterFile);
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 2 } });
+    drain();
+    expect(target()).toBe(afterFile + 2);
+    expect(resume).toHaveBeenCalledTimes(3);
+  } finally {
+    jest.useRealTimers();
   }
 });
