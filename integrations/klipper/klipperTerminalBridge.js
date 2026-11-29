@@ -279,6 +279,8 @@ export function createKlipperTerminalBridge({
   }
 
   const helpers = createSimulatorTransport({
+    // A reset world counts encoder angles from a new zero.
+    onReset: () => encoderReferences.clear(),
     wsPort,
     quiet,
     onClientChange,
@@ -394,6 +396,7 @@ export function createKlipperTerminalBridge({
     helpers.broadcast({
       type: 'klipper_api_session_start',
       gcode: session.gcode,
+      session: session.motionSession,
       clock_hz: clockHz,
     });
   };
@@ -413,6 +416,7 @@ export function createKlipperTerminalBridge({
     helpers.broadcast({
       type: 'klipper_api_stepper_batch',
       gcode: session.gcode,
+      session: session.motionSession,
       batch: {
         name: stepperName,
         first_clock: batch.first_clock,
@@ -454,6 +458,7 @@ export function createKlipperTerminalBridge({
     helpers.broadcast({
       type: 'klipper_api_trapq_batch',
       gcode: session.gcode,
+      session: session.motionSession,
       batch: {
         name: trapqName,
         data: Array.isArray(batch.data) ? batch.data : [],
@@ -612,9 +617,10 @@ export function createKlipperTerminalBridge({
         anglesDeg = resolverResult.anglesDeg;
       }
     } catch (error) {
-      // An unanswered query keeps Klipper's own reply; motion that did not run as sent fails the command.
+      // Motion that did not run as sent fails the command. An unanswered query never
+      // passes Klipper's own placeholder value off as a reading.
       if (helpers.motionGuard.fault) throw helpers.motionGuard.fault;
-      return null;
+      return 'Error: M569.3: Message not received';
     }
     if (!anglesDeg || anglesDeg.length === 0) {
       return null;
@@ -693,6 +699,8 @@ export function createKlipperTerminalBridge({
     const encoderQuery = isEncoderQuery(gcode);
     activeSession = {
       gcode,
+      // Klipper's output for this command belongs to the motion session it was sent in.
+      motionSession: helpers.motionGuard.session,
       deferLiveOutput: encoderQuery,
       isEncoderQuery: encoderQuery,
       printedLiveOutput: false,
@@ -731,6 +739,7 @@ export function createKlipperTerminalBridge({
       helpers.broadcast({
         type: 'klipper_api_session_end',
         gcode: session.gcode,
+        session: session.motionSession,
       });
     }
     helpers.broadcast({ type: 'reply', gcode: session.gcode, reply });

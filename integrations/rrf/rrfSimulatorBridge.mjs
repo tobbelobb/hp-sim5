@@ -14,13 +14,19 @@ export function createGcodeBridge({
   driverToAxis = null,
   sim = false,
 } = {}) {
-  const helpers = createSimulatorTransport({ wsPort, quiet, onClientChange });
+  const helpers = createSimulatorTransport({
+    wsPort, quiet, onClientChange,
+    // A reset world counts encoder angles from a new zero.
+    onReset: () => bridge.resetSimulationReference(),
+  });
   if (sim && !helpers.wss) throw new Error('Browser simulation collection requires a WebSocket connection');
   // Clock polls must tolerate slow physics frames, just like collector waits.
   const simulationClock = sim ? createBrowserClock(() => helpers.sendEncoderRequest([], 30000), {
     onReset: () => bridge.resetSimulationReference(),
   }) : undefined;
+  // Firmware output belongs to the G-code, and the motion session, it was sent in.
   let currentGcode = null;
+  let currentSession;
 
   const encoderResolver = helpers.wss
     ? async ({ axes, timeoutMs }) => {
@@ -47,7 +53,7 @@ export function createGcodeBridge({
         if (!command) {
           return;
         }
-        helpers.broadcast({ type: 'command', command, gcode: currentGcode });
+        helpers.broadcast({ type: 'command', command, gcode: currentGcode, session: currentSession });
       },
     },
     encoderResolver,
@@ -60,10 +66,15 @@ export function createGcodeBridge({
     }
     helpers.motionGuard.check();
     currentGcode = trimmed;
-    const result = await bridge.sendGCode(trimmed, options);
-    helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });
-    currentGcode = null;
-    return result;
+    currentSession = helpers.motionGuard.session;
+    try {
+      const result = await bridge.sendGCode(trimmed, options);
+      helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });
+      return result;
+    } finally {
+      currentGcode = null;
+      currentSession = undefined;
+    }
   };
 
   return {

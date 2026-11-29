@@ -9,26 +9,14 @@ import { SceneEntityInfoComponent, PositionComponent, EncoderComponent } from '.
 import { CableJointComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { FileFormat } from '../../integrations/shared/fileFormatUtils.js';
+import { playFirmwareRecording } from '../../integrations/shared/scheduleFirmwareRecording.js';
 import { parseRrfMotorAxisMapFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
 
 const SENSOR_FORCE_SCALE = Math.SQRT2;
 const url = path => new URL('../../' + path, import.meta.url);
 const read = path => fs.readFileSync(url(path), 'utf8');
 
-let cachedRrfCanPlayer = null;
-async function getRrfCanPlayer() {
-  if (!cachedRrfCanPlayer) {
-    if (!globalThis.self) globalThis.self = { addEventListener() {} };
-    if (!globalThis.postMessage) {
-      globalThis.postMessage = message => { if (message?.type === 'error') throw Error(message.message); };
-    }
-    ({ RrfCanPlayer: cachedRrfCanPlayer } = await import('../../integrations/rrf/rrfCanPlayer.js'));
-  }
-  return cachedRrfCanPlayer;
-}
-
 export async function runCopacabanaReplay(replay = 'planeATargets') {
-  const RrfCanPlayer = await getRrfCanPlayer();
   const machine = findMachine('copacabana');
   const backend = new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync(url('public/wasm/cable_solver.wasm'))));
   const kinematicMotors = Boolean(machine.reference_replay.kinematicStreams?.includes(replay));
@@ -118,13 +106,10 @@ export async function runCopacabanaReplay(replay = 'planeATargets') {
     }
     sample++;
   }
-  const player = new RrfCanPlayer();
-  player.setDt(dt);
-  player.setAsapMode(true);
-  player.setDriverToAxis(parseRrfMotorAxisMapFromConfigText(read(machine.rrf_config)));
   measure();
-  player.sendCommand = async command => {
-    remote.addCommand(command);
+  // Each scheduled entry runs as it is decoded, one physics step per entry or idle step.
+  const step = command => {
+    if (command) remote.addCommand(command);
     world.update(dt);
     for (const { stepper, encoder } of spools) {
       const err = Math.abs(encoder.angle - (stepper.commandedAngle - stepper.deltaAngle));
@@ -134,8 +119,11 @@ export async function runCopacabanaReplay(replay = 'planeATargets') {
     measure();
   };
   try {
-    await player.run(Readable.toWeb(fs.createReadStream(url(machine.reference_replay.streams[replay]))),
-      FileFormat.RRF_CAN_BINARY, { preserveTiming: true });
+    await playFirmwareRecording(Readable.toWeb(fs.createReadStream(url(machine.reference_replay.streams[replay]))),
+      FileFormat.RRF_CAN_BINARY, {
+        command: step,
+        idle: steps => { for (let i = 0; i < steps; i++) step(null); },
+      }, { dt, driverToAxis: parseRrfMotorAxisMapFromConfigText(read(machine.rrf_config)), preserveTiming: true });
     if (holds.length !== 5 || sample !== rows.length || !Number.isFinite(positionSquared + forceSquared)
       || world.getResource('errorState')?.hasError) {
       throw Error(`Incomplete comparison at tick ${tick}, sample ${sample}`);

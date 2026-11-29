@@ -14,7 +14,7 @@ class Socket extends EventTarget {
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
 }
 
-test('each bridge connection maps its first motor angles onto the current targets', () => {
+test('each collector session maps its first motor angles onto the current targets', () => {
   jest.useFakeTimers();
   try {
     const { world, remote, dt } = createHeadlessWorld(readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
@@ -30,8 +30,8 @@ test('each bridge connection maps its first motor angles onto the current target
 
     controller.connect();
     Socket.last.open();
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 0 } });
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 } });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 0 }, session: 'first:1' });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 }, session: 'first:1' });
     drain();
     expect(target()).toBeCloseTo(start + 25, 12);
 
@@ -39,10 +39,10 @@ test('each bridge connection maps its first motor angles onto the current target
     Socket.last.close();
     jest.runOnlyPendingTimers();
     Socket.last.open();
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 0 } });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 0 }, session: 'next:1' });
     drain();
     expect(target()).toBeCloseTo(start + 25, 12);
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: -3 } });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', B: -3 }, session: 'next:1' });
     drain();
     expect(target()).toBeCloseTo(start + 22, 12);
   } finally {

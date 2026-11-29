@@ -144,9 +144,9 @@ test('bridge commands, encoders and clock survive the optional Rerun receiver st
     const command = { type: 'Move', B: 0.02 };
     const clockRequestId = requestId + 100;
     pushExternalCommands.mockClear();
-    bridge.deliver({ type: 'command', command });
-    bridge.deliver({ type: 'encoder_request', requestId, axes: ['B'] });
-    bridge.deliver({ type: 'encoder_request', requestId: clockRequestId, axes: [] });
+    bridge.deliver({ type: 'command', command, session: 'bridge:1' });
+    bridge.deliver({ type: 'encoder_request', requestId, axes: ['B'], session: 'bridge:1' });
+    bridge.deliver({ type: 'encoder_request', requestId: clockRequestId, axes: [], session: 'bridge:1' });
     expect(pushExternalCommands).toHaveBeenCalledTimes(1);
     // The connection's origin travels with its first batch.
     expect(pushExternalCommands).toHaveBeenCalledWith(requestId === 1 ? [{ type: 'Rebase reference' }, command] : [command]);

@@ -26,6 +26,7 @@ export class RemoteSpoolSystem {
     this._idleExtraSteps = 0;
     this.commandCompactThreshold = 1024;
     this.onWorkerDrained = null;
+    this.drainingFileJob = false;
     this.commandStepPending = false;
     this.waitForWorker = false;
     Object.defineProperty(this, 'commands', {
@@ -97,7 +98,16 @@ export class RemoteSpoolSystem {
   }
 
   // One stream per group of machine ids; no groups gives one stream for all machines.
+  // Keeping the current layout keeps its streams and origin epoch, so a live session
+  // survives a normal job completion.
   setStreams(machineIdGroups = [null]) {
+    const layout = (groups) => JSON.stringify(groups.map((ids) => ids ?? null));
+    if (layout(machineIdGroups) === layout(this.streams.map((stream) => stream.machineIds))) {
+      for (const stream of this.streams) {
+        stream.axisToEntity = {};
+      }
+      return;
+    }
     this.machineIds = machineIdGroups[0] ?? null;
     this.extraStreams = machineIdGroups.slice(1).map((machineIds) => {
       const stream = new RemoteSpoolSystem();
@@ -118,7 +128,7 @@ export class RemoteSpoolSystem {
   // through tail drain, and live sources may not add motion meanwhile.
   hasActiveFileJob() {
     return this.extraStreams.length > 0
-      || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || stream.onWorkerDrained));
+      || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || (stream.onWorkerDrained && stream.drainingFileJob)));
   }
 
   // Research controls (bounded steps, direct commands) also need no attached producer.
@@ -262,8 +272,11 @@ export class RemoteSpoolSystem {
   }
 
   finishWorker(onDrained) {
+    // A live stream's tail drains without owning playback.
+    const fileJob = this.waitForWorker;
     this.worker = null;
     this.onWorkerDrained = onDrained;
+    this.drainingFileJob = fileJob;
     // Short jobs can finish their last physics step before "done" arrives.
     this._notifyWorkerDrained();
   }

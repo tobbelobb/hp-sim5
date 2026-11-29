@@ -152,8 +152,10 @@ export function createExternalCommandController({
   // A world transition (machine load, recorder startup) in progress; later payloads
   // wait for it, so each runs in the order sent.
   let transition = null;
-  // Each connection's first batch counts motor angles from its own origin.
-  let connectionOriginPending = false;
+  // Replies of the payload being applied, returned to in-process callers.
+  let replies = null;
+  // Behind a bridge connection, a new session counts motor angles from its own origin.
+  let connected = false;
 
   function recordEvent(type, payload) {
     const recorder = world.getResource('flightRecorder');
@@ -170,7 +172,19 @@ export function createExternalCommandController({
   }
 
   function reply(payload) {
-    socketController?.send?.({ ...payload, receiver });
+    const message = { ...payload, receiver };
+    replies?.push(message);
+    socketController?.send?.(message);
+  }
+
+  function withReplies(out, run) {
+    const previous = replies;
+    replies = out;
+    try {
+      return run();
+    } finally {
+      replies = previous;
+    }
   }
 
   const sessions = createMotionSessions({
@@ -179,17 +193,23 @@ export function createExternalCommandController({
       return { remote, epoch: remote?.originEpoch, worker: remote?.worker ?? null };
     },
     notify: reply,
+    newSessionsRebase: () => connected,
   });
 
+  // Runs a payload after any world transition before it; resolves with its replies.
   function inOrder(run) {
-    const result = transition ? transition.then(run) : run();
-    if (typeof result?.then === 'function') {
-      const settled = result.catch((error) => logger.warn('hp-sim-3d: external payload failed:', error));
-      transition = settled;
-      settled.then(() => {
-        if (transition === settled) transition = null;
-      });
+    const out = [];
+    const step = () => withReplies(out, () => run(out));
+    const result = transition ? transition.then(step) : step();
+    if (typeof result?.then !== 'function') {
+      return Promise.resolve(out);
     }
+    const settled = result.catch((error) => logger.warn('hp-sim-3d: external payload failed:', error));
+    transition = settled;
+    settled.then(() => {
+      if (transition === settled) transition = null;
+    });
+    return settled.then(() => out);
   }
 
   // pushExternalCommands answers 'rejected' (a file job owns playback), 'not_ready'
@@ -202,15 +222,13 @@ export function createExternalCommandController({
     if (!session) {
       return;
     }
-    const rebase = connectionOriginPending || session.originPending;
-    const outgoing = rebase ? [{ type: 'Rebase reference' }, ...batch] : batch;
+    const outgoing = session.originPending ? [{ type: 'Rebase reference' }].concat(batch) : batch;
     const result = commands?.pushExternalCommands?.(outgoing);
     if (!result || result === 'rejected' || result === 'not_ready') {
       const reason = result === 'rejected' ? 'file_job_owns_playback' : 'simulator_not_ready';
       sessions.invalidate(session, reason, payload, 'commands_rejected', { count: batch.length });
       return;
     }
-    connectionOriginPending = false;
     session.originPending = false;
     runtime?.resume?.();
   }
@@ -229,13 +247,13 @@ export function createExternalCommandController({
         return;
       }
       sessions.claimWorker(session, bridge);
-    } else if (!session.worker) {
+    } else if (!session.worker || session.workerDraining) {
       sessions.invalidate(session, 'klipper_api_session_not_started', payload, 'commands_rejected', { kind: 'klipper_api_session' });
       return;
     }
     session.worker.postMessage(message);
     if (payload.type === 'klipper_api_session_end') {
-      sessions.releaseWorker(session);
+      sessions.workerFinishing(session);
     }
   }
 
@@ -271,8 +289,7 @@ export function createExternalCommandController({
   // cannot mistake an observation of an invalidated session for a valid one.
   function respondToEncoderRequest(payload) {
     const { requestId, axes } = payload;
-    if (payload.session != null) sessions.admit(payload);
-    const sessionError = payload.session != null ? sessions.refusal(payload) : null;
+    const sessionError = sessions.admit(payload) ? null : sessions.refusal(payload);
     const response = {
       type: 'encoder_response',
       requestId,
@@ -371,7 +388,7 @@ export function createExternalCommandController({
 
   // Settings are applied only for a valid session. World changes they cause continue
   // that session in the new world; they never excuse an earlier change it did not request.
-  function handleSettings(payload) {
+  function handleSettings(payload, out) {
     // Clear the failed recording so a new collection can reconnect.
     const recorder = world.getResource('flightRecorder');
     if (recorder?.error) {
@@ -388,9 +405,14 @@ export function createExternalCommandController({
       if (applySettings(payload)) sessions.rebind(session);
       return finish();
     }
-    return loadMachine(payload.machineType).then((loaded) => {
+    return loadMachine(payload.machineType).then((loaded) => withReplies(out, () => {
+      // Anything else that took the new world over during the load is not the session's doing.
+      const remote = getRemoteSystem();
+      if (loaded && (remote?.hasMotionProducer?.() || remote?.getQueueLength?.() > 0)) {
+        sessions.invalidate(session, 'world_or_ownership_changed', payload);
+      }
       if (applySettings(payload) || loaded) sessions.rebind(session);
-    }, (error) => {
+    }), (error) => {
       settingsError = error.message;
     }).then(finish);
   }
@@ -398,17 +420,31 @@ export function createExternalCommandController({
   // Only a reset the simulator applied starts the proposed session, and the sender is
   // told either way: it clears its delivery failure only on that acknowledgement.
   function handleReset(payload) {
+    const acknowledge = () => reply({ type: 'reset_ack', session: payload.session, generation: world.getResource('sceneGeneration') || 0 });
+    const plan = sessions.resetPlan(payload);
+    if (plan === 'repeat') {
+      acknowledge();
+      return;
+    }
+    if (plan !== 'apply') {
+      reply({ type: 'reset_rejected', reason: plan, session: payload.session });
+      return;
+    }
+    if (!commands?.handleUserReset) {
+      sessions.reset(payload, { applied: false });
+      reply({ type: 'reset_rejected', reason: 'reset_unsupported', session: payload.session });
+      return;
+    }
     const remote = getRemoteSystem();
     const epoch = remote?.originEpoch;
-    const applied = commands?.handleUserReset?.() !== false;
+    const applied = commands.handleUserReset() !== false;
     const changed = getRemoteSystem() !== remote || getRemoteSystem()?.originEpoch !== epoch;
     sessions.reset(payload, { applied, originPending: changed });
-    reply(applied
-      ? { type: 'reset_ack', session: payload.session, generation: world.getResource('sceneGeneration') || 0 }
-      : { type: 'reset_rejected', reason: 'finish_asap_active', session: payload.session });
+    if (applied) acknowledge();
+    else reply({ type: 'reset_rejected', reason: 'finish_asap_active', session: payload.session });
   }
 
-  function dispatch(payload) {
+  function dispatch(payload, out) {
     if (payload.type !== 'encoder_request' || payload.axes?.length) {
       recordEvent('external_payload_received', payload);
     }
@@ -417,7 +453,7 @@ export function createExternalCommandController({
         if (payload.requestId != null && Array.isArray(payload.axes)) respondToEncoderRequest(payload);
         return undefined;
       case 'simulation_settings':
-        return handleSettings(payload);
+        return handleSettings(payload, out);
       case 'reset':
         return handleReset(payload);
       case 'pause':
@@ -454,7 +490,9 @@ export function createExternalCommandController({
       batch.push(payload.command);
     }
     if (Array.isArray(payload.commands)) {
-      batch.push(...payload.commands.filter(Boolean));
+      for (const command of payload.commands) {
+        if (command) batch.push(command);
+      }
     }
     pushCommands(batch, payload);
     if (typeof payload.reply === 'string' && payload.reply.trim().length > 0) {
@@ -463,12 +501,19 @@ export function createExternalCommandController({
     return undefined;
   }
 
+  // Applies one payload in the order received. Resolves with the replies it caused,
+  // so in-process callers (headless service, replays) see the same outcome a bridge does.
   function handlePayload(payload) {
     // Payloads addressed to another simulator page are not for this one.
     if (!payload || (payload.receiver != null && payload.receiver !== receiver)) {
-      return;
+      return Promise.resolve([]);
     }
-    inOrder(() => dispatch(payload));
+    return inOrder((out) => dispatch(payload, out));
+  }
+
+  // Over a bridge connection every session payload must name its session.
+  function handleSocketPayload(payload) {
+    void handlePayload(payload && payload.session === undefined ? { ...payload, session: '' } : payload);
   }
 
   function connect() {
@@ -480,10 +525,9 @@ export function createExternalCommandController({
         url,
         WebSocketCtor,
         logger,
-        onPayload: handlePayload,
+        onPayload: handleSocketPayload,
         onOpen() {
-          connectionOriginPending = true;
-          sessions.connectionOpened();
+          connected = true;
           reply({ type: 'hello' });
         },
       });

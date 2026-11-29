@@ -1,42 +1,63 @@
 // The simulator's side of a sender's motion session (the sender's side is
 // integrations/shared/motionDeliveryGuard.js).
 //
-// A session binds to the execution context current when it first arrives: the
-// remote system, its origin epoch and, while a Klipper API stream runs, the worker
-// that plays it. Any later change of that context invalidates the session for good,
-// unless the session itself requested the change and the simulator applied it. Only
-// an acknowledged reset starts a new session. Every refusal tells the sender once.
+// A session binds to the execution context current when it starts: the remote
+// system, its origin epoch and, while a Klipper API stream runs, the worker that plays
+// it until that worker drains. Any later change of that context invalidates the
+// session for good, unless the session itself requested the change and the simulator
+// applied it. Sessions are `${sender}:${n}`: a sender's first session starts with its
+// first payload; every later one only through a reset the simulator applies.
 //
-//   pending --first payload--> active --context change or refused motion--> invalid
-//   reset applied --> new active session;  reset refused --> invalid
-//   an earlier session id --> refused (superseded)
-export function createMotionSessions({ getContext, notify }) {
-  // The current identified session, and the per-connection session of senders that
-  // send no session ids (in-process harnesses and replays).
+//   sender:1 first payload --> active;  reset applied --> new active session
+//   active --context change or refused motion--> invalid (terminal)
+//   reset refused, unknown or earlier session --> refused
+//
+// In-process callers (headless service, replays) send no ids and share one anonymous
+// session, which also ends only through a reset.
+const ANONYMOUS = Symbol('anonymous');
+
+function parseSession(id) {
+  const match = typeof id === 'string' ? /^(.+):(\d+)$/.exec(id) : null;
+  return match ? { sender: match[1], n: Number(match[2]) } : null;
+}
+
+export function createMotionSessions({ getContext, notify, newSessionsRebase = () => false }) {
   let current = null;
   let anonymous = null;
   const retired = new Set();
+  const senders = new Set();
 
-  function open(id, { invalid = null, originPending = false } = {}) {
-    const session = { id, invalid, context: getContext(), originPending, worker: null };
-    if (id == null) {
+  function open(id, { invalid = null, originPending = newSessionsRebase(), resetApplied } = {}) {
+    const { remote, epoch } = getContext();
+    const session = { id, invalid, context: { remote, epoch }, originPending, worker: null, workerDraining: false, resetApplied };
+    if (id === ANONYMOUS) {
       anonymous = session;
     } else {
       if (current) retired.add(current.id);
       current = session;
+      senders.add(parseSession(id)?.sender);
     }
     return session;
   }
 
   function find(id) {
-    return id == null ? anonymous : (current?.id === id ? current : null);
+    return id === ANONYMOUS ? anonymous : (current?.id === id ? current : null);
+  }
+
+  // Why a session id may not start implicitly, or null when it may.
+  function startRefusal(id) {
+    if (id === ANONYMOUS) return null;
+    if (retired.has(id)) return 'session_superseded';
+    const parsed = parseSession(id);
+    if (!parsed) return 'session_required';
+    return parsed.n === 1 && !senders.has(parsed.sender) ? null : 'session_not_established';
   }
 
   function contextHolds(session) {
     const now = getContext();
-    return session.context.remote === now.remote
-      && session.context.epoch === now.epoch
-      && (!session.worker || session.worker === now.worker);
+    if (session.context.remote !== now.remote || session.context.epoch !== now.epoch) return false;
+    // A claimed worker plays the stream until it drains; only then may it leave.
+    return !session.worker || now.worker === session.worker || (session.workerDraining && now.worker == null);
   }
 
   function invalidate(session, reason, payload, type = 'motion_session_invalidated', extra = {}) {
@@ -46,15 +67,21 @@ export function createMotionSessions({ getContext, notify }) {
     notify({ type, reason, session: payload?.session, ...extra });
   }
 
+  const idOf = (payload) => payload?.session ?? ANONYMOUS;
+
   return {
-    // The session a payload belongs to, or null when that session may not act.
+    // The session a payload belongs to, or null (the sender is told) when it may not act.
     admit(payload) {
-      const id = payload?.session;
-      if (retired.has(id)) {
-        notify({ type: 'motion_session_invalidated', reason: 'session_superseded', session: id });
-        return null;
+      const id = idOf(payload);
+      let session = find(id);
+      if (!session) {
+        const refusal = startRefusal(id);
+        if (refusal) {
+          notify({ type: 'motion_session_invalidated', reason: refusal, session: payload?.session });
+          return null;
+        }
+        session = open(id);
       }
-      const session = find(id) ?? open(id);
       if (!session.invalid && !contextHolds(session)) {
         invalidate(session, 'world_or_ownership_changed', payload);
       }
@@ -63,31 +90,45 @@ export function createMotionSessions({ getContext, notify }) {
     invalidate,
     // Why a payload's session may not act, or null.
     refusal(payload) {
-      const id = payload?.session;
-      return retired.has(id) ? 'session_superseded' : (find(id)?.invalid ?? null);
+      const id = idOf(payload);
+      const session = find(id);
+      return session ? session.invalid : startRefusal(id);
     },
     // A world change the session requested and the simulator applied: the session
     // continues in the new context, counting motion from a new origin.
     rebind(session) {
       if (session === find(session.id) && !session.invalid) {
-        session.context = getContext();
+        const { remote, epoch } = getContext();
+        session.context = { remote, epoch };
         session.originPending = true;
       }
     },
-    // A Klipper API stream holds the worker that plays it for the rest of its session.
+    // A Klipper API stream holds the worker that plays it until that worker drains.
     claimWorker(session, worker) {
       session.worker = worker;
+      session.workerDraining = false;
     },
-    releaseWorker(session) {
-      session.worker = null;
+    workerFinishing(session) {
+      session.workerDraining = true;
+    },
+    // How a reset proposing this payload's session may proceed: 'apply', 'repeat'
+    // (already applied; acknowledge again) or a refusal reason.
+    resetPlan(payload) {
+      const id = idOf(payload);
+      if (id !== ANONYMOUS && current?.id === id && current.resetApplied !== undefined) {
+        return current.resetApplied ? 'repeat' : 'reset_refused';
+      }
+      if (retired.has(id) || (id !== ANONYMOUS && current?.id === id)) return 'session_superseded';
+      if (id !== ANONYMOUS && !parseSession(id)) return 'session_required';
+      return 'apply';
     },
     // Starts the session a reset proposed; `applied` is false when the reset was refused.
     reset(payload, { applied, originPending }) {
-      return open(payload?.session, { invalid: applied ? null : 'reset_refused', originPending });
-    },
-    // Anonymous senders get one session per connection.
-    connectionOpened() {
-      anonymous = null;
+      return open(idOf(payload), {
+        invalid: applied ? null : 'reset_refused',
+        originPending: originPending || newSessionsRebase(),
+        resetApplied: applied,
+      });
     },
   };
 }
