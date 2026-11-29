@@ -1,34 +1,41 @@
 // The sender's side of a motion session with hp-sim (see hp-sim-3d/app/motionSessions.js).
-// Bridges stream motion without per-command acknowledgements. Every payload carries
-// the session id and, once known, the simulator page (receiver) the session is bound
-// to. When the simulator reports that the session's motion did not run as sent, the
-// collection that relies on it must fail rather than measure a different world. Only
-// a reset the simulator acknowledges starts a new session and clears that failure.
+// Bridges stream motion without per-command acknowledgements. Session payloads carry
+// the session id, `${sender}:${n}`, and, once known, the simulator page (receiver)
+// the session is bound to. When the simulator reports that the session's motion did
+// not run as sent, the collection that relies on it must fail rather than measure a
+// different world. Only a reset the simulator acknowledges starts the next session
+// and clears that failure.
 const FAULT_TYPES = new Set(['commands_rejected', 'motion_session_invalidated', 'reset_rejected']);
 const DEFAULT_RESET_TIMEOUT_MS = 30000;
+const RECOVERY = 'Reset hp-sim (HPSIM_RESET in a firmware terminal) to start a new collection.';
 
 export function isMotionPayload(payload) {
   return payload.type === 'command' || Array.isArray(payload.commands)
     || (typeof payload.type === 'string' && payload.type.startsWith('klipper_api_'));
 }
 
-function faultFor(payload) {
+// Payloads that act within a session; replies, pacing and display do not.
+function isSessionPayload(payload) {
+  return isMotionPayload(payload) || ['encoder_request', 'simulation_settings', 'reset'].includes(payload.type);
+}
+
+function faultFor(type, reason) {
   const what = {
     commands_rejected: 'rejected motion',
     motion_session_invalidated: 'invalidated the motion session',
     reset_rejected: 'refused the reset',
-  }[payload.type];
-  return new Error(`hp-sim ${what} (${payload.reason}); results since then are invalid. Reset hp-sim (HPSIM_RESET in a firmware terminal) to start a new collection.`);
+  }[type];
+  return new Error(`hp-sim ${what} (${reason}); results since then are invalid. ${RECOVERY}`);
 }
 
-export function createMotionDeliveryGuard({ instance = Math.random().toString(36).slice(2, 10) } = {}) {
+export function createMotionDeliveryGuard({ sender = Math.random().toString(36).slice(2, 10) } = {}) {
   let count = 1;
   let fault = null;
   // The simulator page this session runs in, and whether the session relied on it yet.
   let receiver = null;
   let used = false;
   let pendingReset = null;
-  const session = () => `${instance}:${count}`;
+  const session = () => `${sender}:${count}`;
 
   function settleReset(error) {
     const reset = pendingReset;
@@ -48,15 +55,16 @@ export function createMotionDeliveryGuard({ instance = Math.random().toString(36
     get receiver() {
       return receiver;
     },
-    // Tags outgoing payloads with their session. A reset proposes the next session,
-    // which starts only once the simulator acknowledges it. Tagged payloads (replayed
-    // from a bridge's pending queue) pass through unchanged.
+    // Tags a payload with the current session. A reset proposes the next session,
+    // which starts only once the simulator acknowledges it. A payload already tagged
+    // (firmware output of an earlier command) keeps its session; motion of an
+    // earlier session is dropped. Returns null for a payload not to send.
     prepare(payload) {
-      if (!payload || payload.session !== undefined) return payload;
-      if (payload.type === 'reset') {
+      if (!payload) return null;
+      if (payload.type === 'reset' && payload.session === undefined) {
         settleReset(new Error('hp-sim reset superseded by a later reset'));
         count += 1;
-        receiver = null;
+        // The reset goes to the session's page if it is still there; its acknowledgement binds the next session.
         used = false;
         let resolve;
         let reject;
@@ -65,12 +73,12 @@ export function createMotionDeliveryGuard({ instance = Math.random().toString(36
         pendingReset = { session: session(), promise, resolve, reject };
         return { ...payload, session: session() };
       }
-      // Motion, observations and world settings act within the session; other payloads
-      // (replies, pacing, display) do not.
-      const observation = payload.type === 'encoder_request';
-      if (!isMotionPayload(payload) && !observation && payload.type !== 'simulation_settings') return payload;
-      if (!observation || payload.axes?.length) used = true;
-      return receiver ? { ...payload, session: session(), receiver } : { ...payload, session: session() };
+      if (!isSessionPayload(payload)) return payload;
+      if (payload.session !== undefined && payload.session !== session()) {
+        return isMotionPayload(payload) ? null : payload;
+      }
+      if (isMotionPayload(payload) || payload.axes?.length) used = true;
+      return { ...payload, session: session(), ...(receiver != null ? { receiver } : {}) };
     },
     // A simulator page connected. While the session has not relied on any page yet it
     // may move to the newest one; once it has, losing its page fails the session.
@@ -78,8 +86,12 @@ export function createMotionDeliveryGuard({ instance = Math.random().toString(36
       if (!used || receiver == null) {
         receiver = id;
       } else if (id !== receiver && !connectedReceivers.has(receiver)) {
-        fault ??= new Error('The hp-sim page running this session was replaced; results since then are invalid. Reset hp-sim (HPSIM_RESET in a firmware terminal) to start a new collection.');
+        fault ??= new Error(`The hp-sim page running this session was replaced; results since then are invalid. ${RECOVERY}`);
       }
+    },
+    // Fails the session from the sender's side (lost or unacknowledged delivery).
+    fail(reason) {
+      fault ??= faultFor('commands_rejected', reason);
     },
     // Returns true when the payload was a session notice (handled here).
     observe(payload) {
@@ -93,25 +105,27 @@ export function createMotionDeliveryGuard({ instance = Math.random().toString(36
         return true;
       }
       if (FAULT_TYPES.has(payload?.type)) {
-        if (payload.session != null && payload.session !== session()) return true;
-        const error = faultFor(payload);
+        if (payload.session !== session()) return true;
+        const error = faultFor(payload.type, payload.reason);
         fault ??= error;
         if (payload.type === 'reset_rejected') settleReset(error);
         return true;
       }
       if (payload?.type === 'encoder_response' && payload.sessionError && payload.session === session()) {
-        fault ??= faultFor({ type: 'motion_session_invalidated', reason: payload.sessionError });
+        fault ??= faultFor('motion_session_invalidated', payload.sessionError);
       }
       return false;
     },
-    // Resolves once the simulator acknowledges the reset most recently prepared.
+    // Resolves once the simulator acknowledges the reset most recently prepared. An
+    // unacknowledged reset fails the session.
     awaitReset({ timeoutMs = DEFAULT_RESET_TIMEOUT_MS } = {}) {
       const reset = pendingReset;
       if (!reset) return Promise.resolve();
       reset.timer ??= setTimeout(() => {
-        if (pendingReset === reset) {
-          settleReset(new Error(`hp-sim did not acknowledge the reset within ${timeoutMs} ms; reload the simulator page`));
-        }
+        if (pendingReset !== reset) return;
+        const error = new Error(`hp-sim did not acknowledge the reset within ${timeoutMs} ms; reload the simulator page. ${RECOVERY}`);
+        fault ??= error;
+        settleReset(error);
       }, timeoutMs);
       return reset.promise;
     },

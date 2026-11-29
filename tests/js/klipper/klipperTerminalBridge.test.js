@@ -615,6 +615,28 @@ rotation_distance: 246.20
     }
   });
 
+  test('an unanswered simulated read replies as unanswered, never with the firmware placeholder value', async () => {
+    const tempConfig = createTempKlipperConfig(`
+[stepper_a]
+step_pin: gpiochip1/gpio0
+dir_pin: gpiochip1/gpio1
+enable_pin: gpiochip1/gpio2
+microsteps: 16
+rotation_distance: 246.20
+`);
+    const encoderResolver = jest.fn(async () => { throw new Error('Browser simulator did not answer within 5 ms'); });
+    const { bridge } = createHarness({ encoderResolver, configPath: tempConfig.configPath });
+    try {
+      const result = await bridge.runGcodeCommand('M569.3 Pstepper_a', async () => {
+        bridge.handleGcodeOutput('[123.000, ]\n');
+      });
+      expect(result.reply).toBe('Error: M569.3: Message not received');
+    } finally {
+      bridge.close();
+      tempConfig.cleanup();
+    }
+  });
+
   test('translates M569.4 torque replies into hp-sim torque mode commands', async () => {
     const tempConfig = createTempKlipperConfig(`
 [stepper_a]

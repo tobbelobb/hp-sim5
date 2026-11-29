@@ -14,6 +14,8 @@ import { createKlipperRawBridge } from '../../../integrations/klipper/klipperSim
 import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
 import { scheduledPrefix, scheduledStepCount } from '../../../integrations/shared/scheduledCommands.js';
 import { createResearchControls } from '../../../hp-sim-3d/app/researchControls.js';
+import { RrfCanPlayer } from '../../../integrations/rrf/rrfCanPlayer.js';
+import { workerSink } from '../../../integrations/shared/firmwarePlayerWorker.js';
 
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
@@ -351,21 +353,12 @@ test('exported headless commands feed RemoteSpoolSystem the same per-step inputs
       { stdio: 'pipe' });
     const nativeCommands = JSON.parse(readFileSync(path.join(dir, 'out.json'), 'utf8'));
 
+    // The browser worker protocol, as the RRF worker posts it.
     const browserMessages = [];
-    const originalSelf = globalThis.self;
-    const originalPostMessage = globalThis.postMessage;
-    globalThis.self = { addEventListener() {} };
-    globalThis.postMessage = (message) => browserMessages.push(structuredClone(message));
-    try {
-      const { RrfCanPlayer } = await import('../../../integrations/rrf/rrfCanPlayer.js');
-      const player = new RrfCanPlayer();
-      player.setDt(0.002);
-      player.setAsapMode(true);
-      await player.run(new Blob([csv]).stream(), 'rrf-can');
-    } finally {
-      globalThis.self = originalSelf;
-      globalThis.postMessage = originalPostMessage;
-    }
+    const player = new RrfCanPlayer({ sink: workerSink({ postMessage: (message) => browserMessages.push(structuredClone(message)) }) });
+    player.setDt(0.002);
+    player.pacer.setAsapMode(true);
+    await player.run(new Blob([csv]).stream(), 'rrf-can');
 
     // Stream 1 takes the browser worker protocol; stream 2 takes the native JSON as profile_headless does.
     const { remote, w1, w2, step, steppers, onWorkerDrained } = setupTwoStreams();
@@ -391,6 +384,10 @@ test('exported headless commands feed RemoteSpoolSystem the same per-step inputs
     expect(prefix).toEqual(scheduledPrefix(nativeCommands, 5));
     expect(scheduledStepCount(prefix)).toBe(5);
     expect(prefix.at(-1)).toEqual({ type: 'Idle', steps: 3 });
+
+    // Concurrent decodes write to their own sinks.
+    const decodes = await Promise.all([1, 2, 3].map(() => scheduleFirmwareRecording(new Blob([csv]).stream(), 'rrf-can', { dt: 0.002 })));
+    decodes.forEach((decoded) => expect(decoded).toEqual(nativeCommands));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -425,7 +422,7 @@ test('a bridge that reconnects during file playback is told of rejected moves, n
     // An earlier bridge session leaves an origin offset behind.
     socket.connect();
     BridgeSocket.last.open();
-    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 50 } });
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 50 }, session: 'a:1' });
     drain();
     expect(target()).toBe(0);
     expect(resume).toHaveBeenCalledTimes(1);
@@ -435,8 +432,9 @@ test('a bridge that reconnects during file playback is told of rejected moves, n
     BridgeSocket.last.close();
     jest.runOnlyPendingTimers();
     BridgeSocket.last.open();
-    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 3 } });
-    expect(BridgeSocket.last.sent).toContainEqual({ type: 'commands_rejected', count: 1, reason: 'file_job_owns_playback' });
+    // A new collector connects while the file job plays.
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 3 }, session: 'b:1' });
+    expect(BridgeSocket.last.sent).toContainEqual({ type: 'commands_rejected', count: 1, reason: 'file_job_owns_playback', session: 'b:1' });
     expect(resume).toHaveBeenCalledTimes(1);
 
     fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
@@ -446,17 +444,17 @@ test('a bridge that reconnects during file playback is told of rejected moves, n
     const afterFile = target();
 
     // Its refused session stays refused once the file job ends.
-    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 9 } });
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 9 }, session: 'b:1' });
     drain();
     expect(target()).toBe(afterFile);
 
     // After a reset the bridge counts from its own zero: no jump to an older origin.
-    socket.handlePayload({ type: 'reset' });
-    expect(BridgeSocket.last.sent.at(-1)).toMatchObject({ type: 'reset_ack' });
-    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 0 } });
+    socket.handlePayload({ type: 'reset', session: 'b:2' });
+    expect(BridgeSocket.last.sent.at(-1)).toMatchObject({ type: 'reset_ack', session: 'b:2' });
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 0 }, session: 'b:2' });
     drain();
     expect(target()).toBe(afterFile);
-    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 2 } });
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 2 }, session: 'b:2' });
     drain();
     expect(target()).toBe(afterFile + 2);
     expect(resume).toHaveBeenCalledTimes(3);
@@ -487,38 +485,38 @@ test('a Klipper API session refused during a file job stays refused through its 
 
   await commands.queueCommandFile({ name: 'upload.txt' });
   const fileWorker = remote.worker;
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 7 });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 7 });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k7:1' });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k7:1' });
   fileWorker.receive({ type: 'done' });
   expect(remote.hasActiveFileJob()).toBe(false);
   // Ownership is free again, but the rest of the refused session must not run as a suffix.
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 7 });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 7 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k7:1' });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k7:1' });
   expect(apiMessages()).toEqual([]);
-  expect(rejections()).toEqual([{ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 7, kind: 'klipper_api_session' }]);
+  expect(rejections()).toEqual([{ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 'k7:1', kind: 'klipper_api_session' }]);
 
   // A batch whose session start never arrived is refused too.
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 8 });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 8 });
-  expect(rejections().at(-1)).toMatchObject({ reason: 'klipper_api_session_not_started', session: 8 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k8:1' });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k8:1' });
+  expect(rejections().at(-1)).toMatchObject({ reason: 'klipper_api_session_not_started', session: 'k8:1' });
   expect(apiMessages()).toEqual([]);
 
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 9 });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 9 });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 9 });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k9:1' });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k9:1' });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k9:1' });
   expect(apiMessages()).toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
   expect(rejections()).toHaveLength(2);
 
   // A file job that starts and drains between two batches of an accepted session ends that session.
   fakeBridge.postMessage.mockClear();
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 10 });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k10:1' });
   await commands.queueCommandFile({ name: 'upload.txt' });
   remote.worker.receive({ type: 'done' });
   expect(remote.hasActiveFileJob()).toBe(false);
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 10 });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 10 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k10:1' });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k10:1' });
   expect(apiMessages()).toEqual(['api_motion_start']);
-  expect(rejections().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 10 });
+  expect(rejections().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 'k10:1' });
   expect(rejections()).toHaveLength(3);
 });
 
@@ -563,7 +561,7 @@ test('a session invalidated by a world change it did not request moves and obser
   workers.resetRemoteQueue();
   const socket = connectBridge(world, { ...commands, handleUserReset: () => workers.stopAndClearWorkers() });
   const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
-  let session = 's:3';
+  let session = 's:1';
   const move = (A) => {
     socket.handlePayload({ type: 'command', command: { type: 'Move', A }, session });
     while (remote.getQueueLength() > 0 && step());
@@ -586,27 +584,27 @@ test('a session invalidated by a world change it did not request moves and obser
   while (remote.getQueueLength() > 0 && step());
   const afterFile = target();
   // The file job took ownership: the session is invalidated, told once, and moves no more.
-  expect(notices()).toEqual([{ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:3' }]);
+  expect(notices()).toEqual([{ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:1' }]);
   move(54);
   expect(target()).toBe(afterFile);
-  expect(clock()).toMatchObject({ session: 's:3', sessionError: 'world_or_ownership_changed' });
+  expect(clock()).toMatchObject({ session: 's:1', sessionError: 'world_or_ownership_changed' });
   // Settings cannot revive it.
   socket.handlePayload({ type: 'simulation_settings', session });
   move(55);
   expect(target()).toBe(afterFile);
 
   // A reset the simulator applies starts the next session, from a new origin.
-  session = 's:4';
+  session = 's:2';
   socket.handlePayload({ type: 'reset', session });
-  expect(notices().at(-1)).toEqual({ type: 'reset_ack', session: 's:4', generation: 0 });
+  expect(notices().at(-1)).toEqual({ type: 'reset_ack', session: 's:2', generation: 0 });
   expect(clock().sessionError).toBeUndefined();
   move(80);
   expect(target()).toBe(afterFile);
   move(81);
   expect(target()).toBe(afterFile + 1);
   // The earlier session cannot act in the new one.
-  socket.handlePayload({ type: 'command', command: { type: 'Move', A: 99 }, session: 's:3' });
-  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'session_superseded', session: 's:3' });
+  socket.handlePayload({ type: 'command', command: { type: 'Move', A: 99 }, session: 's:1' });
+  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'session_superseded', session: 's:1' });
   expect(remote.getQueueLength()).toBe(0);
 
   // Settings that change nothing do not excuse an earlier, unrequested ownership change.
@@ -615,7 +613,118 @@ test('a session invalidated by a world change it did not request moves and obser
   socket.handlePayload({ type: 'simulation_settings', session });
   move(90);
   expect(target()).toBe(afterFile + 1);
-  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:4' });
+  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:2' });
+});
+
+test('Klipper streams separated by a normal tail drain keep their session; a swap before the tail drains ends it', async () => {
+  jest.spyOn(console, 'log').mockImplementation(() => {});
+  const bridges = [];
+  createKlipperRawBridge.mockImplementation(() => {
+    const bridge = { postMessage: jest.fn(), terminate: jest.fn() };
+    bridges.push(bridge);
+    return bridge;
+  });
+  const { world, remote, workers, commands, step } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, commands);
+  const session = 'k:1';
+  const stream = (A) => {
+    socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+    socket.handlePayload({ type: 'klipper_api_stepper_batch', batch: { name: 'stepper_a', data: [] }, session });
+    socket.handlePayload({ type: 'klipper_api_session_end', session });
+    // The bridge worker plays its tail, then reports done, as in production.
+    const [emit, { onDone }] = createKlipperRawBridge.mock.calls.at(-1);
+    emit({ type: 'Move', A });
+    onDone();
+  };
+  const clock = () => {
+    socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
+    return BridgeSocket.last.sent.at(-1);
+  };
+
+  stream(1);
+  while (remote.getQueueLength() > 0 && step());
+  commands.finishJob();
+  expect(clock().sessionError).toBeUndefined();
+  stream(2);
+  expect(bridges).toHaveLength(2);
+  expect(bridges[1].postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_')))
+    .toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
+  expect(clock().sessionError).toBeUndefined();
+
+  // Another worker takes over before the tail has drained.
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+  socket.handlePayload({ type: 'klipper_api_session_end', session });
+  remote.worker = { postMessage() {} };
+  expect(clock().sessionError).toBe('world_or_ownership_changed');
+});
+
+test('a sender starts later sessions only through resets, which are answered once each', async () => {
+  const { world, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const handleUserReset = jest.fn(() => true);
+  const socket = connectBridge(world, { ...commands, handleUserReset });
+  const clock = (session) => {
+    socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
+    return BridgeSocket.last.sent.at(-1).sessionError;
+  };
+  expect(clock('s:1')).toBeUndefined();
+  // No session after the first starts implicitly, nor one without an id.
+  expect(clock('s:2')).toBe('session_not_established');
+  expect(clock('')).toBe('session_required');
+
+  const replies = await socket.handlePayload({ type: 'reset', session: 's:2' });
+  expect(replies).toEqual([expect.objectContaining({ type: 'reset_ack', session: 's:2' })]);
+  // A repeated reset is acknowledged again without resetting the world again.
+  expect(await socket.handlePayload({ type: 'reset', session: 's:2' })).toEqual([expect.objectContaining({ type: 'reset_ack' })]);
+  expect(handleUserReset).toHaveBeenCalledTimes(1);
+  expect(clock('s:2')).toBeUndefined();
+  // A reset proposing an earlier session neither resets nor ends the current one.
+  expect(await socket.handlePayload({ type: 'reset', session: 's:1' }))
+    .toEqual([expect.objectContaining({ type: 'reset_rejected', reason: 'session_superseded', session: 's:1' })]);
+  expect(handleUserReset).toHaveBeenCalledTimes(1);
+  expect(clock('s:2')).toBeUndefined();
+
+  // A simulator that cannot reset says so instead of acknowledging.
+  const { reset, ...noReset } = { ...commands, reset: null };
+  delete noReset.handleUserReset;
+  const unsupported = createExternalCommandController({ world, commands: noReset, logger: quietLogger });
+  expect(await unsupported.handlePayload({ type: 'reset', session: 'r:2' }))
+    .toEqual([expect.objectContaining({ type: 'reset_rejected', reason: 'reset_unsupported' })]);
+});
+
+test('a machine load that something else takes over does not continue the session', async () => {
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  let finishLoad;
+  const machines = {
+    getMachines: () => [],
+    removeAllMachines: async () => {},
+    addCatalogMachine: () => new Promise((resolve) => { finishLoad = resolve; }),
+  };
+  const controller = createExternalCommandController({ world, commands, machines, logger: quietLogger });
+  const settings = controller.handlePayload({ type: 'simulation_settings', machineType: 'hangprinter_4', session: 'm:1' });
+  const read = controller.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session: 'm:1' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // A file job claims the world while the load is in flight.
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  finishLoad(true);
+  expect(await settings).toEqual([
+    expect.objectContaining({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 'm:1' }),
+  ]);
+  expect(await read).toEqual([
+    expect.objectContaining({ type: 'encoder_response', requestId: 1, sessionError: 'world_or_ownership_changed' }),
+  ]);
+  expect(remote.worker).not.toBeNull();
+});
+
+test('a batch of any length is admitted as one batch', async () => {
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const controller = createExternalCommandController({ world, commands, runtime: { resume() {} }, logger: quietLogger });
+  const replies = await controller.handlePayload({ commands: Array.from({ length: 140000 }, () => ({ type: 'Idle', steps: 1 })) });
+  expect(replies).toEqual([]);
+  expect(remote.getQueueLength()).toBe(140000);
 });
 
 test('a reset the simulator refuses keeps the session failed and tells the sender', () => {

@@ -1,19 +1,22 @@
 // The WebSocket link from a firmware bridge to hp-sim pages, shared by the RRF and
-// Klipper bridges. It owns delivery: queueing until a page connects, session tagging
-// (motionDeliveryGuard), routing observations to the page the session runs in, and
-// acknowledged resets. A change here applies to both firmware bridges.
+// Klipper bridges. It owns delivery: session tagging (motionDeliveryGuard), sending
+// each payload only to the page its session runs in, queueing until that page is
+// connected, matching observations to their request and session, and acknowledged
+// resets. A change here applies to both firmware bridges.
 import { WebSocketServer } from 'ws';
 import { createMotionDeliveryGuard, isMotionPayload } from './motionDeliveryGuard.js';
 
 const MAX_PENDING_WS_PAYLOADS = 5000;
 const DEFAULT_ENCODER_TIMEOUT_MS = 2000;
 
-export function createSimulatorTransport({ wsPort, quiet = false, onClientChange = null, onBroadcast = null } = {}) {
+export function createSimulatorTransport({
+  wsPort, quiet = false, onClientChange = null, onBroadcast = null, onReset = null,
+} = {}) {
   const wss = wsPort ? new WebSocketServer({ port: wsPort }) : null;
   const motionGuard = createMotionDeliveryGuard();
   const pendingWsPayloads = [];
-  // Motion dropped from a full pending queue: the session runs only a suffix of
-  // what was sent, so it fails once a page connects to run it.
+  // Motion dropped from a full pending queue: the session would run only part of
+  // what was sent, so it fails and its queued motion is withdrawn.
   let droppedPendingMotion = false;
   let waitingForClientNoticePrinted = false;
   const pendingEncoderRequests = new Map();
@@ -21,29 +24,41 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
   let clientSeq = 1;
   const clientInfo = new WeakMap();
 
+  // Newest first.
   const getReadyWsClients = () => (wss
     ? Array.from(wss.clients).filter((client) => client.readyState === 1)
+      .sort((a, b) => clientInfo.get(b).seq - clientInfo.get(a).seq)
     : []);
 
   const hasReadyWsClients = () => getReadyWsClients().length > 0;
 
-  // Observations come from the page the session runs in. A session not bound to a page
-  // yet asks the newest page that has not timed out, then any page.
-  const getEncoderClient = () => {
-    const ready = getReadyWsClients().sort((a, b) => clientInfo.get(b).seq - clientInfo.get(a).seq);
+  // The pages a payload goes to: the session's page once bound (none while it is
+  // disconnected), otherwise every page. A reset and an observation go to one page.
+  const targetsFor = (payload) => {
+    const ready = getReadyWsClients();
     const bound = motionGuard.receiver;
+    const boundPages = ready.filter((client) => clientInfo.get(client).receiver === bound);
+    if (payload.type === 'reset') return (boundPages.length ? boundPages : ready).slice(0, 1);
     if (bound != null) {
-      return ready.find((client) => clientInfo.get(client).receiver === bound) ?? null;
+      return boundPages;
     }
-    return ready.find((client) => !clientInfo.get(client).timedOut) ?? ready[0] ?? null;
+    if (payload.type === 'encoder_request') {
+      // A page that timed out answers only when no other page can.
+      return [ready.find((client) => !clientInfo.get(client).timedOut) ?? ready[0]].filter(Boolean);
+    }
+    return ready;
   };
+
+  const isDeadMotion = (payload) => motionGuard.fault && payload.session === motionGuard.session && isMotionPayload(payload);
 
   const enqueuePendingPayload = (payload) => {
     pendingWsPayloads.push(payload);
     const overflow = pendingWsPayloads.length - MAX_PENDING_WS_PAYLOADS;
     if (overflow > 0) {
-      droppedPendingMotion ||= pendingWsPayloads.slice(0, overflow).some((dropped) => dropped.session === motionGuard.session && isMotionPayload(dropped));
-      pendingWsPayloads.splice(0, overflow);
+      const dropped = pendingWsPayloads.splice(0, overflow);
+      if (dropped.some((entry) => entry.session === motionGuard.session && isMotionPayload(entry))) {
+        droppedPendingMotion = true;
+      }
     }
     if (!waitingForClientNoticePrinted && !quiet) {
       console.log('Waiting for hp-sim WebSocket client to connect before streaming...');
@@ -51,43 +66,49 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
     }
   };
 
+  const deliver = (payload) => {
+    const targets = targetsFor(payload);
+    if (targets.length === 0) {
+      enqueuePendingPayload(payload);
+      return;
+    }
+    const data = JSON.stringify(payload);
+    targets.forEach((client) => client.send(data));
+  };
+
+  // Motion of a failed session is not sent: it could only run as a suffix.
   const broadcast = (rawPayload) => {
     const payload = motionGuard.prepare(rawPayload);
     if (!payload) {
       return;
     }
     onBroadcast?.(payload);
-    if (!wss) {
+    if (!wss || isDeadMotion(payload)) {
       return;
     }
-    const readyClients = getReadyWsClients();
-    if (readyClients.length === 0) {
-      enqueuePendingPayload(payload);
-      return;
-    }
-    const data = JSON.stringify(payload);
-    readyClients.forEach((client) => {
-      client.send(data);
-    });
+    deliver(payload);
   };
 
   const flushPendingPayloads = () => {
-    if (!hasReadyWsClients()) {
+    if (pendingWsPayloads.length === 0 || !hasReadyWsClients()) {
       return;
     }
     if (droppedPendingMotion) {
       droppedPendingMotion = false;
-      motionGuard.observe({ type: 'commands_rejected', reason: 'bridge_queue_overflow', session: motionGuard.session });
+      motionGuard.fail('bridge_queue_overflow');
     }
-    if (pendingWsPayloads.length === 0) {
-      return;
-    }
-    const batch = pendingWsPayloads.splice(0, pendingWsPayloads.length);
+    const batch = pendingWsPayloads.splice(0, pendingWsPayloads.length).filter((payload) => !isDeadMotion(payload));
     if (!quiet) {
       console.log(`Streaming ${batch.length} queued message${batch.length === 1 ? '' : 's'} to hp-sim client.`);
     }
-    batch.forEach((payload) => broadcast(payload));
+    batch.forEach(deliver);
     waitingForClientNoticePrinted = false;
+  };
+
+  const rejectPendingRequests = (error) => {
+    for (const pending of pendingEncoderRequests.values()) {
+      pending.reject(error);
+    }
   };
 
   const handleIncomingWsMessage = (client, data) => {
@@ -103,6 +124,7 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
       info.receiver = payload.receiver;
       const connected = new Set(getReadyWsClients().map((ready) => clientInfo.get(ready).receiver));
       motionGuard.hello(payload.receiver, connected);
+      flushPendingPayloads();
       return;
     }
     if (motionGuard.observe(payload)) {
@@ -110,10 +132,11 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
     }
     if (payload?.type === 'encoder_response' && payload.requestId != null) {
       const pending = pendingEncoderRequests.get(payload.requestId);
-      if (pending) {
-        if (motionGuard.fault) pending.reject(motionGuard.fault);
-        else pending.resolve(payload);
-      }
+      if (!pending) return;
+      if (motionGuard.fault) pending.reject(motionGuard.fault);
+      else if (payload.session !== undefined && payload.session !== pending.session) {
+        pending.reject(new Error('Browser simulator answered for another motion session'));
+      } else pending.resolve(payload);
     }
   };
 
@@ -121,12 +144,12 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
   // of motion that did not run as sent.
   const sendEncoderRequest = (axes, timeoutMs = DEFAULT_ENCODER_TIMEOUT_MS) => {
     motionGuard.check();
-    const encoderClient = getEncoderClient();
+    const payload = motionGuard.prepare({ type: 'encoder_request', requestId: encoderRequestSeq++, axes });
+    const [encoderClient] = targetsFor(payload);
     if (!encoderClient) {
       throw new Error('Browser simulator is disconnected; no WebSocket client available for encoder/clock request');
     }
-    const requestId = encoderRequestSeq++;
-    const data = JSON.stringify(motionGuard.prepare({ type: 'encoder_request', requestId, axes }));
+    const { requestId, session } = payload;
     return new Promise((resolve, reject) => {
       const settle = (fn) => (value) => {
         clearTimeout(timeout);
@@ -137,9 +160,9 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
         clientInfo.get(encoderClient).timedOut = true;
         settle(reject)(new Error(`Browser simulator did not answer ${axes.length ? `encoder request (${axes.join(', ')})` : 'simulation-clock request'} within ${timeoutMs} ms; the browser may be busy or suspended`));
       }, Math.max(1, timeoutMs));
-      pendingEncoderRequests.set(requestId, { resolve: settle(resolve), reject: settle(reject) });
+      pendingEncoderRequests.set(requestId, { session, resolve: settle(resolve), reject: settle(reject) });
       try {
-        encoderClient.send(data);
+        encoderClient.send(JSON.stringify(payload));
       } catch (err) {
         clientInfo.get(encoderClient).timedOut = true;
         settle(reject)(new Error(`Could not send browser encoder/clock request: ${err.message}`));
@@ -147,14 +170,24 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
     });
   };
 
-  // Resolves once hp-sim has reset and started the new session; rejects when hp-sim
-  // refuses the reset (the session's fault then stays).
+  // Resolves once one hp-sim page has reset and started the new session. Rejects,
+  // leaving the session failed, when hp-sim refuses or does not acknowledge it; an
+  // unacknowledged reset is withdrawn so it cannot run later.
   const resetSimulation = async ({ timeoutMs } = {}) => {
     if (!wss) {
       return;
     }
+    rejectPendingRequests(new Error('Encoder/clock request superseded by an hp-sim reset'));
     broadcast({ type: 'reset' });
-    await motionGuard.awaitReset({ timeoutMs });
+    const { session } = motionGuard;
+    try {
+      await motionGuard.awaitReset({ timeoutMs });
+    } catch (error) {
+      const index = pendingWsPayloads.findIndex((payload) => payload.type === 'reset' && payload.session === session);
+      if (index >= 0) pendingWsPayloads.splice(index, 1);
+      throw error;
+    }
+    onReset?.();
   };
 
   if (wss) {
@@ -164,6 +197,7 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
       socket.on('close', () => {
         onClientChange?.(hasReadyWsClients());
       });
+      // Pages that send no greeting can take the queue at once; others on hello.
       flushPendingPayloads();
       onClientChange?.(true);
     });
@@ -196,9 +230,7 @@ export function createSimulatorTransport({ wsPort, quiet = false, onClientChange
 
   const close = () => {
     wss?.close();
-    for (const pending of pendingEncoderRequests.values()) {
-      pending.reject(new Error('encoder request bridge closed'));
-    }
+    rejectPendingRequests(new Error('encoder request bridge closed'));
     pendingEncoderRequests.clear();
     pendingWsPayloads.splice(0, pendingWsPayloads.length);
   };

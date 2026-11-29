@@ -19,16 +19,23 @@ applyEntityPlan(world, buildEntityPlan(checked));
 registerSimulationSystems(world, { cableSolverBackend: new WasmPhysicsEngine(new WebAssembly.Module(
   fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)))) });
 const remote = world.systems.find(system => system instanceof RemoteSpoolSystem);
-let response;
 class Socket {
   static OPEN = 1;
   readyState = 1;
   addEventListener() {}
-  send(value) { response = JSON.parse(value); }
+  send() {}
 }
 const controller = createExternalCommandController({
   world, url: 'ws://replay', WebSocketCtor: Socket, logger: { info() {}, log() {} },
-  commands: { getRemoteSystem: () => remote, pushExternalCommands(batch) { batch.forEach(command => remote.addCommand(command)); return true; } },
+  commands: {
+    getRemoteSystem: () => remote,
+    pushExternalCommands(batch) { batch.forEach(command => remote.addCommand(command)); return true; },
+    // A collection's opening reset finds the world untouched; this replay has no other.
+    handleUserReset() {
+      if (step > 0 || remote.getQueueLength() > 0) throw new Error(`Replay cannot follow a reset at step ${step}`);
+      return true;
+    },
+  },
   runtime: { resume() {} },
 });
 controller.connect();
@@ -38,10 +45,13 @@ for (const line of fs.readFileSync(eventsPath, 'utf8').trim().split('\n')) {
   const event = JSON.parse(line);
   while (step < event.step) { world.update(.002); step += 1; }
   if (event.type === 'bridge_payload' && event.payload.type !== 'encoder_request') {
-    controller.handlePayload(event.payload);
+    const refused = (await controller.handlePayload(event.payload)).find(message => message.type === 'reset_rejected'
+      || message.type === 'commands_rejected' || message.type === 'motion_session_invalidated');
+    if (refused) throw new Error(`Replay cannot apply ${event.payload.type} (${refused.reason}) at step ${step}`);
   }
   if (event.type === 'encoder_response' && event.axes.length) {
-    controller.handlePayload({ type: 'encoder_request', requestId: event.request_id, axes: event.axes });
+    const replies = await controller.handlePayload({ type: 'encoder_request', requestId: event.request_id, axes: event.axes });
+    const response = replies.find(message => message.type === 'encoder_response');
     samples.push({ step, axes: event.axes, native: event.angles_deg, browser: response.anglesDeg,
       max_abs_error_deg: Math.max(...event.angles_deg.map((value, i) => Math.abs(value - response.anglesDeg[i]))) });
   }

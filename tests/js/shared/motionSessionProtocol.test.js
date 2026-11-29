@@ -202,3 +202,100 @@ test('motion dropped from a full bridge queue fails the session when a page conn
     await teardown();
   }
 });
+
+// A raw simulator page: greets with `receiver`, records what it receives, and answers
+// observations for the session it was sent.
+async function rawPage(port, receiver, { ack = true } = {}) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}`);
+  const received = [];
+  socket.on('message', (data) => {
+    const payload = JSON.parse(data.toString());
+    received.push(payload);
+    if (payload.type === 'encoder_request') {
+      socket.send(JSON.stringify({ type: 'encoder_response', requestId: payload.requestId, session: payload.session, anglesDeg: [1], receiver }));
+    }
+    if (payload.type === 'reset' && ack) socket.send(JSON.stringify({ type: 'reset_ack', session: payload.session, receiver }));
+  });
+  await new Promise((resolve) => socket.once('open', resolve));
+  if (receiver) socket.send(JSON.stringify({ type: 'hello', receiver }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const close = () => new Promise((resolve) => { socket.once('close', resolve); socket.close(); });
+  return { socket, received, close, motion: () => received.filter((payload) => payload.type === 'command') };
+}
+
+test('motion for a disconnected page waits for that page instead of reaching another one', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const a = await rawPage(port, 'A');
+  transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+  const b = await rawPage(port, 'B');
+  try {
+    await waitFor(() => a.motion().length === 1);
+    await a.close();
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 42 } });
+    const again = await rawPage(port, 'A');
+    await waitFor(() => again.motion().length === 1);
+    expect(again.motion()[0].command).toEqual({ type: 'Move', A: 42 });
+    expect(b.motion()).toEqual([]);
+    expect(transport.motionGuard.fault).toBeNull();
+    expect((await transport.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([1]);
+    await again.close();
+  } finally {
+    await b.close();
+    transport.close();
+  }
+});
+
+test('a reset reaches one page, and an observation from before it cannot answer after it', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const silent = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve) => silent.once('open', resolve));
+  const pages = [await rawPage(port, 'A'), await rawPage(port, 'B')];
+  try {
+    await waitFor(() => transport.getReadyWsClients().length === 3);
+    const stale = transport.sendEncoderRequest(['A'], 500).catch((error) => error);
+    await transport.resetSimulation({ timeoutMs: 500 });
+    expect((await stale).message).toMatch('superseded by an hp-sim reset');
+    expect(pages.map((page) => page.received.filter((payload) => payload.type === 'reset').length).sort()).toEqual([0, 1]);
+    // The page that acknowledged the reset runs the new session.
+    const [owner] = pages.filter((page) => page.received.some((payload) => payload.type === 'reset'));
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => owner.motion().length === 1);
+    expect(pages.reduce((sum, page) => sum + page.motion().length, 0)).toBe(1);
+  } finally {
+    silent.close();
+    await Promise.all(pages.map((page) => page.close()));
+    transport.close();
+  }
+});
+
+test('an unacknowledged reset fails the session and is withdrawn', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  try {
+    await expect(transport.resetSimulation({ timeoutMs: 30 })).rejects.toThrow('did not acknowledge the reset');
+    expect(transport.motionGuard.fault).not.toBeNull();
+    const page = await rawPage(port, 'A');
+    expect(page.received.filter((payload) => payload.type === 'reset')).toEqual([]);
+    await page.close();
+  } finally {
+    transport.close();
+  }
+});
+
+test('firmware output of a command sent before a reset is not delivered into the next session', async () => {
+  const { transport, open, teardown } = await setup();
+  try {
+    const page = await open();
+    const before = transport.motionGuard.session;
+    await sendHpSimReset(transport, { quiet: true });
+    transport.broadcast({ type: 'command', command: { type: 'SetTorqueMode', axis: 'A', torqueNm: 1 }, session: before });
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => page.pushed.some((command) => command.type === 'Move'));
+    expect(page.pushed.some((command) => command.type === 'SetTorqueMode')).toBe(false);
+    expect(transport.motionGuard.fault).toBeNull();
+  } finally {
+    await teardown();
+  }
+});
