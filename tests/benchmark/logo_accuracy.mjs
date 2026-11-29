@@ -9,6 +9,8 @@ import { QualityMonitor } from '../../hp-sim-3d/app/quality-monitor.js';
 import { getMachineMotorDiagnostics } from '../../hp-sim-3d/app/motor-diagnostics.js';
 import { parseRrfMotorAxisMapFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
 import { detectFileFormat } from '../../integrations/shared/fileFormatUtils.js';
+import { scheduleFirmwareRecording } from '../../integrations/shared/scheduleFirmwareRecording.js';
+import { scheduledStepCount } from '../../integrations/shared/scheduledCommands.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { PositionComponent, VelocityComponent, AngularVelocityComponent, RigidBodyComponent } from '../../src/js/cable_joints_3d/ecs.js';
 
@@ -25,20 +27,12 @@ const root = new URL('../../', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
 const scene = read(machine.scene);
 const gcode = `public/gcode/${args.gcode}.gcode`;
-globalThis.self = { addEventListener() {} };
-globalThis.postMessage = message => { if (message.type === 'error') throw new Error(message.message); };
-const { RrfCanPlayer } = await import('../../integrations/rrf/rrfCanPlayer.js');
-const { KlipperMcuCommandPlayer } = await import('../../integrations/klipper/klipperMcuCommandPlayer.js');
-const player = args.firmware === 'klipper' ? new KlipperMcuCommandPlayer() : new RrfCanPlayer();
-player.setDt(.002);
-player.setAsapMode(true);
-player.setDriverToAxis?.(parseRrfMotorAxisMapFromConfigText(read(machine.rrf_config)));
-const commands = [];
-player.sendCommand = async command => { commands.push(command); };
 const commandPath = args.commands ?? machine.compiled_commands[gcode][args.firmware];
 const commandUrl = commandPath.startsWith('/') ? new URL(`file://${commandPath}`) : new URL(commandPath, root);
-await player.run(Readable.toWeb(fs.createReadStream(commandUrl)), detectFileFormat(commandPath));
-if (args['max-steps']) commands.length = Math.min(commands.length, Number(args['max-steps']));
+const commands = await scheduleFirmwareRecording(Readable.toWeb(fs.createReadStream(commandUrl)), detectFileFormat(commandPath), {
+  dt: .002, driverToAxis: parseRrfMotorAxisMapFromConfigText(read(machine.rrf_config)),
+  maxSteps: args['max-steps'] ? Number(args['max-steps']) : Infinity,
+});
 const { world, remote, dt } = createHeadlessWorld(scene, {
   cableSolverBackend: args.solver === 'wasm'
     ? new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync(new URL('public/wasm/cable_solver.wasm', root)))) : undefined,
@@ -55,7 +49,7 @@ try {
   monitor.setMotorDiagnosticsProvider(() => getMachineMotorDiagnostics(world));
   remote.setExtrusionListener(event => monitor.recordExtrusion({ pos: event.pos, length: event.length }));
   remote.commands = commands;
-  const steps = commands.length;
+  const steps = scheduledStepCount(commands);
   const body = world.query([RigidBodyComponent])[0];
   const peaks = { speed: 0, omega: 0, heightFromStart: 0 };
   const startZ = world.getComponent(body, PositionComponent).pos.z;

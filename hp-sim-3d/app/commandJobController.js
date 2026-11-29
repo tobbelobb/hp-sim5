@@ -438,7 +438,9 @@ export function createCommandJobController({
     });
   }
 
-  async function runAsapFastForward(remoteSystem) {
+  // A file job is finished once its id is no longer active (completed, failed or
+  // cancelled); a live session without a job finishes when its queue drains.
+  async function runAsapFastForward(remoteSystem, jobEnded) {
     if (!remoteSystem) {
       return;
     }
@@ -452,7 +454,7 @@ export function createCommandJobController({
       if (asapError) {
         throw asapError;
       }
-      if (getRemoteSystem() !== remoteSystem || remoteSystem.isDrained()) {
+      if (getRemoteSystem() !== remoteSystem || (jobEnded ? jobEnded() : remoteSystem.isDrained())) {
         break;
       }
       if (performance.now() < nextCheck) {
@@ -568,8 +570,10 @@ export function createCommandJobController({
     updateFinishAsapButtonState();
     asapState.finishingPromise = (async () => {
       try {
-        runtime.setAsapPlayback(true);
-        await runAsapFastForward(remoteSystem);
+        const jobId = state.activeJobId;
+        const jobEnded = jobId == null ? null : () => state.activeJobId !== jobId;
+        runtime.setAsapPlayback(true, { until: jobEnded });
+        await runAsapFastForward(remoteSystem, jobEnded);
       } catch (error) {
         console.error('hp-sim-3d: Finish ASAP failed.', error);
       } finally {

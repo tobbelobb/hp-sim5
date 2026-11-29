@@ -8,6 +8,7 @@ import { PositionComponent, OrientationComponent, VelocityComponent, AngularVelo
   RigidBodyComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { commands } from './hp4_logo_commands.mjs';
+import { scheduledPrefix } from '../../integrations/shared/scheduledCommands.js';
 
 const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp4.usda', import.meta.url), 'utf8');
 const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)));
@@ -25,7 +26,7 @@ for (const [name, createBackend, steps] of [
     assert.equal(world.getResource('enableLayering'), true);
     assert.equal(world.getResource('physicsSubsteps'), physicsSubsteps ?? 1);
     assert(world.query([StepperMotorComponent]).every(id => !world.getComponent(id, StepperMotorComponent).closedLoop));
-    remote.commands = commands.slice(0, steps);
+    remote.commands = scheduledPrefix(commands, steps);
     const body = world.query([RigidBodyComponent])[0];
     for (let step = 0; step < steps; step++) {
       world.update(dt);

@@ -161,24 +161,43 @@ export function createExternalCommandController({
     return commands?.getRemoteSystem?.() || null;
   }
 
-  // Each bridge connection counts motor angles from its own origin. The origin
-  // travels with the connection's first batch the simulator takes, so a rejected
-  // batch or a stream reset cannot leave later moves on an older origin.
-  let rebasePending = false;
+  // Tells the sender its motion did not run as sent, echoing its session id so a
+  // bridge can fail the matching collection.
+  function notifySender(type, reason, payload, extra = {}) {
+    socketController?.send?.({ type, reason, session: payload?.session, ...extra });
+  }
+
+  // A live session counts motor angles from its own origin, which holds within
+  // one remote system and origin epoch. The origin travels with the session's
+  // first batch the simulator takes. Any later epoch change (reset, scene change,
+  // file job) needs a new origin; unless the sender requested it, the session is
+  // also invalidated and the sender is told.
+  let originPending = false;
+  let origin = null;
+  let senderChangedWorld = false;
 
   // pushExternalCommands answers 'rejected' (sender is told), falsy/'deferred'
   // (buffered here until the simulator can take it) or anything else (accepted).
-  function pushCommands(batch) {
+  function pushCommands(batch, payload = null) {
     if (!Array.isArray(batch) || batch.length === 0) {
       return;
     }
-    const outgoing = rebasePending ? [{ type: 'Rebase reference' }, ...batch] : batch;
+    const remote = getRemoteSystem();
+    if (!originPending && origin && (remote !== origin.remote || remote?.originEpoch !== origin.epoch)) {
+      originPending = true;
+      if (!senderChangedWorld) {
+        notifySender('motion_session_invalidated', 'world_or_ownership_changed', payload);
+      }
+    }
+    senderChangedWorld = false;
+    const outgoing = originPending ? [{ type: 'Rebase reference' }, ...batch] : batch;
     const result = commands?.pushExternalCommands?.(outgoing);
     if (result === 'rejected') {
-      socketController?.send?.({ type: 'commands_rejected', count: batch.length, reason: 'file_job_owns_playback' });
+      notifySender('commands_rejected', 'file_job_owns_playback', payload, { count: batch.length });
       return;
     }
-    rebasePending = false;
+    originPending = false;
+    origin = null;
     if (!result || result === 'deferred') {
       const overflow = externalCommandQueue.length + outgoing.length - queueLimit;
       if (overflow > 0) {
@@ -187,7 +206,31 @@ export function createExternalCommandController({
       externalCommandQueue.push(...outgoing);
       return;
     }
+    origin = remote ? { remote, epoch: remote.originEpoch } : null;
     runtime?.resume?.();
+  }
+
+  // A Klipper API session runs whole or not at all: once refused (or joined without
+  // its start), the rest of it is dropped through its end and the sender is told.
+  let klipperApiSession = null;
+  function klipperApiBridge(payload, { starting = false, ending = false } = {}) {
+    const previous = klipperApiSession;
+    klipperApiSession = ending ? null : previous;
+    if (previous === 'rejected' && !starting) {
+      return null;
+    }
+    const joined = starting || previous === 'accepted';
+    const bridge = joined ? commands?.ensureExternalKlipperApiBridge?.() : null;
+    if (!bridge) {
+      klipperApiSession = ending ? null : 'rejected';
+      notifySender('commands_rejected', joined ? 'file_job_owns_playback' : 'klipper_api_session_not_started',
+        payload, { kind: 'klipper_api_session' });
+      return null;
+    }
+    if (starting) {
+      klipperApiSession = 'accepted';
+    }
+    return bridge;
   }
 
   function flushQueue() {
@@ -275,6 +318,8 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'simulation_settings') {
+      // Scene and layering changes reset the world on the sender's request.
+      senderChangedWorld = true;
       const applySettings = () => {
         settingsError = null;
         // Scene loading and layering rebakes must finish before motor settings are applied.
@@ -346,6 +391,7 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'reset') {
+      senderChangedWorld = true;
       commands?.handleUserReset?.();
       return;
     }
@@ -369,28 +415,28 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'klipper_api_session_start') {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({
+      klipperApiBridge(payload, { starting: true })?.postMessage({
         type: 'api_motion_start',
         clockHz: payload.clock_hz,
       });
       return;
     }
     if (payload.type === 'klipper_api_stepper_batch' && payload.batch) {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({
+      klipperApiBridge(payload)?.postMessage({
         type: 'api_motion_batch',
         batch: payload.batch,
       });
       return;
     }
     if (payload.type === 'klipper_api_trapq_batch' && payload.batch) {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({
+      klipperApiBridge(payload)?.postMessage({
         type: 'api_motion_trapq_batch',
         batch: payload.batch,
       });
       return;
     }
     if (payload.type === 'klipper_api_session_end') {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({ type: 'api_motion_finish' });
+      klipperApiBridge(payload, { ending: true })?.postMessage({ type: 'api_motion_finish' });
       return;
     }
     const batch = [];
@@ -404,7 +450,7 @@ export function createExternalCommandController({
         }
       }
     }
-    pushCommands(batch);
+    pushCommands(batch, payload);
     if (typeof payload.reply === 'string' && payload.reply.trim().length > 0) {
       logger.info('hp-sim-3d: gcode reply', payload.reply.trim());
     }
@@ -422,7 +468,8 @@ export function createExternalCommandController({
         onPayload: handlePayload,
         onOpen() {
           flushQueue();
-          rebasePending = true;
+          originPending = true;
+          klipperApiSession = null;
         },
       });
     }

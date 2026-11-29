@@ -563,3 +563,46 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
   expect(linearEager.map((s) => s.target)).toEqual([1, 2, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4]);
   expect(linearEager.map((s) => s.ext.length)).toEqual([1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0]);
 });
+
+test('Finish ASAP ends on its job\'s final step even when live motion is accepted right after EOF', async () => {
+  const channels = [];
+  global.MessageChannel = class {
+    port1 = {};
+    port2 = { postMessage: jest.fn() };
+    constructor() { channels.push(this); }
+  };
+  const h = await setupWorkerPrint([firstSegment], 'eof.txt');
+  // Deliver only the ASAP iterations the runner actually scheduled.
+  const [runnerChannel, pollChannel] = channels;
+  let delivered = 0;
+  const runScheduledIteration = () => {
+    const calls = runnerChannel.port2.postMessage.mock.calls;
+    if (calls.length > delivered) {
+      delivered = calls.length;
+      runnerChannel.port1.onmessage?.({ data: calls.at(-1)[0] });
+    }
+  };
+  const pumpAsap = async () => {
+    runScheduledIteration();
+    h.clock.now += 30;
+    pollChannel.port1.onmessage?.();
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  h.finishAsapBtn.click();
+  await pumpAsap();
+  h.send(firstSegment);
+  h.worker.receive({ type: 'done' });
+  runScheduledIteration();
+  expect(h.state.printActive).toBe(false);
+  const finalStep = h.world.getResource('researchClock').step;
+
+  // Live motion lands after EOF but before the controller's next poll.
+  expect(h.commands.pushExternalCommands([{ type: 'Move', E: 0.01 }])).toBe('accepted');
+  await pumpAsap();
+  await pumpAsap();
+  expect(h.commands.isFinishAsapActive()).toBe(false);
+  expect(h.world.getResource('researchClock').step).toBe(finalStep);
+  expect(h.snapshots).toHaveLength(1);
+  h.drain();
+});

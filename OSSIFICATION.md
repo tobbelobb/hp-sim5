@@ -8,6 +8,8 @@ Keep this list in impact order. Add a row when callers compensate for a shared d
 | [Cable hysteresis](src/js/cable_joints_3d/rust_physics_engine.js) uses one material for the whole world. | Each cable follows its authored fraction and recovery time regardless of cable order. |
 | [External command buffering](hp-sim-3d/app/externalCommandSocket.js) silently discards movement on overflow. | Accepted commands execute in order or the sender learns that delivery failed. |
 | [Playback pacing](integrations/rrf/rrfCanPlayer.js) is reimplemented in each firmware player and [MoveCommander](hp-sim-3d/app/workers/moveCommander.js). | A pause, yield or idle-flush change made in one place applies to every file player. |
+| [Bridge transport](integrations/rrf/rrfSimulatorBridge.mjs) is duplicated in the [Klipper bridge](integrations/klipper/klipperTerminalBridge.js). | An encoder-routing or delivery-failure change made once applies to both firmware bridges. |
+| [RRF live playback](integrations/rrf/rrfHttpBridge.js) schedules motion separately from [file playback](integrations/rrf/rrfCanPlayer.js). | A CAN capture and the same motion streamed live produce the same per-step inputs. |
 | [Machine selection](autocal/control/primitives/machine_type.mjs) duplicates the catalogue. | Python and Node select the same firmware variant or report the same unsupported request. |
 | [Calibration metadata](autocal/anchor_seed.py) has several readers for historical M666 fields. | Seed, fit and cost calculations resolve conflicting historical fields identically. |
 | [Encoder selection](integrations/rrf/rrfSimulatorBridge.mjs) can reselect a timed-out client. | A healthy eligible client can answer after the preferred client times out. |

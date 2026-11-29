@@ -48,6 +48,9 @@ export class RemoteSpoolSystem {
     this.extraStreams = [];
     // Axes whose next Move only sets a new command origin (see 'Rebase reference').
     this.rebaseAxes = null;
+    // Advances whenever machines, stream ownership or playback state are reset. A live
+    // session's command origin holds only within the epoch where it was established.
+    this.originEpoch = 0;
     this.wasPaused = false;
     this.baseHighWaterMark = 320;
     this.baseLowWaterMark = 160;
@@ -111,13 +114,20 @@ export class RemoteSpoolSystem {
     return this.streams.every((stream) => !stream.worker && !stream.onWorkerDrained && stream.getQueueLength() === 0);
   }
 
-  // True while a file or preset job owns one or more streams (including tail drain).
+  // The motion-ownership policy: a file or preset job owns every stream from start
+  // through tail drain, and live sources may not add motion meanwhile.
   hasActiveFileJob() {
     return this.extraStreams.length > 0
       || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || stream.onWorkerDrained));
   }
 
+  // Research controls (bounded steps, direct commands) also need no attached producer.
+  hasMotionProducer() {
+    return this.hasActiveFileJob() || this.streams.some((stream) => Boolean(stream.worker));
+  }
+
   resetAxisMapping() {
+    this.originEpoch += 1;
     for (const stream of this.streams) {
       stream.rebaseAxes = null;
       stream.axisToEntity = {};
@@ -191,6 +201,7 @@ export class RemoteSpoolSystem {
   }
 
   clearPlaybackState() {
+    this.originEpoch += 1;
     this.rebaseAxes = null;
     this.history = [];
     this.clearCommandQueue();

@@ -18,6 +18,7 @@ import { compileCableSolverWasm } from '../src/js/cable_joints_3d/wasm_cable_sol
 import { WasmPhysicsEngine } from '../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../src/js/cable_joints_3d/native_physics_engine.js';
 import { findMachine } from '../machines/catalog.js';
+import { scheduledStepCount } from '../integrations/shared/scheduledCommands.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -69,8 +70,7 @@ export function loadWorkload(source, events = false) {
   if (!events) {
     const commands = JSON.parse(source);
     if (!Array.isArray(commands) || !commands.length) throw new Error('Expected a nonempty command array');
-    const steps = commands.reduce((sum, command) => sum + (command?.type === 'Idle' ? command.steps : 1), 0);
-    return { steps, boundaries: [{ step: 0, commands }], kind: 'scheduled_commands' };
+    return { steps: scheduledStepCount(commands), boundaries: [{ step: 0, commands }], kind: 'scheduled_commands' };
   }
   let previous = 0, epoch, steps = 0;
   for (const line of source.trim().split('\n')) {
