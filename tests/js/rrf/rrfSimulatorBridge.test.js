@@ -248,15 +248,19 @@ describe('M569.3 encoder reply budgets', () => {
 test('a reset and motion queued before the browser connects keep one matching session', async () => {
   const wsPort = await getFreePort();
   const context = createGcodeBridge({ server: 'http://127.0.0.1:9', wsPort, quiet: true });
-  context.broadcast({ type: 'reset' });
+  const reset = context.resetSimulation();
   context.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
   const client = createEncoderClient(`ws://127.0.0.1:${wsPort}`, [11]);
   const received = [];
   client.socket.on('message', (data) => received.push(JSON.parse(data.toString())));
   try {
     await waitFor(() => received.length === 2);
-    expect(received.map(({ type, session }) => [type, session])).toEqual([['reset', 2], ['command', 2]]);
-    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 2, count: 1 }));
+    const [{ session }] = received;
+    expect(session).toMatch(/:2$/);
+    expect(received.map((payload) => [payload.type, payload.session])).toEqual([['reset', session], ['command', session]]);
+    client.socket.send(JSON.stringify({ type: 'reset_ack', session }));
+    await reset;
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session, count: 1 }));
     await waitFor(() => context.motionGuard.fault !== null);
   } finally {
     await closeSocket(client.socket);
@@ -264,35 +268,50 @@ test('a reset and motion queued before the browser connects keep one matching se
   }
 });
 
-test('motion the simulator rejects fails the collection until hp-sim is reset, ignoring stale sessions', async () => {
+test('rejected motion fails the collection until hp-sim acknowledges a reset, ignoring stale sessions', async () => {
   const wsPort = await getFreePort();
   const context = createGcodeBridge({ server: 'http://127.0.0.1:9', wsPort, quiet: true });
   const client = createEncoderClient(`ws://127.0.0.1:${wsPort}`, [11]);
   const motion = [];
+  const resets = [];
   client.socket.on('message', (data) => {
     const payload = JSON.parse(data.toString());
     if (payload.type === 'command') motion.push(payload);
+    if (payload.type === 'reset') resets.push(payload);
   });
   try {
     await waitForOpen(client.socket);
     await waitFor(() => context.getReadyWsClients().length === 1);
     context.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
     await waitFor(() => motion.length === 1);
-    expect(motion[0].session).toBe(1);
+    const first = motion[0].session;
+    expect(first).toMatch(/:1$/);
 
     // A notice from an earlier session cannot fail the current collection.
-    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 0, count: 1 }));
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: first.replace(/1$/, '0'), count: 1 }));
     expect((await context.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([11]);
 
-    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 1, count: 1 }));
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: first, count: 1 }));
     await waitFor(() => context.motionGuard.fault !== null);
     expect(() => context.sendEncoderRequest(['A'], 500)).toThrow('rejected motion (file_job_owns_playback)');
     await expect(context.sendGcodeLine('G1 X1')).rejects.toThrow('rejected motion');
 
-    context.broadcast({ type: 'reset' });
+    // Sending a reset does not recover the session; hp-sim refusing it keeps the failure.
+    const refused = context.resetSimulation();
+    await waitFor(() => resets.length === 1);
+    expect(context.motionGuard.fault).not.toBeNull();
+    client.socket.send(JSON.stringify({ type: 'reset_rejected', reason: 'finish_asap_active', session: resets[0].session }));
+    await expect(refused).rejects.toThrow('refused the reset (finish_asap_active)');
+    expect(() => context.sendEncoderRequest(['A'], 500)).toThrow('rejected motion');
+
+    // Only the acknowledgement of a reset starts the next session.
+    const accepted = context.resetSimulation();
+    await waitFor(() => resets.length === 2);
+    client.socket.send(JSON.stringify({ type: 'reset_ack', session: resets[1].session }));
+    await accepted;
     context.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
     await waitFor(() => motion.length === 2);
-    expect(motion[1].session).toBe(2);
+    expect(motion[1].session).toBe(resets[1].session);
     expect((await context.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([11]);
   } finally {
     await closeSocket(client.socket);

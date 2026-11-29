@@ -260,7 +260,6 @@ test('external live traffic cannot fill or replace a waiting single-stream or sp
   socket.handlePayload({ type: 'command', command: { type: 'Move', A: 1 } });
   expect(commands.ensureExternalKlipperApiBridge()).toBeNull();
   workers.resetRemoteQueue();
-  socket.flushQueue();
   expect(remote.getQueueLength()).toBe(0);
 
   // 2. Single-stream file upload waiting on step 0 also blocks pushExternalCommands and ensureExternalKlipperApiBridge.
@@ -402,12 +401,16 @@ class BridgeSocket extends EventTarget {
   readyState = 0;
   sent = [];
   constructor(url) { super(); this.url = url; BridgeSocket.last = this; }
-  send(value) { this.sent.push(JSON.parse(value)); }
+  // Records replies without the page's greeting and receiver id (see motionSessionProtocol.test.js).
+  send(value) {
+    const { receiver, ...payload } = JSON.parse(value);
+    if (payload.type !== 'hello') this.sent.push(payload);
+  }
   close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
 }
 
-test('a bridge that reconnects during file playback is told of rejected moves, never resumes the job, and keeps its own origin after EOF', async () => {
+test('a bridge that reconnects during file playback is told of rejected moves, never resumes the job, and keeps its own origin after a reset', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   jest.useFakeTimers();
   try {
@@ -442,7 +445,14 @@ test('a bridge that reconnects during file playback is told of rejected moves, n
     expect(remote.isDrained()).toBe(true);
     const afterFile = target();
 
-    // The reconnected bridge counts from its own zero: no jump to an older origin.
+    // Its refused session stays refused once the file job ends.
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A: 9 } });
+    drain();
+    expect(target()).toBe(afterFile);
+
+    // After a reset the bridge counts from its own zero: no jump to an older origin.
+    socket.handlePayload({ type: 'reset' });
+    expect(BridgeSocket.last.sent.at(-1)).toMatchObject({ type: 'reset_ack' });
     socket.handlePayload({ type: 'command', command: { type: 'Move', A: 0 } });
     drain();
     expect(target()).toBe(afterFile);
@@ -472,7 +482,7 @@ test('a Klipper API session refused during a file job stays refused through its 
   workers.resetRemoteQueue();
   const socket = connectBridge(world, commands);
   const apiMessages = () => fakeBridge.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
-  const rejections = () => BridgeSocket.last.sent.filter((message) => message.type === 'commands_rejected');
+  const rejections = () => BridgeSocket.last.sent.filter((message) => ['commands_rejected', 'motion_session_invalidated'].includes(message.type));
   const batch = { name: 'stepper_a', data: [[1, 1, 0]] };
 
   await commands.queueCommandFile({ name: 'upload.txt' });
@@ -508,25 +518,66 @@ test('a Klipper API session refused during a file job stays refused through its 
   socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 10 });
   socket.handlePayload({ type: 'klipper_api_session_end', session: 10 });
   expect(apiMessages()).toEqual(['api_motion_start']);
-  expect(rejections().at(-1)).toMatchObject({ reason: 'world_or_ownership_changed', session: 10 });
+  expect(rejections().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 10 });
   expect(rejections()).toHaveLength(3);
 });
 
-test('a bridge session that persists across a file job is invalidated and re-origins instead of jumping', async () => {
+test('an accepted Klipper API session is bound to the worker that started it, and never continues on a replacement', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const first = { postMessage: jest.fn(), terminate: jest.fn() };
+  const replacement = { postMessage: jest.fn(), terminate: jest.fn() };
+  createKlipperRawBridge.mockReturnValueOnce(first).mockReturnValue(replacement);
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, commands);
+  const batch = { name: 'stepper_a', data: [[1, 1, 0]] };
+  const types = (worker) => worker.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
+
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 's:1' });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 's:1' });
+  // The playing worker fails; ownership is free again, with no file job involved.
+  createKlipperRawBridge.mock.calls.at(-1)[1].onWorkerError('worker crashed');
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 's:1' });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 's:1' });
+  expect(types(first)).toEqual(['api_motion_start', 'api_motion_batch']);
+  expect(types(replacement)).toEqual([]);
+  expect(BridgeSocket.last.sent.filter((message) => message.type !== 'encoder_response')).toEqual([
+    { type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:1' },
+  ]);
+
+  // Handing playback to another worker without any reset invalidates the session too.
+  socket.handlePayload({ type: 'reset', session: 's:2' });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 's:2' });
+  expect(types(replacement)).toEqual(['api_motion_start']);
+  remote.worker = first;
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 's:2' });
+  expect(types(replacement)).toEqual(['api_motion_start']);
+  expect(types(first)).toEqual(['api_motion_start', 'api_motion_batch']);
+  expect(BridgeSocket.last.sent.at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:2' });
+});
+
+test('a session invalidated by a world change it did not request moves and observes nothing until an acknowledged reset', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
   workers.resetRemoteQueue();
   const socket = connectBridge(world, { ...commands, handleUserReset: () => workers.stopAndClearWorkers() });
   const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
+  let session = 's:3';
   const move = (A) => {
-    socket.handlePayload({ type: 'command', command: { type: 'Move', A }, session: 3 });
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A }, session });
     while (remote.getQueueLength() > 0 && step());
+  };
+  const clock = () => {
+    socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
+    return BridgeSocket.last.sent.at(-1);
   };
   const notices = () => BridgeSocket.last.sent.filter((message) => message.type !== 'encoder_response');
 
   move(50);
   move(52);
   expect(target()).toBe(2);
+  expect(clock().sessionError).toBeUndefined();
   await commands.queueCommandFile({ name: 'upload.txt' });
   const fileWorker = remote.worker;
   fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
@@ -534,31 +585,88 @@ test('a bridge session that persists across a file job is invalidated and re-ori
   fileWorker.receive({ type: 'done' });
   while (remote.getQueueLength() > 0 && step());
   const afterFile = target();
-  // The file job took ownership: the session is invalidated and its move refused.
-  expect(notices()).toEqual([
-    { type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 3 },
-    { type: 'commands_rejected', reason: 'file_job_owns_playback', session: 3, count: 1 },
-  ]);
-
+  // The file job took ownership: the session is invalidated, told once, and moves no more.
+  expect(notices()).toEqual([{ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:3' }]);
   move(54);
   expect(target()).toBe(afterFile);
+  expect(clock()).toMatchObject({ session: 's:3', sessionError: 'world_or_ownership_changed' });
+  // Settings cannot revive it.
+  socket.handlePayload({ type: 'simulation_settings', session });
   move(55);
-  expect(target()).toBe(afterFile + 1);
+  expect(target()).toBe(afterFile);
 
-  // A reset the sender requested also needs a new origin, but does not invalidate its session.
-  socket.handlePayload({ type: 'reset' });
+  // A reset the simulator applies starts the next session, from a new origin.
+  session = 's:4';
+  socket.handlePayload({ type: 'reset', session });
+  expect(notices().at(-1)).toEqual({ type: 'reset_ack', session: 's:4', generation: 0 });
+  expect(clock().sessionError).toBeUndefined();
   move(80);
-  expect(target()).toBe(afterFile + 1);
+  expect(target()).toBe(afterFile);
   move(81);
-  expect(target()).toBe(afterFile + 2);
-  expect(notices()).toHaveLength(2);
+  expect(target()).toBe(afterFile + 1);
+  // The earlier session cannot act in the new one.
+  socket.handlePayload({ type: 'command', command: { type: 'Move', A: 99 }, session: 's:3' });
+  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'session_superseded', session: 's:3' });
+  expect(remote.getQueueLength()).toBe(0);
 
-  // Settings that change nothing do not excuse a later, unrequested ownership change.
-  socket.handlePayload({ type: 'simulation_settings' });
+  // Settings that change nothing do not excuse an earlier, unrequested ownership change.
   workers.resetRemoteQueue();
+  expect(clock()).toMatchObject({ sessionError: 'world_or_ownership_changed' });
+  socket.handlePayload({ type: 'simulation_settings', session });
   move(90);
-  expect(target()).toBe(afterFile + 2);
-  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 3 });
+  expect(target()).toBe(afterFile + 1);
+  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:4' });
+});
+
+test('a reset the simulator refuses keeps the session failed and tells the sender', () => {
+  const { world, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, { ...commands, handleUserReset: () => false });
+  socket.handlePayload({ type: 'reset', session: 's:2' });
+  expect(BridgeSocket.last.sent.at(-1)).toEqual({ type: 'reset_rejected', reason: 'finish_asap_active', session: 's:2' });
+  socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session: 's:2' });
+  expect(BridgeSocket.last.sent.at(-1)).toMatchObject({ sessionError: 'reset_refused' });
+});
+
+test('replaying a frozen schedule in independent worlds gives identical per-step inputs and leaves it unchanged', () => {
+  const deepFreeze = (value) => {
+    Object.values(value).forEach((child) => child && typeof child === 'object' && deepFreeze(child));
+    return Object.freeze(value);
+  };
+  const schedule = deepFreeze([
+    { type: 'Move', A: 1 },
+    { type: 'Idle', steps: 6 },
+    { type: 'Frame', commands: [{ type: 'Move', A: 2 }] },
+    { type: 'Idle', steps: 3 },
+  ]);
+  const original = structuredClone(schedule);
+  const replay = (load) => {
+    const { remote, step, steppers } = setupTwoStreams();
+    remote.setStreams();
+    load(remote);
+    const inputs = [];
+    while (remote.getQueueLength() > 0 && step()) inputs.push(steppers.m1.commandedAngle);
+    return inputs;
+  };
+  const expected = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2];
+  expect(replay((remote) => { remote.commands = schedule; })).toEqual(expected);
+  expect(replay((remote) => { remote.commands = schedule; })).toEqual(expected);
+  // Entries enqueued one by one, with adjacent Idle runs merged, replay the same way.
+  expect(replay((remote) => {
+    schedule.forEach((command) => remote.addCommand(command));
+    remote.addCommand(schedule[3]);
+  })).toEqual([...expected, 2, 2, 2]);
+  expect(schedule).toEqual(original);
+});
+
+test('a paused cursor reports the remaining part of a partly run Idle entry', () => {
+  const { remote, step } = setupTwoStreams();
+  remote.setStreams();
+  remote.commands = [{ type: 'Idle', steps: 4 }, { type: 'Move', A: 1 }];
+  step();
+  step();
+  expect(remote.getQueueLength()).toBe(3);
+  expect(remote.getPlaybackState().queue).toEqual([{ type: 'Idle', steps: 2 }, { type: 'Move', A: 1 }]);
 });
 
 test('an empty Frame still occupies one physics step', () => {

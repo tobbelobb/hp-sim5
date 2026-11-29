@@ -336,15 +336,15 @@ export function stopProcess(proc) {
   }
 }
 
+// Resolves once hp-sim has reset and started a new motion session.
 export async function sendHpSimReset(bridgeCtx, { quiet = false } = {}) {
-  if (!bridgeCtx?.broadcast) {
+  if (!bridgeCtx?.resetSimulation) {
     return;
   }
-  bridgeCtx.broadcast({ type: 'reset' });
+  await bridgeCtx.resetSimulation();
   if (!quiet) {
-    console.log('Sent hp-sim reset request.');
+    console.log('hp-sim reset acknowledged.');
   }
-  await sleep(50);
 }
 
 export async function sendHpSimSpeedScale(bridgeCtx, scale, { quiet = false } = {}) {

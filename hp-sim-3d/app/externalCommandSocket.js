@@ -4,6 +4,7 @@ import { EncoderComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { setClosedLoopMotorFeatureFlags } from './closed-loop-flags.js';
 import { setLineLayeringFeatureFlags } from './line-layering-flags.js';
 import { SCENES, findMachine } from '../../machines/catalog.js';
+import { createMotionSessions } from './motionSessions.js';
 
 export function normalizeWsUrl(raw) {
   if (!raw || typeof raw !== 'string') {
@@ -129,6 +130,9 @@ export function createExternalCommandSocket({
   };
 }
 
+// Applies a bridge's payloads to the simulator. Motion, observations and world
+// changes belong to the sender's motion session (see motionSessions.js), which this
+// controller validates before acting on any of them.
 export function createExternalCommandController({
   world,
   url,
@@ -139,13 +143,17 @@ export function createExternalCommandController({
   machines,
   WebSocketCtor = globalThis.WebSocket,
   logger = console,
-  queueLimit = 5000,
 } = {}) {
-  const externalCommandQueue = [];
+  // Identifies this simulator page, so a bridge can tell when its session's page is replaced.
+  const receiver = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
   let socketController = null;
-  let recordingReady = null;
   let recordingError = null;
   let settingsError = null;
+  // A world transition (machine load, recorder startup) in progress; later payloads
+  // wait for it, so each runs in the order sent.
+  let transition = null;
+  // Each connection's first batch counts motor angles from its own origin.
+  let connectionOriginPending = false;
 
   function recordEvent(type, payload) {
     const recorder = world.getResource('flightRecorder');
@@ -161,88 +169,74 @@ export function createExternalCommandController({
     return commands?.getRemoteSystem?.() || null;
   }
 
-  // Tells the sender its motion did not run as sent, echoing its session id so a
-  // bridge can fail the matching collection.
-  function notifySender(type, reason, payload, extra = {}) {
-    socketController?.send?.({ type, reason, session: payload?.session, ...extra });
+  function reply(payload) {
+    socketController?.send?.({ ...payload, receiver });
   }
 
-  // A live session counts motor angles from its own origin, which holds within
-  // one remote system and origin epoch. The origin travels with the session's
-  // first batch the simulator takes. Any later epoch change (reset, scene change,
-  // file job) needs a new origin; unless the sender requested it, the session is
-  // also invalidated and the sender is told.
-  let originPending = false;
-  let origin = null;
-  let senderChangedWorld = false;
+  const sessions = createMotionSessions({
+    getContext() {
+      const remote = getRemoteSystem();
+      return { remote, epoch: remote?.originEpoch, worker: remote?.worker ?? null };
+    },
+    notify: reply,
+  });
 
-  // pushExternalCommands answers 'rejected' (sender is told), falsy/'deferred'
-  // (buffered here until the simulator can take it) or anything else (accepted).
-  function pushCommands(batch, payload = null) {
-    if (!Array.isArray(batch) || batch.length === 0) {
+  function inOrder(run) {
+    const result = transition ? transition.then(run) : run();
+    if (typeof result?.then === 'function') {
+      const settled = result.catch((error) => logger.warn('hp-sim-3d: external payload failed:', error));
+      transition = settled;
+      settled.then(() => {
+        if (transition === settled) transition = null;
+      });
+    }
+  }
+
+  // pushExternalCommands answers 'rejected' (a file job owns playback), 'not_ready'
+  // or anything else (accepted). Refused motion ends the session; the sender is told.
+  function pushCommands(batch, payload) {
+    if (batch.length === 0) {
       return;
     }
-    const remote = getRemoteSystem();
-    if (!originPending && origin && (remote !== origin.remote || remote?.originEpoch !== origin.epoch)) {
-      originPending = true;
-      if (!senderChangedWorld) {
-        notifySender('motion_session_invalidated', 'world_or_ownership_changed', payload);
-      }
+    const session = sessions.admit(payload);
+    if (!session) {
+      return;
     }
-    const outgoing = originPending ? [{ type: 'Rebase reference' }, ...batch] : batch;
+    const rebase = connectionOriginPending || session.originPending;
+    const outgoing = rebase ? [{ type: 'Rebase reference' }, ...batch] : batch;
     const result = commands?.pushExternalCommands?.(outgoing);
-    if (result === 'rejected') {
-      notifySender('commands_rejected', 'file_job_owns_playback', payload, { count: batch.length });
+    if (!result || result === 'rejected' || result === 'not_ready') {
+      const reason = result === 'rejected' ? 'file_job_owns_playback' : 'simulator_not_ready';
+      sessions.invalidate(session, reason, payload, 'commands_rejected', { count: batch.length });
       return;
     }
-    senderChangedWorld = false;
-    originPending = false;
-    origin = null;
-    if (!result || result === 'deferred') {
-      const overflow = externalCommandQueue.length + outgoing.length - queueLimit;
-      if (overflow > 0) {
-        externalCommandQueue.splice(0, overflow);
-      }
-      externalCommandQueue.push(...outgoing);
-      return;
-    }
-    origin = remote ? { remote, epoch: remote.originEpoch } : null;
+    connectionOriginPending = false;
+    session.originPending = false;
     runtime?.resume?.();
   }
 
-  // A Klipper API session runs whole or not at all: once refused, joined without its
-  // start, or overtaken by an origin-epoch change (a file job, reset or scene change),
-  // the rest of it is dropped through its end and the sender is told.
-  let klipperApiSession = null;
-  function klipperApiBridge(payload, { starting = false, ending = false } = {}) {
-    const previous = klipperApiSession;
-    klipperApiSession = ending ? null : previous;
-    if (previous === 'rejected' && !starting) {
-      return null;
-    }
-    const remote = getRemoteSystem();
-    const sameEpoch = previous?.remote === remote && previous?.epoch === remote?.originEpoch;
-    const bridge = (starting || sameEpoch) ? commands?.ensureExternalKlipperApiBridge?.() : null;
-    if (!bridge) {
-      klipperApiSession = ending ? null : 'rejected';
-      let reason = 'file_job_owns_playback';
-      if (!starting && !previous) reason = 'klipper_api_session_not_started';
-      else if (!starting && !sameEpoch) reason = 'world_or_ownership_changed';
-      notifySender('commands_rejected', reason, payload, { kind: 'klipper_api_session' });
-      return null;
-    }
-    if (starting) {
-      klipperApiSession = { remote, epoch: remote?.originEpoch };
-    }
-    return bridge;
-  }
-
-  function flushQueue() {
-    if (externalCommandQueue.length === 0) {
+  // A Klipper API stream runs whole or not at all, on the worker its start claimed:
+  // a batch never acquires a replacement worker.
+  function klipperApi(payload, message) {
+    const session = sessions.admit(payload);
+    if (!session) {
       return;
     }
-    const batch = externalCommandQueue.splice(0, externalCommandQueue.length);
-    pushCommands(batch);
+    if (payload.type === 'klipper_api_session_start') {
+      const bridge = commands?.ensureExternalKlipperApiBridge?.();
+      if (!bridge) {
+        sessions.invalidate(session, 'file_job_owns_playback', payload, 'commands_rejected', { kind: 'klipper_api_session' });
+        return;
+      }
+      sessions.claimWorker(session, bridge);
+    } else if (!session.worker) {
+      sessions.invalidate(session, 'klipper_api_session_not_started', payload, 'commands_rejected', { kind: 'klipper_api_session' });
+      return;
+    }
+    session.worker.postMessage(message);
+    if (payload.type === 'klipper_api_session_end') {
+      sessions.releaseWorker(session);
+    }
   }
 
   function resolveEncoderAngles(axes = []) {
@@ -273,12 +267,19 @@ export function createExternalCommandController({
     });
   }
 
-  function respondToEncoderRequest(requestId, axes) {
-    const payload = {
+  // An observation carries the state of the session it was taken in, so a sender
+  // cannot mistake an observation of an invalidated session for a valid one.
+  function respondToEncoderRequest(payload) {
+    const { requestId, axes } = payload;
+    if (payload.session != null) sessions.admit(payload);
+    const sessionError = payload.session != null ? sessions.refusal(payload) : null;
+    const response = {
       type: 'encoder_response',
       requestId,
       axes,
       anglesDeg: resolveEncoderAngles(axes),
+      session: payload.session,
+      ...(sessionError ? { sessionError } : {}),
       simulationSettings: {
         closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true,
         physicsSubsteps: world.getResource('physicsSubsteps') ?? 1,
@@ -297,171 +298,177 @@ export function createExternalCommandController({
         wall_time_ms: Date.now(), source: world.getResource('researchClock')?.source || 'browser.researchClock',
       },
     };
-    if (axes.length) recordEvent('encoder_response_sent', payload);
-    socketController?.send?.(payload);
+    if (axes.length) recordEvent('encoder_response_sent', response);
+    reply(response);
   }
 
-  function handlePayload(payload) {
-    if (!payload) {
-      return;
+  // Applies settings that need no scene load. Returns true when they rebuilt the world.
+  function applySettings(payload) {
+    settingsError = null;
+    let rebuilt = false;
+    // Scene loading and layering rebakes must finish before motor settings are applied.
+    if (typeof payload.lineLayeringEnabled === 'boolean') {
+      if (featureFlags) {
+        const changed = featureFlags.lineLayeringEnabled !== payload.lineLayeringEnabled;
+        if (featureFlags.setLineLayeringEnabledState(payload.lineLayeringEnabled) === false) {
+          settingsError = 'Line Layering cannot change while Finish ASAP is active.';
+          return rebuilt;
+        }
+        // Layering changes the baked initial cable lengths, as with the UI toggle.
+        if (changed) {
+          commands?.handleUserReset?.();
+          rebuilt = true;
+        }
+      } else setLineLayeringFeatureFlags(world, payload.lineLayeringEnabled);
     }
+    try {
+      if (payload.solverIterations !== undefined) {
+        if (featureFlags) featureFlags.setSolverIterationsState(payload.solverIterations);
+        else setSolverIterations(world, payload.solverIterations);
+      }
+      if (payload.physicsSubsteps !== undefined) {
+        if (featureFlags) featureFlags.setPhysicsSubstepsState(payload.physicsSubsteps);
+        else setPhysicsSubsteps(world, payload.physicsSubsteps);
+      }
+    } catch (error) {
+      settingsError = error.message;
+      return rebuilt;
+    }
+    if (typeof payload.closedLoopMotorsEnabled === 'boolean') {
+      if (featureFlags) featureFlags.setClosedLoopMotorsEnabledState(payload.closedLoopMotorsEnabled);
+      else setClosedLoopMotorFeatureFlags(world, payload.closedLoopMotorsEnabled);
+    }
+    recordEvent('simulation_settings_applied', payload);
+    return rebuilt;
+  }
+
+  async function loadMachine(machineType) {
+    const sourceKey = findMachine(machineType)?.scene.split('/').pop();
+    if (!sourceKey || !machines) throw new Error(`Unsupported simulator machine: ${machineType}`);
+    const current = machines.getMachines();
+    if (current.length === 1 && current[0].sourceKey === sourceKey) {
+      return false;
+    }
+    await machines.removeAllMachines();
+    if (!await machines.addCatalogMachine(sourceKey, { resetView: true })) {
+      throw new Error(`Could not load simulator machine: ${sourceKey}`);
+    }
+    return true;
+  }
+
+  async function startRecording(recordingUrl) {
+    try {
+      const recorder = world.getResource('flightRecorder');
+      if (!recorder) throw new Error('This simulator has no browser flight recorder');
+      recorder.extendedReference = true;
+      await recorder.ensureConnected(recordingUrl);
+      recordingError = null;
+    } catch (error) {
+      recordingError = error.message;
+      logger.warn('hp-sim-3d: recording startup failed:', recordingError);
+    }
+  }
+
+  // Settings are applied only for a valid session. World changes they cause continue
+  // that session in the new world; they never excuse an earlier change it did not request.
+  function handleSettings(payload) {
     // Clear the failed recording so a new collection can reconnect.
     const recorder = world.getResource('flightRecorder');
-    if (payload.type === 'simulation_settings' && recorder?.error) {
+    if (recorder?.error) {
       logger.warn('hp-sim-3d: clearing failed recording before simulator configuration:', recorder.error);
       recorder.disconnect();
     }
+    const session = sessions.admit(payload);
+    if (!session) {
+      settingsError = `The motion session is no longer valid (${sessions.refusal(payload)}); reset hp-sim first.`;
+      return undefined;
+    }
+    const finish = () => (payload.recordingUrl ? startRecording(payload.recordingUrl) : undefined);
+    if (!payload.machineType) {
+      if (applySettings(payload)) sessions.rebind(session);
+      return finish();
+    }
+    return loadMachine(payload.machineType).then((loaded) => {
+      if (applySettings(payload) || loaded) sessions.rebind(session);
+    }, (error) => {
+      settingsError = error.message;
+    }).then(finish);
+  }
+
+  // Only a reset the simulator applied starts the proposed session, and the sender is
+  // told either way: it clears its delivery failure only on that acknowledgement.
+  function handleReset(payload) {
+    const remote = getRemoteSystem();
+    const epoch = remote?.originEpoch;
+    const applied = commands?.handleUserReset?.() !== false;
+    const changed = getRemoteSystem() !== remote || getRemoteSystem()?.originEpoch !== epoch;
+    sessions.reset(payload, { applied, originPending: changed });
+    reply(applied
+      ? { type: 'reset_ack', session: payload.session, generation: world.getResource('sceneGeneration') || 0 }
+      : { type: 'reset_rejected', reason: 'finish_asap_active', session: payload.session });
+  }
+
+  function dispatch(payload) {
     if (payload.type !== 'encoder_request' || payload.axes?.length) {
       recordEvent('external_payload_received', payload);
     }
-    if (payload.type === 'encoder_request') {
-      if (payload.requestId != null && Array.isArray(payload.axes)) {
-        if (recordingReady) recordingReady.then(() => respondToEncoderRequest(payload.requestId, payload.axes));
-        else respondToEncoderRequest(payload.requestId, payload.axes);
+    switch (payload.type) {
+      case 'encoder_request':
+        if (payload.requestId != null && Array.isArray(payload.axes)) respondToEncoderRequest(payload);
+        return undefined;
+      case 'simulation_settings':
+        return handleSettings(payload);
+      case 'reset':
+        return handleReset(payload);
+      case 'pause':
+        runtime?.pause?.();
+        return undefined;
+      case 'resume':
+        runtime?.resume?.();
+        return undefined;
+      case 'set_speed_scale':
+        if (Number.isFinite(payload.value) && payload.value > 0) {
+          commands?.applyTimeScaleChange?.(payload.value, { show: true });
+        }
+        return undefined;
+      case 'position_trace_mode': {
+        const renderSystem = world.getResource('renderSystem');
+        renderSystem?.setPositionTraceEnabled?.(Boolean(payload.enabled));
+        renderSystem?.update?.(world, 0);
+        inspectionTools?.updatePositionTraceToggleUI?.();
+        return undefined;
       }
-      return;
-    }
-    if (payload.type === 'simulation_settings') {
-      const applySettings = () => {
-        settingsError = null;
-        // Scene loading and layering rebakes must finish before motor settings are applied.
-        if (typeof payload.lineLayeringEnabled === 'boolean') {
-          if (featureFlags) {
-            const changed = featureFlags.lineLayeringEnabled !== payload.lineLayeringEnabled;
-            if (featureFlags.setLineLayeringEnabledState(payload.lineLayeringEnabled) === false) {
-              settingsError = 'Line Layering cannot change while Finish ASAP is active.';
-              return;
-            }
-            // Layering changes the baked initial cable lengths, as with the UI toggle.
-            if (changed) {
-              senderChangedWorld = true;
-              commands?.handleUserReset?.();
-            }
-          } else setLineLayeringFeatureFlags(world, payload.lineLayeringEnabled);
-        }
-        if (payload.solverIterations !== undefined) {
-          try {
-            if (featureFlags) featureFlags.setSolverIterationsState(payload.solverIterations);
-            else setSolverIterations(world, payload.solverIterations);
-          } catch (error) {
-            settingsError = error.message;
-            return;
-          }
-        }
-        if (payload.physicsSubsteps !== undefined) {
-          try {
-            if (featureFlags) featureFlags.setPhysicsSubstepsState(payload.physicsSubsteps);
-            else setPhysicsSubsteps(world, payload.physicsSubsteps);
-            settingsError = null;
-          } catch (error) {
-            settingsError = error.message;
-            return;
-          }
-        }
-        if (typeof payload.closedLoopMotorsEnabled === 'boolean') {
-          if (featureFlags) featureFlags.setClosedLoopMotorsEnabledState(payload.closedLoopMotorsEnabled);
-          else setClosedLoopMotorFeatureFlags(world, payload.closedLoopMotorsEnabled);
-        }
-        recordEvent('simulation_settings_applied', payload);
-      };
-      if (payload.machineType) {
-        recordingReady = Promise.resolve(recordingReady).then(async () => {
-          const sourceKey = findMachine(payload.machineType)?.scene.split('/').pop();
-          if (!sourceKey || !machines) throw new Error(`Unsupported simulator machine: ${payload.machineType}`);
-          const current = machines.getMachines();
-          if (current.length !== 1 || current[0].sourceKey !== sourceKey) {
-            senderChangedWorld = true;
-            await machines.removeAllMachines();
-            if (!await machines.addCatalogMachine(sourceKey, { resetView: true })) {
-              throw new Error(`Could not load simulator machine: ${sourceKey}`);
-            }
-          }
-          applySettings();
-        }).catch(error => { settingsError = error.message; });
-      } else if (recordingReady) {
-        recordingReady = recordingReady.then(applySettings);
-      } else {
-        applySettings();
-      }
-      if (payload.recordingUrl) {
-        const recorder = world.getResource('flightRecorder');
-        recordingReady = Promise.resolve(recordingReady).then(() => {
-          if (!recorder) throw new Error('This simulator has no browser flight recorder');
-          recorder.extendedReference = true;
-          return recorder.ensureConnected(payload.recordingUrl);
-        }).then(() => { recordingError = null; }).catch(error => {
-          recordingError = error.message;
-          logger.warn('hp-sim-3d: recording startup failed:', recordingError);
-        });
-      }
-      return;
-    }
-    if (payload.type === 'reset') {
-      const remote = getRemoteSystem();
-      const epoch = remote?.originEpoch;
-      commands?.handleUserReset?.();
-      senderChangedWorld ||= getRemoteSystem() !== remote || getRemoteSystem()?.originEpoch !== epoch;
-      return;
-    }
-    if (payload.type === 'pause') {
-      runtime?.pause?.();
-      return;
-    }
-    if (payload.type === 'resume') {
-      runtime?.resume?.();
-      return;
-    }
-    if (payload.type === 'set_speed_scale' && Number.isFinite(payload.value) && payload.value > 0) {
-      commands?.applyTimeScaleChange?.(payload.value, { show: true });
-      return;
-    }
-    if (payload.type === 'position_trace_mode') {
-      const renderSystem = world.getResource('renderSystem');
-      renderSystem?.setPositionTraceEnabled?.(Boolean(payload.enabled));
-      renderSystem?.update?.(world, 0);
-      inspectionTools?.updatePositionTraceToggleUI?.();
-      return;
-    }
-    if (payload.type === 'klipper_api_session_start') {
-      klipperApiBridge(payload, { starting: true })?.postMessage({
-        type: 'api_motion_start',
-        clockHz: payload.clock_hz,
-      });
-      return;
-    }
-    if (payload.type === 'klipper_api_stepper_batch' && payload.batch) {
-      klipperApiBridge(payload)?.postMessage({
-        type: 'api_motion_batch',
-        batch: payload.batch,
-      });
-      return;
-    }
-    if (payload.type === 'klipper_api_trapq_batch' && payload.batch) {
-      klipperApiBridge(payload)?.postMessage({
-        type: 'api_motion_trapq_batch',
-        batch: payload.batch,
-      });
-      return;
-    }
-    if (payload.type === 'klipper_api_session_end') {
-      klipperApiBridge(payload, { ending: true })?.postMessage({ type: 'api_motion_finish' });
-      return;
+      case 'klipper_api_session_start':
+        return klipperApi(payload, { type: 'api_motion_start', clockHz: payload.clock_hz });
+      case 'klipper_api_stepper_batch':
+        return payload.batch ? klipperApi(payload, { type: 'api_motion_batch', batch: payload.batch }) : undefined;
+      case 'klipper_api_trapq_batch':
+        return payload.batch ? klipperApi(payload, { type: 'api_motion_trapq_batch', batch: payload.batch }) : undefined;
+      case 'klipper_api_session_end':
+        return klipperApi(payload, { type: 'api_motion_finish' });
+      default:
+        break;
     }
     const batch = [];
     if (payload.type === 'command' && payload.command) {
       batch.push(payload.command);
     }
     if (Array.isArray(payload.commands)) {
-      for (const command of payload.commands) {
-        if (command) {
-          batch.push(command);
-        }
-      }
+      batch.push(...payload.commands.filter(Boolean));
     }
     pushCommands(batch, payload);
     if (typeof payload.reply === 'string' && payload.reply.trim().length > 0) {
       logger.info('hp-sim-3d: gcode reply', payload.reply.trim());
     }
+    return undefined;
+  }
+
+  function handlePayload(payload) {
+    // Payloads addressed to another simulator page are not for this one.
+    if (!payload || (payload.receiver != null && payload.receiver !== receiver)) {
+      return;
+    }
+    inOrder(() => dispatch(payload));
   }
 
   function connect() {
@@ -475,9 +482,9 @@ export function createExternalCommandController({
         logger,
         onPayload: handlePayload,
         onOpen() {
-          flushQueue();
-          originPending = true;
-          klipperApiSession = null;
+          connectionOriginPending = true;
+          sessions.connectionOpened();
+          reply({ type: 'hello' });
         },
       });
     }
@@ -486,7 +493,6 @@ export function createExternalCommandController({
 
   return {
     connect,
-    flushQueue,
     handlePayload,
   };
 }

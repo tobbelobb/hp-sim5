@@ -168,7 +168,6 @@ export function createMachineSceneController({
   runtime,
   view,
   getCommands = () => null,
-  getExternal = () => null,
 } = {}) {
   const presetOptionInputs = new Map();
   const presetOptionLabels = new Map();
@@ -391,7 +390,6 @@ export function createMachineSceneController({
     featureFlags.setLineLayeringEnabledState(featureFlags.lineLayeringEnabled, { fromToggle: true });
     const remoteSystem = getCommands()?.getRemoteSystem?.();
     quality?.attachToRemoteSystem?.(remoteSystem);
-    getExternal()?.flushQueue?.();
   }
 
   async function resetAfterMachineListChange({ resetView = false } = {}) {
