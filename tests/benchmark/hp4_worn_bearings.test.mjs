@@ -6,6 +6,7 @@ import { getMachineMotorDiagnostics } from '../../hp-sim-3d/app/motor-diagnostic
 import { BearingFrictionComponent, EncoderComponent, PositionComponent, RigidBodyComponent,
   VelocityComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { commands } from './hp4_logo_commands.mjs';
+import { scheduledPrefix } from '../../integrations/shared/scheduledCommands.js';
 
 const steps = 4000;
 function printLogo(scene) {
@@ -15,7 +16,7 @@ function printLogo(scene) {
     const body = world.query([RigidBodyComponent])[0];
     const worn = world.query([BearingFrictionComponent]);
     const torques = worn.map(id => world.getComponent(id, BearingFrictionComponent).torque);
-    remote.commands = commands.slice(0, steps);
+    remote.commands = scheduledPrefix(commands, steps);
     const path = [];
     for (let step = 0; step < steps; step++) {
       world.update(dt);

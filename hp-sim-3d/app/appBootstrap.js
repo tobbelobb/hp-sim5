@@ -198,6 +198,7 @@ export function createHpSimApp({
   });
   const workers = createWorkerController({
     state,
+    getDtSec: () => world.getResource('dt') ?? state.simDtSec,
     getRemoteSystem: () => controllers.commands?.getRemoteSystem?.() || null,
     onWorkerDrained: () => controllers.commands?.finishJob?.(),
     onWorkerError: () => controllers.commands?.handleWorkerError?.(),

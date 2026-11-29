@@ -18,10 +18,11 @@ export class RemoteSpoolSystem {
   constructor() {
     this._commands = [];
     this.commandHead = 0;
+    this._idleExtraSteps = 0;
     this.commandCompactThreshold = 1024;
     this.onWorkerDrained = null;
     this.commandStepPending = false;
-    this.receivedCommand = false;
+    this.waitForWorker = false;
     Object.defineProperty(this, 'commands', {
       configurable: true,
       enumerable: true,
@@ -36,6 +37,7 @@ export class RemoteSpoolSystem {
           this._commands = [];
         }
         this.commandHead = 0;
+        this._recountIdleExtraSteps();
       },
     });
     this.axisToEntity = {};
@@ -46,6 +48,9 @@ export class RemoteSpoolSystem {
     this.extraStreams = [];
     // Axes whose next Move only sets a new command origin (see 'Rebase reference').
     this.rebaseAxes = null;
+    // Advances whenever machines, stream ownership or playback state are reset. A live
+    // session's command origin holds only within the epoch where it was established.
+    this.originEpoch = 0;
     this.wasPaused = false;
     this.baseHighWaterMark = 320;
     this.baseLowWaterMark = 160;
@@ -65,6 +70,9 @@ export class RemoteSpoolSystem {
       set: (value) => {
         this.cancelWorkerDrain();
         this._worker = value || null;
+        this.waitForWorker = false;
+        this.wasPaused = false;
+        this.fastModeActive = false;
         if (!this._worker || typeof this._worker.postMessage !== 'function') {
           return;
         }
@@ -73,8 +81,12 @@ export class RemoteSpoolSystem {
             type: 'set_asap_mode',
             enable: this.asapModeActive,
           });
+          this._worker.postMessage({
+            type: 'set_fast_mode',
+            enable: false,
+          });
         } catch (err) {
-          console.warn('RemoteSpoolSystem: unable to sync ASAP mode on worker.', err);
+          console.warn('RemoteSpoolSystem: unable to sync playback pacing on worker.', err);
         }
       },
     });
@@ -102,7 +114,20 @@ export class RemoteSpoolSystem {
     return this.streams.every((stream) => !stream.worker && !stream.onWorkerDrained && stream.getQueueLength() === 0);
   }
 
+  // The motion-ownership policy: a file or preset job owns every stream from start
+  // through tail drain, and live sources may not add motion meanwhile.
+  hasActiveFileJob() {
+    return this.extraStreams.length > 0
+      || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || stream.onWorkerDrained));
+  }
+
+  // Research controls (bounded steps, direct commands) also need no attached producer.
+  hasMotionProducer() {
+    return this.hasActiveFileJob() || this.streams.some((stream) => Boolean(stream.worker));
+  }
+
   resetAxisMapping() {
+    this.originEpoch += 1;
     for (const stream of this.streams) {
       stream.rebaseAxes = null;
       stream.axisToEntity = {};
@@ -129,29 +154,80 @@ export class RemoteSpoolSystem {
     }
   }
 
+  _recountIdleExtraSteps() {
+    let extra = 0;
+    for (let i = this.commandHead; i < this._commands.length; i += 1) {
+      const cmd = this._commands[i];
+      if (cmd?.type === 'Idle') {
+        const steps = Math.floor(Number(cmd.steps));
+        extra += (Number.isFinite(steps) && steps > 0 ? steps : 0) - 1;
+      }
+    }
+    this._idleExtraSteps = extra;
+  }
+
+  addIdleSteps(steps = 1) {
+    const count = Math.floor(Number(steps));
+    if (!Number.isFinite(count) || count <= 0) {
+      return;
+    }
+    const tailIndex = this._commands.length - 1;
+    if (tailIndex >= this.commandHead && this._commands[tailIndex]?.type === 'Idle') {
+      this._commands[tailIndex].steps = Math.floor(Number(this._commands[tailIndex].steps)) + count;
+      this._idleExtraSteps += count;
+      return;
+    }
+    this._commands.push({ type: 'Idle', steps: count });
+    this._idleExtraSteps += count - 1;
+  }
+
   addCommand(command) {
-    this.receivedCommand = true;
+    if (!command) {
+      return;
+    }
+    if (command.type === 'Idle') {
+      this.addIdleSteps(command.steps ?? 1);
+      return;
+    }
+    if (command.type === 'Frame') {
+      const entries = Array.isArray(command.commands) ? command.commands.filter(Boolean) : [];
+      if (entries.length === 0) {
+        // A Frame always occupies one physics step.
+        this.addIdleSteps(1);
+        return;
+      }
+      this._commands.push(entries.length === 1 ? entries[0] : { type: 'Frame', commands: entries });
+      return;
+    }
     this._commands.push(command);
   }
 
   clearPlaybackState() {
+    this.originEpoch += 1;
     this.rebaseAxes = null;
     this.history = [];
     this.clearCommandQueue();
   }
 
+  _cloneCommand(cmd) {
+    if (cmd?.type === 'Frame' && Array.isArray(cmd.commands)) {
+      return { ...cmd, commands: cmd.commands.map((sub) => ({ ...sub })) };
+    }
+    return { ...cmd };
+  }
+
   getPlaybackState() {
     return {
-      history: this.history.map((cmd) => ({ ...cmd })),
-      queue: this._commands.slice(this.commandHead).map((cmd) => ({ ...cmd })),
+      history: this.history.map((cmd) => this._cloneCommand(cmd)),
+      queue: this._commands.slice(this.commandHead).map((cmd) => this._cloneCommand(cmd)),
     };
   }
 
   setPlaybackState(state = {}) {
     const nextHistory = Array.isArray(state.history) ? state.history : [];
     const nextQueue = Array.isArray(state.queue) ? state.queue : [];
-    this.history = nextHistory.map((cmd) => ({ ...cmd }));
-    this.commands = nextQueue.map((cmd) => ({ ...cmd }));
+    this.history = nextHistory.map((cmd) => this._cloneCommand(cmd));
+    this.commands = nextQueue.map((cmd) => this._cloneCommand(cmd));
   }
 
   setCommandExecutedListener(listener) {
@@ -167,15 +243,15 @@ export class RemoteSpoolSystem {
   }
 
   getQueueLength() {
-    const available = this._commands.length - this.commandHead;
+    const available = this._commands.length - this.commandHead + this._idleExtraSteps;
     return available > 0 ? available : 0;
   }
 
   clearCommandQueue() {
-    this.receivedCommand = false;
     this.cancelWorkerDrain();
     this._commands.length = 0;
     this.commandHead = 0;
+    this._idleExtraSteps = 0;
   }
 
   cancelWorkerDrain() {
@@ -450,15 +526,33 @@ export class RemoteSpoolSystem {
     }
   }
 
-  update(world) {
-    // Streams start on the same step: once each has its first command or has no worker.
-    const started = this.streams.every((stream) => stream.receivedCommand || !stream.worker);
+  isWaitingForWorker() {
+    return Boolean(this.worker && this.waitForWorker && this.getQueueLength() === 0);
+  }
+
+  syncWorkers(world) {
     for (const stream of this.streams) {
-      stream._updateStream(world, started);
+      stream._syncStreamWorker(world);
     }
   }
 
-  _updateStream(world, started) {
+  readyForStep(world = null) {
+    if (world) {
+      this.syncWorkers(world);
+    }
+    return this.streams.every((stream) => !stream.isWaitingForWorker());
+  }
+
+  update(world) {
+    if (!this.readyForStep(world)) {
+      return;
+    }
+    for (const stream of this.streams) {
+      stream._stepStream(world);
+    }
+  }
+
+  _syncStreamWorker(world) {
     this._syncStreamPlaybackMode(world);
 
     // Size the queue for at most twice the speed physics last reached: a target the
@@ -497,21 +591,52 @@ export class RemoteSpoolSystem {
         this.wasPaused = false;
       }
     }
+  }
 
+  _stepStream(world) {
     this._ensureAxisMapping(world);
-    if (!started) {
-      return;
-    }
 
-    const command = this._commands[this.commandHead];
-    if (command === undefined) {
-      this._compactCommands(true);
+    while (this.commandHead < this._commands.length) {
+      const command = this._commands[this.commandHead];
+      if (command === undefined) {
+        this._compactCommands(true);
+        return;
+      }
+      if (command.type === 'Idle') {
+        const remaining = Math.floor(Number(command.steps));
+        if (!Number.isFinite(remaining) || remaining <= 0) {
+          this._commands[this.commandHead] = undefined;
+          this.commandHead += 1;
+          this._idleExtraSteps += 1;
+          this._compactCommands();
+          continue;
+        }
+        if (remaining > 1) {
+          command.steps = remaining - 1;
+          this._idleExtraSteps -= 1;
+        } else {
+          this._commands[this.commandHead] = undefined;
+          this.commandHead += 1;
+          this._compactCommands();
+        }
+        this.commandStepPending = true;
+        return;
+      }
+      this._commands[this.commandHead] = undefined;
+      this.commandHead += 1;
+      this.commandStepPending = true;
+      this._compactCommands();
+      if (command.type === 'Frame') {
+        if (Array.isArray(command.commands)) {
+          for (const subCommand of command.commands) {
+            this._processCommand(world, subCommand, { recordHistory: true, emitEvents: true });
+          }
+        }
+        return;
+      }
+      this._processCommand(world, command, { recordHistory: true, emitEvents: true });
       return;
     }
-    this._commands[this.commandHead] = undefined;
-    this.commandHead += 1;
-    this.commandStepPending = true;
-    this._compactCommands();
-    this._processCommand(world, command, { recordHistory: true, emitEvents: true });
+    this._compactCommands(true);
   }
 }

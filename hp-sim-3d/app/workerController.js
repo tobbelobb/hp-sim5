@@ -1,4 +1,5 @@
 import { createKlipperRawBridge } from '../../integrations/klipper/klipperSimulatorBridge.js';
+import { scheduledCommandFromMessage } from '../../integrations/shared/scheduledCommands.js';
 
 // Keep these as Vite worker URL imports. Reverting to new URL(workerSource, import.meta.url)
 // broke preview/prod builds before by emitting worker files with unresolved relative imports.
@@ -41,6 +42,7 @@ export function shouldUseRawKlipperUploadPipeline(pipeline = KLIPPER_UPLOAD_PIPE
 
 export function createWorkerController({
   state,
+  getDtSec = null,
   getRemoteSystem,
   onWorkerDrained = () => {},
   onWorkerError = () => {},
@@ -54,15 +56,21 @@ export function createWorkerController({
   let moveCommanderWorker = null;
 
   function getSimDtSec() {
-    return state.simDtSec;
+    const dt = Number(getDtSec?.());
+    if (Number.isFinite(dt) && dt > 0) {
+      return dt;
+    }
+    const fallback = Number(state?.simDtSec);
+    return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
   }
 
   function postTiming(worker) {
     if (!worker) {
       return;
     }
-    if (getSimDtSec() != null) {
-      worker.postMessage({ type: 'set_dt', dt: getSimDtSec() });
+    const dt = getSimDtSec();
+    if (dt != null) {
+      worker.postMessage({ type: 'set_dt', dt });
     }
     worker.postMessage({ type: 'set_speed_scale', value: state.currentTimeScale });
   }
@@ -93,8 +101,9 @@ export function createWorkerController({
       }
       return;
     }
-    if (event.data.action === 'gcode') {
-      stream?.addCommand(event.data.command);
+    const command = scheduledCommandFromMessage(event.data);
+    if (command) {
+      stream?.addCommand(command);
     }
   }
 
@@ -203,9 +212,13 @@ export function createWorkerController({
     }
     remoteSystem.setStreams(streams.length > 0 ? streams.map((stream) => stream.machineIds) : [null]);
     remoteSystem.streams.forEach((stream, index) => {
+      const streamSpec = streams[index];
+      const worker = streamSpec?.worker ?? null;
       stream.clearPlaybackState();
-      stream.worker = streams[index]?.worker ?? null;
-      stream.wasPaused = false;
+      stream.worker = worker;
+      stream.waitForWorker = Boolean(
+        worker && streamSpec?.waitForWorker !== false && worker !== klipperRawUploadBridge
+      );
     });
   }
 
@@ -247,5 +260,6 @@ export function createWorkerController({
     applyTimeScale,
     terminateKlipperRawUploadBridge,
     getKlipperRawUploadBridge: () => klipperRawUploadBridge,
+    getSimDtSec,
   };
 }

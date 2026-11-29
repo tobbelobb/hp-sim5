@@ -304,11 +304,12 @@ export function createCommandJobController({
         inspectionTools?.updatePositionTraceToggleUI?.();
       }
     }
+    const simDtSec = workers.getSimDtSec();
     await Promise.all(streams.map(async ({ worker, path, rrfConfig, preserveTiming }) => {
       const presetUrl = buildRepositoryFileUrl(path);
       console.info(`hp-sim-3d: ${getPresetActionLabel(presetKey)} selected file`, describeSelectedPresetFile(presetUrl));
-      if (state.simDtSec != null) {
-        worker.postMessage({ type: 'set_dt', dt: state.simDtSec });
+      if (simDtSec != null) {
+        worker.postMessage({ type: 'set_dt', dt: simDtSec });
       }
       if (!(await configureWorker(worker, FileFormat.RRF_CAN_BINARY, rrfConfig))) {
         handleWorkerError();
@@ -355,8 +356,9 @@ export function createCommandJobController({
     if (!startSimulation([{ worker, machineIds: null }], jobDescriptor)) {
       return;
     }
-    if (state.simDtSec != null) {
-      worker.postMessage({ type: 'set_dt', dt: state.simDtSec });
+    const simDtSec = workers.getSimDtSec();
+    if (simDtSec != null) {
+      worker.postMessage({ type: 'set_dt', dt: simDtSec });
     }
     if ((isRrfFormat(format) || format === FileFormat.GCODE)
       && !(await configureWorker(worker, format, resolveActiveRrfConfigPath()))) {
@@ -436,7 +438,9 @@ export function createCommandJobController({
     });
   }
 
-  async function runAsapFastForward(remoteSystem) {
+  // A file job is finished once its id is no longer active (completed, failed or
+  // cancelled); a live session without a job finishes when its queue drains.
+  async function runAsapFastForward(remoteSystem, jobEnded) {
     if (!remoteSystem) {
       return;
     }
@@ -450,13 +454,13 @@ export function createCommandJobController({
       if (asapError) {
         throw asapError;
       }
+      if (getRemoteSystem() !== remoteSystem || (jobEnded ? jobEnded() : remoteSystem.isDrained())) {
+        break;
+      }
       if (performance.now() < nextCheck) {
         continue;
       }
       nextCheck = performance.now() + checkIntervalMs;
-      if (getRemoteSystem() !== remoteSystem || remoteSystem.isDrained()) {
-        break;
-      }
       if (performance.now() - startTime > maxDurationMs) {
         console.warn('hp-sim-3d: Finish ASAP exceeded expected duration; returning to linear playback.');
         break;
@@ -466,15 +470,15 @@ export function createCommandJobController({
 
   async function finalizeAsapMode() {
     const renderSystem = world.getResource('renderSystem');
+    const pauseState = world.getResource('pauseState');
+    if (pauseState != null && typeof asapState.previousPauseState === 'boolean') {
+      pauseState.paused = asapState.previousPauseState;
+    }
     runtime.setRenderEveryNth(null);
     runtime.setAsapPlayback(false);
     if (asapState.renderSuspended) {
       renderSystem?.setDrawingSuspended?.(false);
       renderSystem?.update?.(world, 0);
-    }
-    const pauseState = world.getResource('pauseState');
-    if (pauseState != null && typeof asapState.previousPauseState === 'boolean') {
-      pauseState.paused = asapState.previousPauseState;
     }
     if (asapState.prevPauseDisabled !== null) {
       view?.setButtonDisabled?.(dom.pauseBtn, asapState.prevPauseDisabled);
@@ -566,8 +570,10 @@ export function createCommandJobController({
     updateFinishAsapButtonState();
     asapState.finishingPromise = (async () => {
       try {
-        runtime.setAsapPlayback(true);
-        await runAsapFastForward(remoteSystem);
+        const jobId = state.activeJobId;
+        const jobEnded = jobId == null ? null : () => state.activeJobId !== jobId;
+        runtime.setAsapPlayback(true, { until: jobEnded });
+        await runAsapFastForward(remoteSystem, jobEnded);
       } catch (error) {
         console.error('hp-sim-3d: Finish ASAP failed.', error);
       } finally {
@@ -582,8 +588,8 @@ export function createCommandJobController({
     if (!remoteSystem) {
       return null;
     }
-    if (remoteSystem.extraStreams.length > 0) {
-      console.warn('hp-sim-3d: external commands dropped while a preset plays separate streams.');
+    if (remoteSystem.hasActiveFileJob()) {
+      console.warn('hp-sim-3d: external Klipper bridge ignored while a file job owns playback.');
       return null;
     }
     const bridge = workers.getKlipperRawUploadBridge() || workers.createKlipperRawUploadBridge();
@@ -595,23 +601,22 @@ export function createCommandJobController({
     return bridge;
   }
 
+  // Returns 'accepted', 'deferred' (no simulator yet) or 'rejected': file jobs
+  // own their streams (single- or multi-stream) until they drain.
   function pushExternalCommands(commands) {
     const remoteSystem = getRemoteSystem();
     if (!remoteSystem || !Array.isArray(commands) || commands.length === 0) {
-      return false;
+      return 'deferred';
     }
-    // The first stream drives only some machines while a preset plays separate streams.
-    // Dropped commands still count as handled, so callers do not retry them later.
-    if (remoteSystem.extraStreams.length > 0) {
-      console.warn('hp-sim-3d: external commands dropped while a preset plays separate streams.');
-      return true;
+    if (remoteSystem.hasActiveFileJob()) {
+      console.warn('hp-sim-3d: external commands rejected while a file job owns playback.');
+      return 'rejected';
     }
     for (const command of commands) {
       remoteSystem.addCommand(command);
     }
     setPrintActive(true);
-    maybeResumeFromPause();
-    return true;
+    return 'accepted';
   }
 
   function bindUi() {

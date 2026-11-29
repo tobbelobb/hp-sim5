@@ -11,10 +11,15 @@ const stepper = (oid, pin) => `config_stepper oid=${oid} step_pin=gpiochip1/gpio
 async function startUpload(name, stream) {
   let onMessage;
   const commands = [];
+  const events = [];
   globalThis.self = { addEventListener: (_, listener) => { onMessage = listener; } };
   const done = new Promise((resolveDone, reject) => {
     globalThis.postMessage = (message) => {
-      if (message.action === 'gcode') commands.push(message.command);
+      if (message.action === 'gcode') {
+        commands.push(message.command);
+        events.push(message);
+      }
+      if (message.action === 'idle') events.push(message);
       if (message.type === 'done') resolveDone();
       if (message.type === 'error') reject(new Error(message.message));
     };
@@ -24,7 +29,7 @@ async function startUpload(name, stream) {
   const send = (data) => onMessage({ data });
   await send({ type: 'set_asap_mode', enable: true });
   await send({ type: 'filename_upload', filename: { name, stream: () => stream } });
-  return { commands, done, send };
+  return { commands, events, done, send };
 }
 
 const originalSelf = globalThis.self;
@@ -75,7 +80,7 @@ test.each([false, true])('preserves quiet-axis and extrusion timing (stationary 
     'queue_step oid=3 interval=160000 count=1 add=0',
   ];
   const stream = new Blob([lines.join('\n')]).stream();
-  const { commands, done } = await startUpload('motion.txt', stream);
+  const { commands, events, done } = await startUpload('motion.txt', stream);
   await done;
 
   if (stationary) expect(commands.every((move) => move.C === 0)).toBe(true);
@@ -84,10 +89,16 @@ test.each([false, true])('preserves quiet-axis and extrusion timing (stationary 
   expect(commands.at(-1).B / STEP_ANGLE_RAD).toBeCloseTo(0, 8);
   expect(commands.at(-1).A / STEP_ANGLE_RAD).toBeCloseTo(8, 8);
   // A moves in each of the first eight buckets, then B ends in bucket 8.
-  // E fires in buckets 4, 9 and 11. The empty bucket 10 emits no Move.
+  // E fires in buckets 4, 9 and 11. The empty bucket 10 emits an explicit idle step instead of a Move.
   expect(commands).toHaveLength(11);
   expect(commands.map((move) => (move.E || 0) / EXTRUDER_MM_PER_STEP_KLIPPER))
     .toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1]);
+  expect(events.map((event) => (event.action === 'idle' ? ['idle', event.steps] : ['gcode', event.command.type])))
+    .toEqual([
+      ...Array.from({ length: 10 }, () => ['gcode', 'Move']),
+      ['idle', 1],
+      ['gcode', 'Move'],
+    ]);
 });
 
 test.each(['txt', 'serial'])('accounts for all signed steps in draw_squares.%s', async (extension) => {
@@ -102,4 +113,26 @@ test.each(['txt', 'serial'])('accounts for all signed steps in draw_squares.%s',
   }
   const extrusion = commands.reduce((sum, move) => sum + (move.E || 0), 0);
   expect(extrusion / EXTRUDER_MM_PER_STEP_KLIPPER).toBeCloseTo(38209, 6);
+});
+
+test('emits co-timed set_position and queue_step as one ordered Frame preserving bucket count', async () => {
+  const lines = [
+    stepper(0, 0),
+    stepper(3, 24),
+    'set_position oid=0 pos=100',
+    'queue_step oid=0 interval=20000 count=2 add=0',
+    // E fires at tick 450,000 (bucket 4), leaving buckets 1..3 idle (3 steps).
+    'queue_step oid=3 interval=450000 count=1 add=0',
+  ];
+  const { events, done } = await startUpload('cotimed.txt', new Blob([lines.join('\n')]).stream());
+  await done;
+
+  expect(events).toHaveLength(3);
+  expect(events[0].command.type).toBe('Frame');
+  expect(events[0].command.commands.map((cmd) => cmd.type)).toEqual(['Add to reference', 'Move']);
+  expect(events[0].command.commands[0].A / STEP_ANGLE_RAD).toBeCloseTo(100, 8);
+  expect(events[0].command.commands[1].A / STEP_ANGLE_RAD).toBeCloseTo(102, 8);
+  expect(events[1]).toEqual({ action: 'idle', steps: 3 });
+  expect(events[2].command.type).toBe('Move');
+  expect(events[2].command.E / EXTRUDER_MM_PER_STEP_KLIPPER).toBeCloseTo(1, 8);
 });

@@ -62,7 +62,8 @@ export class RrfCanPlayer {
         this.asapMode = false;
         this.asapYieldCounter = 0;
         this.asapYieldInterval = 512;
-        this.asapYieldBudgetMs = 24;
+        this.fastYieldInterval = 64;
+        this.idleFlushBatchSize = 64;
         this.lastYieldTime = 0;
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
@@ -100,6 +101,24 @@ export class RrfCanPlayer {
         postMessage({ action: 'gcode', command });
     }
 
+    async sendIdle(steps) {
+        postMessage({ action: 'idle', steps });
+    }
+
+    async _flushPendingIdle() {
+        if (this.pendingIdleSteps <= 0) {
+            return;
+        }
+        const steps = this.pendingIdleSteps;
+        this.pendingIdleSteps = 0;
+        await this.sendIdle(steps);
+    }
+
+    async _emitCommand(command) {
+        await this._flushPendingIdle();
+        await this.sendCommand(command);
+    }
+
     async _waitWhilePaused() {
         if (!this.isPaused) {
             return;
@@ -122,10 +141,13 @@ export class RrfCanPlayer {
         this.bucketSteps = new Map();
         this.bucketExtrusion = new Map();
         this.bucketAddToReference = new Map();
+        this.bucketControls = new Map();
         this.nextBucketToEmit = 0;
         this.maxBucketSeen = -1;
+        this.pendingIdleSteps = 0;
         this.accumulatedWaitMs = 0.0;
         this.asapYieldCounter = 0;
+        this.controlYieldCounter = 0;
         this.lastYieldTime = 0;
         this.activeAxes = new Set();
         this.usedAxes = new Set();
@@ -245,12 +267,22 @@ export class RrfCanPlayer {
             await this._emitBucket(this.nextBucketToEmit);
             this.nextBucketToEmit += 1;
         }
+        await this._flushPendingIdle();
     }
 
     async _emitBucket(bucketIdx) {
         await this._waitWhilePaused();
 
         const loopStart = performance.now();
+
+        const bucketCommands = [];
+        const controls = this.bucketControls.get(bucketIdx);
+        if (controls) {
+            for (const control of controls) {
+                bucketCommands.push(control);
+            }
+            this.bucketControls.delete(bucketIdx);
+        }
 
         const addRefEntry = this.bucketAddToReference.get(bucketIdx);
         if (addRefEntry) {
@@ -264,7 +296,7 @@ export class RrfCanPlayer {
                 hasDelta = true;
             }
             if (hasDelta) {
-                await this.sendCommand(addCmd);
+                bucketCommands.push(addCmd);
             }
             this.bucketAddToReference.delete(bucketIdx);
         }
@@ -313,50 +345,62 @@ export class RrfCanPlayer {
         }
 
         // If nothing has been emitted yet, ensure we send an explicit baseline at bucket 0
-        if (!changed && bucketIdx === 0 && !this.baselineEmitted) {
+        if (!changed && bucketCommands.length === 0 && bucketIdx === 0 && !this.baselineEmitted) {
             changed = true;
         }
 
         if (changed || this.preserveTiming) {
-            if (bucketIdx === 0) {
-                this.baselineEmitted = true;
-            }
-            await this.sendCommand(moveCmd);
+            bucketCommands.push(moveCmd);
         }
 
-        if (this.asapMode) {
-            this.asapYieldCounter += 1;
-            if (!this.lastYieldTime) {
-                this.lastYieldTime = performance.now();
+        if (bucketIdx === 0 && bucketCommands.length > 0) {
+            this.baselineEmitted = true;
+        }
+
+        if (bucketCommands.length === 1) {
+            await this._emitCommand(bucketCommands[0]);
+        } else if (bucketCommands.length > 1) {
+            await this._emitCommand({ type: 'Frame', commands: bucketCommands });
+        } else {
+            this.pendingIdleSteps += 1;
+            if (this.pendingIdleSteps >= this.idleFlushBatchSize) {
+                await this._flushPendingIdle();
             }
-            if (this.asapYieldCounter >= this.asapYieldInterval) {
-                const now = performance.now();
-                if (now - this.lastYieldTime >= this.asapYieldBudgetMs) {
-                    await new Promise((resolve) => setTimeout(resolve, 0));
-                    this.lastYieldTime = performance.now();
-                    this.accumulatedWaitMs = 0.0;
-                }
+        }
+
+        if (this.asapMode || this.fastMode) {
+            this.asapYieldCounter += 1;
+            const yieldInterval = this.asapMode ? this.asapYieldInterval : this.fastYieldInterval;
+            if (this.asapYieldCounter >= yieldInterval) {
+                await this._flushPendingIdle();
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                this.lastYieldTime = performance.now();
+                this.accumulatedWaitMs = 0.0;
                 this.asapYieldCounter = 0;
             }
             return;
         }
 
+        this.asapYieldCounter += 1;
         const elapsedMs = performance.now() - loopStart;
         const waitMs = this._targetWaitMs() - elapsedMs;
         if (waitMs > 0) {
             this.accumulatedWaitMs += waitMs;
         }
-        const waitScale = this.fastMode ? Math.max(1, this.speedScale) : 1;
         const thresholdMs = 10.0;
 
         if (this.accumulatedWaitMs > thresholdMs) {
-            const sleepMs = Math.max(0, this.accumulatedWaitMs / waitScale);
+            await this._flushPendingIdle();
+            const sleepMs = Math.max(0, this.accumulatedWaitMs);
             await new Promise((resolve) => setTimeout(resolve, sleepMs));
             this.accumulatedWaitMs = 0.0;
             this.lastYieldTime = performance.now();
-        } else if (!this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
+            this.asapYieldCounter = 0;
+        } else if (this.asapYieldCounter >= this.fastYieldInterval || !this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
+            await this._flushPendingIdle();
             await new Promise((resolve) => setTimeout(resolve, 0));
             this.lastYieldTime = performance.now();
+            this.asapYieldCounter = 0;
         }
     }
 
@@ -419,7 +463,7 @@ export class RrfCanPlayer {
 
         const axis = this._assignAxisName(motorId);
         const totalTicks = accelTicks + steadyTicks + decelTicks;
-        if (this.preserveTiming && totalTicks > 0) {
+        if (totalTicks > 0) {
             const endBucket = Math.ceil((whenToExecute + totalTicks) / this.ticksPerBucket) - 1;
             this.maxBucketSeen = Math.max(this.maxBucketSeen, endBucket);
         }
@@ -475,7 +519,10 @@ export class RrfCanPlayer {
         return { motorId: rrfMotorId(descriptor.canAddress, descriptor.driver), torqueNm };
     }
 
-    async _handleTorque(row) {
+    // Untimestamped CSV torque/position rows flush completed buckets and attach
+    // in order to the frontier bucket (nextBucketToEmit) so they apply before
+    // any co-timed Move in one physics step without shifting firmware buckets.
+    _handleTorque(row) {
         const { motorId, torqueNm } = row;
         const axis = this._assignAxisName(motorId);
         if (!axis) {
@@ -485,7 +532,24 @@ export class RrfCanPlayer {
         const command = isPositionMode
             ? { type: 'SetPositionMode', axis, driver: motorId }
             : { type: 'SetTorqueMode', axis, driver: motorId, torqueNm };
-        await this.sendCommand(command);
+        const bucketIdx = this.nextBucketToEmit;
+        let controls = this.bucketControls.get(bucketIdx);
+        if (!controls) {
+            controls = [];
+            this.bucketControls.set(bucketIdx, controls);
+        }
+        controls.push(command);
+        this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
+    }
+
+    async _paceControlRow() {
+        this.controlYieldCounter += 1;
+        if (this.controlYieldCounter >= this.fastYieldInterval) {
+            this.controlYieldCounter = 0;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            this.lastYieldTime = performance.now();
+            await this._waitWhilePaused();
+        }
     }
 
     async _consumeCsvLines(lineIterable) {
@@ -506,7 +570,9 @@ export class RrfCanPlayer {
             const torque = this._parseTorqueRow(line);
             if (torque) {
                 await this._flushReadyBuckets();
-                await this._handleTorque(torque);
+                await this._waitWhilePaused();
+                this._handleTorque(torque);
+                await this._paceControlRow();
                 continue;
             }
 
@@ -715,6 +781,7 @@ export class RrfCanPlayer {
                 await this._parseCsvStream(stream);
             }
             await this._flushReadyBuckets(true);
+            await this._flushPendingIdle();
             postMessage({ type: 'done' });
         } catch (e) {
             console.error('RrfCanPlayer failed:', e);

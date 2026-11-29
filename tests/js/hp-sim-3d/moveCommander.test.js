@@ -97,3 +97,55 @@ for (const name of ['hp5', 'hp5_pulley_reduced']) {
     expect(delta.I).toBeCloseTo((name === 'hp5' ? 1 : 4) / 30);
   });
 }
+
+test('pauses mid-line during a long G1 move to keep queued commands bounded', async () => {
+  const commander = new MoveCommander();
+  commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
+  commander.setAsapMode(true);
+  const commands = [];
+  commander.sendCommand = async (command) => {
+    commands.push(command);
+    if (commands.length === 5) {
+      commander.isPaused = true;
+    }
+  };
+  const runPromise = commander.run(gcodeStream('G1 X50 F600\n'));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(commands).toHaveLength(5);
+  commander.isPaused = false;
+  commander.resolveResume?.();
+  await runPromise;
+  expect(commands.length).toBeGreaterThan(50);
+});
+
+test.each([true, false])('asynchronous pause bounds bursts on immediate extrusion-only G1 lines (asap: %s)', async (asapMode) => {
+  const commander = new MoveCommander();
+  commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
+  commander.setAsapMode(asapMode);
+  if (!asapMode) {
+    commander.setSpeedScale(512);
+  }
+  const commands = [];
+  commander.sendCommand = async (command) => {
+    commands.push(command);
+    if (commands.length === 1) {
+      setTimeout(() => { commander.isPaused = true; }, 0);
+    }
+  };
+  const source = ['M83', ...Array.from({ length: 5000 }, () => 'G1 E1')].join('\n');
+  const runPromise = commander.run(gcodeStream(source));
+  try {
+    // Observe the worker parked in its pause wait before releasing it.
+    for (let i = 0; i < 200 && typeof commander.resolveResume !== 'function'; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(typeof commander.resolveResume).toBe('function');
+    expect(commands.length).toBeGreaterThan(0);
+    expect(commands.length).toBeLessThanOrEqual(asapMode ? commander.asapYieldInterval : commander.fastYieldInterval);
+  } finally {
+    commander.isPaused = false;
+    commander.resolveResume?.();
+  }
+  await runPromise;
+  expect(commands).toHaveLength(5000);
+});

@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
+import { createMotionDeliveryGuard } from '../shared/motionDeliveryGuard.js';
 import {
   MCU_CLOCK_HZ_KLIPPER_HOST,
 } from './klipperFirmwareModel.js';
@@ -210,6 +211,7 @@ function buildWsHelpers({
   const pendingEncoderRequests = new Map();
   let encoderRequestSeq = 1;
   let waitingForClientNoticePrinted = false;
+  const motionGuard = createMotionDeliveryGuard();
 
   const getReadyWsClients = () => (wss
     ? Array.from(wss.clients).filter((client) => client.readyState === 1)
@@ -232,7 +234,8 @@ function buildWsHelpers({
     }
   };
 
-  const broadcast = (payload) => {
+  const broadcast = (rawPayload) => {
+    const payload = motionGuard.prepare(rawPayload);
     if (!payload) {
       return;
     }
@@ -275,17 +278,22 @@ function buildWsHelpers({
     } catch (_error) {
       return;
     }
+    if (motionGuard.observe(payload)) {
+      return;
+    }
     if (payload?.type === 'encoder_response' && payload.requestId != null) {
       const pending = pendingEncoderRequests.get(payload.requestId);
       if (!pending) {
         return;
       }
       pendingEncoderRequests.delete(payload.requestId);
-      pending.resolve(payload);
+      if (motionGuard.fault) pending.reject(motionGuard.fault);
+      else pending.resolve(payload);
     }
   };
 
   const sendEncoderRequest = (axes, timeoutMs = DEFAULT_ENCODER_TIMEOUT_MS) => {
+    motionGuard.check();
     const readyClients = getReadyWsClients();
     if (readyClients.length === 0) {
       throw new Error('Message not received');

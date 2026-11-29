@@ -249,7 +249,7 @@ export function runGame(world, internalSetupScene, options = {}) {
   const advanceFixedSteps = async (steps) => {
     if (!Number.isInteger(steps) || steps < 1 || steps > 10000) throw new Error('steps must be in [1, 10000]');
     if (!getPauseState()?.paused) throw new Error('Pause before bounded stepping');
-    if (getRemoteSystem()?.streams.some((stream) => stream.worker)) throw new Error('Finish the active worker before bounded stepping');
+    if (getRemoteSystem()?.hasMotionProducer()) throw new Error('Finish the active worker before bounded stepping');
     stopLoops();
     doStep = false;
     let executed = 0;
@@ -264,7 +264,7 @@ export function runGame(world, internalSetupScene, options = {}) {
           }
         }
         const pauseState = getPauseState();
-        if (!pauseState?.paused || getRemoteSystem()?.streams.some((stream) => stream.worker)) throw new Error(`Human intervention stopped bounded stepping after ${executed} steps`);
+        if (!pauseState?.paused || getRemoteSystem()?.hasMotionProducer()) throw new Error(`Human intervention stopped bounded stepping after ${executed} steps`);
         pauseState.paused = false;
         try { advancePhysics(world.getResource('dt')); } finally { pauseState.paused = true; }
         executed += 1;
@@ -277,9 +277,16 @@ export function runGame(world, internalSetupScene, options = {}) {
     }
   };
 
-  // Steps proceed with an empty command queue in every mode, as in linear
-  // playback: external command sources may wait for simulated time to pass.
-  const recorderReady = () => world.getResource('flightRecorder')?.readyForStep() !== false;
+  // File-job workers supply every step (including intentional idle intervals)
+  // until they finish, so physics waits for missing data instead of treating a
+  // late worker as an idle machine. Live external and interactive sources have
+  // no file-job worker gate and keep stepping with an empty queue.
+  // Both checks always run: the remote check also applies worker backpressure.
+  const stepReady = () => {
+    const recorderReady = world.getResource('flightRecorder')?.readyForStep() !== false;
+    const remoteReady = getRemoteSystem()?.readyForStep(world) !== false;
+    return recorderReady && remoteReady;
+  };
 
   const runLinearTick = (currentTime) => {
     updatePauseButtonLabel();
@@ -306,23 +313,25 @@ export function runGame(world, internalSetupScene, options = {}) {
       const deadline = performance.now() + LINEAR_TICK_BUDGET_MS;
       let steps = 0;
       while (accumulator >= dt) {
-        if (!recorderReady()) {
+        if (pauseState.paused && !doStep) {
+          accumulator = 0;
+          break;
+        }
+        if (!stepReady()) {
           break;
         }
         if (steps++ > 0 && performance.now() >= deadline) {
           break;
         }
-        if (!pauseState.paused || doStep) {
-          if (doStep) {
-            pauseState.paused = false;
-          }
-          advancePhysics(dt);
-          simTimeProcessed += dt;
-          if (doStep) {
-            pauseState.paused = true;
-            doStep = false;
-            break;
-          }
+        if (doStep) {
+          pauseState.paused = false;
+        }
+        advancePhysics(dt);
+        simTimeProcessed += dt;
+        if (doStep) {
+          pauseState.paused = true;
+          doStep = false;
+          break;
         }
         if (pauseState.paused) {
           accumulator = 0;
@@ -361,12 +370,18 @@ export function runGame(world, internalSetupScene, options = {}) {
       : null;
 
     while (true) {
-      if (!recorderReady()) {
-        // Poll again right after pending recorder acknowledgements arrive.
-        return 0;
-      }
       if (pauseState.paused && !doStep) {
         break;
+      }
+      if (asapFinished()) {
+        break;
+      }
+      if (!stepReady()) {
+        if (stepsRun > 0) {
+          break;
+        }
+        // Poll again right after pending recorder acknowledgements or worker commands arrive.
+        return 0;
       }
       if (doStep) {
         pauseState.paused = false;
@@ -377,6 +392,9 @@ export function runGame(world, internalSetupScene, options = {}) {
       if (doStep) {
         pauseState.paused = true;
         doStep = false;
+        break;
+      }
+      if (asapFinished()) {
         break;
       }
       if (pauseState.paused) {
@@ -398,6 +416,9 @@ export function runGame(world, internalSetupScene, options = {}) {
     }
     maybeRender();
 
+    if (asapFinished()) {
+      return null;
+    }
     if (pauseState.paused && !doStep) {
       return ASAP_PAUSED_DELAY_MS;
     }
@@ -481,6 +502,9 @@ export function runGame(world, internalSetupScene, options = {}) {
       if (!shouldRunContinuously()) {
         stopLoops();
         enterIdleMode();
+        return;
+      }
+      if (delay == null) {
         return;
       }
       if (delay > 0) {
@@ -584,8 +608,11 @@ export function runGame(world, internalSetupScene, options = {}) {
 
   // ASAP playback steps in time-budgeted batches, independent of frames.
   // A batch that throws stops the loop; takeAsapError() reports it once.
-  const setAsapPlayback = (enabled) => {
+  // `until` latches the end of the job ASAP finishes, so ASAP stops on that
+  // job's final step even if a new source queues motion right after it.
+  const setAsapPlayback = (enabled, { until = null } = {}) => {
     asapError = null;
+    asapUntil = enabled ? until : null;
     if (setPlaybackMode(enabled ? 'asap' : 'linear')) {
       startActiveLoop();
     }
@@ -681,6 +708,8 @@ export function runGame(world, internalSetupScene, options = {}) {
   let atMaxSpeed = false;
   let hasStarted = false;
   let playbackMode = 'linear';
+  let asapUntil = null;
+  const asapFinished = () => playbackMode !== 'asap' || Boolean(asapUntil?.());
   let renderStrideBase = 1;
   let renderStrideOverride = null;
   let renderStride = 1;

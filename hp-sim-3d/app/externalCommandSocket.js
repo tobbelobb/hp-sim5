@@ -161,18 +161,80 @@ export function createExternalCommandController({
     return commands?.getRemoteSystem?.() || null;
   }
 
-  // Buffers only batches the simulator cannot take yet; dropped batches count as handled.
-  function pushCommands(batch) {
+  // Tells the sender its motion did not run as sent, echoing its session id so a
+  // bridge can fail the matching collection.
+  function notifySender(type, reason, payload, extra = {}) {
+    socketController?.send?.({ type, reason, session: payload?.session, ...extra });
+  }
+
+  // A live session counts motor angles from its own origin, which holds within
+  // one remote system and origin epoch. The origin travels with the session's
+  // first batch the simulator takes. Any later epoch change (reset, scene change,
+  // file job) needs a new origin; unless the sender requested it, the session is
+  // also invalidated and the sender is told.
+  let originPending = false;
+  let origin = null;
+  let senderChangedWorld = false;
+
+  // pushExternalCommands answers 'rejected' (sender is told), falsy/'deferred'
+  // (buffered here until the simulator can take it) or anything else (accepted).
+  function pushCommands(batch, payload = null) {
     if (!Array.isArray(batch) || batch.length === 0) {
       return;
     }
-    if (!commands?.pushExternalCommands?.(batch)) {
-      const overflow = externalCommandQueue.length + batch.length - queueLimit;
+    const remote = getRemoteSystem();
+    if (!originPending && origin && (remote !== origin.remote || remote?.originEpoch !== origin.epoch)) {
+      originPending = true;
+      if (!senderChangedWorld) {
+        notifySender('motion_session_invalidated', 'world_or_ownership_changed', payload);
+      }
+    }
+    const outgoing = originPending ? [{ type: 'Rebase reference' }, ...batch] : batch;
+    const result = commands?.pushExternalCommands?.(outgoing);
+    if (result === 'rejected') {
+      notifySender('commands_rejected', 'file_job_owns_playback', payload, { count: batch.length });
+      return;
+    }
+    senderChangedWorld = false;
+    originPending = false;
+    origin = null;
+    if (!result || result === 'deferred') {
+      const overflow = externalCommandQueue.length + outgoing.length - queueLimit;
       if (overflow > 0) {
         externalCommandQueue.splice(0, overflow);
       }
-      externalCommandQueue.push(...batch);
+      externalCommandQueue.push(...outgoing);
+      return;
     }
+    origin = remote ? { remote, epoch: remote.originEpoch } : null;
+    runtime?.resume?.();
+  }
+
+  // A Klipper API session runs whole or not at all: once refused, joined without its
+  // start, or overtaken by an origin-epoch change (a file job, reset or scene change),
+  // the rest of it is dropped through its end and the sender is told.
+  let klipperApiSession = null;
+  function klipperApiBridge(payload, { starting = false, ending = false } = {}) {
+    const previous = klipperApiSession;
+    klipperApiSession = ending ? null : previous;
+    if (previous === 'rejected' && !starting) {
+      return null;
+    }
+    const remote = getRemoteSystem();
+    const sameEpoch = previous?.remote === remote && previous?.epoch === remote?.originEpoch;
+    const bridge = (starting || sameEpoch) ? commands?.ensureExternalKlipperApiBridge?.() : null;
+    if (!bridge) {
+      klipperApiSession = ending ? null : 'rejected';
+      let reason = 'file_job_owns_playback';
+      if (!starting && !previous) reason = 'klipper_api_session_not_started';
+      else if (!starting && !sameEpoch) reason = 'world_or_ownership_changed';
+      notifySender('commands_rejected', reason, payload, { kind: 'klipper_api_session' });
+      return null;
+    }
+    if (starting) {
+      klipperApiSession = { remote, epoch: remote?.originEpoch };
+    }
+    return bridge;
   }
 
   function flushQueue() {
@@ -271,7 +333,10 @@ export function createExternalCommandController({
               return;
             }
             // Layering changes the baked initial cable lengths, as with the UI toggle.
-            if (changed) commands?.handleUserReset?.();
+            if (changed) {
+              senderChangedWorld = true;
+              commands?.handleUserReset?.();
+            }
           } else setLineLayeringFeatureFlags(world, payload.lineLayeringEnabled);
         }
         if (payload.solverIterations !== undefined) {
@@ -305,6 +370,7 @@ export function createExternalCommandController({
           if (!sourceKey || !machines) throw new Error(`Unsupported simulator machine: ${payload.machineType}`);
           const current = machines.getMachines();
           if (current.length !== 1 || current[0].sourceKey !== sourceKey) {
+            senderChangedWorld = true;
             await machines.removeAllMachines();
             if (!await machines.addCatalogMachine(sourceKey, { resetView: true })) {
               throw new Error(`Could not load simulator machine: ${sourceKey}`);
@@ -331,7 +397,10 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'reset') {
+      const remote = getRemoteSystem();
+      const epoch = remote?.originEpoch;
       commands?.handleUserReset?.();
+      senderChangedWorld ||= getRemoteSystem() !== remote || getRemoteSystem()?.originEpoch !== epoch;
       return;
     }
     if (payload.type === 'pause') {
@@ -354,28 +423,28 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'klipper_api_session_start') {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({
+      klipperApiBridge(payload, { starting: true })?.postMessage({
         type: 'api_motion_start',
         clockHz: payload.clock_hz,
       });
       return;
     }
     if (payload.type === 'klipper_api_stepper_batch' && payload.batch) {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({
+      klipperApiBridge(payload)?.postMessage({
         type: 'api_motion_batch',
         batch: payload.batch,
       });
       return;
     }
     if (payload.type === 'klipper_api_trapq_batch' && payload.batch) {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({
+      klipperApiBridge(payload)?.postMessage({
         type: 'api_motion_trapq_batch',
         batch: payload.batch,
       });
       return;
     }
     if (payload.type === 'klipper_api_session_end') {
-      commands?.ensureExternalKlipperApiBridge?.()?.postMessage({ type: 'api_motion_finish' });
+      klipperApiBridge(payload, { ending: true })?.postMessage({ type: 'api_motion_finish' });
       return;
     }
     const batch = [];
@@ -389,10 +458,7 @@ export function createExternalCommandController({
         }
       }
     }
-    if (batch.length > 0) {
-      pushCommands(batch);
-      runtime?.resume?.();
-    }
+    pushCommands(batch, payload);
     if (typeof payload.reply === 'string' && payload.reply.trim().length > 0) {
       logger.info('hp-sim-3d: gcode reply', payload.reply.trim());
     }
@@ -410,8 +476,8 @@ export function createExternalCommandController({
         onPayload: handlePayload,
         onOpen() {
           flushQueue();
-          // Every bridge connection counts motor angles from its own origin.
-          pushCommands([{ type: 'Rebase reference' }]);
+          originPending = true;
+          klipperApiSession = null;
         },
       });
     }
