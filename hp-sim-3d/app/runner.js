@@ -158,7 +158,6 @@ export function runGame(world, internalSetupScene, options = {}) {
       return false;
     }
     playbackMode = normalized;
-    asapStopOnDrain = playbackMode === 'asap' && Boolean(getRemoteSystem()?.hasActiveFileJob());
     renderStrideBase = playbackMode === 'asap' ? ASAP_RENDER_STRIDE : 1;
     lastTime = 0;
     accumulator = 0;
@@ -250,7 +249,7 @@ export function runGame(world, internalSetupScene, options = {}) {
   const advanceFixedSteps = async (steps) => {
     if (!Number.isInteger(steps) || steps < 1 || steps > 10000) throw new Error('steps must be in [1, 10000]');
     if (!getPauseState()?.paused) throw new Error('Pause before bounded stepping');
-    if (getRemoteSystem()?.streams.some((stream) => stream.worker)) throw new Error('Finish the active worker before bounded stepping');
+    if (getRemoteSystem()?.hasMotionProducer()) throw new Error('Finish the active worker before bounded stepping');
     stopLoops();
     doStep = false;
     let executed = 0;
@@ -265,7 +264,7 @@ export function runGame(world, internalSetupScene, options = {}) {
           }
         }
         const pauseState = getPauseState();
-        if (!pauseState?.paused || getRemoteSystem()?.streams.some((stream) => stream.worker)) throw new Error(`Human intervention stopped bounded stepping after ${executed} steps`);
+        if (!pauseState?.paused || getRemoteSystem()?.hasMotionProducer()) throw new Error(`Human intervention stopped bounded stepping after ${executed} steps`);
         pauseState.paused = false;
         try { advancePhysics(world.getResource('dt')); } finally { pauseState.paused = true; }
         executed += 1;
@@ -372,7 +371,7 @@ export function runGame(world, internalSetupScene, options = {}) {
       if (pauseState.paused && !doStep) {
         break;
       }
-      if (playbackMode !== 'asap' || (asapStopOnDrain && getRemoteSystem()?.isDrained())) {
+      if (asapFinished()) {
         break;
       }
       if (!stepReady()) {
@@ -388,7 +387,7 @@ export function runGame(world, internalSetupScene, options = {}) {
       advancePhysics(dt);
       totalSim += dt;
       stepsRun += 1;
-      if (playbackMode !== 'asap' || (asapStopOnDrain && getRemoteSystem()?.isDrained())) {
+      if (asapFinished()) {
         break;
       }
       if (doStep) {
@@ -415,7 +414,7 @@ export function runGame(world, internalSetupScene, options = {}) {
     }
     maybeRender();
 
-    if (playbackMode !== 'asap' || (asapStopOnDrain && getRemoteSystem()?.isDrained())) {
+    if (asapFinished()) {
       return null;
     }
     if (pauseState.paused && !doStep) {
@@ -607,8 +606,11 @@ export function runGame(world, internalSetupScene, options = {}) {
 
   // ASAP playback steps in time-budgeted batches, independent of frames.
   // A batch that throws stops the loop; takeAsapError() reports it once.
-  const setAsapPlayback = (enabled) => {
+  // `until` latches the end of the job ASAP finishes, so ASAP stops on that
+  // job's final step even if a new source queues motion right after it.
+  const setAsapPlayback = (enabled, { until = null } = {}) => {
     asapError = null;
+    asapUntil = enabled ? until : null;
     if (setPlaybackMode(enabled ? 'asap' : 'linear')) {
       startActiveLoop();
     }
@@ -704,7 +706,8 @@ export function runGame(world, internalSetupScene, options = {}) {
   let atMaxSpeed = false;
   let hasStarted = false;
   let playbackMode = 'linear';
-  let asapStopOnDrain = false;
+  let asapUntil = null;
+  const asapFinished = () => playbackMode !== 'asap' || Boolean(asapUntil?.());
   let renderStrideBase = 1;
   let renderStrideOverride = null;
   let renderStride = 1;

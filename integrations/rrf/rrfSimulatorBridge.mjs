@@ -3,6 +3,7 @@ import { WebSocketServer } from 'ws';
 import { createBrowserClock } from '../../autocal/control/primitives/browser_clock.mjs';
 import { RrfHttpBridge } from './rrfHttpBridge.js';
 import { buildRrfHttpBridgeWsHint } from './rrf_http_bridge_cli_config.mjs';
+import { createMotionDeliveryGuard } from '../shared/motionDeliveryGuard.js';
 
 const MAX_PENDING_WS_PAYLOADS = 5000;
 const DEFAULT_ENCODER_TIMEOUT_MS = 2000;
@@ -17,6 +18,7 @@ function buildWsHelpers({ wsPort, quiet = false, onClientChange }) {
   let encoderClientSeq = 1;
   let preferredEncoderClient = null;
   const clientSeqBySocket = new WeakMap();
+  const motionGuard = createMotionDeliveryGuard();
 
   const getReadyWsClients = () => (wss
     ? Array.from(wss.clients).filter((client) => client.readyState === 1)
@@ -59,7 +61,8 @@ function buildWsHelpers({ wsPort, quiet = false, onClientChange }) {
     }
   };
 
-  const broadcast = (payload) => {
+  const broadcast = (rawPayload) => {
+    const payload = motionGuard.prepare(rawPayload);
     if (!payload || !wss) {
       return;
     }
@@ -96,18 +99,21 @@ function buildWsHelpers({ wsPort, quiet = false, onClientChange }) {
     } catch (_err) {
       return;
     }
+    if (motionGuard.observe(payload)) {
+      return;
+    }
     if (payload?.type === 'encoder_response' && payload.requestId != null) {
       const pending = pendingEncoderRequests.get(payload.requestId);
       if (pending) {
         pendingEncoderRequests.delete(payload.requestId);
-        pending.resolve(payload);
+        if (motionGuard.fault) pending.reject(motionGuard.fault);
+        else pending.resolve(payload);
       }
-    } else if (payload?.type === 'commands_rejected') {
-      console.warn(`hp-sim rejected ${payload.count} command(s): ${payload.reason}`);
     }
   };
 
   const sendEncoderRequest = (axes, timeoutMs = DEFAULT_ENCODER_TIMEOUT_MS) => {
+    motionGuard.check();
     const encoderClient = getPreferredEncoderClient();
     if (!encoderClient) {
       throw new Error('Browser simulator is disconnected; no WebSocket client available for encoder/clock request');
@@ -232,6 +238,7 @@ function buildWsHelpers({ wsPort, quiet = false, onClientChange }) {
 
   return {
     wss,
+    motionGuard,
     hasReadyWsClients,
     getReadyWsClients,
     broadcast,
@@ -295,6 +302,7 @@ export function createGcodeBridge({
     if (!trimmed) {
       return null;
     }
+    helpers.motionGuard.check();
     currentGcode = trimmed;
     const result = await bridge.sendGCode(trimmed, options);
     helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });

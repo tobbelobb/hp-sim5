@@ -89,8 +89,8 @@ export function createSimulationRuntime({ world, state, runGameImpl = runGame } 
     setRenderEveryNth(value) {
       state.gameControls?.setRenderEveryNth?.(value);
     },
-    setAsapPlayback(enabled) {
-      state.gameControls?.setAsapPlayback?.(enabled);
+    setAsapPlayback(enabled, options) {
+      state.gameControls?.setAsapPlayback?.(enabled, options);
     },
     takeAsapError() {
       return state.gameControls?.takeAsapError?.() ?? null;

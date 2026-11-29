@@ -214,11 +214,13 @@ rotation_distance: 246.20
       expect(payloads).toHaveLength(5);
       expect(payloads[0]).toEqual({
         type: 'klipper_api_session_start',
+        session: 1,
         gcode: 'G1 A1 B1',
         clock_hz: mcuClockHzKlipperHost,
       });
       expect(payloads[1]).toEqual({
         type: 'klipper_api_stepper_batch',
+        session: 1,
         gcode: 'G1 A1 B1',
         batch: {
           name: 'stepper_a',
@@ -232,6 +234,7 @@ rotation_distance: 246.20
       });
       expect(payloads[2]).toEqual({
         type: 'klipper_api_stepper_batch',
+        session: 1,
         gcode: 'G1 A1 B1',
         batch: {
           name: 'stepper_b',
@@ -245,6 +248,7 @@ rotation_distance: 246.20
       });
       expect(payloads[3]).toEqual({
         type: 'klipper_api_session_end',
+        session: 1,
         gcode: 'G1 A1 B1',
       });
       expect(payloads[4]).toEqual({
@@ -289,6 +293,7 @@ rotation_distance: 246.20
       expect(payloads).toEqual(expect.arrayContaining([
         {
           type: 'klipper_api_trapq_batch',
+          session: 1,
           gcode: 'G1 X100',
           batch: {
             name: 'toolhead',

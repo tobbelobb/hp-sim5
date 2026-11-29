@@ -7,6 +7,7 @@ import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_m
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 
 import { commands } from './hp4_logo_commands.mjs';
+import { scheduledPrefix } from '../../integrations/shared/scheduledCommands.js';
 
 const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp4.usda', import.meta.url), 'utf8');
 const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)));
@@ -22,7 +23,7 @@ for (const [name, createBackend, steps, substeps] of [
       cableSolverBackend: backend, physicsSubsteps: substeps,
       lineLayeringEnabled: true, closedLoopMotorsEnabled: false,
     });
-    remote.commands = commands.slice(0, steps);
+    remote.commands = scheduledPrefix(commands, steps);
     for (let step = 0; step < steps; step++) world.update(dt);
     assert.equal(remote.getQueueLength(), 0);
     assert(world.query([StepperMotorComponent]).every(id => !world.getComponent(id, StepperMotorComponent).closedLoop));

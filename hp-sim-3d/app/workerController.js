@@ -1,4 +1,5 @@
 import { createKlipperRawBridge } from '../../integrations/klipper/klipperSimulatorBridge.js';
+import { scheduledCommandFromMessage } from '../../integrations/shared/scheduledCommands.js';
 
 // Keep these as Vite worker URL imports. Reverting to new URL(workerSource, import.meta.url)
 // broke preview/prod builds before by emitting worker files with unresolved relative imports.
@@ -100,10 +101,9 @@ export function createWorkerController({
       }
       return;
     }
-    if (event.data.action === 'gcode') {
-      stream?.addCommand(event.data.command);
-    } else if (event.data.action === 'idle') {
-      stream?.addIdleSteps(event.data.steps);
+    const command = scheduledCommandFromMessage(event.data);
+    if (command) {
+      stream?.addCommand(command);
     }
   }
 

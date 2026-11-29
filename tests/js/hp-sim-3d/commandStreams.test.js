@@ -11,6 +11,9 @@ import { SpoolStateComponent, SpoolTagComponent } from '../../../hp-sim-3d/app/h
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.js';
 import { createKlipperRawBridge } from '../../../integrations/klipper/klipperSimulatorBridge.js';
+import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
+import { scheduledPrefix, scheduledStepCount } from '../../../integrations/shared/scheduledCommands.js';
+import { createResearchControls } from '../../../hp-sim-3d/app/researchControls.js';
 
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
@@ -382,6 +385,13 @@ test('native headless commands replay the browser timeline step for step, includ
     }
     expect(timeline[2][0]).toBe(timeline[7][0]);
     expect(timeline[8][0]).toBeGreaterThan(timeline[7][0]);
+
+    // Benchmarks schedule through the same contract and cut prefixes by physics steps.
+    expect(await scheduleFirmwareRecording(new Blob([csv]).stream(), 'rrf-can', { dt: 0.002 })).toEqual(nativeCommands);
+    const prefix = await scheduleFirmwareRecording(new Blob([csv]).stream(), 'rrf-can', { dt: 0.002, maxSteps: 5 });
+    expect(prefix).toEqual(scheduledPrefix(nativeCommands, 5));
+    expect(scheduledStepCount(prefix)).toBe(5);
+    expect(prefix.at(-1)).toEqual({ type: 'Idle', steps: 3 });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -443,4 +453,109 @@ test('a bridge that reconnects during file playback is told of rejected moves, n
   } finally {
     jest.useRealTimers();
   }
+});
+
+const quietLogger = { info() {}, log() {}, warn() {} };
+
+function connectBridge(world, commands) {
+  const socket = createExternalCommandController({ world, commands, url: 'ws://bridge', WebSocketCtor: BridgeSocket, logger: quietLogger });
+  socket.connect();
+  BridgeSocket.last.open();
+  return socket;
+}
+
+test('a Klipper API session refused during a file job stays refused through its end, and the sender is told once', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
+  createKlipperRawBridge.mockReturnValue(fakeBridge);
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, commands);
+  const apiMessages = () => fakeBridge.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
+  const rejections = () => BridgeSocket.last.sent.filter((message) => message.type === 'commands_rejected');
+  const batch = { name: 'stepper_a', data: [[1, 1, 0]] };
+
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 7 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 7 });
+  fileWorker.receive({ type: 'done' });
+  expect(remote.hasActiveFileJob()).toBe(false);
+  // Ownership is free again, but the rest of the refused session must not run as a suffix.
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 7 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 7 });
+  expect(apiMessages()).toEqual([]);
+  expect(rejections()).toEqual([{ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 7, kind: 'klipper_api_session' }]);
+
+  // A batch whose session start never arrived is refused too.
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 8 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 8 });
+  expect(rejections().at(-1)).toMatchObject({ reason: 'klipper_api_session_not_started', session: 8 });
+  expect(apiMessages()).toEqual([]);
+
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 9 });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 9 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 9 });
+  expect(apiMessages()).toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
+  expect(rejections()).toHaveLength(2);
+});
+
+test('a bridge session that persists across a file job is invalidated and re-origins instead of jumping', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, { ...commands, handleUserReset: () => workers.stopAndClearWorkers() });
+  const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
+  const move = (A) => {
+    socket.handlePayload({ type: 'command', command: { type: 'Move', A }, session: 3 });
+    while (remote.getQueueLength() > 0 && step());
+  };
+  const notices = () => BridgeSocket.last.sent.filter((message) => message.type !== 'encoder_response');
+
+  move(50);
+  move(52);
+  expect(target()).toBe(2);
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
+  move(53);
+  fileWorker.receive({ type: 'done' });
+  while (remote.getQueueLength() > 0 && step());
+  const afterFile = target();
+  // The file job took ownership: the session is invalidated and its move refused.
+  expect(notices()).toEqual([
+    { type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 3 },
+    { type: 'commands_rejected', reason: 'file_job_owns_playback', session: 3, count: 1 },
+  ]);
+
+  move(54);
+  expect(target()).toBe(afterFile);
+  move(55);
+  expect(target()).toBe(afterFile + 1);
+
+  // A reset the sender requested also needs a new origin, but does not invalidate its session.
+  socket.handlePayload({ type: 'reset' });
+  move(80);
+  expect(target()).toBe(afterFile + 1);
+  move(81);
+  expect(target()).toBe(afterFile + 2);
+  expect(notices()).toHaveLength(2);
+});
+
+test('research commands and bounded steps wait for a file job to finish its tail drain', async () => {
+  const { world, remote, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  const fileWorker = remote.worker;
+  fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
+  fileWorker.receive({ type: 'done' });
+  expect(remote.worker).toBeNull();
+  expect(remote.getQueueLength()).toBe(1);
+  expect(remote.hasMotionProducer()).toBe(true);
+
+  world.setResource('pauseState', { paused: true });
+  const api = createResearchControls({ world, runtime: { getGameControls: () => ({}) }, commands,
+    machines: { getActiveSourceKeys: () => [] }, recorder: {}, inspection: { getState: () => ({}) } });
+  await expect(api.execute('commands', { commands: [{ type: 'Move', A: 5 }] })).rejects.toThrow('Pause and finish the active worker');
+  expect(remote.getQueueLength()).toBe(1);
 });
