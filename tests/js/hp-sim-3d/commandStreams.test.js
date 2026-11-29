@@ -337,7 +337,7 @@ test('a preset whose firmware config cannot be loaded stops before playing', asy
   }
 });
 
-test('native headless commands replay the browser timeline step for step, including idle gaps and Frames', async () => {
+test('exported headless commands feed RemoteSpoolSystem the same per-step inputs as browser worker messages, including idle gaps and Frames', async () => {
   // A position-mode control row joins move 1 in one Frame; then a 6-step gap, move 2 and a 3-step hold.
   const csv = [
     'T,40.0,0.0',
@@ -498,6 +498,18 @@ test('a Klipper API session refused during a file job stays refused through its 
   socket.handlePayload({ type: 'klipper_api_session_end', session: 9 });
   expect(apiMessages()).toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
   expect(rejections()).toHaveLength(2);
+
+  // A file job that starts and drains between two batches of an accepted session ends that session.
+  fakeBridge.postMessage.mockClear();
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 10 });
+  await commands.queueCommandFile({ name: 'upload.txt' });
+  remote.worker.receive({ type: 'done' });
+  expect(remote.hasActiveFileJob()).toBe(false);
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 10 });
+  socket.handlePayload({ type: 'klipper_api_session_end', session: 10 });
+  expect(apiMessages()).toEqual(['api_motion_start']);
+  expect(rejections().at(-1)).toMatchObject({ reason: 'world_or_ownership_changed', session: 10 });
+  expect(rejections()).toHaveLength(3);
 });
 
 test('a bridge session that persists across a file job is invalidated and re-origins instead of jumping', async () => {
@@ -540,6 +552,21 @@ test('a bridge session that persists across a file job is invalidated and re-ori
   move(81);
   expect(target()).toBe(afterFile + 2);
   expect(notices()).toHaveLength(2);
+
+  // Settings that change nothing do not excuse a later, unrequested ownership change.
+  socket.handlePayload({ type: 'simulation_settings' });
+  workers.resetRemoteQueue();
+  move(90);
+  expect(target()).toBe(afterFile + 2);
+  expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 3 });
+});
+
+test('an empty Frame still occupies one physics step', () => {
+  const remote = new RemoteSpoolSystem();
+  remote.addCommand({ type: 'Frame', commands: [null] });
+  remote.addCommand({ type: 'Move', A: 1 });
+  expect(remote.getQueueLength()).toBe(2);
+  expect(scheduledStepCount([{ type: 'Frame', commands: [] }, { type: 'Move', A: 1 }])).toBe(2);
 });
 
 test('research commands and bounded steps wait for a file job to finish its tail drain', async () => {

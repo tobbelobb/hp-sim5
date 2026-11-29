@@ -16,14 +16,16 @@ export function createMotionDeliveryGuard() {
     get fault() {
       return fault;
     },
-    // Tags outgoing motion with its session; a reset starts the next session.
+    // Tags outgoing motion with its session; a reset starts the next session. Tagged
+    // payloads (replayed from a bridge's pending queue) pass through unchanged.
     prepare(payload) {
-      if (payload?.type === 'reset') {
+      if (!payload || payload.session !== undefined) return payload;
+      if (payload.type === 'reset') {
         session += 1;
         fault = null;
+        return { ...payload, session };
       }
-      if (!payload || payload.session !== undefined || !isMotionPayload(payload)) return payload;
-      return { ...payload, session };
+      return isMotionPayload(payload) ? { ...payload, session } : payload;
     },
     // Returns true when the payload was a delivery notice (handled here).
     observe(payload) {

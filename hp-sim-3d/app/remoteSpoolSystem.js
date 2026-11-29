@@ -173,7 +173,7 @@ export class RemoteSpoolSystem {
     }
     const tailIndex = this._commands.length - 1;
     if (tailIndex >= this.commandHead && this._commands[tailIndex]?.type === 'Idle') {
-      this._commands[tailIndex].steps += count;
+      this._commands[tailIndex].steps = Math.floor(Number(this._commands[tailIndex].steps)) + count;
       this._idleExtraSteps += count;
       return;
     }
@@ -192,6 +192,8 @@ export class RemoteSpoolSystem {
     if (command.type === 'Frame') {
       const entries = Array.isArray(command.commands) ? command.commands.filter(Boolean) : [];
       if (entries.length === 0) {
+        // A Frame always occupies one physics step.
+        this.addIdleSteps(1);
         return;
       }
       this._commands.push(entries.length === 1 ? entries[0] : { type: 'Frame', commands: entries });

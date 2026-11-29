@@ -245,6 +245,25 @@ describe('M569.3 encoder reply budgets', () => {
   });
 });
 
+test('a reset and motion queued before the browser connects keep one matching session', async () => {
+  const wsPort = await getFreePort();
+  const context = createGcodeBridge({ server: 'http://127.0.0.1:9', wsPort, quiet: true });
+  context.broadcast({ type: 'reset' });
+  context.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+  const client = createEncoderClient(`ws://127.0.0.1:${wsPort}`, [11]);
+  const received = [];
+  client.socket.on('message', (data) => received.push(JSON.parse(data.toString())));
+  try {
+    await waitFor(() => received.length === 2);
+    expect(received.map(({ type, session }) => [type, session])).toEqual([['reset', 2], ['command', 2]]);
+    client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 2, count: 1 }));
+    await waitFor(() => context.motionGuard.fault !== null);
+  } finally {
+    await closeSocket(client.socket);
+    context.close();
+  }
+});
+
 test('motion the simulator rejects fails the collection until hp-sim is reset, ignoring stale sessions', async () => {
   const wsPort = await getFreePort();
   const context = createGcodeBridge({ server: 'http://127.0.0.1:9', wsPort, quiet: true });

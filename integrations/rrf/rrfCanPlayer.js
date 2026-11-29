@@ -278,7 +278,9 @@ export class RrfCanPlayer {
         const bucketCommands = [];
         const controls = this.bucketControls.get(bucketIdx);
         if (controls) {
-            bucketCommands.push(...controls);
+            for (const control of controls) {
+                bucketCommands.push(control);
+            }
             this.bucketControls.delete(bucketIdx);
         }
 
