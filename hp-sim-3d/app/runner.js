@@ -281,10 +281,12 @@ export function runGame(world, internalSetupScene, options = {}) {
   // until they finish, so physics waits for missing data instead of treating a
   // late worker as an idle machine. Live external and interactive sources have
   // no file-job worker gate and keep stepping with an empty queue.
-  const stepReady = () => (
-    world.getResource('flightRecorder')?.readyForStep() !== false
-    && getRemoteSystem()?.readyForStep(world) !== false
-  );
+  // Both checks always run: the remote check also applies worker backpressure.
+  const stepReady = () => {
+    const recorderReady = world.getResource('flightRecorder')?.readyForStep() !== false;
+    const remoteReady = getRemoteSystem()?.readyForStep(world) !== false;
+    return recorderReady && remoteReady;
+  };
 
   const runLinearTick = (currentTime) => {
     updatePauseButtonLabel();
@@ -387,12 +389,12 @@ export function runGame(world, internalSetupScene, options = {}) {
       advancePhysics(dt);
       totalSim += dt;
       stepsRun += 1;
-      if (asapFinished()) {
-        break;
-      }
       if (doStep) {
         pauseState.paused = true;
         doStep = false;
+        break;
+      }
+      if (asapFinished()) {
         break;
       }
       if (pauseState.paused) {

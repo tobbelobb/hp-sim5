@@ -489,9 +489,22 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
       },
     });
 
+    // Job completion is a latched event; record how many physics steps it took.
+    let completedSteps = null;
+    const runFinalQualityChecks = h.quality.runFinalQualityChecks;
+    h.quality.runFinalQualityChecks = (job) => {
+      completedSteps = trace.length;
+      return runFinalQualityChecks(job);
+    };
+
+    // Deliver only the ASAP iterations the runner actually scheduled.
+    let delivered = 0;
     const pumpAsap = async () => {
-      const token = channels[0].port2.postMessage.mock.calls.at(-1)?.[0];
-      channels[0].port1.onmessage?.({ data: token });
+      const calls = channels[0].port2.postMessage.mock.calls;
+      if (calls.length > delivered) {
+        delivered = calls.length;
+        channels[0].port1.onmessage?.({ data: calls.at(-1)[0] });
+      }
       h.clock.now += 30;
       channels[1].port1.onmessage?.();
       await Promise.resolve();
@@ -524,6 +537,8 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
       for (let i = 0; i < body.length; i += 2) {
         h.worker.receive(body[i]);
         if (i + 1 < body.length) h.worker.receive(body[i + 1]);
+        // 'done' can also arrive while the final steps are still queued.
+        if (schedule === 'asap-done-queued' && i + 2 >= body.length) h.worker.receive({ type: 'done' });
         await pumpAsap();
       }
       if (schedule === 'asap-late-done') {
@@ -532,7 +547,7 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
         expect(h.world.getResource('researchClock').step).toBe(13);
         expect(h.state.printActive).toBe(true);
       }
-      h.worker.receive({ type: 'done' });
+      if (schedule !== 'asap-done-queued') h.worker.receive({ type: 'done' });
       // Even if another ASAP channel tick fires after late 'done', no extra step runs.
       await pumpAsap();
       await pumpAsap();
@@ -548,6 +563,7 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
 
     expect(h.state.printActive).toBe(false);
     expect(h.quality.historyRecords).toHaveLength(1);
+    expect(completedSteps).toBe(13);
     return trace.slice(0, 13);
   };
 
@@ -555,10 +571,12 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
   const linearDelayed = await runSchedule('linear-delayed');
   const asapDelayed = await runSchedule('asap-delayed');
   const asapLateDone = await runSchedule('asap-late-done');
+  const asapDoneQueued = await runSchedule('asap-done-queued');
 
   expect(linearDelayed).toEqual(linearEager);
   expect(asapDelayed).toEqual(linearEager);
   expect(asapLateDone).toEqual(linearEager);
+  expect(asapDoneQueued).toEqual(linearEager);
   // Step 0 applied Add to reference (+10) and Move (11) before a single physics step -> target = 1.
   expect(linearEager.map((s) => s.target)).toEqual([1, 2, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4]);
   expect(linearEager.map((s) => s.ext.length)).toEqual([1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0]);
@@ -605,4 +623,15 @@ test('Finish ASAP ends on its job\'s final step even when live motion is accepte
   expect(h.world.getResource('researchClock').step).toBe(finalStep);
   expect(h.snapshots).toHaveLength(1);
   h.drain();
+});
+
+test('worker backpressure still applies while the flight recorder blocks physics', async () => {
+  const h = await setupWorkerPrint([firstSegment], 'backpressure.txt');
+  const posted = [];
+  h.worker.postMessage = (message) => posted.push(message);
+  h.world.setResource('flightRecorder', { readyForStep: () => false });
+  for (let i = 0; i < 400; i += 1) h.send(firstSegment);
+  h.tick();
+  expect(h.world.getResource('researchClock').step).toBe(0);
+  expect(posted).toContainEqual({ type: 'pause' });
 });

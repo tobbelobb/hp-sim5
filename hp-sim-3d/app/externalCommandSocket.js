@@ -189,13 +189,13 @@ export function createExternalCommandController({
         notifySender('motion_session_invalidated', 'world_or_ownership_changed', payload);
       }
     }
-    senderChangedWorld = false;
     const outgoing = originPending ? [{ type: 'Rebase reference' }, ...batch] : batch;
     const result = commands?.pushExternalCommands?.(outgoing);
     if (result === 'rejected') {
       notifySender('commands_rejected', 'file_job_owns_playback', payload, { count: batch.length });
       return;
     }
+    senderChangedWorld = false;
     originPending = false;
     origin = null;
     if (!result || result === 'deferred') {
@@ -210,8 +210,9 @@ export function createExternalCommandController({
     runtime?.resume?.();
   }
 
-  // A Klipper API session runs whole or not at all: once refused (or joined without
-  // its start), the rest of it is dropped through its end and the sender is told.
+  // A Klipper API session runs whole or not at all: once refused, joined without its
+  // start, or overtaken by an origin-epoch change (a file job, reset or scene change),
+  // the rest of it is dropped through its end and the sender is told.
   let klipperApiSession = null;
   function klipperApiBridge(payload, { starting = false, ending = false } = {}) {
     const previous = klipperApiSession;
@@ -219,16 +220,19 @@ export function createExternalCommandController({
     if (previous === 'rejected' && !starting) {
       return null;
     }
-    const joined = starting || previous === 'accepted';
-    const bridge = joined ? commands?.ensureExternalKlipperApiBridge?.() : null;
+    const remote = getRemoteSystem();
+    const sameEpoch = previous?.remote === remote && previous?.epoch === remote?.originEpoch;
+    const bridge = (starting || sameEpoch) ? commands?.ensureExternalKlipperApiBridge?.() : null;
     if (!bridge) {
       klipperApiSession = ending ? null : 'rejected';
-      notifySender('commands_rejected', joined ? 'file_job_owns_playback' : 'klipper_api_session_not_started',
-        payload, { kind: 'klipper_api_session' });
+      let reason = 'file_job_owns_playback';
+      if (!starting && !previous) reason = 'klipper_api_session_not_started';
+      else if (!starting && !sameEpoch) reason = 'world_or_ownership_changed';
+      notifySender('commands_rejected', reason, payload, { kind: 'klipper_api_session' });
       return null;
     }
     if (starting) {
-      klipperApiSession = 'accepted';
+      klipperApiSession = { remote, epoch: remote?.originEpoch };
     }
     return bridge;
   }
@@ -318,8 +322,6 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'simulation_settings') {
-      // Scene and layering changes reset the world on the sender's request.
-      senderChangedWorld = true;
       const applySettings = () => {
         settingsError = null;
         // Scene loading and layering rebakes must finish before motor settings are applied.
@@ -331,7 +333,10 @@ export function createExternalCommandController({
               return;
             }
             // Layering changes the baked initial cable lengths, as with the UI toggle.
-            if (changed) commands?.handleUserReset?.();
+            if (changed) {
+              senderChangedWorld = true;
+              commands?.handleUserReset?.();
+            }
           } else setLineLayeringFeatureFlags(world, payload.lineLayeringEnabled);
         }
         if (payload.solverIterations !== undefined) {
@@ -365,6 +370,7 @@ export function createExternalCommandController({
           if (!sourceKey || !machines) throw new Error(`Unsupported simulator machine: ${payload.machineType}`);
           const current = machines.getMachines();
           if (current.length !== 1 || current[0].sourceKey !== sourceKey) {
+            senderChangedWorld = true;
             await machines.removeAllMachines();
             if (!await machines.addCatalogMachine(sourceKey, { resetView: true })) {
               throw new Error(`Could not load simulator machine: ${sourceKey}`);
@@ -391,8 +397,10 @@ export function createExternalCommandController({
       return;
     }
     if (payload.type === 'reset') {
-      senderChangedWorld = true;
+      const remote = getRemoteSystem();
+      const epoch = remote?.originEpoch;
       commands?.handleUserReset?.();
+      senderChangedWorld ||= getRemoteSystem() !== remote || getRemoteSystem()?.originEpoch !== epoch;
       return;
     }
     if (payload.type === 'pause') {

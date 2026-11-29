@@ -134,12 +134,18 @@ test.each([true, false])('asynchronous pause bounds bursts on immediate extrusio
   };
   const source = ['M83', ...Array.from({ length: 5000 }, () => 'G1 E1')].join('\n');
   const runPromise = commander.run(gcodeStream(source));
-  await new Promise((resolve) => setTimeout(resolve, 25));
-  expect(commands.length).toBeGreaterThan(0);
-  expect(commands.length).toBeLessThanOrEqual(asapMode ? commander.asapYieldInterval : commander.fastYieldInterval);
-
-  commander.isPaused = false;
-  commander.resolveResume?.();
+  try {
+    // Observe the worker parked in its pause wait before releasing it.
+    for (let i = 0; i < 200 && typeof commander.resolveResume !== 'function'; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(typeof commander.resolveResume).toBe('function');
+    expect(commands.length).toBeGreaterThan(0);
+    expect(commands.length).toBeLessThanOrEqual(asapMode ? commander.asapYieldInterval : commander.fastYieldInterval);
+  } finally {
+    commander.isPaused = false;
+    commander.resolveResume?.();
+  }
   await runPromise;
   expect(commands).toHaveLength(5000);
 });
