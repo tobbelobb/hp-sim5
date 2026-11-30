@@ -52,17 +52,22 @@ export function createSimulatorTransport({
     return [...ready].sort((a, b) => rank(a) - rank(b)).slice(0, 1);
   };
 
-  // True while the session's only tie to its page is an unanswered observation, which
-  // a timeout undoes so that another page can answer.
-  let provisional = false;
+  // True once the session relies on its page: motion or settings sent, an observation
+  // answered, or a reset acknowledged. Until then (a greeting or an unanswered
+  // observation at most) a timeout or disconnect releases the page so another can serve.
+  let firm = false;
 
-  // The session relies on this page from now on.
+  // The session relies on this page from now on; an observation only tentatively.
   const bindTo = (client, { tentative = false } = {}) => {
-    const unbound = motionGuard.receiver == null && sessionPage == null;
     const { receiver } = clientInfo.get(client);
     if (receiver != null) motionGuard.bind(receiver);
     else if (motionGuard.receiver == null) sessionPage = client;
-    provisional = tentative ? (provisional || unbound) : false;
+    if (!tentative) firm = true;
+  };
+
+  const release = () => {
+    sessionPage = null;
+    motionGuard.unbind();
   };
 
   const ownsSession = (client) => {
@@ -122,6 +127,8 @@ export function createSimulatorTransport({
     if (!payload) {
       return;
     }
+    // The proposed session relies on no page until its reset is acknowledged.
+    if (payload.type === 'reset') firm = false;
     onBroadcast?.(payload);
     if (!wss || isDeadMotion(payload)) {
       return;
@@ -174,6 +181,7 @@ export function createSimulatorTransport({
       if (payload.type === 'reset_ack') {
         // A page that does not greet keeps the session it acknowledged.
         sessionPage = motionGuard.receiver == null ? client : null;
+        firm = true;
         flushPendingPayloads();
       }
       return;
@@ -214,11 +222,7 @@ export function createSimulatorTransport({
       };
       const timeout = setTimeout(() => {
         clientInfo.get(encoderClient).timedOut = true;
-        if (provisional) {
-          provisional = false;
-          sessionPage = null;
-          motionGuard.unbind();
-        }
+        if (!firm) release();
         settle(reject)(new Error(`Browser simulator did not answer ${axes.length ? `encoder request (${axes.join(', ')})` : 'simulation-clock request'} within ${timeoutMs} ms; the browser may be busy or suspended`));
       }, Math.max(1, timeoutMs));
       pendingEncoderRequests.set(requestId, { session, client: encoderClient, resolve: settle(resolve), reject: settle(reject) });
@@ -262,11 +266,12 @@ export function createSimulatorTransport({
         const { receiver } = clientInfo.get(socket);
         const sessionReceiver = receiver != null && receiver === motionGuard.receiver;
         if (socket === sessionPage || sessionReceiver) {
-          if (socket === sessionPage) sessionPage = null;
-          // A binding made only by an unanswered observation is released; another page may serve.
-          if (provisional) motionGuard.unbind();
-          else motionGuard.pageLost();
-          provisional = false;
+          if (firm) {
+            if (socket === sessionPage) sessionPage = null;
+            motionGuard.pageLost();
+          } else {
+            release();
+          }
         }
         onClientChange?.(hasReadyWsClients());
       });

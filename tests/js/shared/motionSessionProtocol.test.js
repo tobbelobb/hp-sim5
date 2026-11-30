@@ -589,3 +589,46 @@ test('an identified page that disconnects before answering its first observation
     transport.close();
   }
 });
+
+test('a greeted page that never answers its first observation does not hold the session', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const connect = async () => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}`);
+    await new Promise((resolve) => socket.once('open', resolve));
+    socket.send(JSON.stringify({ type: 'hello', receiver: 'A' }));
+    await waitFor(() => transport.motionGuard.receiver === 'A');
+    return socket;
+  };
+  try {
+    // It times out: the next observation goes to a healthy page.
+    const silent = await connect();
+    await expect(transport.sendEncoderRequest(['A'], 100)).rejects.toThrow('did not answer');
+    const healthy = await rawPage(port, 'B');
+    expect((await transport.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([1]);
+    await healthy.close();
+    await new Promise((resolve) => { silent.once('close', resolve); silent.close(); });
+  } finally {
+    transport.close();
+  }
+});
+
+test('a greeted page that leaves before answering its first observation does not fail the session', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const silent = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve) => silent.once('open', resolve));
+  silent.send(JSON.stringify({ type: 'hello', receiver: 'A' }));
+  await waitFor(() => transport.motionGuard.receiver === 'A');
+  try {
+    const read = transport.sendEncoderRequest(['A'], 300).catch((error) => error);
+    await new Promise((resolve) => { silent.once('close', resolve); silent.close(); });
+    expect(await read).toBeInstanceOf(Error);
+    expect(transport.motionGuard.fault).toBeNull();
+    const healthy = await rawPage(port, 'B');
+    expect((await transport.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([1]);
+    await healthy.close();
+  } finally {
+    transport.close();
+  }
+});
