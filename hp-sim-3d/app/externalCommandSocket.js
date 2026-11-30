@@ -243,17 +243,21 @@ export function createExternalCommandController({
       return undefined;
     }
     const remote = getRemoteSystem();
-    if (!queued && !session.klipperWait && payload.type === 'klipper_api_session_start'
-      && session.workerDraining && remote?.worker === session.worker) {
-      session.klipperWait = remote.workerReleased(session.worker);
-    }
-    if (!queued && session.klipperWait) {
-      const wait = session.klipperWait.then(() => withReplies(out, () => klipperApi(payload, message, out, true)));
+    const draining = payload.type === 'klipper_api_session_start'
+      && session.workerDraining && remote?.worker === session.worker;
+    const rerun = () => withReplies(out, () => klipperApi(payload, message, out, true));
+    if (!queued && (session.klipperWait || draining)) {
+      const wait = (session.klipperWait ?? Promise.resolve()).then(rerun)
+        .catch((error) => logger.warn('hp-sim-3d: queued Klipper stream failed:', error));
       session.klipperWait = wait;
       wait.then(() => {
         if (session.klipperWait === wait) session.klipperWait = null;
       });
       return undefined;
+    }
+    if (draining) {
+      // Queued behind the previous stream: wait for its worker before starting.
+      return remote.workerReleased(session.worker).then(rerun);
     }
     if (payload.type === 'klipper_api_session_start') {
       const bridge = commands?.ensureExternalKlipperApiBridge?.();

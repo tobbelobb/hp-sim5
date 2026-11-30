@@ -687,6 +687,21 @@ test('a Klipper stream that starts while the previous one still plays its tail w
   createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(types(bridges[1])).toEqual(['api_motion_start', 'api_motion_batch']);
+
+  // A third stream queued behind the second waits for the second's worker in turn.
+  socket.handlePayload({ type: 'klipper_api_session_end', session });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+  socket.handlePayload({ type: 'klipper_api_session_end', session });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(bridges).toHaveLength(2);
+  createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(bridges).toHaveLength(3);
+  expect(types(bridges[2])).toEqual(['api_motion_start', 'api_motion_finish']);
+  createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(types(bridges[3])).toEqual(['api_motion_start']);
 });
 
 test('a socket payload with a null session is not anonymous', async () => {
@@ -736,11 +751,15 @@ test('a sender starts later sessions only through resets, which are answered onc
   expect(await socket.handlePayload({ type: 'reset', session: 's:2' })).toEqual([expect.objectContaining({ type: 'reset_ack' })]);
   expect(handleUserReset).toHaveBeenCalledTimes(1);
   expect(clock('s:2')).toBeUndefined();
-  // A reset proposing an earlier session neither resets nor ends the current one.
+  // A reset proposing an earlier session, seen or not, neither resets nor ends the current one.
+  expect(await socket.handlePayload({ type: 'reset', session: 's:4' })).toEqual([expect.objectContaining({ type: 'reset_ack' })]);
+  expect(await socket.handlePayload({ type: 'reset', session: 's:3' }))
+    .toEqual([expect.objectContaining({ type: 'reset_rejected', reason: 'session_superseded', session: 's:3' })]);
+  expect(handleUserReset).toHaveBeenCalledTimes(2);
   expect(await socket.handlePayload({ type: 'reset', session: 's:1' }))
     .toEqual([expect.objectContaining({ type: 'reset_rejected', reason: 'session_superseded', session: 's:1' })]);
-  expect(handleUserReset).toHaveBeenCalledTimes(1);
-  expect(clock('s:2')).toBeUndefined();
+  expect(handleUserReset).toHaveBeenCalledTimes(2);
+  expect(clock('s:4')).toBeUndefined();
 
   // A simulator that cannot reset says so instead of acknowledging.
   const { reset, ...noReset } = { ...commands, reset: null };

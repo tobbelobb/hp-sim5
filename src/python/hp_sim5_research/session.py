@@ -45,7 +45,7 @@ class NativeSession:
         self.motion_session = None
         self.motion_session_reset = False
         self.retired_sessions = set()
-        self.motion_senders = set()
+        self.motion_senders = {}
         self.collector_time_s = 0.
         self.speed = 1.
         self.connected = asyncio.Event()
@@ -234,8 +234,12 @@ class NativeSession:
         session = payload.get('session')
         if session is not None and session == self.motion_session and self.motion_session_reset:
             return {'type': 'reset_ack', 'session': session, 'generation': self.epoch}
-        if session is not None and (session in self.retired_sessions or session == self.motion_session):
+        sender, _, count = str(session).rpartition(':')
+        older = sender and count.isdigit() and int(count) <= self.motion_senders.get(sender, 0)
+        if session is not None and (session in self.retired_sessions or session == self.motion_session or older):
             return {'type': 'reset_rejected', 'reason': 'session_superseded', 'session': session}
+        if session is not None and not (sender and count.isdigit()):
+            return {'type': 'reset_rejected', 'reason': 'session_required', 'session': session}
         async with self.lock:
             expires = payload.get('expiresInMs')
             if received_at is not None and isinstance(expires, (int, float)) and (time.monotonic() - received_at) * 1000 > expires:
@@ -257,7 +261,7 @@ class NativeSession:
                 self.retired_sessions.add(self.motion_session)
             self.motion_session = session
             self.motion_session_reset = True
-            self.motion_senders.add(str(session).rpartition(':')[0])
+            self.motion_senders[sender] = int(count)
         return {'type': 'reset_ack', 'session': session, 'generation': self.epoch}
 
     # The bridge's motion session (integrations/shared/motionDeliveryGuard.js): a sender's
@@ -269,9 +273,11 @@ class NativeSession:
         if session in self.retired_sessions:
             return 'session_superseded'
         sender, _, count = str(session).rpartition(':')
-        if count == '1' and sender and sender not in self.motion_senders and self.motion_session is None:
+        if not (sender and count.isdigit()):
+            return 'session_required'
+        if count == '1' and sender not in self.motion_senders and self.motion_session is None:
             self.motion_session = session
-            self.motion_senders.add(sender)
+            self.motion_senders[sender] = 1
             return None
         return 'session_not_established'
 
@@ -315,8 +321,9 @@ class NativeSession:
                 return {**command, 'commands': [entry for entry in map(plain, command['commands']) if entry is not None]}
             if command.get('type') in ('SetTorqueMode', 'SetPositionMode') and command.get('axis') not in axes:
                 return None
-            return {k: v for k, v in command.items() if k not in ('driver', 'timestamp')
-                    and not (len(k) == 1 and k.isupper() and k != 'E' and k not in axes)}
+            if command.get('type') in ('Move', 'Add to reference'):
+                return {k: v for k, v in command.items() if k in axes or k in ('type', 'E', 'axes')}
+            return {k: v for k, v in command.items() if k not in ('driver', 'timestamp')}
         commands = [entry for entry in map(plain, commands) if entry is not None]
         validate_commands(commands, axes, 60_000)
         steps = sum(command['steps'] if command.get('type') == 'Idle' else 1 for command in commands)
@@ -329,10 +336,26 @@ class NativeSession:
         try:
             async with connect(url, max_size=16 * 1024 * 1024) as socket:
                 self.connected.set()
-                async for message in socket:
-                    response = await self.handle(json.loads(message), received_at=time.monotonic())
-                    if response is not None:
-                        await socket.send(encode(response))
+                # Stamp each message on arrival, so a reset that waits behind slow work expires.
+                inbox = asyncio.Queue()
+
+                async def receive():
+                    async for message in socket:
+                        await inbox.put((time.monotonic(), message))
+                    await inbox.put(None)
+                reader = asyncio.create_task(receive())
+                try:
+                    while (item := await inbox.get()) is not None:
+                        received_at, message = item
+                        payload = json.loads(message)
+                        # Over the socket every session payload must name its session.
+                        if isinstance(payload, dict) and payload.get('session') is None:
+                            payload['session'] = ''
+                        response = await self.handle(payload, received_at=received_at)
+                        if response is not None:
+                            await socket.send(encode(response))
+                finally:
+                    reader.cancel()
         except asyncio.CancelledError:
             raise
         except Exception as error:

@@ -25,7 +25,8 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
   let current = null;
   let anonymous = null;
   const retired = new Set();
-  const senders = new Set();
+  // The newest session number seen per sender.
+  const senders = new Map();
 
   function open(id, { invalid = null, originPending = newSessionsRebase(), resetApplied } = {}) {
     const { remote, epoch } = getContext();
@@ -35,7 +36,8 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
     } else {
       if (current) retired.add(current.id);
       current = session;
-      senders.add(parseSession(id)?.sender);
+      const parsed = parseSession(id);
+      if (parsed) senders.set(parsed.sender, Math.max(parsed.n, senders.get(parsed.sender) ?? 0));
     }
     return session;
   }
@@ -119,8 +121,10 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
         return current.resetApplied ? 'repeat' : 'reset_refused';
       }
       if (retired.has(id) || (id !== ANONYMOUS && current?.id === id)) return 'session_superseded';
-      if (id !== ANONYMOUS && !parseSession(id)) return 'session_required';
-      return 'apply';
+      if (id === ANONYMOUS) return 'apply';
+      const parsed = parseSession(id);
+      if (!parsed) return 'session_required';
+      return parsed.n > (senders.get(parsed.sender) ?? 0) ? 'apply' : 'session_superseded';
     },
     // Starts the session a reset proposed; `applied` is false when the reset was refused.
     reset(payload, { applied, originPending }) {

@@ -55,8 +55,10 @@ export class RrfHttpBridge {
 
     _playReply(lines) {
         const { player } = this;
-        player.replies = player.replies.then(() => player.playReply(lines));
-        return player.replies;
+        const reply = player.replies.then(() => player.playReply(lines));
+        // A reply that fails fails its own G-code, not the replies after it.
+        player.replies = reply.catch(() => {});
+        return reply;
     }
 
     async sendGCode(gcode, options = {}) {
