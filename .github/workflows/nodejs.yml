@@ -98,11 +98,12 @@ jobs:
       - name: Build rrf_simulator
         if: matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true'
         run: cmake --build RRF/build --target rrf_simulator -j "$(nproc)"
-      - name: Build physics for slow tests
+      - name: Build native physics
         if: matrix.suite == 'slow' || steps.benchmark.outputs.run == 'true'
-        run: |
-          npm run build:native -- --no-pgo
-          npm run build:wasm
+        run: npm run build:native -- --no-pgo
+      - name: Build Wasm physics for slow integration tests
+        if: matrix.suite == 'slow'
+        run: npm run build:wasm
       - name: Fast tests
         if: matrix.suite == 'fast'
         run: scripts/run_ci_tests.sh
