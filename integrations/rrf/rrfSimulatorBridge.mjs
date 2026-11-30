@@ -65,6 +65,8 @@ export function createGcodeBridge({
     await helpers.motionGuard.ready();
     const context = { gcode: trimmed, session: helpers.motionGuard.session };
     const result = await bridge.sendGCode(trimmed, { ...options, context });
+    // A fault reported meanwhile means this command's motion did not run as sent.
+    helpers.motionGuard.check();
     helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });
     return result;
   };

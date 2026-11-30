@@ -83,10 +83,11 @@ export function createSimulatorTransport({
     client.send(JSON.stringify(tagged));
   };
 
-  // A reset in flight does not yet clear the fault, but the session it proposes is not the faulted one.
+  // Motion of an earlier session never runs: a reset (applied or not) ended it. A reset
+  // in flight does not yet clear the fault, but the session it proposes is not the faulted one.
   const isDeadMotion = (payload) => isMotionPayload(payload)
-    && (truncatedSessions.has(payload.session)
-      || (motionGuard.fault && !motionGuard.resetPending && payload.session === motionGuard.session));
+    && (truncatedSessions.has(payload.session) || payload.session !== motionGuard.session
+      || (motionGuard.fault && !motionGuard.resetPending));
   // Until hp-sim acknowledges a reset, nothing of the session it proposes is sent.
   const heldForReset = (payload) => motionGuard.resetPending && payload.type !== 'reset'
     && payload.session === motionGuard.session;
@@ -262,7 +263,9 @@ export function createSimulatorTransport({
         const sessionReceiver = receiver != null && receiver === motionGuard.receiver;
         if (socket === sessionPage || sessionReceiver) {
           if (socket === sessionPage) sessionPage = null;
-          if (!provisional) motionGuard.pageLost();
+          // A binding made only by an unanswered observation is released; another page may serve.
+          if (provisional) motionGuard.unbind();
+          else motionGuard.pageLost();
           provisional = false;
         }
         onClientChange?.(hasReadyWsClients());
