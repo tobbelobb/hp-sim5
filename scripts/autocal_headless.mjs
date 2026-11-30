@@ -172,6 +172,8 @@ function attachController() {
       getRemoteSystem: () => remote,
       pushExternalCommands(batch) { batch.forEach(command => remote.addCommand(command)); return true; },
       handleUserReset() {
+        // The new world counts motor and encoder angles from zero, as the browser's does.
+        rrfBridge.resetSimulationReference();
         epoch++; step = 0; buildWorld();
         attachRecorder();
         attachController();

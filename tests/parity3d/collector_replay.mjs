@@ -53,7 +53,8 @@ for (const line of fs.readFileSync(eventsPath, 'utf8').trim().split('\n')) {
     const replies = await controller.handlePayload({ type: 'encoder_request', requestId: event.request_id, axes: event.axes });
     const response = replies.find(message => message.type === 'encoder_response');
     samples.push({ step, axes: event.axes, native: event.angles_deg, browser: response.anglesDeg,
-      max_abs_error_deg: Math.max(...event.angles_deg.map((value, i) => Math.abs(value - response.anglesDeg[i]))) });
+      max_abs_error_deg: Math.max(...event.angles_deg.map((value, i) => (Number.isFinite(value) && Number.isFinite(response.anglesDeg[i])
+        ? Math.abs(value - response.anglesDeg[i]) : Infinity))) });
   }
 }
 const maxError = Math.max(...samples.map(s => s.max_abs_error_deg));

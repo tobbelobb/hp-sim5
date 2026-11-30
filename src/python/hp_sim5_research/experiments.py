@@ -65,25 +65,42 @@ def validate_commands(commands, axes, steps):
     if not isinstance(commands, list) or len(commands) > steps:
         raise ValueError('commands must be an array with at most one record per step')
     for command in commands:
-        if not isinstance(command, dict):
-            raise ValueError('Each command must be an object; {} holds the current targets')
-        kind = command.get('type', '')
-        if kind not in ('', 'Move', 'Add to reference', 'SetTorqueMode', 'SetPositionMode'):
-            raise ValueError(f'Unsupported command type: {kind}')
-        allowed = axes | {'type', 'axes', 'E', 'axis', 'torqueNm'}
-        if set(command) - allowed:
-            raise ValueError(f'Unknown command fields: {sorted(set(command) - allowed)}')
-        nested = command.get('axes', {})
-        if not isinstance(nested, dict) or set(nested) - axes:
-            raise ValueError(f'axes must map known motor axes: {sorted(axes)}')
-        numbers = [v for k, v in command.items() if k in axes | {'E', 'torqueNm'}]
-        numbers += list(nested.values())
-        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in numbers):
-            raise ValueError('Motor angles, extrusion and torque must be finite numbers')
-        if kind in ('SetTorqueMode', 'SetPositionMode') and command.get('axis') not in axes:
-            raise ValueError(f'Mode changes require a known axis: {sorted(axes)}')
-        if kind == '' and (nested or set(command) & axes):
-            raise ValueError('Motor angle commands require type Move or Add to reference')
+        _validate_command(command, axes)
+
+
+# One scheduled entry (integrations/shared/scheduledCommands.js): a command, an Idle run
+# holding the targets for `steps` physics steps, or a Frame applying commands in one step.
+def _validate_command(command, axes, in_frame=False):
+    if not isinstance(command, dict):
+        raise ValueError('Each command must be an object; {} holds the current targets')
+    kind = command.get('type', '')
+    if kind == 'Idle' and not in_frame:
+        steps = command.get('steps')
+        if set(command) - {'type', 'steps'} or isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+            raise ValueError('Idle holds the targets for a positive whole number of steps')
+        return
+    if kind == 'Frame' and not in_frame:
+        if set(command) - {'type', 'commands'} or not isinstance(command.get('commands'), list):
+            raise ValueError('Frame applies a list of commands in one step')
+        for entry in command['commands']:
+            _validate_command(entry, axes, in_frame=True)
+        return
+    if kind not in ('', 'Move', 'Add to reference', 'SetTorqueMode', 'SetPositionMode'):
+        raise ValueError(f'Unsupported command type: {kind}')
+    allowed = axes | {'type', 'axes', 'E', 'axis', 'torqueNm'}
+    if set(command) - allowed:
+        raise ValueError(f'Unknown command fields: {sorted(set(command) - allowed)}')
+    nested = command.get('axes', {})
+    if not isinstance(nested, dict) or set(nested) - axes:
+        raise ValueError(f'axes must map known motor axes: {sorted(axes)}')
+    numbers = [v for k, v in command.items() if k in axes | {'E', 'torqueNm'}]
+    numbers += list(nested.values())
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in numbers):
+        raise ValueError('Motor angles, extrusion and torque must be finite numbers')
+    if kind in ('SetTorqueMode', 'SetPositionMode') and command.get('axis') not in axes:
+        raise ValueError(f'Mode changes require a known axis: {sorted(axes)}')
+    if kind == '' and (nested or set(command) & axes):
+        raise ValueError('Motor angle commands require type Move or Add to reference')
 
 
 def metrics(samples):

@@ -691,6 +691,7 @@ export function createKlipperTerminalBridge({
         type: 'command',
         command,
         gcode: session.gcode,
+        session: session.motionSession,
       });
     }
   };

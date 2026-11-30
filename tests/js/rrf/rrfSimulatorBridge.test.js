@@ -73,6 +73,7 @@ function createEncoderClient(url, anglesDeg) {
     socket.send(JSON.stringify({
       type: 'encoder_response',
       requestId: payload.requestId,
+      session: payload.session,
       anglesDeg,
     }));
   });
@@ -91,7 +92,7 @@ describe('createGcodeBridge encoder websocket routing', () => {
       const request = JSON.parse(data.toString());
       if (request.type !== 'encoder_request' || request.axes.length) return;
       setTimeout(() => socket.send(JSON.stringify({
-        type: 'encoder_response', requestId: request.requestId,
+        type: 'encoder_response', requestId: request.requestId, session: request.session,
         simulationClock: { time_ms: 123, generation: 0 },
       })), 2100);
     });
@@ -236,10 +237,10 @@ describe('M569.3 encoder reply budgets', () => {
       await waitFor(() => requests.length === 2);
       expect(requests[0].requestId).not.toBe(requests[1].requestId);
       socket.send(JSON.stringify({ type: 'encoder_response', requestId: 999999, anglesDeg: [99] }));
-      socket.send(JSON.stringify({ type: 'encoder_response', requestId: requests[1].requestId, anglesDeg: [22] }));
+      socket.send(JSON.stringify({ type: 'encoder_response', requestId: requests[1].requestId, session: requests[1].session, anglesDeg: [22] }));
       expect((await second).anglesDeg).toEqual([22]);
       expect(firstResolved).toBe(false);
-      socket.send(JSON.stringify({ type: 'encoder_response', requestId: requests[0].requestId, anglesDeg: [11] }));
+      socket.send(JSON.stringify({ type: 'encoder_response', requestId: requests[0].requestId, session: requests[0].session, anglesDeg: [11] }));
       expect((await first).anglesDeg).toEqual([11]);
     });
   });
@@ -254,12 +255,16 @@ test('a reset and motion queued before the browser connects keep one matching se
   const received = [];
   client.socket.on('message', (data) => received.push(JSON.parse(data.toString())));
   try {
-    await waitFor(() => received.length === 2);
+    // The session's motion waits for the acknowledgement of the reset that starts it.
+    await waitFor(() => received.length === 1);
     const [{ session }] = received;
     expect(session).toMatch(/:2$/);
-    expect(received.map((payload) => [payload.type, payload.session])).toEqual([['reset', session], ['command', session]]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(received).toHaveLength(1);
     client.socket.send(JSON.stringify({ type: 'reset_ack', session }));
     await reset;
+    await waitFor(() => received.length === 2);
+    expect(received.map((payload) => [payload.type, payload.session])).toEqual([['reset', session], ['command', session]]);
     client.socket.send(JSON.stringify({ type: 'commands_rejected', reason: 'file_job_owns_playback', session, count: 1 }));
     await waitFor(() => context.motionGuard.fault !== null);
   } finally {

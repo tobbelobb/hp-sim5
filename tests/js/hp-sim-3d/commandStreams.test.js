@@ -659,6 +659,61 @@ test('Klipper streams separated by a normal tail drain keep their session; a swa
   expect(clock().sessionError).toBe('world_or_ownership_changed');
 });
 
+test('a Klipper stream that starts while the previous one still plays its tail waits for it', async () => {
+  jest.spyOn(console, 'log').mockImplementation(() => {});
+  const bridges = [];
+  createKlipperRawBridge.mockImplementation(() => {
+    const bridge = { postMessage: jest.fn(), terminate: jest.fn() };
+    bridges.push(bridge);
+    return bridge;
+  });
+  const { world, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, commands);
+  const types = (bridge) => bridge.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
+  const session = 'q:1';
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+  socket.handlePayload({ type: 'klipper_api_session_end', session });
+  const second = socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+  const read = socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(bridges).toHaveLength(1);
+  expect(types(bridges[0])).toEqual(['api_motion_start', 'api_motion_finish']);
+  // The first worker plays its tail and reports done; only then does the next stream start.
+  createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
+  await second;
+  expect(types(bridges[1])).toEqual(['api_motion_start']);
+  expect(await read).toEqual([expect.objectContaining({ type: 'encoder_response' })]);
+  expect((await read)[0].sessionError).toBeUndefined();
+});
+
+test('a socket payload with a null session is not anonymous', async () => {
+  const { world, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  connectBridge(world, commands);
+  BridgeSocket.last.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'command', command: { type: 'Move', A: 1 }, session: null }) }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(BridgeSocket.last.sent.at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'session_required', session: '' });
+});
+
+test('a machine load that ends on another remote system does not continue the session', async () => {
+  const { world, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  let finishLoad;
+  let remote = commands.getRemoteSystem();
+  const machines = {
+    getMachines: () => [],
+    removeAllMachines: async () => {},
+    addCatalogMachine: () => new Promise((resolve) => { finishLoad = resolve; }),
+  };
+  const controller = createExternalCommandController({ world, commands: { ...commands, getRemoteSystem: () => remote }, machines, logger: quietLogger });
+  const settings = controller.handlePayload({ type: 'simulation_settings', machineType: 'hangprinter_4', session: 'n:1' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  remote = new RemoteSpoolSystem();
+  finishLoad(true);
+  expect(await settings).toEqual([expect.objectContaining({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed' })]);
+});
+
 test('a sender starts later sessions only through resets, which are answered once each', async () => {
   const { world, workers, commands } = setupTwoStreams();
   workers.resetRemoteQueue();
@@ -716,6 +771,25 @@ test('a machine load that something else takes over does not continue the sessio
     expect.objectContaining({ type: 'encoder_response', requestId: 1, sessionError: 'world_or_ownership_changed' }),
   ]);
   expect(remote.worker).not.toBeNull();
+});
+
+test('a reset still queued behind a world transition when its sender stopped waiting is refused', async () => {
+  const { world, workers, commands } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  let finishLoad;
+  const machines = {
+    getMachines: () => [],
+    removeAllMachines: async () => {},
+    addCatalogMachine: () => new Promise((resolve) => { finishLoad = resolve; }),
+  };
+  const handleUserReset = jest.fn(() => true);
+  const controller = createExternalCommandController({ world, commands: { ...commands, handleUserReset }, machines, logger: quietLogger });
+  void controller.handlePayload({ type: 'simulation_settings', machineType: 'hangprinter_4', session: 'e:1' });
+  const reset = controller.handlePayload({ type: 'reset', session: 'e:2', expiresInMs: 5 });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  finishLoad(true);
+  expect(await reset).toEqual([expect.objectContaining({ type: 'reset_rejected', reason: 'reset_expired', session: 'e:2' })]);
+  expect(handleUserReset).not.toHaveBeenCalled();
 });
 
 test('a batch of any length is admitted as one batch', async () => {

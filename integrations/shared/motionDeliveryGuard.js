@@ -55,6 +55,10 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
     get receiver() {
       return receiver;
     },
+    // True between sending a reset and its acknowledgement or refusal.
+    get resetPending() {
+      return pendingReset !== null;
+    },
     // Tags a payload with the current session. A reset proposes the next session,
     // which starts only once the simulator acknowledges it. A payload already tagged
     // (firmware output of an earlier command) keeps its session; motion of an
@@ -71,13 +75,14 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
         const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
         promise.catch(() => {});
         pendingReset = { session: session(), promise, resolve, reject };
-        return { ...payload, session: session() };
+        return { ...payload, session: session(), expiresInMs: payload.expiresInMs ?? DEFAULT_RESET_TIMEOUT_MS };
       }
       if (!isSessionPayload(payload)) return payload;
       if (payload.session !== undefined && payload.session !== session()) {
         return isMotionPayload(payload) ? null : payload;
       }
-      if (isMotionPayload(payload) || payload.axes?.length) used = true;
+      // Any session payload relies on the page it reaches: settings and clock reads too.
+      used = true;
       return { ...payload, session: session(), ...(receiver != null ? { receiver } : {}) };
     },
     // A simulator page connected. While the session has not relied on any page yet it
@@ -96,7 +101,7 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
     // Returns true when the payload was a session notice (handled here).
     observe(payload) {
       if (payload?.type === 'reset_ack') {
-        if (payload.session === pendingReset?.session) {
+        if (pendingReset && payload.session === pendingReset.session) {
           fault = null;
           receiver = payload.receiver ?? null;
           used = true;

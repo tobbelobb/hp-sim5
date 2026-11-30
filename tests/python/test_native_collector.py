@@ -68,6 +68,14 @@ async def test_persistent_world_batch_motion_barrier_and_advance(tmp_path):
             await session.advance(float('nan'))
         with pytest.raises(ValueError, match='Unknown command'):
             await session.handle({'commands': [{'type': 'Move', 'Q': 1}]})
+        # Live RRF motion carries the same scheduled entries as file playback.
+        await session.handle({'type': 'command', 'command': {'type': 'Frame', 'commands': [
+            {'type': 'SetPositionMode', 'axis': 'B', 'driver': 41}, {'type': 'Move', 'A': .002}]}})
+        await session.handle({'type': 'command', 'command': {'type': 'Idle', 'steps': 4}})
+        assert session.remote.get_queue_length() == 5
+        await session.handle({'type': 'encoder_request', 'requestId': 3, 'axes': ['A']})
+        assert session.step == 5 and session.remote.get_queue_length() == 0
+        assert not session.world.get_component(session.remote.axis_to_entity['B'][0], StepperMotorComponent).torque_mode
     finally:
         session.close()
     events = [json.loads(line) for line in (tmp_path / 'events.jsonl').read_text().splitlines()]

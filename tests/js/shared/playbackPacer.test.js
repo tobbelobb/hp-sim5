@@ -55,3 +55,49 @@ test.each([
   await send({ type: 'resume' });
   expect(player.pacer.isPaused).toBe(false);
 });
+
+// One fixture per file player, small enough to play in real time.
+const FIXTURES = [
+  ['RrfCanPlayer', () => new RrfCanPlayer({ sink: recordingSink() }), () => new Blob([[
+    'T,40.0,0.05', '0,40,0,3000,0,0,10,0,0', '1,40,12000,3000,0,0,10,0,0', '2,41,60000,30000,0,0,40,0,0',
+  ].join('\n')]).stream(), 'rrf-can'],
+  ['KlipperMcuCommandPlayer', () => new KlipperMcuCommandPlayer({ sink: recordingSink() }), () => new Blob([[
+    'config_stepper oid=0 step_pin=gpiochip1/gpio0', 'config_stepper oid=1 step_pin=gpiochip1/gpio3',
+    'queue_step oid=0 interval=100000 count=40 add=0', 'queue_step oid=1 interval=900000 count=3 add=0',
+  ].join('\n')]).stream(), 'mcu-text'],
+  ['MoveCommander', () => {
+    const commander = new MoveCommander({ sink: recordingSink() });
+    commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
+    return commander;
+  }, () => new Blob(['G1 X2 F600\nG1 Y1 F300\n']).stream(), 'gcode'],
+];
+
+function holds(entries) {
+  const out = [];
+  for (const entry of entries) {
+    if (entry.type === 'Idle' && out.at(-1)?.type === 'Idle') out.at(-1).steps += entry.steps;
+    else out.push(entry.type === 'Idle' ? { ...entry } : entry);
+  }
+  return out;
+}
+
+test.each(FIXTURES)('%s schedules the same steps however it is paced, paused or sped up', async (label, create, stream, format) => {
+  const asap = create();
+  asap.pacer.setAsapMode(true);
+  await asap.run(stream(), format);
+
+  const paced = create();
+  paced.pacer.setSpeedScale(1000);
+  const run = paced.run(stream(), format);
+  paced.pacer.pause();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  paced.pacer.setFastMode(true);
+  paced.pacer.resume();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  paced.pacer.setFastMode(false);
+  paced.pacer.setSpeedScale(2000);
+  await run;
+
+  expect(asap.pacer.sink.out.length).toBeGreaterThan(5);
+  expect(holds(paced.pacer.sink.out)).toEqual(holds(asap.pacer.sink.out));
+});

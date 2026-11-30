@@ -237,7 +237,7 @@ class NativeSession:
             if self.recording is not None and self.live_viewer:
                 self.recorder.flush()
             self.event('encoder_response', request_id=payload['requestId'], axes=payload['axes'], angles_deg=angles)
-            return {'type': 'encoder_response', 'requestId': payload['requestId'],
+            return {'type': 'encoder_response', 'requestId': payload['requestId'], 'session': payload.get('session'),
                     'axes': payload['axes'], 'anglesDeg': angles}
         if kind == 'reset':
             async with self.lock:
@@ -264,9 +264,13 @@ class NativeSession:
             raise ValueError('Klipper streamed motion is not supported by this RRF session')
         commands = ([payload['command']] if kind == 'command' else []) + payload.get('commands', [])
         # Bridge records carry firmware provenance which the motor API does not consume.
-        validate_commands([{k: v for k, v in command.items() if k not in ('driver', 'timestamp')}
-                           for command in commands], set(self.remote.axis_to_entity), 60_000)
-        if self.queue_length() + len(commands) > 60_000:
+        def plain(command):
+            if command.get('type') == 'Frame' and isinstance(command.get('commands'), list):
+                return {**command, 'commands': [plain(entry) for entry in command['commands']]}
+            return {k: v for k, v in command.items() if k not in ('driver', 'timestamp')}
+        validate_commands([plain(command) for command in commands], set(self.remote.axis_to_entity), 60_000)
+        steps = sum(command['steps'] if command.get('type') == 'Idle' else 1 for command in commands)
+        if self.queue_length() + steps > 60_000:
             raise ValueError('Native command queue exceeds 60,000 steps')
         for command in commands:
             self.remote.add_command(command)

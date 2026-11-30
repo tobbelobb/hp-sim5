@@ -157,9 +157,10 @@ class RemoteSpoolSystem:
         self.axis_to_entity = {}
         self._queue_length = 0
 
+    # The queue counts physics steps: an Idle entry holds the targets for `steps` of them.
     def add_command(self, command):
         self.commands.append(command)
-        self._queue_length += 1
+        self._queue_length += command['steps'] if command.get('type') == 'Idle' else 1
 
     def clear_command_queue(self):
         self.commands = []

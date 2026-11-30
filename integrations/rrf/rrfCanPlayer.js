@@ -52,11 +52,14 @@ async function* makeLineIterator(stream) {
     }
 }
 
-// Decodes an RRF CAN capture into one scheduled entry per physics step, delivered
-// through its pacer to `sink` (see playbackPacer.js).
+// Decodes RRF CAN motion into one scheduled entry per physics step, delivered through
+// its pacer to `sink` (see playbackPacer.js): a capture file with run(), or live
+// firmware replies with playReply(). Live playback (`live: true`) plays only motors
+// the firmware config maps, as the firmware drives them.
 export class RrfCanPlayer {
-    constructor({ sink } = {}) {
+    constructor({ sink, live = false } = {}) {
         this.pacer = new PlaybackPacer(sink);
+        this.live = live;
         this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
@@ -75,10 +78,12 @@ export class RrfCanPlayer {
         this.axisAngles = new Map();
         this.bucketSteps = new Map();
         this.bucketExtrusion = new Map();
-        this.bucketAddToReference = new Map();
         this.bucketControls = new Map();
         this.nextBucketToEmit = 0;
         this.maxBucketSeen = -1;
+        // Shifts firmware ticks onto the playback timeline (see playReply).
+        this.tickShift = 0;
+        this.anchorPending = false;
         this.pacer.reset();
         this.activeAxes = new Set();
         this.usedAxes = new Set();
@@ -134,6 +139,9 @@ export class RrfCanPlayer {
             return this.axisByMotorId.get(motorId);
         }
         let axis = this.driverToAxis.get(motorId);
+        if (!axis && this.live) {
+            return null;
+        }
         if (!axis || this.usedAxes.has(axis)) {
             axis = DEFAULT_AXIS_ORDER.find(candidate => !this.usedAxes.has(candidate));
         }
@@ -211,23 +219,6 @@ export class RrfCanPlayer {
                 bucketCommands.push(control);
             }
             this.bucketControls.delete(bucketIdx);
-        }
-
-        const addRefEntry = this.bucketAddToReference.get(bucketIdx);
-        if (addRefEntry) {
-            const addCmd = { type: 'Add to reference' };
-            let hasDelta = false;
-            for (const [axis, delta] of Object.entries(addRefEntry)) {
-                if (!Number.isFinite(delta) || delta === 0) {
-                    continue;
-                }
-                addCmd[axis] = delta;
-                hasDelta = true;
-            }
-            if (hasDelta) {
-                bucketCommands.push(addCmd);
-            }
-            this.bucketAddToReference.delete(bucketIdx);
         }
 
         let changed = false;
@@ -338,9 +329,14 @@ export class RrfCanPlayer {
     }
 
     _handleMovement(row) {
+        if (this.anchorPending) {
+            // A live reply starts at the timeline's frontier, keeping its phase within a bucket.
+            this.anchorPending = false;
+            this.tickShift = (this.nextBucketToEmit - Math.floor(row.whenToExecute / this.ticksPerBucket)) * this.ticksPerBucket;
+        }
+        const whenToExecute = row.whenToExecute + this.tickShift;
         const {
             motorId,
-            whenToExecute,
             accelTicks,
             steadyTicks,
             decelTicks,
@@ -349,6 +345,9 @@ export class RrfCanPlayer {
         } = row;
 
         const axis = this._assignAxisName(motorId);
+        if (!axis) {
+            return;
+        }
         const totalTicks = accelTicks + steadyTicks + decelTicks;
         if (totalTicks > 0) {
             const endBucket = Math.ceil((whenToExecute + totalTicks) / this.ticksPerBucket) - 1;
@@ -658,6 +657,21 @@ export class RrfCanPlayer {
         }
         await this._flushReadyBuckets(true);
         await this.pacer.flushIdle();
+    }
+
+    // Plays one live firmware reply's motion rows (CAN CSV) after the previous reply.
+    // The firmware time between replies passes as free simulator steps while the
+    // host waits, so a reply starts at the frontier; its own idle gaps, co-timed rows
+    // and torque rows play exactly as they would from a capture.
+    async playReply(lines) {
+        this.anchorPending = true;
+        await this._consumeCsvLines(lines);
+        await this.pacer.flushIdle();
+    }
+
+    // A reset simulator counts motor angles from zero again.
+    resetAngles() {
+        this.axisAngles.clear();
     }
 
     handleMessage(data) {
