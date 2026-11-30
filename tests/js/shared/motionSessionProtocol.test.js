@@ -429,3 +429,35 @@ test('payloads held for a reset go to the page that acknowledged it, even from a
     transport.close();
   }
 });
+
+test('a session on a page that never identified itself fails when that page disconnects', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const a = new WebSocket(`ws://127.0.0.1:${port}`);
+  const answers = [];
+  a.on('message', (data) => {
+    const payload = JSON.parse(data.toString());
+    if (payload.type === 'encoder_request') answers.push(payload);
+  });
+  await new Promise((resolve) => a.once('open', resolve));
+  await waitFor(() => transport.getReadyWsClients().length === 1);
+  try {
+    // A late first answer: meanwhile another page greets and motion is sent.
+    const read = transport.sendEncoderRequest([], 500);
+    await waitFor(() => answers.length === 1);
+    const b = await rawPage(port, 'B');
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    a.send(JSON.stringify({ type: 'encoder_response', requestId: answers[0].requestId, session: answers[0].session, anglesDeg: [] }));
+    await read;
+    expect(b.motion()).toEqual([]);
+    await new Promise((resolve) => { a.once('close', resolve); a.close(); });
+    await waitFor(() => transport.motionGuard.fault !== null);
+    expect(transport.motionGuard.fault.message).toMatch('disconnected');
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(b.motion()).toEqual([]);
+    await b.close();
+  } finally {
+    transport.close();
+  }
+});

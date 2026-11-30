@@ -67,7 +67,7 @@ async def test_persistent_world_batch_motion_barrier_and_advance(tmp_path):
         with pytest.raises(ValueError, match='finite'):
             await session.advance(float('nan'))
         with pytest.raises(ValueError, match='Unknown command'):
-            await session.handle({'commands': [{'type': 'Move', 'A': 1, 'speed': 1}]})
+            await session.handle({'commands': [{'type': 'SetTorqueMode', 'axis': 'A', 'torqueNm': 0, 'speed': 1}]})
         # Live RRF motion carries the same scheduled entries as file playback.
         await session.handle({'type': 'command', 'command': {'type': 'Frame', 'commands': [
             {'type': 'SetPositionMode', 'axis': 'B', 'driver': 41}, {'type': 'Move', 'A': .002}]}})
@@ -101,6 +101,13 @@ async def test_bridge_sessions_end_at_an_applied_reset(tmp_path):
         assert (await session.handle({'type': 'reset', 'session': 'b:1'}))['reason'] == 'session_superseded'
         expired = await session.handle({'type': 'reset', 'session': 'b:3', 'expiresInMs': 1}, received_at=0)
         assert expired['reason'] == 'reset_expired' and session.motion_session == 'b:2'
+        assert (await session.handle({'type': 'reset', 'session': 'b:4'}))['type'] == 'reset_ack'
+        # A reset never proposes an older session of the sender, nor one without an id.
+        assert (await session.handle({'type': 'reset', 'session': 'b:3'}))['reason'] == 'session_superseded'
+        assert (await session.handle({'type': 'reset', 'session': ''}))['reason'] == 'session_required'
+        assert (await move(.001, ''))['reason'] == 'session_required'
+        # Unconfigured firmware motors (M<id>) are ignored like other motors the scene lacks.
+        assert await session.handle({'type': 'command', 'command': {'type': 'Move', 'A': .001, 'M55': 3}, 'session': 'b:4'}) is None
     finally:
         session.close()
 

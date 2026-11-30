@@ -98,6 +98,14 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
     bind(id) {
       if (receiver == null && id != null) receiver = id;
     },
+    // Undoes a binding made only by an observation the page never answered.
+    unbind() {
+      receiver = null;
+    },
+    // The session's page disconnected and cannot be recognised again.
+    pageLost() {
+      if (used) fault ??= new Error(`The hp-sim page running this session disconnected; results since then are invalid. ${RECOVERY}`);
+    },
     // Fails the session from the sender's side (lost or unacknowledged delivery).
     fail(reason) {
       fault ??= faultFor('commands_rejected', reason);

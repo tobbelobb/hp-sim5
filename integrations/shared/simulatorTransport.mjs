@@ -52,11 +52,22 @@ export function createSimulatorTransport({
     return [...ready].sort((a, b) => rank(a) - rank(b)).slice(0, 1);
   };
 
+  // True while the session's only tie to its page is an unanswered observation, which
+  // a timeout undoes so that another page can answer.
+  let provisional = false;
+
   // The session relies on this page from now on.
-  const bindTo = (client) => {
+  const bindTo = (client, { tentative = false } = {}) => {
+    const unbound = motionGuard.receiver == null && sessionPage == null;
     const { receiver } = clientInfo.get(client);
     if (receiver != null) motionGuard.bind(receiver);
     else if (motionGuard.receiver == null) sessionPage = client;
+    provisional = tentative ? (provisional || unbound) : false;
+  };
+
+  const ownsSession = (client) => {
+    const { receiver } = clientInfo.get(client);
+    return motionGuard.receiver != null ? receiver === motionGuard.receiver : (sessionPage == null || sessionPage === client);
   };
 
   // Sends a payload to a page, tagged with that page when the session runs there. The
@@ -64,8 +75,8 @@ export function createSimulatorTransport({
   // binds only once the page answers, so a page that never does can be replaced.
   const sendTo = (client, payload) => {
     const { receiver } = clientInfo.get(client);
-    if (isSessionPayload(payload) && payload.type !== 'reset' && payload.type !== 'encoder_request') {
-      bindTo(client);
+    if (isSessionPayload(payload) && payload.type !== 'reset') {
+      bindTo(client, { tentative: payload.type === 'encoder_request' });
     }
     const tagged = receiver != null && receiver === motionGuard.receiver && payload.type !== 'reset'
       ? { ...payload, receiver } : payload;
@@ -173,6 +184,8 @@ export function createSimulatorTransport({
       if (motionGuard.fault) pending.reject(motionGuard.fault);
       else if (payload.session !== pending.session) {
         pending.reject(new Error('Browser simulator answered for another motion session'));
+      } else if (!ownsSession(client)) {
+        pending.reject(new Error('A browser simulator page the session does not run on answered'));
       } else {
         bindTo(client);
         pending.resolve(payload);
@@ -201,6 +214,11 @@ export function createSimulatorTransport({
       };
       const timeout = setTimeout(() => {
         clientInfo.get(encoderClient).timedOut = true;
+        if (provisional) {
+          provisional = false;
+          sessionPage = null;
+          motionGuard.unbind();
+        }
         settle(reject)(new Error(`Browser simulator did not answer ${axes.length ? `encoder request (${axes.join(', ')})` : 'simulation-clock request'} within ${timeoutMs} ms; the browser may be busy or suspended`));
       }, Math.max(1, timeoutMs));
       pendingEncoderRequests.set(requestId, { session, client: encoderClient, resolve: settle(resolve), reject: settle(reject) });
@@ -241,6 +259,12 @@ export function createSimulatorTransport({
       clientInfo.set(socket, { seq: clientSeq++, receiver: null, timedOut: false });
       socket.on('message', (data) => handleIncomingWsMessage(socket, data));
       socket.on('close', () => {
+        // A page that never identified itself cannot be recognised if it returns.
+        if (socket === sessionPage) {
+          sessionPage = null;
+          if (!provisional) motionGuard.pageLost();
+          provisional = false;
+        }
         onClientChange?.(hasReadyWsClients());
       });
       // Pages that send no greeting can take the queue at once; others on hello.
