@@ -53,8 +53,10 @@ a fresh dataset path after reestablishing the encoder origin; partial evidence
 is retained. A complete profiled run can continue only with valid force inputs
 and the same force-profile policy; older profiles remain replayable offline.
 These are observability checks, not bounds on systematic mechanical errors.
-All rough sweeps are then measured again with the checked force profiles; only
-the profiled observations enter the refinement fit. Resuming constant-force data
+Autocal then remeasures the rough sweeps with the checked force profiles. On HP5,
+it can finish this pass early once the representative sweeps have been measured
+and the profiled observations themselves pass the geometry check. Only profiled
+observations enter the refinement fit. Resuming constant-force data
 keeps constant-force collection so the two measurement models are never mixed.
 
 Automatic HP3/HP4 planning expands each successfully measured fixed-target range

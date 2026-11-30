@@ -162,3 +162,45 @@ def test_legacy_force_aware_bootstrap_can_resume_but_new_bootstraps_require_prof
     for point in dataset['sweeps'][0]['data_points']:point.pop('extra_sensor_ranges')
     path.write_text(json.dumps(dataset))
     assert bootstrap.bootstrap_state_error(path)
+
+
+@pytest.mark.parametrize("ready_after", [3, 4])
+def test_hp5_refinement_uses_measured_sweeps_and_stops_when_observable(tmp_path, monkeypatch, ready_after):
+    path = tmp_path / "sweeps.json"
+    rough = _dataset()
+    rough.update(version="2.0", machine_type="hangprinter_5_pulley_reduced", num_anchors=5)
+    counts = []
+
+    def collect(self, command):
+        output = command[command.index("--output-file") + 1]
+        measured = rough.copy()
+        if "--sensor-force-profile" in command:
+            counts.append(int(command[command.index("--completed-sweeps") + 1]))
+            measured["sweeps"] = [{**rough["sweeps"][0], "metadata": {"sensor_force_profile": True}}]
+        elif "--fixed-targets" in command:
+            measured["sweeps"] = [rough["sweeps"][0].copy()]
+        for index, sweep in enumerate(measured["sweeps"]):
+            sweep["id"] = str(index)
+        ac._write_json(output, measured)
+
+    def assess(dataset, **kwargs):
+        profiled = bool(dataset["sweeps"][0].get("metadata", {}).get("sensor_force_profile"))
+        return ANCHORS, {"ready": len(dataset["sweeps"]) >= (ready_after if profiled else 5)}
+
+    class BootstrapComplete(Exception):
+        pass
+
+    def write_state(dataset_path, stage, **details):
+        bootstrap.write_bootstrap_state(dataset_path, stage, **details)
+        if stage == "complete":
+            raise BootstrapComplete
+
+    monkeypatch.setattr(ac.BrowserCollector, "collect", collect)
+    monkeypatch.setattr(ac, "assess_rough_geometry", assess)
+    monkeypatch.setattr(ac, "next_rough_sweep", lambda *args: ac.dataset_sweep_configs(rough)[0])
+    monkeypatch.setattr(ac, "write_sensor_force_profile", lambda *args: True)
+    monkeypatch.setattr(ac, "write_bootstrap_state", write_state)
+    with pytest.raises(BootstrapComplete):
+        ac.main(["--sim", "--machine-type", rough["machine_type"], "--dataset", str(path)])
+    assert counts == list(range(ready_after))
+    assert len(json.loads(path.read_text())["sweeps"]) == ready_after

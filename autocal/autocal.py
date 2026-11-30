@@ -668,6 +668,7 @@ def _full_auto_loop(
                 "--sweepFile",
                 "--fixed-targets",
                 "--fixedTargets",
+                "--completed-sweeps",
                 "--fixed-target",
                 "--max-travel-mm",
                 "--max-travel",
@@ -730,7 +731,7 @@ def _full_auto_loop(
             # Tune once; every subsequent collection shares the encoder origin and forces.
             force_args, _, _ = _inject_force_args(rough, [arg for arg in argv_eff if arg != "--hp-sim-reset"])
 
-            def _collect_bootstrap_sweep(cfg, tag, *, profile=None, compliance_probe=True):
+            def _collect_bootstrap_sweep(cfg, tag, *, profile=None, compliance_probe=True, completed_sweeps=0):
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
@@ -739,10 +740,10 @@ def _full_auto_loop(
                     if (not compliance_probe and not _arg_has_flag(force_args, "--no-compliance-probe"))
                     else []
                 )
-                cmd = ["node", "autocal/control/cli/collect_sweep_data.mjs",
-                       "--machineType", str(machine_type), "--sweep-config-file", str(cfg_path),
-                       "--fixed-targets", _fixed_targets_spec(cfg), "--output-file", str(output_path),
-                       *force_args, *extra_probe_args]
+                cmd = _suggested_collect_command(
+                    cfg_path, cfg, machine_type=machine_type, output_file=output_path,
+                    completed_sweeps=completed_sweeps, extra_args=[*force_args, *extra_probe_args],
+                )
                 if profile is not None:
                     cmd.extend(["--sensor-force-profile", str(profile)])
                 _log_line(";   " + " ".join(cmd))
@@ -772,11 +773,21 @@ def _full_auto_loop(
                 # Each sweep has its own fixed targets and matching force table.
                 refined = {**rough, "sweeps": []}
                 for index, cfg in enumerate(dataset_sweep_configs(rough), start=1):
+                    # The extra rough sweeps resolved ambiguity under constant force.
+                    # Remeasure them only while the profiled HP5 data still need them.
+                    completed = sum(bool(sweep.get("data_points")) for sweep in refined["sweeps"])
+                    if (machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced")
+                            and completed >= bootstrap_sweep_count):
+                        _, refined_check = assess_rough_geometry(refined, use_noise_mean=bool(use_noise_mean))
+                        _log_console(f"; refined bootstrap: {refined_check}")
+                        if refined_check["ready"]:
+                            break
                     write_bootstrap_state(dataset_path, "remeasuring", sweep=index)
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
                     if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
-                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", profile=profile)
+                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", profile=profile,
+                                                        completed_sweeps=completed)
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
                 _write_json(dataset_path, refined)
