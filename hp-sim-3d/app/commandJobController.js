@@ -162,13 +162,14 @@ export function createCommandJobController({
     inspectionTools?.setVisibility?.(false);
   }
 
+  // Returns false when the reset was refused; a world with nothing to reset counts as reset.
   function handleUserReset() {
     if (!runtime.getGameControls() || machines.getMachines().length === 0) {
-      return;
+      return true;
     }
     if (asapState.active) {
       console.warn('hp-sim-3d: Reset ignored while Finish ASAP is active.');
-      return;
+      return false;
     }
     setPrintActive(false);
     stopAndClearWorkers();
@@ -184,6 +185,7 @@ export function createCommandJobController({
     quality?.resetQualityMonitors?.({ keepReference: true });
     inspectionTools?.setVisibility?.(false);
     state.currentPresetKey = DEFAULT_PRESET_KEY;
+    return true;
   }
 
   function ensureReadyForNewJob() {
@@ -601,12 +603,12 @@ export function createCommandJobController({
     return bridge;
   }
 
-  // Returns 'accepted', 'deferred' (no simulator yet) or 'rejected': file jobs
+  // Returns 'accepted', 'not_ready' (no simulator yet) or 'rejected': file jobs
   // own their streams (single- or multi-stream) until they drain.
   function pushExternalCommands(commands) {
     const remoteSystem = getRemoteSystem();
     if (!remoteSystem || !Array.isArray(commands) || commands.length === 0) {
-      return 'deferred';
+      return 'not_ready';
     }
     if (remoteSystem.hasActiveFileJob()) {
       console.warn('hp-sim-3d: external commands rejected while a file job owns playback.');

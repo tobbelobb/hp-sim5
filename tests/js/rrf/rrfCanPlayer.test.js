@@ -3,6 +3,7 @@ import {
   STEP_ANGLE_RAD,
 } from '../../../integrations/rrf/rrfFirmwareModel.js';
 import { FileFormat } from '../../../integrations/shared/fileFormatUtils.js';
+import { RrfCanPlayer, serveRrfCanPlayer } from '../../../integrations/rrf/rrfCanPlayer.js';
 
 // Mirrors RRF/csv2can.py compact binary encoding for the CSV fixture rows.
 function encodeCsvToCanBinary(csvText) {
@@ -98,26 +99,25 @@ function encodeCsvToCanBinary(csvText) {
   return out;
 }
 
-const originalSelf = globalThis.self;
-const originalPostMessage = globalThis.postMessage;
-
-afterEach(() => {
-  globalThis.self = originalSelf;
-  globalThis.postMessage = originalPostMessage;
-});
-
-async function runRrfFixture(data, format, { dt = 0.002, configure } = {}) {
+// Plays a fixture through the production worker protocol, collecting its messages.
+async function runRrfFixture(data, format, { dt = 0.002 } = {}) {
   const messages = [];
-  globalThis.self = { addEventListener() {} };
-  globalThis.postMessage = (message) => {
-    messages.push(structuredClone(message));
-  };
-  const { RrfCanPlayer } = await import('../../../integrations/rrf/rrfCanPlayer.js');
-  const player = new RrfCanPlayer();
-  player.setDt(dt);
-  player.setAsapMode(true);
-  configure?.(player);
-  await player.run(new Blob([data]).stream(), format);
+  let onMessage;
+  const finished = new Promise((resolve) => {
+    serveRrfCanPlayer({
+      addEventListener: (_, listener) => { onMessage = listener; },
+      postMessage: (message) => {
+        messages.push(structuredClone(message));
+        if (message.type) resolve();
+      },
+    });
+  });
+  const send = (message) => onMessage({ data: message });
+  await send({ type: 'set_dt', dt });
+  await send({ type: 'set_asap_mode', enable: true });
+  const name = format === FileFormat.RRF_CAN_BINARY ? 'fixture.can' : 'fixture.csv';
+  await send({ type: 'filename_upload', filename: { name, stream: () => new Blob([data]).stream() } });
+  await finished;
   return messages;
 }
 
@@ -201,17 +201,14 @@ test('long CSV torque-only runs yield cooperatively so asynchronous pause halts 
   let playerRef = null;
   let handled = 0;
 
-  globalThis.self = { addEventListener() {} };
-  globalThis.postMessage = () => {};
-  const { RrfCanPlayer } = await import('../../../integrations/rrf/rrfCanPlayer.js');
-  const player = new RrfCanPlayer();
+  const player = new RrfCanPlayer({ sink: { command() {}, idle() {} } });
   playerRef = player;
-  player.setAsapMode(true);
+  player.pacer.setAsapMode(true);
   const origHandleTorque = player._handleTorque.bind(player);
   player._handleTorque = (row) => {
     handled += 1;
     if (handled === 1) {
-      setTimeout(() => { playerRef.isPaused = true; }, 0);
+      setTimeout(() => { playerRef.pacer.pause(); }, 0);
     }
     return origHandleTorque(row);
   };
@@ -221,8 +218,7 @@ test('long CSV torque-only runs yield cooperatively so asynchronous pause halts 
   expect(handled).toBeGreaterThan(0);
   expect(handled).toBeLessThan(1000);
 
-  player.isPaused = false;
-  player.resolveResume?.();
+  player.pacer.resume();
   await runPromise;
   expect(handled).toBe(1000);
 });

@@ -11,16 +11,22 @@ import {
   setStepperTorqueMode,
   setStepperPositionMode,
 } from './hangprinter_runtime.js';
+import { commandSteps } from '../../integrations/shared/scheduledCommands.js';
 
 const SIMULATION_PLAYBACK_RESOURCE = 'simulationPlayback';
 
+// The queue is an execution cursor over scheduled entries it never mutates: a
+// schedule assigned to `commands` or passed to addCommand replays unchanged.
 export class RemoteSpoolSystem {
   constructor() {
     this._commands = [];
     this.commandHead = 0;
+    // Steps of the Idle entry at commandHead that have already run.
+    this._headIdleSteps = 0;
     this._idleExtraSteps = 0;
     this.commandCompactThreshold = 1024;
     this.onWorkerDrained = null;
+    this.drainingFileJob = false;
     this.commandStepPending = false;
     this.waitForWorker = false;
     Object.defineProperty(this, 'commands', {
@@ -29,14 +35,9 @@ export class RemoteSpoolSystem {
       get: () => this._commands,
       set: (value) => {
         this.cancelWorkerDrain();
-        if (Array.isArray(value)) {
-          this._commands = value;
-        } else if (value && typeof value.length === 'number') {
-          this._commands = Array.from(value);
-        } else {
-          this._commands = [];
-        }
+        this._commands = value && typeof value.length === 'number' ? Array.from(value) : [];
         this.commandHead = 0;
+        this._headIdleSteps = 0;
         this._recountIdleExtraSteps();
       },
     });
@@ -69,7 +70,13 @@ export class RemoteSpoolSystem {
       get: () => this._worker,
       set: (value) => {
         this.cancelWorkerDrain();
+        const previous = this._worker;
         this._worker = value || null;
+        if (previous !== this._worker) {
+          const waiters = this._releaseWaiters;
+          this._releaseWaiters = [];
+          waiters?.forEach((resolve) => resolve());
+        }
         this.waitForWorker = false;
         this.wasPaused = false;
         this.fastModeActive = false;
@@ -92,12 +99,27 @@ export class RemoteSpoolSystem {
     });
   }
 
+  // Resolves once `worker` no longer plays this stream.
+  workerReleased(worker) {
+    if (this._worker !== worker) return Promise.resolve();
+    return new Promise((resolve) => (this._releaseWaiters ??= []).push(resolve));
+  }
+
   get streams() {
     return [this, ...this.extraStreams];
   }
 
   // One stream per group of machine ids; no groups gives one stream for all machines.
+  // Keeping the current layout keeps its streams and origin epoch, so a live session
+  // survives a normal job completion.
   setStreams(machineIdGroups = [null]) {
+    const layout = (groups) => JSON.stringify(groups.map((ids) => ids ?? null));
+    if (layout(machineIdGroups) === layout(this.streams.map((stream) => stream.machineIds))) {
+      for (const stream of this.streams) {
+        stream.axisToEntity = {};
+      }
+      return;
+    }
     this.machineIds = machineIdGroups[0] ?? null;
     this.extraStreams = machineIdGroups.slice(1).map((machineIds) => {
       const stream = new RemoteSpoolSystem();
@@ -118,7 +140,7 @@ export class RemoteSpoolSystem {
   // through tail drain, and live sources may not add motion meanwhile.
   hasActiveFileJob() {
     return this.extraStreams.length > 0
-      || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || stream.onWorkerDrained));
+      || this.streams.some((stream) => Boolean((stream.worker && stream.waitForWorker) || (stream.onWorkerDrained && stream.drainingFileJob)));
   }
 
   // Research controls (bounded steps, direct commands) also need no attached producer.
@@ -155,12 +177,10 @@ export class RemoteSpoolSystem {
   }
 
   _recountIdleExtraSteps() {
-    let extra = 0;
+    let extra = -this._headIdleSteps;
     for (let i = this.commandHead; i < this._commands.length; i += 1) {
-      const cmd = this._commands[i];
-      if (cmd?.type === 'Idle') {
-        const steps = Math.floor(Number(cmd.steps));
-        extra += (Number.isFinite(steps) && steps > 0 ? steps : 0) - 1;
+      if (this._commands[i]?.type === 'Idle') {
+        extra += commandSteps(this._commands[i]) - 1;
       }
     }
     this._idleExtraSteps = extra;
@@ -173,7 +193,7 @@ export class RemoteSpoolSystem {
     }
     const tailIndex = this._commands.length - 1;
     if (tailIndex >= this.commandHead && this._commands[tailIndex]?.type === 'Idle') {
-      this._commands[tailIndex].steps = Math.floor(Number(this._commands[tailIndex].steps)) + count;
+      this._commands[tailIndex] = { type: 'Idle', steps: commandSteps(this._commands[tailIndex]) + count };
       this._idleExtraSteps += count;
       return;
     }
@@ -217,9 +237,13 @@ export class RemoteSpoolSystem {
   }
 
   getPlaybackState() {
+    const queue = this._commands.slice(this.commandHead).map((cmd) => this._cloneCommand(cmd));
+    if (this._headIdleSteps > 0) {
+      queue[0].steps = commandSteps(queue[0]) - this._headIdleSteps;
+    }
     return {
       history: this.history.map((cmd) => this._cloneCommand(cmd)),
-      queue: this._commands.slice(this.commandHead).map((cmd) => this._cloneCommand(cmd)),
+      queue,
     };
   }
 
@@ -251,6 +275,7 @@ export class RemoteSpoolSystem {
     this.cancelWorkerDrain();
     this._commands.length = 0;
     this.commandHead = 0;
+    this._headIdleSteps = 0;
     this._idleExtraSteps = 0;
   }
 
@@ -259,8 +284,11 @@ export class RemoteSpoolSystem {
   }
 
   finishWorker(onDrained) {
+    // A live stream's tail drains without owning playback.
+    const fileJob = this.waitForWorker;
     this.worker = null;
     this.onWorkerDrained = onDrained;
+    this.drainingFileJob = fileJob;
     // Short jobs can finish their last physics step before "done" arrives.
     this._notifyWorkerDrained();
   }
@@ -603,20 +631,21 @@ export class RemoteSpoolSystem {
         return;
       }
       if (command.type === 'Idle') {
-        const remaining = Math.floor(Number(command.steps));
-        if (!Number.isFinite(remaining) || remaining <= 0) {
+        const steps = commandSteps(command);
+        if (steps === 0) {
           this._commands[this.commandHead] = undefined;
           this.commandHead += 1;
           this._idleExtraSteps += 1;
           this._compactCommands();
           continue;
         }
-        if (remaining > 1) {
-          command.steps = remaining - 1;
+        if (this._headIdleSteps + 1 < steps) {
+          this._headIdleSteps += 1;
           this._idleExtraSteps -= 1;
         } else {
           this._commands[this.commandHead] = undefined;
           this.commandHead += 1;
+          this._headIdleSteps = 0;
           this._compactCommands();
         }
         this.commandStepPending = true;

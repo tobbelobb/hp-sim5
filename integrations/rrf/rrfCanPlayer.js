@@ -10,6 +10,8 @@ import {
 import { parseCanMotionRow } from './rrfCanCsv.js';
 
 import { detectFileFormat, FileFormat, isRrfFormat } from '../shared/fileFormatUtils.js';
+import { PlaybackPacer } from '../shared/playbackPacer.js';
+import { isWorkerScope, serveFirmwarePlayer, workerSink } from '../shared/firmwarePlayerWorker.js';
 import {
     createMotionProfile,
     distributeEvenly,
@@ -50,21 +52,13 @@ async function* makeLineIterator(stream) {
     }
 }
 
+// Decodes RRF CAN motion into one scheduled entry per physics step, delivered through
+// its pacer to `sink` (see playbackPacer.js): a capture file with run(), or live
+// firmware replies with playReply().
 export class RrfCanPlayer {
-    constructor() {
-        this.dt = 1 / 500;
-        this.isPaused = false;
-        this.resolveResume = null;
-        this.accumulatedWaitMs = 0.0;
-        this.ticksPerBucket = computeTicksPerBucket(this.dt);
-        this.speedScale = 1.0;
-        this.fastMode = false;
-        this.asapMode = false;
-        this.asapYieldCounter = 0;
-        this.asapYieldInterval = 512;
-        this.fastYieldInterval = 64;
-        this.idleFlushBatchSize = 64;
-        this.lastYieldTime = 0;
+    constructor({ sink } = {}) {
+        this.pacer = new PlaybackPacer(sink);
+        this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
         this.baselineEmitted = false;
@@ -72,66 +66,8 @@ export class RrfCanPlayer {
     }
 
     setDt(dt) {
-        if (Number.isFinite(dt) && dt > 0) {
-            this.dt = dt;
-            this.ticksPerBucket = computeTicksPerBucket(this.dt);
-        }
-    }
-
-    setSpeedScale(scale) {
-        if (!Number.isFinite(scale) || scale <= 0) {
-            this.speedScale = 1.0;
-            return;
-        }
-        this.speedScale = scale;
-    }
-
-    setAsapMode(enable) {
-        const next = Boolean(enable);
-        if (this.asapMode === next) {
-            return;
-        }
-        this.asapMode = next;
-        this.asapYieldCounter = 0;
-        this.accumulatedWaitMs = 0.0;
-        this.lastYieldTime = performance.now();
-    }
-
-    async sendCommand(command) {
-        postMessage({ action: 'gcode', command });
-    }
-
-    async sendIdle(steps) {
-        postMessage({ action: 'idle', steps });
-    }
-
-    async _flushPendingIdle() {
-        if (this.pendingIdleSteps <= 0) {
-            return;
-        }
-        const steps = this.pendingIdleSteps;
-        this.pendingIdleSteps = 0;
-        await this.sendIdle(steps);
-    }
-
-    async _emitCommand(command) {
-        await this._flushPendingIdle();
-        await this.sendCommand(command);
-    }
-
-    async _waitWhilePaused() {
-        if (!this.isPaused) {
-            return;
-        }
-        await new Promise(resolve => {
-            this.resolveResume = resolve;
-        });
-        this.resolveResume = null;
-    }
-
-    _targetWaitMs() {
-        const scale = this.speedScale > 0 ? this.speedScale : 1.0;
-        return (this.dt / scale) * 1000;
+        this.pacer.setDt(dt);
+        this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
     }
 
     _resetState() {
@@ -140,15 +76,13 @@ export class RrfCanPlayer {
         this.axisAngles = new Map();
         this.bucketSteps = new Map();
         this.bucketExtrusion = new Map();
-        this.bucketAddToReference = new Map();
         this.bucketControls = new Map();
         this.nextBucketToEmit = 0;
         this.maxBucketSeen = -1;
-        this.pendingIdleSteps = 0;
-        this.accumulatedWaitMs = 0.0;
-        this.asapYieldCounter = 0;
-        this.controlYieldCounter = 0;
-        this.lastYieldTime = 0;
+        // Shifts firmware ticks onto the playback timeline (see playReply).
+        this.tickShift = 0;
+        this.anchorPending = false;
+        this.pacer.reset();
         this.activeAxes = new Set();
         this.usedAxes = new Set();
         this.axisByMotorId.clear();
@@ -202,9 +136,12 @@ export class RrfCanPlayer {
         if (this.axisByMotorId.has(motorId)) {
             return this.axisByMotorId.get(motorId);
         }
+        // A configured motor keeps its axis; an unconfigured one takes an axis no
+        // configured motor claims, so the order motors appear in never remaps them.
+        const configured = new Set(this.driverToAxis.values());
         let axis = this.driverToAxis.get(motorId);
         if (!axis || this.usedAxes.has(axis)) {
-            axis = DEFAULT_AXIS_ORDER.find(candidate => !this.usedAxes.has(candidate));
+            axis = DEFAULT_AXIS_ORDER.find(candidate => !this.usedAxes.has(candidate) && !configured.has(candidate));
         }
         if (!axis) {
             axis = `M${motorId}`;
@@ -267,13 +204,11 @@ export class RrfCanPlayer {
             await this._emitBucket(this.nextBucketToEmit);
             this.nextBucketToEmit += 1;
         }
-        await this._flushPendingIdle();
+        await this.pacer.flushIdle();
     }
 
     async _emitBucket(bucketIdx) {
-        await this._waitWhilePaused();
-
-        const loopStart = performance.now();
+        await this.pacer.beginStep();
 
         const bucketCommands = [];
         const controls = this.bucketControls.get(bucketIdx);
@@ -282,23 +217,6 @@ export class RrfCanPlayer {
                 bucketCommands.push(control);
             }
             this.bucketControls.delete(bucketIdx);
-        }
-
-        const addRefEntry = this.bucketAddToReference.get(bucketIdx);
-        if (addRefEntry) {
-            const addCmd = { type: 'Add to reference' };
-            let hasDelta = false;
-            for (const [axis, delta] of Object.entries(addRefEntry)) {
-                if (!Number.isFinite(delta) || delta === 0) {
-                    continue;
-                }
-                addCmd[axis] = delta;
-                hasDelta = true;
-            }
-            if (hasDelta) {
-                bucketCommands.push(addCmd);
-            }
-            this.bucketAddToReference.delete(bucketIdx);
         }
 
         let changed = false;
@@ -357,51 +275,9 @@ export class RrfCanPlayer {
             this.baselineEmitted = true;
         }
 
-        if (bucketCommands.length === 1) {
-            await this._emitCommand(bucketCommands[0]);
-        } else if (bucketCommands.length > 1) {
-            await this._emitCommand({ type: 'Frame', commands: bucketCommands });
-        } else {
-            this.pendingIdleSteps += 1;
-            if (this.pendingIdleSteps >= this.idleFlushBatchSize) {
-                await this._flushPendingIdle();
-            }
-        }
-
-        if (this.asapMode || this.fastMode) {
-            this.asapYieldCounter += 1;
-            const yieldInterval = this.asapMode ? this.asapYieldInterval : this.fastYieldInterval;
-            if (this.asapYieldCounter >= yieldInterval) {
-                await this._flushPendingIdle();
-                await new Promise((resolve) => setTimeout(resolve, 0));
-                this.lastYieldTime = performance.now();
-                this.accumulatedWaitMs = 0.0;
-                this.asapYieldCounter = 0;
-            }
-            return;
-        }
-
-        this.asapYieldCounter += 1;
-        const elapsedMs = performance.now() - loopStart;
-        const waitMs = this._targetWaitMs() - elapsedMs;
-        if (waitMs > 0) {
-            this.accumulatedWaitMs += waitMs;
-        }
-        const thresholdMs = 10.0;
-
-        if (this.accumulatedWaitMs > thresholdMs) {
-            await this._flushPendingIdle();
-            const sleepMs = Math.max(0, this.accumulatedWaitMs);
-            await new Promise((resolve) => setTimeout(resolve, sleepMs));
-            this.accumulatedWaitMs = 0.0;
-            this.lastYieldTime = performance.now();
-            this.asapYieldCounter = 0;
-        } else if (this.asapYieldCounter >= this.fastYieldInterval || !this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
-            await this._flushPendingIdle();
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            this.lastYieldTime = performance.now();
-            this.asapYieldCounter = 0;
-        }
+        await this.pacer.endStep(bucketCommands.length > 1
+            ? { type: 'Frame', commands: bucketCommands }
+            : bucketCommands[0] ?? null);
     }
 
     _recordBucketSteps(axis, bucketIdx, delta) {
@@ -451,9 +327,14 @@ export class RrfCanPlayer {
     }
 
     _handleMovement(row) {
+        if (this.anchorPending) {
+            // A live reply starts at the timeline's frontier, keeping its phase within a bucket.
+            this.anchorPending = false;
+            this.tickShift = (this.nextBucketToEmit - Math.floor(row.whenToExecute / this.ticksPerBucket)) * this.ticksPerBucket;
+        }
+        const whenToExecute = row.whenToExecute + this.tickShift;
         const {
             motorId,
-            whenToExecute,
             accelTicks,
             steadyTicks,
             decelTicks,
@@ -542,16 +423,6 @@ export class RrfCanPlayer {
         this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
     }
 
-    async _paceControlRow() {
-        this.controlYieldCounter += 1;
-        if (this.controlYieldCounter >= this.fastYieldInterval) {
-            this.controlYieldCounter = 0;
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            this.lastYieldTime = performance.now();
-            await this._waitWhilePaused();
-        }
-    }
-
     async _consumeCsvLines(lineIterable) {
         let metadataHandled = false;
         let lastWhen = null;
@@ -570,9 +441,9 @@ export class RrfCanPlayer {
             const torque = this._parseTorqueRow(line);
             if (torque) {
                 await this._flushReadyBuckets();
-                await this._waitWhilePaused();
+                await this.pacer.waitWhilePaused();
                 this._handleTorque(torque);
-                await this._paceControlRow();
+                await this.pacer.yieldForControls();
                 continue;
             }
 
@@ -774,116 +645,44 @@ export class RrfCanPlayer {
     async run(stream, format = FileFormat.RRF_CAN, { preserveTiming = false } = {}) {
         this.preserveTiming = preserveTiming;
         this._resetState();
-        try {
-            if (format === FileFormat.RRF_CAN_BINARY) {
-                await this._parseBinaryStream(stream);
-            } else {
-                await this._parseCsvStream(stream);
-            }
-            await this._flushReadyBuckets(true);
-            await this._flushPendingIdle();
-            postMessage({ type: 'done' });
-        } catch (e) {
-            console.error('RrfCanPlayer failed:', e);
-            postMessage({ type: 'error', message: e?.message || String(e) });
+        if (format === FileFormat.RRF_CAN_BINARY) {
+            await this._parseBinaryStream(stream);
+        } else {
+            await this._parseCsvStream(stream);
+        }
+        await this._flushReadyBuckets(true);
+        await this.pacer.flushIdle();
+    }
+
+    // Plays one live firmware reply's motion rows (CAN CSV) after the previous reply.
+    // The firmware time between replies passes as free simulator steps while the
+    // host waits, so a reply starts at the frontier; its own idle gaps, co-timed rows
+    // and torque rows play exactly as they would from a capture.
+    async playReply(lines) {
+        this.anchorPending = true;
+        await this._consumeCsvLines(lines);
+        await this.pacer.flushIdle();
+    }
+
+    handleMessage(data) {
+        if (data.type === 'set_driver_to_axis') {
+            this.setDriverToAxis(data.driverToAxis);
         }
     }
 }
 
-const rrfCanPlayer = new RrfCanPlayer();
+// The worker entry: serves a player over the worker message protocol.
+export function serveRrfCanPlayer(scope) {
+    serveFirmwarePlayer(scope, new RrfCanPlayer({ sink: workerSink(scope) }), {
+        label: 'RrfCanPlayer',
+        formatFor: (name, { fetched }) => {
+            const format = detectFileFormat(name);
+            if (isRrfFormat(format)) return format;
+            return fetched ? FileFormat.RRF_CAN : null;
+        },
+    });
+}
 
-self.addEventListener('message', async (e) => {
-    const { type } = e.data || {};
-    switch (type) {
-        case 'filename_upload': {
-            const file = e.data.filename;
-            if (!file || !file.stream) {
-                break;
-            }
-            const format = detectFileFormat(file.name);
-            if (!isRrfFormat(format)) {
-                postMessage({ type: 'error', message: 'Unsupported file type for RrfCanPlayer' });
-                break;
-            }
-            rrfCanPlayer.run(file.stream(), format);
-            break;
-        }
-        case 'filename_fetch': {
-            const filename = e.data.filename;
-            if (!filename) {
-                break;
-            }
-            try {
-                const response = await fetch(filename);
-                if (!response.ok || !response.body) {
-                    throw new Error(`Failed to fetch ${filename}`);
-                }
-                const format = detectFileFormat(filename) || FileFormat.RRF_CAN;
-                await rrfCanPlayer.run(response.body, isRrfFormat(format) ? format : FileFormat.RRF_CAN, { preserveTiming: e.data.preserveTiming });
-            } catch (err) {
-                console.error('RrfCanPlayer fetch failed:', err);
-                postMessage({ type: 'error', message: err.message });
-            }
-            break;
-        }
-        case 'set_dt': {
-            rrfCanPlayer.setDt(e.data.dt);
-            break;
-        }
-        case 'set_driver_to_axis': {
-            rrfCanPlayer.setDriverToAxis(e.data.driverToAxis);
-            break;
-        }
-        case 'set_speed_scale': {
-            rrfCanPlayer.setSpeedScale(e.data.value);
-            rrfCanPlayer.accumulatedWaitMs = 0.0;
-            break;
-        }
-        case 'set_asap_mode': {
-            rrfCanPlayer.setAsapMode(e.data.enable);
-            break;
-        }
-        case 'set_fast_mode': {
-            rrfCanPlayer.fastMode = Boolean(e.data.enable);
-            if (!rrfCanPlayer.fastMode) {
-                rrfCanPlayer.accumulatedWaitMs = 0.0;
-            }
-            break;
-        }
-        case 'pause': {
-            rrfCanPlayer.isPaused = true;
-            break;
-        }
-        case 'resume': {
-            rrfCanPlayer.isPaused = false;
-            if (rrfCanPlayer.resolveResume) {
-                rrfCanPlayer.resolveResume();
-            }
-            break;
-        }
-        case 'reset_state': {
-            rrfCanPlayer._resetState();
-            break;
-        }
-        case 'append_csv': {
-            {
-                const lines = Array.isArray(e.data.lines)
-                    ? e.data.lines
-                    : (typeof e.data.lines === 'string' ? e.data.lines.split('\n') : []);
-                if (lines.length > 0) {
-                    const iterable = (async function* () {
-                        for (const line of lines) {
-                            yield line;
-                        }
-                    }());
-                    await rrfCanPlayer._consumeCsvLines(iterable);
-                }
-            }
-            break;
-        }
-        default:
-            break;
-    }
-});
-
-console.log('worker: RrfCanPlayer ready');
+if (isWorkerScope(globalThis.self)) {
+    serveRrfCanPlayer(globalThis.self);
+}
