@@ -1,0 +1,91 @@
+// RRF motion streamed live through HTTP replies and the same motion played from a
+// capture go through one decoder, so they give the same per-step inputs.
+import { RrfHttpBridge } from '../../../integrations/rrf/rrfHttpBridge.js';
+import { STEP_ANGLE_RAD } from '../../../integrations/rrf/rrfFirmwareModel.js';
+import { FileFormat } from '../../../integrations/shared/fileFormatUtils.js';
+import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
+
+// Two replies: a torque row and two moves with a 6-step gap; then, after the host
+// waited a second of firmware time, a move, a position-mode row and a co-timed move.
+const REPLIES = [
+  ['T,40.0,0.05', '0,40,0,3000,0,0,10,0,0', '1,40,12000,3000,0,0,10,0,0'],
+  ['2,40,800000,3000,0,0,10,0,0', 'T,40.0,0.0', '3,41,803000,1500,0,0,5,0,0'],
+];
+
+// Adjacent Idle runs are one hold, however a producer batches them.
+function holds(entries) {
+  const out = [];
+  for (const entry of entries) {
+    const last = out.at(-1);
+    if (entry.type === 'Idle' && last?.type === 'Idle') last.steps += entry.steps;
+    else out.push(entry.type === 'Idle' ? { ...entry } : entry);
+  }
+  return out;
+}
+
+function liveBridge(replies) {
+  const entries = [];
+  const bridge = new RrfHttpBridge({
+    remoteSpoolSystem: { addCommand: (command) => entries.push(command) },
+    fetchImpl: async () => ({ ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }),
+  });
+  return { bridge, entries };
+}
+
+test('motion streamed in replies plays as its capture does, without the time the host waited between replies', async () => {
+  const file = holds(await scheduleFirmwareRecording(new Blob([REPLIES.flat().join('\n')]).stream(), FileFormat.RRF_CAN, { dt: 0.002 }));
+  const { bridge, entries } = liveBridge(REPLIES.map((rows) => [...rows]));
+  await bridge.sendGCode('G1 A1');
+  const firstReply = holds(entries).length;
+  await bridge.sendGCode('G1 A2');
+  const live = holds(entries);
+
+  // The capture holds the targets while the host waited; live, the simulator steps freely then.
+  expect(file[firstReply]).toEqual({ type: 'Idle', steps: expect.any(Number) });
+  expect(file[firstReply].steps).toBeGreaterThan(500);
+  expect(live).toEqual(file.filter((_, index) => index !== firstReply));
+  // Within a reply: a gap holds, and a mode row applies in the step of its co-timed move.
+  expect(live).toContainEqual({ type: 'Idle', steps: 6 });
+  expect(live).toContainEqual({
+    type: 'Frame',
+    commands: [expect.objectContaining({ type: 'SetPositionMode', axis: 'A' }), expect.objectContaining({ type: 'Move' })],
+  });
+});
+
+test('after a simulator reset, live motion counts motor angles from zero', async () => {
+  const { bridge, entries } = liveBridge([REPLIES[0], ['5,40,900000,1500,0,0,4,0,0']]);
+  await bridge.sendGCode('G1 A1');
+  bridge.resetSimulationReference();
+  entries.length = 0;
+  await bridge.sendGCode('G1 A2');
+  expect(entries).toEqual([{ type: 'Move', A: expect.closeTo(4 * STEP_ANGLE_RAD, 12) }]);
+});
+
+test('a reply to G-code sent before a simulator reset does not move the new world', async () => {
+  const entries = [];
+  let release;
+  const replies = [
+    () => new Promise((resolve) => { release = () => resolve(`ok\n---MOTION---\n0,40,0,150000,0,0,100,0,0\n`); }),
+    async () => 'ok\n---MOTION---\n1,40,201000,1500,0,0,1,0,0\n',
+  ];
+  const bridge = new RrfHttpBridge({
+    remoteSpoolSystem: { addCommand: (command) => entries.push(command) },
+    fetchImpl: async () => ({ ok: true, text: replies.shift() }),
+  });
+  const delayed = bridge.sendGCode('G1 A100');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  bridge.resetSimulationReference();
+  release();
+  await delayed;
+  expect(entries).toEqual([]);
+  await bridge.sendGCode('G1 A1');
+  expect(entries).toEqual([{ type: 'Move', A: expect.closeTo(STEP_ANGLE_RAD, 12) }]);
+});
+
+test('a reply that starts inside the bucket where the previous one ended loses no steps', async () => {
+  // The first move ends halfway through bucket 1; the next reply starts at that tick.
+  const { bridge, entries } = liveBridge([['0,40,0,2250,0,0,30,0,0'], ['1,40,2250,2250,0,0,30,0,0']]);
+  await bridge.sendGCode('G1 A1');
+  await bridge.sendGCode('G1 A2');
+  expect(entries.at(-1).A).toBeCloseTo(60 * STEP_ANGLE_RAD, 12);
+});

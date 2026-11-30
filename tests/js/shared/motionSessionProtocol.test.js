@@ -175,7 +175,7 @@ test('observations move to a healthy page after an unbound preferred page times 
   const answering = new WebSocket(`ws://127.0.0.1:${port}`);
   answering.on('message', (data) => {
     const request = JSON.parse(data.toString());
-    if (request.type === 'encoder_request') answering.send(JSON.stringify({ type: 'encoder_response', requestId: request.requestId, anglesDeg: [1] }));
+    if (request.type === 'encoder_request') answering.send(JSON.stringify({ type: 'encoder_response', requestId: request.requestId, session: request.session, anglesDeg: [1] }));
   });
   await new Promise((resolve) => answering.once('open', resolve));
   await waitFor(() => transport.getReadyWsClients().length === 1);
@@ -298,4 +298,82 @@ test('firmware output of a command sent before a reset is not delivered into the
   } finally {
     await teardown();
   }
+});
+
+test('a session set up on one page stays there when another page connects before its first move', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const a = await rawPage(port, 'A');
+  try {
+    transport.broadcast({ type: 'simulation_settings', physicsSubsteps: 2 });
+    await transport.sendEncoderRequest([], 500);
+    const b = await rawPage(port, 'B');
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => a.motion().length === 1);
+    expect(b.received.filter((payload) => payload.type !== 'hello')).toEqual([]);
+    await b.close();
+  } finally {
+    await a.close();
+    transport.close();
+  }
+});
+
+test('a reset after a queue overflow delivers none of the truncated session', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  for (let i = 0; i < 5002; i += 1) transport.broadcast({ type: 'command', command: { type: 'Move', A: i } });
+  const reset = transport.resetSimulation({ timeoutMs: 1000 });
+  const page = await rawPage(port, 'A');
+  try {
+    await reset;
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: -1 } });
+    await waitFor(() => page.motion().length === 1);
+    expect(page.received[0].type).toBe('reset');
+    expect(page.motion().map((payload) => payload.command.A)).toEqual([-1]);
+    expect(transport.motionGuard.fault).toBeNull();
+  } finally {
+    await page.close();
+    transport.close();
+  }
+});
+
+test('nothing of a proposed session runs before its reset is acknowledged, and only by the page reset', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const other = await rawPage(port, 'A');
+  const owner = await rawPage(port, 'B', { ack: false });
+  try {
+    // The session runs on B, the newest page, which also gets the reset.
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => owner.motion().length === 1);
+    let acknowledged = false;
+    const reset = transport.resetSimulation({ timeoutMs: 1000 }).then(() => { acknowledged = true; });
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
+    expect(() => transport.sendEncoderRequest([], 100)).toThrow('reset in progress');
+    await waitFor(() => owner.received.some((payload) => payload.type === 'reset'));
+    const { session } = owner.received.find((payload) => payload.type === 'reset');
+    // An acknowledgement from a page that was not reset does not count.
+    other.socket.send(JSON.stringify({ type: 'reset_ack', session, receiver: 'A' }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(acknowledged).toBe(false);
+    expect(owner.motion()).toHaveLength(1);
+    owner.socket.send(JSON.stringify({ type: 'reset_ack', session, receiver: 'B' }));
+    await reset;
+    await waitFor(() => owner.motion().length === 2);
+    expect(other.motion()).toEqual([]);
+
+    // An acknowledgement with no reset pending clears nothing.
+    transport.motionGuard.fail('test');
+    owner.socket.send(JSON.stringify({ type: 'reset_ack', receiver: 'B' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(transport.motionGuard.fault).not.toBeNull();
+  } finally {
+    await other.close();
+    await owner.close();
+    transport.close();
+  }
+});
+
+test('a bridge without a simulator link cannot report a reset', async () => {
+  await expect(createSimulatorTransport({ wsPort: 0 }).resetSimulation()).rejects.toThrow('No hp-sim WebSocket link');
 });

@@ -234,27 +234,33 @@ export function createExternalCommandController({
   }
 
   // A Klipper API stream runs whole or not at all, on the worker its start claimed:
-  // a batch never acquires a replacement worker.
-  function klipperApi(payload, message) {
+  // a batch never acquires a replacement worker. A new stream waits until the
+  // previous one's worker has played its tail, and later payloads wait with it.
+  function klipperApi(payload, message, out) {
     const session = sessions.admit(payload);
     if (!session) {
-      return;
+      return undefined;
+    }
+    const remote = getRemoteSystem();
+    if (payload.type === 'klipper_api_session_start' && session.workerDraining && remote?.worker === session.worker) {
+      return remote.workerReleased(session.worker).then(() => withReplies(out, () => klipperApi(payload, message, out)));
     }
     if (payload.type === 'klipper_api_session_start') {
       const bridge = commands?.ensureExternalKlipperApiBridge?.();
       if (!bridge) {
         sessions.invalidate(session, 'file_job_owns_playback', payload, 'commands_rejected', { kind: 'klipper_api_session' });
-        return;
+        return undefined;
       }
       sessions.claimWorker(session, bridge);
     } else if (!session.worker || session.workerDraining) {
       sessions.invalidate(session, 'klipper_api_session_not_started', payload, 'commands_rejected', { kind: 'klipper_api_session' });
-      return;
+      return undefined;
     }
     session.worker.postMessage(message);
     if (payload.type === 'klipper_api_session_end') {
       sessions.workerFinishing(session);
     }
+    return undefined;
   }
 
   function resolveEncoderAngles(axes = []) {
@@ -400,6 +406,7 @@ export function createExternalCommandController({
       settingsError = `The motion session is no longer valid (${sessions.refusal(payload)}); reset hp-sim first.`;
       return undefined;
     }
+    const remoteBefore = getRemoteSystem();
     const finish = () => (payload.recordingUrl ? startRecording(payload.recordingUrl) : undefined);
     if (!payload.machineType) {
       if (applySettings(payload)) sessions.rebind(session);
@@ -407,8 +414,9 @@ export function createExternalCommandController({
     }
     return loadMachine(payload.machineType).then((loaded) => withReplies(out, () => {
       // Anything else that took the new world over during the load is not the session's doing.
+      // Machine loads keep the remote system; another one, or a producer in it, came from elsewhere.
       const remote = getRemoteSystem();
-      if (loaded && (remote?.hasMotionProducer?.() || remote?.getQueueLength?.() > 0)) {
+      if (remote !== remoteBefore || (loaded && (remote?.hasMotionProducer?.() || remote?.getQueueLength?.() > 0))) {
         sessions.invalidate(session, 'world_or_ownership_changed', payload);
       }
       if (applySettings(payload) || loaded) sessions.rebind(session);
@@ -419,7 +427,12 @@ export function createExternalCommandController({
 
   // Only a reset the simulator applied starts the proposed session, and the sender is
   // told either way: it clears its delivery failure only on that acknowledgement.
-  function handleReset(payload) {
+  function handleReset(payload, receivedAt) {
+    if (Number.isFinite(payload.expiresInMs) && performance.now() - receivedAt > payload.expiresInMs) {
+      // The bridge has stopped waiting and failed the session; a late reset would surprise it.
+      reply({ type: 'reset_rejected', reason: 'reset_expired', session: payload.session });
+      return;
+    }
     const acknowledge = () => reply({ type: 'reset_ack', session: payload.session, generation: world.getResource('sceneGeneration') || 0 });
     const plan = sessions.resetPlan(payload);
     if (plan === 'repeat') {
@@ -444,7 +457,7 @@ export function createExternalCommandController({
     else reply({ type: 'reset_rejected', reason: 'finish_asap_active', session: payload.session });
   }
 
-  function dispatch(payload, out) {
+  function dispatch(payload, out, receivedAt) {
     if (payload.type !== 'encoder_request' || payload.axes?.length) {
       recordEvent('external_payload_received', payload);
     }
@@ -455,7 +468,7 @@ export function createExternalCommandController({
       case 'simulation_settings':
         return handleSettings(payload, out);
       case 'reset':
-        return handleReset(payload);
+        return handleReset(payload, receivedAt);
       case 'pause':
         runtime?.pause?.();
         return undefined;
@@ -475,13 +488,13 @@ export function createExternalCommandController({
         return undefined;
       }
       case 'klipper_api_session_start':
-        return klipperApi(payload, { type: 'api_motion_start', clockHz: payload.clock_hz });
+        return klipperApi(payload, { type: 'api_motion_start', clockHz: payload.clock_hz }, out);
       case 'klipper_api_stepper_batch':
-        return payload.batch ? klipperApi(payload, { type: 'api_motion_batch', batch: payload.batch }) : undefined;
+        return payload.batch ? klipperApi(payload, { type: 'api_motion_batch', batch: payload.batch }, out) : undefined;
       case 'klipper_api_trapq_batch':
-        return payload.batch ? klipperApi(payload, { type: 'api_motion_trapq_batch', batch: payload.batch }) : undefined;
+        return payload.batch ? klipperApi(payload, { type: 'api_motion_trapq_batch', batch: payload.batch }, out) : undefined;
       case 'klipper_api_session_end':
-        return klipperApi(payload, { type: 'api_motion_finish' });
+        return klipperApi(payload, { type: 'api_motion_finish' }, out);
       default:
         break;
     }
@@ -508,12 +521,13 @@ export function createExternalCommandController({
     if (!payload || (payload.receiver != null && payload.receiver !== receiver)) {
       return Promise.resolve([]);
     }
-    return inOrder((out) => dispatch(payload, out));
+    const receivedAt = performance.now();
+    return inOrder((out) => dispatch(payload, out, receivedAt));
   }
 
   // Over a bridge connection every session payload must name its session.
   function handleSocketPayload(payload) {
-    void handlePayload(payload && payload.session === undefined ? { ...payload, session: '' } : payload);
+    void handlePayload(payload && payload.session == null ? { ...payload, session: '' } : payload);
   }
 
   function connect() {

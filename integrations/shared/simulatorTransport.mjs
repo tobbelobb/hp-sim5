@@ -15,9 +15,11 @@ export function createSimulatorTransport({
   const wss = wsPort ? new WebSocketServer({ port: wsPort }) : null;
   const motionGuard = createMotionDeliveryGuard();
   const pendingWsPayloads = [];
-  // Motion dropped from a full pending queue: the session would run only part of
-  // what was sent, so it fails and its queued motion is withdrawn.
-  let droppedPendingMotion = false;
+  // Sessions that lost motion from a full pending queue: each would run only part of
+  // what was sent, so it fails and none of its queued motion is sent.
+  const truncatedSessions = new Set();
+  // The page a pending reset went to; only its acknowledgement counts.
+  let resetPage = null;
   let waitingForClientNoticePrinted = false;
   const pendingEncoderRequests = new Map();
   let encoderRequestSeq = 1;
@@ -49,15 +51,18 @@ export function createSimulatorTransport({
     return ready;
   };
 
-  const isDeadMotion = (payload) => motionGuard.fault && payload.session === motionGuard.session && isMotionPayload(payload);
+  const isDeadMotion = (payload) => isMotionPayload(payload)
+    && (truncatedSessions.has(payload.session) || (motionGuard.fault && payload.session === motionGuard.session));
+  // Until hp-sim acknowledges a reset, nothing of the session it proposes is sent.
+  const heldForReset = (payload) => motionGuard.resetPending && payload.type !== 'reset'
+    && payload.session === motionGuard.session;
 
   const enqueuePendingPayload = (payload) => {
     pendingWsPayloads.push(payload);
     const overflow = pendingWsPayloads.length - MAX_PENDING_WS_PAYLOADS;
     if (overflow > 0) {
-      const dropped = pendingWsPayloads.splice(0, overflow);
-      if (dropped.some((entry) => entry.session === motionGuard.session && isMotionPayload(entry))) {
-        droppedPendingMotion = true;
+      for (const dropped of pendingWsPayloads.splice(0, overflow)) {
+        if (isMotionPayload(dropped)) truncatedSessions.add(dropped.session);
       }
     }
     if (!waitingForClientNoticePrinted && !quiet) {
@@ -67,11 +72,12 @@ export function createSimulatorTransport({
   };
 
   const deliver = (payload) => {
-    const targets = targetsFor(payload);
+    const targets = heldForReset(payload) ? [] : targetsFor(payload);
     if (targets.length === 0) {
       enqueuePendingPayload(payload);
       return;
     }
+    if (payload.type === 'reset') resetPage = targets[0];
     const data = JSON.stringify(payload);
     targets.forEach((client) => client.send(data));
   };
@@ -93,8 +99,7 @@ export function createSimulatorTransport({
     if (pendingWsPayloads.length === 0 || !hasReadyWsClients()) {
       return;
     }
-    if (droppedPendingMotion) {
-      droppedPendingMotion = false;
+    if (truncatedSessions.has(motionGuard.session)) {
       motionGuard.fail('bridge_queue_overflow');
     }
     const batch = pendingWsPayloads.splice(0, pendingWsPayloads.length).filter((payload) => !isDeadMotion(payload));
@@ -127,14 +132,19 @@ export function createSimulatorTransport({
       flushPendingPayloads();
       return;
     }
+    // A reset's outcome counts only from the page it went to.
+    if ((payload?.type === 'reset_ack' || payload?.type === 'reset_rejected') && client !== resetPage) {
+      return;
+    }
     if (motionGuard.observe(payload)) {
+      if (payload.type === 'reset_ack') flushPendingPayloads();
       return;
     }
     if (payload?.type === 'encoder_response' && payload.requestId != null) {
       const pending = pendingEncoderRequests.get(payload.requestId);
-      if (!pending) return;
+      if (!pending || pending.client !== client) return;
       if (motionGuard.fault) pending.reject(motionGuard.fault);
-      else if (payload.session !== undefined && payload.session !== pending.session) {
+      else if (payload.session !== pending.session) {
         pending.reject(new Error('Browser simulator answered for another motion session'));
       } else pending.resolve(payload);
     }
@@ -144,6 +154,9 @@ export function createSimulatorTransport({
   // of motion that did not run as sent.
   const sendEncoderRequest = (axes, timeoutMs = DEFAULT_ENCODER_TIMEOUT_MS) => {
     motionGuard.check();
+    if (motionGuard.resetPending) {
+      throw new Error('hp-sim reset in progress; wait for its acknowledgement before reading encoders or the clock');
+    }
     const payload = motionGuard.prepare({ type: 'encoder_request', requestId: encoderRequestSeq++, axes });
     const [encoderClient] = targetsFor(payload);
     if (!encoderClient) {
@@ -160,7 +173,7 @@ export function createSimulatorTransport({
         clientInfo.get(encoderClient).timedOut = true;
         settle(reject)(new Error(`Browser simulator did not answer ${axes.length ? `encoder request (${axes.join(', ')})` : 'simulation-clock request'} within ${timeoutMs} ms; the browser may be busy or suspended`));
       }, Math.max(1, timeoutMs));
-      pendingEncoderRequests.set(requestId, { session, resolve: settle(resolve), reject: settle(reject) });
+      pendingEncoderRequests.set(requestId, { session, client: encoderClient, resolve: settle(resolve), reject: settle(reject) });
       try {
         encoderClient.send(JSON.stringify(payload));
       } catch (err) {
@@ -175,16 +188,19 @@ export function createSimulatorTransport({
   // unacknowledged reset is withdrawn so it cannot run later.
   const resetSimulation = async ({ timeoutMs } = {}) => {
     if (!wss) {
-      return;
+      throw new Error('No hp-sim WebSocket link to reset (the bridge runs without one)');
     }
     rejectPendingRequests(new Error('Encoder/clock request superseded by an hp-sim reset'));
-    broadcast({ type: 'reset' });
+    // A page that gets to the reset only after the bridge stopped waiting refuses it.
+    broadcast({ type: 'reset', expiresInMs: timeoutMs });
     const { session } = motionGuard;
     try {
       await motionGuard.awaitReset({ timeoutMs });
     } catch (error) {
-      const index = pendingWsPayloads.findIndex((payload) => payload.type === 'reset' && payload.session === session);
-      if (index >= 0) pendingWsPayloads.splice(index, 1);
+      // Nothing of a session hp-sim did not start may run later.
+      for (let i = pendingWsPayloads.length - 1; i >= 0; i -= 1) {
+        if (pendingWsPayloads[i].session === session) pendingWsPayloads.splice(i, 1);
+      }
       throw error;
     }
     onReset?.();
