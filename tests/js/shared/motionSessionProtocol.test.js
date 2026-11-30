@@ -549,3 +549,43 @@ test('a session on a page that never identified itself fails when that page disc
     transport.close();
   }
 });
+
+test('motion queued for a session a failed reset ended never runs on a page that connects later', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  try {
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await expect(transport.resetSimulation({ timeoutMs: 20 })).rejects.toThrow('did not acknowledge the reset');
+    const page = await rawPage(port, 'A');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(page.received.filter((payload) => payload.type === 'command' || payload.type === 'reset')).toEqual([]);
+    await page.close();
+  } finally {
+    transport.close();
+  }
+});
+
+test('an identified page that disconnects before answering its first observation frees the session for another page', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const silent = new WebSocket(`ws://127.0.0.1:${port}`);
+  const requests = [];
+  silent.on('message', (data) => requests.push(JSON.parse(data.toString())));
+  await new Promise((resolve) => silent.once('open', resolve));
+  await waitFor(() => transport.getReadyWsClients().length === 1);
+  try {
+    // The page gets the first observation, greets only then, and leaves without answering.
+    const read = transport.sendEncoderRequest(['A'], 300).catch((error) => error);
+    await waitFor(() => requests.length === 1);
+    silent.send(JSON.stringify({ type: 'hello', receiver: 'A' }));
+    await waitFor(() => transport.motionGuard.receiver === 'A');
+    await new Promise((resolve) => { silent.once('close', resolve); silent.close(); });
+    expect(await read).toBeInstanceOf(Error);
+    const healthy = await rawPage(port, 'B');
+    expect((await transport.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([1]);
+    expect(transport.motionGuard.fault).toBeNull();
+    await healthy.close();
+  } finally {
+    transport.close();
+  }
+});
