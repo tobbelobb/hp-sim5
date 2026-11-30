@@ -164,28 +164,30 @@ def test_legacy_force_aware_bootstrap_can_resume_but_new_bootstraps_require_prof
     assert bootstrap.bootstrap_state_error(path)
 
 
-@pytest.mark.parametrize("ready_after", [3, 4])
-def test_hp5_refinement_uses_measured_sweeps_and_stops_when_observable(tmp_path, monkeypatch, ready_after):
+@pytest.mark.parametrize("reject", [None, "rough_extra_1", "equal_strain_4"])
+def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reject):
     path = tmp_path / "sweeps.json"
     rough = _dataset()
-    rough.update(version="2.0", machine_type="hangprinter_5_pulley_reduced", num_anchors=5)
+    rough["version"] = "2.0"
     counts = []
 
     def collect(self, command):
         output = command[command.index("--output-file") + 1]
         measured = rough.copy()
         if "--sensor-force-profile" in command:
-            counts.append(int(command[command.index("--completed-sweeps") + 1]))
+            counts.append(("profiled", int(command[command.index("--completed-sweeps") + 1])))
             measured["sweeps"] = [{**rough["sweeps"][0], "metadata": {"sensor_force_profile": True}}]
         elif "--fixed-targets" in command:
+            counts.append(("rough", int(command[command.index("--completed-sweeps") + 1])))
             measured["sweeps"] = [rough["sweeps"][0].copy()]
+        if reject and output.endswith(f".{reject}.json"):
+            measured.update(sweeps=[], acquisition_rejections=[{"reason": "no coupled interval"}])
         for index, sweep in enumerate(measured["sweeps"]):
             sweep["id"] = str(index)
         ac._write_json(output, measured)
 
     def assess(dataset, **kwargs):
-        profiled = bool(dataset["sweeps"][0].get("metadata", {}).get("sensor_force_profile"))
-        return ANCHORS, {"ready": len(dataset["sweeps"]) >= (ready_after if profiled else 5)}
+        return ANCHORS, {"ready": len(dataset["sweeps"]) == 4}
 
     class BootstrapComplete(Exception):
         pass
@@ -200,7 +202,14 @@ def test_hp5_refinement_uses_measured_sweeps_and_stops_when_observable(tmp_path,
     monkeypatch.setattr(ac, "next_rough_sweep", lambda *args: ac.dataset_sweep_configs(rough)[0])
     monkeypatch.setattr(ac, "write_sensor_force_profile", lambda *args: True)
     monkeypatch.setattr(ac, "write_bootstrap_state", write_state)
+    argv = ["--sim", "--machine-type", rough["machine_type"], "--dataset", str(path)]
+    if reject:
+        assert ac.main(argv) == 2
+        state = json.loads(path.with_suffix(".bootstrap_state.json").read_text())
+        assert state["stage"] == "failed" and reject in state["reason"]
+        assert bootstrap.bootstrap_state_error(path)
+        return
     with pytest.raises(BootstrapComplete):
-        ac.main(["--sim", "--machine-type", rough["machine_type"], "--dataset", str(path)])
-    assert counts == list(range(ready_after))
-    assert len(json.loads(path.read_text())["sweeps"]) == ready_after
+        ac.main(argv)
+    assert counts == [("rough", 3), *(("profiled", i) for i in range(4))]
+    assert len(json.loads(path.read_text())["sweeps"]) == 4

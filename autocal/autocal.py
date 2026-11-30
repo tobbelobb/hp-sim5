@@ -731,7 +731,7 @@ def _full_auto_loop(
             # Tune once; every subsequent collection shares the encoder origin and forces.
             force_args, _, _ = _inject_force_args(rough, [arg for arg in argv_eff if arg != "--hp-sim-reset"])
 
-            def _collect_bootstrap_sweep(cfg, tag, *, profile=None, compliance_probe=True, completed_sweeps=0):
+            def _collect_bootstrap_sweep(cfg, tag, *, previous, profile=None, compliance_probe=True):
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
@@ -742,14 +742,21 @@ def _full_auto_loop(
                 )
                 cmd = _suggested_collect_command(
                     cfg_path, cfg, machine_type=machine_type, output_file=output_path,
-                    completed_sweeps=completed_sweeps, extra_args=[*force_args, *extra_probe_args],
+                    completed_sweeps=sum(bool(s.get("data_points")) for s in previous["sweeps"]),
+                    extra_args=[*force_args, *extra_probe_args],
                 )
                 if profile is not None:
                     cmd.extend(["--sensor-force-profile", str(profile)])
                 _log_line(";   " + " ".join(cmd))
                 with _log_context():
                     _run_collection_command(cmd)
-                return _load_json(output_path)
+                result = _load_json(output_path)
+                # Adaptive planning can choose another target after rejection. Bootstrap
+                # requires a measurement for each requested configuration.
+                sweeps = result.get("sweeps", [])
+                if len(sweeps) != 1 or not sweeps[0].get("data_points"):
+                    raise ValueError(f"Missing required bootstrap measurement {tag}; evidence: {output_path}")
+                return result
 
             try:
                 for extra in range(MAX_EXTRA_ROUGH_SWEEPS + 1):
@@ -766,28 +773,20 @@ def _full_auto_loop(
                     if extra == MAX_EXTRA_ROUGH_SWEEPS:
                         raise ValueError(f"rough geometry is still unreliable after {len(rough['sweeps'])} sweeps")
                     cfg = next_rough_sweep(rough, rough_anchors)
-                    added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", compliance_probe=False)
+                    added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", previous=rough,
+                                                     compliance_probe=False)
                     rough = _merge_sweep_datasets(rough, added)
                     _write_json(dataset_path, rough)
                 # Never mix rough constant-force observations with refined observations.
                 # Each sweep has its own fixed targets and matching force table.
                 refined = {**rough, "sweeps": []}
                 for index, cfg in enumerate(dataset_sweep_configs(rough), start=1):
-                    # The extra rough sweeps resolved ambiguity under constant force.
-                    # Remeasure them only while the profiled HP5 data still need them.
-                    completed = sum(bool(sweep.get("data_points")) for sweep in refined["sweeps"])
-                    if (machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced")
-                            and completed >= bootstrap_sweep_count):
-                        _, refined_check = assess_rough_geometry(refined, use_noise_mean=bool(use_noise_mean))
-                        _log_console(f"; refined bootstrap: {refined_check}")
-                        if refined_check["ready"]:
-                            break
                     write_bootstrap_state(dataset_path, "remeasuring", sweep=index)
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
                     if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
-                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", profile=profile,
-                                                        completed_sweeps=completed)
+                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", previous=refined,
+                                                        profile=profile)
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
                 _write_json(dataset_path, refined)
