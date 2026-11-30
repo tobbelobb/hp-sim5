@@ -21,7 +21,8 @@ class Socket extends EventTarget {
   readyState = 0;
   samples = [];
   constructor(url) { super(); this.url = url; Socket.last = this; }
-  send(value) { this.samples.push(JSON.parse(value)); }
+  // Every simulator page greets its bridge on connection; these tests watch replies.
+  send(value) { const payload = JSON.parse(value); if (payload.type !== 'hello') this.samples.push(payload); }
   close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
   deliver(payload) { this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(payload) })); }
@@ -143,9 +144,9 @@ test('bridge commands, encoders and clock survive the optional Rerun receiver st
     const command = { type: 'Move', B: 0.02 };
     const clockRequestId = requestId + 100;
     pushExternalCommands.mockClear();
-    bridge.deliver({ type: 'command', command });
-    bridge.deliver({ type: 'encoder_request', requestId, axes: ['B'] });
-    bridge.deliver({ type: 'encoder_request', requestId: clockRequestId, axes: [] });
+    bridge.deliver({ type: 'command', command, session: 'bridge:1' });
+    bridge.deliver({ type: 'encoder_request', requestId, axes: ['B'], session: 'bridge:1' });
+    bridge.deliver({ type: 'encoder_request', requestId: clockRequestId, axes: [], session: 'bridge:1' });
     expect(pushExternalCommands).toHaveBeenCalledTimes(1);
     // The connection's origin travels with its first batch.
     expect(pushExternalCommands).toHaveBeenCalledWith(requestId === 1 ? [{ type: 'Rebase reference' }, command] : [command]);

@@ -74,6 +74,8 @@ if command -v node &> /dev/null; then
 import { RrfHttpBridge } from './integrations/rrf/rrfHttpBridge.js';
 import { RemoteSpoolSystem } from './hp-sim-3d/app/remoteSpoolSystem.js';
 
+// Commands queued, with each step's Frame opened up.
+const queued = (spool) => spool.commands.flatMap((cmd) => (cmd.type === 'Frame' ? cmd.commands : [cmd]));
 const assertOk = (cond, msg) => {
     if (!cond) {
         throw new Error(msg);
@@ -92,19 +94,17 @@ const moveResp = await bridge.sendGCode('G1 X20');
 assertOk(moveResp.motion.some((m) => m.type === 'Motion'), 'bridge move missing motion data');
 const queueAfterMove = spool.getQueueLength();
 assertOk(queueAfterMove > queueBeforeMove, 'motion commands were not enqueued');
-const moveCmd = spool.commands.find((cmd) => cmd.type === 'Move');
+const moveCmd = queued(spool).find((cmd) => cmd.type === 'Move');
 const moveHasAxis = Boolean(moveCmd && (
     (moveCmd.axes && Object.values(moveCmd.axes).some((v) => typeof v === 'number'))
     || Object.keys(moveCmd).some((key) => key.length === 1 && key !== 'E' && typeof moveCmd[key] === 'number')
 ));
 assertOk(moveHasAxis, 'Move command missing axis data');
 
-const callbackEvents = [];
 const fakeSpool = new RemoteSpoolSystem();
 const torqueBridge = new RrfHttpBridge({
     baseUrl: 'http://localhost:0',
     remoteSpoolSystem: fakeSpool,
-    onTorqueModeChange: (driver, axis, torqueNm) => callbackEvents.push({ driver, axis, torqueNm }),
     fetchImpl: async () => ({
         ok: true,
         status: 200,
@@ -114,9 +114,7 @@ const torqueBridge = new RrfHttpBridge({
 });
 
 await torqueBridge.sendGCode('M569.4 P40.0 T0.001');
-assertOk(callbackEvents.length === 1 && Math.abs(callbackEvents[0].torqueNm + 0.00003) < 1e-6,
-    'torque mode callback not triggered on torque event');
-assertOk(fakeSpool.commands.some((cmd) => cmd.type === 'SetTorqueMode' && cmd.axis === 'A'),
+assertOk(queued(fakeSpool).some((cmd) => cmd.type === 'SetTorqueMode' && cmd.axis === 'A' && Math.abs(cmd.torqueNm + 0.00003) < 1e-6),
     'torque mode command not queued from torque event');
 
 const timeoutBridge = new RrfHttpBridge({

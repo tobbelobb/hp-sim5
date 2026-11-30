@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { serveKlipperMcuCommandPlayer } from '../../../integrations/klipper/klipperMcuCommandPlayer.js';
 import {
   EXTRUDER_MM_PER_STEP_KLIPPER,
   STEP_ANGLE_RAD,
@@ -8,37 +9,33 @@ import {
 const encoder = new TextEncoder();
 const stepper = (oid, pin) => `config_stepper oid=${oid} step_pin=gpiochip1/gpio${pin}`;
 
+// Uploads through the production worker protocol, collecting the scheduled entries.
 async function startUpload(name, stream) {
   let onMessage;
   const commands = [];
   const events = [];
-  globalThis.self = { addEventListener: (_, listener) => { onMessage = listener; } };
+  let scope;
   const done = new Promise((resolveDone, reject) => {
-    globalThis.postMessage = (message) => {
-      if (message.action === 'gcode') {
-        commands.push(message.command);
-        events.push(message);
-      }
-      if (message.action === 'idle') events.push(message);
-      if (message.type === 'done') resolveDone();
-      if (message.type === 'error') reject(new Error(message.message));
+    scope = {
+      addEventListener: (_, listener) => { onMessage = listener; },
+      postMessage: (message) => {
+        if (message.action === 'gcode') {
+          commands.push(message.command);
+          events.push(message);
+        }
+        if (message.action === 'idle') events.push(message);
+        if (message.type === 'done') resolveDone();
+        if (message.type === 'error') reject(new Error(message.message));
+      },
     };
   });
-  jest.resetModules();
-  await import('../../../integrations/klipper/klipperMcuCommandPlayer.js');
+  serveKlipperMcuCommandPlayer(scope);
   const send = (data) => onMessage({ data });
   await send({ type: 'set_asap_mode', enable: true });
-  await send({ type: 'filename_upload', filename: { name, stream: () => stream } });
+  // The upload runs until its stream ends; tests drive it while it is open.
+  void send({ type: 'filename_upload', filename: { name, stream: () => stream } });
   return { commands, events, done, send };
 }
-
-const originalSelf = globalThis.self;
-const originalPostMessage = globalThis.postMessage;
-
-afterEach(() => {
-  globalThis.self = originalSelf;
-  globalThis.postMessage = originalPostMessage;
-});
 
 test('flushes both first step batches together while the upload is still open', async () => {
   let source;

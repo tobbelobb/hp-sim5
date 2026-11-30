@@ -247,6 +247,9 @@ async function processQueue() {
   processingQueue = false;
 }
 
+// Not G-code: resets hp-sim and starts a new motion session (see motionDeliveryGuard.js).
+const RESET_COMMAND = 'HPSIM_RESET';
+
 async function handleGcodeLine(line) {
   const trimmed = line.trim();
   if (trimmed.length === 0) {
@@ -257,6 +260,11 @@ async function handleGcodeLine(line) {
     console.log(`> ${trimmed}`);
   }
   try {
+    if (trimmed.toUpperCase() === RESET_COMMAND) {
+      await bridgeContext.resetSimulation();
+      console.log('hp-sim reset acknowledged; a new motion session started.');
+      return;
+    }
     let result;
     try {
       result = await bridgeContext.sendGcodeLine(trimmed);

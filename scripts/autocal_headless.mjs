@@ -140,13 +140,13 @@ async function advance(seconds = 0, drain = false) {
 }
 
 // Use the browser's actual command dispatch and encoder conversion directly in-process
-// without serializing every 2 ms command through a loopback WebSocket server.
-let response;
+// without serializing every 2 ms command through a loopback WebSocket server. The
+// controller's replies come back from handlePayload; this socket never opens.
 class ObservationSocket {
   static OPEN = 1;
   readyState = 1;
   addEventListener() {}
-  send(value) { response = JSON.parse(value); }
+  send() {}
 }
 let controller;
 function attachController() {
@@ -172,6 +172,8 @@ function attachController() {
       getRemoteSystem: () => remote,
       pushExternalCommands(batch) { batch.forEach(command => remote.addCommand(command)); return true; },
       handleUserReset() {
+        // The new world counts motor and encoder angles from zero, as the browser's does.
+        rrfBridge.resetSimulationReference();
         epoch++; step = 0; buildWorld();
         attachRecorder();
         attachController();
@@ -184,30 +186,40 @@ function attachController() {
 attachController();
 
 let encoderRequestSeq = 1;
-let currentGcode = null;
 
-function dispatchPayloadSync(payload) {
+const FAULT_REPLIES = new Set(['commands_rejected', 'motion_session_invalidated', 'reset_rejected']);
+
+// Applies a payload; resolves with its replies, and fails on any the simulator refused.
+async function applyPayload(payload) {
   event('bridge_payload', { payload });
-  controller.handlePayload(payload);
-  if (payload.type === 'encoder_request') {
-    if (response.anglesDeg.some(value => !Number.isFinite(value))) throw new Error('Non-finite encoder observation');
-    event('encoder_response', { request_id: payload.requestId, axes: payload.axes, angles_deg: response.anglesDeg });
-    return response;
-  }
-  return null;
+  const replies = await controller.handlePayload(payload);
+  const refused = replies.find(message => FAULT_REPLIES.has(message.type)
+    || (message.type === 'encoder_response' && message.sessionError));
+  if (refused) throw new Error(`hp-sim refused ${payload.type} (${refused.reason ?? refused.sessionError})`);
+  return replies;
 }
 
 async function dispatchPayload(payload) {
   if (payload.type === 'encoder_request' && payload.axes.length) await advance(0, true);
-  return dispatchPayloadSync(payload);
+  const replies = await applyPayload(payload);
+  if (payload.type !== 'encoder_request') return replies;
+  const response = replies.find(message => message.type === 'encoder_response' && message.requestId === payload.requestId);
+  if (response.anglesDeg.some(value => !Number.isFinite(value))) throw new Error('Non-finite encoder observation');
+  event('encoder_response', { request_id: payload.requestId, axes: payload.axes, angles_deg: response.anglesDeg });
+  return response;
+}
+
+// Firmware output arrives synchronously while RRF replies; a refusal fails the service.
+function dispatchFirmwareOutput(payload) {
+  applyPayload(payload).catch(error => { failure ??= error.message; });
 }
 
 const rrfBridge = new RrfHttpBridge({
   baseUrl: rrfUrl.replace(/\/$/, ''),
   remoteSpoolSystem: {
-    addCommand(command) {
+    addCommand(command, { gcode } = {}) {
       if (!command) return;
-      dispatchPayloadSync({ type: 'command', command, gcode: currentGcode });
+      dispatchFirmwareOutput({ type: 'command', command, gcode });
     },
   },
   encoderResolver: async ({ axes }) => {
@@ -219,14 +231,9 @@ const rrfBridge = new RrfHttpBridge({
 async function sendGcodeLine(line, options = {}) {
   const trimmed = line?.trim?.();
   if (!trimmed) return null;
-  currentGcode = trimmed;
-  try {
-    const result = await rrfBridge.sendGCode(trimmed, options);
-    dispatchPayloadSync({ type: 'reply', gcode: trimmed, reply: result.reply });
-    return result;
-  } finally {
-    currentGcode = null;
-  }
+  const result = await rrfBridge.sendGCode(trimmed, { ...options, context: { gcode: trimmed } });
+  dispatchFirmwareOutput({ type: 'reply', gcode: trimmed, reply: result.reply });
+  return result;
 }
 
 let pending = Promise.resolve();
@@ -245,6 +252,7 @@ const server = http.createServer(async (request, reply) => {
     for await (const chunk of request) text += chunk;
     const args = text ? JSON.parse(text) : {};
     let result;
+    let replies;
     if (failure) throw new Error(failure);
     if (recorder && (!recorder.socket || recorder.socket.readyState !== 1)) disableRecorder(recorder.error || 'Flight recorder disconnected');
     if (request.url === '/gcode') {
@@ -260,12 +268,12 @@ const server = http.createServer(async (request, reply) => {
     } else if (request.url === '/advance') {
       await advance(args.seconds);
     } else if (request.url === '/payload') {
-      await dispatchPayload(args.payload);
+      replies = await dispatchPayload(args.payload);
       result = await dispatchPayload({ type: 'encoder_request', requestId: encoderRequestSeq++, axes: [] });
     } else if (request.url !== '/status') throw new Error('Unknown operation');
     const state = status();
     writeClock(state);
-    reply.end(JSON.stringify({ ...state, result }));
+    reply.end(JSON.stringify({ ...state, result, replies }));
   } catch (error) {
     reply.writeHead(500).end(JSON.stringify({ error: error.message }));
   } finally { release(); }

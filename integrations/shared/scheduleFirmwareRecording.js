@@ -1,39 +1,40 @@
-// Runs a firmware recording through the production player outside a worker
-// (native replays and benchmarks), using the shared scheduled-command contract.
+// Runs a firmware recording through the production player outside a worker (native
+// replays, benchmarks and reference validation). The player writes to its own sink,
+// so concurrent decodes cannot interfere.
 import { isKlipperFormat, isRrfFormat } from './fileFormatUtils.js';
-import { commandSteps, scheduledCommandFromMessage, scheduledPrefix } from './scheduledCommands.js';
+import { commandSteps, scheduledPrefix } from './scheduledCommands.js';
 
-// Keeps at most `maxSteps` physics steps of the schedule.
-export async function scheduleFirmwareRecording(stream, format, { dt, driverToAxis, maxSteps = Infinity } = {}) {
+// Plays the recording ASAP into `sink` ({ command(entry), idle(steps) }, see playbackPacer.js).
+export async function playFirmwareRecording(stream, format, sink, { dt, driverToAxis, preserveTiming = false } = {}) {
+  let player;
+  if (isRrfFormat(format)) {
+    const { RrfCanPlayer } = await import('../rrf/rrfCanPlayer.js');
+    player = new RrfCanPlayer({ sink });
+  } else if (isKlipperFormat(format)) {
+    const { KlipperMcuCommandPlayer } = await import('../klipper/klipperMcuCommandPlayer.js');
+    player = new KlipperMcuCommandPlayer({ sink });
+  } else {
+    throw new Error(`Unsupported command format: ${format}`);
+  }
+  player.setDt(dt);
+  player.pacer.setAsapMode(true);
+  if (driverToAxis) player.setDriverToAxis?.(driverToAxis);
+  await player.run(stream, format, { preserveTiming });
+}
+
+// The recording's schedule (see scheduledCommands.js), keeping at most `maxSteps` physics steps.
+export async function scheduleFirmwareRecording(stream, format, { maxSteps = Infinity, ...options } = {}) {
   const commands = [];
   let steps = 0;
-  globalThis.self ??= { addEventListener() {} };
-  const previousPostMessage = globalThis.postMessage;
-  globalThis.postMessage = (message) => {
-    if (message?.type === 'error') throw new Error(message.message);
-    const command = scheduledCommandFromMessage(message);
-    if (!command || steps >= maxSteps) return;
+  const keep = (command) => {
+    if (steps >= maxSteps) return;
     const [kept] = scheduledPrefix([command], maxSteps - steps);
     commands.push(kept);
     steps += commandSteps(kept);
   };
-  try {
-    let player;
-    if (isRrfFormat(format)) {
-      const { RrfCanPlayer } = await import('../rrf/rrfCanPlayer.js');
-      player = new RrfCanPlayer();
-    } else if (isKlipperFormat(format)) {
-      const { KlipperMcuCommandPlayer } = await import('../klipper/klipperMcuCommandPlayer.js');
-      player = new KlipperMcuCommandPlayer();
-    } else {
-      throw new Error(`Unsupported command format: ${format}`);
-    }
-    player.setDt(dt);
-    player.setAsapMode(true);
-    if (driverToAxis) player.setDriverToAxis?.(driverToAxis);
-    await player.run(stream, format);
-  } finally {
-    globalThis.postMessage = previousPostMessage;
-  }
+  await playFirmwareRecording(stream, format, {
+    command: keep,
+    idle: (count) => keep({ type: 'Idle', steps: count }),
+  }, options);
   return commands;
 }

@@ -12,12 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { RrfHttpBridge } from '../../integrations/rrf/rrfHttpBridge.js';
 import { parseRrfMotorAxisMapFromConfigText, STEP_ANGLE_RAD } from '../../integrations/rrf/rrfFirmwareModel.js';
 import { FileFormat } from '../../integrations/shared/fileFormatUtils.js';
-
-globalThis.self = { addEventListener() {} };
-globalThis.postMessage = (message) => {
-    if (message.type === 'error') throw new Error(message.message);
-};
-const { RrfCanPlayer } = await import('../../integrations/rrf/rrfCanPlayer.js');
+import { scheduleFirmwareRecording } from '../../integrations/shared/scheduleFirmwareRecording.js';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const simulator = join(repo, 'RRF/build/rrf_simulator');
@@ -52,8 +47,10 @@ function near(actual, expected, description, tolerance = 1e-5) {
     assert.ok(Math.abs(actual - expected) < tolerance, `${description}: got ${actual}, expected ${expected}`);
 }
 
+// The motor moves in each step. A live decoder first declares its axes' zero (all-zero Move).
 function checkMoves(commands, zSteps = 0, extrusion = 0) {
-    const moves = commands.filter(command => command.type === 'Move');
+    const moves = commands.flatMap(command => (command.type === 'Frame' ? command.commands : [command]))
+        .filter(command => command.type === 'Move' && Object.entries(command).some(([key, value]) => key !== 'type' && value !== 0));
     assert.ok(moves.length > 10, 'the shaped move should span multiple playback buckets');
     const final = moves.at(-1);
     near(final.A / STEP_ANGLE_RAD, 800, 'X steps');
@@ -66,13 +63,7 @@ function checkMoves(commands, zSteps = 0, extrusion = 0) {
 }
 
 async function playCapture(filename, format, mapping) {
-    const player = new RrfCanPlayer();
-    player.setDriverToAxis(mapping);
-    player.setAsapMode(true);
-    const commands = [];
-    player.sendCommand = async command => commands.push(command);
-    await player.run(Readable.toWeb(createReadStream(filename)), format);
-    return commands;
+    return scheduleFirmwareRecording(Readable.toWeb(createReadStream(filename)), format, { dt: 0.002, driverToAxis: mapping });
 }
 
 const vsd = await mkdtemp(join(tmpdir(), 'rrf-multidriver-'));

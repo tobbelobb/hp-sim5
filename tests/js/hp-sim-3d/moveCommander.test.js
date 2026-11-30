@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import { pos_to_motor_pos_samples_deg } from '../../../hp-sim-3d/app/workers/kinematics.js';
+import { MoveCommander } from '../../../hp-sim-3d/app/workers/moveCommander.js';
+import { ASAP_YIELD_INTERVAL, FAST_YIELD_INTERVAL } from '../../../integrations/shared/playbackPacer.js';
 
 test('positive buildup matches the spool equation and its zero-buildup limit', () => {
   const anchors = [[100, 0, 0], [200, 0, 0]];
@@ -15,13 +17,11 @@ test('positive buildup matches the spool equation and its zero-buildup limit', (
     .toThrow('insufficient line');
 });
 
-let MoveCommander;
-beforeAll(async () => {
-  global.self = { addEventListener() {} };
-  global.postMessage = jest.fn();
-  ({ MoveCommander } = await import('../../../hp-sim-3d/app/workers/moveCommander.js'));
-});
-afterAll(() => { delete global.self; delete global.postMessage; });
+// A commander whose scheduled entries go to the test's `onCommand`.
+function createCommander() {
+  const commander = new MoveCommander({ sink: { command: (command) => commander.onCommand(command), idle() {} } });
+  return commander;
+}
 
 function gcodeStream(source) {
   return new ReadableStream({ start(controller) {
@@ -31,10 +31,10 @@ function gcodeStream(source) {
 }
 
 test('tracks absolute E across resets, relative moves, and retractions', async () => {
-  const commander = new MoveCommander();
+  const commander = createCommander();
   commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
   const commands = [];
-  commander.sendCommand = async command => { commands.push(command); };
+  commander.onCommand = async command => { commands.push(command); };
 
   await commander.run(gcodeStream([
     'G1 E4',
@@ -58,11 +58,11 @@ test('tracks absolute E across resets, relative moves, and retractions', async (
 });
 
 test('clears extrusion mode and position for each configured or streamed job', async () => {
-  const commander = new MoveCommander();
+  const commander = createCommander();
   const config = 'M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30';
   commander.configure(config);
   const extrusion = [];
-  commander.sendCommand = async command => { extrusion.push(command.E); };
+  commander.onCommand = async command => { extrusion.push(command.E); };
 
   for (const reconfigure of [true, false]) {
     await commander.run(gcodeStream('M83\nG1 E100'));
@@ -79,11 +79,11 @@ test('clears extrusion mode and position for each configured or streamed job', a
 
 for (const name of ['hp5', 'hp5_pulley_reduced']) {
   test(`${name} emits all configured winches, including D and I`, async () => {
-    const commander = new MoveCommander();
+    const commander = createCommander();
     commander.configure(fs.readFileSync(`RRF/run/vsd/sys/config_${name}.g`, 'utf8'));
-    commander.setAsapMode(true);
+    commander.pacer.setAsapMode(true);
     const commands = [];
-    commander.sendCommand = async command => { commands.push(command); };
+    commander.onCommand = async command => { commands.push(command); };
     await commander.run(gcodeStream('G1 X10 Y20 Z30 F60000\nG6 D1 I1 F60000\n'));
     const moves = commands.filter(command => command.type === 'Move');
     expect(moves.length).toBeGreaterThan(0);
@@ -99,52 +99,50 @@ for (const name of ['hp5', 'hp5_pulley_reduced']) {
 }
 
 test('pauses mid-line during a long G1 move to keep queued commands bounded', async () => {
-  const commander = new MoveCommander();
+  const commander = createCommander();
   commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
-  commander.setAsapMode(true);
+  commander.pacer.setAsapMode(true);
   const commands = [];
-  commander.sendCommand = async (command) => {
+  commander.onCommand = async (command) => {
     commands.push(command);
     if (commands.length === 5) {
-      commander.isPaused = true;
+      commander.pacer.pause();
     }
   };
   const runPromise = commander.run(gcodeStream('G1 X50 F600\n'));
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(commands).toHaveLength(5);
-  commander.isPaused = false;
-  commander.resolveResume?.();
+  commander.pacer.resume();
   await runPromise;
   expect(commands.length).toBeGreaterThan(50);
 });
 
 test.each([true, false])('asynchronous pause bounds bursts on immediate extrusion-only G1 lines (asap: %s)', async (asapMode) => {
-  const commander = new MoveCommander();
+  const commander = createCommander();
   commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
-  commander.setAsapMode(asapMode);
+  commander.pacer.setAsapMode(asapMode);
   if (!asapMode) {
-    commander.setSpeedScale(512);
+    commander.pacer.setSpeedScale(512);
   }
   const commands = [];
-  commander.sendCommand = async (command) => {
+  commander.onCommand = async (command) => {
     commands.push(command);
     if (commands.length === 1) {
-      setTimeout(() => { commander.isPaused = true; }, 0);
+      setTimeout(() => { commander.pacer.pause(); }, 0);
     }
   };
   const source = ['M83', ...Array.from({ length: 5000 }, () => 'G1 E1')].join('\n');
   const runPromise = commander.run(gcodeStream(source));
   try {
     // Observe the worker parked in its pause wait before releasing it.
-    for (let i = 0; i < 200 && typeof commander.resolveResume !== 'function'; i += 1) {
+    for (let i = 0; i < 200 && !commander.pacer.waiting; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    expect(typeof commander.resolveResume).toBe('function');
+    expect(commander.pacer.waiting).toBe(true);
     expect(commands.length).toBeGreaterThan(0);
-    expect(commands.length).toBeLessThanOrEqual(asapMode ? commander.asapYieldInterval : commander.fastYieldInterval);
+    expect(commands.length).toBeLessThanOrEqual(asapMode ? ASAP_YIELD_INTERVAL : FAST_YIELD_INTERVAL);
   } finally {
-    commander.isPaused = false;
-    commander.resolveResume?.();
+    commander.pacer.resume();
   }
   await runPromise;
   expect(commands).toHaveLength(5000);

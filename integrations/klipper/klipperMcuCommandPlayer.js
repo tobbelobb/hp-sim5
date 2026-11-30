@@ -1,4 +1,6 @@
 import { detectFileFormat, FileFormat, isKlipperFormat } from '../shared/fileFormatUtils.js';
+import { PlaybackPacer } from '../shared/playbackPacer.js';
+import { isWorkerScope, serveFirmwarePlayer, workerSink } from '../shared/firmwarePlayerWorker.js';
 import { iterateSerialLines, createKlipperSerialDecoder } from './klipperSerialDecoder.js';
 import {
     computeQueueStepDurationTicks,
@@ -50,88 +52,22 @@ function parseKvPairs(text) {
     return out;
 }
 
+// Decodes a Klipper MCU command log into one scheduled entry per physics step,
+// delivered through its pacer to `sink` (see playbackPacer.js).
 export class KlipperMcuCommandPlayer {
-    constructor() {
-        this.dt = 1 / 500; // Default to 500 Hz pacing
-        this.isPaused = false;
-        this.resolveResume = null;
-        this.accumulatedWaitMs = 0.0;
-        this.ticksPerBucket = this._computeTicksPerBucket(this.dt);
-        this.speedScale = 1.0;
-        this.fastMode = false;
-        this.asapMode = false;
-        this.asapYieldCounter = 0;
-        this.asapYieldInterval = 512;
-        this.fastYieldInterval = 64;
-        this.idleFlushBatchSize = 64;
+    constructor({ sink } = {}) {
+        this.pacer = new PlaybackPacer(sink);
+        this.ticksPerBucket = this._computeTicksPerBucket(this.pacer.dt);
         this._resetState();
     }
 
     setDt(dt) {
-        if (Number.isFinite(dt) && dt > 0) {
-            this.dt = dt;
-            this.ticksPerBucket = this._computeTicksPerBucket(this.dt);
-        }
-    }
-
-    setSpeedScale(scale) {
-        if (!Number.isFinite(scale) || scale <= 0) {
-            this.speedScale = 1.0;
-            return;
-        }
-        this.speedScale = scale;
-    }
-
-    setAsapMode(enable) {
-        const next = Boolean(enable);
-        if (this.asapMode === next) {
-            return;
-        }
-        this.asapMode = next;
-        this.asapYieldCounter = 0;
-        this.accumulatedWaitMs = 0.0;
-        this.lastYieldTime = performance.now();
-    }
-
-    async sendCommand(command) {
-        postMessage({ action: 'gcode', command });
-    }
-
-    async sendIdle(steps) {
-        postMessage({ action: 'idle', steps });
-    }
-
-    async _flushPendingIdle() {
-        if (this.pendingIdleSteps <= 0) {
-            return;
-        }
-        const steps = this.pendingIdleSteps;
-        this.pendingIdleSteps = 0;
-        await this.sendIdle(steps);
-    }
-
-    async _emitCommand(command) {
-        await this._flushPendingIdle();
-        await this.sendCommand(command);
-    }
-
-    async _waitWhilePaused() {
-        if (!this.isPaused) {
-            return;
-        }
-        await new Promise(resolve => {
-            this.resolveResume = resolve;
-        });
-        this.resolveResume = null;
+        this.pacer.setDt(dt);
+        this.ticksPerBucket = this._computeTicksPerBucket(this.pacer.dt);
     }
 
     _computeTicksPerBucket(dt) {
         return Math.max(1, Math.round(MCU_CLOCK_HZ_KLIPPER_HOST * dt));
-    }
-
-    _targetWaitMs() {
-        const scale = this.speedScale > 0 ? this.speedScale : 1.0;
-        return (this.dt / scale) * 1000;
     }
 
     _resetState() {
@@ -145,10 +81,7 @@ export class KlipperMcuCommandPlayer {
         this.axisAngles = new Map();
         this.nextBucketToEmit = 0;
         this.maxBucketSeen = -1;
-        this.pendingIdleSteps = 0;
-        this.accumulatedWaitMs = 0.0;
-        this.lastYieldTime = 0;
-        this.asapYieldCounter = 0;
+        this.pacer.reset();
     }
 
     _ensureAxisState(axis) {
@@ -216,13 +149,11 @@ export class KlipperMcuCommandPlayer {
             await this._emitBucket(this.nextBucketToEmit);
             this.nextBucketToEmit += 1;
         }
-        await this._flushPendingIdle();
+        await this.pacer.flushIdle();
     }
 
     async _emitBucket(bucketIdx) {
-        await this._waitWhilePaused();
-
-        const loopStart = performance.now();
+        await this.pacer.beginStep();
 
         const bucketCommands = [];
         const addRefEntry = this.bucketAddToReference.get(bucketIdx);
@@ -289,52 +220,9 @@ export class KlipperMcuCommandPlayer {
             bucketCommands.push(moveCmd);
         }
 
-        if (bucketCommands.length === 1) {
-            await this._emitCommand(bucketCommands[0]);
-        } else if (bucketCommands.length > 1) {
-            await this._emitCommand({ type: 'Frame', commands: bucketCommands });
-        } else {
-            this.pendingIdleSteps += 1;
-            if (this.pendingIdleSteps >= this.idleFlushBatchSize) {
-                await this._flushPendingIdle();
-            }
-        }
-
-        if (this.asapMode || this.fastMode) {
-            this.asapYieldCounter += 1;
-            const yieldInterval = this.asapMode ? this.asapYieldInterval : this.fastYieldInterval;
-            if (this.asapYieldCounter >= yieldInterval) {
-                await this._flushPendingIdle();
-                await new Promise((resolve) => setTimeout(resolve, 0));
-                this.lastYieldTime = performance.now();
-                this.accumulatedWaitMs = 0.0;
-                this.asapYieldCounter = 0;
-            }
-            return;
-        }
-
-        this.asapYieldCounter += 1;
-        const elapsedMs = performance.now() - loopStart;
-        const waitMs = this._targetWaitMs() - elapsedMs;
-        if (waitMs > 0) {
-            this.accumulatedWaitMs += waitMs;
-        }
-        const thresholdMs = 10.0;
-
-        if (this.accumulatedWaitMs > thresholdMs) {
-            await this._flushPendingIdle();
-            const sleepMs = Math.max(0, this.accumulatedWaitMs);
-            await new Promise((resolve) => setTimeout(resolve, sleepMs));
-            this.accumulatedWaitMs = 0.0;
-            this.lastYieldTime = performance.now();
-            this.asapYieldCounter = 0;
-        } else if (this.asapYieldCounter >= this.fastYieldInterval || !this.lastYieldTime || performance.now() - this.lastYieldTime > 50) {
-            // Bound burst size and keep the worker responsive to pause/cancel messages.
-            await this._flushPendingIdle();
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            this.lastYieldTime = performance.now();
-            this.asapYieldCounter = 0;
-        }
+        await this.pacer.endStep(bucketCommands.length > 1
+            ? { type: 'Frame', commands: bucketCommands }
+            : bucketCommands[0] ?? null);
     }
 
     async _parseStream(stream, format = FileFormat.MCU_TEXT) {
@@ -450,89 +338,24 @@ export class KlipperMcuCommandPlayer {
 
     async run(stream, format = FileFormat.MCU_TEXT) {
         this._resetState();
-        try {
-            await this._parseStream(stream, format);
-            await this._flushReadyBuckets(true);
-            await this._flushPendingIdle();
-            postMessage({ type: 'done' });
-        } catch (e) {
-            console.error('KlipperMcuCommandPlayer failed:', e);
-            postMessage({ type: 'error', message: e?.message || String(e) });
-        }
+        await this._parseStream(stream, format);
+        await this._flushReadyBuckets(true);
+        await this.pacer.flushIdle();
     }
 }
 
-const commander = new KlipperMcuCommandPlayer();
+// The worker entry: serves a player over the worker message protocol.
+export function serveKlipperMcuCommandPlayer(scope) {
+    serveFirmwarePlayer(scope, new KlipperMcuCommandPlayer({ sink: workerSink(scope) }), {
+        label: 'KlipperMcuCommandPlayer',
+        formatFor: (name, { fetched }) => {
+            const format = detectFileFormat(name);
+            if (isKlipperFormat(format)) return format;
+            return fetched ? FileFormat.MCU_TEXT : null;
+        },
+    });
+}
 
-self.addEventListener('message', async (e) => {
-    const { type } = e.data || {};
-    switch (type) {
-        case 'filename_upload': {
-            const file = e.data.filename;
-            if (!file || !file.stream) {
-                break;
-            }
-            const format = detectFileFormat(file.name);
-            if (!isKlipperFormat(format)) {
-                postMessage({ type: 'error', message: 'Unsupported file type for KlipperMcuCommandPlayer' });
-                break;
-            }
-            commander.run(file.stream(), format);
-            break;
-        }
-        case 'filename_fetch': {
-            const filename = e.data.filename;
-            if (!filename) {
-                break;
-            }
-            try {
-                const response = await fetch(filename);
-                if (!response.ok || !response.body) {
-                    throw new Error(`Failed to fetch ${filename}`);
-                }
-                const format = detectFileFormat(filename) || FileFormat.MCU_TEXT;
-                await commander.run(response.body, format);
-            } catch (err) {
-                console.error('KlipperMcuCommandPlayer fetch failed:', err);
-                postMessage({ type: 'error', message: err.message });
-            }
-            break;
-        }
-        case 'set_dt': {
-            commander.setDt(e.data.dt);
-            break;
-        }
-        case 'set_speed_scale': {
-            commander.setSpeedScale(e.data.value);
-            commander.accumulatedWaitMs = 0.0;
-            break;
-        }
-        case 'set_asap_mode': {
-            commander.setAsapMode(e.data.enable);
-            break;
-        }
-        case 'set_fast_mode': {
-            commander.fastMode = Boolean(e.data.enable);
-            if (!commander.fastMode) {
-                // Reset any over-accumulated wait when leaving fast mode
-                commander.accumulatedWaitMs = 0.0;
-            }
-            break;
-        }
-        case 'pause': {
-            commander.isPaused = true;
-            break;
-        }
-        case 'resume': {
-            commander.isPaused = false;
-            if (commander.resolveResume) {
-                commander.resolveResume();
-            }
-            break;
-        }
-        default:
-            break;
-    }
-});
-
-console.log('worker: KlipperMcuCommandPlayer ready');
+if (isWorkerScope(globalThis.self)) {
+    serveKlipperMcuCommandPlayer(globalThis.self);
+}

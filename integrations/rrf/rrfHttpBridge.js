@@ -1,24 +1,17 @@
 import {
-    createMotionProfile,
-    distributeEvenly,
-    distributeWithProfile,
-} from '../shared/motionUtils.js';
-
-import {
-  computeTicksPerBucket,
-  EXTRUDER_MM_PER_STEP_RRF,
   MOTOR_AXIS_MAP,
   parseRrfDriveSpecifier,
   rrfMotorId,
-  STEP_ANGLE_RAD,
 } from './rrfFirmwareModel.js';
 import { parseCanMotionRow } from './rrfCanCsv.js';
+import { RrfCanPlayer } from './rrfCanPlayer.js';
 
+// Sends G-code to the RRF host simulator. The CAN motion each reply carries plays
+// through the same decoder as a capture file (RrfCanPlayer), into remoteSpoolSystem.
 export class RrfHttpBridge {
     constructor(options = {}) {
         this.baseUrl = options.baseUrl || 'http://localhost:8080';
         this.remoteSpoolSystem = options.remoteSpoolSystem || null;
-        this.onTorqueModeChange = typeof options.onTorqueModeChange === 'function' ? options.onTorqueModeChange : null;
         this.onGCodeReply = typeof options.onGCodeReply === 'function' ? options.onGCodeReply : null;
         this.driverToAxis = options.driverToAxis || new Map(MOTOR_AXIS_MAP);
         this.fetchImpl = options.fetchImpl || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null);
@@ -28,31 +21,75 @@ export class RrfHttpBridge {
         this.encoderResolver = typeof options.encoderResolver === 'function' ? options.encoderResolver : null;
 
         this.dt = Number.isFinite(options.dt) && options.dt > 0 ? options.dt : 1 / 500;
-        this.ticksPerBucket = computeTicksPerBucket(this.dt);
-        this.axisStates = new Map();
-        this.activeAxes = new Set();
-        this.spoolAxisOrder = [];
-        this.bucketSteps = new Map();
-        this.bucketExtrusion = new Map();
-        this.bucketAddToReference = new Map();
-        this.maxBucketSeen = -1;
-        this.nextBucketToEmit = 0;
-        this.baselineEmitted = false;
-
-        this._pendingMotion = [];
-        this._axisAngles = new Map();
         this._encoderReferences = new Map();
+        // Counts simulator resets; a reply to G-code sent before one belongs to the old world.
+        this._referenceGeneration = 0;
+        this.player = this._createPlayer();
     }
 
+    // One decoder per simulator world. Its replies decode one at a time, in the order
+    // received, and only while its world lasts. Each output carries the context of the
+    // reply it decodes (see sendGCode). The decoder counts motor angles from zero, so
+    // its first output declares that zero for every configured axis: the session's
+    // first move then reaches its full target, whichever axes move first.
+    _createPlayer() {
+        const generation = this._referenceGeneration;
+        const current = () => generation === this._referenceGeneration;
+        const emit = (command) => current() && this.remoteSpoolSystem?.addCommand(command, player.replyContext);
+        let originPending = true;
+        const declareOrigin = (command) => {
+            if (!originPending) return command;
+            originPending = false;
+            // A Move's E is extrusion, not a motor angle.
+            const axes = [...new Set(player.driverToAxis.values())].filter(axis => axis !== 'E');
+            const origin = { type: 'Move', ...Object.fromEntries(axes.map(axis => [axis, 0])) };
+            if (!command) return origin;
+            return { type: 'Frame', commands: [origin, ...(command.type === 'Frame' ? command.commands : [command])] };
+        };
+        const player = new RrfCanPlayer({
+            sink: {
+                command: (command) => emit(declareOrigin(command)),
+                idle: (steps) => {
+                    if (originPending && steps > 0) {
+                        emit(declareOrigin(null));
+                        steps -= 1;
+                    }
+                    if (steps > 0) emit({ type: 'Idle', steps });
+                },
+            },
+        });
+        player.setDriverToAxis(this.driverToAxis);
+        player.setDt(this.dt);
+        player.pacer.setAsapMode(true);
+        player.replies = Promise.resolve();
+        return player;
+    }
+
+    // A reset world counts motor and encoder angles from zero with a fresh decoder; a
+    // reply still decoding for the old world emits nothing more.
     resetSimulationReference() {
-        this._axisAngles.clear();
+        this._referenceGeneration += 1;
+        this.player = this._createPlayer();
         this._encoderReferences.clear();
+    }
+
+    _playReply(lines, context) {
+        const { player } = this;
+        const reply = player.replies.then(() => {
+            player.replyContext = context;
+            return player.playReply(lines);
+        });
+        // A reply that fails fails its own G-code, not the replies after it.
+        player.replies = reply.catch(() => {});
+        return reply;
     }
 
     async sendGCode(gcode, options = {}) {
         const {
             timeout = 30000,
             suppressCallbacks = false,
+            // Handed back with every simulator command decoded from this G-code's reply.
+            context,
         } = options;
 
         const isEncoderQuery = this._isEncoderQuery(gcode);
@@ -60,6 +97,7 @@ export class RrfHttpBridge {
             ? this._handleEncoderQuery(gcode, { timeout, suppressCallbacks: true })
             : null;
 
+        const generation = this._referenceGeneration;
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeout);
 
@@ -81,8 +119,8 @@ export class RrfHttpBridge {
             const text = await response.text();
             const parsed = this._parseResponse(text);
 
-            if (parsed.motion.length > 0) {
-                this._processMotion(parsed.motion);
+            if (parsed.motion.length > 0 && generation === this._referenceGeneration) {
+                await this._playReply(parsed.rawMotionLines, context);
             }
 
             if (simulatedEncoder) {
@@ -294,166 +332,6 @@ export class RrfHttpBridge {
         return `[${content}, ]`;
     }
 
-    _ensureAxisState(axis) {
-        if (!axis) {
-            return null;
-        }
-        let state = this.axisStates.get(axis);
-        if (!state) {
-            state = {
-                lastTick: 0,
-                active: false,
-                hasSteps: false,
-            };
-            this.axisStates.set(axis, state);
-        }
-        return state;
-    }
-
-    _ensureBucketMap(axis) {
-        let map = this.bucketSteps.get(axis);
-        if (!map) {
-            map = new Map();
-            this.bucketSteps.set(axis, map);
-        }
-        return map;
-    }
-
-    _markAxisActive(axis) {
-        const state = this._ensureAxisState(axis);
-        if (!state) {
-            return;
-        }
-        state.active = true;
-        this.activeAxes.add(axis);
-        if (!this._axisAngles.has(axis)) {
-            this._axisAngles.set(axis, 0);
-        }
-        if (axis !== 'E' && !this.spoolAxisOrder.includes(axis)) {
-            this.spoolAxisOrder.push(axis);
-        }
-    }
-
-    _readyBucketThreshold(force = false) {
-        if (force) {
-            return this.maxBucketSeen + 1;
-        }
-        if (this.maxBucketSeen < 0 || this.activeAxes.size === 0) {
-            return null;
-        }
-        let minBucket = Infinity;
-        let hasBlockingAxis = false;
-        for (const axis of this.activeAxes) {
-            const state = this.axisStates.get(axis);
-            if (!state) {
-                continue;
-            }
-            if (!state.hasSteps && state.lastTick === 0) {
-                continue;
-            }
-            hasBlockingAxis = true;
-            const bucket = Math.floor(state.lastTick / this.ticksPerBucket);
-            minBucket = Math.min(minBucket, bucket);
-        }
-        if (!hasBlockingAxis) {
-            return this.maxBucketSeen + 1;
-        }
-        return minBucket;
-    }
-
-    _flushReadyBuckets(force = false) {
-        const threshold = this._readyBucketThreshold(force);
-        if (threshold == null) {
-            return;
-        }
-        const upperBound = Math.min(threshold, this.maxBucketSeen + 1);
-        while (this.nextBucketToEmit < upperBound) {
-            this._emitBucket(this.nextBucketToEmit);
-            this.nextBucketToEmit += 1;
-        }
-    }
-
-    _recordBucketSteps(axis, bucketIdx, delta) {
-        if (!Number.isFinite(delta) || delta === 0) {
-            return;
-        }
-        const axisMap = this._ensureBucketMap(axis);
-        axisMap.set(bucketIdx, (axisMap.get(bucketIdx) || 0) + delta);
-        this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-    }
-
-    _recordBucketExtrusion(bucketIdx, delta) {
-        if (!Number.isFinite(delta) || delta === 0) {
-            return;
-        }
-        this.bucketExtrusion.set(bucketIdx, (this.bucketExtrusion.get(bucketIdx) || 0) + delta);
-        this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-    }
-
-    _emitBucket(bucketIdx) {
-        const addRefEntry = this.bucketAddToReference.get(bucketIdx);
-        if (addRefEntry) {
-            const addCmd = { type: 'Add to reference' };
-            let hasDelta = false;
-            for (const [axis, delta] of Object.entries(addRefEntry)) {
-                if (!Number.isFinite(delta) || delta === 0) {
-                    continue;
-                }
-                addCmd[axis] = delta;
-                hasDelta = true;
-            }
-            if (hasDelta && this.remoteSpoolSystem) {
-                this.remoteSpoolSystem.addCommand(addCmd);
-            }
-            this.bucketAddToReference.delete(bucketIdx);
-        }
-
-        let changed = false;
-        const moveCmd = { type: 'Move' };
-
-        for (const axis of this.spoolAxisOrder) {
-            const state = this.axisStates.get(axis);
-            if (!this._axisAngles.has(axis)) {
-                this._axisAngles.set(axis, state?.baseAngle || 0);
-            }
-            const axisMap = this.bucketSteps.get(axis);
-            const deltaSteps = axisMap ? axisMap.get(bucketIdx) || 0 : 0;
-            if (deltaSteps !== 0) {
-                const current = this._axisAngles.get(axis) || 0;
-                const newAngle = current + deltaSteps * STEP_ANGLE_RAD;
-                this._axisAngles.set(axis, newAngle);
-                changed = true;
-            }
-            moveCmd[axis] = this._axisAngles.get(axis) || 0;
-            if (axisMap) {
-                axisMap.delete(bucketIdx);
-                if (axisMap.size === 0) {
-                    this.bucketSteps.delete(axis);
-                }
-            }
-        }
-
-        const extrusionDelta = this.bucketExtrusion.get(bucketIdx) || 0;
-        if (extrusionDelta !== 0) {
-            moveCmd.E = extrusionDelta;
-            changed = true;
-        }
-        if (this.bucketExtrusion.has(bucketIdx)) {
-            this.bucketExtrusion.delete(bucketIdx);
-        }
-
-        if (!changed && bucketIdx === 0 && !this.baselineEmitted) {
-            changed = true;
-        }
-
-        if (changed && this.remoteSpoolSystem) {
-            if (bucketIdx === 0) {
-                this.baselineEmitted = true;
-            }
-            this.remoteSpoolSystem.addCommand(moveCmd);
-        }
-    }
-
     _parseResponse(responseText) {
         const parts = responseText.split('---MOTION---');
         const result = {
@@ -504,136 +382,6 @@ export class RrfHttpBridge {
         }
 
         return result;
-    }
-
-    _processMotion(motionItems) {
-        let lastTimestamp = null;
-        for (const item of motionItems) {
-            if (item.type === 'TorqueMode') {
-                this._flushReadyBuckets();
-                this._handleTorqueModeChange(item);
-            } else if (item.type === 'Motion') {
-                if (lastTimestamp !== null && item.timestamp !== lastTimestamp) {
-                    this._flushReadyBuckets();
-                }
-                this._handleMotionCommand(item);
-                lastTimestamp = item.timestamp;
-            }
-        }
-        this._flushReadyBuckets(true);
-    }
-
-    _handleTorqueModeChange(event) {
-        const descriptor = this._getTorqueMotorDescriptor(event);
-        if (!descriptor) {
-            console.warn('RrfHttpBridge: TorqueMode event missing motorId');
-            return;
-        }
-        const torqueNm = event?.torqueNm ?? 0;
-        const motorId = rrfMotorId(descriptor.canAddress, descriptor.driver);
-        const axis = this.driverToAxis.get(motorId);
-
-        if (!axis) {
-            console.warn(`RrfHttpBridge: Unknown motorId ${motorId}`);
-            return;
-        }
-
-        const positionMode = event?.positionMode === true;
-        const effectiveTorque = torqueNm;
-
-        if (this.onTorqueModeChange) {
-            try {
-                this.onTorqueModeChange(
-                    motorId,
-                    axis,
-                    positionMode ? 0 : effectiveTorque,
-                );
-            } catch (_err) {
-                /* ignore listener errors */
-            }
-        }
-
-        if (this.remoteSpoolSystem) {
-            const isPositionMode = positionMode;
-            this.remoteSpoolSystem.addCommand({
-                type: isPositionMode ? 'SetPositionMode' : 'SetTorqueMode',
-                axis,
-                driver: motorId,
-                torqueNm: effectiveTorque,
-                timestamp: Date.now(),
-            });
-        }
-    }
-
-    _handleMotionCommand(motion) {
-        if (!this.remoteSpoolSystem) {
-            return;
-        }
-
-        const axis = this.driverToAxis.get(motion.motorId);
-        if (!axis) {
-            return;
-        }
-
-        const totalTicks = motion.accelTicks + motion.steadyTicks + motion.decelTicks;
-        const state = this._ensureAxisState(axis);
-        if (state) {
-            state.lastTick = Math.max(state.lastTick, motion.timestamp + totalTicks);
-        }
-
-        const extrudes = axis === 'E' || motion.isExtruder;
-        const startTick = motion.timestamp;
-        const profile = createMotionProfile(motion);
-        const useProfile = profile && profile.totalTicks > 0;
-        const distribute = (bucketIdx, normalizedDelta) => {
-            const deltaValue = motion.steps * normalizedDelta;
-            if (extrudes) {
-                this._recordBucketExtrusion(bucketIdx, deltaValue * EXTRUDER_MM_PER_STEP_RRF);
-            } else {
-                this._recordBucketSteps(axis, bucketIdx, deltaValue);
-            }
-        };
-
-        const updateMax = (bucketIdx) => {
-            this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-        };
-
-        if (useProfile) {
-            distributeWithProfile({
-                startTick,
-                profile,
-                bucketSize: this.ticksPerBucket,
-                accumulateNormalized: distribute,
-                setMaxBucket: updateMax,
-            });
-        } else if (extrudes) {
-            distributeEvenly({
-                startTick,
-                durationTicks: totalTicks,
-                totalValue: motion.steps * EXTRUDER_MM_PER_STEP_RRF,
-                bucketSize: this.ticksPerBucket,
-                accumulate: (bucketIdx, delta) => {
-                    this._recordBucketExtrusion(bucketIdx, delta);
-                },
-                setMaxBucket: updateMax,
-            });
-        } else {
-            distributeEvenly({
-                startTick,
-                durationTicks: totalTicks,
-                totalValue: motion.steps,
-                bucketSize: this.ticksPerBucket,
-                accumulate: (bucketIdx, delta) => {
-                    this._recordBucketSteps(axis, bucketIdx, delta);
-                },
-                setMaxBucket: updateMax,
-            });
-        }
-
-        if (state && motion.steps !== 0) {
-            state.hasSteps = true;
-        }
-        this._markAxisActive(axis);
     }
 
     async home() {
