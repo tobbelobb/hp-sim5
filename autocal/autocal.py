@@ -668,6 +668,7 @@ def _full_auto_loop(
                 "--sweepFile",
                 "--fixed-targets",
                 "--fixedTargets",
+                "--completed-sweeps",
                 "--fixed-target",
                 "--max-travel-mm",
                 "--max-travel",
@@ -730,7 +731,7 @@ def _full_auto_loop(
             # Tune once; every subsequent collection shares the encoder origin and forces.
             force_args, _, _ = _inject_force_args(rough, [arg for arg in argv_eff if arg != "--hp-sim-reset"])
 
-            def _collect_bootstrap_sweep(cfg, tag, *, profile=None, compliance_probe=True):
+            def _collect_bootstrap_sweep(cfg, tag, *, previous, profile=None, compliance_probe=True):
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
@@ -739,16 +740,23 @@ def _full_auto_loop(
                     if (not compliance_probe and not _arg_has_flag(force_args, "--no-compliance-probe"))
                     else []
                 )
-                cmd = ["node", "autocal/control/cli/collect_sweep_data.mjs",
-                       "--machineType", str(machine_type), "--sweep-config-file", str(cfg_path),
-                       "--fixed-targets", _fixed_targets_spec(cfg), "--output-file", str(output_path),
-                       *force_args, *extra_probe_args]
+                cmd = _suggested_collect_command(
+                    cfg_path, cfg, machine_type=machine_type, output_file=output_path,
+                    completed_sweeps=sum(bool(s.get("data_points")) for s in previous["sweeps"]),
+                    extra_args=[*force_args, *extra_probe_args],
+                )
                 if profile is not None:
                     cmd.extend(["--sensor-force-profile", str(profile)])
                 _log_line(";   " + " ".join(cmd))
                 with _log_context():
                     _run_collection_command(cmd)
-                return _load_json(output_path)
+                result = _load_json(output_path)
+                # Adaptive planning can choose another target after rejection. Bootstrap
+                # requires a measurement for each requested configuration.
+                sweeps = result.get("sweeps", [])
+                if len(sweeps) != 1 or not sweeps[0].get("data_points"):
+                    raise ValueError(f"Missing required bootstrap measurement {tag}; evidence: {output_path}")
+                return result
 
             try:
                 for extra in range(MAX_EXTRA_ROUGH_SWEEPS + 1):
@@ -765,7 +773,8 @@ def _full_auto_loop(
                     if extra == MAX_EXTRA_ROUGH_SWEEPS:
                         raise ValueError(f"rough geometry is still unreliable after {len(rough['sweeps'])} sweeps")
                     cfg = next_rough_sweep(rough, rough_anchors)
-                    added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", compliance_probe=False)
+                    added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", previous=rough,
+                                                     compliance_probe=False)
                     rough = _merge_sweep_datasets(rough, added)
                     _write_json(dataset_path, rough)
                 # Never mix rough constant-force observations with refined observations.
@@ -776,7 +785,8 @@ def _full_auto_loop(
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
                     if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
-                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", profile=profile)
+                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", previous=refined,
+                                                        profile=profile)
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
                 _write_json(dataset_path, refined)
