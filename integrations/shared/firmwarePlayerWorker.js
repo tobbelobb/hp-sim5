@@ -20,12 +20,21 @@ export function serveFirmwarePlayer(scope, player, { label, formatFor }) {
     console.error(`${label} failed:`, error);
     scope.postMessage({ type: 'error', message: error?.message || String(error) });
   };
+  // One file at a time: a second file while one plays would share the player's state.
+  let playing = false;
   const play = async (stream, format, options) => {
+    if (playing) {
+      fail(new Error(`${label} is still playing a file`));
+      return;
+    }
+    playing = true;
     try {
       await player.run(stream, format, options);
       scope.postMessage({ type: 'done' });
     } catch (error) {
       fail(error);
+    } finally {
+      playing = false;
     }
   };
   scope.addEventListener('message', async ({ data = {} }) => {

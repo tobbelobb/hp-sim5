@@ -20,25 +20,43 @@ export class RrfHttpBridge {
         }
         this.encoderResolver = typeof options.encoderResolver === 'function' ? options.encoderResolver : null;
 
-        this.player = new RrfCanPlayer({
-            live: true,
-            sink: {
-                command: (command) => this.remoteSpoolSystem?.addCommand(command),
-                idle: (steps) => this.remoteSpoolSystem?.addCommand({ type: 'Idle', steps }),
-            },
-        });
-        this.player.setDriverToAxis(this.driverToAxis);
-        this.player.setDt(Number.isFinite(options.dt) && options.dt > 0 ? options.dt : 1 / 500);
-        this.player.pacer.setAsapMode(true);
+        this.dt = Number.isFinite(options.dt) && options.dt > 0 ? options.dt : 1 / 500;
         this._encoderReferences = new Map();
         // Counts simulator resets; a reply to G-code sent before one belongs to the old world.
         this._referenceGeneration = 0;
+        this.player = this._createPlayer();
     }
 
+    // One decoder per simulator world. Its replies decode one at a time, in the order
+    // received, and only while its world lasts.
+    _createPlayer() {
+        const generation = this._referenceGeneration;
+        const current = () => generation === this._referenceGeneration;
+        const player = new RrfCanPlayer({
+            sink: {
+                command: (command) => current() && this.remoteSpoolSystem?.addCommand(command),
+                idle: (steps) => current() && this.remoteSpoolSystem?.addCommand({ type: 'Idle', steps }),
+            },
+        });
+        player.setDriverToAxis(this.driverToAxis);
+        player.setDt(this.dt);
+        player.pacer.setAsapMode(true);
+        player.replies = Promise.resolve();
+        return player;
+    }
+
+    // A reset world counts motor and encoder angles from zero with a fresh decoder; a
+    // reply still decoding for the old world emits nothing more.
     resetSimulationReference() {
         this._referenceGeneration += 1;
-        this.player.resetAngles();
+        this.player = this._createPlayer();
         this._encoderReferences.clear();
+    }
+
+    _playReply(lines) {
+        const { player } = this;
+        player.replies = player.replies.then(() => player.playReply(lines));
+        return player.replies;
     }
 
     async sendGCode(gcode, options = {}) {
@@ -75,7 +93,7 @@ export class RrfHttpBridge {
             const parsed = this._parseResponse(text);
 
             if (parsed.motion.length > 0 && generation === this._referenceGeneration) {
-                await this.player.playReply(parsed.rawMotionLines);
+                await this._playReply(parsed.rawMotionLines);
             }
 
             if (simulatedEncoder) {

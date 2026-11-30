@@ -101,3 +101,18 @@ test.each(FIXTURES)('%s schedules the same steps however it is paced, paused or 
   expect(asap.pacer.sink.out.length).toBeGreaterThan(5);
   expect(holds(paced.pacer.sink.out)).toEqual(holds(asap.pacer.sink.out));
 });
+
+test('a player worker refuses a second file while one still plays', async () => {
+  const posted = [];
+  let onMessage;
+  const player = new RrfCanPlayer({ sink: recordingSink() });
+  serveFirmwarePlayer({ addEventListener: (_, listener) => { onMessage = listener; }, postMessage: (message) => posted.push(message) },
+    player, { label: 'RrfCanPlayer', formatFor: () => 'rrf-can' });
+  let source;
+  const first = onMessage({ data: { type: 'filename_upload', filename: { name: 'a.csv', stream: () => new ReadableStream({ start(c) { source = c; } }) } } });
+  await onMessage({ data: { type: 'filename_upload', filename: { name: 'b.csv', stream: () => new Blob(['0,40,0,1500,0,0,1,0,0']).stream() } } });
+  expect(posted).toEqual([{ type: 'error', message: 'RrfCanPlayer is still playing a file' }]);
+  source.close();
+  await first;
+  expect(posted.at(-1)).toEqual({ type: 'done' });
+});

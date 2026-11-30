@@ -89,3 +89,34 @@ test('a reply that starts inside the bucket where the previous one ended loses n
   await bridge.sendGCode('G1 A2');
   expect(entries.at(-1).A).toBeCloseTo(60 * STEP_ANGLE_RAD, 12);
 });
+
+test('overlapping replies decode in order, and a reset stops a reply still decoding', async () => {
+  const long = '0,40,0,900000,0,0,600,0,0';
+  const run = async (overlap) => {
+    const { bridge, entries } = liveBridge([[long], ['1,40,900000,1500,0,0,1,0,0']]);
+    if (overlap) await Promise.all([bridge.sendGCode('G1 A600'), bridge.sendGCode('G1 A1')]);
+    else { await bridge.sendGCode('G1 A600'); await bridge.sendGCode('G1 A1'); }
+    return entries;
+  };
+  expect(await run(true)).toEqual(await run(false));
+
+  const { bridge, entries } = liveBridge([[long], ['2,40,2001000,1500,0,0,1,0,0']]);
+  const decoding = bridge.sendGCode('G1 A600');
+  while (entries.length === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+  bridge.resetSimulationReference();
+  const stopped = entries.length;
+  await decoding;
+  expect(entries.length).toBe(stopped);
+  expect(stopped).toBeLessThan(600);
+  await bridge.sendGCode('G1 A1');
+  expect(entries.slice(stopped)).toEqual([{ type: 'Move', A: expect.closeTo(STEP_ANGLE_RAD, 12) }]);
+});
+
+test('an unconfigured motor never takes a configured motor\'s axis, live or from a capture', async () => {
+  const rows = ['0,55,0,1500,0,0,3,0,0', '1,40,0,1500,0,0,7,0,0'];
+  const file = await scheduleFirmwareRecording(new Blob([rows.join('\n')]).stream(), FileFormat.RRF_CAN, { dt: 0.002 });
+  const { bridge, entries } = liveBridge([rows]);
+  await bridge.sendGCode('G1');
+  expect(entries).toEqual(file);
+  expect(entries.at(-1).A).toBeCloseTo(7 * STEP_ANGLE_RAD, 12);
+});

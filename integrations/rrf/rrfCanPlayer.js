@@ -54,12 +54,10 @@ async function* makeLineIterator(stream) {
 
 // Decodes RRF CAN motion into one scheduled entry per physics step, delivered through
 // its pacer to `sink` (see playbackPacer.js): a capture file with run(), or live
-// firmware replies with playReply(). Live playback (`live: true`) plays only motors
-// the firmware config maps, as the firmware drives them.
+// firmware replies with playReply().
 export class RrfCanPlayer {
-    constructor({ sink, live = false } = {}) {
+    constructor({ sink } = {}) {
         this.pacer = new PlaybackPacer(sink);
-        this.live = live;
         this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
@@ -138,12 +136,12 @@ export class RrfCanPlayer {
         if (this.axisByMotorId.has(motorId)) {
             return this.axisByMotorId.get(motorId);
         }
+        // A configured motor keeps its axis; an unconfigured one takes an axis no
+        // configured motor claims, so the order motors appear in never remaps them.
+        const configured = new Set(this.driverToAxis.values());
         let axis = this.driverToAxis.get(motorId);
-        if (!axis && this.live) {
-            return null;
-        }
         if (!axis || this.usedAxes.has(axis)) {
-            axis = DEFAULT_AXIS_ORDER.find(candidate => !this.usedAxes.has(candidate));
+            axis = DEFAULT_AXIS_ORDER.find(candidate => !this.usedAxes.has(candidate) && !configured.has(candidate));
         }
         if (!axis) {
             axis = `M${motorId}`;
@@ -345,9 +343,6 @@ export class RrfCanPlayer {
         } = row;
 
         const axis = this._assignAxisName(motorId);
-        if (!axis) {
-            return;
-        }
         const totalTicks = accelTicks + steadyTicks + decelTicks;
         if (totalTicks > 0) {
             const endBucket = Math.ceil((whenToExecute + totalTicks) / this.ticksPerBucket) - 1;
@@ -667,11 +662,6 @@ export class RrfCanPlayer {
         this.anchorPending = true;
         await this._consumeCsvLines(lines);
         await this.pacer.flushIdle();
-    }
-
-    // A reset simulator counts motor angles from zero again.
-    resetAngles() {
-        this.axisAngles.clear();
     }
 
     handleMessage(data) {

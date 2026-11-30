@@ -62,10 +62,13 @@ def run_directory(root, run_id, *, existing=False):
 
 
 def validate_commands(commands, axes, steps):
-    if not isinstance(commands, list) or len(commands) > steps:
+    if not isinstance(commands, list):
         raise ValueError('commands must be an array with at most one record per step')
     for command in commands:
         _validate_command(command, axes)
+    # An Idle entry occupies `steps` physics steps; every other entry one.
+    if sum(command['steps'] if command.get('type') == 'Idle' else 1 for command in commands) > steps:
+        raise ValueError('commands must be an array with at most one record per step')
 
 
 # One scheduled entry (integrations/shared/scheduledCommands.js): a command, an Idle run

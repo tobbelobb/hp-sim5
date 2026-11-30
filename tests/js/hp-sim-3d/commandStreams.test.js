@@ -674,17 +674,19 @@ test('a Klipper stream that starts while the previous one still plays its tail w
   const session = 'q:1';
   socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
   socket.handlePayload({ type: 'klipper_api_session_end', session });
-  const second = socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-  const read = socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
+  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch: { name: 'stepper_a', data: [] }, session });
+  // Reads, pacing and resets stay answerable while the stream waits.
+  const read = await socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
+  expect(read).toEqual([expect.objectContaining({ type: 'encoder_response' })]);
+  expect(read[0].sessionError).toBeUndefined();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(bridges).toHaveLength(1);
   expect(types(bridges[0])).toEqual(['api_motion_start', 'api_motion_finish']);
-  // The first worker plays its tail and reports done; only then does the next stream start.
+  // The first worker plays its tail and reports done; only then does the next stream start, in order.
   createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
-  await second;
-  expect(types(bridges[1])).toEqual(['api_motion_start']);
-  expect(await read).toEqual([expect.objectContaining({ type: 'encoder_response' })]);
-  expect((await read)[0].sessionError).toBeUndefined();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(types(bridges[1])).toEqual(['api_motion_start', 'api_motion_batch']);
 });
 
 test('a socket payload with a null session is not anonymous', async () => {

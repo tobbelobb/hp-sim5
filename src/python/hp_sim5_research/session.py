@@ -42,6 +42,10 @@ class NativeSession:
         self.step = 0
         self.recording_step_offset = 0
         self.epoch = 0
+        self.motion_session = None
+        self.motion_session_reset = False
+        self.retired_sessions = set()
+        self.motion_senders = set()
         self.collector_time_s = 0.
         self.speed = 1.
         self.connected = asyncio.Event()
@@ -224,11 +228,67 @@ class NativeSession:
                 'observation_wall_s': self.observation_wall_s,
                 'clock': 'fixed-step; collector delays advance simulation time', 'error': self.error}
 
-    async def handle(self, payload):
+    # Only an applied reset starts the session it proposes; the bridge clears its
+    # delivery failure only on the acknowledgement.
+    async def _reset(self, payload, received_at):
+        session = payload.get('session')
+        if session is not None and session == self.motion_session and self.motion_session_reset:
+            return {'type': 'reset_ack', 'session': session, 'generation': self.epoch}
+        if session is not None and (session in self.retired_sessions or session == self.motion_session):
+            return {'type': 'reset_rejected', 'reason': 'session_superseded', 'session': session}
+        async with self.lock:
+            expires = payload.get('expiresInMs')
+            if received_at is not None and isinstance(expires, (int, float)) and (time.monotonic() - received_at) * 1000 > expires:
+                return {'type': 'reset_rejected', 'reason': 'reset_expired', 'session': session}
+            old_world = self.world
+            self.world = mirror.World()
+            self.epoch += 1
+            self.js_physics.close()
+            self.dt = None
+            self._start_physics()
+            assert self.world is not old_world
+            # Reserve the next recording step for the new world's step zero.
+            self.recording_step_offset += self.step + 1
+            self.step = 0
+            self.remote.clear_command_queue()
+            self.observe()
+        if session is not None:
+            if self.motion_session is not None:
+                self.retired_sessions.add(self.motion_session)
+            self.motion_session = session
+            self.motion_session_reset = True
+            self.motion_senders.add(str(session).rpartition(':')[0])
+        return {'type': 'reset_ack', 'session': session, 'generation': self.epoch}
+
+    # The bridge's motion session (integrations/shared/motionDeliveryGuard.js): a sender's
+    # first session starts with its first payload, later ones only through an applied
+    # reset; payloads of an earlier session neither move nor observe this world.
+    def _session_refusal(self, session):
+        if session is None or session == self.motion_session:
+            return None
+        if session in self.retired_sessions:
+            return 'session_superseded'
+        sender, _, count = str(session).rpartition(':')
+        if count == '1' and sender and sender not in self.motion_senders and self.motion_session is None:
+            self.motion_session = session
+            self.motion_senders.add(sender)
+            return None
+        return 'session_not_established'
+
+    async def handle(self, payload, received_at=None):
         if self.cancel_requested:
             raise RuntimeError(self.error)
         kind = payload.get('type')
         self.event('bridge_payload', payload=payload)
+        session = payload.get('session')
+        if kind == 'reset':
+            return await self._reset(payload, received_at)
+        refusal = self._session_refusal(session) if kind == 'encoder_request' or kind == 'command' or 'commands' in payload else None
+        if refusal and kind == 'encoder_request':
+            return {'type': 'encoder_response', 'requestId': payload['requestId'], 'session': session,
+                    'axes': payload['axes'], 'anglesDeg': [], 'sessionError': refusal}
+        if refusal:
+            return {'type': 'motion_session_invalidated', 'reason': refusal, 'session': session}
         if kind == 'encoder_request':
             if payload['axes']:
                 await self.advance(drain=True)
@@ -239,22 +299,6 @@ class NativeSession:
             self.event('encoder_response', request_id=payload['requestId'], axes=payload['axes'], angles_deg=angles)
             return {'type': 'encoder_response', 'requestId': payload['requestId'], 'session': payload.get('session'),
                     'axes': payload['axes'], 'anglesDeg': angles}
-        if kind == 'reset':
-            async with self.lock:
-                old_world = self.world
-                self.world = mirror.World()
-                self.epoch += 1
-                self.js_physics.close()
-                self.dt = None
-                self._start_physics()
-                assert self.world is not old_world
-                # Reserve the next recording step for the new world's step zero.
-                self.recording_step_offset += self.step + 1
-                self.step = 0
-                self.remote.clear_command_queue()
-                self.observe()
-            # Bridges start their next motion session only on this acknowledgement.
-            return {'type': 'reset_ack', 'session': payload.get('session'), 'generation': self.epoch}
         if kind == 'set_speed_scale':
             value = payload['value']
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
@@ -263,12 +307,18 @@ class NativeSession:
         if kind and kind.startswith('klipper_'):
             raise ValueError('Klipper streamed motion is not supported by this RRF session')
         commands = ([payload['command']] if kind == 'command' else []) + payload.get('commands', [])
-        # Bridge records carry firmware provenance which the motor API does not consume.
+        # Bridge records carry firmware provenance which the motor API does not consume,
+        # and, like the browser, the world ignores motors its scene does not have.
+        axes = set(self.remote.axis_to_entity)
         def plain(command):
             if command.get('type') == 'Frame' and isinstance(command.get('commands'), list):
-                return {**command, 'commands': [plain(entry) for entry in command['commands']]}
-            return {k: v for k, v in command.items() if k not in ('driver', 'timestamp')}
-        validate_commands([plain(command) for command in commands], set(self.remote.axis_to_entity), 60_000)
+                return {**command, 'commands': [entry for entry in map(plain, command['commands']) if entry is not None]}
+            if command.get('type') in ('SetTorqueMode', 'SetPositionMode') and command.get('axis') not in axes:
+                return None
+            return {k: v for k, v in command.items() if k not in ('driver', 'timestamp')
+                    and not (len(k) == 1 and k.isupper() and k != 'E' and k not in axes)}
+        commands = [entry for entry in map(plain, commands) if entry is not None]
+        validate_commands(commands, axes, 60_000)
         steps = sum(command['steps'] if command.get('type') == 'Idle' else 1 for command in commands)
         if self.queue_length() + steps > 60_000:
             raise ValueError('Native command queue exceeds 60,000 steps')
@@ -280,7 +330,7 @@ class NativeSession:
             async with connect(url, max_size=16 * 1024 * 1024) as socket:
                 self.connected.set()
                 async for message in socket:
-                    response = await self.handle(json.loads(message))
+                    response = await self.handle(json.loads(message), received_at=time.monotonic())
                     if response is not None:
                         await socket.send(encode(response))
         except asyncio.CancelledError:
