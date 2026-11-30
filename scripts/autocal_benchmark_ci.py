@@ -118,7 +118,10 @@ def collect(artifacts):
         return
     if git('rev-parse', '--is-shallow-repository') == 'true':
         git('fetch', '--unshallow', '--no-tags', 'origin', git('rev-parse', 'HEAD'))
-    contributed = list(verified_results(contributed))
+    contributed = list(verified_results(
+        (row for row in contributed if json.dumps(row, sort_keys=True) not in archived),
+        defer_missing=True,
+    ))
     incoming = list(verified_results(incoming))
     for attempt in range(5):
         rows = merge_results(previous, contributed, incoming)
