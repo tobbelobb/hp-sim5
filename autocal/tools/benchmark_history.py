@@ -358,13 +358,19 @@ def write_results(path, rows):
     temporary.replace(path)
 
 
-def verified_results(rows):
+def verified_results(rows, *, defer_missing=False):
     """Resolve legacy short SHAs and check each submission against its recorded commit."""
     for row in rows:
         machine = row['machine']
         if machine not in MACHINES or not re.fullmatch(r'[0-9a-f]{7,40}', row['commit']):
             raise ValueError(f'Invalid benchmark machine or commit: {machine} {row["commit"]}')
-        commit = git('rev-parse', '--verify', row['commit'] + '^{commit}')
+        try:
+            commit = git('rev-parse', '--verify', '--quiet', row['commit'] + '^{commit}')
+        except subprocess.CalledProcessError as error:
+            if not defer_missing or error.returncode != 1:
+                raise
+            print(f"::warning::Deferring backfill for unavailable commit {row['commit']} ({machine})")
+            continue
         if row['fingerprint'] != fingerprint(commit, machine, row.get('fingerprint_version', 1)):
             raise ValueError(f'Fingerprint mismatch for {machine} at {commit}')
         yield dict(row, commit=commit)

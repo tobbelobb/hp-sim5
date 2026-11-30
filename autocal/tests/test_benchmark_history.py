@@ -86,7 +86,8 @@ def test_collector_bootstraps_and_preserves_repeats(tmp_path, monkeypatch, capsy
     git('config', 'user.email', 'test@example.com')
     history.write_results(ci.BACKFILL_DIR / 'results.jsonl', [dict(old, commit=first[:12]), repeat])
     retry = dict(old, measurement_id='legacy-retry', status='retry')
-    history.write_results(ci.BACKFILL_DIR / 'retry.jsonl', [dict(retry, commit=first[:12])])
+    history.write_results(ci.BACKFILL_DIR / 'retry.jsonl', [dict(retry, commit=first[:12]),
+                                                            dict(retry, commit='0' * 40)])
     assert git('rev-parse', '--is-shallow-repository') == 'true'
     assert '1 mm target' in '\n'.join(ci.review_measurement(new, ci.remote_history()[1]))
 
