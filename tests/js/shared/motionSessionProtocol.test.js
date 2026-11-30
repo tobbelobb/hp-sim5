@@ -377,3 +377,55 @@ test('nothing of a proposed session runs before its reset is acknowledged, and o
 test('a bridge without a simulator link cannot report a reset', async () => {
   await expect(createSimulatorTransport({ wsPort: 0 }).resetSimulation()).rejects.toThrow('No hp-sim WebSocket link');
 });
+
+test('a page that answers before greeting keeps the session when another page greets first', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const a = new WebSocket(`ws://127.0.0.1:${port}`);
+  const motion = [];
+  a.on('message', (data) => {
+    const payload = JSON.parse(data.toString());
+    if (payload.type === 'encoder_request') a.send(JSON.stringify({ type: 'encoder_response', requestId: payload.requestId, session: payload.session, anglesDeg: [] }));
+    if (payload.type === 'command') motion.push(payload);
+  });
+  await new Promise((resolve) => a.once('open', resolve));
+  await waitFor(() => transport.getReadyWsClients().length === 1);
+  try {
+    await transport.sendEncoderRequest([], 500);
+    const b = await rawPage(port, 'B');
+    a.send(JSON.stringify({ type: 'hello', receiver: 'A' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => motion.length === 1);
+    expect(motion[0].receiver).toBe('A');
+    expect(b.motion()).toEqual([]);
+    await b.close();
+  } finally {
+    a.close();
+    transport.close();
+  }
+});
+
+test('payloads held for a reset go to the page that acknowledged it, even from a failed session', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const a = await rawPage(port, 'A');
+  transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+  await waitFor(() => a.motion().length === 1);
+  transport.motionGuard.fail('earlier_failure');
+  await a.close();
+  const reset = transport.resetSimulation({ timeoutMs: 1000 });
+  transport.broadcast({ type: 'simulation_settings', physicsSubsteps: 2 });
+  transport.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
+  const b = await rawPage(port, 'B');
+  try {
+    await reset;
+    await waitFor(() => b.motion().length === 1);
+    const settings = b.received.find((payload) => payload.type === 'simulation_settings');
+    expect(settings.receiver).toBe('B');
+    expect(b.motion()[0].receiver).toBe('B');
+  } finally {
+    await b.close();
+    transport.close();
+  }
+});

@@ -4,7 +4,7 @@
 // connected, matching observations to their request and session, and acknowledged
 // resets. A change here applies to both firmware bridges.
 import { WebSocketServer } from 'ws';
-import { createMotionDeliveryGuard, isMotionPayload } from './motionDeliveryGuard.js';
+import { createMotionDeliveryGuard, isMotionPayload, isSessionPayload } from './motionDeliveryGuard.js';
 
 const MAX_PENDING_WS_PAYLOADS = 5000;
 const DEFAULT_ENCODER_TIMEOUT_MS = 2000;
@@ -20,6 +20,8 @@ export function createSimulatorTransport({
   const truncatedSessions = new Set();
   // The page a pending reset went to; only its acknowledgement counts.
   let resetPage = null;
+  // The page a session relies on before that page has greeted (or one that never does).
+  let sessionPage = null;
   let waitingForClientNoticePrinted = false;
   const pendingEncoderRequests = new Map();
   let encoderRequestSeq = 1;
@@ -34,25 +36,46 @@ export function createSimulatorTransport({
 
   const hasReadyWsClients = () => getReadyWsClients().length > 0;
 
-  // The pages a payload goes to: the session's page once bound (none while it is
-  // disconnected), otherwise every page. A reset and an observation go to one page.
+  // The pages a payload goes to. A session payload goes to one page: the session's
+  // page once bound (none while it is disconnected), otherwise the newest page that
+  // greeted and has not timed out. Replies, pacing and display go to every page.
   const targetsFor = (payload) => {
     const ready = getReadyWsClients();
+    if (!isSessionPayload(payload)) return ready;
     const bound = motionGuard.receiver;
-    const boundPages = ready.filter((client) => clientInfo.get(client).receiver === bound);
-    if (payload.type === 'reset') return (boundPages.length ? boundPages : ready).slice(0, 1);
-    if (bound != null) {
-      return boundPages;
-    }
-    if (payload.type === 'encoder_request') {
-      // A page that timed out answers only when no other page can.
-      return [ready.find((client) => !clientInfo.get(client).timedOut) ?? ready[0]].filter(Boolean);
-    }
-    return ready;
+    const sessionPages = bound != null
+      ? ready.filter((client) => clientInfo.get(client).receiver === bound)
+      : ready.filter((client) => client === sessionPage);
+    if (payload.type === 'reset') return (sessionPages.length ? sessionPages : ready).slice(0, 1);
+    if (bound != null || sessionPages.length) return sessionPages.slice(0, 1);
+    const rank = (client) => (clientInfo.get(client).receiver != null ? 0 : 1) + (clientInfo.get(client).timedOut ? 2 : 0);
+    return [...ready].sort((a, b) => rank(a) - rank(b)).slice(0, 1);
   };
 
+  // The session relies on this page from now on.
+  const bindTo = (client) => {
+    const { receiver } = clientInfo.get(client);
+    if (receiver != null) motionGuard.bind(receiver);
+    else if (motionGuard.receiver == null) sessionPage = client;
+  };
+
+  // Sends a payload to a page, tagged with that page when the session runs there. The
+  // first session payload a page receives binds the session to it; an observation
+  // binds only once the page answers, so a page that never does can be replaced.
+  const sendTo = (client, payload) => {
+    const { receiver } = clientInfo.get(client);
+    if (isSessionPayload(payload) && payload.type !== 'reset' && payload.type !== 'encoder_request') {
+      bindTo(client);
+    }
+    const tagged = receiver != null && receiver === motionGuard.receiver && payload.type !== 'reset'
+      ? { ...payload, receiver } : payload;
+    client.send(JSON.stringify(tagged));
+  };
+
+  // A reset in flight does not yet clear the fault, but the session it proposes is not the faulted one.
   const isDeadMotion = (payload) => isMotionPayload(payload)
-    && (truncatedSessions.has(payload.session) || (motionGuard.fault && payload.session === motionGuard.session));
+    && (truncatedSessions.has(payload.session)
+      || (motionGuard.fault && !motionGuard.resetPending && payload.session === motionGuard.session));
   // Until hp-sim acknowledges a reset, nothing of the session it proposes is sent.
   const heldForReset = (payload) => motionGuard.resetPending && payload.type !== 'reset'
     && payload.session === motionGuard.session;
@@ -78,8 +101,7 @@ export function createSimulatorTransport({
       return;
     }
     if (payload.type === 'reset') resetPage = targets[0];
-    const data = JSON.stringify(payload);
-    targets.forEach((client) => client.send(data));
+    targets.forEach((client) => sendTo(client, payload));
   };
 
   // Motion of a failed session is not sent: it could only run as a suffix.
@@ -129,6 +151,7 @@ export function createSimulatorTransport({
       info.receiver = payload.receiver;
       const connected = new Set(getReadyWsClients().map((ready) => clientInfo.get(ready).receiver));
       motionGuard.hello(payload.receiver, connected);
+      if (client === sessionPage) motionGuard.bind(payload.receiver);
       flushPendingPayloads();
       return;
     }
@@ -137,7 +160,11 @@ export function createSimulatorTransport({
       return;
     }
     if (motionGuard.observe(payload)) {
-      if (payload.type === 'reset_ack') flushPendingPayloads();
+      if (payload.type === 'reset_ack') {
+        // A page that does not greet keeps the session it acknowledged.
+        sessionPage = motionGuard.receiver == null ? client : null;
+        flushPendingPayloads();
+      }
       return;
     }
     if (payload?.type === 'encoder_response' && payload.requestId != null) {
@@ -146,7 +173,10 @@ export function createSimulatorTransport({
       if (motionGuard.fault) pending.reject(motionGuard.fault);
       else if (payload.session !== pending.session) {
         pending.reject(new Error('Browser simulator answered for another motion session'));
-      } else pending.resolve(payload);
+      } else {
+        bindTo(client);
+        pending.resolve(payload);
+      }
     }
   };
 
@@ -175,7 +205,7 @@ export function createSimulatorTransport({
       }, Math.max(1, timeoutMs));
       pendingEncoderRequests.set(requestId, { session, client: encoderClient, resolve: settle(resolve), reject: settle(reject) });
       try {
-        encoderClient.send(JSON.stringify(payload));
+        sendTo(encoderClient, payload);
       } catch (err) {
         clientInfo.get(encoderClient).timedOut = true;
         settle(reject)(new Error(`Could not send browser encoder/clock request: ${err.message}`));

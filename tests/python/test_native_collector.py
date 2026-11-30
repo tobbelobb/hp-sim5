@@ -67,7 +67,7 @@ async def test_persistent_world_batch_motion_barrier_and_advance(tmp_path):
         with pytest.raises(ValueError, match='finite'):
             await session.advance(float('nan'))
         with pytest.raises(ValueError, match='Unknown command'):
-            await session.handle({'commands': [{'type': 'Move', 'Q': 1}]})
+            await session.handle({'commands': [{'type': 'Move', 'A': 1, 'speed': 1}]})
         # Live RRF motion carries the same scheduled entries as file playback.
         await session.handle({'type': 'command', 'command': {'type': 'Frame', 'commands': [
             {'type': 'SetPositionMode', 'axis': 'B', 'driver': 41}, {'type': 'Move', 'A': .002}]}})
@@ -80,6 +80,29 @@ async def test_persistent_world_batch_motion_barrier_and_advance(tmp_path):
         session.close()
     events = [json.loads(line) for line in (tmp_path / 'events.jsonl').read_text().splitlines()]
     assert any(row['type'] == 'encoder_response' and row['step'] == 3 for row in events)
+
+
+@pytest.mark.asyncio
+async def test_bridge_sessions_end_at_an_applied_reset(tmp_path):
+    session = NativeSession(ROOT, tmp_path)
+    try:
+        move = lambda value, sid: session.handle({'type': 'command', 'command': {'type': 'Move', 'A': value}, 'session': sid})
+        read = lambda sid: session.handle({'type': 'encoder_request', 'requestId': 1, 'axes': ['A'], 'session': sid})
+        assert await move(.001, 'b:1') is None
+        assert 'sessionError' not in await read('b:1')
+        # A later session starts only through a reset.
+        assert (await move(.002, 'b:2'))['reason'] == 'session_not_established'
+        assert (await session.handle({'type': 'reset', 'session': 'b:2'}))['type'] == 'reset_ack'
+        assert (await move(.003, 'b:1'))['reason'] == 'session_superseded'
+        assert (await read('b:1'))['sessionError'] == 'session_superseded'
+        assert session.remote.get_queue_length() == 0
+        # Motors the scene does not have are ignored, as in the browser.
+        assert await session.handle({'type': 'command', 'command': {'type': 'Move', 'A': .001, 'Q': 1}, 'session': 'b:2'}) is None
+        assert (await session.handle({'type': 'reset', 'session': 'b:1'}))['reason'] == 'session_superseded'
+        expired = await session.handle({'type': 'reset', 'session': 'b:3', 'expiresInMs': 1}, received_at=0)
+        assert expired['reason'] == 'reset_expired' and session.motion_session == 'b:2'
+    finally:
+        session.close()
 
 
 @pytest.mark.asyncio

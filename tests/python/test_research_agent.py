@@ -139,6 +139,8 @@ def test_movement_and_torque_changes_are_visible_and_comparison_is_honest(experi
     ({'commands': [{'A': .1}]}, 'require type'),
     ({'commands': [{'type': 'G1', 'A': .1}]}, 'Unsupported command'),
     ({'commands': [None]}, 'must be an object'),
+    # An Idle entry occupies its steps: this one runs past the experiment's two.
+    ({'steps': 2, 'commands': [{'type': 'Idle', 'steps': 2}, {'type': 'Move', 'A': .1}]}, 'one record per step'),
 ])
 def test_invalid_experiments_do_not_write_success_artifacts(experiment_root, options, message):
     from hp_sim5_research.experiments import run_experiment

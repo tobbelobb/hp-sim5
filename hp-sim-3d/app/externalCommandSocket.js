@@ -235,15 +235,25 @@ export function createExternalCommandController({
 
   // A Klipper API stream runs whole or not at all, on the worker its start claimed:
   // a batch never acquires a replacement worker. A new stream waits until the
-  // previous one's worker has played its tail, and later payloads wait with it.
-  function klipperApi(payload, message, out) {
+  // previous one's worker has played its tail; the session's later Klipper payloads
+  // wait with it, while resets, pacing and reads stay answerable.
+  function klipperApi(payload, message, out, queued = false) {
     const session = sessions.admit(payload);
     if (!session) {
       return undefined;
     }
     const remote = getRemoteSystem();
-    if (payload.type === 'klipper_api_session_start' && session.workerDraining && remote?.worker === session.worker) {
-      return remote.workerReleased(session.worker).then(() => withReplies(out, () => klipperApi(payload, message, out)));
+    if (!queued && !session.klipperWait && payload.type === 'klipper_api_session_start'
+      && session.workerDraining && remote?.worker === session.worker) {
+      session.klipperWait = remote.workerReleased(session.worker);
+    }
+    if (!queued && session.klipperWait) {
+      const wait = session.klipperWait.then(() => withReplies(out, () => klipperApi(payload, message, out, true)));
+      session.klipperWait = wait;
+      wait.then(() => {
+        if (session.klipperWait === wait) session.klipperWait = null;
+      });
+      return undefined;
     }
     if (payload.type === 'klipper_api_session_start') {
       const bridge = commands?.ensureExternalKlipperApiBridge?.();

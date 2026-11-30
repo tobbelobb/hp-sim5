@@ -9,14 +9,14 @@ const FAULT_TYPES = new Set(['commands_rejected', 'motion_session_invalidated', 
 const DEFAULT_RESET_TIMEOUT_MS = 30000;
 const RECOVERY = 'Reset hp-sim (HPSIM_RESET in a firmware terminal) to start a new collection.';
 
+// Payloads that act within a session; replies, pacing and display do not.
+export function isSessionPayload(payload) {
+  return isMotionPayload(payload) || ['encoder_request', 'simulation_settings', 'reset'].includes(payload.type);
+}
+
 export function isMotionPayload(payload) {
   return payload.type === 'command' || Array.isArray(payload.commands)
     || (typeof payload.type === 'string' && payload.type.startsWith('klipper_api_'));
-}
-
-// Payloads that act within a session; replies, pacing and display do not.
-function isSessionPayload(payload) {
-  return isMotionPayload(payload) || ['encoder_request', 'simulation_settings', 'reset'].includes(payload.type);
 }
 
 function faultFor(type, reason) {
@@ -83,16 +83,20 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
       }
       // Any session payload relies on the page it reaches: settings and clock reads too.
       used = true;
-      return { ...payload, session: session(), ...(receiver != null ? { receiver } : {}) };
+      return { ...payload, session: session() };
     },
     // A simulator page connected. While the session has not relied on any page yet it
     // may move to the newest one; once it has, losing its page fails the session.
     hello(id, connectedReceivers) {
-      if (!used || receiver == null) {
+      if (!used) {
         receiver = id;
-      } else if (id !== receiver && !connectedReceivers.has(receiver)) {
+      } else if (receiver != null && id !== receiver && !connectedReceivers.has(receiver)) {
         fault ??= new Error(`The hp-sim page running this session was replaced; results since then are invalid. ${RECOVERY}`);
       }
+    },
+    // The session first relies on this page (the bridge sent it a session payload).
+    bind(id) {
+      if (receiver == null && id != null) receiver = id;
     },
     // Fails the session from the sender's side (lost or unacknowledged delivery).
     fail(reason) {
