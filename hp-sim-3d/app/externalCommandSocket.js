@@ -26,6 +26,7 @@ export function createExternalCommandSocket({
   WebSocketCtor = globalThis.WebSocket,
   onPayload,
   onOpen,
+  onClose,
   logger = console,
   reconnectDelayMs = 5000,
   logEveryAttempts = 10,
@@ -107,6 +108,7 @@ export function createExternalCommandSocket({
     socket.addEventListener('close', () => {
       socket = null;
       connecting = false;
+      onClose?.();
       scheduleReconnect('connection closed');
     });
     socket.addEventListener('error', () => {
@@ -557,6 +559,9 @@ export function createExternalCommandController({
         onOpen() {
           connected = true;
           reply({ type: 'hello' });
+        },
+        onClose() {
+          sessions.connectionLost();
         },
       });
     }

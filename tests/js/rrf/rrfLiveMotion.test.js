@@ -1,7 +1,7 @@
 // RRF motion streamed live through HTTP replies and the same motion played from a
 // capture go through one decoder, so they give the same per-step inputs.
 import { RrfHttpBridge } from '../../../integrations/rrf/rrfHttpBridge.js';
-import { STEP_ANGLE_RAD } from '../../../integrations/rrf/rrfFirmwareModel.js';
+import { MOTOR_AXIS_MAP, STEP_ANGLE_RAD } from '../../../integrations/rrf/rrfFirmwareModel.js';
 import { FileFormat } from '../../../integrations/shared/fileFormatUtils.js';
 import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
 
@@ -23,6 +23,21 @@ function holds(entries) {
   return out;
 }
 
+// A new world's decoder first declares the zero of every configured axis, in the step
+// of its first output (or as the first step of a leading hold).
+const ORIGIN = { type: 'Move', ...Object.fromEntries([...new Set(MOTOR_AXIS_MAP.values())].filter((axis) => axis !== 'E').map((axis) => [axis, 0])) };
+
+function afterOrigin(entries) {
+  const [first, ...rest] = entries;
+  const commands = first.type === 'Frame' ? first.commands : [first];
+  expect(commands[0]).toEqual(ORIGIN);
+  const own = commands.slice(1);
+  if (own.length === 0) {
+    return rest[0]?.type === 'Idle' ? [{ ...rest[0], steps: rest[0].steps + 1 }, ...rest.slice(1)] : [{ type: 'Idle', steps: 1 }, ...rest];
+  }
+  return [own.length === 1 ? own[0] : { type: 'Frame', commands: own }, ...rest];
+}
+
 function liveBridge(replies) {
   const entries = [];
   const bridge = new RrfHttpBridge({
@@ -36,9 +51,9 @@ test('motion streamed in replies plays as its capture does, without the time the
   const file = holds(await scheduleFirmwareRecording(new Blob([REPLIES.flat().join('\n')]).stream(), FileFormat.RRF_CAN, { dt: 0.002 }));
   const { bridge, entries } = liveBridge(REPLIES.map((rows) => [...rows]));
   await bridge.sendGCode('G1 A1');
-  const firstReply = holds(entries).length;
+  const firstReply = holds(afterOrigin(entries)).length;
   await bridge.sendGCode('G1 A2');
-  const live = holds(entries);
+  const live = holds(afterOrigin(entries));
 
   // The capture holds the targets while the host waited; live, the simulator steps freely then.
   expect(file[firstReply]).toEqual({ type: 'Idle', steps: expect.any(Number) });
@@ -58,7 +73,7 @@ test('after a simulator reset, live motion counts motor angles from zero', async
   bridge.resetSimulationReference();
   entries.length = 0;
   await bridge.sendGCode('G1 A2');
-  expect(entries).toEqual([{ type: 'Move', A: expect.closeTo(4 * STEP_ANGLE_RAD, 12) }]);
+  expect(afterOrigin(entries)).toEqual([{ type: 'Move', A: expect.closeTo(4 * STEP_ANGLE_RAD, 12) }]);
 });
 
 test('a reply to G-code sent before a simulator reset does not move the new world', async () => {
@@ -79,7 +94,7 @@ test('a reply to G-code sent before a simulator reset does not move the new worl
   await delayed;
   expect(entries).toEqual([]);
   await bridge.sendGCode('G1 A1');
-  expect(entries).toEqual([{ type: 'Move', A: expect.closeTo(STEP_ANGLE_RAD, 12) }]);
+  expect(afterOrigin(entries)).toEqual([{ type: 'Move', A: expect.closeTo(STEP_ANGLE_RAD, 12) }]);
 });
 
 test('a reply that starts inside the bucket where the previous one ended loses no steps', async () => {
@@ -109,7 +124,7 @@ test('overlapping replies decode in order, and a reset stops a reply still decod
   expect(entries.length).toBe(stopped);
   expect(stopped).toBeLessThan(600);
   await bridge.sendGCode('G1 A1');
-  expect(entries.slice(stopped)).toEqual([{ type: 'Move', A: expect.closeTo(STEP_ANGLE_RAD, 12) }]);
+  expect(afterOrigin(entries.slice(stopped))).toEqual([{ type: 'Move', A: expect.closeTo(STEP_ANGLE_RAD, 12) }]);
 });
 
 test('an unconfigured motor never takes a configured motor\'s axis, live or from a capture', async () => {
@@ -117,6 +132,33 @@ test('an unconfigured motor never takes a configured motor\'s axis, live or from
   const file = await scheduleFirmwareRecording(new Blob([rows.join('\n')]).stream(), FileFormat.RRF_CAN, { dt: 0.002 });
   const { bridge, entries } = liveBridge([rows]);
   await bridge.sendGCode('G1');
-  expect(entries).toEqual(file);
-  expect(entries.at(-1).A).toBeCloseTo(7 * STEP_ANGLE_RAD, 12);
+  expect(afterOrigin(entries)).toEqual(file);
+  expect(file.at(-1).A).toBeCloseTo(7 * STEP_ANGLE_RAD, 12);
+});
+
+test('a session\'s first move after a reset reaches its full target, whichever axis moves first', async () => {
+  const { bridge, entries } = liveBridge([REPLIES[0], ['5,41,900000,1500,0,0,4,0,0']]);
+  await bridge.sendGCode('G1 A1');
+  bridge.resetSimulationReference();
+  entries.length = 0;
+  await bridge.sendGCode('G1 B1');
+  // The zero of every configured axis, then B's whole first bucket, in one step.
+  expect(entries).toEqual([{ type: 'Frame', commands: [ORIGIN, { type: 'Move', B: expect.closeTo(4 * STEP_ANGLE_RAD, 12) }] }]);
+});
+
+test('overlapping G-code keeps each reply\'s output with the context it was sent with', async () => {
+  const tagged = [];
+  const replies = [['0,40,0,900000,0,0,600,0,0'], ['1,41,900000,1500,0,0,1,0,0']];
+  const bridge = new RrfHttpBridge({
+    remoteSpoolSystem: { addCommand: (command, context) => tagged.push(context.session) },
+    fetchImpl: async () => ({ ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }),
+  });
+  await Promise.all([
+    bridge.sendGCode('G1 A600', { context: { session: 's:1' } }),
+    bridge.sendGCode('G1 B1', { context: { session: 's:2' } }),
+  ]);
+  const last = tagged.lastIndexOf('s:1');
+  expect(last).toBeGreaterThan(0);
+  expect(tagged.slice(0, last + 1).every((session) => session === 's:1')).toBe(true);
+  expect(tagged.slice(last + 1)).toEqual(['s:2']);
 });

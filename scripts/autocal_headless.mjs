@@ -186,7 +186,6 @@ function attachController() {
 attachController();
 
 let encoderRequestSeq = 1;
-let currentGcode = null;
 
 const FAULT_REPLIES = new Set(['commands_rejected', 'motion_session_invalidated', 'reset_rejected']);
 
@@ -218,9 +217,9 @@ function dispatchFirmwareOutput(payload) {
 const rrfBridge = new RrfHttpBridge({
   baseUrl: rrfUrl.replace(/\/$/, ''),
   remoteSpoolSystem: {
-    addCommand(command) {
+    addCommand(command, { gcode } = {}) {
       if (!command) return;
-      dispatchFirmwareOutput({ type: 'command', command, gcode: currentGcode });
+      dispatchFirmwareOutput({ type: 'command', command, gcode });
     },
   },
   encoderResolver: async ({ axes }) => {
@@ -232,14 +231,9 @@ const rrfBridge = new RrfHttpBridge({
 async function sendGcodeLine(line, options = {}) {
   const trimmed = line?.trim?.();
   if (!trimmed) return null;
-  currentGcode = trimmed;
-  try {
-    const result = await rrfBridge.sendGCode(trimmed, options);
-    dispatchFirmwareOutput({ type: 'reply', gcode: trimmed, reply: result.reply });
-    return result;
-  } finally {
-    currentGcode = null;
-  }
+  const result = await rrfBridge.sendGCode(trimmed, { ...options, context: { gcode: trimmed } });
+  dispatchFirmwareOutput({ type: 'reply', gcode: trimmed, reply: result.reply });
+  return result;
 }
 
 let pending = Promise.resolve();

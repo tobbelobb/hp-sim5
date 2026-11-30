@@ -24,10 +24,6 @@ export function createGcodeBridge({
   const simulationClock = sim ? createBrowserClock(() => helpers.sendEncoderRequest([], 30000), {
     onReset: () => bridge.resetSimulationReference(),
   }) : undefined;
-  // Firmware output belongs to the G-code, and the motion session, it was sent in.
-  let currentGcode = null;
-  let currentSession;
-
   const encoderResolver = helpers.wss
     ? async ({ axes, timeoutMs }) => {
       const timeout = Number.isFinite(timeoutMs)
@@ -49,11 +45,12 @@ export function createGcodeBridge({
     baseUrl: server.replace(/\/$/, ''),
     driverToAxis: driverToAxis || undefined,
     remoteSpoolSystem: {
-      addCommand: (command) => {
+      // Firmware output belongs to the G-code, and the motion session, it was sent in.
+      addCommand: (command, { gcode, session } = {}) => {
         if (!command) {
           return;
         }
-        helpers.broadcast({ type: 'command', command, gcode: currentGcode, session: currentSession });
+        helpers.broadcast({ type: 'command', command, gcode, session });
       },
     },
     encoderResolver,
@@ -64,17 +61,12 @@ export function createGcodeBridge({
     if (!trimmed) {
       return null;
     }
-    helpers.motionGuard.check();
-    currentGcode = trimmed;
-    currentSession = helpers.motionGuard.session;
-    try {
-      const result = await bridge.sendGCode(trimmed, options);
-      helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });
-      return result;
-    } finally {
-      currentGcode = null;
-      currentSession = undefined;
-    }
+    // Firmware runs only in a healthy session, never while a reset is outstanding.
+    await helpers.motionGuard.ready();
+    const context = { gcode: trimmed, session: helpers.motionGuard.session };
+    const result = await bridge.sendGCode(trimmed, { ...options, context });
+    helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });
+    return result;
   };
 
   return {

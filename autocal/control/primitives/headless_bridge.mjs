@@ -24,14 +24,24 @@ export async function createHeadlessBridge(url) {
   return {
     simulationClock,
     sendGcodeLine: async line => { await pending; return (await request('gcode', { line })).result; },
-    broadcast: payload => { pending = pending.then(() => request('payload', { payload })); },
-    // The service fails the request when hp-sim refuses the reset.
+    broadcast: payload => {
+      pending = pending.then(() => request('payload', { payload }));
+      // Its failure surfaces through the next operation, which it blocks.
+      pending.catch(() => {});
+    },
+    // A failed operation blocks every later one until a reset recovers the session.
+    // The reset runs once earlier work settles, failed or not; if it fails too, later
+    // operations stay blocked. The service fails the request when hp-sim refuses it.
     resetSimulation: async () => {
-      const reset = pending.then(() => request('payload', { payload: { type: 'reset' } }));
-      pending = reset.catch(() => {});
-      if (!(await reset).replies?.some(message => message.type === 'reset_ack')) {
-        throw new Error('Headless hp-sim did not acknowledge the reset');
-      }
+      const reset = pending.catch(() => {}).then(async () => {
+        const result = await request('payload', { payload: { type: 'reset' } });
+        if (!result.replies?.some(message => message.type === 'reset_ack')) {
+          throw new Error('Headless hp-sim did not acknowledge the reset');
+        }
+        return result;
+      });
+      pending = reset;
+      await reset;
     },
     waitForHpSimConnection: async () => (await pending)?.result,
     close() {},

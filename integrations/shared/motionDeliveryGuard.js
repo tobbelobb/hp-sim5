@@ -86,13 +86,9 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
       return { ...payload, session: session() };
     },
     // A simulator page connected. While the session has not relied on any page yet it
-    // may move to the newest one; once it has, losing its page fails the session.
-    hello(id, connectedReceivers) {
-      if (!used) {
-        receiver = id;
-      } else if (receiver != null && id !== receiver && !connectedReceivers.has(receiver)) {
-        fault ??= new Error(`The hp-sim page running this session was replaced; results since then are invalid. ${RECOVERY}`);
-      }
+    // may move to the newest one.
+    hello(id) {
+      if (!used) receiver = id;
     },
     // The session first relies on this page (the bridge sent it a session payload).
     bind(id) {
@@ -102,7 +98,8 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
     unbind() {
       receiver = null;
     },
-    // The session's page disconnected and cannot be recognised again.
+    // The session's page disconnected. Nothing proves that all motion sent before
+    // that arrived, so a session that relied on the page fails, even if it reconnects.
     pageLost() {
       if (used) fault ??= new Error(`The hp-sim page running this session disconnected; results since then are invalid. ${RECOVERY}`);
     },
@@ -147,6 +144,12 @@ export function createMotionDeliveryGuard({ sender = Math.random().toString(36).
       return reset.promise;
     },
     check() {
+      if (fault) throw fault;
+    },
+    // Firmware may run only in a healthy session: waits for an outstanding reset
+    // (rejecting when it fails) before checking for a fault.
+    async ready() {
+      await pendingReset?.promise;
       if (fault) throw fault;
     },
   };
