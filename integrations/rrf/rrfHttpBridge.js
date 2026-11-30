@@ -28,14 +28,34 @@ export class RrfHttpBridge {
     }
 
     // One decoder per simulator world. Its replies decode one at a time, in the order
-    // received, and only while its world lasts.
+    // received, and only while its world lasts. Each output carries the context of the
+    // reply it decodes (see sendGCode). The decoder counts motor angles from zero, so
+    // its first output declares that zero for every configured axis: the session's
+    // first move then reaches its full target, whichever axes move first.
     _createPlayer() {
         const generation = this._referenceGeneration;
         const current = () => generation === this._referenceGeneration;
+        const emit = (command) => current() && this.remoteSpoolSystem?.addCommand(command, player.replyContext);
+        let originPending = true;
+        const declareOrigin = (command) => {
+            if (!originPending) return command;
+            originPending = false;
+            // A Move's E is extrusion, not a motor angle.
+            const axes = [...new Set(player.driverToAxis.values())].filter(axis => axis !== 'E');
+            const origin = { type: 'Move', ...Object.fromEntries(axes.map(axis => [axis, 0])) };
+            if (!command) return origin;
+            return { type: 'Frame', commands: [origin, ...(command.type === 'Frame' ? command.commands : [command])] };
+        };
         const player = new RrfCanPlayer({
             sink: {
-                command: (command) => current() && this.remoteSpoolSystem?.addCommand(command),
-                idle: (steps) => current() && this.remoteSpoolSystem?.addCommand({ type: 'Idle', steps }),
+                command: (command) => emit(declareOrigin(command)),
+                idle: (steps) => {
+                    if (originPending && steps > 0) {
+                        emit(declareOrigin(null));
+                        steps -= 1;
+                    }
+                    if (steps > 0) emit({ type: 'Idle', steps });
+                },
             },
         });
         player.setDriverToAxis(this.driverToAxis);
@@ -53,9 +73,12 @@ export class RrfHttpBridge {
         this._encoderReferences.clear();
     }
 
-    _playReply(lines) {
+    _playReply(lines, context) {
         const { player } = this;
-        const reply = player.replies.then(() => player.playReply(lines));
+        const reply = player.replies.then(() => {
+            player.replyContext = context;
+            return player.playReply(lines);
+        });
         // A reply that fails fails its own G-code, not the replies after it.
         player.replies = reply.catch(() => {});
         return reply;
@@ -65,6 +88,8 @@ export class RrfHttpBridge {
         const {
             timeout = 30000,
             suppressCallbacks = false,
+            // Handed back with every simulator command decoded from this G-code's reply.
+            context,
         } = options;
 
         const isEncoderQuery = this._isEncoderQuery(gcode);
@@ -95,7 +120,7 @@ export class RrfHttpBridge {
             const parsed = this._parseResponse(text);
 
             if (parsed.motion.length > 0 && generation === this._referenceGeneration) {
-                await this._playReply(parsed.rawMotionLines);
+                await this._playReply(parsed.rawMotionLines, context);
             }
 
             if (simulatedEncoder) {

@@ -160,10 +160,11 @@ test('a session fails when the page running it is replaced, but may move to a ne
 
     // The session's page goes away: the remaining page holds a different world.
     await second.close();
+    await waitFor(() => transport.motionGuard.fault !== null);
     const fourth = await open();
     expect(fourth).toBeDefined();
-    expect(transport.motionGuard.fault?.message).toMatch('was replaced');
-    expect(() => transport.sendEncoderRequest([], 500)).toThrow('was replaced');
+    expect(transport.motionGuard.fault?.message).toMatch('disconnected');
+    expect(() => transport.sendEncoderRequest([], 500)).toThrow('disconnected');
   } finally {
     await teardown();
   }
@@ -223,7 +224,7 @@ async function rawPage(port, receiver, { ack = true } = {}) {
   return { socket, received, close, motion: () => received.filter((payload) => payload.type === 'command') };
 }
 
-test('motion for a disconnected page waits for that page instead of reaching another one', async () => {
+test('a session whose page disconnects fails, even when that page reconnects', async () => {
   const port = await freePort();
   const transport = createSimulatorTransport({ wsPort: port, quiet: true });
   const a = await rawPage(port, 'A');
@@ -231,17 +232,104 @@ test('motion for a disconnected page waits for that page instead of reaching ano
   const b = await rawPage(port, 'B');
   try {
     await waitFor(() => a.motion().length === 1);
+    // Nothing proves that motion sent before the disconnect arrived.
     await a.close();
+    await waitFor(() => transport.motionGuard.fault !== null);
+    expect(transport.motionGuard.fault.message).toMatch('disconnected');
     transport.broadcast({ type: 'command', command: { type: 'Move', A: 42 } });
     const again = await rawPage(port, 'A');
-    await waitFor(() => again.motion().length === 1);
-    expect(again.motion()[0].command).toEqual({ type: 'Move', A: 42 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(again.motion()).toEqual([]);
     expect(b.motion()).toEqual([]);
-    expect(transport.motionGuard.fault).toBeNull();
-    expect((await transport.sendEncoderRequest(['A'], 500)).anglesDeg).toEqual([1]);
+    expect(() => transport.sendEncoderRequest(['A'], 500)).toThrow('disconnected');
+
+    // A reset starts the next session on the reconnected page.
+    await sendHpSimReset(transport, { quiet: true });
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
+    await waitFor(() => again.motion().length === 1);
+    expect(again.motion()[0].command).toEqual({ type: 'Move', A: 2 });
     await again.close();
   } finally {
     await b.close();
+    transport.close();
+  }
+});
+
+test('the simulator fails a session whose bridge connection dropped', async () => {
+  const { transport, open, teardown } = await setup();
+  try {
+    const page = await open();
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => page.pushed.length === 2);
+    const { session } = transport.motionGuard;
+    page.controller.handlePayload({ type: 'command', command: { type: 'Move', A: 2 }, session });
+    expect(page.pushed).toHaveLength(3);
+    // After the connection drops, a bridge that kept the session (as a stale one would) moves nothing.
+    await page.close();
+    page.controller.handlePayload({ type: 'command', command: { type: 'Move', A: 3 }, session });
+    expect(page.pushed).toHaveLength(3);
+  } finally {
+    await teardown();
+  }
+});
+
+test('a second bridge cannot take over a world another bridge runs without a reset', async () => {
+  const port = await freePort();
+  const first = createSimulatorTransport({ wsPort: port, quiet: true });
+  const secondPort = await freePort();
+  const second = createSimulatorTransport({ wsPort: secondPort, quiet: true });
+  const page = createPage(port);
+  try {
+    await waitFor(() => first.getReadyWsClients().length === 1);
+    first.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => page.pushed.length === 2);
+
+    // Bridge B reaches the same page (its controller) with its own first session.
+    const payloadFromB = { type: 'command', command: { type: 'Move', A: 9 }, session: second.motionGuard.session };
+    page.controller.handlePayload(payloadFromB);
+    expect(page.pushed).toHaveLength(2);
+    // Bridge A's session continues.
+    first.broadcast({ type: 'command', command: { type: 'Move', A: 2 } });
+    await waitFor(() => page.pushed.length === 3);
+    expect(first.motionGuard.fault).toBeNull();
+  } finally {
+    page.closed = true;
+    page.sockets.at(-1).close();
+    first.close();
+    second.close();
+  }
+});
+
+test('firmware waits for an outstanding reset, and does not run when it fails', async () => {
+  const port = await freePort();
+  const transport = createSimulatorTransport({ wsPort: port, quiet: true });
+  const page = await rawPage(port, 'A', { ack: false });
+  try {
+    transport.broadcast({ type: 'command', command: { type: 'Move', A: 1 } });
+    await waitFor(() => page.motion().length === 1);
+    const reset = transport.resetSimulation({ timeoutMs: 1000 });
+    let ran = false;
+    const gcode = transport.motionGuard.ready().then(() => { ran = true; });
+    await waitFor(() => page.received.some((payload) => payload.type === 'reset'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ran).toBe(false);
+    const { session } = page.received.find((payload) => payload.type === 'reset');
+    page.socket.send(JSON.stringify({ type: 'reset_ack', session, receiver: 'A' }));
+    await reset;
+    await gcode;
+    expect(ran).toBe(true);
+
+    // A refused reset fails the firmware waiting on it.
+    const refused = transport.resetSimulation({ timeoutMs: 1000 });
+    const blocked = transport.motionGuard.ready();
+    await waitFor(() => page.received.filter((payload) => payload.type === 'reset').length === 2);
+    const next = page.received.filter((payload) => payload.type === 'reset').at(-1).session;
+    page.socket.send(JSON.stringify({ type: 'reset_rejected', reason: 'finish_asap_active', session: next }));
+    await expect(refused).rejects.toThrow('refused the reset');
+    await expect(blocked).rejects.toThrow('refused the reset');
+    await expect(transport.motionGuard.ready()).rejects.toThrow('refused the reset');
+  } finally {
+    await page.close();
     transport.close();
   }
 });

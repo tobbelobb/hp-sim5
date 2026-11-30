@@ -407,7 +407,7 @@ class BridgeSocket extends EventTarget {
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
 }
 
-test('a bridge that reconnects during file playback is told of rejected moves, never resumes the job, and keeps its own origin after a reset', async () => {
+test('a bridge that reconnects during file playback may not take over the world, never resumes the job, and keeps its own origin after a reset', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   jest.useFakeTimers();
   try {
@@ -432,9 +432,9 @@ test('a bridge that reconnects during file playback is told of rejected moves, n
     BridgeSocket.last.close();
     jest.runOnlyPendingTimers();
     BridgeSocket.last.open();
-    // A new collector connects while the file job plays.
+    // A new collector connects while the file job plays; a claimed world needs a reset.
     socket.handlePayload({ type: 'command', command: { type: 'Move', A: 3 }, session: 'b:1' });
-    expect(BridgeSocket.last.sent).toContainEqual({ type: 'commands_rejected', count: 1, reason: 'file_job_owns_playback', session: 'b:1' });
+    expect(BridgeSocket.last.sent).toContainEqual({ type: 'motion_session_invalidated', reason: 'session_not_established', session: 'b:1' });
     expect(resume).toHaveBeenCalledTimes(1);
 
     fileWorker.receive({ action: 'gcode', command: { type: 'Move', A: 1 } });
@@ -495,12 +495,14 @@ test('a Klipper API session refused during a file job stays refused through its 
   expect(apiMessages()).toEqual([]);
   expect(rejections()).toEqual([{ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 'k7:1', kind: 'klipper_api_session' }]);
 
-  // A batch whose session start never arrived is refused too.
+  // A batch whose session start never arrived is refused too. Each new sender resets first.
+  socket.handlePayload({ type: 'reset', session: 'k8:1' });
   socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k8:1' });
   socket.handlePayload({ type: 'klipper_api_session_end', session: 'k8:1' });
   expect(rejections().at(-1)).toMatchObject({ reason: 'klipper_api_session_not_started', session: 'k8:1' });
   expect(apiMessages()).toEqual([]);
 
+  socket.handlePayload({ type: 'reset', session: 'k9:1' });
   socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k9:1' });
   socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k9:1' });
   socket.handlePayload({ type: 'klipper_api_session_end', session: 'k9:1' });
@@ -509,6 +511,7 @@ test('a Klipper API session refused during a file job stays refused through its 
 
   // A file job that starts and drains between two batches of an accepted session ends that session.
   fakeBridge.postMessage.mockClear();
+  socket.handlePayload({ type: 'reset', session: 'k10:1' });
   socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k10:1' });
   await commands.queueCommandFile({ name: 'upload.txt' });
   remote.worker.receive({ type: 'done' });

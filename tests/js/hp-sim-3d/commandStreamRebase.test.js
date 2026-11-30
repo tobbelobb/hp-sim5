@@ -14,37 +14,59 @@ class Socket extends EventTarget {
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
 }
 
-test('each collector session maps its first motor angles onto the current targets', () => {
+test('only a reset starts the next collector session, which maps its zero onto the current targets', () => {
   jest.useFakeTimers();
   try {
     const { world, remote, dt } = createHeadlessWorld(readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
+    const sent = [];
+    class RecordingSocket extends Socket {
+      send(value) { sent.push(JSON.parse(value)); }
+    }
     const controller = createExternalCommandController({
-      world, url: 'ws://bridge', WebSocketCtor: Socket, logger: { info() {}, log() {}, warn() {} },
-      commands: { getRemoteSystem: () => remote, pushExternalCommands(batch) { batch.forEach(c => remote.addCommand(c)); return true; } },
+      world, url: 'ws://bridge', WebSocketCtor: RecordingSocket, logger: { info() {}, log() {}, warn() {} },
+      commands: {
+        getRemoteSystem: () => remote,
+        pushExternalCommands(batch) { batch.forEach(c => remote.addCommand(c)); return true; },
+        handleUserReset() { remote.clearPlaybackState(); return true; },
+      },
     });
     const drain = () => { while (remote.getQueueLength() > 0) world.update(dt); };
     remote._ensureAxisMapping(world);
     const stepper = world.getComponent(remote.axisToEntity.B[0], StepperMotorComponent);
+    const other = world.getComponent(remote.axisToEntity.A[0], StepperMotorComponent);
     const target = () => stepper.commandedAngle - stepper.deltaAngle;
+    const otherTarget = () => other.commandedAngle - other.deltaAngle;
     const start = target();
+    const otherStart = otherTarget();
 
     controller.connect();
     Socket.last.open();
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 0 }, session: 'first:1' });
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 }, session: 'first:1' });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', A: 0, B: 0 }, session: 'first:1' });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', A: 0, B: 25 }, session: 'first:1' });
     drain();
     expect(target()).toBeCloseTo(start + 25, 12);
 
-    // The next collector's bridge counts from zero again: no jump back by 25 rad.
+    // The next collector's bridge may not take over the world without a reset.
     Socket.last.close();
     jest.runOnlyPendingTimers();
     Socket.last.open();
-    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 0 }, session: 'next:1' });
-    drain();
-    expect(target()).toBeCloseTo(start + 25, 12);
     controller.handlePayload({ type: 'command', command: { type: 'Move', B: -3 }, session: 'next:1' });
     drain();
+    expect(target()).toBeCloseTo(start + 25, 12);
+    expect(sent.at(-1)).toEqual(expect.objectContaining({ type: 'motion_session_invalidated', reason: 'session_not_established' }));
+
+    // After its reset it counts from zero again. Its decoder declares that zero in the
+    // same step as its first move, which reaches its full target: no jump back by 25 rad.
+    controller.handlePayload({ type: 'reset', session: 'next:1' });
+    expect(sent.at(-1)).toEqual(expect.objectContaining({ type: 'reset_ack', session: 'next:1' }));
+    controller.handlePayload({ type: 'command', command: { type: 'Frame', commands: [{ type: 'Move', A: 0, B: 0 }, { type: 'Move', B: -3 }] }, session: 'next:1' });
+    drain();
     expect(target()).toBeCloseTo(start + 22, 12);
+    expect(otherTarget()).toBeCloseTo(otherStart, 12);
+    // An axis that first moves later moves by its full amount too.
+    controller.handlePayload({ type: 'command', command: { type: 'Move', A: 0.5 }, session: 'next:1' });
+    drain();
+    expect(otherTarget()).toBeCloseTo(otherStart + 0.5, 12);
   } finally {
     jest.useRealTimers();
   }

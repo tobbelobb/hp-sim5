@@ -5,11 +5,12 @@
 // system, its origin epoch and, while a Klipper API stream runs, the worker that plays
 // it until that worker drains. Any later change of that context invalidates the
 // session for good, unless the session itself requested the change and the simulator
-// applied it. Sessions are `${sender}:${n}`: a sender's first session starts with its
-// first payload; every later one only through a reset the simulator applies.
+// applied it. Sessions are `${sender}:${n}`. Only an unclaimed simulator lets a
+// sender's first session start with its first payload; every other session, including
+// another sender's, starts only through a reset the simulator applies.
 //
-//   sender:1 first payload --> active;  reset applied --> new active session
-//   active --context change or refused motion--> invalid (terminal)
+//   sender:1 first payload, no session yet --> active;  reset applied --> new active session
+//   active --context change, refused motion or lost connection--> invalid (terminal)
 //   reset refused, unknown or earlier session --> refused
 //
 // In-process callers (headless service, replays) send no ids and share one anonymous
@@ -52,7 +53,7 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
     if (retired.has(id)) return 'session_superseded';
     const parsed = parseSession(id);
     if (!parsed) return 'session_required';
-    return parsed.n === 1 && !senders.has(parsed.sender) ? null : 'session_not_established';
+    return parsed.n === 1 && !senders.has(parsed.sender) && !current ? null : 'session_not_established';
   }
 
   function contextHolds(session) {
@@ -90,6 +91,13 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
       return session.invalid ? null : session;
     },
     invalidate,
+    // The bridge connection dropped: motion sent before it may not all have arrived.
+    connectionLost() {
+      if (current && !current.invalid) {
+        current.invalid = 'connection_lost';
+        current.worker = null;
+      }
+    },
     // Why a payload's session may not act, or null.
     refusal(payload) {
       const id = idOf(payload);

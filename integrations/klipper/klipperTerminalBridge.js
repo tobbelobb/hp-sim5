@@ -762,7 +762,8 @@ export function createKlipperTerminalBridge({
     if (!trimmed) {
       return null;
     }
-    helpers.motionGuard.check();
+    // Firmware runs only in a healthy session, never while a reset is outstanding.
+    await helpers.motionGuard.ready();
     const session = beginCommandSession(trimmed);
     try {
       await execute();

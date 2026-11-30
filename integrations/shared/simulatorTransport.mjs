@@ -160,8 +160,7 @@ export function createSimulatorTransport({
     info.timedOut = false;
     if (payload?.type === 'hello') {
       info.receiver = payload.receiver;
-      const connected = new Set(getReadyWsClients().map((ready) => clientInfo.get(ready).receiver));
-      motionGuard.hello(payload.receiver, connected);
+      motionGuard.hello(payload.receiver);
       if (client === sessionPage) motionGuard.bind(payload.receiver);
       flushPendingPayloads();
       return;
@@ -259,9 +258,10 @@ export function createSimulatorTransport({
       clientInfo.set(socket, { seq: clientSeq++, receiver: null, timedOut: false });
       socket.on('message', (data) => handleIncomingWsMessage(socket, data));
       socket.on('close', () => {
-        // A page that never identified itself cannot be recognised if it returns.
-        if (socket === sessionPage) {
-          sessionPage = null;
+        const { receiver } = clientInfo.get(socket);
+        const sessionReceiver = receiver != null && receiver === motionGuard.receiver;
+        if (socket === sessionPage || sessionReceiver) {
+          if (socket === sessionPage) sessionPage = null;
           if (!provisional) motionGuard.pageLost();
           provisional = false;
         }
