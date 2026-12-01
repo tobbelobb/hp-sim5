@@ -144,8 +144,13 @@ def _m114_step_counts(sim, num_axes: int) -> list[int] | None:
     return counts[:num_axes] if len(counts) >= num_axes else None
 
 
-def _motion_step_sums(gcode_response: dict, num_axes: int) -> list[float]:
-    """Sum decoded CAN motion step counts per axis (motorId 40..40+N-1) independently of effector pose."""
+def _motion_step_sums(
+    gcode_response: dict,
+    num_axes: int,
+    motor_ids: list[int] | None = None,
+) -> tuple[list[float], list[int]]:
+    """Sum decoded CAN motion step counts strictly by motorId (even when only a subset moves)."""
+    expected_ids = list(motor_ids) if motor_ids is not None else [40 + idx for idx in range(num_axes)]
     motion = (gcode_response.get("result") or {}).get("motion") or []
     by_motor: dict[int, float] = {}
     for entry in motion:
@@ -155,11 +160,40 @@ def _motion_step_sums(gcode_response: dict, num_axes: int) -> list[float]:
         steps = entry.get("steps")
         if mid is not None and steps is not None:
             by_motor[int(mid)] = by_motor.get(int(mid), 0.0) + float(steps)
-    # Standard Hangprinter CAN addresses are 40..40+N-1 in axis order (A, B, C, D[, I]).
-    if all((40 + idx) in by_motor or not by_motor for idx in range(num_axes)):
-        return [by_motor.get(40 + idx, 0.0) for idx in range(num_axes)]
-    ordered = [by_motor[k] for k in sorted(by_motor)]
-    return ordered[:num_axes] + [0.0] * max(0, num_axes - len(ordered))
+    unknown_ids = sorted(set(by_motor) - set(expected_ids))
+    return [by_motor.get(mid, 0.0) for mid in expected_ids], unknown_ids
+
+
+def _send_verified_move(
+    sim,
+    line: str,
+    num_axes: int,
+    label: str,
+    *,
+    motor_ids: list[int] | None = None,
+    max_mismatch_steps: float = 2.0,
+) -> tuple[dict | None, float, str | None]:
+    """Send a move G-code and verify RRF M114 step deltas match delivered CAN motion steps."""
+    c_before = _m114_step_counts(sim, num_axes)
+    if c_before is None:
+        return None, float("inf"), f"Missing or unparseable M114 step counts before {label}"
+    res = sim.request("gcode", line=line)
+    c_after = _m114_step_counts(sim, num_axes)
+    if c_after is None:
+        return res, float("inf"), f"Missing or unparseable M114 step counts after {label}"
+    expected_steps = [float(b - a) for a, b in zip(c_before, c_after)]
+    received_steps, unknown_ids = _motion_step_sums(res, num_axes, motor_ids=motor_ids)
+    if unknown_ids:
+        return res, float("inf"), f"Unexpected CAN motor IDs {unknown_ids} on {label}"
+    mismatch = max((abs(e - r) for e, r in zip(expected_steps, received_steps)), default=0.0)
+    if mismatch > max_mismatch_steps:
+        return (
+            res,
+            mismatch,
+            f"Dropped motion frames on {label}: expected_steps={expected_steps}, "
+            f"received_steps={received_steps} (max_mismatch={mismatch:.1f} steps)",
+        )
+    return res, mismatch, None
 
 
 def _evaluate_f1(
@@ -174,15 +208,16 @@ def _evaluate_f1(
 ) -> dict:
     """Evaluate F1 Cartesian positioning with positioning-independent motion-transport verification.
 
-    Missing RRF-to-bridge motion frames are detected exclusively by comparing RRF's M114
-    motor step-count deltas against the decoded CAN motion steps delivered on each move —
-    never from effector positioning error. All positioning errors on transport-verified
-    trials are preserved verbatim in the output.
+    Missing RRF-to-bridge motion frames (or missing M114 step counts) are detected exclusively
+    by comparing RRF's M114 motor step-count deltas against the decoded CAN motion steps
+    delivered on EVERY move (including initial tensioning moves) — never from effector
+    positioning error. All positioning errors on transport-verified trials are preserved verbatim.
     """
     if "\n" in anchors_command or not anchors_command.strip().startswith("M669 "):
         raise ValueError(f"anchors_command must be a single-line M669 G-code command, got: {anchors_command!r}")
     m666_command = _build_m666_f1_command(stiffness_n, line_command)
     num_axes = len(truth)
+    motor_ids = [40 + idx for idx in range(num_axes)]
     last_transport_err = None
     for attempt in range(max_attempts):
         args = build_semi_auto_parser().parse_args(["--machine-type", machine, "--dataset", str(output)])
@@ -190,6 +225,7 @@ def _evaluate_f1(
         args.keep_sim_alive = False
         settled = []
         max_step_mismatch = 0.0
+        verified_moves = 0
         transport_error = None
         with HeadlessSimulation(args, []) as sim:
             sim.request("payload", payload={
@@ -199,64 +235,74 @@ def _evaluate_f1(
             })
             sim.apply_parameters([anchors_command, m666_command])
             _gcode(sim, "G92 X0 Y0 Z0")
-            # Apply initial F1 tension before recording origin (prevents un-tensioned FK bias).
-            _gcode(sim, "G1 Z1 F3000\nM400")
-            sim.request("advance", seconds=0.5)
-            _gcode(sim, "G1 Z0 F3000\nM400")
-            sim.request("advance", seconds=3.0)
-            origin = _position_mm(sim)
-            true_anchors = np.array(list(truth.values()), dtype=float)
-            frame, _ = convention_frame(true_anchors)
-            rotation, *_ = np.linalg.lstsq(true_anchors, frame, rcond=None)
-            previous = np.zeros(3)
-            for history, route in [
-                ("forward", F1_TARGETS),
-                ("reverse", [(0, 0, 0), *reversed(F1_TARGETS)]),
-                ("high-z approach", [(0, 0, 450), F1_TARGETS[0], (0, 0, 450), F1_TARGETS[1]]),
-            ]:
-                for target in route:
-                    delta = np.asarray(target, dtype=float) - previous
-                    distance = float(np.linalg.norm(delta))
-                    segments = max(1, int(np.ceil(distance / 40.0)))
-                    for step in range(1, segments + 1):
-                        x, y, z = previous + delta * step / segments
-                        c_before = _m114_step_counts(sim, num_axes)
-                        res = sim.request("gcode", line=f"G1 X{x:.4f} Y{y:.4f} Z{z:.4f} F6000\nM400")
-                        c_after = _m114_step_counts(sim, num_axes)
-                        if c_before is not None and c_after is not None:
-                            expected_steps = [float(b - a) for a, b in zip(c_before, c_after)]
-                            received_steps = _motion_step_sums(res, num_axes)
-                            mismatch = max(abs(e - r) for e, r in zip(expected_steps, received_steps))
-                            max_step_mismatch = max(max_step_mismatch, mismatch)
-                            if mismatch > 2.0:
-                                transport_error = (
-                                    f"Dropped motion frames on {history} target={target} seg {step}/{segments}: "
-                                    f"expected_steps={expected_steps}, received_steps={received_steps} "
-                                    f"(max_mismatch={mismatch:.1f} steps)"
-                                )
+            # Apply initial F1 tension before recording origin, verifying transport on both moves.
+            for label, cmd, wait_s in (
+                ("initial tension Z1", "G1 Z1 F3000\nM400", 0.5),
+                ("initial tension Z0", "G1 Z0 F3000\nM400", 3.0),
+            ):
+                res, mismatch, err = _send_verified_move(sim, cmd, num_axes, label, motor_ids=motor_ids)
+                if err is not None:
+                    transport_error = err
+                    break
+                verified_moves += 1
+                max_step_mismatch = max(max_step_mismatch, mismatch)
+                state = sim.request("advance", seconds=wait_s)
+                while state["queue_length"]:
+                    state = sim.request("advance", seconds=state["queue_length"] * state["dt_s"] + 0.1)
+            if transport_error is None:
+                origin = _position_mm(sim)
+                true_anchors = np.array(list(truth.values()), dtype=float)
+                frame, _ = convention_frame(true_anchors)
+                rotation, *_ = np.linalg.lstsq(true_anchors, frame, rcond=None)
+                previous = np.zeros(3)
+                for history, route in [
+                    ("forward", F1_TARGETS),
+                    ("reverse", [(0, 0, 0), *reversed(F1_TARGETS)]),
+                    ("high-z approach", [(0, 0, 450), F1_TARGETS[0], (0, 0, 450), F1_TARGETS[1]]),
+                ]:
+                    for target in route:
+                        delta = np.asarray(target, dtype=float) - previous
+                        distance = float(np.linalg.norm(delta))
+                        segments = max(1, int(np.ceil(distance / 40.0)))
+                        for step in range(1, segments + 1):
+                            x, y, z = previous + delta * step / segments
+                            res, mismatch, err = _send_verified_move(
+                                sim,
+                                f"G1 X{x:.4f} Y{y:.4f} Z{z:.4f} F6000\nM400",
+                                num_axes,
+                                f"{history} target={target} seg {step}/{segments}",
+                                motor_ids=motor_ids,
+                            )
+                            if err is not None:
+                                transport_error = err
                                 break
-                        n_mot = len((res.get("result") or {}).get("motion") or [])
-                        state = sim.request(
-                            "advance",
-                            seconds=max(n_mot * 0.002 + 0.1, distance / segments / 100.0 + 0.2),
-                        )
-                        while state["queue_length"]:
-                            state = sim.request("advance", seconds=state["queue_length"] * state["dt_s"] + 0.1)
+                            verified_moves += 1
+                            max_step_mismatch = max(max_step_mismatch, mismatch)
+                            n_mot = len((res.get("result") or {}).get("motion") or [])
+                            state = sim.request(
+                                "advance",
+                                seconds=max(n_mot * 0.002 + 0.1, distance / segments / 100.0 + 0.2),
+                            )
+                            while state["queue_length"]:
+                                state = sim.request("advance", seconds=state["queue_length"] * state["dt_s"] + 0.1)
+                        if transport_error is not None:
+                            break
+                        sim.request("advance", seconds=1.0)
+                        actual = (_position_mm(sim) - origin) @ rotation
+                        settled.append({
+                            "history": history,
+                            "target_mm": list(target),
+                            "actual_mm": actual.tolist(),
+                            "error_mm": float(np.linalg.norm(actual - target)),
+                        })
+                        previous = np.asarray(target, dtype=float)
                     if transport_error is not None:
                         break
-                    sim.request("advance", seconds=1.0)
-                    actual = (_position_mm(sim) - origin) @ rotation
-                    settled.append({
-                        "history": history,
-                        "target_mm": list(target),
-                        "actual_mm": actual.tolist(),
-                        "error_mm": float(np.linalg.norm(actual - target)),
-                    })
-                    previous = np.asarray(target, dtype=float)
-                if transport_error is not None:
-                    break
         if transport_error is not None:
             last_transport_err = transport_error
+            continue
+        if verified_moves == 0:
+            last_transport_err = "No verified motion segments recorded"
             continue
         targets = [row for row in settled if tuple(row["target_mm"]) in F1_TARGETS]
         errors = [row["error_mm"] for row in targets]
@@ -269,6 +315,7 @@ def _evaluate_f1(
             "m666_command_applied": m666_command,
             "stiffness_n": float(stiffness_n),
             "motion_transport_verified": True,
+            "verified_moves": verified_moves,
             "max_transport_step_mismatch": round(float(max_step_mismatch), 3),
             "attempts": attempt + 1,
             "rms_mm": float(np.sqrt(np.mean(np.square(errors)))),

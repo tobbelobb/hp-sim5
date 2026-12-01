@@ -658,9 +658,9 @@ def test_fit_stage_preserves_skipped_home_offsets_and_uncertainty_scope(tmp_path
     assert ratios.shape == (len(groups), 4, 3)
     assert np.all(np.isfinite(ratios))
 
-    # Distinguishing conditional vs fixed stiffness scope in jackknife details.
+    # Distinguishing conditional vs fold-stiffness-given-full-geometry vs missing-probe-fold scope.
     cond_model = PosePhysicalModel(
-        spring_k_multiplier=0.9,
+        spring_k_multiplier=0.8,
         fit_home_offsets=False,
         use_noise_mean=False,
         stiffness_estimated=True,
@@ -668,5 +668,55 @@ def test_fit_stage_preserves_skipped_home_offsets_and_uncertainty_scope(tmp_path
     )
     plan_cond = {**fit, "physical_model": cond_model}
     det_cond = plan_anchor_uncertainty_details(plan_cond, reestimate_stiffness=False)
-    assert det_cond["uncertainty_scope"] == "conditional_on_stiffness"
+    assert det_cond["uncertainty_scope"] == "conditional_on_full_stiffness"
+    assert det_cond["stiffness_conditioned_on_full_geometry"] is True
     assert det_cond["fold_stiffness_reestimated"] == 0
+
+    # When only one sweep has a probe, leaving out that sweep yields fold_est=None -> MUST fall back
+    # to k=1.0 (unestimated) rather than leaking full-dataset k=0.8 into the missing-probe fold!
+    import autocal.anchor_uncertainty as au
+    ds_single_probe = json.loads(json.dumps(dataset))
+    dummy_probe = {"sensor_anchor": 2, "levels": [{"force_n": 1.0}, {"force_n": 2.0}]}
+    ds_single_probe["sweeps"][0]["metadata"] = {"compliance_probes": [dummy_probe]}
+    seen_ks = []
+    orig_fit = au.fit_pose_least_squares
+    orig_est = au.estimate_compliance_scale
+    def _mock_est(sub, *_a, **_kw):
+        has_p = any((sw.get("metadata") or {}).get("compliance_probes") for sw in sub.get("sweeps", []))
+        return {"spring_k_multiplier": 0.82} if has_p else None
+    def _spy_fit(*args, **kwargs):
+        seen_ks.append(float(kwargs.get("spring_k_multiplier", 1.0)))
+        return orig_fit(*args, **kwargs)
+    au.estimate_compliance_scale = _mock_est
+    au.fit_pose_least_squares = _spy_fit
+    try:
+        det_missing = au.sweep_jackknife_details(
+            ds_single_probe, fit["anchors"], physical_model=cond_model, reestimate_stiffness=True,
+        )
+    finally:
+        au.estimate_compliance_scale = orig_est
+        au.fit_pose_least_squares = orig_fit
+    assert det_missing["uncertainty_scope"] == "fold_stiffness_with_missing_probe_folds"
+    assert det_missing["folds_missing_stiffness"] == 1
+    assert det_missing["fold_stiffness_reestimated"] == 2
+    assert det_missing["stiffness_conditioned_on_full_geometry"] is True
+    assert seen_ks == pytest.approx([1.0, 0.82, 0.82])
+
+    # When every fold has probes: given_full_geometry vs independent scope labels are distinct.
+    ds_all_probe = json.loads(json.dumps(dataset))
+    for sw in ds_all_probe["sweeps"]:
+        sw["metadata"] = {"compliance_probes": [{"sensor_anchor": sw["sensor_anchor"], "levels": [{"force_n": 1.0}, {"force_n": 2.0}]}]}
+    au.estimate_compliance_scale = lambda sub, *_a, **_kw: {"spring_k_multiplier": 0.81}
+    try:
+        det_cond_geom = au.sweep_jackknife_details(
+            ds_all_probe, fit["anchors"], physical_model=cond_model, reestimate_stiffness=True,
+        )
+        det_indep = au.sweep_jackknife_details(
+            ds_all_probe, fit["anchors"], physical_model=cond_model, reestimate_stiffness="independent",
+        )
+    finally:
+        au.estimate_compliance_scale = orig_est
+    assert det_cond_geom["uncertainty_scope"] == "fold_stiffness_given_full_geometry"
+    assert det_cond_geom["stiffness_conditioned_on_full_geometry"] is True
+    assert det_indep["uncertainty_scope"] == "full_independent_fold_stiffness"
+    assert det_indep["stiffness_conditioned_on_full_geometry"] is False
