@@ -279,8 +279,11 @@ export function createKlipperTerminalBridge({
   }
 
   const helpers = createSimulatorTransport({
-    // A reset world counts encoder angles from a new zero.
-    onReset: () => encoderReferences.clear(),
+    // A reset world counts encoder and motor angles from a new zero.
+    onReset: () => {
+      encoderReferences.clear();
+      mcuOrigins.clear();
+    },
     wsPort,
     quiet,
     onClientChange,
@@ -347,6 +350,10 @@ export function createKlipperTerminalBridge({
   const stepperSubscriptionIds = new Map();
   const trapqSubscriptionIds = new Map();
   const encoderReferences = new Map();
+  // Klipper counts MCU positions from its own start. The simulator counts a session's
+  // motor angles from where each stepper stood when the session began: the start of
+  // its first batch since then.
+  const mcuOrigins = new Map();
   let activeSession = null;
   const logDebug = typeof debugLog === 'function' ? debugLog : null;
   const resolveEncoderAngles = typeof encoderResolver === 'function'
@@ -413,6 +420,9 @@ export function createKlipperTerminalBridge({
       return;
     }
     ensureMotionSessionStarted(session);
+    if (!mcuOrigins.has(stepperName)) {
+      mcuOrigins.set(stepperName, Number(batch.start_mcu_position) || 0);
+    }
     helpers.broadcast({
       type: 'klipper_api_stepper_batch',
       gcode: session.gcode,
@@ -423,7 +433,7 @@ export function createKlipperTerminalBridge({
         first_time: batch.first_time ?? batch.first_step_time ?? null,
         last_clock: batch.last_clock,
         last_time: batch.last_time ?? batch.last_step_time ?? null,
-        start_mcu_position: batch.start_mcu_position,
+        start_mcu_position: (Number(batch.start_mcu_position) || 0) - mcuOrigins.get(stepperName),
         data: Array.isArray(batch.data) ? batch.data : [],
       },
     });

@@ -47,8 +47,6 @@ export class RemoteSpoolSystem {
     // Machines playing different command files get one stream each. This system
     // plays the first stream and steps the others alongside it.
     this.extraStreams = [];
-    // Axes whose next Move only sets a new command origin (see 'Rebase reference').
-    this.rebaseAxes = null;
     // Advances whenever machines, stream ownership or playback state are reset. A live
     // session's command origin holds only within the epoch where it was established.
     this.originEpoch = 0;
@@ -148,10 +146,15 @@ export class RemoteSpoolSystem {
     return this.hasActiveFileJob() || this.streams.some((stream) => Boolean(stream.worker));
   }
 
+  // The angle this stream last commanded per axis, in the sender's own count.
+  commandedAngles(world) {
+    return Object.fromEntries(Object.entries(this.axisToEntity).map(([axis, entityIds]) => (
+      [axis, world.getComponent([entityIds].flat()[0], StepperMotorComponent)?.commandedAngle ?? 0])));
+  }
+
   resetAxisMapping() {
     this.originEpoch += 1;
     for (const stream of this.streams) {
-      stream.rebaseAxes = null;
       stream.axisToEntity = {};
     }
   }
@@ -224,7 +227,6 @@ export class RemoteSpoolSystem {
 
   clearPlaybackState() {
     this.originEpoch += 1;
-    this.rebaseAxes = null;
     this.history = [];
     this.clearCommandQueue();
   }
@@ -369,9 +371,18 @@ export class RemoteSpoolSystem {
     }
 
     if (commandType === 'Rebase reference') {
-      // A new command stream counts motor angles from its own origin. Its first
-      // Move per axis maps onto the motor's current target instead of moving it.
-      this.rebaseAxes = new Set();
+      // The sender's current angle per axis (zero unless named) is the motor's current
+      // target: its next Move moves by its full amount.
+      for (const [axis, entityIds] of Object.entries(this.axisToEntity)) {
+        const angle = command[axis] ?? 0;
+        for (const entityId of [entityIds].flat()) {
+          const stepperComp = world.getComponent(entityId, StepperMotorComponent);
+          if (stepperComp) {
+            stepperComp.deltaAngle += angle - stepperComp.commandedAngle;
+            stepperComp.commandedAngle = angle;
+          }
+        }
+      }
       return;
     }
 
@@ -416,11 +427,6 @@ export class RemoteSpoolSystem {
 
         if (commandType === 'Move') {
           const stepperComp = stepperStore ? stepperStore.get(entityId) : world.getComponent(entityId, StepperMotorComponent);
-          if (stepperComp != null && this.rebaseAxes && !this.rebaseAxes.has(axis)) {
-            stepperComp.deltaAngle += axisValue - stepperComp.commandedAngle;
-            stepperComp.commandedAngle = axisValue;
-            continue;
-          }
           if (stepperComp != null) {
             if (stepperComp.torqueMode) {
               continue;
@@ -437,9 +443,6 @@ export class RemoteSpoolSystem {
             stepperComp.deltaAngle += axisValue;
           }
         }
-      }
-      if (commandType === 'Move') {
-        this.rebaseAxes?.add(axis);
       }
     }
 

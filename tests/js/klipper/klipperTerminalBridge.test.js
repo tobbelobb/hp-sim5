@@ -261,6 +261,41 @@ rotation_distance: 246.20
     }
   });
 
+  test('counts each stepper\'s MCU position from where it stood when the session began', async () => {
+    const { client, klippyState, bridge, payloads } = createHarness();
+
+    try {
+      klippyState.emit('motion-sources-changed', { steppers: ['stepper_a', 'stepper_b'] });
+      await flushMicrotasks();
+      await flushMicrotasks();
+      const handlersByStepper = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
+      const batch = (name, startMcuPosition) => handlersByStepper.get(name)({
+        first_clock: 0,
+        start_mcu_position: startMcuPosition,
+        data: [[60000, 2, 0]],
+      });
+
+      await bridge.runGcodeCommand('G1 A1', async () => {
+        batch('stepper_a', 500);
+        batch('stepper_a', 502);
+        bridge.handleGcodeOutput('ok\n');
+      });
+      // Stepper B first moves in a later command, from where it stood all along.
+      await bridge.runGcodeCommand('G1 A2 B1', async () => {
+        batch('stepper_a', 504);
+        batch('stepper_b', -70);
+        bridge.handleGcodeOutput('ok\n');
+      });
+
+      const starts = payloads
+        .filter((payload) => payload.type === 'klipper_api_stepper_batch')
+        .map(({ batch: { name, start_mcu_position } }) => [name, start_mcu_position]);
+      expect(starts).toEqual([['stepper_a', 0], ['stepper_a', 2], ['stepper_a', 4], ['stepper_b', 0]]);
+    } finally {
+      bridge.close();
+    }
+  });
+
   test('forwards toolhead trapq batches into the API motion session', async () => {
     const { client, klippyState, bridge, payloads } = createHarness();
 
