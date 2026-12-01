@@ -169,13 +169,17 @@ the configured line stiffness. Collections without a common recorded target
 or usable M666 S, Y and U retain the existing offset fit.
 
 Fixed-pose compliance probes are enabled in supported simulations and opt-in
-on hardware with `--compliance-probe`. The summary JSONL records loading and
-unloading effective stiffness, between-probe spread, companion-cycle counts,
-and residual encoder lengths at restored base force. Elastic stiffness and
-hysteretic fraction inferred from the two slopes are conditional on saturated
-loading and negligible recovery during unloading. The force cycle alone cannot
-separate those material parameters from friction and winding history. The
-calibration still applies the existing stiffness estimate to `M666 S`.
+on hardware with `--compliance-probe`. Each force step records an encoder
+time-series trace throughout the transition and settling window (`level.trace`).
+When traces are present, `autocal/compliance_sysid.py` fits a Standard Linear
+Solid (Zener) creep transient to separate instantaneous elastic stiffness
+`EA_el` (applied to `M666 S` and pose fitting) from viscoelastic hysteretic
+strain fraction `h` and loading time constant `tau_load`, verifies antiphase
+pairing at the elastic endpoints, filters friction-reversed baseline steps when
+companions show >15% reversal deadband, and reports friction/stick-slip and
+recovery bounds in `compliance_diagnostics.system_identification`. Datasets
+without traces retain the settled-endpoint estimator and conditional branch
+diagnostics.
 
 Use `--compliance-bootstrap-sweeps N` to test a reduced probe cadence on a fresh
 checked equal-strain bootstrap. It leaves the geometry collection and stopping

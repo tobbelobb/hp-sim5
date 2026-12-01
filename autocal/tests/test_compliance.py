@@ -516,3 +516,226 @@ def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
         else:
             for tok in expected_flag:
                 assert tok in forwarded
+
+
+def test_fit_step_transient_identifies_sls_and_rejects_inertial_or_ringing_artifacts():
+    from autocal.compliance_sysid import fit_step_transient
+
+    t_s = np.concatenate([[0.0], np.arange(0.025, 0.301, 0.025), np.arange(0.35, 1.801, 0.05)])
+
+    # 1. Pure elastic step (h=0) -> no creep detected.
+    k_elastic = np.where(t_s > 0.0, 1.15, 0.0)
+    fit_el = fit_step_transient(t_s, k_elastic, d_force=8.5, k_settled=1.15)
+    assert not fit_el["creep_detected"]
+    assert fit_el["k_el"] == pytest.approx(1.15, rel=1e-4)
+    assert fit_el["h_step"] == 0.0
+
+    # 2. Viscoelastic SLS creep (k_el=1.1, h=0.35, tau=0.25s) -> accurate recovery.
+    k_sls = np.where(t_s > 0.0, 1.1 + (1.1 * 0.35) * (1.0 - np.exp(-t_s / 0.25)), 0.0)
+    fit_sls = fit_step_transient(t_s, k_sls, d_force=8.5, k_settled=float(k_sls[-1]))
+    assert fit_sls["creep_detected"]
+    assert fit_sls["k_el"] == pytest.approx(1.1, rel=0.02)
+    assert fit_sls["h_step"] == pytest.approx(0.35, abs=0.02)
+    assert fit_sls["tau_load_s"] == pytest.approx(0.25, rel=0.05)
+
+    # 3. SLS creep with stick-slip breakaway delay (t_delay=0.075s).
+    k_delay = np.where(t_s > 0.0, 1.0 + 0.30 * (1.0 - np.exp(-np.maximum(0.0, t_s - 0.075) / 0.25)), 0.0)
+    fit_delay = fit_step_transient(t_s, k_delay, d_force=8.5, k_settled=float(k_delay[-1]))
+    assert fit_delay["creep_detected"]
+    assert fit_delay["breakaway_delay_s"] >= 0.05
+    assert fit_delay["k_el"] == pytest.approx(1.0, rel=0.03)
+    assert fit_delay["tau_load_s"] == pytest.approx(0.25, rel=0.12)
+
+    # 4. Real-hardware guard: 50ms inertial ramp on purely elastic cable must NOT trigger creep.
+    k_ramp = np.where(t_s == 0.0, 0.0, np.where(t_s < 0.04, 0.65, 1.0))
+    fit_ramp = fit_step_transient(t_s, k_ramp, d_force=8.5, k_settled=1.0)
+    assert not fit_ramp["creep_detected"]
+    assert fit_ramp["k_el"] == pytest.approx(1.0, rel=1e-4)
+
+    # 5. Real-hardware guard: underdamped 12 Hz mechanical ringing must NOT trigger creep.
+    k_ring = np.where(t_s > 0.0, 1.0 + 0.18 * np.exp(-t_s / 0.12) * np.sin(2.0 * np.pi * 12.0 * t_s), 0.0)
+    fit_ring = fit_step_transient(t_s, k_ring, d_force=8.5, k_settled=1.0)
+    assert not fit_ring["creep_detected"]
+
+
+def test_timeseries_compliance_recovers_elastic_stiffness_hysteresis_and_recovery():
+    from autocal.compliance_sysid import identify_compliance_system
+
+    ea_cfg, ea_true, h_true, tau_load = 20000.0, 18000.0, 0.35, 0.25
+    ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_cfg, ea_true=ea_true, hysteretic_fraction=0.0)
+    t_ms = [0.0, *np.arange(25.0, 301.0, 25.0).tolist(), *np.arange(350.0, 1801.0, 50.0).tolist()]
+    t_s = np.asarray(t_ms, dtype=float) / 1000.0
+    period_deg = 7.2
+
+    def _build_traced_pair(src_sweep, *, cog_frac, comp_h, dt_pair_s, t0_s):
+        p0 = src_sweep["metadata"]["compliance_probes"][0]
+        sensor = p0["sensor_anchor"]
+        base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
+        # Pure elastic deltas from _synthetic_probe_dataset(h=0)
+        el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
+        forces = [float(lv["force_n"]) for lv in p0["levels"]]
+
+        def _make_cycle(role, phase_offset_deg, cog_sign, h_cycle, start_s):
+            levels = []
+            cur_mu = base_mu.copy()
+            cur_mu[sensor] += phase_offset_deg
+            levels.append({
+                "force_n": forces[0],
+                "mu_deg": cur_mu.tolist(),
+                "clock_ms": start_s * 1000.0,
+                "direction": "baseline",
+            })
+            cum_creep_deg = 0.0
+            for idx in range(1, len(forces)):
+                df = forces[idx] - forces[idx - 1]
+                el_step_all = (el_deltas[idx] - el_deltas[idx - 1]).copy()
+                # Cogging perturbs sensor displacement oppositely on primary vs antiphase.
+                el_step_s = float(el_step_all[sensor]) * (1.0 + cog_sign * cog_frac)
+                el_step_all[sensor] = el_step_s
+                if df > 0.0:
+                    creep_step_s = el_step_s * h_cycle
+                    cum_creep_deg += creep_step_s
+                    angles_trace = []
+                    for ts in t_s:
+                        row = cur_mu.copy()
+                        if ts > 0.0:
+                            row = cur_mu + el_step_all
+                            row[sensor] = cur_mu[sensor] + el_step_s + creep_step_s * (1.0 - np.exp(-ts / tau_load))
+                        angles_trace.append(row.tolist())
+                    next_mu = cur_mu + el_step_all
+                    next_mu[sensor] = cur_mu[sensor] + el_step_s + creep_step_s
+                else:
+                    # Unloading reverses friction by ~5% and keeps retained creep.
+                    unload_all = el_step_all.copy()
+                    unload_all[sensor] = float(el_deltas[idx][sensor] - el_deltas[idx - 1][sensor]) * 0.94
+                    angles_trace = []
+                    for ts in t_s:
+                        row = cur_mu.copy() if ts == 0.0 else (cur_mu + unload_all)
+                        angles_trace.append(row.tolist())
+                    next_mu = cur_mu + unload_all
+                levels.append({
+                    "force_n": forces[idx],
+                    "mu_deg": next_mu.tolist(),
+                    "clock_ms": (start_s + idx * 1.8) * 1000.0,
+                    "force_command_clock_ms": (start_s + (idx - 1) * 1.8) * 1000.0,
+                    "direction": "loading" if df > 0 else "unloading",
+                    "trace": {"t_ms": t_ms, "angles_deg": angles_trace},
+                })
+                cur_mu = next_mu
+            return {
+                "direction": 0,
+                "drive_anchor": p0["drive_anchor"],
+                "sensor_anchor": sensor,
+                "pair_id": f"pair_{src_sweep['id']}",
+                "phase_role": role,
+                "antiphase_verified": False,
+                "antiphase_positioning": {"period_deg": period_deg},
+                "levels": levels,
+            }
+
+        prim = _make_cycle("primary", 0.0, +1.0, h_true, t0_s)
+        comp = _make_cycle("antiphase", 0.5 * period_deg, -1.0, comp_h, t0_s + 5.4 + dt_pair_s)
+        # Simulate settled phase_levels failing on levels 1 and 2 due to primary creep.
+        phase_levels = [
+            {"primary_level": i, "companion_level": i, "verified": (i == 0)}
+            for i in range(len(forces))
+        ]
+        prim["phase_levels"] = phase_levels
+        comp["phase_levels"] = phase_levels
+        return {**src_sweep, "metadata": {"compliance_probes": [prim, comp]}}
+
+    # Slow recovery (tau_rec=90s -> companion retains >90% -> comp_h ≈ 0)
+    sweeps_slow = [
+        _build_traced_pair(sw, cog_frac=0.18, comp_h=0.0, dt_pair_s=6.0, t0_s=100.0 * k)
+        for k, sw in enumerate(ds["sweeps"])
+    ]
+    ds_slow = {**ds, "sweeps": sweeps_slow}
+    settled = estimate_compliance_scale(ds_slow, HP3_ANCHORS, use_transient_elastic=False)
+    elastic = estimate_compliance_scale(ds_slow, HP3_ANCHORS, use_transient_elastic=True)
+    assert settled["stiffness_n"] < 15000.0  # biased strongly downward by 35% hysteresis
+    assert elastic["stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+    assert elastic["num_elastic_antiphase_pairs"] >= 4
+
+    sysid = identify_compliance_system(ds_slow, HP3_ANCHORS)
+    assert sysid is not None
+    assert sysid["elastic_stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+    assert sysid["hysteretic_fraction"]["estimate"] == pytest.approx(h_true, abs=0.03)
+    assert sysid["loading_time_constant_s"]["estimate"] == pytest.approx(tau_load, rel=0.1)
+    assert sysid["friction_and_stick_slip"]["reversal_friction_n"] > 0.0
+    assert sysid["identifiability"]["recovery_time_constant"] == "bounded"
+    assert sysid["slow_recovery"]["tau_rec_lower_bound_s"] > 30.0
+
+    diag = estimate_compliance_diagnostics(ds_slow, HP3_ANCHORS)
+    assert diag["material_parameters_identifiable"] is True
+    assert diag["system_identification"]["elastic_stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+
+    # Fast recovery (tau_rec=10s, dt=6s -> comp_h ≈ h_true * (1 - exp(-6/10)) ≈ 0.45 * h_true)
+    sweeps_fast = [
+        _build_traced_pair(sw, cog_frac=0.18, comp_h=h_true * (1.0 - np.exp(-6.0 / 10.0)), dt_pair_s=6.0, t0_s=100.0 * k)
+        for k, sw in enumerate(ds["sweeps"])
+    ]
+    sysid_fast = identify_compliance_system({**ds, "sweeps": sweeps_fast}, HP3_ANCHORS)
+    assert sysid_fast["identifiability"]["recovery_time_constant"] == "identified"
+    assert sysid_fast["slow_recovery"]["tau_rec_s"] == pytest.approx(10.0, rel=0.15)
+
+
+def test_friction_reversal_filter_switches_to_continuation_steps_under_companion_deadband():
+    from autocal.compliance_sysid import identify_compliance_system
+
+    ea_cfg, ea_true = 20000.0, 18000.0
+    ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_cfg, ea_true=ea_true, hysteretic_fraction=0.0)
+    t_ms = [0.0, *np.arange(25.0, 301.0, 25.0).tolist(), *np.arange(350.0, 1201.0, 50.0).tolist()]
+    period_deg = 7.2
+
+    sweeps = []
+    for k, sw in enumerate(ds["sweeps"]):
+        p0 = sw["metadata"]["compliance_probes"][0]
+        sensor = p0["sensor_anchor"]
+        base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
+        el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
+        forces = [float(lv["force_n"]) for lv in p0["levels"]]
+
+        def _make_half(role, offset_deg, rev_scale):
+            cur = base_mu.copy()
+            cur[sensor] += offset_deg
+            levels = [{"force_n": forces[0], "mu_deg": cur.tolist(), "clock_ms": 0.0, "direction": "baseline"}]
+            for idx in range(1, len(forces)):
+                step = (el_deltas[idx] - el_deltas[idx - 1]).copy()
+                if idx == 1:
+                    step[sensor] *= rev_scale
+                nxt = cur + step
+                trace_angles = [cur.tolist()] + [nxt.tolist()] * (len(t_ms) - 1)
+                levels.append({
+                    "force_n": forces[idx],
+                    "mu_deg": nxt.tolist(),
+                    "clock_ms": idx * 1200.0,
+                    "force_command_clock_ms": (idx - 1) * 1200.0,
+                    "direction": "loading" if forces[idx] > forces[idx - 1] else "unloading",
+                    "trace": {"t_ms": t_ms, "angles_deg": trace_angles},
+                })
+                cur = nxt
+            return {
+                "direction": 0,
+                "drive_anchor": p0["drive_anchor"],
+                "sensor_anchor": sensor,
+                "pair_id": f"pair_{k}",
+                "phase_role": role,
+                "antiphase_verified": True,
+                "antiphase_positioning": {"period_deg": period_deg},
+                "levels": levels,
+            }
+
+        # Companion step 0->1 loses 30% to friction reversal; step 1->2 is unbiased.
+        prim = _make_half("primary", 0.0, 1.0)
+        comp = _make_half("antiphase", 0.5 * period_deg, 0.70)
+        sweeps.append({**sw, "metadata": {"compliance_probes": [prim, comp]}})
+
+    ds_rev = {**ds, "sweeps": sweeps}
+    est = estimate_compliance_scale(ds_rev, HP3_ANCHORS, use_transient_elastic=True)
+    assert est is not None
+    assert est["friction_reversal_filtered"] is True
+    assert est["stiffness_n"] == pytest.approx(ea_true, rel=0.01)
+
+    sysid = identify_compliance_system(ds_rev, HP3_ANCHORS)
+    assert sysid["friction_and_stick_slip"]["friction_reversal_filtered"] is True
+    assert sysid["friction_and_stick_slip"]["companion_reversal_friction_n"] == pytest.approx(0.30, abs=0.05)

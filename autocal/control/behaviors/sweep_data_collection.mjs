@@ -14,7 +14,7 @@ import {
   resolveMotorToken,
 } from '../../../integrations/klipper/klipperMotorAddressConfig.js';
 import { DEFAULT_KLIPPY_CONFIG_PATH } from '../../../integrations/klipper/klippy_api_cli_config.mjs';
-import { ENCODER_NOISE_DEFAULTS, sampleEncoderNoise } from '../primitives/encoder_noise.mjs';
+import { ENCODER_NOISE_DEFAULTS, sampleEncoderNoise, summarizeEncoderSamples } from '../primitives/encoder_noise.mjs';
 import { collectWithSlipRecovery } from './slip_recovery.mjs';
 import { compareCompliancePhaseLevels, positionComplianceAntiphase } from './compliance_phase.mjs';
 import { probeSpoolInterval, UnmeasurableSweepError } from './spool_reserve.mjs';
@@ -1659,6 +1659,11 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
 }
 
 const DEFAULT_COMPLIANCE_PROBE_MULTIPLES = [2, 3, 1];
+const COMPLIANCE_TRACE_FAST_POLL_MS = 25;
+const COMPLIANCE_TRACE_FAST_WINDOW_MS = 300;
+const COMPLIANCE_TRACE_POLL_MS = 50;
+const COMPLIANCE_SETTLE_TOLERANCE_DEG = 0.75;
+const COMPLIANCE_TRACE_MAX_SAMPLES = 240;
 const DISABLED_COMPLIANCE_PROBE_TOKENS = new Set(['0', 'off', 'false', 'none', 'disabled']);
 const COMPLIANCE_PROBE_FORCE_LIMIT_FRACTION = 0.85;
 const COMPLIANCE_PROBE_SLOPE_MARGIN = 1.15;
@@ -1992,17 +1997,71 @@ export async function probeCompliance(sendFn, {
   };
 
   const now = () => sendFn.simulationClock?.now() ?? Date.now();
+  const roundAngles = angles => angles.map(v => Number(Number(v).toFixed(4)));
+  const basePollMs = Number.isFinite(settleOptions?.pollIntervalMs) ? settleOptions.pollIntervalMs : 500;
+  const baseTolDeg = Number.isFinite(settleOptions?.toleranceDeg) ? settleOptions.toleranceDeg : 1.5;
+  const targetNoiseSamples = Math.max(
+    1,
+    Math.floor(Number.isFinite(noiseOptions?.sampleCount)
+      ? noiseOptions.sampleCount
+      : ENCODER_NOISE_DEFAULTS.DEFAULT_NOISE_SAMPLE_COUNT),
+  );
+  const settleStepWithTrace = async (commandClockMs, startAngles) => {
+    const tMs = [0];
+    const anglesDeg = [roundAngles(startAngles)];
+    const stepSettleOptions = {
+      ...(settleOptions || {}),
+      pollIntervalMs: Math.min(basePollMs, COMPLIANCE_TRACE_POLL_MS),
+      pollIntervalFn: (elapsedMs) => Math.min(
+        basePollMs,
+        elapsedMs < COMPLIANCE_TRACE_FAST_WINDOW_MS
+          ? COMPLIANCE_TRACE_FAST_POLL_MS
+          : COMPLIANCE_TRACE_POLL_MS,
+      ),
+      toleranceDeg: Math.min(baseTolDeg, COMPLIANCE_SETTLE_TOLERANCE_DEG),
+      onSample: ({ timestampMs, anglesDeg: sampleAngles }) => {
+        const dt = Number(Math.max(0, timestampMs - commandClockMs).toFixed(1));
+        if (dt <= 0 && tMs.length === 1) return;
+        if (tMs.length < COMPLIANCE_TRACE_MAX_SAMPLES) {
+          tMs.push(dt);
+          anglesDeg.push(roundAngles(sampleAngles));
+        } else {
+          tMs[tMs.length - 1] = dt;
+          anglesDeg[anglesDeg.length - 1] = roundAngles(sampleAngles);
+        }
+      },
+    };
+    const settleResult = await waitForStableEncoders(sendFn, motorIds, speedup, stepSettleOptions);
+    return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg } };
+  };
   const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
     clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline' }];
-  const captureLevel = async (force, previousForce, commandClockMs) => {
-    const sample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
+  const captureLevel = async (force, previousForce, commandClockMs, stepCapture) => {
+    const quiet = stepCapture?.settleResult?.quietSamples;
+    let sample;
+    if (Array.isArray(quiet) && quiet.length >= targetNoiseSamples) {
+      const tail = quiet.slice(-targetNoiseSamples);
+      const samplesByMotor = motorIds.map((_, idx) => tail.map(entry => entry.anglesDeg[idx]));
+      const durationMs = Math.max(0, tail.at(-1).timestampMs - tail[0].timestampMs);
+      const intervalMs = tail.length > 1 ? durationMs / (tail.length - 1) : 0;
+      sample = summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs });
+    } else {
+      sample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
+    }
     const drift = checkHeldDrift(sample.muByMotorDeg);
     if (drift) {
       console.log(`; compliance probe on sensor ${sensorAnchor} aborted: held anchor ${drift.anchor} drifted ${drift.driftMm.toFixed(2)} mm`);
       return false;
     }
-    levels.push({ force_n: force, mu_deg: sample.muByMotorDeg, sigma_deg: sample.sigmaByMotorDeg,
-      clock_ms: now(), force_command_clock_ms: commandClockMs, direction: force > previousForce ? 'loading' : 'unloading' });
+    levels.push({
+      force_n: force,
+      mu_deg: sample.muByMotorDeg,
+      sigma_deg: sample.sigmaByMotorDeg,
+      clock_ms: now(),
+      force_command_clock_ms: commandClockMs,
+      direction: force > previousForce ? 'loading' : 'unloading',
+      ...(stepCapture?.trace && stepCapture.trace.t_ms.length >= 2 ? { trace: stepCapture.trace } : {}),
+    });
     return true;
   };
   let currentForce = base;
@@ -2012,13 +2071,14 @@ export async function probeCompliance(sendFn, {
     for (const multiple of resolved) {
       const force = Math.min(Math.max(base * multiple, base), cap);
       if (!Number.isFinite(force) || force <= 0) continue;
-      const prevForce = levels.at(-1).force_n;
+      const prevLevel = levels.at(-1);
+      const prevForce = prevLevel.force_n;
       if (Math.abs(force - prevForce) < 0.05) continue;
       currentForce = force;
       const commandClockMs = now();
       await applyForceModeState(sendFn, { motorIds, modes: probeModesFor(force) });
-      await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
-      if (!await captureLevel(force, prevForce, commandClockMs)) {
+      const stepCapture = await settleStepWithTrace(commandClockMs, prevLevel.mu_deg);
+      if (!await captureLevel(force, prevForce, commandClockMs, stepCapture)) {
         aborted = true;
         break;
       }
@@ -2028,10 +2088,12 @@ export async function probeCompliance(sendFn, {
     throw err;
   } finally {
     if (Math.abs(currentForce - base) >= 0.05) {
+      const prevLevel = levels.at(-1);
       const commandClockMs = now();
+      let stepCapture = null;
       try {
         await applyForceModeState(sendFn, { motorIds, modes: probeModesFor(base) });
-        await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
+        stepCapture = await settleStepWithTrace(commandClockMs, prevLevel.mu_deg);
       } catch (restoreErr) {
         const restoreMsg = `Failed to restore compliance probe base force (${base.toFixed(2)} N) on sensor ${sensorAnchor}: ${restoreErr?.message ?? restoreErr}`;
         if (probeError) {
@@ -2039,7 +2101,7 @@ export async function probeCompliance(sendFn, {
         }
         throw new Error(restoreMsg, { cause: restoreErr });
       }
-      if (!aborted && !probeError) aborted = !await captureLevel(base, currentForce, commandClockMs);
+      if (!aborted && !probeError) aborted = !await captureLevel(base, currentForce, commandClockMs, stepCapture);
     }
   }
   if (aborted || levels.length < 2) return null;

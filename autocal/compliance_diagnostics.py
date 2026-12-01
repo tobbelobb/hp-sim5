@@ -3,6 +3,7 @@
 import numpy as np
 
 from autocal.compliance import estimate_compliance_scale, has_compliance_probes
+from autocal.compliance_sysid import identify_compliance_system
 
 
 def _spread(values):
@@ -46,9 +47,12 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
     scale = np.asarray((dataset.get("config") or {}).get("mm_per_degree", []), dtype=float)
     branches = ("loading", "unloading")
     estimates = {
-        branch: estimate_compliance_scale(dataset, anchors, home_offsets_mm, branch=branch)
+        branch: estimate_compliance_scale(
+            dataset, anchors, home_offsets_mm, branch=branch, use_transient_elastic=False,
+        )
         for branch in branches
     }
+    sysid = identify_compliance_system(dataset, anchors, home_offsets_mm)
     cycles = []
     paired_cycles = 0
     for sweep in dataset["sweeps"]:
@@ -72,7 +76,9 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
                 "return_residual_mm": _return_residual(primary, scale),
             }
             for branch in branches:
-                est = estimate_compliance_scale(subset, anchors, home_offsets_mm, branch=branch)
+                est = estimate_compliance_scale(
+                    subset, anchors, home_offsets_mm, branch=branch, use_transient_elastic=False,
+                )
                 cycle[f"{branch}_stiffness_n"] = est["stiffness_n"] if est else None
             if cycle["loading_stiffness_n"] and cycle["unloading_stiffness_n"]:
                 cycle["conditional_hysteretic_fraction"] = (
@@ -86,14 +92,30 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
             ])
     conditional_fractions = [c["conditional_hysteretic_fraction"] for c in cycles
                              if "conditional_hysteretic_fraction" in c]
+    has_sysid = sysid is not None and sysid.get("elastic_stiffness_n") is not None
     return {
-        **estimates, "primary_cycles": len(cycles), "companion_cycles": paired_cycles,
+        **estimates,
+        "primary_cycles": len(cycles),
+        "companion_cycles": paired_cycles,
         "cycles": cycles,
+        **({"system_identification": sysid} if sysid is not None else {}),
         "conditional_material_estimates": {
-            "elastic_stiffness_n": estimates["unloading"]["stiffness_n"] if estimates["unloading"] else None,
+            "elastic_stiffness_n": (
+                sysid["elastic_stiffness_n"]
+                if has_sysid
+                else (estimates["unloading"]["stiffness_n"] if estimates["unloading"] else None)
+            ),
             "hysteretic_fraction_across_probes": _spread(conditional_fractions),
-            "assumption": "loading saturated and retained strain frozen during unloading",
+            "assumption": (
+                "Standard Linear Solid transient decomposition on force-step time-series"
+                if has_sysid
+                else "loading saturated and retained strain frozen during unloading"
+            ),
         },
-        "material_parameters_identifiable": False,
-        "identifiability_limit": "single settled reading per level leaves recovery and force-history effects unresolved",
+        "material_parameters_identifiable": bool(has_sysid),
+        "identifiability_limit": (
+            "slow recovery time constant is bounded unless recovery exceeds 15% over observed inter-cycle gaps"
+            if has_sysid
+            else "single settled reading per level leaves recovery and force-history effects unresolved"
+        ),
     }

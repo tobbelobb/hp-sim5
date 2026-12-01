@@ -92,6 +92,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
   }
   const {
     pollIntervalMs = DEFAULT_STABILITY_POLL_MS,
+    pollIntervalFn = null,
     stableWindowMs = DEFAULT_STABILITY_WINDOW_MS,
     toleranceDeg = DEFAULT_STABILITY_TOLERANCE_DEG,
     vibrationWindowMs = DEFAULT_VIBRATION_WINDOW_MS,
@@ -101,6 +102,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
     progressIntervalMs = 5000,
     onProgress = message => console.log(message),
     validateAngles = null,
+    onSample = null,
     watchMotorIndices = null,
     sleepFn = sendFn.simulationClock?.sleep ?? baseSleep,
     nowFn = sendFn.simulationClock?.now ?? (() => Date.now()),
@@ -231,6 +233,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
     if (anglesDeg.length === motorIds.length && anglesDeg.every((v) => Number.isFinite(v))) {
       validateAngles?.(anglesDeg);
       samples.push({ timestampMs: nowMs, anglesDeg });
+      onSample?.({ timestampMs: nowMs, anglesDeg: anglesDeg.slice() });
       const cutoff = nowMs - Math.max(windowMs, vibrationMs) - pollMs;
       while (samples.length > 1 && samples[1].timestampMs <= cutoff) {
         samples.shift();
@@ -239,11 +242,19 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
       samples.length = 0;
     }
 
-    if (isStable() || isVibrationOnly()) {
+    const stableNow = isStable();
+    if (stableNow || isVibrationOnly()) {
+      const quietCutoff = samples[samples.length - 1].timestampMs - windowMs;
+      const quietSamples = stableNow
+        ? samples
+          .filter((entry) => entry.timestampMs >= quietCutoff)
+          .map((entry) => ({ timestampMs: entry.timestampMs, anglesDeg: entry.anglesDeg.slice() }))
+        : [];
       const result = {
         anglesDeg: samples[samples.length - 1].anglesDeg.slice(),
         samples: samples.length,
         elapsedMs: nowMs - startMs,
+        quietSamples,
       };
       updateDebugAngles(sendFn, result.anglesDeg);
       return result;
@@ -259,8 +270,11 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
       throw new EncoderStabilityTimeoutError(`Timed out waiting for encoder stability after ${Math.round(timeoutMs)}ms`);
     }
 
+    const nextPollMs = typeof pollIntervalFn === 'function'
+      ? Math.max(1, Number(pollIntervalFn(nowMs - startMs)) || pollMs)
+      : pollMs;
     // eslint-disable-next-line no-await-in-loop
-    await sleepFn(pollMs, { wallDeadlineMs });
+    await sleepFn(nextPollMs, { wallDeadlineMs });
   }
 }
 

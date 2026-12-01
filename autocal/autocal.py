@@ -364,7 +364,28 @@ def _full_auto_loop(
                 f"(source={measured_stiffness.get('source', 'measured')}, "
                 f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
             )
-        if compliance and compliance["unloading"]:
+        if compliance and compliance.get("system_identification"):
+            sysid = compliance["system_identification"]
+            h_est = (sysid.get("hysteretic_fraction") or {}).get("estimate")
+            tau_est = (sysid.get("loading_time_constant_s") or {}).get("estimate")
+            rec = sysid.get("slow_recovery") or {}
+            parts = []
+            if sysid.get("elastic_stiffness_n") is not None:
+                parts.append(f"EA_el={sysid['elastic_stiffness_n']:.1f} N")
+            if h_est is not None:
+                parts.append(f"h={h_est:.3f}")
+            if tau_est is not None:
+                parts.append(f"tau_load={tau_est:.2f} s")
+            if rec.get("tau_rec_s") is not None:
+                parts.append(f"tau_rec={rec['tau_rec_s']:.1f} s")
+            elif rec.get("tau_rec_lower_bound_s") is not None:
+                bound = f">{rec['tau_rec_lower_bound_s']:.0f} s"
+                if rec.get("tau_rec_upper_bound_s") is not None:
+                    bound = f"[{rec['tau_rec_lower_bound_s']:.0f}, {rec['tau_rec_upper_bound_s']:.0f}] s"
+                parts.append(f"tau_rec {bound}")
+            if parts:
+                _log_console(f"Compliance system ID: {', '.join(parts)}")
+        elif compliance and compliance["unloading"]:
             _log_console(f"Unloading effective stiffness: {compliance['unloading']['stiffness_n']:.1f} N")
         if full_auto_runs:
             best_flags = str(meta_for_summary.get("flags", "")).strip()
