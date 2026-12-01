@@ -136,7 +136,7 @@ jobs:
           MACHINE: ${{ matrix.machine }}
           AUTOCAL_BENCHMARK_OUTPUT: ${{ runner.temp }}/autocal-benchmark
         run: python3 scripts/autocal_benchmark_ci.py review "$AUTOCAL_BENCHMARK_OUTPUT/$MACHINE.jsonl"
-      - name: Upload benchmark result and log
+      - name: Upload benchmark results, logs, and sweeps
         if: "!cancelled() && steps.benchmark.outputs.run == 'true'"
         uses: actions/upload-artifact@v6
         with:

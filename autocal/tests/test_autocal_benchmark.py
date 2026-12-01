@@ -79,8 +79,14 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
             print(machine, row['status'], {key: row[key] for key in ('accuracy_mm', 'total_sim_s') if key in row})
         diagnostics = output / 'diagnostics' / log.stem
         headless = dataset.with_suffix('.headless')
+        # Preserve the final dataset, individual acquisitions, and points streamed
+        # before a collector could write its dataset.
+        sweep_files = dataset.parent.glob(f'{dataset.stem}.*')
+        sweep_data = [path for path in sweep_files
+                      if path.suffix == '.json' or path.name.endswith('.partial-points.jsonl')]
         for source in (headless / 'manifest.json', headless / 'physics.log', headless / 'rrf.log',
-                       dataset.with_suffix('.full_auto.log'), dataset.with_suffix('.full_auto_log.jsonl')):
+                       dataset.with_suffix('.full_auto.log'), dataset.with_suffix('.full_auto_log.jsonl'),
+                       *sweep_data):
             if source.is_file():
                 diagnostics.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, diagnostics / source.name)

@@ -16,6 +16,7 @@ if str(REPO_ROOT) not in sys.path:
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
 from autocal.planning_pass import plan_next_ellipse_sweep, plan_ellipse_sweep
+from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import write_sensor_force_profile, profile_policy_error
 from autocal.rough_bootstrap import (
     MAX_EXTRA_ROUGH_SWEEPS, assess_rough_geometry, next_rough_sweep,
@@ -152,6 +153,12 @@ def full_auto_loop(**kwargs) -> int:
         return _full_auto_loop(resources, **kwargs)
 
 
+def _checked_bootstrap_enabled(machine_type, equal_strain, find_radii, find_buildup):
+    return (equal_strain and machine_type in ("hangprinter_3", "hangprinter_4", "hangprinter_5",
+                                               "hangprinter_5_pulley_reduced")
+            and not (_spool_mode_enabled(find_radii) or _spool_mode_enabled(find_buildup)))
+
+
 def _full_auto_loop(
     resources: ExitStack,
     *,
@@ -217,6 +224,7 @@ def _full_auto_loop(
     klipper_config: Optional[str] = None,
     headless_sim=None,
     stage_artifacts: Optional[Path] = None,
+    compliance_bootstrap_sweeps: Optional[int] = None,
 ) -> int:
     max_steps = max(1, int(max_steps))
     if work_dataset is not None:
@@ -309,6 +317,13 @@ def _full_auto_loop(
         m666 = _m666_from_plan(best_plan)
         measured_stiffness = best_plan.get("measured_stiffness")
         anchors = best_plan.get("anchors")
+        try:
+            compliance = estimate_compliance_diagnostics(
+                best_plan.get("dataset", dataset_now), anchors, best_plan.get("home_offsets_mm"),
+            )
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, np.linalg.LinAlgError) as error:
+            _log_line(f"; compliance diagnostics unavailable: {error}")
+            compliance = None
         anchor_str = ""
         if isinstance(anchors, np.ndarray):
             anchor_str = np.array2string(anchors, precision=2, separator=", ")
@@ -320,6 +335,7 @@ def _full_auto_loop(
             "timestamp": datetime.now().isoformat(), "dataset": str(work_path),
             "event": "summary", "m669": m669, "m666": m666,
             "measured_stiffness": measured_stiffness if isinstance(measured_stiffness, dict) else None,
+            "compliance_diagnostics": compliance,
             "anchors": np.asarray(anchors, dtype=float).tolist(),
             "fitted_anchors": np.asarray(best_plan["anchors"], dtype=float).tolist(),
             "selection": meta_for_summary,
@@ -348,6 +364,8 @@ def _full_auto_loop(
                 f"(source={measured_stiffness.get('source', 'measured')}, "
                 f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
             )
+        if compliance and compliance["unloading"]:
+            _log_console(f"Unloading effective stiffness: {compliance['unloading']['stiffness_n']:.1f} N")
         if full_auto_runs:
             best_flags = str(meta_for_summary.get("flags", "")).strip()
             best_run = str(meta_for_summary.get("run_id", "")).strip()
@@ -642,8 +660,7 @@ def _full_auto_loop(
             _log_console(f"; --no-collect set but {dataset_path} is missing; not collecting.")
             return _finalize(2)
         dataset_path.parent.mkdir(parents=True, exist_ok=True)
-        checked_bootstrap = (equal_strain and str(machine_type) in ("hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced")
-                             and not (_spool_mode_enabled(find_radii_mode) or _spool_mode_enabled(find_buildup_mode)))
+        checked_bootstrap = _checked_bootstrap_enabled(machine_type, equal_strain, find_radii_mode, find_buildup_mode)
         if checked_bootstrap:
             write_bootstrap_state(dataset_path, "collecting_rough")
         bootstrap_cfg = dataset_path.with_suffix(".bootstrap_cfg.txt")
@@ -785,8 +802,10 @@ def _full_auto_loop(
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
                     if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
-                    measured = _collect_bootstrap_sweep(cfg, f"equal_strain_{index}", previous=refined,
-                                                        profile=profile)
+                    measured = _collect_bootstrap_sweep(
+                        cfg, f"equal_strain_{index}", previous=refined, profile=profile,
+                        compliance_probe=compliance_bootstrap_sweeps is None or index <= compliance_bootstrap_sweeps,
+                    )
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
                 _write_json(dataset_path, refined)
@@ -802,6 +821,8 @@ def _full_auto_loop(
                     headless_sim.manifest["stop_reason"] = "bootstrap-interrupted" if isinstance(error, KeyboardInterrupt) else "unreliable-rough-bootstrap"
                 return _finalize(130 if isinstance(error, KeyboardInterrupt) else 2)
 
+    if compliance_bootstrap_sweeps is not None and not _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
+        collector_args_eff.append("--no-compliance-probe")
     replay_mode = False
     # Replay units: one sweep, or every record of one sphere mesh.
     replay_sweeps: List[List[dict]] = []
@@ -1612,6 +1633,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help='Headless evidence: events, sampled physics, full physics, or none.')
     parser.add_argument("--headless-sim", action="store_true",
                         help='Collect in the headless production simulator; implies --sim')
+    parser.add_argument("--compliance-bootstrap-sweeps", type=int, metavar="N",
+                        help="Experiment only: probe during the first N profiled bootstrap sweeps")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)
@@ -1672,6 +1695,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except FileNotFoundError as exc:
             parser.error(str(exc))
     collector_args = _clean_collector_args(args.collector_args)
+    if args.compliance_bootstrap_sweeps is not None:
+        if (args.compliance_bootstrap_sweeps < 1 or args.no_collect or args.shape != "ellipse"
+                or not _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
+                                                  spool_opts["find_buildup_factor"])):
+            parser.error("--compliance-bootstrap-sweeps requires checked equal-strain bootstrap and a positive N")
+        if (args.dataset or Path("autocal/data/default_dataset.json")).exists():
+            parser.error("--compliance-bootstrap-sweeps requires a fresh dataset")
+        if args.compliance_probe is False or _arg_has_flag(collector_args, "--no-compliance-probe"):
+            parser.error("--compliance-bootstrap-sweeps requires compliance probes")
+        if not (args.sim or args.compliance_probe or _arg_has_flag(collector_args, "--compliance-probe")):
+            parser.error("--compliance-bootstrap-sweeps on hardware requires --compliance-probe")
     if args.solver_iterations is None and args.sim:
         args.solver_iterations = autocal_solver_iterations(args.machine_type)
     if args.solver_iterations is not None and not _arg_has_flag(collector_args, "--solver-iterations"):
@@ -1786,6 +1820,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         klipper_config=args.klipper_config,
         headless_sim=headless,
         stage_artifacts=args.stage_artifacts,
+        compliance_bootstrap_sweeps=args.compliance_bootstrap_sweeps,
     )
 
 

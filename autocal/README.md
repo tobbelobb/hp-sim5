@@ -168,6 +168,19 @@ geometry. This approximation assumes negligible initial ABC tension and uses
 the configured line stiffness. Collections without a common recorded target
 or usable M666 S, Y and U retain the existing offset fit.
 
+Fixed-pose compliance probes are enabled in supported simulations and opt-in
+on hardware with `--compliance-probe`. The summary JSONL records loading and
+unloading effective stiffness, between-probe spread, companion-cycle counts,
+and residual encoder lengths at restored base force. Elastic stiffness and
+hysteretic fraction inferred from the two slopes are conditional on saturated
+loading and negligible recovery during unloading. The force cycle alone cannot
+separate those material parameters from friction and winding history. The
+calibration still applies the existing stiffness estimate to `M666 S`.
+
+Use `--compliance-bootstrap-sweeps N` to test a reduced probe cadence on a fresh
+checked equal-strain bootstrap. It leaves the geometry collection and stopping
+rules intact. Omit it for the usual probe cadence.
+
 For full simulation sanity checks, run `python -m autocal.tools.sanity_battery
 OUTPUT --machine hangprinter_3` with `.venv/bin/python`. Use `--stiffness 12000`
 or `--scene public/usd_scenes/hp4_worn_bearings.usda` for controlled variants.
