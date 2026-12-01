@@ -253,6 +253,7 @@ def _full_auto_loop(
     stage_artifacts: Optional[Path] = None,
     compliance_bootstrap_sweeps: Optional[int] = None,
     compliance_probe_schedule: str = "all",
+    compliance_estimator: str = "settled",
 ) -> int:
     max_steps = max(1, int(max_steps))
     if work_dataset is not None:
@@ -394,25 +395,18 @@ def _full_auto_loop(
             )
         if compliance and compliance.get("system_identification"):
             sysid = compliance["system_identification"]
-            h_est = (sysid.get("hysteretic_fraction") or {}).get("estimate")
-            tau_est = (sysid.get("loading_time_constant_s") or {}).get("estimate")
-            rec = sysid.get("slow_recovery") or {}
+            atc = sysid.get("apparent_transient_compliance") or {}
+            h_est = atc.get("apparent_transient_fraction")
+            tau_est = atc.get("apparent_transient_tau_s")
             parts = []
             if sysid.get("elastic_stiffness_n") is not None:
-                parts.append(f"EA_el={sysid['elastic_stiffness_n']:.1f} N")
+                parts.append(f"EA_apparent_el={sysid['elastic_stiffness_n']:.1f} N")
             if h_est is not None:
-                parts.append(f"h={h_est:.3f}")
+                parts.append(f"apparent_transient_frac={h_est:.3f}")
             if tau_est is not None:
-                parts.append(f"tau_load={tau_est:.2f} s")
-            if rec.get("tau_rec_s") is not None:
-                parts.append(f"tau_rec={rec['tau_rec_s']:.1f} s")
-            elif rec.get("tau_rec_lower_bound_s") is not None:
-                bound = f">{rec['tau_rec_lower_bound_s']:.0f} s"
-                if rec.get("tau_rec_upper_bound_s") is not None:
-                    bound = f"[{rec['tau_rec_lower_bound_s']:.0f}, {rec['tau_rec_upper_bound_s']:.0f}] s"
-                parts.append(f"tau_rec {bound}")
+                parts.append(f"apparent_tau={tau_est:.2f} s")
             if parts:
-                _log_console(f"Compliance system ID: {', '.join(parts)}")
+                _log_console(f"Compliance transient diagnostics (unattributed): {', '.join(parts)}")
         elif compliance and compliance["unloading"]:
             _log_console(f"Unloading effective stiffness: {compliance['unloading']['stiffness_n']:.1f} N")
         if full_auto_runs:
@@ -711,7 +705,9 @@ def _full_auto_loop(
     ) -> Tuple[bool, Optional[Dict[str, object]]]:
         if compliance_probe_schedule != "adaptive" or _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
             return True, None
-        decision = assess_compliance_probe_sufficiency(dataset, anchors, home_offsets_mm)
+        decision = assess_compliance_probe_sufficiency(
+            dataset, anchors, home_offsets_mm, estimator=compliance_estimator,
+        )
         est = decision.get("estimate")
         if decision["sufficient"] and isinstance(est, dict):
             _log_line(
@@ -961,6 +957,7 @@ def _full_auto_loop(
             "replay_mode": replay_mode,
             "replay_remaining": len(replay_sweeps),
             "compliance_probe_schedule": str(compliance_probe_schedule),
+            "compliance_estimator": str(compliance_estimator),
         },
     )
     _log_line(f"; full-auto log: {log_path}")
@@ -1009,6 +1006,7 @@ def _full_auto_loop(
         "fit_force_ripple": bool(fit_force_ripple),
         "fit_sensor_force_offset": bool(fit_sensor_force_offset),
         "fit_stretch_varpro": bool(fit_stretch_varpro),
+        "compliance_estimator": str(compliance_estimator),
         "ellipse_reference_fit": bool(ellipse_reference_fit),
     }
 
@@ -1094,6 +1092,14 @@ def _full_auto_loop(
                 "pose_fit_rms_mm": float(pose_fit["rms_mm"]),
                 "pose_fit_max_diff_mm": float(np.max(np.abs(pose_anchors - np.asarray(plan["anchors"], dtype=float)))),
                 "home_offsets_mm": np.asarray(plan["home_offsets_mm"], dtype=float).tolist(),
+                "sensor_force_offset_n": float(plan.get("sensor_force_offset_n", pose_fit.get("sensor_force_offset_n", 0.0))),
+                "compliance_estimator": str(plan.get("compliance_estimator", compliance_estimator)),
+                **(
+                    {"measured_stiffness_n": float(plan["measured_stiffness"]["stiffness_n"])}
+                    if isinstance(plan.get("measured_stiffness"), dict)
+                    and plan["measured_stiffness"].get("stiffness_n") is not None
+                    else {}
+                ),
                 **({"force_ripple": plan["force_ripple"]} if plan.get("force_ripple") is not None else {}),
             }
         return {
@@ -1222,6 +1228,7 @@ def _full_auto_loop(
                 fit_force_ripple=bool(settings["fit_force_ripple"]),
                 fit_sensor_force_offset=bool(settings.get("fit_sensor_force_offset", False)),
                 fit_stretch_varpro=bool(settings.get("fit_stretch_varpro", True)),
+                compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
                 equal_strain=bool(equal_strain),
                 force_contrast=bool(force_contrast),
@@ -1747,6 +1754,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                              "stiffness evidence across sensors is sufficient ('adaptive').")
     parser.add_argument("--compliance-probe-placement", choices=["subsweep", "sweep-end"], default=None,
                         help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
+    parser.add_argument("--compliance-estimator", choices=("settled", "transient"), default="settled",
+                        help="Compliance probe stiffness estimator: settled (default baseline) or transient (experimental step-transient decomposition).")
     parser.add_argument("--fit-sensor-force-offset", action="store_true",
                         help="Experiment: fit a regularized scalar sensor force offset nuisance parameter when residuals improve")
     parser.add_argument("--adapt-friction-force-floor", action="store_true",
@@ -1946,6 +1955,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         stage_artifacts=args.stage_artifacts,
         compliance_bootstrap_sweeps=args.compliance_bootstrap_sweeps,
         compliance_probe_schedule=str(args.compliance_probe_schedule),
+        compliance_estimator=str(args.compliance_estimator),
     )
 
 

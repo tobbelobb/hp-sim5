@@ -6,8 +6,16 @@ from autocal.compliance import estimate_compliance_scale, has_compliance_probes,
 from autocal.slideprinter_2d.filter_pass import estimate_effective_radii_with_spool_model
 from autocal.equal_strain import is_equal_strain
 from autocal.force_ripple import correct_hp3_force_ripple
-from autocal.pose_fit import (HOME_OFFSET_PRIOR_SIGMA_MM, _at_far_bound, dataset_line_lengths,
-                              dataset_stretch, fit_pose_least_squares, shift_dataset_home_offsets)
+from autocal.pose_fit import (
+    HOME_OFFSET_PRIOR_SIGMA_MM,
+    PosePhysicalModel,
+    _at_far_bound,
+    apply_sensor_force_offset,
+    dataset_line_lengths,
+    dataset_stretch,
+    fit_pose_least_squares,
+    shift_dataset_home_offsets,
+)
 from autocal.projection_mode import resolve_projection_mode
 from autocal.ellipse_fit import fit_ellipses
 from autocal.spool_fit import fit_spools
@@ -57,6 +65,7 @@ def fit_ellipse_dataset(
     fit_force_ripple: bool = False,
     fit_sensor_force_offset: bool = False,
     fit_stretch_varpro: bool = True,
+    compliance_estimator: str = "settled",
     ellipse_reference_fit: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
@@ -392,7 +401,8 @@ def fit_ellipse_dataset(
                 raise ValueError("Home-offset fit did not converge: " + str(offset_fit["message"]))
             if has_probes:
                 probe_est = estimate_compliance_scale(
-                    dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"], swivel=swivel
+                    dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
+                    swivel=swivel, estimator=compliance_estimator,
                 )
                 if probe_est is not None:
                     spring_k_multiplier = float(probe_est["spring_k_multiplier"])
@@ -414,7 +424,11 @@ def fit_ellipse_dataset(
             dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
         sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
         if point_model:
-            if fit_home_offsets and stretch_varpro is not None:
+            offset_model = offset_fit.get("physical_model") if fit_home_offsets else None
+            if fit_home_offsets and (
+                stretch_varpro is not None
+                or (isinstance(offset_model, PosePhysicalModel) and offset_model.sensor_force_offset_active)
+            ):
                 primary_pose_fit = offset_fit
             else:
                 primary_pose_fit = fit_pose_least_squares(
@@ -431,7 +445,8 @@ def fit_ellipse_dataset(
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
                 if not fit_home_offsets and has_compliance_probes(dataset):
                     probe_est = estimate_compliance_scale(
-                        dataset, primary_pose_fit["anchors"], home_offsets_mm, swivel=swivel
+                        dataset, primary_pose_fit["anchors"], home_offsets_mm,
+                        swivel=swivel, estimator=compliance_estimator,
                     )
                     if probe_est is not None:
                         spring_k_multiplier = float(probe_est["spring_k_multiplier"])
@@ -485,7 +500,7 @@ def fit_ellipse_dataset(
     anchors = np.asarray(cal["anchors"], dtype=float)
     cost = float(cal.get("cost", float("nan")))
     measured_stiffness = resolve_measured_stiffness(
-        dataset, anchors, home_offsets_mm, varpro=stretch_varpro, swivel=swivel
+        dataset, anchors, home_offsets_mm, varpro=stretch_varpro, swivel=swivel, estimator=compliance_estimator,
     )
     # Beside an ellipse fit, the point fit sees the same lengths, so the two answers
     # can always be compared.
@@ -501,22 +516,64 @@ def fit_ellipse_dataset(
             extra_initial_anchors=[anchors],
             spring_k_multiplier=spring_k_multiplier,
         )
+    raw_model = pose_fit.get("physical_model")
+    if isinstance(raw_model, PosePhysicalModel):
+        physical_model = PosePhysicalModel(
+            spring_k_multiplier=float(spring_k_multiplier),
+            fit_home_offsets=bool(fit_home_offsets),
+            home_offset_prior_sigma_mm=float(raw_model.home_offset_prior_sigma_mm),
+            fit_sensor_force_offset=bool(fit_sensor_force_offset),
+            sensor_force_offset_n=float(raw_model.sensor_force_offset_n),
+            sensor_force_offset_active=bool(raw_model.sensor_force_offset_active),
+            sensor_force_offset_prior_sigma_n=float(raw_model.sensor_force_offset_prior_sigma_n),
+            sensor_force_offset_bound_n=float(raw_model.sensor_force_offset_bound_n),
+            use_noise_mean=bool(use_noise_mean),
+            fit_stretch_varpro=isinstance(stretch_varpro, dict),
+            varpro_fixed_ripple_period=(
+                stretch_varpro.get("ripple_period") if isinstance(stretch_varpro, dict) else None
+            ),
+        )
+    else:
+        physical_model = PosePhysicalModel(
+            spring_k_multiplier=float(spring_k_multiplier),
+            fit_home_offsets=bool(fit_home_offsets),
+            fit_sensor_force_offset=bool(fit_sensor_force_offset),
+            sensor_force_offset_n=float(pose_fit.get("sensor_force_offset_n", 0.0)),
+            sensor_force_offset_active=False,
+            use_noise_mean=bool(use_noise_mean),
+            fit_stretch_varpro=isinstance(stretch_varpro, dict),
+            varpro_fixed_ripple_period=(
+                stretch_varpro.get("ripple_period") if isinstance(stretch_varpro, dict) else None
+            ),
+        )
     if point_model:
         lengths = dataset_line_lengths(dataset_for_estimation, use_noise_mean=bool(use_noise_mean))["lengths_mm"]
         sigma = float(primary_fit["robust_scale_mm"])
+        base_stretch = dataset_stretch(dataset_for_estimation, spring_k_multiplier=physical_model.spring_k_multiplier)
+        use_df_param = bool(physical_model.sensor_force_offset_active and base_stretch is not None)
         info_obs = pose_information(
             anchors,
             lengths,
             machine_type=machine_type,
             sigma_mm=sigma,
-            stretch=dataset_stretch(dataset_for_estimation, spring_k_multiplier=spring_k_multiplier),
+            stretch=base_stretch,
             swivel=swivel,
+            sensor_force_offset_n=physical_model.sensor_force_offset_n,
+            include_sensor_force_offset=use_df_param,
         )
         offsets = num_anchors - dimensions
-        if fit_home_offsets:
-            info_obs[-offsets:, -offsets:] += np.eye(offsets) / HOME_OFFSET_PRIOR_SIGMA_MM**2
+        if use_df_param:
+            if fit_home_offsets:
+                info_obs[-offsets - 1:-1, -offsets - 1:-1] += np.eye(offsets) / HOME_OFFSET_PRIOR_SIGMA_MM**2
+            else:
+                keep_idx = list(range(info_obs.shape[0] - offsets - 1)) + [info_obs.shape[0] - 1]
+                info_obs = info_obs[np.ix_(keep_idx, keep_idx)]
+            info_obs[-1, -1] += 1.0 / (max(physical_model.sensor_force_offset_prior_sigma_n, 1e-6) ** 2)
         else:
-            info_obs = info_obs[:-offsets, :-offsets]
+            if fit_home_offsets:
+                info_obs[-offsets:, -offsets:] += np.eye(offsets) / HOME_OFFSET_PRIOR_SIGMA_MM**2
+            else:
+                info_obs = info_obs[:-offsets, :-offsets]
         observations = int(np.isfinite(lengths).sum())
         residual_dof = observations - dimensions * len(lengths)
         cost_raw = float(primary_fit["rms_mm"]**2 * len(lengths) / residual_dof)
@@ -650,7 +707,10 @@ def fit_ellipse_dataset(
         "force_ripple": force_ripple,
         "stretch_varpro": stretch_varpro,
         "measured_stiffness": measured_stiffness,
+        "compliance_estimator": str(compliance_estimator),
         "spring_k_multiplier": float(spring_k_multiplier),
+        "sensor_force_offset_n": float(physical_model.sensor_force_offset_n),
+        "physical_model": physical_model,
         "home_offsets_fitted": bool(fit_home_offsets),
         "use_noise_mean": bool(use_noise_mean),
     }

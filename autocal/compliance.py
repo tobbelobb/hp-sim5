@@ -417,20 +417,27 @@ def estimate_compliance_scale(
     swivel: Optional[dict] = None,
     pairs: Optional[Sequence[Tuple[int, int]]] = None,
     branch: Optional[str] = None,
-    use_transient_elastic: bool = True,
+    estimator: str = "settled",
+    use_transient_elastic: Optional[bool] = None,
 ) -> Optional[Dict[str, object]]:
     """Estimate compliance scale `k = EA_cfg / EA_true` from recorded compliance probes.
 
-    When step time-series (`level["trace"]`) are present and `use_transient_elastic=True`,
-    decomposes viscoelastic loading creep via the Standard Linear Solid (SLS) step response
-    so `stiffness_n` recovers the true elastic modulus `EA` rather than the creep-softened
-    loading secant slope, verifies antiphase pairing at the elastic endpoints, and switches
-    to same-direction continuation steps when companion probes show >15% baseline friction
-    reversal deadband.
+    Defaults to `estimator="settled"` (settled-endpoint slope). Pass `estimator="transient"`
+    (or `use_transient_elastic=True`) to opt in to the experimental step-transient
+    decomposition when `level["trace"]` time-series are present.
 
     Returns a diagnostics dict with `k_hat`, `stiffness_n` (`EA_cfg / k_hat`), `k_std`,
-    `num_steps`, and `source = "compliance_probe"`, or None if insufficient/implausible.
+    cluster-robust between-cycle / between-sensor uncertainty, `num_steps`, and
+    `source = "compliance_probe"`, or None if insufficient/implausible.
     """
+    est_mode = str(estimator or "settled").strip().lower()
+    if est_mode not in ("settled", "transient"):
+        raise ValueError(f"Unsupported compliance estimator {estimator!r}; expected 'settled' or 'transient'")
+    if use_transient_elastic is None:
+        use_transient = est_mode == "transient"
+    else:
+        use_transient = bool(use_transient_elastic)
+        est_mode = "transient" if use_transient else "settled"
     desc = _line_description(dataset)
     if desc is None:
         return None
@@ -469,7 +476,7 @@ def estimate_compliance_scale(
                 swivel=swivel,
                 flex_model=flex_model,
             )
-            if use_transient_elastic and branch != "unloading"
+            if use_transient and branch != "unloading"
             else {}
         )
         row_transients.append(transients)
@@ -488,7 +495,7 @@ def estimate_compliance_scale(
     friction_reversal_filtered = bool(
         pairs is None
         and branch != "unloading"
-        and use_transient_elastic
+        and use_transient
         and len(companion_rev_ratios) >= 2
         and float(np.median(companion_rev_ratios)) < 0.85
     )
@@ -573,7 +580,7 @@ def estimate_compliance_scale(
             el_end_deg = float(levels[j]["mu_deg"][sensor])
             used_transient = False
             if (
-                use_transient_elastic
+                use_transient
                 and branch != "unloading"
                 and d_force > 0.0
                 and j > i
@@ -617,7 +624,7 @@ def estimate_compliance_scale(
                 a, b, measured, df1, i, j, start1, el_end1, tr1 = step1
                 second = second_by_levels.get((verified.get(i), verified.get(j)))
                 elastic_matched = False
-                if second is None and use_transient_elastic:
+                if second is None and use_transient:
                     cand = second_by_levels.get((i, j))
                     if cand is not None:
                         _, _, _, df2, _, _, start2, el_end2, tr2 = cand
@@ -725,9 +732,46 @@ def estimate_compliance_scale(
         sweep_idx for sweep_idx, weight in zip(obs_sweeps, weights)
         if float(weight) >= _INLIER_WEIGHT_THRESHOLD
     }
+    # Cluster-robust dispersion across independent probe cycles (sweep, sensor) and sensors,
+    # because steps within a single force cycle share systematic pose/friction errors.
+    cycle_num: Dict[Tuple[int, int], float] = {}
+    cycle_den: Dict[Tuple[int, int], float] = {}
+    sensor_num: Dict[int, float] = {}
+    sensor_den: Dict[int, float] = {}
+    for w_i, b_i, y_i, sw_i, sn_i in zip(weights, b_arr, y_arr, obs_sweeps, obs_sensors):
+        if float(w_i) < _INLIER_WEIGHT_THRESHOLD:
+            continue
+        wb2 = float(w_i) * float(b_i) * float(b_i)
+        wby = float(w_i) * float(b_i) * float(y_i)
+        ck = (int(sw_i), int(sn_i))
+        cycle_num[ck] = cycle_num.get(ck, 0.0) + wby
+        cycle_den[ck] = cycle_den.get(ck, 0.0) + wb2
+        sensor_num[int(sn_i)] = sensor_num.get(int(sn_i), 0.0) + wby
+        sensor_den[int(sn_i)] = sensor_den.get(int(sn_i), 0.0) + wb2
+    cycle_ks = [
+        cycle_num[ck] / cycle_den[ck]
+        for ck in cycle_num
+        if cycle_den[ck] > 1e-18 and np.isfinite(cycle_num[ck] / cycle_den[ck])
+    ]
+    sensor_ks = [
+        sensor_num[sn] / sensor_den[sn]
+        for sn in sensor_num
+        if sensor_den[sn] > 1e-18 and np.isfinite(sensor_num[sn] / sensor_den[sn])
+    ]
+    between_cycle_rel_se = (
+        float(np.std(cycle_ks, ddof=1) / np.sqrt(len(cycle_ks)) / k_hat)
+        if len(cycle_ks) >= 2 and k_hat > 0.0
+        else float("nan")
+    )
+    between_sensor_rel_se = (
+        float(np.std(sensor_ks, ddof=1) / np.sqrt(len(sensor_ks)) / k_hat)
+        if len(sensor_ks) >= 2 and k_hat > 0.0
+        else float("nan")
+    )
     ea_measured = float(stiffness / k_hat)
     return {
         "source": "compliance_probe",
+        "estimator": est_mode,
         "k_hat": float(k_hat),
         "k_std": k_std,
         "stiffness_cfg_n": float(stiffness),
@@ -735,6 +779,9 @@ def estimate_compliance_scale(
         "spring_k_multiplier": float(1.0 / k_hat),
         "num_steps": int(len(b_arr)),
         "effective_steps": float(eff_n),
+        "num_probe_cycles": int(len(cycle_ks)),
+        "between_cycle_rel_se": between_cycle_rel_se if np.isfinite(between_cycle_rel_se) else None,
+        "between_sensor_rel_se": between_sensor_rel_se if np.isfinite(between_sensor_rel_se) else None,
         "num_antiphase_pairs": int(num_antiphase_pairs),
         "num_elastic_antiphase_pairs": int(num_elastic_antiphase_pairs),
         "num_transient_steps": int(num_transient_steps),
@@ -753,6 +800,7 @@ def assess_compliance_probe_sufficiency(
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
     swivel: Optional[dict] = None,
+    estimator: str = "settled",
     min_steps: int = ADAPTIVE_MIN_STEPS,
     min_effective_steps: float = ADAPTIVE_MIN_EFFECTIVE_STEPS,
     min_probed_sweeps: int = ADAPTIVE_MIN_PROBED_SWEEPS,
@@ -767,7 +815,9 @@ def assess_compliance_probe_sufficiency(
     if anchors_arr.ndim != 2 or anchors_arr.shape[0] == 0 or not np.all(np.isfinite(anchors_arr)):
         return {"sufficient": False, "should_probe": True, "reason": "invalid_anchors", "estimate": None}
 
-    est = estimate_compliance_scale(dataset, anchors_arr, home_offsets_mm, swivel=swivel)
+    est = estimate_compliance_scale(
+        dataset, anchors_arr, home_offsets_mm, swivel=swivel, estimator=estimator,
+    )
     if est is None:
         return {"sufficient": False, "should_probe": True, "reason": "no_valid_estimate", "estimate": None}
 
@@ -783,7 +833,15 @@ def assess_compliance_probe_sufficiency(
     num_probed_sweeps = int(est["num_probed_sweeps"])
     k_hat = float(est["k_hat"])
     k_std = float(est["k_std"])
-    rel_k_std = (k_std / k_hat) if (np.isfinite(k_std) and k_hat > 0.0) else float("inf")
+    step_rel_k_std = (k_std / k_hat) if (np.isfinite(k_std) and k_hat > 0.0) else float("inf")
+    between_cycle_rel_se = est.get("between_cycle_rel_se")
+    between_sensor_rel_se = est.get("between_sensor_rel_se")
+    rel_candidates = [step_rel_k_std]
+    if isinstance(between_cycle_rel_se, (int, float)) and np.isfinite(between_cycle_rel_se):
+        rel_candidates.append(float(between_cycle_rel_se))
+    if isinstance(between_sensor_rel_se, (int, float)) and np.isfinite(between_sensor_rel_se):
+        rel_candidates.append(float(between_sensor_rel_se))
+    rel_k_std = max(rel_candidates)
     step_k_median = float(est["step_k_median"])
     median_gap = (
         abs(k_hat - step_k_median) / k_hat
@@ -812,6 +870,9 @@ def assess_compliance_probe_sufficiency(
         "reason": "sufficient" if sufficient else ",".join(unmet),
         "required_sensors": required_sensors,
         "rel_k_std": rel_k_std if np.isfinite(rel_k_std) else None,
+        "step_rel_k_std": step_rel_k_std if np.isfinite(step_rel_k_std) else None,
+        "between_cycle_rel_se": between_cycle_rel_se,
+        "between_sensor_rel_se": between_sensor_rel_se,
         "median_gap": median_gap if np.isfinite(median_gap) else None,
         "estimate": est,
     }
@@ -824,6 +885,7 @@ def resolve_measured_stiffness(
     *,
     varpro: Optional[dict] = None,
     swivel: Optional[dict] = None,
+    estimator: str = "settled",
 ) -> Optional[Dict[str, object]]:
     """Resolve the best independently measured axial stiffness `EA` (N) for `M666 S`.
 
@@ -831,7 +893,9 @@ def resolve_measured_stiffness(
     Falls back to VarPro gravity-separated stiffness when no compliance probes were collected
     and VarPro confirmed gravity identifiability.
     """
-    probe = estimate_compliance_scale(dataset, anchors, home_offsets_mm, swivel=swivel)
+    probe = estimate_compliance_scale(
+        dataset, anchors, home_offsets_mm, swivel=swivel, estimator=estimator,
+    )
     if probe is not None:
         return probe
 

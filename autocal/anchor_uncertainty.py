@@ -35,7 +35,13 @@ from typing import List, Optional, Tuple
 import numpy as np
 
 from autocal.dataset_roles import measurement_groups
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, dataset_line_lengths, fit_point_positions, fit_pose_least_squares
+from autocal.pose_fit import (
+    HOME_OFFSET_PRIOR_SIGMA_MM,
+    PosePhysicalModel,
+    dataset_line_lengths,
+    fit_point_positions,
+    fit_pose_least_squares,
+)
 
 MIN_SWEEPS = 3
 # Leaving out an average one of n units raises a coordinate's information-implied std
@@ -63,28 +69,49 @@ def sweep_jackknife(
     use_noise_mean: bool = True,
     fit_stretch_varpro: bool = False,
     varpro_fixed_ripple_period: Optional[int] = None,
+    physical_model: Optional[PosePhysicalModel] = None,
 ) -> Tuple[Optional[float], List[Tuple[int, int]]]:
     """Largest anchor-coordinate jackknife standard deviation in mm, and single-unit coordinates.
 
     Each refit leaves out one collection unit: a sweep, or a whole sphere mesh.
-    None means too few units to leave one out. Infinity means a refit failed,
-    so at least one unit is needed to locate the anchors.
+    When `physical_model` is provided, every fold refits using that exact fitted physical model
+    (stiffness scale, home offsets, sensor-force offset, VarPro).
     """
     sweeps = dataset.get("sweeps") or []
     groups = measurement_groups(dataset)
     if len(groups) < MIN_SWEEPS:
         return None, []
+    if physical_model is not None:
+        fit_home_offsets = bool(physical_model.fit_home_offsets)
+        use_noise_mean = bool(physical_model.use_noise_mean)
+        fit_stretch_varpro = bool(physical_model.fit_stretch_varpro)
+        varpro_fixed_ripple_period = physical_model.varpro_fixed_ripple_period
+        spring_k_multiplier = float(physical_model.spring_k_multiplier)
+        fit_sensor_force_offset = bool(physical_model.fit_sensor_force_offset)
+        df_prior = float(physical_model.sensor_force_offset_prior_sigma_n)
+        df_bound = float(physical_model.sensor_force_offset_bound_n)
+        home_prior = float(physical_model.home_offset_prior_sigma_mm)
+    else:
+        spring_k_multiplier = 1.0
+        fit_sensor_force_offset = False
+        df_prior = 2.0
+        df_bound = 3.0
+        home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
     estimates = []
     for left_out in groups:
         subset = dict(dataset, sweeps=[s for i, s in enumerate(sweeps) if i not in left_out])
         try:
             fit = fit_pose_least_squares(
                 subset, np.asarray(anchors, dtype=float), fit_home_offsets=fit_home_offsets,
-                home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+                home_offset_prior_sigma_mm=home_prior,
                 use_noise_mean=use_noise_mean,
                 fit_stretch_varpro=fit_stretch_varpro,
                 varpro_allow_ripple=False,
                 varpro_fixed_ripple_period=varpro_fixed_ripple_period,
+                spring_k_multiplier=spring_k_multiplier,
+                fit_sensor_force_offset=fit_sensor_force_offset,
+                sensor_force_offset_prior_sigma_n=df_prior,
+                sensor_force_offset_bound_n=df_bound,
             )
         except (ValueError, np.linalg.LinAlgError):
             return float("inf"), []
@@ -151,9 +178,14 @@ def fold_information_ratios(dataset: dict, anchors, groups, *, use_noise_mean: b
 
 
 def plan_anchor_uncertainty(plan: dict) -> Tuple[Optional[float], List[Tuple[int, int]]]:
-    """Jackknife uncertainty of a fitted plan, on the lengths its fit used, and its single-unit coordinates."""
-    # Home offsets are refitted per fold from the unshifted lengths, so a left-out
-    # sweep cannot influence them. Spool-corrected lengths keep the full-data spool fit.
+    """Jackknife uncertainty of a fitted plan, on the exact fitted physical model and lengths."""
+    model = plan.get("physical_model")
+    if isinstance(model, PosePhysicalModel):
+        fit_home_offsets = bool(model.fit_home_offsets)
+        dataset = plan.get("dataset") if fit_home_offsets else plan.get("dataset_for_estimation")
+        if not isinstance(dataset, dict) or plan.get("anchors") is None:
+            return None, []
+        return sweep_jackknife(dataset, plan["anchors"], physical_model=model)
     fit_home_offsets = bool(plan.get("home_offsets_fitted", False))
     dataset = plan.get("dataset") if fit_home_offsets else plan.get("dataset_for_estimation")
     if not isinstance(dataset, dict) or plan.get("anchors") is None:

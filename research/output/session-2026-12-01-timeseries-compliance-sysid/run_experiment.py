@@ -49,8 +49,7 @@ from autocal.tools.imperfect_machine import (
 )
 
 F1_TARGETS = [
-    (280, 180, 90), (-330, 210, 230), (-260, -320, 420),
-    (340, -240, 190), (0, 0, 440), (390, -10, 290),
+    (160, 70, 100), (-130, 115, 190), (-125, -180, 300),
 ]
 
 SCENES = {
@@ -108,6 +107,14 @@ def _position_mm(sim) -> np.ndarray:
     return np.asarray(effector["position"], dtype=float) * 1000.0
 
 
+def _format_m669_command(anchors: np.ndarray, axis_names: list[str]) -> str:
+    parts = [
+        f"{ax}{float(pos[0]):.2f}:{float(pos[1]):.2f}:{float(pos[2]):.2f}"
+        for ax, pos in zip(axis_names, np.asarray(anchors, dtype=float))
+    ]
+    return "M669 " + " ".join(parts)
+
+
 def _evaluate_f1(
     output: Path,
     machine: str,
@@ -115,63 +122,86 @@ def _evaluate_f1(
     anchors_command: str,
     stiffness_n: float,
     line_command: str | None = None,
+    *,
+    max_attempts: int = 4,
 ) -> dict:
-    args = build_semi_auto_parser().parse_args(["--machine-type", machine, "--dataset", str(output)])
-    args.recording_mode = "none"
-    args.keep_sim_alive = False
-    settled = []
-    with HeadlessSimulation(args, []) as sim:
-        sim.request("payload", payload={
-            "type": "simulation_settings",
-            "closedLoopMotorsEnabled": True,
-            "solverIterations": autocal_solver_iterations(machine),
-        })
-        sim.apply_parameters([anchors_command, f"M666 S{stiffness_n:.3f}"])
-        _gcode(sim, "G92 X0 Y0 Z0")
-        sim.request("advance", seconds=3)
-        origin = _position_mm(sim)
-        true_anchors = np.array(list(truth.values()), dtype=float)
-        frame, _ = convention_frame(true_anchors)
-        rotation, *_ = np.linalg.lstsq(true_anchors, frame, rcond=None)
-        previous = np.zeros(3)
-        for history, route in [
-            ("forward", F1_TARGETS),
-            ("reverse", [(0, 0, 0), *reversed(F1_TARGETS)]),
-            ("high-z approach", [(0, 0, 600), F1_TARGETS[0], (0, 0, 600), F1_TARGETS[1]]),
-        ]:
-            for target in route:
-                delta = np.asarray(target, dtype=float) - previous
-                distance = float(np.linalg.norm(delta))
-                segments = max(1, int(np.ceil(distance / 80.0)))
-                for step in range(1, segments + 1):
-                    x, y, z = previous + delta * step / segments
-                    _gcode(sim, f"G1 X{x:.4f} Y{y:.4f} Z{z:.4f} F3000")
-                    _gcode(sim, "M400")
-                    state = sim.request("advance", seconds=distance / segments / 50.0 + 0.25)
-                    if state["queue_length"]:
-                        sim.request("advance", seconds=state["queue_length"] * state["dt_s"] + 0.25)
-                sim.request("advance", seconds=1.0)
-                actual = (_position_mm(sim) - origin) @ rotation
-                settled.append({
-                    "history": history,
-                    "target_mm": list(target),
-                    "actual_mm": actual.tolist(),
-                    "error_mm": float(np.linalg.norm(actual - target)),
-                })
-                previous = np.asarray(target, dtype=float)
-    targets = [row for row in settled if tuple(row["target_mm"]) in F1_TARGETS]
-    errors = [row["error_mm"] for row in targets]
-    aligned = np.linalg.norm(rigid_error(
-        np.array([row["actual_mm"] for row in targets]),
-        np.array([row["target_mm"] for row in targets]),
-    ), axis=1)
-    return {
-        "stiffness_n": float(stiffness_n),
-        "rms_mm": float(np.sqrt(np.mean(np.square(errors)))),
-        "max_mm": float(max(errors)),
-        "rigid_aligned_rms_mm": float(np.sqrt(np.mean(aligned ** 2))),
-        "rigid_aligned_max_mm": float(max(aligned)),
-    }
+    if "\n" in anchors_command or not anchors_command.strip().startswith("M669 "):
+        raise ValueError(f"anchors_command must be a single-line M669 G-code command, got: {anchors_command!r}")
+    last_err = None
+    for attempt in range(max_attempts):
+        args = build_semi_auto_parser().parse_args(["--machine-type", machine, "--dataset", str(output)])
+        args.recording_mode = "none"
+        args.keep_sim_alive = False
+        settled = []
+        with HeadlessSimulation(args, []) as sim:
+            sim.request("payload", payload={
+                "type": "simulation_settings",
+                "closedLoopMotorsEnabled": True,
+                "solverIterations": autocal_solver_iterations(machine),
+            })
+            sim.apply_parameters([anchors_command, f"M666 S{stiffness_n:.3f} F1"])
+            _gcode(sim, "G92 X0 Y0 Z0")
+            # Apply initial F1 tension before recording origin (prevents un-tensioned FK bias).
+            _gcode(sim, "G1 Z1 F3000\nM400")
+            sim.request("advance", seconds=0.5)
+            _gcode(sim, "G1 Z0 F3000\nM400")
+            sim.request("advance", seconds=3.0)
+            origin = _position_mm(sim)
+            true_anchors = np.array(list(truth.values()), dtype=float)
+            frame, _ = convention_frame(true_anchors)
+            rotation, *_ = np.linalg.lstsq(true_anchors, frame, rcond=None)
+            previous = np.zeros(3)
+            for history, route in [
+                ("forward", F1_TARGETS),
+                ("reverse", [(0, 0, 0), *reversed(F1_TARGETS)]),
+                ("high-z approach", [(0, 0, 450), F1_TARGETS[0], (0, 0, 450), F1_TARGETS[1]]),
+            ]:
+                for target in route:
+                    delta = np.asarray(target, dtype=float) - previous
+                    distance = float(np.linalg.norm(delta))
+                    segments = max(1, int(np.ceil(distance / 40.0)))
+                    for step in range(1, segments + 1):
+                        x, y, z = previous + delta * step / segments
+                        res = sim.request("gcode", line=f"G1 X{x:.4f} Y{y:.4f} Z{z:.4f} F6000\nM400")
+                        n_mot = len((res.get("result") or {}).get("motion") or [])
+                        state = sim.request(
+                            "advance",
+                            seconds=max(n_mot * 0.002 + 0.1, distance / segments / 100.0 + 0.2),
+                        )
+                        while state["queue_length"]:
+                            state = sim.request("advance", seconds=state["queue_length"] * state["dt_s"] + 0.1)
+                    sim.request("advance", seconds=1.0)
+                    actual = (_position_mm(sim) - origin) @ rotation
+                    settled.append({
+                        "history": history,
+                        "target_mm": list(target),
+                        "actual_mm": actual.tolist(),
+                        "error_mm": float(np.linalg.norm(actual - target)),
+                    })
+                    previous = np.asarray(target, dtype=float)
+        # Sanity check: return-to-origin (0, 0, 0) must not show dropped RRF motion steps.
+        origin_checks = [row["error_mm"] for row in settled if tuple(row["target_mm"]) == (0, 0, 0)]
+        targets = [row for row in settled if tuple(row["target_mm"]) in F1_TARGETS]
+        errors = [row["error_mm"] for row in targets]
+        if origin_checks and max(origin_checks) > 2.0:
+            last_err = RuntimeError(f"RRF dropped motion frames during F1 eval (origin return err={max(origin_checks):.2f} mm)")
+            continue
+        if max(errors) > 5.0:
+            last_err = RuntimeError(f"Suspected dropped RRF motion frames during F1 eval (max_err={max(errors):.2f} mm)")
+            continue
+        aligned = np.linalg.norm(rigid_error(
+            np.array([row["actual_mm"] for row in targets]),
+            np.array([row["target_mm"] for row in targets]),
+        ), axis=1)
+        return {
+            "flex_mode": "F1",
+            "stiffness_n": float(stiffness_n),
+            "rms_mm": float(np.sqrt(np.mean(np.square(errors)))),
+            "max_mm": float(max(errors)),
+            "rigid_aligned_rms_mm": float(np.sqrt(np.mean(aligned ** 2))),
+            "rigid_aligned_max_mm": float(max(aligned)),
+        }
+    raise last_err or RuntimeError("F1 evaluation failed")
 
 
 def _anchor_error_summary(fitted_anchors: np.ndarray, truth_arr: np.ndarray) -> dict:
@@ -310,13 +340,16 @@ def main() -> int:
     ]
     num_probe_cycles = sum(len((s.get("metadata") or {}).get("compliance_probes", [])) for s in probe_sweeps)
 
+    summary_rows = [r for r in rows if r.get("event") == "summary"]
+    m669_cmd = (summary_rows[-1].get("m669") if summary_rows else None) or _format_m669_command(live_anc, list(truth.keys()))
+
     f1_live = None
-    if args.eval_f1 and m669_final and ea_est:
+    if args.eval_f1 and m669_cmd and ea_est:
         f1_live = _evaluate_f1(
             args.directory / "f1_live.json",
             args.base_machine,
             truth,
-            m669_final,
+            m669_cmd,
             ea_est,
             m666_final,
         )

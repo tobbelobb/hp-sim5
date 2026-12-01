@@ -17,6 +17,7 @@ compliance to estimate the ABC offsets that set the physical home reference.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -31,8 +32,37 @@ from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix
 # Wide enough for the stretch of any realistic line, narrow enough to keep the offsets
 # from trading against anchor moves when all poses lie on one surface.
 HOME_OFFSET_PRIOR_SIGMA_MM = 5.0
+SENSOR_FORCE_OFFSET_PRIOR_SIGMA_N = 2.0
+SENSOR_FORCE_OFFSET_BOUND_N = 3.0
 _POSITION_ITERATIONS = 25
 _MIN_SCALE_MM = 0.02
+
+
+@dataclass(frozen=True)
+class PosePhysicalModel:
+    """Coherent fitted physical model shared across fitting, VarPro, covariance, jackknife, and planning."""
+
+    spring_k_multiplier: float = 1.0
+    fit_home_offsets: bool = True
+    home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM
+    fit_sensor_force_offset: bool = False
+    sensor_force_offset_n: float = 0.0
+    sensor_force_offset_active: bool = False
+    sensor_force_offset_prior_sigma_n: float = SENSOR_FORCE_OFFSET_PRIOR_SIGMA_N
+    sensor_force_offset_bound_n: float = SENSOR_FORCE_OFFSET_BOUND_N
+    use_noise_mean: bool = True
+    fit_stretch_varpro: bool = False
+    varpro_fixed_ripple_period: Optional[int] = None
+
+
+def apply_sensor_force_offset(stretch: Optional[dict], sensor_force_offset_n: float) -> Optional[dict]:
+    """Return a stretch dict whose active sensor forces include `sensor_force_offset_n`."""
+    if stretch is None:
+        return None
+    df = float(sensor_force_offset_n)
+    if df == 0.0 or not np.isfinite(df):
+        return stretch
+    return {**stretch, "forces": np.maximum(np.asarray(stretch["forces"], dtype=float) + df, 0.05)}
 # Disturbed points sit tens of scales out, clean ones within a few. Anything from
 # 8 to 15 rejects the same points on the robustness datasets.
 REJECT_SCALES = 10.0
@@ -439,20 +469,41 @@ def fit_pose_least_squares(
     the offset-free fit is below half the prior's, and dropped again if they land
     beyond two prior sigmas. `home_offsets_skipped` then says why.
     """
+    def _attach_model(result: Dict[str, object]) -> Dict[str, object]:
+        df_val = float(result.get("sensor_force_offset_n", 0.0))
+        df_active = bool(fit_sensor_force_offset and result.get("stretch_corrected") and abs(df_val) > 1e-12)
+        varpro = result.get("varpro")
+        model = PosePhysicalModel(
+            spring_k_multiplier=float(spring_k_multiplier),
+            fit_home_offsets=bool(result.get("fit_home_offsets", False)) and not result.get("home_offsets_skipped"),
+            home_offset_prior_sigma_mm=float(home_offset_prior_sigma_mm),
+            fit_sensor_force_offset=bool(fit_sensor_force_offset),
+            sensor_force_offset_n=df_val,
+            sensor_force_offset_active=df_active,
+            sensor_force_offset_prior_sigma_n=float(sensor_force_offset_prior_sigma_n),
+            sensor_force_offset_bound_n=float(sensor_force_offset_bound_n),
+            use_noise_mean=bool(use_noise_mean),
+            fit_stretch_varpro=isinstance(varpro, dict),
+            varpro_fixed_ripple_period=(varpro.get("ripple_period") if isinstance(varpro, dict) else varpro_fixed_ripple_period),
+        )
+        return {**result, "physical_model": model}
+
     def _maybe_varpro(result: Dict[str, object]) -> Dict[str, object]:
-        if not fit_stretch_varpro or not result.get("stretch_corrected"):
-            return result
+        attached = _attach_model(result)
+        if not fit_stretch_varpro or not attached.get("stretch_corrected"):
+            return attached
         from autocal.stretch_varpro import fit_pose_varpro
         refined = fit_pose_varpro(
             dataset,
-            result,
+            attached,
             use_noise_mean=use_noise_mean,
             allow_ripple=varpro_allow_ripple,
             fixed_ripple_period=varpro_fixed_ripple_period,
             home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
             spring_k_multiplier=spring_k_multiplier,
+            sensor_force_offset_n=float(attached.get("sensor_force_offset_n", 0.0)),
         )
-        return result if refined is None else refined
+        return attached if refined is None else _attach_model(refined)
 
     options = dict(use_noise_mean=use_noise_mean,
                    home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
@@ -571,10 +622,7 @@ def _fit_points(
         used = raw_used if kept is None else np.where(kept[:, None], raw_used, np.nan)
         eff_stretch = None
         if correct_stretch and stretch is not None:
-            if use_force_offset and df_sns != 0.0:
-                eff_stretch = {**stretch, "forces": np.maximum(stretch["forces"] + df_sns, 0.05)}
-            else:
-                eff_stretch = stretch
+            eff_stretch = apply_sensor_force_offset(stretch, df_sns if use_force_offset else 0.0)
         offset_prior_weight = prior_scale / home_offset_prior_sigma_mm
         force_prior = (
             [np.array([df_sns * (prior_scale / max(float(sensor_force_offset_prior_sigma_n), 1e-6))])]

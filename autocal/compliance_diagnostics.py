@@ -100,6 +100,11 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
         "cycles": cycles,
         **({"system_identification": sysid} if sysid is not None else {}),
         "conditional_material_estimates": {
+            "apparent_elastic_stiffness_n": (
+                sysid["elastic_stiffness_n"]
+                if has_sysid
+                else (estimates["unloading"]["stiffness_n"] if estimates["unloading"] else None)
+            ),
             "elastic_stiffness_n": (
                 sysid["elastic_stiffness_n"]
                 if has_sysid
@@ -107,14 +112,16 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
             ),
             "hysteretic_fraction_across_probes": _spread(conditional_fractions),
             "assumption": (
-                "Standard Linear Solid transient decomposition on force-step time-series"
+                "Apparent exponential step-transient decomposition (confounds cable creep with "
+                "pulley bearing friction, motor dynamics, held-motor motion, and loading history)"
                 if has_sysid
                 else "loading saturated and retained strain frozen during unloading"
             ),
         },
-        "material_parameters_identifiable": bool(has_sysid),
+        "material_parameters_identifiable": False,
         "identifiability_limit": (
-            "slow recovery time constant is bounded unless recovery exceeds 15% over observed inter-cycle gaps"
+            "exponential step transients confound cable creep with pulley bearing friction, "
+            "motor dynamics, command latency, and uncontrolled inter-probe loading history"
             if has_sysid
             else "single settled reading per level leaves recovery and force-history effects unresolved"
         ),
