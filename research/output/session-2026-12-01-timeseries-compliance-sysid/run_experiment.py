@@ -126,8 +126,7 @@ def _evaluate_f1(
             "closedLoopMotorsEnabled": True,
             "solverIterations": autocal_solver_iterations(machine),
         })
-        other_params = [f for f in (line_command or "M666").split()[1:] if not f.startswith("S")]
-        sim.apply_parameters([anchors_command, " ".join(["M666", *other_params, f"S{stiffness_n:.3f}"])])
+        sim.apply_parameters([anchors_command, f"M666 S{stiffness_n:.3f}"])
         _gcode(sim, "G92 X0 Y0 Z0")
         sim.request("advance", seconds=3)
         origin = _position_mm(sim)
