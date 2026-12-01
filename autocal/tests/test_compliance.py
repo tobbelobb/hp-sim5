@@ -4,10 +4,12 @@ import pytest
 from autocal import autocal as ac
 from autocal._autocal_common import _m666_from_plan
 from autocal.compliance import (
+    _probe_material_lengths,
     estimate_compliance_scale,
     has_compliance_probes,
     resolve_measured_stiffness,
 )
+from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.headless_sim import HeadlessSimulation
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
@@ -29,6 +31,7 @@ def _synthetic_probe_dataset(
     guy=None,
     m669=None,
     outlier_step=False,
+    hysteretic_fraction=0.0,
 ):
     anchors = np.asarray(anchors, dtype=float)
     n, d = anchors.shape
@@ -48,14 +51,16 @@ def _synthetic_probe_dataset(
         levels = []
         for idx, f in enumerate(force_levels):
             df = float(f - f_base)
+            retained_force = max(force_levels[:idx + 1]) - f_base
+            compliance_equivalent_df = df + hysteretic_fraction * retained_force
             d_t = np.zeros(n)
-            d_t[held] = np.linalg.lstsq(unit[held].T, -df * unit[sensor], rcond=None)[0]
-            d_t[sensor] = df
+            d_t[held] = np.linalg.lstsq(unit[held].T, -compliance_equivalent_df * unit[sensor], rcond=None)[0]
+            d_t[sensor] = compliance_equivalent_df
             # Held lines keep constant encoder length dm_held = 0 -> u_h . dp = -c_h * dT_h
             dp = np.linalg.lstsq(unit[held], -c_true[held] * d_t[held], rcond=None)[0]
             # Sensor encoder change: dm_s = -u_s . dp - c_s * dF
             dl = np.zeros(n)
-            dl[sensor] = float(-unit[sensor] @ dp - c_true[sensor] * df)
+            dl[sensor] = float(-unit[sensor] @ dp - c_true[sensor] * compliance_equivalent_df)
             for j in range(n):
                 if j not in held and j != sensor:
                     dl[j] = float(-unit[j] @ dp)
@@ -433,12 +438,55 @@ def test_estimate_compliance_scale_explicitly_pairs_verified_antiphase_probes_be
     assert est["num_steps"] == 10
     assert est["stiffness_n"] == pytest.approx(16000.0, rel=1e-2)
 
+    for sw in ds_paired["sweeps"]:
+        for pr in sw["metadata"]["compliance_probes"]:
+            pr["phase_levels"] = [
+                {"primary_level": i, "companion_level": i, "verified": i in (0, 1)}
+                for i in range(len(pr["levels"]))
+            ]
+    partial = estimate_compliance_scale(ds_paired, HP3_ANCHORS)
+    assert partial["num_antiphase_pairs"] == 5
+    assert partial["num_steps"] == 10  # primary evidence at high force survives
+
     # If antiphase_verified is False, probes must NOT be reported as verified antiphase pairs.
     for sw in ds_paired["sweeps"]:
         for pr in sw["metadata"]["compliance_probes"]:
             pr["antiphase_verified"] = False
+            pr.pop("phase_levels")
     est_unverified = estimate_compliance_scale(ds_paired, HP3_ANCHORS)
     assert est_unverified is None or est_unverified["num_antiphase_pairs"] == 0
+
+
+@pytest.mark.parametrize("ea, fraction", [(16000, 0), (18000, 0.35), (25000, 0.15)])
+def test_branch_diagnostics_report_the_conditional_material_model(ea, fraction):
+    dataset = _synthetic_probe_dataset(HP3_ANCHORS, ea_true=ea, hysteretic_fraction=fraction)
+    diagnostics = estimate_compliance_diagnostics(dataset, HP3_ANCHORS)
+    assert diagnostics["loading"]["stiffness_n"] == pytest.approx(ea / (1 + fraction), rel=0.002)
+    assert diagnostics["unloading"]["stiffness_n"] == pytest.approx(ea, rel=0.01)
+    proxies = diagnostics["conditional_material_estimates"]
+    assert proxies["hysteretic_fraction_across_probes"]["median"] == pytest.approx(fraction, abs=0.01)
+    assert not diagnostics["material_parameters_identifiable"]
+    assert diagnostics["primary_cycles"] == 3
+    assert all(cycle["return_residual_mm"] is not None for cycle in diagnostics["cycles"])
+
+
+def test_probe_winding_rewinds_newest_wraps_before_old_material():
+    class Model:
+        def spool_rho(self, force, *, axis):
+            return 1 - force / 100
+
+    lengths, unknown = _probe_material_lengths([0, -2, -3, 1], [10, 20, 30, 10], 0, Model())
+    assert lengths == pytest.approx([0, -1.7, -2.45, 1.0])
+    assert unknown == pytest.approx([0, 0, 0, 1.0])
+
+
+def test_experimental_bootstrap_cadence_rejects_disabled_probes(tmp_path):
+    with pytest.raises(SystemExit) as error:
+        ac.main(["--sim", "--machine-type", "hangprinter_5_pulley_reduced",
+                 "--dataset", str(tmp_path / "sweeps.json"),
+                 "--compliance-bootstrap-sweeps", "2", "--no-compliance-probe"])
+    assert error.value.code == 2
+    assert not (tmp_path / "sweeps.json").exists()
 
 
 def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):

@@ -580,6 +580,55 @@ m569_address: 43.0
     expect(unpaired).toHaveLength(1);
     expect(unpaired[0].antiphase_verified).toBe(false);
 
+    // Both loading and return are recorded against the original baseline. The
+    // first move uses the sweep slope and the correction uses the measured slope.
+    let restored = false;
+    let companionHigh = false;
+    let driveMm = 0;
+    const moves = [];
+    const sendWithRetainedDisplacement = async (cmd) => {
+      if (cmd.startsWith('G1 ')) {
+        const move = Number(cmd.match(/Y(-?[\d.]+)/)[1]);
+        moves.push(move);
+        driveMm += move;
+      }
+      if (cmd.startsWith('M569.4') && cmd.includes('T0.0:0.0:5:0.0')) restored = true;
+      if (cmd.startsWith('M569.4')) companionHigh = moves.length > 0 && cmd.includes('T0.0:0.0:10:0.0');
+      if (cmd.startsWith('M569.3')) {
+        return { reply: `0 ${driveMm / 0.5} ${(restored ? 1.8 : 0) + 0.64 * driveMm + (companionHigh ? 1.4 : 0)} 0` };
+      }
+      return { reply: 'ok' };
+    };
+    sendWithRetainedDisplacement.simulationClock = makeSimClock();
+    const corrected = await probeComplianceWithAntiphase(sendWithRetainedDisplacement, baseOpts);
+    expect(moves).toHaveLength(2);
+    expect(moves[0]).toBeCloseTo(-5.4);
+    expect(corrected).toHaveLength(2);
+    expect(corrected[0].levels[0].mu_deg[2]).toBe(0);
+    expect(corrected[0].antiphase_positioning.restored_sensor_delta_deg).toBeCloseTo(1.8);
+    expect(corrected[0].phase_levels[0]).toMatchObject({ verified: true });
+    expect(corrected[0].phase_levels[1]).toMatchObject({ verified: false });
+
+    moves.length = 0;
+    restored = false;
+    driveMm = 0;
+    const unreachable = await probeComplianceWithAntiphase(sendWithRetainedDisplacement, {
+      ...baseOpts, prevPoint: { ...baseOpts.prevPoint, mu: [0, -6, -3, 0] },
+    });
+    expect(moves).toHaveLength(0);
+    expect(unreachable).toHaveLength(1);
+    expect(unreachable[0].antiphase_positioning.status).toBe('unreachable');
+
+    restored = false;
+    const invalidPose = await probeComplianceWithAntiphase(sendWithRetainedDisplacement, {
+      ...baseOpts, validatePhaseAngles: () => { throw new Error('sensor reserve exhausted'); },
+    });
+    expect(moves).toHaveLength(0);
+    expect(invalidPose).toHaveLength(1);
+    expect(invalidPose[0].antiphase_positioning).toMatchObject({
+      status: 'invalid_pose', reason: 'sensor reserve exhausted',
+    });
+
     // 5. Direct probeCompliance calls must also reject multipliers below 1.0.
     await expect(probeCompliance(sendAntiphaseOk, { ...baseOpts, multiples: [0.2, 2] }))
       .rejects.toThrow(/multipliers must be finite numbers >= 1\.0/i);
