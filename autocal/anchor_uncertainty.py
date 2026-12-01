@@ -75,22 +75,29 @@ def sweep_jackknife_details(
     varpro_fixed_ripple_period: Optional[int] = None,
     physical_model: Optional[PosePhysicalModel] = None,
     home_offsets_mm: Optional[np.ndarray] = None,
-    reestimate_stiffness: bool = False,
+    reestimate_stiffness: bool | str = False,
 ) -> Dict[str, object]:
-    """Leave-one-unit-out anchor jackknife with explicit conditional vs full uncertainty scope.
+    """Leave-one-unit-out anchor jackknife with explicit conditioning and missing-fold semantics.
 
     Each refit leaves out one collection unit: a sweep, or a whole sphere mesh.
     When `physical_model` is provided, every fold uses the actual selected physical model
     (home offsets, accepted sensor-force offset, VarPro, and stiffness).
 
-    When `reestimate_stiffness=True` and `physical_model.stiffness_estimated` is True,
-    each fold re-estimates compliance stiffness on its own subset of sweeps:
-      - `"full_with_fold_stiffness"`: every fold re-estimated stiffness independently
-      - `"partial_fold_stiffness"`: some folds lacked compliance probes and fell back
-        to full-dataset stiffness
-    Otherwise uncertainty is conditional on fixed stiffness:
-      - `"conditional_on_stiffness"`: held full-dataset estimated stiffness fixed
-      - `"fixed_stiffness"`: stiffness was not estimated from compliance probes
+    Stiffness handling modes (`reestimate_stiffness`) when `physical_model.stiffness_estimated` is True:
+      - `False`: holds full-dataset `spring_k_multiplier` fixed across folds ->
+        `"conditional_on_full_stiffness"`.
+      - `True` / `"given_full_geometry"`: re-estimates compliance stiffness per fold from the
+        reduced subset's compliance probes using full-dataset anchors and home offsets ->
+        `"fold_stiffness_given_full_geometry"` (`stiffness_conditioned_on_full_geometry=True`).
+      - `"independent"`: runs a preliminary reduced-dataset geometry fit (`k=1.0`) per fold
+        before estimating fold compliance stiffness -> `"full_independent_fold_stiffness"`
+        (`stiffness_conditioned_on_full_geometry=False`).
+
+    When a fold lacks usable compliance probes (`estimate_compliance_scale` returns `None`)
+    under re-estimation, the fold falls back to unestimated configured stiffness (`k=1.0`) —
+    matching what `fit_ellipse_dataset` would produce on that reduced subset rather than
+    leaking full-dataset stiffness into the fold — and reports
+    `"fold_stiffness_with_missing_probe_folds"` with `folds_missing_stiffness > 0`.
     """
     sweeps = dataset.get("sweeps") or []
     groups = measurement_groups(dataset)
@@ -99,7 +106,9 @@ def sweep_jackknife_details(
             "uncertainty_mm": None,
             "single_unit_coordinates": [],
             "uncertainty_scope": "insufficient_sweeps",
+            "stiffness_conditioned_on_full_geometry": False,
             "fold_stiffness_reestimated": 0,
+            "folds_missing_stiffness": 0,
             "num_folds": len(groups),
         }
     anchors_arr = np.asarray(anchors, dtype=float)
@@ -126,28 +135,55 @@ def sweep_jackknife_details(
         stiffness_estimated = False
         compliance_estimator = "settled"
 
+    independent_geom = isinstance(reestimate_stiffness, str) and reestimate_stiffness.strip().lower() == "independent"
+    want_reestimate = bool(reestimate_stiffness) and (
+        reestimate_stiffness is True
+        or (isinstance(reestimate_stiffness, str) and reestimate_stiffness.strip().lower() in ("given_full_geometry", "independent", "true"))
+    )
     offsets_seed = (
         np.asarray(home_offsets_mm, dtype=float)
         if home_offsets_mm is not None and len(home_offsets_mm) == num_anchors
         else np.zeros(num_anchors, dtype=float)
     )
-    can_reestimate = bool(reestimate_stiffness and stiffness_estimated and has_compliance_probes(dataset))
+    can_reestimate = bool(want_reestimate and stiffness_estimated and has_compliance_probes(dataset))
     fold_stiffness_reestimated = 0
+    folds_missing_stiffness = 0
     estimates = []
     for left_out in groups:
         subset = dict(dataset, sweeps=[s for i, s in enumerate(sweeps) if i not in left_out])
         fold_k = spring_k_multiplier
         if can_reestimate:
+            est_anchors = anchors_arr
+            est_offsets = offsets_seed if fit_home_offsets else None
+            if independent_geom:
+                try:
+                    prelim = fit_pose_least_squares(
+                        subset, anchors_arr, fit_home_offsets=fit_home_offsets,
+                        home_offset_prior_sigma_mm=home_prior,
+                        use_noise_mean=use_noise_mean,
+                        spring_k_multiplier=1.0,
+                        fit_sensor_force_offset=False,
+                    )
+                    if prelim["success"] and np.all(np.isfinite(prelim["anchors"])):
+                        est_anchors = np.asarray(prelim["anchors"], dtype=float)
+                        est_offsets = prelim["home_offsets_mm"] if fit_home_offsets else None
+                except (ValueError, np.linalg.LinAlgError):
+                    pass
             fold_est = estimate_compliance_scale(
                 subset,
-                anchors_arr,
-                offsets_seed if fit_home_offsets else None,
+                est_anchors,
+                est_offsets,
                 swivel=swivel,
                 estimator=compliance_estimator,
             )
             if fold_est is not None and np.isfinite(fold_est.get("spring_k_multiplier", float("nan"))):
                 fold_k = float(fold_est["spring_k_multiplier"])
                 fold_stiffness_reestimated += 1
+            else:
+                # Never leak full-dataset stiffness into a fold with no usable compliance probes:
+                # fall back to the unestimated configured stiffness (1.0), matching fit_stage.py.
+                fold_k = 1.0
+                folds_missing_stiffness += 1
         try:
             fit = fit_pose_least_squares(
                 subset, anchors_arr, fit_home_offsets=fit_home_offsets,
@@ -166,7 +202,9 @@ def sweep_jackknife_details(
                 "uncertainty_mm": float("inf"),
                 "single_unit_coordinates": [],
                 "uncertainty_scope": "failed_fold",
+                "stiffness_conditioned_on_full_geometry": bool(can_reestimate and not independent_geom),
                 "fold_stiffness_reestimated": fold_stiffness_reestimated,
+                "folds_missing_stiffness": folds_missing_stiffness,
                 "num_folds": len(groups),
             }
         if not fit["success"] or not np.all(np.isfinite(fit["anchors"])):
@@ -174,7 +212,9 @@ def sweep_jackknife_details(
                 "uncertainty_mm": float("inf"),
                 "single_unit_coordinates": [],
                 "uncertainty_scope": "failed_fold",
+                "stiffness_conditioned_on_full_geometry": bool(can_reestimate and not independent_geom),
                 "fold_stiffness_reestimated": fold_stiffness_reestimated,
+                "folds_missing_stiffness": folds_missing_stiffness,
                 "num_folds": len(groups),
             }
         estimates.append(fit["anchors"])
@@ -190,17 +230,26 @@ def sweep_jackknife_details(
     uncertainty_mm, single = jackknife_spread_mm(np.stack(estimates), ratios)
     if not stiffness_estimated:
         scope = "fixed_stiffness"
-    elif not reestimate_stiffness or fold_stiffness_reestimated == 0:
-        scope = "conditional_on_stiffness"
-    elif fold_stiffness_reestimated == len(groups):
-        scope = "full_with_fold_stiffness"
+        conditioned_geom = False
+    elif not can_reestimate:
+        scope = "conditional_on_full_stiffness"
+        conditioned_geom = True
+    elif folds_missing_stiffness > 0:
+        scope = "fold_stiffness_with_missing_probe_folds"
+        conditioned_geom = not independent_geom
+    elif independent_geom:
+        scope = "full_independent_fold_stiffness"
+        conditioned_geom = False
     else:
-        scope = "partial_fold_stiffness"
+        scope = "fold_stiffness_given_full_geometry"
+        conditioned_geom = True
     return {
         "uncertainty_mm": uncertainty_mm,
         "single_unit_coordinates": single,
         "uncertainty_scope": scope,
+        "stiffness_conditioned_on_full_geometry": conditioned_geom,
         "fold_stiffness_reestimated": fold_stiffness_reestimated,
+        "folds_missing_stiffness": folds_missing_stiffness,
         "num_folds": len(groups),
     }
 
@@ -215,7 +264,7 @@ def sweep_jackknife(
     varpro_fixed_ripple_period: Optional[int] = None,
     physical_model: Optional[PosePhysicalModel] = None,
     home_offsets_mm: Optional[np.ndarray] = None,
-    reestimate_stiffness: bool = False,
+    reestimate_stiffness: bool | str = False,
 ) -> Tuple[Optional[float], List[Tuple[int, int]]]:
     """Largest anchor-coordinate jackknife standard deviation in mm, and single-unit coordinates."""
     details = sweep_jackknife_details(
@@ -333,7 +382,7 @@ def fold_information_ratios(
 def plan_anchor_uncertainty_details(
     plan: dict,
     *,
-    reestimate_stiffness: bool = True,
+    reestimate_stiffness: bool | str = True,
 ) -> Dict[str, object]:
     """Jackknife uncertainty and scope details of a fitted plan on its actual selected physical model."""
     model = plan.get("physical_model")
@@ -345,7 +394,9 @@ def plan_anchor_uncertainty_details(
                 "uncertainty_mm": None,
                 "single_unit_coordinates": [],
                 "uncertainty_scope": "unavailable",
+                "stiffness_conditioned_on_full_geometry": False,
                 "fold_stiffness_reestimated": 0,
+                "folds_missing_stiffness": 0,
                 "num_folds": 0,
             }
         return sweep_jackknife_details(
@@ -362,7 +413,9 @@ def plan_anchor_uncertainty_details(
             "uncertainty_mm": None,
             "single_unit_coordinates": [],
             "uncertainty_scope": "unavailable",
+            "stiffness_conditioned_on_full_geometry": False,
             "fold_stiffness_reestimated": 0,
+            "folds_missing_stiffness": 0,
             "num_folds": 0,
         }
     varpro = plan.get("stretch_varpro")
@@ -381,7 +434,7 @@ def plan_anchor_uncertainty_details(
 def plan_anchor_uncertainty(
     plan: dict,
     *,
-    reestimate_stiffness: bool = True,
+    reestimate_stiffness: bool | str = True,
 ) -> Tuple[Optional[float], List[Tuple[int, int]]]:
     """Jackknife uncertainty of a fitted plan, on the exact selected physical model and lengths."""
     details = plan_anchor_uncertainty_details(plan, reestimate_stiffness=reestimate_stiffness)
