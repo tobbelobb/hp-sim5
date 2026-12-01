@@ -41,6 +41,13 @@ describe('collect_sweep_data CLI helpers', () => {
     expect(parseBridgeArgs(['--sim', '--open-loop-motors']).openLoopMotors).toBe(true);
   });
 
+  test('compliance probe placement defaults to subsweep and validates sweep-end', () => {
+    expect(parseBridgeArgs([]).complianceProbePlacement).toBe('subsweep');
+    expect(parseBridgeArgs(['--compliance-probe-placement', 'sweep-end']).complianceProbePlacement).toBe('sweep-end');
+    expect(parseBridgeArgs(['--compliance-probe-placement=subsweep']).complianceProbePlacement).toBe('subsweep');
+    expect(() => parseBridgeArgs(['--compliance-probe-placement', 'bogus'])).toThrow(/subsweep|sweep-end/i);
+  });
+
   test('rejects retired zero-tension collection', () => {
     expect(() => parseBridgeArgs(['--project-zero-tension'])).toThrow('retired');
   });

@@ -292,15 +292,24 @@ def main() -> int:
             "stretch_sens_max_mm_per_n": float(np.max(sens["stretch_sensitivity_mm_per_n"])),
         }
 
-    # Extract final live rms_mm from full_auto_log.jsonl.
+    # Extract final live rms_mm and sensor_force_offset_n from full_auto_log.jsonl.
     rows = [json.loads(line) for line in dataset_path.with_suffix(".full_auto_log.jsonl").read_text().splitlines() if line.strip()]
     fit_rows = [r for r in rows if "selected_run" in r]
     live_rms_mm = None
+    live_sensor_force_offset_n = None
     if fit_rows:
         last_fit = fit_rows[-1]
         sel = next((r for r in last_fit["runs"] if r["id"] == last_fit["selected_run"]), None)
         if sel:
-            live_rms_mm = sel.get("metrics", {}).get("pose_fit_rms_mm")
+            metrics = sel.get("metrics", {})
+            live_rms_mm = metrics.get("pose_fit_rms_mm")
+            live_sensor_force_offset_n = metrics.get("sensor_force_offset_n")
+    probe_sweeps = [
+        s for s in data.get("sweeps", [])
+        if isinstance((s.get("metadata") or {}).get("compliance_probes"), list)
+        and len((s.get("metadata") or {}).get("compliance_probes")) > 0
+    ]
+    num_probe_cycles = sum(len((s.get("metadata") or {}).get("compliance_probes", [])) for s in probe_sweeps)
 
     f1_live = None
     if args.eval_f1 and m669_final and ea_est:
@@ -348,12 +357,15 @@ def main() -> int:
         "live": {
             "stop_reason": manifest.get("stop_reason"),
             "num_sweeps": len(data.get("sweeps", [])),
+            "num_probed_sweeps": len(probe_sweeps),
+            "num_probe_cycles": num_probe_cycles,
             "num_points": sum(len(s.get("data_points", [])) for s in data.get("sweeps", [])),
             "total_sim_s": bench.get("total_sim_s"),
             "convergence_sim_s": bench.get("convergence_sim_s"),
             "precision_mm": bench.get("precision_mm"),
             "wall_s": round(wall_s, 2),
             "rms_residual_mm": live_rms_mm,
+            "sensor_force_offset_n": live_sensor_force_offset_n,
             "accuracy_mm": bench.get("accuracy_mm"),
             "anchor_errors": live_anc_stats,
             "m666_s_est_n": ea_est,
