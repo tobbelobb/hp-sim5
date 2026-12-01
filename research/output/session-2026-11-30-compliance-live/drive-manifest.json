@@ -1,0 +1,88 @@
+{
+  "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+  "file_count": 8,
+  "files": [
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "all-rescored.json",
+      "remote_id": "1tizA-PxxdUAN4dgxqt7YqNj06ZG9_A_H",
+      "sha256": "70f12d6134f34a73a72a7e176efd2cbda4e02c6f2f1392d9c01804657d63946d",
+      "size_bytes": 13009,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/all-rescored.json"
+    },
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "bootstrap-two-rescored.json",
+      "remote_id": "1a-Jx3hHJSW6aV85r6YK5I7StcV-JU9fW",
+      "sha256": "c31e9a79b166bffa5195625723352bfd496df830e60df1d818065f22124cde26",
+      "size_bytes": 4902,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/bootstrap-two-rescored.json"
+    },
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "cartesian-f0.json",
+      "remote_id": "11sNT1A2MMo03ZOLhCkRfV6o3nFF1Edcj",
+      "sha256": "7f19af979d4055f00559d0449d8db87db4cb5b57bf3b987ae453cab09cb7b412",
+      "size_bytes": 13817,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/cartesian-f0.json"
+    },
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "cartesian-f1.json",
+      "remote_id": "1QuUa5s05xwzsBvF6fH28HzCcFd2oBV6U",
+      "sha256": "f20f83c421b78cc6de845c5b7adc814000c6348d8fdbf2d92415ea477331f84a",
+      "size_bytes": 13760,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/cartesian-f1.json"
+    },
+    {
+      "content_type": "application/x-tar",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "colab-results.tar.gz",
+      "remote_id": "1DU8o-c0gbSTkFwn0cbH0iXnxZvZO1orP",
+      "sha256": "12dc10ccb05ce9a37c198e0652004d52d2dd26a74120f8a6a072f578bada22b7",
+      "size_bytes": 1176747,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/colab-results.tar.gz"
+    },
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "controlled-material-results.json",
+      "remote_id": "1JCYm-MC6UhAQRnRAPxqgOpUZTtVTQq2-",
+      "sha256": "26991119891cd0071c71080fdb44ce59422a47cc5b440630f034c0752c0d548e",
+      "size_bytes": 9096,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/controlled-material-results.json"
+    },
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "live-comparison.json",
+      "remote_id": "1HQfgE0_do1f4MQYiUnVDdWCG5ZlpQFoo",
+      "sha256": "e995637189f8e48602d75a3ba85ae890764db8b70e8d22401ca22b3fd811a2e5",
+      "size_bytes": 2469,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/live-comparison.json"
+    },
+    {
+      "content_type": "application/json",
+      "experiment_id": "hp5r-compliance-feedback-20261130-recovered-batch",
+      "rel_path": "none-rescored.json",
+      "remote_id": "1K0KQK5ZHVaNvKVf9c8wD5Tl4uYc3-kYA",
+      "sha256": "433e2853c02a857fab08cadb4fb01ae83a39f84f485986e45a291b8ff760951b",
+      "size_bytes": 280,
+      "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-compliance-feedback-20261130-recovered-batch/none-rescored.json"
+    }
+  ],
+  "metadata": {
+    "kind": "command",
+    "machine": "hangprinter_5_pulley_reduced_hyst_stickslip",
+    "summary": "Recovered raw Colab sweeps and firmware results for every-pass, two-bootstrap-sweep and no-probe controls at 18 kN and 35% hysteresis.",
+    "tags": []
+  },
+  "schema_version": 1,
+  "store_uri": "gdrive://hp-sim5-artifacts",
+  "stored_at": "2026-11-30T23:00:30.323373+00:00",
+  "total_bytes": 1234080
+}

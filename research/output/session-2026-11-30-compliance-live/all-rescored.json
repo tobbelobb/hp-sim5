@@ -1,0 +1,482 @@
+{
+  "dataset_sha256": "0c76a0583ab5a956367c45700a9e999f3ee51c80ac1477bda1de48ae52caa9f0",
+  "diagnostics": {
+    "loading": {
+      "source": "compliance_probe",
+      "k_hat": 1.3860927431284893,
+      "k_std": 0.03527633956977807,
+      "stiffness_cfg_n": 20000.0,
+      "stiffness_n": 14429.048921256795,
+      "spring_k_multiplier": 0.7214524460628398,
+      "num_steps": 36,
+      "num_antiphase_pairs": 5,
+      "num_unpaired_steps": 31,
+      "step_k_median": 1.4273128234653385,
+      "between_probe_stiffness_n": {
+        "count": 18,
+        "median": 14400.570037039124,
+        "std": 5436.090058381004,
+        "range": [
+          11908.237426427404,
+          36448.26945593452
+        ]
+      }
+    },
+    "unloading": {
+      "source": "compliance_probe",
+      "k_hat": 0.841478896378975,
+      "k_std": 0.0847249312390021,
+      "stiffness_cfg_n": 20000.0,
+      "stiffness_n": 23767.678650128197,
+      "spring_k_multiplier": 1.1883839325064098,
+      "num_steps": 18,
+      "num_antiphase_pairs": 0,
+      "num_unpaired_steps": 18,
+      "step_k_median": 0.9758945430851754,
+      "unknown_winding_payout_mm": 0.0,
+      "between_probe_stiffness_n": {
+        "count": 18,
+        "median": 20494.241095721714,
+        "std": 25251.767026171685,
+        "range": [
+          17575.24778809334,
+          93051.50267320903
+        ]
+      }
+    },
+    "primary_cycles": 18,
+    "companion_cycles": 16,
+    "cycles": [
+      {
+        "sweep_id": "sweep_001",
+        "sensor_anchor": 3,
+        "held_anchors": [
+          0,
+          1,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.005890486225490386,
+          -0.011617347833602732,
+          -0.3508111796508983,
+          -0.5733406592801366,
+          0.0
+        ],
+        "loading_stiffness_n": 13269.498191178624,
+        "unloading_stiffness_n": 20561.910524121595,
+        "conditional_hysteretic_fraction": 0.5495620277329603
+      },
+      {
+        "sweep_id": "sweep_001",
+        "sensor_anchor": 1,
+        "held_anchors": [
+          0,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.009162978572932133,
+          -0.38206348156937475,
+          -0.27718010183238756,
+          -0.013580843242094567,
+          0.0
+        ],
+        "loading_stiffness_n": 14321.235205951378,
+        "unloading_stiffness_n": 17575.24778809334,
+        "conditional_hysteretic_fraction": 0.22721591645877837
+      },
+      {
+        "sweep_id": "sweep_002",
+        "sensor_anchor": 2,
+        "held_anchors": [
+          0,
+          1,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.01145372321620981,
+          -0.005235987755978226,
+          -0.48989210441916664,
+          -0.2015855286053403,
+          0.0
+        ],
+        "loading_stiffness_n": 14114.828754195807,
+        "unloading_stiffness_n": 20418.950040829845,
+        "conditional_hysteretic_fraction": 0.44663108539379626
+      },
+      {
+        "sweep_id": "sweep_002",
+        "sensor_anchor": 0,
+        "held_anchors": [
+          1,
+          2,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.42886012213848224,
+          -0.00785398163396734,
+          -0.013089969389960448,
+          -0.21925698728169238,
+          0.0
+        ],
+        "loading_stiffness_n": 14513.442634776276,
+        "unloading_stiffness_n": 18729.79981311725,
+        "conditional_hysteretic_fraction": 0.29051392453489844
+      },
+      {
+        "sweep_id": "sweep_003",
+        "sensor_anchor": 3,
+        "held_anchors": [
+          1,
+          2,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.24347343065304705,
+          -0.010962849364090572,
+          -0.005235987755978226,
+          -0.5505968374650801,
+          0.0
+        ],
+        "loading_stiffness_n": 13531.00858543598,
+        "unloading_stiffness_n": 20426.571667321838,
+        "conditional_hysteretic_fraction": 0.5096119064847726
+      },
+      {
+        "sweep_id": "sweep_003",
+        "sensor_anchor": 1,
+        "held_anchors": [
+          2,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.21909336266440363,
+          -0.43458698374657967,
+          -0.006217735460186939,
+          -0.01210822168572197,
+          0.0
+        ],
+        "loading_stiffness_n": 14479.90486812687,
+        "unloading_stiffness_n": 18760.85671567679,
+        "conditional_hysteretic_fraction": 0.2956477881959805
+      },
+      {
+        "sweep_id": "sweep_004",
+        "sensor_anchor": 3,
+        "held_anchors": [
+          1,
+          2,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.30843240375084907,
+          -0.014071717094213804,
+          -0.0014726215563702154,
+          -0.4908738521234051,
+          -0.0019634954085364794
+        ],
+        "loading_stiffness_n": 13694.922251257238,
+        "unloading_stiffness_n": 18060.087492271683,
+        "conditional_hysteretic_fraction": 0.3187433386570493
+      },
+      {
+        "sweep_id": "sweep_004",
+        "sensor_anchor": 1,
+        "held_anchors": [
+          2,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.21991148575126407,
+          -0.45062219624927047,
+          -0.0011453723216212788,
+          -0.013580843242079685,
+          -0.003681553890961254
+        ],
+        "loading_stiffness_n": 13203.466533165923,
+        "unloading_stiffness_n": 18284.611406416374,
+        "conditional_hysteretic_fraction": 0.3848341540069853
+      },
+      {
+        "sweep_id": "sweep_005",
+        "sensor_anchor": 2,
+        "held_anchors": [
+          0,
+          3,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.010144726277215254,
+          -0.23300145514120965,
+          -0.5576326960122019,
+          -0.005235987755978226,
+          0.0
+        ],
+        "loading_stiffness_n": 13532.283605644505,
+        "unloading_stiffness_n": 20124.686955547815,
+        "conditional_hysteretic_fraction": 0.48716118742541914
+      },
+      {
+        "sweep_id": "sweep_005",
+        "sensor_anchor": 0,
+        "held_anchors": [
+          2,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.48694686130642145,
+          -0.2892883235179458,
+          -0.011126473981468613,
+          -0.005235987755978226,
+          0.0
+        ],
+        "loading_stiffness_n": 14037.206540269637,
+        "unloading_stiffness_n": 20297.387713938915,
+        "conditional_hysteretic_fraction": 0.44597058223160024
+      },
+      {
+        "sweep_id": "sweep_006",
+        "sensor_anchor": 2,
+        "held_anchors": [
+          0,
+          3,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.0003272492347560799,
+          -0.5229442771286676,
+          -0.7379470243588285,
+          0.0,
+          0.0013089969389945566
+        ],
+        "loading_stiffness_n": 17212.753247631543,
+        "unloading_stiffness_n": 52747.21602029302,
+        "conditional_hysteretic_fraction": 2.0644264320439834
+      },
+      {
+        "sweep_id": "sweep_006",
+        "sensor_anchor": 0,
+        "held_anchors": [
+          2,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.30761428066398866,
+          -0.2408554367752365,
+          0.0,
+          -0.0026179938780486393,
+          0.0013089969389945566
+        ],
+        "loading_stiffness_n": 36448.26945593452,
+        "unloading_stiffness_n": 93051.50267320903,
+        "conditional_hysteretic_fraction": 1.5529745050229913
+      },
+      {
+        "sweep_id": "sweep_007",
+        "sensor_anchor": 3,
+        "held_anchors": [
+          0,
+          1,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.0040906154343617095,
+          -0.003108867730152996,
+          -0.7700174493642101,
+          -0.5759586531581407,
+          0.001390809247668695
+        ],
+        "loading_stiffness_n": 18165.292552370345,
+        "unloading_stiffness_n": 36387.81489971183,
+        "conditional_hysteretic_fraction": 1.00315050224521
+      },
+      {
+        "sweep_id": "sweep_007",
+        "sensor_anchor": 1,
+        "held_anchors": [
+          0,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.0034361169648638363,
+          -0.5322708803191861,
+          -0.6796966605734369,
+          -0.002617993877989113,
+          -0.0004908738521043568
+        ],
+        "loading_stiffness_n": 19343.411339283073,
+        "unloading_stiffness_n": 37215.28670806178,
+        "conditional_hysteretic_fraction": 0.9239257261972227
+      },
+      {
+        "sweep_id": "sweep_008",
+        "sensor_anchor": 2,
+        "held_anchors": [
+          0,
+          1,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.0013089969389647933,
+          -0.0011453723216165166,
+          -1.476057673335065,
+          -1.19527782992042,
+          0.004745113903858988
+        ],
+        "loading_stiffness_n": 11908.237426427404,
+        "unloading_stiffness_n": 92850.89670844414,
+        "conditional_hysteretic_fraction": 6.79719897945471
+      },
+      {
+        "sweep_id": "sweep_008",
+        "sensor_anchor": 0,
+        "held_anchors": [
+          1,
+          2,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -1.335340502393046,
+          0.0,
+          0.0,
+          -1.1828423590000463,
+          0.0013089969389945566
+        ],
+        "loading_stiffness_n": 15088.599134291457,
+        "unloading_stiffness_n": 65338.53674727622,
+        "conditional_hysteretic_fraction": 3.3303249139135174
+      },
+      {
+        "sweep_id": "sweep_009",
+        "sensor_anchor": 3,
+        "held_anchors": [
+          1,
+          2,
+          4
+        ],
+        "direction": 0,
+        "return_residual_mm": [
+          -0.842012281009,
+          0.0,
+          0.0,
+          -1.074031988446001,
+          0.002617993877989113
+        ],
+        "loading_stiffness_n": 15123.129544779113,
+        "unloading_stiffness_n": 53959.29051280028,
+        "conditional_hysteretic_fraction": 2.5679976391809984
+      },
+      {
+        "sweep_id": "sweep_009",
+        "sensor_anchor": 1,
+        "held_anchors": [
+          2,
+          3,
+          4
+        ],
+        "direction": 1,
+        "return_residual_mm": [
+          -0.8231954500110313,
+          -0.9907470582023942,
+          -0.0026179938779295866,
+          -0.0008181230868604366,
+          0.0026998061866632516
+        ],
+        "loading_stiffness_n": 14951.692749547325,
+        "unloading_stiffness_n": 47276.035784912616,
+        "conditional_hysteretic_fraction": 2.1619186253238074
+      }
+    ],
+    "conditional_material_estimates": {
+      "elastic_stiffness_n": 23767.678650128197,
+      "hysteretic_fraction_across_probes": {
+        "count": 18,
+        "median": 0.5295869671088664,
+        "std": 1.6414536760756273,
+        "range": [
+          0.22721591645877837,
+          6.79719897945471
+        ]
+      },
+      "assumption": "loading saturated and retained strain frozen during unloading"
+    },
+    "material_parameters_identifiable": false,
+    "identifiability_limit": "single settled reading per level leaves recovery and force-history effects unresolved"
+  },
+  "primary_only": {
+    "source": "compliance_probe",
+    "k_hat": 1.4224817702641737,
+    "k_std": 0.027241401153655496,
+    "stiffness_cfg_n": 20000.0,
+    "stiffness_n": 14059.934136298798,
+    "spring_k_multiplier": 0.7029967068149399,
+    "num_steps": 36,
+    "num_antiphase_pairs": 0,
+    "num_unpaired_steps": 36,
+    "step_k_median": 1.4516211115560602
+  },
+  "num_primary_cycles": 18,
+  "baseline_phase_degrees": [
+    161.1249999999984,
+    149.75000000000023,
+    164.65624999999875,
+    143.50000000000023,
+    164.50000000000102,
+    142.71875000000023,
+    161.3125000000025,
+    143.50000000000023,
+    163.99999999999864,
+    163.99999999999864,
+    140.93749999999545,
+    178.875000000005,
+    163.81249999999454,
+    211.5000000000009,
+    205.12499999999818,
+    189.21874999999773
+  ],
+  "verified_phase_degrees": [
+    161.1249999999984,
+    149.75000000000023,
+    176.7812499999991,
+    164.65624999999875,
+    143.50000000000023,
+    220.78124999999886,
+    164.50000000000102,
+    142.71875000000023,
+    220.99999999999795,
+    161.3125000000025,
+    223.99999999999523,
+    143.50000000000023,
+    163.99999999999864,
+    163.99999999999864,
+    140.93749999999545,
+    178.875000000005,
+    163.81249999999454,
+    215.78124999999773,
+    211.5000000000009,
+    205.12499999999818,
+    189.21874999999773
+  ],
+  "worst_modeled_cogging_residual_fraction": 0.3746065934158734
+}
