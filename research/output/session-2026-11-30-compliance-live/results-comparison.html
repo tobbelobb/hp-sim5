@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><style>
+body { margin: 0; color: var(--foreground); font: 14px var(--font-sans, system-ui); }
+section { margin: 4px 0 17px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { font-size: 12px; color: var(--muted-foreground, var(--foreground)); margin: 6px 0; }
+.row { display: grid; grid-template-columns: minmax(112px, 30%) 1fr 54px; align-items: center; gap: 7px; padding: 3px 0; }
+.track { height: 12px; background: var(--border); border-radius: 2px; }
+.track span { display: block; height: 100%; background: var(--chart-1); border-radius: 2px; }
+section:nth-of-type(2) .track span { background:var(--chart-2); }
+b { text-align: right; font-variant-numeric: tabular-nums; }
+</style><section><h2>HP5r live cadence · simulated minutes to stop</h2><div class="row"><span>Every pass</span><div class="track"><span style="width:91.9468%"></span></div><b>69.0</b></div><div class="row"><span>First two sweeps</span><div class="track"><span style="width:86.8378%"></span></div><b>65.1</b></div><div class="row"><span>No probes</span><div class="track"><span style="width:85.2618%"></span></div><b>63.9</b></div><p>All three arms retained nine sweeps.</p></section><section><h2>Cartesian RMS with QP flex enabled · mm</h2><div class="row"><span>Loading estimate</span><div class="track"><span style="width:80.9167%"></span></div><b>0.202</b></div><div class="row"><span>Unloading estimate</span><div class="track"><span style="width:47.6465%"></span></div><b>0.119</b></div><div class="row"><span>Scene elastic value</span><div class="track"><span style="width:60.0122%"></span></div><b>0.150</b></div><div class="row"><span>Configured</span><div class="track"><span style="width:54.4717%"></span></div><b>0.136</b></div><p>Same fitted geometry and routes. With flex disabled, all four values gave 0.038 mm RMS.</p></section></html>
