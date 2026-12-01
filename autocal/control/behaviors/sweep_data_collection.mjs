@@ -16,6 +16,7 @@ import {
 import { DEFAULT_KLIPPY_CONFIG_PATH } from '../../../integrations/klipper/klippy_api_cli_config.mjs';
 import { ENCODER_NOISE_DEFAULTS, sampleEncoderNoise } from '../primitives/encoder_noise.mjs';
 import { collectWithSlipRecovery } from './slip_recovery.mjs';
+import { compareCompliancePhaseLevels, positionComplianceAntiphase } from './compliance_phase.mjs';
 import { probeSpoolInterval, UnmeasurableSweepError } from './spool_reserve.mjs';
 import {
   angleToLength,
@@ -1640,7 +1641,8 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
   }
   const complianceProbes = await probeComplianceWithAntiphase(sendFn, {
     axes, motorIds, mmPerDeg, feed, speedup, settleOptions, driveAnchor, sensorAnchor, fixedSet, forbidden,
-    measurementSensorForces, forceLow, lastPoint: dataPoints.at(-1), prevPoint: dataPoints.at(-2) ?? null,
+    measurementSensorForces, forceLow, validatePhaseAngles: validateMeasurementAngles,
+    lastPoint: dataPoints.at(-1), prevPoint: dataPoints.at(-2) ?? null,
     multiples: complianceProbeMultiples, maxSensorForceN, maxForceByAnchor, m669Anchors,
     mechanicalAdvantageByAnchor, strandsByAnchor, extraLengthByAnchor, weightN,
     stepsPerRev: Array.isArray(stepsPerRevByAnchor) ? stepsPerRevByAnchor[sensorAnchor] : stepsPerRevByAnchor,
@@ -1661,7 +1663,6 @@ const DISABLED_COMPLIANCE_PROBE_TOKENS = new Set(['0', 'off', 'false', 'none', '
 const COMPLIANCE_PROBE_FORCE_LIMIT_FRACTION = 0.85;
 const COMPLIANCE_PROBE_SLOPE_MARGIN = 1.15;
 const COMPLIANCE_PROBE_MAX_STIFFNESS_COND = 1e4;
-const COMPLIANCE_ANTIPHASE_TOLERANCE_DEG = 45;
 const M669_ANCHOR_LABELS = ['A', 'B', 'C', 'D', 'I', 'J', 'L', 'O'];
 
 export function extractM669Anchors(m669Values, numAnchors, dimensions) {
@@ -1990,7 +1991,20 @@ export async function probeCompliance(sendFn, {
     return null;
   };
 
-  const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null }];
+  const now = () => sendFn.simulationClock?.now() ?? Date.now();
+  const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
+    clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline' }];
+  const captureLevel = async (force, previousForce, commandClockMs) => {
+    const sample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
+    const drift = checkHeldDrift(sample.muByMotorDeg);
+    if (drift) {
+      console.log(`; compliance probe on sensor ${sensorAnchor} aborted: held anchor ${drift.anchor} drifted ${drift.driftMm.toFixed(2)} mm`);
+      return false;
+    }
+    levels.push({ force_n: force, mu_deg: sample.muByMotorDeg, sigma_deg: sample.sigmaByMotorDeg,
+      clock_ms: now(), force_command_clock_ms: commandClockMs, direction: force > previousForce ? 'loading' : 'unloading' });
+    return true;
+  };
   let currentForce = base;
   let aborted = false;
   let probeError = null;
@@ -2001,23 +2015,20 @@ export async function probeCompliance(sendFn, {
       const prevForce = levels.at(-1).force_n;
       if (Math.abs(force - prevForce) < 0.05) continue;
       currentForce = force;
+      const commandClockMs = now();
       await applyForceModeState(sendFn, { motorIds, modes: probeModesFor(force) });
       await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
-      const sample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
-      const drift = checkHeldDrift(sample.muByMotorDeg);
-      if (drift) {
-        console.log(`; compliance probe on sensor ${sensorAnchor} aborted: held anchor ${drift.anchor} drifted ${drift.driftMm.toFixed(2)} mm`);
+      if (!await captureLevel(force, prevForce, commandClockMs)) {
         aborted = true;
         break;
       }
-      levels.push({ force_n: force, mu_deg: sample.muByMotorDeg, sigma_deg: sample.sigmaByMotorDeg,
-        clock_ms: sendFn.simulationClock?.now() ?? Date.now() });
     }
   } catch (err) {
     probeError = err;
     throw err;
   } finally {
     if (Math.abs(currentForce - base) >= 0.05) {
+      const commandClockMs = now();
       try {
         await applyForceModeState(sendFn, { motorIds, modes: probeModesFor(base) });
         await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
@@ -2028,6 +2039,7 @@ export async function probeCompliance(sendFn, {
         }
         throw new Error(restoreMsg, { cause: restoreErr });
       }
+      if (!aborted && !probeError) aborted = !await captureLevel(base, currentForce, commandClockMs);
     }
   }
   if (aborted || levels.length < 2) return null;
@@ -2038,82 +2050,48 @@ export async function probeCompliance(sendFn, {
     held_anchors: heldAnchors,
     constant_force_anchors: constantForceAnchors,
     constant_forces_n: constantForces,
+    clock_source: sendFn.simulationClock ? 'simulation' : 'wall',
     levels,
   };
 }
 
-// Run a compliance probe at the sweep's last pose and, when motor step geometry is known,
-// a second antiphase probe nudged by half a stepper electrical cycle back into the already-verified
-// sweep interval so periodic motor cogging torque cancels across the pair.
 export async function probeComplianceWithAntiphase(sendFn, options) {
-  const {
-    axes, motorIds, feed, speedup, settleOptions, driveAnchor, sensorAnchor,
-    lastPoint, prevPoint, stepsPerRev = 200, noiseOptions,
-  } = options;
-  const probes = [];
   const first = await probeCompliance(sendFn, options);
-  if (!first) return probes;
-  const pairId = `pair_d${driveAnchor}_s${sensorAnchor}`;
-  first.pair_id = pairId;
-  first.phase_role = 'primary';
-  first.antiphase_verified = false;
-  probes.push(first);
-
-  const steps = Number.isFinite(Number(stepsPerRev)) && Number(stepsPerRev) >= 8 ? Number(stepsPerRev) : 200;
-  const fullCoggingDeg = 1440 / steps; // 4 full steps = 1 electrical cycle (7.2 deg for J=200)
-  const halfCoggingDeg = 720 / steps; // 2 full steps = 180 deg electrical (3.6 deg for J=200)
-  const lastAngles = lastPoint?.mu ?? lastPoint?.raw_angles_deg;
-  const prevAngles = prevPoint?.mu ?? prevPoint?.raw_angles_deg;
-  if (Array.isArray(axes) && axes[driveAnchor] && Array.isArray(lastAngles) && Array.isArray(prevAngles)
-      && Number.isFinite(lastPoint?.l_drive) && Number.isFinite(prevPoint?.l_drive)) {
-    const dDriveMm = lastPoint.l_drive - prevPoint.l_drive;
-    const dSensorDeg = lastAngles[sensorAnchor] - prevAngles[sensorAnchor];
-    if (Math.abs(dDriveMm) > 1.0 && Math.abs(dSensorDeg) > 0.2) {
-      const neededDriveMm = halfCoggingDeg * Math.abs(dDriveMm / dSensorDeg);
-      const stepMag = Math.min(Math.max(neededDriveMm, 0.5), 0.45 * Math.abs(dDriveMm));
-      const nudgeMm = -Math.sign(dDriveMm) * stepMag;
-      await runMoveWithWait(sendFn, `G1 H2 ${axes[driveAnchor]}${nudgeMm.toFixed(3)} F${feed}`, speedup, { axes });
-      await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
-      const baseSample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
-      const achievedSensorDeltaDeg = baseSample.muByMotorDeg[sensorAnchor] - lastAngles[sensorAnchor];
-      const achievedElectricalPhaseDeg = Number.isFinite(achievedSensorDeltaDeg)
-        ? (((Math.abs(achievedSensorDeltaDeg) / fullCoggingDeg) * 360) % 360)
-        : NaN;
-      const phaseErrDeg = Number.isFinite(achievedElectricalPhaseDeg)
-        ? Math.abs(achievedElectricalPhaseDeg - 180)
-        : Infinity;
-      const antiphaseVerified = Number.isFinite(achievedSensorDeltaDeg)
-        && Math.abs(achievedSensorDeltaDeg) >= 0.5 * halfCoggingDeg
-        && phaseErrDeg <= COMPLIANCE_ANTIPHASE_TOLERANCE_DEG;
-      if (!antiphaseVerified) {
-        console.log(
-          `; antiphase compliance probe skipped: sensor shifted ${Number.isFinite(achievedSensorDeltaDeg) ? achievedSensorDeltaDeg.toFixed(2) : 'NaN'} deg `
-          + `(electrical phase ${Number.isFinite(achievedElectricalPhaseDeg) ? achievedElectricalPhaseDeg.toFixed(1) : 'NaN'} deg, expected 180 +/- ${COMPLIANCE_ANTIPHASE_TOLERANCE_DEG} deg)`,
-        );
-        return probes;
-      }
-      const nudgedPoint = {
-        sensor_force_n: lastPoint.sensor_force_n,
-        mu: baseSample.muByMotorDeg,
-        raw_angles_deg: baseSample.muByMotorDeg,
-        sigma: baseSample.sigmaByMotorDeg,
-      };
-      const second = await probeCompliance(sendFn, { ...options, lastPoint: nudgedPoint });
-      if (second) {
-        const phaseMeta = {
-          pair_id: pairId,
-          target_sensor_phase_deg: halfCoggingDeg,
-          achieved_sensor_delta_deg: achievedSensorDeltaDeg,
-          achieved_electrical_phase_deg: achievedElectricalPhaseDeg,
-          antiphase_verified: true,
-        };
-        Object.assign(first, phaseMeta, { phase_role: 'primary' });
-        Object.assign(second, phaseMeta, { phase_role: 'antiphase' });
-        probes.push(second);
-      }
-    }
+  if (!first) return [];
+  const pairId = `pair_d${options.driveAnchor}_s${options.sensorAnchor}`;
+  Object.assign(first, { pair_id: pairId, phase_role: 'primary', antiphase_verified: false });
+  const now = () => sendFn.simulationClock?.now() ?? Date.now();
+  const phaseStart = now();
+  const { report, sample } = await positionComplianceAntiphase(sendFn, options, first);
+  report.elapsed_ms = now() - phaseStart;
+  first.antiphase_positioning = report;
+  if (!sample) {
+    console.log(`; antiphase compliance probe skipped on sensor ${options.sensorAnchor}: ${report.status}`);
+    return [first];
   }
-  return probes;
+  const lastPoint = {
+    sensor_force_n: options.lastPoint.sensor_force_n,
+    mu: sample.muByMotorDeg,
+    sigma: sample.sigmaByMotorDeg,
+    clock_time_ms: sample.clockMs,
+  };
+  const second = await probeCompliance(sendFn, { ...options, lastPoint });
+  if (!second) {
+    report.status = 'companion_rejected';
+    return [first];
+  }
+
+  const phaseLevels = compareCompliancePhaseLevels(first, second, report.period_deg);
+  const phaseMeta = {
+    pair_id: pairId,
+    antiphase_verified: phaseLevels.every(level => level.verified),
+    achieved_sensor_delta_deg: report.achieved_sensor_delta_deg,
+    achieved_electrical_phase_deg: report.achieved_electrical_phase_deg,
+    phase_levels: phaseLevels,
+  };
+  Object.assign(first, phaseMeta);
+  Object.assign(second, phaseMeta, { phase_role: 'antiphase' });
+  return [first, second];
 }
 
 export async function collectSweepData(send, context) {

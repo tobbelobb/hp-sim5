@@ -128,6 +128,7 @@ def _probe_rows(dataset: dict):
                 probe.get("pair_id"),
                 probe.get("phase_role"),
                 bool(probe.get("antiphase_verified", False)),
+                probe.get("phase_levels"),
                 sensor,
                 held,
                 forces,
@@ -234,6 +235,46 @@ def _default_level_pairs(forces: np.ndarray) -> List[Tuple[int, int]]:
     return pairs
 
 
+def _branch_level_pairs(forces: np.ndarray, branch: str) -> List[Tuple[int, int]]:
+    if branch == "unloading":
+        return [(i, i + 1) for i in range(len(forces) - 1) if forces[i] - forces[i + 1] >= _MIN_FORCE_STEP_N]
+    pairs = []
+    for i, j in _default_level_pairs(forces):
+        if forces[j] - forces[j - 1] < _MIN_FORCE_STEP_N:
+            break
+        pairs.append((i, j))
+    return pairs
+
+
+def _probe_material_lengths(lengths, forces, sensor, model):
+    """Track sensor rest length during one cycle, unwinding recent wraps first."""
+    material = [float(lengths[0])]
+    wraps = []
+    unknown_payout = [0.0]
+    for i, delta in enumerate(np.diff(lengths)):
+        if delta < 0:
+            force = (forces[i] + forces[i + 1]) / 2
+            rho = float(model.spool_rho(np.array([force]), axis=sensor)[0])
+            wraps.append((-delta, rho))
+            change = delta * rho
+            remaining = 0.0
+        else:
+            remaining = delta
+            change = 0.0
+            while remaining > 0 and wraps:
+                wrapped, rho = wraps.pop()
+                paid = min(remaining, wrapped)
+                change += paid * rho
+                remaining -= paid
+                if wrapped > paid:
+                    wraps.append((wrapped - paid, rho))
+            # The probe does not know the pre-cycle winding history.
+            change += remaining
+        material.append(material[-1] + change)
+        unknown_payout.append(unknown_payout[-1] + remaining)
+    return material, unknown_payout
+
+
 def estimate_compliance_scale(
     dataset: dict,
     anchors: np.ndarray,
@@ -241,6 +282,7 @@ def estimate_compliance_scale(
     *,
     swivel: Optional[dict] = None,
     pairs: Optional[Sequence[Tuple[int, int]]] = None,
+    branch: Optional[str] = None,
 ) -> Optional[Dict[str, object]]:
     """Estimate compliance scale `k = EA_cfg / EA_true` from recorded compliance probes.
 
@@ -266,7 +308,8 @@ def estimate_compliance_scale(
     observations: List[Tuple[float, float, float]] = []
     # Verified antiphase pairs are combined into a single cogging-cancelled observation
     # before Cauchy IRLS so IRLS weights matched pairs jointly rather than splitting them.
-    pair_buckets: Dict[Tuple[int, int, str, int, Tuple[int, ...]], Dict[str, List[Tuple[float, float, float, float]]]] = {}
+    pair_buckets = {}
+    unknown_winding_payout_mm = 0.0
     for (
         sweep_idx,
         probe_idx,
@@ -274,13 +317,22 @@ def estimate_compliance_scale(
         pair_id,
         phase_role,
         antiphase_verified,
+        phase_levels,
         sensor,
         held,
         forces,
         lengths,
     ) in _probe_rows(dataset):
-        level_pairs = list(pairs) if pairs is not None else _default_level_pairs(forces)
-        probe_steps: List[Tuple[float, float, float, float]] = []
+        if pairs is not None:
+            level_pairs = pairs
+        elif branch is not None:
+            level_pairs = _branch_level_pairs(forces, branch)
+        else:
+            level_pairs = _default_level_pairs(forces)
+        probe_steps = []
+        material, unknown_payout = (_probe_material_lengths(lengths[:, sensor], forces, sensor, flex_model)
+                                    if branch is not None and flex_model is not None and flex_model.has_spool_physics
+                                    else (None, None))
         for i, j in level_pairs:
             if i >= len(forces) or j >= len(forces):
                 continue
@@ -307,25 +359,47 @@ def estimate_compliance_scale(
                 continue
             a, b = terms
             raw_dm_s = float(lengths[j, sensor] - lengths[i, sensor])
-            if flex_model is not None and flex_model.has_spool_physics and raw_dm_s < 0.0:
+            if material is not None:
+                measured = material[j] - material[i]
+                if branch == "unloading" and phase_role != "antiphase":
+                    unknown_winding_payout_mm += unknown_payout[j] - unknown_payout[i]
+            elif flex_model is not None and flex_model.has_spool_physics and raw_dm_s < 0.0:
                 # Winding onto the drum under tension stores rho(T_avg) rest cable per mm of drum arc.
                 f_wind = 0.5 * (float(forces[i]) + float(forces[j]))
                 rho_s = float(flex_model.spool_rho(np.array([f_wind]), axis=sensor)[0])
                 measured = raw_dm_s * rho_s
             else:
                 measured = raw_dm_s
-            probe_steps.append((a, b, measured, d_force))
+            probe_steps.append((a, b, measured, d_force, i, j))
         if not probe_steps:
             continue
-        if pair_id is not None and antiphase_verified:
+        if pair_id is not None and (antiphase_verified or phase_levels is not None):
             bucket_key = (sweep_idx, direction, str(pair_id), sensor, tuple(held))
             role = str(phase_role) if phase_role in ("primary", "antiphase") else f"probe_{probe_idx}"
-            pair_buckets.setdefault(bucket_key, {}).setdefault(role, []).extend(probe_steps)
+            bucket = pair_buckets.setdefault(bucket_key, {})
+            bucket.setdefault(role, []).extend(probe_steps)
+            if phase_levels is not None:
+                bucket["phase_levels"] = phase_levels
         else:
-            observations.extend((a, b, m) for a, b, m, _ in probe_steps)
+            observations.extend(step[:3] for step in probe_steps)
 
     num_antiphase_pairs = 0
     for bucket in pair_buckets.values():
+        if "phase_levels" in bucket:
+            if not bucket.get("primary"):
+                observations.extend(step[:3] for step in bucket.get("antiphase", []))
+                continue
+            verified = {row["primary_level"]: row["companion_level"]
+                        for row in bucket["phase_levels"] if row.get("verified") is True}
+            second_by_levels = {step[4:]: step[:3] for step in bucket.get("antiphase", [])}
+            for a, b, measured, _, i, j in bucket.get("primary", []):
+                second = second_by_levels.get((verified.get(i), verified.get(j)))
+                if second is None:
+                    observations.append((a, b, measured))
+                else:
+                    observations.append(tuple((x + y) / 2 for x, y in zip((a, b, measured), second)))
+                    num_antiphase_pairs += 1
+            continue
         if "primary" in bucket and "antiphase" in bucket:
             first_steps = bucket["primary"]
             second_steps = bucket["antiphase"]
@@ -333,14 +407,14 @@ def estimate_compliance_scale(
             first_steps, second_steps = list(bucket.values())
         else:
             for steps in bucket.values():
-                observations.extend((a, b, m) for a, b, m, _ in steps)
+                observations.extend(step[:3] for step in steps)
             continue
         used_second = set()
         matched_any = False
-        for a1, b1, m1, df1 in first_steps:
+        for a1, b1, m1, df1, _, _ in first_steps:
             best_idx = None
             best_diff = float("inf")
-            for idx2, (_, _, _, df2) in enumerate(second_steps):
+            for idx2, (_, _, _, df2, _, _) in enumerate(second_steps):
                 if idx2 in used_second:
                     continue
                 diff = abs(df1 - df2)
@@ -350,12 +424,12 @@ def estimate_compliance_scale(
                     best_idx = idx2
             if best_idx is not None:
                 used_second.add(best_idx)
-                a2, b2, m2, _ = second_steps[best_idx]
+                a2, b2, m2, _, _, _ = second_steps[best_idx]
                 observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2)))
                 num_antiphase_pairs += 1
                 matched_any = True
         if not matched_any:
-            observations.extend((a, b, m) for a, b, m, _ in first_steps)
+            observations.extend(step[:3] for step in first_steps)
 
     if not observations:
         return None
@@ -412,7 +486,9 @@ def estimate_compliance_scale(
         "spring_k_multiplier": float(1.0 / k_hat),
         "num_steps": int(len(b_arr)),
         "num_antiphase_pairs": int(num_antiphase_pairs),
+        "num_unpaired_steps": int(len(b_arr) - num_antiphase_pairs),
         "step_k_median": float(np.median(step_k)),
+        **({"unknown_winding_payout_mm": float(unknown_winding_payout_mm)} if branch == "unloading" else {}),
     }
 
 
