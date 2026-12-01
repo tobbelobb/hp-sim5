@@ -14,6 +14,7 @@ import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-fla
 import { createExternalCommandController } from '../hp-sim-3d/app/externalCommandSocket.js';
 import { RrfHttpBridge } from '../integrations/rrf/rrfHttpBridge.js';
 import { FlightRecorder } from '../hp-sim-3d/app/flightRecorder.js';
+import { captureFlightRecorderSnapshot } from '../hp-sim-3d/app/flightRecorderSnapshot.js';
 import { compileCableSolverWasm } from '../src/js/cable_joints_3d/wasm_cable_solver.js';
 import { WasmPhysicsEngine } from '../src/js/cable_joints_3d/wasm_physics_engine.js';
 
@@ -267,6 +268,9 @@ const server = http.createServer(async (request, reply) => {
       recorder?.recordEvent('service_gcode_reply', { commandId, result });
     } else if (request.url === '/advance') {
       await advance(args.seconds);
+    } else if (request.url === '/effector') {
+      result = captureFlightRecorderSnapshot(world, { geometryDetail: 'compact' }).frames
+        .filter(frame => frame.kind === 'effector');
     } else if (request.url === '/payload') {
       replies = await dispatchPayload(args.payload);
       result = await dispatchPayload({ type: 'encoder_request', requestId: encoderRequestSeq++, axes: [] });
