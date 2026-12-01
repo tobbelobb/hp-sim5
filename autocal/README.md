@@ -182,8 +182,16 @@ without traces retain the settled-endpoint estimator and conditional branch
 diagnostics.
 
 Use `--compliance-bootstrap-sweeps N` to test a reduced probe cadence on a fresh
-checked equal-strain bootstrap. It leaves the geometry collection and stopping
-rules intact. Omit it for the usual probe cadence.
+checked equal-strain bootstrap, `--compliance-probe-schedule adaptive` to stop
+probing automatically once stiffness precision and sensor coverage are sufficient
+(default `all`), or `--compliance-probe-placement sweep-end` to probe only after
+the final sub-sweep (default `subsweep`). Experimental friction-robust flags
+`--fit-sensor-force-offset` (regularized scalar force-offset nuisance parameter)
+and `--adapt-friction-force-floor` (raising minimum planned sensor force above
+measured motor/bearing friction within existing safety limits) are opt-in and
+leave default collection and stopping rules unchanged. `compliance_sysid.py` also
+reports an experimental `force_dependent_stiffness` (`EA(F)`) diagnostic comparing
+the `[1x->2x]` and `[2x->3x]` loading increments.
 
 For full simulation sanity checks, run `python -m autocal.tools.sanity_battery
 OUTPUT --machine hangprinter_3` with `.venv/bin/python`. Use `--stiffness 12000`
