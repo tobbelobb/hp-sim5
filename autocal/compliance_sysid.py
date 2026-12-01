@@ -510,16 +510,23 @@ def identify_compliance_system(
 
     h_hat = float(np.median(creep_h_values)) if creep_h_values else 0.0
     tau_load_hat = float(np.median(tau_load_values)) if tau_load_values else None
-    tau_rec_hat = float(np.median(tau_rec_direct)) if tau_rec_direct else None
-    tau_rec_lb = float(np.median(tau_rec_lower_bounds)) if tau_rec_lower_bounds else None
-    tau_rec_ub = float(np.min(tau_rec_upper_bounds)) if tau_rec_upper_bounds else None
+    # Successive probe ratios during ordinary sweeps have confounded loading history, pulley
+    # friction, motor settling, and held-motor motion; never claim recovery identification from
+    # them. Retain raw retention ratios and apparent bounds strictly as unidentified observables.
+    tau_rec_apparent_lb = float(np.median(tau_rec_lower_bounds)) if tau_rec_lower_bounds else None
+    tau_rec_apparent_ub = float(np.min(tau_rec_upper_bounds)) if tau_rec_upper_bounds else None
+    bounds_consistent = True
+    if (
+        tau_rec_apparent_lb is not None
+        and tau_rec_apparent_ub is not None
+        and tau_rec_apparent_lb > tau_rec_apparent_ub
+    ):
+        bounds_consistent = False
+        tau_rec_apparent_lb = None
+        tau_rec_apparent_ub = None
 
-    if tau_rec_hat is not None:
-        rec_status = "identified"
-    elif tau_rec_lb is not None or tau_rec_ub is not None:
-        rec_status = "bounded"
-    elif not creep_h_values:
-        rec_status = "not_applicable_no_creep"
+    if not creep_h_values:
+        rec_status = "not_applicable_no_transient"
     else:
         rec_status = "unidentified"
 
@@ -546,14 +553,29 @@ def identify_compliance_system(
         "settled_loading_stiffness_n": float(settled_loading_est["stiffness_n"]) if settled_loading_est else None,
         "unloading_stiffness_n": float(unloading_est["stiffness_n"]) if unloading_est else None,
         "elastic_estimate": elastic_est,
+        "apparent_transient_compliance": {
+            "apparent_transient_fraction": h_hat,
+            "apparent_transient_tau_s": tau_load_hat,
+            "transient_steps": _summary_stats(creep_h_values),
+            "primary_loading_steps": _summary_stats(primary_h_values),
+            "primary_vs_companion_ratio": _summary_stats(cycle_ratio_h),
+            "tau_distribution_s": _summary_stats(tau_load_values),
+            "note": (
+                "Apparent exponential step compliance; cannot separate cable viscoelastic creep "
+                "from pulley bearing friction, motor torque dynamics, held-motor trajectories, "
+                "command latency, or prior loading history from single load steps."
+            ),
+        },
         "hysteretic_fraction": {
             "estimate": h_hat,
+            "attribution": "apparent_transient_unattributed",
             "transient_creeping_steps": _summary_stats(creep_h_values),
             "primary_loading_steps": _summary_stats(primary_h_values),
             "primary_vs_companion_ratio": _summary_stats(cycle_ratio_h),
         },
         "loading_time_constant_s": {
             "estimate": tau_load_hat,
+            "attribution": "apparent_transient_unattributed",
             "distribution": _summary_stats(tau_load_values),
         },
         "force_dependent_stiffness": {
@@ -579,11 +601,16 @@ def identify_compliance_system(
             "loading_steps_analyzed": int(loading_trace_steps),
         },
         "slow_recovery": {
-            "tau_rec_s": tau_rec_hat,
-            "tau_rec_lower_bound_s": tau_rec_lb,
-            "tau_rec_upper_bound_s": tau_rec_ub,
+            "tau_rec_s": None,
+            "apparent_lower_bound_s": tau_rec_apparent_lb,
+            "apparent_upper_bound_s": tau_rec_apparent_ub,
+            "bounds_consistent": bool(bounds_consistent),
             "companion_retention_ratio": _summary_stats(companion_retention_ratios),
             "unload_drift_deg_per_s": _summary_stats(unload_drifts),
+            "note": (
+                "Recovery time constant is unidentified from ordinary sweep probes because "
+                "inter-probe loading history and pulley/motor friction are uncontrolled."
+            ),
         },
         "cogging": {
             "antiphase_pairs": int(elastic_est["num_antiphase_pairs"]) if elastic_est else 0,
@@ -591,11 +618,11 @@ def identify_compliance_system(
             "between_half_elastic_spread": _summary_stats(between_half_el_spread),
         },
         "identifiability": {
-            "elastic_stiffness": "identified" if elastic_est is not None else "unidentified",
-            "hysteretic_fraction": "identified",
-            "loading_time_constant": (
-                "identified" if tau_load_hat is not None else "not_applicable_no_creep"
-            ),
+            "apparent_elastic_stiffness": "observed" if elastic_est is not None else "unidentified",
+            "apparent_transient_compliance": "observed" if creep_h_values else "not_observed",
+            "cable_hysteresis": "unidentified",
+            "hysteretic_fraction": "unidentified",
+            "loading_time_constant": "unidentified" if tau_load_hat is not None else "not_applicable_no_transient",
             "force_dependent_stiffness": nonlin_status,
             "friction_and_stick_slip": "observed",
             "recovery_time_constant": rec_status,

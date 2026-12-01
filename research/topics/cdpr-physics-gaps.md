@@ -10,7 +10,19 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 
 ---
 
-## Priority 1 — Nonlinear Low-Tension Rope Stiffness $EA(F)$ & Structural Compliance
+## Priority 1 — Pulley-Sheave Bearing Friction & Tension Transmission ($\Delta T_{\text{sheave}}$)
+
+- **Physical & experimental basis:** Controlled live ablations on `hp5_pulley_reduced` (`2026-12-01`) revealed that `0.002 Nm` wheel bearing friction alone — with zero cable hysteresis and nominal `1×` motor friction — induced a **`-5.84 mm` top-anchor Z bias** (`rmsAnc = 2.98 mm`) despite stopping cleanly via `good-fit` (`rms = 0.0372 mm`), persisting identically in the true-`EA` oracle refit (`-6.03 mm` top-Z bias). It also produced a **33.4% apparent exponential transient** during force steps that fooled the unguarded transient estimator into falsely diagnosing cable hysteresis.
+- **Mechanism:** On pulley-reduced machines (`HP5r`), the top anchor (`I`) uses a 4:1 pulley train (multiple sheaves) while lower anchors (`A..D`) use 2:1. Bearing torque $\tau_b$ on each sheave creates a directional strand-to-strand tension loss $\Delta T_k = \tau_b / r_{\text{sheave}}$ (and capstan/efficiency factor $\eta^m$) between motor torque and actual effector tension, distinct from a scalar motor-force offset.
+- **Available measured validation data:**
+  - DaRUS-4614 COPacabana actuator-side vs platform-side force losses (`~3.6%` lower 1-pulley vs `~12.8%` upper 3-pulley).
+  - Preserved `hp5r-ts-20261201-abl-bearing-only` dataset + traces (`output/experiments/hp5r-ts-20261201-abl-bearing-only/`).
+- **Scope:** Model per-sheave directional tension transmission in autocal's static tension / compliance models (separately from motor friction and cable hysteresis) and validate offline against `abl-bearing-only` and `abl-full-subsweep` before live testing.
+- **Done criteria:** Eliminates the `-5.8 mm` top-Z bias on `abl-bearing-only` without regressing clean machines, and distinguishes sheave-friction transients from cable viscoelasticity.
+
+---
+
+## Priority 2 — Nonlinear Low-Tension Rope Stiffness $EA(F)$ & Structural Compliance
 
 - **Physical basis:** Braided synthetic ropes exhibit a low-tension toe region where axial tangent modulus $EA(F)$ increases significantly with tension as braid strands compact. In `darus4614_copacabana.rs` (`copacabana_blind_payload_sag_quantifies_prediction_error`), transferring linear $EA = 118.5\text{ kN}$ from DaRUS-5171 under-predicts COPacabana's 13.9→29.1 kg vertical sag by **50–58%** (`−1.85 mm` simulated vs `−3.69 / −4.40 mm` FARO laser tracker). Hangprinter operates at `2–30 N` (even deeper inside the toe region).
 - **Available measured validation data:**
@@ -22,7 +34,7 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 
 ---
 
-## Priority 2 — Dynamic Pre-Sliding Friction (LuGre) & Rope-on-Drum Force Loss $\Delta F_V$
+## Priority 3 — Dynamic Pre-Sliding Friction (LuGre) & Rope-on-Drum Force Loss $\Delta F_V$
 
 - **Physical basis:** Reichenbach (2026, Ch. 2.1.2, 4.2.2–4.2.3, 5.1.1) shows that static Stribeck models fail hardest at low speeds and direction reversals (pre-sliding hysteresis), that rope-on-drum friction contributes **~50% of total winch friction** ($F_{R,C} \approx 0.5\,F_{R,\text{ges}}$), and that internal inter-fiber bending friction creates a force loss $\Delta F_V(\dot{x}, F_L)$ independent of free cable length (Hypothesis 4, `5–35 N` on 6 mm ropes at `80–180 N`).
 - **Current simulator gap:** `engine.rs` uses a memoryless smoothed Stribeck curve (`omega / (|omega| + 1e-3)`), applies motor Coulomb/stiction/cogging **only in `torque_mode`** (absent in open/closed-loop position mode), and has no rope-on-drum sliding friction or internal bending force loss. Moreover, controlled live ablations on `hp5_pulley_reduced` (`2026-12-01`) revealed that `0.002 Nm` pulley-sheave bearing friction alone induces a `-5.84 mm` top-anchor Z bias (4:1 reeving on anchor `I` vs 2:1 on `A..D`) even when `rms = 0.0372 mm` (`good-fit`) and even under an oracle true-`EA` refit (`-6.03 mm`), underscoring the need to model directional sheave tension loss $\Delta T_{\text{sheave}}$ in both calibration fitting and simulator validation.
@@ -36,7 +48,7 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 
 ---
 
-## Priority 3 — Velocity- and Power-Loss-Dependent Dynamic Cable Slip (*Dehnschlupf* / Unwind–Rewind Asymmetry)
+## Priority 4 — Velocity- and Power-Loss-Dependent Dynamic Cable Slip (*Dehnschlupf* / Unwind–Rewind Asymmetry)
 
 - **Physical basis:** Reichenbach (2023; 2026 Ch. 4.2.2, 4.2.4–4.2.5, Hypotheses 1 & 3) demonstrates that beyond quasi-static radial flattening and strained spool storage (`M666 K/V`), dynamic trajectories exhibit velocity- and power-loss-driven drum slip plus unwind-vs-rewind traction asymmetry (constant $\mu_H \beta \approx 12$ on wind-in vs velocity-dependent traction loss on unwind).
 - **Current simulator gap:** `SpoolEnd` in `engine.rs` reproduces steady-state DaRUS-3600/5171 LSV ratios (`<300 ppm`), but lacks velocity/power-loss creep-slip during dynamic accelerations and load reversals.
@@ -48,7 +60,7 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 
 ---
 
-## Priority 4 — Multi-Layer Spool Winding (`M666 Q > 0`), Radial Crushing & Fleet-Angle Drag
+## Priority 5 — Multi-Layer Spool Winding (`M666 Q > 0`), Radial Crushing & Fleet-Angle Drag
 
 - **Physical basis:** Real Hangprinter machines wind thin braided line (`0.5–1.0 mm`) in multiple overlapping layers onto narrow spools, causing buildup radius growth (`M666 Q`), coil-to-coil radial crushing/bedding-in, and fleet-angle guide drag (Reichenbach 2026 Ch. 2.2 p. 22 notes multi-layer winding is significantly more complex than single-layer grooved drums).
 - **Current simulator / CI gap:** `engine.rs` supports buildup `M666 Q`, **but `hp5_pulley_reduced.usda` and the `*_hyst_stickslip` CI benchmarks currently run with `Q = 0`**, and there is no multi-layer radial crushing or spool fleet-angle friction.
@@ -60,7 +72,7 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 
 ---
 
-## Priority 5 — Expanded Impaired CI Benchmark Matrix
+## Priority 6 — Expanded Impaired CI Benchmark Matrix
 
 - **Current CI gap ([benchmark_history.py](../../autocal/tools/benchmark_history.py#L20-L40)):** Impaired CI currently runs only `seed=1`, `stiffness_scale=0.9`, `Q=0`, default `1x` cogging, and zero encoder noise bursts.
 - **Scope:** Keep default CI fast while adding a periodic/Colab regression suite covering:

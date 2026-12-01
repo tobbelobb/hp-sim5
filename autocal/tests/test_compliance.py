@@ -651,33 +651,45 @@ def test_timeseries_compliance_recovers_elastic_stiffness_hysteresis_and_recover
         for k, sw in enumerate(ds["sweeps"])
     ]
     ds_slow = {**ds, "sweeps": sweeps_slow}
-    settled = estimate_compliance_scale(ds_slow, HP3_ANCHORS, use_transient_elastic=False)
-    elastic = estimate_compliance_scale(ds_slow, HP3_ANCHORS, use_transient_elastic=True)
+    # Default estimator MUST remain settled (never implicitly switching to transient).
+    default_est = estimate_compliance_scale(ds_slow, HP3_ANCHORS)
+    settled = estimate_compliance_scale(ds_slow, HP3_ANCHORS, estimator="settled")
+    elastic = estimate_compliance_scale(ds_slow, HP3_ANCHORS, estimator="transient")
+    assert default_est["estimator"] == "settled"
+    assert default_est["stiffness_n"] == pytest.approx(settled["stiffness_n"], rel=1e-12)
     assert settled["stiffness_n"] < 15000.0  # biased strongly downward by 35% hysteresis
+    assert elastic["estimator"] == "transient"
     assert elastic["stiffness_n"] == pytest.approx(ea_true, rel=0.02)
     assert elastic["num_elastic_antiphase_pairs"] >= 4
 
     sysid = identify_compliance_system(ds_slow, HP3_ANCHORS)
     assert sysid is not None
     assert sysid["elastic_stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+    assert sysid["apparent_transient_compliance"]["apparent_transient_fraction"] == pytest.approx(h_true, abs=0.03)
+    assert sysid["apparent_transient_compliance"]["apparent_transient_tau_s"] == pytest.approx(tau_load, rel=0.1)
     assert sysid["hysteretic_fraction"]["estimate"] == pytest.approx(h_true, abs=0.03)
-    assert sysid["loading_time_constant_s"]["estimate"] == pytest.approx(tau_load, rel=0.1)
+    assert sysid["hysteretic_fraction"]["attribution"] == "apparent_transient_unattributed"
     assert sysid["friction_and_stick_slip"]["reversal_friction_n"] > 0.0
-    assert sysid["identifiability"]["recovery_time_constant"] == "bounded"
-    assert sysid["slow_recovery"]["tau_rec_lower_bound_s"] > 30.0
+    # Single-step traces cannot separate cable hysteresis from bearing/motor dynamics or identify recovery.
+    assert sysid["identifiability"]["cable_hysteresis"] == "unidentified"
+    assert sysid["identifiability"]["hysteretic_fraction"] == "unidentified"
+    assert sysid["identifiability"]["recovery_time_constant"] == "unidentified"
+    assert sysid["slow_recovery"]["tau_rec_s"] is None
+    assert sysid["slow_recovery"]["apparent_lower_bound_s"] > 30.0
 
     diag = estimate_compliance_diagnostics(ds_slow, HP3_ANCHORS)
-    assert diag["material_parameters_identifiable"] is True
+    assert diag["material_parameters_identifiable"] is False
     assert diag["system_identification"]["elastic_stiffness_n"] == pytest.approx(ea_true, rel=0.02)
 
-    # Fast recovery (tau_rec=10s, dt=6s -> comp_h ≈ h_true * (1 - exp(-6/10)) ≈ 0.45 * h_true)
+    # Even when successive probe ratios drop (fast apparent recovery), recovery remains unidentified.
     sweeps_fast = [
         _build_traced_pair(sw, cog_frac=0.18, comp_h=h_true * (1.0 - np.exp(-6.0 / 10.0)), dt_pair_s=6.0, t0_s=100.0 * k)
         for k, sw in enumerate(ds["sweeps"])
     ]
     sysid_fast = identify_compliance_system({**ds, "sweeps": sweeps_fast}, HP3_ANCHORS)
-    assert sysid_fast["identifiability"]["recovery_time_constant"] == "identified"
-    assert sysid_fast["slow_recovery"]["tau_rec_s"] == pytest.approx(10.0, rel=0.15)
+    assert sysid_fast["identifiability"]["recovery_time_constant"] == "unidentified"
+    assert sysid_fast["slow_recovery"]["tau_rec_s"] is None
+    assert sysid_fast["slow_recovery"]["companion_retention_ratio"] is not None
 
 
 def test_friction_reversal_filter_switches_to_continuation_steps_under_companion_deadband():
@@ -892,12 +904,16 @@ def test_with_compliance_probe_helper_and_cli_validation(tmp_path, monkeypatch):
 
     assert ac.main(["--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset)]) == 0
     assert captured[-1]["compliance_probe_schedule"] == "all"
+    assert captured[-1]["compliance_estimator"] == "settled"
 
     assert ac.main([
         "--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
-        "--compliance-probe-schedule", "adaptive", "--compliance-probe-placement", "sweep-end",
+        "--compliance-probe-schedule", "adaptive",
+        "--compliance-probe-placement", "sweep-end",
+        "--compliance-estimator", "transient",
     ]) == 0
     assert captured[-1]["compliance_probe_schedule"] == "adaptive"
+    assert captured[-1]["compliance_estimator"] == "transient"
     assert "--compliance-probe-placement" in captured[-1]["collector_args"]
     assert "sweep-end" in captured[-1]["collector_args"]
 
@@ -1091,3 +1107,23 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
     assert "--no-compliance-probe" not in cmds_miss[1]
     assert "--no-compliance-probe" not in cmds_miss[2]
     assert "--no-compliance-probe" not in cmds_miss[3]
+
+
+def test_adaptive_scheduler_rejects_between_cycle_systematic_disagreement():
+    """Between-cycle/sensor bias must prevent premature stopping even if within-cycle steps agree."""
+    ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    # Apply systematic per-cycle scale offsets (+15%, -15%, +12%, -12%) while keeping steps within each
+    # cycle tightly self-consistent. Pooled step SE can look tight, but between-cycle SE must catch it.
+    cycle_scales = iter((1.24, 0.76, 1.22, 0.78))
+    for sw in ds["sweeps"]:
+        for pr in sw["metadata"]["compliance_probes"]:
+            s = pr["sensor_anchor"]
+            sc = next(cycle_scales)
+            base_mu = pr["levels"][0]["mu_deg"][s]
+            for lvl in pr["levels"][1:]:
+                lvl["mu_deg"][s] = base_mu + (lvl["mu_deg"][s] - base_mu) * sc
+    decision = assess_compliance_probe_sufficiency(ds, HP3_ANCHORS)
+    assert decision["should_probe"] is True
+    assert decision["between_cycle_rel_se"] is not None
+    assert decision["between_cycle_rel_se"] > 0.05
+    assert "rel_k_std=" in decision["reason"]

@@ -1,6 +1,7 @@
 [
   {
     "experiment_id": "hp5r-ts-20261201-abl-clean-ea09",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -10,9 +11,10 @@
       "friction_scale": 1.0,
       "stiction_speed": null,
       "bearing_friction": 0.0,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": []
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "good-fit",
       "num_sweeps": 7,
       "num_probed_sweeps": 7,
@@ -22,11 +24,12 @@
       "convergence_sim_s": 3164.227999939,
       "precision_mm": 1.2259122137418217,
       "rms_residual_mm": 0.03686307396437756,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 1.1539718536207602,
       "anchor_errors": {
-        "max_abs_coord_mm": 1.1539718536207602,
-        "rms_anchor_mm": 0.7631590788846485,
+        "max_abs_coord_mm": 1.154,
+        "rms_anchor_mm": 0.7632,
         "per_anchor_mm": [
           0.7045,
           0.7951,
@@ -34,7 +37,7 @@
           0.1565,
           1.154
         ],
-        "top_dz_mm": -1.1539718536207602
+        "top_dz_mm": -1.154
       },
       "m666_s_est_n": 17467.5,
       "m666_s_err_pct": -2.96,
@@ -58,13 +61,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 17467.5,
+        "rms_mm": 0.16586244914307388,
+        "max_mm": 0.18916184595193553,
+        "rigid_aligned_rms_mm": 0.10766544540831921,
+        "rigid_aligned_max_mm": 0.16394152276500293
+      },
       "system_identification": {
         "elastic_stiffness_n": 17467.85792171099,
         "settled_loading_stiffness_n": 17467.85792171099,
         "unloading_stiffness_n": 17415.75100890078,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.1449600798013009,
           "k_std": 0.01030263963271747,
           "stiffness_cfg_n": 20000.0,
@@ -72,6 +83,9 @@
           "spring_k_multiplier": 0.8733928960855495,
           "num_steps": 28,
           "effective_steps": 21.468896899886246,
+          "num_probe_cycles": 12,
+          "between_cycle_rel_se": 0.006122728493731985,
+          "between_sensor_rel_se": 0.0033304671743538392,
           "num_antiphase_pairs": 24,
           "num_elastic_antiphase_pairs": 0,
           "num_transient_steps": 56,
@@ -86,8 +100,40 @@
           "num_probed_sweeps": 6,
           "step_k_median": 1.1501681355941789
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.0,
+          "apparent_transient_tau_s": null,
+          "transient_steps": null,
+          "primary_loading_steps": {
+            "count": 28,
+            "median": 0.0,
+            "iqr": [
+              0.0,
+              0.0
+            ],
+            "range": [
+              0.0,
+              0.0
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 14,
+            "median": 0.060387112324159276,
+            "iqr": [
+              0.0,
+              0.0957558585222944
+            ],
+            "range": [
+              0.0,
+              0.26549670031620676
+            ]
+          },
+          "tau_distribution_s": null,
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.0,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": null,
           "primary_loading_steps": {
             "count": 28,
@@ -116,6 +162,7 @@
         },
         "loading_time_constant_s": {
           "estimate": null,
+          "attribution": "apparent_transient_unattributed",
           "distribution": null
         },
         "force_dependent_stiffness": {
@@ -162,8 +209,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": null,
-          "tau_rec_upper_bound_s": null,
+          "apparent_lower_bound_s": null,
+          "apparent_upper_bound_s": null,
+          "bounds_consistent": true,
           "companion_retention_ratio": null,
           "unload_drift_deg_per_s": {
             "count": 28,
@@ -176,7 +224,8 @@
               -0.22344671766755855,
               -0.14755847142065714
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 24,
@@ -195,22 +244,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "not_applicable_no_creep",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "not_observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "not_applicable_no_transient",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "not_applicable_no_creep"
+          "recovery_time_constant": "not_applicable_no_transient"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 17467.9,
+        "ea_err_pct": -2.96,
+        "between_cycle_rel_se": 0.006122777583350644,
+        "between_sensor_rel_se": 0.0033305373606112867,
+        "rms_residual_mm": 0.0373,
+        "anchor_errors": {
+          "max_abs_coord_mm": 1.0828,
+          "rms_anchor_mm": 0.7167,
+          "per_anchor_mm": [
+            0.5429,
+            0.8417,
+            0.5441,
+            0.3113,
+            1.0828
+          ],
+          "top_dz_mm": -1.0828
+        }
+      },
+      "transient": {
+        "ea_est_n": 17467.9,
+        "ea_err_pct": -2.96,
+        "between_cycle_rel_se": 0.006122777583350644,
+        "between_sensor_rel_se": 0.0033305373606112867,
+        "rms_residual_mm": 0.0373,
+        "anchor_errors": {
+          "max_abs_coord_mm": 1.0828,
+          "rms_anchor_mm": 0.7167,
+          "per_anchor_mm": [
+            0.5429,
+            0.8417,
+            0.5441,
+            0.3113,
+            1.0828
+          ],
+          "top_dz_mm": -1.0828
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.03706723159765373,
+      "rms_residual_mm": 0.0371,
       "anchor_errors": {
-        "max_abs_coord_mm": 1.044703458658887,
-        "rms_anchor_mm": 0.6986169662627792,
+        "max_abs_coord_mm": 1.0447,
+        "rms_anchor_mm": 0.6986,
         "per_anchor_mm": [
           0.5639,
           0.8123,
@@ -218,14 +311,14 @@
           0.2532,
           1.0447
         ],
-        "top_dz_mm": -1.044703458658887
+        "top_dz_mm": -1.0447
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.03706723159765373,
+        "rms_residual_mm": 0.0371,
         "anchor_errors": {
-          "max_abs_coord_mm": 1.044703458658887,
-          "rms_anchor_mm": 0.6986169662627792,
+          "max_abs_coord_mm": 1.0447,
+          "rms_anchor_mm": 0.6986,
           "per_anchor_mm": [
             0.5639,
             0.8123,
@@ -233,13 +326,14 @@
             0.2532,
             1.0447
           ],
-          "top_dz_mm": -1.044703458658887
+          "top_dz_mm": -1.0447
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-abl-motor-fric-only",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -249,9 +343,10 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.0,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": []
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "good-fit",
       "num_sweeps": 5,
       "num_probed_sweeps": 5,
@@ -261,11 +356,12 @@
       "convergence_sim_s": 2556.905999953361,
       "precision_mm": 0.9560896935533947,
       "rms_residual_mm": 0.006065067494488684,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 0.7939718536208602,
       "anchor_errors": {
-        "max_abs_coord_mm": 0.7939718536208602,
-        "rms_anchor_mm": 0.5479217839103638,
+        "max_abs_coord_mm": 0.794,
+        "rms_anchor_mm": 0.5479,
         "per_anchor_mm": [
           0.4114,
           0.2436,
@@ -273,7 +369,7 @@
           0.5055,
           0.794
         ],
-        "top_dz_mm": -0.7939718536208602
+        "top_dz_mm": -0.794
       },
       "m666_s_est_n": 17541.8,
       "m666_s_err_pct": -2.55,
@@ -297,13 +393,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 17541.8,
+        "rms_mm": 0.1592250614718837,
+        "max_mm": 0.17779573270219284,
+        "rigid_aligned_rms_mm": 0.10412280574624631,
+        "rigid_aligned_max_mm": 0.14951920433903315
+      },
       "system_identification": {
         "elastic_stiffness_n": 17541.746765268013,
         "settled_loading_stiffness_n": 17541.746765268013,
         "unloading_stiffness_n": 17521.499235189458,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.1401373117299376,
           "k_std": 0.0028351922806935863,
           "stiffness_cfg_n": 20000.0,
@@ -311,6 +415,9 @@
           "spring_k_multiplier": 0.8770873382634006,
           "num_steps": 20,
           "effective_steps": 17.681224721273193,
+          "num_probe_cycles": 10,
+          "between_cycle_rel_se": 0.0033932380594564483,
+          "between_sensor_rel_se": 0.002519707058151944,
           "num_antiphase_pairs": 20,
           "num_elastic_antiphase_pairs": 0,
           "num_transient_steps": 40,
@@ -325,8 +432,40 @@
           "num_probed_sweeps": 5,
           "step_k_median": 1.138304992318351
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.0,
+          "apparent_transient_tau_s": null,
+          "transient_steps": null,
+          "primary_loading_steps": {
+            "count": 20,
+            "median": 0.0,
+            "iqr": [
+              0.0,
+              0.0
+            ],
+            "range": [
+              0.0,
+              0.0
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 10,
+            "median": 0.010868845682009853,
+            "iqr": [
+              0.0,
+              0.030229779402799306
+            ],
+            "range": [
+              0.0,
+              0.12419624586850442
+            ]
+          },
+          "tau_distribution_s": null,
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.0,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": null,
           "primary_loading_steps": {
             "count": 20,
@@ -355,6 +494,7 @@
         },
         "loading_time_constant_s": {
           "estimate": null,
+          "attribution": "apparent_transient_unattributed",
           "distribution": null
         },
         "force_dependent_stiffness": {
@@ -401,8 +541,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": null,
-          "tau_rec_upper_bound_s": null,
+          "apparent_lower_bound_s": null,
+          "apparent_upper_bound_s": null,
+          "bounds_consistent": true,
           "companion_retention_ratio": null,
           "unload_drift_deg_per_s": {
             "count": 20,
@@ -415,7 +556,8 @@
               -0.11595381799015622,
               -0.055873964969667796
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 20,
@@ -434,22 +576,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "not_applicable_no_creep",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "not_observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "not_applicable_no_transient",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "not_applicable_no_creep"
+          "recovery_time_constant": "not_applicable_no_transient"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 17541.7,
+        "ea_err_pct": -2.55,
+        "between_cycle_rel_se": 0.0033932630375817802,
+        "between_sensor_rel_se": 0.002519916520838453,
+        "rms_residual_mm": 0.0326,
+        "anchor_errors": {
+          "max_abs_coord_mm": 0.8691,
+          "rms_anchor_mm": 0.5118,
+          "per_anchor_mm": [
+            0.5924,
+            0.1466,
+            0.3049,
+            0.2982,
+            0.8691
+          ],
+          "top_dz_mm": -0.8691
+        }
+      },
+      "transient": {
+        "ea_est_n": 17541.7,
+        "ea_err_pct": -2.55,
+        "between_cycle_rel_se": 0.0033932630375817802,
+        "between_sensor_rel_se": 0.002519916520838453,
+        "rms_residual_mm": 0.0326,
+        "anchor_errors": {
+          "max_abs_coord_mm": 0.8691,
+          "rms_anchor_mm": 0.5118,
+          "per_anchor_mm": [
+            0.5924,
+            0.1466,
+            0.3049,
+            0.2982,
+            0.8691
+          ],
+          "top_dz_mm": -0.8691
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.032552511913165647,
+      "rms_residual_mm": 0.0326,
       "anchor_errors": {
-        "max_abs_coord_mm": 0.9473615457866345,
-        "rms_anchor_mm": 0.5444670542124087,
+        "max_abs_coord_mm": 0.9474,
+        "rms_anchor_mm": 0.5445,
         "per_anchor_mm": [
           0.6241,
           0.0984,
@@ -457,14 +643,14 @@
           0.3089,
           0.9474
         ],
-        "top_dz_mm": -0.9473615457866345
+        "top_dz_mm": -0.9474
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.032552511913165647,
+        "rms_residual_mm": 0.0326,
         "anchor_errors": {
-          "max_abs_coord_mm": 0.9473615457866345,
-          "rms_anchor_mm": 0.5444670542124087,
+          "max_abs_coord_mm": 0.9474,
+          "rms_anchor_mm": 0.5445,
           "per_anchor_mm": [
             0.6241,
             0.0984,
@@ -472,13 +658,14 @@
             0.3089,
             0.9474
           ],
-          "top_dz_mm": -0.9473615457866345
+          "top_dz_mm": -0.9474
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-abl-hyst-only",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -488,9 +675,10 @@
       "friction_scale": 1.0,
       "stiction_speed": null,
       "bearing_friction": 0.0,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": []
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "good-fit",
       "num_sweeps": 6,
       "num_probed_sweeps": 6,
@@ -500,11 +688,12 @@
       "convergence_sim_s": null,
       "precision_mm": 0.24652266206453533,
       "rms_residual_mm": 0.04961230421921772,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 3.239969548327281,
       "anchor_errors": {
-        "max_abs_coord_mm": 3.239969548327281,
-        "rms_anchor_mm": 2.1594352520559226,
+        "max_abs_coord_mm": 3.24,
+        "rms_anchor_mm": 2.1594,
         "per_anchor_mm": [
           1.5407,
           1.1583,
@@ -512,7 +701,7 @@
           3.2842,
           0.494
         ],
-        "top_dz_mm": -0.4939718536209057
+        "top_dz_mm": -0.494
       },
       "m666_s_est_n": 17478.5,
       "m666_s_err_pct": -2.9,
@@ -541,13 +730,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 17478.5,
+        "rms_mm": 0.1774408826566951,
+        "max_mm": 0.21093057973297438,
+        "rigid_aligned_rms_mm": 0.10003546735189807,
+        "rigid_aligned_max_mm": 0.14829940807074674
+      },
       "system_identification": {
         "elastic_stiffness_n": 17477.710653087077,
         "settled_loading_stiffness_n": 13885.939174532292,
         "unloading_stiffness_n": 17138.5263676014,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.1443146300438045,
           "k_std": 0.007862894462648214,
           "stiffness_cfg_n": 20000.0,
@@ -555,6 +752,9 @@
           "spring_k_multiplier": 0.8738855326543539,
           "num_steps": 24,
           "effective_steps": 19.319240324664435,
+          "num_probe_cycles": 11,
+          "between_cycle_rel_se": 0.008762156179329936,
+          "between_sensor_rel_se": 0.006566510531274944,
           "num_antiphase_pairs": 23,
           "num_elastic_antiphase_pairs": 13,
           "num_transient_steps": 48,
@@ -569,8 +769,62 @@
           "num_probed_sweeps": 6,
           "step_k_median": 1.1432320664063125
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.26977461551930215,
+          "apparent_transient_tau_s": 0.17985588426864388,
+          "transient_steps": {
+            "count": 24,
+            "median": 0.26977461551930215,
+            "iqr": [
+              0.23139890713697703,
+              0.3523917417791962
+            ],
+            "range": [
+              0.12936655705123826,
+              1.5639327578066569
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 24,
+            "median": 0.26977461551930215,
+            "iqr": [
+              0.23139890713697703,
+              0.3523917417791962
+            ],
+            "range": [
+              0.12936655705123826,
+              1.5639327578066569
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 12,
+            "median": 0.3081907447578397,
+            "iqr": [
+              0.25595725476365416,
+              0.3964104793833885
+            ],
+            "range": [
+              0.23063238308037648,
+              0.4379715309808945
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 24,
+            "median": 0.17985588426864388,
+            "iqr": [
+              0.17421284968802728,
+              0.1890050972513476
+            ],
+            "range": [
+              0.08591637381437756,
+              0.7771609917797487
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.26977461551930215,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": {
             "count": 24,
             "median": 0.26977461551930215,
@@ -610,6 +864,7 @@
         },
         "loading_time_constant_s": {
           "estimate": 0.17985588426864388,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 24,
             "median": 0.17985588426864388,
@@ -667,8 +922,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": 12.195502432104487,
-          "tau_rec_upper_bound_s": 376.7915492101424,
+          "apparent_lower_bound_s": 12.195502432104487,
+          "apparent_upper_bound_s": 376.7915492101424,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 12,
             "median": 1.0,
@@ -692,7 +948,8 @@
               -0.19093699166855924,
               -0.1268895532183276
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 23,
@@ -711,22 +968,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "confounded_by_friction_reversal",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "bounded"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 13885.9,
+        "ea_err_pct": -22.86,
+        "between_cycle_rel_se": 0.01547921441407213,
+        "between_sensor_rel_se": 0.0061162228125003675,
+        "rms_residual_mm": 0.0501,
+        "anchor_errors": {
+          "max_abs_coord_mm": 3.3286,
+          "rms_anchor_mm": 2.3146,
+          "per_anchor_mm": [
+            1.3073,
+            0.9799,
+            3.3567,
+            3.3861,
+            1.1768
+          ],
+          "top_dz_mm": -1.1768
+        }
+      },
+      "transient": {
+        "ea_est_n": 17477.7,
+        "ea_err_pct": -2.9,
+        "between_cycle_rel_se": 0.008762490887842846,
+        "between_sensor_rel_se": 0.006567251608512907,
+        "rms_residual_mm": 0.0532,
+        "anchor_errors": {
+          "max_abs_coord_mm": 3.7282,
+          "rms_anchor_mm": 2.46,
+          "per_anchor_mm": [
+            1.2137,
+            1.0008,
+            4.0459,
+            3.1708,
+            1.1658
+          ],
+          "top_dz_mm": -1.1658
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.05382941912194837,
+      "rms_residual_mm": 0.0538,
       "anchor_errors": {
-        "max_abs_coord_mm": 3.782622466858811,
-        "rms_anchor_mm": 2.4799640316394944,
+        "max_abs_coord_mm": 3.7826,
+        "rms_anchor_mm": 2.48,
         "per_anchor_mm": [
           1.2189,
           1.0122,
@@ -734,14 +1035,14 @@
           3.1469,
           1.16
         ],
-        "top_dz_mm": -1.1600477512311045
+        "top_dz_mm": -1.16
       },
       "with_sensor_force_offset": {
-        "sensor_force_offset_n": 1.7061997637951147,
-        "rms_residual_mm": 0.04955033797951021,
+        "sensor_force_offset_n": 1.7062,
+        "rms_residual_mm": 0.0496,
         "anchor_errors": {
-          "max_abs_coord_mm": 2.455799166563338,
-          "rms_anchor_mm": 2.1263846120826404,
+          "max_abs_coord_mm": 2.4558,
+          "rms_anchor_mm": 2.1264,
           "per_anchor_mm": [
             2.0178,
             1.6571,
@@ -749,13 +1050,14 @@
             2.5781,
             1.6322
           ],
-          "top_dz_mm": -1.6322117283164062
+          "top_dz_mm": -1.6322
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-abl-bearing-only",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -765,9 +1067,10 @@
       "friction_scale": 1.0,
       "stiction_speed": null,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": []
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "good-fit",
       "num_sweeps": 7,
       "num_probed_sweeps": 7,
@@ -777,11 +1080,12 @@
       "convergence_sim_s": null,
       "precision_mm": 0.4057083790901288,
       "rms_residual_mm": 0.037185515994713786,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 5.843971853620815,
       "anchor_errors": {
-        "max_abs_coord_mm": 5.843971853620815,
-        "rms_anchor_mm": 2.9834849168887514,
+        "max_abs_coord_mm": 5.844,
+        "rms_anchor_mm": 2.9835,
         "per_anchor_mm": [
           1.3015,
           0.686,
@@ -789,7 +1093,7 @@
           1.7253,
           5.844
         ],
-        "top_dz_mm": -5.843971853620815
+        "top_dz_mm": -5.844
       },
       "m666_s_est_n": 18658.0,
       "m666_s_err_pct": 3.66,
@@ -823,13 +1127,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 18658.0,
+        "rms_mm": 0.14126807269175276,
+        "max_mm": 0.16725159072028217,
+        "rigid_aligned_rms_mm": 0.08936731004526809,
+        "rigid_aligned_max_mm": 0.12878569695325293
+      },
       "system_identification": {
         "elastic_stiffness_n": 18657.44550118115,
         "settled_loading_stiffness_n": 18548.174599065984,
         "unloading_stiffness_n": 18791.361462884626,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.071958109095581,
           "k_std": 0.017440768635402257,
           "stiffness_cfg_n": 20000.0,
@@ -837,6 +1149,9 @@
           "spring_k_multiplier": 0.9328722750590576,
           "num_steps": 14,
           "effective_steps": 10.397419364520287,
+          "num_probe_cycles": 10,
+          "between_cycle_rel_se": 0.008293711035823721,
+          "between_sensor_rel_se": 0.005813869560771783,
           "num_antiphase_pairs": 14,
           "num_elastic_antiphase_pairs": 1,
           "num_transient_steps": 28,
@@ -851,8 +1166,62 @@
           "num_probed_sweeps": 5,
           "step_k_median": 1.0766399125142856
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.3336679013128292,
+          "apparent_transient_tau_s": 0.05,
+          "transient_steps": {
+            "count": 2,
+            "median": 0.3336679013128292,
+            "iqr": [
+              0.2570514389520493,
+              0.4102843636736091
+            ],
+            "range": [
+              0.18043497659126942,
+              0.486900826034389
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 14,
+            "median": 0.0,
+            "iqr": [
+              0.0,
+              0.0
+            ],
+            "range": [
+              0.0,
+              0.486900826034389
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 13,
+            "median": 0.18260735369272707,
+            "iqr": [
+              0.05853938503803402,
+              0.20082639402792712
+            ],
+            "range": [
+              0.0,
+              3.767438852863827
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 2,
+            "median": 0.05,
+            "iqr": [
+              0.05,
+              0.05
+            ],
+            "range": [
+              0.05,
+              0.05
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.3336679013128292,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": {
             "count": 2,
             "median": 0.3336679013128292,
@@ -892,6 +1261,7 @@
         },
         "loading_time_constant_s": {
           "estimate": 0.05,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 2,
             "median": 0.05,
@@ -938,8 +1308,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": 12.183196173343534,
-          "tau_rec_upper_bound_s": null,
+          "apparent_lower_bound_s": 12.183196173343534,
+          "apparent_upper_bound_s": null,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 1,
             "median": 1.0,
@@ -963,7 +1334,8 @@
               -0.029470789806791794,
               0.004302873834886933
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 14,
@@ -982,22 +1354,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "insufficient_force_levels",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "bounded"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 18548.2,
+        "ea_err_pct": 3.05,
+        "between_cycle_rel_se": 0.008245137329058103,
+        "between_sensor_rel_se": 0.004675461012990496,
+        "rms_residual_mm": 0.0373,
+        "anchor_errors": {
+          "max_abs_coord_mm": 6.0421,
+          "rms_anchor_mm": 3.1174,
+          "per_anchor_mm": [
+            1.5766,
+            0.8497,
+            2.4338,
+            1.7181,
+            6.0421
+          ],
+          "top_dz_mm": -6.0421
+        }
+      },
+      "transient": {
+        "ea_est_n": 18657.4,
+        "ea_err_pct": 3.65,
+        "between_cycle_rel_se": 0.008293711035823569,
+        "between_sensor_rel_se": 0.005813869560771815,
+        "rms_residual_mm": 0.0374,
+        "anchor_errors": {
+          "max_abs_coord_mm": 6.0435,
+          "rms_anchor_mm": 3.1242,
+          "per_anchor_mm": [
+            1.6152,
+            0.8716,
+            2.4457,
+            1.7118,
+            6.0435
+          ],
+          "top_dz_mm": -6.0435
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.037326185397936355,
+      "rms_residual_mm": 0.0373,
       "anchor_errors": {
-        "max_abs_coord_mm": 6.034170183436572,
-        "rms_anchor_mm": 3.085328505078826,
+        "max_abs_coord_mm": 6.0342,
+        "rms_anchor_mm": 3.0853,
         "per_anchor_mm": [
           1.3848,
           0.7468,
@@ -1005,14 +1421,14 @@
           1.7524,
           6.0342
         ],
-        "top_dz_mm": -6.034170183436572
+        "top_dz_mm": -6.0342
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.037326197885886495,
+        "rms_residual_mm": 0.0373,
         "anchor_errors": {
-          "max_abs_coord_mm": 6.034181031482603,
-          "rms_anchor_mm": 3.085328949693586,
+          "max_abs_coord_mm": 6.0342,
+          "rms_anchor_mm": 3.0853,
           "per_anchor_mm": [
             1.3847,
             0.7468,
@@ -1020,13 +1436,14 @@
             1.7524,
             6.0342
           ],
-          "top_dz_mm": -6.034181031482603
+          "top_dz_mm": -6.0342
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-abl-full-subsweep",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -1036,9 +1453,10 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": []
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "stable-estimate",
       "num_sweeps": 12,
       "num_probed_sweeps": 12,
@@ -1048,11 +1466,12 @@
       "convergence_sim_s": 3967.0219999200162,
       "precision_mm": 0.47941602792093363,
       "rms_residual_mm": 0.07145652599278567,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 2.176028146379167,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.176028146379167,
-        "rms_anchor_mm": 1.4013373366981,
+        "max_abs_coord_mm": 2.176,
+        "rms_anchor_mm": 1.4013,
         "per_anchor_mm": [
           0.659,
           0.8409,
@@ -1060,7 +1479,7 @@
           1.4306,
           2.176
         ],
-        "top_dz_mm": 2.176028146379167
+        "top_dz_mm": 2.176
       },
       "m666_s_est_n": 20462.2,
       "m666_s_err_pct": 13.68,
@@ -1109,13 +1528,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 20462.2,
+        "rms_mm": 0.08893934352574986,
+        "max_mm": 0.1103695576828963,
+        "rigid_aligned_rms_mm": 0.02107740817861729,
+        "rigid_aligned_max_mm": 0.034646433151458815
+      },
       "system_identification": {
         "elastic_stiffness_n": 20459.670336538402,
         "settled_loading_stiffness_n": 15153.093896455439,
         "unloading_stiffness_n": 25691.211269249223,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 0.9775328571293014,
           "k_std": 0.08185752162645811,
           "stiffness_cfg_n": 20000.0,
@@ -1123,6 +1550,9 @@
           "spring_k_multiplier": 1.0229835168269201,
           "num_steps": 24,
           "effective_steps": 19.401598576443828,
+          "num_probe_cycles": 22,
+          "between_cycle_rel_se": 0.08540963787447999,
+          "between_sensor_rel_se": 0.044838259585975544,
           "num_antiphase_pairs": 7,
           "num_elastic_antiphase_pairs": 4,
           "num_transient_steps": 45,
@@ -1137,8 +1567,62 @@
           "num_probed_sweeps": 11,
           "step_k_median": 1.030713459149899
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.3812442026323269,
+          "apparent_transient_tau_s": 0.23018142127131055,
+          "transient_steps": {
+            "count": 57,
+            "median": 0.3812442026323269,
+            "iqr": [
+              0.22798478759822005,
+              2.0176786186898306
+            ],
+            "range": [
+              0.041413087222380324,
+              7.151280614826872
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 48,
+            "median": 0.3040011717628899,
+            "iqr": [
+              0.2091960816848951,
+              1.5162334367925352
+            ],
+            "range": [
+              0.0,
+              5.29389185730466
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 14,
+            "median": 0.4895659018060271,
+            "iqr": [
+              0.40900254295781435,
+              0.5343031477279553
+            ],
+            "range": [
+              0.23334613480893407,
+              2.750054132258878
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 57,
+            "median": 0.23018142127131055,
+            "iqr": [
+              0.1039731466730929,
+              0.24819818894848908
+            ],
+            "range": [
+              0.05,
+              1.0091409264990416
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.3812442026323269,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": {
             "count": 57,
             "median": 0.3812442026323269,
@@ -1178,6 +1662,7 @@
         },
         "loading_time_constant_s": {
           "estimate": 0.23018142127131055,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 57,
             "median": 0.23018142127131055,
@@ -1234,9 +1719,10 @@
           "loading_steps_analyzed": 90
         },
         "slow_recovery": {
-          "tau_rec_s": 9.401156776350726,
-          "tau_rec_lower_bound_s": 12.22626807900687,
-          "tau_rec_upper_bound_s": 356.18409324657176,
+          "tau_rec_s": null,
+          "apparent_lower_bound_s": 12.22626807900687,
+          "apparent_upper_bound_s": 356.18409324657176,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 18,
             "median": 0.9278680357429558,
@@ -1260,7 +1746,8 @@
               -0.04892462784902942,
               0.22044618831993745
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 7,
@@ -1279,22 +1766,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "identified"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 15153.1,
+        "ea_err_pct": -15.82,
+        "between_cycle_rel_se": 0.04839564391902557,
+        "between_sensor_rel_se": 0.01360025860560548,
+        "rms_residual_mm": 0.0736,
+        "anchor_errors": {
+          "max_abs_coord_mm": 1.5938,
+          "rms_anchor_mm": 1.1841,
+          "per_anchor_mm": [
+            0.5704,
+            1.0231,
+            1.401,
+            1.0656,
+            1.5938
+          ],
+          "top_dz_mm": 1.5938
+        }
+      },
+      "transient": {
+        "ea_est_n": 20459.7,
+        "ea_err_pct": 13.66,
+        "between_cycle_rel_se": 0.08540963787448033,
+        "between_sensor_rel_se": 0.044838259585975114,
+        "rms_residual_mm": 0.0852,
+        "anchor_errors": {
+          "max_abs_coord_mm": 1.9967,
+          "rms_anchor_mm": 1.0786,
+          "per_anchor_mm": [
+            0.2502,
+            0.8315,
+            1.0152,
+            0.2137,
+            1.9967
+          ],
+          "top_dz_mm": 1.9967
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.07950254531273078,
+      "rms_residual_mm": 0.0795,
       "anchor_errors": {
-        "max_abs_coord_mm": 1.8359577909479867,
-        "rms_anchor_mm": 1.0758866668684075,
+        "max_abs_coord_mm": 1.836,
+        "rms_anchor_mm": 1.0759,
         "per_anchor_mm": [
           0.2666,
           0.865,
@@ -1302,14 +1833,14 @@
           0.5349,
           1.836
         ],
-        "top_dz_mm": 1.8359577909479867
+        "top_dz_mm": 1.836
       },
       "with_sensor_force_offset": {
-        "sensor_force_offset_n": 1.5700178808593264,
-        "rms_residual_mm": 0.07569379214621695,
+        "sensor_force_offset_n": 1.57,
+        "rms_residual_mm": 0.0757,
         "anchor_errors": {
-          "max_abs_coord_mm": 1.1173444203388954,
-          "rms_anchor_mm": 0.8205999873147528,
+          "max_abs_coord_mm": 1.1173,
+          "rms_anchor_mm": 0.8206,
           "per_anchor_mm": [
             0.8174,
             0.6074,
@@ -1317,13 +1848,14 @@
             0.5987,
             1.1173
           ],
-          "top_dz_mm": 1.1173444203388954
+          "top_dz_mm": 1.1173
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-sched-sweep-end",
+    "status": "incomplete_timeout",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -1333,42 +1865,19 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": [
+        "--compliance-probe-placement",
+        "sweep-end"
+      ]
     },
-    "live": {
+    "live_completed": null,
+    "incomplete_run_diagnostics": {
+      "note": "Run timed out or was cancelled before final firmware calibration; NOT a completed live result.",
       "stop_reason": "cancelled",
-      "num_sweeps": 13,
+      "num_sweeps_recorded": 13,
       "num_probed_sweeps": 13,
       "num_probe_cycles": 22,
-      "num_points": 260,
-      "total_sim_s": null,
-      "convergence_sim_s": null,
-      "precision_mm": null,
-      "rms_residual_mm": 0.061868035110834496,
-      "sensor_force_offset_n": null,
-      "accuracy_mm": null,
-      "anchor_errors": {
-        "max_abs_coord_mm": 2.2517501413287846,
-        "rms_anchor_mm": 1.594052187646427,
-        "per_anchor_mm": [
-          1.7267,
-          0.9173,
-          0.8899,
-          1.7378,
-          2.2518
-        ],
-        "top_dz_mm": 2.2517501413287846
-      },
-      "m666_s_est_n": 18645.853282457276,
-      "m666_s_err_pct": 3.59,
-      "friction_sensitivity": {
-        "sensor_force_min_n": 0.893,
-        "sensor_force_p10_n": 1.109,
-        "sensor_force_median_n": 3.601,
-        "tension_amp_median": 2.832,
-        "tension_amp_max": 5.838,
-        "stretch_sens_max_mm_per_n": 0.0947
-      },
       "step_rms_trace": [
         {
           "sweeps": 6,
@@ -1406,20 +1915,23 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
       "system_identification": {
-        "elastic_stiffness_n": 18508.112439203767,
-        "settled_loading_stiffness_n": 13910.84119435418,
-        "unloading_stiffness_n": 23605.85574195382,
+        "elastic_stiffness_n": 18645.853282457258,
+        "settled_loading_stiffness_n": 14078.110405227391,
+        "unloading_stiffness_n": 24001.01462050552,
         "elastic_estimate": {
           "source": "compliance_probe",
-          "k_hat": 1.0806072237618423,
-          "k_std": 0.09300058344670294,
+          "estimator": "transient",
+          "k_hat": 1.0726245507260737,
+          "k_std": 0.09698803986033687,
           "stiffness_cfg_n": 20000.0,
-          "stiffness_n": 18508.112439203767,
-          "spring_k_multiplier": 0.9254056219601883,
+          "stiffness_n": 18645.853282457258,
+          "spring_k_multiplier": 0.9322926641228628,
           "num_steps": 13,
-          "effective_steps": 9.728287323995934,
+          "effective_steps": 9.9805102204071,
+          "num_probe_cycles": 11,
+          "between_cycle_rel_se": 0.09170959428899032,
+          "between_sensor_rel_se": 0.009659170286083893,
           "num_antiphase_pairs": 2,
           "num_elastic_antiphase_pairs": 2,
           "num_transient_steps": 22,
@@ -1430,49 +1942,104 @@
             1
           ],
           "num_probed_sweeps": 11,
-          "step_k_median": 1.0867649195645084
+          "step_k_median": 1.0873351140034988
         },
-        "hysteretic_fraction": {
-          "estimate": 0.3991617978289015,
-          "transient_creeping_steps": {
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.3992189187631129,
+          "apparent_transient_tau_s": 0.2197686087624234,
+          "transient_steps": {
             "count": 22,
-            "median": 0.3991617978289015,
+            "median": 0.3992189187631129,
             "iqr": [
-              0.2671148668013799,
-              1.0733635201453366
+              0.2671746105426846,
+              1.0742658834041814
             ],
             "range": [
-              0.07558857418267137,
-              12.112260412532564
+              0.07560454314771234,
+              12.096249199053876
             ]
           },
           "primary_loading_steps": {
             "count": 26,
-            "median": 0.3531909960716805,
+            "median": 0.35318982299340085,
             "iqr": [
-              0.24169725105940687,
-              0.7724598638884471
+              0.2416925277639026,
+              0.7721073911077413
             ],
             "range": [
               0.0,
-              12.112260412532564
+              12.096249199053876
             ]
           },
           "primary_vs_companion_ratio": {
             "count": 9,
-            "median": 0.6485044191182765,
+            "median": 0.648505724100775,
             "iqr": [
-              0.5282097821912177,
-              0.6887959030394322
+              0.5283496088783703,
+              0.6889604461652208
             ],
             "range": [
-              0.323845127341468,
-              1.3607324677614838
+              0.32380573444582494,
+              1.3617700739771639
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 22,
+            "median": 0.2197686087624234,
+            "iqr": [
+              0.16818150973655538,
+              0.24213703666626057
+            ],
+            "range": [
+              0.07387792454342336,
+              0.8730610699348371
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
+        "hysteretic_fraction": {
+          "estimate": 0.3992189187631129,
+          "attribution": "apparent_transient_unattributed",
+          "transient_creeping_steps": {
+            "count": 22,
+            "median": 0.3992189187631129,
+            "iqr": [
+              0.2671746105426846,
+              1.0742658834041814
+            ],
+            "range": [
+              0.07560454314771234,
+              12.096249199053876
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 26,
+            "median": 0.35318982299340085,
+            "iqr": [
+              0.2416925277639026,
+              0.7721073911077413
+            ],
+            "range": [
+              0.0,
+              12.096249199053876
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 9,
+            "median": 0.648505724100775,
+            "iqr": [
+              0.5283496088783703,
+              0.6889604461652208
+            ],
+            "range": [
+              0.32380573444582494,
+              1.3617700739771639
             ]
           }
         },
         "loading_time_constant_s": {
           "estimate": 0.2197686087624234,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 22,
             "median": 0.2197686087624234,
@@ -1488,31 +2055,31 @@
         },
         "force_dependent_stiffness": {
           "status": "linear_within_uncertainty",
-          "ea_low_n": 19843.51627883804,
-          "ea_high_n": 18403.244013447173,
+          "ea_low_n": 20044.900692461644,
+          "ea_high_n": 18393.59342159126,
           "force_low_mid_n": 11.763897887222953,
           "force_high_mid_n": 19.606496478704923,
-          "ea_high_to_low_ratio": 0.9812785866153605,
-          "d_ea_per_n": -35.75151041151573,
-          "companion_ea_high_to_low_ratio": 0.7665304016962976,
+          "ea_high_to_low_ratio": 0.9813341750951157,
+          "d_ea_per_n": -35.49500491585366,
+          "companion_ea_high_to_low_ratio": 0.7665428239691063,
           "primary_ratio_distribution": {
             "count": 13,
-            "median": 0.9812785866153605,
+            "median": 0.9813341750951157,
             "iqr": [
-              0.8005976079025817,
-              1.168206534281714
+              0.8005260560837958,
+              1.167862208933118
             ],
             "range": [
-              0.08837662484341877,
-              1.311199457462221
+              0.08838202756474844,
+              1.310110858814518
             ]
           }
         },
         "friction_and_stick_slip": {
-          "reversal_friction_n": 1.8508198091623296,
-          "companion_reversal_friction_n": 0.9719649402262535,
+          "reversal_friction_n": 1.9122685531058072,
+          "companion_reversal_friction_n": 0.9722017802366225,
           "friction_reversal_filtered": true,
-          "unloading_to_elastic_stiffness_ratio": 1.2754329118917629,
+          "unloading_to_elastic_stiffness_ratio": 1.2872038762144828,
           "breakaway_delay_s": {
             "count": 44,
             "median": 0.0,
@@ -1529,9 +2096,10 @@
           "loading_steps_analyzed": 44
         },
         "slow_recovery": {
-          "tau_rec_s": 7.612130949208049,
-          "tau_rec_lower_bound_s": 12.324718149094494,
-          "tau_rec_upper_bound_s": 397.5605870182888,
+          "tau_rec_s": null,
+          "apparent_lower_bound_s": 12.324718149094494,
+          "apparent_upper_bound_s": 397.5605870182888,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 7,
             "median": 1.0,
@@ -1540,7 +2108,7 @@
               1.0
             ],
             "range": [
-              0.7697514847211213,
+              0.7697082817716692,
               1.0
             ]
           },
@@ -1555,70 +2123,115 @@
               -0.04696798904280987,
               0.31068801360420756
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 2,
           "elastic_antiphase_pairs": 2,
           "between_half_elastic_spread": {
             "count": 9,
-            "median": 0.18766073943968778,
+            "median": 0.18766102648570726,
             "iqr": [
-              0.11004258354310718,
-              0.2073963042571132
+              0.11007224889204056,
+              0.20746267698574447
             ],
             "range": [
-              0.005886856268713225,
-              0.7236983659980268
+              0.00572643508555217,
+              0.7233306323296297
             ]
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "identified"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 14078.1,
+        "ea_err_pct": -21.79,
+        "between_cycle_rel_se": 0.06790690072511629,
+        "between_sensor_rel_se": 0.01830008885716862,
+        "rms_residual_mm": 0.0942,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.319,
+          "rms_anchor_mm": 1.8064,
+          "per_anchor_mm": [
+            2.3347,
+            1.4646,
+            1.2731,
+            1.8667,
+            1.9013
+          ],
+          "top_dz_mm": 1.9013
+        }
+      },
+      "transient": {
+        "ea_est_n": 18645.9,
+        "ea_err_pct": 3.59,
+        "between_cycle_rel_se": 0.0917095942889928,
+        "between_sensor_rel_se": 0.009659170286084939,
+        "rms_residual_mm": 0.0967,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.2518,
+          "rms_anchor_mm": 1.5941,
+          "per_anchor_mm": [
+            1.7267,
+            0.9173,
+            0.8899,
+            1.7378,
+            2.2518
+          ],
+          "top_dz_mm": 2.2518
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.09611753206391947,
+      "rms_residual_mm": 0.0961,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.2093378369006587,
-        "rms_anchor_mm": 1.586901420030603,
+        "max_abs_coord_mm": 2.2093,
+        "rms_anchor_mm": 1.5869,
         "per_anchor_mm": [
-          1.7374,
+          1.7372,
           0.9795,
-          0.8882,
-          1.7157,
+          0.8881,
+          1.7156,
           2.2093
         ],
-        "top_dz_mm": 2.2093378369006587
+        "top_dz_mm": 2.2093
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.09611726453493578,
+        "rms_residual_mm": 0.0961,
         "anchor_errors": {
-          "max_abs_coord_mm": 2.209341462486236,
-          "rms_anchor_mm": 1.5869025577169877,
+          "max_abs_coord_mm": 2.2093,
+          "rms_anchor_mm": 1.5869,
           "per_anchor_mm": [
             1.7374,
-            0.9794,
+            0.9795,
             0.8882,
-            1.7156,
+            1.7157,
             2.2093
           ],
-          "top_dz_mm": 2.209341462486236
+          "top_dz_mm": 2.2093
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-sched-boot2-sweep-end",
+    "status": "incomplete_timeout",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -1628,42 +2241,21 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": [
+        "--compliance-bootstrap-sweeps",
+        "2",
+        "--compliance-probe-placement",
+        "sweep-end"
+      ]
     },
-    "live": {
+    "live_completed": null,
+    "incomplete_run_diagnostics": {
+      "note": "Run timed out or was cancelled before final firmware calibration; NOT a completed live result.",
       "stop_reason": "cancelled",
-      "num_sweeps": 13,
+      "num_sweeps_recorded": 13,
       "num_probed_sweeps": 2,
       "num_probe_cycles": 4,
-      "num_points": 260,
-      "total_sim_s": null,
-      "convergence_sim_s": null,
-      "precision_mm": null,
-      "rms_residual_mm": 0.06768017563338335,
-      "sensor_force_offset_n": null,
-      "accuracy_mm": null,
-      "anchor_errors": {
-        "max_abs_coord_mm": 2.399941790256662,
-        "rms_anchor_mm": 1.45326790611078,
-        "per_anchor_mm": [
-          1.4447,
-          0.7342,
-          0.7707,
-          1.257,
-          2.3999
-        ],
-        "top_dz_mm": 2.399941790256662
-      },
-      "m666_s_est_n": 17856.581311339713,
-      "m666_s_err_pct": -0.8,
-      "friction_sensitivity": {
-        "sensor_force_min_n": 0.827,
-        "sensor_force_p10_n": 1.113,
-        "sensor_force_median_n": 3.637,
-        "tension_amp_median": 2.833,
-        "tension_amp_max": 5.836,
-        "stretch_sens_max_mm_per_n": 0.1019
-      },
       "step_rms_trace": [
         {
           "sweeps": 6,
@@ -1701,20 +2293,23 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
       "system_identification": {
-        "elastic_stiffness_n": 17775.317370193035,
-        "settled_loading_stiffness_n": 13285.239047634097,
-        "unloading_stiffness_n": 19234.187276775036,
+        "elastic_stiffness_n": 17856.58131133979,
+        "settled_loading_stiffness_n": 13334.397786050695,
+        "unloading_stiffness_n": 19322.14127245453,
         "elastic_estimate": {
           "source": "compliance_probe",
-          "k_hat": 1.125155719218689,
-          "k_std": 0.038847398046413094,
+          "estimator": "transient",
+          "k_hat": 1.1200352212603562,
+          "k_std": 0.03279880235938409,
           "stiffness_cfg_n": 20000.0,
-          "stiffness_n": 17775.317370193035,
-          "spring_k_multiplier": 0.8887658685096518,
+          "stiffness_n": 17856.58131133979,
+          "spring_k_multiplier": 0.8928290655669894,
           "num_steps": 2,
           "effective_steps": 2.0,
+          "num_probe_cycles": 2,
+          "between_cycle_rel_se": 0.029283857040415494,
+          "between_sensor_rel_se": 0.029283857040415494,
           "num_antiphase_pairs": 1,
           "num_elastic_antiphase_pairs": 1,
           "num_transient_steps": 4,
@@ -1725,49 +2320,104 @@
             1
           ],
           "num_probed_sweeps": 2,
-          "step_k_median": 1.1256737864061939
+          "step_k_median": 1.120134065303117
         },
-        "hysteretic_fraction": {
-          "estimate": 0.3462971810349117,
-          "transient_creeping_steps": {
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.3463581732321054,
+          "apparent_transient_tau_s": 0.21981362120529008,
+          "transient_steps": {
             "count": 4,
-            "median": 0.3462971810349117,
+            "median": 0.3463581732321054,
             "iqr": [
-              0.258413100984971,
-              0.4437687505946944
+              0.25845598720435925,
+              0.44381779163005197
             ],
             "range": [
-              0.24107563541753022,
-              0.4898686846916611
+              0.2410754171351429,
+              0.48987065880986974
             ]
           },
           "primary_loading_steps": {
             "count": 4,
-            "median": 0.3462971810349117,
+            "median": 0.3463581732321054,
             "iqr": [
-              0.258413100984971,
-              0.4437687505946944
+              0.25845598720435925,
+              0.44381779163005197
             ],
             "range": [
-              0.24107563541753022,
-              0.4898686846916611
+              0.2410754171351429,
+              0.48987065880986974
             ]
           },
           "primary_vs_companion_ratio": {
             "count": 2,
-            "median": 0.5808640776495831,
+            "median": 0.5809239442235741,
             "iqr": [
-              0.5470440277314097,
-              0.6146841275677566
+              0.5471330542849736,
+              0.6147148341621745
             ],
             "range": [
-              0.5132239778132361,
-              0.6485041774859301
+              0.5133421643463731,
+              0.648505724100775
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 4,
+            "median": 0.21981362120529008,
+            "iqr": [
+              0.20599087178493236,
+              0.2278367470468366
+            ],
+            "range": [
+              0.1835676991389116,
+              0.23286104895642368
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
+        "hysteretic_fraction": {
+          "estimate": 0.3463581732321054,
+          "attribution": "apparent_transient_unattributed",
+          "transient_creeping_steps": {
+            "count": 4,
+            "median": 0.3463581732321054,
+            "iqr": [
+              0.25845598720435925,
+              0.44381779163005197
+            ],
+            "range": [
+              0.2410754171351429,
+              0.48987065880986974
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 4,
+            "median": 0.3463581732321054,
+            "iqr": [
+              0.25845598720435925,
+              0.44381779163005197
+            ],
+            "range": [
+              0.2410754171351429,
+              0.48987065880986974
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 2,
+            "median": 0.5809239442235741,
+            "iqr": [
+              0.5471330542849736,
+              0.6147148341621745
+            ],
+            "range": [
+              0.5133421643463731,
+              0.648505724100775
             ]
           }
         },
         "loading_time_constant_s": {
           "estimate": 0.21981362120529008,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 4,
             "median": 0.21981362120529008,
@@ -1783,31 +2433,31 @@
         },
         "force_dependent_stiffness": {
           "status": "linear_within_uncertainty",
-          "ea_low_n": 19092.097909914588,
-          "ea_high_n": 17144.65306435998,
+          "ea_low_n": 19188.27443898397,
+          "ea_high_n": 17220.029358759464,
           "force_low_mid_n": 12.908120564475588,
           "force_high_mid_n": 21.51353427412598,
-          "ea_high_to_low_ratio": 0.9019903519805412,
-          "d_ea_per_n": -227.2558933627305,
-          "companion_ea_high_to_low_ratio": 0.8094963113435414,
+          "ea_high_to_low_ratio": 0.9019525988720303,
+          "d_ea_per_n": -229.682805203953,
+          "companion_ea_high_to_low_ratio": 0.8094673354705091,
           "primary_ratio_distribution": {
             "count": 2,
-            "median": 0.9019903519805412,
+            "median": 0.9019525988720303,
             "iqr": [
-              0.8512940620759718,
-              0.9526866418851107
+              0.851239327477913,
+              0.9526658702661475
             ],
             "range": [
-              0.8005977721714024,
-              1.00338293178968
+              0.8005260560837958,
+              1.0033791416602647
             ]
           }
         },
         "friction_and_stick_slip": {
-          "reversal_friction_n": 0.6527013028440303,
-          "companion_reversal_friction_n": 0.8212097931978203,
+          "reversal_friction_n": 0.6527097387322531,
+          "companion_reversal_friction_n": 0.8213339339803881,
           "friction_reversal_filtered": true,
-          "unloading_to_elastic_stiffness_ratio": 1.0820727909493386,
+          "unloading_to_elastic_stiffness_ratio": 1.0820739387658733,
           "breakaway_delay_s": {
             "count": 8,
             "median": 0.0,
@@ -1825,8 +2475,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": 12.275493114050683,
-          "tau_rec_upper_bound_s": null,
+          "apparent_lower_bound_s": 12.275493114050683,
+          "apparent_upper_bound_s": null,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 2,
             "median": 1.0,
@@ -1850,56 +2501,100 @@
               -0.03120232857334979,
               -0.022864969412346326
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 1,
           "elastic_antiphase_pairs": 1,
           "between_half_elastic_spread": {
             "count": 2,
-            "median": 0.14885139467268815,
+            "median": 0.14886663768887393,
             "iqr": [
-              0.12944680973022932,
-              0.168255979615147
+              0.12946944329045723,
+              0.1682638320872906
             ],
             "range": [
-              0.11004222478777045,
-              0.18766056455760585
+              0.11007224889204056,
+              0.18766102648570726
             ]
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "bounded"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 13334.4,
+        "ea_err_pct": -25.92,
+        "between_cycle_rel_se": 0.0031204984460516346,
+        "between_sensor_rel_se": 0.0031204984460516346,
+        "rms_residual_mm": 0.091,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.018,
+          "rms_anchor_mm": 1.6145,
+          "per_anchor_mm": [
+            2.0335,
+            1.2851,
+            1.1873,
+            1.3284,
+            2.018
+          ],
+          "top_dz_mm": 2.018
+        }
+      },
+      "transient": {
+        "ea_est_n": 17856.6,
+        "ea_err_pct": -0.8,
+        "between_cycle_rel_se": 0.029283857040416562,
+        "between_sensor_rel_se": 0.029283857040416562,
+        "rms_residual_mm": 0.0915,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.3999,
+          "rms_anchor_mm": 1.4533,
+          "per_anchor_mm": [
+            1.4447,
+            0.7342,
+            0.7707,
+            1.257,
+            2.3999
+          ],
+          "top_dz_mm": 2.3999
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.09164153309317305,
+      "rms_residual_mm": 0.0916,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.4093007051653785,
-        "rms_anchor_mm": 1.4550933184986548,
+        "max_abs_coord_mm": 2.4093,
+        "rms_anchor_mm": 1.4551,
         "per_anchor_mm": [
-          1.4372,
+          1.4371,
           0.7237,
           0.769,
-          1.2654,
+          1.2653,
           2.4093
         ],
-        "top_dz_mm": 2.4093007051653785
+        "top_dz_mm": 2.4093
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.09164156084054449,
+        "rms_residual_mm": 0.0916,
         "anchor_errors": {
-          "max_abs_coord_mm": 2.4092990529027247,
-          "rms_anchor_mm": 1.4550938705963707,
+          "max_abs_coord_mm": 2.4093,
+          "rms_anchor_mm": 1.4551,
           "per_anchor_mm": [
             1.4372,
             0.7237,
@@ -1907,13 +2602,14 @@
             1.2654,
             2.4093
           ],
-          "top_dz_mm": 2.4092990529027247
+          "top_dz_mm": 2.4093
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-sched-adaptive-sweep-end",
+    "status": "incomplete_timeout",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -1923,42 +2619,21 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": [
+        "--compliance-probe-schedule",
+        "adaptive",
+        "--compliance-probe-placement",
+        "sweep-end"
+      ]
     },
-    "live": {
+    "live_completed": null,
+    "incomplete_run_diagnostics": {
+      "note": "Run timed out or was cancelled before final firmware calibration; NOT a completed live result.",
       "stop_reason": "cancelled",
-      "num_sweeps": 13,
+      "num_sweeps_recorded": 13,
       "num_probed_sweeps": 13,
       "num_probe_cycles": 22,
-      "num_points": 260,
-      "total_sim_s": null,
-      "convergence_sim_s": null,
-      "precision_mm": null,
-      "rms_residual_mm": 0.061868035110834496,
-      "sensor_force_offset_n": null,
-      "accuracy_mm": null,
-      "anchor_errors": {
-        "max_abs_coord_mm": 2.2517501413287846,
-        "rms_anchor_mm": 1.594052187646427,
-        "per_anchor_mm": [
-          1.7267,
-          0.9173,
-          0.8899,
-          1.7378,
-          2.2518
-        ],
-        "top_dz_mm": 2.2517501413287846
-      },
-      "m666_s_est_n": 18645.853282457276,
-      "m666_s_err_pct": 3.59,
-      "friction_sensitivity": {
-        "sensor_force_min_n": 0.893,
-        "sensor_force_p10_n": 1.109,
-        "sensor_force_median_n": 3.601,
-        "tension_amp_median": 2.832,
-        "tension_amp_max": 5.838,
-        "stretch_sens_max_mm_per_n": 0.0947
-      },
       "step_rms_trace": [
         {
           "sweeps": 6,
@@ -1996,20 +2671,23 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
       "system_identification": {
-        "elastic_stiffness_n": 18508.112439203767,
-        "settled_loading_stiffness_n": 13910.84119435418,
-        "unloading_stiffness_n": 23605.85574195382,
+        "elastic_stiffness_n": 18645.853282457258,
+        "settled_loading_stiffness_n": 14078.110405227391,
+        "unloading_stiffness_n": 24001.01462050552,
         "elastic_estimate": {
           "source": "compliance_probe",
-          "k_hat": 1.0806072237618423,
-          "k_std": 0.09300058344670294,
+          "estimator": "transient",
+          "k_hat": 1.0726245507260737,
+          "k_std": 0.09698803986033687,
           "stiffness_cfg_n": 20000.0,
-          "stiffness_n": 18508.112439203767,
-          "spring_k_multiplier": 0.9254056219601883,
+          "stiffness_n": 18645.853282457258,
+          "spring_k_multiplier": 0.9322926641228628,
           "num_steps": 13,
-          "effective_steps": 9.728287323995934,
+          "effective_steps": 9.9805102204071,
+          "num_probe_cycles": 11,
+          "between_cycle_rel_se": 0.09170959428899032,
+          "between_sensor_rel_se": 0.009659170286083893,
           "num_antiphase_pairs": 2,
           "num_elastic_antiphase_pairs": 2,
           "num_transient_steps": 22,
@@ -2020,49 +2698,104 @@
             1
           ],
           "num_probed_sweeps": 11,
-          "step_k_median": 1.0867649195645084
+          "step_k_median": 1.0873351140034988
         },
-        "hysteretic_fraction": {
-          "estimate": 0.3991617978289015,
-          "transient_creeping_steps": {
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.3992189187631129,
+          "apparent_transient_tau_s": 0.2197686087624234,
+          "transient_steps": {
             "count": 22,
-            "median": 0.3991617978289015,
+            "median": 0.3992189187631129,
             "iqr": [
-              0.2671148668013799,
-              1.0733635201453366
+              0.2671746105426846,
+              1.0742658834041814
             ],
             "range": [
-              0.07558857418267137,
-              12.112260412532564
+              0.07560454314771234,
+              12.096249199053876
             ]
           },
           "primary_loading_steps": {
             "count": 26,
-            "median": 0.3531909960716805,
+            "median": 0.35318982299340085,
             "iqr": [
-              0.24169725105940687,
-              0.7724598638884471
+              0.2416925277639026,
+              0.7721073911077413
             ],
             "range": [
               0.0,
-              12.112260412532564
+              12.096249199053876
             ]
           },
           "primary_vs_companion_ratio": {
             "count": 9,
-            "median": 0.6485044191182765,
+            "median": 0.648505724100775,
             "iqr": [
-              0.5282097821912177,
-              0.6887959030394322
+              0.5283496088783703,
+              0.6889604461652208
             ],
             "range": [
-              0.323845127341468,
-              1.3607324677614838
+              0.32380573444582494,
+              1.3617700739771639
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 22,
+            "median": 0.2197686087624234,
+            "iqr": [
+              0.16818150973655538,
+              0.24213703666626057
+            ],
+            "range": [
+              0.07387792454342336,
+              0.8730610699348371
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
+        "hysteretic_fraction": {
+          "estimate": 0.3992189187631129,
+          "attribution": "apparent_transient_unattributed",
+          "transient_creeping_steps": {
+            "count": 22,
+            "median": 0.3992189187631129,
+            "iqr": [
+              0.2671746105426846,
+              1.0742658834041814
+            ],
+            "range": [
+              0.07560454314771234,
+              12.096249199053876
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 26,
+            "median": 0.35318982299340085,
+            "iqr": [
+              0.2416925277639026,
+              0.7721073911077413
+            ],
+            "range": [
+              0.0,
+              12.096249199053876
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 9,
+            "median": 0.648505724100775,
+            "iqr": [
+              0.5283496088783703,
+              0.6889604461652208
+            ],
+            "range": [
+              0.32380573444582494,
+              1.3617700739771639
             ]
           }
         },
         "loading_time_constant_s": {
           "estimate": 0.2197686087624234,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 22,
             "median": 0.2197686087624234,
@@ -2078,31 +2811,31 @@
         },
         "force_dependent_stiffness": {
           "status": "linear_within_uncertainty",
-          "ea_low_n": 19843.51627883804,
-          "ea_high_n": 18403.244013447173,
+          "ea_low_n": 20044.900692461644,
+          "ea_high_n": 18393.59342159126,
           "force_low_mid_n": 11.763897887222953,
           "force_high_mid_n": 19.606496478704923,
-          "ea_high_to_low_ratio": 0.9812785866153605,
-          "d_ea_per_n": -35.75151041151573,
-          "companion_ea_high_to_low_ratio": 0.7665304016962976,
+          "ea_high_to_low_ratio": 0.9813341750951157,
+          "d_ea_per_n": -35.49500491585366,
+          "companion_ea_high_to_low_ratio": 0.7665428239691063,
           "primary_ratio_distribution": {
             "count": 13,
-            "median": 0.9812785866153605,
+            "median": 0.9813341750951157,
             "iqr": [
-              0.8005976079025817,
-              1.168206534281714
+              0.8005260560837958,
+              1.167862208933118
             ],
             "range": [
-              0.08837662484341877,
-              1.311199457462221
+              0.08838202756474844,
+              1.310110858814518
             ]
           }
         },
         "friction_and_stick_slip": {
-          "reversal_friction_n": 1.8508198091623296,
-          "companion_reversal_friction_n": 0.9719649402262535,
+          "reversal_friction_n": 1.9122685531058072,
+          "companion_reversal_friction_n": 0.9722017802366225,
           "friction_reversal_filtered": true,
-          "unloading_to_elastic_stiffness_ratio": 1.2754329118917629,
+          "unloading_to_elastic_stiffness_ratio": 1.2872038762144828,
           "breakaway_delay_s": {
             "count": 44,
             "median": 0.0,
@@ -2119,9 +2852,10 @@
           "loading_steps_analyzed": 44
         },
         "slow_recovery": {
-          "tau_rec_s": 7.612130949208049,
-          "tau_rec_lower_bound_s": 12.324718149094494,
-          "tau_rec_upper_bound_s": 397.5605870182888,
+          "tau_rec_s": null,
+          "apparent_lower_bound_s": 12.324718149094494,
+          "apparent_upper_bound_s": 397.5605870182888,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 7,
             "median": 1.0,
@@ -2130,7 +2864,7 @@
               1.0
             ],
             "range": [
-              0.7697514847211213,
+              0.7697082817716692,
               1.0
             ]
           },
@@ -2145,70 +2879,115 @@
               -0.04696798904280987,
               0.31068801360420756
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 2,
           "elastic_antiphase_pairs": 2,
           "between_half_elastic_spread": {
             "count": 9,
-            "median": 0.18766073943968778,
+            "median": 0.18766102648570726,
             "iqr": [
-              0.11004258354310718,
-              0.2073963042571132
+              0.11007224889204056,
+              0.20746267698574447
             ],
             "range": [
-              0.005886856268713225,
-              0.7236983659980268
+              0.00572643508555217,
+              0.7233306323296297
             ]
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "identified"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 14078.1,
+        "ea_err_pct": -21.79,
+        "between_cycle_rel_se": 0.06790690072511629,
+        "between_sensor_rel_se": 0.01830008885716862,
+        "rms_residual_mm": 0.0942,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.319,
+          "rms_anchor_mm": 1.8064,
+          "per_anchor_mm": [
+            2.3347,
+            1.4646,
+            1.2731,
+            1.8667,
+            1.9013
+          ],
+          "top_dz_mm": 1.9013
+        }
+      },
+      "transient": {
+        "ea_est_n": 18645.9,
+        "ea_err_pct": 3.59,
+        "between_cycle_rel_se": 0.0917095942889928,
+        "between_sensor_rel_se": 0.009659170286084939,
+        "rms_residual_mm": 0.0967,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.2518,
+          "rms_anchor_mm": 1.5941,
+          "per_anchor_mm": [
+            1.7267,
+            0.9173,
+            0.8899,
+            1.7378,
+            2.2518
+          ],
+          "top_dz_mm": 2.2518
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.09611753206391947,
+      "rms_residual_mm": 0.0961,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.2093378369006587,
-        "rms_anchor_mm": 1.586901420030603,
+        "max_abs_coord_mm": 2.2093,
+        "rms_anchor_mm": 1.5869,
         "per_anchor_mm": [
-          1.7374,
+          1.7372,
           0.9795,
-          0.8882,
-          1.7157,
+          0.8881,
+          1.7156,
           2.2093
         ],
-        "top_dz_mm": 2.2093378369006587
+        "top_dz_mm": 2.2093
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.09611726453493578,
+        "rms_residual_mm": 0.0961,
         "anchor_errors": {
-          "max_abs_coord_mm": 2.209341462486236,
-          "rms_anchor_mm": 1.5869025577169877,
+          "max_abs_coord_mm": 2.2093,
+          "rms_anchor_mm": 1.5869,
           "per_anchor_mm": [
             1.7374,
-            0.9794,
+            0.9795,
             0.8882,
-            1.7156,
+            1.7157,
             2.2093
           ],
-          "top_dz_mm": 2.209341462486236
+          "top_dz_mm": 2.2093
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -2218,9 +2997,14 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": [
+        "--compliance-probe-placement",
+        "sweep-end",
+        "--fit-sensor-force-offset"
+      ]
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "stable-estimate",
       "num_sweeps": 14,
       "num_probed_sweeps": 14,
@@ -2230,11 +3014,12 @@
       "convergence_sim_s": 3623.4039999281417,
       "precision_mm": 0.8899202212321597,
       "rms_residual_mm": 0.05937836215257597,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "reconstructed_from_live_fit_settings",
       "accuracy_mm": 1.8960281463791944,
       "anchor_errors": {
-        "max_abs_coord_mm": 1.8960281463791944,
-        "rms_anchor_mm": 1.25886927218875,
+        "max_abs_coord_mm": 1.896,
+        "rms_anchor_mm": 1.2589,
         "per_anchor_mm": [
           1.2861,
           1.0711,
@@ -2242,7 +3027,7 @@
           1.0452,
           1.896
         ],
-        "top_dz_mm": 1.8960281463791944
+        "top_dz_mm": 1.896
       },
       "m666_s_est_n": 18149.8,
       "m666_s_err_pct": 0.83,
@@ -2301,13 +3086,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 18149.8,
+        "rms_mm": 0.10477409387582937,
+        "max_mm": 0.1280061340613928,
+        "rigid_aligned_rms_mm": 0.04950649649082268,
+        "rigid_aligned_max_mm": 0.06621904921258749
+      },
       "system_identification": {
         "elastic_stiffness_n": 18147.26999666304,
         "settled_loading_stiffness_n": 13893.99233273096,
         "unloading_stiffness_n": 22486.538431424993,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.1020941443907346,
           "k_std": 0.07616050045391089,
           "stiffness_cfg_n": 20000.0,
@@ -2315,6 +3108,9 @@
           "spring_k_multiplier": 0.9073634998331519,
           "num_steps": 14,
           "effective_steps": 9.999052946531563,
+          "num_probe_cycles": 10,
+          "between_cycle_rel_se": 0.06511164253821464,
+          "between_sensor_rel_se": 0.003344918085111071,
           "num_antiphase_pairs": 3,
           "num_elastic_antiphase_pairs": 3,
           "num_transient_steps": 25,
@@ -2327,8 +3123,62 @@
           "num_probed_sweeps": 10,
           "step_k_median": 1.1238041219597064
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.394647502828264,
+          "apparent_transient_tau_s": 0.2254920728223626,
+          "transient_steps": {
+            "count": 26,
+            "median": 0.394647502828264,
+            "iqr": [
+              0.2689962653552087,
+              0.6370425046689041
+            ],
+            "range": [
+              0.07558854550567237,
+              2.336690733211229
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 28,
+            "median": 0.2957092605046866,
+            "iqr": [
+              0.24066793824316401,
+              0.5006533280294316
+            ],
+            "range": [
+              0.0,
+              2.336690733211229
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 9,
+            "median": 0.5464117644183608,
+            "iqr": [
+              0.513221787806919,
+              0.6485042122659945
+            ],
+            "range": [
+              0.33355479255466225,
+              1.1340418634210496
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 26,
+            "median": 0.2254920728223626,
+            "iqr": [
+              0.15604261996026014,
+              0.238905309000131
+            ],
+            "range": [
+              0.05,
+              0.655628425268909
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.394647502828264,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": {
             "count": 26,
             "median": 0.394647502828264,
@@ -2368,6 +3218,7 @@
         },
         "loading_time_constant_s": {
           "estimate": 0.2254920728223626,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 26,
             "median": 0.2254920728223626,
@@ -2424,9 +3275,10 @@
           "loading_steps_analyzed": 50
         },
         "slow_recovery": {
-          "tau_rec_s": 7.212796374875787,
-          "tau_rec_lower_bound_s": 12.275493114050683,
-          "tau_rec_upper_bound_s": 397.5605870182888,
+          "tau_rec_s": null,
+          "apparent_lower_bound_s": 12.275493114050683,
+          "apparent_upper_bound_s": 397.5605870182888,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 8,
             "median": 1.0,
@@ -2450,7 +3302,8 @@
               -0.06689800024586903,
               0.2872101759647593
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 3,
@@ -2469,22 +3322,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "identified"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 13894.1,
+        "ea_err_pct": -22.81,
+        "between_cycle_rel_se": 0.06721999105918311,
+        "between_sensor_rel_se": 0.012971415023545051,
+        "rms_residual_mm": 0.1033,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.6605,
+          "rms_anchor_mm": 2.159,
+          "per_anchor_mm": [
+            2.6606,
+            1.7949,
+            1.3085,
+            2.1328,
+            2.5972
+          ],
+          "top_dz_mm": 2.5972
+        }
+      },
+      "transient": {
+        "ea_est_n": 18147.3,
+        "ea_err_pct": 0.82,
+        "between_cycle_rel_se": 0.06511164253821759,
+        "between_sensor_rel_se": 0.0033449180851053404,
+        "rms_residual_mm": 0.1044,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.9549,
+          "rms_anchor_mm": 2.0222,
+          "per_anchor_mm": [
+            2.2416,
+            1.3277,
+            1.1976,
+            1.869,
+            2.9549
+          ],
+          "top_dz_mm": 2.9549
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.10424078423002742,
+      "rms_residual_mm": 0.1042,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.944900803320934,
-        "rms_anchor_mm": 2.0234235531063955,
+        "max_abs_coord_mm": 2.9449,
+        "rms_anchor_mm": 2.0234,
         "per_anchor_mm": [
           2.2518,
           1.3377,
@@ -2492,14 +3389,14 @@
           1.8732,
           2.9449
         ],
-        "top_dz_mm": 2.944900803320934
+        "top_dz_mm": 2.9449
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.10424087018647223,
+        "rms_residual_mm": 0.1042,
         "anchor_errors": {
-          "max_abs_coord_mm": 2.9448967357272977,
-          "rms_anchor_mm": 2.0234224260193856,
+          "max_abs_coord_mm": 2.9449,
+          "rms_anchor_mm": 2.0234,
           "per_anchor_mm": [
             2.2517,
             1.3377,
@@ -2507,13 +3404,14 @@
             1.8732,
             2.9449
           ],
-          "top_dz_mm": 2.9448967357272977
+          "top_dz_mm": 2.9449
         }
       }
     }
   },
   {
     "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_5_pulley_reduced",
       "seed": 1,
@@ -2523,9 +3421,15 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.002,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": [
+        "--compliance-probe-placement",
+        "sweep-end",
+        "--fit-sensor-force-offset",
+        "--adapt-friction-force-floor"
+      ]
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "stable-estimate",
       "num_sweeps": 13,
       "num_probed_sweeps": 13,
@@ -2535,11 +3439,12 @@
       "convergence_sim_s": 3139.647999939581,
       "precision_mm": 0.6441512451681319,
       "rms_residual_mm": 0.053693068119812414,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 1.6362,
+      "sensor_force_offset_source": "reconstructed_from_live_fit_settings",
       "accuracy_mm": 2.676028146379167,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.676028146379167,
-        "rms_anchor_mm": 1.2987839663223104,
+        "max_abs_coord_mm": 2.676,
+        "rms_anchor_mm": 1.2988,
         "per_anchor_mm": [
           0.7222,
           0.4769,
@@ -2547,7 +3452,7 @@
           0.6306,
           2.676
         ],
-        "top_dz_mm": 2.676028146379167
+        "top_dz_mm": 2.676
       },
       "m666_s_est_n": 20811.9,
       "m666_s_err_pct": 15.62,
@@ -2601,13 +3506,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 20811.9,
+        "rms_mm": 0.10980325761968857,
+        "max_mm": 0.13853366884483176,
+        "rigid_aligned_rms_mm": 0.05220663460451364,
+        "rigid_aligned_max_mm": 0.0727355449253361
+      },
       "system_identification": {
         "elastic_stiffness_n": 20809.1583355938,
         "settled_loading_stiffness_n": 14059.832726355573,
         "unloading_stiffness_n": 21285.682901260116,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 0.9611152780643827,
           "k_std": 0.03744625469665866,
           "stiffness_cfg_n": 20000.0,
@@ -2615,6 +3528,9 @@
           "spring_k_multiplier": 1.04045791677969,
           "num_steps": 26,
           "effective_steps": 21.918041019682054,
+          "num_probe_cycles": 13,
+          "between_cycle_rel_se": 0.07121936635062279,
+          "between_sensor_rel_se": 0.011650319380170596,
           "num_antiphase_pairs": 21,
           "num_elastic_antiphase_pairs": 16,
           "num_transient_steps": 48,
@@ -2627,8 +3543,62 @@
           "num_probed_sweeps": 13,
           "step_k_median": 0.9834436561254261
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.388954885170843,
+          "apparent_transient_tau_s": 0.2254920728223626,
+          "transient_steps": {
+            "count": 28,
+            "median": 0.388954885170843,
+            "iqr": [
+              0.271903595604667,
+              0.570074343252307
+            ],
+            "range": [
+              0.052040240755640926,
+              8.301764627618812
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 26,
+            "median": 0.36393731048596667,
+            "iqr": [
+              0.2676290708461511,
+              0.531967614411299
+            ],
+            "range": [
+              0.0,
+              8.301764627618812
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 8,
+            "median": 0.5117269151757978,
+            "iqr": [
+              0.46614614320736186,
+              0.5470440335204638
+            ],
+            "range": [
+              0.431569549469913,
+              0.6928430961837755
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 28,
+            "median": 0.2254920728223626,
+            "iqr": [
+              0.17554464347228368,
+              0.23993932935726905
+            ],
+            "range": [
+              0.05,
+              1.0323199968533179
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.388954885170843,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": {
             "count": 28,
             "median": 0.388954885170843,
@@ -2668,6 +3638,7 @@
         },
         "loading_time_constant_s": {
           "estimate": 0.2254920728223626,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 28,
             "median": 0.2254920728223626,
@@ -2724,9 +3695,10 @@
           "loading_steps_analyzed": 48
         },
         "slow_recovery": {
-          "tau_rec_s": 1.8831130434924968,
-          "tau_rec_lower_bound_s": 12.232421208387347,
-          "tau_rec_upper_bound_s": 296.8662440142834,
+          "tau_rec_s": null,
+          "apparent_lower_bound_s": 12.232421208387347,
+          "apparent_upper_bound_s": 296.8662440142834,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 10,
             "median": 1.0,
@@ -2750,7 +3722,8 @@
               -0.03377366364167269,
               0.16247306214368146
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 21,
@@ -2769,22 +3742,66 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "confounded_by_friction_reversal",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "identified"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 14059.9,
+        "ea_err_pct": -21.89,
+        "between_cycle_rel_se": 0.0319294482171543,
+        "between_sensor_rel_se": 0.014595646935000066,
+        "rms_residual_mm": 0.0758,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.9163,
+          "rms_anchor_mm": 1.5994,
+          "per_anchor_mm": [
+            1.0054,
+            0.8843,
+            1.2077,
+            1.0173,
+            2.9163
+          ],
+          "top_dz_mm": 2.9163
+        }
+      },
+      "transient": {
+        "ea_est_n": 20809.1,
+        "ea_err_pct": 15.61,
+        "between_cycle_rel_se": 0.0712198162570641,
+        "between_sensor_rel_se": 0.011648717456920216,
+        "rms_residual_mm": 0.0795,
+        "anchor_errors": {
+          "max_abs_coord_mm": 3.204,
+          "rms_anchor_mm": 1.5258,
+          "per_anchor_mm": [
+            0.281,
+            1.0207,
+            0.3943,
+            0.3129,
+            3.204
+          ],
+          "top_dz_mm": 3.204
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.07633075366859077,
+      "rms_residual_mm": 0.0763,
       "anchor_errors": {
-        "max_abs_coord_mm": 3.0983527082837554,
-        "rms_anchor_mm": 1.501707746488019,
+        "max_abs_coord_mm": 3.0984,
+        "rms_anchor_mm": 1.5017,
         "per_anchor_mm": [
           0.5098,
           0.8788,
@@ -2792,14 +3809,14 @@
           0.5172,
           3.0984
         ],
-        "top_dz_mm": 3.0983527082837554
+        "top_dz_mm": 3.0984
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.07633073862173956,
+        "rms_residual_mm": 0.0763,
         "anchor_errors": {
-          "max_abs_coord_mm": 3.098362366502897,
-          "rms_anchor_mm": 1.5017129630248456,
+          "max_abs_coord_mm": 3.0984,
+          "rms_anchor_mm": 1.5017,
           "per_anchor_mm": [
             0.5098,
             0.8788,
@@ -2807,13 +3824,14 @@
             0.5172,
             3.0984
           ],
-          "top_dz_mm": 3.098362366502897
+          "top_dz_mm": 3.0984
         }
       }
     }
   },
   {
     "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_3",
       "seed": 1,
@@ -2823,9 +3841,10 @@
       "friction_scale": 4.0,
       "stiction_speed": 0.25,
       "bearing_friction": 0.0,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": []
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "stable-estimate",
       "num_sweeps": 11,
       "num_probed_sweeps": 11,
@@ -2835,18 +3854,19 @@
       "convergence_sim_s": 2937.261999944367,
       "precision_mm": 0.8620884382207805,
       "rms_residual_mm": 0.03197293401341225,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 1.4131000621628118,
       "anchor_errors": {
-        "max_abs_coord_mm": 1.4131000621628118,
-        "rms_anchor_mm": 1.1670247233438313,
+        "max_abs_coord_mm": 1.4131,
+        "rms_anchor_mm": 1.167,
         "per_anchor_mm": [
           0.9675,
           0.4028,
           1.6243,
           1.308
         ],
-        "top_dz_mm": 1.3080292093507069
+        "top_dz_mm": 1.308
       },
       "m666_s_est_n": 16781.9,
       "m666_s_err_pct": -6.77,
@@ -2900,13 +3920,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 16781.9,
+        "rms_mm": 0.14493744010644857,
+        "max_mm": 0.1740337723495543,
+        "rigid_aligned_rms_mm": 0.08530929131001912,
+        "rigid_aligned_max_mm": 0.11071002914287796
+      },
       "system_identification": {
         "elastic_stiffness_n": 16779.754751114124,
         "settled_loading_stiffness_n": 16072.812166140377,
         "unloading_stiffness_n": 18069.117658343283,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.1919125336842042,
           "k_std": 0.004940680717539872,
           "stiffness_cfg_n": 20000.0,
@@ -2914,6 +3942,9 @@
           "spring_k_multiplier": 0.8389877375557062,
           "num_steps": 44,
           "effective_steps": 39.55875599262209,
+          "num_probe_cycles": 22,
+          "between_cycle_rel_se": 0.005227830860213948,
+          "between_sensor_rel_se": 0.005865080364618452,
           "num_antiphase_pairs": 44,
           "num_elastic_antiphase_pairs": 0,
           "num_transient_steps": 88,
@@ -2927,8 +3958,62 @@
           "num_probed_sweeps": 11,
           "step_k_median": 1.1940185674405766
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.2007415176950287,
+          "apparent_transient_tau_s": 0.128109404640338,
+          "transient_steps": {
+            "count": 23,
+            "median": 0.2007415176950287,
+            "iqr": [
+              0.19274796656586093,
+              0.22317188811465902
+            ],
+            "range": [
+              0.13144860980191908,
+              0.28750468893254155
+            ]
+          },
+          "primary_loading_steps": {
+            "count": 44,
+            "median": 0.14211221271108335,
+            "iqr": [
+              0.0,
+              0.20182991967283742
+            ],
+            "range": [
+              0.0,
+              0.28750468893254155
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 22,
+            "median": 0.27033030789759804,
+            "iqr": [
+              0.06900533516282625,
+              0.38955192159533236
+            ],
+            "range": [
+              0.012585321318633769,
+              0.5264571818636687
+            ]
+          },
+          "tau_distribution_s": {
+            "count": 23,
+            "median": 0.128109404640338,
+            "iqr": [
+              0.12400883315014669,
+              0.13578977636176381
+            ],
+            "range": [
+              0.0921051080746963,
+              0.14899542445352795
+            ]
+          },
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.2007415176950287,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": {
             "count": 23,
             "median": 0.2007415176950287,
@@ -2968,6 +4053,7 @@
         },
         "loading_time_constant_s": {
           "estimate": 0.128109404640338,
+          "attribution": "apparent_transient_unattributed",
           "distribution": {
             "count": 23,
             "median": 0.128109404640338,
@@ -3025,8 +4111,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": 12.36779005475783,
-          "tau_rec_upper_bound_s": 343.9125293072571,
+          "apparent_lower_bound_s": 12.36779005475783,
+          "apparent_upper_bound_s": 343.9125293072571,
+          "bounds_consistent": true,
           "companion_retention_ratio": {
             "count": 17,
             "median": 1.0,
@@ -3050,7 +4137,8 @@
               -0.19599680388205062,
               -0.07470724008302601
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 44,
@@ -3069,49 +4157,92 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "identified",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "unidentified",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "bounded"
+          "recovery_time_constant": "unidentified"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 16072.8,
+        "ea_err_pct": -10.71,
+        "between_cycle_rel_se": 0.004151254297272849,
+        "between_sensor_rel_se": 0.002559581275756027,
+        "rms_residual_mm": 0.0503,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.375,
+          "rms_anchor_mm": 1.6261,
+          "per_anchor_mm": [
+            0.4917,
+            1.7168,
+            1.3218,
+            2.375
+          ],
+          "top_dz_mm": 2.375
+        }
+      },
+      "transient": {
+        "ea_est_n": 16779.7,
+        "ea_err_pct": -6.78,
+        "between_cycle_rel_se": 0.005227812059891526,
+        "between_sensor_rel_se": 0.0058649607946689745,
+        "rms_residual_mm": 0.0502,
+        "anchor_errors": {
+          "max_abs_coord_mm": 2.3237,
+          "rms_anchor_mm": 1.6112,
+          "per_anchor_mm": [
+            0.4485,
+            1.7373,
+            1.3286,
+            2.3237
+          ],
+          "top_dz_mm": 2.3237
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 18000.0,
-      "rms_residual_mm": 0.050139543951131585,
+      "rms_residual_mm": 0.0501,
       "anchor_errors": {
-        "max_abs_coord_mm": 2.2421457621392165,
-        "rms_anchor_mm": 1.5913070945849057,
+        "max_abs_coord_mm": 2.2421,
+        "rms_anchor_mm": 1.5913,
         "per_anchor_mm": [
           0.3927,
           1.7718,
           1.3448,
           2.2421
         ],
-        "top_dz_mm": 2.2421457621392165
+        "top_dz_mm": 2.2421
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.050139543951131585,
+        "rms_residual_mm": 0.0501,
         "anchor_errors": {
-          "max_abs_coord_mm": 2.2421457621392165,
-          "rms_anchor_mm": 1.5913070945849057,
+          "max_abs_coord_mm": 2.2421,
+          "rms_anchor_mm": 1.5913,
           "per_anchor_mm": [
             0.3927,
             1.7718,
             1.3448,
             2.2421
           ],
-          "top_dz_mm": 2.2421457621392165
+          "top_dz_mm": 2.2421
         }
       }
     }
   },
   {
     "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+    "status": "completed",
     "scenario": {
       "base_machine": "hangprinter_3",
       "seed": 1,
@@ -3121,9 +4252,13 @@
       "friction_scale": 1.0,
       "stiction_speed": null,
       "bearing_friction": 0.0,
-      "cogging_scale": null
+      "cogging_scale": null,
+      "autocal_args": [
+        "--compliance-probe-schedule",
+        "adaptive"
+      ]
     },
-    "live": {
+    "live_completed": {
       "stop_reason": "stable-estimate",
       "num_sweeps": 6,
       "num_probed_sweeps": 2,
@@ -3133,18 +4268,19 @@
       "convergence_sim_s": 2395.6419999571744,
       "precision_mm": 1.122089762541009,
       "rms_residual_mm": 0.0023002494045589244,
-      "sensor_force_offset_n": null,
+      "sensor_force_offset_n": 0.0,
+      "sensor_force_offset_source": "flag_disabled",
       "accuracy_mm": 0.19802920935057955,
       "anchor_errors": {
-        "max_abs_coord_mm": 0.19802920935057955,
-        "rms_anchor_mm": 0.16806978877125137,
+        "max_abs_coord_mm": 0.198,
+        "rms_anchor_mm": 0.1681,
         "per_anchor_mm": [
           0.1203,
           0.1116,
           0.2164,
           0.198
         ],
-        "top_dz_mm": 0.19802920935057955
+        "top_dz_mm": 0.198
       },
       "m666_s_est_n": 16001.7,
       "m666_s_err_pct": 0.01,
@@ -3173,13 +4309,21 @@
           "sensor_force_offset_n": null
         }
       ],
-      "f1_cartesian": null,
+      "f1_cartesian": {
+        "flex_mode": "F1",
+        "stiffness_n": 16001.7,
+        "rms_mm": 0.19958341862349938,
+        "max_mm": 0.26215939177539455,
+        "rigid_aligned_rms_mm": 0.11980168416941775,
+        "rigid_aligned_max_mm": 0.1505319403673889
+      },
       "system_identification": {
         "elastic_stiffness_n": 16001.34668629073,
         "settled_loading_stiffness_n": 16001.34668629073,
         "unloading_stiffness_n": 16014.590980295725,
         "elastic_estimate": {
           "source": "compliance_probe",
+          "estimator": "transient",
           "k_hat": 1.2498947989880842,
           "k_std": 0.004984127861679345,
           "stiffness_cfg_n": 20000.0,
@@ -3187,6 +4331,9 @@
           "spring_k_multiplier": 0.8000673343145366,
           "num_steps": 8,
           "effective_steps": 7.419012770805587,
+          "num_probe_cycles": 4,
+          "between_cycle_rel_se": 0.005798168441039368,
+          "between_sensor_rel_se": 0.006301097685682748,
           "num_antiphase_pairs": 8,
           "num_elastic_antiphase_pairs": 0,
           "num_transient_steps": 16,
@@ -3200,8 +4347,40 @@
           "num_probed_sweeps": 2,
           "step_k_median": 1.2485204605216857
         },
+        "apparent_transient_compliance": {
+          "apparent_transient_fraction": 0.0,
+          "apparent_transient_tau_s": null,
+          "transient_steps": null,
+          "primary_loading_steps": {
+            "count": 8,
+            "median": 0.0,
+            "iqr": [
+              0.0,
+              0.0
+            ],
+            "range": [
+              0.0,
+              0.0
+            ]
+          },
+          "primary_vs_companion_ratio": {
+            "count": 4,
+            "median": 0.009140954992813644,
+            "iqr": [
+              0.0,
+              0.024514051915171975
+            ],
+            "range": [
+              0.0,
+              0.04321047770380604
+            ]
+          },
+          "tau_distribution_s": null,
+          "note": "Apparent exponential step compliance; cannot separate cable viscoelastic creep from pulley bearing friction, motor torque dynamics, held-motor trajectories, command latency, or prior loading history from single load steps."
+        },
         "hysteretic_fraction": {
           "estimate": 0.0,
+          "attribution": "apparent_transient_unattributed",
           "transient_creeping_steps": null,
           "primary_loading_steps": {
             "count": 8,
@@ -3230,6 +4409,7 @@
         },
         "loading_time_constant_s": {
           "estimate": null,
+          "attribution": "apparent_transient_unattributed",
           "distribution": null
         },
         "force_dependent_stiffness": {
@@ -3276,8 +4456,9 @@
         },
         "slow_recovery": {
           "tau_rec_s": null,
-          "tau_rec_lower_bound_s": null,
-          "tau_rec_upper_bound_s": null,
+          "apparent_lower_bound_s": null,
+          "apparent_upper_bound_s": null,
+          "bounds_consistent": true,
           "companion_retention_ratio": null,
           "unload_drift_deg_per_s": {
             "count": 8,
@@ -3290,7 +4471,8 @@
               -0.12545233158368035,
               -0.08750331156789685
             ]
-          }
+          },
+          "note": "Recovery time constant is unidentified from ordinary sweep probes because inter-probe loading history and pulley/motor friction are uncontrolled."
         },
         "cogging": {
           "antiphase_pairs": 8,
@@ -3309,43 +4491,85 @@
           }
         },
         "identifiability": {
-          "elastic_stiffness": "identified",
-          "hysteretic_fraction": "identified",
-          "loading_time_constant": "not_applicable_no_creep",
+          "apparent_elastic_stiffness": "observed",
+          "apparent_transient_compliance": "not_observed",
+          "cable_hysteresis": "unidentified",
+          "hysteretic_fraction": "unidentified",
+          "loading_time_constant": "not_applicable_no_transient",
           "force_dependent_stiffness": "linear_within_uncertainty",
           "friction_and_stick_slip": "observed",
-          "recovery_time_constant": "not_applicable_no_creep"
+          "recovery_time_constant": "not_applicable_no_transient"
         }
       }
     },
-    "oracle_refit_true_ea": {
-      "note": "Offline diagnostic refit at true physical EA (not used during live run).",
+    "incomplete_run_diagnostics": null,
+    "offline_estimated_ea_refit": {
+      "note": "Offline refits of preserved sweeps.json using settled vs transient estimated EA.",
+      "settled": {
+        "ea_est_n": 16001.4,
+        "ea_err_pct": 0.01,
+        "between_cycle_rel_se": 0.005798088220935557,
+        "between_sensor_rel_se": 0.006301022917714981,
+        "rms_residual_mm": 0.0331,
+        "anchor_errors": {
+          "max_abs_coord_mm": 1.3895,
+          "rms_anchor_mm": 0.8215,
+          "per_anchor_mm": [
+            0.6625,
+            0.4932,
+            0.2947,
+            1.3895
+          ],
+          "top_dz_mm": 1.3895
+        }
+      },
+      "transient": {
+        "ea_est_n": 16001.4,
+        "ea_err_pct": 0.01,
+        "between_cycle_rel_se": 0.005798088220935557,
+        "between_sensor_rel_se": 0.006301022917714981,
+        "rms_residual_mm": 0.0331,
+        "anchor_errors": {
+          "max_abs_coord_mm": 1.3895,
+          "rms_anchor_mm": 0.8215,
+          "per_anchor_mm": [
+            0.6625,
+            0.4932,
+            0.2947,
+            1.3895
+          ],
+          "top_dz_mm": 1.3895
+        }
+      }
+    },
+    "offline_oracle_true_ea_refit": {
+      "note": "Offline diagnostic refits at true physical EA (never available during live runs).",
       "ea_true_n": 16000.0,
-      "rms_residual_mm": 0.033135841816701574,
+      "rms_residual_mm": 0.0331,
       "anchor_errors": {
-        "max_abs_coord_mm": 1.3896242607447675,
-        "rms_anchor_mm": 0.8215944026424435,
+        "max_abs_coord_mm": 1.3896,
+        "rms_anchor_mm": 0.8216,
         "per_anchor_mm": [
           0.6626,
           0.4932,
           0.2946,
           1.3896
         ],
-        "top_dz_mm": 1.3896242607447675
+        "top_dz_mm": 1.3896
       },
       "with_sensor_force_offset": {
         "sensor_force_offset_n": 0.0,
-        "rms_residual_mm": 0.03313582886474573,
+        "rms_residual_mm": 0.0331,
         "anchor_errors": {
-          "max_abs_coord_mm": 1.3895847652775046,
-          "rms_anchor_mm": 0.8215758481994289,
+          "max_abs_coord_mm": 1.3896,
+          "rms_anchor_mm": 0.8216,
           "per_anchor_mm": [
             0.6626,
             0.4931,
             0.2946,
             1.3896
           ],
-          "top_dz_mm": 1.3895847652775046
+          "top_dz_mm": 1.3896
         }
       }
     }
