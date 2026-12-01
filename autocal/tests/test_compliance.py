@@ -5,6 +5,7 @@ from autocal import autocal as ac
 from autocal._autocal_common import _m666_from_plan
 from autocal.compliance import (
     _probe_material_lengths,
+    assess_compliance_probe_sufficiency,
     estimate_compliance_scale,
     has_compliance_probes,
     resolve_measured_stiffness,
@@ -793,3 +794,300 @@ def test_force_dependent_stiffness_detects_load_stiffening():
     assert fds["ea_high_to_low_ratio"] == pytest.approx(ea_high / ea_low, rel=0.02)
     assert fds["d_ea_per_n"] == pytest.approx((ea_high - ea_low) / 2.0, rel=0.05)
     assert sysid["identifiability"]["force_dependent_stiffness"] == "detected_stiffening"
+
+
+def _two_direction_probe_sweeps(anchors, *, ea_cfg=20000.0, ea_true=16000.0):
+    """Build realistic bidirectional sweeps (2 sensors, 4 loading steps per sweep)."""
+    base = _synthetic_probe_dataset(anchors, ea_cfg=ea_cfg, ea_true=ea_true)
+    p0 = {**base["sweeps"][0]["metadata"]["compliance_probes"][0], "held_anchors": [0, 1, 3]}
+    p1 = {**base["sweeps"][1]["metadata"]["compliance_probes"][0], "held_anchors": [1, 2, 3]}
+    p2 = {**base["sweeps"][2]["metadata"]["compliance_probes"][0], "held_anchors": [0, 2, 3]}
+    sweep1 = {
+        **base["sweeps"][0],
+        "id": "sweep_001",
+        "data_points": [{"l_drive": 1.0, "l_sensor": 2.0}],
+        "metadata": {"compliance_probes": [{**p0, "direction": 0}, {**p1, "direction": 1}]},
+    }
+    sweep2 = {
+        **base["sweeps"][2],
+        "id": "sweep_002",
+        "data_points": [{"l_drive": 1.0, "l_sensor": 2.0}],
+        "metadata": {"compliance_probes": [{**p2, "direction": 0}, {**p0, "direction": 1}]},
+    }
+    return {"version": "1.0", **base, "sweeps": [sweep1, sweep2]}
+
+
+def test_assess_compliance_probe_sufficiency_gating_and_failure_modes():
+    ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+
+    no_anc = assess_compliance_probe_sufficiency(ds, None)
+    assert no_anc["should_probe"] is True and no_anc["reason"] == "no_anchors"
+
+    empty_ds = {**ds, "sweeps": []}
+    no_est = assess_compliance_probe_sufficiency(empty_ds, HP3_ANCHORS)
+    assert no_est["should_probe"] is True and no_est["reason"] == "no_valid_estimate"
+
+    one_sweep = {**ds, "sweeps": ds["sweeps"][:1]}
+    d1 = assess_compliance_probe_sufficiency(one_sweep, HP3_ANCHORS)
+    assert d1["should_probe"] is True
+    assert "probed_sweeps=1<2" in d1["reason"]
+    assert "steps=4<8" in d1["reason"]
+    assert "sensors=2<3" in d1["reason"]
+
+    d2 = assess_compliance_probe_sufficiency(ds, HP3_ANCHORS)
+    assert d2["sufficient"] is True
+    assert d2["should_probe"] is False
+    assert d2["reason"] == "sufficient"
+    assert d2["estimate"]["sensor_anchors"] == [0, 1, 2]
+    assert d2["estimate"]["num_probed_sweeps"] == 2
+    assert d2["estimate"]["num_steps"] == 8
+    assert d2["estimate"]["effective_steps"] == pytest.approx(8.0, abs=0.2)
+
+    same_two_sensors = {**ds, "sweeps": [ds["sweeps"][0], {**ds["sweeps"][0], "id": "sweep_002"}]}
+    d_narrow = assess_compliance_probe_sufficiency(same_two_sensors, HP3_ANCHORS)
+    assert d_narrow["should_probe"] is True
+    assert "sensors=2<3" in d_narrow["reason"]
+
+    noisy = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    step_scales = iter((0.75, 1.25, 0.82, 1.18, 0.80, 1.22, 0.78, 1.20))
+    for sw in noisy["sweeps"]:
+        for pr in sw["metadata"]["compliance_probes"]:
+            s = pr["sensor_anchor"]
+            base_mu = pr["levels"][0]["mu_deg"][s]
+            base_f = pr["levels"][0]["force_n"]
+            for lvl in pr["levels"][1:]:
+                if abs(lvl["force_n"] - base_f) >= 0.1:
+                    lvl["mu_deg"][s] = base_mu + (lvl["mu_deg"][s] - base_mu) * next(step_scales)
+    d_noisy = assess_compliance_probe_sufficiency(noisy, HP3_ANCHORS)
+    assert d_noisy["should_probe"] is True
+    assert d_noisy["estimate"] is not None
+    assert "rel_k_std=" in d_noisy["reason"]
+
+    corrupt_third = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    pr_sensor1 = corrupt_third["sweeps"][1]["metadata"]["compliance_probes"][0]
+    assert pr_sensor1["sensor_anchor"] == 1
+    for lvl in pr_sensor1["levels"][1:]:
+        lvl["mu_deg"][1] += 25.0
+    d_corrupt = assess_compliance_probe_sufficiency(corrupt_third, HP3_ANCHORS)
+    assert d_corrupt["should_probe"] is True
+    if d_corrupt["estimate"] is not None:
+        assert 1 not in d_corrupt["estimate"]["sensor_anchors"]
+
+
+def test_with_compliance_probe_helper_and_cli_validation(tmp_path, monkeypatch):
+    assert ac._with_compliance_probe(["--foo", "--compliance-probe", "2,3,1", "--bar"], enabled=True) == [
+        "--foo", "--compliance-probe", "2,3,1", "--bar"
+    ]
+    assert ac._with_compliance_probe(["--foo", "--compliance-probe", "2,3,1", "--bar"], enabled=False) == [
+        "--foo", "--bar", "--no-compliance-probe"
+    ]
+    assert ac._with_compliance_probe(["--compliance-probe=2,3,1", "--no-compliance-probe"], enabled=False) == [
+        "--no-compliance-probe"
+    ]
+
+    dataset = tmp_path / "sweeps.json"
+    dataset.write_text('{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,"sweeps":[]}')
+    captured = []
+    monkeypatch.setattr(ac, "full_auto_loop", lambda **kw: captured.append(kw) or 0)
+
+    assert ac.main(["--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset)]) == 0
+    assert captured[-1]["compliance_probe_schedule"] == "all"
+
+    assert ac.main([
+        "--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
+        "--compliance-probe-schedule", "adaptive", "--compliance-probe-placement", "sweep-end",
+    ]) == 0
+    assert captured[-1]["compliance_probe_schedule"] == "adaptive"
+    assert "--compliance-probe-placement" in captured[-1]["collector_args"]
+    assert "sweep-end" in captured[-1]["collector_args"]
+
+    assert ac.main([
+        "--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
+        "--compliance-probe-schedule", "adaptive", "--no-compliance-probe",
+    ]) == 0
+    assert "--no-compliance-probe" in captured[-1]["collector_args"]
+
+    fresh = tmp_path / "fresh.json"
+    with pytest.raises(SystemExit) as err:
+        ac.main([
+            "--sim", "--machine-type", "hangprinter_5_pulley_reduced", "--dataset", str(fresh),
+            "--compliance-bootstrap-sweeps", "2", "--compliance-probe-schedule", "adaptive",
+        ])
+    assert err.value.code == 2
+
+
+def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing_probes(tmp_path, monkeypatch):
+    import json
+    from autocal.stopping import StopDecision
+
+    full_ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    sweep1, sweep2 = full_ds["sweeps"]
+    sweep_no_probe = {**sweep1, "id": "sweep_noprobe", "metadata": {}}
+
+    def _run_scenario(initial_sweeps, collected_sequence):
+        dataset_path = tmp_path / f"ds_{len(initial_sweeps)}_{len(collected_sequence)}.json"
+        init_ds = {**full_ds, "sweeps": list(initial_sweeps)}
+        dataset_path.write_text(json.dumps(init_ds))
+        collected_cmds = []
+        seq = iter(collected_sequence)
+
+        def fake_plan(path, **kwargs):
+            ds_now = ac._load_json(path)
+            out_path = kwargs["collector_output"]
+            return {
+                "anchors": HP3_ANCHORS.copy(),
+                "home_offsets_mm": np.zeros(4),
+                "machine_type": "hangprinter_3",
+                "cost": 1.0,
+                "cost_noise_normalized": 1.0,
+                "covariance_scaled": np.eye(12, dtype=float),
+                "dataset": ds_now,
+                "collect_command": [
+                    "node", "autocal/control/cli/collect_sweep_data.mjs",
+                    "--output-file", str(out_path), "--compliance-probe", "2,3,1",
+                ],
+            }
+
+        def fake_popen(cmd, **_kwargs):
+            collected_cmds.append(list(cmd))
+            out_idx = cmd.index("--output-file") + 1
+            out_file = ac.Path(cmd[out_idx])
+            next_sw = next(seq)
+            out_file.write_text(json.dumps({**full_ds, "sweeps": [next_sw]}))
+
+            class _Proc:
+                def __init__(self):
+                    import io
+                    self.stdout = io.BytesIO(b"")
+
+                def wait(self, timeout=None):
+                    return 0
+
+                def poll(self):
+                    return 0
+
+            return _Proc()
+
+        decisions = iter([
+            StopDecision(1, True, False, None, "continue"),
+            StopDecision(1, True, False, None, "continue"),
+            StopDecision(1, True, False, None, "accept"),
+        ])
+        monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+        monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
+        monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
+        monkeypatch.setattr(ac, "plan_anchor_uncertainty", lambda *a, **kw: (0.5, []))
+        monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: next(decisions))
+        monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
+        monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
+        monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
+        monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
+        monkeypatch.setattr(ac, "_verify_applied_firmware_parameters", lambda *a, **kw: None)
+
+        rc = ac.main([
+            "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
+            "--max-steps", "5", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
+        ])
+        assert rc == 0
+        return collected_cmds
+
+    cmds = _run_scenario([sweep1], [sweep2, {**sweep_no_probe, "id": "sweep_003"}])
+    assert len(cmds) == 2
+    assert "--no-compliance-probe" not in cmds[0]
+    assert "--compliance-probe" in cmds[0]
+    assert "--no-compliance-probe" in cmds[1]
+    assert "--compliance-probe" not in cmds[1]
+
+    cmds_recover = _run_scenario([sweep_no_probe], [sweep_no_probe, sweep1])
+    assert len(cmds_recover) == 2
+    assert "--no-compliance-probe" not in cmds_recover[0]
+    assert "--no-compliance-probe" not in cmds_recover[1]
+
+
+def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch):
+    import json
+    from autocal.stopping import StopDecision
+
+    full_ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    sweep1, sweep2 = full_ds["sweeps"]
+    sweep3_clean = {**sweep1, "id": "sweep_003", "metadata": {"sensor_force_profile": {"points": [1]}}}
+    profiled_s1 = {**sweep1, "metadata": {**sweep1["metadata"], "sensor_force_profile": {"points": [1]}}}
+    profiled_s2 = {**sweep2, "metadata": {**sweep2["metadata"], "sensor_force_profile": {"points": [1]}}}
+    profiled_empty = {**sweep1, "id": "sweep_001", "metadata": {"sensor_force_profile": {"points": [1]}}}
+
+    def _run_bootstrap(remeasure_outputs, name):
+        dataset_path = tmp_path / f"{name}.json"
+        rough_ds = {
+            **full_ds,
+            "sweeps": [
+                {**sweep1, "id": "r1", "metadata": {}},
+                {**sweep2, "id": "r2", "metadata": {}},
+                {**sweep1, "id": "r3", "fixed_anchors": [2, 3], "drive_anchor": 0, "sensor_anchor": 1, "metadata": {}},
+            ],
+        }
+        cmds = []
+        seq = iter(remeasure_outputs)
+
+        def fake_popen(cmd, **_kwargs):
+            cmds.append(list(cmd))
+            out_file = ac.Path(cmd[cmd.index("--output-file") + 1])
+            if len(cmds) == 1:
+                out_file.write_text(json.dumps(rough_ds))
+            else:
+                out_file.write_text(json.dumps({**full_ds, "sweeps": [next(seq)]}))
+
+            class _Proc:
+                def __init__(self):
+                    import io
+                    self.stdout = io.BytesIO(b"")
+
+                def wait(self, timeout=None):
+                    return 0
+
+                def poll(self):
+                    return 0
+
+            return _Proc()
+
+        monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: (HP3_ANCHORS.copy(), {"ready": True}))
+        monkeypatch.setattr(ac, "write_sensor_force_profile", lambda p, *_a, **_kw: (p.write_text("{}") or True))
+        monkeypatch.setattr(ac, "write_bootstrap_state", lambda *_a, **_kw: None)
+        monkeypatch.setattr(ac, "plan_next_ellipse_sweep", lambda path, **_kw: {
+            "anchors": HP3_ANCHORS.copy(),
+            "home_offsets_mm": np.zeros(4),
+            "machine_type": "hangprinter_3",
+            "cost": 1.0,
+            "cost_noise_normalized": 1.0,
+            "covariance_scaled": np.eye(12, dtype=float),
+            "dataset": ac._load_json(path),
+        })
+        monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
+        monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
+        monkeypatch.setattr(ac, "plan_anchor_uncertainty", lambda *a, **kw: (0.5, []))
+        monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
+        monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
+        monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
+        monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
+        monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
+        monkeypatch.setattr(ac, "_verify_applied_firmware_parameters", lambda *a, **kw: None)
+
+        rc = ac.main([
+            "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
+            "--max-steps", "2", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
+        ])
+        assert rc == 0
+        return cmds
+
+    cmds_ok = _run_bootstrap([profiled_s1, profiled_s2, sweep3_clean], "boot_ok")
+    assert len(cmds_ok) == 4
+    assert "--no-compliance-probe" in cmds_ok[0]
+    assert "--no-compliance-probe" not in cmds_ok[1]
+    assert "--no-compliance-probe" not in cmds_ok[2]
+    assert "--no-compliance-probe" in cmds_ok[3]
+
+    cmds_miss = _run_bootstrap([profiled_empty, profiled_s2, profiled_s1], "boot_miss")
+    assert len(cmds_miss) == 4
+    assert "--no-compliance-probe" in cmds_miss[0]
+    assert "--no-compliance-probe" not in cmds_miss[1]
+    assert "--no-compliance-probe" not in cmds_miss[2]
+    assert "--no-compliance-probe" not in cmds_miss[3]

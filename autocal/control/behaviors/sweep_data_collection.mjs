@@ -626,7 +626,7 @@ function validateSweepCollectionInput(context) {
     sim: !!args.sim,
     headlessUrl: args.headlessUrl ?? null,
     complianceProbe: args.complianceProbe ?? null,
-    complianceProbeSchedule: args.complianceProbeSchedule ?? 'subsweep',
+    complianceProbePlacement: args.complianceProbePlacement ?? 'subsweep',
     noComplianceProbe: !!args.noComplianceProbe,
     completedSweeps: parseOptionalNumber(args.completedSweeps, 'completed-sweeps', { integer: true }) ?? 0,
     debugSweep: !!args.debugSweep,
@@ -2513,7 +2513,7 @@ export async function collectSweepData(send, context) {
               / (Array.isArray(m666ForCollection?.L) ? m666ForCollection.L[subCfg.sensorAnchor] : m666ForCollection?.L ?? 1),
             probeSpoolReserve: options.completedSweeps >= 3,
             complianceProbeMultiples: (
-              options.complianceProbeSchedule === 'sweep-end' && i < subSweeps.length - 1
+              options.complianceProbePlacement === 'sweep-end' && i < subSweeps.length - 1
             ) ? null : complianceProbeMultiples,
             maxSensorForceN: Array.isArray(m666ForCollection?.X)
               ? Number(m666ForCollection.X[subCfg.sensorAnchor])

@@ -35,6 +35,14 @@ _MIN_STEP_SENSITIVITY_MM = 1e-3
 _MIN_SINGLE_STEP_SENSITIVITY_MM = 0.05
 _MAX_RELATIVE_K_STD = 0.35
 
+ADAPTIVE_MIN_STEPS = 8
+ADAPTIVE_MIN_EFFECTIVE_STEPS = 6.0
+ADAPTIVE_MIN_PROBED_SWEEPS = 2
+ADAPTIVE_TARGET_SENSORS = 3
+ADAPTIVE_MAX_RELATIVE_K_STD = 0.05
+ADAPTIVE_MAX_MEDIAN_GAP = 0.10
+_INLIER_WEIGHT_THRESHOLD = 0.5
+
 
 def has_compliance_probes(dataset: dict) -> bool:
     """Whether any sweep in `dataset` recorded fixed-pose compliance probes."""
@@ -485,7 +493,7 @@ def estimate_compliance_scale(
         and float(np.median(companion_rev_ratios)) < 0.85
     )
 
-    observations: List[Tuple[float, float, float]] = []
+    observations: List[Tuple[float, float, float, int, int]] = []
     # Verified antiphase pairs are combined into a single cogging-cancelled observation
     # before Cauchy IRLS so IRLS weights matched pairs jointly rather than splitting them.
     pair_buckets = {}
@@ -589,16 +597,18 @@ def estimate_compliance_scale(
             if phase_levels is not None:
                 bucket["phase_levels"] = phase_levels
         else:
-            observations.extend(step[:3] for step in probe_steps)
+            observations.extend((*step[:3], sweep_idx, sensor) for step in probe_steps)
 
     num_antiphase_pairs = 0
     num_elastic_antiphase_pairs = 0
-    for bucket in pair_buckets.values():
+    for bucket_key, bucket in pair_buckets.items():
+        b_sweep_idx = int(bucket_key[0])
+        b_sensor = int(bucket_key[3])
         roles = bucket["roles"]
         period_deg = float(bucket["period_deg"])
         if "phase_levels" in bucket:
             if not roles.get("primary"):
-                observations.extend(step[:3] for step in roles.get("antiphase", []))
+                observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in roles.get("antiphase", []))
                 continue
             verified = {row["primary_level"]: row["companion_level"]
                         for row in bucket["phase_levels"] if row.get("verified") is True}
@@ -621,9 +631,10 @@ def estimate_compliance_scale(
                             second = cand
                             elastic_matched = True
                 if second is None:
-                    observations.append((a, b, measured))
+                    observations.append((a, b, measured, b_sweep_idx, b_sensor))
                 else:
-                    observations.append(tuple((x + y) / 2 for x, y in zip((a, b, measured), second[:3])))
+                    avg = tuple((x + y) / 2 for x, y in zip((a, b, measured), second[:3]))
+                    observations.append((*avg, b_sweep_idx, b_sensor))
                     num_antiphase_pairs += 1
                     if elastic_matched:
                         num_elastic_antiphase_pairs += 1
@@ -635,7 +646,7 @@ def estimate_compliance_scale(
             first_steps, second_steps = list(roles.values())
         else:
             for steps in roles.values():
-                observations.extend(step[:3] for step in steps)
+                observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in steps)
             continue
         used_second = set()
         matched_any = False
@@ -653,11 +664,11 @@ def estimate_compliance_scale(
             if best_idx is not None:
                 used_second.add(best_idx)
                 a2, b2, m2, *_ = second_steps[best_idx]
-                observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2)))
+                observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2), b_sweep_idx, b_sensor))
                 num_antiphase_pairs += 1
                 matched_any = True
         if not matched_any:
-            observations.extend(step[:3] for step in first_steps)
+            observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in first_steps)
 
     if not observations:
         return None
@@ -665,6 +676,8 @@ def estimate_compliance_scale(
     a_arr = np.asarray([obs[0] for obs in observations], dtype=float)
     b_arr = np.asarray([obs[1] for obs in observations], dtype=float)
     m_arr = np.asarray([obs[2] for obs in observations], dtype=float)
+    obs_sweeps = [obs[3] for obs in observations]
+    obs_sensors = [obs[4] for obs in observations]
     y_arr = m_arr - a_arr
     step_k = (y_arr / b_arr).tolist()
 
@@ -704,6 +717,14 @@ def estimate_compliance_scale(
             return None
     else:
         k_std = float("nan")
+    inlier_sensors = sorted({
+        sensor for sensor, weight in zip(obs_sensors, weights)
+        if float(weight) >= _INLIER_WEIGHT_THRESHOLD
+    })
+    inlier_sweeps = {
+        sweep_idx for sweep_idx, weight in zip(obs_sweeps, weights)
+        if float(weight) >= _INLIER_WEIGHT_THRESHOLD
+    }
     ea_measured = float(stiffness / k_hat)
     return {
         "source": "compliance_probe",
@@ -713,13 +734,86 @@ def estimate_compliance_scale(
         "stiffness_n": ea_measured,
         "spring_k_multiplier": float(1.0 / k_hat),
         "num_steps": int(len(b_arr)),
+        "effective_steps": float(eff_n),
         "num_antiphase_pairs": int(num_antiphase_pairs),
         "num_elastic_antiphase_pairs": int(num_elastic_antiphase_pairs),
         "num_transient_steps": int(num_transient_steps),
         "friction_reversal_filtered": bool(friction_reversal_filtered),
         "num_unpaired_steps": int(len(b_arr) - num_antiphase_pairs),
+        "sensor_anchors": inlier_sensors,
+        "num_probed_sweeps": int(len(inlier_sweeps)),
         "step_k_median": float(np.median(step_k)),
         **({"unknown_winding_payout_mm": float(unknown_winding_payout_mm)} if branch == "unloading" else {}),
+    }
+
+
+def assess_compliance_probe_sufficiency(
+    dataset: dict,
+    anchors: Optional[np.ndarray],
+    home_offsets_mm: Optional[Sequence[float]] = None,
+    *,
+    swivel: Optional[dict] = None,
+    min_steps: int = ADAPTIVE_MIN_STEPS,
+    min_effective_steps: float = ADAPTIVE_MIN_EFFECTIVE_STEPS,
+    min_probed_sweeps: int = ADAPTIVE_MIN_PROBED_SWEEPS,
+    target_sensors: int = ADAPTIVE_TARGET_SENSORS,
+    max_relative_k_std: float = ADAPTIVE_MAX_RELATIVE_K_STD,
+    max_median_gap: float = ADAPTIVE_MAX_MEDIAN_GAP,
+) -> Dict[str, object]:
+    """Decide whether collected compliance probes already yield a tight stiffness estimate."""
+    if anchors is None:
+        return {"sufficient": False, "should_probe": True, "reason": "no_anchors", "estimate": None}
+    anchors_arr = np.asarray(anchors, dtype=float)
+    if anchors_arr.ndim != 2 or anchors_arr.shape[0] == 0 or not np.all(np.isfinite(anchors_arr)):
+        return {"sufficient": False, "should_probe": True, "reason": "invalid_anchors", "estimate": None}
+
+    est = estimate_compliance_scale(dataset, anchors_arr, home_offsets_mm, swivel=swivel)
+    if est is None:
+        return {"sufficient": False, "should_probe": True, "reason": "no_valid_estimate", "estimate": None}
+
+    num_anchors = int(dataset.get("num_anchors", anchors_arr.shape[0]))
+    machine_type = str(dataset.get("machine_type", ""))
+    forbidden = _default_forbidden_anchors(machine_type, num_anchors)
+    num_probeable = max(1, num_anchors - len(forbidden))
+    required_sensors = min(int(target_sensors), num_probeable)
+
+    num_steps = int(est["num_steps"])
+    effective_steps = float(est["effective_steps"])
+    num_sensors = len(est["sensor_anchors"])
+    num_probed_sweeps = int(est["num_probed_sweeps"])
+    k_hat = float(est["k_hat"])
+    k_std = float(est["k_std"])
+    rel_k_std = (k_std / k_hat) if (np.isfinite(k_std) and k_hat > 0.0) else float("inf")
+    step_k_median = float(est["step_k_median"])
+    median_gap = (
+        abs(k_hat - step_k_median) / k_hat
+        if (np.isfinite(step_k_median) and k_hat > 0.0)
+        else float("inf")
+    )
+
+    unmet: List[str] = []
+    if num_probed_sweeps < min_probed_sweeps:
+        unmet.append(f"probed_sweeps={num_probed_sweeps}<{min_probed_sweeps}")
+    if num_steps < min_steps:
+        unmet.append(f"steps={num_steps}<{min_steps}")
+    if effective_steps < min_effective_steps:
+        unmet.append(f"effective_steps={effective_steps:.1f}<{min_effective_steps:g}")
+    if num_sensors < required_sensors:
+        unmet.append(f"sensors={num_sensors}<{required_sensors}")
+    if rel_k_std > max_relative_k_std:
+        unmet.append(f"rel_k_std={rel_k_std:.4f}>{max_relative_k_std:g}")
+    if median_gap > max_median_gap:
+        unmet.append(f"median_gap={median_gap:.4f}>{max_median_gap:g}")
+
+    sufficient = not unmet
+    return {
+        "sufficient": sufficient,
+        "should_probe": not sufficient,
+        "reason": "sufficient" if sufficient else ",".join(unmet),
+        "required_sensors": required_sensors,
+        "rel_k_std": rel_k_std if np.isfinite(rel_k_std) else None,
+        "median_gap": median_gap if np.isfinite(median_gap) else None,
+        "estimate": est,
     }
 
 

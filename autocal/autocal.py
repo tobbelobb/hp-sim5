@@ -16,6 +16,7 @@ if str(REPO_ROOT) not in sys.path:
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
 from autocal.planning_pass import plan_next_ellipse_sweep, plan_ellipse_sweep
+from autocal.compliance import assess_compliance_probe_sufficiency
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import (
     InfeasibleForceProfileError,
@@ -164,6 +165,25 @@ def _checked_bootstrap_enabled(machine_type, equal_strain, find_radii, find_buil
             and not (_spool_mode_enabled(find_radii) or _spool_mode_enabled(find_buildup)))
 
 
+def _with_compliance_probe(args: Sequence[str], *, enabled: bool) -> List[str]:
+    if enabled:
+        return list(args)
+    out: List[str] = []
+    i = 0
+    while i < len(args):
+        token = str(args[i])
+        if token == "--compliance-probe":
+            i += 2
+            continue
+        if token.startswith("--compliance-probe=") or token == "--no-compliance-probe":
+            i += 1
+            continue
+        out.append(args[i])
+        i += 1
+    out.append("--no-compliance-probe")
+    return out
+
+
 def _full_auto_loop(
     resources: ExitStack,
     *,
@@ -232,6 +252,7 @@ def _full_auto_loop(
     headless_sim=None,
     stage_artifacts: Optional[Path] = None,
     compliance_bootstrap_sweeps: Optional[int] = None,
+    compliance_probe_schedule: str = "all",
 ) -> int:
     max_steps = max(1, int(max_steps))
     if work_dataset is not None:
@@ -681,6 +702,39 @@ def _full_auto_loop(
             headless_sim.manifest["stop_reason"] = accepted["reason"]
         return _emit_summary_and_send(accepted["plan"], summary_meta=accepted["meta"])
 
+    def _adaptive_compliance_probe(
+        dataset: dict,
+        anchors: Optional[np.ndarray],
+        home_offsets_mm: Optional[Sequence[float]] = None,
+        *,
+        context: str,
+    ) -> Tuple[bool, Optional[Dict[str, object]]]:
+        if compliance_probe_schedule != "adaptive" or _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
+            return True, None
+        decision = assess_compliance_probe_sufficiency(dataset, anchors, home_offsets_mm)
+        est = decision.get("estimate")
+        if decision["sufficient"] and isinstance(est, dict):
+            _log_line(
+                f"; compliance probe schedule (adaptive, {context}): skip "
+                f"(sufficient; steps={est['num_steps']}, eff={est['effective_steps']:.1f}, "
+                f"sensors={len(est['sensor_anchors'])}/{decision['required_sensors']}, "
+                f"rel_k_std={decision['rel_k_std']:.4f}, EA={est['stiffness_n']:.1f} N)"
+            )
+        else:
+            _log_line(f"; compliance probe schedule (adaptive, {context}): probe ({decision['reason']})")
+        _log_event({
+            "timestamp": datetime.now().isoformat(),
+            "dataset": str(dataset_path),
+            "event": "compliance_probe_decision",
+            "context": context,
+            "should_probe": bool(decision["should_probe"]),
+            "reason": str(decision["reason"]),
+            "rel_k_std": decision.get("rel_k_std"),
+            "num_steps": est["num_steps"] if isinstance(est, dict) else 0,
+            "sensor_anchors": est["sensor_anchors"] if isinstance(est, dict) else [],
+        })
+        return bool(decision["should_probe"]), decision
+
     checked_hp5_seed = None
     collected_bootstrap = not dataset_path.exists()
     if collected_bootstrap:
@@ -736,9 +790,7 @@ def _full_auto_loop(
             argv_eff.append("--return-to-origin")
         # Checked bootstrap replaces its rough sweeps with equal-strain sweeps, so skip
         # compliance probing on the discarded rough passes.
-        bootstrap_argv = list(argv_eff)
-        if checked_bootstrap and not _arg_has_flag(bootstrap_argv, "--no-compliance-probe"):
-            bootstrap_argv.append("--no-compliance-probe")
+        bootstrap_argv = _with_compliance_probe(argv_eff, enabled=not checked_bootstrap)
 
         cmd = [
             "node",
@@ -780,15 +832,10 @@ def _full_auto_loop(
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
-                extra_probe_args = (
-                    ["--no-compliance-probe"]
-                    if (not compliance_probe and not _arg_has_flag(force_args, "--no-compliance-probe"))
-                    else []
-                )
                 cmd = _suggested_collect_command(
                     cfg_path, cfg, machine_type=machine_type, output_file=output_path,
                     completed_sweeps=sum(bool(s.get("data_points")) for s in previous["sweeps"]),
-                    extra_args=[*force_args, *extra_probe_args],
+                    extra_args=_with_compliance_probe(force_args, enabled=compliance_probe),
                 )
                 if profile is not None:
                     cmd.extend(["--sensor-force-profile", str(profile)])
@@ -843,9 +890,15 @@ def _full_auto_loop(
                         wrote_profile = write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
                     if not wrote_profile:
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
+                    if compliance_bootstrap_sweeps is not None:
+                        probe_this_sweep = index <= compliance_bootstrap_sweeps
+                    else:
+                        probe_this_sweep, _ = _adaptive_compliance_probe(
+                            refined, rough_anchors, context=f"bootstrap {index}",
+                        )
                     measured = _collect_bootstrap_sweep(
                         cfg, f"equal_strain_{index}", previous=refined, profile=profile,
-                        compliance_probe=compliance_bootstrap_sweeps is None or index <= compliance_bootstrap_sweeps,
+                        compliance_probe=probe_this_sweep,
                     )
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
@@ -907,6 +960,7 @@ def _full_auto_loop(
             "runs": runs,
             "replay_mode": replay_mode,
             "replay_remaining": len(replay_sweeps),
+            "compliance_probe_schedule": str(compliance_probe_schedule),
         },
     )
     _log_line(f"; full-auto log: {log_path}")
@@ -1602,6 +1656,15 @@ def _full_auto_loop(
                     _log_console("; No valid candidate to collect; stopping.")
                     return _finalize(2)
 
+                if compliance_probe_schedule == "adaptive":
+                    probe_this_sweep, _ = _adaptive_compliance_probe(
+                        plan.get("dataset") or _load_json(work_path),
+                        plan.get("anchors"),
+                        plan.get("home_offsets_mm"),
+                        context=f"iter {step}",
+                    )
+                    cmd = _with_compliance_probe(cmd, enabled=probe_this_sweep)
+
                 _log_console("Collecting new sweep to try and beat it.")
                 _log_console(f"Still has patience for {remaining} more attempts.")
                 _log_line(f"; collecting next sweep ({selected_id})")
@@ -1679,8 +1742,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help='Collect in the headless production simulator; implies --sim')
     parser.add_argument("--compliance-bootstrap-sweeps", type=int, metavar="N",
                         help="Experiment only: probe during the first N profiled bootstrap sweeps")
-    parser.add_argument("--compliance-probe-schedule", choices=["subsweep", "sweep-end"], default=None,
-                        help="When to run compliance probes per sweep: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
+    parser.add_argument("--compliance-probe-schedule", choices=("all", "adaptive"), default="all",
+                        help="When compliance probes are enabled, probe on all sweeps ('all') or skip once "
+                             "stiffness evidence across sensors is sufficient ('adaptive').")
+    parser.add_argument("--compliance-probe-placement", choices=["subsweep", "sweep-end"], default=None,
+                        help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
     parser.add_argument("--fit-sensor-force-offset", action="store_true",
                         help="Experiment: fit a regularized scalar sensor force offset nuisance parameter when residuals improve")
     parser.add_argument("--adapt-friction-force-floor", action="store_true",
@@ -1746,6 +1812,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             parser.error(str(exc))
     collector_args = _clean_collector_args(args.collector_args)
     if args.compliance_bootstrap_sweeps is not None:
+        if args.compliance_probe_schedule != "all":
+            parser.error("--compliance-bootstrap-sweeps cannot be combined with --compliance-probe-schedule adaptive")
         if (args.compliance_bootstrap_sweeps < 1 or args.no_collect or args.shape != "ellipse"
                 or not _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                                   spool_opts["find_buildup_factor"])):
@@ -1785,10 +1853,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args, "--no-compliance-probe", "--compliance-probe"
     ):
         collector_args.extend(["--compliance-probe", "2,3,1"])
-    if args.compliance_probe_schedule is not None and not _arg_has_flag(
-        collector_args, "--compliance-probe-schedule"
+    if args.compliance_probe_placement is not None and not _arg_has_flag(
+        collector_args, "--compliance-probe-placement"
     ):
-        collector_args.extend(["--compliance-probe-schedule", str(args.compliance_probe_schedule)])
+        collector_args.extend(["--compliance-probe-placement", str(args.compliance_probe_placement)])
     if args.no_collect and not (args.dataset or Path("autocal/data/default_dataset.json")).exists():
         parser.error("--no-collect needs an existing dataset; pass --dataset to one that exists")
     if args.dataset is not None:
@@ -1877,6 +1945,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         headless_sim=headless,
         stage_artifacts=args.stage_artifacts,
         compliance_bootstrap_sweeps=args.compliance_bootstrap_sweeps,
+        compliance_probe_schedule=str(args.compliance_probe_schedule),
     )
 
 
