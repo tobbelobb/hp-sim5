@@ -186,7 +186,7 @@ def analyze_experiment(exp_dir: Path, *, eval_f1: bool = False) -> dict:
                     fit_sensor_force_offset=True,
                 )
                 logged_df = round(float(live_df_check["sensor_force_offset_n"]), 4)
-                df_source = "reconstructed_from_live_fit_settings"
+                df_source = "offline_reconstruction_not_live_recorded"
             else:
                 logged_df = 0.0
                 df_source = "flag_disabled"
@@ -195,6 +195,7 @@ def analyze_experiment(exp_dir: Path, *, eval_f1: bool = False) -> dict:
         m669_cmd = (summary_rows[-1].get("m669") if summary_rows else None) or _format_m669_command(
             live_anc, list(truth.keys())
         )
+        m666_cmd = (summary_rows[-1].get("m666") if summary_rows else None) or m666_final
 
         f1_live = None
         if eval_f1 and m669_cmd and ea_est:
@@ -206,7 +207,7 @@ def analyze_experiment(exp_dir: Path, *, eval_f1: bool = False) -> dict:
                 truth,
                 m669_cmd,
                 ea_est,
-                m666_final,
+                m666_cmd,
             )
             for f1_headless in exp_dir.glob("f1_eval.headless*"):
                 shutil.rmtree(f1_headless, ignore_errors=True)
@@ -322,7 +323,12 @@ def main() -> int:
         if r["live_completed"] is not None:
             lv = r["live_completed"]
             f1 = lv.get("f1_cartesian") or {}
-            f1_str = f"F1={f1['rms_mm']:.2f}/{f1['rigid_aligned_rms_mm']:.2f}mm" if f1 else "F1=None"
+            if f1 and f1.get("rms_mm") is not None:
+                f1_str = f"F1={f1['rms_mm']:.2f}/{f1['rigid_aligned_rms_mm']:.2f}mm(tx={f1.get('motion_transport_verified')})"
+            elif f1:
+                f1_str = f"F1=TRANSPORT_ERR({f1.get('transport_error')})"
+            else:
+                f1_str = "F1=None"
             print(
                 f"[LIVE OK]   {r['experiment_id']:42s} | sw={lv['num_sweeps']:2d} stop={lv['stop_reason']:15s} "
                 f"rms={lv['rms_residual_mm']:.4f} rmsAnc={lv['anchor_errors']['rms_anchor_mm']:.2f} "

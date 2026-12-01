@@ -53,6 +53,8 @@ class PosePhysicalModel:
     use_noise_mean: bool = True
     fit_stretch_varpro: bool = False
     varpro_fixed_ripple_period: Optional[int] = None
+    stiffness_estimated: bool = False
+    compliance_estimator: str = "settled"
 
 
 def apply_sensor_force_offset(stretch: Optional[dict], sensor_force_offset_n: float) -> Optional[dict]:

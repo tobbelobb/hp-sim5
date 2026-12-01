@@ -91,15 +91,23 @@ def point_informations(
     *,
     machine_type: str,
     sigma_mm: float,
+    swivel=None,
+    include_home_offsets: bool = True,
+    stretch=None,
+    include_sensor_force_offset: bool = False,
 ) -> np.ndarray:
-    """Information of each point, at known positions, about the anchors and home offsets.
+    """Information of each point, at known positions, about anchors, optional home offsets, and optional dF.
 
     Each point's d pose coordinates are eliminated analytically. NaN lengths are
-    unmeasured lines.
+    unmeasured lines. When `swivel` or `stretch` + `include_sensor_force_offset`
+    are provided, line directions and sensor-force nuisance columns match the fitted
+    physical model.
     """
+    from autocal.swivel_pulley import line_geometry
+
     anchors = np.asarray(anchors, dtype=float)
     num_anchors, dimensions = anchors.shape
-    num_offsets = num_anchors - dimensions
+    num_offsets = (num_anchors - dimensions) if include_home_offsets else 0
     anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
     # Candidate poses are already known exactly. Eliminate their d nuisance
     # coordinates analytically rather than re-solving them from home for
@@ -111,16 +119,31 @@ def point_informations(
         plus = anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, num_anchors, dimensions)
         minus = anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, num_anchors, dimensions)
         mapping[:, :, index] = (plus - minus) / (2 * _FD_STEP_MM)
-    vector = np.asarray(positions)[:, None, :] - anchors[None, :, :]
-    direction = vector / np.linalg.norm(vector, axis=2)[:, :, None]
-    home_direction = anchors / np.linalg.norm(anchors, axis=1)[:, None]
-    jacobian = np.einsum('pnd,ndk->pnk', -direction - home_direction, mapping)
-    offset_jacobian = -np.eye(num_anchors)[:, -num_offsets:]
-    jacobian = np.concatenate([jacobian, np.broadcast_to(offset_jacobian, (*lengths_mm.shape, num_offsets))], axis=2)
+    eff_swivel = swivel if swivel is not None else (stretch.get("swivel") if isinstance(stretch, dict) else None)
+    _, dir_to_anchor = line_geometry(anchors, np.asarray(positions, dtype=float), swivel=eff_swivel)
+    direction = -dir_to_anchor
+    _, home_dir_to_anchor = line_geometry(anchors, np.zeros((1, dimensions), dtype=float), swivel=eff_swivel)
+    home_direction = home_dir_to_anchor[0]
+    jacobian = np.einsum('pnd,ndk->pnk', -direction - home_direction[None, :, :], mapping)
+    parts = [jacobian]
+    if num_offsets > 0:
+        offset_jacobian = -np.eye(num_anchors)[:, -num_offsets:]
+        parts.append(np.broadcast_to(offset_jacobian, (*lengths_mm.shape, num_offsets)))
+    if include_sensor_force_offset and stretch is not None:
+        basis = _stretch_basis_from_stretch(stretch, num_anchors)
+        if basis is not None:
+            from autocal.stretch_varpro import static_tension_superposition
+            meas_bool = np.isfinite(lengths_mm)
+            _, _, _, t_unit, _, _, g = static_tension_superposition(
+                anchors, np.asarray(positions, dtype=float), meas_bool, basis,
+            )
+            t_df = t_unit[np.arange(lengths_mm.shape[0]), :, np.asarray(basis["sensors"], dtype=int)]
+            parts.append((-g * t_df)[:, :, None])
+    jacobian = np.concatenate(parts, axis=2) if len(parts) > 1 else parts[0]
     measured = np.isfinite(lengths_mm)[:, :, None]
     direction = direction * measured
     jacobian *= measured
-    normal = np.einsum('pni,pnj->pij', direction, direction) + 1e-9*np.eye(dimensions)
+    normal = np.einsum('pni,pnj->pij', direction, direction) + 1e-9 * np.eye(dimensions)
     pose_step = np.linalg.solve(normal, np.einsum('pni,pnk->pik', direction, jacobian))
     jacobian -= np.einsum('pni,pik->pnk', direction, pose_step)
     return np.einsum('pnk,pnl->pkl', jacobian, jacobian) / sigma_mm**2

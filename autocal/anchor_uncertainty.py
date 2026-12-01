@@ -30,18 +30,22 @@ for example, keeps D.z about 4.6 mm low while its jackknife reports 1-2 mm.
 """
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from autocal.compliance import estimate_compliance_scale, has_compliance_probes
 from autocal.dataset_roles import measurement_groups
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
     PosePhysicalModel,
+    apply_sensor_force_offset,
     dataset_line_lengths,
+    dataset_stretch,
     fit_point_positions,
     fit_pose_least_squares,
 )
+from autocal.swivel_pulley import swivel_geometry_from_m669
 
 MIN_SWEEPS = 3
 # Leaving out an average one of n units raises a coordinate's information-implied std
@@ -61,6 +65,146 @@ def sweep_jackknife_mm(dataset: dict, anchors, *, fit_home_offsets: bool = True,
     return sweep_jackknife(dataset, anchors, fit_home_offsets=fit_home_offsets, use_noise_mean=use_noise_mean)[0]
 
 
+def sweep_jackknife_details(
+    dataset: dict,
+    anchors,
+    *,
+    fit_home_offsets: bool = True,
+    use_noise_mean: bool = True,
+    fit_stretch_varpro: bool = False,
+    varpro_fixed_ripple_period: Optional[int] = None,
+    physical_model: Optional[PosePhysicalModel] = None,
+    home_offsets_mm: Optional[np.ndarray] = None,
+    reestimate_stiffness: bool = False,
+) -> Dict[str, object]:
+    """Leave-one-unit-out anchor jackknife with explicit conditional vs full uncertainty scope.
+
+    Each refit leaves out one collection unit: a sweep, or a whole sphere mesh.
+    When `physical_model` is provided, every fold uses the actual selected physical model
+    (home offsets, accepted sensor-force offset, VarPro, and stiffness).
+
+    When `reestimate_stiffness=True` and `physical_model.stiffness_estimated` is True,
+    each fold re-estimates compliance stiffness on its own subset of sweeps:
+      - `"full_with_fold_stiffness"`: every fold re-estimated stiffness independently
+      - `"partial_fold_stiffness"`: some folds lacked compliance probes and fell back
+        to full-dataset stiffness
+    Otherwise uncertainty is conditional on fixed stiffness:
+      - `"conditional_on_stiffness"`: held full-dataset estimated stiffness fixed
+      - `"fixed_stiffness"`: stiffness was not estimated from compliance probes
+    """
+    sweeps = dataset.get("sweeps") or []
+    groups = measurement_groups(dataset)
+    if len(groups) < MIN_SWEEPS:
+        return {
+            "uncertainty_mm": None,
+            "single_unit_coordinates": [],
+            "uncertainty_scope": "insufficient_sweeps",
+            "fold_stiffness_reestimated": 0,
+            "num_folds": len(groups),
+        }
+    anchors_arr = np.asarray(anchors, dtype=float)
+    num_anchors = anchors_arr.shape[0]
+    swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), num_anchors)
+    if physical_model is not None:
+        fit_home_offsets = bool(physical_model.fit_home_offsets)
+        use_noise_mean = bool(physical_model.use_noise_mean)
+        fit_stretch_varpro = bool(physical_model.fit_stretch_varpro)
+        varpro_fixed_ripple_period = physical_model.varpro_fixed_ripple_period
+        spring_k_multiplier = float(physical_model.spring_k_multiplier)
+        fit_sensor_force_offset = bool(physical_model.sensor_force_offset_active)
+        df_prior = float(physical_model.sensor_force_offset_prior_sigma_n)
+        df_bound = float(physical_model.sensor_force_offset_bound_n)
+        home_prior = float(physical_model.home_offset_prior_sigma_mm)
+        stiffness_estimated = bool(physical_model.stiffness_estimated)
+        compliance_estimator = str(physical_model.compliance_estimator)
+    else:
+        spring_k_multiplier = 1.0
+        fit_sensor_force_offset = False
+        df_prior = 2.0
+        df_bound = 3.0
+        home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
+        stiffness_estimated = False
+        compliance_estimator = "settled"
+
+    offsets_seed = (
+        np.asarray(home_offsets_mm, dtype=float)
+        if home_offsets_mm is not None and len(home_offsets_mm) == num_anchors
+        else np.zeros(num_anchors, dtype=float)
+    )
+    can_reestimate = bool(reestimate_stiffness and stiffness_estimated and has_compliance_probes(dataset))
+    fold_stiffness_reestimated = 0
+    estimates = []
+    for left_out in groups:
+        subset = dict(dataset, sweeps=[s for i, s in enumerate(sweeps) if i not in left_out])
+        fold_k = spring_k_multiplier
+        if can_reestimate:
+            fold_est = estimate_compliance_scale(
+                subset,
+                anchors_arr,
+                offsets_seed if fit_home_offsets else None,
+                swivel=swivel,
+                estimator=compliance_estimator,
+            )
+            if fold_est is not None and np.isfinite(fold_est.get("spring_k_multiplier", float("nan"))):
+                fold_k = float(fold_est["spring_k_multiplier"])
+                fold_stiffness_reestimated += 1
+        try:
+            fit = fit_pose_least_squares(
+                subset, anchors_arr, fit_home_offsets=fit_home_offsets,
+                home_offset_prior_sigma_mm=home_prior,
+                use_noise_mean=use_noise_mean,
+                fit_stretch_varpro=fit_stretch_varpro,
+                varpro_allow_ripple=False,
+                varpro_fixed_ripple_period=varpro_fixed_ripple_period,
+                spring_k_multiplier=fold_k,
+                fit_sensor_force_offset=fit_sensor_force_offset,
+                sensor_force_offset_prior_sigma_n=df_prior,
+                sensor_force_offset_bound_n=df_bound,
+            )
+        except (ValueError, np.linalg.LinAlgError):
+            return {
+                "uncertainty_mm": float("inf"),
+                "single_unit_coordinates": [],
+                "uncertainty_scope": "failed_fold",
+                "fold_stiffness_reestimated": fold_stiffness_reestimated,
+                "num_folds": len(groups),
+            }
+        if not fit["success"] or not np.all(np.isfinite(fit["anchors"])):
+            return {
+                "uncertainty_mm": float("inf"),
+                "single_unit_coordinates": [],
+                "uncertainty_scope": "failed_fold",
+                "fold_stiffness_reestimated": fold_stiffness_reestimated,
+                "num_folds": len(groups),
+            }
+        estimates.append(fit["anchors"])
+
+    ratios = fold_information_ratios(
+        dataset,
+        anchors_arr,
+        groups,
+        use_noise_mean=use_noise_mean,
+        physical_model=physical_model,
+        home_offsets_mm=offsets_seed if fit_home_offsets else None,
+    )
+    uncertainty_mm, single = jackknife_spread_mm(np.stack(estimates), ratios)
+    if not stiffness_estimated:
+        scope = "fixed_stiffness"
+    elif not reestimate_stiffness or fold_stiffness_reestimated == 0:
+        scope = "conditional_on_stiffness"
+    elif fold_stiffness_reestimated == len(groups):
+        scope = "full_with_fold_stiffness"
+    else:
+        scope = "partial_fold_stiffness"
+    return {
+        "uncertainty_mm": uncertainty_mm,
+        "single_unit_coordinates": single,
+        "uncertainty_scope": scope,
+        "fold_stiffness_reestimated": fold_stiffness_reestimated,
+        "num_folds": len(groups),
+    }
+
+
 def sweep_jackknife(
     dataset: dict,
     anchors,
@@ -70,56 +214,22 @@ def sweep_jackknife(
     fit_stretch_varpro: bool = False,
     varpro_fixed_ripple_period: Optional[int] = None,
     physical_model: Optional[PosePhysicalModel] = None,
+    home_offsets_mm: Optional[np.ndarray] = None,
+    reestimate_stiffness: bool = False,
 ) -> Tuple[Optional[float], List[Tuple[int, int]]]:
-    """Largest anchor-coordinate jackknife standard deviation in mm, and single-unit coordinates.
-
-    Each refit leaves out one collection unit: a sweep, or a whole sphere mesh.
-    When `physical_model` is provided, every fold refits using that exact fitted physical model
-    (stiffness scale, home offsets, sensor-force offset, VarPro).
-    """
-    sweeps = dataset.get("sweeps") or []
-    groups = measurement_groups(dataset)
-    if len(groups) < MIN_SWEEPS:
-        return None, []
-    if physical_model is not None:
-        fit_home_offsets = bool(physical_model.fit_home_offsets)
-        use_noise_mean = bool(physical_model.use_noise_mean)
-        fit_stretch_varpro = bool(physical_model.fit_stretch_varpro)
-        varpro_fixed_ripple_period = physical_model.varpro_fixed_ripple_period
-        spring_k_multiplier = float(physical_model.spring_k_multiplier)
-        fit_sensor_force_offset = bool(physical_model.fit_sensor_force_offset)
-        df_prior = float(physical_model.sensor_force_offset_prior_sigma_n)
-        df_bound = float(physical_model.sensor_force_offset_bound_n)
-        home_prior = float(physical_model.home_offset_prior_sigma_mm)
-    else:
-        spring_k_multiplier = 1.0
-        fit_sensor_force_offset = False
-        df_prior = 2.0
-        df_bound = 3.0
-        home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
-    estimates = []
-    for left_out in groups:
-        subset = dict(dataset, sweeps=[s for i, s in enumerate(sweeps) if i not in left_out])
-        try:
-            fit = fit_pose_least_squares(
-                subset, np.asarray(anchors, dtype=float), fit_home_offsets=fit_home_offsets,
-                home_offset_prior_sigma_mm=home_prior,
-                use_noise_mean=use_noise_mean,
-                fit_stretch_varpro=fit_stretch_varpro,
-                varpro_allow_ripple=False,
-                varpro_fixed_ripple_period=varpro_fixed_ripple_period,
-                spring_k_multiplier=spring_k_multiplier,
-                fit_sensor_force_offset=fit_sensor_force_offset,
-                sensor_force_offset_prior_sigma_n=df_prior,
-                sensor_force_offset_bound_n=df_bound,
-            )
-        except (ValueError, np.linalg.LinAlgError):
-            return float("inf"), []
-        if not fit["success"] or not np.all(np.isfinite(fit["anchors"])):
-            return float("inf"), []
-        estimates.append(fit["anchors"])
-    ratios = fold_information_ratios(dataset, anchors, groups, use_noise_mean=use_noise_mean)
-    return jackknife_spread_mm(np.stack(estimates), ratios)
+    """Largest anchor-coordinate jackknife standard deviation in mm, and single-unit coordinates."""
+    details = sweep_jackknife_details(
+        dataset,
+        anchors,
+        fit_home_offsets=fit_home_offsets,
+        use_noise_mean=use_noise_mean,
+        fit_stretch_varpro=fit_stretch_varpro,
+        varpro_fixed_ripple_period=varpro_fixed_ripple_period,
+        physical_model=physical_model,
+        home_offsets_mm=home_offsets_mm,
+        reestimate_stiffness=reestimate_stiffness,
+    )
+    return details["uncertainty_mm"], details["single_unit_coordinates"]
 
 
 def jackknife_spread_mm(estimates: np.ndarray, ratios: np.ndarray) -> Tuple[float, List[Tuple[int, int]]]:
@@ -142,24 +252,67 @@ def jackknife_spread_mm(estimates: np.ndarray, ratios: np.ndarray) -> Tuple[floa
     return float(np.max(spread)), single
 
 
-def fold_information_ratios(dataset: dict, anchors, groups, *, use_noise_mean: bool = True) -> np.ndarray:
+def fold_information_ratios(
+    dataset: dict,
+    anchors,
+    groups,
+    *,
+    use_noise_mean: bool = True,
+    physical_model: Optional[PosePhysicalModel] = None,
+    home_offsets_mm: Optional[np.ndarray] = None,
+) -> np.ndarray:
     """Per fold and anchor coordinate: information-implied std without the unit over with it.
 
-    Rigid range information at the full fit's poses, with the fit's home-offset prior.
-    Gauge-fixed coordinates get ratio 1.
+    Uses the fitted physical model (swivel geometry, stretch with stiffness multiplier and
+    accepted sensor-force offset, actual home-offset inclusion and priors) when provided;
+    gauge-fixed coordinates get ratio 1.
     """
     from autocal.pose_planning import point_informations
     from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
     anchors = np.asarray(anchors, dtype=float)
     machine, (num_anchors, dimensions) = str(dataset["machine_type"]), anchors.shape
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)
-    positions, _ = fit_point_positions(anchors, lengths["lengths_mm"], np.zeros(num_anchors))
-    infos = point_informations(anchors, lengths["lengths_mm"], positions, machine_type=machine, sigma_mm=1.0)
-    num_offsets = num_anchors - dimensions
-    num_params = infos.shape[1] - num_offsets
-    prior = np.zeros(infos.shape[1:])
-    prior[num_params:, num_params:] = np.eye(num_offsets) / HOME_OFFSET_PRIOR_SIGMA_MM ** 2
+    swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), num_anchors)
+    if physical_model is not None:
+        include_home_offsets = bool(physical_model.fit_home_offsets)
+        home_prior = max(float(physical_model.home_offset_prior_sigma_mm), 1e-6)
+        base_stretch = dataset_stretch(dataset, spring_k_multiplier=float(physical_model.spring_k_multiplier))
+        stretch = apply_sensor_force_offset(base_stretch, float(physical_model.sensor_force_offset_n))
+        include_df = bool(physical_model.sensor_force_offset_active and stretch is not None)
+        df_prior = max(float(physical_model.sensor_force_offset_prior_sigma_n), 1e-6)
+    else:
+        include_home_offsets = True
+        home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
+        stretch = None
+        include_df = False
+        df_prior = 2.0
+    offsets = (
+        np.asarray(home_offsets_mm, dtype=float)
+        if home_offsets_mm is not None and len(home_offsets_mm) == num_anchors
+        else np.zeros(num_anchors, dtype=float)
+    )
+    positions, _ = fit_point_positions(anchors, lengths["lengths_mm"], offsets, stretch=stretch, swivel=swivel)
+    infos = point_informations(
+        anchors,
+        lengths["lengths_mm"],
+        positions,
+        machine_type=machine,
+        sigma_mm=1.0,
+        swivel=swivel,
+        include_home_offsets=include_home_offsets,
+        stretch=stretch if include_df else None,
+        include_sensor_force_offset=include_df,
+    )
     vector = anchors_matrix_to_opt_vec(anchors, machine)
+    num_params = int(vector.size)
+    num_offsets = (num_anchors - dimensions) if include_home_offsets else 0
+    prior = np.zeros(infos.shape[1:])
+    if num_offsets > 0:
+        prior[num_params:num_params + num_offsets, num_params:num_params + num_offsets] = (
+            np.eye(num_offsets) / (home_prior ** 2)
+        )
+    if infos.shape[1] > num_params + num_offsets:
+        prior[-1, -1] = 1.0 / (df_prior ** 2)
     mapping = np.stack([(anchor_opt_vec_to_matrix(vector + step, machine, num_anchors, dimensions)
                          - anchor_opt_vec_to_matrix(vector - step, machine, num_anchors, dimensions)).ravel() / 2e-3
                         for step in np.eye(num_params) * 1e-3], axis=1)
@@ -177,25 +330,62 @@ def fold_information_ratios(dataset: dict, anchors, groups, *, use_noise_mean: b
     return np.stack(ratios)
 
 
-def plan_anchor_uncertainty(plan: dict) -> Tuple[Optional[float], List[Tuple[int, int]]]:
-    """Jackknife uncertainty of a fitted plan, on the exact fitted physical model and lengths."""
+def plan_anchor_uncertainty_details(
+    plan: dict,
+    *,
+    reestimate_stiffness: bool = True,
+) -> Dict[str, object]:
+    """Jackknife uncertainty and scope details of a fitted plan on its actual selected physical model."""
     model = plan.get("physical_model")
     if isinstance(model, PosePhysicalModel):
         fit_home_offsets = bool(model.fit_home_offsets)
         dataset = plan.get("dataset") if fit_home_offsets else plan.get("dataset_for_estimation")
         if not isinstance(dataset, dict) or plan.get("anchors") is None:
-            return None, []
-        return sweep_jackknife(dataset, plan["anchors"], physical_model=model)
+            return {
+                "uncertainty_mm": None,
+                "single_unit_coordinates": [],
+                "uncertainty_scope": "unavailable",
+                "fold_stiffness_reestimated": 0,
+                "num_folds": 0,
+            }
+        return sweep_jackknife_details(
+            dataset,
+            plan["anchors"],
+            physical_model=model,
+            home_offsets_mm=plan.get("home_offsets_mm") if fit_home_offsets else None,
+            reestimate_stiffness=reestimate_stiffness,
+        )
     fit_home_offsets = bool(plan.get("home_offsets_fitted", False))
     dataset = plan.get("dataset") if fit_home_offsets else plan.get("dataset_for_estimation")
     if not isinstance(dataset, dict) or plan.get("anchors") is None:
-        return None, []
+        return {
+            "uncertainty_mm": None,
+            "single_unit_coordinates": [],
+            "uncertainty_scope": "unavailable",
+            "fold_stiffness_reestimated": 0,
+            "num_folds": 0,
+        }
     varpro = plan.get("stretch_varpro")
-    return sweep_jackknife(
-        dataset, plan["anchors"], fit_home_offsets=fit_home_offsets, use_noise_mean=bool(plan.get("use_noise_mean", True)),
+    return sweep_jackknife_details(
+        dataset,
+        plan["anchors"],
+        fit_home_offsets=fit_home_offsets,
+        use_noise_mean=bool(plan.get("use_noise_mean", True)),
         fit_stretch_varpro=isinstance(varpro, dict),
         varpro_fixed_ripple_period=(varpro.get("ripple_period") if isinstance(varpro, dict) else None),
+        home_offsets_mm=plan.get("home_offsets_mm") if fit_home_offsets else None,
+        reestimate_stiffness=False,
     )
+
+
+def plan_anchor_uncertainty(
+    plan: dict,
+    *,
+    reestimate_stiffness: bool = True,
+) -> Tuple[Optional[float], List[Tuple[int, int]]]:
+    """Jackknife uncertainty of a fitted plan, on the exact selected physical model and lengths."""
+    details = plan_anchor_uncertainty_details(plan, reestimate_stiffness=reestimate_stiffness)
+    return details["uncertainty_mm"], details["single_unit_coordinates"]
 
 
 def coordinate_names(coordinates, num_anchors: int) -> List[str]:

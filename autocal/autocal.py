@@ -29,7 +29,13 @@ from autocal.rough_bootstrap import (
     bootstrap_state_error, write_bootstrap_state,
 )
 from autocal.history_selection import HISTORY_CONSENSUS_MAX_SPREAD_MM, evaluate_history_candidates, select_history_plan
-from autocal.anchor_uncertainty import coordinate_names, newest_trusted_index, plan_anchor_uncertainty, uncertainty_label
+from autocal.anchor_uncertainty import (
+    coordinate_names,
+    newest_trusted_index,
+    plan_anchor_uncertainty,
+    plan_anchor_uncertainty_details,
+    uncertainty_label,
+)
 from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
@@ -1093,6 +1099,7 @@ def _full_auto_loop(
                 "pose_fit_max_diff_mm": float(np.max(np.abs(pose_anchors - np.asarray(plan["anchors"], dtype=float)))),
                 "home_offsets_mm": np.asarray(plan["home_offsets_mm"], dtype=float).tolist(),
                 "sensor_force_offset_n": float(plan.get("sensor_force_offset_n", pose_fit.get("sensor_force_offset_n", 0.0))),
+                "sensor_force_offset_std_n": plan.get("sensor_force_offset_std_n"),
                 "compliance_estimator": str(plan.get("compliance_estimator", compliance_estimator)),
                 **(
                     {"measured_stiffness_n": float(plan["measured_stiffness"]["stiffness_n"])}
@@ -1449,13 +1456,20 @@ def _full_auto_loop(
             selected_warnings = list(metrics.get("warnings") or [])
             history_admissible = (not selected_underconstrained) and np.isfinite(selected_cost)
             uncertainty_started = time.perf_counter()
-            selected_uncertainty, single_unit = plan_anchor_uncertainty(plan) if history_admissible else (None, [])
+            if history_admissible:
+                uncertainty_details = plan_anchor_uncertainty_details(plan)
+                selected_uncertainty = uncertainty_details["uncertainty_mm"]
+                single_unit = uncertainty_details["single_unit_coordinates"]
+                selected_uncertainty_scope = uncertainty_details["uncertainty_scope"]
+            else:
+                selected_uncertainty, single_unit, selected_uncertainty_scope = None, [], "inadmissible"
             uncertainty_seconds = time.perf_counter() - uncertainty_started
             selected_summary_meta = {
                 "iteration": step,
                 "run_id": selected_id,
                 "flags": selected_flags,
                 "anchor_uncertainty_mm": selected_uncertainty,
+                "anchor_uncertainty_scope": selected_uncertainty_scope,
                 "single_unit_coordinates": coordinate_names(single_unit, len(np.asarray(plan.get("anchors")))) if plan.get("anchors") is not None else [],
                 "cost": selected_cost,
                 "rel_std": selected_rel_std,
@@ -1498,6 +1512,7 @@ def _full_auto_loop(
                         "run_id": selected_id,
                         "flags": selected_flags,
                         "anchor_uncertainty_mm": selected_uncertainty,
+                        "anchor_uncertainty_scope": selected_uncertainty_scope,
                         "cost": selected_cost,
                         "rel_std": selected_rel_std,
                         "max_std_mm": selected_max_std,
@@ -1575,6 +1590,7 @@ def _full_auto_loop(
                     "decision": stop.decision,
                     "cost": selected_cost,
                     "anchor_uncertainty_mm": selected_uncertainty,
+                    "anchor_uncertainty_scope": selected_uncertainty_scope,
                     "single_unit_coordinates": selected_summary_meta["single_unit_coordinates"],
                     "uncertainty_compute_seconds": uncertainty_seconds,
                     "uncertainty_rank": stop.rank,
