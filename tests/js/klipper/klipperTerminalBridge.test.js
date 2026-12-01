@@ -1,11 +1,21 @@
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 
 function flushMicrotasks() {
   return new Promise((resolve) => {
     queueMicrotask(resolve);
+  });
+}
+
+function getFreePort() {
+  return new Promise((resolve) => {
+    const server = net.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
   });
 }
 
@@ -291,6 +301,41 @@ rotation_distance: 246.20
         .filter((payload) => payload.type === 'klipper_api_stepper_batch')
         .map(({ batch: { name, start_mcu_position } }) => [name, start_mcu_position]);
       expect(starts).toEqual([['stepper_a', 0], ['stepper_a', 2], ['stepper_a', 4], ['stepper_b', 0]]);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('a late batch from before a reset does not set the next session\'s MCU origin', async () => {
+    // A WebSocket link, so the reset runs the bridge's own reset handling.
+    const { client, klippyState, bridge, payloads } = createHarness({ wsPort: await getFreePort() });
+
+    try {
+      klippyState.emit('motion-sources-changed', { steppers: ['stepper_a'] });
+      await flushMicrotasks();
+      await flushMicrotasks();
+      const handler = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]])).get('stepper_a');
+      const batch = (startMcuPosition) => handler({ first_clock: 0, start_mcu_position: startMcuPosition, data: [[60000, 2, 0]] });
+
+      await bridge.runGcodeCommand('G1 A1', async () => {
+        batch(500);
+        // The next session starts while this command's output still arrives.
+        const reset = bridge.resetSimulation({ timeoutMs: 1000 });
+        bridge.motionGuard.observe({ type: 'reset_ack', session: bridge.motionGuard.session });
+        await reset;
+        batch(520);
+        bridge.handleGcodeOutput('ok\n');
+      });
+      const nextSession = bridge.motionGuard.session;
+      await bridge.runGcodeCommand('G1 A2', async () => {
+        batch(530);
+        bridge.handleGcodeOutput('ok\n');
+      });
+
+      const starts = payloads
+        .filter((payload) => payload.type === 'klipper_api_stepper_batch' && payload.session === nextSession)
+        .map(({ batch: { start_mcu_position } }) => start_mcu_position);
+      expect(starts).toEqual([0]);
     } finally {
       bridge.close();
     }

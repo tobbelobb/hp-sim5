@@ -71,7 +71,7 @@ test('only a reset starts the next collector session, whose first move counts fr
   }
 });
 
-test('a world change the session requests keeps its sender\'s count: the next move moves by its own amount', async () => {
+test('a world change the session requests keeps its sender\'s count, queued motion included: the next move moves by its own amount', async () => {
   const { world, remote, dt } = createHeadlessWorld(readFileSync('public/usd_scenes/hp4.usda', 'utf8'));
   try {
     remote._ensureAxisMapping(world);
@@ -97,9 +97,12 @@ test('a world change the session requests keeps its sender\'s count: the next mo
     Socket.last.open();
     const start = target();
 
-    await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 }, session: 's:1' });
+    await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 20 }, session: 's:1' });
     drain();
-    expect(target()).toBeCloseTo(start + 25, 12);
+    expect(target()).toBeCloseTo(start + 20, 12);
+    // Sent but still queued when the world changes.
+    await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 }, session: 's:1' });
+    expect(target()).toBeCloseTo(start + 20, 12);
     await controller.handlePayload({ type: 'simulation_settings', lineLayeringEnabled: true, session: 's:1' });
     expect(target()).toBe(0);
     await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 27 }, session: 's:1' });

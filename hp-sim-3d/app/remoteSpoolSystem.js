@@ -50,6 +50,10 @@ export class RemoteSpoolSystem {
     // Advances whenever machines, stream ownership or playback state are reset. A live
     // session's command origin holds only within the epoch where it was established.
     this.originEpoch = 0;
+    // The sender's angle per axis as of the last command queued, which may not have run.
+    // After a rebase, axes it has not named since count from that rebase.
+    this._sent = {};
+    this._sentRebased = false;
     this.wasPaused = false;
     this.baseHighWaterMark = 320;
     this.baseLowWaterMark = 160;
@@ -146,10 +150,23 @@ export class RemoteSpoolSystem {
     return this.hasActiveFileJob() || this.streams.some((stream) => Boolean(stream.worker));
   }
 
-  // The angle this stream last commanded per axis, in the sender's own count.
-  commandedAngles(world) {
-    return Object.fromEntries(Object.entries(this.axisToEntity).map(([axis, entityIds]) => (
-      [axis, world.getComponent([entityIds].flat()[0], StepperMotorComponent)?.commandedAngle ?? 0])));
+  // Where this stream's sender has put each axis, in its own count: queued commands
+  // count, as the sender has moved on from them.
+  sentAngles(world) {
+    this._ensureAxisMapping(world);
+    return Object.fromEntries(Object.entries(this.axisToEntity).map(([axis, entityIds]) => [axis,
+      this._sent[axis] ?? (this._sentRebased ? 0 : world.getComponent([entityIds].flat()[0], StepperMotorComponent)?.commandedAngle ?? 0)]));
+  }
+
+  _noteSent(command) {
+    if (command.type === 'Frame') {
+      command.commands?.forEach((entry) => entry && this._noteSent(entry));
+    } else if (command.type === 'Rebase reference') {
+      this._sent = { ...command };
+      this._sentRebased = true;
+    } else if (command.type === 'Move') {
+      Object.assign(this._sent, command.axes ?? command);
+    }
   }
 
   resetAxisMapping() {
@@ -208,6 +225,7 @@ export class RemoteSpoolSystem {
     if (!command) {
       return;
     }
+    this._noteSent(command);
     if (command.type === 'Idle') {
       this.addIdleSteps(command.steps ?? 1);
       return;
@@ -227,6 +245,8 @@ export class RemoteSpoolSystem {
 
   clearPlaybackState() {
     this.originEpoch += 1;
+    this._sent = {};
+    this._sentRebased = false;
     this.history = [];
     this.clearCommandQueue();
   }
