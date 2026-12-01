@@ -47,10 +47,10 @@ function near(actual, expected, description, tolerance = 1e-5) {
     assert.ok(Math.abs(actual - expected) < tolerance, `${description}: got ${actual}, expected ${expected}`);
 }
 
-// The motor moves in each step. A live decoder first declares its axes' zero (all-zero Move).
+// The motor moves in each step.
 function checkMoves(commands, zSteps = 0, extrusion = 0) {
     const moves = commands.flatMap(command => (command.type === 'Frame' ? command.commands : [command]))
-        .filter(command => command.type === 'Move' && Object.entries(command).some(([key, value]) => key !== 'type' && value !== 0));
+        .filter(command => command.type === 'Move');
     assert.ok(moves.length > 10, 'the shaped move should span multiple playback buckets');
     const final = moves.at(-1);
     near(final.A / STEP_ANGLE_RAD, 800, 'X steps');

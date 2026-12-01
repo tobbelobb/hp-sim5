@@ -419,12 +419,12 @@ test('a bridge that reconnects during file playback may not take over the world,
     const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
     const drain = () => { while (remote.getQueueLength() > 0 && step()); };
 
-    // An earlier bridge session leaves an origin offset behind.
+    // An earlier bridge session moves the motor away from its sender's zero.
     socket.connect();
     BridgeSocket.last.open();
     socket.handlePayload({ type: 'command', command: { type: 'Move', A: 50 }, session: 'a:1' });
     drain();
-    expect(target()).toBe(0);
+    expect(target()).toBe(50);
     expect(resume).toHaveBeenCalledTimes(1);
 
     await commands.queueCommandFile({ name: 'upload.txt' });
@@ -577,7 +577,7 @@ test('a session invalidated by a world change it did not request moves and obser
 
   move(50);
   move(52);
-  expect(target()).toBe(2);
+  expect(target()).toBe(52);
   expect(clock().sessionError).toBeUndefined();
   await commands.queueCommandFile({ name: 'upload.txt' });
   const fileWorker = remote.worker;
@@ -601,10 +601,10 @@ test('a session invalidated by a world change it did not request moves and obser
   socket.handlePayload({ type: 'reset', session });
   expect(notices().at(-1)).toEqual({ type: 'reset_ack', session: 's:2', generation: 0 });
   expect(clock().sessionError).toBeUndefined();
-  move(80);
-  expect(target()).toBe(afterFile);
-  move(81);
-  expect(target()).toBe(afterFile + 1);
+  move(3);
+  expect(target()).toBe(afterFile + 3);
+  move(4);
+  expect(target()).toBe(afterFile + 4);
   // The earlier session cannot act in the new one.
   socket.handlePayload({ type: 'command', command: { type: 'Move', A: 99 }, session: 's:1' });
   expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'session_superseded', session: 's:1' });
@@ -615,7 +615,7 @@ test('a session invalidated by a world change it did not request moves and obser
   expect(clock()).toMatchObject({ sessionError: 'world_or_ownership_changed' });
   socket.handlePayload({ type: 'simulation_settings', session });
   move(90);
-  expect(target()).toBe(afterFile + 1);
+  expect(target()).toBe(afterFile + 4);
   expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:2' });
 });
 
@@ -900,4 +900,30 @@ test('research commands and bounded steps wait for a file job to finish its tail
     machines: { getActiveSourceKeys: () => [] }, recorder: {}, inspection: { getState: () => ({}) } });
   await expect(api.execute('commands', { commands: [{ type: 'Move', A: 5 }] })).rejects.toThrow('Pause and finish the active worker');
   expect(remote.getQueueLength()).toBe(1);
+});
+
+test('a Klipper session\'s first move after a reset reaches its full target, also behind a torque-mode reply', () => {
+  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
+  createKlipperRawBridge.mockReturnValue(fakeBridge);
+  const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
+  workers.resetRemoteQueue();
+  const socket = connectBridge(world, commands);
+  const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
+  // The pacer worker plays each bucket as a Move in the bridge's count since the reset.
+  const play = (A, session) => {
+    socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
+    createKlipperRawBridge.mock.calls.at(-1)[0]({ type: 'Move', A });
+    while (remote.getQueueLength() > 0 && step());
+  };
+
+  play(50, 'k:1');
+  expect(target()).toBe(50);
+  socket.handlePayload({ type: 'reset', session: 'k:2' });
+  play(3, 'k:2');
+  expect(target()).toBe(53);
+  // A torque-mode reply may carry the session's origin before its first move.
+  socket.handlePayload({ type: 'reset', session: 'k:3' });
+  socket.handlePayload({ type: 'command', command: { type: 'SetPositionMode', axis: 'A' }, session: 'k:3' });
+  play(2, 'k:3');
+  expect(target()).toBe(55);
 });
