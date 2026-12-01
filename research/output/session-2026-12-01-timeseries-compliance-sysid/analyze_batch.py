@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from autocal._autocal_common import _annotate_dataset_noise_model
+from autocal.compliance import estimate_compliance_scale
 from autocal.compliance_sysid import identify_compliance_system
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
@@ -59,7 +61,10 @@ def analyze_experiment(exp_dir: Path, *, eval_f1: bool = False) -> dict:
     stiffness_scale = float(truth_doc["stiffness_scale"])
     data = json.loads(dataset_path.read_text(encoding="utf-8"))
     manifest = json.loads((exp_dir / "sweeps.headless" / "manifest.json").read_text(encoding="utf-8"))
-    bench = benchmark_metrics(dataset_path, ROOT, truth_mm=truth)
+    try:
+        bench = benchmark_metrics(dataset_path, ROOT, truth_mm=truth)
+    except StopIteration:
+        bench = {}
 
     truth_arr = np.asarray(list(truth.values()), dtype=float)
     nom_arr = np.asarray(list(nominal_anchors(base_machine).values()), dtype=float)
@@ -69,10 +74,25 @@ def analyze_experiment(exp_dir: Path, *, eval_f1: bool = False) -> dict:
     m666_final = (manifest.get("firmware_final") or {}).get("M666")
     ea_est = _parse_m666_s(m666_final)
 
-    live_anc = np.asarray(anchor_errors(
-        (manifest.get("firmware_initial") or {}).get("M669") or m669_final,
-        m669_final,
-    )["fitted_mm"], dtype=float)
+    if m669_final:
+        live_anc = np.asarray(anchor_errors(
+            (manifest.get("firmware_initial") or {}).get("M669") or m669_final,
+            m669_final,
+        )["fitted_mm"], dtype=float)
+    else:
+        est_tmp = estimate_compliance_scale(data, nom_arr)
+        ea_est = float(est_tmp["stiffness_n"]) if est_tmp else None
+        k_mult = (ea_est / s0) if ea_est else 1.0
+        _annotate_dataset_noise_model(
+            data, line_width_mm=0.0, sigma_floor_mm=None,
+            find_radii_mode="off", find_buildup_mode="off", project_zero_tension=False,
+        )
+        live_fit = fit_pose_least_squares(
+            data, nom_arr, fit_home_offsets=True,
+            home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+            use_noise_mean=True, spring_k_multiplier=k_mult,
+        )
+        live_anc = np.asarray(live_fit["anchors"], dtype=float)
     live_anc_stats = _anchor_error_summary(live_anc, truth_arr)
 
     sysid = identify_compliance_system(data, live_anc)
@@ -134,19 +154,32 @@ def analyze_experiment(exp_dir: Path, *, eval_f1: bool = False) -> dict:
             m666_final,
         )
 
+    # Annotate noise model identically to live autocal before oracle refits (100% apples-to-apples).
+    _annotate_dataset_noise_model(
+        data,
+        line_width_mm=0.0,
+        sigma_floor_mm=None,
+        find_radii_mode="off",
+        find_buildup_mode="off",
+        project_zero_tension=False,
+    )
+    use_nm = True
+    seed_anc = live_anc if np.all(np.isfinite(live_anc)) else nom_arr
     oracle_fit = fit_pose_least_squares(
         data,
-        nom_arr,
+        seed_anc,
         fit_home_offsets=True,
         home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+        use_noise_mean=use_nm,
         spring_k_multiplier=stiffness_scale,
         fit_sensor_force_offset=False,
     )
     oracle_fit_df = fit_pose_least_squares(
         data,
-        nom_arr,
+        seed_anc,
         fit_home_offsets=True,
         home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+        use_noise_mean=use_nm,
         spring_k_multiplier=stiffness_scale,
         fit_sensor_force_offset=True,
     )
@@ -194,13 +227,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("dirs", nargs="+", type=Path)
     ap.add_argument("--eval-f1", action="store_true")
+    ap.add_argument("--reuse-existing", action="store_true")
     ap.add_argument("--output", type=Path)
     args = ap.parse_args()
     results = []
     for d in args.dirs:
         if not (d / "sweeps.json").exists():
             continue
-        r = analyze_experiment(d, eval_f1=args.eval_f1)
+        if args.reuse_existing and (d / "analysis.json").exists():
+            r = json.loads((d / "analysis.json").read_text(encoding="utf-8"))
+        else:
+            r = analyze_experiment(d, eval_f1=args.eval_f1)
         results.append(r)
         lv = r["live"]
         oc = r["oracle_refit_true_ea"]

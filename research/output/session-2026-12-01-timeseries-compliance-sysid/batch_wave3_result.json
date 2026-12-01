@@ -1,0 +1,2997 @@
+[
+  {
+    "artifact_uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only",
+    "backend": "colab-cpu-8c",
+    "error": null,
+    "exit_code": 0,
+    "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+    "kind": "command",
+    "manifest": {
+      "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+      "file_count": 92,
+      "files": [
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/baked-scene.usda",
+          "remote_id": "16hc7IClomC54liqZZQb_bMVc5CA-r2FD",
+          "sha256": "be7c95aa04150894cc2b343a4a7db43c47f759d3ad5b6476dbd809daeeacb0f5",
+          "size_bytes": 99860,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/baked-scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/clock.json",
+          "remote_id": "1GZhVMlLqNDu7GDUC9NW-SSSKTh2ekbaK",
+          "sha256": "0d073730fd7be29de4fb39cee545e10d1076eee585d9ebdbbaaa99a4fff2d1e6",
+          "size_bytes": 2609,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/clock.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/firmware-config.g",
+          "remote_id": "1SnAtkterKbkpJk7P1vmNqfguBvTI5Ba1",
+          "sha256": "39a5c4155812df573e0b10986b03b54a68c8256e7cf20d15f53bb50d17cb7a51",
+          "size_bytes": 5067,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/firmware-config.g"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/manifest.json",
+          "remote_id": "1SBI36e4DOOfXEhPDpA29lD38u46HWTnf",
+          "sha256": "58403f6c556a155061af43f385f1545a8c93be0a8855de5358f283f2bb17f688",
+          "size_bytes": 7194,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/manifest.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/physics.log",
+          "remote_id": "1JMrv5XnwgsDsk80AtANbjFm5C4cwh4UG",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/physics.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/rrf.log",
+          "remote_id": "1v0ty2UuuiGCU5eNL3H3SIcbd0QrehgLX",
+          "sha256": "dd2ed66989aede73bbb2c00f2388403c9b21811a2bc115a59b9aec21fb3d1678",
+          "size_bytes": 9872,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/rrf.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "f1_live.headless/scene.usda",
+          "remote_id": "17yDN7vXDHAFWhEjtEiNtxqyIgUVkWhan",
+          "sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+          "size_bytes": 87160,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/f1_live.headless/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "result.json",
+          "remote_id": "1f7QY-9DFhak9rjja6UNiPg0qJZN0wFtk",
+          "sha256": "1a316d58a3892979c191bda585bde88c239e170b717256935ae2c995014ba1e6",
+          "size_bytes": 777,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/result.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "scene.usda",
+          "remote_id": "1z4Z5V10owNTipJHYLdSGh8InsZMbJxrK",
+          "sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+          "size_bytes": 87160,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "spec.json",
+          "remote_id": "1-gdQx619WOugTOb6hfJQMghhJXra4aL0",
+          "sha256": "816b1e658b22466ca82e3a3182bea54abb2acd0678af0ffd85efe7f9c8e77605",
+          "size_bytes": 23507,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "stderr.log",
+          "remote_id": "19cEAcyNnB1UIO_0tFwuOXV0lOPbNINE4",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "stdout.log",
+          "remote_id": "16J00fOlC_0ZwVqULiPMMKqfCIHzjLHNv",
+          "sha256": "ac159b8bf9adbeca5f22d17a4a107f3292341ae9725f9816ac1f9fd2745fb82d",
+          "size_bytes": 4384,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/stdout.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.active_sweep_cfg.default.sensor_force_profile.json",
+          "remote_id": "1oCC4GRFPvMwpvVEz_1Mau66a55t5LA4v",
+          "sha256": "ad38114aab35c5de68cff0479d337924e367255de92b50d0e0e40d83fe28db6c",
+          "size_bytes": 4208,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.active_sweep_cfg.default.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.active_sweep_cfg.default.txt",
+          "remote_id": "14b47vI1ieDtwalJiud14Ds2FcoorR08E",
+          "sha256": "79e7440923633a0a3002a8c2155572d34fe5e0bdc72de5569a62fe28267657fb",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.active_sweep_cfg.default.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json",
+          "remote_id": "1a4tXbZRwlGdsuEaxfFiEDo9xibkUdR-_",
+          "sha256": "28bd32f35c0ddf4cdcc0475b2a700aa303257a3986dc1914291bf297e841a9b5",
+          "size_bytes": 4221,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.txt",
+          "remote_id": "1TX1hVwSqMmY4NyB-MgckQgtWoGeNhzmY",
+          "sha256": "79e7440923633a0a3002a8c2155572d34fe5e0bdc72de5569a62fe28267657fb",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.active_sweep_cfg.default.warm.txt"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_cfg.txt",
+          "remote_id": "1lgm2wrAkg7IAG2OwXfLEnAoOBK4DLZze",
+          "sha256": "bc038f3f10b12a858591268a0f2fa9a520e44e687d3252d66290f414bf24e5d3",
+          "size_bytes": 30,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_force_1.json",
+          "remote_id": "1WyXSduAIBTGcIMZZEapAjy9thKvrNVat",
+          "sha256": "8781cc6c8695b38d33b7e75205ee05d2028dc7b2dead2bf754b6a3f236284cbb",
+          "size_bytes": 4113,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_force_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_force_2.json",
+          "remote_id": "1SskB7SOjETlabVJ8AJd0uxhjnCGc55f4",
+          "sha256": "a034ffa6c5115cbb5e08de227540fc75dc2168e1e88e67ba76da6896e3426b86",
+          "size_bytes": 4118,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_force_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_force_3.json",
+          "remote_id": "1pj66xj3PilBIwOwu3Ad5OW9JshTcVsJ1",
+          "sha256": "1c9bb494d167220d868687e856ba8b944592055edd0a4e5de8caeaae1bca5284",
+          "size_bytes": 4105,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_force_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_force_4.json",
+          "remote_id": "1UV1kf-M8MiMMIwd6bLhGkWebF8gAo86E",
+          "sha256": "d854b17c2dfa54dedc6a956f5bc92b8148715c2c4e5f48a833c19c09ca74a0ac",
+          "size_bytes": 4105,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_force_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_force_5.json",
+          "remote_id": "1vqHefDe1dEad5R_XkzPZ0TmxZzmScdpg",
+          "sha256": "66c6f07c7fb3cc747b5be46e26477bc2d3b95bbb52c224fa1ca38730cacf9d50",
+          "size_bytes": 4109,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_force_5.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_force_6.json",
+          "remote_id": "1YtPOrnUDmvc1OfIAxP19x4RJcA_jMhLT",
+          "sha256": "e4ac313848669df99463a41e6990a15630686bc2ac62651d2a08d41c997c68f4",
+          "size_bytes": 2252,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_force_6.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.bootstrap_state.json",
+          "remote_id": "12iz28ifRSIHcSJM9Khn0_8bJsSx8d69A",
+          "sha256": "afd06d60a82e6c4dffcf6b78feedf0887211baa3d051064b45175611ead65760",
+          "size_bytes": 138,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.bootstrap_state.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_1.cfg.txt",
+          "remote_id": "1eoEKSM-1VjsyhECTzngh_-2nME8tcNRL",
+          "sha256": "fdc58d0cf64e37e20fb1836574cc8f5343c9eb1c6cb9e811bdc955b903e99b8a",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_1.json",
+          "remote_id": "1mjhkxwZKX2YNz083oQTZDBBk5RSsjGHr",
+          "sha256": "6a5db1817f96ac5da3620fcaf4429fc4dbca7abcde23fc2e915e441584b77941",
+          "size_bytes": 99686,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_1.json.force-tuning.json",
+          "remote_id": "1ppi1iiFHjYwwnU7dbsW1PV4vIFljDT2K",
+          "sha256": "8a880a28234dd810a594b195a113d95e5144fccba06a5c605673369c175eb169",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_1.json.partial-points.jsonl",
+          "remote_id": "14cWMftMhL82Pp6lROJX2cfF_yrwvUlnj",
+          "sha256": "71827510697a0d351fe5efa3a4f9cc56bdf5a3b03efcac213ccd593b2e42774b",
+          "size_bytes": 25830,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_2.cfg.txt",
+          "remote_id": "1qD-LvtF02lrKTyE1K4CuymSsApS9MCHO",
+          "sha256": "79e7440923633a0a3002a8c2155572d34fe5e0bdc72de5569a62fe28267657fb",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_2.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_2.json",
+          "remote_id": "164Cu1oUsI1di9xrGiMVs-bwEjqDegXhE",
+          "sha256": "e1d87b4e5785d5ac01a5091b52c3e1c30a1c490601303817d98cfc38b46b18b9",
+          "size_bytes": 100140,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_2.json.force-tuning.json",
+          "remote_id": "1XsCh6M_9VBKBMvngEaIpg51M4MXaMApG",
+          "sha256": "1a1ad699c3cf4f18d69b7012aaae50edabb8a2f8a4e8bafdd44715defef41358",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_2.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_2.json.partial-points.jsonl",
+          "remote_id": "1ejVKjAGr-11ZEDzTfsyG5bYtT12f9hRf",
+          "sha256": "4690f3d32048b6c709e128556e6d97453d3272e5dbb4c2db6a700588564ec7a4",
+          "size_bytes": 25852,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_2.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_3.cfg.txt",
+          "remote_id": "1X6qU8ErjpBo1lxyFWlffI8oburvCMlCM",
+          "sha256": "df47d934001313e0192c850439ceef520b8ba3653501ba115458729971fcd110",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_3.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_3.json",
+          "remote_id": "1Dp1sWO18rQiae6ySE2RVUuhu98zVVhF4",
+          "sha256": "1a3caa1e1b3779652e4ab53ad0107ce7f62583dcce15bf45e37fed978749a972",
+          "size_bytes": 100229,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_3.json.force-tuning.json",
+          "remote_id": "162_M7VDN5Px4ZDYo6U57aEW38Y47Gc1g",
+          "sha256": "05aec0ab8392c11c231de9c506f1fff5d3acd939ac4c1a039a14208e4aaf301c",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_3.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_3.json.partial-points.jsonl",
+          "remote_id": "1HUvnNmoqry0z9cNQNkEpw-vDhdJRE0-0",
+          "sha256": "2d2036c99690d155c3608169c7f042017a09fca8fa68e2ede4dd4e76d052f6ee",
+          "size_bytes": 25723,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_3.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_4.cfg.txt",
+          "remote_id": "1_sw0RBgEOYI41CnPTh3j3HfUWM1d1y5a",
+          "sha256": "df47d934001313e0192c850439ceef520b8ba3653501ba115458729971fcd110",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_4.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_4.json",
+          "remote_id": "1NjAaz9qMKqmpxswhet5IUQYYl3f_RURf",
+          "sha256": "5f5ed99a1416b4869a02ebb8d24f39705eb4e9ff5d46f989449e4424e8706538",
+          "size_bytes": 100716,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_4.json.force-tuning.json",
+          "remote_id": "1d-cArwPsdtTM3hM9v9XVRCj4Ro_3yQ4i",
+          "sha256": "3e02a1416410788d8f60a8a2b211f0ec877977701ab8b6c2b6b5588a8a7e57c1",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_4.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_4.json.partial-points.jsonl",
+          "remote_id": "1UNLl794MB6tqrsWZVeScGgh27mTUDj1q",
+          "sha256": "3a9bea752b00618191f601468734600d7ad6fd36c8b3b803d47182084998512d",
+          "size_bytes": 25916,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_4.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_5.cfg.txt",
+          "remote_id": "1FSZyV9jYoyj416-lON6Mzqx0v5fyh7F4",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_5.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_5.json",
+          "remote_id": "1pfIpaKAKRVS8W5sLywR1vRPK5_txiw-k",
+          "sha256": "53a9d0d10da695ea8739882253c54d6e7b8f9a97bf0af38433a0bcf290e1e853",
+          "size_bytes": 99891,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_5.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_5.json.force-tuning.json",
+          "remote_id": "1QflgaYsvsyn8xgGT_8Hkvlg_hFXyhHfb",
+          "sha256": "635dfc2e4e20683afc3c48484ba18d8296a7d3f6f01d486d9e62e60060cc5416",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_5.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_5.json.partial-points.jsonl",
+          "remote_id": "1IHx2-VewlwYMcvvbo1_GZcFTwoaEPtGk",
+          "sha256": "1d317135877d91ba9110f6ec9ba7c5e559b86f05292d4ace082db9dbfadf7ad1",
+          "size_bytes": 25858,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_5.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_6.cfg.txt",
+          "remote_id": "1L2l9H0mQDfGUXKCk0v-s1Tgwf1FM0y9n",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_6.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_6.json",
+          "remote_id": "1A8Xb7GOUHO74b2vcQQxPD0e8kOWfQdY6",
+          "sha256": "c591ac1f2247ac3321b26f4f50cf703be07d5a5a16fb0859685c1b4be35b3e80",
+          "size_bytes": 99730,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_6.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_6.json.force-tuning.json",
+          "remote_id": "1GEJGp2STqA5z-fCIbyaMNDG96iP12wDS",
+          "sha256": "b93d9369d90db67d003bf443d6ab9910b65693e92fe187c9a299dbf53d4094f7",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_6.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.equal_strain_6.json.partial-points.jsonl",
+          "remote_id": "1SdxPvvqqGPVi6V7InuO6bkrJeB_Xt2Gq",
+          "sha256": "12f45e080140fe3a8ada637bbd5addbf83fa8913d89d21d9852a3a530a4ea8bb",
+          "size_bytes": 27131,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.equal_strain_6.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.full_auto.log",
+          "remote_id": "14xEUT6aV-FKlC1_Hxwd4uLxfBGVPfSXF",
+          "sha256": "56589c5b7b16f0e05bc7519dfa103cb2c2a1358a82f81bebd794b2a91cc25dd8",
+          "size_bytes": 103119,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.full_auto.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.full_auto_log.jsonl",
+          "remote_id": "1McZUiYEagBVtA7HIKUniBQ_GeV_vwLph",
+          "sha256": "0cd351116df5fe594816bfe0eb14dad431ac18845933bd51a82735370b4b25bf",
+          "size_bytes": 44483,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.full_auto_log.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/baked-scene.usda",
+          "remote_id": "1yV2CAYp8cOR67XJR0iC52N_0vDG7Z_o3",
+          "sha256": "be7c95aa04150894cc2b343a4a7db43c47f759d3ad5b6476dbd809daeeacb0f5",
+          "size_bytes": 99860,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/baked-scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/clock.json",
+          "remote_id": "1J6zCm-c0f69pZPBB2ibXhgvk2ucX6BTq",
+          "sha256": "27ed9c6ae8c8e27fc1ee04e002970c358b300ee9dd898c38385316d282c6e03c",
+          "size_bytes": 2614,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/clock.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/firmware-config.g",
+          "remote_id": "1ahdkaoQnUgZoaN2weuUodWEf3xnQVwoC",
+          "sha256": "39a5c4155812df573e0b10986b03b54a68c8256e7cf20d15f53bb50d17cb7a51",
+          "size_bytes": 5067,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/firmware-config.g"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": "1jjYPPH8dT1ifOwQaYjCvvo-tMeeR3XEt",
+          "sha256": "cf6967ab8318dce987fb7fa433313bb551c58146d10141737cf309f1b29c3326",
+          "size_bytes": 6784,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/manifest.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/physics.log",
+          "remote_id": "1l57Ba4o6YGZiiIUe2X2bxSBJVMbtUsXq",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/physics.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/rrf.log",
+          "remote_id": "1YlVcc9cpUATMQDLK8Ex0fKP1yfusUod8",
+          "sha256": "d6fd8efbed1b4314ea158f405e833bd785d31d26a85021439f5390b8f5a0068c",
+          "size_bytes": 178048,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/rrf.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.headless/scene.usda",
+          "remote_id": "1BxgyJrz2pI-v79jX5NXfgcTP_dUxt-8j",
+          "sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+          "size_bytes": 87160,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.headless/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.json",
+          "remote_id": "1DFvkpPJ3A5Wo7cHTiEPBAqMHYigXPS5b",
+          "sha256": "fd6e4131d35345778114b68274cd6b2c1d6775aabf2c4e7e8e476569c610b58c",
+          "size_bytes": 1327381,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.json.force-tuning.json",
+          "remote_id": "1bR6eS_OFdukZGIxqiupyG5am2UOhkC6i",
+          "sha256": "ec5f98c31c38adf3b8b10f93891d9bbd1e82341fe0ef14a6bea04ce27beef53d",
+          "size_bytes": 5301,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.json.partial-points.jsonl",
+          "remote_id": "1ag8ErauXiWw0f4WnL6Vl7tGQTz7A_Q_Q",
+          "sha256": "aa78e7a79b3d9df40a3e44170fddbf2355af8bf1f8b976ecfc4f151dddd611fd",
+          "size_bytes": 77257,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_001.json.force-tuning.json",
+          "remote_id": "1gBbkb5VzG-lEZ98dh3TKlvo5ZfkJl-dz",
+          "sha256": "c3fb48ca95e8e5240b5c7e42b3a802be1708584eeb37f00f94d1c7a3855332f9",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_001.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_001.json.partial-points.jsonl",
+          "remote_id": "16O_xm42oah7Sl8uWHQgaNv3HY-fpUNjk",
+          "sha256": "7b228dc91de0345cde80867f837941b419d19871178bfc676f6adfe609092388",
+          "size_bytes": 25994,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_001.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_002.json.force-tuning.json",
+          "remote_id": "1K5XI6MVvKAqr4Z3HmOcpKUat8XVlBb4A",
+          "sha256": "a3dbf3fd2a65422aba379af3e6ff3e0dbd21f552eb939fbb5e3d26a3756edad4",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_002.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_002.json.partial-points.jsonl",
+          "remote_id": "1lF-HzVzrDdnKRYZPqOkOfahLBuQH2M9n",
+          "sha256": "2abb77fe4fc6844bfb6a3cee2c6fe4fb6dd9392d3094521feb6a258756a131d4",
+          "size_bytes": 27122,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_002.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_003.json.force-tuning.json",
+          "remote_id": "1Rk4cyefwmxSrRIXCgzzeSmzoSuccNbNR",
+          "sha256": "309e739f37d2d0fc5efdacf4774ca30e342dab1448444a989d53a69541798383",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_003.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_003.json.partial-points.jsonl",
+          "remote_id": "1TuMvsj6um4eMUYZVNaYy8GlTHELaQtPg",
+          "sha256": "d299055bac1ef5e02ffb61860d5af1ff3a5c602569cad5ea8e09661165e41164",
+          "size_bytes": 27098,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_003.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_004.json.force-tuning.json",
+          "remote_id": "1WXEvFI7Po3HWaXXIpOhErRuDrsI3wTFx",
+          "sha256": "313150a7680ea4a997d5e20bf95394144746f37054090edcc3d2fedeef1fe89b",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_004.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_004.json.partial-points.jsonl",
+          "remote_id": "1lfaokLOx5PaTGTil8C-jdJBwsnVrlzjX",
+          "sha256": "eae6204a6ed26c0c4c30156e75687bc1f8931c34da1329499ef30c0ec9028e3f",
+          "size_bytes": 27194,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_004.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_005.json.force-tuning.json",
+          "remote_id": "1XNisjjK6poNV8E5IQxNx47vUwPnh75l7",
+          "sha256": "eddbefccde84da744c5727ff127cfd288e4f99630a45e8c78ca6cd905d02801e",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_005.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_005.json.partial-points.jsonl",
+          "remote_id": "1X_zFpZmipnfPHu3GLsAkIWTcmtQQ8P3V",
+          "sha256": "35af685347bdf7e76bf0dad06591cd2e27def3a6ee29e4ca62908d3841974262",
+          "size_bytes": 27094,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_005.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_006.json.force-tuning.json",
+          "remote_id": "1eFEJs7hLZp2kmDetnDPpWmBh6KyeMkxV",
+          "sha256": "90096fc4068ee94a961e2f55171c8f5636eef998e92724de1fdec658cc9a7336",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_006.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_006.json.partial-points.jsonl",
+          "remote_id": "1wq0DqRyHDEW3dpEFQ9JJugdqOHZOgy50",
+          "sha256": "319e5a8151e492cc9aaa026a5e255a8cd9cd5c87655b11e7827292b8117ba187",
+          "size_bytes": 25828,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_006.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_007.json.force-tuning.json",
+          "remote_id": "148VRM9WRWDV99KY1nkLupVslvBgF0F_s",
+          "sha256": "4b39fd2c694aa0325eeb4337185f5931a96626c152d1e4aedc63fa4fdce1574a",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_007.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_007.json.partial-points.jsonl",
+          "remote_id": "1FreXvgWQjeOHbFqilm4pDQxK1HJP0aZs",
+          "sha256": "79db9f6b964468e1bd76b26fc6fda40b2797070075cdccbc116dff2589d423d5",
+          "size_bytes": 27026,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_007.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_008.json.force-tuning.json",
+          "remote_id": "1rN-9787Ka32nimlVBjsPym2QJnfmROz4",
+          "sha256": "81cb500bfb3593a3a0891e1b3611d0ccdf4794e1c11736be2a0d01d098e2120b",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_008.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.new_008.json.partial-points.jsonl",
+          "remote_id": "1Fk4CAEkSEnc9lGr8GrKoDc0HmlzF4CJV",
+          "sha256": "cf6c8e3f117ecf276fdf92910936db3f08b77bcc7d96bcdb64e143c90ba72b7a",
+          "size_bytes": 27026,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.new_008.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.refining_bootstrap.json",
+          "remote_id": "1uEdDtqmEbxoXDYKPenlVHhORlzi9pKoD",
+          "sha256": "c471ba014ec28af163be52e9c03810eafb58989265cd7835e551b90db7c70115",
+          "size_bytes": 585278,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.refining_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_bootstrap.json",
+          "remote_id": "1i2V8q3HALP23Tqsukti4YeeGH7pc36ai",
+          "sha256": "5308d794e11a3481da99a0eadc9d69a48545682ff063f48647a2c93ba724649d",
+          "size_bytes": 269675,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_bootstrap_checks.json",
+          "remote_id": "1uH5HfP27Uao8qW3mpx1q6xRsQW6iASmZ",
+          "sha256": "85b366e7a6fecbf64d67c3d826542b72ed0c7b72cc7ae83c4c156831b4bbe309",
+          "size_bytes": 1322,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_bootstrap_checks.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_1.cfg.txt",
+          "remote_id": "1QMVRTMSN8IVFo74cSaAfBHtKeEKYQh5m",
+          "sha256": "df47d934001313e0192c850439ceef520b8ba3653501ba115458729971fcd110",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_1.json",
+          "remote_id": "15T1rpX5UOgMZl0HKJkrBEpt3_5XcStOL",
+          "sha256": "fc26c3370fa12ea01a748a9026b7ff16f553e44392013a787fe86ad4130375e1",
+          "size_bytes": 48083,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_1.json.force-tuning.json",
+          "remote_id": "1Zn0TpAS0tI2v2IJrqWCchJkVg43RzSfI",
+          "sha256": "9c36c65720cf317bb28dea4202ad8bd40701a032ac1fb10ffc7054ad77c80e50",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_1.json.partial-points.jsonl",
+          "remote_id": "14MOCvJ9S98Eh7-XoyWiN-na1kUfYED1_",
+          "sha256": "0f047e957df149abc9645aeb590ec460938e50f1e5c31a3af8001a9a72a2f56d",
+          "size_bytes": 26020,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_2.cfg.txt",
+          "remote_id": "1zjsgxx1r5dI2qCZ0BUZ8X6tIqEitD3wo",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_2.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_2.json",
+          "remote_id": "126lid_FJRrM1nk1JH76jpo7_YATQylCv",
+          "sha256": "22dfd59c2dbe9411eeb9d395c74d0849d6a5a59a2ba653585ba12f69f5872430",
+          "size_bytes": 47918,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_2.json.force-tuning.json",
+          "remote_id": "10WlxOQDlDs3x1brh3v54R1hs4uGiJTht",
+          "sha256": "97d3729b4ef35f1aed043db9f8debe8e2a20885044764136c79251a84117b286",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_2.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_2.json.partial-points.jsonl",
+          "remote_id": "1X84Gj18FrpGhCX5PBItN0jTiDtlDQx0n",
+          "sha256": "5ac6b07e5303746637095290b48c2938b0ebdbf9e89d4cf2511d8fe33d8124ee",
+          "size_bytes": 25859,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_2.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_3.cfg.txt",
+          "remote_id": "1tdPZawirRKLLu7v8vXrZm3IVWp5SvS7a",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_3.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_3.json",
+          "remote_id": "1kqNwxZwICyWAl80FaZFviiXto1Eug9Jn",
+          "sha256": "f8cb0d7f1cc0b1e2e559dfd19ec33c9d74ed62dc748a3c85656b4a11d8145bbf",
+          "size_bytes": 45190,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_3.json.force-tuning.json",
+          "remote_id": "1nsUu8I0Syq4uF1CoeN5yzx1hBwlmT64n",
+          "sha256": "1c48f029998e7084cdb13dea5fb2550f3a1e59136601994de7ec9679acc4b744",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_3.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "sweeps.rough_extra_3.json.partial-points.jsonl",
+          "remote_id": "1CN4WDzDc_gNgpGAn3mtH10d34DGMvwCb",
+          "sha256": "b0eb69a1e0ad487ab6aae206a4affcfc8e3d29b1b58a72283af391bbaac8bd71",
+          "size_bytes": 24428,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/sweeps.rough_extra_3.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-only",
+          "rel_path": "truth.json",
+          "remote_id": "12d0cpN30qrzppVYrnEIuVz3Py_PZxV_K",
+          "sha256": "209a2c3785d98dfcd1ef92c2728c85149de9b04228574bdab7cdb4788e4177ff",
+          "size_bytes": 636,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-only/truth.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-01T18:26:13.284228+00:00",
+        "git_dirty": true,
+        "git_revision": "70ddaa8f61d2f003c7d30ad25f95eba8b3df7424",
+        "kind": "command",
+        "machine": "hangprinter_5_pulley_reduced",
+        "metrics": {
+          "accuracy_mm": 41.620000000000005,
+          "epoch": 0,
+          "normal_completion": true,
+          "physics_engine": "rust-native",
+          "precision_mm": 0.8899063174912953,
+          "service_wall_s": 3801.025739836,
+          "stop_reason": "stable-estimate",
+          "sweeps": 14,
+          "total_sim_s": 5025.066,
+          "wall_s": 3801.5708937649997
+        },
+        "recording_mode": "none",
+        "simulated_s": 5025.066,
+        "solver": "native",
+        "status": "ok",
+        "summary": "Item 2a (live sensor force offset only): full hp5r_hyst_stickslip with sweep-end probes + --fit-sensor-force-offset.",
+        "tags": [
+          "timeseries-sysid",
+          "2026-12-01",
+          "friction-robust",
+          "hp5r",
+          "offset-only"
+        ],
+        "total_steps": 2512533,
+        "wall_s": 3903.583
+      },
+      "schema_version": 1,
+      "store_uri": "gdrive://hp-sim5-artifacts",
+      "stored_at": "2026-12-01T18:28:48.542763+00:00",
+      "total_bytes": 4371688
+    },
+    "metrics": {
+      "accuracy_mm": 41.620000000000005,
+      "epoch": 0,
+      "normal_completion": true,
+      "physics_engine": "rust-native",
+      "precision_mm": 0.8899063174912953,
+      "service_wall_s": 3801.025739836,
+      "stop_reason": "stable-estimate",
+      "sweeps": 14,
+      "total_sim_s": 5025.066,
+      "wall_s": 3801.5708937649997
+    },
+    "scratch_dir": null,
+    "simulated_s": 5025.066,
+    "status": "ok",
+    "total_steps": 2512533,
+    "wall_s": 3903.583
+  },
+  {
+    "artifact_uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor",
+    "backend": "colab-cpu-8c",
+    "error": null,
+    "exit_code": 0,
+    "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+    "kind": "command",
+    "manifest": {
+      "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+      "file_count": 90,
+      "files": [
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/baked-scene.usda",
+          "remote_id": "1RGQdwVXW0G8eZFKCHDZyct8dzpV_c-gE",
+          "sha256": "be7c95aa04150894cc2b343a4a7db43c47f759d3ad5b6476dbd809daeeacb0f5",
+          "size_bytes": 99860,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/baked-scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/clock.json",
+          "remote_id": "1m0xq2hLOfYIH8bkPCImZ7caYTNbiyAle",
+          "sha256": "800588d47f495f3f0d2eabb368fe9d9657af85f9968ebee8af788019ae7fe2c1",
+          "size_bytes": 2614,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/clock.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/firmware-config.g",
+          "remote_id": "1VaSfXcwy1DRwEztszwLfOy7diXNcdp7G",
+          "sha256": "39a5c4155812df573e0b10986b03b54a68c8256e7cf20d15f53bb50d17cb7a51",
+          "size_bytes": 5067,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/firmware-config.g"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/manifest.json",
+          "remote_id": "1Bt8DZCRhtaXXoXSdoSFGRZEOT_C-0ZMe",
+          "sha256": "828873f8a4332947248343acb4716f04cf22caf1fba0616341b1d2a71e37981e",
+          "size_bytes": 7201,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/manifest.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/physics.log",
+          "remote_id": "1VCA8MyJvrth0E4c78sfwKeIqClj6jezn",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/physics.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/rrf.log",
+          "remote_id": "1OYaFzvraB4pebmfJazxJrk8cydhsF-Qe",
+          "sha256": "d4f1a0f66fab15c8a95b054dc416de629ca2108edb0013890f9e321fd31e1944",
+          "size_bytes": 9872,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/rrf.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "f1_live.headless/scene.usda",
+          "remote_id": "1GkglpTA7dowoLSw0NLVSUhJ-OPkPG7Rr",
+          "sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+          "size_bytes": 87160,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/f1_live.headless/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "result.json",
+          "remote_id": "1SsAdktmUeM4xGEKsY2O39qiyNo2Aebbf",
+          "sha256": "db1383416a8e40af59e3d7164d9f8b4b668ab13e75aeb001558cd741e761e6a1",
+          "size_bytes": 772,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/result.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "scene.usda",
+          "remote_id": "1-QebDA-yPraqlT3mlC2uQLSPizZ1vJTT",
+          "sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+          "size_bytes": 87160,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "spec.json",
+          "remote_id": "1hT-LL6eOyD8w7uy0VBrk1Pyl9B6lYtID",
+          "sha256": "cf86dc0e88051cd9e2164d0437fa990e7ce121eda15568c9c75d6c01a0dfd9a6",
+          "size_bytes": 23598,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "stderr.log",
+          "remote_id": "15DGfHOnmnXNKIPlv33ng9Pa4Y-_uN-Dy",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "stdout.log",
+          "remote_id": "1B4H9PspkW42laqpU9bF2ZYtu0qPs0Zzz",
+          "sha256": "ee67a619f3aa7c741a33fd9aabe8db8433c70492fc533acbe43084d8d908e4d3",
+          "size_bytes": 4199,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/stdout.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.active_sweep_cfg.default.sensor_force_profile.json",
+          "remote_id": "1Ra7uDRAjPPClKIvuRIjPuqYgyp0F5qhO",
+          "sha256": "c87d077370b717d06f9a60c825f2e31ff8b628b0d3e598ed4220f09f623bcd03",
+          "size_bytes": 3840,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.active_sweep_cfg.default.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.active_sweep_cfg.default.txt",
+          "remote_id": "1pX6nFpPdXc7J6tMYunmyXWaSIxqAgLCl",
+          "sha256": "79e7440923633a0a3002a8c2155572d34fe5e0bdc72de5569a62fe28267657fb",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.active_sweep_cfg.default.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json",
+          "remote_id": "1o9xCCDbGQGOeSPZSc80rY0B-x1XnJ6EL",
+          "sha256": "67abbdd3012f757ddb481a74f1e237a17e65ee91998d9ff3a57e9e0f9f8b6d2a",
+          "size_bytes": 3825,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.txt",
+          "remote_id": "1QYbPV75x6tedvt4riXRcJwWMO3RTZXJb",
+          "sha256": "79e7440923633a0a3002a8c2155572d34fe5e0bdc72de5569a62fe28267657fb",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.active_sweep_cfg.default.warm.txt"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_cfg.txt",
+          "remote_id": "13mMKKL5xNEcCagr-_ZcGY0iLaSn8w4qD",
+          "sha256": "bc038f3f10b12a858591268a0f2fa9a520e44e687d3252d66290f414bf24e5d3",
+          "size_bytes": 30,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_force_1.json",
+          "remote_id": "1nrGDoDqcX5n4Zacr--d71ilHKBAUeCQ0",
+          "sha256": "8781cc6c8695b38d33b7e75205ee05d2028dc7b2dead2bf754b6a3f236284cbb",
+          "size_bytes": 4113,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_force_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_force_2.json",
+          "remote_id": "1nmXImdvr5JNOgsPao5PWvMbwXKw0c6gN",
+          "sha256": "a034ffa6c5115cbb5e08de227540fc75dc2168e1e88e67ba76da6896e3426b86",
+          "size_bytes": 4118,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_force_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_force_3.json",
+          "remote_id": "1YpTVYrbC7oyNePZe2ACBtwfoepu9JVGt",
+          "sha256": "98b132dee126d759b107cc5f138730239373915458603bd82fdf5ada500897e1",
+          "size_bytes": 3947,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_force_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_force_4.json",
+          "remote_id": "1ZYZunM2u5oL8xb_j7mk3MzijVeMxRJ2R",
+          "sha256": "c5b39444a05fb693c95661bfbd8cf43fe865dd588ced2bf5e55fd64c3abbee2c",
+          "size_bytes": 3868,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_force_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_force_5.json",
+          "remote_id": "17PFYDGOm0_hH1fT3YGisGbB6iAWbLLAD",
+          "sha256": "b4ccdf08fb6f3badcdd33b704a3f8335fb3c5d6cc6796605974abf9691ba4cbe",
+          "size_bytes": 3954,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_force_5.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_force_6.json",
+          "remote_id": "1lwE-u0734lN0swHosdk90SS7Ymz2j7Af",
+          "sha256": "260cbc3f0f64330dd01befc6d565349b26abf05dc2ee1ac922c181344269fa77",
+          "size_bytes": 2097,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_force_6.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.bootstrap_state.json",
+          "remote_id": "16AZe1B-RcYYshbXQdvTwz9DEGv40SNlG",
+          "sha256": "30044e322ff39088b01a9b7030ce5c2c456d2ecbe0a10fe07ffabcafc540a46a",
+          "size_bytes": 138,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.bootstrap_state.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_1.cfg.txt",
+          "remote_id": "1OON6B2QvxujJDEBDuwHY76GQLH4fHXH3",
+          "sha256": "fdc58d0cf64e37e20fb1836574cc8f5343c9eb1c6cb9e811bdc955b903e99b8a",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_1.json",
+          "remote_id": "1bBWydg8O-j00Yb9kZAYfGOj1VWAhkVP_",
+          "sha256": "98baed6bb0ee7f6ea4a3e9d76316d31f0072b107a0351328bed5a1fdd0a8b577",
+          "size_bytes": 99686,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_1.json.force-tuning.json",
+          "remote_id": "1wneFwhsPAtVMtdWV2i8QqBsLg4e1U2v5",
+          "sha256": "d05c7bb6e9ad4615f9a532b19b977be6d43f82c15d1a39239dc5ebe21bfe770a",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_1.json.partial-points.jsonl",
+          "remote_id": "1hlVIWf3-YhwWBqs9TUrGVaqtmuKLTxHl",
+          "sha256": "b8a18136fa061acccdacd9bb04bad637a5fefb88f0d23b964a1575ef3eecc968",
+          "size_bytes": 25830,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_2.cfg.txt",
+          "remote_id": "1h92vAKUxFVpx8-L0O7ttfdwROVRC7hsd",
+          "sha256": "79e7440923633a0a3002a8c2155572d34fe5e0bdc72de5569a62fe28267657fb",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_2.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_2.json",
+          "remote_id": "1IKLckaM0LjEAKkLFo5Pm3FtsYnwHP1Xj",
+          "sha256": "ff311244effb316f78e948419d5671f4380b949d012d269083795c83efbe369d",
+          "size_bytes": 100140,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_2.json.force-tuning.json",
+          "remote_id": "14SGIPJ0nic3uJUv_2PFSauSQq5vWPajt",
+          "sha256": "e966760f4dd3eca7d5ff4cd699f24bd216e95eac6f0d7269adafdedd9be38786",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_2.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_2.json.partial-points.jsonl",
+          "remote_id": "1Z8AFAMHgg8PLCam55YBMIGFAibGLbFnr",
+          "sha256": "19df58c303051ed6f1424ab20b52a52a6621b2996e7683b87ec21ae75260a65d",
+          "size_bytes": 25852,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_2.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_3.cfg.txt",
+          "remote_id": "1q9U2yH2WZRqaL4pSlmreeEWlJ5pAKVRO",
+          "sha256": "df47d934001313e0192c850439ceef520b8ba3653501ba115458729971fcd110",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_3.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_3.json",
+          "remote_id": "1fn02fqutqEdzC_L-WA-HKYJa0eMT5AZt",
+          "sha256": "55ddd40d493131176ceb3c1d23c14d9df503734763543ead40f8e5ebe344a9ce",
+          "size_bytes": 100030,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_3.json.force-tuning.json",
+          "remote_id": "14_xQjeg76w9xCO6K5z-iBK1E4OvUkIcO",
+          "sha256": "0547d3b7efd3af8c0a3ec3532010223f890475bf1d07ab9c8bc16be79687b02d",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_3.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_3.json.partial-points.jsonl",
+          "remote_id": "1YqbUchZtR5SzU9pOswyIil6eMnenzrfy",
+          "sha256": "5c4479ca39394fd35383ec1f979048a7b6c874ce04a1f919514c4cf4efe602c9",
+          "size_bytes": 25784,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_3.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_4.cfg.txt",
+          "remote_id": "1yJdlZ8gM-xPfuXe14y9H1ohYF8fTRJTQ",
+          "sha256": "df47d934001313e0192c850439ceef520b8ba3653501ba115458729971fcd110",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_4.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_4.json",
+          "remote_id": "1qg4oeIwK8uQj7lmlWaheL1_AEZwpg12B",
+          "sha256": "a407149103df634a09fc4e748ebffff1cb76e9e7c1d15f967bdce6c2727c615e",
+          "size_bytes": 101249,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_4.json.force-tuning.json",
+          "remote_id": "1L-PcuawaC1kbJILEoI7NF3ckPTqQ9l0Q",
+          "sha256": "a4271fea51cb0748fb09374bc4ed8e872172c6c039421889a3ea3af62f2bb08d",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_4.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_4.json.partial-points.jsonl",
+          "remote_id": "1H5XX56J50qgadkoS9f413hRZXgJGREkK",
+          "sha256": "bc5f36047edcc320c43f21db9707357eefffa8d62b021c9f112de25690d5828a",
+          "size_bytes": 25978,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_4.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_5.cfg.txt",
+          "remote_id": "17ieZTt32AXFZxjD7s3Ki_rDk5dIwTJrN",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_5.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_5.json",
+          "remote_id": "10Zq-sFH9KtHPJhg5hSVJ3c-1bSs_iiop",
+          "sha256": "fd5ecd4865964afefe2b1a4df8c4218b94dfe21c3a3e32f4c3f6ee58821201a3",
+          "size_bytes": 99980,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_5.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_5.json.force-tuning.json",
+          "remote_id": "1jYdcIrqrWxa07fGWiwzjEltOey3JzWzW",
+          "sha256": "dcaba6b5e8d435845301a20d2bce636ad6bbee43c5bcc616be199fb476c2bc2a",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_5.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_5.json.partial-points.jsonl",
+          "remote_id": "1oZNd-XYeTBibMB8HiyLbls_RT_NdzmeG",
+          "sha256": "2cb0b139bbdd1d3d9b3aefb48fa53faa5aa7e79f00618dc84b21ca839a8c6712",
+          "size_bytes": 25748,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_5.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_6.cfg.txt",
+          "remote_id": "1UItbBJHFr5Ku-YWsdD6mtTy2G27P0-cu",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_6.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_6.json",
+          "remote_id": "1T-oXXg2dSBnZxAPm_J7qujiIlPY-2QX-",
+          "sha256": "62e94a365d0aaf419b1b6a25f809d34c78638a13b67d5920943c00b987982ea3",
+          "size_bytes": 73960,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_6.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_6.json.force-tuning.json",
+          "remote_id": "1r1tBbTpREWzK5GCM695O92khNgmX-M9H",
+          "sha256": "f7993ad0b310e758f5166df351fe66295dd056d9b79e2ed6d1509ab3f0b4fa34",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_6.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.equal_strain_6.json.partial-points.jsonl",
+          "remote_id": "1Utsc38TqzOr9Jbyv9abFPxmveOJZdoAG",
+          "sha256": "83e0ef15352a6f840e959e6a04dc55a609c2ae122525e7d9c5301fbb4521d8a9",
+          "size_bytes": 27161,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.equal_strain_6.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.full_auto.log",
+          "remote_id": "1w99QRdfXYq9Ia9WrSlBAmT0UGhPJEZWy",
+          "sha256": "377463e3c56d5b9612e907241ddc5117a80ae7c88603054e7d4fb67c37a7c1b9",
+          "size_bytes": 96182,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.full_auto.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.full_auto_log.jsonl",
+          "remote_id": "142asfyE0kAXE0BSFZKkrJ_8kVztjNRro",
+          "sha256": "17d93f7974d639c183f5b808b1c28f23a4aa84111763b7a7a8c81dceef1590c8",
+          "size_bytes": 40343,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.full_auto_log.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/baked-scene.usda",
+          "remote_id": "1lodJSZPH4VfYvEa-I8eFgArhp0VlRiSS",
+          "sha256": "be7c95aa04150894cc2b343a4a7db43c47f759d3ad5b6476dbd809daeeacb0f5",
+          "size_bytes": 99860,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/baked-scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/clock.json",
+          "remote_id": "1_uGe0T3Qd061zDQ0p4bU8mMTIiR3ippN",
+          "sha256": "99ef96305617e3f7acc16d363823cac73a01455f5477592278ad75b1ef6cc420",
+          "size_bytes": 2612,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/clock.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/firmware-config.g",
+          "remote_id": "1SbBjV8GV2bGPKTtL0F6ym8fBr2kxAZ2Q",
+          "sha256": "39a5c4155812df573e0b10986b03b54a68c8256e7cf20d15f53bb50d17cb7a51",
+          "size_bytes": 5067,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/firmware-config.g"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": "1H9bk0OxkcvUssd91LCzAx1I81FnNw8W0",
+          "sha256": "9f42606e17d68bbc458d749552fcff42adbf30e0b26a18efa190fa3574c0e993",
+          "size_bytes": 6780,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/manifest.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/physics.log",
+          "remote_id": "16bFYWF_pFJWcW0og3BSTMVzoOmM6OwjQ",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/physics.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/rrf.log",
+          "remote_id": "1B9LUpiMahkKhmh9ikZQM5pfnPUPMpfoX",
+          "sha256": "a631c111d3f79e08705dacd9f365b705f5aee251facceb5e46472f6b3e6b6f48",
+          "size_bytes": 170223,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/rrf.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.headless/scene.usda",
+          "remote_id": "1MR20Z2ayVlz5igsYogpXPoTkHI8vh7vQ",
+          "sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+          "size_bytes": 87160,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.headless/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.json",
+          "remote_id": "1F_68fxrw_5EgStOXElxxuF7aR-b09fiz",
+          "sha256": "10f03866af25cb590fcb31d0f43c1f06ea73b4265eac93d8ac2afcd0775fa1a8",
+          "size_bytes": 1259429,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.json.force-tuning.json",
+          "remote_id": "1qtO-Gzwypayjipgbe1V_dymkhGUrW7dI",
+          "sha256": "ad347ad355f882f0fc5837f643f97799b60968f1f918e4e07d826bee6c367e56",
+          "size_bytes": 5301,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.json.partial-points.jsonl",
+          "remote_id": "1sqcHRDjCiRR985zJLTBsEEfj1MTfsJ23",
+          "sha256": "22d427621bf0c7013fde882c97bff28b5f6c7254ec1b2ce561552350a53115ad",
+          "size_bytes": 77257,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_001.json.force-tuning.json",
+          "remote_id": "1Ka9AQUgd5gB-CanaTu_hl4uL9RsK04d0",
+          "sha256": "1dfa92c737278087c2f322195af9021e7706ca3441cbcb5f14b0cc252bb26e8e",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_001.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_001.json.partial-points.jsonl",
+          "remote_id": "1uYdGlnp27sBxFjbvGp816ClQKc61U7Fd",
+          "sha256": "b602f2b2f45bcdf04519fb58393be5b44aa43c84557bc35416d40bdcd1fef5b8",
+          "size_bytes": 26055,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_001.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_002.json.force-tuning.json",
+          "remote_id": "1gWo_H4jDTlVURSLnnooWB8j6a-JoCwg-",
+          "sha256": "04abc9e0a754d1618fb4b7007a02f709f2b33fd263c2ece4eaf493fdb5f4c318",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_002.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_002.json.partial-points.jsonl",
+          "remote_id": "1bQ6ui2_OLWNPsMTLQFh_i9D7EVK8W1Qm",
+          "sha256": "71c7c6ee337ceccfa81fb158829052a9c52a08a4aa122dbe38efbd74f484170b",
+          "size_bytes": 27209,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_002.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_003.json.force-tuning.json",
+          "remote_id": "1yfbPcWj53Y6kpSGzVTSQdvGzwyDEWzZL",
+          "sha256": "d621f36ff7076569211f3badd86c57ca3a3b9de6db9895c118e7fc3f5abba475",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_003.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_003.json.partial-points.jsonl",
+          "remote_id": "1NoVVWqBl6Ql5pmCZCvSGpCd7gtescuEJ",
+          "sha256": "f45f5e9d598f9d681a263a1c58401de2c14f59df122760bac523062840418736",
+          "size_bytes": 27136,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_003.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_004.json.force-tuning.json",
+          "remote_id": "1HGVO_jX-YkblQXFrheeb4riAGXIdvEuJ",
+          "sha256": "4e2510475956012660e32068a5e61bb7d93969aeb79b0ab6b0fc77b462ff0dd6",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_004.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_004.json.partial-points.jsonl",
+          "remote_id": "10c6lNvyAN4ho9l4fr56l0dhiic21H_J9",
+          "sha256": "2a048f7e298c486f922bd9a5e1e3b4d5441532224a0c92d314a403fe4b2845bd",
+          "size_bytes": 27149,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_004.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_005.json.force-tuning.json",
+          "remote_id": "1W2xwzaam-VxC88u8ADWHSQwET9uYvOVU",
+          "sha256": "1a0dee365927b316d3a742c4d050382cecef9ca80a99d62db22b5f151b89c298",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_005.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_005.json.partial-points.jsonl",
+          "remote_id": "112p_W3cOZW6fWiAsysQH02M-WRH1ibja",
+          "sha256": "d720011ea17a49be9974faf51c998cec16fa7c6a90ec55c647efcf173a5df30a",
+          "size_bytes": 27118,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_005.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_006.json.force-tuning.json",
+          "remote_id": "1egwMxVf-xL61F9d-8D41d6bTWV6Y_pTt",
+          "sha256": "32e5026d9259cb90e417b3a9403927f1376df75280aa5631f8a128853d6dd2b8",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_006.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_006.json.partial-points.jsonl",
+          "remote_id": "1I9W_yVO1Hj514OzGwtvJZB-F9ONPJPto",
+          "sha256": "e41f2f76869c90d22b991d9b6e580cf323b2690e6999aa2403e45e290e320d8d",
+          "size_bytes": 27169,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_006.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_007.json.force-tuning.json",
+          "remote_id": "1rIKzig9QdZUS1oXPVdvIlvjMYRsCibRF",
+          "sha256": "f03dd419ab7d2c149cf8df2c7361a101ce9f8696d35bbdfd2247dc448eb253a2",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_007.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.new_007.json.partial-points.jsonl",
+          "remote_id": "1YpGsnoZS8EA19CjCEIvpBgPvkmkIyLOV",
+          "sha256": "cfcbbcb6e802b5fb32ad580ef69e13df64b2fbe305f6b335e818926df9fb7438",
+          "size_bytes": 25956,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.new_007.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.refining_bootstrap.json",
+          "remote_id": "1B_2stJJSKZla2fmjBBqcKPP33NjgjNsa",
+          "sha256": "abb56a47ab61eb32d0f0f2080cf128a9fa8a0fdebade3a13d8ac0fe9ffce5ef4",
+          "size_bytes": 559931,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.refining_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_bootstrap.json",
+          "remote_id": "1Mez1p_49pPdtBBhu9j6XfDVYbNfBCRmB",
+          "sha256": "18e8ea43d179d0141e71cf54bab5a26696e804119a839ae44a130b204aa43b6a",
+          "size_bytes": 269675,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_bootstrap_checks.json",
+          "remote_id": "1xvr9TA03eBQ3z_GmAFOcsjZx95CgytLp",
+          "sha256": "85b366e7a6fecbf64d67c3d826542b72ed0c7b72cc7ae83c4c156831b4bbe309",
+          "size_bytes": 1322,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_bootstrap_checks.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_1.cfg.txt",
+          "remote_id": "16zhLfW98CLG5ovnClC9SE2bkoe4yovwr",
+          "sha256": "df47d934001313e0192c850439ceef520b8ba3653501ba115458729971fcd110",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_1.json",
+          "remote_id": "1WKhEkTSdL2K7GMDZjoSGKhHV91kClDW4",
+          "sha256": "8ab82a629c741de3d90244da899607588d601a4f7bf4b3da56f393027ecdbe18",
+          "size_bytes": 48083,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_1.json.force-tuning.json",
+          "remote_id": "1FppD89Y-bNnvVzsQjohESVbg4wuF19cG",
+          "sha256": "8bd0a51ee9b05f646a81e61983211be9224bcce410719c480bc04ee94a588699",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_1.json.partial-points.jsonl",
+          "remote_id": "1dDDrCG_ItZy4ghoX9mq783NVu4xwJaj-",
+          "sha256": "976343232689a64969b980a56a6729fa7e55f1a509af584e7e413e82afb0520d",
+          "size_bytes": 26020,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_2.cfg.txt",
+          "remote_id": "1Doe3OKHKUQ-RlyvTQ4jdKtisH74WoTnX",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_2.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_2.json",
+          "remote_id": "15lza7JRiVbH0rYGe8Ldry7HIGLTMtCUJ",
+          "sha256": "d5b664d8e1297769cc786622b88e0903a54bfc51284933fc35d6c117abd51c1f",
+          "size_bytes": 47918,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_2.json.force-tuning.json",
+          "remote_id": "1uUmdPqqo9UtpSYzQkeLAuAoerm2AWxEO",
+          "sha256": "7369104d4398d8148a98dcf0d67cbdf9333fb517fba3ae9e7a236efc683b97d9",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_2.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_2.json.partial-points.jsonl",
+          "remote_id": "1d0LAlxcSWh2wTbJQS9CTPw66J2uog7KM",
+          "sha256": "a517863002113ec0c700038fec3d348597482946c8c893e03d27bb928660bcc2",
+          "size_bytes": 25859,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_2.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_3.cfg.txt",
+          "remote_id": "1tNkeW3bmYtvuCWoPxy3LRcFany17t57T",
+          "sha256": "86905a4ea1791fc78253441c7a18381f87e32213be5efccc86f4e167c7c6a4dd",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_3.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_3.json",
+          "remote_id": "1CK7ROME3MPnwGSviwNmHZlBPBcDWQtpV",
+          "sha256": "df382502c2f001430a01ab355691dca3db397a5b782887367c6fe1f71a3d3376",
+          "size_bytes": 45190,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_3.json.force-tuning.json",
+          "remote_id": "1XGsVdLFMJXcqlUVnbNlmcDdVPqIg6MKB",
+          "sha256": "0d0b023fb25536b7a8cdbeb6f80c14bec02eaad7249e3b5280c26db856f682cc",
+          "size_bytes": 1766,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_3.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "sweeps.rough_extra_3.json.partial-points.jsonl",
+          "remote_id": "1cpkriSi6LtZu6xGaNod4NfKOvUaie_DI",
+          "sha256": "63b60d093626bcab34642ce29a047f0786af7f4c08eef0e25e838b14f211cb64",
+          "size_bytes": 24428,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/sweeps.rough_extra_3.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp5r-ts-20261201-fric-offset-floor",
+          "rel_path": "truth.json",
+          "remote_id": "1RimBOYfqaG1u9KmGIvcRtvJUxRFsj5OT",
+          "sha256": "209a2c3785d98dfcd1ef92c2728c85149de9b04228574bdab7cdb4788e4177ff",
+          "size_bytes": 636,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp5r-ts-20261201-fric-offset-floor/truth.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-01T18:22:32.510802+00:00",
+        "git_dirty": true,
+        "git_revision": "70ddaa8f61d2f003c7d30ad25f95eba8b3df7424",
+        "kind": "command",
+        "machine": "hangprinter_5_pulley_reduced",
+        "metrics": {
+          "accuracy_mm": 41.28999999999999,
+          "epoch": 0,
+          "normal_completion": true,
+          "physics_engine": "rust-native",
+          "precision_mm": 0.6441281937427448,
+          "service_wall_s": 3582.12411779,
+          "stop_reason": "stable-estimate",
+          "sweeps": 13,
+          "total_sim_s": 4862.432,
+          "wall_s": 3582.703226531
+        },
+        "recording_mode": "none",
+        "simulated_s": 4862.432,
+        "solver": "native",
+        "status": "ok",
+        "summary": "Item 2b (live offset + adapted force floor): full hp5r_hyst_stickslip with sweep-end probes + --fit-sensor-force-offset + --adapt-friction-force-floor.",
+        "tags": [
+          "timeseries-sysid",
+          "2026-12-01",
+          "friction-robust",
+          "hp5r",
+          "offset-and-floor"
+        ],
+        "total_steps": 2431216,
+        "wall_s": 3683.005
+      },
+      "schema_version": 1,
+      "store_uri": "gdrive://hp-sim5-artifacts",
+      "stored_at": "2026-12-01T18:25:08.279694+00:00",
+      "total_bytes": 4204265
+    },
+    "metrics": {
+      "accuracy_mm": 41.28999999999999,
+      "epoch": 0,
+      "normal_completion": true,
+      "physics_engine": "rust-native",
+      "precision_mm": 0.6441281937427448,
+      "service_wall_s": 3582.12411779,
+      "stop_reason": "stable-estimate",
+      "sweeps": 13,
+      "total_sim_s": 4862.432,
+      "wall_s": 3582.703226531
+    },
+    "scratch_dir": null,
+    "simulated_s": 4862.432,
+    "status": "ok",
+    "total_steps": 2431216,
+    "wall_s": 3683.005
+  },
+  {
+    "artifact_uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip",
+    "backend": "colab-cpu-8c",
+    "error": null,
+    "exit_code": 0,
+    "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+    "kind": "command",
+    "manifest": {
+      "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+      "file_count": 65,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "result.json",
+          "remote_id": "1qPYiQd8D9zYindn-SKRNguhU4JFEv-X1",
+          "sha256": "61d46035464297fd92792287ac8dfd01def1f9c50439eb27295fb688005f8731",
+          "size_bytes": 762,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/result.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "scene.usda",
+          "remote_id": "1k8Y4Z9JmjLf_iG2_MsqS35Qn77uK_SVD",
+          "sha256": "ec1499b280ae700e89cbd274fce8eda648e724c77cadef4357558b7febe86bbd",
+          "size_bytes": 25097,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "spec.json",
+          "remote_id": "16dszU8WbvELtEBY_QNcBkBVfEm7wm9xe",
+          "sha256": "b5181d6e349749e44fce562ca288407d2bb446bb8e436d37310358147cc9be80",
+          "size_bytes": 23249,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "stderr.log",
+          "remote_id": "1x2EI8manhT60gG-ol1mzU2Hytllb3ghG",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "stdout.log",
+          "remote_id": "1kK-u3bBfWG7xod0kf-WfrbhCP0swmOg_",
+          "sha256": "1aa3e942de92e6d8dcb94ee9dd8623b19cd72d811f0f7fa25bc4ea6409703f53",
+          "size_bytes": 3443,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/stdout.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.active_sweep_cfg.default.sensor_force_profile.json",
+          "remote_id": "1XIQ8rHjceiHEMuCXHOsOjuhzVaTN53hy",
+          "sha256": "fb6009083cfe739220b07278805bf59e805d1b0c016a92ee8f780fc5e865a5f5",
+          "size_bytes": 3928,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.active_sweep_cfg.default.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.active_sweep_cfg.default.txt",
+          "remote_id": "1lQi89OubtdYtKwF4XPi1TuFjVZgmmVes",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.active_sweep_cfg.default.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json",
+          "remote_id": "1Vhkg4zh9S7qqE_XdjYUAsI4fv1oG125x",
+          "sha256": "1e8e301cb57b33ade52e66dc9b62f0eebf70b585ca1b7ebf4fde3703bc6dbb2b",
+          "size_bytes": 3915,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.txt",
+          "remote_id": "149cuBnnFlMFqMvJ5e79Y4uwSsJVGEFYh",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.active_sweep_cfg.default.warm.txt"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.bootstrap_cfg.txt",
+          "remote_id": "1zlDDWGpzEOa3DplfRq11IoHmZ9e1xrQI",
+          "sha256": "827fe7f63096247ba207acd24f3f47581d1aa4b44848e5677c5eef26341c3069",
+          "size_bytes": 30,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.bootstrap_cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.bootstrap_force_1.json",
+          "remote_id": "1OwU1uws8c2qWwMsx7MdApOKARaVfcZG-",
+          "sha256": "2ca90ac739bd4930789aefd27b7e2ffcd20594517e221908ce9973d2ff1ab505",
+          "size_bytes": 4669,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.bootstrap_force_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.bootstrap_force_2.json",
+          "remote_id": "1I2wKIFhT5XXmjcIqJQtpHg3ZoGnyVG3w",
+          "sha256": "20b399607dcf8681759d43f74ad4a718d14f5d31e2a568d38a1a9ae607b075cb",
+          "size_bytes": 4690,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.bootstrap_force_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.bootstrap_force_3.json",
+          "remote_id": "1w1NT64gWpKWI1_1RhZpTdw1Bs6vIgaba",
+          "sha256": "b294b8f89e0a8ffcbd9ca4d916657de770a57c8da55afdd955d38b15ebc5ef36",
+          "size_bytes": 4682,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.bootstrap_force_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.bootstrap_force_4.json",
+          "remote_id": "1VXEhrpfQXgBbeSb1bWsV0VY81enYy6Cx",
+          "sha256": "9f0cc828a432d2313d91bf4f9361627e227934b4337c768cf3d9b4e177f0c73c",
+          "size_bytes": 4403,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.bootstrap_force_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.bootstrap_state.json",
+          "remote_id": "1O912Hz9noe9gff5O76pQDHraRlBCLs9U",
+          "sha256": "9287cff80c3c910f0d633a8e36b1efe20e966896ee037b328f6287306fc67cc0",
+          "size_bytes": 138,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.bootstrap_state.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_1.cfg.txt",
+          "remote_id": "18zATwSNlzjuLwiTGNlaFITb_RO6HICP1",
+          "sha256": "006a37fe1c34a44623ac43540b054533274bdb97f46ca532fe8b24405918af22",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_1.json",
+          "remote_id": "1ZDPm0H7RGtgMZtpEWDmJME6vyCRvnpWy",
+          "sha256": "75a038c12997de3cdaab8b8d37373390e074c393bb49a951d927126bdec1dfed",
+          "size_bytes": 123573,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_1.json.force-tuning.json",
+          "remote_id": "1lO4Ri1mS8u3k9bd6ZJsl5W8TelnvIz0D",
+          "sha256": "6d34e4cd6d68e99a1e34824cdbf6939e13f7aa2f6e626bf4fc2f23ade43e17c4",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_1.json.partial-points.jsonl",
+          "remote_id": "12DwgjfFKbSiJrKKfMruQcAy7_ZmOYPmy",
+          "sha256": "baa350094d8729eeb234d2f7c8ac172a3e21bcdd349678378b3ee1ddf60e8a80",
+          "size_bytes": 20684,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_2.cfg.txt",
+          "remote_id": "11txz1t7H5cwOR0XrTo-rAjTtL4HCGCXg",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_2.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_2.json",
+          "remote_id": "1CLqsSk45MHY4n8Q1gLVQCr3tf-0mkyh0",
+          "sha256": "80d31a5c7bc43d876412c673c0c7d09cfe0cc9ece41c17e36fb44057ab14da3c",
+          "size_bytes": 123522,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_2.json.force-tuning.json",
+          "remote_id": "1zSksx2dEBn1nwwftNaU6dohpKZI-2R2W",
+          "sha256": "a2412b0769ba040d3721742a5a21d70c94693cf7b68412891d40c3d9f493f0e1",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_2.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_2.json.partial-points.jsonl",
+          "remote_id": "1AwVIu2qZEFCpVVUvnO6X4r7bkcVIBdS9",
+          "sha256": "93d5e4afc36c073f4d63e76be372db7d6e327d05b7cdea7e0781a8b0576c49ae",
+          "size_bytes": 20650,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_2.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_3.cfg.txt",
+          "remote_id": "1qnoRMIhsLO7Rzx_Nmp-9BRlsvbVCuzER",
+          "sha256": "5a7f7e41387a2163b973b733d01fb0f0966780c55b693e47f322de54fa49364c",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_3.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_3.json",
+          "remote_id": "1PoBcaIi69Or8QPXodhwfn0Pa_3EG1vLA",
+          "sha256": "2db18dd5a1a27dd728177cd95aea08fb7ff73f21ed21c2381c067ca058399dad",
+          "size_bytes": 123674,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_3.json.force-tuning.json",
+          "remote_id": "17DOnQG6Jy2tIfP8Dtx4q8Ix7XNJHlAIm",
+          "sha256": "d8e18e073daad14af258beb56cb482586223366e425ecd571d4f55dd2c631ffe",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_3.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_3.json.partial-points.jsonl",
+          "remote_id": "1JOcK08ufkovKGpUz-p7hhIgFFNxNPw2Z",
+          "sha256": "e39a2b9432ffc5e70aaeaf55bf2274c2cddc16389cacbec33b7b9a731b35c6e5",
+          "size_bytes": 20682,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_3.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_4.cfg.txt",
+          "remote_id": "16zZGAvPDyXjBdM1Q1My8czNsGBVmUs92",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_4.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_4.json",
+          "remote_id": "11YKNKOicYanHVCwCSFOETB6RgiuYXDdC",
+          "sha256": "4ed04048830b3e810b78d65e61efe3601b93ea28a970ba464f7080ba7a7253b4",
+          "size_bytes": 126821,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_4.json.force-tuning.json",
+          "remote_id": "1UCh8u0WLvlb9zXhZhDnOVUWgJz3xIbYx",
+          "sha256": "371ed8609a65773bd3bae5bd20374aa84f3bc9347bc58f0ba1c54f96c58765d6",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_4.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.equal_strain_4.json.partial-points.jsonl",
+          "remote_id": "1WyDmpBld_K0t--XQfjC0h-jdWWvoswG5",
+          "sha256": "1cd1bbf422a37783f12c5b1a9244cef403d6d801f2ec8d6165824fc5316fe792",
+          "size_bytes": 21948,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.equal_strain_4.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.full_auto.log",
+          "remote_id": "1TjjTE1JlQ4pH8pMVJA7KOUTHXiC4mhoI",
+          "sha256": "0672009599c03929dd4973cd9df63d4a379a945f648c8162acd92adf8399e9b7",
+          "size_bytes": 69556,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.full_auto.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.full_auto_log.jsonl",
+          "remote_id": "1txS4jWPUovZsq0v8JnnwO3KkkOL59Vet",
+          "sha256": "1f50fde3822560cd0a2137061147718df7e62d9ca266938719e7d2fbab9c7ee5",
+          "size_bytes": 41673,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.full_auto_log.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/baked-scene.usda",
+          "remote_id": "13Pl8TMM8p0_B0FgCKnMp5NQ2f3FsuYBg",
+          "sha256": "11d750d8548905847c8541ceba6b472dd69d9140c95fa5a49a2921a55fdcc9c0",
+          "size_bytes": 26139,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/baked-scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/clock.json",
+          "remote_id": "11V6qwsHilzUG97UgiC50LpAFtFWvvBHD",
+          "sha256": "fbad8c0426b4098a8a291ec3fcec3f99800e55022dfc469eb4c79cf0fa8556ec",
+          "size_bytes": 2616,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/clock.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/firmware-config.g",
+          "remote_id": "1OK-Bldpy4ezXF3omo-DNH6GEpLIyAWar",
+          "sha256": "1c7b17c8252fe9a71e64955336bde683bf83c1ed7ef0667e324b18d66c5ed178",
+          "size_bytes": 5007,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/firmware-config.g"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": "1vDTEK757-_j-TaMEkGulnnZ3uPQj6CV4",
+          "sha256": "a877e29d45f5057af142ceb021a40c83bf929a291746e503b3f8475a8a259b01",
+          "size_bytes": 6493,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/manifest.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/physics.log",
+          "remote_id": "1VhhUlVMgcbp414BCrmnJ7E7FIEClJPRi",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/physics.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/rrf.log",
+          "remote_id": "1aGsBohwxXQgwfrJKB_1TGLKJOlV3gdH8",
+          "sha256": "f912c070ee303c645c4180cc7d90fc79710014b0c749e8c9395ef7eb7bc01368",
+          "size_bytes": 147314,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/rrf.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.headless/scene.usda",
+          "remote_id": "1_1K0JO73Lp0S5nzUxwyxe7fo7eALP6Ld",
+          "sha256": "ec1499b280ae700e89cbd274fce8eda648e724c77cadef4357558b7febe86bbd",
+          "size_bytes": 25097,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.headless/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.json",
+          "remote_id": "1Cp5hZjBBPJNLRriBofae3tKvBuBy9IG_",
+          "sha256": "608cf3fd2f61aec857e34d410365e4b580ec5d2edf693ab7b489af7f8739e126",
+          "size_bytes": 1376570,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.json.force-tuning.json",
+          "remote_id": "1jAmvrPaXaLRX7DPQm_auHxlWNsBBKzKg",
+          "sha256": "72179da0be6e58c32a8193d5926007a72bf30a6a4c02d96263efbb74cda40b92",
+          "size_bytes": 4626,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.json.partial-points.jsonl",
+          "remote_id": "17_gjSOT8U-YxQge8iTVy-jp1GLwniUOv",
+          "sha256": "863de8711312b6fd1aeac251baed51fe8837fc523153ab9b683ad5f6b41d0d5d",
+          "size_bytes": 62772,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_001.json.force-tuning.json",
+          "remote_id": "1edPpOUR8vT8PvxHjWAOvvJhnmvidLlke",
+          "sha256": "6eaf4809489ebf1cd34505031e0125dc0d85c66cbc49de951af02d5e5a27dacb",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_001.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_001.json.partial-points.jsonl",
+          "remote_id": "1glJRnA8T9_Cn02_6_3JrgXSf-Aamqefi",
+          "sha256": "745e526b4f8cb8b0d4359438d36d793414aafd886b9e6d8ed3e5f1e397bc4935",
+          "size_bytes": 20794,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_001.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_002.json.force-tuning.json",
+          "remote_id": "1R1b8pm9SGwKwpgv40uE1jfksndzBDVss",
+          "sha256": "bac86cb98b1d55cc481254db50178f56e10579bd57b3239f7c36e123e1ccbd8b",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_002.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_002.json.partial-points.jsonl",
+          "remote_id": "1GW3mVprH6nS1yHEmVoW7Uyof7RX8ofjk",
+          "sha256": "ff47e5b6f4088abf85c2a05096bbc403307b08edb5c4732947c59d9b738c9d0a",
+          "size_bytes": 21948,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_002.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_003.json.force-tuning.json",
+          "remote_id": "1MdmOqVqAi3JP0AhSa9cbAZDYQZpbj3vB",
+          "sha256": "dc98eec5fc7065d7f8254c301e49225ef9de5d5cc6593768469111d26a54389a",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_003.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_003.json.partial-points.jsonl",
+          "remote_id": "1dxi1Hq4ZPTwAUILmSjF_92sytb-xVLIa",
+          "sha256": "2f75766737ea859c17d0bff649b6668bffb235ede76dc00081c4eedc839130a6",
+          "size_bytes": 22008,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_003.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_004.json.force-tuning.json",
+          "remote_id": "1h69K3gWQWOUdNSQXzaTu_obcEdGWU6KJ",
+          "sha256": "63d747905a247f6cb5139bd45b4b9b145c403e29647d09e121e4cc65a9a31c65",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_004.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_004.json.partial-points.jsonl",
+          "remote_id": "1Q2pWpYc_zM03JOt2sQGu2008wzXgqEBO",
+          "sha256": "323f5f5e72bb60dd072b536e65af64993a151ad38afa124d7c797b6555ffff5d",
+          "size_bytes": 20795,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_004.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_005.json.force-tuning.json",
+          "remote_id": "1qSlZi77xofOG9Je1j01OokdEb8uWmrsZ",
+          "sha256": "aada2e8c633042f4cc34662e8b23246b7a30aa7229185faf4c57e288121d33c6",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_005.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_005.json.partial-points.jsonl",
+          "remote_id": "1LP5iZjfEeuDguQpvQ56ogy9WQo-v332y",
+          "sha256": "b8b5b9744c77eb7e744936ac1a6f66574b6bf329f85381247a77a08b5f3a4385",
+          "size_bytes": 21900,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_005.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_006.json.force-tuning.json",
+          "remote_id": "1AwFSnyTuf4nXff_FAgHuIpnT697TbQ2e",
+          "sha256": "b95f7820ff45c6e5c54a9ba306c9324ce3f1d0f2683ed1b1e7279a58b8725dca",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_006.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_006.json.partial-points.jsonl",
+          "remote_id": "1-_krAmYJ-xHsOyckmwTUYqkuaB0exN8g",
+          "sha256": "29f3eaaf56595ed6dad54b7f0cd16eebf44d6d992d911b098298849de3d80b78",
+          "size_bytes": 22191,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_006.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_007.json.force-tuning.json",
+          "remote_id": "1DismeVFazVh8UM9tGYzkaaInAqS0DmBP",
+          "sha256": "facc5875049ba600f549ab2c959aa00b2ac687c8ae82cca64e52875789fb3065",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_007.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.new_007.json.partial-points.jsonl",
+          "remote_id": "1qtampK3HUTKHpV-5VeyiIUCJ8i-k_LYj",
+          "sha256": "bcfc375d592f9a7c8097d2d0ce86c85a981abd5a206e14cf621bbb47d531be4f",
+          "size_bytes": 21933,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.new_007.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.refining_bootstrap.json",
+          "remote_id": "1Zktw4ew9VTOqQv8alYQnenRBiC0MHOkp",
+          "sha256": "6ce9a8cf68c9a170625dc2511beaac74b86e22a1b15bf1c9bc65c9d2bb2a1aef",
+          "size_bytes": 489599,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.refining_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.rough_bootstrap.json",
+          "remote_id": "1hkGkrDeyTe_W_BLcmTVKQEi9bGqKpXmT",
+          "sha256": "809b5ddb1144ccb4e97366bde93a45fb349e4ec092e5a991d5f0bfc8df53aae4",
+          "size_bytes": 146070,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.rough_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.rough_bootstrap_checks.json",
+          "remote_id": "160ryuht5Apo88slxCrw4eEGgQXsK6sPe",
+          "sha256": "0928da8e0032ace4a2ebeef960d0a25a883644e1c0a4a7792510bc0134b3ee70",
+          "size_bytes": 664,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.rough_bootstrap_checks.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.rough_extra_1.cfg.txt",
+          "remote_id": "1Bja0KqWQ9pjwkNO3XqaWjrxRVMbmGYIm",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.rough_extra_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.rough_extra_1.json",
+          "remote_id": "11Ssl6QeOZ27ovCHJSyLYsOU33fA2pWAc",
+          "sha256": "e8565aaa141a6fb3d1d62903ee3140f7cfb3d6db142f5364b9088e0821019936",
+          "size_bytes": 39329,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.rough_extra_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.rough_extra_1.json.force-tuning.json",
+          "remote_id": "16IPMnFq2raUB2JAXMpnYZ0GffH8VbYQW",
+          "sha256": "7733610ede34588eb4a583bff911b21ea39ec93b2b0d791767d4c6548855e01e",
+          "size_bytes": 1580,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.rough_extra_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "sweeps.rough_extra_1.json.partial-points.jsonl",
+          "remote_id": "12LMYxDetapfdn-izI3dBrJfD-s407FqZ",
+          "sha256": "667e79bf34813fb2aaf0b90d8c0e4e9c4b423e918716144fff5e8845eb33f6bf",
+          "size_bytes": 22042,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/sweeps.rough_extra_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-hyst-stickslip",
+          "rel_path": "truth.json",
+          "remote_id": "1PNB2HnL9PMhAAUcrRnQ4CUsBmvSYULKs",
+          "sha256": "3f5f4914fff93ad0bef3594ea726be95ddf21cf0adb49c44636e627f72608b94",
+          "size_bytes": 571,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-hyst-stickslip/truth.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-01T17:37:38.328445+00:00",
+        "git_dirty": true,
+        "git_revision": "70ddaa8f61d2f003c7d30ad25f95eba8b3df7424",
+        "kind": "command",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "accuracy_mm": 42.31,
+          "epoch": 0,
+          "normal_completion": true,
+          "physics_engine": "rust-native",
+          "precision_mm": 0.8621473781415716,
+          "service_wall_s": 975.9288919630001,
+          "stop_reason": "stable-estimate",
+          "sweeps": 11,
+          "total_sim_s": 4450.146,
+          "wall_s": 976.416397107
+        },
+        "recording_mode": "none",
+        "simulated_s": 4450.146,
+        "solver": "native",
+        "status": "ok",
+        "summary": "E2E HP3 hyst+stickslip validation with time-series compliance sysid (all sweeps).",
+        "tags": [
+          "timeseries-sysid",
+          "2026-12-01",
+          "e2e",
+          "hp3",
+          "hyst-stickslip"
+        ],
+        "total_steps": 2225073,
+        "wall_s": 991.692
+      },
+      "schema_version": 1,
+      "store_uri": "gdrive://hp-sim5-artifacts",
+      "stored_at": "2026-12-01T17:39:30.997889+00:00",
+      "total_bytes": 3297297
+    },
+    "metrics": {
+      "accuracy_mm": 42.31,
+      "epoch": 0,
+      "normal_completion": true,
+      "physics_engine": "rust-native",
+      "precision_mm": 0.8621473781415716,
+      "service_wall_s": 975.9288919630001,
+      "stop_reason": "stable-estimate",
+      "sweeps": 11,
+      "total_sim_s": 4450.146,
+      "wall_s": 976.416397107
+    },
+    "scratch_dir": null,
+    "simulated_s": 4450.146,
+    "status": "ok",
+    "total_steps": 2225073,
+    "wall_s": 991.692
+  },
+  {
+    "artifact_uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08",
+    "backend": "colab-cpu-8c",
+    "error": null,
+    "exit_code": 0,
+    "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+    "kind": "command",
+    "manifest": {
+      "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+      "file_count": 55,
+      "files": [
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "result.json",
+          "remote_id": "1X8U9zTMry_dj-VPrAABCb9IMXgzmitIV",
+          "sha256": "a76da144fcddb4438c2ff766a0ae948aa4c00a2b7d284b753a4ab7f64bfb7ffa",
+          "size_bytes": 771,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/result.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "scene.usda",
+          "remote_id": "1TulzHUdvqNVpgSVVhuZYOpLSRsr0gvlZ",
+          "sha256": "cb786cb44036130c113a34b31a276811abfbeb361141e900dcf0ceb3300af3a0",
+          "size_bytes": 23283,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "spec.json",
+          "remote_id": "1Q-dwghjTuSdVO4KjXUDf4ZmYPv9awDOC",
+          "sha256": "cc15cbdf196d7c6e454d85a94e970d9e477a1db5caf23273a7817f7b3b041cf7",
+          "size_bytes": 23201,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/spec.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "stderr.log",
+          "remote_id": "1AtjLkxmpTTKCPXSim_bOdFGkWSEyFAsl",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/stderr.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "stdout.log",
+          "remote_id": "1X9M18k-dRV4Z1bgVWDB_3hPoLh4JFkxA",
+          "sha256": "b482b558b4dedc4b4e4077d5f263280da9a9818c45c57fff1ec57ac7cdbfa820",
+          "size_bytes": 2440,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/stdout.log"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.active_sweep_cfg.default.sensor_force_profile.json",
+          "remote_id": "1IzpQJZBmnrrJEPmKShWdh1XEK1XjBQkt",
+          "sha256": "71bf327ec6d691df14d40dd4552381e523071e5d854f02ccac0e58ba86b74044",
+          "size_bytes": 4710,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.active_sweep_cfg.default.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.active_sweep_cfg.default.txt",
+          "remote_id": "1rKT5S6GlQk_nGGjXulSXHsdBgusLbVTl",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.active_sweep_cfg.default.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json",
+          "remote_id": "1yCw1JoxxWnqu-32cDCNgszOKStSomN_k",
+          "sha256": "3d69577e028f505b79f620026b2608039fd7941c64e9b74063feebfc854b49a5",
+          "size_bytes": 4713,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.active_sweep_cfg.default.warm.sensor_force_profile.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.active_sweep_cfg.default.warm.txt",
+          "remote_id": "1irhjit_kYoEPV7cp9nG75HOhfV_daSLU",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.active_sweep_cfg.default.warm.txt"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.bootstrap_cfg.txt",
+          "remote_id": "1ofXMLZ9GsMR84nfAfcyEgDaL1aTosuoT",
+          "sha256": "827fe7f63096247ba207acd24f3f47581d1aa4b44848e5677c5eef26341c3069",
+          "size_bytes": 30,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.bootstrap_cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.bootstrap_force_1.json",
+          "remote_id": "16TOAxlfo1mxQLXpvKeuoxbt6RhQYsL7t",
+          "sha256": "6ebf7c29f0a43e2c8e6dbc517f2c91b6540d36eebe5c70b3ce11f6d7b23379f9",
+          "size_bytes": 4682,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.bootstrap_force_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.bootstrap_force_2.json",
+          "remote_id": "10iQcAC5SUMwyIEGp9YGmmNDXMP_7RBFo",
+          "sha256": "90dd943d05c86906c6be00c16a49c310d27a7f08faf5ea05ccb4a08b1afb8148",
+          "size_bytes": 4616,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.bootstrap_force_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.bootstrap_force_3.json",
+          "remote_id": "1iArxbYH7xh7HAIpFdsaIvDYCF62bi-lM",
+          "sha256": "96b892e2df364617d04a3fbc6b5f0416f5fef554d7df5bdfe022975cd1f481ba",
+          "size_bytes": 4517,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.bootstrap_force_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.bootstrap_force_4.json",
+          "remote_id": "1LeJsqUftZRfjBGKWaAOu_lz8EopuhH89",
+          "sha256": "acabb4be73045e4fb559e3fc5d7d0a987abb7aa247c5fc554a7679cb42fef6c9",
+          "size_bytes": 4563,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.bootstrap_force_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.bootstrap_state.json",
+          "remote_id": "1fxOuTs7YIT5CmnFKzuCjnxIr5Oyibr_L",
+          "sha256": "940dd5d296ca3c72d596775b8a12bd9bfd09b07e83a800be4b6f69cc23d95168",
+          "size_bytes": 138,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.bootstrap_state.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_1.cfg.txt",
+          "remote_id": "1b2F3ubfvhQ8dCgOCTrBHlVQCdQkh3-qc",
+          "sha256": "006a37fe1c34a44623ac43540b054533274bdb97f46ca532fe8b24405918af22",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_1.json",
+          "remote_id": "19vwSmQND28AHbG1RajTQeMoc5NR4HUFD",
+          "sha256": "2740c29e60c00e2d8eefce375a78e6e98d9227a3b84904f1359164b9f8774382",
+          "size_bytes": 123508,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_1.json.force-tuning.json",
+          "remote_id": "1PPengkfmK59E1wDG4uCrcVIEwxYddBQZ",
+          "sha256": "43330dc6bec0a82ab8d8e28a5c450c7500bb738c4067c0a248de527597627d96",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_1.json.partial-points.jsonl",
+          "remote_id": "17b4weW--9NYuNfXE6t1OAnym_RG-6eQ7",
+          "sha256": "28223b502b9c7cb96d5de65ab52d48a0c35ab313775ea4da6fd4787e53016e13",
+          "size_bytes": 20342,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_2.cfg.txt",
+          "remote_id": "1_J5g0IUt9GrQn9kxaqTeV9VbX9MNdJYr",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_2.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_2.json",
+          "remote_id": "1f_gFlw353CZAvYohUGo9v2PqN01f0Hm4",
+          "sha256": "2d657aae6f9c6f9a6e9da6139495125d28515aa25d3cc6184122156df8d5a6d3",
+          "size_bytes": 123458,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_2.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_2.json.force-tuning.json",
+          "remote_id": "1zQoQjcbXNT09A7S6GAZAhpbxdgaVLr1X",
+          "sha256": "33326793e011bb56add3500e5fe77a2d5f4e1e3260c841834b413edbd67f7242",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_2.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_2.json.partial-points.jsonl",
+          "remote_id": "1euPjT4UzwRHd1QWJg8qxYq_KbCm6gGZ_",
+          "sha256": "f9b679ee251ecf18571a1b34910384980b2b9179a697fcc45acdb0e3d48061e2",
+          "size_bytes": 20292,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_2.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_3.cfg.txt",
+          "remote_id": "1DFB60aj6M0Nih_rD9v5vLEVZIwEBwHzJ",
+          "sha256": "5a7f7e41387a2163b973b733d01fb0f0966780c55b693e47f322de54fa49364c",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_3.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_3.json",
+          "remote_id": "1SLI-vWnt3qNvyM5me7lfGk19-50WJzrl",
+          "sha256": "8716065ac40e8fc2a0a7ad36927d6649a93284a06512bb350316d6ccc0ec6146",
+          "size_bytes": 37545,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_3.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_3.json.force-tuning.json",
+          "remote_id": "1ZxpRYWA8gcjvAP0AyZWkI2jMfhXdWw2i",
+          "sha256": "c85a592db455766ff363c1bd3d6c11256100639f0d07d98356cda5a9a492a422",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_3.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_3.json.partial-points.jsonl",
+          "remote_id": "1Nzah6fwdlaYYIubBrzWZififmUUUG_w1",
+          "sha256": "5ae892fd7818976374f271f3e9655f687beae305d344f7732b17ad822d7a06ef",
+          "size_bytes": 20162,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_3.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_4.cfg.txt",
+          "remote_id": "1fvjM0svXVAK4Pb-9wBV2jy8j-xiR49Pd",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_4.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_4.json",
+          "remote_id": "1jk9CRqXBN7EQ4C_2lwoNWpyHJFVaoKo2",
+          "sha256": "12039c48218b79263f90f0e3664b850ca1496eee15aa288b237ef94655e7de4e",
+          "size_bytes": 38578,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_4.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_4.json.force-tuning.json",
+          "remote_id": "1iISvN6Fmb7h2IF4zMjgjo0eYE6MSgVyf",
+          "sha256": "ff9758552a57ebd1d556fb436e14efa3fb6a700614a6cf51518574a77586722d",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_4.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.equal_strain_4.json.partial-points.jsonl",
+          "remote_id": "1vx-0Xl8ORmlRRO0j5e7ifWkTq7LYAyqZ",
+          "sha256": "62197c87755e32c3b671e01b7ab6d8bc228ef12a89ce08041059e9bdc368dca7",
+          "size_bytes": 21224,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.equal_strain_4.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.full_auto.log",
+          "remote_id": "1CP0P4IRslWzV-bgvlmwSw71-DnHqvdzZ",
+          "sha256": "fcda9c80f83896b62dc6c21f25d10d5e8f1694eaf8d4c48db175f043d6ff9938",
+          "size_bytes": 34663,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.full_auto.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.full_auto_log.jsonl",
+          "remote_id": "1RSXaZHz3jpP4HKl2UGIjs479yZF3cAVF",
+          "sha256": "81ed189fab29d6315d3692261f193d57bac5c3ca3a769392afe0189ada68a89d",
+          "size_bytes": 19128,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.full_auto_log.jsonl"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/baked-scene.usda",
+          "remote_id": "1v3qfBRpX4jeufV2fV0L4-hJOOLC23DAz",
+          "sha256": "c444fff2c25e413c0903510f70ba99d5282eb7a764785da360872f10dcec618d",
+          "size_bytes": 24325,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/baked-scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/clock.json",
+          "remote_id": "1zj6jyIUAIlm72Yh0Ut6uMnvKn_lEKpvE",
+          "sha256": "6c0e4e2ee356f787fa2a8e77831ddd425781fa4d078dcef3f040b436b4faf17e",
+          "size_bytes": 2613,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/clock.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/firmware-config.g",
+          "remote_id": "10_Vzwz2pG5cZ0hqprwgpFX5gjKJmOfgu",
+          "sha256": "1c7b17c8252fe9a71e64955336bde683bf83c1ed7ef0667e324b18d66c5ed178",
+          "size_bytes": 5007,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/firmware-config.g"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/manifest.json",
+          "remote_id": "114-o0yRcdb8iUKP9qcKP82yuqk5pCe50",
+          "sha256": "bfa463036c36479254f8fa6e7da7000219d0674df0ef8a0e57b72f32780408dc",
+          "size_bytes": 6492,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/manifest.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/physics.log",
+          "remote_id": "1f8jZU4mOHIgxBU9jJk2qhYZnOBf6e5aB",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/physics.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/rrf.log",
+          "remote_id": "18c1UsqmYSyRReId0Q_sNE_VzLfDuNSo5",
+          "sha256": "3b736f175abbefa4bc693ed79e80a9f90883faba5119da56eefcf0a3470a7d4b",
+          "size_bytes": 85260,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/rrf.log"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.headless/scene.usda",
+          "remote_id": "15JEZID3DWz9w_RUfuUzcynoqtWIMqVoa",
+          "sha256": "cb786cb44036130c113a34b31a276811abfbeb361141e900dcf0ceb3300af3a0",
+          "size_bytes": 23283,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.headless/scene.usda"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.json",
+          "remote_id": "1Mm1gYT_XjfU-dYebOcdBz3EJnxvdLe_w",
+          "sha256": "197b5c4602b22a70645dad289352ac4be8bb49ede02a2e24660b0330f81f67c3",
+          "size_bytes": 388646,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.json.force-tuning.json",
+          "remote_id": "1jw2fNtWZvvHG_RpcxK2-KG3VRUFnJQ6Z",
+          "sha256": "115bed572ed5d5ba976f0b47f9b8adcdde6a410fa690db776484503016abdf72",
+          "size_bytes": 4353,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.json.partial-points.jsonl",
+          "remote_id": "18OV4H1DocmeO8idpxsHbOalaExxTQOK6",
+          "sha256": "bf6fda66e8770ad8d2c6a65c83b1399b019ebd6fd4352e53107a3edd0144c273",
+          "size_bytes": 60840,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.new_001.json.force-tuning.json",
+          "remote_id": "15GMWmmLEMg4S4zh6C1BcYk43oBm-JU3J",
+          "sha256": "6d36ff08968c3bc2e1cb524bd7821764aae0f927257f406cc82f935080d25ace",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.new_001.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.new_001.json.partial-points.jsonl",
+          "remote_id": "1CETLGFpHVvuFpYWGySQ0oFDm5-d6iFc7",
+          "sha256": "bc3a7ccca46e2c617385178ec7112d0f23680fdafde7673c5accabc3458dff11",
+          "size_bytes": 20409,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.new_001.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.new_002.json.force-tuning.json",
+          "remote_id": "1faOxW9Lv-cJ5xTj3o_qG9lGSuyxpzsWd",
+          "sha256": "6a6334890a0d68ac2e43f391bea655be3d0456e038b76adc4a7734df3960e841",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.new_002.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.new_002.json.partial-points.jsonl",
+          "remote_id": "1P7EzCaNLSGQ2g55hWwtY_R9unIYjeo86",
+          "sha256": "b8b58aee6e2c37f2d1e850ef47fbd8f11f107045a43752220a78242975b447e9",
+          "size_bytes": 21866,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.new_002.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.refining_bootstrap.json",
+          "remote_id": "1SW9UNxxSZnllmMUV2-GSodRoyRrFCGt6",
+          "sha256": "583dbb43b26867bccf2e3cfed2d15e20faa3fd2e58f21f683c784e71d0511dd3",
+          "size_bytes": 315097,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.refining_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.rough_bootstrap.json",
+          "remote_id": "1n9IDzLxyOgWH8ccxeIVC52DyI3JmEY8C",
+          "sha256": "b4018dbf3cb2d795b5d16f2b46beb41daf9ff9a23ea246e304ae1b1238545d42",
+          "size_bytes": 143478,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.rough_bootstrap.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.rough_bootstrap_checks.json",
+          "remote_id": "1_ByGXDZsKNb1LNMFM0nywiTAACsXQkRW",
+          "sha256": "9fe2b5ad1d7f4ed0b7db320412a1747c94c07b186d11b5a603cb4e4681228a8e",
+          "size_bytes": 663,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.rough_bootstrap_checks.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.rough_extra_1.cfg.txt",
+          "remote_id": "1ACNCrKjZJyeLfnft-88mtFM_FNZjv6uK",
+          "sha256": "43959483087ed678e9eaa9799d338d33b6aead76e7337a9ddda78d2a6c2e5507",
+          "size_bytes": 10,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.rough_extra_1.cfg.txt"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.rough_extra_1.json",
+          "remote_id": "1sap5D_Xs9lnQNUzekHlpj3ra3yNSf9qJ",
+          "sha256": "51fb771804cfb62899635e5bd09491509a8535947029afcce8c87e00009044de",
+          "size_bytes": 38657,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.rough_extra_1.json"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.rough_extra_1.json.force-tuning.json",
+          "remote_id": "1vluLqnWxTBdZ_Bf9E5Y7xKridvBBRvUT",
+          "sha256": "28c0314110a464bf6e32d2360a872c5ccee8a0e7a283b93556c39b266e62e62f",
+          "size_bytes": 1582,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.rough_extra_1.json.force-tuning.json"
+        },
+        {
+          "content_type": "text/plain",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "sweeps.rough_extra_1.json.partial-points.jsonl",
+          "remote_id": "1JrQ4_-hIq-CRa7bB42HYlO1HRFsfhDNb",
+          "sha256": "801f691d63bd4ebfbcb9ba3cea29e0ec3af5fb00c1e5f5ae3caeaa7a59a8892a",
+          "size_bytes": 21366,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/sweeps.rough_extra_1.json.partial-points.jsonl"
+        },
+        {
+          "content_type": "application/json",
+          "experiment_id": "hp3-ts-20261201-e2e-adaptive-ea08",
+          "rel_path": "truth.json",
+          "remote_id": "1uPDQDxceSvMsO3RPqxU4Uj1957phvSZp",
+          "sha256": "b4915ed0fd802bca2ed36067badd0cc111a75768edeb7352f76db15c1aeb605d",
+          "size_bytes": 570,
+          "uri": "gdrive://hp-sim5-artifacts/experiments/hp3-ts-20261201-e2e-adaptive-ea08/truth.json"
+        }
+      ],
+      "metadata": {
+        "backend": "colab-cpu-8c",
+        "finished_at": "2026-12-01T17:30:36.087314+00:00",
+        "git_dirty": true,
+        "git_revision": "70ddaa8f61d2f003c7d30ad25f95eba8b3df7424",
+        "kind": "command",
+        "machine": "hangprinter_3",
+        "metrics": {
+          "accuracy_mm": 42.97000000000003,
+          "epoch": 0,
+          "normal_completion": true,
+          "physics_engine": "rust-native",
+          "precision_mm": 1.1220418974121458,
+          "service_wall_s": 555.513774062,
+          "stop_reason": "stable-estimate",
+          "sweeps": 6,
+          "total_sim_s": 3040.678,
+          "wall_s": 555.9567116829999
+        },
+        "recording_mode": "none",
+        "simulated_s": 3040.678,
+        "solver": "native",
+        "status": "ok",
+        "summary": "E2E HP3 clean EA=0.8x validation with adaptive sparse scheduler + time-series compliance sysid.",
+        "tags": [
+          "timeseries-sysid",
+          "2026-12-01",
+          "e2e",
+          "hp3",
+          "adaptive",
+          "ea08"
+        ],
+        "total_steps": 1520339,
+        "wall_s": 569.51
+      },
+      "schema_version": 1,
+      "store_uri": "gdrive://hp-sim5-artifacts",
+      "stored_at": "2026-12-01T17:32:13.169033+00:00",
+      "total_bytes": 1710633
+    },
+    "metrics": {
+      "accuracy_mm": 42.97000000000003,
+      "epoch": 0,
+      "normal_completion": true,
+      "physics_engine": "rust-native",
+      "precision_mm": 1.1220418974121458,
+      "service_wall_s": 555.513774062,
+      "stop_reason": "stable-estimate",
+      "sweeps": 6,
+      "total_sim_s": 3040.678,
+      "wall_s": 555.9567116829999
+    },
+    "scratch_dir": null,
+    "simulated_s": 3040.678,
+    "status": "ok",
+    "total_steps": 1520339,
+    "wall_s": 569.51
+  }
+]

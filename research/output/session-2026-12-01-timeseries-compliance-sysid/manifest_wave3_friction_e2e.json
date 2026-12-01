@@ -31,7 +31,7 @@
     ],
     "threads": 1,
     "max_physics_steps": 4500000,
-    "timeout_s": 3450,
+    "timeout_s": 5400,
     "tags": [
       "timeseries-sysid",
       "2026-12-01",
@@ -76,7 +76,7 @@
     ],
     "threads": 1,
     "max_physics_steps": 4500000,
-    "timeout_s": 3450,
+    "timeout_s": 5400,
     "tags": [
       "timeseries-sysid",
       "2026-12-01",
@@ -114,7 +114,7 @@
     ],
     "threads": 1,
     "max_physics_steps": 4500000,
-    "timeout_s": 3450,
+    "timeout_s": 5400,
     "tags": [
       "timeseries-sysid",
       "2026-12-01",
@@ -146,7 +146,7 @@
     ],
     "threads": 1,
     "max_physics_steps": 4500000,
-    "timeout_s": 3450,
+    "timeout_s": 5400,
     "tags": [
       "timeseries-sysid",
       "2026-12-01",
