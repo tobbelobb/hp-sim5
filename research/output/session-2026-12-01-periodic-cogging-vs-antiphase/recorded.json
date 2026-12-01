@@ -1,0 +1,1560 @@
+{
+  "material-zero": {
+    "sha256": "7afdb35d9fc7661313bd99b8bb421ae7c9b1913cef672c7fae1d72136ba58374",
+    "loading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 0.7924079528700897,
+        "k_std": 0.011601423266964176,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 25239.524575138727,
+        "spring_k_multiplier": 1.2619762287569365,
+        "num_steps": 4,
+        "num_antiphase_pairs": 4,
+        "num_unpaired_steps": 0,
+        "step_k_median": 0.7844638885479893
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 0.8610267707211016,
+        "k_std": 0.04127534557199557,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 23228.081495364186,
+        "spring_k_multiplier": 1.1614040747682093,
+        "num_steps": 4,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 4,
+        "step_k_median": 0.8532105127734332
+      },
+      "primary": {
+        "scalar": {
+          "n": 4,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0000000000000002,
+          "condition": 1.0,
+          "k": 0.861026770721102,
+          "rmse_mm": 0.06360562896919697,
+          "ea_kn": 23.228081495364172,
+          "cv_rows": 4,
+          "cv_rmse_mm": 0.12030047785920732,
+          "cv_base_mm": 0.12030047785920732,
+          "cv_ea_range_kn": [
+            21.625806360264377,
+            25.063985568502126
+          ]
+        },
+        "sensor_h1": {
+          "n": 4,
+          "cols": 5,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 4,
+          "cols": 7,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 4,
+          "cols": 9,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 4,
+          "cols": 13,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 4,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.3471848260514387,
+          "condition": 2.141363248338916,
+          "k": 0.8669224331913911,
+          "rmse_mm": 0.0065242027520583355,
+          "ea_kn": 23.070114734918374
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 8,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0000000000000002,
+          "condition": 1.0,
+          "k": 0.789490128302635,
+          "rmse_mm": 0.09334648836304958,
+          "ea_kn": 25.33280567167954,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.09355752307961551,
+          "cv_base_mm": 0.09355752307961551,
+          "cv_ea_range_kn": [
+            25.09427537120591,
+            25.174861147525142
+          ]
+        },
+        "sensor_h1": {
+          "n": 8,
+          "cols": 5,
+          "rank": 5,
+          "vif": 1.0069291437439396,
+          "condition": 2.3942252898195906,
+          "k": 0.7861933688800867,
+          "rmse_mm": 0.02719158208581256,
+          "ea_kn": 25.43903420158518,
+          "force_amp_n": [
+            0.0,
+            0.5930571467413378,
+            0.0,
+            1.6614297339704638,
+            0.0
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 8,
+          "cols": 7,
+          "rank": 7,
+          "vif": 717.9355904322482,
+          "condition": 63.26937355193494,
+          "k": 0.5663820343092463,
+          "rmse_mm": 0.0021866000365886773,
+          "ea_kn": 35.31185452305491,
+          "force_amp_n": [
+            0.0,
+            0.5030664082790991,
+            28.64359658038458,
+            1.0428061151036756,
+            0.0
+          ]
+        },
+        "sensor_h2": {
+          "n": 8,
+          "cols": 9,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 8,
+          "cols": 13,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 8,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0004853204292536,
+          "condition": 1.7245852663241,
+          "k": 0.790359667934068,
+          "rmse_mm": 0.0696726467049003,
+          "ea_kn": 25.304934970022288,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.14187185682545023,
+          "cv_base_mm": 0.09355752307961551,
+          "cv_ea_range_kn": [
+            25.334959938369266,
+            25.515045915329686
+          ]
+        }
+      }
+    },
+    "unloading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 0.7733165162854327,
+        "k_std": 0.005191211084096493,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 25862.631379022503,
+        "spring_k_multiplier": 1.2931315689511251,
+        "num_steps": 2,
+        "num_antiphase_pairs": 2,
+        "num_unpaired_steps": 0,
+        "step_k_median": 0.7732840981520177,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 0.7638032735140425,
+        "k_std": 0.04004147214640658,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 26184.752924644672,
+        "spring_k_multiplier": 1.3092376462322337,
+        "num_steps": 2,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 2,
+        "step_k_median": 0.7640555959323438,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary": {
+        "scalar": {
+          "n": 2,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 0.7638032735140426,
+          "rmse_mm": 0.0470289894446057,
+          "ea_kn": 26.18475292464467
+        },
+        "sensor_h1": {
+          "n": 2,
+          "cols": 5,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 2,
+          "cols": 7,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 2,
+          "cols": 9,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 2,
+          "cols": 13,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 2,
+          "cols": 3,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 4,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0000000000000002,
+          "condition": 1.0,
+          "k": 0.7727134742841735,
+          "rmse_mm": 0.054637821951724584,
+          "ea_kn": 25.88281512565522,
+          "cv_rows": 4,
+          "cv_rmse_mm": 0.0556546273156305,
+          "cv_base_mm": 0.0556546273156305,
+          "cv_ea_range_kn": [
+            25.69035376104801,
+            26.039193039705836
+          ]
+        },
+        "sensor_h1": {
+          "n": 4,
+          "cols": 5,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 4,
+          "cols": 7,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 4,
+          "cols": 9,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 4,
+          "cols": 13,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 4,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0034449156619911,
+          "condition": 3.409321769832606,
+          "k": 0.7751031633083351,
+          "rmse_mm": 0.0016390046166798178,
+          "ea_kn": 25.803016871502592
+        }
+      }
+    }
+  },
+  "material-h015": {
+    "sha256": "c152c6c1bde6ac286477c266f31a652551c72ac3d980fff5e5da94abf1f25b9d",
+    "loading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 0.8294758799831872,
+        "k_std": 0.020624282978974406,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 24111.611298939017,
+        "spring_k_multiplier": 1.2055805649469509,
+        "num_steps": 4,
+        "num_antiphase_pairs": 4,
+        "num_unpaired_steps": 0,
+        "step_k_median": 0.8051276365522849
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 0.9106039214665423,
+        "k_std": 0.044031170141327625,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 21963.445937932793,
+        "spring_k_multiplier": 1.0981722968966396,
+        "num_steps": 4,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 4,
+        "step_k_median": 0.9015323726241002
+      },
+      "primary": {
+        "scalar": {
+          "n": 4,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 0.9106039214665425,
+          "rmse_mm": 0.0693132102904455,
+          "ea_kn": 21.96344593793279,
+          "cv_rows": 4,
+          "cv_rmse_mm": 0.12691463354713464,
+          "cv_base_mm": 0.12691463354713464,
+          "cv_ea_range_kn": [
+            20.024192217692647,
+            23.133131825499355
+          ]
+        },
+        "sensor_h1": {
+          "n": 4,
+          "cols": 5,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 4,
+          "cols": 7,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 4,
+          "cols": 9,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 4,
+          "cols": 13,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 4,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.9113156404778764,
+          "condition": 2.398968465840289,
+          "k": 0.9498388293587969,
+          "rmse_mm": 0.0024773477934804376,
+          "ea_kn": 21.05620383355069
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 8,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0000000000000002,
+          "condition": 1.0,
+          "k": 0.8206447353181547,
+          "rmse_mm": 0.11533625345201827,
+          "ea_kn": 24.37108183268394,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.11561425947837295,
+          "cv_base_mm": 0.11561425947837295,
+          "cv_ea_range_kn": [
+            24.075961082964447,
+            24.37283060467691
+          ]
+        },
+        "sensor_h1": {
+          "n": 8,
+          "cols": 5,
+          "rank": 5,
+          "vif": 1.0009293033726199,
+          "condition": 1.9200698290577596,
+          "k": 0.8308786433921636,
+          "rmse_mm": 0.03738670829411042,
+          "ea_kn": 24.07090392689305,
+          "force_amp_n": [
+            0.0,
+            0.6396740182116804,
+            0.0,
+            1.7909922493814672,
+            0.0
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 8,
+          "cols": 7,
+          "rank": 7,
+          "vif": 4016.015242594631,
+          "condition": 179.41478016420996,
+          "k": 0.6415179308557585,
+          "rmse_mm": 0.0007998406886776917,
+          "ea_kn": 31.176057656441223,
+          "force_amp_n": [
+            0.0,
+            0.43100328477926975,
+            25.749738271186743,
+            1.6120974481366899,
+            0.0
+          ]
+        },
+        "sensor_h2": {
+          "n": 8,
+          "cols": 9,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 8,
+          "cols": 13,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 8,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0002963099567275,
+          "condition": 1.3931635500073247,
+          "k": 0.824959822814518,
+          "rmse_mm": 0.08613868805582803,
+          "ea_kn": 24.24360489674023,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.19561903962208593,
+          "cv_base_mm": 0.11561425947837295,
+          "cv_ea_range_kn": [
+            23.661057900330654,
+            24.396432486755057
+          ]
+        }
+      }
+    },
+    "unloading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 0.7726245079999423,
+        "k_std": 0.001512972641319917,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 25885.795483983657,
+        "spring_k_multiplier": 1.2942897741991828,
+        "num_steps": 2,
+        "num_antiphase_pairs": 2,
+        "num_unpaired_steps": 0,
+        "step_k_median": 0.7726339549921761,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 0.7674308244753246,
+        "k_std": 0.05625340087538682,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 26060.98082348146,
+        "spring_k_multiplier": 1.303049041174073,
+        "num_steps": 2,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 2,
+        "step_k_median": 0.7677868911427341,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary": {
+        "scalar": {
+          "n": 2,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 0.7674308244753246,
+          "rmse_mm": 0.06606059177224088,
+          "ea_kn": 26.060980823481458
+        },
+        "sensor_h1": {
+          "n": 2,
+          "cols": 5,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 2,
+          "cols": 7,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 2,
+          "cols": 9,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 2,
+          "cols": 13,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 2,
+          "cols": 3,
+          "rank": 2,
+          "vif": null,
+          "condition": null
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 4,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 0.7726919419140966,
+          "rmse_mm": 0.06459603900070124,
+          "ea_kn": 25.883536394150056,
+          "cv_rows": 4,
+          "cv_rmse_mm": 0.06466637280796911,
+          "cv_base_mm": 0.06466637280796911,
+          "cv_ea_range_kn": [
+            25.835907342038787,
+            25.935213087214155
+          ]
+        },
+        "sensor_h1": {
+          "n": 4,
+          "cols": 5,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 4,
+          "cols": 7,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 4,
+          "cols": 9,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 4,
+          "cols": 13,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 4,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0193437979067694,
+          "condition": 1.290316254403329,
+          "k": 0.7658011344865538,
+          "rmse_mm": 0.001945693792670652,
+          "ea_kn": 26.11644080863028
+        }
+      }
+    }
+  },
+  "bootstrap-two": {
+    "sha256": "7b03dd9fddadb4cab3e34d7768342fa1a6d143ae61c8cb5680d16eb555285c3c",
+    "loading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 1.4430492427965045,
+        "k_std": 0.03841972248716632,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 13859.540899132266,
+        "spring_k_multiplier": 0.6929770449566133,
+        "num_steps": 8,
+        "num_antiphase_pairs": 2,
+        "num_unpaired_steps": 6,
+        "step_k_median": 1.4554293838438792
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 1.4555612921525827,
+        "k_std": 0.02181260574172331,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 13740.403861951183,
+        "spring_k_multiplier": 0.6870201930975591,
+        "num_steps": 8,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 8,
+        "step_k_median": 1.4603429878555083
+      },
+      "primary": {
+        "scalar": {
+          "n": 8,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 1.455561292152583,
+          "rmse_mm": 0.07220255502740144,
+          "ea_kn": 13.74040386195118,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.07605157797426794,
+          "cv_base_mm": 0.07605157797426794,
+          "cv_ea_range_kn": [
+            13.633491826273168,
+            13.889841221605726
+          ]
+        },
+        "sensor_h1": {
+          "n": 8,
+          "cols": 9,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 8,
+          "cols": 9,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 8,
+          "cols": 17,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 8,
+          "cols": 17,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 8,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0529065160334925,
+          "condition": 1.3907516568299019,
+          "k": 1.4323615692354135,
+          "rmse_mm": 0.036536497430728905,
+          "ea_kn": 13.962954905775563,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.07619965279336144,
+          "cv_base_mm": 0.07605157797426794,
+          "cv_ea_range_kn": [
+            13.774665513455119,
+            14.084187567667408
+          ]
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 16,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0000000000000002,
+          "condition": 1.0,
+          "k": 1.188471265219383,
+          "rmse_mm": 0.25069735272632543,
+          "ea_kn": 16.828341235753943,
+          "cv_rows": 16,
+          "cv_rmse_mm": 0.25111514515851424,
+          "cv_base_mm": 0.25111514515851424,
+          "cv_ea_range_kn": [
+            16.71453010054181,
+            16.918218919125376
+          ]
+        },
+        "sensor_h1": {
+          "n": 16,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.1412705019785965,
+          "condition": 2.072989147409791,
+          "k": 1.2706000900635943,
+          "rmse_mm": 0.1184166140620449,
+          "ea_kn": 15.740593878754556,
+          "force_amp_n": [
+            2.7092866264195927,
+            2.5388480261279764,
+            1.670532886420142,
+            2.084062920477028,
+            0.0
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 16,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.2408693773070334,
+          "condition": 2.1695788900057456,
+          "k": 1.2669187580349175,
+          "rmse_mm": 0.11604344296476209,
+          "ea_kn": 15.786331896309944,
+          "force_amp_n": [
+            2.603854901644779,
+            2.661260759372626,
+            1.6760821411404883,
+            2.0878760767323383,
+            0.0
+          ],
+          "cv_rows": 8,
+          "cv_rmse_mm": 2.9118569352745842,
+          "cv_base_mm": 0.2543568454066213,
+          "cv_ea_range_kn": [
+            15.984820920909712,
+            16.28049731787167
+          ]
+        },
+        "sensor_h2": {
+          "n": 16,
+          "cols": 17,
+          "rank": 16,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 16,
+          "cols": 17,
+          "rank": 16,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 16,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.025375181794865,
+          "condition": 1.2725611579626226,
+          "k": 1.2095710763240524,
+          "rmse_mm": 0.20911290047986802,
+          "ea_kn": 16.53478691039886,
+          "cv_rows": 16,
+          "cv_rmse_mm": 0.2731481731354961,
+          "cv_base_mm": 0.25111514515851424,
+          "cv_ea_range_kn": [
+            16.296018375107323,
+            16.66619685766368
+          ]
+        }
+      }
+    },
+    "unloading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 1.0357296971176586,
+        "k_std": 0.04142398929435609,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 19310.057494400495,
+        "spring_k_multiplier": 0.9655028747200248,
+        "num_steps": 4,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 4,
+        "step_k_median": 1.0238213246124164,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 1.0357296971176586,
+        "k_std": 0.04142398929435609,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 19310.057494400495,
+        "spring_k_multiplier": 0.9655028747200248,
+        "num_steps": 4,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 4,
+        "step_k_median": 1.0238213246124164,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary": {
+        "scalar": {
+          "n": 4,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 1.0357296971176584,
+          "rmse_mm": 0.07994006272087743,
+          "ea_kn": 19.310057494400503,
+          "cv_rows": 4,
+          "cv_rmse_mm": 0.1061858948752939,
+          "cv_base_mm": 0.1061858948752939,
+          "cv_ea_range_kn": [
+            18.846445981252636,
+            19.860935838046164
+          ]
+        },
+        "sensor_h1": {
+          "n": 4,
+          "cols": 9,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 4,
+          "cols": 9,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 4,
+          "cols": 17,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 4,
+          "cols": 17,
+          "rank": 4,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 4,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.3071746745517874,
+          "condition": 1.7169378288249257,
+          "k": 1.0627273419441157,
+          "rmse_mm": 6.0625851230727314e-05,
+          "ea_kn": 18.819502623704697
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 8,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 1.0420609674393027,
+          "rmse_mm": 0.06718965317145288,
+          "ea_kn": 19.192734998170774,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.07693585430477116,
+          "cv_base_mm": 0.07693585430477116,
+          "cv_ea_range_kn": [
+            18.93117459643294,
+            19.57137885947657
+          ]
+        },
+        "sensor_h1": {
+          "n": 8,
+          "cols": 9,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h1": {
+          "n": 8,
+          "cols": 9,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "sensor_h2": {
+          "n": 8,
+          "cols": 17,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "all_torque_axes_h2": {
+          "n": 8,
+          "cols": 17,
+          "rank": 8,
+          "vif": null,
+          "condition": null
+        },
+        "shared_h1": {
+          "n": 8,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.1733247618282054,
+          "condition": 1.5002253796255098,
+          "k": 1.0664634132285196,
+          "rmse_mm": 0.005964958847537858,
+          "ea_kn": 18.753573495272303,
+          "cv_rows": 8,
+          "cv_rmse_mm": 0.008831851126323252,
+          "cv_base_mm": 0.07693585430477116,
+          "cv_ea_range_kn": [
+            18.73735369633735,
+            18.769855023858018
+          ]
+        }
+      }
+    }
+  },
+  "all": {
+    "sha256": "0c76a0583ab5a956367c45700a9e999f3ee51c80ac1477bda1de48ae52caa9f0",
+    "loading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 1.3860927431284893,
+        "k_std": 0.03527633956977807,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 14429.048921256795,
+        "spring_k_multiplier": 0.7214524460628398,
+        "num_steps": 36,
+        "num_antiphase_pairs": 5,
+        "num_unpaired_steps": 31,
+        "step_k_median": 1.4273128234653385
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 1.4224878550318754,
+        "k_std": 0.02724016505965038,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 14059.873994180314,
+        "spring_k_multiplier": 0.7029936997090157,
+        "num_steps": 36,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 36,
+        "step_k_median": 1.4516214390301254
+      },
+      "primary": {
+        "scalar": {
+          "n": 36,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 1.4224878550318751,
+          "rmse_mm": 0.22934240188182123,
+          "ea_kn": 14.059873994180316,
+          "cv_rows": 36,
+          "cv_rmse_mm": 0.23370818993078765,
+          "cv_base_mm": 0.23370818993078765,
+          "cv_ea_range_kn": [
+            13.948479800779998,
+            14.197824690632297
+          ]
+        },
+        "sensor_h1": {
+          "n": 36,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.2495891800667205,
+          "condition": 2.0932533075572577,
+          "k": 1.3973366842930475,
+          "rmse_mm": 0.11987520729911193,
+          "ea_kn": 14.312942775218536,
+          "force_amp_n": [
+            1.0368939731186664,
+            0.6290822839708154,
+            0.5149334264615484,
+            0.35922740132158043,
+            0.0
+          ],
+          "cv_rows": 36,
+          "cv_rmse_mm": 0.2655741463050036,
+          "cv_base_mm": 0.23370818993078765,
+          "cv_ea_range_kn": [
+            14.141212689718214,
+            14.407277934533441
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 36,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.60920002241973,
+          "condition": 3.1726445045198317,
+          "k": 1.4393160420286293,
+          "rmse_mm": 0.08739650342544739,
+          "ea_kn": 13.895488840526784,
+          "force_amp_n": [
+            0.951682920579289,
+            0.7519484754190925,
+            0.11133723612624087,
+            0.5977848867163412,
+            0.0
+          ],
+          "cv_rows": 36,
+          "cv_rmse_mm": 0.15262499827774975,
+          "cv_base_mm": 0.23370818993078765,
+          "cv_ea_range_kn": [
+            13.778773296397214,
+            13.974191818468213
+          ]
+        },
+        "sensor_h2": {
+          "n": 36,
+          "cols": 17,
+          "rank": 17,
+          "vif": 1.796215242640193,
+          "condition": 9.647272406655269,
+          "k": 1.4125114765292046,
+          "rmse_mm": 0.06669067850500655,
+          "ea_kn": 14.159176992418926,
+          "force_amp_n": [
+            0.1309908930764448,
+            0.6424463315228234,
+            0.622290162654571,
+            0.34320684654278405,
+            0.0,
+            0.6995639421614523,
+            0.3288729173035477,
+            0.9964606962015404,
+            0.6615501931244319,
+            0.0
+          ],
+          "cv_rows": 36,
+          "cv_rmse_mm": 0.17877673137810096,
+          "cv_base_mm": 0.23370818993078765,
+          "cv_ea_range_kn": [
+            14.047393105923783,
+            14.248924605572554
+          ]
+        },
+        "all_torque_axes_h2": {
+          "n": 36,
+          "cols": 17,
+          "rank": 17,
+          "vif": 1.9609626681784862,
+          "condition": 11.447131687440233,
+          "k": 1.4447008090931754,
+          "rmse_mm": 0.04473861884981427,
+          "ea_kn": 13.843696822287933,
+          "force_amp_n": [
+            0.3333669546655728,
+            0.5176574600159372,
+            0.41244140128041984,
+            0.27165356764780296,
+            0.0,
+            0.19053605813766114,
+            0.6668815493313505,
+            0.38169797492803637,
+            0.3560678509637464,
+            0.0
+          ],
+          "cv_rows": 36,
+          "cv_rmse_mm": 0.14561012285185188,
+          "cv_base_mm": 0.23370818993078765,
+          "cv_ea_range_kn": [
+            13.704803336735864,
+            13.97844923694447
+          ]
+        },
+        "shared_h1": {
+          "n": 36,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0053568050805102,
+          "condition": 1.110908203316217,
+          "k": 1.4009326778639142,
+          "rmse_mm": 0.16853261294687336,
+          "ea_kn": 14.276203500724387,
+          "cv_rows": 36,
+          "cv_rmse_mm": 0.22858658098354048,
+          "cv_base_mm": 0.23370818993078765,
+          "cv_ea_range_kn": [
+            14.12110301875961,
+            14.509075112605146
+          ]
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 68,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0000000000000002,
+          "condition": 1.0,
+          "k": 1.1092342691146844,
+          "rmse_mm": 0.3563396518522705,
+          "ea_kn": 18.030456285814758,
+          "cv_rows": 68,
+          "cv_rmse_mm": 0.36017941547507987,
+          "cv_base_mm": 0.36017941547507987,
+          "cv_ea_range_kn": [
+            17.781380635105087,
+            18.25400988363819
+          ]
+        },
+        "sensor_h1": {
+          "n": 68,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.1442512291847042,
+          "condition": 1.8367734114088625,
+          "k": 1.1294268882127878,
+          "rmse_mm": 0.32846721872129453,
+          "ea_kn": 17.708096211210385,
+          "force_amp_n": [
+            1.2124360781637349,
+            0.6643666117724151,
+            0.3071991566040341,
+            0.830481211186339,
+            0.0
+          ],
+          "cv_rows": 68,
+          "cv_rmse_mm": 0.4580159481008142,
+          "cv_base_mm": 0.36017941547507987,
+          "cv_ea_range_kn": [
+            17.230572086846536,
+            17.945308368379024
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 68,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.2976178863524725,
+          "condition": 2.4778885228292853,
+          "k": 1.1019062704775595,
+          "rmse_mm": 0.3134373080141112,
+          "ea_kn": 18.150364087983743,
+          "force_amp_n": [
+            0.8955360127151879,
+            1.1510544887391267,
+            0.8916886170890779,
+            0.74820559667704,
+            0.0
+          ],
+          "cv_rows": 68,
+          "cv_rmse_mm": 0.41095519959206794,
+          "cv_base_mm": 0.36017941547507987,
+          "cv_ea_range_kn": [
+            17.55666008822457,
+            18.47609522484174
+          ]
+        },
+        "sensor_h2": {
+          "n": 68,
+          "cols": 17,
+          "rank": 17,
+          "vif": 1.3903521893731372,
+          "condition": 5.891069330475875,
+          "k": 1.188780307667913,
+          "rmse_mm": 0.30230838425540973,
+          "ea_kn": 16.823966439379326,
+          "force_amp_n": [
+            1.7067725301828967,
+            0.39793154007067755,
+            0.4227237819854088,
+            1.5648156856229243,
+            0.0,
+            0.6728962999764685,
+            0.9623986410836326,
+            0.9258859377974583,
+            1.4575476875497535,
+            0.0
+          ],
+          "cv_rows": 68,
+          "cv_rmse_mm": 0.5490524263829626,
+          "cv_base_mm": 0.36017941547507987,
+          "cv_ea_range_kn": [
+            16.277260264405776,
+            17.07634298289807
+          ]
+        },
+        "all_torque_axes_h2": {
+          "n": 68,
+          "cols": 17,
+          "rank": 17,
+          "vif": 1.4449366769138745,
+          "condition": 5.368382183573222,
+          "k": 1.1403997304305205,
+          "rmse_mm": 0.2739208143677656,
+          "ea_kn": 17.53771021363681,
+          "force_amp_n": [
+            1.5981231197819628,
+            0.7273811137579361,
+            1.295598368979104,
+            0.6444450294462601,
+            0.0,
+            0.4208322057480117,
+            1.0820618319349533,
+            0.48623767254800504,
+            1.5409786157012286,
+            0.0
+          ],
+          "cv_rows": 68,
+          "cv_rmse_mm": 0.5624921800409786,
+          "cv_base_mm": 0.36017941547507987,
+          "cv_ea_range_kn": [
+            16.992333284604808,
+            17.81194342148887
+          ]
+        },
+        "shared_h1": {
+          "n": 68,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.0016640587376677,
+          "condition": 1.1229547654091603,
+          "k": 1.1069925785137806,
+          "rmse_mm": 0.33461660724727715,
+          "ea_kn": 18.06696845867881,
+          "cv_rows": 68,
+          "cv_rmse_mm": 0.3628066581902261,
+          "cv_base_mm": 0.36017941547507987,
+          "cv_ea_range_kn": [
+            17.55334384056072,
+            18.288560770682
+          ]
+        }
+      }
+    },
+    "unloading": {
+      "paired": {
+        "source": "compliance_probe",
+        "k_hat": 0.841478896378975,
+        "k_std": 0.0847249312390021,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 23767.678650128197,
+        "spring_k_multiplier": 1.1883839325064098,
+        "num_steps": 18,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 18,
+        "step_k_median": 0.9758945430851754,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary_baseline": {
+        "source": "compliance_probe",
+        "k_hat": 0.841478896378975,
+        "k_std": 0.0847249312390021,
+        "stiffness_cfg_n": 20000.0,
+        "stiffness_n": 23767.678650128197,
+        "spring_k_multiplier": 1.1883839325064098,
+        "num_steps": 18,
+        "num_antiphase_pairs": 0,
+        "num_unpaired_steps": 18,
+        "step_k_median": 0.9758945430851754,
+        "unknown_winding_payout_mm": 0.0
+      },
+      "primary": {
+        "scalar": {
+          "n": 18,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 0.8414788963789751,
+          "rmse_mm": 0.37816363176702117,
+          "ea_kn": 23.767678650128193,
+          "cv_rows": 18,
+          "cv_rmse_mm": 0.4140365406393925,
+          "cv_base_mm": 0.4140365406393925,
+          "cv_ea_range_kn": [
+            22.60240738600035,
+            24.906966140040364
+          ]
+        },
+        "sensor_h1": {
+          "n": 18,
+          "cols": 9,
+          "rank": 9,
+          "vif": 2.2558245036385554,
+          "condition": 2.873894927613028,
+          "k": 1.0362881644727742,
+          "rmse_mm": 0.22158563999715006,
+          "ea_kn": 19.299651087084715,
+          "force_amp_n": [
+            4.980094879210846,
+            2.543872676685847,
+            5.3261051580484144,
+            2.7297063991251056,
+            0.0
+          ],
+          "cv_rows": 18,
+          "cv_rmse_mm": 0.6527515473612117,
+          "cv_base_mm": 0.4140365406393925,
+          "cv_ea_range_kn": [
+            18.54265312929422,
+            20.11767666022776
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 18,
+          "cols": 9,
+          "rank": 9,
+          "vif": 2.423368349956027,
+          "condition": 2.9808191927058187,
+          "k": 1.065993939157611,
+          "rmse_mm": 0.21203418077794797,
+          "ea_kn": 18.761832750948624,
+          "force_amp_n": [
+            2.9727965495821955,
+            2.8657163470738394,
+            5.051359019606645,
+            2.6537953799746017,
+            0.0
+          ],
+          "cv_rows": 18,
+          "cv_rmse_mm": 0.6574100184288438,
+          "cv_base_mm": 0.4140365406393925,
+          "cv_ea_range_kn": [
+            17.96468571705856,
+            19.45588864060968
+          ]
+        },
+        "sensor_h2": {
+          "n": 18,
+          "cols": 17,
+          "rank": 17,
+          "vif": 4.603549872789511,
+          "condition": 34.57263307575236,
+          "k": 0.9229616166134332,
+          "rmse_mm": 0.17878977446893884,
+          "ea_kn": 21.66937350372682,
+          "force_amp_n": [
+            2.0209633173940404,
+            3.1182358633867606,
+            1.9937032540571182,
+            3.9750694145115175,
+            0.0,
+            2.9787557800480036,
+            1.5367107581791153,
+            3.235948621961091,
+            2.0063856979986157,
+            0.0
+          ],
+          "cv_rows": 8,
+          "cv_rmse_mm": 1.0231930012816868,
+          "cv_base_mm": 0.4655550909571505,
+          "cv_ea_range_kn": [
+            21.669364194574754,
+            21.669364194574783
+          ]
+        },
+        "all_torque_axes_h2": {
+          "n": 18,
+          "cols": 17,
+          "rank": 17,
+          "vif": 4.487455944005453,
+          "condition": 15.521495024195096,
+          "k": 1.1095339344164736,
+          "rmse_mm": 0.1132706987280867,
+          "ea_kn": 18.025586581557242,
+          "force_amp_n": [
+            2.577864223736133,
+            1.511314718103717,
+            12.990652004252258,
+            2.659627586303306,
+            0.0,
+            2.5523944643399736,
+            1.6926887549258705,
+            5.019817852092727,
+            3.343506183871876,
+            0.0
+          ]
+        },
+        "shared_h1": {
+          "n": 18,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.3933785049161853,
+          "condition": 1.8753821902886576,
+          "k": 0.9301081036155124,
+          "rmse_mm": 0.3503198072138988,
+          "ea_kn": 21.502876840074915,
+          "cv_rows": 18,
+          "cv_rmse_mm": 0.49285206272958815,
+          "cv_base_mm": 0.4140365406393925,
+          "cv_ea_range_kn": [
+            20.153800709966017,
+            22.502355993130205
+          ]
+        }
+      },
+      "both": {
+        "scalar": {
+          "n": 34,
+          "cols": 1,
+          "rank": 1,
+          "vif": 1.0,
+          "condition": 1.0,
+          "k": 0.9023098324162454,
+          "rmse_mm": 0.37507057942019345,
+          "ea_kn": 22.165335322173217,
+          "cv_rows": 34,
+          "cv_rmse_mm": 0.4021387188448253,
+          "cv_base_mm": 0.4021387188448253,
+          "cv_ea_range_kn": [
+            21.353826152612854,
+            23.066277679163615
+          ]
+        },
+        "sensor_h1": {
+          "n": 34,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.2723585613869057,
+          "condition": 1.8688667686726121,
+          "k": 0.9182480001603989,
+          "rmse_mm": 0.2718441730494311,
+          "ea_kn": 21.78060828502367,
+          "force_amp_n": [
+            1.8097070062343543,
+            1.4985138675718008,
+            3.301517517384722,
+            1.8205853589424368,
+            0.0
+          ],
+          "cv_rows": 34,
+          "cv_rmse_mm": 0.520469056667535,
+          "cv_base_mm": 0.4021387188448253,
+          "cv_ea_range_kn": [
+            20.968556475401847,
+            22.23044495583269
+          ]
+        },
+        "all_torque_axes_h1": {
+          "n": 34,
+          "cols": 9,
+          "rank": 9,
+          "vif": 1.3628164725483574,
+          "condition": 2.2636132770089556,
+          "k": 0.9466270947024481,
+          "rmse_mm": 0.24821465146494862,
+          "ea_kn": 21.12764372784678,
+          "force_amp_n": [
+            1.2421063594709432,
+            1.4940080616127513,
+            3.522875581828582,
+            2.000824142078809,
+            0.0
+          ],
+          "cv_rows": 34,
+          "cv_rmse_mm": 0.4742754532917837,
+          "cv_base_mm": 0.4021387188448253,
+          "cv_ea_range_kn": [
+            20.27800113043926,
+            21.539017437374394
+          ]
+        },
+        "sensor_h2": {
+          "n": 34,
+          "cols": 17,
+          "rank": 17,
+          "vif": 1.8721088842269908,
+          "condition": 7.486055217054783,
+          "k": 0.923922587179015,
+          "rmse_mm": 0.2323409303495702,
+          "ea_kn": 21.646835219242117,
+          "force_amp_n": [
+            2.0748320412024484,
+            2.333529469649128,
+            3.8235663476758357,
+            2.455170696493666,
+            0.0,
+            3.0294666977503617,
+            1.5831973792348855,
+            1.051435244719456,
+            1.3679270792386309,
+            0.0
+          ],
+          "cv_rows": 34,
+          "cv_rmse_mm": 1.8153466694231044,
+          "cv_base_mm": 0.4021387188448253,
+          "cv_ea_range_kn": [
+            20.915551234857343,
+            22.21576346300342
+          ]
+        },
+        "all_torque_axes_h2": {
+          "n": 34,
+          "cols": 17,
+          "rank": 17,
+          "vif": 1.9588618608360067,
+          "condition": 7.8875191596394325,
+          "k": 0.9625899374836473,
+          "rmse_mm": 0.18913041118475812,
+          "ea_kn": 20.77727931821411,
+          "force_amp_n": [
+            1.0760861632631162,
+            2.0866902486356165,
+            3.1137448287430467,
+            2.108775773258854,
+            0.0,
+            2.4404910844477676,
+            1.3717660749324172,
+            0.903299557110709,
+            1.732628313098329,
+            0.0
+          ],
+          "cv_rows": 34,
+          "cv_rmse_mm": 0.7811769789254032,
+          "cv_base_mm": 0.4021387188448253,
+          "cv_ea_range_kn": [
+            20.057802547543847,
+            21.120375746147666
+          ]
+        },
+        "shared_h1": {
+          "n": 34,
+          "cols": 3,
+          "rank": 3,
+          "vif": 1.1341012312182133,
+          "condition": 1.5396328224809148,
+          "k": 0.9064120456205187,
+          "rmse_mm": 0.3189474631708144,
+          "ea_kn": 22.065020093933374,
+          "cv_rows": 34,
+          "cv_rmse_mm": 0.38850367967308685,
+          "cv_base_mm": 0.4021387188448253,
+          "cv_ea_range_kn": [
+            21.064493216578338,
+            22.619518018992142
+          ]
+        }
+      }
+    }
+  },
+  "none": {
+    "sha256": "c423f15f141d0dbf6b37a29fe66660ead0a415eac37b9cc78e668821be1660d8"
+  }
+}
