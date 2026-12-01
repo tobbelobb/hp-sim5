@@ -2514,7 +2514,7 @@ export async function collectSweepData(send, context) {
             probeSpoolReserve: options.completedSweeps >= 3,
             complianceProbeMultiples: (
               options.complianceProbePlacement === 'sweep-end' && i < subSweeps.length - 1
-            ) ? null : complianceProbeMultiples,
+            ) ? [] : complianceProbeMultiples,
             maxSensorForceN: Array.isArray(m666ForCollection?.X)
               ? Number(m666ForCollection.X[subCfg.sensorAnchor])
               : Number(m666ForCollection?.X),
