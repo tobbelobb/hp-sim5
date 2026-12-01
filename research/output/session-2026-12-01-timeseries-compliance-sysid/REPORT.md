@@ -123,24 +123,39 @@ To compare `settled` vs `transient` compliance estimators against true-`EA` orac
 | `--adapt-friction-force-floor` | **OFF** | ON | Cut live `rms` by 25% and lower-anchor error by 50% on `hp5r_hyst_stickslip`, kept opt-in until compliance-probe force headroom is decoupled from the geometry-sweep floor. |
 | Trace capture + quiet-tail reuse | **ON** | — | Preserves time-series traces for offline replay and cuts per-probe settle overhead without changing settled estimator behavior. |
 
-## 5. Matched Parent (`035ae5c9`) vs Final PR Head Validation (Experimental Flags Disabled)
+## 5. Clean-HEAD Production-Default Validation (`42316d67`, Experimental Flags Disabled)
 
-Because quiet-tail probe sampling and per-fold stiffness jackknife uncertainty remain active under the default CLI (`--compliance-estimator settled`, `--compliance-probe-schedule all`, `--compliance-probe-placement subsweep`, no friction flags), we ran a matched live headless validation on the exact same pre-generated imperfect `hangprinter_3` scene (`seed = 1`, `stiffness_scale = 0.8`, `EA_true = 16,000 N`) comparing `main` parent `035ae5c9` against the final PR head ([`parent_vs_head_default_validation.json`](./parent_vs_head_default_validation.json)):
+Because quiet-tail probe sampling and per-fold stiffness jackknife uncertainty (`fold_stiffness_given_full_geometry`) remain active under the default CLI (`--compliance-estimator settled`, `--compliance-probe-schedule all`, `--compliance-probe-placement subsweep`, no friction flags), we validated the exact clean committed PR head (`42316d67`, `git_dirty = false`) against `main` parent `035ae5c9` on both `hangprinter_3` and the original impaired `hangprinter_5_pulley_reduced` benchmark ([`parent_vs_head_default_validation.json`](./parent_vs_head_default_validation.json)).
 
-| Metric (Default CLI, all experimental flags OFF) | Parent (`035ae5c9` on `main`) | Final PR Head | Delta |
+### Table 5A — Matched `hangprinter_3` Clean Default Validation (`seed = 1`, `EA_true = 16,000 N`)
+
+| Metric (Default CLI, all experimental flags OFF) | Parent (`035ae5c9`, `git_dirty=false`) | Clean PR Head (`42316d67`, `git_dirty=false`) | Delta |
 |---|---:|---:|---:|
 | Stop reason / Sweeps / Points | `stable-estimate` / 6 / 120 | `stable-estimate` / 6 / 119 | Same stop & sweeps |
-| Total sim time (s) | 3209.67 | **3114.06** | **-95.61 s (-3.0%)** |
-| Convergence sim time (s) | 2478.43 | **2422.20** | **-56.23 s (-2.3%)** |
-| Wall time (s) | 498.34 | **491.74** | -6.60 s |
-| Jackknife precision (`precision_mm`) | 1.5386 *(fixed `k=1.0`)* | **1.0303** *(`full_with_fold_stiffness`)* | **-0.508 mm (-33%)** |
-| Max anchor error (`accuracy_mm`) | 0.2080 mm | 0.2180 mm | +0.010 mm |
-| RMS anchor error (`rms_anchor_mm`) | 0.1610 mm | 0.1734 mm | +0.012 mm |
-| Pose-fit RMS residual | 0.00222 mm | 0.00223 mm | +0.00001 mm |
-| Applied `M666 S` (`err%`) | 15,982.6 N (-0.11%) | 15,971.0 N (-0.18%) | -0.07 pp |
-| Transport-verified F1 RMS / Rigid (mm) | 0.200 / 0.120 (`mismatch=0.0`) | 0.200 / 0.120 (`mismatch=0.0`) | 0.000 mm |
+| Total sim time (s) | 3209.67 | **3115.58** | **-94.09 s (-2.9%)** |
+| Convergence sim time (s) | 2478.43 | **2421.75** | **-56.68 s (-2.3%)** |
+| Split-fit precision (`precision_mm`) | 1.5386 mm | **1.0681 mm** | **-0.471 mm (-31%)** |
+| Anchor jackknife (`anchor_uncertainty_scope`) | *(legacy fixed `k=1.0`)* | **1.2424 mm** *(`fold_stiffness_given_full_geometry`)* | Full-fold stiffness |
+| Max anchor error (`accuracy_mm`) | 0.2080 mm | 0.2280 mm | +0.020 mm |
+| RMS anchor error (`rms_anchor_mm`) | 0.1610 mm | 0.1759 mm | +0.015 mm |
+| Pose-fit RMS residual | 0.00222 mm | 0.00226 mm | +0.00004 mm |
+| Applied `M666 S` (`err%`) | 15,982.6 N (-0.11%) | 15,976.0 N (-0.15%) | -0.04 pp |
+| Transport-verified F1 RMS / Rigid (mm) | 0.200 / 0.120 (`mismatch=0.0`) | 0.200 / 0.120 (`98` moves, `mismatch=0.0`) | 0.000 mm |
 
-With all experimental flags disabled, the PR head preserves identical stopping (`stable-estimate`, 6 sweeps), anchor accuracy (`0.218 vs 0.208 mm`), stiffness accuracy (`-0.18% vs -0.11%`), and F1 Cartesian positioning (`0.200 / 0.120 mm`), while saving `95.6 s` of simulated time from quiet-tail probe sampling and eliminating the `k=1.0` stiffness-mismatch bias in leave-one-sweep-out jackknife uncertainty (`1.539 -> 1.030 mm`, reported explicitly as `full_with_fold_stiffness`).
+### Table 5B — Original Impaired `hp5r` Benchmark Default Validation (`seed = 1`, `EA_true = 18,000 N`, bit-for-bit identical `scene_sha256 = c77ad0c6...`)
+
+| Metric (Default CLI, all experimental flags OFF) | Prior `main` Baseline (`035ae5c9` / `2026-11-30`) | Clean PR Head (`42316d67`, `git_dirty=false`) | Delta |
+|---|---:|---:|---:|
+| Stop reason / Sweeps (probe cycles) | `stable-estimate` / **9** (34 cyc) | `stable-estimate` / **12** (45 cyc) | +3 sweeps (see below) |
+| Total sim time (s) | **4137.60** | 4683.11 | +545.51 s |
+| Convergence sim time (s) | 4078.71 | **3964.59** | **-114.12 s** |
+| Split-fit precision (`precision_mm`) | 1.4185 mm | **0.6410 mm** | **-0.778 mm (-55%)** |
+| Final anchor jackknife (`anchor_uncertainty_scope`) | 1.8929 mm *(legacy fixed `k=1.0`)* | **1.6748 mm** *(`fold_stiffness_given_full_geometry`)* | **-0.218 mm (-11.5%)** |
+| Max anchor error (`accuracy_mm`) | 1.6714 mm | 1.6860 mm | +0.015 mm |
+| Applied `M666 S` (`err%` vs 18 kN) | 14,429.0 N (-19.84%) | **15,130.8 N (-15.94%)** | +3.90 pp closer to truth |
+| Live F1 RMS / Rigid (mm) | *(archived fixed-geom F1 = 0.202 / 0.138)* | **0.147 / 0.040 mm** (`98` moves, `mismatch=0.0`) | Verified F1 |
+
+**Impaired HP5r stopping trace note:** Under `42316d67` defaults, `hp5r` reached `jk = 1.940 mm` (`<= 2.0 mm`, `step = 0.462 mm`, `stable_streak = 1`) at sweep 9 (`it = 4`), then hit `jk = 2.033 mm` (`0.033 mm` above the unchanged `2.0 mm` `STABLE_PRECISION_MM` threshold) at sweep 10 (`it = 5`), resetting `stable_streak` to `0` before settling at sweeps 11–12 (`jk = 1.676, 1.675 mm`, `stable_streak = 2`). Anchor accuracy (`1.686` vs `1.671 mm`), convergence time (`3964.6` vs `4078.7 s`), stiffness recovery (`-15.94%` vs `-19.84%`), split-fit precision (`0.641` vs `1.418 mm`), and F1 positioning (`0.147 / 0.040 mm`) are all preserved or improved, with a +3 sweep (+545 s) total-runtime trade-off on this borderline-`2.0 mm` seed from propagating per-fold stiffness variation into jackknife uncertainty.
 
 ## Related Artifacts
 
