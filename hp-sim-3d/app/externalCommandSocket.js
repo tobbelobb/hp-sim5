@@ -428,7 +428,7 @@ export function createExternalCommandController({
       return undefined;
     }
     const remoteBefore = getRemoteSystem();
-    const angles = remoteBefore?.commandedAngles?.(world);
+    const angles = remoteBefore?.sentAngles?.(world);
     const finish = () => (payload.recordingUrl ? startRecording(payload.recordingUrl) : undefined);
     if (!payload.machineType) {
       if (applySettings(payload)) sessions.rebind(session, angles);
