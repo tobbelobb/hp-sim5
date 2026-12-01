@@ -123,7 +123,7 @@ def recorded():
             base = c.estimate_compliance_scale(prim,anchors,offsets,branch=branch)
             branch_result = entry[branch] = dict(paired=pairs,primary_baseline=base)
             groups,rows = {},[]
-            for s,p,direction,pid,role,_,_,sensor,held,f,length in c._probe_rows(data):
+            for s,p,direction,pid,role,_,_,sensor,held,f,length,*_ in c._probe_rows(data):
                 probe = data['sweeps'][s]['metadata']['compliance_probes'][p]
                 axes = [sensor,*probe.get('constant_force_anchors',[])]
                 group = groups.setdefault((s,direction,pid,sensor),len(groups))
