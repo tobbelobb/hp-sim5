@@ -7,6 +7,7 @@ from autocal.equal_strain import (
     InfeasibleForceProfileError,
     effective_strand_tension_scale,
     force_planning_parameters,
+    friction_adapted_min_force_n,
     is_equal_strain,
     profile_policy_error,
     write_sensor_force_profile,
@@ -19,6 +20,7 @@ _PLANNING_ONLY = (
     "candidate_deltas", "candidate_count", "delta_min", "delta_max",
     "exclude_existing", "existing_tol_mm", "min_fixed_delta_spacing_mm",
     "top_k", "write_cfg", "collector_output", "equal_strain", "force_contrast",
+    "adapt_friction_force_floor",
 )
 _PLANNING_OPTIONS = _PLANNING_ONLY + ("fd_eps_mm", "regularization", "collector_args")
 _FORCE_CONTRAST_SCALES = (1.0, 2.0)
@@ -66,6 +68,7 @@ def plan_ellipse_sweep(
     collector_args: Sequence[str] = (),
     equal_strain: bool = True,
     force_contrast: bool = False,
+    adapt_friction_force_floor: bool = False,
 ) -> Dict[str, object]:
     """Plan from a frozen fit; no optimizer or measurement collection is run."""
     dataset = fit["dataset"]
@@ -321,16 +324,24 @@ def plan_ellipse_sweep(
                 # Information gain alone does not establish force feasibility,
                 # especially with the redundant line now carrying a measured load.
                 best_cfg = None
+                friction_floor = None
+                if adapt_friction_force_floor:
+                    extra_fric = (fit.get("pose_fit") or {}).get("sensor_force_offset_n")
+                    friction_floor = friction_adapted_min_force_n(
+                        dataset, anchors, fit.get("home_offsets_mm"),
+                        extra_friction_n=extra_fric,
+                    )
                 iter_ranked = ranked_with_force if ranked_with_force is not None else [(s, c, 1.0) for s, c in ranked]
                 for index, (score, cfg, f_scale) in enumerate(iter_ranked):
                     try:
+                        extra_kw = {"min_sensor_force_n": friction_floor} if friction_floor is not None else {}
                         written = (
                             write_sensor_force_profile(
                                 profile_path, dataset, anchors, [cfg],
-                                strand_tension_scale=f_scale, allow_force_contrast=True,
+                                strand_tension_scale=f_scale, allow_force_contrast=True, **extra_kw,
                             )
                             if force_contrast else
-                            write_sensor_force_profile(profile_path, dataset, anchors, [cfg])
+                            write_sensor_force_profile(profile_path, dataset, anchors, [cfg], **extra_kw)
                         )
                     except InfeasibleForceProfileError:
                         continue
@@ -408,10 +419,12 @@ def plan_next_ellipse_sweep(
     collector_args: Sequence[str],
     fit_home_offsets: bool = True,
     fit_force_ripple: bool = False,
+    fit_sensor_force_offset: bool = False,
     fit_stretch_varpro: bool = True,
     ellipse_reference_fit: bool = False,
     equal_strain: bool = True,
     force_contrast: bool = False,
+    adapt_friction_force_floor: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
     stage_artifact: Optional[Path] = None,

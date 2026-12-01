@@ -330,6 +330,13 @@ def identify_compliance_system(
     unload_drifts: List[float] = []
     unload_df_abs: List[float] = []
     companion_rev_friction_n: List[float] = []
+    primary_step1_ea: List[float] = []
+    primary_step2_ea: List[float] = []
+    primary_step1_fmid: List[float] = []
+    primary_step2_fmid: List[float] = []
+    primary_ea_ratios: List[float] = []
+    primary_dea_df: List[float] = []
+    companion_ea_ratios: List[float] = []
     cycle_records: Dict[Tuple[int, int, str, int], Dict[str, dict]] = {}
     primary_by_sensor: Dict[int, List[dict]] = {}
 
@@ -397,7 +404,7 @@ def identify_compliance_system(
                 if fit["unload_drift_deg_per_s"] is not None:
                     unload_drifts.append(float(fit["unload_drift_deg_per_s"]))
 
-        if is_companion and 1 in transients and 2 in transients:
+        if 1 in transients and 2 in transients:
             tr1, tr2 = transients[1], transients[2]
             if (
                 tr1["d_force"] > 0.0
@@ -406,8 +413,27 @@ def identify_compliance_system(
                 and tr2["fit"]["has_trace"]
             ):
                 k1, k2 = float(tr1["fit"]["k_el"]), float(tr2["fit"]["k_el"])
-                if np.isfinite(k1) and np.isfinite(k2) and k2 > 1e-6:
-                    companion_rev_friction_n.append(float(0.5 * tr1["d_force"] * max(0.0, 1.0 - k1 / k2)))
+                if np.isfinite(k1) and np.isfinite(k2) and k1 > 1e-6 and k2 > 1e-6:
+                    # Ratio of high-load to low-load tangent stiffness: EA_2 / EA_1 = k_1 / k_2.
+                    # Note: motor friction reversal on step 0->1 lowers k1 (raises apparent EA_1),
+                    # which biases ratio DOWN (<1), never UP (>1).
+                    ratio_ea = float(k1 / k2)
+                    if is_companion:
+                        companion_rev_friction_n.append(float(0.5 * tr1["d_force"] * max(0.0, 1.0 - k1 / k2)))
+                        companion_ea_ratios.append(ratio_ea)
+                    else:
+                        ea_nom = float(stiffness)
+                        ea1 = float(ea_nom / k1)
+                        ea2 = float(ea_nom / k2)
+                        f1_mid = 0.5 * (float(forces[0]) + float(forces[1]))
+                        f2_mid = 0.5 * (float(forces[1]) + float(forces[2]))
+                        primary_step1_ea.append(ea1)
+                        primary_step2_ea.append(ea2)
+                        primary_step1_fmid.append(f1_mid)
+                        primary_step2_fmid.append(f2_mid)
+                        primary_ea_ratios.append(ratio_ea)
+                        if f2_mid - f1_mid > 1e-3:
+                            primary_dea_df.append(float((ea2 - ea1) / (f2_mid - f1_mid)))
 
         if step_h_list:
             rec = {
@@ -497,6 +523,24 @@ def identify_compliance_system(
     else:
         rec_status = "unidentified"
 
+    # Experimental force-dependent tangent stiffness EA(F) from existing [1x->2x] vs [2x->3x] steps.
+    ea_low_med = float(np.median(primary_step1_ea)) if primary_step1_ea else None
+    ea_high_med = float(np.median(primary_step2_ea)) if primary_step2_ea else None
+    f_low_med = float(np.median(primary_step1_fmid)) if primary_step1_fmid else None
+    f_high_med = float(np.median(primary_step2_fmid)) if primary_step2_fmid else None
+    ratio_med = float(np.median(primary_ea_ratios)) if primary_ea_ratios else None
+    dea_df_med = float(np.median(primary_dea_df)) if primary_dea_df else None
+    comp_ratio_med = float(np.median(companion_ea_ratios)) if companion_ea_ratios else None
+    if ratio_med is None:
+        nonlin_status = "insufficient_force_levels"
+    elif ratio_med >= 1.10 and (len(primary_ea_ratios) == 1 or float(np.percentile(primary_ea_ratios, 25.0)) > 1.02):
+        # True load-stiffening pushes EA_high/EA_low > 1; friction reversal only biases it < 1.
+        nonlin_status = "detected_stiffening"
+    elif ratio_med <= 0.88:
+        nonlin_status = "confounded_by_friction_reversal"
+    else:
+        nonlin_status = "linear_within_uncertainty"
+
     return {
         "elastic_stiffness_n": float(elastic_est["stiffness_n"]) if elastic_est else None,
         "settled_loading_stiffness_n": float(settled_loading_est["stiffness_n"]) if settled_loading_est else None,
@@ -511,6 +555,17 @@ def identify_compliance_system(
         "loading_time_constant_s": {
             "estimate": tau_load_hat,
             "distribution": _summary_stats(tau_load_values),
+        },
+        "force_dependent_stiffness": {
+            "status": nonlin_status,
+            "ea_low_n": ea_low_med,
+            "ea_high_n": ea_high_med,
+            "force_low_mid_n": f_low_med,
+            "force_high_mid_n": f_high_med,
+            "ea_high_to_low_ratio": ratio_med,
+            "d_ea_per_n": dea_df_med,
+            "companion_ea_high_to_low_ratio": comp_ratio_med,
+            "primary_ratio_distribution": _summary_stats(primary_ea_ratios),
         },
         "friction_and_stick_slip": {
             "reversal_friction_n": reversal_friction_n,
@@ -541,6 +596,7 @@ def identify_compliance_system(
             "loading_time_constant": (
                 "identified" if tau_load_hat is not None else "not_applicable_no_creep"
             ),
+            "force_dependent_stiffness": nonlin_status,
             "friction_and_stick_slip": "observed",
             "recovery_time_constant": rec_status,
         },

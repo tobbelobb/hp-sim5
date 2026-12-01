@@ -55,6 +55,7 @@ def fit_ellipse_dataset(
     collector_args: Sequence[str],
     fit_home_offsets: bool = True,
     fit_force_ripple: bool = False,
+    fit_sensor_force_offset: bool = False,
     fit_stretch_varpro: bool = True,
     ellipse_reference_fit: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
@@ -385,6 +386,7 @@ def fit_ellipse_dataset(
                 home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                 use_noise_mean=bool(use_noise_mean),
                 fit_stretch_varpro=bool(want_varpro and not has_probes),
+                fit_sensor_force_offset=bool(fit_sensor_force_offset),
             )
             if not offset_fit["success"]:
                 raise ValueError("Home-offset fit did not converge: " + str(offset_fit["message"]))
@@ -403,6 +405,7 @@ def fit_ellipse_dataset(
                         use_noise_mean=bool(use_noise_mean),
                         fit_stretch_varpro=want_varpro,
                         spring_k_multiplier=spring_k_multiplier,
+                        fit_sensor_force_offset=bool(fit_sensor_force_offset),
                     )
                     if refit["success"]:
                         offset_fit = refit
@@ -422,6 +425,7 @@ def fit_ellipse_dataset(
                     use_noise_mean=bool(use_noise_mean),
                     fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
                     spring_k_multiplier=spring_k_multiplier,
+                    fit_sensor_force_offset=bool(fit_sensor_force_offset),
                 )
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
@@ -440,6 +444,7 @@ def fit_ellipse_dataset(
                                 use_noise_mean=bool(use_noise_mean),
                                 fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
                                 spring_k_multiplier=spring_k_multiplier,
+                                fit_sensor_force_offset=bool(fit_sensor_force_offset),
                             )
                             if refit["success"]:
                                 primary_pose_fit = refit

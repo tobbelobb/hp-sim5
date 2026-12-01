@@ -739,3 +739,57 @@ def test_friction_reversal_filter_switches_to_continuation_steps_under_companion
     sysid = identify_compliance_system(ds_rev, HP3_ANCHORS)
     assert sysid["friction_and_stick_slip"]["friction_reversal_filtered"] is True
     assert sysid["friction_and_stick_slip"]["companion_reversal_friction_n"] == pytest.approx(0.30, abs=0.05)
+    assert sysid["force_dependent_stiffness"]["status"] == "linear_within_uncertainty"
+    assert sysid["force_dependent_stiffness"]["ea_high_to_low_ratio"] == pytest.approx(1.0, abs=0.02)
+    assert sysid["force_dependent_stiffness"]["companion_ea_high_to_low_ratio"] == pytest.approx(0.70, abs=0.02)
+
+
+def test_force_dependent_stiffness_detects_load_stiffening():
+    """Braided-rope load stiffening (EA_high > EA_low) is detected from 1x->2x vs 2x->3x elastic steps."""
+    from autocal.compliance_sysid import identify_compliance_system
+
+    ea_nom = 20000.0
+    ea_low = 16000.0
+    ea_high = 22400.0  # +40% stiffer at higher load (ratio = 1.40)
+    ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_nom, ea_true=ea_nom, hysteretic_fraction=0.0)
+    t_ms = [0.0, 25.0, 50.0, 100.0, 200.0, 400.0, 700.0, 1000.0]
+
+    sweeps = []
+    for sw in ds["sweeps"]:
+        p0 = sw["metadata"]["compliance_probes"][0]
+        sensor = p0["sensor_anchor"]
+        base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
+        el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
+        forces = [float(lv["force_n"]) for lv in p0["levels"]]
+        cur = base_mu.copy()
+        levels = [{"force_n": forces[0], "mu_deg": cur.tolist(), "clock_ms": 0.0, "direction": "baseline"}]
+        for idx in range(1, len(forces)):
+            step = (el_deltas[idx] - el_deltas[idx - 1]).copy()
+            if idx == 1:
+                step *= ea_nom / ea_low
+            elif idx == 2:
+                step *= ea_nom / ea_high
+            else:
+                step *= ea_nom / (0.5 * (ea_low + ea_high))
+            nxt = cur + step
+            trace_angles = [cur.tolist()] + [nxt.tolist()] * (len(t_ms) - 1)
+            levels.append({
+                "force_n": forces[idx],
+                "mu_deg": nxt.tolist(),
+                "clock_ms": idx * 1200.0,
+                "force_command_clock_ms": (idx - 1) * 1200.0,
+                "direction": "loading" if forces[idx] > forces[idx - 1] else "unloading",
+                "trace": {"t_ms": t_ms, "angles_deg": trace_angles},
+            })
+            cur = nxt
+        sweeps.append({**sw, "metadata": {"compliance_probes": [{**p0, "levels": levels}]}})
+
+    sysid = identify_compliance_system({**ds, "sweeps": sweeps}, HP3_ANCHORS)
+    assert sysid is not None
+    fds = sysid["force_dependent_stiffness"]
+    assert fds["status"] == "detected_stiffening"
+    assert fds["ea_low_n"] == pytest.approx(ea_low, rel=0.02)
+    assert fds["ea_high_n"] == pytest.approx(ea_high, rel=0.02)
+    assert fds["ea_high_to_low_ratio"] == pytest.approx(ea_high / ea_low, rel=0.02)
+    assert fds["d_ea_per_n"] == pytest.approx((ea_high - ea_low) / 2.0, rel=0.05)
+    assert sysid["identifiability"]["force_dependent_stiffness"] == "detected_stiffening"
