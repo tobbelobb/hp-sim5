@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<style>
+body { margin: 0; font: 14px var(--font-sans, system-ui); color: var(--foreground); }
+section { margin: 8px 0 18px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.row { display: grid; grid-template-columns: minmax(112px, 30%) 1fr 67px; align-items: center; gap: 7px; margin: 6px 0; }
+.track { height: 11px; position: relative; background: var(--border); border-radius: 2px; }
+.bar { height: 11px; display: block; border-radius: 2px; width: var(--value); background: var(--ink); }
+.guide { position: absolute; left: 90%; top: -2px; bottom: -2px; border-left: 1px dashed var(--foreground); }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.caption { color: var(--muted-foreground, var(--foreground)); font-size: 12px; margin: 7px 0 0; }
+</style>
+<section aria-label="Time in the instrumented five-sweep archive, ten probe cycles">
+  <h2>Probe time in the archived five-sweep HP5r run</h2>
+  <div class="row"><span>Force steps</span><div class="track"><span class="bar" style="--value:90.7%;--ink:var(--chart-1)"></span></div><span class="number">72.5 s</span></div>
+  <div class="row"><span>Failed phase moves</span><div class="track"><span class="bar" style="--value:24.8%;--ink:var(--chart-2)"></span></div><span class="number">19.8 s</span></div>
+  <p class="caption">Simulated seconds across ten cycles, measured after the last geometry point of each pass.</p>
+</section>
+<section aria-label="Stiffness inferred from loading and unloading in the same recorded probes">
+  <h2>Apparent stiffness depends on the force-step direction</h2>
+  <div class="row"><span>Loading</span><div class="track"><span class="bar" style="--value:67.5%;--ink:var(--chart-1)"></span><span class="guide"></span></div><span class="number">13.50 kN</span></div>
+  <div class="row"><span>Unloading</span><div class="track"><span class="bar" style="--value:94.65%;--ink:var(--chart-3)"></span><span class="guide"></span></div><span class="number">18.93 kN</span></div>
+  <p class="caption">Dashed line marks the scene’s 18 kN elastic stiffness. Both estimates use the same ten probe cycles.</p>
+</section>
+</html>

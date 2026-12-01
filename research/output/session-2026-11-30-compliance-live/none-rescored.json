@@ -1,0 +1,9 @@
+{
+  "dataset_sha256": "c423f15f141d0dbf6b37a29fe66660ead0a415eac37b9cc78e668821be1660d8",
+  "diagnostics": null,
+  "primary_only": null,
+  "num_primary_cycles": 0,
+  "baseline_phase_degrees": [],
+  "verified_phase_degrees": [],
+  "worst_modeled_cogging_residual_fraction": null
+}
