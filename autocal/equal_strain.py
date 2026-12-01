@@ -139,7 +139,12 @@ def sensor_force_profiles(
     return profiles
 
 
-def force_planning_parameters(dataset: dict, *, allow_force_contrast: bool = False):
+def force_planning_parameters(
+    dataset: dict,
+    *,
+    allow_force_contrast: bool = False,
+    min_sensor_force_n: float | None = None,
+):
     """Equal-strain inputs from the firmware line description and tuned forces, or None.
 
     Keys: strand_tension_n, mover_weight_n, strands, extra_line_length_mm,
@@ -157,6 +162,12 @@ def force_planning_parameters(dataset: dict, *, allow_force_contrast: bool = Fal
     if not np.all(np.isfinite(advantage) & (advantage > 0)):
         raise ValueError("Equal-strain force planning requires positive finite mechanical advantages")
     start_force_n = float(tuning["force_mid_n"])
+    force_max_n = float(tuning.get("force_max_n", np.inf))
+    minimum_force_n = start_force_n
+    if min_sensor_force_n is not None and np.isfinite(min_sensor_force_n) and float(min_sensor_force_n) > start_force_n:
+        # Keep any friction-adapted sensor force floor strictly inside existing safety limits.
+        safe_cap = 0.5 * force_max_n if np.isfinite(force_max_n) and force_max_n > 0.0 else float(min_sensor_force_n)
+        minimum_force_n = max(start_force_n, min(float(min_sensor_force_n), safe_cap))
     recorded_targets = [(sweep.get("metadata") or {}).get("strand_tension_n")
                         for sweep in dataset.get("sweeps", [])]
     recorded_targets = [float(value) for value in recorded_targets if value is not None]
@@ -172,8 +183,7 @@ def force_planning_parameters(dataset: dict, *, allow_force_contrast: bool = Fal
                      _COLLECTION_FORCE_MULTIPLE * start_force_n / float(np.min(strands)))
     extra_force = None
     if config.get("extra_sensors_enabled") and int(dataset["num_anchors"]) == 5:
-        extra_force = min(float(tuning.get("force_max_n", np.inf)),
-                          _COLLECTION_FORCE_MULTIPLE * start_force_n)
+        extra_force = min(force_max_n, _COLLECTION_FORCE_MULTIPLE * start_force_n)
     return dict(
         strand_tension_n=strand_target,
         mover_weight_n=float(line_description["W"]) * GRAVITY_M_PER_S2,
@@ -181,12 +191,48 @@ def force_planning_parameters(dataset: dict, *, allow_force_contrast: bool = Fal
         extra_line_length_mm=np.asarray(line_description["Y"], dtype=float),
         mechanical_advantage=advantage,
         compliant_force_n=(extra_force if extra_force is not None else float(tuning.get("force_low_n", 0.0))),
-        minimum_force_n=start_force_n,
+        minimum_force_n=minimum_force_n,
         maximum_force_n=(None if line_description.get("X") is None else
                          _MAX_PLANNED_FORCE_SHARE * np.broadcast_to(np.asarray(line_description["X"], dtype=float), strands.shape)),
         extra_sensor_force_n=extra_force,
         target_recorded=bool(recorded_targets),
     )
+
+
+def friction_adapted_min_force_n(
+    dataset: dict,
+    anchors: np.ndarray,
+    home_offsets_mm: Sequence[float] | None = None,
+    *,
+    multiplier: float = 2.0,
+    min_observed_friction_n: float = 0.25,
+    extra_friction_n: float | None = None,
+) -> float | None:
+    """Compute a friction-safe minimum sensor force floor from observed probe/fit friction.
+
+    Returns None when no significant motor/bearing friction is observed, leaving nominal
+    low-friction machines untouched.
+    """
+    candidates: List[float] = []
+    if extra_friction_n is not None and np.isfinite(extra_friction_n) and abs(float(extra_friction_n)) > 0.0:
+        candidates.append(abs(float(extra_friction_n)))
+    try:
+        from autocal.compliance_sysid import identify_compliance_system
+        sysid = identify_compliance_system(dataset, anchors, home_offsets_mm)
+    except Exception:
+        sysid = None
+    if isinstance(sysid, dict):
+        fric = sysid.get("friction_and_stick_slip") or {}
+        for key in ("companion_reversal_friction_n", "reversal_friction_n"):
+            val = fric.get(key)
+            if isinstance(val, (int, float)) and np.isfinite(val) and float(val) > 0.0:
+                candidates.append(float(val))
+    if not candidates:
+        return None
+    f_fric = max(candidates)
+    if f_fric < float(min_observed_friction_n):
+        return None
+    return float(max(multiplier, 1.0) * f_fric)
 
 
 def _planned_tensions(anchors, positions, lines, **options):
@@ -263,9 +309,12 @@ def _resolved_profile_params(
     *,
     strand_tension_scale: float = 1.0,
     allow_force_contrast: bool = False,
+    min_sensor_force_n: float | None = None,
 ):
     """Resolve effective (capped) equal-strain parameters and achieved scale ratio, or None."""
-    params = force_planning_parameters(dataset, allow_force_contrast=allow_force_contrast)
+    params = force_planning_parameters(
+        dataset, allow_force_contrast=allow_force_contrast, min_sensor_force_n=min_sensor_force_n,
+    )
     if params is None:
         return None
     extra_force = params.pop("extra_sensor_force_n")
@@ -299,11 +348,13 @@ def effective_strand_tension_scale(
     requested_scale: float,
     *,
     allow_force_contrast: bool = True,
+    min_sensor_force_n: float | None = None,
 ) -> float | None:
     """Actual feasible force scale after firmware force capping for one candidate sweep, or None if infeasible."""
     resolved = _resolved_profile_params(
         dataset, anchors, [cfg],
         strand_tension_scale=requested_scale, allow_force_contrast=allow_force_contrast,
+        min_sensor_force_n=min_sensor_force_n,
     )
     if resolved is None:
         return None
@@ -323,11 +374,13 @@ def write_sensor_force_profile(
     *,
     strand_tension_scale: float = 1.0,
     allow_force_contrast: bool = False,
+    min_sensor_force_n: float | None = None,
 ) -> bool:
     """Write the collector's force table for the sweeps. Needs the firmware's line description and tuned forces."""
     resolved = _resolved_profile_params(
         dataset, anchors, cfgs,
         strand_tension_scale=strand_tension_scale, allow_force_contrast=allow_force_contrast,
+        min_sensor_force_n=min_sensor_force_n,
     )
     if resolved is None:
         return False

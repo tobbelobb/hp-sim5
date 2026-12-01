@@ -311,3 +311,66 @@ def test_rejected_point_preserves_physical_spool_winding_history_under_varying_t
     )
     assert np.all(res_preserved[1] == 0.0)
     np.testing.assert_allclose(res_preserved[[0, 2, 3], :], res_full[[0, 2, 3], :], atol=1e-12)
+
+
+def test_point_friction_sensitivity_and_sensor_force_offset_guard():
+    """Friction sensitivity computes finite amplification, and sensor_force_offset_n stays 0 on clean data."""
+    from autocal.pose_fit import dataset_stretch, point_friction_sensitivity
+
+    anchors = np.array([
+        [0.0, -1900.0, -280.0],
+        [1645.4, 950.0, -280.0],
+        [-1645.4, 950.0, -280.0],
+        [0.0, 0.0, 1900.0],
+    ], dtype=float)
+    home = np.linalg.norm(anchors, axis=1)
+    m666 = {
+        "S": 20000.0, "U": [1, 1, 1, 1], "N": [1, 1, 1, 1],
+        "Y": [200.0, 200.0, 200.0, 200.0], "W": 0.5,
+        "K": 0.015, "V": 1, "R": [30.0, 30.0, 30.0, 30.0],
+    }
+    positions = [
+        np.array([250.0, -120.0, 50.0]),
+        np.array([-200.0, 180.0, 120.0]),
+        np.array([100.0, 240.0, 420.0]),
+        np.array([-160.0, -210.0, 380.0]),
+    ]
+    forces = [3.0, 5.0, 2.0, 6.0]
+    raw = np.array([np.linalg.norm(anchors - p, axis=1) - home for p in positions], dtype=float)
+    dataset = {
+        "machine_type": "hangprinter_3",
+        "num_anchors": 4,
+        "dimensions": 3,
+        "config": {
+            "m666_before_data_collection": m666,
+            "force_tuning": {"force_low_n": 0.2, "force_mid_n": 0.5, "force_max_n": 10.0},
+        },
+        "sweeps": [{
+            "id": "sweep_001",
+            "fixed_anchors": [0, 3],
+            "fixed_lengths": [float(raw[0, 0]), float(raw[0, 3])],
+            "drive_anchor": 1,
+            "sensor_anchor": 2,
+            "metadata": {"sensor_force_profile": True, "strand_tension_n": 3.0},
+            "data_points": [
+                {"l_drive": float(r[1]), "l_sensor": float(r[2]), "sensor_force_n": float(f)}
+                for r, f in zip(raw, forces)
+            ],
+        }],
+    }
+    stretch = dataset_stretch(dataset)
+    lengths = dataset_line_lengths(dataset)["lengths_mm"]
+    sens = point_friction_sensitivity(anchors, lengths, np.zeros(4), stretch)
+    assert sens["tension_amplification"].shape == (4,)
+    assert np.all(np.isfinite(sens["tension_amplification"]))
+    assert np.all(sens["tension_amplification"] >= 1.0)
+    assert np.all(sens["stretch_sensitivity_mm_per_n"] > 0.0)
+
+    # On clean data (no force bias), significance guard keeps sensor_force_offset_n == 0.0.
+    res = fit_pose_least_squares(
+        dataset, anchors,
+        fit_home_offsets=False,
+        home_offset_prior_sigma_mm=5.0,
+        fit_sensor_force_offset=True,
+    )
+    assert res["sensor_force_offset_n"] == 0.0
