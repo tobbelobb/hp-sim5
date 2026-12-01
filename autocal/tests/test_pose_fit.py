@@ -495,9 +495,38 @@ def test_force_offset_physical_model_coherence_across_varpro_info_jackknife_and_
     assert fit_with_df["sensor_force_offset_n"] == pytest.approx(model.sensor_force_offset_n)
     assert fit_with_df["pose_fit"]["rms_mm"] < 0.25 * fit_no_df["pose_fit"]["rms_mm"]
 
-    # 1. Information matrix & covariance include and marginalize the extra dF parameter.
-    assert fit_with_df["info"].shape[0] == fit_no_df["info"].shape[0] + 1
-    assert fit_with_df["calibration"]["details"]["noise_metrics"]["params"] == fit_with_df["info"].shape[0]
+    # 1. Information matrix, covariance & confidence intervals are geometry-only (mm) with dF
+    # Schur-marginalized out; noise_metrics["params"] counts dF and force std is reported separately in N.
+    assert fit_with_df["info"].shape == fit_no_df["info"].shape
+    assert fit_with_df["covariance"].shape == fit_no_df["covariance"].shape
+    assert len(fit_with_df["confidence_intervals"]["std_mm"]) == fit_no_df["info"].shape[0]
+    assert fit_with_df["calibration"]["details"]["noise_metrics"]["params"] == fit_with_df["info"].shape[0] + 1
+    assert fit_no_df["sensor_force_offset_std_n"] is None
+    assert fit_with_df["sensor_force_offset_std_n"] is not None
+    assert np.isfinite(fit_with_df["sensor_force_offset_std_n"]) and fit_with_df["sensor_force_offset_std_n"] > 0.0
+    assert fit_with_df["sensor_force_offset_ci95_n"] == pytest.approx(
+        1.96 * fit_with_df["sensor_force_offset_std_n"], rel=1e-9,
+    )
+    # Cross-check exact block-matrix marginalization identity against explicit joint inverse.
+    from autocal.pose_planning import pose_information
+    obs_len_check = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
+    base_st_check = dataset_stretch(dataset, spring_k_multiplier=model.spring_k_multiplier)
+    sigma_check = float(fit_with_df["pose_fit"]["robust_scale_mm"])
+    info_full = pose_information(
+        fit_with_df["anchors"], obs_len_check, machine_type="hangprinter_3",
+        sigma_mm=sigma_check, stretch=base_st_check,
+        sensor_force_offset_n=model.sensor_force_offset_n, include_sensor_force_offset=True,
+    )
+    keep_idx = list(range(info_full.shape[0] - 2)) + [info_full.shape[0] - 1]
+    info_full = info_full[np.ix_(keep_idx, keep_idx)]
+    info_full[-1, -1] += 1.0 / (model.sensor_force_offset_prior_sigma_n ** 2)
+    info_full_reg = info_full.copy()
+    info_full_reg[:-1, :-1] += 1e-6 * np.eye(info_full.shape[0] - 1)
+    cov_joint_exact = np.linalg.inv(info_full_reg)
+    np.testing.assert_allclose(fit_with_df["covariance"], cov_joint_exact[:-1, :-1], rtol=1e-5, atol=1e-8)
+    cov_scale = float(fit_with_df["covariance_scale"])
+    expected_df_std_n = float(np.sqrt(cov_joint_exact[-1, -1] * cov_scale))
+    assert fit_with_df["sensor_force_offset_std_n"] == pytest.approx(expected_df_std_n, rel=1e-5)
 
     # 2. VarPro invoked explicitly with sensor_force_offset_n=0.0 never leaks a stale offset from baseline.
     vp_zero = fit_pose_varpro(
@@ -516,9 +545,11 @@ def test_force_offset_physical_model_coherence_across_varpro_info_jackknife_and_
         return orig_fit(*args, **kwargs)
     au.fit_pose_least_squares = _spy_fit
     try:
-        jk_mm, _ = plan_anchor_uncertainty(fit_with_df)
+        jk_details = au.plan_anchor_uncertainty_details(fit_with_df)
     finally:
         au.fit_pose_least_squares = orig_fit
+    jk_mm = jk_details["uncertainty_mm"]
+    assert jk_details["uncertainty_scope"] == "fixed_stiffness"
     assert len(seen_jk_kwargs) == len(sweep_specs)
     assert all(kw["fit_sensor_force_offset"] is True for kw in seen_jk_kwargs)
     assert all(kw["spring_k_multiplier"] == pytest.approx(model.spring_k_multiplier) for kw in seen_jk_kwargs)
@@ -543,3 +574,99 @@ def test_force_offset_physical_model_coherence_across_varpro_info_jackknife_and_
     assert j_with_df.shape[0] == j_no_df.shape[0] + 1
     planned = plan_ellipse_sweep(fit_with_df, ds_path, candidate_deltas=[-200.0, 0.0], top_k=2)
     assert planned["physical_model"] == model
+
+
+def test_fit_stage_preserves_skipped_home_offsets_and_uncertainty_scope(tmp_path):
+    """fit_stage must not overwrite a skipped home-offset decision from requested CLI flags,
+    and jackknife must distinguish conditional vs full fold-stiffness uncertainty."""
+    import json
+    from autocal.anchor_uncertainty import (
+        fold_information_ratios,
+        plan_anchor_uncertainty_details,
+    )
+    from autocal.dataset_roles import measurement_groups
+    from autocal.fit_stage import fit_ellipse_dataset
+    from autocal.pose_fit import PosePhysicalModel
+
+    anchors = np.array([
+        [0.0, -1900.0, -280.0],
+        [1645.45, 950.0, -280.0],
+        [-1645.45, 950.0, -280.0],
+        [0.0, 0.0, 1900.0],
+    ], dtype=float)
+    home = np.linalg.norm(anchors, axis=1)
+    # All 3 sweeps hold anchor D fixed at the exact same length -> D home offset is undetermined!
+    sweeps = []
+    for sw_i, (fixed, drive, sensor) in enumerate([
+        ([0, 3], 1, 2),
+        ([1, 3], 2, 0),
+        ([2, 3], 0, 1),
+    ]):
+        pts = []
+        angles = np.linspace(-0.4, 0.4, 8)
+        for ang in angles:
+            # Stay on the exact sphere around anchor D at radius home[3]
+            pos = np.array([250.0 * np.sin(ang + 0.5 * sw_i), 250.0 * np.cos(ang + 0.5 * sw_i), 0.0])
+            pos[2] = anchors[3, 2] - np.sqrt(max(home[3] ** 2 - pos[0] ** 2 - pos[1] ** 2, 1.0))
+            dl = np.linalg.norm(pos[None, :] - anchors, axis=1) - home
+            pts.append({
+                "l_drive": float(dl[drive]),
+                "l_sensor": float(dl[sensor]),
+            })
+        sweeps.append({
+            "id": f"sweep_{sw_i + 1:03d}",
+            "fixed_anchors": fixed,
+            "fixed_lengths": [0.0, 0.0],
+            "drive_anchor": drive,
+            "sensor_anchor": sensor,
+            "data_points": pts,
+        })
+
+    ds_path = tmp_path / "undetermined_home.json"
+    dataset = {
+        "version": "1.0",
+        "machine_type": "hangprinter_3",
+        "num_anchors": 4,
+        "dimensions": 3,
+        "sweeps": sweeps,
+    }
+    ds_path.write_text(json.dumps(dataset))
+
+    fit = fit_ellipse_dataset(
+        ds_path,
+        solve_restarts=1, solve_iterations=40, solve_optimizer="lbfgsb",
+        pointwise_residual_mode="sampson", pointwise_filtering=True,
+        pointwise_global_mad=True, sweep_wise_filtering=True,
+        sweep_metric="outlier_ratio", use_noise_mean=False, sigma_source="auto",
+        robust_debug=False, residuals_csv=None, generate_report=False,
+        find_radii="off", find_buildup_factor="off", base_radii=None, buildup_factor=None,
+        r0_bounds=None, b_bounds=None, r0_prior_sigma_mm=None, b_prior_sigma=None,
+        spool_outer_iters=1, theta0_mode="zero", line_width=0.0, sigma_floor_mm=None,
+        fd_eps_mm=1.0, regularization=1e-6, collector_args=(),
+        fit_home_offsets=True, fit_stretch_varpro=False, initial_guess=anchors,
+    )
+    # Home offsets were unobservable and skipped -> physical_model & info must reflect False!
+    assert fit["physical_model"].fit_home_offsets is False
+    assert fit["home_offsets_fitted"] is False
+    from autocal.theoretical_ellipse import anchors_matrix_to_opt_vec
+    expected_geom_params = anchors_matrix_to_opt_vec(anchors, "hangprinter_3").size
+    assert fit["info"].shape[0] == expected_geom_params
+
+    # fold_information_ratios with physical_model matches anchor shape and is finite.
+    groups = measurement_groups(dataset)
+    ratios = fold_information_ratios(dataset, fit["anchors"], groups, use_noise_mean=False, physical_model=fit["physical_model"])
+    assert ratios.shape == (len(groups), 4, 3)
+    assert np.all(np.isfinite(ratios))
+
+    # Distinguishing conditional vs fixed stiffness scope in jackknife details.
+    cond_model = PosePhysicalModel(
+        spring_k_multiplier=0.9,
+        fit_home_offsets=False,
+        use_noise_mean=False,
+        stiffness_estimated=True,
+        compliance_estimator="settled",
+    )
+    plan_cond = {**fit, "physical_model": cond_model}
+    det_cond = plan_anchor_uncertainty_details(plan_cond, reestimate_stiffness=False)
+    assert det_cond["uncertainty_scope"] == "conditional_on_stiffness"
+    assert det_cond["fold_stiffness_reestimated"] == 0

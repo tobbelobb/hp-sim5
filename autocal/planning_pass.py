@@ -168,7 +168,7 @@ def plan_ellipse_sweep(
         model = fit.get("physical_model")
         obs_k_mult = float(model.spring_k_multiplier) if isinstance(model, PosePhysicalModel) else float(fit.get("spring_k_multiplier", 1.0))
         obs_df_n = float(model.sensor_force_offset_n) if isinstance(model, PosePhysicalModel) else float(fit.get("sensor_force_offset_n", 0.0))
-        obs_include_df = bool(model.fit_sensor_force_offset) if isinstance(model, PosePhysicalModel) else False
+        obs_include_df = bool(model.sensor_force_offset_active) if isinstance(model, PosePhysicalModel) else False
         obs_df_prior = float(model.sensor_force_offset_prior_sigma_n) if isinstance(model, PosePhysicalModel) else 2.0
         obs_stretch = apply_sensor_force_offset(
             dataset_stretch(estimation_dataset, spring_k_multiplier=obs_k_mult),

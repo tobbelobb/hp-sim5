@@ -19,8 +19,8 @@
    - On `hangprinter_5_pulley_reduced_hyst_stickslip` (seed 1, `EA_true = 18,000 N`), the previous settled baseline ([`session-2026-11-30-compliance-live/REPORT.md`](../session-2026-11-30-compliance-live/REPORT.md)) converged in **9 sweeps / 4137.6 sim s** (`all`, `max_anchor_err = 1.671 mm`), **9 sweeps / 3907.7 sim s** (`boot2`, `1.770 mm`), and **9 sweeps / 3836.8 sim s** (`none`, `1.856 mm`).
    - None of the transient-estimator or friction-strategy arms converged faster on `hp5r_hyst_stickslip`:
      - `abl-full-subsweep` (`transient`, `all`, `subsweep`): **12 sweeps / 4687.9 sim s** (`stable-estimate`, `acc = 2.18 mm`, `F1 = 0.089 / 0.021 mm`).
-     - `fric-offset-only` (`transient`, `sweep-end`, `--fit-sensor-force-offset`): **14 sweeps / 5025.1 sim s** (`stable-estimate`, `acc = 1.90 mm`, `dF = 0.00 N`, `F1 = 0.105 / 0.050 mm`).
-     - `fric-offset-floor` (`transient`, `sweep-end`, `--fit-sensor-force-offset`, `--adapt-friction-force-floor`): **13 sweeps / 4862.4 sim s** (`stable-estimate`, `acc = 2.68 mm`, lower-anchor RMS `0.56 mm`, `dF = +1.64 N`, `F1 = 0.110 / 0.052 mm`).
+     - `fric-offset-only` (`transient`, `sweep-end`, `--fit-sensor-force-offset`): **14 sweeps / 5025.1 sim s** (`stable-estimate`, `acc = 1.90 mm`, `F1 = 0.105 / 0.050 mm`).
+     - `fric-offset-floor` (`transient`, `sweep-end`, `--fit-sensor-force-offset`, `--adapt-friction-force-floor`): **13 sweeps / 4862.4 sim s** (`stable-estimate`, `acc = 2.68 mm`, lower-anchor RMS `0.56 mm`, `F1 = 0.110 / 0.052 mm`).
    - Accordingly, **production defaults remain `--compliance-estimator settled`, `--compliance-probe-schedule all`, `--compliance-probe-placement subsweep`, and friction flags OFF**. Time-series trace capture (`level.trace`), quiet-tail sample reuse, and honest diagnostic reporting remain active; the transient estimator, adaptive/sweep-end scheduling, and friction-robust fitting flags remain opt-in experimental modes wired through a single coherent `PosePhysicalModel`.
 
 2. **Controlled Live Ablations (Causality on `hp5r` Seed 1):**
@@ -33,9 +33,10 @@
    - Because `abl-bearing-only` mimics a `33.4%` transient compliance signature without cable hysteresis and slow recovery `tau_rec` cannot be bounded consistently by short sweep intervals, `compliance_sysid.py` now reports unattributed `apparent_transient_compliance` and marks `cable_hysteresis`, `hysteretic_fraction`, `loading_time_constant`, and `recovery_time_constant` as `"unidentified"` (with `tau_rec_s = None`).
    - Pulley-sheave bearing friction & tension transmission ($\Delta T_{\text{sheave}}$) is now documented as **Priority 1** in [`research/topics/cdpr-physics-gaps.md`](../../topics/cdpr-physics-gaps.md).
 
-4. **Friction-Robust Options & Causal Attribution (`sensor_force_offset_n`):**
-   - **`fric-offset-only` (`sweep-end` + `--fit-sensor-force-offset`):** Recorded `sensor_force_offset_n = 0.00 N` (rejected by the `0.97×` residual-improvement guard because `sweep-end` already estimated `EA = 18,149.8 N / +0.83%`). Its reductions in RMS (`0.0715 -> 0.0594 mm`) and anchor error (`acc 2.18 -> 1.90 mm`, `rmsAnc 1.40 -> 1.26 mm`) therefore came from `sweep-end` placement and running to 14 sweeps, **not** from an active scalar `dF`.
-   - **`fric-offset-floor` (`sweep-end` + `--fit-sensor-force-offset` + `--adapt-friction-force-floor`):** Raised sensor forces within existing safety limits (`p10: 1.08 -> 1.88 N`, `median: 3.48 -> 6.05 N`), cutting live `rms` by 25% (`0.0715 -> 0.0537 mm`) and halving lower-anchor RMS (`1.13 -> 0.56 mm`). However, raising the shared baseline force compressed compliance-probe headroom, pushing `EA` to `20,811.9 N (+15.62%)` and activating `dF = +1.64 N` (compensating for stiff `EA`; oracle refit at true `EA` selected `dF = 0.00 N`). A future matched-cadence force-floor-only arm should decouple geometry-sweep force floor from compliance-probe baseline force.
+4. **Friction-Robust Options & Historical Force-Offset Provenance:**
+   - **`fric-offset-only` (`sweep-end` + `--fit-sensor-force-offset`):** Achieved `EA = 18,149.8 N (+0.83%)`, `rms = 0.0594 mm`, `acc = 1.90 mm`, `rmsAnc = 1.26 mm` in 14 sweeps (`5025.1 s`).
+   - **`fric-offset-floor` (`sweep-end` + `--fit-sensor-force-offset` + `--adapt-friction-force-floor`):** Raised sensor forces within existing safety limits (`p10: 1.08 -> 1.88 N`, `median: 3.48 -> 6.05 N`), cutting live `rms` by 25% (`0.0715 -> 0.0537 mm`) and halving lower-anchor RMS (`1.13 -> 0.56 mm`), while raising `EA` to `20,811.9 N (+15.62%)` due to compressed compliance-probe headroom. A future matched-cadence force-floor-only arm should decouple geometry-sweep force floor from compliance-probe baseline force.
+   - **Provenance note on `sensor_force_offset_n`:** The historical Wave-3 runs were collected before `sensor_force_offset_n` was written to `full_auto_log.jsonl`. Offline diagnostic reconstructions at the applied `M666 S` yield `0.00 N` (`fric-offset-only`) and `+1.64 N` (`fric-offset-floor`), whereas true-`EA` oracle refits yield `0.00 N` on both. Because those historical force offsets are offline reconstructions rather than live-recorded observations, we do **not** make definitive causal claims isolating `--fit-sensor-force-offset` from `sweep-end` or `--adapt-friction-force-floor` in Wave 3; `full_auto_log.jsonl` now logs live `sensor_force_offset_n` and `sensor_force_offset_std_n` for all future runs.
 
 5. **Force-Dependent Stiffness `EA(F)` Detection:**
    - Across all 12 linear-`EA` simulated datasets, `force_dependent_stiffness` produced **0 / 12 false positives** (`linear_within_uncertainty`, `confounded_by_friction_reversal`, or `insufficient_force_levels`), while unit tests verify `detected_stiffening` recovery on nonlinear-`EA` traces.
@@ -52,18 +53,18 @@ All 9 runs below completed normally (`good-fit` or `stable-estimate`) with uncha
 
 ### Table 1A — HP5r Controlled Live Ablations & Friction Arms (Seed 1, `EA_true = 18,000 N`)
 
-| Experiment ID | Active Physics / Flags | Sweeps (Probed/Cyc) | Stop Reason | Sim (s) | Live RMS (mm) | Acc / RMS Anc / Low RMS / Top dZ (mm) | Live `M666 S` (`err%`) | Live `dF` (N) | Live F1 RMS / Rigid (mm) | Apparent Transient | `EA(F)` Status |
+| Experiment ID | Active Physics / Flags | Sweeps (Probed/Cyc) | Stop Reason | Sim (s) | Live RMS (mm) | Acc / RMS Anc / Low RMS / Top dZ (mm) | Live `M666 S` (`err%`) | Offline Reconstructed `dF` (N)\* | Live F1 RMS / Rigid (mm) | Apparent Transient | `EA(F)` Status |
 |---|---|---:|---|---:|---:|---|---:|---:|---|---:|---|
-| *Prior settled baseline (`all`)* | *Full `hyst_stickslip`, settled (`2026-11-30`)* | *9 (9/34)* | *`stable-estimate`* | *4137.6* | *—* | *1.67 / — / — / —* | *~13.5 kN (-25%)* | *0.00* | *0.202 / 0.138†* | *—* | *—* |
-| `hp5r-ts-20261201-abl-clean-ea09` | `EA=0.9×` only (`transient`, `all`, `subsweep`) | 7 (7/28) | `good-fit` | 3486.5 | 0.0369 | 1.15 / 0.76 / 0.63 / -1.15 | 17,467.5 (-2.96%) | 0.00 | 0.166 / 0.108 | 0.000 | `linear_within_uncertainty` |
-| `hp5r-ts-20261201-abl-motor-fric-only` | `4×` motor + stiction `0.25` | **5** (5/20) | `good-fit` | 2948.4 | **0.0061** | **0.79 / 0.55 / 0.47 / -0.79** | 17,541.8 (-2.55%) | 0.00 | 0.159 / 0.104 | 0.000 | `linear_within_uncertainty` |
-| `hp5r-ts-20261201-abl-hyst-only` | `h=0.35, τ=90 s` only | 6 (6/24) | `good-fit` | 2761.9 | 0.0496 | 3.24 / 2.16 / 2.40 / -0.49 | 17,478.5 (-2.90%) | 0.00 | 0.177 / 0.100 | 0.270 | `confounded_by_friction_reversal` |
-| `hp5r-ts-20261201-abl-bearing-only` | `0.002 Nm` bearing only (`h=0`) | 7 (7/28) | `good-fit` | 2718.0 | 0.0372 | **5.84 / 2.98 / 1.61 / -5.84** | 18,658.0 (+3.66%) | 0.00 | 0.141 / 0.089 | **0.334** | `insufficient_force_levels` |
-| `hp5r-ts-20261201-abl-full-subsweep` | Full `hyst_stickslip` (`transient`, `all`, `subsweep`) | 12 (12/45) | `stable-estimate` | 4687.9 | 0.0715 | 2.18 / 1.40 / 1.13 / +2.18 | 20,462.2 (+13.68%) | 0.00 | **0.089 / 0.021** | 0.381 | `linear_within_uncertainty` |
-| `hp5r-ts-20261201-fric-offset-only` | Full + `sweep-end` + `--fit-sensor-force-offset` | 14 (14/25) | `stable-estimate` | 5025.1 | 0.0594 | **1.90 / 1.26 / 1.04 / +1.90** | **18,149.8 (+0.83%)** | **0.00\*** | 0.105 / 0.050 | 0.395 | `linear_within_uncertainty` |
-| `hp5r-ts-20261201-fric-offset-floor` | Full + `sweep-end` + `--fit-sensor-force-offset` + `--adapt-friction-force-floor` | 13 (13/24) | `stable-estimate` | 4862.4 | **0.0537** | 2.68 / 1.30 / **0.56** / +2.68 | 20,811.9 (+15.62%) | **+1.64\*** | 0.110 / 0.052 | 0.389 | `confounded_by_friction_reversal` |
+| *Prior settled baseline (`all`)* | *Full `hyst_stickslip`, settled (`2026-11-30`)* | *9 (9/34)* | *`stable-estimate`* | *4137.6* | *—* | *1.67 / — / — / —* | *~13.5 kN (-25%)* | *n/a (flag off)* | *0.202 / 0.138†* | *—* | *—* |
+| `hp5r-ts-20261201-abl-clean-ea09` | `EA=0.9×` only (`transient`, `all`, `subsweep`) | 7 (7/28) | `good-fit` | 3486.5 | 0.0369 | 1.15 / 0.76 / 0.63 / -1.15 | 17,467.5 (-2.96%) | n/a (flag off) | 0.166 / 0.108 | 0.000 | `linear_within_uncertainty` |
+| `hp5r-ts-20261201-abl-motor-fric-only` | `4×` motor + stiction `0.25` | **5** (5/20) | `good-fit` | 2948.4 | **0.0061** | **0.79 / 0.55 / 0.47 / -0.79** | 17,541.8 (-2.55%) | n/a (flag off) | 0.159 / 0.104 | 0.000 | `linear_within_uncertainty` |
+| `hp5r-ts-20261201-abl-hyst-only` | `h=0.35, τ=90 s` only | 6 (6/24) | `good-fit` | 2761.9 | 0.0496 | 3.24 / 2.16 / 2.40 / -0.49 | 17,478.5 (-2.90%) | n/a (flag off) | 0.177 / 0.100 | 0.270 | `confounded_by_friction_reversal` |
+| `hp5r-ts-20261201-abl-bearing-only` | `0.002 Nm` bearing only (`h=0`) | 7 (7/28) | `good-fit` | 2718.0 | 0.0372 | **5.84 / 2.98 / 1.61 / -5.84** | 18,658.0 (+3.66%) | n/a (flag off) | 0.141 / 0.089 | **0.334** | `insufficient_force_levels` |
+| `hp5r-ts-20261201-abl-full-subsweep` | Full `hyst_stickslip` (`transient`, `all`, `subsweep`) | 12 (12/45) | `stable-estimate` | 4687.9 | 0.0715 | 2.18 / 1.40 / 1.13 / +2.18 | 20,462.2 (+13.68%) | n/a (flag off) | **0.089 / 0.021** | 0.381 | `linear_within_uncertainty` |
+| `hp5r-ts-20261201-fric-offset-only` | Full + `sweep-end` + `--fit-sensor-force-offset` | 14 (14/25) | `stable-estimate` | 5025.1 | 0.0594 | **1.90 / 1.26 / 1.04 / +1.90** | **18,149.8 (+0.83%)** | 0.00\* | 0.105 / 0.050 | 0.395 | `linear_within_uncertainty` |
+| `hp5r-ts-20261201-fric-offset-floor` | Full + `sweep-end` + `--fit-sensor-force-offset` + `--adapt-friction-force-floor` | 13 (13/24) | `stable-estimate` | 4862.4 | **0.0537** | 2.68 / 1.30 / **0.56** / +2.68 | 20,811.9 (+15.62%) | +1.64\* | 0.110 / 0.052 | 0.389 | `confounded_by_friction_reversal` |
 
-*†Fixed-geometry F1 evaluation from `session-2026-11-30-compliance-live/cartesian-f1.json` (`loading = 13.50 kN`). \*Reconstructed at exact live applied `M666 S` and fit settings (`sensor_force_offset_n` is now logged directly into `full_auto_log.jsonl` for future runs).*
+*†Fixed-geometry F1 evaluation from `session-2026-11-30-compliance-live/cartesian-f1.json` (`loading = 13.50 kN`). \*Offline diagnostic reconstruction at the applied `M666 S` (not recorded live in the historical Wave-3 logs; do not draw definitive causal attribution from it). Future runs log live `sensor_force_offset_n` and `sensor_force_offset_std_n` directly in `full_auto_log.jsonl`.*
 
 ### Table 1B — HP3 Multi-Machine Live End-to-End Validation
 
@@ -122,8 +123,28 @@ To compare `settled` vs `transient` compliance estimators against true-`EA` orac
 | `--adapt-friction-force-floor` | **OFF** | ON | Cut live `rms` by 25% and lower-anchor error by 50% on `hp5r_hyst_stickslip`, kept opt-in until compliance-probe force headroom is decoupled from the geometry-sweep floor. |
 | Trace capture + quiet-tail reuse | **ON** | — | Preserves time-series traces for offline replay and cuts per-probe settle overhead without changing settled estimator behavior. |
 
+## 5. Matched Parent (`035ae5c9`) vs Final PR Head Validation (Experimental Flags Disabled)
+
+Because quiet-tail probe sampling and per-fold stiffness jackknife uncertainty remain active under the default CLI (`--compliance-estimator settled`, `--compliance-probe-schedule all`, `--compliance-probe-placement subsweep`, no friction flags), we ran a matched live headless validation on the exact same pre-generated imperfect `hangprinter_3` scene (`seed = 1`, `stiffness_scale = 0.8`, `EA_true = 16,000 N`) comparing `main` parent `035ae5c9` against the final PR head ([`parent_vs_head_default_validation.json`](./parent_vs_head_default_validation.json)):
+
+| Metric (Default CLI, all experimental flags OFF) | Parent (`035ae5c9` on `main`) | Final PR Head | Delta |
+|---|---:|---:|---:|
+| Stop reason / Sweeps / Points | `stable-estimate` / 6 / 120 | `stable-estimate` / 6 / 119 | Same stop & sweeps |
+| Total sim time (s) | 3209.67 | **3114.06** | **-95.61 s (-3.0%)** |
+| Convergence sim time (s) | 2478.43 | **2422.20** | **-56.23 s (-2.3%)** |
+| Wall time (s) | 498.34 | **491.74** | -6.60 s |
+| Jackknife precision (`precision_mm`) | 1.5386 *(fixed `k=1.0`)* | **1.0303** *(`full_with_fold_stiffness`)* | **-0.508 mm (-33%)** |
+| Max anchor error (`accuracy_mm`) | 0.2080 mm | 0.2180 mm | +0.010 mm |
+| RMS anchor error (`rms_anchor_mm`) | 0.1610 mm | 0.1734 mm | +0.012 mm |
+| Pose-fit RMS residual | 0.00222 mm | 0.00223 mm | +0.00001 mm |
+| Applied `M666 S` (`err%`) | 15,982.6 N (-0.11%) | 15,971.0 N (-0.18%) | -0.07 pp |
+| Transport-verified F1 RMS / Rigid (mm) | 0.200 / 0.120 (`mismatch=0.0`) | 0.200 / 0.120 (`mismatch=0.0`) | 0.000 mm |
+
+With all experimental flags disabled, the PR head preserves identical stopping (`stable-estimate`, 6 sweeps), anchor accuracy (`0.218 vs 0.208 mm`), stiffness accuracy (`-0.18% vs -0.11%`), and F1 Cartesian positioning (`0.200 / 0.120 mm`), while saving `95.6 s` of simulated time from quiet-tail probe sampling and eliminating the `k=1.0` stiffness-mismatch bias in leave-one-sweep-out jackknife uncertainty (`1.539 -> 1.030 mm`, reported explicitly as `full_with_fold_stiffness`).
+
 ## Related Artifacts
 
+- Matched parent-vs-PR-head default validation: [`parent_vs_head_default_validation.json`](./parent_vs_head_default_validation.json)
 - Unified 12-run audited JSON: [`all_12_analysis.json`](./all_12_analysis.json)
 - Audit & experiment runners: [`analyze_batch.py`](./analyze_batch.py), [`run_experiment.py`](./run_experiment.py)
 - Previous settled baseline: [`research/output/session-2026-11-30-compliance-live/REPORT.md`](../session-2026-11-30-compliance-live/REPORT.md)

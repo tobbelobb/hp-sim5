@@ -115,6 +115,53 @@ def _format_m669_command(anchors: np.ndarray, axis_names: list[str]) -> str:
     return "M669 " + " ".join(parts)
 
 
+def _build_m666_f1_command(stiffness_n: float, line_command: str | None = None) -> str:
+    """Compose a single-line M666 command honoring non-S/non-F tokens from `line_command` plus F1."""
+    tokens = []
+    seen_prefixes = set()
+    for raw_tok in (line_command or "").split():
+        tok = raw_tok.strip()
+        if not tok or tok.upper() == "M666":
+            continue
+        prefix = tok[0].upper()
+        if prefix in ("S", "F") or not prefix.isalpha():
+            continue
+        if prefix in seen_prefixes:
+            continue
+        seen_prefixes.add(prefix)
+        tokens.append(tok)
+    tokens.append(f"S{float(stiffness_n):.3f}")
+    tokens.append("F1")
+    return "M666 " + " ".join(tokens)
+
+
+def _m114_step_counts(sim, num_axes: int) -> list[int] | None:
+    reply = _gcode(sim, "M114")
+    match = re.search(r"Count\s+([-\d\s]+?)(?:\s+Machine|$)", reply)
+    if not match:
+        return None
+    counts = [int(v) for v in match.group(1).split()]
+    return counts[:num_axes] if len(counts) >= num_axes else None
+
+
+def _motion_step_sums(gcode_response: dict, num_axes: int) -> list[float]:
+    """Sum decoded CAN motion step counts per axis (motorId 40..40+N-1) independently of effector pose."""
+    motion = (gcode_response.get("result") or {}).get("motion") or []
+    by_motor: dict[int, float] = {}
+    for entry in motion:
+        if entry.get("type") != "Motion":
+            continue
+        mid = entry.get("motorId")
+        steps = entry.get("steps")
+        if mid is not None and steps is not None:
+            by_motor[int(mid)] = by_motor.get(int(mid), 0.0) + float(steps)
+    # Standard Hangprinter CAN addresses are 40..40+N-1 in axis order (A, B, C, D[, I]).
+    if all((40 + idx) in by_motor or not by_motor for idx in range(num_axes)):
+        return [by_motor.get(40 + idx, 0.0) for idx in range(num_axes)]
+    ordered = [by_motor[k] for k in sorted(by_motor)]
+    return ordered[:num_axes] + [0.0] * max(0, num_axes - len(ordered))
+
+
 def _evaluate_f1(
     output: Path,
     machine: str,
@@ -125,21 +172,32 @@ def _evaluate_f1(
     *,
     max_attempts: int = 4,
 ) -> dict:
+    """Evaluate F1 Cartesian positioning with positioning-independent motion-transport verification.
+
+    Missing RRF-to-bridge motion frames are detected exclusively by comparing RRF's M114
+    motor step-count deltas against the decoded CAN motion steps delivered on each move —
+    never from effector positioning error. All positioning errors on transport-verified
+    trials are preserved verbatim in the output.
+    """
     if "\n" in anchors_command or not anchors_command.strip().startswith("M669 "):
         raise ValueError(f"anchors_command must be a single-line M669 G-code command, got: {anchors_command!r}")
-    last_err = None
+    m666_command = _build_m666_f1_command(stiffness_n, line_command)
+    num_axes = len(truth)
+    last_transport_err = None
     for attempt in range(max_attempts):
         args = build_semi_auto_parser().parse_args(["--machine-type", machine, "--dataset", str(output)])
         args.recording_mode = "none"
         args.keep_sim_alive = False
         settled = []
+        max_step_mismatch = 0.0
+        transport_error = None
         with HeadlessSimulation(args, []) as sim:
             sim.request("payload", payload={
                 "type": "simulation_settings",
                 "closedLoopMotorsEnabled": True,
                 "solverIterations": autocal_solver_iterations(machine),
             })
-            sim.apply_parameters([anchors_command, f"M666 S{stiffness_n:.3f} F1"])
+            sim.apply_parameters([anchors_command, m666_command])
             _gcode(sim, "G92 X0 Y0 Z0")
             # Apply initial F1 tension before recording origin (prevents un-tensioned FK bias).
             _gcode(sim, "G1 Z1 F3000\nM400")
@@ -162,7 +220,21 @@ def _evaluate_f1(
                     segments = max(1, int(np.ceil(distance / 40.0)))
                     for step in range(1, segments + 1):
                         x, y, z = previous + delta * step / segments
+                        c_before = _m114_step_counts(sim, num_axes)
                         res = sim.request("gcode", line=f"G1 X{x:.4f} Y{y:.4f} Z{z:.4f} F6000\nM400")
+                        c_after = _m114_step_counts(sim, num_axes)
+                        if c_before is not None and c_after is not None:
+                            expected_steps = [float(b - a) for a, b in zip(c_before, c_after)]
+                            received_steps = _motion_step_sums(res, num_axes)
+                            mismatch = max(abs(e - r) for e, r in zip(expected_steps, received_steps))
+                            max_step_mismatch = max(max_step_mismatch, mismatch)
+                            if mismatch > 2.0:
+                                transport_error = (
+                                    f"Dropped motion frames on {history} target={target} seg {step}/{segments}: "
+                                    f"expected_steps={expected_steps}, received_steps={received_steps} "
+                                    f"(max_mismatch={mismatch:.1f} steps)"
+                                )
+                                break
                         n_mot = len((res.get("result") or {}).get("motion") or [])
                         state = sim.request(
                             "advance",
@@ -170,6 +242,8 @@ def _evaluate_f1(
                         )
                         while state["queue_length"]:
                             state = sim.request("advance", seconds=state["queue_length"] * state["dt_s"] + 0.1)
+                    if transport_error is not None:
+                        break
                     sim.request("advance", seconds=1.0)
                     actual = (_position_mm(sim) - origin) @ rotation
                     settled.append({
@@ -179,29 +253,41 @@ def _evaluate_f1(
                         "error_mm": float(np.linalg.norm(actual - target)),
                     })
                     previous = np.asarray(target, dtype=float)
-        # Sanity check: return-to-origin (0, 0, 0) must not show dropped RRF motion steps.
-        origin_checks = [row["error_mm"] for row in settled if tuple(row["target_mm"]) == (0, 0, 0)]
+                if transport_error is not None:
+                    break
+        if transport_error is not None:
+            last_transport_err = transport_error
+            continue
         targets = [row for row in settled if tuple(row["target_mm"]) in F1_TARGETS]
         errors = [row["error_mm"] for row in targets]
-        if origin_checks and max(origin_checks) > 2.0:
-            last_err = RuntimeError(f"RRF dropped motion frames during F1 eval (origin return err={max(origin_checks):.2f} mm)")
-            continue
-        if max(errors) > 5.0:
-            last_err = RuntimeError(f"Suspected dropped RRF motion frames during F1 eval (max_err={max(errors):.2f} mm)")
-            continue
         aligned = np.linalg.norm(rigid_error(
             np.array([row["actual_mm"] for row in targets]),
             np.array([row["target_mm"] for row in targets]),
         ), axis=1)
         return {
             "flex_mode": "F1",
+            "m666_command_applied": m666_command,
             "stiffness_n": float(stiffness_n),
+            "motion_transport_verified": True,
+            "max_transport_step_mismatch": round(float(max_step_mismatch), 3),
+            "attempts": attempt + 1,
             "rms_mm": float(np.sqrt(np.mean(np.square(errors)))),
             "max_mm": float(max(errors)),
             "rigid_aligned_rms_mm": float(np.sqrt(np.mean(aligned ** 2))),
             "rigid_aligned_max_mm": float(max(aligned)),
         }
-    raise last_err or RuntimeError("F1 evaluation failed")
+    return {
+        "flex_mode": "F1",
+        "m666_command_applied": m666_command,
+        "stiffness_n": float(stiffness_n),
+        "motion_transport_verified": False,
+        "transport_error": last_transport_err or "Motion transport verification failed",
+        "attempts": max_attempts,
+        "rms_mm": None,
+        "max_mm": None,
+        "rigid_aligned_rms_mm": None,
+        "rigid_aligned_max_mm": None,
+    }
 
 
 def _anchor_error_summary(fitted_anchors: np.ndarray, truth_arr: np.ndarray) -> dict:
@@ -342,6 +428,7 @@ def main() -> int:
 
     summary_rows = [r for r in rows if r.get("event") == "summary"]
     m669_cmd = (summary_rows[-1].get("m669") if summary_rows else None) or _format_m669_command(live_anc, list(truth.keys()))
+    m666_cmd = (summary_rows[-1].get("m666") if summary_rows else None) or m666_final
 
     f1_live = None
     if args.eval_f1 and m669_cmd and ea_est:
@@ -351,7 +438,7 @@ def main() -> int:
             truth,
             m669_cmd,
             ea_est,
-            m666_final,
+            m666_cmd,
         )
 
     # Explicitly separated ORACLE offline refit using true physical EA (diagnostic only).
