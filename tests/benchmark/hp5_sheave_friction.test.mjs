@@ -128,6 +128,9 @@ test('T1 HP5r, 4 substeps: held, every wheel holds inside its band and the effec
   for (const rise of RISES) checkHeld(at(4, rise).held);
 });
 
-test('T1 HP5r, 1 substep: held', { todo: 'the held effector creeps 0.3-0.6 mm in 0.5 s; top drops reach 1.42 Delta' }, () => {
+// At one substep the slower rise stops the effector at z 0.13-0.14 m, where the hold torques
+// exceed what the bands hold at 4 substeps too (0.24 mm of creep from z 0.138 m). Sticking wheels
+// whose four state solves run out also hold more than their band.
+test('T1 HP5r, 1 substep: held', { todo: 'the held effector creeps 0.05-0.66 mm in 0.5 s; sticking top drops reach 1.63 Delta' }, () => {
   for (const rise of RISES) checkHeld(at(1, rise).held);
 });
