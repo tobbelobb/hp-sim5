@@ -1467,6 +1467,129 @@ def test_colab_best_effort_rescue_on_remote_exec_failure(tmp_path, capsys):
     assert subcommands.index("download") < len(subcommands) - 1
 
 
+def test_direct_drive_token_refresh_and_401_retry(tmp_path):
+    """Host refresher thread re-mints bearer tokens periodically and Drive store retries 401 on refreshed token."""
+    from hp_sim5_sim.runner import _artifact_exclude_globs
+    from hp_sim5_sim.storage import _matches_any
+
+    # 1. Redundant VSD configs are excluded by default unless keep_vsd is set.
+    spec_default = ExperimentSpec(experiment_id="vsd-check", kind="command", machine="hangprinter_3")
+    globs = _artifact_exclude_globs(spec_default, "ok")
+    assert _matches_any("sweeps.headless/vsd/sys/config_hp3.g", globs)
+    assert _matches_any("sweeps.headless/events.jsonl", globs)
+    assert not _matches_any("sweeps.headless/firmware-config.g", globs)
+    assert not _matches_any("sweeps.json", globs)
+
+    spec_keep = ExperimentSpec(
+        experiment_id="vsd-keep", kind="command", machine="hangprinter_3", metadata={"keep_vsd": True},
+    )
+    assert not _matches_any("sweeps.headless/vsd/sys/config_hp3.g", _artifact_exclude_globs(spec_keep, "ok"))
+
+    # 2. GoogleDriveArtifactStore retries HTTP 401 when token_provider yields a refreshed bearer token.
+    seen_auth: list[str] = []
+
+    class RefreshAuthDriveHandler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def do_GET(self):
+            auth = self.headers.get("Authorization", "")
+            seen_auth.append(auth)
+            if auth != "Bearer fresh-token":
+                body = b'{"error":{"code":401,"message":"Invalid Credentials"}}'
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            body = json.dumps({"files": [{"id": "root-1", "name": "hp-sim5-test"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), RefreshAuthDriveHandler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    tokens = iter(["stale-token", "fresh-token", "fresh-token"])
+    try:
+        store = GoogleDriveArtifactStore(
+            root_folder="hp-sim5-test",
+            token_provider=lambda: next(tokens),
+            api_base=f"http://127.0.0.1:{srv.server_port}/drive/v3",
+            upload_base=f"http://127.0.0.1:{srv.server_port}/upload/drive/v3",
+        )
+        assert store._request_json("GET", f"{store.api_base}/files")["files"][0]["id"] == "root-1"
+        assert seen_auth == ["Bearer stale-token", "Bearer fresh-token"]
+    finally:
+        srv.shutdown()
+
+    # 3. ColabScheduler host refresher thread pushes a fresh access token during long batches.
+    minted = [0]
+
+    class MintHandler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def do_POST(self):
+            minted[0] += 1
+            tok = "test-token" if minted[0] == 1 else f"test-token-{minted[0]}"
+            body = json.dumps({"access_token": tok, "expires_in": 3600}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    tok_srv = ThreadingHTTPServer(("127.0.0.1", 0), MintHandler)
+    threading.Thread(target=tok_srv.serve_forever, daemon=True).start()
+    drive_srv, drive_base = _start_fake_drive_server(_FakeDriveState())
+    adc_path = tmp_path / "adc_refresh.json"
+    adc_path.write_text(json.dumps({
+        "client_id": "cid", "client_secret": "csec", "refresh_token": "rtok",
+    }))
+    try:
+        store = GoogleDriveArtifactStore(
+            root_folder="hp-sim5-refresh",
+            credentials_path=adc_path,
+            api_base=f"{drive_base}/drive/v3",
+            upload_base=f"{drive_base}/upload/drive/v3",
+        )
+        store._token_provider.token_url = f"http://127.0.0.1:{tok_srv.server_port}/token"  # type: ignore[attr-defined]
+
+        # Stub colab CLI that sleeps 0.15s during run_batch.py so the 0.04s refresher fires at least once.
+        log_file = tmp_path / "refresh_calls.jsonl"
+        fake_remote = tmp_path / "refresh_remote"
+        fake_remote.mkdir()
+        stub = _make_stub_colab(tmp_path, log_file=log_file, fake_remote=fake_remote, direct_mode="ok")
+        stub_src = stub.read_text()
+        stub.write_text(stub_src.replace(
+            'if script_path.name == "run_batch.py":',
+            'if script_path.name == "run_batch.py":\n        import time; time.sleep(0.18)',
+        ))
+
+        sched = ColabScheduler(
+            tmp_path,
+            config=ColabConfig(
+                colab_bin=str(stub),
+                build_portable_native=False,
+                direct_drive_upload=True,
+                direct_drive_token_refresh_interval_s=0.04,
+            ),
+        )
+        spec = ExperimentSpec(experiment_id="refresh-1", kind="autocal", machine="hangprinter_3", solver="wasm")
+        res = sched.run(spec, store=store)
+        assert res.status == "ok"
+        assert minted[0] >= 2
+        tok_data = json.loads((fake_remote / ".hp_sim5_drive_token.json").read_text())
+        assert tok_data["access_token"] == f"test-token-{minted[0]}"
+        assert "_read_latest_token" in (fake_remote / "run_batch.py").read_text()
+    finally:
+        drive_srv.shutdown()
+        tok_srv.shutdown()
+
+
 @pytest.mark.slow
 def test_rrf_firmware_service_lifecycle(tmp_path):
     with RrfFirmwareService(ROOT, "sys/config_hp3.g", log_path=tmp_path / "rrf.log", isolate_vsd=True) as rrf:

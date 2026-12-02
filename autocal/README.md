@@ -169,17 +169,33 @@ the configured line stiffness. Collections without a common recorded target
 or usable M666 S, Y and U retain the existing offset fit.
 
 Fixed-pose compliance probes are enabled in supported simulations and opt-in
-on hardware with `--compliance-probe`. The summary JSONL records loading and
-unloading effective stiffness, between-probe spread, companion-cycle counts,
-and residual encoder lengths at restored base force. Elastic stiffness and
-hysteretic fraction inferred from the two slopes are conditional on saturated
-loading and negligible recovery during unloading. The force cycle alone cannot
-separate those material parameters from friction and winding history. The
-calibration still applies the existing stiffness estimate to `M666 S`.
+on hardware with `--compliance-probe`. Each force step records an encoder
+time-series trace throughout the transition and settling window (`level.trace`)
+and reuses quiet tail samples when sufficient. Production calibration defaults
+to the settled-endpoint estimator (`--compliance-estimator settled`). Pass
+`--compliance-estimator transient` to opt in to the experimental step-transient
+decomposition (`autocal/compliance_sysid.py`), which separates apparent
+instantaneous stiffness from exponential step transients and filters
+friction-reversed baseline steps when companions show >15% reversal deadband.
+Because single load steps confound cable viscoelastic creep with pulley bearing
+friction, motor dynamics, held-motor motion, and prior loading history,
+`compliance_diagnostics.system_identification` reports apparent transient
+compliance and keeps cable hysteresis and slow recovery marked unidentified.
 
-Use `--compliance-bootstrap-sweeps N` to test a reduced probe cadence on a fresh
-checked equal-strain bootstrap. It leaves the geometry collection and stopping
-rules intact. Omit it for the usual probe cadence.
+Acquisition cadence is configured orthogonally from estimator selection: use
+`--compliance-bootstrap-sweeps N` for a fixed bootstrap probe count,
+`--compliance-probe-schedule adaptive` (default `all`) to stop probing once
+between-cycle and between-sensor stiffness uncertainty and coverage pass
+sufficiency checks, or `--compliance-probe-placement sweep-end` (default
+`subsweep`) to probe only after the final sub-sweep. Experimental
+friction-robust flags `--fit-sensor-force-offset` (regularized scalar
+force-offset nuisance parameter propagated coherently through fitting, VarPro,
+covariance, jackknife, and active planning) and `--adapt-friction-force-floor`
+(raising minimum planned sensor force above measured friction within existing
+safety limits) are opt-in and leave default collection and stopping rules
+unchanged. `compliance_sysid.py` also reports an experimental
+`force_dependent_stiffness` (`EA(F)`) diagnostic comparing `[1x->2x]` and
+`[2x->3x]` loading increments.
 
 For full simulation sanity checks, run `python -m autocal.tools.sanity_battery
 OUTPUT --machine hangprinter_3` with `.venv/bin/python`. Use `--stiffness 12000`

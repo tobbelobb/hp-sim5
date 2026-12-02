@@ -5,6 +5,7 @@ from autocal import autocal as ac
 from autocal._autocal_common import _m666_from_plan
 from autocal.compliance import (
     _probe_material_lengths,
+    assess_compliance_probe_sufficiency,
     estimate_compliance_scale,
     has_compliance_probes,
     resolve_measured_stiffness,
@@ -516,3 +517,613 @@ def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
         else:
             for tok in expected_flag:
                 assert tok in forwarded
+
+
+def test_fit_step_transient_identifies_sls_and_rejects_inertial_or_ringing_artifacts():
+    from autocal.compliance_sysid import fit_step_transient
+
+    t_s = np.concatenate([[0.0], np.arange(0.025, 0.301, 0.025), np.arange(0.35, 1.801, 0.05)])
+
+    # 1. Pure elastic step (h=0) -> no creep detected.
+    k_elastic = np.where(t_s > 0.0, 1.15, 0.0)
+    fit_el = fit_step_transient(t_s, k_elastic, d_force=8.5, k_settled=1.15)
+    assert not fit_el["creep_detected"]
+    assert fit_el["k_el"] == pytest.approx(1.15, rel=1e-4)
+    assert fit_el["h_step"] == 0.0
+
+    # 2. Viscoelastic SLS creep (k_el=1.1, h=0.35, tau=0.25s) -> accurate recovery.
+    k_sls = np.where(t_s > 0.0, 1.1 + (1.1 * 0.35) * (1.0 - np.exp(-t_s / 0.25)), 0.0)
+    fit_sls = fit_step_transient(t_s, k_sls, d_force=8.5, k_settled=float(k_sls[-1]))
+    assert fit_sls["creep_detected"]
+    assert fit_sls["k_el"] == pytest.approx(1.1, rel=0.02)
+    assert fit_sls["h_step"] == pytest.approx(0.35, abs=0.02)
+    assert fit_sls["tau_load_s"] == pytest.approx(0.25, rel=0.05)
+
+    # 3. SLS creep with stick-slip breakaway delay (t_delay=0.075s).
+    k_delay = np.where(t_s > 0.0, 1.0 + 0.30 * (1.0 - np.exp(-np.maximum(0.0, t_s - 0.075) / 0.25)), 0.0)
+    fit_delay = fit_step_transient(t_s, k_delay, d_force=8.5, k_settled=float(k_delay[-1]))
+    assert fit_delay["creep_detected"]
+    assert fit_delay["breakaway_delay_s"] >= 0.05
+    assert fit_delay["k_el"] == pytest.approx(1.0, rel=0.03)
+    assert fit_delay["tau_load_s"] == pytest.approx(0.25, rel=0.12)
+
+    # 4. Real-hardware guard: 50ms inertial ramp on purely elastic cable must NOT trigger creep.
+    k_ramp = np.where(t_s == 0.0, 0.0, np.where(t_s < 0.04, 0.65, 1.0))
+    fit_ramp = fit_step_transient(t_s, k_ramp, d_force=8.5, k_settled=1.0)
+    assert not fit_ramp["creep_detected"]
+    assert fit_ramp["k_el"] == pytest.approx(1.0, rel=1e-4)
+
+    # 5. Real-hardware guard: underdamped 12 Hz mechanical ringing must NOT trigger creep.
+    k_ring = np.where(t_s > 0.0, 1.0 + 0.18 * np.exp(-t_s / 0.12) * np.sin(2.0 * np.pi * 12.0 * t_s), 0.0)
+    fit_ring = fit_step_transient(t_s, k_ring, d_force=8.5, k_settled=1.0)
+    assert not fit_ring["creep_detected"]
+
+
+def test_timeseries_compliance_recovers_elastic_stiffness_hysteresis_and_recovery():
+    from autocal.compliance_sysid import identify_compliance_system
+
+    ea_cfg, ea_true, h_true, tau_load = 20000.0, 18000.0, 0.35, 0.25
+    ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_cfg, ea_true=ea_true, hysteretic_fraction=0.0)
+    t_ms = [0.0, *np.arange(25.0, 301.0, 25.0).tolist(), *np.arange(350.0, 1801.0, 50.0).tolist()]
+    t_s = np.asarray(t_ms, dtype=float) / 1000.0
+    period_deg = 7.2
+
+    def _build_traced_pair(src_sweep, *, cog_frac, comp_h, dt_pair_s, t0_s):
+        p0 = src_sweep["metadata"]["compliance_probes"][0]
+        sensor = p0["sensor_anchor"]
+        base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
+        # Pure elastic deltas from _synthetic_probe_dataset(h=0)
+        el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
+        forces = [float(lv["force_n"]) for lv in p0["levels"]]
+
+        def _make_cycle(role, phase_offset_deg, cog_sign, h_cycle, start_s):
+            levels = []
+            cur_mu = base_mu.copy()
+            cur_mu[sensor] += phase_offset_deg
+            levels.append({
+                "force_n": forces[0],
+                "mu_deg": cur_mu.tolist(),
+                "clock_ms": start_s * 1000.0,
+                "direction": "baseline",
+            })
+            cum_creep_deg = 0.0
+            for idx in range(1, len(forces)):
+                df = forces[idx] - forces[idx - 1]
+                el_step_all = (el_deltas[idx] - el_deltas[idx - 1]).copy()
+                # Cogging perturbs sensor displacement oppositely on primary vs antiphase.
+                el_step_s = float(el_step_all[sensor]) * (1.0 + cog_sign * cog_frac)
+                el_step_all[sensor] = el_step_s
+                if df > 0.0:
+                    creep_step_s = el_step_s * h_cycle
+                    cum_creep_deg += creep_step_s
+                    angles_trace = []
+                    for ts in t_s:
+                        row = cur_mu.copy()
+                        if ts > 0.0:
+                            row = cur_mu + el_step_all
+                            row[sensor] = cur_mu[sensor] + el_step_s + creep_step_s * (1.0 - np.exp(-ts / tau_load))
+                        angles_trace.append(row.tolist())
+                    next_mu = cur_mu + el_step_all
+                    next_mu[sensor] = cur_mu[sensor] + el_step_s + creep_step_s
+                else:
+                    # Unloading reverses friction by ~5% and keeps retained creep.
+                    unload_all = el_step_all.copy()
+                    unload_all[sensor] = float(el_deltas[idx][sensor] - el_deltas[idx - 1][sensor]) * 0.94
+                    angles_trace = []
+                    for ts in t_s:
+                        row = cur_mu.copy() if ts == 0.0 else (cur_mu + unload_all)
+                        angles_trace.append(row.tolist())
+                    next_mu = cur_mu + unload_all
+                levels.append({
+                    "force_n": forces[idx],
+                    "mu_deg": next_mu.tolist(),
+                    "clock_ms": (start_s + idx * 1.8) * 1000.0,
+                    "force_command_clock_ms": (start_s + (idx - 1) * 1.8) * 1000.0,
+                    "direction": "loading" if df > 0 else "unloading",
+                    "trace": {"t_ms": t_ms, "angles_deg": angles_trace},
+                })
+                cur_mu = next_mu
+            return {
+                "direction": 0,
+                "drive_anchor": p0["drive_anchor"],
+                "sensor_anchor": sensor,
+                "pair_id": f"pair_{src_sweep['id']}",
+                "phase_role": role,
+                "antiphase_verified": False,
+                "antiphase_positioning": {"period_deg": period_deg},
+                "levels": levels,
+            }
+
+        prim = _make_cycle("primary", 0.0, +1.0, h_true, t0_s)
+        comp = _make_cycle("antiphase", 0.5 * period_deg, -1.0, comp_h, t0_s + 5.4 + dt_pair_s)
+        # Simulate settled phase_levels failing on levels 1 and 2 due to primary creep.
+        phase_levels = [
+            {"primary_level": i, "companion_level": i, "verified": (i == 0)}
+            for i in range(len(forces))
+        ]
+        prim["phase_levels"] = phase_levels
+        comp["phase_levels"] = phase_levels
+        return {**src_sweep, "metadata": {"compliance_probes": [prim, comp]}}
+
+    # Slow recovery (tau_rec=90s -> companion retains >90% -> comp_h ≈ 0)
+    sweeps_slow = [
+        _build_traced_pair(sw, cog_frac=0.18, comp_h=0.0, dt_pair_s=6.0, t0_s=100.0 * k)
+        for k, sw in enumerate(ds["sweeps"])
+    ]
+    ds_slow = {**ds, "sweeps": sweeps_slow}
+    # Default estimator MUST remain settled (never implicitly switching to transient).
+    default_est = estimate_compliance_scale(ds_slow, HP3_ANCHORS)
+    settled = estimate_compliance_scale(ds_slow, HP3_ANCHORS, estimator="settled")
+    elastic = estimate_compliance_scale(ds_slow, HP3_ANCHORS, estimator="transient")
+    assert default_est["estimator"] == "settled"
+    assert default_est["stiffness_n"] == pytest.approx(settled["stiffness_n"], rel=1e-12)
+    assert settled["stiffness_n"] < 15000.0  # biased strongly downward by 35% hysteresis
+    assert elastic["estimator"] == "transient"
+    assert elastic["stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+    assert elastic["num_elastic_antiphase_pairs"] >= 4
+
+    sysid = identify_compliance_system(ds_slow, HP3_ANCHORS)
+    assert sysid is not None
+    assert sysid["elastic_stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+    assert sysid["apparent_transient_compliance"]["apparent_transient_fraction"] == pytest.approx(h_true, abs=0.03)
+    assert sysid["apparent_transient_compliance"]["apparent_transient_tau_s"] == pytest.approx(tau_load, rel=0.1)
+    assert sysid["hysteretic_fraction"]["estimate"] == pytest.approx(h_true, abs=0.03)
+    assert sysid["hysteretic_fraction"]["attribution"] == "apparent_transient_unattributed"
+    assert sysid["friction_and_stick_slip"]["reversal_friction_n"] > 0.0
+    # Single-step traces cannot separate cable hysteresis from bearing/motor dynamics or identify recovery.
+    assert sysid["identifiability"]["cable_hysteresis"] == "unidentified"
+    assert sysid["identifiability"]["hysteretic_fraction"] == "unidentified"
+    assert sysid["identifiability"]["recovery_time_constant"] == "unidentified"
+    assert sysid["slow_recovery"]["tau_rec_s"] is None
+    assert sysid["slow_recovery"]["apparent_lower_bound_s"] > 30.0
+
+    diag = estimate_compliance_diagnostics(ds_slow, HP3_ANCHORS)
+    assert diag["material_parameters_identifiable"] is False
+    assert diag["system_identification"]["elastic_stiffness_n"] == pytest.approx(ea_true, rel=0.02)
+
+    # Even when successive probe ratios drop (fast apparent recovery), recovery remains unidentified.
+    sweeps_fast = [
+        _build_traced_pair(sw, cog_frac=0.18, comp_h=h_true * (1.0 - np.exp(-6.0 / 10.0)), dt_pair_s=6.0, t0_s=100.0 * k)
+        for k, sw in enumerate(ds["sweeps"])
+    ]
+    sysid_fast = identify_compliance_system({**ds, "sweeps": sweeps_fast}, HP3_ANCHORS)
+    assert sysid_fast["identifiability"]["recovery_time_constant"] == "unidentified"
+    assert sysid_fast["slow_recovery"]["tau_rec_s"] is None
+    assert sysid_fast["slow_recovery"]["companion_retention_ratio"] is not None
+
+
+def test_friction_reversal_filter_switches_to_continuation_steps_under_companion_deadband():
+    from autocal.compliance_sysid import identify_compliance_system
+
+    ea_cfg, ea_true = 20000.0, 18000.0
+    ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_cfg, ea_true=ea_true, hysteretic_fraction=0.0)
+    t_ms = [0.0, *np.arange(25.0, 301.0, 25.0).tolist(), *np.arange(350.0, 1201.0, 50.0).tolist()]
+    period_deg = 7.2
+
+    sweeps = []
+    for k, sw in enumerate(ds["sweeps"]):
+        p0 = sw["metadata"]["compliance_probes"][0]
+        sensor = p0["sensor_anchor"]
+        base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
+        el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
+        forces = [float(lv["force_n"]) for lv in p0["levels"]]
+
+        def _make_half(role, offset_deg, rev_scale):
+            cur = base_mu.copy()
+            cur[sensor] += offset_deg
+            levels = [{"force_n": forces[0], "mu_deg": cur.tolist(), "clock_ms": 0.0, "direction": "baseline"}]
+            for idx in range(1, len(forces)):
+                step = (el_deltas[idx] - el_deltas[idx - 1]).copy()
+                if idx == 1:
+                    step[sensor] *= rev_scale
+                nxt = cur + step
+                trace_angles = [cur.tolist()] + [nxt.tolist()] * (len(t_ms) - 1)
+                levels.append({
+                    "force_n": forces[idx],
+                    "mu_deg": nxt.tolist(),
+                    "clock_ms": idx * 1200.0,
+                    "force_command_clock_ms": (idx - 1) * 1200.0,
+                    "direction": "loading" if forces[idx] > forces[idx - 1] else "unloading",
+                    "trace": {"t_ms": t_ms, "angles_deg": trace_angles},
+                })
+                cur = nxt
+            return {
+                "direction": 0,
+                "drive_anchor": p0["drive_anchor"],
+                "sensor_anchor": sensor,
+                "pair_id": f"pair_{k}",
+                "phase_role": role,
+                "antiphase_verified": True,
+                "antiphase_positioning": {"period_deg": period_deg},
+                "levels": levels,
+            }
+
+        # Companion step 0->1 loses 30% to friction reversal; step 1->2 is unbiased.
+        prim = _make_half("primary", 0.0, 1.0)
+        comp = _make_half("antiphase", 0.5 * period_deg, 0.70)
+        sweeps.append({**sw, "metadata": {"compliance_probes": [prim, comp]}})
+
+    ds_rev = {**ds, "sweeps": sweeps}
+    est = estimate_compliance_scale(ds_rev, HP3_ANCHORS, use_transient_elastic=True)
+    assert est is not None
+    assert est["friction_reversal_filtered"] is True
+    assert est["stiffness_n"] == pytest.approx(ea_true, rel=0.01)
+
+    sysid = identify_compliance_system(ds_rev, HP3_ANCHORS)
+    assert sysid["friction_and_stick_slip"]["friction_reversal_filtered"] is True
+    assert sysid["friction_and_stick_slip"]["companion_reversal_friction_n"] == pytest.approx(0.30, abs=0.05)
+    assert sysid["force_dependent_stiffness"]["status"] == "linear_within_uncertainty"
+    assert sysid["force_dependent_stiffness"]["ea_high_to_low_ratio"] == pytest.approx(1.0, abs=0.02)
+    assert sysid["force_dependent_stiffness"]["companion_ea_high_to_low_ratio"] == pytest.approx(0.70, abs=0.02)
+
+
+def test_force_dependent_stiffness_detects_load_stiffening():
+    """Braided-rope load stiffening (EA_high > EA_low) is detected from 1x->2x vs 2x->3x elastic steps."""
+    from autocal.compliance_sysid import identify_compliance_system
+
+    ea_nom = 20000.0
+    ea_low = 16000.0
+    ea_high = 22400.0  # +40% stiffer at higher load (ratio = 1.40)
+    ds = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_nom, ea_true=ea_nom, hysteretic_fraction=0.0)
+    t_ms = [0.0, 25.0, 50.0, 100.0, 200.0, 400.0, 700.0, 1000.0]
+
+    sweeps = []
+    for sw in ds["sweeps"]:
+        p0 = sw["metadata"]["compliance_probes"][0]
+        sensor = p0["sensor_anchor"]
+        base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
+        el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
+        forces = [float(lv["force_n"]) for lv in p0["levels"]]
+        cur = base_mu.copy()
+        levels = [{"force_n": forces[0], "mu_deg": cur.tolist(), "clock_ms": 0.0, "direction": "baseline"}]
+        for idx in range(1, len(forces)):
+            step = (el_deltas[idx] - el_deltas[idx - 1]).copy()
+            if idx == 1:
+                step *= ea_nom / ea_low
+            elif idx == 2:
+                step *= ea_nom / ea_high
+            else:
+                step *= ea_nom / (0.5 * (ea_low + ea_high))
+            nxt = cur + step
+            trace_angles = [cur.tolist()] + [nxt.tolist()] * (len(t_ms) - 1)
+            levels.append({
+                "force_n": forces[idx],
+                "mu_deg": nxt.tolist(),
+                "clock_ms": idx * 1200.0,
+                "force_command_clock_ms": (idx - 1) * 1200.0,
+                "direction": "loading" if forces[idx] > forces[idx - 1] else "unloading",
+                "trace": {"t_ms": t_ms, "angles_deg": trace_angles},
+            })
+            cur = nxt
+        sweeps.append({**sw, "metadata": {"compliance_probes": [{**p0, "levels": levels}]}})
+
+    sysid = identify_compliance_system({**ds, "sweeps": sweeps}, HP3_ANCHORS)
+    assert sysid is not None
+    fds = sysid["force_dependent_stiffness"]
+    assert fds["status"] == "detected_stiffening"
+    assert fds["ea_low_n"] == pytest.approx(ea_low, rel=0.02)
+    assert fds["ea_high_n"] == pytest.approx(ea_high, rel=0.02)
+    assert fds["ea_high_to_low_ratio"] == pytest.approx(ea_high / ea_low, rel=0.02)
+    assert fds["d_ea_per_n"] == pytest.approx((ea_high - ea_low) / 2.0, rel=0.05)
+    assert sysid["identifiability"]["force_dependent_stiffness"] == "detected_stiffening"
+
+
+def _two_direction_probe_sweeps(anchors, *, ea_cfg=20000.0, ea_true=16000.0):
+    """Build realistic bidirectional sweeps (2 sensors, 4 loading steps per sweep)."""
+    base = _synthetic_probe_dataset(anchors, ea_cfg=ea_cfg, ea_true=ea_true)
+    p0 = {**base["sweeps"][0]["metadata"]["compliance_probes"][0], "held_anchors": [0, 1, 3]}
+    p1 = {**base["sweeps"][1]["metadata"]["compliance_probes"][0], "held_anchors": [1, 2, 3]}
+    p2 = {**base["sweeps"][2]["metadata"]["compliance_probes"][0], "held_anchors": [0, 2, 3]}
+    sweep1 = {
+        **base["sweeps"][0],
+        "id": "sweep_001",
+        "data_points": [{"l_drive": 1.0, "l_sensor": 2.0}],
+        "metadata": {"compliance_probes": [{**p0, "direction": 0}, {**p1, "direction": 1}]},
+    }
+    sweep2 = {
+        **base["sweeps"][2],
+        "id": "sweep_002",
+        "data_points": [{"l_drive": 1.0, "l_sensor": 2.0}],
+        "metadata": {"compliance_probes": [{**p2, "direction": 0}, {**p0, "direction": 1}]},
+    }
+    return {"version": "1.0", **base, "sweeps": [sweep1, sweep2]}
+
+
+def test_assess_compliance_probe_sufficiency_gating_and_failure_modes():
+    ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+
+    no_anc = assess_compliance_probe_sufficiency(ds, None)
+    assert no_anc["should_probe"] is True and no_anc["reason"] == "no_anchors"
+
+    empty_ds = {**ds, "sweeps": []}
+    no_est = assess_compliance_probe_sufficiency(empty_ds, HP3_ANCHORS)
+    assert no_est["should_probe"] is True and no_est["reason"] == "no_valid_estimate"
+
+    one_sweep = {**ds, "sweeps": ds["sweeps"][:1]}
+    d1 = assess_compliance_probe_sufficiency(one_sweep, HP3_ANCHORS)
+    assert d1["should_probe"] is True
+    assert "probed_sweeps=1<2" in d1["reason"]
+    assert "steps=4<8" in d1["reason"]
+    assert "sensors=2<3" in d1["reason"]
+
+    d2 = assess_compliance_probe_sufficiency(ds, HP3_ANCHORS)
+    assert d2["sufficient"] is True
+    assert d2["should_probe"] is False
+    assert d2["reason"] == "sufficient"
+    assert d2["estimate"]["sensor_anchors"] == [0, 1, 2]
+    assert d2["estimate"]["num_probed_sweeps"] == 2
+    assert d2["estimate"]["num_steps"] == 8
+    assert d2["estimate"]["effective_steps"] == pytest.approx(8.0, abs=0.2)
+
+    same_two_sensors = {**ds, "sweeps": [ds["sweeps"][0], {**ds["sweeps"][0], "id": "sweep_002"}]}
+    d_narrow = assess_compliance_probe_sufficiency(same_two_sensors, HP3_ANCHORS)
+    assert d_narrow["should_probe"] is True
+    assert "sensors=2<3" in d_narrow["reason"]
+
+    noisy = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    step_scales = iter((0.75, 1.25, 0.82, 1.18, 0.80, 1.22, 0.78, 1.20))
+    for sw in noisy["sweeps"]:
+        for pr in sw["metadata"]["compliance_probes"]:
+            s = pr["sensor_anchor"]
+            base_mu = pr["levels"][0]["mu_deg"][s]
+            base_f = pr["levels"][0]["force_n"]
+            for lvl in pr["levels"][1:]:
+                if abs(lvl["force_n"] - base_f) >= 0.1:
+                    lvl["mu_deg"][s] = base_mu + (lvl["mu_deg"][s] - base_mu) * next(step_scales)
+    d_noisy = assess_compliance_probe_sufficiency(noisy, HP3_ANCHORS)
+    assert d_noisy["should_probe"] is True
+    assert d_noisy["estimate"] is not None
+    assert "rel_k_std=" in d_noisy["reason"]
+
+    corrupt_third = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    pr_sensor1 = corrupt_third["sweeps"][1]["metadata"]["compliance_probes"][0]
+    assert pr_sensor1["sensor_anchor"] == 1
+    for lvl in pr_sensor1["levels"][1:]:
+        lvl["mu_deg"][1] += 25.0
+    d_corrupt = assess_compliance_probe_sufficiency(corrupt_third, HP3_ANCHORS)
+    assert d_corrupt["should_probe"] is True
+    if d_corrupt["estimate"] is not None:
+        assert 1 not in d_corrupt["estimate"]["sensor_anchors"]
+
+
+def test_with_compliance_probe_helper_and_cli_validation(tmp_path, monkeypatch):
+    assert ac._with_compliance_probe(["--foo", "--compliance-probe", "2,3,1", "--bar"], enabled=True) == [
+        "--foo", "--compliance-probe", "2,3,1", "--bar"
+    ]
+    assert ac._with_compliance_probe(["--foo", "--compliance-probe", "2,3,1", "--bar"], enabled=False) == [
+        "--foo", "--bar", "--no-compliance-probe"
+    ]
+    assert ac._with_compliance_probe(["--compliance-probe=2,3,1", "--no-compliance-probe"], enabled=False) == [
+        "--no-compliance-probe"
+    ]
+
+    dataset = tmp_path / "sweeps.json"
+    dataset.write_text('{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,"sweeps":[]}')
+    captured = []
+    monkeypatch.setattr(ac, "full_auto_loop", lambda **kw: captured.append(kw) or 0)
+
+    assert ac.main(["--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset)]) == 0
+    assert captured[-1]["compliance_probe_schedule"] == "all"
+    assert captured[-1]["compliance_estimator"] == "settled"
+
+    assert ac.main([
+        "--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
+        "--compliance-probe-schedule", "adaptive",
+        "--compliance-probe-placement", "sweep-end",
+        "--compliance-estimator", "transient",
+    ]) == 0
+    assert captured[-1]["compliance_probe_schedule"] == "adaptive"
+    assert captured[-1]["compliance_estimator"] == "transient"
+    assert "--compliance-probe-placement" in captured[-1]["collector_args"]
+    assert "sweep-end" in captured[-1]["collector_args"]
+
+    assert ac.main([
+        "--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
+        "--compliance-probe-schedule", "adaptive", "--no-compliance-probe",
+    ]) == 0
+    assert "--no-compliance-probe" in captured[-1]["collector_args"]
+
+    fresh = tmp_path / "fresh.json"
+    with pytest.raises(SystemExit) as err:
+        ac.main([
+            "--sim", "--machine-type", "hangprinter_5_pulley_reduced", "--dataset", str(fresh),
+            "--compliance-bootstrap-sweeps", "2", "--compliance-probe-schedule", "adaptive",
+        ])
+    assert err.value.code == 2
+
+
+def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing_probes(tmp_path, monkeypatch):
+    import json
+    from autocal.stopping import StopDecision
+
+    full_ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    sweep1, sweep2 = full_ds["sweeps"]
+    sweep_no_probe = {**sweep1, "id": "sweep_noprobe", "metadata": {}}
+
+    def _run_scenario(initial_sweeps, collected_sequence):
+        dataset_path = tmp_path / f"ds_{len(initial_sweeps)}_{len(collected_sequence)}.json"
+        init_ds = {**full_ds, "sweeps": list(initial_sweeps)}
+        dataset_path.write_text(json.dumps(init_ds))
+        collected_cmds = []
+        seq = iter(collected_sequence)
+
+        def fake_plan(path, **kwargs):
+            ds_now = ac._load_json(path)
+            out_path = kwargs["collector_output"]
+            return {
+                "anchors": HP3_ANCHORS.copy(),
+                "home_offsets_mm": np.zeros(4),
+                "machine_type": "hangprinter_3",
+                "cost": 1.0,
+                "cost_noise_normalized": 1.0,
+                "covariance_scaled": np.eye(12, dtype=float),
+                "dataset": ds_now,
+                "collect_command": [
+                    "node", "autocal/control/cli/collect_sweep_data.mjs",
+                    "--output-file", str(out_path), "--compliance-probe", "2,3,1",
+                ],
+            }
+
+        def fake_popen(cmd, **_kwargs):
+            collected_cmds.append(list(cmd))
+            out_idx = cmd.index("--output-file") + 1
+            out_file = ac.Path(cmd[out_idx])
+            next_sw = next(seq)
+            out_file.write_text(json.dumps({**full_ds, "sweeps": [next_sw]}))
+
+            class _Proc:
+                def __init__(self):
+                    import io
+                    self.stdout = io.BytesIO(b"")
+
+                def wait(self, timeout=None):
+                    return 0
+
+                def poll(self):
+                    return 0
+
+            return _Proc()
+
+        decisions = iter([
+            StopDecision(1, True, False, None, "continue"),
+            StopDecision(1, True, False, None, "continue"),
+            StopDecision(1, True, False, None, "accept"),
+        ])
+        monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+        monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
+        monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
+        monkeypatch.setattr(ac, "plan_anchor_uncertainty", lambda *a, **kw: (0.5, []))
+        monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: next(decisions))
+        monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
+        monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
+        monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
+        monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
+        monkeypatch.setattr(ac, "_verify_applied_firmware_parameters", lambda *a, **kw: None)
+
+        rc = ac.main([
+            "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
+            "--max-steps", "5", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
+        ])
+        assert rc == 0
+        return collected_cmds
+
+    cmds = _run_scenario([sweep1], [sweep2, {**sweep_no_probe, "id": "sweep_003"}])
+    assert len(cmds) == 2
+    assert "--no-compliance-probe" not in cmds[0]
+    assert "--compliance-probe" in cmds[0]
+    assert "--no-compliance-probe" in cmds[1]
+    assert "--compliance-probe" not in cmds[1]
+
+    cmds_recover = _run_scenario([sweep_no_probe], [sweep_no_probe, sweep1])
+    assert len(cmds_recover) == 2
+    assert "--no-compliance-probe" not in cmds_recover[0]
+    assert "--no-compliance-probe" not in cmds_recover[1]
+
+
+def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch):
+    import json
+    from autocal.stopping import StopDecision
+
+    full_ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    sweep1, sweep2 = full_ds["sweeps"]
+    sweep3_clean = {**sweep1, "id": "sweep_003", "metadata": {"sensor_force_profile": {"points": [1]}}}
+    profiled_s1 = {**sweep1, "metadata": {**sweep1["metadata"], "sensor_force_profile": {"points": [1]}}}
+    profiled_s2 = {**sweep2, "metadata": {**sweep2["metadata"], "sensor_force_profile": {"points": [1]}}}
+    profiled_empty = {**sweep1, "id": "sweep_001", "metadata": {"sensor_force_profile": {"points": [1]}}}
+
+    def _run_bootstrap(remeasure_outputs, name):
+        dataset_path = tmp_path / f"{name}.json"
+        rough_ds = {
+            **full_ds,
+            "sweeps": [
+                {**sweep1, "id": "r1", "metadata": {}},
+                {**sweep2, "id": "r2", "metadata": {}},
+                {**sweep1, "id": "r3", "fixed_anchors": [2, 3], "drive_anchor": 0, "sensor_anchor": 1, "metadata": {}},
+            ],
+        }
+        cmds = []
+        seq = iter(remeasure_outputs)
+
+        def fake_popen(cmd, **_kwargs):
+            cmds.append(list(cmd))
+            out_file = ac.Path(cmd[cmd.index("--output-file") + 1])
+            if len(cmds) == 1:
+                out_file.write_text(json.dumps(rough_ds))
+            else:
+                out_file.write_text(json.dumps({**full_ds, "sweeps": [next(seq)]}))
+
+            class _Proc:
+                def __init__(self):
+                    import io
+                    self.stdout = io.BytesIO(b"")
+
+                def wait(self, timeout=None):
+                    return 0
+
+                def poll(self):
+                    return 0
+
+            return _Proc()
+
+        monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: (HP3_ANCHORS.copy(), {"ready": True}))
+        monkeypatch.setattr(ac, "write_sensor_force_profile", lambda p, *_a, **_kw: (p.write_text("{}") or True))
+        monkeypatch.setattr(ac, "write_bootstrap_state", lambda *_a, **_kw: None)
+        monkeypatch.setattr(ac, "plan_next_ellipse_sweep", lambda path, **_kw: {
+            "anchors": HP3_ANCHORS.copy(),
+            "home_offsets_mm": np.zeros(4),
+            "machine_type": "hangprinter_3",
+            "cost": 1.0,
+            "cost_noise_normalized": 1.0,
+            "covariance_scaled": np.eye(12, dtype=float),
+            "dataset": ac._load_json(path),
+        })
+        monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
+        monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
+        monkeypatch.setattr(ac, "plan_anchor_uncertainty", lambda *a, **kw: (0.5, []))
+        monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
+        monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
+        monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
+        monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
+        monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
+        monkeypatch.setattr(ac, "_verify_applied_firmware_parameters", lambda *a, **kw: None)
+
+        rc = ac.main([
+            "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
+            "--max-steps", "2", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
+        ])
+        assert rc == 0
+        return cmds
+
+    cmds_ok = _run_bootstrap([profiled_s1, profiled_s2, sweep3_clean], "boot_ok")
+    assert len(cmds_ok) == 4
+    assert "--no-compliance-probe" in cmds_ok[0]
+    assert "--no-compliance-probe" not in cmds_ok[1]
+    assert "--no-compliance-probe" not in cmds_ok[2]
+    assert "--no-compliance-probe" in cmds_ok[3]
+
+    cmds_miss = _run_bootstrap([profiled_empty, profiled_s2, profiled_s1], "boot_miss")
+    assert len(cmds_miss) == 4
+    assert "--no-compliance-probe" in cmds_miss[0]
+    assert "--no-compliance-probe" not in cmds_miss[1]
+    assert "--no-compliance-probe" not in cmds_miss[2]
+    assert "--no-compliance-probe" not in cmds_miss[3]
+
+
+def test_adaptive_scheduler_rejects_between_cycle_systematic_disagreement():
+    """Between-cycle/sensor bias must prevent premature stopping even if within-cycle steps agree."""
+    ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
+    # Apply systematic per-cycle scale offsets (+15%, -15%, +12%, -12%) while keeping steps within each
+    # cycle tightly self-consistent. Pooled step SE can look tight, but between-cycle SE must catch it.
+    cycle_scales = iter((1.24, 0.76, 1.22, 0.78))
+    for sw in ds["sweeps"]:
+        for pr in sw["metadata"]["compliance_probes"]:
+            s = pr["sensor_anchor"]
+            sc = next(cycle_scales)
+            base_mu = pr["levels"][0]["mu_deg"][s]
+            for lvl in pr["levels"][1:]:
+                lvl["mu_deg"][s] = base_mu + (lvl["mu_deg"][s] - base_mu) * sc
+    decision = assess_compliance_probe_sufficiency(ds, HP3_ANCHORS)
+    assert decision["should_probe"] is True
+    assert decision["between_cycle_rel_se"] is not None
+    assert decision["between_cycle_rel_se"] > 0.05
+    assert "rel_k_std=" in decision["reason"]

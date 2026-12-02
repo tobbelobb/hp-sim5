@@ -20,6 +20,7 @@ import sys
 import tarfile
 import tempfile
 import textwrap
+import threading
 from typing import Any, Sequence
 import uuid
 
@@ -264,8 +265,9 @@ class ColabConfig:
     config_path: Path | None = None
     remote_store_uri: str | None = None
     direct_drive_upload: bool = False
+    direct_drive_token_refresh_interval_s: float = 2400.0
     default_local_store_dir: Path | None = None
-    command_timeout_s: float = 7200.0
+    command_timeout_s: float = 14400.0
     persist_by_default: bool = True
 
 
@@ -580,7 +582,9 @@ def _render_remote_batch_script(
         token_path = None
         if direct_drive_cfg is not None:
             # Read short-lived bearer access token (no refresh_token/client_secret) and delete the
-            # handoff file BEFORE spawning any experiment subprocesses.
+            # handoff file BEFORE spawning any experiment subprocesses. For multi-hour batches, the
+            # host periodically uploads a freshly minted bearer token to the same path; each Drive
+            # request absorbs and unlinks it on demand.
             token_path = Path(direct_drive_cfg["token_remote_path"])
             try:
                 token_payload = json.loads(token_path.read_text(encoding="utf-8"))
@@ -588,11 +592,28 @@ def _render_remote_batch_script(
                 token_path.unlink(missing_ok=True)
             access_token = str(token_payload["access_token"])
             quota_project = token_payload.get("quota_project")
+            _tok_lock = threading.Lock()
+            _tok_state = {{"token": access_token}}
+
+            def _read_latest_token() -> str:
+                with _tok_lock:
+                    if token_path.is_file():
+                        try:
+                            fresh = json.loads(token_path.read_text(encoding="utf-8"))
+                            tok = fresh.get("access_token") if isinstance(fresh, dict) else None
+                            if isinstance(tok, str) and tok.strip():
+                                _tok_state["token"] = tok
+                        except (OSError, ValueError):
+                            pass
+                        finally:
+                            token_path.unlink(missing_ok=True)
+                    return _tok_state["token"]
+
             store = GoogleDriveArtifactStore(
                 root_folder=direct_drive_cfg["root_folder"],
                 root_folder_id=direct_drive_cfg.get("root_folder_id"),
                 experiments_folder_id=direct_drive_cfg.get("experiments_folder_id"),
-                token_provider=lambda _tok=access_token: _tok,
+                token_provider=_read_latest_token,
                 quota_project=quota_project,
                 api_base=direct_drive_cfg["api_base"],
                 upload_base=direct_drive_cfg["upload_base"],
@@ -958,17 +979,51 @@ class ColabScheduler:
                     session.start()
                 session.upload(bundle_tar, "/content/hp_sim5_bundle.tar.gz")
                 session.upload(specs_json, "/content/hp_sim5_specs.json")
-                if direct_drive_config is not None and direct_drive_token_payload is not None:
-                    local_token_file = ws_dir / ".drive_token.json"
-                    local_token_file.write_text(json.dumps(direct_drive_token_payload) + "\n", encoding="utf-8")
+                def _push_direct_drive_token(payload: dict[str, Any]) -> None:
+                    local_token_file = ws_dir / f".drive_token_{uuid.uuid4().hex[:8]}.json"
+                    local_token_file.write_text(json.dumps(payload) + "\n", encoding="utf-8")
                     os.chmod(local_token_file, 0o600)
                     try:
                         session.upload(local_token_file, direct_drive_config["token_remote_path"])
                     finally:
                         local_token_file.unlink(missing_ok=True)
+
+                if direct_drive_config is not None and direct_drive_token_payload is not None:
+                    _push_direct_drive_token(direct_drive_token_payload)
                 session.exec_file(bootstrap_py, timeout_s=900.0)
                 batch_started = True
-                session.exec_file(batch_py, timeout_s=self.config.command_timeout_s)
+                refresh_stop = threading.Event()
+                refresh_thread: threading.Thread | None = None
+                if (
+                    drive is not None
+                    and direct_drive_config is not None
+                    and self.config.direct_drive_token_refresh_interval_s > 0
+                ):
+                    interval_s = float(self.config.direct_drive_token_refresh_interval_s)
+
+                    def _refresh_direct_drive_tokens() -> None:
+                        while not refresh_stop.wait(interval_s):
+                            try:
+                                fresh_tok, fresh_qp = drive.mint_access_token(force_refresh=True)
+                                _push_direct_drive_token({
+                                    "access_token": fresh_tok,
+                                    "quota_project": fresh_qp,
+                                })
+                            except Exception as err:  # noqa: BLE001
+                                print(
+                                    f"[hp_sim5_sim] WARNING: Direct-drive token refresh failed: {err}",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+
+                    refresh_thread = threading.Thread(target=_refresh_direct_drive_tokens, daemon=True)
+                    refresh_thread.start()
+                try:
+                    session.exec_file(batch_py, timeout_s=self.config.command_timeout_s)
+                finally:
+                    refresh_stop.set()
+                    if refresh_thread is not None:
+                        refresh_thread.join(timeout=5.0)
                 session.download("/content/hp_sim5_results.tar.gz", results_tar, timeout_s=900.0)
             except BaseException:
                 body_failed = True

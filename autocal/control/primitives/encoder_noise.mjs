@@ -94,6 +94,23 @@ export function applySigmaFloor(sigmas, sigmaFloor) {
   return { sigmaEff, belowFloor, nonFinite, sigmaFloor: floor };
 }
 
+export function summarizeEncoderSamples(samplesByMotor, { durationMs = 0, intervalMs = 0 } = {}) {
+  const sampleCount = Array.isArray(samplesByMotor) && samplesByMotor.length > 0
+    ? samplesByMotor[0].length
+    : 0;
+  const muByMotorDeg = samplesByMotor.map((values) => meanFinite(values));
+  const sigmaByMotorDeg = samplesByMotor.map((values) => robustStdMad(values));
+  const samplingHz = durationMs > 0 ? (sampleCount / durationMs) * 1000 : null;
+  return {
+    muByMotorDeg,
+    sigmaByMotorDeg,
+    sampleCount,
+    durationMs,
+    intervalMs,
+    samplingHz,
+  };
+}
+
 export async function sampleEncoderNoise(sendFn, motorIds, options = {}) {
   if (!Array.isArray(motorIds) || motorIds.length === 0) {
     return {
@@ -139,16 +156,5 @@ export async function sampleEncoderNoise(sendFn, motorIds, options = {}) {
   }
 
   const durationMs = nowFn() - startMs;
-  const muByMotorDeg = samplesByMotor.map((values) => meanFinite(values));
-  const sigmaByMotorDeg = samplesByMotor.map((values) => robustStdMad(values));
-  const samplingHz = durationMs > 0 ? (samples / durationMs) * 1000 : null;
-
-  return {
-    muByMotorDeg,
-    sigmaByMotorDeg,
-    sampleCount: samples,
-    durationMs,
-    intervalMs: intervalMsEff,
-    samplingHz,
-  };
+  return summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs: intervalMsEff });
 }
