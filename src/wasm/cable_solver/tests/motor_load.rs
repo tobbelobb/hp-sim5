@@ -61,3 +61,52 @@ fn torque_mode_spool_settles_against_its_damped_line() {
         assert!((t - 10.0).abs() < 0.01, "kind {kind}: {t}");
     }
 }
+
+/// A closed-loop motor spool (holding torque 0.05 N·m) whose line pays out
+/// from its hybrid end to a mass hanging 1 m below, against Coulomb 0.01 and
+/// Stribeck 0.02 N·m (Stribeck speed 0.5 rad/s) and windage 1e-4 N·m·s².
+fn hanging(load: f64) -> PhysicsWorld {
+    let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-4, None);
+    s[75] += 16.0; // motor
+    s[109] = 0.05;
+    s[110] = 50.0;
+    s[111] = 0.0;
+    s[112] = 1e12;
+    s[113] = 1.0; // closed loop
+    s[115..121].copy_from_slice(&[1e-4, 0.01, 0.02, 0.5, 0.0, 1.0]);
+    let m = mass(1, [R, -1.0, 0.0], load / (R * G));
+    let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [R, 0.0, 0.0], pb: [R, -1.0, 0.0] }];
+    let links = [(HYBRID, false, 2.0), (ATTACHMENT, false, 0.0)];
+    world(vec![s, m], vec![path(&links, &segs, 1e4, 10.0, 4.0)])
+}
+fn kinetic(w: f64) -> f64 {
+    1e-4 * w * w + 0.01 + 0.02 * (-w / 0.5).exp()
+}
+
+#[test]
+fn yielding_motor_keeps_its_friction() {
+    for substeps in [1, 4] {
+        let dt = 0.002 / substeps as f64;
+        // 5 mN·m more than the drive: the servo winds up to its limit while
+        // the line slips, then static friction holds it.
+        let mut w = hanging(0.055);
+        for _ in 0..500 * substeps {
+            w.step(dt).unwrap();
+        }
+        let held = w.entities[0][66];
+        for _ in 0..2000 * substeps {
+            w.step(dt).unwrap();
+        }
+        assert!((w.entities[0][66] - held).abs() < 1e-7, "{substeps}: {}", w.entities[0][66] - held);
+        // 50 mN·m more: the drive yields in the solve and the line runs out
+        // at the speed where the friction takes the excess.
+        let mut w = hanging(0.1);
+        for _ in 0..750 * substeps {
+            w.step(dt).unwrap();
+        }
+        let e = w.entities[0];
+        let excess = R * tension(&mut w, 0, 0) - 0.05;
+        assert!(e[148] != 0.0 && e[134] == 0.05, "{substeps}: {} {}", e[148], e[134]);
+        assert!((kinetic(e[74].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[74].abs()), e[74]);
+    }
+}

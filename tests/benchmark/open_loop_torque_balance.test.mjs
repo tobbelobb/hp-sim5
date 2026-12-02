@@ -11,8 +11,9 @@ const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm
 // A 30 mm spool and EA = 10 kN cable over span length d must balance
 // (H+C)*sin(p*theta) = r*(EA/d)*(extension-r*theta), as the firmware's
 // springKPerUnitLength / distance. C is the default cogging, 1% of H at p
-// periods per turn, in phase with the detent here. Friction holds no torque
-// at rest, but damps the approach to it, so run 2 s. Use one projection
+// periods per turn, in phase with the detent here. Static friction would
+// hold the rotor anywhere within its breakaway band (native_engine.rs tests
+// that), so it is off here; damping settles the approach, so run 2 s. Use one projection
 // per step to isolate motor/cable torque balance from nonlinear
 // repeated-projection error. The physical law has no timestep factor.
 const [, , rest, anchor, tangent] = fixture.entities.find(e => e.name === 'joint').components.CableJointComponent;
@@ -34,6 +35,8 @@ for (const [engine, createBackend] of [
     const dt = .002 / substeps;
     input.resources.dt = dt;
     input.steps = Array.from({ length: 1000 * substeps }, () => ({ dt }));
+    input.initialSet = [...input.initialSet ?? [], ...['coulombFriction', 'stictionTorque']
+      .map(field => ['spool', 'StepperMotorComponent', field, 0])];
     const backend = createBackend();
     try {
       const state = runFixture(input, { cableSolverBackend: backend }).snapshots.at(-1).entities;

@@ -198,23 +198,33 @@ fn open_loop_motor_lags_against_its_friction() {
 
 #[test]
 fn open_loop_motor_holds_where_detent_and_cogging_balance() {
-    for target in [0.003, 0.25, 1.0] {
-        let mut e = motor(1e-4);
-        e[119] = 0.05; // coggingTorque, with default friction
-        e[120] = 3.0; // coggingFreq
-        e[107] = target;
-        e[3..7].copy_from_slice(&[0.0, 0.0, (target / 2.0).sin(), (target / 2.0).cos()]);
-        let mut w = world(vec![e], vec![]);
-        for _ in 0..3000 {
-            w.step(DT).unwrap();
+    // Without friction exactly at the balance; with the default friction
+    // (breakaway 0.005·H) wherever the rotor stops within it.
+    for (friction, band) in [(0.0, 1e-9), (1.0, 0.0025f64)] {
+        for target in [0.003, 0.25, 1.0] {
+            let mut e = motor(1e-4);
+            e[116] = 0.001 * friction;
+            e[117] = 0.0015 * friction;
+            e[119] = 0.05; // coggingTorque
+            e[120] = 3.0; // coggingFreq
+            e[107] = target;
+            e[3..7].copy_from_slice(&[0.0, 0.0, (target / 2.0).sin(), (target / 2.0).cos()]);
+            let mut w = world(vec![e], vec![]);
+            for _ in 0..3000 {
+                w.step(DT).unwrap();
+            }
+            // H·sin(p(θ − t)) + C·sin(fθ) = 0, by Newton from the target.
+            let residual = |x: f64| 0.5 * (50.0 * (x - target)).sin() + 0.05 * (3.0 * x).sin();
+            let mut x = target;
+            for _ in 0..20 {
+                x -= residual(x) / (25.0 * (50.0 * (x - target)).cos() + 0.15 * (3.0 * x).cos());
+            }
+            let angle = w.entities[0][66];
+            assert!(residual(angle).abs() <= band.max(1e-7), "{} at {angle} ({x})", residual(angle));
+            if friction == 0.0 {
+                assert!((angle - x).abs() < band, "{angle} != {x}");
+            }
         }
-        // H·sin(p(θ − t)) + C·sin(fθ) = 0, by Newton from the target.
-        let mut x = target;
-        for _ in 0..20 {
-            let g = 0.5 * (50.0 * (x - target)).sin() + 0.05 * (3.0 * x).sin();
-            x -= g / (25.0 * (50.0 * (x - target)).cos() + 0.15 * (3.0 * x).cos());
-        }
-        assert!((w.entities[0][66] - x).abs() < 1e-9, "{} != {x}", w.entities[0][66]);
     }
 }
 
@@ -229,9 +239,13 @@ fn held_rotor_does_not_creep_and_a_stiff_one_does_not_chatter() {
         for _ in 0..1000 {
             w.step(DT).unwrap();
         }
+        // Static friction (breakaway 0.005·H) holds it within its band of
+        // the target, where it stays.
+        let held = w.entities[0][66];
+        assert!(held.abs() <= 0.005 / 50.0, "{held}");
         for _ in 0..100 {
             w.step(DT).unwrap();
-            assert!(w.entities[0][66].abs() < 1e-12, "{}", w.entities[0][66]);
+            assert!((w.entities[0][66] - held).abs() < 1e-9, "{}", w.entities[0][66]);
             assert!(w.entities[0][74].abs() < 1e-9, "{}", w.entities[0][74]);
         }
     }
@@ -277,4 +291,119 @@ fn servo_reads_back_the_torque_it_needs_against_friction() {
     let lag = e[107] - (e[66] - speed * DT);
     assert!(lag.abs() < 1e-6, "{lag}");
     assert!((e[134] - friction(&e, speed)).abs() < 1e-4, "{}", e[134]);
+}
+
+#[test]
+fn servo_drive_stays_within_its_current_limit() {
+    // A 1 rad step, with the default losses: the drive the rotor ends each
+    // step with (slot 134) never exceeds the holding torque.
+    for substeps in [1, 4] {
+        let dt = DT / substeps as f64;
+        for inertia in [1e-5, 1e-4] {
+            let mut e = motor(inertia);
+            e[113] = 1.0;
+            let mut w = world(vec![e], vec![]);
+            w.step(dt).unwrap();
+            w.entities[0][107] = 1.0;
+            let mut peak = 0.0f64;
+            for _ in 0..500 * substeps {
+                w.step(dt).unwrap();
+                peak = peak.max(w.entities[0][134].abs());
+            }
+            assert!(peak <= 0.5 * (1.0 + 1e-9), "{substeps} substeps, {inertia}: {peak}");
+            assert!((w.entities[0][66] - 1.0).abs() < 1e-3, "{}", w.entities[0][66]);
+        }
+    }
+}
+
+/// A closed-loop motor driven at its current limit towards a far target,
+/// against Coulomb 0.01 and Stribeck 0.02 N·m (breakaway 0.03 N·m, Stribeck
+/// speed 0.5 rad/s) and windage 1e-4 N·m·s²: a constant torque on a
+/// frictional rotor.
+fn saturated(holding: f64) -> PhysicsWorld {
+    let mut e = motor(1e-4);
+    e[113] = 1.0;
+    e[109] = holding;
+    e[115..121].copy_from_slice(&[1e-4, 0.01, 0.02, 0.5, 0.0, f64::NAN]);
+    let mut w = world(vec![e], vec![]);
+    w.step(DT).unwrap();
+    w.entities[0][107] = 1e3;
+    w
+}
+fn kinetic(w: f64) -> f64 {
+    1e-4 * w * w + 0.01 + 0.02 * (-w / 0.5).exp()
+}
+
+#[test]
+fn static_friction_holds_below_breakaway_and_slides_above_it() {
+    for substeps in [1, 4] {
+        let dt = DT / substeps as f64;
+        // Half the breakaway torque, held for 10 s: no drift.
+        let mut w = saturated(0.015);
+        for _ in 0..5000 * substeps {
+            w.step(dt).unwrap();
+        }
+        assert!(w.entities[0][66].abs() < 1e-7, "{}", w.entities[0][66]);
+        // Above it, starting from rest the rotor feels the Coulomb and Stribeck
+        // friction of the speed it reaches, and settles where its kinetic
+        // friction balances the drive.
+        let mut w = saturated(0.1);
+        w.step(dt).unwrap();
+        let w1 = w.entities[0][74];
+        let start = 0.1 - 1e-4 * w1 / dt;
+        let friction = kinetic(w1) - 1e-4 * w1 * w1; // windage at the start speed, 0
+        assert!((start - friction).abs() < 1e-9 * 0.1, "{start} != {friction}");
+        for _ in 0..1000 * substeps {
+            w.step(dt).unwrap();
+        }
+        let speed = w.entities[0][74];
+        assert!((kinetic(speed) - 0.1).abs() < 1e-9, "{} at {speed}", kinetic(speed));
+        assert_eq!(w.entities[0][134], 0.1);
+    }
+}
+
+#[test]
+fn cogging_does_no_net_work() {
+    // No drive or losses: rotor energy plus cogging potential never grows,
+    // step by step, while the rotor turns through many cogging periods. The
+    // step loses ½I·Δω² (θ advances by the end speed): 60 % in 2 s at one
+    // substep, 13 % at four.
+    for (substeps, turned) in [(1, 18.0), (4, 40.0)] {
+        let dt = DT / substeps as f64;
+        let mut e = motor(1e-4);
+        e[109] = 0.0;
+        e[111] = 0.0;
+        e[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.05, 3.0]);
+        e[72..75].copy_from_slice(&[0.0, 0.0, 30.0]);
+        let mut w = world(vec![e], vec![]);
+        let energy = |e: &Entity| 0.5e-4 * e[74] * e[74] + 0.05 / 3.0 * (1.0 - (3.0 * e[66]).cos());
+        let mut last = energy(&w.entities[0]);
+        for _ in 0..1000 * substeps {
+            w.step(dt).unwrap();
+            let now = energy(&w.entities[0]);
+            assert!(now <= last * (1.0 + 1e-12), "{now} > {last}");
+            last = now;
+        }
+        assert!(w.entities[0][66] > turned, "{}", w.entities[0][66]);
+    }
+}
+
+#[test]
+fn windage_alone_slows_a_position_mode_rotor() {
+    // dω/dt = −kω|ω|/I: ω = ω₀/(1 + kω₀t/I), exactly at any step.
+    for substeps in [1, 4] {
+        let dt = DT / substeps as f64;
+        let mut e = motor(1e-4);
+        e[109] = 0.0;
+        e[111] = 0.0;
+        e[115..121].copy_from_slice(&[1e-6, 0.0, 0.0, 1.0, 0.0, 1.0]);
+        e[72..75].copy_from_slice(&[0.0, 0.0, 100.0]);
+        let mut w = world(vec![e], vec![]);
+        for _ in 0..500 * substeps {
+            w.step(dt).unwrap();
+        }
+        let expected = 100.0 / (1.0 + 1e-6 * 100.0 * 1.0 / 1e-4);
+        assert!((w.entities[0][74] - expected).abs() < 1e-12 * expected, "{}", w.entities[0][74]);
+        assert_eq!(w.entities[0][134], 0.0);
+    }
 }

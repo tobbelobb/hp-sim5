@@ -520,6 +520,8 @@ struct Spin {
     disp: f64,
     flags: u32,
     limit: f64,
+    /// The motor yields this row: the drive's stiffness is shed.
+    yielded: bool,
 }
 fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Frame) -> Spin {
     let offset = if side == 0 { 13 } else { 18 };
@@ -544,7 +546,8 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
     // Match both normalizations in effectiveInertiaAboutWorldAxis/localAxis.
     let local = norm(rotate(qnorm(conj(orient)), norm(axis)));
     let inertia = positive_inertia(dot(local, matrix_vec(e, 25, local)));
-    // A motor that yields keeps its losses' implicit damping (slot 145).
+    // A motor that yields keeps its losses' damping (slot 145): it sheds only
+    // the drive's stiffness.
     let free = if inertia > INERTIA_EPS {
         1.0 / (inertia + e[145])
     } else {
@@ -589,6 +592,7 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
         disp: solve_grad * spin_angle(e),
         flags,
         limit: e[61],
+        yielded: false,
     }
 }
 /// Rotor members (spools/rollers mounted on a body) of each body. They
@@ -894,6 +898,11 @@ fn correct_spin(es: &mut [Entity], s: &Spin, l: f64) {
         return;
     }
     let angle = -s.inv * l * s.grad_f;
+    if s.yielded {
+        // Rotation about the cable plane normal the drive does not resist
+        // (see `readback`).
+        es[s.id][148] += angle;
+    }
     if es[s.id][52] != 0.0 && angle.abs() > EPS {
         let result = qnorm(mul(axis_angle(s.axis, angle), q(&es[s.id], 3)));
         put_q(&mut es[s.id], 3, result);
@@ -1020,6 +1029,7 @@ pub(crate) fn solve_row(
             && (l + *accumulated).abs() * row.inv_dt2 * s.grad_f.abs() > s.limit + EPS
         {
             s.inv = s.free;
+            s.yielded = true;
             released = true;
         }
     }

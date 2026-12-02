@@ -504,6 +504,9 @@ const SETTLED: u8 = 16;
 /// enough not to hunt in the soft sag modes of a cable robot, fast enough to
 /// pull a loaded motor back to its target within seconds.
 const SERVO_INTEGRAL_TIME: f64 = 1.0;
+/// The speed (rad/s) at which a rotor held by its static friction creeps
+/// when loaded to its breakaway torque.
+const STICK_CREEP: f64 = 1e-9;
 impl Cable {
     fn count(&self) -> usize {
         self.data[0] as usize
@@ -1245,6 +1248,7 @@ impl PhysicsWorld {
         self.sync_bodies(true);
         self.velocities(dt);
         self.motors(dt, true);
+        self.readback(dt);
         self.encoders();
         self.diagnostics();
         Ok(())
@@ -2384,14 +2388,13 @@ impl PhysicsWorld {
             let stiction = or(e[117], 0.003 * e[109]);
             let stribeck = or(e[118], 1.0);
             let (cog, periods) = (or(e[119], 0.01 * e[109]), or(e[120], e[110]));
-            let cogging = -cog * sin(periods * angle);
             let drag = |w: f64| {
                 let smooth = w / (w.abs() + 1e-3);
                 (-windage * w * w.abs(), -(coulomb + stiction * (-w.abs() / stribeck).exp()) * smooth)
             };
-            // The drive's torque k_t·I, which is also what the drive reads back
-            // (slot 134). Position modes give its stiffness ∂τ/∂θ, which the
-            // spool's step and the cable solve both treat implicitly.
+            // The drive's torque k_t·I and, in position modes, its stiffness
+            // ∂τ/∂θ, which the spool's step and the cable solve both treat
+            // implicitly. The servo's current limit is applied below.
             let (drive, stiffness) = if torque_mode {
                 self.entities[id][136] = 0.0;
                 // Back-EMF: the current, and so the torque, falls with speed.
@@ -2399,7 +2402,7 @@ impl PhysicsWorld {
                 let droop = (1.0 - omega.abs() / speed).clamp(0.0, 1.0);
                 (e[114] * droop - (e[109] / speed) * omega, 0.0)
             } else if closed {
-                self.servo(id, target, angle, inertia, compliance, dt)
+                self.servo(id, target, angle, inertia, dt)
             } else {
                 self.entities[id][136] = 0.0;
                 // Open loop: the rotor sits in a detent of the stator field and
@@ -2407,22 +2410,14 @@ impl PhysicsWorld {
                 // The detent torque is averaged over the electrical phase the
                 // rotor sweeps this step: sampled once per step, a slipping
                 // rotor would alias the field into a net drive and spin away.
-                let from = e[110] * wrap(angle - target);
-                let sweep = if valid_dt { e[110] * omega * dt } else { 0.0 };
-                let (mean, slope) = if sweep.abs() > 1e-6 {
-                    let to = from + sweep;
-                    ((cos(from) - cos(to)) / sweep, (sin(to) - sin(from)) / sweep)
-                } else {
-                    (sin(from), cos(from))
-                };
-                (
-                    -e[109] * mean - e[111] * omega,
-                    (e[109] * e[110] * slope).max(0.0),
-                )
+                let sweep = if valid_dt { omega * dt } else { 0.0 };
+                let (detent, slope) = swept(e[109], e[110], wrap(angle - target), sweep);
+                (detent - e[111] * omega, slope)
             };
-            self.entities[id][134] = drive;
             let (delta, drive) = if torque_mode {
+                self.entities[id][134] = drive;
                 let (windage, friction) = drag(omega);
+                let cogging = -cog * sin(periods * angle);
                 let drive = drive + windage + friction + cogging;
                 let delta = if e[60] > 0.0 && valid_dt {
                     let spring = e[59] + e[58] * omega;
@@ -2438,22 +2433,82 @@ impl PhysicsWorld {
                 // housing: the cable solve sees the same stiffness (see
                 // `constraints`), so steady torque balance is exact, and a stiff
                 // motor stays stable even when its housing is a light body.
-                // Cogging is a stiff angle spring, and the losses, stiff near
-                // zero speed, a damper of their secant slope c = |loss(ω)|/|ω|:
-                // with its c/dt in the stiffness they are −c·ω at the new speed,
-                // in this step and in the cable solve, so they never drive the
-                // rotor and a rotor at rest feels none. A rotor that yields in
-                // the solve sheds only the drive's stiffness (slot 145: c·dt).
-                let (windage, friction) = drag(omega.abs().max(1e-9));
-                let damping = -(windage + friction) / omega.abs().max(1e-9);
-                let stiffness = stiffness
-                    + (cog * periods * cos(periods * angle)).max(0.0)
-                    + if valid_dt { damping / dt } else { 0.0 };
-                self.entities[id][47] = if valid_dt { stiffness } else { 0.0 };
-                self.entities[id][145] = if valid_dt { damping * dt } else { 0.0 };
+                // The losses are a damper c whose c/dt joins the stiffness: they
+                // are −c·ω at the new speed, in this step and in the cable solve,
+                // so they never drive the rotor. c is their law's secant at the
+                // speed the rotor ends the step with, given last step's cable
+                // torque (slot 59), or a stiff damper while they can hold it
+                // (stiction).
+                let sweep = if valid_dt { omega * dt } else { 0.0 };
+                let (cogging, _) = swept(cog, periods, angle, sweep);
+                let losses = |drive: f64, k: f64| {
+                    if !valid_dt {
+                        return 0.0;
+                    }
+                    let reach = compliance / (1.0 + k * compliance);
+                    let free = omega + reach * (drive + cogging + e[59]) / dt;
+                    damper(windage * omega.abs(), coulomb, stiction, stribeck, free, reach / dt)
+                };
+                let mut c = losses(drive, stiffness);
+                let (drive, stiffness) = if closed {
+                    // The current limit applies to the drive torque at the end
+                    // of the step, with the losses, cogging and the cable's
+                    // torque. Then the rotor's velocity change is continuous
+                    // where the limit engages: a strong servo (stiffness ·
+                    // compliance ≳ 4, e.g. 1 Nm at 2 ms) testing its command
+                    // instead jumps across its linear band in one step and
+                    // limit-cycles between the two current limits.
+                    let limit = e[109].max(0.0);
+                    let k = stiffness + if valid_dt { c / dt } else { 0.0 };
+                    let end = drive
+                        - stiffness * compliance * (drive + cogging - c * omega + e[59])
+                            / (1.0 + k * compliance);
+                    let saturated = end.abs() > limit;
+                    // Integrate only while the current is not limited (anti-windup).
+                    if !saturated && valid_dt {
+                        let e = &mut self.entities[id];
+                        let ki = limit * e[110] / SERVO_INTEGRAL_TIME;
+                        e[130] = (e[130] + ki * e[132] * dt).clamp(-limit, limit);
+                    }
+                    if saturated {
+                        c = losses(limit.copysign(end), 0.0);
+                        (limit.copysign(end), 0.0)
+                    } else {
+                        (drive, stiffness)
+                    }
+                } else {
+                    (drive, stiffness)
+                };
+                let passive = if valid_dt { c / dt } else { 0.0 };
+                let stiffness = if valid_dt { stiffness + passive } else { 0.0 };
+                let e = &mut self.entities[id];
+                e[47] = stiffness;
+                // A rotor that yields in the solve sheds only the drive's stiffness.
+                e[145] = passive * dt * dt;
+                // The drive's torque at the end of the step is read back after
+                // the solve (slot 134, `readback`).
+                e[134] = drive;
+                e[146] = if valid_dt { stiffness - passive } else { 0.0 };
+                e[147] = omega;
+                e[148] = 0.0;
+                // Cogging is its mean over the angle the rotor will sweep this
+                // step, the cable's torque included (a fixed point), and has no
+                // tangent: then its work is its potential's change (with
+                // θ += ω_end·dt a free rotor's step loses ½I·Δω², never gains),
+                // and a rotor held by the cable feels it at its angle.
                 let effective = inertia * (1.0 + stiffness * compliance);
-                let drive = drive + cogging - damping * omega;
-                (drive * dt / effective, drive)
+                let base = drive - c * omega;
+                let mut torque = base + cogging;
+                for _ in 0..8 {
+                    let sweep = (omega + (torque + e[59]) * dt / effective) * dt;
+                    let next = base + swept(cog, periods, angle, sweep).0;
+                    let settled = (next - torque).abs() <= 1e-15 * cog.abs();
+                    torque = next;
+                    if settled {
+                        break;
+                    }
+                }
+                (torque * dt / effective, torque)
             };
             let next = add(v(&self.entities[id], 72), scale(axis, delta));
             put_v(&mut self.entities[id], 72, next);
@@ -2473,24 +2528,9 @@ impl PhysicsWorld {
     /// torque) is reached about one electrical radian off target, the rotor
     /// alone is critically damped, and the integrator pulls a loaded motor back
     /// to target. Overpowered, it yields and later returns: it never loses
-    /// steps. Returns the torque and its stiffness ∂τ/∂θ.
-    ///
-    /// The current limit applies to the torque the servo ends the implicit
-    /// step with, assuming the cables keep last step's torque on the spool,
-    /// not to the explicit command. Then the rotor's velocity change is
-    /// continuous where the limit engages. Testing the explicit command
-    /// instead lets a strong servo (stiffness · compliance ≳ 4, e.g. 1 Nm at
-    /// 2 ms) jump across its linear band in one step and limit-cycle between
-    /// the two current limits.
-    fn servo(
-        &mut self,
-        id: usize,
-        target: f64,
-        angle: f64,
-        inertia: f64,
-        compliance: f64,
-        dt: f64,
-    ) -> (f64, f64) {
+    /// steps. Returns the commanded torque and its stiffness ∂τ/∂θ; `motors`
+    /// limits the current and advances the integrator.
+    fn servo(&mut self, id: usize, target: f64, angle: f64, inertia: f64, dt: f64) -> (f64, f64) {
         let encoded = self.entities[id][67] != 0.0 && self.entities[id][66].is_finite();
         if self.entities[id][136] == 0.0 {
             // Engaging calibrates the encoder to the step position the rotor
@@ -2502,30 +2542,31 @@ impl PhysicsWorld {
             e[132] = 0.0;
             e[136] = 1.0;
         }
-        let e = &self.entities[id];
+        let e = &mut self.entities[id];
         let measured = if encoded { e[66] - e[127] } else { unwrap(target, angle) };
         let error = target - measured;
-        let limit = e[109].max(0.0);
-        let kp = limit * e[110];
+        let kp = e[109].max(0.0) * e[110];
         let kd = 2.0 * (kp * inertia).sqrt();
-        let ki = kp / SERVO_INTEGRAL_TIME;
         let valid_dt = dt.is_finite() && dt > 0.0;
         let rate = if valid_dt { (error - e[132]) / dt } else { 0.0 };
         let command = kp * error + e[130] + kd * rate;
-        let stiffness = if valid_dt { kp + kd / dt } else { 0.0 };
-        let spring = if valid_dt { stiffness * compliance } else { 0.0 };
-        let end = (command - spring * e[59]) / (1.0 + spring);
-        let saturated = end.abs() > limit;
-        let e = &mut self.entities[id];
-        // Integrate only while the current is not limited (anti-windup).
-        if !saturated && valid_dt {
-            e[130] = (e[130] + ki * error * dt).clamp(-limit, limit);
-        }
         e[132] = error;
-        if saturated {
-            (limit.copysign(end), 0.0)
-        } else {
-            (command, stiffness)
+        (command, if valid_dt { kp + kd / dt } else { 0.0 })
+    }
+    /// A position motor's drive torque at the end of the step (slot 134):
+    /// its linear law at the angle the rotor ended at, but for the rotation
+    /// the solve made while the drive yielded (slot 148).
+    fn readback(&mut self, dt: f64) {
+        for id in 0..self.entities.len() {
+            let e = &self.entities[id];
+            if !has(e, MOTOR) || e[57] != 0.0 || e[146] == 0.0 {
+                continue;
+            }
+            let (orientation, _, _) = spool_frame(&self.entities, id);
+            let omega = dot(v(e, 72), spool_axis(e, orientation));
+            let yielded = e[148] * dot(norm(v(e, 44)), norm(v(e, 76)));
+            let e = &mut self.entities[id];
+            e[134] -= e[146] * ((omega - e[147]) * dt - yielded);
         }
     }
     fn encoders(&mut self) {
@@ -3264,6 +3305,42 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
         }
     };
     Some((e[105] * angle).exp())
+}
+/// A torque −amplitude·sin(periods·θ) averaged over the angle swept from
+/// `angle`, and the slope of that mean, ∂τ/∂θ ≥ 0 where it restores.
+fn swept(amplitude: f64, periods: f64, angle: f64, sweep: f64) -> (f64, f64) {
+    let from = periods * angle;
+    let phase = periods * sweep;
+    let (mean, slope) = if phase.abs() > 1e-6 {
+        let to = from + phase;
+        ((cos(from) - cos(to)) / phase, (sin(to) - sin(from)) / phase)
+    } else {
+        (sin(from), cos(from))
+    };
+    (-amplitude * mean, (amplitude * periods * slope).max(0.0))
+}
+/// A rotor's losses as a damper c, so that −c·ω is their torque at the speed
+/// ω it ends the step with: `free` without them, less `mobility` per unit
+/// torque. Windage is the damper k·|ω₀| at the step's start speed, which
+/// integrates it exactly when alone. Below breakaway (Coulomb plus Stribeck
+/// at rest) they hold the rotor, as a damper stiff enough that it creeps by at
+/// most STICK_CREEP.
+fn damper(viscous: f64, coulomb: f64, stiction: f64, stribeck: f64, free: f64, mobility: f64) -> f64 {
+    let breakaway = (coulomb + stiction).max(0.0);
+    if free.abs() <= mobility * breakaway {
+        return breakaway / STICK_CREEP;
+    }
+    let decay = |w: f64| if stribeck > 0.0 { (-w / stribeck).exp() } else { 0.0 };
+    let law = |w: f64| viscous * w + coulomb + stiction * decay(w);
+    // The law is convex in speed, so Newton from the free speed converges
+    // monotonically to the one end speed w + mobility·law(w) = |free|.
+    let mut w = free.abs();
+    for _ in 0..8 {
+        let fall = if stribeck > 0.0 { stiction / stribeck * decay(w) } else { 0.0 };
+        let slope = 1.0 + mobility * (viscous - fall);
+        w -= (w + mobility * law(w) - free.abs()) / slope;
+    }
+    law(w) / w.max(STICK_CREEP)
 }
 /// Whether interior link `li` runs over a wheel no motor turns: the line
 /// moves over it, and its rotation follows from the line.
