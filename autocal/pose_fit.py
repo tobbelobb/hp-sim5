@@ -117,18 +117,32 @@ def line_motion_directions(dataset: dict) -> np.ndarray:
 def matched_pairs(dataset: dict) -> np.ndarray:
     """Row pairs (forward, revisit) of matched-pair points, as point indices over the whole dataset.
 
-    A revisit holds the forward point's setpoint after approaching it from beyond, so every
-    moving line reverses between the two.
+    A revisit holds a forward point's setpoint after approaching it from beyond. It pairs with the
+    latest earlier forward point of its sweep with the same leg (sensor anchor) and drive setpoint.
+    A pair counts only when every torque-controlled line moved measurably into both points and
+    reversed between them; otherwise its sheave loss is unresolved.
     """
+    directions = line_motion_directions(dataset)
     pairs, row = [], 0
     for sweep in dataset.get("sweeps", []):
-        points = sweep.get("data_points", [])
-        for index, point in enumerate(points):
-            if (index and point.get("approach_angles_deg") is not None
-                    and points[index - 1].get("approach_angles_deg") is None):
-                pairs.append((row + index - 1, row + index))
-        row += len(points)
+        forward: Dict[tuple, int] = {}
+        for index, point in enumerate(sweep.get("data_points", [])):
+            sensor = int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))
+            key = (sensor, point.get("drive_setpoint_mm"))
+            if point.get("approach_angles_deg") is None:
+                forward[key] = row + index
+            elif key[1] is not None and key in forward:
+                first = forward.pop(key)
+                torque = [sensor, *(int(extra["anchor"]) for extra in point.get("extra_sensor_ranges", []))]
+                if np.all(directions[first, torque] * directions[row + index, torque] < 0):
+                    pairs.append((first, row + index))
+        row += len(sweep.get("data_points", []))
     return np.asarray(pairs, dtype=int).reshape(-1, 2)
+
+
+# Wheel counts per strand (_WHEELS_PER_STRAND) checked against the scene; Delta and D on other
+# machines would rest on the canonical block-and-tackle guess.
+SHEAVE_TOPOLOGY_VERIFIED = ("hangprinter_5_pulley_reduced",)
 
 
 def fit_sheave_friction_from_pairs(
@@ -145,33 +159,54 @@ def fit_sheave_friction_from_pairs(
     direction of motion. Their residuals differ by the sheave loss on the torque-controlled lines,
     which reverses with the lines. `Delta` is the value that closes those gaps; the geometry
     only needs to be close. Gauss-Newton on the near-linear gaps, with outlying gaps dropped.
+
+    The gaps also carry the line stretch at the pair's two tensions, so `Delta` moves with the
+    assumed stiffness: `d_delta_d_log_ea_n` reports the change per unit of log(EA).
+    Returns None without resolved pairs, on machines outside `SHEAVE_TOPOLOGY_VERIFIED`, or when
+    the gaps do not depend on `Delta`.
     """
     pairs = matched_pairs(dataset)
-    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier) if len(pairs) else None
-    if stretch is None:
+    if not len(pairs):
+        return None
+    if str(dataset.get("machine_type")) not in SHEAVE_TOPOLOGY_VERIFIED:
+        warnings.warn(f"matched pairs ignored: sheave topology of {dataset.get('machine_type')!r} is not verified")
         return None
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(dataset["num_anchors"]))
+    both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
 
-    def gaps(delta: float) -> np.ndarray:
-        r = consistency_residuals(anchors, lengths, home_offsets_mm, stretch=with_sheave_friction(stretch, delta),
-                                  swivel=swivel)
-        both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
-        return np.where(both, r[pairs[:, 1]] - r[pairs[:, 0]], np.nan).ravel()
+    def solve(k_multiplier: float):
+        stretch = dataset_stretch(dataset, spring_k_multiplier=k_multiplier)
+        if stretch is None:
+            return None
 
-    delta, step = 0.0, 0.05
-    kept = np.isfinite(gaps(0.0))
-    for _ in range(4):
-        gap = gaps(delta)
-        slope = (gaps(delta + step) - gap) / step
-        scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), _MIN_SCALE_MM)
-        kept = np.isfinite(gap) & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale)
-        delta = float(np.clip(delta - np.sum(gap[kept] * slope[kept]) / np.sum(slope[kept] ** 2),
-                              0.0, SHEAVE_FRICTION_BOUND_N))
-    gap = gaps(delta)
-    sigma = float(np.sqrt(np.mean(gap[kept] ** 2)))
-    return {"sheave_friction_n": delta, "std_n": sigma / float(np.sqrt(np.sum(slope[kept] ** 2))),
-            "num_pairs": int(len(pairs)), "gap_rms_mm": sigma}
+        def gaps(delta: float) -> np.ndarray:
+            r = consistency_residuals(anchors, lengths, home_offsets_mm,
+                                      stretch=with_sheave_friction(stretch, delta), swivel=swivel)
+            return np.where(both, r[pairs[:, 1]] - r[pairs[:, 0]], np.nan).ravel()
+
+        delta, step = 0.0, 0.05
+        kept = np.isfinite(gaps(0.0))
+        for _ in range(4):
+            gap = gaps(delta)
+            slope = (gaps(delta + step) - gap) / step
+            scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), _MIN_SCALE_MM)
+            kept = (np.isfinite(gap) & np.isfinite(slope)
+                    & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale))
+            information = float(np.sum(slope[kept] ** 2))
+            if not information > 0.0:
+                warnings.warn("matched-pair gaps do not depend on sheave friction; Delta not fitted")
+                return None
+            delta = float(np.clip(delta - np.sum(gap[kept] * slope[kept]) / information, 0.0, SHEAVE_FRICTION_BOUND_N))
+        sigma = float(np.sqrt(np.mean(gaps(delta)[kept] ** 2)))
+        return delta, sigma, sigma / np.sqrt(information)
+
+    fit = solve(spring_k_multiplier)
+    stiffer = solve(spring_k_multiplier * 1.05) if fit is not None else None
+    if stiffer is None:
+        return None
+    return {"sheave_friction_n": fit[0], "std_n": float(fit[2]), "num_pairs": int(len(pairs)),
+            "gap_rms_mm": fit[1], "d_delta_d_log_ea_n": (stiffer[0] - fit[0]) / float(np.log(1.05))}
 
 
 def sheave_friction_per_line(dataset: dict, sheave_friction_n: float) -> List[float]:
