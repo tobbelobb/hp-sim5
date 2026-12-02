@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38a1254ec8 | v2 50a132e51f98c6b220dd | 2026-12-02T20:52 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Adds research md files ownership plan to OSSIFICATION.md |
 | e5fdb878f9 | v2 ced0a9dcff96b7ce9805 | 2026-12-02T08:31 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | hangprinter.org/resources: hp-sim -> hp-sim5 |
 | 1bb6fcc469 | v2 ced0a9dcff96b7ce9805 | 2026-12-02T08:30 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 7f5df912a4cc091b0776 | 2026-12-02T07:03 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
@@ -97,6 +98,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38a1254ec8 | v2 ca44d83a567c12706e23 | 2026-12-02T20:52 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Adds research md files ownership plan to OSSIFICATION.md |
 | e5fdb878f9 | v2 a834e90e5146817e5875 | 2026-12-02T08:31 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | hangprinter.org/resources: hp-sim -> hp-sim5 |
 | 1bb6fcc469 | v2 a834e90e5146817e5875 | 2026-12-02T08:30 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 876e69b43f0e3edea9a4 | 2026-12-02T07:03 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
@@ -186,6 +188,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38a1254ec8 | v2 795d693ae2b7dbb4a757 | 2026-12-02T20:52 | 1/1 | 0.48 | 2.68 | 2117 | 2410 | 5 | good-fit | ok | Adds research md files ownership plan to OSSIFICATION.md |
 | e5fdb878f9 | v2 8d156c13170cc9847e14 | 2026-12-02T08:31 | 1/1 | **0.48 ▲** | 2.68 | 2117 | 2410 | 5 | good-fit | ok | hangprinter.org/resources: hp-sim -> hp-sim5 |
 | 1bb6fcc469 | v2 8d156c13170cc9847e14 | 2026-12-02T08:30 | 1/1 | 0.10 | 2.87 | **2597 ▲** | **2886 ▲** | 6 | good-fit | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 2d85ea1002d35c8e6419 | 2026-12-02T07:03 | 1/1 | 0.48 | 2.68 | 2117 | 2410 | 5 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
@@ -275,6 +278,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38a1254ec8 | v2 ae1340e65273a357d64a | 2026-12-02T20:52 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Adds research md files ownership plan to OSSIFICATION.md |
 | e5fdb878f9 | v2 4200311946d25f140535 | 2026-12-02T08:31 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | hangprinter.org/resources: hp-sim -> hp-sim5 |
 | 1bb6fcc469 | v2 4200311946d25f140535 | 2026-12-02T08:30 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 acb761a0c160fd4aa76a | 2026-12-02T07:03 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
@@ -364,6 +368,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38a1254ec8 | v2 c10ff9116c5a5ef1aec3 | 2026-12-02T20:52 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Adds research md files ownership plan to OSSIFICATION.md |
 | e5fdb878f9 | v2 1c227ea74c08196fe883 | 2026-12-02T08:31 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | hangprinter.org/resources: hp-sim -> hp-sim5 |
 | 1bb6fcc469 | v2 1c227ea74c08196fe883 | 2026-12-02T08:30 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 569e99c169b4f55715ff | 2026-12-02T07:03 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
@@ -375,6 +380,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38a1254ec8 | v2 c8a575ff79ff0a73229c | 2026-12-02T20:52 | 1/1 | **2.98 ▲** | 0.93 | **unavailable ▲** | 3031 | 6 | good-fit | ok | Adds research md files ownership plan to OSSIFICATION.md |
 | e5fdb878f9 | v2 83917ec61c0dd4e816b8 | 2026-12-02T08:31 | 1/1 | 1.81 | 0.85 | 3975 | **4489 ▲** | 11 | stable-estimate | ok | hangprinter.org/resources: hp-sim -> hp-sim5 |
 | 1bb6fcc469 | v2 83917ec61c0dd4e816b8 | 2026-12-02T08:30 | 1/1 | 2.98 | 0.93 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 8e4c8038f15178865c96 | 2026-12-02T07:03 | 1/1 | 2.98 | 0.93 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
