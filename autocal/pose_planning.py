@@ -215,6 +215,8 @@ def _stretch_basis_from_stretch(stretch: dict, num_anchors: int) -> Optional[dic
         "ea_cfg": float(model.effective_stiffness_n(0)),
         "spool_history": stretch.get("spool_history"),
         "swivel": stretch.get("swivel"),
+        "sheave_basis": stretch.get("sheave_basis"),
+        "sheave_friction_n": float(stretch.get("sheave_friction_n", 0.0)),
     }
 
 
@@ -252,6 +254,8 @@ def _candidate_stretch_basis(
         "sensors": sensors,
         "known": known,
         "forces": forces,
+        # Line directions of an uncollected sweep are unknown, so plan without sheave friction.
+        "sheave_friction_n": 0.0,
     }
 
 
