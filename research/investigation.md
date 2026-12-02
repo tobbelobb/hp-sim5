@@ -1,7 +1,8 @@
-# Robotics agent integration investigation
+# Robotics agent integration investigation (October 2026)
 
-For implemented workflows, read the [current execution architecture map](architecture.md).
-This investigation records the integration rationale and earlier implementation gaps.
+> **Historical rationale.** This source review and its follow-up describe the
+> October 2026 integration. For current instructions, see the
+> [research tools guide](README.md) and [execution architecture](architecture.md).
 
 Investigated 2026-10-05. Robium source inspected at
 [`de46ef6`](https://github.com/robium-ai/robium/tree/de46ef6df3286c24ea1e1c7eaec1af56bce8d248).
@@ -79,7 +80,7 @@ which makes replacing hp-sim5 premature.
 [Agent timing and limitations](https://github.com/omnilink-tech/omnisim/blob/2fa99ea59ee4c799919a83cd1dcac223fe88172a/AGENTS.md),
 [README](https://github.com/omnilink-tech/omnisim/blob/2fa99ea59ee4c799919a83cd1dcac223fe88172a/README.md).
 
-## Applied architecture and next research steps
+## What we built and proposed in October 2026
 
 Rerun's 0.38 release adds an experimental native agent panel supporting installed
 coding agents. The documented stdio Viewer MCP is also available to an external

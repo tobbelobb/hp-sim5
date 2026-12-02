@@ -2,7 +2,7 @@
 
 Headless profiling now uses the browser's existing `PerformanceMonitor` and the
 production HP3/HP4 system pipeline. The
-[profiling recipe](../tests/benchmark/HEADLESS_JS_PROFILING.md) covers repeatable
+[profiling recipe](../../tests/benchmark/HEADLESS_JS_PROFILING.md) covers repeatable
 timings, native Node CPU profiles, sampled allocations, GC events and numerical
 comparisons. No physics optimization was made in this investigation.
 
@@ -60,8 +60,8 @@ recording. Observations are reported separately, and CPU samples exclude startup
 and warmup. Future optimization comparisons must preserve inputs and numerical
 behavior before accepting speed changes.
 
-The [full report](../research/output/session-2026-10-13-headless-js-profiling/report.md)
-and [matrix](../research/output/session-2026-10-13-headless-js-profiling/matrix.json)
+The [full report](../output/session-2026-10-13-headless-js-profiling/report.md)
+and [matrix](../output/session-2026-10-13-headless-js-profiling/matrix.json)
 retain all 19 system timings, CPU/allocation summaries, GC/memory measurements,
 checkpoint files and source/input hashes. Raw profiles, frozen workloads and the
 sequential runner are in that session directory. Input origins identify the

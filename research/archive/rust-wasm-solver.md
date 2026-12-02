@@ -18,7 +18,7 @@ scratch and attachment preparation. Their cumulative report recorded 6.7–16.0%
 reductions; `466242f0` added solver endpoint/joint/path caches. This comparison
 uses current `ded5842e` as its JS baseline, including all those optimizations.
 
-The [Rust crate](../src/wasm/cable_solver/README.md) implements all alternating
+The [Rust crate](../../src/wasm/cable_solver/README.md) implements all alternating
 path/joint/iteration loops, rigid-body inverse inertia and rotation, direct and
 pinhole-coupled spin, motor holding-torque release, XPBD damping, encoder updates,
 force transfers and torque-load coefficients. The JS bridge packs live state
@@ -112,17 +112,17 @@ node --test tests/benchmark/profile_headless.test.mjs
 ```
 
 For a JS baseline, use `--solver js` with the
-[profiling CLI](../tests/benchmark/HEADLESS_JS_PROFILING.md), then omit the
+[profiling CLI](../../tests/benchmark/HEADLESS_JS_PROFILING.md), then omit the
 option for a WASM run with `--compare` pointing to that baseline. WASM
 backend/artifact hashes are recorded separately from the shared workload
 contract.
 
 ## Evidence and limitations
 
-The [session report](../research/output/session-2026-10-13-rust-wasm/report.md),
-[matrix](../research/output/session-2026-10-13-rust-wasm/matrix/matrix.json),
-[raw runs/checkpoints](../research/output/session-2026-10-13-rust-wasm/matrix/) and
-[notebook](../research/output/session-2026-10-13-rust-wasm/research.md) retain
+The [session report](../output/session-2026-10-13-rust-wasm/report.md),
+[matrix](../output/session-2026-10-13-rust-wasm/matrix/matrix.json),
+[raw runs/checkpoints](../output/session-2026-10-13-rust-wasm/matrix) and
+[notebook](../output/session-2026-10-13-rust-wasm/research.md) retain
 repeat distributions, flags, source/binary/scene/input hashes and encoder checks.
 The measured source snapshot and binary are archived in the session's `source/`
 directory. Research artifacts are local and Git-ignored, following the original

@@ -98,26 +98,26 @@ rotor damping, cable transport or full-print tracking limitations.
 
 ## Evidence and reproduction
 
-- [Session report](../research/output/session-2026-10-21-interactive-research-cdfb5278/report.md)
-  and [notebook](../research/output/session-2026-10-21-interactive-research-cdfb5278/research.md):
+- [Session report](../output/session-2026-10-21-interactive-research-cdfb5278/report.md)
+  and [notebook](../output/session-2026-10-21-interactive-research-cdfb5278/research.md):
   H1–H6 decisions, budgets, inputs, measured outcomes and failed trials.
-- E01/E03 [baseline analytic failures](../research/output/session-2026-10-21-interactive-research-cdfb5278/E01-baseline-analytic.log)
-  and [combined candidate passes](../research/output/session-2026-10-21-interactive-research-cdfb5278/E03-candidate-analytic.log):
+- E01/E03 [baseline analytic failures](../output/session-2026-10-21-interactive-research-cdfb5278/E01-baseline-analytic.log)
+  and [combined candidate passes](../output/session-2026-10-21-interactive-research-cdfb5278/E03-candidate-analytic.log):
   independent torque/damping evidence.
-- E02/E03/E06 [baseline](../research/output/session-2026-10-21-interactive-research-cdfb5278/E02-baseline.json),
-  [combined corrections](../research/output/session-2026-10-21-interactive-research-cdfb5278/E03-candidate.json)
-  and [retained correction](../research/output/session-2026-10-21-interactive-research-cdfb5278/E06-inertia-only.json):
+- E02/E03/E06 [baseline](../output/session-2026-10-21-interactive-research-cdfb5278/E02-baseline.json),
+  [combined corrections](../output/session-2026-10-21-interactive-research-cdfb5278/E03-candidate.json)
+  and [retained correction](../output/session-2026-10-21-interactive-research-cdfb5278/E06-inertia-only.json):
   matched commands, hashes, numerical samples and motor diagnostics.
-- E04/E05 [combined failure](../research/output/session-2026-10-21-interactive-research-cdfb5278/E04-candidate-physics-gate.log)
-  and [damping-only failure](../research/output/session-2026-10-21-interactive-research-cdfb5278/E05-damping-only-physics-gate.log):
+- E04/E05 [combined failure](../output/session-2026-10-21-interactive-research-cdfb5278/E04-candidate-physics-gate.log)
+  and [damping-only failure](../output/session-2026-10-21-interactive-research-cdfb5278/E05-damping-only-physics-gate.log):
   reason for deferring the damping correction.
-- E06 [passing mandatory gate](../research/output/session-2026-10-21-interactive-research-cdfb5278/E06-inertia-only-physics-gate.log),
-  E07 [projection audit](../research/output/session-2026-10-21-interactive-research-cdfb5278/E07-equilibrium-audit.json)
-  and E08 [20 s Squares prefixes](../research/output/session-2026-10-21-interactive-research-cdfb5278/E08-inertia-only-20s.json):
+- E06 [passing mandatory gate](../output/session-2026-10-21-interactive-research-cdfb5278/E06-inertia-only-physics-gate.log),
+  E07 [projection audit](../output/session-2026-10-21-interactive-research-cdfb5278/E07-equilibrium-audit.json)
+  and E08 [20 s Squares prefixes](../output/session-2026-10-21-interactive-research-cdfb5278/E08-inertia-only-20s.json):
   accepted stability, remaining numerical error and motion scope.
-- [Equilibrium regression](../tests/benchmark/open_loop_torque_balance.test.mjs)
-  and [Python/Warp check](../tests/python/cable_joints_3d/test_open_loop_torque_balance.py):
-  executable physical acceptance laws, wired into CI.
+- [Equilibrium regression](../../tests/benchmark/open_loop_torque_balance.test.mjs)
+  and [historical Python/Warp check](https://github.com/tobbelobb/hp-sim5/blob/c7713d8233884602823c258759249e11578e7034/tests/python/cable_joints_3d/test_open_loop_torque_balance.py):
+  executable physical acceptance laws. The equilibrium regression ran in CI.
 - [Previous HP4 stability investigation](hp4-logo-stability.md) and
   [motor integration investigation](faster-motor-update.md): preceding evidence
   motivating the unmodified default-step gate and continued timestep caution.
@@ -127,6 +127,11 @@ Reproduce the principal checks with:
 ```bash
 npm run test:physics
 node --test tests/benchmark/open_loop_torque_balance.test.mjs
+```
+
+In the original `c7713d82` checkout, the Python/Warp checks used:
+
+```bash
 WARP_CACHE_PATH=/tmp/hp-sim5-pr77-warp-cache .venv/bin/python -m pytest \
   tests/python/cable_joints_3d/test_open_loop_torque_balance.py \
   tests/python/cable_joints_3d/test_warp_solver.py -q
