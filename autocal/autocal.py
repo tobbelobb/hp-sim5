@@ -32,7 +32,6 @@ from autocal.history_selection import HISTORY_CONSENSUS_MAX_SPREAD_MM, evaluate_
 from autocal.anchor_uncertainty import (
     coordinate_names,
     newest_trusted_index,
-    plan_anchor_uncertainty,
     plan_anchor_uncertainty_details,
     uncertainty_label,
 )

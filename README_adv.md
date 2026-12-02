@@ -58,8 +58,9 @@ browser uploader.
 
 ### World Configuration
 
-`configure_session` selects the stock HP3/HP4 scene, layering, firmware
-configuration and physical spool radii. The configuration is validated before a
+`configure_session` selects a machine from
+[`machines/catalog.json`](machines/catalog.json), which fixes its scene, firmware
+configuration and line layering, plus the physical spool radii. The configuration is validated before a
 new world is prepared. Layered worlds use the stock radii and buildup; custom
 radii require layering off.
 
