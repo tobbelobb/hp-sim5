@@ -73,6 +73,7 @@ def _dataset(delta, *, pairs=False, sensor_bias_n=(0., 0., 0., 0.), noise_mm=0.)
             lengths[passive] = 0.
             points.append(dict(l_drive=lengths[drive], l_sensor=lengths[sensor], sensor_force_n=SENSOR_N,
                                source_sensor_anchor=sensor, raw_angles_deg=lengths.tolist(),
+                               drive_setpoint_mm=float(distance[drive]),
                                fixed_error_angles_mu_deg=[lengths[0], None, None, None, lengths[4]]))
             if revisit:  # Approached from 5 mm beyond, against the reversed direction.
                 points[-1]['approach_angles_deg'] = (lengths + 5. * s).tolist()
@@ -122,15 +123,31 @@ def test_fit_with_known_sheave_friction_recovers_the_anchors():
     assert np.max(np.linalg.norm(fitted['anchors'][measured] - ANCHORS[measured], axis=1)) < .05
 
 
+def _pair_dataset(lengths, approach, setpoints, legs=None):
+    return dict(num_anchors=2, config={'mm_per_degree': [1., 1.]}, sweeps=[dict(sensor_anchor=0, data_points=[
+        dict(raw_angles_deg=row, drive_setpoint_mm=setpoint, source_sensor_anchor=leg,
+             **({} if a is None else {'approach_angles_deg': a}))
+        for row, a, setpoint, leg in zip(lengths, approach, setpoints, legs or [0] * len(lengths))])])
+
+
 def test_matched_pair_revisit_moves_from_its_approach():
-    lengths = [[0., 0.], [-5., 3.], [-5., 3.], [-9., 6.]]
-    approach = [None, None, [-8., 6.], None]
-    dataset = dict(num_anchors=2, config={'mm_per_degree': [1., 1.]}, sweeps=[
-        dict(sensor_anchor=0, data_points=[dict(raw_angles_deg=row, **({} if a is None else {'approach_angles_deg': a}))
-                                           for row, a in zip(lengths, approach)])])
+    dataset = _pair_dataset([[0., 0.], [-5., 3.], [-5., 3.], [-9., 6.]], [None, None, [-8., 6.], None], [0, 5, 5, 9])
     # The revisit came back from beyond, so both lines reverse; the next forward step reverses again.
     assert line_motion_directions(dataset).tolist() == [[0, 0], [1, -1], [-1, 1], [1, -1]]
     assert matched_pairs(dataset).tolist() == [[1, 2]]
+
+
+def test_pairs_match_by_leg_and_setpoint_and_need_a_reversal_on_the_sensor_line():
+    lengths = [[0., 0.], [-5., 3.], [-9., 6.], [-9., 6.], [-5., 3.], [-5., 3.], [-5., 3.], [-7., 5.], [-7., 5.]]
+    approach = [None, None, None, [-12., 8.], [-2., 1.], [-8., 6.], [-8., 6.], None, [-7.01, 5.]]
+    setpoints = [0, 5, 9, 9, 5, 5, 5, 7, 7]
+    # Row 4 revisits row 1 out of order but approaches from the same side: no reversal, dropped.
+    # Row 5 has no forward point left at its setpoint, row 6 is in another leg, and row 8's
+    # approach is below the motion deadband, so its reversal is not measured.
+    dataset = _pair_dataset(lengths, approach, setpoints, [0, 0, 0, 0, 0, 0, 1, 0, 0])
+    assert matched_pairs(dataset).tolist() == [[2, 3]]
+    dataset['sweeps'][0]['data_points'][4]['approach_angles_deg'] = [-8., 6.]
+    assert matched_pairs(dataset).tolist() == [[2, 3], [1, 4]]
 
 
 def test_pair_gaps_identify_sheave_friction_despite_leg_force_bias():
@@ -140,7 +157,20 @@ def test_pair_gaps_identify_sheave_friction_despite_leg_force_bias():
     clean = fit_sheave_friction_from_pairs(_dataset(0., pairs=True, sensor_bias_n=bias), seed, np.zeros(5))
     assert worn['num_pairs'] == 36 and worn['sheave_friction_n'] == pytest.approx(.3, abs=.01)
     assert clean['sheave_friction_n'] < .01
+    assert np.isfinite(worn['d_delta_d_log_ea_n'])
     assert fit_sheave_friction_from_pairs(_dataset(.3), seed, np.zeros(5)) is None
+
+
+def test_pair_fit_needs_a_verified_topology_and_a_sensitivity(monkeypatch):
+    import autocal.pose_fit as pose_fit
+
+    dataset = _dataset(.3, pairs=True)
+    with pytest.warns(UserWarning, match='do not depend on sheave friction'):
+        monkeypatch.setattr(pose_fit, 'sheave_loss_counts', lambda data: np.zeros(5))
+        assert fit_sheave_friction_from_pairs(dataset, ANCHORS, np.zeros(5)) is None
+    dataset['machine_type'] = 'hangprinter_5'
+    with pytest.warns(UserWarning, match='not verified'):
+        assert fit_sheave_friction_from_pairs(dataset, ANCHORS, np.zeros(5)) is None
 
 
 def test_sheave_friction_exports_the_loss_of_one_line_per_axis():
