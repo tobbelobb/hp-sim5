@@ -10,6 +10,17 @@ One value per axis, `D = Delta * sum(n_k)`, the saturated force loss per line (N
 off, a consistent opt-in at every level, like G4. Autocal already exports it per axis as
 `sheave_friction` in its summary. `D` is exactly what Flex, Fwd and firmware need: `T0 = (F_line + s*D)/U`.
 
+What the exported D is worth:
+- It is a saturated estimate. It assumes every moving line slips by the full band, which a wheel
+  sticking inside its band does not.
+- Its accuracy rests on the compliance probe. The pair gaps also carry line stretch, so Δ moves
+  with the fitted EA, about +0.34 N per unit log EA on the worn HP5r run (`d_delta_d_log_ea_n` in
+  the fit output).
+- Even at the true anchors and EA, that run gives Δ = 0.331 N against 0.308 N. The 7% bias is
+  unresolved.
+- Autocal fits and exports it only on machines whose wheel counts are verified against the scene,
+  which for now means only HP5r.
+
 | Level | Name |
 | --- | --- |
 | Flex / Fwd | `sheaveFriction[axis]` = D (N per line) |
