@@ -3799,6 +3799,9 @@ def _add_collector_args(parser: argparse.ArgumentParser) -> None:
                         help="Physics steps per firmware tick, 1..16 (default: simulator setting)")
     parser.add_argument("--open-loop-motors", action="store_true",
                         help="Use open-loop motors in the simulator instead of closed-loop motors.")
+    parser.add_argument("--matched-pairs", action="store_true",
+                        help="Revisit each sweep point from beyond it, so the fit can identify and remove "
+                             "sheave bearing friction (B1). Adds two moves per point.")
     parser.add_argument(
         "--collector-args",
         nargs=argparse.REMAINDER,

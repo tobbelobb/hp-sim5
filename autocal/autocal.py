@@ -38,6 +38,7 @@ from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
 from autocal.dataset_roles import measurement_groups
+from autocal.pose_fit import sheave_friction_per_line
 
 
 class BrowserCollector:
@@ -348,6 +349,10 @@ def _full_auto_loop(
         m666 = _m666_from_plan(best_plan)
         measured_stiffness = best_plan.get("measured_stiffness")
         anchors = best_plan.get("anchors")
+        sheave_delta = float(getattr(best_plan.get("physical_model"), "sheave_friction_n", 0.0))
+        # Firmware and transforms take D per axis (N per line); no target reads it yet.
+        sheave_friction = (sheave_friction_per_line(best_plan.get("dataset", dataset_now), sheave_delta)
+                           if sheave_delta > 0.0 else None)
         try:
             compliance = estimate_compliance_diagnostics(
                 best_plan.get("dataset", dataset_now), anchors, best_plan.get("home_offsets_mm"),
@@ -366,6 +371,7 @@ def _full_auto_loop(
             "timestamp": datetime.now().isoformat(), "dataset": str(work_path),
             "event": "summary", "m669": m669, "m666": m666,
             "measured_stiffness": measured_stiffness if isinstance(measured_stiffness, dict) else None,
+            "sheave_friction": sheave_friction,
             "compliance_diagnostics": compliance,
             "anchors": np.asarray(anchors, dtype=float).tolist(),
             "fitted_anchors": np.asarray(best_plan["anchors"], dtype=float).tolist(),
@@ -395,6 +401,9 @@ def _full_auto_loop(
                 f"(source={measured_stiffness.get('source', 'measured')}, "
                 f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
             )
+        if sheave_friction is not None:
+            _log_console(f"Sheave friction (D per axis, N): D{':'.join(f'{d:.3f}' for d in sheave_friction)} "
+                         f"(Delta={sheave_delta:.4f} N per wheel)")
         if compliance and compliance.get("system_identification"):
             sysid = compliance["system_identification"]
             atc = sysid.get("apparent_transient_compliance") or {}
@@ -1831,6 +1840,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args.extend(["--physics-substeps", str(args.physics_substeps)])
     if args.open_loop_motors and "--open-loop-motors" not in collector_args:
         collector_args.append("--open-loop-motors")
+    if args.matched_pairs and "--matched-pairs" not in collector_args:
+        collector_args.append("--matched-pairs")
     if args.speedup is not None and not _arg_has_flag(collector_args, "--speedup"):
         speedup_arg = (
             str(int(args.speedup))
