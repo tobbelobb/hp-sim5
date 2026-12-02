@@ -56,3 +56,12 @@ def test_failed_probe_records_boundary_without_changing_measurements_or_force_re
     assert merged['config'] == base['config']
     assert len(merged['acquisition_rejections']) == 1
     assert exploration_grid(merged, 9)[1] == exploration_grid(base, 9)[1]
+
+
+def test_merge_keeps_the_union_of_spool_traces():
+    base = {**_data(), 'machine_type': 'hangprinter_3', 'dimensions': 3,
+            'spool_trace': {'time_ms': [0, 10], 'angles_deg': [[0.], [1.]], 'forces_n': [[None], [2.]]}}
+    later = {**copy.deepcopy(base), 'sweeps': [], 'acquisition_rejections': [{'reason': 'uncoupled'}],
+             'spool_trace': {'time_ms': [10, 20], 'angles_deg': [[1.], [3.]], 'forces_n': [[2.], [None]]}}
+    assert _merge_sweep_datasets(base, later)['spool_trace'] == {
+        'time_ms': [0, 10, 20], 'angles_deg': [[0.], [1.], [3.]], 'forces_n': [[None], [2.], [None]]}

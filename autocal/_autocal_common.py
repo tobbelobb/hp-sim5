@@ -1692,8 +1692,11 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
     if not isinstance(base_sweeps, list) or not isinstance(new_sweeps, list):
         raise ValueError("Invalid sweep datasets (missing sweeps list)")
     rejections = [*base.get("acquisition_rejections", []), *new.get("acquisition_rejections", [])]
+    # A rejected acquisition still wound and unwound the drums.
+    trace = ({"spool_trace": _merge_spool_traces(base.get("spool_trace"), new.get("spool_trace"))}
+             if base.get("spool_trace") or new.get("spool_trace") else {})
     if not new_sweeps and new.get("acquisition_rejections"):
-        return {**base, "acquisition_rejections": rejections}
+        return {**base, "acquisition_rejections": rejections, **trace}
 
     base_projection = resolve_projection_mode(base)
     new_projection = resolve_projection_mode(new)
@@ -1740,6 +1743,7 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
             if "force_tuning" in new_config or "torque_tuning" in new_config:
                 updated["force_tuning"] = new_config.get("force_tuning") or new_config.get("torque_tuning")
             merged["config"] = updated
+    merged.update(trace)
     resolved_projection = base_projection if base_projection is not None else new_projection
     if resolved_projection is not None:
         config = dict(merged.get("config") or {})
@@ -1749,6 +1753,20 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
         config["noise_model"] = model
         merged["config"] = config
     return merged
+
+
+def _merge_spool_traces(base: Optional[dict], new: Optional[dict]) -> dict:
+    """Union of two collector spool traces by time.
+
+    A session's collections share one cumulative trace; separate collector processes
+    each log their own stretch of the same encoder history.
+    """
+    rows = {}
+    for trace in (base or {}, new or {}):
+        for row in zip(trace.get("time_ms", ()), trace.get("angles_deg", ()), trace.get("forces_n", ())):
+            rows[row[0]] = row
+    ordered = [rows[time] for time in sorted(rows)]
+    return {key: [row[index] for row in ordered] for index, key in enumerate(("time_ms", "angles_deg", "forces_n"))}
 
 
 def _renumber_sweeps(sweeps: Sequence[dict]) -> None:
