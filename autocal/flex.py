@@ -283,8 +283,13 @@ class FlexModel:
         tensions_n: np.ndarray,
         *,
         home_distance_mm: Optional[np.ndarray] = None,
+        guy_excess_n: Optional[np.ndarray] = None,
     ) -> np.ndarray:
-        """Vectorized `corrected_distance_mm` across all axes for `(P, N)` matrices."""
+        """Vectorized `corrected_distance_mm` across all axes for `(P, N)` matrices.
+
+        `guy_excess_n` is the spool-side tension the guy wire carries beyond `tensions_n`
+        (sheave friction), in axis-force units.
+        """
         mat = np.asarray(unstretched_length_mm, dtype=float)
         t_arr = np.asarray(tensions_n, dtype=float)
         vec = self._arrays_for(mat.shape[1])
@@ -294,8 +299,9 @@ class FlexModel:
             home_flex = (vec["t_home"] * (hd * vec["ma"] + vec["guy"]) / vec["s_eff_ma"])[None, :]
         else:
             home_flex = 0.0
+        guy_tension = tension if guy_excess_n is None else np.maximum(tension + guy_excess_n, 0.0)
         denom = np.maximum(1.0 - tension / vec["s_eff"][None, :], 1e-9)
-        return (mat - home_flex + (tension * vec["guy"][None, :]) / vec["s_eff_ma"][None, :]) / denom
+        return (mat - home_flex + (guy_tension * vec["guy"][None, :]) / vec["s_eff_ma"][None, :]) / denom
 
 
 def extract_spool_history(dataset: dict) -> Dict[str, object]:
