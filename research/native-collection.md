@@ -86,7 +86,8 @@ and appropriate ground truth. Firmware anchor guesses and authored simulator
 geometry are different inputs.
 
 ```bash
-.venv/bin/python -m pytest -q tests/python/test_native_collector.py tests/python/test_world_configuration.py
+.venv/bin/python -m pytest -q tests/python/test_world_configuration.py
+.venv/bin/python -m pytest -q -m slow tests/python/test_native_collector.py
 ```
 
 See the [original collection verification](archive/native-collection-verification.md)

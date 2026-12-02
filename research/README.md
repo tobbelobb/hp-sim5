@@ -61,9 +61,7 @@ for dependency setup and socket restrictions.
 | Check services or run socket-dependent tests | [Preflight and integration tests](#diagnose-runtime-problems) |
 
 Start with the tool schemas returned by `list`. For spool settings, see the
-[configuration contract](architecture.md#world-configuration). The runtime
-accepts one radius or one per configured anchor, including on HP5 and HP5r.
-Some MCP descriptions still say four.
+[configuration contract](architecture.md#world-configuration).
 
 ### Run a fresh physics trial
 
@@ -105,6 +103,13 @@ Choose `recording_mode` based on what you need to inspect:
 | `events` (default) | Control and calibration events |
 | `sampled` | Events and physics snapshots every 100 steps |
 | `full` | Events and physics snapshots every 10 steps |
+
+Use `none` or `events` for large experimental matrices. In the
+[historical 200,000-step HP3 replay benchmark](archive/autocal-recording-performance.md),
+replay and recorder finalization took about 4.8 s with `none`, 5.0 s with
+`events`, 5.5 s with `sampled`, and 15.2 s with `full`. RRD sizes were
+0, 3.4, 11, and 54 MB respectively. These measurements cover the fixed replay
+workload. End-to-end autocal jobs also collect and fit data.
 
 Use `autocal_status` for progress, stop reason and artifact paths.
 An `accepted` job reached the CLI's automatic stop and applied parameters.
