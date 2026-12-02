@@ -13,6 +13,8 @@ from autocal.pose_fit import (
     sheave_loss_counts,
     with_sheave_friction,
 )
+from autocal.active_learning import SweepConfig
+from autocal.pose_planning import _candidate_stretch_basis
 from autocal.stretch_varpro import dataset_stretch_basis, static_tension_superposition
 
 ANCHORS = np.array([[0., -1900., -280.], [1900., 0., -280.], [0., 1900., -280.], [-1900., 0., -280.], [0., 0., 1900.]])
@@ -158,6 +160,10 @@ def test_varpro_carries_sheave_friction():
     from autocal.pose_fit import _known_forces
     assert np.array_equal(worn, _known_forces(dataset_stretch(dataset, sheave_friction_n=.3), measured), equal_nan=True)
     assert np.nanmax(np.abs(worn - plain)) == pytest.approx(.3 * 4, rel=1e-9)
+    # Planning candidates have unknown line directions and plan without friction.
+    candidate = _candidate_stretch_basis(dataset_stretch_basis(dataset, sheave_friction_n=.3),
+                                         SweepConfig((0, 4), (0., 0.), 1, 3), 7, 5)
+    static_tension_superposition(ANCHORS, np.zeros((7, 3)), np.ones((7, 5), bool), candidate)
     # With the true friction, VarPro's stretch nuisance finds the configured stiffness.
     fit = fit_pose_least_squares(dataset, ANCHORS, fit_home_offsets=False, home_offset_prior_sigma_mm=5.,
                                  fit_stretch_varpro=True, varpro_allow_ripple=False, sheave_friction_n=.3)
