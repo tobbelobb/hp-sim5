@@ -254,6 +254,8 @@ def _candidate_stretch_basis(
         "sensors": sensors,
         "known": known,
         "forces": forces,
+        # Line directions of an uncollected sweep are unknown, so plan without sheave friction.
+        "sheave_friction_n": 0.0,
     }
 
 
