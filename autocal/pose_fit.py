@@ -24,7 +24,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.compliance import has_compliance_probes
-from autocal.flex import FlexModel, _axis_value, _compute_pass_spool_overrides, extract_spool_history, spool_rest_correction_mm
+from autocal.flex import FlexModel, _axis_value, spool_trace_corrections
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds
@@ -153,7 +153,7 @@ def fit_sheave_friction_from_pairs(
 
     def gaps(delta: float) -> np.ndarray:
         r = consistency_residuals(anchors, lengths, home_offsets_mm, stretch=with_sheave_friction(stretch, delta),
-                                  swivel=swivel, history_lengths_mm=lengths)
+                                  swivel=swivel)
         both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
         return np.where(both, r[pairs[:, 1]] - r[pairs[:, 0]], np.nan).ravel()
 
@@ -308,6 +308,98 @@ def has_force_contrast(dataset: dict) -> bool:
     return False
 
 
+def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
+    """Configured (M669) anchors, or None when the config does not list them all."""
+    m669 = config.get("m669") or {}
+    letters = "ABCDI" if num_anchors == 5 else "ABCDEFGH"[:num_anchors]
+    rows = [m669.get(letter) for letter in letters]
+    if not all(isinstance(row, (list, tuple)) and len(row) == len(rows[0]) for row in rows):
+        return None
+    return np.asarray(rows, dtype=float)
+
+
+def _spool_trace(dataset: dict):
+    """Encoder lengths and commanded spool forces over the whole collection.
+
+    The collector logs every encoder read with the forces in effect (`spool_trace`,
+    NaN/None marks a position-mode axis). Older datasets fall back to their own points.
+    """
+    num_anchors = int(dataset["num_anchors"])
+    config = dataset.get("config") or {}
+    mm_per_degree = np.asarray(config.get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
+    trace = dataset.get("spool_trace")
+    if trace:
+        forces = np.array([[np.nan if f is None else f for f in row] for row in trace["forces_n"]], dtype=float)
+        return (np.asarray(trace["time_ms"], dtype=float),
+                np.asarray(trace["angles_deg"], dtype=float) * mm_per_degree, forces)
+    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+    lengths = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
+    forces = np.full_like(lengths, np.nan)
+    for index, (sweep, point) in enumerate(points):
+        if point.get("raw_angles_deg") is not None:
+            lengths[index] = np.asarray(point["raw_angles_deg"], dtype=float) * mm_per_degree
+        forces[index, int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))] = point["sensor_force_n"]
+        for extra in point.get("extra_sensor_ranges", []):
+            forces[index, int(extra["anchor"])] = extra["force_n"]
+    return _point_times(points), lengths, forces
+
+
+def _point_times(points) -> np.ndarray:
+    """Middle of each point's sample window, on the collector clock; dataset order if absent."""
+    times = []
+    for index, (_, point) in enumerate(points):
+        start, end = point.get("noise_clock_start_ms"), point.get("noise_clock_end_ms")
+        times.append(0.5 * (start + end) if start is not None and end is not None
+                     else point.get("clock_time_ms", index))
+    return np.asarray(times, dtype=float)
+
+
+def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
+    """Spool-side tension of every axis on every trace row.
+
+    Torque-mode axes carry their commanded force. Position-mode axes take static
+    equilibrium at the rigid pose of the configured anchors when the known forces and the
+    effector weight determine them; otherwise each keeps its last estimate (0 N before any,
+    as every line starts slack).
+    """
+    tensions = np.array(forces_n, dtype=float)
+    unknown = ~np.isfinite(tensions)
+    if anchors is not None and len(tensions):
+        dims = anchors.shape[1]
+        rows = np.flatnonzero(unknown.any(axis=1) & (unknown.sum(axis=1) <= dims))
+        positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
+        _, directions = line_geometry(anchors, positions, swivel=swivel)
+        known = tensions[rows]
+        matrix = np.concatenate([directions.transpose(0, 2, 1),
+                                 np.eye(len(anchors))[None] * np.isfinite(known)[:, :, None]], axis=1)
+        load = np.zeros((len(rows), dims))
+        load[:, -1] = weight_n
+        rhs = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
+        transpose = matrix.transpose(0, 2, 1)
+        solution = np.linalg.solve(transpose @ matrix + 1e-9 * np.eye(len(anchors)), transpose @ rhs)[:, :, 0]
+        tensions[rows] = np.where(unknown[rows], np.maximum(solution, 0.0), known)
+    # Carry each axis's last tension through rows that equilibrium does not determine.
+    for axis in range(tensions.shape[1]):
+        finite = np.isfinite(tensions[:, axis])
+        last = np.maximum.accumulate(np.where(finite, np.arange(len(tensions)), -1))
+        tensions[:, axis] = np.where(last >= 0, tensions[np.maximum(last, 0), axis], 0.0)
+    return tensions
+
+
+def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
+    """Drum-storage correction (mm) of every point and line from the winding history."""
+    num_anchors = int(dataset["num_anchors"])
+    config = dataset.get("config") or {}
+    times, lengths, forces = _spool_trace(dataset)
+    order = np.argsort(times, kind="stable")
+    times, lengths, forces = times[order], lengths[order], forces[order]
+    weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
+    swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
+    tensions = trace_spool_tensions(lengths, forces, _config_anchors(config, num_anchors), swivel, weight)
+    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+    return spool_trace_corrections(model, times, lengths, tensions, _point_times(points))
+
+
 def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_friction_n: float = 0.0):
     """Recorded sensor loads plus firmware compliance/spool model for per-pose range correction.
 
@@ -359,14 +451,14 @@ def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_f
         forces=np.array([point["sensor_force_n"] for _, point in points]),
         weight=float(m666.get("W", 0.)) * 9.81,
         passive=float((config.get("force_tuning") or {}).get("force_low_n", 0.)),
-        spool_history=extract_spool_history(dataset) if model.has_spool_physics else None,
+        spool_correction_mm=dataset_spool_corrections(dataset, model) if model.has_spool_physics else None,
         swivel=swivel,
         sheave_basis=line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
         sheave_friction_n=float(sheave_friction_n),
     )
 
 
-def _prepare_stretch_precomp(anchors_shape, measured, stretch, lengths_mm, history_lengths_mm):
+def _prepare_stretch_precomp(anchors_shape, measured, stretch):
     num_points = len(measured)
     num_anchors, dims = anchors_shape
     known = _known_forces(stretch, measured)
@@ -374,74 +466,27 @@ def _prepare_stretch_precomp(anchors_shape, measured, stretch, lengths_mm, histo
     load = np.zeros((num_points, dims))
     load[:, -1] = stretch["weight"]
     rhs_known = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
-    ridge = 1e-12 * np.eye(num_anchors)
-
-    model = stretch["model"]
-    spool_lengths = history_lengths_mm if history_lengths_mm is not None else lengths_mm
-    pass_overrides = None
-    history = stretch.get("spool_history")
-    if model.has_spool_physics and spool_lengths is not None and isinstance(history, dict) and history.get("num_points") == num_points:
-        # Drive pullout and sensor LIFO spool corrections depend only on recorded lengths and
-        # commanded sensor forces, not on effector poses or trial anchors.
-        t_cmd = np.zeros((num_points, num_anchors), dtype=float)
-        t_cmd[np.arange(num_points), stretch["sensors"]] = stretch["forces"]
-        rho_cmd = model.spool_rho_matrix(t_cmd)
-        s_len = np.asarray(spool_lengths, dtype=float)
-        pass_overrides = _compute_pass_spool_overrides(s_len, np.isfinite(s_len), rho_cmd, model, history)
-
-    return {
-        "selectors": selectors,
-        "rhs_known": rhs_known,
-        "ridge": ridge,
-        "pass_overrides": pass_overrides,
-    }
+    return {"selectors": selectors, "rhs_known": rhs_known, "ridge": 1e-12 * np.eye(num_anchors)}
 
 
-def stretch_corrected_lengths(
-    anchors, positions, absolute, measured, stretch, *, lengths_mm=None, history_lengths_mm=None, _precomp=None
-):
+def stretch_corrected_lengths(anchors, positions, absolute, measured, stretch, *, _precomp=None):
     swivel = stretch.get("swivel")
     _, directions = line_geometry(anchors, positions, swivel=swivel)
-    if _precomp is None:
-        known = _known_forces(stretch, measured)
-        selectors = np.eye(anchors.shape[0])[None, :, :] * np.isfinite(known)[:, :, None]
-        load = np.zeros((len(positions), anchors.shape[1]))
-        load[:, -1] = stretch["weight"]
-        rhs_known = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
-        ridge = 1e-12 * np.eye(anchors.shape[0])
-        pass_overrides = None
-    else:
-        selectors = _precomp["selectors"]
-        rhs_known = _precomp["rhs_known"]
-        ridge = _precomp["ridge"]
-        pass_overrides = _precomp["pass_overrides"]
-    matrix = np.concatenate([directions.transpose(0, 2, 1), selectors], axis=1)
+    precomp = _precomp or _prepare_stretch_precomp(anchors.shape, measured, stretch)
+    matrix = np.concatenate([directions.transpose(0, 2, 1), precomp["selectors"]], axis=1)
     # Trial geometries can make the static system singular during fitting.
     # A tiny ridge keeps their residual finite without changing reachable loads.
     transpose = matrix.transpose(0, 2, 1)
-    normal = transpose @ matrix + ridge
-    rhs = transpose @ rhs_known
+    normal = transpose @ matrix + precomp["ridge"]
+    rhs = transpose @ precomp["rhs_known"]
     tensions = np.linalg.solve(normal, rhs)[:, :, 0]
     model = stretch["model"]
-    material = absolute
-    excess = _sheave_excess(stretch)
-    spool_lengths = history_lengths_mm if history_lengths_mm is not None else lengths_mm
-    if model.has_spool_physics and spool_lengths is not None:
-        spool_tensions = tensions if excess is None else tensions + excess
-        if history_lengths_mm is not None and pass_overrides is None:
-            # Rejected rows are masked out of `measured`, so pin their exact recorded
-            # sensor force to preserve physical LIFO spool winding history.
-            spool_tensions = tensions.copy()
-            spool_tensions[np.arange(len(positions)), stretch["sensors"]] = stretch["forces"]
-        material = absolute + spool_rest_correction_mm(
-            spool_lengths,
-            spool_tensions,
-            model,
-            stretch.get("spool_history"),
-            pass_overrides=pass_overrides,
-        )
+    spool = stretch.get("spool_correction_mm")
+    # Drum storage depends on the winding history only, not on the trial geometry.
+    material = absolute if spool is None else absolute + np.where(measured, spool, 0.0)
     home_dist = home_line_lengths(anchors, swivel=swivel) if model.has_home_tension else None
-    return model.corrected_distance_matrix(material, tensions, home_distance_mm=home_dist, guy_excess_n=excess)
+    return model.corrected_distance_matrix(material, tensions, home_distance_mm=home_dist,
+                                           guy_excess_n=_sheave_excess(stretch))
 
 
 def consistency_residuals(
@@ -451,14 +496,12 @@ def consistency_residuals(
     *,
     stretch=None,
     swivel=None,
-    history_lengths_mm: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Per-point, per-line length misfit at each point's best effector position, in mm."""
     anchors = np.asarray(anchors, dtype=float)
     eff_swivel = swivel if swivel is not None else (stretch.get("swivel") if isinstance(stretch, dict) else None)
     positions, absolute = fit_point_positions(
         anchors, lengths_mm, home_offsets_mm, stretch=stretch, swivel=eff_swivel,
-        history_lengths_mm=history_lengths_mm,
     )
     measured = np.isfinite(lengths_mm)
     dist, _ = line_geometry(anchors, positions, swivel=eff_swivel)
@@ -472,7 +515,6 @@ def fit_point_positions(
     *,
     stretch=None,
     swivel=None,
-    history_lengths_mm: Optional[np.ndarray] = None,
 ):
     """Each point's best effector position and its stretch-corrected absolute line lengths."""
     anchors = np.asarray(anchors, dtype=float)
@@ -483,20 +525,12 @@ def fit_point_positions(
                 + np.where(measured, lengths_mm, 0.0))
     positions = np.zeros((lengths_mm.shape[0], dimensions))
     damping = 1e-9 * np.eye(dimensions)
-    precomp = (
-        _prepare_stretch_precomp(anchors.shape, measured, stretch, lengths_mm, history_lengths_mm)
-        if stretch is not None
-        else None
-    )
+    precomp = _prepare_stretch_precomp(anchors.shape, measured, stretch) if stretch is not None else None
     for _ in range(_POSITION_ITERATIONS):
         distance, dir_to_anchor = line_geometry(anchors, positions, swivel=eff_swivel)
         direction = -dir_to_anchor * measured[:, :, None]
         corrected = (absolute if stretch is None else
-                     stretch_corrected_lengths(
-                         anchors, positions, absolute, measured, stretch,
-                         lengths_mm=lengths_mm, history_lengths_mm=history_lengths_mm,
-                         _precomp=precomp,
-                     ))
+                     stretch_corrected_lengths(anchors, positions, absolute, measured, stretch, _precomp=precomp))
         misfit = np.where(measured, distance - corrected, 0.0)
         normal = np.einsum("pni,pnj->pij", direction, direction) + damping
         gradient = np.einsum("pni,pn->pi", direction, misfit)
@@ -505,11 +539,7 @@ def fit_point_positions(
         if step.size and float(np.max(np.abs(step))) < 1e-9:
             break
     if stretch is not None:
-        absolute = stretch_corrected_lengths(
-            anchors, positions, absolute, measured, stretch,
-            lengths_mm=lengths_mm, history_lengths_mm=history_lengths_mm,
-            _precomp=precomp,
-        )
+        absolute = stretch_corrected_lengths(anchors, positions, absolute, measured, stretch, _precomp=precomp)
     return positions, absolute
 
 
@@ -739,7 +769,6 @@ def _fit_points(
                 anchors, used, offsets,
                 stretch=eff_stretch,
                 swivel=swivel,
-                history_lengths_mm=raw_used,
             ).ravel(),
             offsets[offset_lines] * offset_prior_weight,
             *([] if spool is None else [spool.prior(spool_x)]),
