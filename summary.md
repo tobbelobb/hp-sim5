@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1bb6fcc469 | v2 ced0a9dcff96b7ce9805 | 2026-12-02T08:30 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 7f5df912a4cc091b0776 | 2026-12-02T07:03 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | 035ae5c91c | v2 ba0456e23bd42cebd498 | 2026-12-01T09:11 | 1/1 | 0.44 | 0.75 | 2440 | 3120 | 6 | stable-estimate | ok | Merge pull request #144 from tobbelobb/autocal/compliance-feedback |
 | a935e89fe7 | v2 ba0456e23bd42cebd498 | 2026-12-01T09:08 | 1/1 | 0.44 | 0.75 | 2440 | 3120 | 6 | stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
@@ -95,6 +96,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1bb6fcc469 | v2 a834e90e5146817e5875 | 2026-12-02T08:30 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 876e69b43f0e3edea9a4 | 2026-12-02T07:03 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | 035ae5c91c | v2 cbe3b7265f731dc41fbf | 2026-12-01T09:11 | 1/1 | 1.05 | 0.73 | 2690 | 3309 | 6 | stable-estimate | ok | Merge pull request #144 from tobbelobb/autocal/compliance-feedback |
 | a935e89fe7 | v2 cbe3b7265f731dc41fbf | 2026-12-01T09:08 | 1/1 | 1.05 | 0.73 | 2690 | 3309 | 6 | stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
@@ -182,6 +184,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1bb6fcc469 | v2 8d156c13170cc9847e14 | 2026-12-02T08:30 | 1/1 | 0.10 | 2.87 | **2597 ▲** | **2886 ▲** | 6 | good-fit | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 2d85ea1002d35c8e6419 | 2026-12-02T07:03 | 1/1 | 0.48 | 2.68 | 2117 | 2410 | 5 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | 035ae5c91c | v2 eeeb6b29ad1a97b4758e | 2026-12-01T09:11 | 1/1 | 0.15 | 2.75 | 2664 | 2978 | 6 | good-fit | ok | Merge pull request #144 from tobbelobb/autocal/compliance-feedback |
 | a935e89fe7 | v2 eeeb6b29ad1a97b4758e | 2026-12-01T09:08 | 1/1 | 0.15 | 2.75 | 2664 | 2978 | 6 | good-fit | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
@@ -269,6 +272,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1bb6fcc469 | v2 4200311946d25f140535 | 2026-12-02T08:30 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 acb761a0c160fd4aa76a | 2026-12-02T07:03 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | 035ae5c91c | v2 922c16b9e00324278332 | 2026-12-01T09:11 | 1/1 | 1.24 | 0.69 | 2764 | 3085 | 6 | good-fit | ok | Merge pull request #144 from tobbelobb/autocal/compliance-feedback |
 | a935e89fe7 | v2 922c16b9e00324278332 | 2026-12-01T09:08 | 1/1 | 1.24 | 0.69 | 2764 | 3085 | 6 | good-fit | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
@@ -356,6 +360,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1bb6fcc469 | v2 1c227ea74c08196fe883 | 2026-12-02T08:30 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 569e99c169b4f55715ff | 2026-12-02T07:03 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | 035ae5c91c | v2 5e8e3f360429d3fde00a | 2026-12-01T09:11 | 1/1 | 1.06 | 1.03 | 3021 | 4580 | 11 | stable-estimate | ok | Merge pull request #144 from tobbelobb/autocal/compliance-feedback |
 | a935e89fe7 | v2 5e8e3f360429d3fde00a | 2026-12-01T09:08 | 1/1 | 1.06 | 1.03 | 3021 | 4580 | 11 | stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
@@ -365,6 +370,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1bb6fcc469 | v2 83917ec61c0dd4e816b8 | 2026-12-02T08:30 | 1/1 | 2.98 | 0.93 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #145 from tobbelobb/t3/explicit-stream-origin |
 | ba8da22b6e | v2 8e4c8038f15178865c96 | 2026-12-02T07:03 | 1/1 | 2.98 | 0.93 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | 035ae5c91c | v2 9079d3978ed551c9941e | 2026-12-01T09:11 | 1/1 | 1.81 | **1.47 ▲** | 4077 | **4388 ▲** | 10 | stable-estimate | ok | Merge pull request #144 from tobbelobb/autocal/compliance-feedback |
 | a935e89fe7 | v2 9079d3978ed551c9941e | 2026-12-01T09:08 | 1/1 | 2.97 | 1.04 | unavailable | 3116 | 6 | good-fit | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
