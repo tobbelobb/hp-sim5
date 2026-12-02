@@ -1,0 +1,14 @@
+{
+  "evidence_type": "secondary_historical_report_extraction",
+  "source_document": "research/archive/architecture-verification.md",
+  "source_document_git_revision": "8cf0ea1385cedba915b9a622084e5223972644ac",
+  "verification_date": "2026-10-06",
+  "claim": "The supervisor Viewer received the final browser recording and selected sim_step=20, matching the captured browser context and recording.",
+  "source_revision_of_tested_code": null,
+  "raw_viewer_artifacts_available_in_checkout": false,
+  "limitations": [
+    "This is an extraction from a tracked retrospective report, not raw Viewer state or screenshot evidence.",
+    "The archived report gives original artifact paths, but those referenced files are no longer available in this checkout.",
+    "The source revision used for the verification was not recorded and cannot be inferred from the report."
+  ]
+}

@@ -1,5 +1,7 @@
 # HP5r compliance experiments
 
+Source revision: `262171dfabbd1d4b13542414e07aa0dc03cd962a` for the recorded cadence batch; firmware build scope and other evidence sources are identified with their artifacts below.
+
 The live paired-cadence comparison used one seed of the HP5r stick-slip scene with 18 kN elastic stiffness, 35% hysteresis and 90 s recovery. Every arm reached the existing stable-estimate stop after nine retained sweeps. The no-probe arm used the configured 20 kN for firmware evaluation. The experiment scored anchor errors against scene geometry expressed in the agreed print frame.
 
 | Cadence | Primary / companion | Simulated s | Calibration wall s | Max anchor error mm | Jackknife mm | Cartesian RMS mm, F0 |

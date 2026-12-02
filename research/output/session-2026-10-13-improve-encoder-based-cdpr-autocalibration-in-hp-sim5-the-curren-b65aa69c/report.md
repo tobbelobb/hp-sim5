@@ -238,6 +238,10 @@ MPLCONFIGDIR=/tmp/mpl .venv/bin/python E39_stop_rule.py
 
 ## References
 
+- [Retained E06b results](E06b_results.json) and [E06c results](E06c_results.json)
+  provide machine-readable run evidence; per-run provenance is recorded in the
+  native manifests below this directory.
+
 - [Searchable abstract](abstract.md) and [research notebook](research.md).
 - Reference run to beat: `output/extended-autocal/no-buildup-reference-003`
   (9 sweeps x 20 points, 6756 simulated seconds, applied RMSE 2.828 mm).

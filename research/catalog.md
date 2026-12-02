@@ -23,7 +23,7 @@ see the [research tools guide](README.md).
 - **Spool flattening and strained storage.** RRF and Klipper compensation
   improved simulated Print Squares scores across the tested machines, including
   COPacabana. [Firmware validation](output/session-2026-11-26-firmware-spool-storage/report.md)
-- **Anchor layout.** [Search within a 2 m radius](output/session-anchor-layouts/report.md)
+- **Anchor layout.** [Search within a 2 m radius](archive/session-anchor-layouts/report.md)
 
 ## Autocal physics and machine geometry
 

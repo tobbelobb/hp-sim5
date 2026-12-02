@@ -1,5 +1,7 @@
 # Live manager release gate
 
+Source revision: b15697fb50edd4ac2c358051c77ddce57abeacea.
+
 Status: blocked. Base source b15697fb50edd4ac2c358051c77ddce57abeacea.
 
 Question: Can fixed saved HP3 measurements distinguish a useful calibration-fit

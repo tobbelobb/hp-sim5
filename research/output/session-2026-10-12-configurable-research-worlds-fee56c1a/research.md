@@ -1,5 +1,9 @@
 # Configurable research worlds
 
+Source revision: base checkout `08996a8228530e1dc549b05bbf3db0eb13307b86` plus
+the working-tree implementation changes. Per-trial manifests retain the loaded
+source hashes; see [report provenance](report.md).
+
 Objective: validate MCP HP4-to-HP3 reconfiguration, coherent firmware/encoder restart and layering-off geometry using the established production collector.
 
 Hypothesis H1: settings applied before baking produce zero cable half-width and match production headless/browser geometry. H2: coordinated reset retains settings and starts a fresh generation/encoder origin. H3: a small real HP3 collection with 30 mm radii and zero buildup produces actual encoder motion and valid measurements.

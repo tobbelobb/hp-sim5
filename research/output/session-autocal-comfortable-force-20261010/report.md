@@ -1,5 +1,7 @@
 # HP3 comfortable force tuning and PJRT cache warnings
 
+Source revision: `bdc2ac1fa4b92c77df68d374e5947c21e8a5d532`; the reported implementation changes were uncommitted and are preserved in [changes.diff](changes.diff).
+
 Status: complete.
 
 ## Abstract
