@@ -1,3 +1,4 @@
+import json
 import re
 
 from hp_sim5_research.archive import catalog_entries, render_index, render_topics, session_name, write_index
@@ -51,6 +52,29 @@ def test_pending_and_legacy_sessions_do_not_claim_completed_research(tmp_path):
     assert 'No result summary available' not in index
     assert 'Tested hypotheses' not in index
     assert '[experiments]' not in index
+
+
+def test_search_limits_filtered_matches_and_shows_recorded_provenance(tmp_path):
+    for day, status in (('01', 'exploratory'), ('02', 'reproduced'), ('03', 'reproduced')):
+        directory = tmp_path / f'session-2026-10-{day}-friction'
+        directory.mkdir()
+        (directory / 'abstract.md').write_text('# Friction\n\nOne finding. More detail.\n')
+        (directory / 'report.md').write_text('**Source revision:** `123abc456def`\n')
+        (directory / 'provenance.json').write_text(json.dumps({
+            'investigation_id': f'friction-{day}', 'machine': ['HP5', 'HP4'],
+            'evidence_type': 'simulation', 'status': status,
+        }))
+
+    index = render_index(tmp_path, 'FRICTION', limit=1, machine='hp5', status='reproduced',
+                         revision='123ABC', evidence_type='simulation')
+    assert '[Friction](session-2026-10-02-friction/report.md) — One finding.' in index
+    assert 'ID friction-02 | Date 2026-10-02 | Revision 123abc456def' in index
+    assert 'Evidence simulation | Status reproduced | Machine hp5, hp4' in index
+    assert 'friction-01' not in index and 'friction-03' not in index
+    assert 'More detail' not in index
+    assert 'Results capped at 1.' in index
+    assert 'No matching investigations.' in render_index(tmp_path, machine='hp3')
+    assert 'Results capped' not in render_index(tmp_path, status='exploratory', limit=1)
 
 
 def test_sessions_root_refreshes_only_the_canonical_catalog(tmp_path):

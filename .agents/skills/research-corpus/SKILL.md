@@ -20,6 +20,29 @@ Drive. Read evidence behind claims that affect your next decision. Historical
 results have a source revision and scope; they do not automatically describe today's
 solver. Do not load the entire corpus into the conversation.
 
+Search the local abstracts from the repository root:
+
+```bash
+.venv/bin/python scripts/research_index.py --search friction --limit 10
+```
+
+Search and filter commands default to 10 results in catalog order. Combine
+`--machine`, `--status`, `--revision` (Git SHA or prefix), and
+`--evidence-type` to narrow the results. Each result includes an investigation
+ID, date, revision, evidence type, finding status, and a one-sentence finding
+with a report link relative to the catalog root (`research/output` by default).
+An unknown field was unavailable to the index. Filters require a recorded match.
+
+For new investigations, record structured metadata in a small `provenance.json`
+beside the abstract or in the existing investigation manifest. Use
+`investigation_id`, `date` (YYYY-MM-DD), `source_revision` (Git SHA),
+`machine`, `evidence_type` (hardware, simulation, synthetic, theoretical, or
+imported), and `status` (exploratory, reproduced, contradicted, or superseded)
+as applicable. Machine and evidence type can be lists. Keep the ID stable when
+moving or renaming an investigation. For older entries the index can use the
+directory identity and date, plus labeled metadata near the top of the abstract
+or report. A completed run alone does not establish a finding status.
+
 Before publishing, explain the question, comparisons, observed result, strongest
 alternative explanation, limitations, and what would change the conclusion. Make
 simulation, synthetic, imported, and hardware evidence distinguishable. Separate an
