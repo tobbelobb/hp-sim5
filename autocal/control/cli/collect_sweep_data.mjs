@@ -353,6 +353,8 @@ export function parseBridgeArgs(argv) {
       args.sensorForceProfile = argv[++i] || null;
     } else if (arg === '--no-extra-sensors') {
       args.noExtraSensors = true;
+    } else if (arg === '--matched-pairs') {
+      args.matchedPairs = true;
     } else if (arg === '--compliance-probe') {
       args.complianceProbe = argv[++i] || null;
       args.noComplianceProbe = false;
@@ -463,6 +465,7 @@ Options:
   --force-base-radii <csv>   Force M666 R radii before collection (comma-separated, e.g. 30,30,30)
   --auto-tune-force          auto-tune force-low/mid/max using a test sweep (default when no force args)
   --no-extra-sensors        Keep unused HP5 lines compliant (legacy collection)
+  --matched-pairs           Revisit each sweep point from beyond it (sheave friction)
   --compliance-probe <csv>   Enable fixed-pose compliance probe force multipliers >= 1.0 (opt-in on hardware; default 2,3,1 in --sim for flex machines)
   --compliance-probe-placement <mode>
                              Where to run compliance probes inside a sweep: subsweep (after each sub-sweep, default) or sweep-end (only after final sub-sweep)
