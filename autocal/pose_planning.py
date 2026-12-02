@@ -213,7 +213,6 @@ def _stretch_basis_from_stretch(stretch: dict, num_anchors: int) -> Optional[dic
         "guy": guy,
         "strands": strands,
         "ea_cfg": float(model.effective_stiffness_n(0)),
-        "spool_history": stretch.get("spool_history"),
         "swivel": stretch.get("swivel"),
         "sheave_basis": stretch.get("sheave_basis"),
         "sheave_friction_n": float(stretch.get("sheave_friction_n", 0.0)),

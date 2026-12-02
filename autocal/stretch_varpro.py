@@ -21,7 +21,7 @@ from typing import Dict, Optional, Sequence, Tuple
 import numpy as np
 from scipy.optimize import least_squares
 
-from autocal.flex import FlexModel, extract_spool_history
+from autocal.flex import FlexModel
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
@@ -29,6 +29,7 @@ from autocal.pose_fit import (
     _at_far_bound,
     _known_forces,
     dataset_line_lengths,
+    dataset_spool_corrections,
     fit_point_positions,
     line_motion_directions,
     robust_loss,
@@ -111,7 +112,7 @@ def dataset_stretch_basis(
     )
     ea_cfg = float(model.effective_stiffness_n(0))
     swivel = swivel_geometry_from_m669(config.get("m669"), n)
-    spool_history = extract_spool_history(dataset) if model.has_spool_physics else None
+    spool_correction_mm = dataset_spool_corrections(dataset, model) if model.has_spool_physics else None
     return {
         "model": model,
         "sensors": sensors,
@@ -125,7 +126,7 @@ def dataset_stretch_basis(
         "guy": guy,
         "strands": strands,
         "ea_cfg": ea_cfg,
-        "spool_history": spool_history,
+        "spool_correction_mm": spool_correction_mm,
         "swivel": swivel,
         "sheave_basis": line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
         "sheave_friction_n": float(sheave_friction_n),
@@ -561,7 +562,7 @@ def fit_pose_varpro(
         "forces": basis["forces"],
         "weight": basis["weight"],
         "passive": basis["passive"],
-        "spool_history": basis.get("spool_history"),
+        "spool_correction_mm": basis.get("spool_correction_mm"),
         "swivel": basis.get("swivel"),
         "sheave_basis": basis["sheave_basis"],
         "sheave_friction_n": basis["sheave_friction_n"],
@@ -595,7 +596,7 @@ def fit_pose_varpro(
         used = lengths if kept_mask is None else np.where(kept_mask[:, None], lengths, np.nan)
         meas = np.isfinite(used)
         positions, abs_corr = fit_point_positions(
-            anchors, used, offsets, stretch=stretch_nom, history_lengths_mm=lengths
+            anchors, used, offsets, stretch=stretch_nom
         )
         dist, dirs_to_a, t_grav, t_unit, known, t_nom, g = static_tension_superposition(anchors, positions, meas, basis)
         direction = -dirs_to_a * meas[:, :, None]
