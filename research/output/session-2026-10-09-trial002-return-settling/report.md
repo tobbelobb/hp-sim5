@@ -115,3 +115,7 @@ modules from this checkout; preserve revision.txt and the working diff when
 repeating them. Trial recordings remain untouched. A fresh manual visual trial
 is required to establish full collection success; no numerical optimizer run was
 performed during this diagnosis.
+
+## Source provenance
+
+The production settling implementation and regression coverage described here are present in commit `536a2e3660fa25cd241fb6a7e10a8e5c2dcdcc88` (reuses completed settling checks and adds the associated tests). This is an implementation reference; the original experiment checkout identifier was not retained.

@@ -1,5 +1,7 @@
 # Autocal native crash investigation
 
+Source revision: `b60856d9d347c3bcacfd9a5bbf34c44aeda5176b` for the failing historical main baseline, as documented in the [native-crash provenance report](../session-autocal-native-crashes-october-7-2026/README.md). The scheduling comparison uses a separately recorded revision.
+
 Objective: locate the first native memory error behind intermittent autocal
 SIGSEGV/SIGABRT and verify a small fix if the evidence identifies one.
 
@@ -68,6 +70,9 @@ reproduction; it deliberately changes lifetimes, so success is only a control.
 User steering at approximately 15:13 CEST: just write findings to another
 Markdown file. No new experiment launched after this steering. Created
 research/bug-reports/autocal-native-crashes-october-7-2026/autocal-crash-compiler-update.md.
+
+Saved evidence: [prefix-three replay summary](prefix-three-run/summary.json),
+[compile-only summary](compile-only/summary.json), and [GDB outside-sandbox summary](compile-gdb-outside/summary.json).
 Direct jaxlib replay reproduced two SIGSEGVs among eleven children without JAX
 or autocal imports. Memcheck timed out after three complete compilations, with
 uninitialized-value reports in protobuf (six contexts), no invalid-access

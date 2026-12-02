@@ -1,5 +1,9 @@
 # Fewer calibration sweeps for encoder-based CDPR autocal: a consensus-spread early stop
 
+Source revision: `72523b9dc64155bf58fc1b8f0ea7241266ff73d4` (recorded by both retained E09 headless manifests).
+
+Evidence references: the surviving E09 headless run manifests are [E09b](native/native/autocal/E09b-spread-hp3-live/sweeps.headless/manifest.json) and [E09c](native/autocal/E09c-spread-hp3-live-fixed/sweeps.headless/manifest.json). These retain run metadata and revision provenance; the RRD payloads are not present in this investigation folder.
+
 Status: complete. Simulation evidence; the live HP3 confirmation run (E09c) finished and
 is reported below.
 

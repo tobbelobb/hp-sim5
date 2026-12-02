@@ -59,6 +59,11 @@ The reproduction is a frozen numerical checkpoint, not a live autocal run:
   `99c4f129fbf7949b795d3f2f4074dea02ec3e879c782d95da402584748566c60`.
 - Source revision: branch `research/research-8a582c8d`, HEAD `3c30e6b9`.
 
+Saved native-run evidence is indexed in
+[`native/fbb7d9471b4c4b60a510293fde7eb44e/manifest.json`](native/fbb7d9471b4c4b60a510293fde7eb44e/manifest.json);
+the recorded fixed and legacy traces are retained under the run directories
+described below. These are simulated fixture results, not hardware evidence.
+
 Baseline command:
 
 ```bash

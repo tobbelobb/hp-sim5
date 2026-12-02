@@ -309,6 +309,10 @@ Artifacts: `offline/` (replays, emulation, audits), `native/autocal/<job>/`
 - `autocal/autocal.py`, `autocal/_autocal_common.py`, `autocal/fit_stage.py`,
   `autocal/history_selection.py`, `autocal/headless_sim.py` at revision
   `1404c5ac15bd5d887b9c7becaefe7f4d9f289af1`: implementation studied and changed.
+- Source revision: `1404c5ac15bd5d887b9c7becaefe7f4d9f289af1` (the measured
+  working tree also had the run-specific changes recorded in its manifests).
+- [Offline replay results](offline/xworld/results.json) and representative
+  [matched H6 run manifest](native/autocal/aa8435dfa54c4c28a8f040c43fa2ebce/sweeps.headless/manifest.json).
 - [Prior session on settling and score-vs-geometry](../2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/report.md):
   earlier HP3 findings reused here (settling cost, thinning rejection, a
   default-force HP3 job accepting at 360 points / 2.604 mm).

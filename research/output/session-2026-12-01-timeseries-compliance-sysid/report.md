@@ -1,5 +1,7 @@
 # Time-Series Compliance System-ID, Controlled Live Ablations, Probe Scheduling & Friction Robustness
 
+Source revisions: controlled live Wave-2 runs `26a244202a84b7b01ca854acc2ee7f443c243008`; Wave-3 runs `70ddaa8f61d2f003c7d30ad25f95eba8b3df7424`; clean-HEAD default validation `42316d6701cc94602cf6640a27d8c0925dfa049e` against parent `035ae5c91cc477e5ec4d1411d385abc04039c19e`.
+
 **Date:** 2026-12-01  
 **Branch:** `autocal/timeseries-compliance-sysid`  
 **Stopping criteria:** Unchanged (`autocal/stopping.py` untouched; `--patience 8`, default `HP5_GOOD_RMS_MM = 0.050 mm`).  

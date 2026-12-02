@@ -2,6 +2,10 @@
 
 Status: complete tool implementation and saved-evidence inspection.
 
+Source revision: `cd2755f37f3a7df0462ef313d6bd66f0fac30a4f` (task 008
+implementation and saved-evidence query). The initial store contract was
+`f6bbda35c980b96f018682200bddda01a1816620`.
+
 ## Abstract
 
 Can program memory reconstruct a research decision and the consequences of

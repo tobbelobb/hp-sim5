@@ -1,5 +1,7 @@
 # HP4 substep options and bounded size-tuning travel
 
+Implementation revision `312a6b38a83036b5f53023daf7959adc7a51ab5f` matches the before and after Git blob IDs for all 18 files in the retained [working diff](working.diff). The exact full working tree used for the experiments was not recorded.
+
 Substeps are now selectable in the browser and through autocal's --physics-substeps setting for browser/headless collection, defaulting to one. A fixed-torque no-layering HP4 experiment shows the unchanged settling check passing after about 472 simulated seconds at one step versus 120 at four steps. Running the production size-tuning routine against native physics with its real ramp and 500 ms polling passed at one step after 477.75 simulated seconds. The size-tuning deadline is increased from 120 to 600 seconds, with a finite independent wall deadline and unchanged settling criteria. This validates the size-tuning routine, not an entire full-autocal run or hardware accuracy. Timestep-dependent numerical damping remains an accuracy concern.
 
 ## Implementation

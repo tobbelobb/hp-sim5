@@ -3,6 +3,9 @@
 Status: wobble root cause fixed and reproduced in RRDs. Full one-substep
 autocal completion is still blocked by a separate post-move drift.
 
+Source revision: `3c30e6b9f8d5dc4de15b188448b0b8e5b68ea79d`, recorded in the
+headless run manifests and the session's source provenance.
+
 ## Abstract
 
 HP4 autocal at the default `--physics-substeps 1` did not settle: the effector

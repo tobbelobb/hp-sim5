@@ -320,6 +320,8 @@ Session tools live in `tools/`: `batch.sh`, `run_headless_autocal.sh`, `replay.p
 
 ## 6. Evidence index
 
+Evidence references: the collected environment-matrix results are summarized in [retry 1](environment-matrix-20261015-retry1/matrix_summary.json) and the original matrix [summary](environment-matrix-20261015/matrix_summary.json). Per-world manifests in those directories record each run configuration and outcome.
+
 | evidence | what it establishes |
 | --- | --- |
 | [runs/H1-control](runs/H1-control), [runs/C2](runs/C2-control-b), [runs/C3](runs/C3-control-c), [runs/C4](runs/C4-control-d) | bit-identical repeats; determinism; control 2.706 mm at 5180.8 s |

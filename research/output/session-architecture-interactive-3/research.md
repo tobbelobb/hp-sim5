@@ -11,9 +11,9 @@ Effector displacement: 0.00008355437291262743 m.
 Visual inspection skipped because record=false. No source edits or delegation.
 This validates the requested tool round trip only; it does not establish robot performance.
 
-[Manifest](../experiments/aeb62bbdbdda4527978599f294bb852d/manifest.json)
-[Inputs](../experiments/aeb62bbdbdda4527978599f294bb852d/commands.json)
-[Numerical telemetry](../experiments/aeb62bbdbdda4527978599f294bb852d/telemetry.jsonl)
+[Recovered manifest](evidence/baseline-manifest.json)
+Inputs artifact was not retained in Git.
+Raw numerical telemetry was not retained in Git; values above are preserved in this report.
 
 Awaiting the user's next message.
 
@@ -41,8 +41,13 @@ Visual inspection skipped because record=false. No source edits or delegation.
 The requested run changes both duration and command schedule; no improvement claim is made.
 Provenance also reports different Python source hashes: baseline c628896cc103a248ec22dfe504342183cadcd36aeb6bff7c7523f697708c8c3f; steered e769f8a797de0bf0db6e94e6d29b404976502a8e22edeebc568f8809785d16f2. Scene hash, Git revision and timestep match. This validation did not investigate the source hash difference.
 
-[Steered manifest](../experiments/165d697d3d5f4e18b62065fa65ec5703/manifest.json)
-[Steered inputs](../experiments/165d697d3d5f4e18b62065fa65ec5703/commands.json)
-[Steered numerical telemetry](../experiments/165d697d3d5f4e18b62065fa65ec5703/telemetry.jsonl)
+[Recovered steered manifest](evidence/steered-manifest.json)
+Steered inputs artifact was not retained in Git.
+Raw steered telemetry was not retained in Git; values above are preserved in this report.
 
 Awaiting the user's next message.
+
+
+## Provenance and retained evidence
+
+Both run manifests record source revision `dcc3912e7f4d258df9500cd1bd9d4db429eb0c57`. The manifests were recovered from the pre-consolidation Git tree at commit `95da6441d2a57e81fdbf770c17d552dafb6eaa15` (parent tree); their recorded metadata is preserved in [baseline manifest](evidence/baseline-manifest.json) and [steered manifest](evidence/steered-manifest.json). The manifests retain settings, hashes and aggregate metrics. The original commands and telemetry files were not present in the tracked tree, so the detailed step-by-step observations above survive as the session report, not as raw telemetry artifacts.

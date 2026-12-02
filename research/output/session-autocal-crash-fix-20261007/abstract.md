@@ -25,3 +25,4 @@ autocalibration, JAX, jaxlib, XLA, protobuf, SIGSEGV, SIGABRT, compiler lifetime
 
 - [Isolation decisions and budgets](research.md)
 - [Tracked findings and compiler reduction results](../../../research/bug-reports/autocal-native-crashes-october-7-2026/autocal-crash-compiler-update.md)
+- [Saved native-crash experiment summaries](prefix-three-run/summary.json), [GDB compilation summary](compile-gdb-outside/summary.json), and [tracked experiment provenance](../session-autocal-native-crashes-october-7-2026/README.md).

@@ -1,5 +1,9 @@
 # Encoder autocalibration research report
 
+Source revision: `55ec1ad4688a66d27dc52ce00d47cec80a3f5757` for the retained native collection, recorded in its [manifest](native/2fa2642a56d04ffebd6443d4227fa540/4b4d1aeb4eed4f3fafe9c45393c02f52/manifest.json). This manifest revision applies to E3 only; source revisions for the recorded and synthetic experiments are not recorded here.
+
+The [native collection manifest](native/2fa2642a56d04ffebd6443d4227fa540/4b4d1aeb4eed4f3fafe9c45393c02f52/manifest.json) is retained evidence for the cancelled E3 attempt.
+
 ## Change
 
 Full auto now scores each earlier calibration on complete sweeps collected

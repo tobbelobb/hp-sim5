@@ -48,3 +48,7 @@ All collector behavior, primitive and CLI unit tests passed: 16 suites, 79 tests
 The same bounded travel budget is applied to the first sweep's intentional force pullout, which otherwise had the same 30-second whole-travel limit. Other settling and point-measurement waits retain the normal default. No complete browser sweep dataset or numerical calibration has been produced by these checks.
 
 The actual patched measureMaxTravelMm routine was also run on the replayed physics world (E3). It measured 611.35 mm raw travel in 38.16 simulation seconds including ramp time, then sent position hold to all four motors. See [probe results](measurement-probe-results.json). The replay remains isolated and is not a full firmware/browser collection run.
+
+## Source provenance
+
+The repository contains the matching production implementation in commit `adb7cbbb6f755b21b11b69e69c0041449d6b9696`; this commit introduces the bounded active-travel measurement wait and its focused tests. The original experiment checkout identifier was not retained, so this is an implementation reference, not a claim that the experiment ran at this exact commit.

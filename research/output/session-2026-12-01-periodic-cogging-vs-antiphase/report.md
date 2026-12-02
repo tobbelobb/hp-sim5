@@ -1,5 +1,7 @@
 # Periodic cogging correction for compliance probes
 
+Source revision: `262171dfabbd1d4b13542414e07aa0dc03cd962a` for the recorded simulator sweeps, as confirmed by their local run manifests; `compare.py` is the archived analysis helper.
+
 Keep the current antiphase estimator. Continuous fitting can recover stiffness from dense and well-distributed probes with a known cogging frequency. It cannot identify stiffness from the sparse primary HP5r data, and the archive does not support trading the current fallback for a fitted correction. Both controlled-material and cadence data are recorded simulator sweeps. There were no hardware measurements or new live runs in this comparison.
 
 ## Model and observability

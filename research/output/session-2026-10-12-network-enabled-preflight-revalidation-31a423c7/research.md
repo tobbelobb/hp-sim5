@@ -1,5 +1,13 @@
 # Network-enabled preflight revalidation
 
+Implementation revision `30e91632a2243cb215e9bcd87ee99f89ff593580` contains the live
+kinematics check and detached process-group cleanup described below. The three
+retained documentation snapshots under `source/research/` match that commit
+byte for byte. The manifests record loaded source hashes, and the exact tested
+Git checkout is unknown. The distinctive
+reproductions, test outcomes and limitations are consolidated in
+[research/archive/preflight-tests-verification.md](../../archive/preflight-tests-verification.md).
+
 Objective: retest tooling improvement 3 now that command networking is enabled, fix reproduced bugs.
 Hypotheses: command socket/bind/HTTP succeed; preflight detects live firmware incompatibility; active test shutdown leaves no owned services.
 Constraints: no doctor or full-auto calibration smoke, no movement in the attached validation worlds, preserve prior trials. Standard tests may move isolated fixtures. Preflight 15 s; fixed suites <=900 s.

@@ -1,5 +1,7 @@
 # Warm-starting the HP3 encoder autocalibration anchor solve (and a negative result on point thinning)
 
+Source revision: `72523b9dc64155bf58fc1b8f0ea7241266ff73d4` (recorded by the retained headless manifests).
+
 ## Abstract
 
 Encoder-only HP3 autocalibration is slow, and its candidate score disagrees with true geometry

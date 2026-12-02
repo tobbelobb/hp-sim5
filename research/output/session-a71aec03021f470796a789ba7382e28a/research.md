@@ -1,5 +1,9 @@
 # Research record
 
+Experiment source revision: `023e595766ecbdb12896312a3cfda638c053573a` for the retained native collection, as recorded by its [manifest](native/99de4869d3a94876bc42cf0ee26908b0/d2e98d4fa0f7491cbaaede24521eecfa/manifest.json). This identifies the collection runtime revision; the historical regression audit has no separately recorded source revision.
+
+Evidence: [native collection manifest](native/99de4869d3a94876bc42cf0ee26908b0/d2e98d4fa0f7491cbaaede24521eecfa/manifest.json) records the cancelled run and configuration. It is partial collection evidence, not evidence that the planned selector experiments completed.
+
 Objective: Improve encoder-based CDPR autocalibration in hp-sim5. The current algorithm can
 be slow, fragile, or choose worse anchors because its selection score disagrees
 with physical accuracy. First reproduce and measure those cases.
