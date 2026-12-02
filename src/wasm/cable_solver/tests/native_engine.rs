@@ -386,6 +386,22 @@ fn cogging_does_no_net_work() {
         }
         assert!(w.entities[0][66] > turned, "{}", w.entities[0][66]);
     }
+    // A light rotor on strong, fine cogging (0.1 N·m, 50 periods, 1e-6
+    // kg·m²) at 2 ms: the swept mean's fixed point does not converge.
+    let mut e = motor(1e-6);
+    e[109] = 0.0;
+    e[111] = 0.0;
+    e[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.1, 50.0]);
+    e[72..75].copy_from_slice(&[0.0, 0.0, 1.0]);
+    let mut w = world(vec![e], vec![]);
+    let energy = |e: &Entity| 0.5e-6 * e[74] * e[74] + 0.1 / 50.0 * (1.0 - (50.0 * e[66]).cos());
+    let mut last = energy(&w.entities[0]);
+    for i in 0..1000 {
+        w.step(DT).unwrap();
+        let now = energy(&w.entities[0]);
+        assert!(now <= last * (1.0 + 1e-12), "step {i}: {now} > {last}");
+        last = now;
+    }
 }
 
 #[test]
