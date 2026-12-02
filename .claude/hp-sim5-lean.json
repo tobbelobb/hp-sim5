@@ -1,0 +1,17 @@
+{
+  "enableArtifact": false,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
+  "disableClaudeAiConnectors": true,
+  "disableBundledSkills": true,
+  "promptSuggestionEnabled": false,
+  "bashOutputMaxChars": 8000,
+  "autoCompactEnabled": true,
+  "alwaysThinkingEnabled": true,
+  "autoCompactWindow": 200000,
+  "autoMemoryEnabled": false,
+  "env": {
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1"
+  }
+}
