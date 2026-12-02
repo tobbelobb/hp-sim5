@@ -147,3 +147,134 @@ fn encoder_unwrap_preserves_turns_across_phase_boundary() {
         }
     }
 }
+
+// One motor model in every mode (PHYSICS_implementation_map.md, A3): the
+// rotor's passive losses are the same, only the drive differs, and the drive
+// reads back its own torque k_t·I (slot 134), not the losses.
+const DT: f64 = 0.002;
+fn motor(inertia: f64) -> Entity {
+    let mut e = entity(0.0, 0.0);
+    e[75] = (2 | 8 | 16 | 64) as f64;
+    for i in [25, 29, 33] {
+        e[i] = inertia;
+        e[i + 9] = 1.0 / inertia;
+    }
+    e[67] = 1.0;
+    e[109] = 0.5; // holdingTorque
+    e[110] = 50.0; // numPolePairs
+    e[111] = 0.02; // dampingCoeff
+    e[112] = 600.0; // maxSpeedRad
+    e
+}
+fn friction(e: &Entity, w: f64) -> f64 {
+    (e[116] + e[117] * (-w.abs() / e[118]).exp()) * w / (w.abs() + 1e-3)
+}
+
+#[test]
+fn open_loop_motor_lags_against_its_friction() {
+    let speed = 2.0;
+    for coulomb in [0.0, 1.0] {
+        let mut e = motor(1e-3);
+        e[115..121].copy_from_slice(&[0.0, 0.01, 0.02, 0.5, 0.0, f64::NAN]);
+        e[116] *= coulomb;
+        e[117] *= coulomb;
+        let mut w = world(vec![e], vec![]);
+        for _ in 0..3000 {
+            w.entities[0][107] += speed * DT;
+            w.step(DT).unwrap();
+        }
+        let e = w.entities[0];
+        // The detent torque averaged over the step's electrical sweep s
+        // balances the drive's damping and the friction.
+        let s = e[110] * speed * DT;
+        let load = friction(&e, speed) + e[111] * speed;
+        let mid = (load / (e[109] * (s / 2.0).sin() / (s / 2.0))).asin() / e[110];
+        let lag = e[107] + speed * DT - e[66] - speed * DT / 2.0;
+        assert!((lag - mid).abs() < 1e-3 * mid, "{lag} != {mid}");
+        // The drive reads back what it supplies, not the losses themselves.
+        assert!((e[134] - friction(&e, speed)).abs() < 1e-4, "{}", e[134]);
+    }
+}
+
+#[test]
+fn open_loop_motor_holds_where_detent_and_cogging_balance() {
+    for target in [0.003, 0.25, 1.0] {
+        let mut e = motor(1e-4);
+        e[119] = 0.05; // coggingTorque, with default friction
+        e[120] = 3.0; // coggingFreq
+        e[107] = target;
+        e[3..7].copy_from_slice(&[0.0, 0.0, (target / 2.0).sin(), (target / 2.0).cos()]);
+        let mut w = world(vec![e], vec![]);
+        for _ in 0..3000 {
+            w.step(DT).unwrap();
+        }
+        // H·sin(p(θ − t)) + C·sin(fθ) = 0, by Newton from the target.
+        let mut x = target;
+        for _ in 0..20 {
+            let g = 0.5 * (50.0 * (x - target)).sin() + 0.05 * (3.0 * x).sin();
+            x -= g / (25.0 * (50.0 * (x - target)).cos() + 0.15 * (3.0 * x).cos());
+        }
+        assert!((w.entities[0][66] - x).abs() < 1e-9, "{} != {x}", w.entities[0][66]);
+    }
+}
+
+#[test]
+fn held_rotor_does_not_creep_and_a_stiff_one_does_not_chatter() {
+    for (holding, inertia) in [(0.5, 1e-4), (50.0, 1e-5)] {
+        let mut e = motor(inertia);
+        e[109] = holding;
+        e[119] = 0.0;
+        e[72..75].copy_from_slice(&[0.0, 0.0, 3.0]);
+        let mut w = world(vec![e], vec![]);
+        for _ in 0..1000 {
+            w.step(DT).unwrap();
+        }
+        for _ in 0..100 {
+            w.step(DT).unwrap();
+            assert!(w.entities[0][66].abs() < 1e-12, "{}", w.entities[0][66]);
+            assert!(w.entities[0][74].abs() < 1e-9, "{}", w.entities[0][74]);
+        }
+    }
+}
+
+#[test]
+fn torque_mode_is_unchanged_and_reads_back_its_electric_torque() {
+    for omega in [-50.0, -0.3, 0.0, 2e-4, 7.0] {
+        let mut e = motor(1e-3);
+        e[57] = 1.0;
+        e[114] = 0.2;
+        e[72..75].copy_from_slice(&[0.0, 0.0, omega]);
+        let mut w = world(vec![e], vec![]);
+        w.step(DT).unwrap();
+        let e = w.entities[0];
+        // The model from before A3: torque mode's own losses, defaulted
+        // from the holding torque, with the angle the step started from.
+        let angle = omega * DT;
+        let electric = 0.2 * (1.0 - omega.abs() / 600.0) - 0.5 / 600.0 * omega;
+        let windage = -0.02 * 1e-3 * omega * omega.abs();
+        let stribeck = -(0.001 + 0.0015 * (-omega.abs()).exp()) * (omega / (omega.abs() + 1e-3));
+        let cogging = -0.005 * (50.0 * angle).sin();
+        let expected = omega + (electric + windage + stribeck + cogging) / 1e-3 * DT;
+        assert!((e[74] - expected).abs() < 1e-12 * (1.0 + omega.abs()), "{} != {expected}", e[74]);
+        assert!((e[134] - electric).abs() < 1e-15, "{} != {electric}", e[134]);
+    }
+}
+
+#[test]
+fn servo_reads_back_the_torque_it_needs_against_friction() {
+    let speed = 2.0;
+    let mut e = motor(1e-3);
+    e[113] = 1.0; // closedLoop
+    e[115..121].copy_from_slice(&[0.0, 0.01, 0.02, 0.5, 0.0, f64::NAN]);
+    let mut w = world(vec![e], vec![]);
+    for _ in 0..5000 {
+        w.entities[0][107] += speed * DT;
+        w.step(DT).unwrap();
+    }
+    let e = w.entities[0];
+    // The integrator removes the lag at the step's start; the current it
+    // holds is the friction.
+    let lag = e[107] - (e[66] - speed * DT);
+    assert!(lag.abs() < 1e-6, "{lag}");
+    assert!((e[134] - friction(&e, speed)).abs() < 1e-4, "{}", e[134]);
+}
