@@ -135,10 +135,13 @@ fn servo_drive_stays_within_its_current_limit_when_the_load_steps() {
     }
     w.entities[0][107] += 0.00465;
     w.entities[1][0] += 0.00278;
+    // The host views these buffers, so the re-run must not move them.
+    let buffers = (w.entities.as_ptr(), w.path_data(0).as_ptr());
     for i in 0..200 {
         w.step(0.002).unwrap();
         let drive = w.entities[0][134];
         assert!(drive.abs() <= 0.05, "step {i}: drive {drive} N·m");
+        assert!(buffers == (w.entities.as_ptr(), w.path_data(0).as_ptr()), "step {i}: buffers moved");
     }
     // The line ends under the limit and the drive holds it.
     let e = w.entities[0];

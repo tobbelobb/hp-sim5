@@ -1277,7 +1277,15 @@ impl PhysicsWorld {
             .map(|(id, e)| (id, e[134]))
             .collect();
         if !self.saturated.is_empty() {
-            (self.entities, self.cables, self.topology_version, self.options) = start;
+            // The host views the entity and path buffers: restore them in place.
+            let (entities, cables, topology_version, options) = start;
+            self.entities.clone_from(&entities);
+            for (cable, saved) in self.cables.iter_mut().zip(cables) {
+                let mut data = std::mem::take(&mut cable.data);
+                data.clone_from(&saved.data);
+                *cable = Cable { data, ..saved };
+            }
+            (self.topology_version, self.options) = (topology_version, options);
             self.advance(dt);
             self.saturated.clear();
         }
