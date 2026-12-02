@@ -356,7 +356,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
   - `copacabana.usda` has none.
 - Evidence:
   - (R) COPacabana's 3.6% lower-axis and 12.8% upper-axis figures are directional guidance-loss coefficients. They were *fitted to static force closure*; bearing torque was never measured. The fit cut the residual from 133.4 to 46.2 N ([report](research/output/session-copacabana-planea/report.md)).
-  - (S) In the HP5r ablation, 0.002 Nm alone gives a −5.84 mm top-anchor Z (−6.03 mm with oracle EA) and a 33.4% apparent transient that mimics hysteresis ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)).
+  - (S) In the HP5r ablation, 0.002 Nm alone gives a −5.84 mm top-anchor Z (−6.03 mm with oracle EA) and a 33.4% apparent transient that mimics hysteresis ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/report.md)).
 - Flex, Fwd, RRF and Klipper: nothing. RRF's `C` comment says it assumes "no losses from any of the bearings or eyelets".
 - Autocal: `--matched-pairs` (default off) revisits every sweep point from half a step beyond it, which reverses each moving line. Unrecorded force biases that do not reverse cancel in the pair gaps. `fit_sheave_friction_from_pairs` fits one shared Δ to them at fixed geometry, and `PosePhysicalModel.sheave_friction_n` carries it through the pose fit, VarPro, covariance, jackknife and observed-data planning. Candidate sweeps plan with Δ = 0 because their directions are unknown.
   - The anchor covariance marginalises Δ: the anchors were fitted at an estimated Δ, so its variance (`std_n`²) enters through the two-stage formula, I − b bᵀ/(1/σ_Δ² + bᵀ I⁻¹ b) with b = Jᵀ ∂r/∂Δ / σ² (`with_fixed_estimate_uncertainty` in `pose_planning.py`, checked by Monte Carlo). The CIs remain conditional on the fitted EA, and pose planning still ranks candidates on information conditional on Δ. The summary exports D per axis as `sheave_friction`, which no firmware reads yet.
@@ -577,7 +577,7 @@ Simulated HP5r autocal time, per the retrospective. These are historical runs, n
 
 No substantial HP5r speed-up has been demonstrated. A matched HP3 run was 3% faster in simulated time.
 
-The HP5r ablation results are single simulation runs at the tested impairment strengths ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)). `acc` is the worst-anchor error. "Live S" is the exported `M666 S` against the true 18,000 N. "Apparent transient" is the diagnostic attribution from `compliance_sysid.py`, not a fitted parameter.
+The HP5r ablation results are single simulation runs at the tested impairment strengths ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/report.md)). `acc` is the worst-anchor error. "Live S" is the exported `M666 S` against the true 18,000 N. "Apparent transient" is the diagnostic attribution from `compliance_sysid.py`, not a fitted parameter.
 
 | Ablation | Sweeps | Stop | `acc` | Top Z | Live S | Apparent transient |
 | --- | --- | --- | --- | --- | --- | --- |
