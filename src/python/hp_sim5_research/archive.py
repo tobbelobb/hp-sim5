@@ -1,6 +1,7 @@
 """Human-readable session names and a catalog built from short research abstracts."""
 from datetime import datetime, timezone
 import hashlib
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -56,29 +57,115 @@ def catalog_entries(root):
         yield directory, summary
 
 
-def _entry_link(root, directory, abstract):
+def _entry_report(directory):
+    files = {p.name.lower(): p.name for p in directory.iterdir() if p.is_file()}
+    return directory / next(files[name] for name in ('report.md', 'research.md', 'abstract.md')
+                            if name in files)
+
+
+def _entry_link(root, abstract, report):
     paragraphs = abstract.strip().split('\n\n')
     title = paragraphs[0].lstrip('# ').strip()
-    relative = directory.relative_to(root).as_posix()
-    files = {p.name.lower(): p.name for p in directory.iterdir() if p.is_file()}
-    report = next((files[name] for name in ('report.md', 'research.md', 'abstract.md')
-                   if name in files), '')
-    return paragraphs, title, f'[{title}]({quote(relative)}/{report})'
+    return paragraphs, f'[{title}]({quote(report.relative_to(root).as_posix())})'
 
 
-def render_index(root, search=''):
+_REVISION_FIELDS = ('source_revision', 'source_revisions', 'revision', 'git_revision', 'git_commit', 'commit')
+_METADATA_FIELDS = ('investigation_id', 'session_id', 'date', 'evidence_type', 'status', 'machine')
+_EVIDENCE_TYPES = {'hardware', 'simulation', 'synthetic', 'theoretical', 'imported'}
+_FINDING_STATUSES = {'exploratory', 'reproduced', 'contradicted', 'superseded'}
+
+
+def _entry_metadata(report, abstract):
+    fields = {}
+    header = ''
+    if report.name.lower() != 'abstract.md':
+        with report.open(errors='replace') as stream:
+            # Older investigations often record provenance at the top of the report.
+            header = stream.read(4096)
+    for line in (header + '\n' + abstract[:4096]).splitlines():
+        label, separator, value = line.partition(':')
+        key = label.strip(' *-').casefold().replace(' ', '_')
+        if separator and key in _METADATA_FIELDS + _REVISION_FIELDS:
+            fields[key] = value.strip().lstrip('*').strip()
+
+    for name in ('manifest.json', 'provenance.json', 'session.json', 'handoff.json'):
+        try:
+            values = json.loads(report.with_name(name).read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(values, dict):
+            for key, value in values.items():
+                if key in _METADATA_FIELDS + _REVISION_FIELDS and value:
+                    fields[key] = value
+    return fields
+
+
+def _metadata_values(value):
+    if isinstance(value, str):
+        value = value.split(',')
+    if not isinstance(value, list):
+        return []
+    return [item.strip().casefold() for item in value if isinstance(item, str) and item.strip()]
+
+
+def _search_entries(root, search, machine, status, revision, evidence_type):
+    for directory, abstract in catalog_entries(root):
+        if search not in (directory.name + '\n' + abstract).casefold():
+            continue
+        report = _entry_report(directory)
+        fields = _entry_metadata(report, abstract)
+        revisions = list(dict.fromkeys(
+            sha.lower() for key in _REVISION_FIELDS if key in fields
+            for sha in re.findall(r'\b[a-f0-9]{7,40}\b', str(fields[key]), flags=re.I)
+        ))
+        machines = _metadata_values(fields.get('machine'))
+        evidence = _EVIDENCE_TYPES.intersection(_metadata_values(fields.get('evidence_type')))
+        statuses = _FINDING_STATUSES.intersection(
+            item.rstrip('.') for item in _metadata_values(fields.get('status'))
+        )
+        if (machine and machine not in machines or status and status not in statuses
+                or revision and not any(sha.startswith(revision) for sha in revisions)
+                or evidence_type and evidence_type not in evidence):
+            continue
+        name = directory.resolve().name.removeprefix('session-')
+        identity = fields.get('investigation_id') or fields.get('session_id') or name
+        date = re.match(r'\d{4}-\d{2}-\d{2}', str(fields.get('date', name)))
+        details = (
+            f'ID {identity} | Date {date[0] if date else "unknown"} | '
+            f'Revision {", ".join(revisions) or "unknown"} | '
+            f'Evidence {", ".join(sorted(evidence)) or "unknown"} | '
+            f'Status {", ".join(sorted(statuses)) or "unknown"}'
+        )
+        if machines:
+            details += f' | Machine {", ".join(machines)}'
+        yield abstract, report, details
+
+
+def render_index(root, search=None, *, limit=None, machine=None, status=None,
+                 revision=None, evidence_type=None):
+    if limit is not None and limit < 1:
+        raise ValueError('limit must be positive')
     root = catalog_root(root)
     parts = ['# Research session catalog\n\n'
              'One result sentence per session; follow the report for evidence.\n']
-    for directory, abstract in catalog_entries(root):
-        if search.casefold() not in (directory.name + '\n' + abstract).casefold():
-            continue
-        paragraphs, _, link = _entry_link(root, directory, abstract)
+    searching = any(value is not None for value in (search, limit, machine, status, revision, evidence_type))
+    if searching:
+        entries = _search_entries(root, *((value or '').casefold() for value in
+                                  (search, machine, status, revision, evidence_type)))
+    else:
+        entries = ((abstract, _entry_report(directory), None)
+                   for directory, abstract in catalog_entries(root))
+    for abstract, report, details in islice(entries, limit):
+        paragraphs, link = _entry_link(root, abstract, report)
         summary = next((' '.join(p.split()) for p in paragraphs[1:]
                         if not p.startswith(('#', 'Status:', '[', '|', '-'))), 'No result summary available.')
         summary = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', summary)
         summary = re.split(r'(?<=[.!?])\s+', summary, maxsplit=1)[0]
-        parts.append(f'- {link} — {summary}\n')
+        parts.append(f'- {link} — {summary}\n' + (f'  {details}\n' if details else ''))
+    if searching and len(parts) == 1:
+        parts.append('No matching investigations.\n')
+    elif limit is not None and next(entries, None) is not None:
+        parts.append(f'Results capped at {limit}. Raise --limit or refine the search.\n')
     return '\n'.join(parts).rstrip() + '\n'
 
 
@@ -96,7 +183,7 @@ def render_topics(root):
     root = catalog_root(root)
     topics = {}
     for directory, abstract in catalog_entries(root):
-        _, _, link = _entry_link(root, directory, abstract)
+        _, link = _entry_link(root, abstract, _entry_report(directory))
         for topic in abstract_topics(abstract):
             topics.setdefault(topic.casefold(), []).append(link)
     parts = ['# Research topics\n\nTopics shared by at least two session abstracts.\n']
