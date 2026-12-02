@@ -17,7 +17,11 @@ const torqueNm = 0.002, delta = torqueNm / (0.0065 + 0.001);
 const lower = { n: [0, 0, 0, 1, 2, 2], strands: [1, 5] }; // U = 2, sum n = 2
 const top = { n: [0, 1, 2, 3, 4], strands: [1, 2, 3, 4] }; // U = 4, sum n = 10
 
-function run(physicsSubsteps) {
+// Torques (N m, negative reels in): settle where the effector starts, rise, hold, descend.
+const SETTLE = [-0.3, -0.25], RISE = [-0.3, -0.45], HOLD = [-0.3, -0.3], DESCEND = [-0.9, -0.05];
+
+// `rise` steps of rise vary where the hold and the descent start.
+function run(physicsSubsteps, rise) {
   const source = fs.readFileSync(new URL('../../public/usd_scenes/hp5_pulley_reduced.usda', import.meta.url), 'utf8');
   const scene = source.replace(/^(\s*def \w+ "Wheel[^"]*"[\s\S]*?\n)(\s*)(double radius\s*=.*\n)/gm,
     (_, head, indent, radius) => `${head}${indent}${radius}${indent}custom double bearing:frictionTorque = ${torqueNm}\n`);
@@ -28,7 +32,7 @@ function run(physicsSubsteps) {
     const z = () => world.getComponent(body, PositionComponent).pos.z;
     const lines = world.query([CablePathComponent]).map(id => world.getComponent(id, CablePathComponent).jointEntities);
     const tensions = () => lines.map(joints => joints.map(j => world.getComponent(j, CableJointComponent).constraintForceMagnitude));
-    const step = (count, low, high) => {
+    const step = (count, [low, high]) => {
       remote.commands = ['A', 'B', 'C', 'D', 'I'].map(axis => ({ type: 'SetTorqueMode', axis, torqueNm: axis === 'I' ? high : low }));
       for (let i = 0; i < count; i++) world.update(dt);
     };
@@ -40,23 +44,26 @@ function run(physicsSubsteps) {
       const pull = strands.reduce((sum, k) => sum + t[k], 0) - strands.length * t[0];
       return { T0: t[0], drops, pull: pull / (delta * strands.reduce((sum, k) => sum + n[k], 0)), top: t.length === 5 };
     });
-    const travel = (count, low, high) => {
-      step(count - 100, low, high);
+    // Speed over the last `window` steps, and the lines at its end.
+    const travel = (count, torques, window = 100) => {
+      step(count - window, torques);
       const z0 = z();
-      step(100, low, high);
-      return { speed: (z() - z0) / (100 * dt), lines: sample() };
+      step(window, torques);
+      return { speed: (z() - z0) / (window * dt), z: z(), lines: sample() };
     };
-    // Rise at about 12 mm/s: the top spool reels in, the lower spools pay out.
-    step(2000, 0.3, 0.4);
-    const rise = travel(2000, 0.3, 0.3);
-    // Step the top torque down by a third: the effector stops and the wheels' bands hold it there.
-    step(1000, 0.3, 0.2);
+    // The lines tighten where the effector starts and it stays there.
+    const settled = travel(600, SETTLE);
+    // Rise at 36-46 mm/s (15 mm/s at one substep): the top spools reel in, the lower spools pay out.
+    const rising = travel(rise, RISE);
+    // The effector stops and the wheels' bands hold it there.
+    step(250, HOLD);
     const z0 = z();
-    step(1000, 0.3, 0.2);
+    step(250, HOLD);
     const held = { moved: z() - z0, lines: sample() };
-    // Descend: the lower spools reel in, the top spool pays out.
-    const descend = travel(800, 1.2, 0.05);
-    return { rise, held, descend };
+    // Descend at 145-165 mm/s (33-35 mm/s at one substep), well before the effector's equilibrium
+    // near z = 0.03 m: the lower spools reel in, the top spools pay out.
+    const descend = travel(250, DESCEND, 50);
+    return { settled, rise: rising, held, descend };
   } finally {
     world.getResource('cableSolverBackend')?.dispose();
   }
@@ -83,49 +90,44 @@ function checkHeld({ moved, lines }) {
   for (const { drops } of lines) for (const d of drops) assert(Math.abs(d) <= 1.01, `held drop ${d} Delta is outside the band`);
 }
 
+const RISES = [1300, 1500, 1700];
 const results = new Map();
-const at = substeps => results.get(substeps) ?? results.set(substeps, run(substeps)).get(substeps);
-function show(substeps) {
-  const { rise, held, descend } = at(substeps);
-  console.log(`${substeps} substep(s), Delta ${delta.toFixed(4)} N`);
-  report('rise', rise);
+const at = (substeps, rise) => {
+  const key = `${substeps}/${rise}`;
+  if (!results.has(key)) results.set(key, run(substeps, rise));
+  return results.get(key);
+};
+function show(substeps, rise) {
+  const { settled, rise: rising, held, descend } = at(substeps, rise);
+  console.log(`${substeps} substep(s), ${rise} steps of rise, Delta ${delta.toFixed(4)} N; settled at z ${settled.z.toFixed(4)} m, `
+    + `${(settled.speed * 1e3).toFixed(2)} mm/s`);
+  report(`rise to z ${rising.z.toFixed(3)} m`, rising);
   report(`held step, moved ${held.moved.toExponential(1)} m`, held);
-  report('descend', descend);
+  report(`descend to z ${descend.z.toFixed(3)} m`, descend);
+}
+// Each variant settles at rest, then travels at speed through both measurement windows.
+function checkStart({ settled, rise, descend }) {
+  assert(Math.abs(settled.speed) < 1e-4, `the effector must start at rest, ${settled.speed} m/s`);
+  assert(rise.speed > 0.01 && rise.speed < 0.06, `rise at ${rise.speed} m/s`);
+  assert(descend.speed < -0.02 && descend.speed > -0.2, `descent at ${descend.speed} m/s`);
 }
 
-// Measured at 4 substeps: drop/(s Delta) 0.998-1.004 on the lower lines and 0.963-0.964 on the top lines,
-// pulls 0.999-1.004 and 0.964 of -s Delta sum n.
-test('HP5r lines lose Delta per worn wheel while the effector rises, 4 substeps', () => {
-  show(4);
-  checkTravel(at(4).rise, 1, 0.1);
+for (const substeps of [4, 1]) {
+  test(`T1 HP5r, ${substeps} substep(s): every lossy wheel drops Delta while the effector rises and descends`, () => {
+    for (const rise of RISES) {
+      show(substeps, rise);
+      const result = at(substeps, rise);
+      checkStart(result);
+      checkTravel(result.rise, 1, 0.03);
+      checkTravel(result.descend, -1, 0.03);
+    }
+  });
+}
+
+test('T1 HP5r, 4 substeps: held, every wheel holds inside its band and the effector stays', () => {
+  for (const rise of RISES) checkHeld(at(4, rise).held);
 });
 
-// Measured at 4 substeps: the held effector creeps 7e-10 m, but every top line's first wheel (next to the
-// spool guy) holds 1.076 Delta, outside its band: it stopped slipping, and a slipping wheel's ratio is
-// set from the last step's tensions, which the spool keeps changing. In descent at 26.7 mm/s the top lines
-// lose 1.077-1.083 Delta per wheel (pull 1.079), four lower lines 0.998, and the other four only 0.51-0.53
-// Delta at their second wheel (pull 0.74), as at 40 solver iterations.
-test('HP5r worn wheels hold inside their band and lose Delta in descent, 4 substeps',
-  { todo: 'top first wheels hold 1.076 Delta at rest; half the lower lines under-slip in descent' }, () => {
-    checkHeld(at(4).held);
-    checkTravel(at(4).descend, -1, 0.1);
-  });
-
-// At the production single substep the held effector creeps 2e-14 m and descends at 25.7 mm/s, as at
-// 4 substeps (26.7 mm/s); the ratio from the last step's tensions crept 4.5 mm and stalled at 0.8 mm/s.
-test('HP5r worn wheels hold the effector and let it descend at the production single substep', () => {
-  show(1);
-  assert(Math.abs(at(1).held.moved) < 1e-5, `the effector crept ${at(1).held.moved} m while held`);
-  assert(at(1).descend.speed < 0.9 * at(4).descend.speed, `descent at ${at(1).descend.speed} m/s`);
+test('T1 HP5r, 1 substep: held', { todo: 'the held effector creeps 0.3-0.6 mm in 0.5 s; top drops reach 1.42 Delta' }, () => {
+  for (const rise of RISES) checkHeld(at(1, rise).held);
 });
-
-// Measured at the production single substep: in the rise the top lines lose 0.75-1.03 Delta per wheel
-// and four lower lines only 0.69-0.95; held, the drops run from -1.93 to 1.44 Delta, outside the band in
-// the reported forces (10 solver iterations leave them off the strains the band is checked on); in
-// descent the top lines lose 0.84-1.02 Delta and four lower lines -1.3 to 1.38.
-test('HP5r B1 drops at the production single substep',
-  { todo: 'B1 drops are off by up to 2 Delta at one physics substep' }, () => {
-    checkTravel(at(1).rise, 1, 0.1);
-    checkHeld(at(1).held);
-    checkTravel(at(1).descend, -1, 0.1);
-  });

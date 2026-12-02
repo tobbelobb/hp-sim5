@@ -318,11 +318,16 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 
 **B1 Pulley-sheave bearing friction.**
 - Simulator: `bearing:frictionTorque` on Wheel prims. A worn wheel holds `|T_L − T_R| ≤ min(Δ, (e^{μθ} − 1)·T_lo)` on the current step's tensions, with Δ = (τ + inertial)/r. Slipping, it steps the tension by that band.
-  - `transport()` checks a sticking wheel against its band. When the step's solve repeats for link states, the repeat also takes slipping wheels' ratios from this step's tensions. Otherwise a slipping wheel's ratio comes from the last step's (`friction()`). Repeating for ratios alone makes the states chatter at one substep.
+  - Tensions are the ones the solve reports. `friction()` takes a slipping wheel's ratio from the last step's reported tensions. `transport()` checks a sticking wheel against its band on this step's reported tensions. When the step's solve repeats for link states, the repeat also takes slipping wheels' ratios from this step's tensions. Repeating for ratios alone makes the states chatter at one substep.
+  - Strain-based tensions differ from the reported ones by the solver's damping and residual. A ratio from them made the reported drop T/T_strain times the band: 1.15–1.17 Δ on the top lines in the rise, 0.76 Δ in the descent. The lower lines' second wheel under-slipped (down to 0.33 Δ) after the old test's large start transient.
   - The inertial term follows the rim's acceleration averaged over 10 ms (`RIM_AVERAGING`). A reaction from the last two steps alone amplified the solver's noise by I/(r·dt)².
-  - HP5r (T1, `hp5_sheave_friction`): at 4 substeps the rise loses 0.96–1.00 Δ per wheel. The held effector creeps 7e-10 m, and at one substep 2e-14 m (it was 4.5 mm). The one-substep descent runs at 25.7 mm/s, against 26.7 mm/s at 4 substeps; it used to stall at 0.8 mm/s.
-  - Open (todo): at rest, each top line's first wheel stays slipping, at 1.076 Δ. In descent, four lower lines lose only 0.51 Δ at their second wheel (0.44 Δ at 40 iterations). At one substep the reported drops are off by up to 2 Δ.
-  - Cost on HP5r with every wheel worn, per update (native, no PGO): 296 → 241 µs at one substep, 1160 → 1029 µs at 4, from fewer chattering re-solves.
+  - HP5r (T1, `hp5_sheave_friction`). The effector settles at rest at z = 0.087 m, then rises; three rise lengths vary where the hold and the descent start.
+    - Rise: 36–46 mm/s at 4 substeps, 15 mm/s at one.
+    - Descent: 145–165 mm/s at 4 substeps, 33–35 mm/s at one.
+    - Every lossy wheel drops 0.98–1.02 Δ while travelling, at both substep counts and in every variant.
+    - At 4 substeps the held effector moves under 1e-11 m and every wheel holds inside its band.
+  - Open (todo): at one substep the held effector creeps 0.3–0.6 mm in 0.5 s, and top drops reach 1.42 Δ. Before this fix it crept 0.85–1.4 mm, with drops up to 1.67 Δ.
+  - Cost on HP5r with every wheel worn, per update (native, no PGO, T1 phases): 210 → 280 µs at one substep, 836 → 943 µs at 4. The reported-tension checks find more state changes to re-solve.
   - Only `hp4_worn_bearings.usda` authors it (25 wheels).
   - `hp5_pulley_reduced` gets 0.002 Nm only through `imperfect_machine.py --bearing-friction` in the `hangprinter_5_pulley_reduced_hyst_stickslip` benchmark.
   - `copacabana.usda` has none.
