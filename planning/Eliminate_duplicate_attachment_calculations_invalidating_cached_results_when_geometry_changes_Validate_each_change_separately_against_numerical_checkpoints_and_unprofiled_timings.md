@@ -4,7 +4,7 @@ Implemented 2026-10-13: correction-local tangent reuse and joint-local endpoint
 preparation were validated separately. All eight workload/settings cases retain
 exact checkpoint hashes; final median physics times are 6.2–13.2% lower than a
 fresh baseline. No persistent cache was introduced. See the
-[implementation and validation results](../research/attachment-calculation-reuse.md).
+[implementation and validation results](../research/archive/attachment-calculation-reuse.md).
 
 ## Reason and architectural boundary
 
@@ -12,7 +12,7 @@ Profiling baseline: `0b5afc52`. Attachment updates consume roughly 25–33% of
 physics time and over-correction another 7.5–12.2%; `calculateAttachmentPoints`
 is a CPU and allocation hotspot shared by both. The profiles establish cost,
 not a measured cache hit rate or guaranteed benefit. See
-[measured results](../research/headless-js-profiling.md).
+[measured results](../research/archive/headless-js-profiling.md).
 
 Start with [the documented step order](../hp-sim-3d/README.md#simulation-step-order)
 and cable-path/rigid-member sections. The shared production pipeline is:

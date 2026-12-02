@@ -23,10 +23,10 @@ The generated Node-API addon statically links the dependency-free Rust crate.
 Generated binaries remain under the ignored Cargo target directory. A missing
 or stale default build fails with an explicit rebuild instruction.
 
-The [common adapter](../src/js/cable_joints_3d/rust_physics_engine.js) supplies
-identical prepared records to [native](../src/js/cable_joints_3d/native_physics_engine.js)
-and [Wasm](../src/js/cable_joints_3d/wasm_physics_engine.js) hosts. The small
-[Node-API bridge](../src/wasm/cable_solver/native/node_bridge.c) only owns host
+The [common adapter](../../src/js/cable_joints_3d/rust_physics_engine.js) supplies
+identical prepared records to [native](../../src/js/cable_joints_3d/native_physics_engine.js)
+and [Wasm](../../src/js/cable_joints_3d/wasm_physics_engine.js) hosts. The small
+[Node-API bridge](../../src/wasm/cable_solver/native/node_bridge.c) only owns host
 validation, lifetime and external array views. Entities and options remain
 views of Rust allocations; steps do not serialize/repack entities or copy poses
 back. Split/merge invalidates old path buffers before JavaScript can observe
@@ -38,7 +38,7 @@ recordings, contexts and manifests identify `physics_engine: rust-native` and
 the actual native artifact/build hashes. Source freshness checks cover Rust,
 the host adapter, build recipe and binary. Continuing-world command ordering,
 2 ms buckets, encoder observations, 50-step cancellation boundaries, coordinated
-resets and recording contracts remain in the [collection service](native-collection.md).
+resets and recording contracts remain in the [collection service](../native-collection.md).
 Python supplies a detached telemetry mirror and never advances its physics in
 the Rust path. Python remains an observation and research layer only.
 
@@ -48,8 +48,8 @@ for native profilers. It records the exact artifact, profile and source hashes;
 it never rebuilds or silently substitutes engines. Build metadata includes the
 PGO profile hash, training settings and trainer hash. Add `--no-pgo` to the build
 command to profile an untrained artifact. See the
-[profiling recipe](../tests/benchmark/HEADLESS_JS_PROFILING.md) and
-[crate setup and record schema](../src/wasm/cable_solver/README.md).
+[profiling recipe](../../tests/benchmark/HEADLESS_JS_PROFILING.md) and
+[crate setup and record schema](../../src/wasm/cable_solver/README.md).
 
 CI builds native release without PGO and rebuilds Wasm before running the Rust
 tests and Node backend suites. A source contract compares Cargo's dependency

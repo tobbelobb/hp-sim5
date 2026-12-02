@@ -370,9 +370,9 @@ The fresh full-auto test separately exercises default autotuning, later sweep
 selection, patience stopping, final firmware application and process cleanup.
 Automatic completion does not guarantee calibration accuracy: inspect the
 solver's reported fit quality and uncertainty.
-See [measured verification results](../research/headless-autocal-verification.md).
+See [measured verification results](../research/archive/headless-autocal-verification.md).
 
-For autonomous headless HP3/HP4/RRF research, use
+For continuing headless RRF research, use
 [`hp-sim5-research-agent`](../research/README.md) and its `start_collection` MCP
 operation. Poll the returned job with `collection_status`.
 The launcher supervises firmware and a continuing physics world.
@@ -632,7 +632,7 @@ requesting a removed replay override is rejected. Computed `sigma_used_mm`
 diagnostics remain available. The standalone ellipse-fitting API and
 `scripts/run_ellipse_calibration_debug.py` retain their working validity threshold.
 
-See [Lane 02 integration evidence](../research/autocal-filtering-lane02-integration.md)
+See [Lane 02 integration evidence](../research/archive/autocal-filtering-lane02-integration.md)
 for the bounded checks and remaining model/normalization questions.
 
 ### Spool refinement policy
@@ -648,7 +648,7 @@ Default-valued old stage snapshots (`scale_fix=[3]`, `spool_inner_iters=30`) rem
 replayable. Snapshots requesting removed nondefault policies are rejected rather
 than replayed with changed semantics. Outer budgets, priors and objective schedules
 remain available because their investigations are mixed or incomplete.
-See [validation and integration evidence](../research/autocal-spool-lane03-integration.md).
+See [validation and integration evidence](../research/archive/autocal-spool-lane03-integration.md).
 
 ### Planning controls
 

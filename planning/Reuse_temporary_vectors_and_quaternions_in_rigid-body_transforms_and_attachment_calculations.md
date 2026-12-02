@@ -6,7 +6,7 @@ Profiling baseline: `0b5afc52`. Native allocation sampling estimated 258–1,682
 allocated per update. World-position/orientation helpers, attachment geometry,
 plane-basis construction and inertia transforms were leading sites. Reported GC
 was only about 0.8–1.7% of replay time: target object creation and repeated math,
-not GC tuning. See [measured results](../research/headless-js-profiling.md).
+not GC tuning. See [measured results](../research/archive/headless-js-profiling.md).
 
 Read [the rigid-member model](../hp-sim-3d/README.md#rigid-bodies-and-members)
 and [inertia-tensor architecture](../hp-sim-3d/README.md#inertia-tensors). These

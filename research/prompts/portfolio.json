@@ -23,7 +23,7 @@
       "last_reviewed": "2026-11-05",
       "related_evidence": [
         "research/catalog.md",
-        "research/autocal-recording-performance.md"
+        "research/archive/autocal-recording-performance.md"
       ]
     },
     {
@@ -72,7 +72,7 @@
         "research/output/program-4cfc6d5bf6a2484f976521ab8a321e92/summary.html",
         "research/output/program-4cfc6d5bf6a2484f976521ab8a321e92/session-attempt-c18177d871fb404895e32c03363c8a5e/report.md",
         "research/output/program-4cfc6d5bf6a2484f976521ab8a321e92/session-attempt-8c3c74b7641e45c2acd1cd976f572e08/report.md",
-        "research/autocal-recording-performance.md"
+        "research/archive/autocal-recording-performance.md"
       ]
     },
     {
@@ -94,7 +94,7 @@
       "readiness": "Conditional on a current bottleneck or cost claim. Verify it against the latest recording-performance evidence before commissioning.",
       "last_reviewed": "2026-11-05",
       "related_evidence": [
-        "research/autocal-recording-performance.md",
+        "research/archive/autocal-recording-performance.md",
         "output/legacy/standalone/extended-autocal/no-buildup-reference-003"
       ]
     },
@@ -118,7 +118,7 @@
       "last_reviewed": "2026-11-05",
       "related_evidence": [
         "research/program-worker-reference.md",
-        "research/autocal-recording-performance.md",
+        "research/archive/autocal-recording-performance.md",
         "research/bug-reports"
       ]
     }

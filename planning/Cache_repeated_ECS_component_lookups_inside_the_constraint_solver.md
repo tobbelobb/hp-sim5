@@ -5,7 +5,7 @@
 Profiling baseline: `0b5afc52`. The solver consumes 32–49% of physics time;
 `World.getComponent` alone accounts for 9.1% of CPU self time in the layered HP4
 logo profile. That percentage spans all systems, so it is evidence for investigating
-lookups, not a promised solver speedup. See [measured results](../research/headless-js-profiling.md).
+lookups, not a promised solver speedup. See [measured results](../research/archive/headless-js-profiling.md).
 
 Start with [the simulator architecture](../hp-sim-3d/README.md#simulation-step-order)
 and [app ownership](../hp-sim-3d/app/README_for_coders.md). Browser and headless

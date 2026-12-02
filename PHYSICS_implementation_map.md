@@ -526,7 +526,7 @@ Most per-phenomenon costs are **unmeasured**.
 | Item | Cost | Source |
 | --- | --- | --- |
 | Substeps, which set the accuracy of every stiff phenomenon | HP4 wall time: 79 s at 1 substep vs 282 s at 4 substeps; 138 s at 10 iterations | [hp4_substeps.md](tests/benchmark/hp4_substeps.md) |
-| Native vs Wasm | 1.25–1.31× physics throughput | [native-performance.md](research/native-performance.md) |
+| Native vs Wasm | 1.25–1.31× physics throughput | [native-performance.md](research/archive/native-performance.md) |
 | Compliance probe (L1) | About 150 s simulated per probe. #146 made probes about 50% faster. | `autocal/compliance.py`, retrospective |
 | L6, M4 ×4 and B1 together | HP5r autocal went from 41 to 80 simulated minutes, mostly through extra sweeps | Retrospective |
 | VarPro forward selection (A1) | CPU unmeasured. Its effect on sweep count has not been isolated. | — |
