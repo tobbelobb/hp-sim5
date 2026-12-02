@@ -47,7 +47,6 @@ def _clean_hp5_dataset(
     true_ea_scale: float = 1.0,
     true_force_scale: float = 1.0,
     hyst_retained_frac: float = 0.0,
-    dir_coulomb_n: float = 0.0,
     creep_per_sweep_mm: float = 0.0,
     ripple_amp_n: float = 0.0,
     ripple_period: int = 50,
@@ -83,7 +82,6 @@ def _clean_hp5_dataset(
         tangent = tangent / np.linalg.norm(tangent)
         base_xy = 0.06 * anchors[low][:2]
         for pass_dir, actual_sensor in ((1.0, sensor), (-1.0, drive)):
-            # Asymmetric arc so every step has a well-defined nonzero motion sign on every line.
             t_vals = np.linspace(-130.0, 210.0, 5) * pass_dir
             for idx_t, t_val in enumerate(t_vals):
                 pos = np.array([base_xy[0], base_xy[1], z_mid]) + t_val * tangent
@@ -93,18 +91,9 @@ def _clean_hp5_dataset(
                 dirs = (vec / dist[:, None]).T
                 raw_angles = (dist - home) / np.asarray(mm_per_deg)
                 th = np.deg2rad(raw_angles)
-                other_t = t_vals[idx_t - 1] if idx_t > 0 else t_vals[idx_t + 1]
-                other_pos = np.array([base_xy[0], base_xy[1], z_mid]) + other_t * tangent
-                other_pos[2] += 0.06 * (other_t ** 2) / 180.0
-                other_dist = np.linalg.norm(anchors - other_pos, axis=1)
-                dl_sens = (dist[actual_sensor] - other_dist[actual_sensor]) if idx_t > 0 else (other_dist[actual_sensor] - dist[actual_sensor])
-                move_sign = float(np.sign(dl_sens)) if abs(dl_sens) > 1e-3 else 0.0
-                dl_extra = (dist[passive] - other_dist[passive]) if idx_t > 0 else (other_dist[passive] - dist[passive])
-                extra_sign = float(np.sign(dl_extra)) if abs(dl_extra) > 1e-3 else 0.0
-
-                f_real = true_force_scale * f_cmd + dir_coulomb_n * move_sign + ripple_amp_n * np.sin(ripple_period * th[actual_sensor])
+                f_real = true_force_scale * f_cmd + ripple_amp_n * np.sin(ripple_period * th[actual_sensor])
                 extra_f_cmd = 0.5 * f_cmd
-                extra_f_real = true_force_scale * extra_f_cmd + dir_coulomb_n * extra_sign
+                extra_f_real = true_force_scale * extra_f_cmd
                 mat = np.vstack([dirs, np.eye(5)[actual_sensor], np.eye(5)[passive]])
                 tensions = np.linalg.solve(mat, [0.0, 0.0, weight_n, f_real, extra_f_real])
                 assert np.all(tensions > 0.0)
@@ -162,7 +151,7 @@ def _clean_hp5_dataset(
 def test_static_tension_superposition_is_exact():
     dataset = _clean_hp5_dataset(true_ea_scale=1.0)
     lengths = dataset_line_lengths(dataset)["lengths_mm"]
-    basis = dataset_stretch_basis(dataset, lengths)
+    basis = dataset_stretch_basis(dataset)
     assert basis is not None
     measured = np.isfinite(lengths)
     positions = np.zeros((len(lengths), 3))
@@ -199,7 +188,7 @@ def test_varpro_recovers_wrong_stiffness_and_reports_config_g_separation():
     assert "nuisance_singular_values" in vp["varpro"]
 
 
-def test_varpro_handles_compliance_hysteresis_creep_and_directional_friction():
+def test_varpro_handles_compliance_hysteresis_and_creep():
     seed = HP5_ANCHORS + np.array([[0, 15, 8], [-12, 8, -8], [8, -12, 4], [-8, -8, 6], [0, 0, 20]])
 
     # 1. Retained compliance hysteresis + wrong EA
@@ -214,16 +203,8 @@ def test_varpro_handles_compliance_hysteresis_creep_and_directional_friction():
     base_c = fit_pose_least_squares(ds_creep, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
     vp_c = fit_pose_least_squares(ds_creep, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, fit_stretch_varpro=True)
     assert vp_c.get("varpro") is not None
-    assert "creep" in vp_c["varpro"]["active_blocks"] or "rw_creep" in vp_c["varpro"]["active_blocks"]
+    assert "creep" in vp_c["varpro"]["active_blocks"]
     assert float(np.max(np.abs(vp_c["anchors"] - HP5_ANCHORS))) < 0.35 * float(np.max(np.abs(base_c["anchors"] - HP5_ANCHORS)))
-
-    # 3. Directional Coulomb friction + wrong EA across two force levels (separates friction offset from k)
-    ds_fric = _clean_hp5_dataset(true_ea_scale=0.85, dir_coulomb_n=1.2, force_levels=(4.0, 9.0))
-    base_f = fit_pose_least_squares(ds_fric, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
-    vp_f = fit_pose_least_squares(ds_fric, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, fit_stretch_varpro=True)
-    assert vp_f.get("varpro") is not None
-    assert "dir_fric" in vp_f["varpro"]["active_blocks"]
-    assert float(np.max(np.abs(vp_f["anchors"] - HP5_ANCHORS))) < 0.3 * float(np.max(np.abs(base_f["anchors"] - HP5_ANCHORS)))
 
 
 def test_schur_ds_optimal_planning_prefers_force_contrast_on_z_d_ridge():

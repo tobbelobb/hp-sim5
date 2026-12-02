@@ -2,7 +2,7 @@
 
 Static equilibrium is linear in cable tensions, so elastic stretch splits cleanly into a
 gravity-driven part (proportional to 1/EA) and a sensor-force-driven part (proportional to
-alpha_m / EA, F_{0,m} / EA, directional friction f_{dir,m} / EA, and periodic cogging / EA).
+alpha_m / EA and periodic cogging / EA).
 Additional real-world effects — retained peak-load line compliance hysteresis and permanent
 per-line creep across sweeps — also enter the pose-eliminated range residual linearly.
 
@@ -12,7 +12,7 @@ the outer geometric least-squares loop:
   2. Exposes whether true EA (1/EA via gravity mg) actually separated from motor force scale
      (alpha / EA) before exporting stiffness to config.g.
   3. Protects anchor geometry against wrong configured stiffness, motor cogging, line
-     compliance hysteresis/creep, directional friction, and unpredictable stiction spikes.
+     compliance hysteresis and creep.
 """
 from __future__ import annotations
 
@@ -41,13 +41,11 @@ from autocal.theoretical_ellipse import (
 PRIOR_K_SIGMA = 0.35
 PRIOR_ALPHA_SPLIT_SIGMA = 0.35
 PRIOR_RIPPLE_N_SIGMA = 1.5
-PRIOR_DIR_FRIC_N_SIGMA = 1.5
 PRIOR_HYST_SIGMA = 0.6
 PRIOR_CREEP_MM_SIGMA = 3.0
-PRIOR_RW_STEP_MM_SIGMA = 0.35
 
 # Safety gates: skip VarPro when the nominal fit is already near-exact, and only enable extra
-# hysteresis/friction/creep blocks when residual exceeds the noise floor and drops substantially.
+# hysteresis/creep blocks when residual exceeds the noise floor and drops substantially.
 _EXACT_BASELINE_RMS_MM = 0.015
 _EXTRA_NUISANCE_RMS_FLOOR_MM = 0.015
 _MIN_NUIS_SCALE_MM = 0.003
@@ -59,7 +57,6 @@ _PERIODS = np.arange(1, 401)
 
 def dataset_stretch_basis(
     dataset: dict,
-    lengths_mm: Optional[np.ndarray] = None,
     *,
     use_noise_mean: bool = True,
     spring_k_multiplier: float = 1.0,
@@ -82,10 +79,6 @@ def dataset_stretch_basis(
     ):
         return None
 
-    if lengths_mm is None:
-        lengths_mm = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
-    else:
-        lengths_mm = np.asarray(lengths_mm, dtype=float)
     num_points = len(points)
     sensors = np.array([int(point.get("source_sensor_anchor", sweep["sensor_anchor"])) for _, sweep, point in points], dtype=int)
     known = np.full((num_points, n), np.nan)
@@ -99,19 +92,6 @@ def dataset_stretch_basis(
     weight = float(m666.get("W", 0.0)) * 9.81
     passive = float((config.get("force_tuning") or {}).get("force_low_n", 0.0))
     sweep_idx = np.array([s_idx for s_idx, _, _ in points], dtype=int)
-
-    # Approach motion sign (+1 paying out / lengthening, -1 reeling in) along each sweep pass.
-    direction = np.zeros((num_points, n))
-    for i in range(num_points):
-        prev_ok = i > 0 and sweep_idx[i - 1] == sweep_idx[i] and sensors[i - 1] == sensors[i]
-        next_ok = i + 1 < num_points and sweep_idx[i + 1] == sweep_idx[i] and sensors[i + 1] == sensors[i]
-        if prev_ok:
-            dl = lengths_mm[i] - lengths_mm[i - 1]
-        elif next_ok:
-            dl = lengths_mm[i + 1] - lengths_mm[i]
-        else:
-            dl = np.zeros(n)
-        direction[i] = np.where(np.isfinite(dl) & (np.abs(dl) > 1e-4), np.sign(dl), 0.0)
 
     angles = np.full((num_points, n), np.nan)
     for idx, (_, _, point) in enumerate(points):
@@ -135,7 +115,6 @@ def dataset_stretch_basis(
         "forces": forces,
         "weight": weight,
         "passive": passive,
-        "direction": direction,
         "angles": angles,
         "sweep_idx": sweep_idx,
         "ma": ma,
@@ -527,7 +506,6 @@ def fit_pose_varpro(
     allow_real_world_nuisance: bool = True,
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM,
     spring_k_multiplier: float = 1.0,
-    sensor_force_offset_n: Optional[float] = None,
 ) -> Optional[Dict[str, object]]:
     """Refine a baseline point fit with guarded Golub-Pereyra VarPro over stretch & nuisances.
 
@@ -540,23 +518,16 @@ def fit_pose_varpro(
     if not np.isfinite(rms_base) or rms_base < _EXACT_BASELINE_RMS_MM:
         return None
 
-    df_sns = (
-        float(baseline.get("sensor_force_offset_n", 0.0))
-        if sensor_force_offset_n is None
-        else float(sensor_force_offset_n)
-    )
     machine_type = str(dataset["machine_type"])
     n, d = int(dataset["num_anchors"]), int(dataset["dimensions"])
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     measured = np.isfinite(lengths)
     num_points = len(lengths)
     basis = dataset_stretch_basis(
-        dataset, lengths, use_noise_mean=use_noise_mean, spring_k_multiplier=spring_k_multiplier
+        dataset, use_noise_mean=use_noise_mean, spring_k_multiplier=spring_k_multiplier
     )
     if basis is None or num_points < n + d + 2:
         return None
-    if df_sns != 0.0 and np.isfinite(df_sns):
-        basis = {**basis, "forces": np.maximum(np.asarray(basis["forces"], dtype=float) + df_sns, 0.05)}
 
     num_sweeps = len(dataset.get("sweeps", []))
     sweep_idx = basis["sweep_idx"]
@@ -652,12 +623,6 @@ def fit_pose_varpro(
                 cols.append(base_col * np.cos(ph[:, m])[:, None])
                 p_inv.append(1.0 / PRIOR_RIPPLE_N_SIGMA)
                 names.append(f"rip_c_m{m}")
-        if "dir_fric" in active_blocks:
-            for m in sensor_motors:
-                act = np.isfinite(known[:, m]).astype(float) * basis["direction"][:, m]
-                cols.append(t_unit[:, :, m] * act[:, None] * g)
-                p_inv.append(1.0 / PRIOR_DIR_FRIC_N_SIGMA)
-                names.append(f"fdir_m{m}")
         if "hyst" in active_blocks:
             t_pos = np.maximum(t_nom, 0.0)
             t_peak = np.maximum.accumulate(t_pos, axis=0)
@@ -671,15 +636,6 @@ def fit_pose_varpro(
                 cols.append(col)
                 p_inv.append(1.0 / PRIOR_CREEP_MM_SIGMA)
                 names.append(f"creep_a{a_i}")
-        if "rw_creep" in active_blocks and num_sweeps >= 4:
-            for s_i in range(1, num_sweeps):
-                after = (sweep_idx >= s_i).astype(float)
-                for a_i in range(n):
-                    col = np.zeros((num_points, n))
-                    col[:, a_i] = after
-                    cols.append(col)
-                    p_inv.append(1.0 / PRIOR_RW_STEP_MM_SIGMA)
-                    names.append(f"rw_s{s_i}_a{a_i}")
 
         if not cols:
             return r0, np.zeros((num_points, n, 0)), np.zeros(0), names, positions, meas, leverage
@@ -706,14 +662,14 @@ def fit_pose_varpro(
         sse = float(np.sum(res ** 2))
         return float(np.sqrt(sse / max(int(np.sum(kept_init)), 1))), sse, res
 
-    # Gate real-world nuisance blocks (hysteresis, directional friction, gradual/step creep)
+    # Gate real-world nuisance blocks (hysteresis, gradual creep)
     # strictly when residual exceeds the noise floor and drops materially on linearized fit.
     if allow_real_world_nuisance and num_sweeps >= 4:
         cur_rms, cur_sse, _ = _lin_fit(active_list)
         if cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM:
             # Forward-select the strongest genuine nuisance block first (highest SSE drop)
-            # rather than a fixed order so true friction/creep isn't shadowed by hysteresis.
-            remaining = [("hyst", 0.25), ("dir_fric", 0.35), ("creep", 0.45)]
+            # rather than a fixed order so true creep isn't shadowed by hysteresis.
+            remaining = [("hyst", 0.25), ("creep", 0.45)]
             while remaining and cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM and cur_sse > 0.0:
                 best = None
                 for blk, min_drop in remaining:
@@ -726,14 +682,6 @@ def fit_pose_varpro(
                 _, blk, cur_rms, cur_sse = best
                 active_list.append(blk)
                 remaining = [(b, t) for b, t in remaining if b != blk]
-            # Escalate to per-sweep random-walk creep for sudden mid-run permanent stretch jumps
-            # when residual is still large (>0.12 mm) and RW-creep explains >55% of remaining SSE.
-            if cur_rms > 0.12:
-                trial_list = [b for b in active_list if b != "creep"] + ["rw_creep"]
-                rw_rms, rw_sse, _ = _lin_fit(trial_list)
-                if cur_sse > 0.0 and (1.0 - rw_sse / cur_sse) >= 0.55:
-                    active_list = trial_list
-                    cur_rms, cur_sse = rw_rms, rw_sse
 
     # Gate the gravity-vs-sensor split (`dk_grav` vs `dalpha_scale`) on either gravity identifiability
     # or strong direct residual evidence of alpha != 1, avoiding weak-gravity collinearity on single-force runs.
@@ -773,7 +721,7 @@ def fit_pose_varpro(
     def _run_varpro_solve(blocks: Tuple[str, ...], x_start: np.ndarray):
         _, _, _, c_names, _, _, _ = build_blocks(a0, o0, None, blocks)
         num_prior = num_offsets + len(c_names)
-        has_creep = ("creep" in blocks) or ("rw_creep" in blocks)
+        has_creep = "creep" in blocks
         split_alpha = bool(has_gravity and "alpha_split" in blocks)
 
         def residuals_fn(x, prior_weight, nuis_scale, kept=None, pt_weights=None, lev_weights=None):
@@ -897,7 +845,6 @@ def fit_pose_varpro(
         **baseline,
         "anchors": anchors_final,
         "home_offsets_mm": offsets_final,
-        "sensor_force_offset_n": float(df_sns),
         "rms_mm": rms_vp,
         "robust_scale_mm": float(scale),
         "point_residuals_mm": per_point,
