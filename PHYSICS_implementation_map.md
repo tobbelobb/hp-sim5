@@ -19,7 +19,7 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 
 | Repository | Revision |
 | --- | --- |
-| hp-sim5 | `f0500924` |
+| hp-sim5 | `f0500924`; A1 rows at `2a5be1fd` |
 | RRF/ReprapFirmware | `ea283032` |
 | klipper | `31643f1a` |
 | hangprinter-flex-compensation | `1b53ce7d` |
@@ -96,8 +96,8 @@ Two activation gates recur:
 | L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ◇ absorbed in S | — | [A9](#a9) |
 | L4 | Static tension distribution | M | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2 | [A7](#a7) |
 | L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
-| L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A1](#a1), [A4](#a4) |
-| L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ◇ VarPro `creep`/`rw_creep` ([gates](#varpro-selection-gates)) | T0, T3 | [A1](#a1), [A4](#a4) |
+| L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A12](#a12), [A4](#a4) |
+| L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ◇ VarPro `creep` ([gates](#varpro-selection-gates)) | T0, T3 | [A12](#a12), [A4](#a4) |
 | L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1) |
 | L9 | Thermal elongation | L | ○ | ○ | ○ | ○ | ○ | ○ | — | [EX2](#ex2)? |
 | S1 | Spool radius and gearing | M | ● | ● | ● | ● | ● | ● cfg; ◐ fit with `--find-radii`, exp | T0–T3 | — |
@@ -110,7 +110,7 @@ Two activation gates recur:
 | S8 | Rope-on-drum friction ΔF_V | L Reichenbach | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
 | S9 | Radial crushing | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
 | S10 | Fleet-angle drag | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
-| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◇ VarPro `dir_fric` ([gates](#varpro-selection-gates)); ◐ force offset, force floor | T0, T2, T3 | [A2](#a2), [A4](#a4) |
+| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◐ `sheave_friction_n` (opt-in, no CLI flag) | T0, T2, T3 | [A2](#a2), [A4](#a4) |
 | B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
 | B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
@@ -120,11 +120,11 @@ Two activation gates recur:
 | M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ◐ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
 | M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
-| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ◇ `dir_fric` ([gates](#varpro-selection-gates)); ◐ force floor | T0, T2, T3 | [A1](#a1), [A4](#a4) |
+| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ○ collection force is tuned above the measured breakaway | T0, T2, T3 | [EX7](#ex7)?, [A4](#a4) |
 | M5 | Windage | — | ● all modes | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
-| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [A1](#a1) |
+| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [EX7](#ex7)? |
 | M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
-| M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split`; ◐ shared sensor-force offset | T0, T3 | [A1](#a1) |
+| M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split` | T0, T3 | [EX8](#ex8)? |
 | X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
 | X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◐ measures, never injected | T0 synthetic | [A6](#a6) |
 | X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ● drive torque `driveTorque`; no `M569.8` answer | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | T0 | [A3](#a3) |
@@ -144,14 +144,18 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 | --- | --- | --- |
 | `ripple` | M6 | `_detect_ripple_period()` scans 1–400 periods per turn. It needs at least one sensor motor with finite angles, ≥ 4 kept sweeps, ≥ 35% in-sample gain, leave-one-sweep-out folds that agree (all of them up to 10 folds, at most one dissent above that), and ≥ 65% held-out SSE improvement. Uncertainty replay (`anchor_uncertainty.py`) turns detection off but can reuse an already selected fixed period. |
 | `hyst` | L6 | Shared gate (below), then forward selection picks it if the SSE drops ≥ 25% |
-| `dir_fric` | M4, B1 | Shared gate, SSE drop ≥ 35% |
 | `creep` | L7 | Shared gate, SSE drop ≥ 45% |
-| `rw_creep` | L7, sudden stretch jumps | Shared gate, then separately: rms still > 0.12 mm and ≥ 55% SSE drop. It replaces `creep` if that was selected. |
 | `alpha_split` | M8, M3, E1 | Run with gravity, and either gravity makes EA identifiable (`ea_grav_std < 0.10`) or the split drops the SSE ≥ 25% (rms > 0.015 mm). If identifiability appears only after the anchors converge, a post-fit retry with the split runs and is adopted only if it succeeds. |
 
-- **Shared gate** for `hyst`, `dir_fric`, `creep`: real-world nuisances allowed (the default), ≥ 4 sweeps, and linearised rms > 0.015 mm. Forward selection takes the block with the largest SSE drop first, then repeats.
+- **Shared gate** for `hyst` and `creep`: real-world nuisances allowed (the default), ≥ 4 sweeps, and linearised rms > 0.015 mm. Forward selection takes the block with the largest SSE drop first, then repeats.
+- **Use and benefit** (2026-12-02 audit, [REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)). Logged live fits in the preserved experiments selected `k` 165 times, `k,ripple` 110, `k,creep` 54, `k,ripple,alpha_split` 20, `k,hyst` 16 and `k,ripple,dir_fric,creep` once. An offline replay that drops one selected block at a time changes the worst-anchor error as follows:
+  - `ripple`: better in 7 of 11 fits, with a median change of −0.09 mm. The sweep rms drops about 5×.
+  - `hyst`: better in 3 of 3, by about 1 mm (for example 2.26 → 1.28 mm).
+  - `creep`: worse in 5 of 7, with a median change of +0.64 mm. Every replayed dataset injects *recoverable* hysteresis (90 s); none has permanent creep.
+  - `alpha_split`: one fit, 1.14 → 1.24 mm.
+  - `dir_fric` and `rw_creep` were removed in A1. `dir_fric` was selected once and cost 0.74 mm. `rw_creep` was never selected.
 - **Force ripple fit** (`--fit-force-ripple`, off by default, HP3) is separate from the VarPro block and needs home-offset fitting (`fit_stage.py`).
-- None of these blocks has a firmware parameter of its own ([A1](#a1)). One indirect path exists: when no compliance probes were collected and gravity made EA identifiable, the gravity-separated EA from `alpha_split` becomes the exported `M666 S` (`resolve_measured_stiffness` in `compliance.py`).
+- None of these blocks has a firmware parameter of its own. `ripple` and `alpha_split` are proposed measurement-only nuisances ([EX7](#ex7), [EX8](#ex8)); `hyst` and `creep` wait for a line model ([A12](#a12)). One indirect path exists: when no compliance probes were collected and gravity made EA identifiable, the gravity-separated EA from `alpha_split` becomes the exported `M666 S` (`resolve_measured_stiffness` in `compliance.py`).
 
 ### Geometry and reeving
 
@@ -240,16 +244,17 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - Autocal:
   - VarPro may select `hyst` ([gates](#varpro-selection-gates)).
   - `compliance_sysid.py` fits a Zener model and reports the transient as "unidentified".
-  - `--compliance-estimator transient` is opt-in.
+  - `--compliance-estimator transient` is an opt-in diagnostic. It was used in the #146 runs; its best HP5r run reached 2.18 mm in 12 sweeps, against 1.67–1.86 mm in 9 for `settled`.
   - #143 adds separate loading and unloading stiffness. It is a diagnostic, and so far it has only seen simulated probe data.
 - Evidence: Reichenbach (L). No Hangprinter measurement. The retrospective says identification is "not achieved reliably".
-- Tests: `cable_elongation_hysteresis_loads_retains_and_recovers` (T0), native parity, T3. ⚠ [A1](#a1).
+- Tests: `cable_elongation_hysteresis_loads_retains_and_recovers` (T0), native parity, T3.
+- Hysteresis is a line property, so it also acts while printing. That rules out a measurement-only exception. ⚠ [A12](#a12).
 
 **L7 Creep.**
 - Simulator: L6 with recovery 0 (`cable_elongation_hysteresis_loads_retains_and_recovers` asserts permanent retention).
 - Injection: `--hysteresis-recovery-s 0`.
-- Autocal: VarPro `creep` per anchor or per-sweep `rw_creep` ([gates](#varpro-selection-gates)).
-- No firmware term. ⚠ [A1](#a1).
+- Autocal: VarPro `creep`, one linear drift per anchor across sweeps ([gates](#varpro-selection-gates)). On the recorded runs it mostly absorbs recoverable hysteresis and makes anchors worse ([gates](#varpro-selection-gates)). No run has injected permanent creep yet.
+- No firmware term. Creep is a line property that acts while printing. ⚠ [A12](#a12).
 
 **L8 Catenary sag.** Approved exception [EX1](#ex1). What matters is the payout (length) error ΔL ≈ w²L³/(24H²), not the transverse sag. The bound is in EX1.
 
@@ -320,10 +325,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
   - (R) COPacabana's 3.6% lower-axis and 12.8% upper-axis figures are directional guidance-loss coefficients. They were *fitted to static force closure*; bearing torque was never measured. The fit cut the residual from 133.4 to 46.2 N ([report](research/output/session-copacabana-planea/report.md)).
   - (S) In the HP5r ablation, 0.002 Nm alone gives a −5.84 mm top-anchor Z (−6.03 mm with oracle EA) and a 33.4% apparent transient that mimics hysteresis ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)).
 - Flex, Fwd, RRF and Klipper: nothing. RRF's `C` comment says it assumes "no losses from any of the bearings or eyelets".
-- Autocal: only nuisances.
-  - VarPro `dir_fric` ([gates](#varpro-selection-gates)).
-  - `--fit-sensor-force-offset` (opt-in). It is *one shared scalar* added to the force array (`pose_fit.py`), bounded at ±3 N.
-  - `--adapt-friction-force-floor` (opt-in).
+- Autocal: the opt-in per-sheave Coulomb term `sheave_friction_n` in `pose_fit.py` ([A2](#a2)). A1 removed the stand-ins: VarPro `dir_fric`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`. In their #146 runs the offset gave 1.90 mm in 14 sweeps and the offset plus floor gave 2.68 mm in 13, against 1.67–1.86 mm in 9 without them.
 - Tests: `worn_bearing_resists_the_line` (T0), `hp4_worn_bearings.test.mjs` (T2), `anchor_friction.test.mjs`, the HP5r stick-slip T3.
 - Injection: `--bearing-friction`. ⚠ [A4](#a4).
 - This is P1 and the retrospective's recommended next task. ⚠ [A2](#a2).
@@ -411,11 +413,8 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 **M4 Motor friction.**
 - Evidence (R): COPacabana winch and gearbox Coulomb friction is 56–119 N per axis.
 - Injection: `--friction-scale` (×4 in the stick-slip CI) and `--stiction-speed`. ⚠ [A4](#a4).
-- Autocal:
-  - VarPro `dir_fric` ([gates](#varpro-selection-gates));
-  - `equal_strain.py` scales by measured breakaway;
-  - `--adapt-friction-force-floor`, opt-in.
-- ⚠ [A1](#a1).
+- Autocal: the collection force is a multiple of the tuned breakaway force (`equal_strain.py`). A1 removed VarPro `dir_fric` and `--adapt-friction-force-floor`.
+- Proposed [EX7](#ex7).
 
 **M5 Windage.** The simulator default in every mode. Only the torque-mode test in `native_engine.rs` checks it, and there is no evidence for it. ⚠ [A10](#a10).
 
@@ -426,15 +425,16 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 - Autocal:
   - VarPro `ripple` ([gates](#varpro-selection-gates));
   - `force_ripple.py` (`--fit-force-ripple`, opt-in, HP3 point fit, needs home-offset fitting).
-- Tests: `native_engine.rs`, `open_loop_torque_balance`, `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`. ⚠ [A1](#a1).
+- Tests: `native_engine.rs`, `open_loop_torque_balance`, `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`.
+- Proposed [EX7](#ex7).
 
 **M7 Rotor inertia and mounted motors.** Simulator only (`mounted_rotor_dynamics`, `slideprinter_mounted_motors`). Proposed [EX4](#ex4).
 
 **M8 Force realisation.**
 - This row is about the *actuator*: the line tension the motor actually produces for a commanded torque. Sensing the force is X3.
 - Evidence (S): the compliance probe's realised tension differs from the commanded one by up to ±4% ([autocal-stretch.md](research/topics/autocal-stretch.md)). In the simulator it emerges from M3–M6 and B1. No hardware measurement.
-- Autocal: VarPro `alpha_split`, and the opt-in shared `--fit-sensor-force-offset`.
-- Firmware has nothing beyond `C`. ⚠ [A1](#a1).
+- Autocal: VarPro `alpha_split`. A1 removed the shared `--fit-sensor-force-offset`.
+- Firmware has nothing beyond `C`. Proposed [EX8](#ex8).
 
 ### Sensing
 
@@ -468,7 +468,7 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 
 | # | Finding | Owner | Close when |
 | --- | --- | --- | --- |
-| <a id="a1"></a>A1 | **Autocal-only nuisance physics.** VarPro is on by default (PR #124). It can select hysteresis, creep, random-walk creep, directional friction, cogging ripple and a force-scale split ([gates](#varpro-selection-gates)). None has a firmware counterpart. In the simulator, hysteresis and ×4 friction come only from CI injection, and cogging and friction use uncalibrated fallbacks. #146's opt-ins (shared sensor-force offset, force floor, transient estimator) extend the pattern. | Autocal | Each block either has a simulator model plus an approved "measurement-only nuisance" exception, or is removed. |
+| <a id="a1"></a>A1 | **Autocal-only nuisance physics. Audited 2026-12-02; waiting on human approval of [EX7](#ex7) and [EX8](#ex8).** Removed: VarPro `dir_fric` and `rw_creep`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`. Proposed measurement-only nuisances: `ripple` (M6, [EX7](#ex7)) and `alpha_split` (M8, [EX8](#ex8)). Line properties moved to [A12](#a12): `hyst`, `creep` and the opt-in transient estimator ([REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)). | Autocal | EX7 and EX8 are approved or rejected. A rejected one is removed. |
 | <a id="a2"></a>A2 | **Bearing friction exists only in the simulator.** It is the largest simulated bias (top Z −5.84 mm). No per-sheave model exists in Flex, Fwd or firmware. Autocal's pose fit has an opt-in Coulomb model (`sheave_friction_n`, no CLI flag). With last-motion directions it fails: top Z −5.05 mm at the true Δ, and fitted Δ = 0. The simulator's realized loss varies from leg to leg ([report](research/output/session-2026-12-02-b1-sheave-friction/REPORT.md)). | Flex (P1) | One per-sheave tension-transmission parameter means the same thing at every level, and an `abl-bearing-only` rerun fitting it gets \|top Z\| ≤ 1.15 mm, the `abl-clean-ea09` reference. |
 | <a id="a3"></a>A3 | **Closed in the simulator:** one motor model covers every mode, and the readback is the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). **Remaining, X3 only:** no bridge answers `M569.8` from `driveTorque`, so autocal still records the commanded force. Klipper has no readback. | Sim | Done: one motor model covers both modes, plus a stated readback model. Delete this row once the bridges answer `M569.8` from `driveTorque`, or X3 gets an exception. |
 | <a id="a4"></a>A4 | **Injection-only impairments.** The HP5r hysteresis, ×4 friction and bearing friction exist only through `imperfect_machine.py`. Only `hp4_worn_bearings` authors bearing friction in a catalog scene. Affects L6, L7, B1, M4. | Evidence | Evidence-based values in catalog scenes, or an approved "robustness stress test only" exception. |
@@ -478,6 +478,7 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 | <a id="a8"></a>A8 | **Rotation and slack strands.** E2 and G7 are simulator-only. The quantified case predates `8aa519dc`. Autocal mitigates through force planning but its model assumes equal sharing. | Sim | A current-scene run bounds both slack incidence and the anchor error, or the transforms model per-strand tension. |
 | <a id="a9"></a>A9 | **EA(F) and structural compliance are absorbed into S.** | Evidence (P2) | P2 separates them on DaRUS-4614. |
 | <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and, as a different approximation, in autocal (initial tension 0 in the simulator vs `M666 T` in autocal). Guide capstan μ (B2) and windage (M5) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. S5 and S6 also need the simulator and autocal to agree on one model. |
+| <a id="a12"></a>A12 | **Line hysteresis and creep (L6, L7) exist only in the simulator and in autocal nuisances.** VarPro `hyst` and `creep`, and the opt-in transient estimator, absorb them per run. No firmware or Flex model exists, and the simulator values are injection-only ([A4](#a4)). These are line properties that act while printing, so no measurement-only exception fits. `creep` made anchors worse on 5 of 7 replayed fits, where the data held only recoverable hysteresis. | Evidence | Hangprinter line hysteresis and creep are measured. Then each level gets a model or a bounded exception. Separately, a run with permanent creep injected (`--hysteresis-recovery-s 0`) shows whether `creep` earns its place. |
 | <a id="a11"></a>A11 | **Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error). | Flex | A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%. |
 
 ## Explicit exceptions
@@ -492,6 +493,8 @@ A phenomenon may be missing at the listed levels only if a row here approves it.
 | <a id="ex4"></a>EX4 | L5, B3, E3, M7 Dynamics | Flex, Fwd, RRF, Klipper, and autocal's fitting models | They are quasi-static, and motion settles before position matters. It does not cover autocal collection settling or the transient estimator, which are dynamic. | **Proposed** |
 | <a id="ex5"></a>EX5 | S3 K identification | Autocal fitting | K is an adopted reference value from DaRUS-5171 lab data, shipped in configs. | **Proposed** |
 | <a id="ex6"></a>EX6 | G6 Slack offsets | Flex, Fwd, RRF, Klipper | Measurement artefact of slack lines at the encoder origin, fitted per run and reported only. Whether firmware homing needs it is unverified. | **Proposed** |
+| <a id="ex7"></a>EX7 | M4 Motor friction and M6 Cogging; VarPro `ripple` | Flex, Fwd, Klipper, firmware compensation | The simulator models both in every mode. They bias the *realised force* only during torque-mode collection; printing runs in position mode, where the drive's position loop holds the line length. Autocal has no friction term. The VarPro `ripple` block fits a per-sensor-motor sinusoid and exports nothing. In replay it lowered the anchor error in 7 of 11 fits (median −0.09 mm). The position-mode error bound, disturbance torque divided by servo stiffness, is not yet measured. | **Proposed** |
+| <a id="ex8"></a>EX8 | M8 Force realisation, VarPro `alpha_split` | Flex, Fwd, RRF, Klipper | The commanded-to-realised force scale emerges in the simulator from M3–M6 and B1. It matters only while autocal commands forces in torque mode. The split exports nothing, except the gravity-separated EA when no compliance probe ran (`resolve_measured_stiffness`). The probe bias it absorbs is up to ±4% (S). In the one replayed selection it cost 0.10 mm. | **Proposed** |
 
 ## Audit of PRs #143, #144 and #146
 
@@ -502,9 +505,9 @@ These PRs began as CI-speed work on the HP5r stick-slip benchmark. That benchmar
 | #143 | Compliance-probe phase verification, separate loading and unloading stiffness, bootstrap cadence | Autocal | Measurement capability. The loading/unloading split is a diagnostic, seen so far only on simulated probe data. No model behind it. |
 | #144 | Research artifacts and an analysis script | Evidence | No production implementation changes. Feeds B1, L6 and M4. |
 | #146 | `compliance_sysid.py`: Zener fit, EA(F) diagnostic | Autocal | L6 ◇, L2 ◇. Keep as diagnostics. |
-| #146 | Transient estimator (`--compliance-estimator transient`, opt-in) | Autocal | L6 ◇. Its EA estimate and its diagnostic attribution are separate outputs. Bearing friction alone makes the attribution report a 33.4% apparent transient. |
-| #146 | `--fit-sensor-force-offset` (opt-in, one shared scalar) | Autocal | Stand-in for B1 and M8. ⚠ [A1](#a1), [A2](#a2) |
-| #146 | `--adapt-friction-force-floor` (opt-in) | Autocal | Stand-in for M4 and B1. No overall improvement shown. ⚠ [A1](#a1) |
+| #146 | Transient estimator (`--compliance-estimator transient`, opt-in) | Autocal | L6 ◇. Its EA estimate and its diagnostic attribution are separate outputs. Bearing friction alone makes the attribution report a 33.4% apparent transient. Kept opt-in under [A12](#a12). |
+| #146 | `--fit-sensor-force-offset` (opt-in, one shared scalar) | Autocal | Stand-in for B1 and M8. Removed in [A1](#a1): 14 sweeps and 1.90 mm against 9 and 1.67–1.86 mm without it. |
+| #146 | `--adapt-friction-force-floor` (opt-in) | Autocal | Stand-in for M4 and B1. Removed in [A1](#a1): with the offset, 13 sweeps and 2.68 mm. |
 | #146 | Adaptive probe schedule, sweep-end placement (opt-in) | Autocal | Measurement planning, not physics |
 | #146 | `PosePhysicalModel` threaded through fit, VarPro, covariance, jackknife and planning | Autocal | The right direction: one model consumed everywhere. Its parameter semantics should become the shared spec with the simulator and firmware. |
 | #146 | Datasets in `output/experiments/hp5r-ts-20261201-abl-*` | Evidence (S) | B1, L6 and M4 evidence; keep |
@@ -542,7 +545,7 @@ Most per-phenomenon costs are **unmeasured**.
 | Native vs Wasm | 1.25–1.31× physics throughput | [native-performance.md](research/native-performance.md) |
 | Compliance probe (L1) | About 150 s simulated per probe. #146 made probes about 50% faster. | `autocal/compliance.py`, retrospective |
 | L6, M4 ×4 and B1 together | HP5r autocal went from 41 to 80 simulated minutes, mostly through extra sweeps | Retrospective |
-| VarPro forward selection (A1) | CPU unmeasured. Its effect on sweep count has not been isolated. | — |
+| VarPro forward selection ([gates](#varpro-selection-gates)) | CPU unmeasured. Its effect on sweep count has not been isolated. | — |
 | Torque-mode motor terms, bearing friction, hysteresis | Constant work per motor or row per step; unmeasured | `engine.rs` |
 | Layering (S2) | Not split out | — |
 
