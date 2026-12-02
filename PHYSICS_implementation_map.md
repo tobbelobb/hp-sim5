@@ -110,7 +110,7 @@ Two activation gates recur:
 | S8 | Rope-on-drum friction ΔF_V | L Reichenbach | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
 | S9 | Radial crushing | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
 | S10 | Fleet-angle drag | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
-| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◇ VarPro `dir_fric` ([gates](#varpro-selection-gates)); ◐ force offset, force floor | T0, T2, T3 | [A2](#a2), [A4](#a4) |
+| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step's tensions: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◇ VarPro `dir_fric` ([gates](#varpro-selection-gates)); ◐ force offset, force floor | T0, T1, T2, T3 | [A2](#a2), [A4](#a4) |
 | B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
 | B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
@@ -312,7 +312,12 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 ### Bearings and line guides
 
 **B1 Pulley-sheave bearing friction.**
-- Simulator: `bearing:frictionTorque` on Wheel prims. `friction()` caps the capstan ratio at `1 + (τ/r + inertial)/T`.
+- Simulator: `bearing:frictionTorque` on Wheel prims. A worn wheel holds `|T_L − T_R| ≤ min(Δ, (e^{μθ} − 1)·T_lo)` on the current step's tensions, with Δ = (τ + inertial)/r. Slipping, it steps the tension by that band.
+  - `transport()` checks a sticking wheel against its band. When the step's solve repeats for link states, the repeat also takes slipping wheels' ratios from this step's tensions. Otherwise a slipping wheel's ratio comes from the last step's (`friction()`). Repeating for ratios alone makes the states chatter at one substep.
+  - The inertial term follows the rim's acceleration averaged over 10 ms (`RIM_AVERAGING`). A reaction from the last two steps alone amplified the solver's noise by I/(r·dt)².
+  - HP5r (T1, `hp5_sheave_friction`): at 4 substeps the rise loses 0.96–1.00 Δ per wheel. The held effector creeps 7e-10 m, and at one substep 2e-14 m (it was 4.5 mm). The one-substep descent runs at 25.7 mm/s, against 26.7 mm/s at 4 substeps; it used to stall at 0.8 mm/s.
+  - Open (todo): at rest, each top line's first wheel stays slipping, at 1.076 Δ. In descent, four lower lines lose only 0.51 Δ at their second wheel (0.44 Δ at 40 iterations). At one substep the reported drops are off by up to 2 Δ.
+  - Cost on HP5r with every wheel worn, per update (native, no PGO): 296 → 241 µs at one substep, 1160 → 1029 µs at 4, from fewer chattering re-solves.
   - Only `hp4_worn_bearings.usda` authors it (25 wheels).
   - `hp5_pulley_reduced` gets 0.002 Nm only through `imperfect_machine.py --bearing-friction` in the `hangprinter_5_pulley_reduced_hyst_stickslip` benchmark.
   - `copacabana.usda` has none.
@@ -324,7 +329,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
   - VarPro `dir_fric` ([gates](#varpro-selection-gates)).
   - `--fit-sensor-force-offset` (opt-in). It is *one shared scalar* added to the force array (`pose_fit.py`), bounded at ±3 N.
   - `--adapt-friction-force-floor` (opt-in).
-- Tests: `worn_bearing_resists_the_line` (T0), `hp4_worn_bearings.test.mjs` (T2), `anchor_friction.test.mjs`, the HP5r stick-slip T3.
+- Tests: `worn_bearing_resists_the_line` and `sheave_friction.rs` (T0, including a tension jump while sticking and rim inertia), `hp5_sheave_friction.test.mjs` (T1), `hp4_worn_bearings.test.mjs` (T2), `anchor_friction.test.mjs`, the HP5r stick-slip T3.
 - Injection: `--bearing-friction`. ⚠ [A4](#a4).
 - This is P1 and the retrospective's recommended next task. ⚠ [A2](#a2).
 

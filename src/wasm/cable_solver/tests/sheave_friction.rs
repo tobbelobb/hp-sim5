@@ -19,25 +19,26 @@ fn delta() -> f64 {
 /// Driven end (0) -> three half-wrapped wheels (1, 2, 3; over, under, over) ->
 /// fixed end (4). Every span is a vertical metre. `lossy` gives the wheels a
 /// worn bearing; otherwise the middle wheel is a frictionless pinhole and wheels 1 and
-/// 3 have ideal bearings.
-fn chain(lossy: bool) -> PhysicsWorld {
+/// 3 have ideal bearings. Each wheel's moment of inertia is that of a `rim` kg rim.
+/// The line starts at rest, every span at `pretension` N.
+fn chain(lossy: bool, rim: f64, pretension: f64) -> PhysicsWorld {
     let r = R + HALF;
     let bearing = lossy.then_some(TAU);
     let middle = if lossy {
-        wheel(2, [2.0 * r, -1.0, 0.0], R, 0.5, 1e-4 * R * R, bearing)
+        wheel(2, [2.0 * r, -1.0, 0.0], R, 0.5, rim * R * R, bearing)
     } else {
         fixed(2, [2.0 * r, -1.0, 0.0], 0.0)
     };
     let es = vec![
         fixed(0, [-r, -1.0, 0.0], 0.0),
-        wheel(1, [0.0, 0.0, 0.0], R, 0.5, 1e-4 * R * R, bearing),
+        wheel(1, [0.0, 0.0, 0.0], R, 0.5, rim * R * R, bearing),
         middle,
-        wheel(3, [4.0 * r, 0.0, 0.0], R, 0.5, 1e-4 * R * R, bearing),
+        wheel(3, [4.0 * r, 0.0, 0.0], R, 0.5, rim * R * R, bearing),
         fixed(4, [5.0 * r, -1.0, 0.0], 0.0),
     ];
     let (bottom_in, bottom_out) = if lossy { (r, 3.0 * r) } else { (2.0 * r, 2.0 * r) };
     let span = |a, b, pa: [f64; 3], pb: [f64; 3]| {
-        let rest = ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2)).sqrt();
+        let rest = ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2)).sqrt() * (1.0 - pretension / EA);
         Seg { a, b, rest, pa, pb }
     };
     let segs = [
@@ -87,7 +88,7 @@ fn drops(t: &[f64]) -> Vec<f64> {
 #[test]
 fn worn_wheels_step_tension_by_torque_over_radius() {
     let delta = delta();
-    let mut w = chain(true);
+    let mut w = chain(true, 1e-4, 0.0);
     let y0 = w.entities[0][1];
     // Reel in: 1.2 mm over the 4 m line, about 30 N.
     let t_in = drive(&mut w, y0 - 1.2e-3, 2000);
@@ -104,7 +105,7 @@ fn worn_wheels_step_tension_by_torque_over_radius() {
 #[test]
 fn worn_wheels_hold_inside_the_band() {
     let delta = delta();
-    let mut w = chain(true);
+    let mut w = chain(true, 1e-4, 0.0);
     let y0 = w.entities[0][1];
     let held = drive(&mut w, y0 - 1.2e-3, 2000);
     // Back off the driven end by a tension drop of Delta in its own span: wheel 1
@@ -121,7 +122,7 @@ fn worn_wheels_hold_inside_the_band() {
 
 #[test]
 fn ideal_wheels_and_pinholes_pass_tension_unchanged() {
-    let mut w = chain(false);
+    let mut w = chain(false, 1e-4, 0.0);
     let y0 = w.entities[0][1];
     let t_in = drive(&mut w, y0 - 1.2e-3, 2000);
     let t_out = drive(&mut w, y0 - 0.6e-3, 2000);
@@ -129,6 +130,82 @@ fn ideal_wheels_and_pinholes_pass_tension_unchanged() {
     for t in [t_in, t_out] {
         for d in drops(&t) {
             assert!(d.abs() < 1e-6 * t[0], "drop {d} at {}", t[0]);
+        }
+    }
+}
+
+/// A jump in tension while the wheels stick: each wheel's band is the
+/// bearing's Delta at this step's tensions, not the ratio 1 + Delta/T that
+/// Delta made at the last step's lower tension. The old ratio settled 3.5%
+/// short of Delta, within 0.6% here. On the jump step itself the four solves of a
+/// step free the wheels one after another and the last still holds 1.43
+/// Delta (1.53 with the old ratio).
+#[test]
+fn sticking_worn_wheels_slip_at_delta_when_the_tension_jumps() {
+    let delta = delta();
+    let mut w = chain(true, 1e-4, 5.0);
+    for _ in 0..10 {
+        w.step(DT).unwrap();
+    }
+    let before = tensions(&mut w);
+    // 0.1 mm in one step, about 10 N more were the wheels to hold.
+    w.entities[0][1] -= 0.1e-3;
+    let mut after = Vec::new();
+    for _ in 0..3 {
+        w.step(DT).unwrap();
+        after.push(tensions(&mut w));
+    }
+    let later: Vec<_> = after.iter().map(|t| drops(t)).collect();
+    eprintln!("Delta {delta:.5} N; before {before:.4?}; after the jump {after:.4?}, drops {later:.5?}");
+    for d in drops(&before) {
+        assert!(d.abs() < 1e-3 * delta, "drop {d} at rest");
+    }
+    assert!(after[2][3] > 1.4 * before[3], "the far span only went {} -> {} N", before[3], after[2][3]);
+    for d in later[1..].concat() {
+        assert!((d - delta).abs() < 1e-2 * delta, "drop {d} vs {delta} after the jump");
+    }
+}
+
+/// Rims of `rim` kg accelerating at `a` add rim * a * (R / r)^2 to each drop.
+fn accelerated_drops(rim: f64, a: f64) -> (Vec<f64>, Vec<f64>) {
+    let mut w = chain(true, rim, 0.0);
+    let y0 = w.entities[0][1];
+    drive(&mut w, y0 - 0.4e-3, 200);
+    // Both ends travel together, the line runs from end 4 toward end 0.
+    let (y0, y4) = (w.entities[0][1], w.entities[4][1]);
+    let mut moved = 0.0;
+    for k in 1..=200 {
+        moved = 0.5 * a * (k as f64 * DT).powi(2);
+        w.entities[0][1] = y0 - moved;
+        w.entities[4][1] = y4 + moved;
+        w.step(DT).unwrap();
+    }
+    let accelerating = drops(&tensions(&mut w));
+    // Then on at the speed reached.
+    let speed = a * 200.0 * DT;
+    for k in 1..=100 {
+        let at = moved + speed * k as f64 * DT;
+        w.entities[0][1] = y0 - at;
+        w.entities[4][1] = y4 + at;
+        w.step(DT).unwrap();
+    }
+    (accelerating, drops(&tensions(&mut w)))
+}
+
+#[test]
+fn worn_wheel_inertia_adds_to_the_drop_while_accelerating() {
+    let delta = delta();
+    let a = 1.0;
+    let r = R + HALF;
+    for rim in [1e-4, 0.05] {
+        let inertial = rim * R * R * a / (r * r);
+        let (accelerating, steady) = accelerated_drops(rim, a);
+        eprintln!("rim {rim} kg: Delta {delta:.5} + {inertial:.5} N; accelerating {accelerating:.5?}, steady {steady:.5?}");
+        for d in accelerating {
+            assert!((d - delta - inertial).abs() < 0.01 * delta, "rim {rim}: drop {d} vs {}", delta + inertial);
+        }
+        for d in steady {
+            assert!((d - delta).abs() < 0.01 * delta, "rim {rim}: steady drop {d} vs {delta}");
         }
     }
 }

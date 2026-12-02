@@ -475,16 +475,32 @@ struct Wheel {
     /// removes.
     drive: f64,
     brake: f64,
-    /// Rim travel of the last two steps, as material gained left of the link.
-    travel: [f64; 2],
+    /// The line's capstan ratio over the wheel, and the tension difference
+    /// (N) the bearing's friction torque and the wheel's inertia hold.
+    capstan: f64,
+    force: f64,
+    /// Rim travel of the last step, as material gained left of the link,
+    /// and the rim's speed (m/s) averaged over `RIM_AVERAGING`.
+    travel: f64,
+    speed: f64,
 }
 impl Wheel {
+    /// The most tension difference the wheel holds with `lo` on its slack
+    /// side: the bearing's, until the line slides over the rim.
+    fn band(&self, lo: f64) -> f64 {
+        self.force.min((self.capstan - 1.0) * lo)
+    }
+    /// The capstan ratio of the slack side's tension `lo` and the tighter
+    /// side's at the edge of the band.
+    fn ratio(&self, lo: f64) -> f64 {
+        if lo > EPS { 1.0 + self.band(lo) / lo } else { self.capstan }
+    }
     /// Rim travel this step beside a line that travels `line`.
     fn turn(&self, line: f64) -> f64 {
         if self.grip {
             return line;
         }
-        let dragged = self.travel[0] + (line - self.travel[0]).clamp(-self.drive, self.drive);
+        let dragged = self.travel + (line - self.travel).clamp(-self.drive, self.drive);
         dragged.signum() * (dragged.abs() - self.brake).max(0.0)
     }
 }
@@ -500,6 +516,11 @@ fn tried(state: f64) -> u8 {
 /// Set once a link's sticking and slipping solves have contradicted each
 /// other this step: its slipping solve is then kept.
 const SETTLED: u8 = 16;
+/// A worn wheel's inertial reaction follows its rim's acceleration averaged
+/// over this time (s). The rim's travel per step carries the solver's noise,
+/// which a reaction from the last steps alone amplifies by I/(r dt)², and
+/// that reaction feeds back into the rim's travel.
+const RIM_AVERAGING: f64 = 0.01;
 /// Closed-loop servos integrate their error with this time constant (s): slow
 /// enough not to hunt in the soft sag modes of a cable robot, fast enough to
 /// pull a loaded motor back to its target within seconds.
@@ -2606,9 +2627,10 @@ impl PhysicsWorld {
     /// the solution.
     ///
     /// A wheel with a worn bearing holds a tension difference of its friction
-    /// torque and inertial reaction over its radius, taken against the lower
-    /// of its spans' tensions when the last step ended, up to what the line's
-    /// capstan friction on the wheel can carry.
+    /// torque and inertial reaction over its radius, up to what the line's
+    /// capstan friction on the wheel can carry. Its ratio here is a first
+    /// guess from the tensions the last step ended with; `transport` corrects
+    /// it to this step's tensions.
     fn friction(&mut self, dt: f64) {
         let layering = self.options[3] != 0.0;
         for c in &mut self.cables {
@@ -2643,18 +2665,22 @@ impl PhysicsWorld {
                     let toward = match c.slip[li] {
                         LEFT => 1.0,
                         RIGHT => -1.0,
-                        _ if wheel.travel[0] != 0.0 => wheel.travel[0].signum(),
+                        _ if wheel.travel != 0.0 => wheel.travel.signum(),
                         _ => 0.0,
                     };
-                    let step = if dt.is_finite() && dt > EPS { dt * dt } else { f64::INFINITY };
-                    let force = (e[137].max(0.0) / radius
-                        + toward * inertia * (wheel.travel[0] - wheel.travel[1]) / (radius * radius * step))
-                        .max(0.0);
-                    let bearing = if tension > EPS { 1.0 + force / tension } else { f64::INFINITY };
-                    wheel.grip = bearing <= ratio;
+                    let acceleration = if dt.is_finite() && dt > EPS {
+                        (wheel.travel / dt - wheel.speed) / RIM_AVERAGING.max(dt)
+                    } else {
+                        0.0
+                    };
+                    wheel.speed += acceleration * dt.min(RIM_AVERAGING);
+                    wheel.force =
+                        (e[137].max(0.0) / radius + toward * inertia * acceleration / (radius * radius)).max(0.0);
+                    wheel.capstan = ratio;
+                    wheel.grip = wheel.force <= (ratio - 1.0) * tension;
                     wheel.drive = radius * radius * (ratio - 1.0) * tension * dt * dt / inertia;
                     wheel.brake = e[137].max(0.0) * radius * dt * dt / inertia;
-                    c.ratio[li] = ratio.min(bearing);
+                    c.ratio[li] = wheel.ratio(tension);
                     c.wheels[li] = Some(wheel);
                 } else {
                     c.wheels[li] = None;
@@ -2973,7 +2999,8 @@ impl PhysicsWorld {
     /// The outcome is checked against the link states it was solved with.
     /// Material only moves toward a slipping link's tighter side: otherwise
     /// the link holds it and sticks. A sticking link's tensions must lie
-    /// inside its capstan cone: otherwise it slips. Returns false, with the
+    /// inside its capstan cone, a worn wheel's inside its band at this
+    /// step's tensions: otherwise it slips. Returns false, with the
     /// states corrected and nothing else changed, for the solve to be
     /// repeated with them. A link whose sticking solve calls for the slip
     /// that its slipping solve refused keeps the slipping solve, holding its
@@ -3091,24 +3118,70 @@ impl PhysicsWorld {
         let strain = |joint: usize| {
             if spans[joint] > EPS { (spans[joint] - rests[joint]).max(0.0) / spans[joint] } else { 0.0 }
         };
+        // Tension (N) of a joint by the law its row is solved with.
+        let rows = &self.rows;
+        let tension = |c: &Cable, first: usize, joint: usize| {
+            let row = rows.iter().find(|row| row.start <= joint && joint < row.end).unwrap();
+            if row.zero {
+                self.joints[joint][35]
+            } else {
+                let old = c.strain[joint - first];
+                (strain(joint) + row.gamma * (strain(joint) - old)).max(0.0) / c.data[3]
+            }
+        };
+        // A sticking worn wheel holds any tension difference inside its band.
+        let mut ratios = Vec::new();
+        for (p, c) in self.cables.iter().enumerate() {
+            for li in 1..c.count() {
+                let Some(wheel) = c.wheels[li] else { continue };
+                if c.slip[li] != STICK {
+                    continue;
+                }
+                let (left, right) = (tension(c, firsts[p], firsts[p] + li - 1), tension(c, firsts[p], firsts[p] + li));
+                let lo = left.min(right);
+                ratios.push((p, li, wheel.ratio(lo), wheel.force <= (wheel.capstan - 1.0) * lo));
+                if (left - right).abs() > wheel.band(lo) * (1.0 + 1e-9) + 1e-12 {
+                    states.push((p, li, if left > right { LEFT } else { RIGHT }, c.tried[li] & SETTLED == 0));
+                }
+            }
+        }
+        // A slipping worn wheel holds its bearing's tension difference, not
+        // the ratio it was solved with from the last step's tensions. A solve
+        // repeated for the link states takes the ratios that keep the tension
+        // at the row's start and step it by those differences along the row.
+        // Repeating it for the ratios alone would keep a single substep's
+        // solver error from settling the states.
         for row in &self.rows {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
             let c = &self.cables[p];
-            // The link a row starts at sticks. Tensions are over EA, by the
-            // law the rows are solved with.
+            let s = row.start - firsts[p];
+            let mut t = tension(c, firsts[p], row.start);
+            for k in 1..row.end - row.start {
+                let li = s + k;
+                let next = match (c.wheels[li], c.slip[li]) {
+                    (Some(wheel), LEFT) => (t - wheel.force).max(t / wheel.capstan),
+                    (Some(wheel), RIGHT) => t + wheel.band(t),
+                    _ => {
+                        t *= self.joints[row.start + k][38] / self.joints[row.start + k - 1][38];
+                        continue;
+                    }
+                };
+                let wheel = c.wheels[li].unwrap();
+                let lo = t.min(next);
+                let ratio = if lo > EPS { t.max(next) / lo } else { wheel.capstan };
+                ratios.push((p, li, ratio, wheel.force <= (wheel.capstan - 1.0) * lo));
+                t = next;
+            }
+        }
+        for row in &self.rows {
+            let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
+            let c = &self.cables[p];
+            // The link a row starts at sticks.
             let li = row.start - firsts[p];
-            if li == 0 || !c.ratio[li].is_finite() {
+            if li == 0 || !c.ratio[li].is_finite() || c.wheels[li].is_some() {
                 continue;
             }
-            let tension = |joint: usize| {
-                if row.zero {
-                    self.joints[joint][35]
-                } else {
-                    let old = c.strain[joint - firsts[p]];
-                    (strain(joint) + row.gamma * (strain(joint) - old)).max(0.0)
-                }
-            };
-            let (left, right) = (tension(row.start - 1), tension(row.start));
+            let (left, right) = (tension(c, firsts[p], row.start - 1), tension(c, firsts[p], row.start));
             let limit = c.ratio[li] * (1.0 + 1e-9);
             let state = if left > limit * right + 1e-12 {
                 LEFT
@@ -3120,6 +3193,13 @@ impl PhysicsWorld {
             states.push((p, li, state, c.tried[li] & SETTLED == 0));
         }
         let repeat = !last && states.iter().any(|state| state.3);
+        for (p, li, ratio, grip) in ratios {
+            let c = &mut self.cables[p];
+            c.ratio[li] = ratio;
+            if let Some(wheel) = &mut c.wheels[li] {
+                wheel.grip = grip;
+            }
+        }
         for (p, li, state, solve) in states {
             let c = &mut self.cables[p];
             if repeat && solve {
@@ -3149,7 +3229,7 @@ impl PhysicsWorld {
         for (p, li, travel) in wheels {
             let c = &mut self.cables[p];
             if let Some(wheel) = &mut c.wheels[li] {
-                wheel.travel = [travel, wheel.travel[0]];
+                wheel.travel = travel;
             }
             let id = c.entity(li - 1, 1);
             let wheel = &self.entities[id];
