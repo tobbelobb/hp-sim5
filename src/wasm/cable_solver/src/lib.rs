@@ -511,8 +511,9 @@ struct Spin {
     axis: V,
     free: f64,
     inv: f64,
-    // Geometric length gradient about the spool axis, and the same gradient
-    // scaled by the segment's share of the row tension (force direction).
+    // Torque per unit tension about the spool axis (the row's shortening
+    // per radian), and the same scaled by the segment's share of the row
+    // tension.
     grad: f64,
     grad_f: f64,
     load_grad: f64,
@@ -565,9 +566,11 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
     } else {
         free
     };
+    // The stored hybrid gradient is a lengthening per radian: negate it to
+    // match `geom`.
     let geom = dot(cross(sub(point, center), grad), axis);
     let flags = joint[25 + side] as u32;
-    let stored = joint[23 + side];
+    let stored = -joint[23 + side];
     let solve_grad = if flags & 1 != 0 && e[57] != 0.0 {
         stored
     } else {
@@ -818,14 +821,15 @@ fn lambda(row: &Row, error: f64, disp: f64, denom: f64, previous: f64) -> Option
         Some((previous + delta).min(0.0) - previous)
     }
 }
-/// Cable torque on a spool. Position motors keep it for the next step's
+/// Cable torque on a spool, about its axis (tension −λ/dt² times the
+/// gradient). Position motors keep it for the next step's
 /// servo current limit; only torque mode also records its observation flags
 /// and stiffness/damping coefficients.
 fn load(es: &mut [Entity], s: Spin, row: &Row, lambda: f64, record_coefficients: bool) {
     if !s.active || row.inv_dt2 <= 0.0 || s.load_grad.abs() <= EPS {
         return;
     }
-    let torque = lambda * row.inv_dt2 * s.load_grad;
+    let torque = -lambda * row.inv_dt2 * s.load_grad;
     if !torque.is_finite() || torque == 0.0 {
         return;
     }
