@@ -1462,6 +1462,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       clock_time_ms: measurementClockMs ?? sendFn.simulationClock?.now() ?? Date.now(),
       clock_source: sendFn.simulationClock ? 'simulation' : 'wall',
       raw_angles_deg: angles,
+      // This point's place in the winding history autocal replays.
+      spool_trace_session: sendFn.spoolTrace?.session_id,
+      spool_trace_reads: sendFn.spoolTrace?.read_count,
       drive_setpoint_mm: driveSetpointMm,
       step_index: stepIndex,
       step_count: stepCount,
@@ -2722,7 +2725,7 @@ export async function collectSweepData(send, context) {
     },
     sweeps,
     acquisition_rejections: rejectedSweeps,
-    spool_trace: send.spoolTrace,
+    spool_trace: send.spoolTrace && [{ ...send.spoolTrace, mm_per_degree: mmPerDeg }],
   };
 
   const outputDir = path.dirname(outputFile);
