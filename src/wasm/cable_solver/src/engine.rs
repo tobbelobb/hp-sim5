@@ -2672,8 +2672,11 @@ impl PhysicsWorld {
     /// A wheel with a worn bearing holds a tension difference of its friction
     /// torque and inertial reaction over its radius, up to what the line's
     /// capstan friction on the wheel can carry. Its ratio here is a first
-    /// guess from the tensions the last step ended with; `transport` corrects
-    /// it to this step's tensions.
+    /// guess from the tensions the last step reported; `transport` corrects
+    /// it to this step's. The ratio must come from the reported tensions,
+    /// not the strains: those differ by the solver's damping and residual,
+    /// and a ratio from them makes the reported drop T/T_strain times the
+    /// band (1.15-1.17 Delta on the HP5r top lines at 40 mm/s).
     fn friction(&mut self, dt: f64) {
         let layering = self.options[3] != 0.0;
         for c in &mut self.cables {
@@ -2704,6 +2707,7 @@ impl PhysicsWorld {
                     let axis = norm(v(e, 44));
                     let inertia = positive_inertia(dot(axis, matrix_vec(e, 25, axis)));
                     let tension = c.strain[li - 1].min(c.strain[li]) / c.data[3];
+                    let reported = c.data[c.jo(li - 1) + 11].min(c.data[c.jo(li) + 11]);
                     let mut wheel = c.wheels[li].unwrap_or_default();
                     let toward = match c.slip[li] {
                         LEFT => 1.0,
@@ -2723,7 +2727,7 @@ impl PhysicsWorld {
                     wheel.grip = wheel.force <= (ratio - 1.0) * tension;
                     wheel.drive = radius * radius * (ratio - 1.0) * tension * dt * dt / inertia;
                     wheel.brake = e[137].max(0.0) * radius * dt * dt / inertia;
-                    c.ratio[li] = wheel.ratio(tension);
+                    c.ratio[li] = wheel.ratio(reported);
                     c.wheels[li] = Some(wheel);
                 } else {
                     c.wheels[li] = None;
@@ -3161,17 +3165,9 @@ impl PhysicsWorld {
         let strain = |joint: usize| {
             if spans[joint] > EPS { (spans[joint] - rests[joint]).max(0.0) / spans[joint] } else { 0.0 }
         };
-        // Tension (N) of a joint by the law its row is solved with.
-        let rows = &self.rows;
-        let tension = |c: &Cable, first: usize, joint: usize| {
-            let row = rows.iter().find(|row| row.start <= joint && joint < row.end).unwrap();
-            if row.zero {
-                self.joints[joint][35]
-            } else {
-                let old = c.strain[joint - first];
-                (strain(joint) + row.gamma * (strain(joint) - old)).max(0.0) / c.data[3]
-            }
-        };
+        // A worn wheel's tensions (N) are those the solve reports: its band
+        // and ratios must match the forces it reports.
+        let reported = |joint: usize| self.joints[joint][35];
         // A sticking worn wheel holds any tension difference inside its band.
         let mut ratios = Vec::new();
         for (p, c) in self.cables.iter().enumerate() {
@@ -3180,7 +3176,7 @@ impl PhysicsWorld {
                 if c.slip[li] != STICK {
                     continue;
                 }
-                let (left, right) = (tension(c, firsts[p], firsts[p] + li - 1), tension(c, firsts[p], firsts[p] + li));
+                let (left, right) = (reported(firsts[p] + li - 1), reported(firsts[p] + li));
                 let lo = left.min(right);
                 ratios.push((p, li, wheel.ratio(lo), wheel.force <= (wheel.capstan - 1.0) * lo));
                 if (left - right).abs() > wheel.band(lo) * (1.0 + 1e-9) + 1e-12 {
@@ -3198,7 +3194,7 @@ impl PhysicsWorld {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
             let c = &self.cables[p];
             let s = row.start - firsts[p];
-            let mut t = tension(c, firsts[p], row.start);
+            let mut t = reported(row.start);
             for k in 1..row.end - row.start {
                 let li = s + k;
                 let next = match (c.wheels[li], c.slip[li]) {
@@ -3224,7 +3220,16 @@ impl PhysicsWorld {
             if li == 0 || !c.ratio[li].is_finite() || c.wheels[li].is_some() {
                 continue;
             }
-            let (left, right) = (tension(c, firsts[p], row.start - 1), tension(c, firsts[p], row.start));
+            // Tensions are over EA, by the law the rows are solved with.
+            let tension = |joint: usize| {
+                if row.zero {
+                    self.joints[joint][35]
+                } else {
+                    let old = c.strain[joint - firsts[p]];
+                    (strain(joint) + row.gamma * (strain(joint) - old)).max(0.0)
+                }
+            };
+            let (left, right) = (tension(row.start - 1), tension(row.start));
             let limit = c.ratio[li] * (1.0 + 1e-9);
             let state = if left > limit * right + 1e-12 {
                 LEFT
