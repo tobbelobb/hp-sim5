@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ba8da22b6e | v2 7f5df912a4cc091b0776 | 2026-12-02T07:03 | 1/1 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 ba0456e23bd42cebd498 | 2026-12-01T09:08 | 2/2 | 0.44 | 0.75 | 2440 | 3120 | 6 | stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 e8298786cca0722253d3 | 2026-11-30T19:52 | 1/1 | 0.47 | 0.74 | 2441 | 3120 | 6 | stable-estimate | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
 | 723b0646e6 | v2 bbd5075b3d2d13c82b3b | 2026-11-20T11:17 | 1/1 | 0.81 | 1.53 | 3574 | 5516 | 10 | stable-estimate | ok | Merge pull request #120 from tobbelobb/t3/autocal-logging-format |
@@ -90,6 +91,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ba8da22b6e | v2 876e69b43f0e3edea9a4 | 2026-12-02T07:03 | 1/1 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 cbe3b7265f731dc41fbf | 2026-12-01T09:08 | 2/2 | 1.05 | 0.73 | 2690 | 3309 | 6 | stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 958cb863e48c3d9aa02b | 2026-11-30T19:52 | 1/1 | 1.05 | 0.73 | 2690 | 3309 | 6 | stable-estimate | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
 | 723b0646e6 | v2 d55e255f011e93e6b17e | 2026-11-20T11:17 | 1/1 | 0.55 | 1.10 | 4233 | 4896 | 7 | stable-estimate | ok | Merge pull request #120 from tobbelobb/t3/autocal-logging-format |
@@ -172,6 +174,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ba8da22b6e | v2 2d85ea1002d35c8e6419 | 2026-12-02T07:03 | 1/1 | 0.48 | 2.68 | 2117 | 2410 | 5 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 eeeb6b29ad1a97b4758e | 2026-12-01T09:08 | 2/2 | 0.15 | 2.75 | 2664 | 2978 | 6 | good-fit | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 351f39244c0f99246ddb | 2026-11-30T19:52 | 1/1 | 0.16 | 2.75 | 2663 | 2976 | 6 | good-fit | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
 | 723b0646e6 | v2 8d3296e915d35ae65f70 | 2026-11-20T11:17 | 1/1 | 0.73 | 0.55 | 3423 | 3767 | 5 | good-fit | ok | Merge pull request #120 from tobbelobb/t3/autocal-logging-format |
@@ -254,6 +257,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ba8da22b6e | v2 acb761a0c160fd4aa76a | 2026-12-02T07:03 | 1/1 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 922c16b9e00324278332 | 2026-12-01T09:08 | 2/2 | 1.24 | 0.69 | 2764 | 3085 | 6 | good-fit | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 4c9501367f96eab6220b | 2026-11-30T19:52 | 1/1 | 1.24 | 0.70 | 2764 | 3085 | 6 | good-fit | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
 | 723b0646e6 | v2 dac7d4f1993a31b0a792 | 2026-11-20T11:17 | 1/1 | 1.30 | 1.20 | 3962 | 4672 | 6 | good-fit | ok | Merge pull request #120 from tobbelobb/t3/autocal-logging-format |
@@ -336,6 +340,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ba8da22b6e | v2 569e99c169b4f55715ff | 2026-12-02T07:03 | 1/1 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 5e8e3f360429d3fde00a | 2026-12-01T09:08 | 2/2 | 1.06 | 1.03 | 3021 | 4580 | 11 | stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 7ab527197a86a384cc68 | 2026-11-30T19:52 | 1/1 | 1.18 | 0.84 | 3364 | 4593 | 11 | stable-estimate | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
 
@@ -343,5 +348,6 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ba8da22b6e | v2 8e4c8038f15178865c96 | 2026-12-02T07:03 | 1/1 | 2.98 | 0.93 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 9079d3978ed551c9941e | 2026-12-01T09:08 | 2/2 | 2.39 | 1.26 | unavailable | 3752 | 8 | good-fit, stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 6ae36ec9a61e93745068 | 2026-11-30T19:52 | 1/1 | 2.78 | 0.80 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
