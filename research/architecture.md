@@ -1,178 +1,95 @@
 # Research execution architecture
 
-Updated for platform-owned programs on 2026-11-13. This page maps the implemented
-ownership, configuration and recording contracts. Update it when those contracts
-change. The [research README](README.md) contains commands and tool arguments;
-[corpus skill](../.agents/skills/research-corpus/SKILL.md) describes research records and publishing.
+For commands, start with the [research tools guide](README.md). For results, use
+the [catalog](catalog.md). The [October 2026 integration investigation](investigation.md)
+records the rationale and early design.
 
-The [Research Program](../human_docs/research-programs.md) places a manager
-above this worker layer. Its implementation is in
-[`research-program/`](../research-program/).
+## Ownership
 
-## Who owns execution
+- **Coding platform.** The current conversation manages the research and
+  uses its platform's subagents for independent investigations and review.
+  The platform owns conversations, worktrees, steering, waiting, and cancellation.
+- **Research program.** `hp-sim5-research-program` manages the durable question,
+  agenda, investigation IDs, and review bundles. Its `--agent QUESTION` returns
+  a handoff for a platform agent. The [program guide](../research-program/README.md)
+  covers roles and resume.
+- **Individual investigation.** `hp-sim5-research-agent` returns the researcher
+  handoff and can start a private supervisor on demand. Standalone `--codex` and
+  `--claude` modes also open a terminal conversation with an attachment. The
+  supervisor owns its simulation services and jobs and starts without a world.
+  See the [launcher](../scripts/research_agent.py) and [runtime](../scripts/research_runtime.py).
 
-Codex owns the conversation, hypotheses, source edits and experiment choices.
-The [launcher](../scripts/research_agent.py) starts a persistent supervisor and
-supplies its private [MCP attachment](../scripts/research_attach.py). The supervisor owns continuing services and asynchronous jobs outside
-the agent command sandbox. Rerun inspects live or saved evidence; numerical reads
-come from experiment telemetry and backend observations.
+## Execution paths
 
-```mermaid
-flowchart TD
-    human[Human question and steering] --> manager[Manager coding chat]
-    manager --> agenda[Program question and living agenda]
-    manager --> platform[Platform-owned agents and workspaces]
-    platform --> chat[Research worker]
-    chat --> launcher[Optional private runtime]
-    manager --> review[Fresh fixed-evidence reviewer]
-    review --> manager
-    manager --> integration[Ordinary Git workflow and final candidate checks]
-    chat --> tools[hp-sim5 MCP tools]
-    tools --> fresh[Fresh trial with native Rust worker]
-    tools --> supervisor[Launcher-owned supervisor]
-    supervisor --> continuing[Continuing physics, RRF and collector]
-    supervisor --> autocal[Job-owned full-autocal CLI and services]
-    supervisor --> tests[Job-owned pytest and fixture services]
-    supervisor -. Vite, page RPC and recorder receiver .-> browser[Browser page owns its Rust/Wasm world]
-    fresh --> rrd[Saved RRDs and numerical artifacts]
-    continuing --> rrd
-    autocal --> rrd
-    browser --> rrd
-    tests --> logs[Test logs, JUnit and fixture artifacts]
-    rrd --> viewer[Rerun Viewer and Viewer MCP]
-```
-
-Recording is optional for fresh trials, continuing collection and browser work.
-Matching scenes in these branches produce separate running worlds.
-
-| Workflow and entry point | Execution owner and lifetime | Configuration source |
+| Workflow | World and execution owner | Evidence |
 | --- | --- | --- |
-| [Fresh trial](../src/python/hp_sim5_research/experiments.py): `run_experiment` | MCP process owns a native Rust worker for one bounded, synchronous call; Python mirrors observations. No RRF or continuing supervisor world is involved. | Per-call repository USD scene, timestep and motor commands; native Rust physics hosted in Node. |
-| [Continuing collection](../scripts/research_runtime.py): `start_collection`, `send_gcode`, `step_physics` | Supervisor owns one continuing HP3/HP4 world, RRF and collector bridge. Native Rust physics runs in Node; Python mirrors observations. | Launcher machine/backend, then accepted `configure_session` settings. Collection options choose movement and measurement conditions. |
-| [Full-autocal](../src/python/hp_sim5_research/autocal_jobs.py): `start_autocal` | Supervisor owns the job; the production CLI owns a separate headless JS world, RRF, collector and optional recorder. One full-autocal job per supervisor. | Job machine/layering selects stock scene and firmware. Radius/buildup arguments describe the calibration model; optimizer, force, budget and recording mode settings are job inputs. Recording defaults to events without physics snapshots. |
-| [Browser](../hp-sim-3d/app/researchControls.js): `start_browser_service`, `browser_action` | The open page owns Rust/Wasm physics and JS application workers. Supervisor owns Vite, page RPC and the requested recorder receiver. Actions select the exact `page_id`. | Page scene controls, `load_scene`, application feature flags and command API. The continuing world's configuration does not configure the page. |
-| [Integration tests](../src/python/hp_sim5_research/test_jobs.py): `start_test` | Supervisor owns one test job with a separate pytest process and fixture services. Tests use their own worlds and artifacts. | Named suite allowlist, fixed argv, repository cwd and `.venv/bin/python`; caller supplies a bounded timeout. Slow tests are excluded. |
+| [Fresh trial](../src/python/hp_sim5_research/experiments.py) | One synchronous call starts a native Rust worker in Node with the supplied scene, timestep, and motor commands. | `output/experiments/<run_id>/` contains frozen inputs, per-step telemetry including step zero, a final observation, and optional RRD. |
+| [Continuing collection](native-collection.md) | The supervisor owns an RRF instance, production collector, and persistent native Rust world in Node. Python supervises and mirrors observations for telemetry and recording. | `<session>/native/<world_id>/<job_id>/` contains the production dataset, events, manifest, and optional collection RRD. World inputs live in the parent directory. |
+| [Full autocal](../src/python/hp_sim5_research/autocal_jobs.py) | A supervised job runs the production CLI in a separate headless world with its own RRF and collector. | `<session>/native/autocal/<job_id>/` by default, with logs, datasets, stage artifacts, manifests, traces, and optionally an RRD. |
+| [Shared browser](../hp-sim-3d/app/researchControls.js) | The exact open page owns its Rust/Wasm world and application workers. The supervisor can run Vite, page RPC, and a recorder receiver. | `<session>/native/browser-recordings/` holds recordings indexed by page session and scene generation. Read the actual paths from `browser_status`. |
+| [Integration tests](../src/python/hp_sim5_research/test_jobs.py) | A supervised pytest process runs a fixed suite with isolated fixture services. | `<session>/native/tests/<job_id>/` holds the manifest, logs, JUnit, and fixture artifacts. |
 
-Fresh trials also work through standalone MCP. Continuing collection, full-autocal
-and test jobs require a live supervisor attachment. Command networking and
-supervisor networking are separate capabilities. Use the
-[command-context socket probe and supervised preflight](README.md#local-networking-for-full-auto-runs)
-to measure each in its own context.
+The browser and headless paths use the same Rust physics core and the production
+JS scene pipeline. Each world has its own clock and state. [Rerun](../hp-sim-3d/FLIGHT_RECORDER.md)
+displays recordings. Numerical evidence comes from telemetry, backend observations,
+and collector outputs. Use the [portable simulation runner](../human_docs/simulation-infrastructure.md)
+for reproducible standalone runs and batches.
 
-## How configuration reaches physics
+## World configuration
 
-For the continuing world, the configuration path is:
+`configure_session` selects a machine from the [catalogue](../machines/catalog.json),
+which supplies the USD scene, RRF configuration, and layering. Give a machine on
+the first call. Later calls without one keep the current machine and apply the
+specified settings with defaults for omitted spool settings.
 
-`launcher/configure_session` → `world_configuration` validation → `prepare_world`
-scene editing and baking → candidate `NativeSession` → archive old world → start
-matching RRF and collector → accept the new world generation.
+- **Physical radii.** On an unlayered machine, give a single radius for all
+  spools or one per configured anchor, in millimetres. Radii are 1–200 mm,
+  default to 30 mm, and use zero buildup. Layered worlds use the stock
+  30 mm radii and buildup of `2/pi`. For example, HP5 and HP5r accept five
+  unlayered radii. Custom anchor layouts are outside this API.
+- **Fit radii.** `start_autocal` builds a separate stock world. The job's
+  radius and buildup arguments set known or initial values for the fit.
+  The machine selects physical layering. If omitted, the job inherits the
+  configured machine's name. It requires a machine when no world is configured.
 
 The [configuration preparer](../src/python/hp_sim5_research/configuration.py)
-freezes authored, designed and baked scenes plus firmware settings. Layering is
-applied before cable geometry is baked. The
-[runtime](../scripts/research_runtime.py) restarts physics, firmware, collector
-connections and encoder references together. Accepted settings are immutable for
-a world generation. `reset_session` retains them and reloads scene, JS and firmware
-sources; Python edits require a launcher restart. See
-[supported settings and recovery](README.md#experiment-tools).
+freezes the authored, edited and baked scenes and the matching firmware
+configuration. Layering is applied before the bake. A successful configuration
+restarts physics, firmware, the bridge, and encoder references together.
+`reset_session` does the same using the last accepted settings and reloads scene,
+JS, and firmware sources. Restart the supervisor for Python changes.
 
-Full-autocal takes another construction path:
+## Jobs, stops, and recovery
 
-`start_autocal` → [AutocalJobs](../src/python/hp_sim5_research/autocal_jobs.py)
-validated CLI arguments → [HeadlessSimulation](../autocal/headless_sim.py) →
-[headless JS service](../scripts/autocal_headless.mjs) → production
-[`createHeadlessWorld`](../hp-sim-3d/app/headlessWorld.js).
+A supervisor can run one continuing collection, one isolated full-autocal job,
+and one isolated test job concurrently. Cancel active collection and autocal
+jobs before reconfiguring or resetting. Reconfiguration also closes the
+supervisor's browser services. Reopen the URL from a fresh `start_browser_service`
+call for browser work.
 
-It runs the existing collection, fitting, planning, selection and automatic
-stopping workflow once per job. It does not inherit the attached world's
-configuration. Both JS paths reuse the production world builder, but Python scene
-and firmware preparation remains separate between the continuing runtime and CLI.
+Use the matching `cancel_*` tool when work must stop. Continuing collection
+returns the stopped physics boundary, preserves completed points, retires
+the firmware and bridge queues, and requires a reset before further motion.
+Full-autocal cancellation finalizes partial artifacts without applying the current
+best parameters. A cancelled test is an unfinished check. Interrupting a chat
+or pausing Rerun playback leaves jobs running.
 
-`base_radii_mm` has different meanings at the two entry points. In
-`configure_session`, `[31]` creates four physical 31 mm spools with matching
-firmware. In `start_autocal`, `[31]` supplies known or initial fitting radii for
-its separate stock world. With `find_radii="off"`, those fitting radii remain
-fixed. Likewise, full-autocal's `buildup_factor` is a model parameter, while
-`layering` selects its physical winding setup. Record physical settings and
-fitting assumptions separately. The shared validation helpers do not make the
-configuration contracts interchangeable.
+Validation and preparation failures preserve the previous world. If firmware
+startup fails after retirement, the supervisor reports `reset_required`.
+A reset retries the last accepted settings. A supervisor that has shut down
+can be restarted against the same investigation with a fresh world.
 
-## Recording scope and identity
+## Evidence identity
 
-Let `S` be the launcher-assigned session directory. Its default location is
-`research/output/session-<session-name>/`. Fresh trials use the shared `output/experiments/` tree.
-Investigations can cite the same run by ID. Launcher metadata
-and logs stay under ignored .research-state/, outside the corpus. Always use paths returned by tools and manifests.
+Use the paths returned by the tools. Match the backend, run/world/job ID,
+scene generation, recording ID, and simulation step or time when comparing
+observations. Continuing collection records at 10 simulated Hz and at encoder
+reads. Full autocal records according to the job's [recording mode](README.md#run-full-autocal).
+Snapshot files and RRDs preserve observations. Resumption restores the
+investigation's records and can reattach to a live supervisor.
 
-| Workflow | Evidence location | Recording scope and sampling |
-| --- | --- | --- |
-| Fresh trial | `output/experiments/<run_id>/` | Frozen scene/commands, manifest, final snapshot and JSON telemetry at step zero and every update. Optional RRD records physics updates with the native blueprint. |
-| Continuing collection | `S/native/<world_id>/<collection_job_id>/` | Each recorded collection finalizes its own RRD while the world continues. Observations are sampled at 10 simulated Hz and at encoder reads. Dataset, point journal, events and manifests retain roles, settings and step bounds. World inputs live in the parent generation directory. |
-| Full-autocal | `S/native/autocal/<job_id>/` by default | CLI logs, datasets, stage artifacts and `sweeps.headless/` command/encoder traces and manifests. `recording_mode` defaults to `events` (one RRD without physics); `none` skips RRD, `sampled` adds physics at stride 100, and `full` retains stride 10. Physics uses compact geometry; events span scene resets. |
-| Browser | `S/native/browser-recordings/` | Receiver writes separate recordings for page session/scene generations. Ordinary recording defaults to every physics step; extended recording defaults to stride 10. `browser_status` lists exact files, recording IDs and finalized bounds. |
-| Test job | `S/native/tests/<job_id>/` | Job manifest, stdout/stderr, JUnit and pytest temporary artifacts. Fixtures may create RRDs; the test job has no single experiment recording or calibration result. |
-
-Sampling stride applies to physics snapshots; extended control events are retained
-at their event boundaries. Continuing collection and full-autocal use different
-recorders and sampling contracts. Details are in the
-[continuing collection guide](native-collection.md#evidence-and-lifecycle),
-[extended reference guide](../autocal/data/references/extended-reference.md) and
-[flight-recorder guide](../hp-sim-3d/FLIGHT_RECORDER.md).
-
-Identify evidence by backend, world/run/job ID, recording ID, scene generation and
-selected simulation step/time. Simulation clocks, collector clocks and wall time
-can differ. Capture browser or native context when steering refers to a particular
-observation. Final snapshots and RRDs are recorded observations, not resumable
-physics checkpoints. A CLI resume preserves conversation history while starting a
-fresh world; a still-running service-only supervisor can be reattached.
-
-## Stops, recovery and current limits
-
-Each supervisor allows one collection, one full-autocal job and one test job
-to run concurrently. Native reset/configuration rejects active collection or
-full-autocal jobs and an in-progress preflight. Cancel those jobs explicitly
-before changing the world. Isolated test jobs can continue through a native reset.
-
-Poll asynchronous jobs between conversational turns. Use `cancel_collection`,
-`cancel_autocal` or `cancel_test` to stop the corresponding execution. Codex turn
-interruption and Rerun playback pause do not stop simulation. Browser pause acts
-on the selected page; finish its active workers before direct commands or bounded
-stepping. See [job and browser controls](README.md#jobs-shared-browser-state-and-steering).
-
-Collection cancellation preserves partial measurements and records its stopped
-boundary, then requires coordinated reset. Full-autocal cancellation stops its
-own services and preserves partial evidence without accepting best-so-far.
-`accepted` means the production CLI reached its automatic stop and applied a
-candidate with a finalized recording when enabled; accuracy needs separate measurements.
-Test cancellation preserves an unfinished check with a blocked outcome.
-Supervisor shutdown retires owned services and jobs.
-
-At the checked revision, these boundaries still need attention:
-
-- Native reset/configuration also closes browser RPC, Vite and its recorder
-  receiver. Reopen the URL from `start_browser_service` to reconnect browser work.
-- Preflight treats an exited optional browser service as a world-health failure.
-  Inspect individual checks and restart that service before repeating preflight.
-- Preflight checks live firmware kinematics and anchors, but does not detect live
-  `M666` radius/buildup drift from the frozen configuration. Verify these settings
-  before interpreting collection evidence when firmware has been edited.
-- World baking/construction and JS worker reads can block the supervisor event
-  loop. Preparation responsiveness and worker reply deadlines are not guaranteed.
-- Continuing configuration supports stock HP3/HP4 scenes, custom radii with
-  layering disabled, and stock layered designs. Custom anchor layouts are rejected.
-
-## Where to read next
-
-| Need | Document |
-| --- | --- |
-| Launch, attach, configure worlds, select tools or recover a session | [Research README](README.md) |
-| Choose hypotheses, budgets, measurements and reporting rules | [Research instructions](AGENTS.md) and [autocal research workflow](Advanced_research_example_autocal.md) |
-| Understand collector units, firmware barriers, clocks and cancellation | [Continuing collection](native-collection.md) |
-| Work in the exact shared browser page | [Browser workflow](More_on_browser_based_work.md) |
-| Understand the production calibration stages | [Autocal README](../autocal/README.md#independent-stage-experiments) |
-| Inspect the original architectural reasoning | [October 5 integration investigation](investigation.md) and [October 6 interactive-agent proposal](../done/research-agent-architecture.md) |
-| Check what was actually exercised | [Interactive architecture verification](architecture-verification.md), [full-autocal verification](autocal-jobs-verification.md), [settling/bake follow-up](autocal-settling-review.md), [configurable-world verification](configurable-worlds.md) and [preflight/test verification](preflight-tests-verification.md) |
-
-The investigations describe decisions and earlier implementation gaps. Verification
-reports describe particular runs and their limits. Use this map and the research
-README for current contracts, then follow the reports for supporting evidence.
+The session directory defaults to `research/output/session-<name>/`. Programs
+assign subdirectories in `research/output/program-*/`. Launch metadata and
+connections stay in ignored `.research-state/`. Cite reusable simulation runs
+by ID rather than copying their payloads into every investigation. See the
+[corpus skill](../.agents/skills/research-corpus/SKILL.md) for what to retain.

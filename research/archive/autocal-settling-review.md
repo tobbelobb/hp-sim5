@@ -5,7 +5,7 @@ Status: complete; verified 2026-10-10.
 Reviewed commit `383c6d453a2027fb99ebc7936862053878661e57` after fixing the
 settling failure retained by [the implementer](autocal-jobs-verification.md).
 Experiments E11–E12 continue the
-[encoder-autocalibration session](../research/output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/report.md).
+[encoder-autocalibration session](../output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/report.md).
 
 ## Settling failure and fix
 
@@ -86,8 +86,8 @@ Independent RRD inspection verified all 360 measurements, seven complete
 collections, 300,551 physical samples, the stop boundary at step 3,005,509,
 twelve embedded stage artifacts, frozen scene/firmware hashes, recorded bake
 hashes and exact final dataset/log content. The finalized RRD is 1,582,674,623
-bytes. See [acceptance](../research/output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/E12-acceptance.json)
-and [recording audit](../research/output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/E12-rrd-verification.json).
+bytes. See [acceptance](../output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/E12-acceptance.json)
+and [recording audit](../output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/E12-rrd-verification.json).
 
 This is a complete workflow/geometry check, not a paired speed benchmark.
 It used 360 points versus the supplied reference's 180. Reliable point-count
@@ -115,4 +115,4 @@ calibration. A new launcher session is still needed to check direct Codex or
 desktop attachment. Existing score-versus-geometry selection limitations remain.
 
 Commands, complete/failed traces, settings, source diff and results are retained
-in the [session notebook](../research/output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/research.md).
+in the [session notebook](../output/session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/research.md).

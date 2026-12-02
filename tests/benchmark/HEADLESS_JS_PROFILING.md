@@ -171,7 +171,7 @@ After reviewing a drift case, `--allow-numerical-drift` retains timings and erro
 statistics while marking `numericalMatch: false`. It still rejects mismatched
 structures, clocks, IDs, command metadata and non-finite values. It does not
 accept the trajectory as passing its tolerance check. See the
-[full engine report](../../research/rust-wasm-engine.md) for the long replay errors.
+[full engine report](../../research/archive/rust-wasm-engine.md) for the long replay errors.
 
 The Rust core uses its own trig functions, so bit-for-bit rounding is not a
 requirement. Backend and loaded artifact SHA-256 are recorded, and source hashes include the

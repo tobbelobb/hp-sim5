@@ -20,7 +20,7 @@ V8 CPU/allocation profiles, GC measurements and frozen autocal replay.
 
 For full-autocal recording-mode time/storage comparisons, use
 [`autocal_recording_modes.py`](autocal_recording_modes.py). The
-[recording cost report](../../research/autocal-recording-performance.md) contains
+[recording cost report](../../research/archive/autocal-recording-performance.md) contains
 measured results, workload/trajectory equivalence gates and reproduction steps.
 
 The headless profiler selects native or Wasm explicitly and records the loaded

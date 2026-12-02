@@ -1,7 +1,7 @@
 """Compare recorder modes on one frozen real autocal schedule, gating on equality.
 
 Run with .venv/bin/python; localhost sockets are needed for the real recorder.
-See research/autocal-recording-performance.md for scope and measured results.
+See research/archive/autocal-recording-performance.md for scope and measured results.
 """
 import argparse
 from collections import Counter

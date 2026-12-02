@@ -13,13 +13,13 @@ Structured experiments enable us to improve Hangprinter.
 *A research agent using hp-sim5 to investigate cable robot physics.
 Click to watch [Physics Detectives on YouTube](https://youtu.be/EF6ysAlkPC4).*
 
-Run prompt-driven simulation research with [`hp-sim5-research-agent`](research/README.md).
-It connects Codex to native experiment tools and the Rerun Viewer, saves numeric
-and visual evidence, and uses your existing Codex ChatGPT login by default. Other
-configured providers, such as OpenCode Go with DeepSeek, are selected with
-`--model-provider` and `--model`; see the [research README](research/README.md#setup-and-interactive-use).
+Use your current coding conversation for simulation research.
+[`hp-sim5-research-agent`](research/README.md) can start private experiment tools
+and save numeric and Rerun evidence. The same guide covers
+[standalone Codex and Claude Code sessions](research/README.md#setup-and-interactive-use).
 The [research architecture map](research/architecture.md) explains which tools
 own each world, how configuration reaches physics and what gets recorded.
+Find prior results in the [research catalog](research/catalog.md).
 
 When changing a subsystem, check the [architectural ossification tracker](OSSIFICATION.md) for workarounds to remove.
 

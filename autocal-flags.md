@@ -25,7 +25,7 @@ budgets. No runtime flags or user KEEP decisions were changed.
 Six researchers can start from the [parallel handoff index](research/output/session-autocal-flag-audit/handoffs/README.md),
 which assigns exclusive topics, isolated outputs, budgets and integration checks.
 
-Lane 01 follow-up: [truth verification and solver integration](research/autocal-solver-lane01-integration.md).
+Lane 01 follow-up: [truth verification and solver integration](research/archive/autocal-solver-lane01-integration.md).
 The nominal HP3 scene matches the existing effective-anchor truth; the seventh
 fixture remains substantially biased against it. Defaults are retained. Solver
 traces now expose methods, budgets, convergence and retry attempts; an enabled
@@ -38,11 +38,11 @@ produced identical parameters and costs. Removed the misleading `--sigma-used-mm
 override and its plumbing; it did not override per-point normalization. Default
 filtering and solver policies remain unchanged. Boolean filter switches retain
 both spellings and full-auto inheritance. Older fit-stage snapshots are migrated
-on replay. See [integration findings](research/autocal-filtering-lane02-integration.md).
+on replay. See [integration findings](research/archive/autocal-filtering-lane02-integration.md).
 
 Lane 03 integration removed `--scale-fix` and `--spool-inner-iters` from the
 current interface. Per-pass scale polish and the existing cap of 30 are now fixed
-behavior. See [integration evidence](research/autocal-spool-lane03-integration.md).
+behavior. See [integration evidence](research/archive/autocal-spool-lane03-integration.md).
 The original inventory and handoffs remain historical research records.
 
 ## Lane 04 integration
@@ -50,7 +50,7 @@ The original inventory and handoffs remain historical research records.
 `--plot-residual-histogram` has been removed because it was parsed without a
 consumer. Keep using `autocal/plot_residual_hist.py` with exported residual CSVs.
 The help text above is the original audit snapshot, not current CLI help.
-See [integration findings](research/autocal-ranking-lane04-integration.md).
+See [integration findings](research/archive/autocal-ranking-lane04-integration.md).
 
 ## Free low-anchor heights, 2026-11-21
 
