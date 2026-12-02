@@ -1,6 +1,7 @@
 # Review of the recorded motor-phase force diagnosis
 
 Reviewed 2026-11-15 against frozen source `5251f749b24eaf0db851a8a3174ed6023f511e83`. The nominal recordings were acquired at `dfc0e3e3f47be4e7ae915211a42645d40e5e8746`.
+**Source revision:** frozen review source `5251f749b24eaf0db851a8a3174ed6023f511e83`; nominal recordings at `dfc0e3e3f47be4e7ae915211a42645d40e5e8746`.
 
 The numerical diagnosis is supported. I independently reproduced all six saved amplitude, held-out RMS and explained-variance results to a maximum absolute difference of `1.40e-14`, and independently reread the RRD strand forces to reproduce both cached force proxies exactly. The force and reeving units are consistent. I found no train/test target leak or angle-selection defect that explains the favorable result. The supported conclusion is a dominant recorded force-proxy discrepancy at the simulator's cogging frequency and predicted amplitude. These observations do not measure its causal share of calibration bias or establish hardware behavior.
 

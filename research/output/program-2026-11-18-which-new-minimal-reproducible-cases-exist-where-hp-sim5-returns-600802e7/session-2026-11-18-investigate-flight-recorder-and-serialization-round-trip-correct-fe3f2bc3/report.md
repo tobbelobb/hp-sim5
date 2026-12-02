@@ -1,4 +1,5 @@
 # Flight-recorder and serialization round-trip correctness
+Source revision: `74ecdc951666821ac1ba44250fb69badfbc46c26`.
 
 Session: `session-2026-11-18-investigate-flight-recorder-and-serialization-round-trip-correct-fe3f2bc3`
 Program: `program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7`

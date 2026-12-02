@@ -1,4 +1,5 @@
 # Simulator service / worker boundary: completion, pacing and settings state
+Source revision: `74ecdc951666821ac1ba44250fb69badfbc46c26`.
 
 Session: `session-2026-11-18-investigate-the-simulator-service-worker-boundary-ui-worker-auth-7838ab14`
 Program: `program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7`

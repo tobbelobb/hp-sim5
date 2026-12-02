@@ -1,4 +1,5 @@
 # Independent review: HP5 direct single-sensor vs both-low-axes-as-sensors
+Source revision: `c2450975d7a3dcf1e6bd90d60afc1e7c3acc51f6`.
 
 **Status:** review complete; simulation only; no production changes, no full runs. **Date:** 2026-11-17.
 **Reviewed evidence (read only):** `/home/torbjorn/repos/hp-sim5/research/output/program-2026-11-17-compare-single-sensor-versus-all-non-fixed-non-driving-sensor-po-796a850f/session-2026-11-17-hp5-direct-compare-the-current-single-active-sensor-plus-complia-6af2e045/` (`report.md` sha256 `f114055c…7c31e1`, `results.json` sha256 `94d8062d…a0f7`).

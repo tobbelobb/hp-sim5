@@ -2,6 +2,7 @@
 
 Implementation on main: `68260871`. This supersedes the profiled-only rollout in
 `089a7ad3` and closes the confirmed pipeline omissions in the prefix audit.
+**Source revision:** `68260871`.
 
 ## Changes
 

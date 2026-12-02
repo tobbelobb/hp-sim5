@@ -59,3 +59,7 @@ The clean-data gain supports treating the periodic term and the contrasts as sep
 - [Joint-fit replay](evidence/scripts/replay.py) changes recorded forces for the HP5r synthetic cases and refits the configured baseline on those same labels. It records all model variants, period selections, estimated compliance, and force plausibility measurements.
 - [Input provenance and commands](evidence/inputs.md) records the earlier Git refs, simulator commands, and host-local raw storage. The source and input checksums are in [the manifest](evidence/inputs.tsv).
 - Earlier context: [force-realisation study](../session-2026-11-21-force-realisation-error-in-autocal-data-replays-t3-test-complian-8252ab16/report.md), including the updated blind scan at `0ee10c68`, and [paired home-strain default](../session-2026-11-21-make-the-home-stretch-correction-the-default-autocal-fit-the-com-01a484d6/report.md) at `2b086a3c`.
+
+## Source revision and evidence references
+
+Source revision: production baseline `7a57be78` and opt-in implementation `c5449c61`, as recorded in the report. Evidence is indexed in the report under “Evidence” and stored in `evidence/`.
