@@ -19,8 +19,6 @@ from autocal.planning_pass import plan_next_ellipse_sweep, plan_ellipse_sweep
 from autocal.compliance import assess_compliance_probe_sufficiency
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import (
-    InfeasibleForceProfileError,
-    friction_adapted_min_force_n,
     profile_policy_error,
     write_sensor_force_profile,
 )
@@ -246,7 +244,6 @@ def _full_auto_loop(
     fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
-    adapt_friction_force_floor: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
     no_collect: bool = False,
@@ -877,20 +874,7 @@ def _full_auto_loop(
                 for index, cfg in enumerate(dataset_sweep_configs(rough), start=1):
                     write_bootstrap_state(dataset_path, "remeasuring", sweep=index)
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
-                    boot_floor = (
-                        friction_adapted_min_force_n(refined, rough_anchors)
-                        if adapt_friction_force_floor and refined["sweeps"]
-                        else None
-                    )
-                    try:
-                        wrote_profile = (
-                            write_sensor_force_profile(profile, rough, rough_anchors, [cfg], min_sensor_force_n=boot_floor)
-                            if boot_floor is not None
-                            else write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
-                        )
-                    except InfeasibleForceProfileError:
-                        wrote_profile = write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
-                    if not wrote_profile:
+                    if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
                     if compliance_bootstrap_sweeps is not None:
                         probe_this_sweep = index <= compliance_bootstrap_sweeps
@@ -1239,7 +1223,6 @@ def _full_auto_loop(
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
                 equal_strain=bool(equal_strain),
                 force_contrast=bool(force_contrast),
-                adapt_friction_force_floor=bool(adapt_friction_force_floor),
                 candidate_count=int(candidate_count),
                 delta_min=delta_min,
                 delta_max=delta_max,
@@ -1774,8 +1757,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Compliance probe stiffness estimator: settled (default baseline) or transient (experimental step-transient decomposition).")
     parser.add_argument("--fit-sensor-force-offset", action="store_true",
                         help="Experiment: fit a regularized scalar sensor force offset nuisance parameter when residuals improve")
-    parser.add_argument("--adapt-friction-force-floor", action="store_true",
-                        help="Experiment: raise minimum planned sensor force above observed motor/bearing friction within existing safety limits")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)
@@ -1940,7 +1921,6 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),
-        adapt_friction_force_floor=bool(args.adapt_friction_force_floor),
         candidate_count=int(args.candidate_count),
         delta_min=args.delta_min,
         delta_max=args.delta_max,

@@ -187,13 +187,11 @@ Acquisition cadence is configured orthogonally from estimator selection: use
 `--compliance-probe-schedule adaptive` (default `all`) to stop probing once
 between-cycle and between-sensor stiffness uncertainty and coverage pass
 sufficiency checks, or `--compliance-probe-placement sweep-end` (default
-`subsweep`) to probe only after the final sub-sweep. Experimental
-friction-robust flags `--fit-sensor-force-offset` (regularized scalar
+`subsweep`) to probe only after the final sub-sweep. The experimental
+friction-robust flag `--fit-sensor-force-offset` (regularized scalar
 force-offset nuisance parameter propagated coherently through fitting, VarPro,
-covariance, jackknife, and active planning) and `--adapt-friction-force-floor`
-(raising minimum planned sensor force above measured friction within existing
-safety limits) are opt-in and leave default collection and stopping rules
-unchanged. `compliance_sysid.py` also reports an experimental
+covariance, jackknife, and active planning) is opt-in and leaves default
+collection and stopping rules unchanged. `compliance_sysid.py` also reports an experimental
 `force_dependent_stiffness` (`EA(F)`) diagnostic comparing `[1x->2x]` and
 `[2x->3x]` loading increments.
 

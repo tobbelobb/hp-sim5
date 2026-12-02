@@ -176,32 +176,3 @@ def test_hp5_profile_plans_the_extra_measurement_load_without_changing_old_data(
     # Changing the passive load must also change the primary force tables.
     assert profiles[0]['force_n'] != legacy[0]['force_n']
 
-
-def test_min_sensor_force_floor_respects_safety_cap_and_filters_low_forces(tmp_path):
-    from autocal.equal_strain import force_planning_parameters, friction_adapted_min_force_n
-
-    config = {
-        'm666_before_data_collection': {
-            'W': 0.081, 'N': [2, 2, 2, 2, 4], 'U': [2, 2, 2, 2, 4],
-            'Y': [429.1, 429.1, 429.1, 429.1, 352.3], 'X': [40, 40, 40, 40, 40],
-        },
-        'force_tuning': {'force_low_n': 0.04, 'force_mid_n': 0.8, 'force_max_n': 11.7},
-        'extra_sensors_enabled': True,
-    }
-    dataset = {'machine_type': 'hangprinter_5_pulley_reduced', 'num_anchors': 5, 'config': config, 'sweeps': []}
-    p_base = force_planning_parameters(dataset)
-    assert p_base['minimum_force_n'] == pytest.approx(0.8)
-
-    # Raising floor above force_mid_n takes effect; huge floor caps safely at 0.5 * force_max_n.
-    p_adapted = force_planning_parameters(dataset, min_sensor_force_n=2.6)
-    assert p_adapted['minimum_force_n'] == pytest.approx(2.6)
-    p_capped = force_planning_parameters(dataset, min_sensor_force_n=50.0)
-    assert p_capped['minimum_force_n'] == pytest.approx(0.5 * 11.7)
-    # Small floor below force_mid_n leaves nominal floor untouched.
-    p_low = force_planning_parameters(dataset, min_sensor_force_n=0.4)
-    assert p_low['minimum_force_n'] == pytest.approx(0.8)
-
-    # Helper returns None below min_observed_friction_n and 2x friction above it.
-    anchors = np.array([[0, -1900, -280], [1900, 0, -280], [0, 1900, -280], [-1900, 0, -280], [0, 0, 1900]], float)
-    assert friction_adapted_min_force_n(dataset, anchors, extra_friction_n=0.1) is None
-    assert friction_adapted_min_force_n(dataset, anchors, extra_friction_n=1.35) == pytest.approx(2.70)
