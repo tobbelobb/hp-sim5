@@ -9,29 +9,70 @@ A more detailed overview of our kinematics strategy is available in Kinematics_s
 
 # Physical phenomena
 
-Some of these are copied from research/topics/cdpr-physics-gaps.md:
+This is the full list of phenomena we know about, whether or not we model them.
+The IDs are used in [PHYSICS_implementation_map.md](PHYSICS_implementation_map.md).
+That map shows how each phenomenon is handled at each implementation level (see below), how it is tested, what evidence supports it, whether it is on by default, and what it costs.
+Open research tasks are prioritised in [research/topics/cdpr-physics-gaps.md](research/topics/cdpr-physics-gaps.md).
+Add a phenomenon here and a row in the map together.
 
-## Line dynamics
-Line Flex (linear)
-Line Flex (non-linear), Nonlinear Low-Tension Rope Stiffness $EA(F)$ & Structural Compliance
-Pre-tension
-Line Hysteresis (viscous)
+## Geometry and reeving
+- G1 Anchor and effector attachment geometry (`M666 E`, per-stepper anchors)
+- G2 Reeving: mechanical advantage, lines per spool, lines per axis (`M666 U O N`)
+- G3 Guy wires: the fixed line length between anchor and spool (`M666 Y`)
+- G4 Swivel pulleys: the anchor-side line exit point turns with the line direction
+- G5 Encoder origin: line stretch from home tension (`M666 T`)
+- G6 Encoder origin: residual slack offset (autocal home offsets)
+- G7 Unequal strand sharing: slack strands on a spool shared by several lines
 
-## Spool dynamics
-Line Flattening, Multi-Layer Spool Winding (`M666 Q > 0`), Radial Crushing & Fleet-Angle Drag
-Tension Storage
-Velocity- and Power-Loss-Dependent Dynamic Cable Slip (*Dehnschlupf* / Unwind–Rewind Asymmetry)
-Spool buildup/layering
+## Line (cable) mechanics
+- L1 Linear axial stretch, constant `EA` (`M666 S`, `winch_spring_constant`)
+- L2 Non-linear low-tension stiffness `EA(F)` (braid toe region)
+- L3 Structural compliance in series with the line: frame, anchors, drives
+- L4 Static tension distribution: pre-tension, min and max force, home tension (`M666 I X T`)
+- L5 Viscous line damping (Kelvin–Voigt)
+- L6 Line hysteresis: recoverable viscoelastic elongation retained after peak load
+- L7 Creep: permanent elongation that builds up over sweeps
+- L8 Catenary sag from line mass
+- L9 Thermal elongation
 
+## Spool and drum
+- S1 Spool radius, gearing and steps per revolution (`M666 R L H J`)
+- S2 Buildup and multi-layer winding (`M666 Q`, sim line layering)
+- S3 Radial flattening of the wound line under tension (`M666 K`)
+- S4 Strained spool storage: line stored on the spool at tension (`M666 V`)
+- S5 Winding history: stored line keeps the tension it was wound at
+- S6 Initial storage tension: the tension the line was wound on with
+- S7 Dynamic slip (*Dehnschlupf*) and unwind–rewind asymmetry
+- S8 Rope-on-drum friction and internal bending force loss $\Delta F_V$
+- S9 Radial crushing and bedding-in of the coil stack
+- S10 Fleet-angle drag where the line enters the spool
 
-## Bearing/line guide Dynamics
-Pulley-Sheave Bearing Friction & Tension Transmission ($\Delta T_{\text{sheave}}$)
-Dynamic Pre-Sliding Friction (LuGre) & Rope-on-Drum Force Loss $\Delta F_V$
-Swivel Pulley
+## Bearings and line guides
+- B1 Pulley-sheave bearing friction and tension transmission $\Delta T_{\text{sheave}}$
+- B2 Capstan friction at pinholes, eyelets and rollers ($e^{\mu\theta}$)
+- B3 Pulley (wheel) inertia
+- B4 Pre-sliding friction (LuGre) at direction reversals
 
-## Motor dynamics
-Motor Cogging
-Motor Friction
+## Effector (mover)
+- E1 Gravity and mover weight (`M666 W`, `winch_mover_weight`)
+- E2 Effector rotation (the platform is a 6-DOF rigid body)
+- E3 Effector inertia, i.e. dynamic forces during accelerations
+
+## Motor and drive
+- M1 Open-loop stepper: detent torque, missed steps
+- M2 Closed-loop servo: current limit, position loop
+- M3 Torque-mode electromechanics: torque constant, speed droop, back-EMF damping
+- M4 Motor Coulomb friction and stiction (Stribeck)
+- M5 Windage and viscous motor drag
+- M6 Cogging and force ripple
+- M7 Rotor inertia and the reaction torque of mounted motors
+- M8 Force realisation: the scale and offset between commanded torque and actual line tension
+
+## Sensing
+- X1 Encoder angle, unwrap and origin
+- X2 Encoder noise and quantisation
+- X3 Force readback: converting motor current into line force
+- X4 Motor-step quantisation
 
 
 # Implementation Strategy
