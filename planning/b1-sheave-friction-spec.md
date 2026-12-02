@@ -36,8 +36,11 @@ During bearing-limited travel with direction `s` of the line at the spool (+1 re
 
     F_line = U*T0 - s*Delta*sum(n_k) = U*T0 - s*D,    D = Delta*sum(n_k)
 
-HP5r at Delta = 0.308 N: D = 0.62 N per lower line and 3.08 N per top line; with 2 and 4 lines per
-axis the whole-axis saturated loss at fixed spool torque is 1.23 N lower and 12.3 N top.
+The line radius is the effective one: wheel radius plus half the cable width when layering is on.
+HP5r (`tau_b` = 0.002 N·m, r = 6.5 mm): Delta = 0.3077 N with layering off (the archived runs) and
+0.2667 N with the 7.5 mm layering default. At 0.3077 N: D = 0.62 N per lower line and 3.08 N per
+top line; with 2 and 4 lines per axis the whole-axis saturated loss at fixed spool torque is 1.23 N
+lower and 12.3 N top.
 
 At rest the wheels stick and each tension difference can be anywhere inside its band. The last
 resolved motion of the line is only a proxy, and a torque step can leave wheels stuck or reverse
@@ -78,6 +81,6 @@ every level, like G4). `D` is exactly what Flex, Fwd and firmware need (`T0 = (F
    force step.
    Transform T0: `D = 0` is bit-identical to today; T0 shift `s*D/U` feeds guy/K/V; config round-trip;
    force command and readback units and signs. T1: cross-level parity with a fixed branch.
-2. Offline replay of `hp5r-ts-20261201-abl-bearing-only` with oracle `Delta = 0.002/0.0065 N`:
+2. Offline replay of `hp5r-ts-20261201-abl-bearing-only` with oracle `Delta = 0.002/0.0065 = 0.3077 N` (layering off):
    `|top Z| <= 1.15 mm` (the abl-clean-ea09 reference). Then with `Delta` fitted.
 3. No regression on clean machines (Delta fitted near 0 on abl-clean-ea09).
