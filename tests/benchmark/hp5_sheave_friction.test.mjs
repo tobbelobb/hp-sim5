@@ -93,29 +93,38 @@ function show(substeps) {
   report('descend', descend);
 }
 
-// Measured at 4 substeps: drop/(s Delta) 1.00-1.08 on the lower lines and 0.953-0.955 on the top lines,
-// pulls 1.002-1.063 and 0.953-0.955 of -s Delta sum n.
+// Measured at 4 substeps: drop/(s Delta) 0.998-1.004 on the lower lines and 0.963-0.964 on the top lines,
+// pulls 0.999-1.004 and 0.964 of -s Delta sum n.
 test('HP5r lines lose Delta per worn wheel while the effector rises, 4 substeps', () => {
   show(4);
   checkTravel(at(4).rise, 1, 0.1);
 });
 
-// Measured at 4 substeps: the held effector creeps 2e-10 m, but every top line's first wheel (next to the
-// spool guy) holds 1.116 Delta, outside its band. In descent at 25 mm/s the top lines lose 1.031-1.040 Delta
-// per wheel (pull 1.033), four lower lines 0.97-1.00, and the other four only 0.25-0.26 Delta at their
-// second wheel (pull 0.61).
+// Measured at 4 substeps: the held effector creeps 7e-10 m, but every top line's first wheel (next to the
+// spool guy) holds 1.076 Delta, outside its band: it stopped slipping, and a slipping wheel's ratio is
+// set from the last step's tensions, which the spool keeps changing. In descent at 26.7 mm/s the top lines
+// lose 1.077-1.083 Delta per wheel (pull 1.079), four lower lines 0.998, and the other four only 0.51-0.53
+// Delta at their second wheel (pull 0.74), as at 40 solver iterations.
 test('HP5r worn wheels hold inside their band and lose Delta in descent, 4 substeps',
-  { todo: 'top first wheels hold 1.116 Delta at rest; half the lower lines under-slip in descent' }, () => {
+  { todo: 'top first wheels hold 1.076 Delta at rest; half the lower lines under-slip in descent' }, () => {
     checkHeld(at(4).held);
     checkTravel(at(4).descend, -1, 0.1);
   });
 
-// Measured at the production single substep: in the rise the top lines' fourth wheels lose only
-// 0.16-0.18 Delta (pulls 0.72-0.83) and lower drops run 0.67-1.03 Delta; the held effector creeps 4.5 mm;
-// the descent stalls at 0.8 mm/s with drops from -2.6 to 5.7 Delta. Lines chatter from step to step.
-test('HP5r B1 contract at the production single substep',
-  { todo: 'B1 travel and hold are unresolved at one physics substep' }, () => {
-    show(1);
+// At the production single substep the held effector creeps 2e-14 m and descends at 25.7 mm/s, as at
+// 4 substeps (26.7 mm/s); the ratio from the last step's tensions crept 4.5 mm and stalled at 0.8 mm/s.
+test('HP5r worn wheels hold the effector and let it descend at the production single substep', () => {
+  show(1);
+  assert(Math.abs(at(1).held.moved) < 1e-5, `the effector crept ${at(1).held.moved} m while held`);
+  assert(at(1).descend.speed < 0.9 * at(4).descend.speed, `descent at ${at(1).descend.speed} m/s`);
+});
+
+// Measured at the production single substep: in the rise the top lines lose 0.75-1.03 Delta per wheel
+// and four lower lines only 0.69-0.95; held, the drops run from -1.93 to 1.44 Delta, outside the band in
+// the reported forces (10 solver iterations leave them off the strains the band is checked on); in
+// descent the top lines lose 0.84-1.02 Delta and four lower lines -1.3 to 1.38.
+test('HP5r B1 drops at the production single substep',
+  { todo: 'B1 drops are off by up to 2 Delta at one physics substep' }, () => {
     checkTravel(at(1).rise, 1, 0.1);
     checkHeld(at(1).held);
     checkTravel(at(1).descend, -1, 0.1);

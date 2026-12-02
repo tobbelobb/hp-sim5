@@ -9,9 +9,9 @@ tension difference `|T_in - T_out| <= Delta`, where
 
     Delta = tau_b / r        [N]   (Coulomb; independent of line tension)
 
-This is exactly the simulator's model: `friction()` in `engine.rs` caps the capstan ratio across a
-passive wheel with `bearing:frictionTorque` at `1 + (tau_b/r)/T`, i.e. `T_hi - T_lo <= tau_b/r`
-(plus a wheel-inertia term that vanishes at rest). Below the cap the wheel grips (sticks).
+This is exactly the simulator's model: `transport()` in `engine.rs` holds a passive wheel with
+`bearing:frictionTorque` to `T_hi - T_lo <= min(tau_b/r, (e^{mu theta} - 1) T_lo)` on the step's
+tensions (plus a wheel-inertia term that vanishes at rest). Inside that band the wheel sticks.
 
 Rejected alternative: a proportional efficiency `eta` per sheave (ball-bearing load `~2T`). The
 COPacabana 3.6 %/12.8 % numbers were fitted to static force closure only and do not distinguish a
