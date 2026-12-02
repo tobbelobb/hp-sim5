@@ -239,7 +239,6 @@ def _full_auto_loop(
     verbose: bool,
     fit_home_offsets: bool = True,
     fit_force_ripple: bool = False,
-    fit_sensor_force_offset: bool = False,
     fit_stretch_varpro: bool = True,
     fit: str = "point",
     equal_strain: bool = True,
@@ -994,7 +993,6 @@ def _full_auto_loop(
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
         "fit_home_offsets": bool(fit_home_offsets),
         "fit_force_ripple": bool(fit_force_ripple),
-        "fit_sensor_force_offset": bool(fit_sensor_force_offset),
         "fit_stretch_varpro": bool(fit_stretch_varpro),
         "compliance_estimator": str(compliance_estimator),
         "ellipse_reference_fit": bool(ellipse_reference_fit),
@@ -1082,8 +1080,6 @@ def _full_auto_loop(
                 "pose_fit_rms_mm": float(pose_fit["rms_mm"]),
                 "pose_fit_max_diff_mm": float(np.max(np.abs(pose_anchors - np.asarray(plan["anchors"], dtype=float)))),
                 "home_offsets_mm": np.asarray(plan["home_offsets_mm"], dtype=float).tolist(),
-                "sensor_force_offset_n": float(plan.get("sensor_force_offset_n", pose_fit.get("sensor_force_offset_n", 0.0))),
-                "sensor_force_offset_std_n": plan.get("sensor_force_offset_std_n"),
                 "compliance_estimator": str(plan.get("compliance_estimator", compliance_estimator)),
                 **(
                     {"measured_stiffness_n": float(plan["measured_stiffness"]["stiffness_n"])}
@@ -1217,7 +1213,6 @@ def _full_auto_loop(
                 ),
                 fit_home_offsets=bool(settings["fit_home_offsets"]),
                 fit_force_ripple=bool(settings["fit_force_ripple"]),
-                fit_sensor_force_offset=bool(settings.get("fit_sensor_force_offset", False)),
                 fit_stretch_varpro=bool(settings.get("fit_stretch_varpro", True)),
                 compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
@@ -1755,8 +1750,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
     parser.add_argument("--compliance-estimator", choices=("settled", "transient"), default="settled",
                         help="Compliance probe stiffness estimator: settled (default baseline) or transient (experimental step-transient decomposition).")
-    parser.add_argument("--fit-sensor-force-offset", action="store_true",
-                        help="Experiment: fit a regularized scalar sensor force offset nuisance parameter when residuals improve")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)
@@ -1916,7 +1909,6 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         sigma_floor_mm=(None if spool_opts.get("sigma_floor_mm") is None else float(spool_opts["sigma_floor_mm"])),
         fit_home_offsets=bool(args.fit_home_offsets),
         fit_force_ripple=bool(args.fit_force_ripple),
-        fit_sensor_force_offset=bool(args.fit_sensor_force_offset),
         fit_stretch_varpro=bool(args.stretch_varpro),
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
