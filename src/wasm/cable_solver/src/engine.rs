@@ -907,6 +907,8 @@ pub struct PhysicsWorld {
     scratch: Scratch,
     // Entities before the cable solve, restored when it is repeated.
     snapshot: Vec<Entity>,
+    // Closed-loop motors whose step is re-run at this signed current limit.
+    saturated: Vec<(usize, f64)>,
 }
 impl PhysicsWorld {
     /// Entity records and path records are prepared once by the scene adapter.
@@ -965,6 +967,7 @@ impl PhysicsWorld {
             topology_version: 0,
             scratch: Scratch::default(),
             snapshot: Vec::new(),
+            saturated: Vec::new(),
         }
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
@@ -1223,6 +1226,32 @@ impl PhysicsWorld {
         }) {
             return Err(InvalidPosition { row });
         }
+        // A closed-loop motor tests its current limit before the solve, with
+        // last step's cable torque. When the load changes, the drive the solve
+        // ends with can exceed it: the step is then re-run with that motor on
+        // its saturated branch.
+        let all = self.options[14] != 0.0;
+        let servo = |e: &Entity| has(e, MOTOR) && e[57] == 0.0 && (all || e[113] != 0.0);
+        if !self.entities.iter().any(servo) {
+            self.advance(dt);
+            return Ok(());
+        }
+        let start = (self.entities.clone(), self.cables.clone(), self.topology_version, self.options);
+        self.advance(dt);
+        // Unsaturated, the drive keeps its stiffness (slot 146).
+        self.saturated = (0..self.entities.len())
+            .map(|id| (id, self.entities[id]))
+            .filter(|(_, e)| servo(e) && e[146] != 0.0 && e[134].abs() > e[109].max(0.0))
+            .map(|(id, e)| (id, e[134]))
+            .collect();
+        if !self.saturated.is_empty() {
+            (self.entities, self.cables, self.topology_version, self.options) = start;
+            self.advance(dt);
+            self.saturated.clear();
+        }
+        Ok(())
+    }
+    fn advance(&mut self, dt: f64) {
         self.sync_shared(None);
         self.previous();
         self.motors(dt, false);
@@ -1282,7 +1311,6 @@ impl PhysicsWorld {
         self.readback(dt);
         self.encoders();
         self.diagnostics();
-        Ok(())
     }
     fn sync_shared(&mut self, source: Option<usize>) {
         for owners in &self.shared {
@@ -2494,7 +2522,9 @@ impl PhysicsWorld {
                     let end = drive
                         - stiffness * compliance * (drive + cogging - c * omega + e[59])
                             / (1.0 + k * compliance);
-                    let saturated = end.abs() > limit;
+                    let forced = self.saturated.iter().find(|s| s.0 == id).map(|s| s.1);
+                    let saturated = forced.is_some() || end.abs() > limit;
+                    let end = forced.unwrap_or(end);
                     // Integrate only while the current is not limited (anti-windup).
                     if !saturated && valid_dt {
                         let e = &mut self.entities[id];
