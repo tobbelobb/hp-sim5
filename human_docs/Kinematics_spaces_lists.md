@@ -23,70 +23,98 @@ Let's look at a bottom-up hierarchy of what moving around can mean, and how we m
 and what approximations we accumulate along the way.
 
  0. Variations of "Force".
-    1. We can typically apply a known amount of current through a motor. This amperage is usually well known and controlled, and no approxiamtion.
-    2. The current creates an approximate torque in the motor. This torque can be very uneven due to friction or motor cogging.
+    1. We can typically apply a known amount of current through a motor. This amperage is usually well known and controlled, and we don't model it as an approxiamtion,
+       although in reality there's a measurement error even at this basic stage.
+    2. The current creates an approximate torque in the motor. This torque can be very uneven due to friction, magnetic loss, or motor cogging.
        Let's call the unevenness "Approximation 0B", or the "Torque Approximation".
-       Some drivers manage to measure and mitigate the unevenness, and make the Torque Approximation really small.
-    3. The torque creates an amount of tension in the connected line. It can be more or less complicated to map between torque and tension force.
+       Some drivers manage to measure and mitigate the unevenness, and make the error of the Torque Approximation really small.
+    3. The torque creates an amount of tension in the connected line. It can be more or less complicated to map between torque and tension force, depending on type of
+       drive train. The most typical drive train is a belt transmitting force between motor shaft and spool. It typically has low losses and little play.
  1. Motor movement, denoted as radians, degrees, or encoder ticks per motor. This is what we measure with encoders.
-    The list of motor positions is sometimes called Motor Space, Joint Space, or Actuator Space.
+    The list of motor positions is sometimes called Motor Space, Joint Space, or Actuator Space. A notable error source here is encoder noise.
  2. Variations of "Line Length".
     Lines are getting wound in or out, denoted in millimeters of line length per anchor.
     All movements can be "relative" or "absolute". For line lengths this plays a big role.
-    Also, lines can get longer or shorter simply by pulling them.
-    This is called flex or elongation.
-    We want lines to elongate beacuse that means they are tight and the end effector is put under tension.
-    This is for many reasons, not the least for counteracting gravitational forces that will elongate lines anyways.
-    All in all we end up with 3 "ways to move around" in line space:
-    0. If the machine gears down movements using a block-and-tackle setup, then all line lengths need to be multiplied by the gearing factor.
-       We can call the unmultiplied, naked, single line length the "spool length". This lets us abstract away the block-and-tackle, and just call whatever's between
-       an anchor and an end effector a "line".
-    1. Relative line lenghts. Aka relative line positions. This is how much shorter or longer the line is, compared to some unknown, but known to be constant, reference length.
+    Also, lines can get longer or shorter even when there's no motor movement, simply by pulling them.
+    This is called flex, elongation, softness or compliance.
+    The inverse is called stiffness, EA, associated with Young's modulus.
+    Lines are quite complicated objects to model, and stiffness can be further divided into fast (spring-like, although not always linear) and slow (viscous, hysteresis, sometimes
+    slowly reversing, sometimes non-reversible effects) compliance.
+    During machine operation we want lines to be in a controlled elongated (fast, spring-like) state beacuse that means they are tight and the end effector is therefore put under tension.
+    Such tension which is balanced from each direction so as to not affect the position of the effector is known as pre-tension, or sometimes null space pre-tension.
+    We want some amount of pre-tension for many reasons, not the least for having a controlled way of counteracting gravitational forces, who would create tension and elongate lines in a less controlled way otherwise.
+    All in all we end up with 4 ways to quantify movements in line space:
+    0. If the machine gears down movements using a block-and-tackle setup (aka reeving, or pulley reduction), then all line lengths need to be multiplied by the gearing factor when translating into absolute or relative spool movements.
+       Or vice versa, to get from spool movement to line movement we must divide by the gearing factor.
+       We can call the un-divided value the "spool length" or "spool encoder's absolute position". This lets us abstract away the block-and-tackle, and just call whatever's between
+       an anchor and an end effector "a line" (although in reality the "line" is sometimes doubled, tripled, or quadrupled by reeving).
+    1. Relative line lenghts. Aka relative line positions. This is how much shorter or longer the line is, compared to some sometimes unknown, but always known to be constant, reference length.
        A "line movement" changes the absolute and relative line position equally as much.
-       The difference is just if we know how far away we are from the anchor or not.
+       The difference is that the absolute version tells us how far away we are from the anchor, while the relative one does not.
     2. Absolute line lenghts (counting millimeters of straight but not stretched line). Aka absolute line positions.
-    3. Distance between end effector and anchor. Such a distance is in general a little longer than the corresponding absolute line length.
+    3. Geometric distance between end effector and anchor. Such a distance is in general a little longer than the corresponding absolute line length.
        This is because every tight line is a little bit elongated.
  3. Movement of the end effector, denoted in millimeters from the origin points along the Cartesian X, Y, and Z axes.
     The Cartesian space is sometimes called the Tool Space, End-effector Space, or Task Space.
 
 Getting from type 0.3 to type 1 already introduces large approximations.
 Just because we know the applied current, or even the motor torque, does not mean we know the line tightness.
-The amount of force we apply in force mode is not exact. We don't know the friction and unevenness in the system.
-There are always unknowns in the motion system, such as parts flexing, friction acting in unpredictable patterns, or parts being not perfectly round or straight.
-We call the unknowns in the mapping from the commanded force to the real tightness in lines "Approximation B1", or "Force Approximation".
+The amount of force we apply in force mode is not exact. We don't know the friction and unevenness in the system prior to measurement and calibration.
+There are always additional unknowns in the motion system, such as plastic parts flexing, friction acting in unpredictable patterns, or parts such as spools or pulleys being not perfectly round or straight.
+We call the unknowns in the mapping from the commanded force to the real tightness in lines "Force Approximation".
+Also the encoders themselves introduce unceirtainty in the form of encoder error and encoder noise, ie the encoder might be miscalibrated, mounted mechanically wrong, and the electric signal is not perfect even on a perfectly mounted sensor.
 
 Getting from type 1 to type 2 also introduces unceirtainty.
 Just because we know how much the motor moved does not mean we know
-how much line was subtracted from the volume between the end effector and the anchor,
-or even how much was wound onto the spool.
+how much line was physically pulled out of the volume between the end effector and the anchor,
+or even how much of that was wound onto the spool.
 There might be an imprecise belt linkage between the motor and the spool, or the retracted line might be in an elongated state, or the elongation state of the line was already on the spool
 might have changed before, during, or after the motor movement.
 So we can only approximate how motor movements map to line movements.
-Call this "Approximation B2", of "Line Position Approximation".
+Call this "Line Position Approximation".
 There's even some hysteresis included in the Line Position Approximation because line elongation that gets wound onto a spool tends to stay a bit stretched out due to
 friction on the spool, so a bit of non-linear error is "stored" on the spool. Line slack can also get stored on a spool.
 
 Getting from type 2.1 movements to 2.2 movements, from relative line lenghts to absolute line lenghts, is simply a matter of
-adding a constant; namely the distance from the reference point to the anchor.
+adding a constant; namely the geometric distance from the reference point to the anchor (maybe plus/minus flex compensation, see comments on 2.2-2.3 mapping).
 In reality we will only know the approximate positions of the anchors, so the distances to them will also be approximate.
-Call this "Approximation B3", or the "Anchor Position Approximation".
+Call this the "Anchor Position Approximation".
 
 Getting from type 2.2 movements to 2.3 movments, from absolute line lengths to absolute distances is possible,
 at least if we know approximate tightness in the line.
 We can model how much the lines elongate.
-A simple linear spring model gets us a bit of the way there even though it's a crude approximation. Call it "Approximation B4", or "Spring Approximation".
+A simple linear spring model gets us a bit of the way there even though it's a crude approximation. Call it "Spring Approximation".
 It's not entirely given that we can read all the motors' force settings at the same time.
 Some motors might be in position mode and the motor driver might not expose its Ampere setpoints or readings to external users.
-This is also a point where Approximation 1, the Force Approximation might come back to bite us if the force readings are skewed or noisy.
+This is also a point where the Force Approximation might come back to bite us if the force readings are skewed or noisy.
 
 Lastly comes the the mapping from absolute distances to Cartesian positions, from type 2.3 movements to type 3 movements.
-It's a numerical algorithm that has to work well with the noisy and skewed data that Approximations 1-4 create.
-Some error accumulates at this stage as well since no algorithm is perfect. Call that "Approximation B5", or "Numerical Approximation".
+It's a numerical algorithm that has to work well with the noisy and skewed data that compounded approximations create.
+Some error accumulates at this stage as well since no algorithm is perfect. Call that "Numerical Approximation".
 Any mapping to type 3 movements from a lower type of movement is called a Forward Transform.
 
+## Hierarchy Summary
+
+Reading our hierarchy above we can spot at least twelve different spaces/"lists of things" to keep track of as the effects of our input current travels up the ladder of
+physics and abstractions.
+The resolution of the hierarchy is a choice, we could have included a higher number of lists. For example we could have included voltages over the motors, or line lengths
+between individual routed segments of each line, not just the parts that span between anchor and effector.
+Instead of mapping every possible physical quantity we accept that each translation from one list to the next might introduce approximations and errors.
+
+ 1.  [current_A, current_B, ...]
+ 2.  [torque_A, torque_B, ...]
+ 3.  [motor_encoder_A_relative, motor_encoder_B_relative, ...]
+ 4.  [motor_encoder_A_absolute, motor_encoder_B_absolute, ...]
+ 5.  [spool_encoder_A_relative, spool_encoder_B_relative, ...]
+ 6.  [spool_encoder_A_absolute, spool_encoder_B_absolute, ...]
+ 7.  [tension_A_no_bearing_friction, tension_B_no_bearing_friction, ...] on the segment line immediately connected to spool
+ 8.  [tension_A_on_spanned_line, tension_B_on_spanned_line, ...] on the segment line in tension between effector and anchor
+ 9.  [line_length_A_relative, line_length_B_relative, ...]
+ 10. [line_length_A_absolute, line_length_B_absolute, ...]
+ 11. [geometric_distance_A, geometric_distance_B, ...]
+ 12. [X, Y, Z]
+
 ## What's Forward, what's Inverse?
-In our hierarchy above we chose to list six different spaces/"lists of things" to keep track of.
 
 Robot are usually commanded by sending Cartesian coordinates (our type 3 movements) to them.
 These coordinates get sent to a Motion Solver, often called Inverse Kinematics or the Inverse Transform.
@@ -101,10 +129,11 @@ The mapping to type 3 from a lower type is is called a Pose Evaluation, Forward 
 A "Pose" is understood to mean "something in Cartesian space".
 
 ### What's Forward about a Forward Transform?
-Forward is called "Forward" because people imagine the effects of input (often understood as motor movement) to travel "forward" through your robot or motion system.
+Forward is called "Forward" because people imagine the effects of input (often understood as motor movement) to travel "forward" through your robot or motion system, ie
+upwards in the 0-3 hierarchy we've defined above.
 So the "forward" came from similar reasons that made us name this chapter "..., Bottom Up Approach",
-which is meant to imply that we start with raw inputs and work our way to more abstract concepts, like distances and Cartesian coordinate systems.
-So "Upward" is "Forward", although our list has the "bottom layer" on top, as number 0.
+which is meant to imply that we start with raw inputs, things that are easy to physically measure and control, such as raw voltages and currents, and work our way to more abstract concepts, like distances and Cartesian coordinate systems.
+So "Upward" is "Forward", although our list has the "bottom layer" on top, as number 0, since we started by describing the "bottom" of our hierarchy.
 
 Klipper and ReprapFirmware has a nice 1->3 forward transform based on [A Quadratic Approximation Approach](https://doi.org/10.1007/978-3-031-94608-0_1) by Mahnke
 & Caverly, and is tested to work better than most algorithms on noisy and skewed data from a range of different (simulated) machines.
@@ -138,7 +167,7 @@ Even just a few tens of good samples is enough to determine the position of the 
 
 Knowing the 0->1 mapping in full would let us know most things about our Cable Motion system.
 For example:
- - Line stiffness.
+ - Line stiffness (both fast and slow).
  - Friction forces in all positions with all kinds of force settings.
  - Anchor positions.
  - Etc.
@@ -165,15 +194,16 @@ We're talking about this bottom-up movement hierarchy because we want to be able
 We want a good Motion Solver, aka an Inverse Kinematics that corresponds well with real, measured physics.
 We want to map Cartesian positions all the way down to motor currents, as perfectly as we possibly can.
 
-We should list the mappings 3->2.3, 2.3->2.2, 2.2->2.1, 2.1->2.0, 2.0->1, 1->0.3, 0.3->0.2, 0.2->0.1,
-and comment on what Approximations or error we expect, if they're the same as the ones we've already mentioned.
+We should always maintain a list the currently relevant mappings for our kinematics model (for example at one time the list might look like 3->2.3, 2.3->2.2, 2.2->2.1, 2.1->2.0, 2.0->1, 1->0.3, 0.3->0.2, 0.2->0.1),
+and comment on what Approximations or error we expect.
+The currently relevant list might not be exactly like the ones we've already mentioned.
 
 We should comment on how to minimize each of them, particularly in the context of the 0->1 mapping.
 
 
 
 
-# Suggested Experiments
+# Suggested Experiments (this list is outdated as of Dec 2, 2026).
 
 What can we learn from simply tightening lines while the effector is at the origin point?
  - How much the lines flex. -> An approximation of line stiffness.
@@ -190,7 +220,7 @@ so that we can collect some sort of average collection point?
 
 
 
-# Settle Position Hysteresis Challenges
+# Settle Position Hysteresis Challenges (this list is outdated as of Dec 2, 2026)
 
 ## Motor Cogging
 Right now we have a big challenge that motor cogging affects the "settle position" of the end effector so much that we need a filtering or compensation step
