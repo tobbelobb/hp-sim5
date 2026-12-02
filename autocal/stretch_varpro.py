@@ -527,6 +527,7 @@ def fit_pose_varpro(
     allow_real_world_nuisance: bool = True,
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM,
     spring_k_multiplier: float = 1.0,
+    sensor_force_offset_n: Optional[float] = None,
 ) -> Optional[Dict[str, object]]:
     """Refine a baseline point fit with guarded Golub-Pereyra VarPro over stretch & nuisances.
 
@@ -539,6 +540,11 @@ def fit_pose_varpro(
     if not np.isfinite(rms_base) or rms_base < _EXACT_BASELINE_RMS_MM:
         return None
 
+    df_sns = (
+        float(baseline.get("sensor_force_offset_n", 0.0))
+        if sensor_force_offset_n is None
+        else float(sensor_force_offset_n)
+    )
     machine_type = str(dataset["machine_type"])
     n, d = int(dataset["num_anchors"]), int(dataset["dimensions"])
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
@@ -549,6 +555,8 @@ def fit_pose_varpro(
     )
     if basis is None or num_points < n + d + 2:
         return None
+    if df_sns != 0.0 and np.isfinite(df_sns):
+        basis = {**basis, "forces": np.maximum(np.asarray(basis["forces"], dtype=float) + df_sns, 0.05)}
 
     num_sweeps = len(dataset.get("sweeps", []))
     sweep_idx = basis["sweep_idx"]
@@ -889,6 +897,7 @@ def fit_pose_varpro(
         **baseline,
         "anchors": anchors_final,
         "home_offsets_mm": offsets_final,
+        "sensor_force_offset_n": float(df_sns),
         "rms_mm": rms_vp,
         "robust_scale_mm": float(scale),
         "point_residuals_mm": per_point,

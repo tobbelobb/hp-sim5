@@ -508,6 +508,9 @@ class OAuthRefreshTokenProvider:
         self._access_token: str | None = None
         self._expires_at: float = 0.0
 
+    def invalidate(self) -> None:
+        self._expires_at = 0.0
+
     def __call__(self) -> str:
         now = time.monotonic()
         if self._access_token and now < self._expires_at - 60:
@@ -644,8 +647,10 @@ class GoogleDriveArtifactStore:
         self._root_id_cache: str | None = root_folder_id
         self._experiments_id_cache: str | None = experiments_folder_id
 
-    def mint_access_token(self) -> tuple[str, str | None]:
+    def mint_access_token(self, *, force_refresh: bool = False) -> tuple[str, str | None]:
         """Return a short-lived OAuth bearer access token and optional quota project (never a refresh token)."""
+        if force_refresh and hasattr(self._token_provider, "invalidate"):
+            self._token_provider.invalidate()
         return self._token_provider(), self._quota_project
 
     @property
@@ -673,7 +678,9 @@ class GoogleDriveArtifactStore:
     ) -> tuple[int, dict[str, str], bytes]:
         last_err: Exception | None = None
         for attempt in range(self.max_retries):
-            req = Request(url, data=body, headers=self._headers(headers), method=method)
+            req_headers = self._headers(headers)
+            used_auth = req_headers.get("Authorization")
+            req = Request(url, data=body, headers=req_headers, method=method)
             try:
                 with urlopen(req, timeout=self.timeout_s) as resp:
                     status = resp.status
@@ -688,6 +695,12 @@ class GoogleDriveArtifactStore:
                 if err.code in ok_statuses:
                     return err.code, resp_headers, payload
                 detail = payload.decode("utf-8", errors="replace")
+                if err.code == 401 and attempt + 1 < self.max_retries:
+                    if hasattr(self._token_provider, "invalidate"):
+                        self._token_provider.invalidate()
+                    if self._headers(headers).get("Authorization") != used_auth:
+                        last_err = err
+                        continue
                 if err.code in (401, 403):
                     if "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in detail or "insufficientPermissions" in detail:
                         raise DriveAuthError(

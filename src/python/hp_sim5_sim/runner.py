@@ -29,8 +29,10 @@ from .storage import (
 
 
 def _artifact_exclude_globs(spec: ExperimentSpec, status: str) -> tuple[str, ...]:
-    """Skip multi-tens-of-MB headless event logs on successful non-recording runs."""
+    """Skip redundant VSD trees and multi-tens-of-MB headless event logs on non-recording runs."""
     globs = list(DEFAULT_EXCLUDE_GLOBS)
+    if not spec.metadata.get("keep_vsd"):
+        globs.append("*.headless*/vsd/*")
     if (
         status == "ok"
         and spec.recording_mode == "none"

@@ -41,6 +41,13 @@ describe('collect_sweep_data CLI helpers', () => {
     expect(parseBridgeArgs(['--sim', '--open-loop-motors']).openLoopMotors).toBe(true);
   });
 
+  test('compliance probe placement defaults to subsweep and validates sweep-end', () => {
+    expect(parseBridgeArgs([]).complianceProbePlacement).toBe('subsweep');
+    expect(parseBridgeArgs(['--compliance-probe-placement', 'sweep-end']).complianceProbePlacement).toBe('sweep-end');
+    expect(parseBridgeArgs(['--compliance-probe-placement=subsweep']).complianceProbePlacement).toBe('subsweep');
+    expect(() => parseBridgeArgs(['--compliance-probe-placement', 'bogus'])).toThrow(/subsweep|sweep-end/i);
+  });
+
   test('rejects retired zero-tension collection', () => {
     expect(() => parseBridgeArgs(['--project-zero-tension'])).toThrow('retired');
   });
@@ -632,6 +639,49 @@ m569_address: 43.0
     // 5. Direct probeCompliance calls must also reject multipliers below 1.0.
     await expect(probeCompliance(sendAntiphaseOk, { ...baseOpts, multiples: [0.2, 2] }))
       .rejects.toThrow(/multipliers must be finite numbers >= 1\.0/i);
+
+    // 6. probeCompliance records step time-series traces and reuses quiet samples when sufficient.
+    let stepCalls = 0;
+    const simClockTrace = (() => {
+      let nowMs = 0;
+      return {
+        now: () => nowMs,
+        sleep: async (ms) => { nowMs += Math.max(Number(ms) || 1, 1); },
+      };
+    })();
+    let highForce = false;
+    let forceStepStartMs = 0;
+    const sendWithCreep = async (cmd) => {
+      if (cmd.startsWith('M569.4')) {
+        highForce = cmd.includes('T0.0:0.0:10:0.0');
+        forceStepStartMs = simClockTrace.now();
+        return { reply: 'ok' };
+      }
+      if (cmd.startsWith('M569.3')) {
+        stepCalls += 1;
+        const dtS = (simClockTrace.now() - forceStepStartMs) / 1000;
+        const sensorDeg = highForce
+          ? -(2.0 + 0.7 * (1 - Math.exp(-dtS / 0.25)))
+          : -0.7;
+        return { reply: `0.0 0.0 ${sensorDeg.toFixed(4)} 0.0` };
+      }
+      return { reply: 'ok' };
+    };
+    sendWithCreep.simulationClock = simClockTrace;
+    const traced = await probeCompliance(sendWithCreep, {
+      ...baseOpts,
+      multiples: [2, 1],
+      settleOptions: { stableWindowMs: 1000, pollIntervalMs: 500, timeoutMs: 10000 },
+      noiseOptions: { sampleCount: 16, sampleIntervalMs: 25, speedup: 1000 },
+    });
+    expect(traced).not.toBeNull();
+    expect(traced.levels).toHaveLength(3);
+    expect(traced.levels[1].trace).toBeDefined();
+    expect(traced.levels[1].trace.t_ms[0]).toBe(0);
+    expect(traced.levels[1].trace.t_ms.length).toBeGreaterThanOrEqual(20);
+    expect(traced.levels[1].trace.angles_deg).toHaveLength(traced.levels[1].trace.t_ms.length);
+    // Quiet tail (>= 16 samples in 1000ms window at 50ms poll) avoids extra 16-sample noise burst.
+    expect(stepCalls).toBeLessThan(95);
   });
 });
 

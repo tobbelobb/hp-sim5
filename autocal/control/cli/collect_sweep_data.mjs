@@ -225,6 +225,7 @@ export function parseBridgeArgs(argv) {
     sensorForceProfile: null,
     noExtraSensors: false,
     complianceProbe: null,
+    complianceProbePlacement: 'subsweep',
     noComplianceProbe: false,
     forceLow: null,
     forceMid: null,
@@ -355,6 +356,13 @@ export function parseBridgeArgs(argv) {
     } else if (arg === '--compliance-probe') {
       args.complianceProbe = argv[++i] || null;
       args.noComplianceProbe = false;
+    } else if (arg === '--compliance-probe-placement' || arg.startsWith('--compliance-probe-placement=')) {
+      const value = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : (argv[++i] || '');
+      const normalized = String(value).trim().toLowerCase();
+      if (normalized !== 'subsweep' && normalized !== 'sweep-end') {
+        throw new Error(`Invalid --compliance-probe-placement "${value}": expected "subsweep" or "sweep-end"`);
+      }
+      args.complianceProbePlacement = normalized;
     } else if (arg === '--no-compliance-probe') {
       args.noComplianceProbe = true;
       args.complianceProbe = null;
@@ -456,6 +464,8 @@ Options:
   --auto-tune-force          auto-tune force-low/mid/max using a test sweep (default when no force args)
   --no-extra-sensors        Keep unused HP5 lines compliant (legacy collection)
   --compliance-probe <csv>   Enable fixed-pose compliance probe force multipliers >= 1.0 (opt-in on hardware; default 2,3,1 in --sim for flex machines)
+  --compliance-probe-placement <mode>
+                             Where to run compliance probes inside a sweep: subsweep (after each sub-sweep, default) or sweep-end (only after final sub-sweep)
   --no-compliance-probe      Disable fixed-pose compliance probes even in simulation
   --no-auto-tune-force       skip auto-tuning and use provided/default forces
   --sweep-config-file <file> Provide explicit sweep configs ([fixed] drive sensor [fixed=lengths] per line)

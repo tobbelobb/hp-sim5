@@ -23,6 +23,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from autocal.compliance_sysid import fit_step_transient, is_antiphase_delta
 from autocal.flex import FlexModel
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
@@ -33,6 +34,14 @@ _MAX_STIFFNESS_COND = 1e4
 _MIN_STEP_SENSITIVITY_MM = 1e-3
 _MIN_SINGLE_STEP_SENSITIVITY_MM = 0.05
 _MAX_RELATIVE_K_STD = 0.35
+
+ADAPTIVE_MIN_STEPS = 8
+ADAPTIVE_MIN_EFFECTIVE_STEPS = 6.0
+ADAPTIVE_MIN_PROBED_SWEEPS = 2
+ADAPTIVE_TARGET_SENSORS = 3
+ADAPTIVE_MAX_RELATIVE_K_STD = 0.05
+ADAPTIVE_MAX_MEDIAN_GAP = 0.10
+_INLIER_WEIGHT_THRESHOLD = 0.5
 
 
 def has_compliance_probes(dataset: dict) -> bool:
@@ -75,6 +84,26 @@ def _default_forbidden_anchors(machine_type: str, num_anchors: int) -> List[int]
     if machine_type in ("hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced") and num_anchors >= 4:
         return [num_anchors - 1]
     return []
+
+
+def _cogging_period_deg(dataset: dict, probe: dict, sensor: int) -> float:
+    positioning = probe.get("antiphase_positioning")
+    if isinstance(positioning, dict):
+        period = positioning.get("period_deg")
+        if isinstance(period, (int, float)) and np.isfinite(period) and float(period) > 0.0:
+            return float(period)
+    m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    j_raw = m666.get("J", 200.0)
+    if isinstance(j_raw, (list, tuple)) and sensor < len(j_raw):
+        steps = float(j_raw[sensor])
+    else:
+        try:
+            steps = float(j_raw)
+        except (TypeError, ValueError):
+            steps = 200.0
+    if not np.isfinite(steps) or steps < 8.0:
+        steps = 200.0
+    return 1440.0 / steps
 
 
 def _probe_rows(dataset: dict):
@@ -133,6 +162,9 @@ def _probe_rows(dataset: dict):
                 held,
                 forces,
                 lengths,
+                levels,
+                mm_per_deg,
+                _cogging_period_deg(dataset, probe, sensor),
             )
 
 
@@ -275,6 +307,108 @@ def _probe_material_lengths(lengths, forces, sensor, model):
     return material, unknown_payout
 
 
+def _extract_adjacent_transients(
+    levels: Sequence[dict],
+    forces: np.ndarray,
+    lengths: np.ndarray,
+    mm_per_deg: np.ndarray,
+    sensor: int,
+    held: Sequence[int],
+    anchors_arr: np.ndarray,
+    offsets: np.ndarray,
+    stiffness: float,
+    strands: np.ndarray,
+    advantage: np.ndarray,
+    extra: np.ndarray,
+    *,
+    swivel: Optional[dict] = None,
+    flex_model: Optional[FlexModel] = None,
+) -> Dict[int, Dict[str, object]]:
+    """Run SLS transient identification on each adjacent level transition with a trace."""
+    results: Dict[int, Dict[str, object]] = {}
+    mm_sensor = float(mm_per_deg[sensor])
+    for m in range(1, len(levels)):
+        trace = levels[m].get("trace")
+        if not isinstance(trace, dict):
+            continue
+        t_ms = trace.get("t_ms")
+        angles_deg = trace.get("angles_deg")
+        if not isinstance(t_ms, list) or not isinstance(angles_deg, list) or len(t_ms) != len(angles_deg) or len(t_ms) < 2:
+            continue
+        d_force = float(forces[m] - forces[m - 1])
+        if abs(d_force) < _MIN_FORCE_STEP_N:
+            continue
+        try:
+            t_s = np.asarray(t_ms, dtype=float) / 1000.0
+            ang = np.asarray(angles_deg, dtype=float)
+        except (TypeError, ValueError):
+            continue
+        if ang.ndim != 2 or ang.shape[1] != len(mm_per_deg):
+            continue
+        position = _position_at_lengths(anchors_arr, lengths[m - 1], offsets, swivel=swivel)
+        terms = _step_terms(
+            anchors_arr,
+            position,
+            sensor,
+            held,
+            d_force,
+            lengths[m] - lengths[m - 1],
+            stiffness,
+            strands,
+            advantage,
+            extra,
+            swivel=swivel,
+            flex_model=flex_model,
+            force_high=max(float(forces[m - 1]), float(forces[m])),
+        )
+        if terms is None:
+            continue
+        a_m, b_m = terms
+        raw_dm_m = float(lengths[m, sensor] - lengths[m - 1, sensor])
+        if flex_model is not None and flex_model.has_spool_physics and raw_dm_m < 0.0:
+            f_wind = 0.5 * (float(forces[m - 1]) + float(forces[m]))
+            rho_s = float(flex_model.spool_rho(np.array([f_wind]), axis=sensor)[0])
+        else:
+            rho_s = 1.0
+        dm_set_m = raw_dm_m * rho_s
+        k_set_m = float((dm_set_m - a_m) / b_m)
+        deg_delta = ang[:, sensor] - float(ang[0, sensor])
+        dm_trace_mm = deg_delta * mm_sensor * rho_s
+        k_trace = (dm_trace_mm - a_m) / b_m
+        fit = fit_step_transient(
+            t_s,
+            k_trace,
+            d_force=d_force,
+            k_settled=k_set_m,
+            sensor_delta_deg=deg_delta,
+        )
+        elastic_frac = float(fit["elastic_fraction"])
+        creep_frac = 1.0 - elastic_frac
+        creep_mm = float(creep_frac * (dm_set_m - a_m))
+        creep_deg = float(creep_frac * (float(levels[m]["mu_deg"][sensor]) - float(levels[m - 1]["mu_deg"][sensor])))
+        results[m] = {
+            "fit": fit,
+            "a": a_m,
+            "b": b_m,
+            "d_force": d_force,
+            "creep_mm": creep_mm,
+            "creep_deg": creep_deg,
+            "elastic_fraction": elastic_frac,
+        }
+    return results
+
+
+def _continuation_loading_pairs(forces: np.ndarray) -> List[Tuple[int, int]]:
+    """Same-direction loading steps after the first loading step (free of baseline reversal)."""
+    pairs: List[Tuple[int, int]] = []
+    for m in range(1, len(forces)):
+        if forces[m] - forces[m - 1] < _MIN_FORCE_STEP_N:
+            break
+        if m >= 2:
+            pairs.append((m - 1, m))
+    return pairs
+
+
 def estimate_compliance_scale(
     dataset: dict,
     anchors: np.ndarray,
@@ -283,12 +417,27 @@ def estimate_compliance_scale(
     swivel: Optional[dict] = None,
     pairs: Optional[Sequence[Tuple[int, int]]] = None,
     branch: Optional[str] = None,
+    estimator: str = "settled",
+    use_transient_elastic: Optional[bool] = None,
 ) -> Optional[Dict[str, object]]:
     """Estimate compliance scale `k = EA_cfg / EA_true` from recorded compliance probes.
 
+    Defaults to `estimator="settled"` (settled-endpoint slope). Pass `estimator="transient"`
+    (or `use_transient_elastic=True`) to opt in to the experimental step-transient
+    decomposition when `level["trace"]` time-series are present.
+
     Returns a diagnostics dict with `k_hat`, `stiffness_n` (`EA_cfg / k_hat`), `k_std`,
-    `num_steps`, and `source = "compliance_probe"`, or None if insufficient/implausible.
+    cluster-robust between-cycle / between-sensor uncertainty, `num_steps`, and
+    `source = "compliance_probe"`, or None if insufficient/implausible.
     """
+    est_mode = str(estimator or "settled").strip().lower()
+    if est_mode not in ("settled", "transient"):
+        raise ValueError(f"Unsupported compliance estimator {estimator!r}; expected 'settled' or 'transient'")
+    if use_transient_elastic is None:
+        use_transient = est_mode == "transient"
+    else:
+        use_transient = bool(use_transient_elastic)
+        est_mode = "transient" if use_transient else "settled"
     desc = _line_description(dataset)
     if desc is None:
         return None
@@ -305,26 +454,82 @@ def estimate_compliance_scale(
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
 
-    observations: List[Tuple[float, float, float]] = []
+    rows = list(_probe_rows(dataset))
+    row_transients: List[Dict[int, Dict[str, object]]] = []
+    companion_rev_ratios: List[float] = []
+    for row in rows:
+        (_, _, _, _, phase_role, _, _, sensor, held, forces, lengths, levels, mm_per_deg, _) = row
+        transients = (
+            _extract_adjacent_transients(
+                levels,
+                forces,
+                lengths,
+                mm_per_deg,
+                sensor,
+                held,
+                anchors_arr,
+                offsets,
+                stiffness,
+                strands,
+                advantage,
+                extra,
+                swivel=swivel,
+                flex_model=flex_model,
+            )
+            if use_transient and branch != "unloading"
+            else {}
+        )
+        row_transients.append(transients)
+        if phase_role == "antiphase" and 1 in transients and 2 in transients:
+            tr1, tr2 = transients[1], transients[2]
+            if (
+                tr1["d_force"] > 0.0
+                and tr2["d_force"] > 0.0
+                and tr1["fit"]["has_trace"]
+                and tr2["fit"]["has_trace"]
+            ):
+                k1, k2 = float(tr1["fit"]["k_el"]), float(tr2["fit"]["k_el"])
+                if np.isfinite(k1) and np.isfinite(k2) and k1 > 0.0 and k2 > 0.0:
+                    companion_rev_ratios.append(k1 / k2)
+
+    friction_reversal_filtered = bool(
+        pairs is None
+        and branch != "unloading"
+        and use_transient
+        and len(companion_rev_ratios) >= 2
+        and float(np.median(companion_rev_ratios)) < 0.85
+    )
+
+    observations: List[Tuple[float, float, float, int, int]] = []
     # Verified antiphase pairs are combined into a single cogging-cancelled observation
     # before Cauchy IRLS so IRLS weights matched pairs jointly rather than splitting them.
     pair_buckets = {}
     unknown_winding_payout_mm = 0.0
-    for (
-        sweep_idx,
-        probe_idx,
-        direction,
-        pair_id,
-        phase_role,
-        antiphase_verified,
-        phase_levels,
-        sensor,
-        held,
-        forces,
-        lengths,
-    ) in _probe_rows(dataset):
+    num_transient_steps = 0
+    for row, transients in zip(rows, row_transients):
+        (
+            sweep_idx,
+            probe_idx,
+            direction,
+            pair_id,
+            phase_role,
+            antiphase_verified,
+            phase_levels,
+            sensor,
+            held,
+            forces,
+            lengths,
+            levels,
+            mm_per_deg,
+            period_deg,
+        ) = row
         if pairs is not None:
             level_pairs = pairs
+        elif friction_reversal_filtered:
+            cont = _continuation_loading_pairs(forces)
+            level_pairs = cont if cont else (
+                _branch_level_pairs(forces, branch) if branch is not None else _default_level_pairs(forces)
+            )
         elif branch is not None:
             level_pairs = _branch_level_pairs(forces, branch)
         else:
@@ -370,51 +575,92 @@ def estimate_compliance_scale(
                 measured = raw_dm_s * rho_s
             else:
                 measured = raw_dm_s
-            probe_steps.append((a, b, measured, d_force, i, j))
+
+            start_deg = float(levels[i]["mu_deg"][sensor])
+            el_end_deg = float(levels[j]["mu_deg"][sensor])
+            used_transient = False
+            if (
+                use_transient
+                and branch != "unloading"
+                and d_force > 0.0
+                and j > i
+                and all(m in transients and transients[m]["d_force"] > 0.0 for m in range(i + 1, j + 1))
+            ):
+                creep_mm = sum(float(transients[m]["creep_mm"]) for m in range(i + 1, j + 1))
+                creep_deg = sum(float(transients[m]["creep_deg"]) for m in range(i + 1, j + 1))
+                measured -= creep_mm
+                el_end_deg -= creep_deg
+                used_transient = any(bool(transients[m]["fit"]["has_trace"]) for m in range(i + 1, j + 1))
+                if used_transient:
+                    num_transient_steps += 1
+            probe_steps.append((a, b, measured, d_force, i, j, start_deg, el_end_deg, used_transient))
         if not probe_steps:
             continue
         if pair_id is not None and (antiphase_verified or phase_levels is not None):
             bucket_key = (sweep_idx, direction, str(pair_id), sensor, tuple(held))
             role = str(phase_role) if phase_role in ("primary", "antiphase") else f"probe_{probe_idx}"
-            bucket = pair_buckets.setdefault(bucket_key, {})
-            bucket.setdefault(role, []).extend(probe_steps)
+            bucket = pair_buckets.setdefault(bucket_key, {"roles": {}, "period_deg": period_deg})
+            bucket["roles"].setdefault(role, []).extend(probe_steps)
             if phase_levels is not None:
                 bucket["phase_levels"] = phase_levels
         else:
-            observations.extend(step[:3] for step in probe_steps)
+            observations.extend((*step[:3], sweep_idx, sensor) for step in probe_steps)
 
     num_antiphase_pairs = 0
-    for bucket in pair_buckets.values():
+    num_elastic_antiphase_pairs = 0
+    for bucket_key, bucket in pair_buckets.items():
+        b_sweep_idx = int(bucket_key[0])
+        b_sensor = int(bucket_key[3])
+        roles = bucket["roles"]
+        period_deg = float(bucket["period_deg"])
         if "phase_levels" in bucket:
-            if not bucket.get("primary"):
-                observations.extend(step[:3] for step in bucket.get("antiphase", []))
+            if not roles.get("primary"):
+                observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in roles.get("antiphase", []))
                 continue
             verified = {row["primary_level"]: row["companion_level"]
                         for row in bucket["phase_levels"] if row.get("verified") is True}
-            second_by_levels = {step[4:]: step[:3] for step in bucket.get("antiphase", [])}
-            for a, b, measured, _, i, j in bucket.get("primary", []):
+            second_by_levels = {(step[4], step[5]): step for step in roles.get("antiphase", [])}
+            for step1 in roles.get("primary", []):
+                a, b, measured, df1, i, j, start1, el_end1, tr1 = step1
                 second = second_by_levels.get((verified.get(i), verified.get(j)))
+                elastic_matched = False
+                if second is None and use_transient:
+                    cand = second_by_levels.get((i, j))
+                    if cand is not None:
+                        _, _, _, df2, _, _, start2, el_end2, tr2 = cand
+                        tol = max(0.1, 0.05 * max(abs(df1), abs(df2)))
+                        if (
+                            (tr1 or tr2)
+                            and abs(df1 - df2) <= tol
+                            and is_antiphase_delta(start2 - start1, period_deg)
+                            and is_antiphase_delta(el_end2 - el_end1, period_deg)
+                        ):
+                            second = cand
+                            elastic_matched = True
                 if second is None:
-                    observations.append((a, b, measured))
+                    observations.append((a, b, measured, b_sweep_idx, b_sensor))
                 else:
-                    observations.append(tuple((x + y) / 2 for x, y in zip((a, b, measured), second)))
+                    avg = tuple((x + y) / 2 for x, y in zip((a, b, measured), second[:3]))
+                    observations.append((*avg, b_sweep_idx, b_sensor))
                     num_antiphase_pairs += 1
+                    if elastic_matched:
+                        num_elastic_antiphase_pairs += 1
             continue
-        if "primary" in bucket and "antiphase" in bucket:
-            first_steps = bucket["primary"]
-            second_steps = bucket["antiphase"]
-        elif len(bucket) == 2:
-            first_steps, second_steps = list(bucket.values())
+        if "primary" in roles and "antiphase" in roles:
+            first_steps = roles["primary"]
+            second_steps = roles["antiphase"]
+        elif len(roles) == 2:
+            first_steps, second_steps = list(roles.values())
         else:
-            for steps in bucket.values():
-                observations.extend(step[:3] for step in steps)
+            for steps in roles.values():
+                observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in steps)
             continue
         used_second = set()
         matched_any = False
-        for a1, b1, m1, df1, _, _ in first_steps:
+        for a1, b1, m1, df1, *_ in first_steps:
             best_idx = None
             best_diff = float("inf")
-            for idx2, (_, _, _, df2, _, _) in enumerate(second_steps):
+            for idx2, (_, _, _, df2, *_) in enumerate(second_steps):
                 if idx2 in used_second:
                     continue
                 diff = abs(df1 - df2)
@@ -424,12 +670,12 @@ def estimate_compliance_scale(
                     best_idx = idx2
             if best_idx is not None:
                 used_second.add(best_idx)
-                a2, b2, m2, _, _, _ = second_steps[best_idx]
-                observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2)))
+                a2, b2, m2, *_ = second_steps[best_idx]
+                observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2), b_sweep_idx, b_sensor))
                 num_antiphase_pairs += 1
                 matched_any = True
         if not matched_any:
-            observations.extend(step[:3] for step in first_steps)
+            observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in first_steps)
 
     if not observations:
         return None
@@ -437,6 +683,8 @@ def estimate_compliance_scale(
     a_arr = np.asarray([obs[0] for obs in observations], dtype=float)
     b_arr = np.asarray([obs[1] for obs in observations], dtype=float)
     m_arr = np.asarray([obs[2] for obs in observations], dtype=float)
+    obs_sweeps = [obs[3] for obs in observations]
+    obs_sensors = [obs[4] for obs in observations]
     y_arr = m_arr - a_arr
     step_k = (y_arr / b_arr).tolist()
 
@@ -476,19 +724,157 @@ def estimate_compliance_scale(
             return None
     else:
         k_std = float("nan")
+    inlier_sensors = sorted({
+        sensor for sensor, weight in zip(obs_sensors, weights)
+        if float(weight) >= _INLIER_WEIGHT_THRESHOLD
+    })
+    inlier_sweeps = {
+        sweep_idx for sweep_idx, weight in zip(obs_sweeps, weights)
+        if float(weight) >= _INLIER_WEIGHT_THRESHOLD
+    }
+    # Cluster-robust dispersion across independent probe cycles (sweep, sensor) and sensors,
+    # because steps within a single force cycle share systematic pose/friction errors.
+    cycle_num: Dict[Tuple[int, int], float] = {}
+    cycle_den: Dict[Tuple[int, int], float] = {}
+    sensor_num: Dict[int, float] = {}
+    sensor_den: Dict[int, float] = {}
+    for w_i, b_i, y_i, sw_i, sn_i in zip(weights, b_arr, y_arr, obs_sweeps, obs_sensors):
+        if float(w_i) < _INLIER_WEIGHT_THRESHOLD:
+            continue
+        wb2 = float(w_i) * float(b_i) * float(b_i)
+        wby = float(w_i) * float(b_i) * float(y_i)
+        ck = (int(sw_i), int(sn_i))
+        cycle_num[ck] = cycle_num.get(ck, 0.0) + wby
+        cycle_den[ck] = cycle_den.get(ck, 0.0) + wb2
+        sensor_num[int(sn_i)] = sensor_num.get(int(sn_i), 0.0) + wby
+        sensor_den[int(sn_i)] = sensor_den.get(int(sn_i), 0.0) + wb2
+    cycle_ks = [
+        cycle_num[ck] / cycle_den[ck]
+        for ck in cycle_num
+        if cycle_den[ck] > 1e-18 and np.isfinite(cycle_num[ck] / cycle_den[ck])
+    ]
+    sensor_ks = [
+        sensor_num[sn] / sensor_den[sn]
+        for sn in sensor_num
+        if sensor_den[sn] > 1e-18 and np.isfinite(sensor_num[sn] / sensor_den[sn])
+    ]
+    between_cycle_rel_se = (
+        float(np.std(cycle_ks, ddof=1) / np.sqrt(len(cycle_ks)) / k_hat)
+        if len(cycle_ks) >= 2 and k_hat > 0.0
+        else float("nan")
+    )
+    between_sensor_rel_se = (
+        float(np.std(sensor_ks, ddof=1) / np.sqrt(len(sensor_ks)) / k_hat)
+        if len(sensor_ks) >= 2 and k_hat > 0.0
+        else float("nan")
+    )
     ea_measured = float(stiffness / k_hat)
     return {
         "source": "compliance_probe",
+        "estimator": est_mode,
         "k_hat": float(k_hat),
         "k_std": k_std,
         "stiffness_cfg_n": float(stiffness),
         "stiffness_n": ea_measured,
         "spring_k_multiplier": float(1.0 / k_hat),
         "num_steps": int(len(b_arr)),
+        "effective_steps": float(eff_n),
+        "num_probe_cycles": int(len(cycle_ks)),
+        "between_cycle_rel_se": between_cycle_rel_se if np.isfinite(between_cycle_rel_se) else None,
+        "between_sensor_rel_se": between_sensor_rel_se if np.isfinite(between_sensor_rel_se) else None,
         "num_antiphase_pairs": int(num_antiphase_pairs),
+        "num_elastic_antiphase_pairs": int(num_elastic_antiphase_pairs),
+        "num_transient_steps": int(num_transient_steps),
+        "friction_reversal_filtered": bool(friction_reversal_filtered),
         "num_unpaired_steps": int(len(b_arr) - num_antiphase_pairs),
+        "sensor_anchors": inlier_sensors,
+        "num_probed_sweeps": int(len(inlier_sweeps)),
         "step_k_median": float(np.median(step_k)),
         **({"unknown_winding_payout_mm": float(unknown_winding_payout_mm)} if branch == "unloading" else {}),
+    }
+
+
+def assess_compliance_probe_sufficiency(
+    dataset: dict,
+    anchors: Optional[np.ndarray],
+    home_offsets_mm: Optional[Sequence[float]] = None,
+    *,
+    swivel: Optional[dict] = None,
+    estimator: str = "settled",
+    min_steps: int = ADAPTIVE_MIN_STEPS,
+    min_effective_steps: float = ADAPTIVE_MIN_EFFECTIVE_STEPS,
+    min_probed_sweeps: int = ADAPTIVE_MIN_PROBED_SWEEPS,
+    target_sensors: int = ADAPTIVE_TARGET_SENSORS,
+    max_relative_k_std: float = ADAPTIVE_MAX_RELATIVE_K_STD,
+    max_median_gap: float = ADAPTIVE_MAX_MEDIAN_GAP,
+) -> Dict[str, object]:
+    """Decide whether collected compliance probes already yield a tight stiffness estimate."""
+    if anchors is None:
+        return {"sufficient": False, "should_probe": True, "reason": "no_anchors", "estimate": None}
+    anchors_arr = np.asarray(anchors, dtype=float)
+    if anchors_arr.ndim != 2 or anchors_arr.shape[0] == 0 or not np.all(np.isfinite(anchors_arr)):
+        return {"sufficient": False, "should_probe": True, "reason": "invalid_anchors", "estimate": None}
+
+    est = estimate_compliance_scale(
+        dataset, anchors_arr, home_offsets_mm, swivel=swivel, estimator=estimator,
+    )
+    if est is None:
+        return {"sufficient": False, "should_probe": True, "reason": "no_valid_estimate", "estimate": None}
+
+    num_anchors = int(dataset.get("num_anchors", anchors_arr.shape[0]))
+    machine_type = str(dataset.get("machine_type", ""))
+    forbidden = _default_forbidden_anchors(machine_type, num_anchors)
+    num_probeable = max(1, num_anchors - len(forbidden))
+    required_sensors = min(int(target_sensors), num_probeable)
+
+    num_steps = int(est["num_steps"])
+    effective_steps = float(est["effective_steps"])
+    num_sensors = len(est["sensor_anchors"])
+    num_probed_sweeps = int(est["num_probed_sweeps"])
+    k_hat = float(est["k_hat"])
+    k_std = float(est["k_std"])
+    step_rel_k_std = (k_std / k_hat) if (np.isfinite(k_std) and k_hat > 0.0) else float("inf")
+    between_cycle_rel_se = est.get("between_cycle_rel_se")
+    between_sensor_rel_se = est.get("between_sensor_rel_se")
+    rel_candidates = [step_rel_k_std]
+    if isinstance(between_cycle_rel_se, (int, float)) and np.isfinite(between_cycle_rel_se):
+        rel_candidates.append(float(between_cycle_rel_se))
+    if isinstance(between_sensor_rel_se, (int, float)) and np.isfinite(between_sensor_rel_se):
+        rel_candidates.append(float(between_sensor_rel_se))
+    rel_k_std = max(rel_candidates)
+    step_k_median = float(est["step_k_median"])
+    median_gap = (
+        abs(k_hat - step_k_median) / k_hat
+        if (np.isfinite(step_k_median) and k_hat > 0.0)
+        else float("inf")
+    )
+
+    unmet: List[str] = []
+    if num_probed_sweeps < min_probed_sweeps:
+        unmet.append(f"probed_sweeps={num_probed_sweeps}<{min_probed_sweeps}")
+    if num_steps < min_steps:
+        unmet.append(f"steps={num_steps}<{min_steps}")
+    if effective_steps < min_effective_steps:
+        unmet.append(f"effective_steps={effective_steps:.1f}<{min_effective_steps:g}")
+    if num_sensors < required_sensors:
+        unmet.append(f"sensors={num_sensors}<{required_sensors}")
+    if rel_k_std > max_relative_k_std:
+        unmet.append(f"rel_k_std={rel_k_std:.4f}>{max_relative_k_std:g}")
+    if median_gap > max_median_gap:
+        unmet.append(f"median_gap={median_gap:.4f}>{max_median_gap:g}")
+
+    sufficient = not unmet
+    return {
+        "sufficient": sufficient,
+        "should_probe": not sufficient,
+        "reason": "sufficient" if sufficient else ",".join(unmet),
+        "required_sensors": required_sensors,
+        "rel_k_std": rel_k_std if np.isfinite(rel_k_std) else None,
+        "step_rel_k_std": step_rel_k_std if np.isfinite(step_rel_k_std) else None,
+        "between_cycle_rel_se": between_cycle_rel_se,
+        "between_sensor_rel_se": between_sensor_rel_se,
+        "median_gap": median_gap if np.isfinite(median_gap) else None,
+        "estimate": est,
     }
 
 
@@ -499,6 +885,7 @@ def resolve_measured_stiffness(
     *,
     varpro: Optional[dict] = None,
     swivel: Optional[dict] = None,
+    estimator: str = "settled",
 ) -> Optional[Dict[str, object]]:
     """Resolve the best independently measured axial stiffness `EA` (N) for `M666 S`.
 
@@ -506,7 +893,9 @@ def resolve_measured_stiffness(
     Falls back to VarPro gravity-separated stiffness when no compliance probes were collected
     and VarPro confirmed gravity identifiability.
     """
-    probe = estimate_compliance_scale(dataset, anchors, home_offsets_mm, swivel=swivel)
+    probe = estimate_compliance_scale(
+        dataset, anchors, home_offsets_mm, swivel=swivel, estimator=estimator,
+    )
     if probe is not None:
         return probe
 

@@ -16,14 +16,26 @@ if str(REPO_ROOT) not in sys.path:
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
 from autocal.planning_pass import plan_next_ellipse_sweep, plan_ellipse_sweep
+from autocal.compliance import assess_compliance_probe_sufficiency
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
-from autocal.equal_strain import write_sensor_force_profile, profile_policy_error
+from autocal.equal_strain import (
+    InfeasibleForceProfileError,
+    friction_adapted_min_force_n,
+    profile_policy_error,
+    write_sensor_force_profile,
+)
 from autocal.rough_bootstrap import (
     MAX_EXTRA_ROUGH_SWEEPS, assess_rough_geometry, next_rough_sweep,
     bootstrap_state_error, write_bootstrap_state,
 )
 from autocal.history_selection import HISTORY_CONSENSUS_MAX_SPREAD_MM, evaluate_history_candidates, select_history_plan
-from autocal.anchor_uncertainty import coordinate_names, newest_trusted_index, plan_anchor_uncertainty, uncertainty_label
+from autocal.anchor_uncertainty import (
+    coordinate_names,
+    newest_trusted_index,
+    plan_anchor_uncertainty,
+    plan_anchor_uncertainty_details,
+    uncertainty_label,
+)
 from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
@@ -159,6 +171,25 @@ def _checked_bootstrap_enabled(machine_type, equal_strain, find_radii, find_buil
             and not (_spool_mode_enabled(find_radii) or _spool_mode_enabled(find_buildup)))
 
 
+def _with_compliance_probe(args: Sequence[str], *, enabled: bool) -> List[str]:
+    if enabled:
+        return list(args)
+    out: List[str] = []
+    i = 0
+    while i < len(args):
+        token = str(args[i])
+        if token == "--compliance-probe":
+            i += 2
+            continue
+        if token.startswith("--compliance-probe=") or token == "--no-compliance-probe":
+            i += 1
+            continue
+        out.append(args[i])
+        i += 1
+    out.append("--no-compliance-probe")
+    return out
+
+
 def _full_auto_loop(
     resources: ExitStack,
     *,
@@ -210,10 +241,12 @@ def _full_auto_loop(
     verbose: bool,
     fit_home_offsets: bool = True,
     fit_force_ripple: bool = False,
+    fit_sensor_force_offset: bool = False,
     fit_stretch_varpro: bool = True,
     fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
+    adapt_friction_force_floor: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
     no_collect: bool = False,
@@ -225,6 +258,8 @@ def _full_auto_loop(
     headless_sim=None,
     stage_artifacts: Optional[Path] = None,
     compliance_bootstrap_sweeps: Optional[int] = None,
+    compliance_probe_schedule: str = "all",
+    compliance_estimator: str = "settled",
 ) -> int:
     max_steps = max(1, int(max_steps))
     if work_dataset is not None:
@@ -364,7 +399,21 @@ def _full_auto_loop(
                 f"(source={measured_stiffness.get('source', 'measured')}, "
                 f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
             )
-        if compliance and compliance["unloading"]:
+        if compliance and compliance.get("system_identification"):
+            sysid = compliance["system_identification"]
+            atc = sysid.get("apparent_transient_compliance") or {}
+            h_est = atc.get("apparent_transient_fraction")
+            tau_est = atc.get("apparent_transient_tau_s")
+            parts = []
+            if sysid.get("elastic_stiffness_n") is not None:
+                parts.append(f"EA_apparent_el={sysid['elastic_stiffness_n']:.1f} N")
+            if h_est is not None:
+                parts.append(f"apparent_transient_frac={h_est:.3f}")
+            if tau_est is not None:
+                parts.append(f"apparent_tau={tau_est:.2f} s")
+            if parts:
+                _log_console(f"Compliance transient diagnostics (unattributed): {', '.join(parts)}")
+        elif compliance and compliance["unloading"]:
             _log_console(f"Unloading effective stiffness: {compliance['unloading']['stiffness_n']:.1f} N")
         if full_auto_runs:
             best_flags = str(meta_for_summary.get("flags", "")).strip()
@@ -653,6 +702,41 @@ def _full_auto_loop(
             headless_sim.manifest["stop_reason"] = accepted["reason"]
         return _emit_summary_and_send(accepted["plan"], summary_meta=accepted["meta"])
 
+    def _adaptive_compliance_probe(
+        dataset: dict,
+        anchors: Optional[np.ndarray],
+        home_offsets_mm: Optional[Sequence[float]] = None,
+        *,
+        context: str,
+    ) -> Tuple[bool, Optional[Dict[str, object]]]:
+        if compliance_probe_schedule != "adaptive" or _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
+            return True, None
+        decision = assess_compliance_probe_sufficiency(
+            dataset, anchors, home_offsets_mm, estimator=compliance_estimator,
+        )
+        est = decision.get("estimate")
+        if decision["sufficient"] and isinstance(est, dict):
+            _log_line(
+                f"; compliance probe schedule (adaptive, {context}): skip "
+                f"(sufficient; steps={est['num_steps']}, eff={est['effective_steps']:.1f}, "
+                f"sensors={len(est['sensor_anchors'])}/{decision['required_sensors']}, "
+                f"rel_k_std={decision['rel_k_std']:.4f}, EA={est['stiffness_n']:.1f} N)"
+            )
+        else:
+            _log_line(f"; compliance probe schedule (adaptive, {context}): probe ({decision['reason']})")
+        _log_event({
+            "timestamp": datetime.now().isoformat(),
+            "dataset": str(dataset_path),
+            "event": "compliance_probe_decision",
+            "context": context,
+            "should_probe": bool(decision["should_probe"]),
+            "reason": str(decision["reason"]),
+            "rel_k_std": decision.get("rel_k_std"),
+            "num_steps": est["num_steps"] if isinstance(est, dict) else 0,
+            "sensor_anchors": est["sensor_anchors"] if isinstance(est, dict) else [],
+        })
+        return bool(decision["should_probe"]), decision
+
     checked_hp5_seed = None
     collected_bootstrap = not dataset_path.exists()
     if collected_bootstrap:
@@ -708,9 +792,7 @@ def _full_auto_loop(
             argv_eff.append("--return-to-origin")
         # Checked bootstrap replaces its rough sweeps with equal-strain sweeps, so skip
         # compliance probing on the discarded rough passes.
-        bootstrap_argv = list(argv_eff)
-        if checked_bootstrap and not _arg_has_flag(bootstrap_argv, "--no-compliance-probe"):
-            bootstrap_argv.append("--no-compliance-probe")
+        bootstrap_argv = _with_compliance_probe(argv_eff, enabled=not checked_bootstrap)
 
         cmd = [
             "node",
@@ -752,15 +834,10 @@ def _full_auto_loop(
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
-                extra_probe_args = (
-                    ["--no-compliance-probe"]
-                    if (not compliance_probe and not _arg_has_flag(force_args, "--no-compliance-probe"))
-                    else []
-                )
                 cmd = _suggested_collect_command(
                     cfg_path, cfg, machine_type=machine_type, output_file=output_path,
                     completed_sweeps=sum(bool(s.get("data_points")) for s in previous["sweeps"]),
-                    extra_args=[*force_args, *extra_probe_args],
+                    extra_args=_with_compliance_probe(force_args, enabled=compliance_probe),
                 )
                 if profile is not None:
                     cmd.extend(["--sensor-force-profile", str(profile)])
@@ -800,11 +877,30 @@ def _full_auto_loop(
                 for index, cfg in enumerate(dataset_sweep_configs(rough), start=1):
                     write_bootstrap_state(dataset_path, "remeasuring", sweep=index)
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
-                    if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
+                    boot_floor = (
+                        friction_adapted_min_force_n(refined, rough_anchors)
+                        if adapt_friction_force_floor and refined["sweeps"]
+                        else None
+                    )
+                    try:
+                        wrote_profile = (
+                            write_sensor_force_profile(profile, rough, rough_anchors, [cfg], min_sensor_force_n=boot_floor)
+                            if boot_floor is not None
+                            else write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
+                        )
+                    except InfeasibleForceProfileError:
+                        wrote_profile = write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
+                    if not wrote_profile:
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
+                    if compliance_bootstrap_sweeps is not None:
+                        probe_this_sweep = index <= compliance_bootstrap_sweeps
+                    else:
+                        probe_this_sweep, _ = _adaptive_compliance_probe(
+                            refined, rough_anchors, context=f"bootstrap {index}",
+                        )
                     measured = _collect_bootstrap_sweep(
                         cfg, f"equal_strain_{index}", previous=refined, profile=profile,
-                        compliance_probe=compliance_bootstrap_sweeps is None or index <= compliance_bootstrap_sweeps,
+                        compliance_probe=probe_this_sweep,
                     )
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
@@ -866,6 +962,8 @@ def _full_auto_loop(
             "runs": runs,
             "replay_mode": replay_mode,
             "replay_remaining": len(replay_sweeps),
+            "compliance_probe_schedule": str(compliance_probe_schedule),
+            "compliance_estimator": str(compliance_estimator),
         },
     )
     _log_line(f"; full-auto log: {log_path}")
@@ -912,7 +1010,9 @@ def _full_auto_loop(
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
         "fit_home_offsets": bool(fit_home_offsets),
         "fit_force_ripple": bool(fit_force_ripple),
+        "fit_sensor_force_offset": bool(fit_sensor_force_offset),
         "fit_stretch_varpro": bool(fit_stretch_varpro),
+        "compliance_estimator": str(compliance_estimator),
         "ellipse_reference_fit": bool(ellipse_reference_fit),
     }
 
@@ -998,6 +1098,15 @@ def _full_auto_loop(
                 "pose_fit_rms_mm": float(pose_fit["rms_mm"]),
                 "pose_fit_max_diff_mm": float(np.max(np.abs(pose_anchors - np.asarray(plan["anchors"], dtype=float)))),
                 "home_offsets_mm": np.asarray(plan["home_offsets_mm"], dtype=float).tolist(),
+                "sensor_force_offset_n": float(plan.get("sensor_force_offset_n", pose_fit.get("sensor_force_offset_n", 0.0))),
+                "sensor_force_offset_std_n": plan.get("sensor_force_offset_std_n"),
+                "compliance_estimator": str(plan.get("compliance_estimator", compliance_estimator)),
+                **(
+                    {"measured_stiffness_n": float(plan["measured_stiffness"]["stiffness_n"])}
+                    if isinstance(plan.get("measured_stiffness"), dict)
+                    and plan["measured_stiffness"].get("stiffness_n") is not None
+                    else {}
+                ),
                 **({"force_ripple": plan["force_ripple"]} if plan.get("force_ripple") is not None else {}),
             }
         return {
@@ -1124,10 +1233,13 @@ def _full_auto_loop(
                 ),
                 fit_home_offsets=bool(settings["fit_home_offsets"]),
                 fit_force_ripple=bool(settings["fit_force_ripple"]),
+                fit_sensor_force_offset=bool(settings.get("fit_sensor_force_offset", False)),
                 fit_stretch_varpro=bool(settings.get("fit_stretch_varpro", True)),
+                compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
                 equal_strain=bool(equal_strain),
                 force_contrast=bool(force_contrast),
+                adapt_friction_force_floor=bool(adapt_friction_force_floor),
                 candidate_count=int(candidate_count),
                 delta_min=delta_min,
                 delta_max=delta_max,
@@ -1344,13 +1456,20 @@ def _full_auto_loop(
             selected_warnings = list(metrics.get("warnings") or [])
             history_admissible = (not selected_underconstrained) and np.isfinite(selected_cost)
             uncertainty_started = time.perf_counter()
-            selected_uncertainty, single_unit = plan_anchor_uncertainty(plan) if history_admissible else (None, [])
+            if history_admissible:
+                uncertainty_details = plan_anchor_uncertainty_details(plan)
+                selected_uncertainty = uncertainty_details["uncertainty_mm"]
+                single_unit = uncertainty_details["single_unit_coordinates"]
+                selected_uncertainty_scope = uncertainty_details["uncertainty_scope"]
+            else:
+                selected_uncertainty, single_unit, selected_uncertainty_scope = None, [], "inadmissible"
             uncertainty_seconds = time.perf_counter() - uncertainty_started
             selected_summary_meta = {
                 "iteration": step,
                 "run_id": selected_id,
                 "flags": selected_flags,
                 "anchor_uncertainty_mm": selected_uncertainty,
+                "anchor_uncertainty_scope": selected_uncertainty_scope,
                 "single_unit_coordinates": coordinate_names(single_unit, len(np.asarray(plan.get("anchors")))) if plan.get("anchors") is not None else [],
                 "cost": selected_cost,
                 "rel_std": selected_rel_std,
@@ -1393,6 +1512,7 @@ def _full_auto_loop(
                         "run_id": selected_id,
                         "flags": selected_flags,
                         "anchor_uncertainty_mm": selected_uncertainty,
+                        "anchor_uncertainty_scope": selected_uncertainty_scope,
                         "cost": selected_cost,
                         "rel_std": selected_rel_std,
                         "max_std_mm": selected_max_std,
@@ -1470,6 +1590,7 @@ def _full_auto_loop(
                     "decision": stop.decision,
                     "cost": selected_cost,
                     "anchor_uncertainty_mm": selected_uncertainty,
+                    "anchor_uncertainty_scope": selected_uncertainty_scope,
                     "single_unit_coordinates": selected_summary_meta["single_unit_coordinates"],
                     "uncertainty_compute_seconds": uncertainty_seconds,
                     "uncertainty_rank": stop.rank,
@@ -1558,6 +1679,15 @@ def _full_auto_loop(
                     _log_console("; No valid candidate to collect; stopping.")
                     return _finalize(2)
 
+                if compliance_probe_schedule == "adaptive":
+                    probe_this_sweep, _ = _adaptive_compliance_probe(
+                        plan.get("dataset") or _load_json(work_path),
+                        plan.get("anchors"),
+                        plan.get("home_offsets_mm"),
+                        context=f"iter {step}",
+                    )
+                    cmd = _with_compliance_probe(cmd, enabled=probe_this_sweep)
+
                 _log_console("Collecting new sweep to try and beat it.")
                 _log_console(f"Still has patience for {remaining} more attempts.")
                 _log_line(f"; collecting next sweep ({selected_id})")
@@ -1635,6 +1765,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help='Collect in the headless production simulator; implies --sim')
     parser.add_argument("--compliance-bootstrap-sweeps", type=int, metavar="N",
                         help="Experiment only: probe during the first N profiled bootstrap sweeps")
+    parser.add_argument("--compliance-probe-schedule", choices=("all", "adaptive"), default="all",
+                        help="When compliance probes are enabled, probe on all sweeps ('all') or skip once "
+                             "stiffness evidence across sensors is sufficient ('adaptive').")
+    parser.add_argument("--compliance-probe-placement", choices=["subsweep", "sweep-end"], default=None,
+                        help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
+    parser.add_argument("--compliance-estimator", choices=("settled", "transient"), default="settled",
+                        help="Compliance probe stiffness estimator: settled (default baseline) or transient (experimental step-transient decomposition).")
+    parser.add_argument("--fit-sensor-force-offset", action="store_true",
+                        help="Experiment: fit a regularized scalar sensor force offset nuisance parameter when residuals improve")
+    parser.add_argument("--adapt-friction-force-floor", action="store_true",
+                        help="Experiment: raise minimum planned sensor force above observed motor/bearing friction within existing safety limits")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)
@@ -1696,6 +1837,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             parser.error(str(exc))
     collector_args = _clean_collector_args(args.collector_args)
     if args.compliance_bootstrap_sweeps is not None:
+        if args.compliance_probe_schedule != "all":
+            parser.error("--compliance-bootstrap-sweeps cannot be combined with --compliance-probe-schedule adaptive")
         if (args.compliance_bootstrap_sweeps < 1 or args.no_collect or args.shape != "ellipse"
                 or not _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                                   spool_opts["find_buildup_factor"])):
@@ -1735,6 +1878,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args, "--no-compliance-probe", "--compliance-probe"
     ):
         collector_args.extend(["--compliance-probe", "2,3,1"])
+    if args.compliance_probe_placement is not None and not _arg_has_flag(
+        collector_args, "--compliance-probe-placement"
+    ):
+        collector_args.extend(["--compliance-probe-placement", str(args.compliance_probe_placement)])
     if args.no_collect and not (args.dataset or Path("autocal/data/default_dataset.json")).exists():
         parser.error("--no-collect needs an existing dataset; pass --dataset to one that exists")
     if args.dataset is not None:
@@ -1788,10 +1935,12 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         sigma_floor_mm=(None if spool_opts.get("sigma_floor_mm") is None else float(spool_opts["sigma_floor_mm"])),
         fit_home_offsets=bool(args.fit_home_offsets),
         fit_force_ripple=bool(args.fit_force_ripple),
+        fit_sensor_force_offset=bool(args.fit_sensor_force_offset),
         fit_stretch_varpro=bool(args.stretch_varpro),
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),
+        adapt_friction_force_floor=bool(args.adapt_friction_force_floor),
         candidate_count=int(args.candidate_count),
         delta_min=args.delta_min,
         delta_max=args.delta_max,
@@ -1821,6 +1970,8 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         headless_sim=headless,
         stage_artifacts=args.stage_artifacts,
         compliance_bootstrap_sweeps=args.compliance_bootstrap_sweeps,
+        compliance_probe_schedule=str(args.compliance_probe_schedule),
+        compliance_estimator=str(args.compliance_estimator),
     )
 
 
