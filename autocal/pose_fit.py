@@ -32,8 +32,6 @@ from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix
 # Wide enough for the stretch of any realistic line, narrow enough to keep the offsets
 # from trading against anchor moves when all poses lie on one surface.
 HOME_OFFSET_PRIOR_SIGMA_MM = 5.0
-SENSOR_FORCE_OFFSET_PRIOR_SIGMA_N = 2.0
-SENSOR_FORCE_OFFSET_BOUND_N = 3.0
 SHEAVE_FRICTION_BOUND_N = 2.0
 # Line travel between two points below this is encoder noise or stretch, not motion.
 SHEAVE_MOTION_DEADBAND_MM = 0.5
@@ -48,11 +46,6 @@ class PosePhysicalModel:
     spring_k_multiplier: float = 1.0
     fit_home_offsets: bool = True
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM
-    fit_sensor_force_offset: bool = False
-    sensor_force_offset_n: float = 0.0
-    sensor_force_offset_active: bool = False
-    sensor_force_offset_prior_sigma_n: float = SENSOR_FORCE_OFFSET_PRIOR_SIGMA_N
-    sensor_force_offset_bound_n: float = SENSOR_FORCE_OFFSET_BOUND_N
     fit_sheave_friction: bool = False
     sheave_friction_n: float = 0.0
     use_noise_mean: bool = True
@@ -60,16 +53,6 @@ class PosePhysicalModel:
     varpro_fixed_ripple_period: Optional[int] = None
     stiffness_estimated: bool = False
     compliance_estimator: str = "settled"
-
-
-def apply_sensor_force_offset(stretch: Optional[dict], sensor_force_offset_n: float) -> Optional[dict]:
-    """Return a stretch dict whose active sensor forces include `sensor_force_offset_n`."""
-    if stretch is None:
-        return None
-    df = float(sensor_force_offset_n)
-    if df == 0.0 or not np.isfinite(df):
-        return stretch
-    return {**stretch, "forces": np.maximum(np.asarray(stretch["forces"], dtype=float) + df, 0.05)}
 
 
 # Bearing wheels each strand of one rope has passed, counted from the spool, where the scene
@@ -542,9 +525,6 @@ def fit_pose_least_squares(
     varpro_allow_ripple: bool = True,
     varpro_fixed_ripple_period: Optional[int] = None,
     spring_k_multiplier: float = 1.0,
-    fit_sensor_force_offset: bool = False,
-    sensor_force_offset_prior_sigma_n: float = 2.0,
-    sensor_force_offset_bound_n: float = 3.0,
     sheave_friction_n: float = 0.0,
     fit_sheave_friction: bool = False,
 ) -> Dict[str, object]:
@@ -557,18 +537,11 @@ def fit_pose_least_squares(
     beyond two prior sigmas. `home_offsets_skipped` then says why.
     """
     def _attach_model(result: Dict[str, object]) -> Dict[str, object]:
-        df_val = float(result.get("sensor_force_offset_n", 0.0))
-        df_active = bool(fit_sensor_force_offset and result.get("stretch_corrected") and abs(df_val) > 1e-12)
         varpro = result.get("varpro")
         model = PosePhysicalModel(
             spring_k_multiplier=float(spring_k_multiplier),
             fit_home_offsets=bool(result.get("fit_home_offsets", False)) and not result.get("home_offsets_skipped"),
             home_offset_prior_sigma_mm=float(home_offset_prior_sigma_mm),
-            fit_sensor_force_offset=bool(fit_sensor_force_offset),
-            sensor_force_offset_n=df_val,
-            sensor_force_offset_active=df_active,
-            sensor_force_offset_prior_sigma_n=float(sensor_force_offset_prior_sigma_n),
-            sensor_force_offset_bound_n=float(sensor_force_offset_bound_n),
             fit_sheave_friction=bool(fit_sheave_friction),
             sheave_friction_n=float(result.get("sheave_friction_n", 0.0)),
             use_noise_mean=bool(use_noise_mean),
@@ -590,27 +563,17 @@ def fit_pose_least_squares(
             fixed_ripple_period=varpro_fixed_ripple_period,
             home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
             spring_k_multiplier=spring_k_multiplier,
-            sensor_force_offset_n=float(attached.get("sensor_force_offset_n", 0.0)),
         )
         return attached if refined is None else _attach_model(refined)
 
     options = dict(use_noise_mean=use_noise_mean,
                    home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
                    spring_k_multiplier=spring_k_multiplier,
-                   fit_sensor_force_offset=fit_sensor_force_offset,
-                   sensor_force_offset_prior_sigma_n=sensor_force_offset_prior_sigma_n,
-                   sensor_force_offset_bound_n=sensor_force_offset_bound_n,
                    sheave_friction_n=sheave_friction_n,
                    fit_sheave_friction=fit_sheave_friction)
     rigid = _fit_points(dataset, initial_anchors, fit_home_offsets=False,
                         extra_initial_anchors=extra_initial_anchors, **options)
     if not fit_home_offsets:
-        if fit_sensor_force_offset and rigid.get("stretch_corrected"):
-            rigid_base = _fit_points(dataset, initial_anchors, fit_home_offsets=False,
-                                     extra_initial_anchors=extra_initial_anchors,
-                                     **{**options, "fit_sensor_force_offset": False})
-            if rigid["rms_mm"] > 0.97 * rigid_base["rms_mm"]:
-                rigid = rigid_base
         return _maybe_varpro(rigid)
     from autocal.pose_planning import pose_information
     num_offsets = int(dataset["num_anchors"]) - int(dataset["dimensions"])
@@ -623,16 +586,8 @@ def fit_pose_least_squares(
     offset_std = np.sqrt(np.diag(np.linalg.pinv(info))[-num_offsets:])
     if np.any(offset_std > 0.5 * home_offset_prior_sigma_mm):
         return _maybe_varpro({**rigid, "home_offsets_skipped": "undetermined"})
-    base_options = {**options, "fit_sensor_force_offset": False}
-    fit_base = _fit_points(dataset, initial_anchors, fit_home_offsets=True,
-                           extra_initial_anchors=[*extra_initial_anchors, rigid["anchors"]], **base_options)
-    if fit_sensor_force_offset and fit_base.get("stretch_corrected"):
-        fit_df = _fit_points(dataset, initial_anchors, fit_home_offsets=True,
-                             extra_initial_anchors=[*extra_initial_anchors, rigid["anchors"], fit_base["anchors"]],
-                             **options)
-        fit = fit_df if (fit_df["success"] and fit_df["rms_mm"] <= 0.97 * fit_base["rms_mm"]) else fit_base
-    else:
-        fit = fit_base
+    fit = _fit_points(dataset, initial_anchors, fit_home_offsets=True,
+                      extra_initial_anchors=[*extra_initial_anchors, rigid["anchors"]], **options)
     if np.any(np.abs(fit["home_offsets_mm"][-num_offsets:]) > 2.0 * home_offset_prior_sigma_mm):
         return _maybe_varpro({**rigid, "home_offsets_skipped": "implausible"})
     if _at_far_bound(fit["anchors"], dataset) and not _at_far_bound(rigid["anchors"], dataset):
@@ -660,9 +615,6 @@ def _fit_points(
     extra_initial_anchors: Sequence[np.ndarray],
     spool=None,
     spring_k_multiplier: float = 1.0,
-    fit_sensor_force_offset: bool = False,
-    sensor_force_offset_prior_sigma_n: float = 2.0,
-    sensor_force_offset_bound_n: float = 3.0,
     sheave_friction_n: float = 0.0,
     fit_sheave_friction: bool = False,
 ) -> Dict[str, object]:
@@ -687,17 +639,14 @@ def _fit_points(
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), num_anchors)
     num_offsets = num_anchors - dimensions if fit_home_offsets else 0
     offset_lines = list(range(num_anchors - num_offsets, num_anchors))
-    use_force_offset = bool(fit_sensor_force_offset and stretch is not None and sensor_force_offset_bound_n > 0.0)
-    num_force = 1 if use_force_offset else 0
     num_sheave = 1 if (fit_sheave_friction and stretch is not None) else 0
     num_spool = 0 if spool is None else spool.start.size
-    num_prior = num_offsets + num_force + (0 if spool is None else spool.num_prior)
+    num_prior = num_offsets + (0 if spool is None else spool.num_prior)
 
     home_strain = _home_strain(dataset, spring_k_multiplier=spring_k_multiplier) if (fit_home_offsets and stretch is None) else None
 
     num_anchor_params = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)[0].size
-    force_idx = num_anchor_params + num_offsets
-    sheave_idx = force_idx + num_force
+    sheave_idx = num_anchor_params + num_offsets
     spool_idx = sheave_idx + num_sheave
 
     def unpack(x: np.ndarray):
@@ -706,24 +655,19 @@ def _fit_points(
         if home_strain is not None:
             strain, extra_length = home_strain
             offsets[:3] = strain * (home_line_lengths(anchors[:3], swivel=None) + extra_length)
-        offsets[offset_lines] = x[num_anchor_params:force_idx]
-        df_sns = float(x[force_idx]) if use_force_offset else 0.0
+        offsets[offset_lines] = x[num_anchor_params:sheave_idx]
         delta = float(x[sheave_idx]) if num_sheave else float(sheave_friction_n)
-        return anchors, offsets, df_sns, delta
+        return anchors, offsets, delta
 
     def residuals(x: np.ndarray, prior_scale: float, correct_stretch: bool = True, kept=None) -> np.ndarray:
-        anchors, offsets, df_sns, delta = unpack(x)
+        anchors, offsets, delta = unpack(x)
         spool_x = x[spool_idx:]
         raw_used = lengths if spool is None else spool.lengths(spool_x)
         used = raw_used if kept is None else np.where(kept[:, None], raw_used, np.nan)
         eff_stretch = None
         if correct_stretch and stretch is not None:
-            eff_stretch = with_sheave_friction(apply_sensor_force_offset(stretch, df_sns if use_force_offset else 0.0), delta)
+            eff_stretch = with_sheave_friction(stretch, delta)
         offset_prior_weight = prior_scale / home_offset_prior_sigma_mm
-        force_prior = (
-            [np.array([df_sns * (prior_scale / max(float(sensor_force_offset_prior_sigma_n), 1e-6))])]
-            if use_force_offset else []
-        )
         return np.concatenate([
             consistency_residuals(
                 anchors, used, offsets,
@@ -732,7 +676,6 @@ def _fit_points(
                 history_lengths_mm=raw_used,
             ).ravel(),
             offsets[offset_lines] * offset_prior_weight,
-            *force_prior,
             *([] if spool is None else [spool.prior(spool_x)]),
         ])
 
@@ -742,12 +685,10 @@ def _fit_points(
     # The same anchor bounds as the ellipse fit: they exclude mirrored layouts that
     # fit a small set of sweeps equally well.
     anchor_lb, anchor_ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-    force_lb = np.array([-abs(float(sensor_force_offset_bound_n))]) if use_force_offset else np.zeros(0)
-    force_ub = np.array([abs(float(sensor_force_offset_bound_n))]) if use_force_offset else np.zeros(0)
     sheave_lb, sheave_ub = np.zeros(num_sheave), np.full(num_sheave, SHEAVE_FRICTION_BOUND_N)
     spool_lb, spool_ub = (np.zeros(0), np.zeros(0)) if spool is None else (spool.lower, spool.upper)
-    bounds = (np.concatenate([anchor_lb, np.full(num_offsets, -np.inf), force_lb, sheave_lb, spool_lb]),
-              np.concatenate([anchor_ub, np.full(num_offsets, np.inf), force_ub, sheave_ub, spool_ub]))
+    bounds = (np.concatenate([anchor_lb, np.full(num_offsets, -np.inf), sheave_lb, spool_lb]),
+              np.concatenate([anchor_ub, np.full(num_offsets, np.inf), sheave_ub, spool_ub]))
 
     def solve(start_anchors: np.ndarray):
         anchor_start = ((anchor_lb + anchor_ub) / 2.0 if start_anchors is None else
@@ -755,12 +696,11 @@ def _fit_points(
         start = np.concatenate([
             np.clip(anchor_start, anchor_lb, anchor_ub),
             np.zeros(num_offsets),
-            np.zeros(num_force),
             np.full(num_sheave, np.clip(float(sheave_friction_n), 0.0, SHEAVE_FRICTION_BOUND_N)),
             *([] if spool is None else [np.clip(spool.start, spool_lb, spool_ub)]),
         ])
         x_scale = np.concatenate([np.full(num_anchor_params, 100.0), np.ones(num_offsets),
-                                  np.ones(num_force), np.full(num_sheave, 0.1),
+                                  np.full(num_sheave, 0.1),
                                   *([] if spool is None else [spool.x_scale])])
         if stretch is not None:
             # Far trial geometries can have singular static force systems. First
@@ -797,13 +737,12 @@ def _fit_points(
         return float(np.sum(robust_loss("arctan", num_prior)((values / (3.0 * scale)) ** 2)[0]))
     converged = [solution for solution in solutions if solution[0].success]
     best, _, kept = min(converged or solutions, key=common_cost)
-    anchors, offsets, df_sns, delta = unpack(best.x)
+    anchors, offsets, delta = unpack(best.x)
     per_point = point_misfit(best.x)
     return {
         "anchors": anchors,
         "spool_x": best.x[spool_idx:],
         "home_offsets_mm": offsets,
-        "sensor_force_offset_n": float(df_sns),
         "sheave_friction_n": delta if stretch is not None else 0.0,
         "rms_mm": float(np.sqrt(np.mean(per_point[kept] ** 2))),
         "robust_scale_mm": float(scale),
