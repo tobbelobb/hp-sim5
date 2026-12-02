@@ -145,14 +145,28 @@ def codex_command(root, session, *, batch=False, dont_ask=False, goal_mode=False
 
 def claude_command(session, *, batch=False, dont_ask=False, goal_mode=False,
                    codex_args=(), model=None, allowed_tools='mcp__hp_sim5,mcp__rerun', **_):
-    command = ['claude', '--mcp-config', str(session / 'attachment.json'), '--strict-mcp-config',
-               '--append-system-prompt-file', str(session / 'instructions.md'),
-               '--allowedTools', allowed_tools,
-               '--settings', json.dumps({'modelProposedGoals': 'auto' if goal_mode else 'disabled'})]
+    claude_dir = Path(__file__).resolve().parents[3] / '.claude'
+
+    settings = json.loads(
+        (claude_dir / 'hp-sim5-lean.json').read_text()
+    )
+    settings['modelProposedGoals'] = 'auto' if goal_mode else 'disabled'
+
+    command = [
+        'claude',
+        '--mcp-config', str(session / 'attachment.json'),
+        '--strict-mcp-config',
+        '--system-prompt-file', str(claude_dir / 'claude-system-prompt-hp-sim5.txt'),
+        '--append-system-prompt-file', str(session / 'instructions.md'),
+        '--allowedTools', allowed_tools,
+        '--settings', json.dumps(settings),
+    ]
+
     if dont_ask or batch:
         command += ['--disallowedTools', 'AskUserQuestion']
     if batch:
         command += ['--print', '--output-format', 'stream-json', '--verbose']
     if model:
         command += ['--model', model]
+
     return command + list(codex_args)
