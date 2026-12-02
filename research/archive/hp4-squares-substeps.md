@@ -116,8 +116,8 @@ rotor damping, cable transport or full-print tracking limitations.
   and E08 [20 s Squares prefixes](../output/session-2026-10-21-interactive-research-cdfb5278/E08-inertia-only-20s.json):
   accepted stability, remaining numerical error and motion scope.
 - [Equilibrium regression](../../tests/benchmark/open_loop_torque_balance.test.mjs)
-  and [Python/Warp check](../../tests/python/cable_joints_3d/test_open_loop_torque_balance.py):
-  executable physical acceptance laws, wired into CI.
+  and [historical Python/Warp check](https://github.com/tobbelobb/hp-sim5/blob/c7713d8233884602823c258759249e11578e7034/tests/python/cable_joints_3d/test_open_loop_torque_balance.py):
+  executable physical acceptance laws. The equilibrium regression ran in CI.
 - [Previous HP4 stability investigation](hp4-logo-stability.md) and
   [motor integration investigation](faster-motor-update.md): preceding evidence
   motivating the unmodified default-step gate and continued timestep caution.
@@ -127,6 +127,11 @@ Reproduce the principal checks with:
 ```bash
 npm run test:physics
 node --test tests/benchmark/open_loop_torque_balance.test.mjs
+```
+
+In the original `c7713d82` checkout, the Python/Warp checks used:
+
+```bash
 WARP_CACHE_PATH=/tmp/hp-sim5-pr77-warp-cache .venv/bin/python -m pytest \
   tests/python/cable_joints_3d/test_open_loop_torque_balance.py \
   tests/python/cable_joints_3d/test_warp_solver.py -q

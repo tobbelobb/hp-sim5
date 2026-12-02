@@ -85,8 +85,17 @@ Use the paths returned by the tools. Match the backend, run/world/job ID,
 scene generation, recording ID, and simulation step or time when comparing
 observations. Continuing collection records at 10 simulated Hz and at encoder
 reads. Full autocal records according to the job's [recording mode](README.md#run-full-autocal).
-Snapshot files and RRDs preserve observations. Resumption restores the
-investigation's records and can reattach to a live supervisor.
+Snapshot files and RRDs preserve observations. Restarting a stopped supervisor
+creates a fresh world. Resuming the investigation can reattach to a supervisor
+that is still running.
+
+Before comparing fresh-trial telemetry, check the manifest's `schema_version`.
+In v2, `encoder_angle_rad` is the raw, unwrapped observation.
+`diagnostic_encoder_angle_rad` subtracts `diagnostic_encoder_offset_rad`, the
+missed-step diagnostic offset. In position mode, `tracking_error_rad` is the
+diagnostic angle minus the target. A v1 manifest marks runs that stored the
+diagnostic angle under `encoder_angle_rad`. Use the v2 diagnostic field for
+comparisons against that historical field.
 
 The session directory defaults to `research/output/session-<name>/`. Programs
 assign subdirectories in `research/output/program-*/`. Launch metadata and
