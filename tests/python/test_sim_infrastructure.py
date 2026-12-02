@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import threading
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -713,6 +714,72 @@ def test_cli_artifacts_roundtrip(tmp_path):
         cwd=ROOT, capture_output=True, text=True, check=True,
     )
     assert (out_dir / "data.json").read_text() == '{"x": 42}\n'
+
+
+def test_cli_artifact_manifest_summary_bounds_file_details(tmp_path, capsys):
+    from scripts import hp_sim5_run
+
+    source = tmp_path / "source"
+    source.mkdir()
+    for index in range(12):
+        (source / f"{index:02}.log").write_text("data\n")
+    store = LocalArtifactStore(tmp_path / "store")
+    manifest = store.put_directory("cli-manifest", source, metadata={"machine": "hangprinter_4", "status": "ok"})
+    command = ["artifacts", "--store", store.uri, "manifest", "cli-manifest"]
+
+    assert hp_sim5_run.main([*command, "--summary"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["machine"] == "hangprinter_4" and summary["status"] == "ok"
+    assert summary["file_count"] == 12 and summary["total_bytes"] == 60
+    assert summary["sample_files"][0] == {"rel_path": "00.log", "size_bytes": 5}
+    assert len(summary["sample_files"]) == 10 and summary["remaining_files"] == 2
+    assert "files" not in summary
+
+    assert hp_sim5_run.main(command) == 0
+    assert json.loads(capsys.readouterr().out) == manifest
+
+
+def test_cli_batch_saves_full_results_and_bounds_stdout(tmp_path, monkeypatch, capsys):
+    from scripts import hp_sim5_run
+
+    results = [
+        ExperimentResult(f"run-{index}", "autocal", status, int(status != "ok"), "local-cpu", 10.0,
+                         metrics={"accuracy_mm": accuracy, "bulk": [100] * 1000})
+        for index, (status, accuracy) in enumerate([
+            ("ok", 1.0), ("ok", 3.0), ("ok", None), ("ok", float("inf")), ("timeout", 100.0),
+        ])
+    ]
+
+    class Scheduler:
+        def run_batch(self, *args, **kwargs):
+            return results
+
+    monkeypatch.setattr(hp_sim5_run, "_compute_target", lambda _: (Scheduler(), None))
+    clock = iter([100.0, 115.0] * 4)
+    monkeypatch.setattr(hp_sim5_run, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    manifest = tmp_path / "batch.json"
+    manifest.write_text("[]")
+    output = tmp_path / "results.json"
+    command = ["batch", str(manifest)]
+
+    assert hp_sim5_run.main([*command, "--output", str(output)]) == 1
+    summary = capsys.readouterr().out
+    assert "Successful: 4\nFailed: 1" in summary
+    assert "2/4 successful runs" in summary
+    assert "Median anchor error: 2 mm\nMaximum anchor error: 3 mm" in summary
+    assert "Wall time: 15.00 s" in summary
+    assert "run-4 (timeout)" in summary and f"Full results: {output}" in summary
+    assert "bulk" not in summary
+    payload = [result.to_dict() for result in results]
+    assert json.loads(output.read_text()) == payload
+
+    assert hp_sim5_run.main([*command, "--summary"]) == 1
+    assert "Batch complete" in capsys.readouterr().out
+    assert hp_sim5_run.main([*command, "--output", str(output), "--quiet"]) == 1
+    assert capsys.readouterr().out == ""
+    assert json.loads(output.read_text()) == payload
+    assert hp_sim5_run.main([*command, "--output", str(output), "--full"]) == 1
+    assert json.loads(capsys.readouterr().out) == payload
 
 
 def test_cli_retains_new_runs_with_provenance_and_allows_discard(tmp_path, monkeypatch, capsys):

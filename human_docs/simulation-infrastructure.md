@@ -58,8 +58,13 @@ Run a parallel batch on a Google Colab high-RAM CPU VM (8 cores, 50 GiB RAM) and
 ```bash
 .venv/bin/python scripts/hp_sim5_run.py batch experiments.json \
   --backend colab --high-mem --workers 6 \
-  --store gdrive://hp-sim5-artifacts
+  --store gdrive://hp-sim5-artifacts --output batch-results.json
 ```
+
+With `--output`, the full JSON goes to the file and stdout shows counts,
+elapsed batch time, anchor errors when scored, and up to 10 failed run IDs.
+Use `--summary` for the same view without a results file, `--quiet` to suppress
+stdout, or `--full` to also print the complete JSON when saving it.
 
 (Pass `--direct-drive` for large multi-GB batches to upload directly from Colab → Google Drive using a short-lived access token instead of staging via the local host.)
 
@@ -78,10 +83,12 @@ session. Archive a finished capture with `artifacts push` when it needs to be sh
 ```bash
 .venv/bin/python scripts/hp_sim5_run.py artifacts find --machine hangprinter_4 bootstrap
 .venv/bin/python scripts/hp_sim5_run.py artifacts --store gdrive://hp-sim5-artifacts find bootstrap
-.venv/bin/python scripts/hp_sim5_run.py artifacts --store gdrive://hp-sim5-artifacts manifest exp-001
+.venv/bin/python scripts/hp_sim5_run.py artifacts --store gdrive://hp-sim5-artifacts manifest exp-001 --summary
 .venv/bin/python scripts/hp_sim5_run.py artifacts --store gdrive://hp-sim5-artifacts \
   get exp-001 ./restored/exp-001 --file spec.json
 ```
+
+Omit `--summary` on `manifest` to see the full file list and checksums.
 
 `find` searches the default local store, recognized run manifests under
 `output/` and `research/output/`, the active research session, and the default
