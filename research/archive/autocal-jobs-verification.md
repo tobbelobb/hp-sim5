@@ -10,7 +10,7 @@ collection forces and wall time. New artifact directories are confined to sessio
 artifacts. Cancellation bypasses interactive accept-best-so-far, drains physics
 before the recorder and retires the CLI process group, including after owner
 failure. No arbitrary commands or external firmware/recorder targets are accepted.
-See [settings and lifecycle](README.md#jobs-shared-browser-state-and-steering).
+See [settings and lifecycle](../README.md#run-full-autocal).
 
 ## Physical acceptance check
 
@@ -64,10 +64,10 @@ The accepted supervisor retained an earlier progress counter reporting only its
 a focused regression test. Final dataset and RRD counts independently verify
 320 measurements. Restart launcher/MCP processes to load edited Python sources.
 
-The [session report](../research/output/session-2026-10-10-supervised-full-autocal/report.md)
+The [session report](../output/session-2026-10-10-supervised-full-autocal/report.md)
 contains exact commands, retained failures, limitations and artifact links;
-[acceptance summary](../research/output/session-2026-10-10-supervised-full-autocal/acceptance.json)
-and [archive verification](../research/output/session-2026-10-10-supervised-full-autocal/rrd-verification.json)
+[acceptance summary](../output/session-2026-10-10-supervised-full-autocal/acceptance.json)
+and [archive verification](../output/session-2026-10-10-supervised-full-autocal/rrd-verification.json)
 provide numerical evidence. Session artifacts are ignored by Git and can be
 absent in another checkout. Calibration accuracy, default-autotuning settling,
 full HP4 calibration and hardware transfer remain separate research work.

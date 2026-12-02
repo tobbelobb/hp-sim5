@@ -64,8 +64,8 @@ independent settling boundary. The first assertion of identical timestamps
 failed; the documented contract separates these offsets from measurement error.
 The final extended suite passed both tests in 573.81 seconds, including the
 clock-corrected fresh full-auto run, matched-input parity and interruption
-cleanup. Its [parity result](../output/legacy/standalone/headless-verification/final-clock/test_fresh_hp3_full_auto_globa0/browser/parity.json)
-and [full-auto manifest](../output/legacy/standalone/headless-verification/final-clock/test_fresh_hp3_full_auto_globa0/hp3/sweeps.headless/manifest.json)
+cleanup. Its [parity result](../../output/legacy/standalone/headless-verification/final-clock/test_fresh_hp3_full_auto_globa0/browser/parity.json)
+and [full-auto manifest](../../output/legacy/standalone/headless-verification/final-clock/test_fresh_hp3_full_auto_globa0/hp3/sweeps.headless/manifest.json)
 record these bounds and the source hashes.
 
 ## Extended reference recording, 2026-10-09
@@ -85,8 +85,8 @@ were rejected. The RRD retains all 160 measurement events, paired outcomes for
 13,212 collector G-code requests, seven numerical stage artifacts, exact final
 dataset/text/JSONL files and the exact concatenated timestamped text-log writes.
 Source clocks were checked separately from wall time. See the
-[RRD verification](../output/headless-extended-verification-no-ping/test_fresh_hp3_full_auto_globa0/hp3/rrd-verification.json)
-and [run manifest](../output/headless-extended-verification-no-ping/test_fresh_hp3_full_auto_globa0/hp3/sweeps.headless/manifest.json).
+[RRD verification](../../output/headless-extended-verification-no-ping/test_fresh_hp3_full_auto_globa0/hp3/rrd-verification.json)
+and [run manifest](../../output/headless-extended-verification-no-ping/test_fresh_hp3_full_auto_globa0/hp3/sweeps.headless/manifest.json).
 
 The solver reported score 7.245, global radius 39.01 mm and D height 1835.96 mm.
 This verifies recording and execution, not calibration accuracy. Later source
@@ -98,7 +98,7 @@ to become empty and a backlog-sensitive transport disconnect. The physics wait
 now resumes when sample capacity is available, with a progress-based
 acknowledgement watchdog. Extended transport uses that watchdog instead of
 WebSocket keepalive. Partial RRDs and failed trials remain in the
-[validation notebook](../research/output/session-headless-extended-autocal-validation/research.md).
+[validation notebook](../output/session-headless-extended-autocal-validation/research.md).
 A real SIGTERM after the first bootstrap measurement passed in 53.44 seconds,
 retaining partial points and a finalized incomplete RRD while stopping services.
 Live checks also cover an external recorder, every-step/full geometry, explicit
@@ -111,9 +111,9 @@ and a diagnostic using the original `HEAD:scripts/autocal_headless.mjs` reproduc
 exactly the same differences with the recorded run's force inputs. Other encoder
 differences were at most 0.01 degrees. This is a pre-existing comparison issue
 for those inputs; recording verification does not establish universal backend
-parity. See the [original-service baseline](../output/headless-extended-parity-baseline/parity.json),
-[baseline source identity](../output/headless-extended-parity-baseline/baseline-source.json)
-and [current-service repeat](../output/headless-extended-parity-repeat/parity.json).
+parity. See the [original-service baseline](../../output/headless-extended-parity-baseline/parity.json),
+[baseline source identity](../../output/headless-extended-parity-baseline/baseline-source.json)
+and [current-service repeat](../../output/headless-extended-parity-repeat/parity.json).
 The final fast Python regression run passed 78 tests; the targeted JavaScript
 regressions passed 104 tests. The slow suite remains one failure (parity) and
 one pass (interruption); no tolerance was relaxed.
@@ -123,8 +123,8 @@ owned services. Fast Python checks passed 75 tests; collector regressions passed
 55 tests across 13 suites, including motion, settling and noise sampling with
 the simulation clock. The two extended checks passed too.
 
-Artifacts are retained in [headless verification output](../output/legacy/standalone/headless-verification/).
-The [notebook](../research/output/session-headless-autocal-validation/research.md) records
+Artifacts are retained in [headless verification output](../../output/legacy/standalone/headless-verification).
+The [notebook](../output/session-headless-autocal-validation/research.md) records
 failed trials, tolerance decisions and completed work. Per-run manifests contain
 the actual scene/config/source hashes and clock bounds; earlier failed runs
 remain in numbered directories.

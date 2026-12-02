@@ -39,7 +39,7 @@ scene/firmware settings, source hashes, partial measurements and any finalized R
 remain in its artifact directory. `accepted` requires automatic stopping;
 iteration/wall/physics budget exhaustion is separate. Supervisor cancellation
 bypasses the interactive CLI's accept-best-so-far behavior. See the
-[job settings and lifecycle](../../../research/README.md#jobs-shared-browser-state-and-steering).
+[job settings and lifecycle](../../../research/README.md#run-full-autocal).
 
 Supervised jobs accept `recording_mode="none"|"events"|"sampled"|"full"`.
 The CLI exposes the same choices with `--headless-sim --recording-mode MODE`:

@@ -156,7 +156,7 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 ## Measurements
 
 Use the [profiling recipe](../../../tests/benchmark/HEADLESS_JS_PROFILING.md) and
-[full engine report](../../../research/rust-wasm-engine.md). Repeats must have
+[full engine report](../../../research/archive/rust-wasm-engine.md). Repeats must have
 identical checkpoint hashes within a backend. Cross-backend comparisons check
 finite observations, matching structure and discrete metadata, and declared
 absolute/relative tolerances. The profiler records both hashes and numerical

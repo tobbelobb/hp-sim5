@@ -40,21 +40,22 @@ def capabilities() -> dict[str, Any]:
                          'SetTorqueMode': 'axis and torqueNm', 'SetPositionMode': 'axis',
                          '{}': 'hold current targets for one fixed timestep', 'E': 'deposited length in m'},
             'telemetry': 'Every step including zero: effectors, encoders, tracking errors, missed steps, lengths and forces',
-            'native_collection': {'machines': 'Catalogued four-anchor Hangprinters; none is built until configure_session names one', 'firmware': 'RRF',
+            'native_collection': {'machines': 'Select a catalogued Hangprinter machine or variant with configure_session; the runtime starts without a world', 'firmware': 'RRF',
                                   'operations': ['start_collection', 'collection_status', 'cancel_collection', 'runtime_status', 'send_gcode', 'step_physics', 'reset_session', 'configure_session', 'start_browser_service'],
-                                  'encoders': 'Raw unwrapped degrees; A/B/C/D mapped to CAN 40/41/42/43',
+                                  'encoders': 'Raw unwrapped degrees; see the selected machine’s RRF configuration for anchor axes (M669) and CAN driver mappings (M584)',
                                   'clock': 'Persistent fixed-step world; collector delays advance physics; reads drain motion',
                                   'settling': 'Bounded in simulation time; default 30 seconds',
                                   'services': 'Launcher-owned runtime, firmware and bridge outside the command sandbox',
                                   'configuration': {'tool': 'configure_session', 'immutable_per_generation': True,
                                       'machine': 'Catalogue name or nickname; selects scene, firmware config and line layering together',
-                                      'radii': 'Physical base radii: one or four values, 1–200 mm; custom radii require layering off',
+                                      'radii': 'Physical base radii: one shared value or one per configured anchor, 1–200 mm; custom radii require layering off',
                                       'layered_buildup': 'Stock 2/pi only; unlayered buildup is zero',
                                       'reset': 'Retains accepted settings; reloads scene, JS and firmware sources',
                                       'active_jobs': 'Explicit cancellation required before reset or reconfiguration'}},
             'full_autocal': {'operations': ['start_autocal', 'autocal_status', 'cancel_autocal'],
                              'recording_modes': ['none', 'events', 'sampled', 'full'], 'default_recording_mode': 'events',
                              'machines': 'Catalogued machines with an autocal machine type; uses the configured world machine if omitted, otherwise requires an explicit machine', 'backend': 'headless-js', 'isolated_world': True,
+                             'radii': 'Known or initial fit radii: one shared value or one per anchor in the selected machine’s RRF configuration, 1–200 mm',
                              'workflow': 'Production one-click CLI: physical collection, fitting, planning, selection, automatic stopping',
                              'statuses': ['running', 'cancelling', 'accepted', 'budget_exhausted', 'cancelled', 'failed'],
                              'limits': {'max_steps': 100, 'sweep_points': 100, 'wall_timeout_s': 14400,
@@ -131,9 +132,10 @@ def send_gcode(line: str) -> dict[str, Any]:
 @mcp.tool(annotations=MUTATION)
 def start_collection(configs: list[dict] | None = None, options: dict | None = None,
                      settling_timeout_s: float = 30) -> dict[str, Any]:
-    """Start an HP3/HP4 RRF collection job; poll collection_status and explicitly cancel_collection to stop movement.
+    """Start an RRF collection job on the configured machine; use collection_status and cancel_collection.
 
-    Config: {fixed:[2,3], drive:0, sensor:1}. Options: sweepPoints (3–100), fixedTargets
+    Sweep roles depend on the machine. Omit configs to use its generated default.
+    HP3 example: {fixed:[2,3], drive:0, sensor:1}. Options: sweepPoints (3–100), fixedTargets
     (comma-separated mm), feed, forceLow/Mid/Max (N), sensorCollectionForce, noiseSamples,
     returnToOrigin, projectZeroTension, preserveBuildupFactor. Defaults: six points in each direction.
     Completed jobs return production JSON, RRD, commands/sensor events and provenance.
@@ -168,7 +170,8 @@ def start_autocal(machine: str | None = None,
 
     machine: catalogue name or nickname (machines/catalog.json); omitted uses the configured world's machine.
     With no configured world, machine is required. Omission never chooses a machine.
-    base_radii_mm: one or four known/initial radii (default [30]); fitting modes: off/global/per-anchor.
+    base_radii_mm: one shared or one per selected machine anchor, in mm (default [30]).
+    These are known or initial fit radii; fitting modes: off/global/per-anchor.
     buildup_factor defaults to 2/pi on line-layering machines, otherwise zero.
     Nonzero or fitted buildup requires a line-layering machine. optimizer: mode (fast/fast-fd/legacy), solver
     (lbfgsb/trf), solve_iterations, solve_restarts, spool_outer_iters,
@@ -220,8 +223,8 @@ def configure_session(configuration: WorldSettings) -> dict[str, Any]:
 
     machine: catalogue name or nickname (machines/catalog.json); it selects scene, firmware config
     and line layering together. Required for the first world; omitted keeps the current machine.
-    Unlayered worlds accept one
-    or four physical base_radii_mm (1–200), with zero buildup. Layered worlds support stock
+    Unlayered worlds accept one shared physical radius or one per configured anchor
+    in base_radii_mm (1–200 mm), with zero buildup. Layered worlds support stock
     30 mm base radii and buildup_factor=2/pi only. Custom anchor layouts are unsupported.
     Settings are immutable until the next configure_session; ordinary reset retains them.
     Explicitly cancel active collection/autocal jobs first. Invalid settings leave the live world
@@ -329,7 +332,11 @@ def run_experiment(scene: str, steps: int = 200, dt: float | None = None,
 
 @mcp.tool(annotations=READ_ONLY)
 def read_experiment(run_id: str, start_step: int | None = None, limit: int = 20) -> dict[str, Any]:
-    """Read a manifest or at most 100 consecutive numeric samples starting at start_step."""
+    """Read a manifest or at most 100 consecutive numeric samples starting at start_step.
+
+    Check the manifest schema_version before comparing encoders: v1 stored the diagnostic
+    angle in encoder_angle_rad; v2 stores the raw angle and exposes the diagnostic angle separately.
+    """
     return read_run(ROOT, run_id, start_step, limit)
 
 
