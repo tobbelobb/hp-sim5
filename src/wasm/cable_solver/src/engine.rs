@@ -510,6 +510,16 @@ const LEFT: f64 = -1.0;
 const FREE: f64 = 2.0;
 /// Solves per step while link states still contradict their solution.
 const SOLVES: usize = 4;
+/// Further solves per step, with the link states kept, while a slipping worn
+/// wheel's drop misses its band at the solved tensions by over `BAND_TOLERANCE`.
+const REFINES: usize = 4;
+const BAND_TOLERANCE: f64 = 1e-2;
+/// What `transport` asks of the step's solve.
+enum Repeat {
+    Done,
+    States,
+    Ratios,
+}
 fn tried(state: f64) -> u8 {
     1 << (state + 1.0) as u8
 }
@@ -2790,7 +2800,8 @@ impl PhysicsWorld {
             self.snapshot.clone_from(&self.entities);
         }
         let mut firsts = Vec::with_capacity(self.cables.len());
-        for attempt in 0.. {
+        let (mut solves, mut refines) = (0, 0);
+        loop {
             self.joints.clear();
             self.rows.clear();
             firsts.clear();
@@ -2951,8 +2962,10 @@ impl PhysicsWorld {
                     put_v(&mut c.data, jo + 13, v(j, 32));
                 }
             }
-            if self.transport(&firsts, !frictional || attempt + 1 == SOLVES) {
-                break;
+            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES) {
+                Repeat::Done => break,
+                Repeat::States => solves += 1,
+                Repeat::Ratios => refines += 1,
             }
             self.entities.clone_from(&self.snapshot);
         }
@@ -3047,12 +3060,13 @@ impl PhysicsWorld {
     /// Material only moves toward a slipping link's tighter side: otherwise
     /// the link holds it and sticks. A sticking link's tensions must lie
     /// inside its capstan cone, a worn wheel's inside its band at this
-    /// step's tensions: otherwise it slips. Returns false, with the
+    /// step's tensions: otherwise it slips. Returns `States`, with the
     /// states corrected and nothing else changed, for the solve to be
-    /// repeated with them. A link whose sticking solve calls for the slip
+    /// repeated with them, or `Ratios` for it to be repeated with only
+    /// slipping worn wheels' ratios corrected. A link whose sticking solve calls for the slip
     /// that its slipping solve refused keeps the slipping solve, holding its
     /// material: few solver iterations leave sticking rows the less accurate.
-    fn transport(&mut self, firsts: &[usize], last: bool) -> bool {
+    fn transport(&mut self, firsts: &[usize], last: bool, refine: bool) -> Repeat {
         let layering = self.options[3] != 0.0;
         // Per joint: span length (where needed) and rest length.
         let mut spans = vec![f64::NAN; self.joints.len()];
@@ -3185,32 +3199,65 @@ impl PhysicsWorld {
             }
         }
         // A slipping worn wheel holds its bearing's tension difference, not
-        // the ratio it was solved with from the last step's tensions. A solve
-        // repeated for the link states takes the ratios that keep the tension
-        // at the row's start and step it by those differences along the row.
-        // Repeating it for the ratios alone would keep a single substep's
-        // solver error from settling the states.
+        // the ratio it was solved with from the last step's tensions. Where
+        // the solved drops miss it, the solve is repeated with the link states
+        // kept, so a jump in tension cannot carry a slipping wheel out of its
+        // band. The repeat steps the row's tension by those differences from
+        // a start that keeps the row's elongation, Σ T·length: keeping the
+        // start tension instead overshoots and diverges at one substep.
+        let mut missed = false;
         for row in &self.rows {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
             let c = &self.cables[p];
             let s = row.start - firsts[p];
-            let mut t = reported(row.start);
-            for k in 1..row.end - row.start {
-                let li = s + k;
-                let next = match (c.wheels[li], c.slip[li]) {
-                    (Some(wheel), LEFT) => (t - wheel.force).max(t / wheel.capstan),
-                    (Some(wheel), RIGHT) => t + wheel.band(t),
-                    _ => {
-                        t *= self.joints[row.start + k][38] / self.joints[row.start + k - 1][38];
-                        continue;
-                    }
-                };
-                let wheel = c.wheels[li].unwrap();
-                let lo = t.min(next);
-                let ratio = if lo > EPS { t.max(next) / lo } else { wheel.capstan };
-                ratios.push((p, li, ratio, wheel.force <= (wheel.capstan - 1.0) * lo));
-                t = next;
+            let n = row.end - row.start;
+            let slipping = |k: usize| c.wheels[s + k].is_some() && (c.slip[s + k] == LEFT || c.slip[s + k] == RIGHT);
+            if !(1..n).any(slipping) {
+                continue;
             }
+            for k in 1..n {
+                let (left, right) = (reported(row.start + k - 1), reported(row.start + k));
+                if let (true, Some(wheel)) = (slipping(k), c.wheels[s + k]) {
+                    let band = wheel.band(left.min(right));
+                    missed |= ((left - right).abs() - band).abs() > BAND_TOLERANCE * band + 1e-12;
+                }
+            }
+            // Tensions along the row from `x` at its start, and their sum over
+            // span lengths with its slope in `x`.
+            let walk = |x: f64, ratios: &mut Vec<(usize, usize, f64, bool)>| {
+                let (mut t, mut slope) = (x, 1.0);
+                let (mut sum, mut dsum) = (x * spans[row.start], spans[row.start]);
+                for k in 1..n {
+                    let li = s + k;
+                    let next = match (slipping(k), c.wheels[li]) {
+                        (true, Some(wheel)) => {
+                            let next = if c.slip[li] == LEFT { (t - wheel.force).max(t / wheel.capstan) } else { t + wheel.band(t) };
+                            if wheel.force > (wheel.capstan - 1.0) * t.min(next) {
+                                slope *= next / t.max(EPS);
+                            }
+                            let lo = t.min(next);
+                            let ratio = if lo > EPS { t.max(next) / lo } else { wheel.capstan };
+                            ratios.push((p, li, ratio, wheel.force <= (wheel.capstan - 1.0) * lo));
+                            next
+                        }
+                        _ => {
+                            let ratio = self.joints[row.start + k][38] / self.joints[row.start + k - 1][38];
+                            slope *= ratio;
+                            t * ratio
+                        }
+                    };
+                    t = next;
+                    sum += t * spans[row.start + k];
+                    dsum += slope * spans[row.start + k];
+                }
+                (sum, dsum)
+            };
+            let x = reported(row.start);
+            let kept = ratios.len();
+            let (sum, slope) = walk(x, &mut ratios);
+            ratios.truncate(kept);
+            let target: f64 = (row.start..row.end).map(|joint| reported(joint) * spans[joint]).sum();
+            walk(if slope > EPS { (x + (target - sum) / slope).max(0.0) } else { x }, &mut ratios);
         }
         for row in &self.rows {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
@@ -3248,6 +3295,9 @@ impl PhysicsWorld {
                 wheel.grip = grip;
             }
         }
+        if !repeat && missed && refine {
+            return Repeat::Ratios;
+        }
         for (p, li, state, solve) in states {
             let c = &mut self.cables[p];
             if repeat && solve {
@@ -3261,7 +3311,7 @@ impl PhysicsWorld {
             }
         }
         if repeat {
-            return false;
+            return Repeat::States;
         }
         for (p, c) in self.cables.iter_mut().enumerate() {
             for i in 0..c.count() {
@@ -3287,7 +3337,7 @@ impl PhysicsWorld {
                 self.turn_wheel(id, angle);
             }
         }
-        true
+        Repeat::Done
     }
     /// Set a free wheel's rotation this step to `angle` about its own axis,
     /// relative to its carrier, replacing any predicted spin.

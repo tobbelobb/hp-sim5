@@ -136,10 +136,7 @@ fn ideal_wheels_and_pinholes_pass_tension_unchanged() {
 
 /// A jump in tension while the wheels stick: each wheel's band is the
 /// bearing's Delta at this step's tensions, not the ratio 1 + Delta/T that
-/// Delta made at the last step's lower tension. The old ratio settled 3.5%
-/// short of Delta, within 0.6% here. On the jump step itself the four solves of a
-/// step free the wheels one after another and the last still holds 1.43
-/// Delta (1.53 with the old ratio).
+/// Delta made at the last step's lower tension, already on the jump step.
 #[test]
 fn sticking_worn_wheels_slip_at_delta_when_the_tension_jumps() {
     let delta = delta();
@@ -161,10 +158,38 @@ fn sticking_worn_wheels_slip_at_delta_when_the_tension_jumps() {
         assert!(d.abs() < 1e-3 * delta, "drop {d} at rest");
     }
     assert!(after[2][3] > 1.4 * before[3], "the far span only went {} -> {} N", before[3], after[2][3]);
-    for d in later[1..].concat() {
+    for d in later.concat() {
         assert!((d - delta).abs() < 1e-2 * delta, "drop {d} vs {delta} after the jump");
     }
 }
+
+/// A jump in tension while the wheels already slip: the ratios 1 + Delta/T
+/// from the last step's tensions would double each drop when T doubles. The
+/// step repeats its solve with the slip directions kept until every drop is
+/// Delta at the solved tensions.
+#[test]
+fn slipping_worn_wheels_keep_delta_when_the_tension_jumps() {
+    let delta = delta();
+    let mut w = chain(true, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    drive(&mut w, y0 - 0.4e-3, 400);
+    // Keep reeling in, so the wheels slip.
+    for _ in 0..20 {
+        w.entities[0][1] -= 1e-6;
+        w.step(DT).unwrap();
+    }
+    let before = tensions(&mut w);
+    // 0.4 mm in one step doubles the tension.
+    w.entities[0][1] -= 0.4e-3;
+    w.step(DT).unwrap();
+    let jump = tensions(&mut w);
+    eprintln!("Delta {delta:.5} N; before {before:.4?} drops {:.5?}; jump {jump:.4?} drops {:.5?}", drops(&before), drops(&jump));
+    assert!(jump[3] > 1.8 * before[3], "the far span only went {} -> {} N", before[3], jump[3]);
+    for d in drops(&before).into_iter().chain(drops(&jump)) {
+        assert!((d - delta).abs() < 1e-2 * delta, "drop {d} vs {delta}");
+    }
+}
+
 
 /// Rims of `rim` kg accelerating at `a` add rim * a * (R / r)^2 to each drop.
 fn accelerated_drops(rim: f64, a: f64) -> (Vec<f64>, Vec<f64>) {
@@ -209,3 +234,4 @@ fn worn_wheel_inertia_adds_to_the_drop_while_accelerating() {
         }
     }
 }
+
