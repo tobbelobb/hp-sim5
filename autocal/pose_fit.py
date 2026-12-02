@@ -83,7 +83,9 @@ def line_motion_directions(dataset: dict) -> np.ndarray:
 
     Wheels stick at rest, so a point keeps the direction of the line's last resolved motion
     within its sweep leg (consecutive points sharing one sensor anchor). A leg starts after
-    unrecorded repositioning, so a line stays 0 until it has moved within the leg.
+    unrecorded repositioning, so a line stays 0 until it has moved within the leg. A matched-pair
+    revisit records the angles it approached from (`approach_angles_deg`), and its lines move
+    from there.
     """
     num_anchors = int(dataset["num_anchors"])
     mm_per_degree = (dataset.get("config") or {}).get("mm_per_degree")
@@ -98,14 +100,85 @@ def line_motion_directions(dataset: dict) -> np.ndarray:
                 continue
             length = np.asarray(angles, dtype=float) * np.asarray(mm_per_degree, dtype=float)
             point_leg = int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))
-            if point_leg != leg:
+            approach = point.get("approach_angles_deg")
+            if approach is not None:
+                previous = np.asarray(approach, dtype=float) * np.asarray(mm_per_degree, dtype=float)
+            elif point_leg != leg:
                 direction = np.zeros(num_anchors)
-            else:
+            if approach is not None or point_leg == leg:
                 step = length - previous
                 direction = np.where(np.abs(step) > SHEAVE_MOTION_DEADBAND_MM, -np.sign(step), direction)
             rows.append(direction)
             leg, previous = point_leg, length
     return np.asarray(rows, dtype=float).reshape(-1, num_anchors)
+
+
+def matched_pairs(dataset: dict) -> np.ndarray:
+    """Row pairs (forward, revisit) of matched-pair points, as point indices over the whole dataset.
+
+    A revisit holds the forward point's setpoint after approaching it from beyond, so every
+    moving line reverses between the two.
+    """
+    pairs, row = [], 0
+    for sweep in dataset.get("sweeps", []):
+        points = sweep.get("data_points", [])
+        for index, point in enumerate(points):
+            if (index and point.get("approach_angles_deg") is not None
+                    and points[index - 1].get("approach_angles_deg") is None):
+                pairs.append((row + index - 1, row + index))
+        row += len(points)
+    return np.asarray(pairs, dtype=int).reshape(-1, 2)
+
+
+def fit_sheave_friction_from_pairs(
+    dataset: dict,
+    anchors: np.ndarray,
+    home_offsets_mm: Sequence[float],
+    *,
+    spring_k_multiplier: float = 1.0,
+    use_noise_mean: bool = True,
+) -> Optional[Dict[str, float]]:
+    """Sheave friction `Delta` (N per wheel) from matched-pair residual gaps.
+
+    The two points of a pair share the setpoint and every force bias that does not depend on the
+    direction of motion. Their residuals differ by the sheave loss on the torque-controlled lines,
+    which reverses with the lines. `Delta` is the value that closes those gaps; the geometry
+    only needs to be close. Gauss-Newton on the near-linear gaps, with outlying gaps dropped.
+    """
+    pairs = matched_pairs(dataset)
+    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier) if len(pairs) else None
+    if stretch is None:
+        return None
+    lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
+    swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(dataset["num_anchors"]))
+
+    def gaps(delta: float) -> np.ndarray:
+        r = consistency_residuals(anchors, lengths, home_offsets_mm, stretch=with_sheave_friction(stretch, delta),
+                                  swivel=swivel, history_lengths_mm=lengths)
+        both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
+        return np.where(both, r[pairs[:, 1]] - r[pairs[:, 0]], np.nan).ravel()
+
+    delta, step = 0.0, 0.05
+    kept = np.isfinite(gaps(0.0))
+    for _ in range(4):
+        gap = gaps(delta)
+        slope = (gaps(delta + step) - gap) / step
+        scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), _MIN_SCALE_MM)
+        kept = np.isfinite(gap) & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale)
+        delta = float(np.clip(delta - np.sum(gap[kept] * slope[kept]) / np.sum(slope[kept] ** 2),
+                              0.0, SHEAVE_FRICTION_BOUND_N))
+    gap = gaps(delta)
+    sigma = float(np.sqrt(np.mean(gap[kept] ** 2)))
+    return {"sheave_friction_n": delta, "std_n": sigma / float(np.sqrt(np.sum(slope[kept] ** 2))),
+            "num_pairs": int(len(pairs)), "gap_rms_mm": sigma}
+
+
+def sheave_friction_per_line(dataset: dict, sheave_friction_n: float) -> List[float]:
+    """Firmware/transform `D` per axis: the saturated force loss of one line, `Delta * sum(n_k)` (N)."""
+    m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    counts = sheave_loss_counts(dataset)
+    lines = [_axis_value(m666.get("N"), axis, 1.0) for axis in range(len(counts))]
+    return [float(sheave_friction_n) * count / line for count, line in zip(counts, lines)]
 
 
 def with_sheave_friction(stretch: Optional[dict], sheave_friction_n: float) -> Optional[dict]:
@@ -236,7 +309,7 @@ def has_force_contrast(dataset: dict) -> bool:
     return False
 
 
-def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0):
+def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_friction_n: float = 0.0):
     """Recorded sensor loads plus firmware compliance/spool model for per-pose range correction.
 
     Static equilibrium and every commanded torque determine the line loads.
@@ -290,7 +363,7 @@ def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0):
         spool_history=extract_spool_history(dataset) if model.has_spool_physics else None,
         swivel=swivel,
         sheave_basis=line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
-        sheave_friction_n=0.0,
+        sheave_friction_n=float(sheave_friction_n),
     )
 
 
@@ -563,6 +636,7 @@ def fit_pose_least_squares(
             fixed_ripple_period=varpro_fixed_ripple_period,
             home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
             spring_k_multiplier=spring_k_multiplier,
+            sheave_friction_n=float(attached.get("sheave_friction_n", 0.0)),
         )
         return attached if refined is None else _attach_model(refined)
 
@@ -578,7 +652,7 @@ def fit_pose_least_squares(
     from autocal.pose_planning import pose_information
     num_offsets = int(dataset["num_anchors"]) - int(dataset["dimensions"])
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
-    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier)
+    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier, sheave_friction_n=sheave_friction_n)
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(dataset["num_anchors"]))
     info = pose_information(rigid["anchors"], lengths, machine_type=str(dataset["machine_type"]), sigma_mm=rigid["robust_scale_mm"],
                             stretch=stretch, swivel=swivel)

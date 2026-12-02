@@ -163,10 +163,12 @@ def plan_ellipse_sweep(
         commanded = {id(model): cfg for cfg, model in zip(candidates, placed)}
         model = fit.get("physical_model")
         obs_k_mult = float(model.spring_k_multiplier) if isinstance(model, PosePhysicalModel) else float(fit.get("spring_k_multiplier", 1.0))
-        obs_stretch = dataset_stretch(estimation_dataset, spring_k_multiplier=obs_k_mult)
+        obs_sheave = float(model.sheave_friction_n) if isinstance(model, PosePhysicalModel) else 0.0
+        obs_stretch = dataset_stretch(estimation_dataset, spring_k_multiplier=obs_k_mult, sheave_friction_n=obs_sheave)
         if force_contrast and obs_stretch is None:
             from autocal.stretch_varpro import dataset_stretch_basis
-            obs_stretch = dataset_stretch_basis(estimation_dataset, spring_k_multiplier=obs_k_mult)
+            obs_stretch = dataset_stretch_basis(estimation_dataset, spring_k_multiplier=obs_k_mult,
+                                                sheave_friction_n=obs_sheave)
         if force_contrast:
             effective_scale_fn = None
             cand_scales: Sequence[float] = _FORCE_CONTRAST_SCALES

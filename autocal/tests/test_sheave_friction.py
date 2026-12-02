@@ -6,10 +6,14 @@ from autocal.pose_fit import (
     dataset_line_lengths,
     dataset_stretch,
     fit_pose_least_squares,
+    fit_sheave_friction_from_pairs,
     line_motion_directions,
+    matched_pairs,
+    sheave_friction_per_line,
     sheave_loss_counts,
     with_sheave_friction,
 )
+from autocal.stretch_varpro import dataset_stretch_basis, static_tension_superposition
 
 ANCHORS = np.array([[0., -1900., -280.], [1900., 0., -280.], [0., 1900., -280.], [-1900., 0., -280.], [0., 0., 1900.]])
 MA, ROPES, GUY = np.array([2, 2, 2, 2, 4]), np.array([2, 2, 2, 2, 4]), np.array([429.1] * 4 + [352.3])
@@ -31,33 +35,45 @@ def _line_length(distance, axis, effector_n, delta, s):
     return distance - stretch - np.linalg.norm(ANCHORS[axis])
 
 
-def _dataset(delta):
-    """Legs of 10 points on HP5r reeving whose lengths carry sheave friction `delta` (N per wheel)."""
+def _dataset(delta, *, pairs=False, sensor_bias_n=(0., 0., 0., 0.), noise_mm=0.):
+    """Legs of 10 points on HP5r reeving whose lengths carry sheave friction `delta` (N per wheel).
+
+    `pairs` revisits every point after the first from beyond, reversing every moving line.
+    `sensor_bias_n` adds an unrecorded force to each leg's sensor line, the same in both directions.
+    """
+    rng = np.random.default_rng(0)
     dataset = dict(machine_type='hangprinter_5_pulley_reduced', num_anchors=5, dimensions=3, config={
         'mm_per_degree': [1.] * 5,
         'm666_before_data_collection': {'S': EA, 'W': .081, 'U': MA.tolist(), 'N': ROPES.tolist(), 'Y': GUY.tolist()},
         'force_tuning': {'force_low_n': PASSIVE_N}}, sweeps=[])
     low, drive, sensor, passive, active = 0, 1, 3, 2, [0, 4, 1, 3]
-    for y, step in ((-150., 40.), (-150., -40.), (-250., 40.), (-250., -40.)):
+    for (y, step), bias in zip(((-150., 40.), (-150., -40.), (-250., 40.), (-250., -40.)), sensor_bias_n):
         positions = [np.array([-200. * np.sign(step) + step * k, y, 300. + step * k]) for k in range(10)]
         distances = [np.linalg.norm(ANCHORS - p, axis=1) for p in positions]
         moves = [np.zeros(5)] + [-np.sign(b - a) for a, b in zip(distances, distances[1:])]
+        visits = [(p, d, s, False) for p, d, s in zip(positions, distances, moves)]
+        if pairs:
+            visits = visits[:1] + [visit for p, d, s, _ in visits[1:] for visit in ((p, d, s, False), (p, d, -s, True))]
         points = []
-        for position, distance, s in zip(positions, distances, moves):
+        for position, distance, s, revisit in visits:
+            s = s.copy()
             s[passive] = 0.  # The passive line's encoder is not recorded.
             directions = ((ANCHORS - position) / distance[:, None]).T
             effector = np.zeros(5)
             effector[passive] = PASSIVE_N
-            effector[sensor] = SENSOR_N - s[sensor] * delta * 2 * sum(WHEELS[sensor])
+            effector[sensor] = SENSOR_N + bias - s[sensor] * delta * 2 * sum(WHEELS[sensor])
             unknown = [low, 4, drive]
             rhs = np.array([0., 0., .081 * 9.81]) - directions[:, [passive, sensor]] @ effector[[passive, sensor]]
             effector[unknown] = np.linalg.solve(directions[:, unknown], rhs)
             assert np.all(effector > 0)
             lengths = np.array([_line_length(distance[a], a, effector[a], delta, s[a]) for a in range(5)])
+            lengths += rng.normal(0., noise_mm, 5)
             lengths[passive] = 0.
             points.append(dict(l_drive=lengths[drive], l_sensor=lengths[sensor], sensor_force_n=SENSOR_N,
                                source_sensor_anchor=sensor, raw_angles_deg=lengths.tolist(),
                                fixed_error_angles_mu_deg=[lengths[0], None, None, None, lengths[4]]))
+            if revisit:  # Approached from 5 mm beyond, against the reversed direction.
+                points[-1]['approach_angles_deg'] = (lengths + 5. * s).tolist()
         dataset['sweeps'].append(dict(fixed_anchors=[low, 4], fixed_lengths=[0., 0.], drive_anchor=drive,
                                       sensor_anchor=sensor, metadata={'sensor_force_profile': True}, data_points=points))
     return dataset
@@ -104,3 +120,46 @@ def test_default_fit_ignores_sheave_friction_and_opt_in_fit_recovers_it():
     # The passive line carries no length, so its anchor stays unconstrained.
     measured = [0, 1, 3, 4]
     assert np.max(np.linalg.norm(fitted['anchors'][measured] - ANCHORS[measured], axis=1)) < .05
+
+
+def test_matched_pair_revisit_moves_from_its_approach():
+    lengths = [[0., 0.], [-5., 3.], [-5., 3.], [-9., 6.]]
+    approach = [None, None, [-8., 6.], None]
+    dataset = dict(num_anchors=2, config={'mm_per_degree': [1., 1.]}, sweeps=[
+        dict(sensor_anchor=0, data_points=[dict(raw_angles_deg=row, **({} if a is None else {'approach_angles_deg': a}))
+                                           for row, a in zip(lengths, approach)])])
+    # The revisit came back from beyond, so both lines reverse; the next forward step reverses again.
+    assert line_motion_directions(dataset).tolist() == [[0, 0], [1, -1], [-1, 1], [1, -1]]
+    assert matched_pairs(dataset).tolist() == [[1, 2]]
+
+
+def test_pair_gaps_identify_sheave_friction_despite_leg_force_bias():
+    bias = (.4, -.3, .2, -.5)
+    seed = ANCHORS + [[1., -.5, .5], [-.5, .5, .5], [.5, 1., -.5], [.5, -.5, .5], [.5, .5, -1.]]
+    worn = fit_sheave_friction_from_pairs(_dataset(.3, pairs=True, sensor_bias_n=bias), seed, np.zeros(5))
+    clean = fit_sheave_friction_from_pairs(_dataset(0., pairs=True, sensor_bias_n=bias), seed, np.zeros(5))
+    assert worn['num_pairs'] == 36 and worn['sheave_friction_n'] == pytest.approx(.3, abs=.01)
+    assert clean['sheave_friction_n'] < .01
+    assert fit_sheave_friction_from_pairs(_dataset(.3), seed, np.zeros(5)) is None
+
+
+def test_sheave_friction_exports_the_loss_of_one_line_per_axis():
+    # HP5r: lower ropes pass wheels (0, 2), the top rope (1, 2, 3, 4).
+    assert sheave_friction_per_line(_dataset(0.), .3) == pytest.approx([.6] * 4 + [3.])
+
+
+def test_varpro_carries_sheave_friction():
+    dataset = _dataset(.3, pairs=True, noise_mm=.03)
+    lengths = dataset_line_lengths(dataset)['lengths_mm']
+    measured = np.isfinite(lengths)
+    positions = np.zeros((len(lengths), 3))
+    plain = static_tension_superposition(ANCHORS, positions, measured, dataset_stretch_basis(dataset))[4]
+    worn = static_tension_superposition(ANCHORS, positions, measured, dataset_stretch_basis(dataset, sheave_friction_n=.3))[4]
+    from autocal.pose_fit import _known_forces
+    assert np.array_equal(worn, _known_forces(dataset_stretch(dataset, sheave_friction_n=.3), measured), equal_nan=True)
+    assert np.nanmax(np.abs(worn - plain)) == pytest.approx(.3 * 4, rel=1e-9)
+    # With the true friction, VarPro's stretch nuisance finds the configured stiffness.
+    fit = fit_pose_least_squares(dataset, ANCHORS, fit_home_offsets=False, home_offset_prior_sigma_mm=5.,
+                                 fit_stretch_varpro=True, varpro_allow_ripple=False, sheave_friction_n=.3)
+    assert fit['physical_model'].sheave_friction_n == .3 and fit['physical_model'].fit_stretch_varpro
+    assert abs(fit['varpro']['k_hat'] - 1.) < 2. * fit['varpro']['k_joint_std']

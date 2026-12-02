@@ -80,7 +80,7 @@ def sweep_jackknife_details(
 
     Each refit leaves out one collection unit: a sweep, or a whole sphere mesh.
     When `physical_model` is provided, every fold uses the actual selected physical model
-    (home offsets, accepted sensor-force offset, VarPro, and stiffness).
+    (home offsets, VarPro and stiffness). Folds keep the full-dataset sheave friction.
 
     Stiffness handling modes (`reestimate_stiffness`) when `physical_model.stiffness_estimated` is True:
       - `False`: holds full-dataset `spring_k_multiplier` fixed across folds ->
@@ -119,11 +119,13 @@ def sweep_jackknife_details(
         fit_stretch_varpro = bool(physical_model.fit_stretch_varpro)
         varpro_fixed_ripple_period = physical_model.varpro_fixed_ripple_period
         spring_k_multiplier = float(physical_model.spring_k_multiplier)
+        sheave_friction_n = float(physical_model.sheave_friction_n)
         home_prior = float(physical_model.home_offset_prior_sigma_mm)
         stiffness_estimated = bool(physical_model.stiffness_estimated)
         compliance_estimator = str(physical_model.compliance_estimator)
     else:
         spring_k_multiplier = 1.0
+        sheave_friction_n = 0.0
         home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
         stiffness_estimated = False
         compliance_estimator = "settled"
@@ -185,6 +187,7 @@ def sweep_jackknife_details(
                 varpro_allow_ripple=False,
                 varpro_fixed_ripple_period=varpro_fixed_ripple_period,
                 spring_k_multiplier=fold_k,
+                sheave_friction_n=sheave_friction_n,
             )
         except (ValueError, np.linalg.LinAlgError):
             return {
@@ -314,7 +317,8 @@ def fold_information_ratios(
     if physical_model is not None:
         include_home_offsets = bool(physical_model.fit_home_offsets)
         home_prior = max(float(physical_model.home_offset_prior_sigma_mm), 1e-6)
-        stretch = dataset_stretch(dataset, spring_k_multiplier=float(physical_model.spring_k_multiplier))
+        stretch = dataset_stretch(dataset, spring_k_multiplier=float(physical_model.spring_k_multiplier),
+                                  sheave_friction_n=float(physical_model.sheave_friction_n))
     else:
         include_home_offsets = True
         home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
