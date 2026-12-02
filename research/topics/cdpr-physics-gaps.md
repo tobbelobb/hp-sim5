@@ -82,4 +82,4 @@ Tasks are recorded separately so they can be investigated, validated, and merged
   - Non-zero buildup (`M666 Q > 0`) and realistic encoder noise/quantization.
 - **Note on intentionally omitted effects:**
   - **Thermal drift:** Explicitly tested by Reichenbach (2026 Ch. 4.3.4, Hypothesis 5): continuous `5 m/s, 180 N` operation produces `≤ 9 K` heating with negligible slip impact; low priority for Hangprinter loads/speeds.
-  - **Cable catenary sag:** Sub-0.1 mm for ~1 mm Dyneema over 2–4 m Hangprinter spans above `2 N` tension; low priority unless slack-cable (`< 0.5 N`) or large-span (`> 10 m`) regimes are targeted.
+  - **Cable catenary sag:** For ~1 mm Dyneema at `2 N`, transverse sag is roughly 2 mm over 2 m and 7.5 mm over 4 m. The resulting line-length (payout) error stays below 0.1 mm (`8s²/3L` ≈ 0.005–0.04 mm). The payout error grows as `w²L³/(24H²)` and reaches 0.1 mm at about 5.6 m span at `2 N`, or at about `1.2 N` on a 4 m span. It is low priority inside that envelope ([EX1](../../PHYSICS_implementation_map.md#ex1)).
