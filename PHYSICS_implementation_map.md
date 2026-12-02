@@ -19,7 +19,7 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 
 | Repository | Revision |
 | --- | --- |
-| hp-sim5 | `0db16c5c` |
+| hp-sim5 | `f0500924` |
 | RRF/ReprapFirmware | `ea283032` |
 | klipper | `31643f1a` |
 | hangprinter-flex-compensation | `1b53ce7d` |
@@ -119,15 +119,15 @@ Two activation gates recur:
 | E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
 | M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ◐ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
-| M3 | Torque-mode electromechanics | — | ◐ torque | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | [A3](#a3) |
-| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ◐ torque, 0.2%/0.3% hold | ○ | ○ | ○ | ○ | ◇ `dir_fric` ([gates](#varpro-selection-gates)); ◐ force floor | T0, T2, T3 | [A1](#a1), [A3](#a3), [A4](#a4) |
-| M5 | Windage | — | ◐ torque | ○ | ○ | ○ | ○ | ○ | none | [A10](#a10) |
-| M6 | Cogging and force ripple | S HP3/HP4 | ◐ torque, 1% hold at the configured pole pairs | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T3 | [A1](#a1), [A3](#a3) |
+| M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
+| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ◇ `dir_fric` ([gates](#varpro-selection-gates)); ◐ force floor | T0, T2, T3 | [A1](#a1), [A4](#a4) |
+| M5 | Windage | — | ● all modes | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
+| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [A1](#a1) |
 | M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
 | M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split`; ◐ shared sensor-force offset | T0, T3 | [A1](#a1) |
 | X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
 | X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◐ measures, never injected | T0 synthetic | [A6](#a6) |
-| X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ○ reports commanded torque | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | — | [A3](#a3) |
+| X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ● drive torque `driveTorque`; no `M569.8` answer | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | T0 | [A3](#a3) |
 | X4 | Motor-step quantisation | — | ◐ open-loop steps | ● integer steps | ● via Flex rounded `CartesianToMotorSteps` | ● | ● | — | T0 | — |
 
 A "?" after an exception or a ⊘ means it is only proposed. Until a human approves it, treat the cell as an asymmetry. Each open gap has an owner level in [Asymmetries](#asymmetries-ossification-findings).
@@ -365,24 +365,37 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 
 ### Motor and drive
 
-The simulator has two motor modes, chosen per motor by `targetTorque ≠ 0` (`motors()` in `engine.rs`). Motor attributes come from USD through [rust_physics_engine.js](src/js/cable_joints_3d/rust_physics_engine.js). JS supplies the fallbacks for the basic attributes (`numPolePairs` 50, `maxSpeedRad` 600, `dampingCoeff` 0) and passes `NaN` for absent optional torque terms; Rust then computes those defaults.
+The simulator has one motor model (`motors()` in `engine.rs`). The mode only chooses the drive term, the torque k_t·I that the driver produces. The passive rotor losses act in every mode. Motor attributes come from USD through [rust_physics_engine.js](src/js/cable_joints_3d/rust_physics_engine.js). JS supplies the fallbacks for the basic attributes (`numPolePairs` 50, `maxSpeedRad` 600, `dampingCoeff` 0) and passes `NaN` for absent optional torque terms; Rust then computes those defaults. ω is rotor speed and τ_h is `holdingTorque`.
 
-*Position mode* is used for printing:
-- Closed loop (`closedLoop` or the world option) uses `servo()`.
-- Open loop holds the rotor in a detent: `−holdingTorque·⟨sin(numPolePairs·Δθ)⟩ − dampingCoeff·ω`, averaged over the step's sweep so a slipping rotor does not alias.
-
-*Torque mode* is used by autocal collection through `M569.4` (`force_tuning.mjs`, `uncalibrated_actions.mjs`). Only torque mode applies the terms below, so they act during collection and not during printing ([A3](#a3)). ω is rotor speed and τ_h is `holdingTorque`.
-
-| Term | Formula | Attribute and fallback |
+| Mode | Used by | Drive term |
 | --- | --- | --- |
-| Electric torque with speed droop | `targetTorque · clamp(1 − |ω|/maxSpeedRad, 0, 1)` | `maxSpeedRad`, fallback 600 rad/s |
-| Back-EMF damping | `−(τ_h / maxSpeedRad) · ω` | — |
+| Torque (`torqueMode`) | Autocal collection through `M569.4` (`force_tuning.mjs`, `uncalibrated_actions.mjs`) | `targetTorque · clamp(1 − |ω|/maxSpeedRad, 0, 1) − (τ_h / maxSpeedRad) · ω`. The droop and the damping are back-EMF: the current falls with speed. `maxSpeedRad` falls back to 600 rad/s. |
+| Closed-loop position (`closedLoop` or the world option) | Printing | `servo()`, a PID limited to τ_h. Its current loop is taken as ideal below τ_h, so it has no back-EMF term. |
+| Open-loop position | Printing | Detent `−τ_h · ⟨sin(numPolePairs · Δθ)⟩ − dampingCoeff · ω`, averaged over the step's sweep so a slipping rotor does not alias. `dampingCoeff` stands in for back-EMF. |
+
+| Passive loss (all modes) | Formula | Attribute and fallback |
+| --- | --- | --- |
 | Windage | `−c_w · ω|ω|` | `windageCoeff`, fallback `1e-3 · dampingCoeff` |
 | Coulomb friction | `−τ_c · s(ω)` | `coulombFriction`, fallback `0.002 · τ_h` |
 | Stiction (Stribeck) | `−τ_s · exp(−|ω|/ω_s) · s(ω)` | `stictionTorque`, fallback `0.003 · τ_h`; `stictionSpeed` ω_s, fallback 1 rad/s |
 | Cogging | `−τ_cog · sin(f · θ)` | `coggingTorque`, fallback `0.01 · τ_h`; `coggingFreq` f, fallback `numPolePairs` (fallback 50) |
 
 Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
+
+*Discretisation.*
+- In torque mode, the cable solve holds the spool fixed, and the motor step afterwards is explicit in every term.
+- In position modes, the step runs before the solve and is linearly implicit. Three terms enter the effective inertia shared with the solve (slots 47 and 48):
+  - the drive's restoring stiffness;
+  - cogging's restoring stiffness;
+  - the losses as a damper of their secant slope c = |loss(ω)|/|ω|.
+- The losses are thus −c·ω at the new speed, both in the step and in the solve. They never drive the rotor, a rotor at rest feels none, and an idle machine settles exactly.
+- A rotor that yields in the solve sheds only the drive's stiffness and keeps the losses' c·dt (slot 145).
+- Tests: `native_engine.rs` covers open-loop lag and holding against friction and cogging, no creep or chatter at rest, unchanged torque mode, and readback.
+
+*Readback.*
+- Every step, the engine writes the drive term to slot 134, which JS exposes as `StepperMotorComponent.driveTorque`.
+- This is what a driver's current sense reports. It excludes friction, windage and cogging, which the line tension does include (M8).
+- In torque mode at rest, the readback equals `targetTorque`.
 
 **M1/M2 Stepper and servo.**
 - The hardware does this itself, and firmware drives it.
@@ -393,7 +406,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 **M3 Torque-mode electromechanics.**
 - RRF `M569.4` sets ODrive torque mode from the requested force.
 - Klipper's `M569.4` in `hangprinter_m569.py` computes the commanded torque and stores placeholder state. On hardware it drives nothing yet.
-- Autocal treats the commanded-to-realised scale as VarPro `alpha_split`. ⚠ [A3](#a3).
+- Autocal treats the commanded-to-realised scale as VarPro `alpha_split`.
 
 **M4 Motor friction.**
 - Evidence (R): COPacabana winch and gearbox Coulomb friction is 56–119 N per axis.
@@ -402,9 +415,9 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
   - VarPro `dir_fric` ([gates](#varpro-selection-gates));
   - `equal_strain.py` scales by measured breakaway;
   - `--adapt-friction-force-floor`, opt-in.
-- ⚠ [A1](#a1), [A3](#a3).
+- ⚠ [A1](#a1).
 
-**M5 Windage.** The simulator default in torque mode. No test file references it, and there is no evidence for it. ⚠ [A10](#a10).
+**M5 Windage.** The simulator default in every mode. Only the torque-mode test in `native_engine.rs` checks it, and there is no evidence for it. ⚠ [A10](#a10).
 
 **M6 Cogging.**
 - Evidence (S): the simulator's own 50-pole sinusoid explains 98–99% of held-out HP3 sensor-force-error variance. HP5r collection fails at 2× cogging. That evidence is about the simulator, not about hardware.
@@ -413,7 +426,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 - Autocal:
   - VarPro `ripple` ([gates](#varpro-selection-gates));
   - `force_ripple.py` (`--fit-force-ripple`, opt-in, HP3 point fit, needs home-offset fitting).
-- Tests: `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`. ⚠ [A1](#a1), [A3](#a3).
+- Tests: `native_engine.rs`, `open_loop_torque_balance`, `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`. ⚠ [A1](#a1).
 
 **M7 Rotor inertia and mounted motors.** Simulator only (`mounted_rotor_dynamics`, `slideprinter_mounted_motors`). Proposed [EX4](#ex4).
 
@@ -442,7 +455,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 - RRF `M569.8` reads axis force, using `M666 C` to convert measured current.
 - Klipper has no force readback.
 - Evidence (R): COPacabana's force sensors read √2 times the line force, a geometry gain from a 90° carriage pulley ([report](research/output/session-copacabana-planea/report.md)). That is a sensor-mounting fact, not an actuator effect (M8).
-- The simulator reports commanded torque rather than a sensed current. No level models current-sensing error. ⚠ [A3](#a3).
+- The simulator reads back the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). No bridge answers `M569.8` with it yet, so autocal records the commanded force. No level models current-sensing error. ⚠ [A3](#a3).
 
 **X4 Motor-step quantisation.**
 - Flex, RRF and Klipper convert line position to integer motor steps (`CartesianToMotorSteps` in `flex.cpp`). Fwd uses that rounded Flex function to predict steps (`motorstepstocartesiantest.cpp`).
@@ -455,16 +468,16 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 
 | # | Finding | Owner | Close when |
 | --- | --- | --- | --- |
-| <a id="a1"></a>A1 | **Autocal-only nuisance physics.** VarPro is on by default (PR #124). It can select hysteresis, creep, random-walk creep, directional friction, cogging ripple and a force-scale split ([gates](#varpro-selection-gates)). None has a firmware counterpart. In the simulator, hysteresis and ×4 friction come only from CI injection, and cogging and friction exist only in torque mode. #146's opt-ins (shared sensor-force offset, force floor, transient estimator) extend the pattern. | Autocal | Each block either has a simulator model plus an approved "measurement-only nuisance" exception, or is removed. |
+| <a id="a1"></a>A1 | **Autocal-only nuisance physics.** VarPro is on by default (PR #124). It can select hysteresis, creep, random-walk creep, directional friction, cogging ripple and a force-scale split ([gates](#varpro-selection-gates)). None has a firmware counterpart. In the simulator, hysteresis and ×4 friction come only from CI injection, and cogging and friction use uncalibrated fallbacks. #146's opt-ins (shared sensor-force offset, force floor, transient estimator) extend the pattern. | Autocal | Each block either has a simulator model plus an approved "measurement-only nuisance" exception, or is removed. |
 | <a id="a2"></a>A2 | **Bearing friction exists only in the simulator.** It is the largest simulated bias (top Z −5.84 mm). No per-sheave model exists in Flex, Fwd or firmware. Autocal's pose fit has an opt-in Coulomb model (`sheave_friction_n`, no CLI flag). With last-motion directions it fails: top Z −5.05 mm at the true Δ, and fitted Δ = 0. The simulator's realized loss varies from leg to leg ([report](research/output/session-2026-12-02-b1-sheave-friction/REPORT.md)). | Flex (P1) | One per-sheave tension-transmission parameter means the same thing at every level, and an `abl-bearing-only` rerun fitting it gets \|top Z\| ≤ 1.15 mm, the `abl-clean-ea09` reference. |
-| <a id="a3"></a>A3 | **The simulator's motor model depends on the control mode, and force command and readback are not modelled symmetrically.** Friction, cogging and windage act during collection but not during printing. The simulator readback is the commanded torque. | Sim | One motor model covers both modes (as P3 proposes), plus a stated readback model; or an approved exception. |
+| <a id="a3"></a>A3 | **Closed in the simulator:** one motor model covers every mode, and the readback is the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). **Remaining, X3 only:** no bridge answers `M569.8` from `driveTorque`, so autocal still records the commanded force. Klipper has no readback. | Sim | Done: one motor model covers both modes, plus a stated readback model. Delete this row once the bridges answer `M569.8` from `driveTorque`, or X3 gets an exception. |
 | <a id="a4"></a>A4 | **Injection-only impairments.** The HP5r hysteresis, ×4 friction and bearing friction exist only through `imperfect_machine.py`. Only `hp4_worn_bearings` authors bearing friction in a catalog scene. Affects L6, L7, B1, M4. | Evidence | Evidence-based values in catalog scenes, or an approved "robustness stress test only" exception. |
 | <a id="a5"></a>A5 | **Buildup Q excludes K and V in Flex, Fwd and firmware, but not in the simulator.** The P5 done criterion cannot be met. | Flex | Transforms accept Q with K/V, or the simulator and P5 adopt the restriction. |
 | <a id="a6"></a>A6 | **Encoder noise is measured but never simulated.** All T3 runs are noise-free. | Sim (P6) | At least one T3 scenario injects measured noise and quantisation, or an approved exception. |
 | <a id="a7"></a>A7 | **Defaults differ between levels.** Flex compensation is off by default in both firmwares, although S, T, W and the force solve depend on it. K and V default off in Flex, Fwd and firmware, but the simulator flattens and stores strained line by default. Autocal collects with flex off ([hp5-validation.md](tests/benchmark/hp5-validation.md)) and models stretch itself, and exports K/V configs that only act with flex on. | Human decision | A recorded default decision, plus a T0 test per transform that checks both the defaults and the enabled behaviour against the simulator. |
 | <a id="a8"></a>A8 | **Rotation and slack strands.** E2 and G7 are simulator-only. The quantified case predates `8aa519dc`. Autocal mitigates through force planning but its model assumes equal sharing. | Sim | A current-scene run bounds both slack incidence and the anchor error, or the transforms model per-strand tension. |
 | <a id="a9"></a>A9 | **EA(F) and structural compliance are absorbed into S.** | Evidence (P2) | P2 separates them on DaRUS-4614. |
-| <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and, as a different approximation, in autocal (initial tension 0 in the simulator vs `M666 T` in autocal). Guide capstan μ (B2) and windage (M5, untested) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. S5 and S6 also need the simulator and autocal to agree on one model. |
+| <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and, as a different approximation, in autocal (initial tension 0 in the simulator vs `M666 T` in autocal). Guide capstan μ (B2) and windage (M5) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. S5 and S6 also need the simulator and autocal to agree on one model. |
 | <a id="a11"></a>A11 | **Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error). | Flex | A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%. |
 
 ## Explicit exceptions
