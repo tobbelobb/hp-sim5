@@ -380,22 +380,31 @@ The simulator has one motor model (`motors()` in `engine.rs`). The mode only cho
 | Stiction (Stribeck) | `−τ_s · exp(−|ω|/ω_s) · s(ω)` | `stictionTorque`, fallback `0.003 · τ_h`; `stictionSpeed` ω_s, fallback 1 rad/s |
 | Cogging | `−τ_cog · sin(f · θ)` | `coggingTorque`, fallback `0.01 · τ_h`; `coggingFreq` f, fallback `numPolePairs` (fallback 50) |
 
-Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
+Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a rotor at rest with static friction instead (below). The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
 
 *Discretisation.*
-- In torque mode, the cable solve holds the spool fixed, and the motor step afterwards is explicit in every term.
-- In position modes, the step runs before the solve and is linearly implicit. Three terms enter the effective inertia shared with the solve (slots 47 and 48):
-  - the drive's restoring stiffness;
-  - cogging's restoring stiffness;
-  - the losses as a damper of their secant slope c = |loss(ω)|/|ω|.
-- The losses are thus −c·ω at the new speed, both in the step and in the solve. They never drive the rotor, a rotor at rest feels none, and an idle machine settles exactly.
-- A rotor that yields in the solve sheds only the drive's stiffness and keeps the losses' c·dt (slot 145).
-- Tests: `native_engine.rs` covers open-loop lag and holding against friction and cogging, no creep or chatter at rest, unchanged torque mode, and readback.
+- In torque mode, the cable solve holds the spool fixed, and the motor step afterwards is explicit in the drive, losses and cogging. The line's spring and damper on the spool (slots 60 and 58) enter its implicit denominator.
+- In position modes, the step runs before the solve and is linearly implicit. Two terms enter the effective inertia shared with the solve (slots 47 and 48), so steady torque balance is exact:
+  - the drive's restoring stiffness (slot 146);
+  - the losses as a damper c (below), which makes them −c·ω at the new speed, both in the step and in the solve. They never drive the rotor.
+- Cogging has no tangent. The rotor's step takes its mean over the angle the rotor will sweep, given its torques and last step's cable torque (a fixed point). A rotor held by the cable thus feels cogging at its angle. A free rotor's cogging work is its potential's change. As θ advances by the end speed, such a step loses ½I·Δω² and never gains energy: 60% in 2 s at 30 rad/s, p = 3 and 2 ms, and 13% at four substeps.
+- Friction law. c is the secant of the loss law at the end speed, given last step's cable torque (slot 59):
+  - windage enters as the damper c_w·|ω₀| at the start speed, so alone it is integrated exactly;
+  - Coulomb and Stribeck are taken at the end speed, which Newton finds from the free speed (the law is convex).
+- Stiction. If the free end speed is within mobility × breakaway (τ_c + τ_s) of zero, c = breakaway/1e-9 rad/s: the rotor is held, creeping below 1e-9 rad/s at breakaway. Above breakaway it slides with Coulomb plus Stribeck at the speed it reaches. A rotor starting from rest feels no windage and no more friction than that.
+- Closed loop: the current limit applies to the drive torque at the end of the step, given the losses, cogging and the cable torque. A saturated drive is the limit with no stiffness. The integrator advances only while the drive is not saturated.
+- A rotor that yields in the solve sheds only the drive's stiffness. It keeps c (slot 145). The rotation it makes while yielded is slot 148.
+- Slot 59 is the cable torque on the spool about its axis (tension × torque per unit tension). It has one sign for rolling and hybrid ends.
+- Tests:
+  - `native_engine.rs`: open-loop lag and holding against friction and cogging; no creep or chatter at rest; the current limit at 1 and 4 substeps; stiction hold, slide and start; cogging energy; exact windage; unchanged torque mode; readback.
+  - `motor_load.rs`: the cable torque sign on both end kinds, and a yielding servo holding or paying out a hanging mass at its friction's terminal speed.
 
 *Readback.*
-- Every step, the engine writes the drive term to slot 134, which JS exposes as `StepperMotorComponent.driveTorque`.
+- Every step, the engine writes the drive torque to slot 134, which JS exposes as `StepperMotorComponent.driveTorque`.
+- In position modes this is the realized torque. It is the drive's law at the angle the rotor ends the step at, after the solve, less the rotation it made yielded. A closed-loop readback stays within τ_h, as far as last step's cable torque predicts this step's.
 - This is what a driver's current sense reports. It excludes friction, windage and cogging, which the line tension does include (M8).
 - In torque mode at rest, the readback equals `targetTorque`.
+- No bridge answers `M569.8` from `driveTorque` yet (X3 is partial).
 
 **M1/M2 Stepper and servo.**
 - The hardware does this itself, and firmware drives it.
@@ -470,7 +479,7 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 | --- | --- | --- | --- |
 | <a id="a1"></a>A1 | **Autocal-only nuisance physics.** VarPro is on by default (PR #124). It can select hysteresis, creep, random-walk creep, directional friction, cogging ripple and a force-scale split ([gates](#varpro-selection-gates)). None has a firmware counterpart. In the simulator, hysteresis and ×4 friction come only from CI injection, and cogging and friction use uncalibrated fallbacks. #146's opt-ins (shared sensor-force offset, force floor, transient estimator) extend the pattern. | Autocal | Each block either has a simulator model plus an approved "measurement-only nuisance" exception, or is removed. |
 | <a id="a2"></a>A2 | **Bearing friction exists only in the simulator.** It is the largest simulated bias (top Z −5.84 mm). No per-sheave model exists in Flex, Fwd or firmware. Autocal's pose fit has an opt-in Coulomb model (`sheave_friction_n`, no CLI flag). With last-motion directions it fails: top Z −5.05 mm at the true Δ, and fitted Δ = 0. The simulator's realized loss varies from leg to leg ([report](research/output/session-2026-12-02-b1-sheave-friction/REPORT.md)). | Flex (P1) | One per-sheave tension-transmission parameter means the same thing at every level, and an `abl-bearing-only` rerun fitting it gets \|top Z\| ≤ 1.15 mm, the `abl-clean-ea09` reference. |
-| <a id="a3"></a>A3 | **Closed in the simulator:** one motor model covers every mode, and the readback is the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). **Remaining, X3 only:** no bridge answers `M569.8` from `driveTorque`, so autocal still records the commanded force. Klipper has no readback. | Sim | Done: one motor model covers both modes, plus a stated readback model. Delete this row once the bridges answer `M569.8` from `driveTorque`, or X3 gets an exception. |
+| <a id="a3"></a>A3 | **Closed in the simulator:** one motor model covers every mode, and the readback is the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). In position modes it is the realized drive torque within the current limit, against static friction, swept cogging and the cable torque (slot 59). **Remaining, X3 only:** no bridge answers `M569.8` from `driveTorque`, so autocal still records the commanded force. Klipper has no readback. | Sim | Done: one motor model covers both modes, plus a stated readback model. Delete this row once the bridges answer `M569.8` from `driveTorque`, or X3 gets an exception. |
 | <a id="a4"></a>A4 | **Injection-only impairments.** The HP5r hysteresis, ×4 friction and bearing friction exist only through `imperfect_machine.py`. Only `hp4_worn_bearings` authors bearing friction in a catalog scene. Affects L6, L7, B1, M4. | Evidence | Evidence-based values in catalog scenes, or an approved "robustness stress test only" exception. |
 | <a id="a5"></a>A5 | **Buildup Q excludes K and V in Flex, Fwd and firmware, but not in the simulator.** The P5 done criterion cannot be met. | Flex | Transforms accept Q with K/V, or the simulator and P5 adopt the restriction. |
 | <a id="a6"></a>A6 | **Encoder noise is measured but never simulated.** All T3 runs are noise-free. | Sim (P6) | At least one T3 scenario injects measured noise and quantisation, or an approved exception. |
