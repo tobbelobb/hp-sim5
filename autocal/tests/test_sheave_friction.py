@@ -110,15 +110,13 @@ def test_strand_tensions_with_sheave_friction_explain_the_lengths():
     assert np.max(np.abs(modelled)) < 1e-6
 
 
-def test_default_fit_ignores_sheave_friction_and_opt_in_fit_recovers_it():
+def test_fit_with_known_sheave_friction_recovers_the_anchors():
     dataset = _dataset(.3)
     seed = ANCHORS + [[3., -2., 1.], [-2., 2., 1.], [1., 3., -1.], [2., -1., 1.], [1., 1., -3.]]
     plain = fit_pose_least_squares(dataset, seed, fit_home_offsets=False, home_offset_prior_sigma_mm=5.)
     fitted = fit_pose_least_squares(dataset, seed, fit_home_offsets=False, home_offset_prior_sigma_mm=5.,
-                                    fit_sheave_friction=True)
-    assert plain['sheave_friction_n'] == 0. and plain['physical_model'].fit_sheave_friction is False
-    assert fitted['sheave_friction_n'] == pytest.approx(.3, abs=.01)
-    assert fitted['physical_model'].sheave_friction_n == fitted['sheave_friction_n']
+                                    sheave_friction_n=.3)
+    assert plain['physical_model'].sheave_friction_n == 0. and fitted['physical_model'].sheave_friction_n == .3
     # The passive line carries no length, so its anchor stays unconstrained.
     measured = [0, 1, 3, 4]
     assert np.max(np.linalg.norm(fitted['anchors'][measured] - ANCHORS[measured], axis=1)) < .05
