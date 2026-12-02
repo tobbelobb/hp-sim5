@@ -214,7 +214,7 @@ def test_varpro_handles_compliance_hysteresis_creep_and_directional_friction():
     base_c = fit_pose_least_squares(ds_creep, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
     vp_c = fit_pose_least_squares(ds_creep, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, fit_stretch_varpro=True)
     assert vp_c.get("varpro") is not None
-    assert "creep" in vp_c["varpro"]["active_blocks"] or "rw_creep" in vp_c["varpro"]["active_blocks"]
+    assert "creep" in vp_c["varpro"]["active_blocks"]
     assert float(np.max(np.abs(vp_c["anchors"] - HP5_ANCHORS))) < 0.35 * float(np.max(np.abs(base_c["anchors"] - HP5_ANCHORS)))
 
     # 3. Directional Coulomb friction + wrong EA across two force levels (separates friction offset from k)

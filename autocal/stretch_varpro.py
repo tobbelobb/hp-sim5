@@ -44,7 +44,6 @@ PRIOR_RIPPLE_N_SIGMA = 1.5
 PRIOR_DIR_FRIC_N_SIGMA = 1.5
 PRIOR_HYST_SIGMA = 0.6
 PRIOR_CREEP_MM_SIGMA = 3.0
-PRIOR_RW_STEP_MM_SIGMA = 0.35
 
 # Safety gates: skip VarPro when the nominal fit is already near-exact, and only enable extra
 # hysteresis/friction/creep blocks when residual exceeds the noise floor and drops substantially.
@@ -663,15 +662,6 @@ def fit_pose_varpro(
                 cols.append(col)
                 p_inv.append(1.0 / PRIOR_CREEP_MM_SIGMA)
                 names.append(f"creep_a{a_i}")
-        if "rw_creep" in active_blocks and num_sweeps >= 4:
-            for s_i in range(1, num_sweeps):
-                after = (sweep_idx >= s_i).astype(float)
-                for a_i in range(n):
-                    col = np.zeros((num_points, n))
-                    col[:, a_i] = after
-                    cols.append(col)
-                    p_inv.append(1.0 / PRIOR_RW_STEP_MM_SIGMA)
-                    names.append(f"rw_s{s_i}_a{a_i}")
 
         if not cols:
             return r0, np.zeros((num_points, n, 0)), np.zeros(0), names, positions, meas, leverage
@@ -698,7 +688,7 @@ def fit_pose_varpro(
         sse = float(np.sum(res ** 2))
         return float(np.sqrt(sse / max(int(np.sum(kept_init)), 1))), sse, res
 
-    # Gate real-world nuisance blocks (hysteresis, directional friction, gradual/step creep)
+    # Gate real-world nuisance blocks (hysteresis, directional friction, gradual creep)
     # strictly when residual exceeds the noise floor and drops materially on linearized fit.
     if allow_real_world_nuisance and num_sweeps >= 4:
         cur_rms, cur_sse, _ = _lin_fit(active_list)
@@ -718,14 +708,6 @@ def fit_pose_varpro(
                 _, blk, cur_rms, cur_sse = best
                 active_list.append(blk)
                 remaining = [(b, t) for b, t in remaining if b != blk]
-            # Escalate to per-sweep random-walk creep for sudden mid-run permanent stretch jumps
-            # when residual is still large (>0.12 mm) and RW-creep explains >55% of remaining SSE.
-            if cur_rms > 0.12:
-                trial_list = [b for b in active_list if b != "creep"] + ["rw_creep"]
-                rw_rms, rw_sse, _ = _lin_fit(trial_list)
-                if cur_sse > 0.0 and (1.0 - rw_sse / cur_sse) >= 0.55:
-                    active_list = trial_list
-                    cur_rms, cur_sse = rw_rms, rw_sse
 
     # Gate the gravity-vs-sensor split (`dk_grav` vs `dalpha_scale`) on either gravity identifiability
     # or strong direct residual evidence of alpha != 1, avoiding weak-gravity collinearity on single-force runs.
@@ -765,7 +747,7 @@ def fit_pose_varpro(
     def _run_varpro_solve(blocks: Tuple[str, ...], x_start: np.ndarray):
         _, _, _, c_names, _, _, _ = build_blocks(a0, o0, None, blocks)
         num_prior = num_offsets + len(c_names)
-        has_creep = ("creep" in blocks) or ("rw_creep" in blocks)
+        has_creep = "creep" in blocks
         split_alpha = bool(has_gravity and "alpha_split" in blocks)
 
         def residuals_fn(x, prior_weight, nuis_scale, kept=None, pt_weights=None, lev_weights=None):
