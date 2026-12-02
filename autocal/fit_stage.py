@@ -15,6 +15,7 @@ from autocal.pose_fit import (
     dataset_line_lengths,
     dataset_stretch,
     fit_pose_least_squares,
+    fit_sheave_friction_from_pairs,
     shift_dataset_home_offsets,
 )
 from autocal.projection_mode import resolve_projection_mode
@@ -167,6 +168,8 @@ def fit_ellipse_dataset(
     measured_stiffness: Optional[Dict[str, object]] = None
     spring_k_multiplier = 1.0
     stiffness_estimated = False
+    sheave_friction = None
+    sheave_friction_n = 0.0
     offset_fit: Optional[Dict[str, object]] = None
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(num_anchors))
     dataset_for_estimation = dataset
@@ -408,18 +411,26 @@ def fit_ellipse_dataset(
                 if probe_est is not None:
                     spring_k_multiplier = float(probe_est["spring_k_multiplier"])
                     stiffness_estimated = True
-                if want_varpro or abs(spring_k_multiplier - 1.0) > 1e-4:
-                    refit = fit_pose_least_squares(
-                        dataset,
-                        offset_fit["anchors"],
-                        fit_home_offsets=True,
-                        home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                        use_noise_mean=bool(use_noise_mean),
-                        fit_stretch_varpro=want_varpro,
-                        spring_k_multiplier=spring_k_multiplier,
-                    )
-                    if refit["success"]:
-                        offset_fit = refit
+            # Matched pairs (--matched-pairs) identify sheave friction; without them it stays 0.
+            sheave_friction = fit_sheave_friction_from_pairs(
+                dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
+                spring_k_multiplier=spring_k_multiplier, use_noise_mean=bool(use_noise_mean),
+            )
+            if sheave_friction is not None:
+                sheave_friction_n = sheave_friction["sheave_friction_n"]
+            if (has_probes and (want_varpro or abs(spring_k_multiplier - 1.0) > 1e-4)) or sheave_friction_n:
+                refit = fit_pose_least_squares(
+                    dataset,
+                    offset_fit["anchors"],
+                    fit_home_offsets=True,
+                    home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+                    use_noise_mean=bool(use_noise_mean),
+                    fit_stretch_varpro=want_varpro,
+                    spring_k_multiplier=spring_k_multiplier,
+                    sheave_friction_n=sheave_friction_n,
+                )
+                if refit["success"]:
+                    offset_fit = refit
             home_offsets_mm = offset_fit["home_offsets_mm"]
             stretch_varpro = offset_fit.get("varpro")
             dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
@@ -436,6 +447,7 @@ def fit_ellipse_dataset(
                     use_noise_mean=bool(use_noise_mean),
                     fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
                     spring_k_multiplier=spring_k_multiplier,
+                    sheave_friction_n=sheave_friction_n,
                 )
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
@@ -548,7 +560,8 @@ def fit_ellipse_dataset(
     if point_model:
         lengths = dataset_line_lengths(dataset_for_estimation, use_noise_mean=bool(use_noise_mean))["lengths_mm"]
         sigma = float(primary_fit["robust_scale_mm"])
-        base_stretch = dataset_stretch(dataset_for_estimation, spring_k_multiplier=physical_model.spring_k_multiplier)
+        base_stretch = dataset_stretch(dataset_for_estimation, spring_k_multiplier=physical_model.spring_k_multiplier,
+                                       sheave_friction_n=physical_model.sheave_friction_n)
         home_offsets_active = bool(physical_model.fit_home_offsets)
         info_joint = pose_information(
             anchors,
@@ -701,6 +714,7 @@ def fit_ellipse_dataset(
         "measured_stiffness": measured_stiffness,
         "compliance_estimator": str(compliance_estimator),
         "spring_k_multiplier": float(spring_k_multiplier),
+        "sheave_friction": sheave_friction,
         "physical_model": physical_model,
         "home_offsets_fitted": bool(physical_model.fit_home_offsets),
         "use_noise_mean": bool(use_noise_mean),

@@ -27,9 +27,12 @@ from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
     REJECT_SCALES,
     _at_far_bound,
+    _known_forces,
     dataset_line_lengths,
     fit_point_positions,
+    line_motion_directions,
     robust_loss,
+    sheave_loss_counts,
 )
 from autocal.theoretical_ellipse import (
     anchor_opt_vec_to_matrix,
@@ -60,6 +63,7 @@ def dataset_stretch_basis(
     *,
     use_noise_mean: bool = True,
     spring_k_multiplier: float = 1.0,
+    sheave_friction_n: float = 0.0,
 ) -> Optional[Dict[str, object]]:
     """Extract static-equilibrium and nuisance inputs needed by VarPro and Ds-optimal planning."""
     n = int(dataset["num_anchors"])
@@ -123,6 +127,8 @@ def dataset_stretch_basis(
         "ea_cfg": ea_cfg,
         "spool_history": spool_history,
         "swivel": swivel,
+        "sheave_basis": line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
+        "sheave_friction_n": float(sheave_friction_n),
     }
 
 
@@ -150,9 +156,8 @@ def static_tension_superposition(
 
     dist, dirs_to_anchor = line_geometry(anchors, positions, swivel=basis.get("swivel"))
 
-    known = np.where(measured, np.nan, basis["passive"])
-    known = np.where(np.isfinite(basis["known"]), basis["known"] * force_scale, known)
-    known[np.arange(num_points), basis["sensors"]] = basis["forces"] * force_scale
+    known = _known_forces({**basis, "known": basis["known"] * force_scale, "forces": basis["forces"] * force_scale},
+                          measured)
     is_known = np.isfinite(known)
 
     selectors = np.eye(n)[None, :, :] * is_known[:, :, None]
@@ -506,6 +511,7 @@ def fit_pose_varpro(
     allow_real_world_nuisance: bool = True,
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM,
     spring_k_multiplier: float = 1.0,
+    sheave_friction_n: float = 0.0,
 ) -> Optional[Dict[str, object]]:
     """Refine a baseline point fit with guarded Golub-Pereyra VarPro over stretch & nuisances.
 
@@ -524,7 +530,8 @@ def fit_pose_varpro(
     measured = np.isfinite(lengths)
     num_points = len(lengths)
     basis = dataset_stretch_basis(
-        dataset, use_noise_mean=use_noise_mean, spring_k_multiplier=spring_k_multiplier
+        dataset, use_noise_mean=use_noise_mean, spring_k_multiplier=spring_k_multiplier,
+        sheave_friction_n=sheave_friction_n,
     )
     if basis is None or num_points < n + d + 2:
         return None
@@ -556,6 +563,8 @@ def fit_pose_varpro(
         "passive": basis["passive"],
         "spool_history": basis.get("spool_history"),
         "swivel": basis.get("swivel"),
+        "sheave_basis": basis["sheave_basis"],
+        "sheave_friction_n": basis["sheave_friction_n"],
     }
     a0 = np.asarray(baseline["anchors"], dtype=float)
     o0 = np.asarray(baseline["home_offsets_mm"], dtype=float)
