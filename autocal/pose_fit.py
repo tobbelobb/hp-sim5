@@ -17,6 +17,7 @@ compliance to estimate the ABC offsets that set the physical home reference.
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Sequence
 
@@ -24,7 +25,8 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.compliance import has_compliance_probes
-from autocal.flex import FlexModel, _axis_value, spool_trace_corrections
+from autocal.flex import (FlexModel, _axis_value, extract_spool_history, spool_rest_correction_mm,
+                          spool_trace_corrections)
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds
@@ -318,40 +320,48 @@ def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
     return np.asarray(rows, dtype=float)
 
 
-def _spool_trace(dataset: dict):
-    """Encoder lengths and commanded spool forces over the whole collection.
+def _spool_trace(dataset: dict, points):
+    """Encoder lengths and commanded spool forces over the whole collection, and the row each
+    point was measured after.
 
-    The collector logs every encoder read with the forces in effect (`spool_trace`,
-    NaN/None marks a position-mode axis). Older datasets fall back to their own points.
+    `spool_trace` lists the collector sessions in order (see `spool_trace.mjs`); a None force
+    marks a position-mode axis. A point names its session and the encoder reads it had seen,
+    so replay never depends on clocks. Raises ValueError when the trace cannot place every point.
     """
     num_anchors = int(dataset["num_anchors"])
-    config = dataset.get("config") or {}
-    mm_per_degree = np.asarray(config.get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
-    trace = dataset.get("spool_trace")
-    if trace:
-        forces = np.array([[np.nan if f is None else f for f in row] for row in trace["forces_n"]], dtype=float)
-        return (np.asarray(trace["time_ms"], dtype=float),
-                np.asarray(trace["angles_deg"], dtype=float) * mm_per_degree, forces)
-    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    lengths = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
-    forces = np.full_like(lengths, np.nan)
-    for index, (sweep, point) in enumerate(points):
-        if point.get("raw_angles_deg") is not None:
-            lengths[index] = np.asarray(point["raw_angles_deg"], dtype=float) * mm_per_degree
-        forces[index, int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))] = point["sensor_force_n"]
-        for extra in point.get("extra_sensor_ranges", []):
-            forces[index, int(extra["anchor"])] = extra["force_n"]
-    return _point_times(points), lengths, forces
-
-
-def _point_times(points) -> np.ndarray:
-    """Middle of each point's sample window, on the collector clock; dataset order if absent."""
-    times = []
-    for index, (_, point) in enumerate(points):
-        start, end = point.get("noise_clock_start_ms"), point.get("noise_clock_end_ms")
-        times.append(0.5 * (start + end) if start is not None and end is not None
-                     else point.get("clock_time_ms", index))
-    return np.asarray(times, dtype=float)
+    mm_per_degree = np.asarray((dataset.get("config") or {}).get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
+    segments = dataset["spool_trace"]
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("spool_trace must list the collector sessions; delete an older spool_trace "
+                         "to fit with the legacy per-pass spool model")
+    lengths, forces, sessions, rows = [], [], {}, 0
+    for segment in segments:
+        session = segment.get("session_id")
+        reads = np.asarray(segment.get("read", []), dtype=float)
+        count = segment.get("read_count")
+        angles = np.asarray(segment.get("angles_deg", []), dtype=float).reshape(-1, reads.size)
+        force = np.asarray(segment.get("forces_n", []), dtype=float).reshape(-1, reads.size)
+        if (not session or session in sessions or not isinstance(count, int) or reads.ndim != 1
+                or angles.shape != (num_anchors, reads.size) or force.shape != angles.shape
+                or np.any(np.diff(reads) <= 0) or (reads.size and (reads[0] < 0 or reads[-1] >= count))):
+            raise ValueError(f"spool_trace session {session!r} is malformed")
+        if segment.get("encoder_rezeroed"):
+            raise ValueError(f"spool_trace session {session!r} re-zeroed its encoders mid-history")
+        if not np.allclose(np.asarray(segment.get("mm_per_degree"), dtype=float), mm_per_degree):
+            raise ValueError(f"spool_trace session {session!r} has another mm_per_degree than the config")
+        sessions[session] = (rows, reads, count)
+        lengths.append(angles.T * mm_per_degree)
+        forces.append(force.T)
+        rows += reads.size
+    ends = []
+    for _, point in points:
+        session, count = point.get("spool_trace_session"), point.get("spool_trace_reads")
+        if session not in sessions or not isinstance(count, int) or not 0 <= count <= sessions[session][2]:
+            raise ValueError("a data point is missing from spool_trace; traced and untraced "
+                             "collections cannot be merged")
+        start, reads, _ = sessions[session]
+        ends.append(start + int(np.searchsorted(reads, count, side="left")))
+    return np.concatenate(lengths), np.concatenate(forces), np.asarray(ends, dtype=int)
 
 
 def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
@@ -390,14 +400,28 @@ def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
     """Drum-storage correction (mm) of every point and line from the winding history."""
     num_anchors = int(dataset["num_anchors"])
     config = dataset.get("config") or {}
-    times, lengths, forces = _spool_trace(dataset)
-    order = np.argsort(times, kind="stable")
-    times, lengths, forces = times[order], lengths[order], forces[order]
     weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
-    tensions = trace_spool_tensions(lengths, forces, _config_anchors(config, num_anchors), swivel, weight)
+    anchors = _config_anchors(config, num_anchors)
     points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    return spool_trace_corrections(model, times, lengths, tensions, _point_times(points))
+    if "spool_trace" in dataset:
+        lengths, forces, ends = _spool_trace(dataset, points)
+        tensions = trace_spool_tensions(lengths, forces, anchors, swivel, weight)
+        return spool_trace_corrections(model, lengths, tensions, ends)
+    warnings.warn("dataset has no spool_trace: using the legacy per-pass spool model, which starts "
+                  "every sweep direction from a fresh drum; recollect to replay the winding history")
+    lengths = dataset_line_lengths(dataset)["lengths_mm"]
+    # Every encoder, used or not, places the pose that sets the position-mode tensions.
+    encoders = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
+    forces = np.full_like(lengths, np.nan)
+    for index, (sweep, point) in enumerate(points):
+        if point.get("raw_angles_deg") is not None:
+            encoders[index] = np.asarray(point["raw_angles_deg"], dtype=float) * np.asarray(config["mm_per_degree"])
+        forces[index, int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))] = point["sensor_force_n"]
+        for extra in point.get("extra_sensor_ranges", []):
+            forces[index, int(extra["anchor"])] = extra["force_n"]
+    tensions = trace_spool_tensions(encoders, forces, anchors, swivel, weight)
+    return spool_rest_correction_mm(lengths, tensions, model, extract_spool_history(dataset))
 
 
 def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_friction_n: float = 0.0):
