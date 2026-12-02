@@ -2557,16 +2557,38 @@ impl PhysicsWorld {
                 // tangent: then its work is its potential's change (with
                 // θ += ω_end·dt a free rotor's step loses ½I·Δω², never gains),
                 // and a rotor held by the cable feels it at its angle.
+                // Where the fixed point does not settle (strong, fine cogging
+                // on a light rotor), bisection finds it: the mean is within
+                // ±cog, so base ± cog brackets it.
                 let effective = inertia * (1.0 + stiffness * compliance);
                 let base = drive - c * omega;
-                let mut torque = base + cogging;
-                for _ in 0..8 {
+                let residual = |torque: f64| {
                     let sweep = (omega + (torque + e[59]) * dt / effective) * dt;
-                    let next = base + swept(cog, periods, angle, sweep).0;
-                    let settled = (next - torque).abs() <= 1e-15 * cog.abs();
-                    torque = next;
+                    base + swept(cog, periods, angle, sweep).0 - torque
+                };
+                let tolerance = 1e-15 * cog.abs();
+                let mut torque = base + cogging;
+                let mut settled = false;
+                for _ in 0..8 {
+                    let step = residual(torque);
+                    torque += step;
+                    settled = step.abs() <= tolerance;
                     if settled {
                         break;
+                    }
+                }
+                if !settled {
+                    let (mut lo, mut hi) = (base - cog.abs(), base + cog.abs());
+                    while hi - lo > tolerance {
+                        torque = 0.5 * (lo + hi);
+                        if torque <= lo || torque >= hi {
+                            break;
+                        }
+                        if residual(torque) > 0.0 {
+                            lo = torque;
+                        } else {
+                            hi = torque;
+                        }
                     }
                 }
                 (torque * dt / effective, torque)
@@ -3473,16 +3495,13 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
 }
 /// A torque −amplitude·sin(periods·θ) averaged over the angle swept from
 /// `angle`, and the slope of that mean, ∂τ/∂θ ≥ 0 where it restores.
+/// Both are the midpoint's sine and cosine times sinc(half the phase), which
+/// keeps the mean exact (its work the potential's change) for any sweep.
 fn swept(amplitude: f64, periods: f64, angle: f64, sweep: f64) -> (f64, f64) {
-    let from = periods * angle;
-    let phase = periods * sweep;
-    let (mean, slope) = if phase.abs() > 1e-6 {
-        let to = from + phase;
-        ((cos(from) - cos(to)) / phase, (sin(to) - sin(from)) / phase)
-    } else {
-        (sin(from), cos(from))
-    };
-    (-amplitude * mean, (amplitude * periods * slope).max(0.0))
+    let half = 0.5 * periods * sweep;
+    let mid = periods * angle + half;
+    let sinc = if half == 0.0 { 1.0 } else { sin(half) / half };
+    (-amplitude * sin(mid) * sinc, (amplitude * periods * cos(mid) * sinc).max(0.0))
 }
 /// A rotor's losses as a damper c, so that −c·ω is their torque at the speed
 /// ω it ends the step with: `free` without them, less `mobility` per unit
