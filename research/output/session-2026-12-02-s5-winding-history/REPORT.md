@@ -2,6 +2,8 @@
 
 2026-12-02 | HP5r and HP4 simulation | S5, S6, A2, A10
 
+> Superseded in part by the [S5 review fixes](../session-2026-12-02-s5-review-fixes/REPORT.md): the trace format is now per collector session, and datasets without a trace use the restored per-pass model, not the points-only fallback described here.
+
 **Outcome: acceptance passes.** Autocal now keeps the simulator's LIFO coil stack per axis, replayed from a trace the collector logs of every encoder read. On the worn-bearing HP5r run, live top Z goes from −4.574 mm to **+0.506 mm**, with the worst anchor at 0.728 mm. On the clean control, top Z goes from −0.744 mm to **+0.486 mm**. The CI benchmarks improve on both machines: HP4 from 1.30 to 0.70 mm and HP5r from 1.22 to 0.23 mm. The main new problem is the sheave friction Δ fitted on the worn run, which is now 28% high instead of 2%.
 
 ## Model

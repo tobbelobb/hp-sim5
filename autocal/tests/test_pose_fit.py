@@ -270,28 +270,68 @@ def test_rejected_point_preserves_physical_spool_winding_history_under_varying_t
     np.testing.assert_allclose(res_masked[[0, 2, 3], :], res_full[[0, 2, 3], :], atol=1e-12)
 
 
-def test_collector_trace_replaces_point_history():
-    from autocal.flex import SpoolStack
+def _traced_spool_dataset():
+    """Two points at 5 N after the sensor wound 300 mm at 20 N, with the collector's trace.
+
+    Reads 1 and 2 repeat the clock tick of read 0; read 4 is an unstored still read.
+    """
     from autocal.pose_fit import dataset_stretch
 
     positions = [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])]
     dataset, raw = _spool_dataset([5.0, 5.0], positions)
-    model = dataset_stretch(dataset)["model"]
-    # The sensor first wound 300 mm at 20 N, then paid out to its first point at 5 N.
     detour = raw[0, 2] - 300.0
-    dataset["spool_trace"] = {
-        "time_ms": [0.0, 500.0, 1000.0, 2000.0],
-        "angles_deg": [[0.0] * 4, [0.0, 0.0, detour, 0.0], [*raw[0]], [*raw[1]]],
-        "forces_n": [[None] * 4, [None, None, 20.0, None], [None, None, 5.0, None], [None, None, 5.0, None]],
-    }
+    rows = [[0.0] * 4, [0.0, 0.0, detour, 0.0], [*raw[0]], [*raw[1]]]
+    forces = [[None] * 4, [None, None, 20.0, None], [None, None, 5.0, None], [None, None, 5.0, None]]
     dataset["config"]["mm_per_degree"] = [1.0] * 4
+    dataset["spool_trace"] = [{
+        "session_id": "s1", "mm_per_degree": [1.0] * 4, "encoder_rezeroed": False, "read_count": 6,
+        "read": [0, 1, 2, 5], "time_ms": [0.0, 0.0, 0.0, 2000.0],
+        "angles_deg": [list(axis) for axis in zip(*rows)], "forces_n": [list(axis) for axis in zip(*forces)],
+    }]
+    for point, reads in zip(dataset["sweeps"][0]["data_points"], (4, 6)):
+        point.update(spool_trace_session="s1", spool_trace_reads=reads)
+    return dataset, [(detour, 20.0), (raw[0, 2], 5.0), (raw[1, 2], 5.0)], dataset_stretch(dataset)["model"]
+
+
+def test_collector_trace_replaces_point_history():
+    from autocal.flex import SpoolStack
+    from autocal.pose_fit import dataset_stretch
+
+    dataset, moves, model = _traced_spool_dataset()
     stack = SpoolStack()
-    rho = {force: model.spool_rho(np.array([force]), axis=2)[0] for force in (5.0, 20.0)}
     expected = []
-    for length, force in [(detour, 20.0), (raw[0, 2], 5.0), (raw[1, 2], 5.0)]:
-        stack.move(length, rho[force])
+    for length, force in moves:
+        stack.move(length, model.spool_rho(np.array([force]), axis=2)[0])
         expected.append(stack.correction_mm)
     np.testing.assert_allclose(dataset_stretch(dataset)["spool_correction_mm"][:, 2], expected[1:])
+
+
+@pytest.mark.parametrize("corrupt, message", [
+    (lambda d: d.update(spool_trace={}), "must list the collector sessions"),
+    (lambda d: d.update(spool_trace={"time_ms": [], "angles_deg": [], "forces_n": []}), "must list"),
+    (lambda d: d["spool_trace"][0]["angles_deg"].pop(), "malformed"),
+    (lambda d: d["spool_trace"][0].update(read=[0, 2, 1, 5]), "malformed"),
+    (lambda d: d["spool_trace"][0].update(read_count=5), "malformed"),
+    (lambda d: d["spool_trace"][0].update(encoder_rezeroed=True), "re-zeroed"),
+    (lambda d: d["spool_trace"][0].update(mm_per_degree=[2.0] * 4), "mm_per_degree"),
+    (lambda d: d["sweeps"][0]["data_points"][1].pop("spool_trace_session"), "cannot be merged"),
+    (lambda d: d["sweeps"][0]["data_points"][1].update(spool_trace_reads=7), "cannot be merged"),
+])
+def test_inconsistent_spool_trace_is_an_error(corrupt, message):
+    from autocal.pose_fit import dataset_stretch
+
+    dataset, _, _ = _traced_spool_dataset()
+    corrupt(dataset)
+    with pytest.raises(ValueError, match=message):
+        dataset_stretch(dataset)
+
+
+def test_untraced_dataset_warns_and_uses_the_legacy_per_pass_model():
+    from autocal.pose_fit import dataset_stretch
+
+    dataset, _ = _spool_dataset([5.0, 5.0], [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])])
+    with pytest.warns(UserWarning, match="legacy per-pass spool model"):
+        assert np.isfinite(dataset_stretch(dataset)["spool_correction_mm"]).all()
 
 
 def test_point_friction_sensitivity():

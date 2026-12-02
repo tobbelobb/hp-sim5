@@ -412,6 +412,7 @@ def fit_ellipse_dataset(
                     spring_k_multiplier = float(probe_est["spring_k_multiplier"])
                     stiffness_estimated = True
             # Matched pairs (--matched-pairs) identify sheave friction; without them it stays 0.
+            # Without home offsets, the point-fit branch below fits it instead.
             sheave_friction = fit_sheave_friction_from_pairs(
                 dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
                 spring_k_multiplier=spring_k_multiplier, use_noise_mean=bool(use_noise_mean),
@@ -451,26 +452,33 @@ def fit_ellipse_dataset(
                 )
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
-                if not fit_home_offsets and has_compliance_probes(dataset):
+                if not fit_home_offsets:
                     probe_est = estimate_compliance_scale(
                         dataset, primary_pose_fit["anchors"], home_offsets_mm,
                         swivel=swivel, estimator=compliance_estimator,
-                    )
+                    ) if has_compliance_probes(dataset) else None
                     if probe_est is not None:
                         spring_k_multiplier = float(probe_est["spring_k_multiplier"])
                         stiffness_estimated = True
-                        if abs(spring_k_multiplier - 1.0) > 1e-4:
-                            refit = fit_pose_least_squares(
-                                dataset_for_estimation,
-                                primary_pose_fit["anchors"],
-                                fit_home_offsets=False,
-                                home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                                use_noise_mean=bool(use_noise_mean),
-                                fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                                spring_k_multiplier=spring_k_multiplier,
-                            )
-                            if refit["success"]:
-                                primary_pose_fit = refit
+                    sheave_friction = fit_sheave_friction_from_pairs(
+                        dataset_for_estimation, primary_pose_fit["anchors"], home_offsets_mm,
+                        spring_k_multiplier=spring_k_multiplier, use_noise_mean=bool(use_noise_mean),
+                    )
+                    if sheave_friction is not None:
+                        sheave_friction_n = sheave_friction["sheave_friction_n"]
+                    if (probe_est is not None and abs(spring_k_multiplier - 1.0) > 1e-4) or sheave_friction_n:
+                        refit = fit_pose_least_squares(
+                            dataset_for_estimation,
+                            primary_pose_fit["anchors"],
+                            fit_home_offsets=False,
+                            home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+                            use_noise_mean=bool(use_noise_mean),
+                            fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
+                            spring_k_multiplier=spring_k_multiplier,
+                            sheave_friction_n=sheave_friction_n,
+                        )
+                        if refit["success"]:
+                            primary_pose_fit = refit
                 if primary_pose_fit.get("varpro") is not None:
                     stretch_varpro = primary_pose_fit["varpro"]
             if (fit_force_ripple and fit_home_offsets and not ellipse_reference_fit

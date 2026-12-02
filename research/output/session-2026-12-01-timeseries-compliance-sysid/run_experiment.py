@@ -371,36 +371,35 @@ def main() -> int:
     parser.add_argument("--cogging-scale", type=float, default=None)
     parser.add_argument("--eval-f1", action="store_true")
     parser.add_argument("--autocal-arg", action="append", default=[], help="Extra flag/token passed to autocal.main")
-    parser.add_argument("--score-only", action="store_true", help="Score the finished run in DIRECTORY without rerunning autocal")
+    parser.add_argument("--score-only", action="store_true", help="Score the finished run in DIRECTORY, with its recorded truth.json and scene, without rerunning autocal")
     args = parser.parse_args()
 
     args.directory.mkdir(parents=True, exist_ok=True)
-    scene_path, truth = _prepare_custom_scene(
-        args.base_machine,
-        args.directory,
-        seed=args.seed,
-        stiffness_scale=args.stiffness_scale,
-        hysteresis=args.hysteresis,
-        hysteresis_recovery_s=args.hysteresis_recovery_s,
-        friction_scale=args.friction_scale,
-        stiction_speed=args.stiction_speed,
-        bearing_friction=args.bearing_friction,
-        cogging_scale=args.cogging_scale,
-    )
+    truth_path = args.directory / "truth.json"
+    scene_keys = ("base_machine", "seed", "stiffness_scale", "hysteresis", "hysteresis_recovery_s",
+                  "friction_scale", "stiction_speed", "bearing_friction", "cogging_scale")
+    if args.score_only:
+        # Score the scene the run used, not one rebuilt from this command line.
+        recorded = json.loads(truth_path.read_text(encoding="utf-8"))
+        for key in scene_keys:
+            setattr(args, key, recorded[key])
+        scene_path, truth = args.directory / "scene.usda", recorded["truth_anchors_mm"]
+    else:
+        scene_path, truth = _prepare_custom_scene(
+            args.base_machine,
+            args.directory,
+            seed=args.seed,
+            stiffness_scale=args.stiffness_scale,
+            hysteresis=args.hysteresis,
+            hysteresis_recovery_s=args.hysteresis_recovery_s,
+            friction_scale=args.friction_scale,
+            stiction_speed=args.stiction_speed,
+            bearing_friction=args.bearing_friction,
+            cogging_scale=args.cogging_scale,
+        )
+        _write_json(truth_path, {**{key: getattr(args, key) for key in scene_keys}, "truth_anchors_mm": truth})
     os.environ["HP_SIM5_AUTOCAL_SCENE"] = str(scene_path)
     dataset_path = args.directory / "sweeps.json"
-    _write_json(args.directory / "truth.json", {
-        "base_machine": args.base_machine,
-        "seed": args.seed,
-        "stiffness_scale": args.stiffness_scale,
-        "hysteresis": args.hysteresis,
-        "hysteresis_recovery_s": args.hysteresis_recovery_s,
-        "friction_scale": args.friction_scale,
-        "stiction_speed": args.stiction_speed,
-        "bearing_friction": args.bearing_friction,
-        "cogging_scale": args.cogging_scale,
-        "truth_anchors_mm": truth,
-    })
 
     # Unchanged stopping criteria (--patience 8, default precision/good-fit thresholds).
     command = [
