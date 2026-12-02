@@ -232,85 +232,66 @@ def test_equal_strain_home_reference_reaches_the_second_fit_once(machine_type):
     assert np.max(np.abs(refit["anchors"] - ANCHORS)) < 0.05
 
 
+def _spool_dataset(sensor_forces, positions):
+    m666 = {"S": 20000.0, "W": 0.081, "U": [1.0] * 4, "N": [1.0] * 4, "Y": [500.0, 500.0, 500.0, 400.0],
+            "R": [30.0] * 4, "K": 0.015, "V": 1}
+    raw_lengths = np.array([np.linalg.norm(ANCHORS - p, axis=1) - np.linalg.norm(ANCHORS, axis=1) for p in positions])
+    points = [{"l_drive": float(row[1]), "l_sensor": float(row[2]), "sensor_force_n": float(force),
+               "clock_time_ms": 1000.0 * (k + 1)}
+              for k, (row, force) in enumerate(zip(raw_lengths, sensor_forces))]
+    dataset = {
+        "machine_type": "hangprinter_3", "num_anchors": 4, "dimensions": 3,
+        "config": {"m666_before_data_collection": m666, "force_tuning": {"force_low_n": 0.2}},
+        "sweeps": [{"id": "sweep_001", "fixed_anchors": [0, 3],
+                    "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
+                    "drive_anchor": 1, "sensor_anchor": 2, "data_points": points}],
+    }
+    return dataset, raw_lengths
+
+
 def test_rejected_point_preserves_physical_spool_winding_history_under_varying_tension():
-    from autocal.flex import FlexModel, extract_spool_history, spool_rest_correction_mm
     from autocal.pose_fit import consistency_residuals, dataset_stretch, fit_point_positions
 
-    anchors = ANCHORS
-    m666 = {
-        "S": 20000.0,
-        "W": 0.081,
-        "U": [1.0, 1.0, 1.0, 1.0],
-        "N": [1.0, 1.0, 1.0, 1.0],
-        "Y": [500.0, 500.0, 500.0, 400.0],
-        "R": [30.0, 30.0, 30.0, 30.0],
-        "K": 0.015,
-        "V": 1,
-    }
-    home = np.linalg.norm(anchors, axis=1)
-    # Four sweep points with strongly nonlinearly varying sensor tension (2 -> 18 -> 3 -> 14 N).
-    # Rejecting point 1 from the geometric fit must NOT alter the LIFO spool winding integral
-    # for subsequent points 2 and 3 because point 1 still physically occurred on the machine.
-    sensor_forces = [2.0, 18.0, 3.0, 14.0]
-    positions = [
-        np.array([-200.0, 150.0, 100.0]),
-        np.array([-100.0, 120.0, 150.0]),
-        np.array([50.0, 90.0, 200.0]),
-        np.array([200.0, 60.0, 250.0]),
-    ]
-    raw_lengths = np.array([np.linalg.norm(anchors - p, axis=1) - home for p in positions], dtype=float)
-    points = []
-    for k, (row, force) in enumerate(zip(raw_lengths, sensor_forces)):
-        points.append({
-            "l_drive": float(row[1]),
-            "l_sensor": float(row[2]),
-            "sensor_force_n": float(force),
-        })
-    dataset = {
-        "machine_type": "hangprinter_3",
-        "num_anchors": 4,
-        "dimensions": 3,
-        "config": {
-            "m666_before_data_collection": m666,
-            "force_tuning": {"force_low_n": 0.2, "pullout_force_n": 4.0},
-        },
-        "sweeps": [{
-            "id": "sweep_001",
-            "fixed_anchors": [0, 3],
-            "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
-            "drive_anchor": 1,
-            "sensor_anchor": 2,
-            "metadata": {
-                "spool_reserves": [{"sensor_payout_mm": float(np.max(raw_lengths[:, 2]) + 300.0)}],
-                "direction_forces": [{"pullout_force_n": 4.0}],
-            },
-            "data_points": points,
-        }],
-    }
+    # Sensor tension varies nonlinearly (2 -> 18 -> 3 -> 14 N). Rejecting point 1 from the
+    # geometric fit must not alter the winding history of points 2 and 3: it still happened.
+    positions = [np.array([-200.0, 150.0, 100.0]), np.array([-100.0, 120.0, 150.0]),
+                 np.array([50.0, 90.0, 200.0]), np.array([200.0, 60.0, 250.0])]
+    dataset, _ = _spool_dataset([2.0, 18.0, 3.0, 14.0], positions)
     stretch = dataset_stretch(dataset)
-    assert stretch is not None and stretch["model"].has_spool_physics
+    assert stretch is not None and np.any(stretch["spool_correction_mm"][:, 2])
     lengths = dataset_line_lengths(dataset)["lengths_mm"]
-    kept = np.array([True, False, True, True])
-    masked = np.where(kept[:, None], lengths, np.nan)
+    masked = np.where(np.array([True, False, True, True])[:, None], lengths, np.nan)
+    _, abs_full = fit_point_positions(ANCHORS, lengths, np.zeros(4), stretch=stretch)
+    _, abs_masked = fit_point_positions(ANCHORS, masked, np.zeros(4), stretch=stretch)
+    np.testing.assert_allclose(abs_masked[[0, 2, 3], :], abs_full[[0, 2, 3], :], atol=1e-12)
+    res_full = consistency_residuals(ANCHORS, lengths, np.zeros(4), stretch=stretch)
+    res_masked = consistency_residuals(ANCHORS, masked, np.zeros(4), stretch=stretch)
+    assert np.all(res_masked[1] == 0.0)
+    np.testing.assert_allclose(res_masked[[0, 2, 3], :], res_full[[0, 2, 3], :], atol=1e-12)
 
-    # First verify that naively skipping row 1 (without history_lengths_mm) DOES change rows 2..3
-    # because sensor tension varies nonlinearly across row 1.
-    _, abs_full = fit_point_positions(anchors, lengths, np.zeros(4), stretch=stretch)
-    _, abs_naive = fit_point_positions(anchors, masked, np.zeros(4), stretch=stretch)
-    assert not np.allclose(abs_naive[[2, 3], 2], abs_full[[2, 3], 2], atol=1e-6)
 
-    # With physical history preserved via history_lengths_mm, kept rows 0, 2, 3 are bit-for-bit identical.
-    _, abs_preserved = fit_point_positions(
-        anchors, masked, np.zeros(4), stretch=stretch, history_lengths_mm=lengths
-    )
-    np.testing.assert_allclose(abs_preserved[[0, 2, 3], :], abs_full[[0, 2, 3], :], atol=1e-12)
+def test_collector_trace_replaces_point_history():
+    from autocal.flex import SpoolStack
+    from autocal.pose_fit import dataset_stretch
 
-    res_full = consistency_residuals(anchors, lengths, np.zeros(4), stretch=stretch)
-    res_preserved = consistency_residuals(
-        anchors, masked, np.zeros(4), stretch=stretch, history_lengths_mm=lengths
-    )
-    assert np.all(res_preserved[1] == 0.0)
-    np.testing.assert_allclose(res_preserved[[0, 2, 3], :], res_full[[0, 2, 3], :], atol=1e-12)
+    positions = [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])]
+    dataset, raw = _spool_dataset([5.0, 5.0], positions)
+    model = dataset_stretch(dataset)["model"]
+    # The sensor first wound 300 mm at 20 N, then paid out to its first point at 5 N.
+    detour = raw[0, 2] - 300.0
+    dataset["spool_trace"] = {
+        "time_ms": [0.0, 500.0, 1000.0, 2000.0],
+        "angles_deg": [[0.0] * 4, [0.0, 0.0, detour, 0.0], [*raw[0]], [*raw[1]]],
+        "forces_n": [[None] * 4, [None, None, 20.0, None], [None, None, 5.0, None], [None, None, 5.0, None]],
+    }
+    dataset["config"]["mm_per_degree"] = [1.0] * 4
+    stack = SpoolStack()
+    rho = {force: model.spool_rho(np.array([force]), axis=2)[0] for force in (5.0, 20.0)}
+    expected = []
+    for length, force in [(detour, 20.0), (raw[0, 2], 5.0), (raw[1, 2], 5.0)]:
+        stack.move(length, rho[force])
+        expected.append(stack.correction_mm)
+    np.testing.assert_allclose(dataset_stretch(dataset)["spool_correction_mm"][:, 2], expected[1:])
 
 
 def test_point_friction_sensitivity():

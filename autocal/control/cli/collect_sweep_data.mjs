@@ -33,6 +33,7 @@ import {
 } from '../behaviors/sweep_data_collection.mjs';
 import { FORCE_TUNING_DEFAULTS } from '../behaviors/force_tuning.mjs';
 import { applyForceModeState } from '../primitives/uncalibrated_actions.mjs';
+import { createSpoolTrace } from '../primitives/spool_trace.mjs';
 
 const SOURCE_FILE_LABEL = 'autocal/control/cli/collect_sweep_data.mjs';
 const SIM_PROCESS_WARNING_TIMEOUT_MS = 10_000;
@@ -601,6 +602,8 @@ async function collect(argv, session) {
       wall_deadline_ms: 120000, node_version: process.version });
     if (args.sweepConfigFile) await reference.artifact(args.sweepConfigFile);
     if (args.config) await reference.artifact(args.config);
+    // One trace per process: the autocal session's collections share it.
+    session.spoolTrace ||= createSpoolTrace(motorIds);
     send = async (line, options = {}) => {
       const source = getSourceLineFromStack(new Error().stack, { skipMatches: 1 });
       const trimmed = line?.trim?.();
@@ -625,6 +628,7 @@ async function collect(argv, session) {
         throw error;
       }
       reference.emit('gcode_reply', { commandId, result: res }, bridgeCtx.simulationClock);
+      session.spoolTrace.record(line, res?.reply, bridgeCtx.simulationClock?.now?.() ?? Date.now());
       if (args.stepGcode) {
         const reply = res?.reply?.trim?.() || '';
         console.log(reply.length > 0 ? `[rrf_reply] ${reply}` : '[rrf_reply] <empty>');
@@ -638,6 +642,7 @@ async function collect(argv, session) {
     };
     send.firmware = args.firmware;
     send.simulationClock = bridgeCtx.simulationClock;
+    send.spoolTrace = session.spoolTrace.trace;
 
     attachDebugState(send, {
       enabled: debugSweepActions,

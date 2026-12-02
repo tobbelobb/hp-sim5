@@ -2722,6 +2722,7 @@ export async function collectSweepData(send, context) {
     },
     sweeps,
     acquisition_rejections: rejectedSweeps,
+    spool_trace: send.spoolTrace,
   };
 
   const outputDir = path.dirname(outputFile);
