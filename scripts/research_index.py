@@ -11,7 +11,7 @@ from hp_sim5_research.archive import catalog_root, render_index, write_index
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=ROOT / 'research/output')
-    parser.add_argument('--search', help='Match text in investigation names and abstracts')
+    parser.add_argument('--search', help='Match text in titles, directory names and abstracts, in relevance order')
     parser.add_argument('--limit', type=int, help='Maximum results to print (default: 10)')
     parser.add_argument('--machine', help='Match a recorded machine name')
     parser.add_argument('--status', help='Match exploratory, reproduced, contradicted or superseded')

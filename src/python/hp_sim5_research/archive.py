@@ -138,7 +138,16 @@ def _search_entries(root, search, machine, status, revision, evidence_type):
         )
         if machines:
             details += f' | Machine {", ".join(machines)}'
-        yield abstract, report, details
+        title = abstract.lstrip().partition('\n')[0].lstrip('# ').strip().casefold()
+        if search == title:
+            rank = 0
+        elif search in title:
+            rank = 1
+        elif search in directory.name.casefold():
+            rank = 2
+        else:
+            rank = 3
+        yield rank, (abstract, report, details)
 
 
 def render_index(root, search=None, *, limit=None, machine=None, status=None,
@@ -150,8 +159,11 @@ def render_index(root, search=None, *, limit=None, machine=None, status=None,
              'One result sentence per session; follow the report for evidence.\n']
     searching = any(value is not None for value in (search, limit, machine, status, revision, evidence_type))
     if searching:
-        entries = _search_entries(root, *((value or '').casefold() for value in
+        matches = _search_entries(root, *((value or '').casefold() for value in
                                   (search, machine, status, revision, evidence_type)))
+        if search:
+            matches = sorted(matches, key=lambda match: match[0])
+        entries = (entry for _, entry in matches)
     else:
         entries = ((abstract, _entry_report(directory), None)
                    for directory, abstract in catalog_entries(root))

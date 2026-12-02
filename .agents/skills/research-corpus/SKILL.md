@@ -26,7 +26,8 @@ Search the local abstracts from the repository root:
 .venv/bin/python scripts/research_index.py --search friction --limit 10
 ```
 
-Search and filter commands default to 10 results in catalog order. Combine
+Search and filter commands default to 10 results. Text searches rank exact title
+matches first, then title substrings, directory names, and abstract text. Combine
 `--machine`, `--status`, `--revision` (Git SHA or prefix), and
 `--evidence-type` to narrow the results. Each result includes an investigation
 ID, date, revision, evidence type, finding status, and a one-sentence finding

@@ -77,6 +77,23 @@ def test_search_limits_filtered_matches_and_shows_recorded_provenance(tmp_path):
     assert 'Results capped' not in render_index(tmp_path, status='exploratory', limit=1)
 
 
+def test_search_ranks_titles_and_names_before_abstract_matches(tmp_path):
+    for name, title, finding in (
+        ('a-body', 'Other work', 'A result about friction.'),
+        ('b-friction', 'Cable forces', 'An independent result.'),
+        ('c-title', 'Friction validation', 'A reproduced result.'),
+        ('d-exact', 'Friction', 'A direct match.'),
+    ):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / 'abstract.md').write_text(f'# {title}\n\n{finding}\n')
+
+    limited = render_index(tmp_path, 'FRICTION', limit=3)
+    assert limited.index('d-exact/') < limited.index('c-title/') < limited.index('b-friction/')
+    assert 'a-body/' not in limited and 'Results capped at 3.' in limited
+    assert render_index(tmp_path).index('a-body/') < render_index(tmp_path).index('d-exact/')
+
+
 def test_sessions_root_refreshes_only_the_canonical_catalog(tmp_path):
     research = tmp_path / 'research'
     session = research / 'sessions/topic'
