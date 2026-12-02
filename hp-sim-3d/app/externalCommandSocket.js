@@ -224,7 +224,7 @@ export function createExternalCommandController({
     if (!session) {
       return;
     }
-    const outgoing = session.originPending ? [{ type: 'Rebase reference' }].concat(batch) : batch;
+    const outgoing = session.originPending ? [{ type: 'Rebase reference', ...session.origin }].concat(batch) : batch;
     const result = commands?.pushExternalCommands?.(outgoing);
     if (!result || result === 'rejected' || result === 'not_ready') {
       const reason = result === 'rejected' ? 'file_job_owns_playback' : 'simulator_not_ready';
@@ -268,6 +268,11 @@ export function createExternalCommandController({
         return undefined;
       }
       sessions.claimWorker(session, bridge);
+      if (session.originPending) {
+        // The worker's moves queue behind this, counting from the session's zero.
+        getRemoteSystem().addCommand({ type: 'Rebase reference', ...session.origin });
+        session.originPending = false;
+      }
     } else if (!session.worker || session.workerDraining) {
       sessions.invalidate(session, 'klipper_api_session_not_started', payload, 'commands_rejected', { kind: 'klipper_api_session' });
       return undefined;
@@ -423,9 +428,10 @@ export function createExternalCommandController({
       return undefined;
     }
     const remoteBefore = getRemoteSystem();
+    const angles = remoteBefore?.sentAngles?.(world);
     const finish = () => (payload.recordingUrl ? startRecording(payload.recordingUrl) : undefined);
     if (!payload.machineType) {
-      if (applySettings(payload)) sessions.rebind(session);
+      if (applySettings(payload)) sessions.rebind(session, angles);
       return finish();
     }
     return loadMachine(payload.machineType).then((loaded) => withReplies(out, () => {
@@ -435,7 +441,7 @@ export function createExternalCommandController({
       if (remote !== remoteBefore || (loaded && (remote?.hasMotionProducer?.() || remote?.getQueueLength?.() > 0))) {
         sessions.invalidate(session, 'world_or_ownership_changed', payload);
       }
-      if (applySettings(payload) || loaded) sessions.rebind(session);
+      if (applySettings(payload) || loaded) sessions.rebind(session, angles);
     }), (error) => {
       settingsError = error.message;
     }).then(finish);

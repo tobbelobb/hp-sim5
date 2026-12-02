@@ -29,33 +29,15 @@ export class RrfHttpBridge {
 
     // One decoder per simulator world. Its replies decode one at a time, in the order
     // received, and only while its world lasts. Each output carries the context of the
-    // reply it decodes (see sendGCode). The decoder counts motor angles from zero, so
-    // its first output declares that zero for every configured axis: the session's
-    // first move then reaches its full target, whichever axes move first.
+    // reply it decodes (see sendGCode). The decoder counts motor angles from zero.
     _createPlayer() {
         const generation = this._referenceGeneration;
         const current = () => generation === this._referenceGeneration;
         const emit = (command) => current() && this.remoteSpoolSystem?.addCommand(command, player.replyContext);
-        let originPending = true;
-        const declareOrigin = (command) => {
-            if (!originPending) return command;
-            originPending = false;
-            // A Move's E is extrusion, not a motor angle.
-            const axes = [...new Set(player.driverToAxis.values())].filter(axis => axis !== 'E');
-            const origin = { type: 'Move', ...Object.fromEntries(axes.map(axis => [axis, 0])) };
-            if (!command) return origin;
-            return { type: 'Frame', commands: [origin, ...(command.type === 'Frame' ? command.commands : [command])] };
-        };
         const player = new RrfCanPlayer({
             sink: {
-                command: (command) => emit(declareOrigin(command)),
-                idle: (steps) => {
-                    if (originPending && steps > 0) {
-                        emit(declareOrigin(null));
-                        steps -= 1;
-                    }
-                    if (steps > 0) emit({ type: 'Idle', steps });
-                },
+                command: emit,
+                idle: (steps) => emit({ type: 'Idle', steps }),
             },
         });
         player.setDriverToAxis(this.driverToAxis);

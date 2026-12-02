@@ -41,10 +41,7 @@ describe('RRF motor axis config', () => {
 
     await bridge.sendGCode('G1 H2 V10 F5000');
 
-    // The first step declares the configured axes' zero, then moves.
-    const [step] = commands;
-    expect(step.commands[0]).toEqual({ type: 'Move', A: 0, B: 0, C: 0, D: 0, I: 0, J: 0, L: 0, O: 0 });
-    const move = step.commands.at(-1);
+    const [move] = commands;
     expect(move.I).toBeCloseTo(5 * STEP_ANGLE_RAD, 12);
     expect(move.E).toBeUndefined();
   });
