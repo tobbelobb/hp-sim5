@@ -18,47 +18,48 @@ COPacabana 3.6 %/12.8 % numbers were fitted to static force closure only and do 
 constant from a proportional loss. The simulator is Coulomb. Pick Coulomb now; revisit if hardware
 force readback (X3) shows load-proportional loss.
 
-## Topology assumption shared by all levels
+## Topology (reviewed)
 
-A path with mechanical advantage `U` is modelled as a canonical block-and-tackle:
+Each force-carrying strand `k` of a path has passed `n_k` lossy wheels, counted from the spool. The
+counts follow from the reeving and are not derivable from `U` alone:
 
-    spool --(guy segment, tension T0)--> sheave 1 --strand 1--> sheave 2 --strand 2--> ... sheave U --strand U--> attachment
+| Path | Spans, spool to end (wheels passed) | Strand counts `n_k` | `sum n_k` |
+| --- | --- | --- | --- |
+| HP5r lower, U=2 | spool -> anchor (0, guy) -> effector pinhole (0, strand) -> effector wheel (0) -> effector wheel (1) -> effector pinhole (2) -> anchor (2, strand) | [0, 2] | 2 |
+| HP5r top, U=4 | spool -> anchor wheel (0, guy) -> effector wheel (1) -> anchor wheel (2) -> effector wheel (3) -> attachment (4) | [1, 2, 3, 4] | 10 |
 
-so strand `k` (k = 1..U) has passed `k` lossy sheaves. Pinholes and eyelets have no loss (B2 is
-mu = 0 in Hangprinter scenes; stated as an assumption, see A10).
+Pinholes and eyelets have no loss (B2 is mu = 0 in Hangprinter scenes; an assumption, see A10). The
+guy segment has count 0 on both, so it carries the spool-side tension `T0`.
 
-With motion direction `s` of the line at the spool:
-- `s = +1`: line moving toward the spool (reeling in). Friction opposes, tension falls away from the spool: `T_k = T0 - k*Delta`.
-- `s = -1`: paying out: `T_k = T0 + k*Delta`.
-- At rest the wheels stick, and the profile stays where the last motion left it (the band is
-  `|T_k - T_{k-1}| <= Delta`). Use the last nonzero direction; `s = 0` (equal tensions) only when no
-  history is known.
+During bearing-limited travel with direction `s` of the line at the spool (+1 reeling in):
+`T_k = T0 - s*n_k*Delta`. Per line (rope):
 
-Consequences, for a path with motor-side tension `T0`:
-- Force on the effector along the path: `F = U*T0 - s*Delta*U(U+1)/2`.
-- Strand stretch: `sum_k T_k * d_k / EA`. With equal strand lengths `d`, this is `F*d/EA`, so the
-  strand stretch for a *given effector force* is unchanged; the guy segment and spool-side terms
-  (S3/S4) see `T0 = (F + s*Delta*U(U+1)/2)/U` instead of `F/U`.
-- For a *given motor torque* (torque mode, autocal collection, `M569.4`), the effector force and the
-  strand stretch both drop by `s*Delta*U(U+1)/2`. This is the main autocal bias: HP5r top axis
-  (U=4, Delta = 0.002/0.0065 = 0.31 N) loses about 3.1 N of about 40 N while reeling in.
+    F_line = U*T0 - s*Delta*sum(n_k) = U*T0 - s*D,    D = Delta*sum(n_k)
 
-The topology must be checked against the simulator scenes (which rolling links are anchor-side vs
-effector-side) before relying on `k` counts. If a scene deviates, add a per-axis "sheaves before
-strand 1" count rather than a per-scene special case.
+HP5r at Delta = 0.308 N: D = 0.62 N per lower line and 3.08 N per top line; with 2 and 4 lines per
+axis the whole-axis saturated loss at fixed spool torque is 1.23 N lower and 12.3 N top.
+
+At rest the wheels stick and each tension difference can be anywhere inside its band. The last
+resolved motion of the line is only a proxy, and a torque step can leave wheels stuck or reverse
+them. Where the direction is unresolved, treat `s` as unknown (0, or an interval).
+
+Position-mode (printing) effect at fixed effector force: equal parallel strands keep their summed
+stretch, and only `T0` changes, by `s*D/U` (0.31 N lower, 0.77 N top). That gives about 4 um of guy
+stretch and 22/56 um per metre of travel through K/V. That is small, but nonzero.
 
 ## Parameter and names
 
-One parameter per axis: sheave friction force `Delta` in newtons, default 0 (off; consistent opt-in
-at every level, like G4).
+Physical parameter: `Delta` (N per lossy wheel). Transform and firmware parameter: one per axis,
+`D = Delta * sum(n_k)`, the saturated force loss per line (N), default 0 (off; consistent opt-in at
+every level, like G4). `D` is exactly what Flex, Fwd and firmware need (`T0 = (F_line + s*D)/U`).
 
 | Level | Name |
 | --- | --- |
 | Sim | `bearing:frictionTorque` on each Wheel prim (existing); `Delta = tau_b / radius` |
-| Flex / Fwd | `sheaveFriction[axis]` (N) |
-| RRF | `M666 D` (N per sheave, per axis; letter currently unused) |
-| Klipper | `winch_sheave_friction` (N, per axis) |
-| Autocal | `PosePhysicalModel.sheave_friction_n` (fit one shared value; export per axis) |
+| Flex / Fwd | `sheaveFriction[axis]` = D (N per line) |
+| RRF | `M666 D` = D per axis (letter currently unused) |
+| Klipper | `winch_sheave_friction` = D per axis |
+| Autocal | `PosePhysicalModel.sheave_friction_n` = Delta (fit one shared value); export `D` per axis using the per-axis `sum(n_k)` |
 
 ## Where each level uses it
 
@@ -71,8 +72,12 @@ at every level, like G4).
 
 ## Acceptance
 
-1. T0 contract test: a simulator wheel chain with `bearing:frictionTorque` reproduces
-   `T_k = T0 - s*k*tau_b/r` within solver tolerance, in both directions.
+1. Simulator T0: a wheel chain with `bearing:frictionTorque` reproduces `T_k = T0 - s*n_k*tau_b/r`
+   in both saturated directions; sub-limit stick after reversal; zero-loss links unchanged. T1 on
+   the HP5r topology: span tensions and total spool torque during reel-in, payout and a held-spool
+   force step.
+   Transform T0: `D = 0` is bit-identical to today; T0 shift `s*D/U` feeds guy/K/V; config round-trip;
+   force command and readback units and signs. T1: cross-level parity with a fixed branch.
 2. Offline replay of `hp5r-ts-20261201-abl-bearing-only` with oracle `Delta = 0.002/0.0065 N`:
    `|top Z| <= 1.15 mm` (the abl-clean-ea09 reference). Then with `Delta` fitted.
 3. No regression on clean machines (Delta fitted near 0 on abl-clean-ea09).
