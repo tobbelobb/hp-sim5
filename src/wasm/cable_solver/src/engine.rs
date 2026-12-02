@@ -158,8 +158,10 @@ const MAX_SPOOL_COILS: usize = 256;
 /// Adjacent wound segments whose rest-per-geometric ratio differs by at most this
 /// tolerance are coalesced by summing `(geom, rest)`, conserving both exactly.
 const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
-/// Version tag for serialized per-cable spool state.
-const SPOOL_STATE_VERSION: f64 = 1.0;
+/// Version tag for serialized per-cable spool state. Version 2 adds the
+/// state the cable carries between steps: link slip states, segment strains,
+/// hysteretic strain and worn wheels' rim travel and speed.
+const SPOOL_STATE_VERSION: f64 = 2.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
 ///
@@ -1128,8 +1130,8 @@ impl PhysicsWorld {
     pub fn spool_coil_count(&self, index: usize, side: usize) -> usize {
         self.cables[index].spool_ends[side.min(1)].coils.len()
     }
-    /// Export per-cable spool parameters and both spool ends' winding histories for checkpointing,
-    /// ECS re-prepare, or Native↔WASM backend transfer.
+    /// Export per-cable spool parameters, both spool ends' winding histories and the cable's
+    /// state between steps for checkpointing, ECS re-prepare, or Native↔WASM backend transfer.
     pub fn export_spool_state(&self, index: usize) -> Vec<f64> {
         let Some(c) = self.cables.get(index) else {
             return Vec::new();
@@ -1156,6 +1158,15 @@ impl PhysicsWorld {
                 out.push(g);
                 out.push(r);
             }
+        }
+        out.push(c.slip.len() as f64);
+        out.extend(&c.slip);
+        out.push(c.strain.len() as f64);
+        out.extend(&c.strain);
+        out.push(c.hyst_strain);
+        for wheel in &c.wheels {
+            let (worn, travel, speed) = wheel.map_or((0.0, 0.0, 0.0), |w| (1.0, w.travel, w.speed));
+            out.extend([worn, travel, speed]);
         }
         out
     }
@@ -1210,9 +1221,30 @@ impl PhysicsWorld {
             }
             cursor += 2 * n;
         }
-        if cursor != data.len() {
+        // A count-prefixed run of `data` at `cursor`.
+        let run = |cursor: &mut usize| -> Option<Vec<f64>> {
+            let count = *data.get(*cursor)?;
+            if count < 0.0 || count.fract() != 0.0 || *cursor + 1 + count as usize > data.len() {
+                return None;
+            }
+            *cursor += 1 + count as usize;
+            Some(data[*cursor - count as usize..*cursor].to_vec())
+        };
+        let (Some(slip), Some(strain)) = (run(&mut cursor), run(&mut cursor)) else {
+            return false;
+        };
+        if cursor + 1 + 3 * slip.len() != data.len() {
             return false;
         }
+        let hyst_strain = data[cursor];
+        let wheels = data[cursor + 1..]
+            .chunks(3)
+            .map(|w| (w[0] != 0.0).then(|| Wheel { travel: w[1], speed: w[2], ..Wheel::default() }))
+            .collect();
+        c.slip = slip;
+        c.strain = strain;
+        c.hyst_strain = hyst_strain;
+        c.wheels = wheels;
         c.radial_flattening = radial_flattening;
         c.strained_spool = strained_spool;
         c.init_storage_tension = init_storage_tension;

@@ -235,3 +235,33 @@ fn worn_wheel_inertia_adds_to_the_drop_while_accelerating() {
     }
 }
 
+
+#[test]
+fn slipping_worn_wheels_resume_from_a_checkpoint() {
+    // Reeling in, so the wheels slip and their rims carry speed.
+    let creep = |w: &mut PhysicsWorld, steps: usize| {
+        for _ in 0..steps {
+            w.entities[0][1] -= 1e-6;
+            w.step(DT).unwrap();
+        }
+    };
+    let mut w = chain(true, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    drive(&mut w, y0 - 0.4e-3, 400);
+    creep(&mut w, 20);
+    // A fresh world restored from the checkpoint: entity, option and path
+    // records, and each cable's state.
+    let mut restored = chain(true, 1e-4, 0.0);
+    restored.entities.clone_from(&w.entities);
+    restored.options = w.options;
+    let data = w.path_data(0).to_vec();
+    restored.path_data(0).copy_from_slice(&data);
+    assert!(restored.import_spool_state(0, &w.export_spool_state(0)));
+    creep(&mut w, 50);
+    creep(&mut restored, 50);
+    assert_eq!(tensions(&mut restored), tensions(&mut w));
+    assert_eq!(restored.export_spool_state(0), w.export_spool_state(0));
+    for (a, b) in restored.entities.iter().zip(&w.entities) {
+        assert_eq!(a[..7], b[..7]);
+    }
+}
