@@ -14,7 +14,7 @@ class Socket extends EventTarget {
   open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
 }
 
-test('only a reset starts the next collector session, which maps its zero onto the current targets', () => {
+test('only a reset starts the next collector session, whose first move counts from the current targets', () => {
   jest.useFakeTimers();
   try {
     const { world, remote, dt } = createHeadlessWorld(readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
@@ -41,8 +41,7 @@ test('only a reset starts the next collector session, which maps its zero onto t
 
     controller.connect();
     Socket.last.open();
-    controller.handlePayload({ type: 'command', command: { type: 'Move', A: 0, B: 0 }, session: 'first:1' });
-    controller.handlePayload({ type: 'command', command: { type: 'Move', A: 0, B: 25 }, session: 'first:1' });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 }, session: 'first:1' });
     drain();
     expect(target()).toBeCloseTo(start + 25, 12);
 
@@ -55,11 +54,11 @@ test('only a reset starts the next collector session, which maps its zero onto t
     expect(target()).toBeCloseTo(start + 25, 12);
     expect(sent.at(-1)).toEqual(expect.objectContaining({ type: 'motion_session_invalidated', reason: 'session_not_established' }));
 
-    // After its reset it counts from zero again. Its decoder declares that zero in the
-    // same step as its first move, which reaches its full target: no jump back by 25 rad.
+    // After its reset it counts from zero again, and its first move reaches its full
+    // target: no jump back by 25 rad.
     controller.handlePayload({ type: 'reset', session: 'next:1' });
     expect(sent.at(-1)).toEqual(expect.objectContaining({ type: 'reset_ack', session: 'next:1' }));
-    controller.handlePayload({ type: 'command', command: { type: 'Frame', commands: [{ type: 'Move', A: 0, B: 0 }, { type: 'Move', B: -3 }] }, session: 'next:1' });
+    controller.handlePayload({ type: 'command', command: { type: 'Move', B: -3 }, session: 'next:1' });
     drain();
     expect(target()).toBeCloseTo(start + 22, 12);
     expect(otherTarget()).toBeCloseTo(otherStart, 12);
@@ -72,18 +71,43 @@ test('only a reset starts the next collector session, which maps its zero onto t
   }
 });
 
-test.each(['resetAxisMapping', 'clearPlaybackState'])('%s clears an unconsumed stream origin', method => {
+test('a world change the session requests keeps its sender\'s count, queued motion included: the next move moves by its own amount', async () => {
   const { world, remote, dt } = createHeadlessWorld(readFileSync('public/usd_scenes/hp4.usda', 'utf8'));
   try {
-    remote.addCommand({ type: 'Rebase reference' });
-    world.update(dt);
-    remote[method]();
-    for (const angle of [0.02, 0.03]) {
-      remote.addCommand({ type: 'Move', B: angle });
-      world.update(dt);
-      const stepper = world.getComponent(remote.axisToEntity.B[0], StepperMotorComponent);
-      expect(stepper.commandedAngle - stepper.deltaAngle).toBeCloseTo(angle, 12);
-    }
+    remote._ensureAxisMapping(world);
+    const steppers = remote.axisToEntity.B.map(entity => world.getComponent(entity, StepperMotorComponent));
+    const target = () => steppers[0].commandedAngle - steppers[0].deltaAngle;
+    const drain = () => { while (remote.getQueueLength() > 0) world.update(dt); };
+    // Toggling layering rebuilds the scene: fresh motors at their initial targets.
+    const rebuild = () => {
+      remote.clearPlaybackState();
+      for (const stepper of steppers) Object.assign(stepper, { commandedAngle: 0, deltaAngle: 0 });
+      remote.resetAxisMapping();
+    };
+    const featureFlags = { lineLayeringEnabled: false, setLineLayeringEnabledState(on) { this.lineLayeringEnabled = on; } };
+    const controller = createExternalCommandController({
+      world, featureFlags, url: 'ws://bridge', WebSocketCtor: Socket, logger: { info() {}, log() {}, warn() {} },
+      commands: {
+        getRemoteSystem: () => remote,
+        pushExternalCommands(batch) { batch.forEach(c => remote.addCommand(c)); return true; },
+        handleUserReset: rebuild,
+      },
+    });
+    controller.connect();
+    Socket.last.open();
+    const start = target();
+
+    await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 20 }, session: 's:1' });
+    drain();
+    expect(target()).toBeCloseTo(start + 20, 12);
+    // Sent but still queued when the world changes.
+    await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 25 }, session: 's:1' });
+    expect(target()).toBeCloseTo(start + 20, 12);
+    await controller.handlePayload({ type: 'simulation_settings', lineLayeringEnabled: true, session: 's:1' });
+    expect(target()).toBe(0);
+    await controller.handlePayload({ type: 'command', command: { type: 'Move', B: 27 }, session: 's:1' });
+    drain();
+    expect(target()).toBeCloseTo(2, 12);
   } finally {
     world.getResource('cableSolverBackend')?.dispose();
   }

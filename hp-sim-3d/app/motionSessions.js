@@ -105,11 +105,13 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
       return session ? session.invalid : startRefusal(id);
     },
     // A world change the session requested and the simulator applied: the session
-    // continues in the new context, counting motion from a new origin.
-    rebind(session) {
+    // continues in the new context. Its sender keeps counting from `angles`, where it
+    // had sent the old world's motors, queued motion included (none sent yet: from zero).
+    rebind(session, angles) {
       if (session === find(session.id) && !session.invalid) {
         const { remote, epoch } = getContext();
         session.context = { remote, epoch };
+        if (!session.originPending) session.origin = angles;
         session.originPending = true;
       }
     },

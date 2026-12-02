@@ -533,7 +533,10 @@ export class KlipperBucketedMotionCore {
 
     let changed = false;
     const moveCommand = { type: 'Move' };
-    for (const axis of this.spoolAxisOrder) {
+    // Only axes with a known position: a stream that never moved an axis must not
+    // command it back to this stream's zero.
+    const knownAxes = this.spoolAxisOrder.filter((axis) => this.axisStates.get(axis)?.hasSteps);
+    for (const axis of knownAxes) {
       const bucketMap = this.bucketSteps.get(axis);
       const deltaSteps = bucketMap ? bucketMap.get(bucketIdx) || 0 : 0;
       if (deltaSteps !== 0) {
@@ -562,7 +565,7 @@ export class KlipperBucketedMotionCore {
     }
 
     if (!changed && bucketIdx === 0) {
-      for (const axis of this.spoolAxisOrder) {
+      for (const axis of knownAxes) {
         if ((this.axisAngles.get(axis) || 0) !== 0) {
           changed = true;
           break;

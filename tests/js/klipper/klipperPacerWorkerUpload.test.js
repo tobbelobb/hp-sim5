@@ -213,6 +213,33 @@ describe('Klipper pacer worker upload playback', () => {
     expect(moves[1].A / STEP_ANGLE_RAD).toBeCloseTo(2, 6);
   });
 
+  test('a stream that moves only some axes leaves the others where earlier streams put them', async () => {
+    await loadWorkerModule();
+    globalThis.self.onmessage({ data: { type: 'set_speed_scale', value: 1 } });
+    const stream = (name) => {
+      globalThis.self.onmessage({ data: { type: 'api_motion_start', clockHz: 16_000_000 } });
+      globalThis.self.onmessage({
+        data: { type: 'api_motion_batch', batch: { name, first_clock: 0, start_mcu_position: 0, data: [[60_000, 2, 0]] } },
+      });
+      globalThis.self.onmessage({ data: { type: 'api_motion_finish' } });
+      jest.runAllTimers();
+    };
+    stream('stepper_a');
+    stream('stepper_b');
+    await Promise.resolve();
+
+    // Fold the moves as the simulator applies them: an axis a Move leaves out keeps its target.
+    const targets = {};
+    for (const move of getPostedCommands().filter((command) => command?.type === 'Move')) {
+      for (const axis of ['A', 'B', 'C', 'D']) {
+        if (move[axis] !== undefined) targets[axis] = move[axis] / STEP_ANGLE_RAD;
+      }
+    }
+    expect(targets.A).toBeCloseTo(2, 6);
+    expect(targets.B).toBeCloseTo(2, 6);
+    expect(targets.C).toBeUndefined();
+  });
+
   test('starts a new API session from the reported MCU position instead of snapping back to zero', async () => {
     await loadWorkerModule();
     globalThis.self.onmessage({ data: { type: 'set_speed_scale', value: 1 } });
