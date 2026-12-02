@@ -3220,8 +3220,10 @@ impl PhysicsWorld {
                 }
             }
         }
+        // Scenes without worn wheels skip their passes.
+        let worn = self.cables.iter().any(|c| c.wheels.iter().any(Option::is_some));
         // A worn wheel at a sticking link meets a line that does not travel.
-        for (p, c) in self.cables.iter().enumerate() {
+        for (p, c) in self.cables.iter().enumerate().filter(|_| worn) {
             for li in 1..c.count() {
                 if let (true, Some(wheel)) = (c.slip[li] == STICK, c.wheels[li]) {
                     wheels.push((p, li, wheel.turn(0.0)));
@@ -3236,7 +3238,7 @@ impl PhysicsWorld {
         let reported = |joint: usize| self.joints[joint][35];
         // A sticking worn wheel holds any tension difference inside its band.
         let mut ratios = Vec::new();
-        for (p, c) in self.cables.iter().enumerate() {
+        for (p, c) in self.cables.iter().enumerate().filter(|_| worn) {
             for li in 1..c.count() {
                 let Some(wheel) = c.wheels[li] else { continue };
                 if c.slip[li] != STICK {
@@ -3258,7 +3260,7 @@ impl PhysicsWorld {
         // a start that keeps the row's elongation, Σ T·length: keeping the
         // start tension instead overshoots and diverges at one substep.
         let mut missed = false;
-        for row in &self.rows {
+        for row in self.rows.iter().filter(|_| worn) {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
             let c = &self.cables[p];
             let s = row.start - firsts[p];
