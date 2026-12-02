@@ -1755,18 +1755,46 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
     return merged
 
 
-def _merge_spool_traces(base: Optional[dict], new: Optional[dict]) -> dict:
-    """Union of two collector spool traces by time.
+# Two sessions join where one stopped reading its encoders and the next started; the
+# machine does not move in between, so a larger jump means the history is broken.
+SPOOL_TRACE_JOIN_TOLERANCE_MM = 1.0
 
-    A session's collections share one cumulative trace; separate collector processes
-    each log their own stretch of the same encoder history.
+
+def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
+    """Collector sessions of both traces, in collection order (see `spool_trace.mjs`).
+
+    Each snapshot of a session holds its whole trace so far, so the longer of two snapshots
+    replaces the other when it extends it. A new session must continue the encoder history
+    where the previous one stopped, at the same angle scale.
     """
-    rows = {}
-    for trace in (base or {}, new or {}):
-        for row in zip(trace.get("time_ms", ()), trace.get("angles_deg", ()), trace.get("forces_n", ())):
-            rows[row[0]] = row
-    ordered = [rows[time] for time in sorted(rows)]
-    return {key: [row[index] for row in ordered] for index, key in enumerate(("time_ms", "angles_deg", "forces_n"))}
+    if not all(isinstance(trace, list) for trace in (base or [], new or [])):
+        raise ValueError("spool_trace predates collector sessions; delete it to merge")
+    merged = list(base or [])
+    for segment in new or []:
+        sessions = [previous.get("session_id") for previous in merged]
+        if segment.get("session_id") in sessions:
+            index = sessions.index(segment["session_id"])
+            short, long = sorted((merged[index], segment), key=lambda trace: trace["read_count"])
+            rows = len(short["read"])
+            if any(long[key][:rows] != short[key] for key in ("read", "time_ms")) or any(
+                    whole[:rows] != part for key in ("angles_deg", "forces_n")
+                    for whole, part in zip(long[key], short[key])):
+                raise ValueError(f"spool_trace session {segment['session_id']!r} has diverging snapshots")
+            merged[index] = long
+            continue
+        before, after = next((previous for previous in reversed(merged) if previous["read"]), None), segment
+        if before and after["read"]:
+            if before["mm_per_degree"] != after["mm_per_degree"]:
+                raise ValueError("spool_trace sessions use different mm_per_degree")
+            jump = [abs(b[-1] - a[0]) * scale for b, a, scale in
+                    zip(before["angles_deg"], after["angles_deg"], after["mm_per_degree"])
+                    if b[-1] is not None and a[0] is not None]
+            if max(jump, default=0.0) > SPOOL_TRACE_JOIN_TOLERANCE_MM:
+                raise ValueError(f"spool_trace session {after['session_id']!r} starts {max(jump):.2f} mm from where "
+                                 "the previous one stopped: the encoders were re-referenced or the machine "
+                                 "moved outside the collector")
+        merged.append(segment)
+    return merged
 
 
 def _renumber_sweeps(sweeps: Sequence[dict]) -> None:

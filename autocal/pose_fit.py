@@ -17,6 +17,7 @@ compliance to estimate the ABC offsets that set the physical home reference.
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Sequence
 
@@ -24,7 +25,8 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.compliance import has_compliance_probes
-from autocal.flex import FlexModel, _axis_value, spool_trace_corrections
+from autocal.flex import (FlexModel, _axis_value, extract_spool_history, spool_rest_correction_mm,
+                          spool_trace_corrections)
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds
@@ -115,18 +117,32 @@ def line_motion_directions(dataset: dict) -> np.ndarray:
 def matched_pairs(dataset: dict) -> np.ndarray:
     """Row pairs (forward, revisit) of matched-pair points, as point indices over the whole dataset.
 
-    A revisit holds the forward point's setpoint after approaching it from beyond, so every
-    moving line reverses between the two.
+    A revisit holds a forward point's setpoint after approaching it from beyond. It pairs with the
+    latest earlier forward point of its sweep with the same leg (sensor anchor) and drive setpoint.
+    A pair counts only when every torque-controlled line moved measurably into both points and
+    reversed between them; otherwise its sheave loss is unresolved.
     """
+    directions = line_motion_directions(dataset)
     pairs, row = [], 0
     for sweep in dataset.get("sweeps", []):
-        points = sweep.get("data_points", [])
-        for index, point in enumerate(points):
-            if (index and point.get("approach_angles_deg") is not None
-                    and points[index - 1].get("approach_angles_deg") is None):
-                pairs.append((row + index - 1, row + index))
-        row += len(points)
+        forward: Dict[tuple, int] = {}
+        for index, point in enumerate(sweep.get("data_points", [])):
+            sensor = int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))
+            key = (sensor, point.get("drive_setpoint_mm"))
+            if point.get("approach_angles_deg") is None:
+                forward[key] = row + index
+            elif key[1] is not None and key in forward:
+                first = forward.pop(key)
+                torque = [sensor, *(int(extra["anchor"]) for extra in point.get("extra_sensor_ranges", []))]
+                if np.all(directions[first, torque] * directions[row + index, torque] < 0):
+                    pairs.append((first, row + index))
+        row += len(sweep.get("data_points", []))
     return np.asarray(pairs, dtype=int).reshape(-1, 2)
+
+
+# Wheel counts per strand (_WHEELS_PER_STRAND) checked against the scene; Delta and D on other
+# machines would rest on the canonical block-and-tackle guess.
+SHEAVE_TOPOLOGY_VERIFIED = ("hangprinter_5_pulley_reduced",)
 
 
 def fit_sheave_friction_from_pairs(
@@ -143,33 +159,54 @@ def fit_sheave_friction_from_pairs(
     direction of motion. Their residuals differ by the sheave loss on the torque-controlled lines,
     which reverses with the lines. `Delta` is the value that closes those gaps; the geometry
     only needs to be close. Gauss-Newton on the near-linear gaps, with outlying gaps dropped.
+
+    The gaps also carry the line stretch at the pair's two tensions, so `Delta` moves with the
+    assumed stiffness: `d_delta_d_log_ea_n` reports the change per unit of log(EA).
+    Returns None without resolved pairs, on machines outside `SHEAVE_TOPOLOGY_VERIFIED`, or when
+    the gaps do not depend on `Delta`.
     """
     pairs = matched_pairs(dataset)
-    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier) if len(pairs) else None
-    if stretch is None:
+    if not len(pairs):
+        return None
+    if str(dataset.get("machine_type")) not in SHEAVE_TOPOLOGY_VERIFIED:
+        warnings.warn(f"matched pairs ignored: sheave topology of {dataset.get('machine_type')!r} is not verified")
         return None
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(dataset["num_anchors"]))
+    both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
 
-    def gaps(delta: float) -> np.ndarray:
-        r = consistency_residuals(anchors, lengths, home_offsets_mm, stretch=with_sheave_friction(stretch, delta),
-                                  swivel=swivel)
-        both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
-        return np.where(both, r[pairs[:, 1]] - r[pairs[:, 0]], np.nan).ravel()
+    def solve(k_multiplier: float):
+        stretch = dataset_stretch(dataset, spring_k_multiplier=k_multiplier)
+        if stretch is None:
+            return None
 
-    delta, step = 0.0, 0.05
-    kept = np.isfinite(gaps(0.0))
-    for _ in range(4):
-        gap = gaps(delta)
-        slope = (gaps(delta + step) - gap) / step
-        scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), _MIN_SCALE_MM)
-        kept = np.isfinite(gap) & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale)
-        delta = float(np.clip(delta - np.sum(gap[kept] * slope[kept]) / np.sum(slope[kept] ** 2),
-                              0.0, SHEAVE_FRICTION_BOUND_N))
-    gap = gaps(delta)
-    sigma = float(np.sqrt(np.mean(gap[kept] ** 2)))
-    return {"sheave_friction_n": delta, "std_n": sigma / float(np.sqrt(np.sum(slope[kept] ** 2))),
-            "num_pairs": int(len(pairs)), "gap_rms_mm": sigma}
+        def gaps(delta: float) -> np.ndarray:
+            r = consistency_residuals(anchors, lengths, home_offsets_mm,
+                                      stretch=with_sheave_friction(stretch, delta), swivel=swivel)
+            return np.where(both, r[pairs[:, 1]] - r[pairs[:, 0]], np.nan).ravel()
+
+        delta, step = 0.0, 0.05
+        kept = np.isfinite(gaps(0.0))
+        for _ in range(4):
+            gap = gaps(delta)
+            slope = (gaps(delta + step) - gap) / step
+            scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), _MIN_SCALE_MM)
+            kept = (np.isfinite(gap) & np.isfinite(slope)
+                    & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale))
+            information = float(np.sum(slope[kept] ** 2))
+            if not information > 0.0:
+                warnings.warn("matched-pair gaps do not depend on sheave friction; Delta not fitted")
+                return None
+            delta = float(np.clip(delta - np.sum(gap[kept] * slope[kept]) / information, 0.0, SHEAVE_FRICTION_BOUND_N))
+        sigma = float(np.sqrt(np.mean(gaps(delta)[kept] ** 2)))
+        return delta, sigma, sigma / np.sqrt(information)
+
+    fit = solve(spring_k_multiplier)
+    stiffer = solve(spring_k_multiplier * 1.05) if fit is not None else None
+    if stiffer is None:
+        return None
+    return {"sheave_friction_n": fit[0], "std_n": float(fit[2]), "num_pairs": int(len(pairs)),
+            "gap_rms_mm": fit[1], "d_delta_d_log_ea_n": (stiffer[0] - fit[0]) / float(np.log(1.05))}
 
 
 def sheave_friction_per_line(dataset: dict, sheave_friction_n: float) -> List[float]:
@@ -318,40 +355,48 @@ def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
     return np.asarray(rows, dtype=float)
 
 
-def _spool_trace(dataset: dict):
-    """Encoder lengths and commanded spool forces over the whole collection.
+def _spool_trace(dataset: dict, points):
+    """Encoder lengths and commanded spool forces over the whole collection, and the row each
+    point was measured after.
 
-    The collector logs every encoder read with the forces in effect (`spool_trace`,
-    NaN/None marks a position-mode axis). Older datasets fall back to their own points.
+    `spool_trace` lists the collector sessions in order (see `spool_trace.mjs`); a None force
+    marks a position-mode axis. A point names its session and the encoder reads it had seen,
+    so replay never depends on clocks. Raises ValueError when the trace cannot place every point.
     """
     num_anchors = int(dataset["num_anchors"])
-    config = dataset.get("config") or {}
-    mm_per_degree = np.asarray(config.get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
-    trace = dataset.get("spool_trace")
-    if trace:
-        forces = np.array([[np.nan if f is None else f for f in row] for row in trace["forces_n"]], dtype=float)
-        return (np.asarray(trace["time_ms"], dtype=float),
-                np.asarray(trace["angles_deg"], dtype=float) * mm_per_degree, forces)
-    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    lengths = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
-    forces = np.full_like(lengths, np.nan)
-    for index, (sweep, point) in enumerate(points):
-        if point.get("raw_angles_deg") is not None:
-            lengths[index] = np.asarray(point["raw_angles_deg"], dtype=float) * mm_per_degree
-        forces[index, int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))] = point["sensor_force_n"]
-        for extra in point.get("extra_sensor_ranges", []):
-            forces[index, int(extra["anchor"])] = extra["force_n"]
-    return _point_times(points), lengths, forces
-
-
-def _point_times(points) -> np.ndarray:
-    """Middle of each point's sample window, on the collector clock; dataset order if absent."""
-    times = []
-    for index, (_, point) in enumerate(points):
-        start, end = point.get("noise_clock_start_ms"), point.get("noise_clock_end_ms")
-        times.append(0.5 * (start + end) if start is not None and end is not None
-                     else point.get("clock_time_ms", index))
-    return np.asarray(times, dtype=float)
+    mm_per_degree = np.asarray((dataset.get("config") or {}).get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
+    segments = dataset["spool_trace"]
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("spool_trace must list the collector sessions; delete an older spool_trace "
+                         "to fit with the legacy per-pass spool model")
+    lengths, forces, sessions, rows = [], [], {}, 0
+    for segment in segments:
+        session = segment.get("session_id")
+        reads = np.asarray(segment.get("read", []), dtype=float)
+        count = segment.get("read_count")
+        angles = np.asarray(segment.get("angles_deg", []), dtype=float).reshape(-1, reads.size)
+        force = np.asarray(segment.get("forces_n", []), dtype=float).reshape(-1, reads.size)
+        if (not session or session in sessions or not isinstance(count, int) or reads.ndim != 1
+                or angles.shape != (num_anchors, reads.size) or force.shape != angles.shape
+                or np.any(np.diff(reads) <= 0) or (reads.size and (reads[0] < 0 or reads[-1] >= count))):
+            raise ValueError(f"spool_trace session {session!r} is malformed")
+        if segment.get("encoder_rezeroed"):
+            raise ValueError(f"spool_trace session {session!r} re-zeroed its encoders mid-history")
+        if not np.allclose(np.asarray(segment.get("mm_per_degree"), dtype=float), mm_per_degree):
+            raise ValueError(f"spool_trace session {session!r} has another mm_per_degree than the config")
+        sessions[session] = (rows, reads, count)
+        lengths.append(angles.T * mm_per_degree)
+        forces.append(force.T)
+        rows += reads.size
+    ends = []
+    for _, point in points:
+        session, count = point.get("spool_trace_session"), point.get("spool_trace_reads")
+        if session not in sessions or not isinstance(count, int) or not 0 <= count <= sessions[session][2]:
+            raise ValueError("a data point is missing from spool_trace; traced and untraced "
+                             "collections cannot be merged")
+        start, reads, _ = sessions[session]
+        ends.append(start + int(np.searchsorted(reads, count, side="left")))
+    return np.concatenate(lengths), np.concatenate(forces), np.asarray(ends, dtype=int)
 
 
 def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
@@ -390,14 +435,28 @@ def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
     """Drum-storage correction (mm) of every point and line from the winding history."""
     num_anchors = int(dataset["num_anchors"])
     config = dataset.get("config") or {}
-    times, lengths, forces = _spool_trace(dataset)
-    order = np.argsort(times, kind="stable")
-    times, lengths, forces = times[order], lengths[order], forces[order]
     weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
-    tensions = trace_spool_tensions(lengths, forces, _config_anchors(config, num_anchors), swivel, weight)
+    anchors = _config_anchors(config, num_anchors)
     points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    return spool_trace_corrections(model, times, lengths, tensions, _point_times(points))
+    if "spool_trace" in dataset:
+        lengths, forces, ends = _spool_trace(dataset, points)
+        tensions = trace_spool_tensions(lengths, forces, anchors, swivel, weight)
+        return spool_trace_corrections(model, lengths, tensions, ends)
+    warnings.warn("dataset has no spool_trace: using the legacy per-pass spool model, which starts "
+                  "every sweep direction from a fresh drum; recollect to replay the winding history")
+    lengths = dataset_line_lengths(dataset)["lengths_mm"]
+    # Every encoder, used or not, places the pose that sets the position-mode tensions.
+    encoders = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
+    forces = np.full_like(lengths, np.nan)
+    for index, (sweep, point) in enumerate(points):
+        if point.get("raw_angles_deg") is not None:
+            encoders[index] = np.asarray(point["raw_angles_deg"], dtype=float) * np.asarray(config["mm_per_degree"])
+        forces[index, int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))] = point["sensor_force_n"]
+        for extra in point.get("extra_sensor_ranges", []):
+            forces[index, int(extra["anchor"])] = extra["force_n"]
+    tensions = trace_spool_tensions(encoders, forces, anchors, swivel, weight)
+    return spool_rest_correction_mm(lengths, tensions, model, extract_spool_history(dataset))
 
 
 def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_friction_n: float = 0.0):

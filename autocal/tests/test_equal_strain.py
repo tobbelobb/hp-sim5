@@ -175,4 +175,3 @@ def test_hp5_profile_plans_the_extra_measurement_load_without_changing_old_data(
     assert all(profile['extra_sensor_force_n'] == 3. for profile in profiles)
     # Changing the passive load must also change the primary force tables.
     assert profiles[0]['force_n'] != legacy[0]['force_n']
-
