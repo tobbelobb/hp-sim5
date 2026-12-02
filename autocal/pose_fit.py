@@ -46,7 +46,6 @@ class PosePhysicalModel:
     spring_k_multiplier: float = 1.0
     fit_home_offsets: bool = True
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM
-    fit_sheave_friction: bool = False
     sheave_friction_n: float = 0.0
     use_noise_mean: bool = True
     fit_stretch_varpro: bool = False
@@ -599,7 +598,6 @@ def fit_pose_least_squares(
     varpro_fixed_ripple_period: Optional[int] = None,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
-    fit_sheave_friction: bool = False,
 ) -> Dict[str, object]:
     """Fit anchors, and home length offsets once the data determines them.
 
@@ -615,7 +613,6 @@ def fit_pose_least_squares(
             spring_k_multiplier=float(spring_k_multiplier),
             fit_home_offsets=bool(result.get("fit_home_offsets", False)) and not result.get("home_offsets_skipped"),
             home_offset_prior_sigma_mm=float(home_offset_prior_sigma_mm),
-            fit_sheave_friction=bool(fit_sheave_friction),
             sheave_friction_n=float(result.get("sheave_friction_n", 0.0)),
             use_noise_mean=bool(use_noise_mean),
             fit_stretch_varpro=isinstance(varpro, dict),
@@ -643,8 +640,7 @@ def fit_pose_least_squares(
     options = dict(use_noise_mean=use_noise_mean,
                    home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
                    spring_k_multiplier=spring_k_multiplier,
-                   sheave_friction_n=sheave_friction_n,
-                   fit_sheave_friction=fit_sheave_friction)
+                   sheave_friction_n=sheave_friction_n)
     rigid = _fit_points(dataset, initial_anchors, fit_home_offsets=False,
                         extra_initial_anchors=extra_initial_anchors, **options)
     if not fit_home_offsets:
@@ -690,7 +686,6 @@ def _fit_points(
     spool=None,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
-    fit_sheave_friction: bool = False,
 ) -> Dict[str, object]:
     """Fit anchors, and optionally home length offsets, to all points of a sweep dataset.
 
@@ -713,15 +708,13 @@ def _fit_points(
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), num_anchors)
     num_offsets = num_anchors - dimensions if fit_home_offsets else 0
     offset_lines = list(range(num_anchors - num_offsets, num_anchors))
-    num_sheave = 1 if (fit_sheave_friction and stretch is not None) else 0
     num_spool = 0 if spool is None else spool.start.size
     num_prior = num_offsets + (0 if spool is None else spool.num_prior)
 
     home_strain = _home_strain(dataset, spring_k_multiplier=spring_k_multiplier) if (fit_home_offsets and stretch is None) else None
 
     num_anchor_params = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)[0].size
-    sheave_idx = num_anchor_params + num_offsets
-    spool_idx = sheave_idx + num_sheave
+    spool_idx = num_anchor_params + num_offsets
 
     def unpack(x: np.ndarray):
         anchors = anchor_opt_vec_to_matrix(x[:num_anchor_params], machine_type, num_anchors, dimensions)
@@ -729,18 +722,17 @@ def _fit_points(
         if home_strain is not None:
             strain, extra_length = home_strain
             offsets[:3] = strain * (home_line_lengths(anchors[:3], swivel=None) + extra_length)
-        offsets[offset_lines] = x[num_anchor_params:sheave_idx]
-        delta = float(x[sheave_idx]) if num_sheave else float(sheave_friction_n)
-        return anchors, offsets, delta
+        offsets[offset_lines] = x[num_anchor_params:spool_idx]
+        return anchors, offsets
 
     def residuals(x: np.ndarray, prior_scale: float, correct_stretch: bool = True, kept=None) -> np.ndarray:
-        anchors, offsets, delta = unpack(x)
+        anchors, offsets = unpack(x)
         spool_x = x[spool_idx:]
         raw_used = lengths if spool is None else spool.lengths(spool_x)
         used = raw_used if kept is None else np.where(kept[:, None], raw_used, np.nan)
         eff_stretch = None
         if correct_stretch and stretch is not None:
-            eff_stretch = with_sheave_friction(stretch, delta)
+            eff_stretch = with_sheave_friction(stretch, sheave_friction_n)
         offset_prior_weight = prior_scale / home_offset_prior_sigma_mm
         return np.concatenate([
             consistency_residuals(
@@ -759,10 +751,9 @@ def _fit_points(
     # The same anchor bounds as the ellipse fit: they exclude mirrored layouts that
     # fit a small set of sweeps equally well.
     anchor_lb, anchor_ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-    sheave_lb, sheave_ub = np.zeros(num_sheave), np.full(num_sheave, SHEAVE_FRICTION_BOUND_N)
     spool_lb, spool_ub = (np.zeros(0), np.zeros(0)) if spool is None else (spool.lower, spool.upper)
-    bounds = (np.concatenate([anchor_lb, np.full(num_offsets, -np.inf), sheave_lb, spool_lb]),
-              np.concatenate([anchor_ub, np.full(num_offsets, np.inf), sheave_ub, spool_ub]))
+    bounds = (np.concatenate([anchor_lb, np.full(num_offsets, -np.inf), spool_lb]),
+              np.concatenate([anchor_ub, np.full(num_offsets, np.inf), spool_ub]))
 
     def solve(start_anchors: np.ndarray):
         anchor_start = ((anchor_lb + anchor_ub) / 2.0 if start_anchors is None else
@@ -770,11 +761,9 @@ def _fit_points(
         start = np.concatenate([
             np.clip(anchor_start, anchor_lb, anchor_ub),
             np.zeros(num_offsets),
-            np.full(num_sheave, np.clip(float(sheave_friction_n), 0.0, SHEAVE_FRICTION_BOUND_N)),
             *([] if spool is None else [np.clip(spool.start, spool_lb, spool_ub)]),
         ])
         x_scale = np.concatenate([np.full(num_anchor_params, 100.0), np.ones(num_offsets),
-                                  np.full(num_sheave, 0.1),
                                   *([] if spool is None else [spool.x_scale])])
         if stretch is not None:
             # Far trial geometries can have singular static force systems. First
@@ -811,13 +800,13 @@ def _fit_points(
         return float(np.sum(robust_loss("arctan", num_prior)((values / (3.0 * scale)) ** 2)[0]))
     converged = [solution for solution in solutions if solution[0].success]
     best, _, kept = min(converged or solutions, key=common_cost)
-    anchors, offsets, delta = unpack(best.x)
+    anchors, offsets = unpack(best.x)
     per_point = point_misfit(best.x)
     return {
         "anchors": anchors,
         "spool_x": best.x[spool_idx:],
         "home_offsets_mm": offsets,
-        "sheave_friction_n": delta if stretch is not None else 0.0,
+        "sheave_friction_n": float(sheave_friction_n) if stretch is not None else 0.0,
         "rms_mm": float(np.sqrt(np.mean(per_point[kept] ** 2))),
         "robust_scale_mm": float(scale),
         "point_residuals_mm": per_point,
