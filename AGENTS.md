@@ -1,4 +1,7 @@
 Use local Python interpreter: .venv/bin/python
+
+Treat research/output/, research/archive/, research-program/archive/ and planning/done/ as historical evidence, not current implementations or standing instructions. Exclude them from ordinary production-code searches. Access them deliberately through the research catalog and experiment lookup tools.
+
 Before repeating a simulation experiment, use the [experiment-lookup skill](.agents/skills/experiment-lookup/SKILL.md) to check local and configured Drive artifacts.
 Shared runs live in `output/experiments/`. For shared Colab runs, pass `--store gdrive://hp-sim5-artifacts`. Keep research records in `research/output/`.
 

@@ -44,7 +44,7 @@ def catalog_entries(root):
         if resolved in seen:
             continue
         seen.add(resolved)
-        if not any((directory / name).is_file() for name in ('abstract.md', 'report.md', 'research.md')):
+        if not any(p.is_file() and p.name.lower() in ('abstract.md', 'report.md', 'research.md') for p in directory.iterdir()):
             continue
         abstract = directory / 'abstract.md'
         summary = (abstract.read_text() if abstract.is_file() else
@@ -60,8 +60,9 @@ def _entry_link(root, directory, abstract):
     paragraphs = abstract.strip().split('\n\n')
     title = paragraphs[0].lstrip('# ').strip()
     relative = directory.relative_to(root).as_posix()
-    report = next((name for name in ('report.md', 'research.md', 'abstract.md')
-                   if (directory / name).is_file()), '')
+    files = {p.name.lower(): p.name for p in directory.iterdir() if p.is_file()}
+    report = next((files[name] for name in ('report.md', 'research.md', 'abstract.md')
+                   if name in files), '')
     return paragraphs, title, f'[{title}]({quote(relative)}/{report})'
 
 
