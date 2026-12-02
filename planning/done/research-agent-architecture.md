@@ -4,7 +4,7 @@ For the implemented ownership, configuration and recording contracts, read
 [the current execution architecture map](research/architecture.md). This
 document preserves the October 6 recommendation and its original findings.
 
-Investigated 6 October 2026 against `/home/torbjorn/repos/hp-sim5`, Codex CLI 0.160.0 and Rerun SDK 0.38.1. This is an architecture recommendation based on source inspection, official documentation and locally generated Codex protocol schemas. No implementation changes or new live agent experiments were performed.
+Investigated 6 October 2026 against this repository, Codex CLI 0.160.0 and Rerun SDK 0.38.1. This is an architecture recommendation based on source inspection, official documentation and locally generated Codex protocol schemas. No implementation changes or new live agent experiments were performed.
 
 **Recommendation.** Make the research agent an ordinary Codex session equipped with hp-sim experiment tools and research instructions. Use the full Codex interface for conversation and steering. Retain hp-sim's existing supervisor, physics, firmware, collector, telemetry and Rerun integration. Add a small interface to the existing browser application when shared browser experimentation is needed. Build a custom chat client only if a distinct product experience becomes a requirement.
 
@@ -23,7 +23,7 @@ This separates two decisions: where the conversation lives, and where experiment
 | `tests/parity3d/oracle.mjs` and parity fixtures | Established way to exercise production JS physics and compare numerical snapshots | A test harness, not a general experiment service; reuse its production dependencies and contracts rather than adopting the entire oracle as the product API |
 | `research/AGENTS.md` | Hypothesis/baseline/trial/comparison loop and domain-specific measurement rules | Ensure every entry route loads these instructions; instructions scoped to a subdirectory are not a universal research mode |
 
-Source locations: [launcher](/home/torbjorn/repos/hp-sim5/scripts/research_agent.py:77), [MCP](/home/torbjorn/repos/hp-sim5/scripts/hp_sim5_mcp.py:1), [runtime dispatch](/home/torbjorn/repos/hp-sim5/scripts/research_runtime.py:170), [experiments](/home/torbjorn/repos/hp-sim5/src/python/hp_sim5_research/experiments.py:118), [browser bootstrap](/home/torbjorn/repos/hp-sim5/hp-sim-3d/app/appBootstrap.js:104), [browser recorder](/home/torbjorn/repos/hp-sim5/hp-sim-3d/app/flightRecorder.js:61).
+Source locations: [launcher](../../scripts/research_agent.py:77), [MCP](../../scripts/hp_sim5_mcp.py:1), [runtime dispatch](../../scripts/research_runtime.py:170), [experiments](../../src/python/hp_sim5_research/experiments.py:118), [browser bootstrap](../../hp-sim-3d/app/appBootstrap.js:104), [browser recorder](../../hp-sim-3d/app/flightRecorder.js:61).
 
 **Architecture choices.**
 
