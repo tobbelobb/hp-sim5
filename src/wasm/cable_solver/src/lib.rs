@@ -543,8 +543,9 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
     // Match both normalizations in effectiveInertiaAboutWorldAxis/localAxis.
     let local = norm(rotate(qnorm(conj(orient)), norm(axis)));
     let inertia = positive_inertia(dot(local, matrix_vec(e, 25, local)));
+    // A motor that yields keeps its losses' implicit damping (slot 145).
     let free = if inertia > INERTIA_EPS {
-        1.0 / inertia
+        1.0 / (inertia + e[145])
     } else {
         0.0
     };

@@ -2376,11 +2376,28 @@ impl PhysicsWorld {
             };
             // Angle per torque over one step for the rotor against its housing.
             let compliance = dt * dt * (1.0 / inertia + housing);
-            // Position modes give a torque and its stiffness ∂τ/∂θ, which the
+            // Passive rotor losses (M4–M6) act in every mode; only the drive
+            // differs. Absent attributes are NaN and take these defaults.
+            let or = |x: f64, default: f64| if x.is_nan() { default } else { x };
+            let windage = or(e[115], e[111] * 1e-3);
+            let coulomb = or(e[116], 0.002 * e[109]);
+            let stiction = or(e[117], 0.003 * e[109]);
+            let stribeck = or(e[118], 1.0);
+            let (cog, periods) = (or(e[119], 0.01 * e[109]), or(e[120], e[110]));
+            let cogging = -cog * sin(periods * angle);
+            let drag = |w: f64| {
+                let smooth = w / (w.abs() + 1e-3);
+                (-windage * w * w.abs(), -(coulomb + stiction * (-w.abs() / stribeck).exp()) * smooth)
+            };
+            // The drive's torque k_t·I, which is also what the drive reads back
+            // (slot 134). Position modes give its stiffness ∂τ/∂θ, which the
             // spool's step and the cable solve both treat implicitly.
             let (drive, stiffness) = if torque_mode {
                 self.entities[id][136] = 0.0;
-                (0.0, 0.0)
+                // Back-EMF: the current, and so the torque, falls with speed.
+                let speed = e[112].max(1e-6);
+                let droop = (1.0 - omega.abs() / speed).clamp(0.0, 1.0);
+                (e[114] * droop - (e[109] / speed) * omega, 0.0)
             } else if closed {
                 self.servo(id, target, angle, inertia, compliance, dt)
             } else {
@@ -2403,55 +2420,40 @@ impl PhysicsWorld {
                     (e[109] * e[110] * slope).max(0.0),
                 )
             };
-            let drive = if !torque_mode {
-                drive
-            } else {
-                let speed = e[112].max(1e-6);
-                let droop = (1.0 - omega.abs() / speed).clamp(0.0, 1.0);
-                let electric = e[114] * droop;
-                let damping = -(e[109] / speed) * omega;
-                let windage = -(if e[115].is_nan() {
-                    e[111] * 1e-3
+            self.entities[id][134] = drive;
+            let (delta, drive) = if torque_mode {
+                let (windage, friction) = drag(omega);
+                let drive = drive + windage + friction + cogging;
+                let delta = if e[60] > 0.0 && valid_dt {
+                    let spring = e[59] + e[58] * omega;
+                    (omega + (dt / inertia) * (drive + spring))
+                        / (1.0 + dt * e[58] / inertia + dt * dt * e[60] / inertia)
+                        - omega
                 } else {
-                    e[115]
-                }) * omega
-                    * omega.abs();
-                let smooth = omega / (omega.abs() + 1e-3);
-                let coulomb = if e[116].is_nan() {
-                    0.002 * e[109]
-                } else {
-                    e[116]
+                    (drive + e[59]) / inertia * dt
                 };
-                let stiction = if e[117].is_nan() {
-                    0.003 * e[109]
-                } else {
-                    e[117]
-                };
-                let speed = if e[118].is_nan() { 1.0 } else { e[118] };
-                let friction = -(coulomb + stiction * (-omega.abs() / speed).exp()) * smooth;
-                let amp = if e[119].is_nan() {
-                    0.01 * e[109]
-                } else {
-                    e[119]
-                };
-                let freq = if e[120].is_nan() { e[110] } else { e[120] };
-                let cogging = -amp * sin(freq * angle);
-                electric + damping + windage + friction + cogging
-            };
-            let delta = if torque_mode && e[60] > 0.0 && dt.is_finite() && dt > 0.0 {
-                let spring = e[59] + e[58] * omega;
-                (omega + (dt / inertia) * (drive + spring))
-                    / (1.0 + dt * e[58] / inertia + dt * dt * e[60] / inertia)
-                    - omega
-            } else if torque_mode {
-                (drive + e[59]) / inertia * dt
+                (delta, drive)
             } else {
                 // Linearly implicit Euler on the rotor's angle relative to its
                 // housing: the cable solve sees the same stiffness (see
                 // `constraints`), so steady torque balance is exact, and a stiff
                 // motor stays stable even when its housing is a light body.
+                // Cogging is a stiff angle spring, and the losses, stiff near
+                // zero speed, a damper of their secant slope c = |loss(ω)|/|ω|:
+                // with its c/dt in the stiffness they are −c·ω at the new speed,
+                // in this step and in the cable solve, so they never drive the
+                // rotor and a rotor at rest feels none. A rotor that yields in
+                // the solve sheds only the drive's stiffness (slot 145: c·dt).
+                let (windage, friction) = drag(omega.abs().max(1e-9));
+                let damping = -(windage + friction) / omega.abs().max(1e-9);
+                let stiffness = stiffness
+                    + (cog * periods * cos(periods * angle)).max(0.0)
+                    + if valid_dt { damping / dt } else { 0.0 };
                 self.entities[id][47] = if valid_dt { stiffness } else { 0.0 };
-                drive / (1.0 + stiffness * compliance) / inertia * dt
+                self.entities[id][145] = if valid_dt { damping * dt } else { 0.0 };
+                let effective = inertia * (1.0 + stiffness * compliance);
+                let drive = drive + cogging - damping * omega;
+                (drive * dt / effective, drive)
             };
             let next = add(v(&self.entities[id], 72), scale(axis, delta));
             put_v(&mut self.entities[id], 72, next);

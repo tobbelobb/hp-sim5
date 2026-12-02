@@ -211,7 +211,7 @@ export class RustPhysicsEngine {
         m?.stictionSpeed ?? NaN, m?.coggingTorque ?? NaN, m?.coggingFreq ?? NaN], 107);
       putV(a, 121, c.encoder?.axis); a[124] = c.mass?.mass ?? 0;
       a[125] = m?.missedSteps ?? 0; a[126] = m?.currentMissedSteps ?? 0; a[127] = m?.missedStepEncoderOffset ?? NaN;
-      a[130] = m?.servoIntegralTorque ?? 0; a[132] = m?.servoError ?? 0; a[136] = +Boolean(m?.servoEngaged);
+      a[130] = m?.servoIntegralTorque ?? 0; a[134] = m?.driveTorque ?? 0; a[132] = m?.servoError ?? 0; a[136] = +Boolean(m?.servoEngaged);
       a[133] = +Boolean(get(id, ecs.HybridKnotAngleComponent));
       a[135] = Object.keys(get(id, ecs.HybridKnotAngleComponent)?.pathAngles ?? {}).filter(k => k !== '__default__').length;
       a[128] = id;
@@ -300,6 +300,7 @@ export class RustPhysicsEngine {
         this.bind(c.motor, 'missedStepEncoderOffset', o + 127, null, x => Number.isNaN(x) ? null : x, x => x ?? NaN);
         this.bind(c.motor, 'servoIntegralTorque', o + 130); this.bind(c.motor, 'servoError', o + 132);
         this.bind(c.motor, 'servoEngaged', o + 136, null, Boolean, Number);
+        this.bind(c.motor, 'driveTorque', o + 134);
       }
     }
   }
