@@ -1,0 +1,543 @@
+# Physics implementation map
+
+This map lists every phenomenon in [PHYSICS.md](PHYSICS.md#physical-phenomena). For each one it shows:
+- how each implementation level handles it;
+- what turns it on;
+- how its parameters are handled;
+- what evidence and tests support it;
+- what it costs.
+
+The levels follow the implementation order in [PHYSICS.md](PHYSICS.md#implementation-strategy).
+
+A phenomenon handled at one level but not another is unwanted ossification of the kinematics system. So is a phenomenon that is optional at one level but mandatory at another. Both are allowed only when an approved row in [Explicit exceptions](#explicit-exceptions) covers them. Every such gap therefore links to either:
+- an [asymmetry](#asymmetries-ossification-findings) (A*n*), which is open; or
+- an [exception](#explicit-exceptions) (EX*n*), which is approved or proposed.
+
+Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICATION.md). Open research tasks (P1–P6) belong in [research/topics/cdpr-physics-gaps.md](research/topics/cdpr-physics-gaps.md).
+
+**Audited revisions, 2026-12-02:**
+
+| Repository | Revision |
+| --- | --- |
+| hp-sim5 | `0db16c5c` |
+| RRF/ReprapFirmware | `ea283032` |
+| klipper | `31643f1a` |
+| hangprinter-flex-compensation | `1b53ce7d` |
+| hangprinter-forward-transform | `8fd3a538` |
+
+When a change touches a phenomenon at any level, update its row, its section and these revisions in the same PR.
+
+## Levels and legend
+
+| Level | Where |
+| --- | --- |
+| **Evid.** Evidence | [ai_docs/externally_captured_reference_data](ai_docs/externally_captured_reference_data), [research/catalog.md](research/catalog.md), research reports |
+| **Sim** Simulator | Rust engine [engine.rs](src/wasm/cable_solver/src/engine.rs); scenes in [public/usd_scenes](public/usd_scenes); host code in [src/js/cable_joints_3d](src/js/cable_joints_3d) and [hp-sim-3d/app](hp-sim-3d/app) |
+| **Flex** Static force and flex transform | [hangprinter-flex-compensation](flex-compensation-dev/hangprinter-flex-compensation) |
+| **Fwd** Forward transform | [hangprinter-forward-transform](forward-transform-dev/hangprinter-forward-transform). It uses the Flex configuration. |
+| **RRF** | [HangprinterKinematics.cpp](RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp) (`M666`, `M669`) |
+| **Klip.** Klipper | [winch.py](klipper/klippy/kinematics/winch.py), [kin_winch.c](klipper/klippy/chelper/kin_winch.c), [hangprinter_m569.py](klipper/klippy/extras/hangprinter_m569.py) |
+| **Autocal** | [autocal/](autocal) |
+
+**Implementation marks**
+
+| Mark | Meaning |
+| --- | --- |
+| ● | Modelled with a physical parameter and active by default |
+| ◐ | Modelled, but active only through a gate. The gate is named in the cell, for example a flag, scene, mode or nonzero parameter. |
+| ◇ | Absorbed by a nuisance or diagnostic term that has no physical parameter. Nothing is exported. |
+| ○ | Not handled |
+| ⊘ | Not handled, covered by an exception |
+| — | Not applicable at this level |
+
+Two activation gates recur:
+- **flex**: flex compensation is on. Each level has its own switch:
+  - Flex: `flexEnabled`, default true, can be switched off with `SetFlexEnabled`.
+  - Fwd: its flex-enable flag.
+  - RRF: `M666 F1`/`F2`, default off.
+  - Klipper: `M666 F1`, default off (`winch.py`). `flex_compensation_algorithm` only picks the solver (`qp` by default).
+  - The firmware default is off ([A7](#a7)).
+- Separate overrides switch off parts of the force model while flex is on: RRF `M666 B` and `P` (ignore gravity, ignore pretension) and Klipper `ignore_gravity`/`ignore_pretension`. They appear in rows L4 and E1.
+- **torque**: the simulator motor is in torque mode, which autocal collection uses through `M569.4`. Printing uses position mode.
+
+**Parameter handling** (Autocal column): *cfg* = read from config; *fit* = identified; *exp* = written to the firmware config; *diag* = reported only.
+
+**Evidence labels**
+
+| Label | Meaning |
+| --- | --- |
+| **M** | Physical measurement |
+| **R** | A parameter inferred by fitting real data |
+| **S** | Simulation experiment. This is not physical evidence. |
+| **L** | Literature or analysis |
+
+**Proposed test tiers** (PHYSICS.md does not define tiers yet)
+
+| Tier | Contents |
+| --- | --- |
+| T0 | Unit tests under about 1 s: `cargo test` unit tests, `autocal/tests`, `test_winch.py` |
+| T1 | Dataset replays and physics contracts, seconds: `darus*.rs`, `cable_physics.rs`, `spool_physics.rs` |
+| T2 | Headless machine benchmarks, minutes: `tests/benchmark/*.test.mjs` |
+| T3 | Full headless autocal CI benchmarks, fingerprinted. Run from [nodejs.yml](.github/workflows/nodejs.yml) through [autocal_benchmark_ci.py](scripts/autocal_benchmark_ci.py). |
+
+## Overview matrix
+
+| ID | Phenomenon | Evid. | Sim | Flex | Fwd | RRF | Klip. | Autocal | Tests | Link |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G1 | Anchor and attachment geometry | M | ● | ● | ● | ● | ● | ● fit anchors, cfg attachments, exp | T0–T3 | — |
+| G2 | Reeving (U O N) | M | ● geometry | ● | ● | ● | ● | ● cfg | T0, T3 | — |
+| G3 | Guy wires and spring length (Y) | S | ● geometry | ● | ● | ● | ● | ● cfg | T0 | [A11](#a11) |
+| G4 | Swivel pulleys | R DaRUS-4614 | ◐ `SWIVEL` flag from `swivel:axis`, COPacabana only | ◐ radius > 0, valid axis | ◐ same | ◐ same | ◐ same | ◐ cfg | T0, T1 | — |
+| G5 | Encoder origin: home-tension stretch | S | ● emerges | ● | ◐ flex flag | ◐ flex | ◐ flex | ● cfg T; replay correction differs by machine | T0 | [A7](#a7) |
+| G6 | Encoder origin: residual slack offset | S | ● emerges | ⊘? | ⊘? | ⊘? | ⊘? | ● fit unless spool fit, diag comment | T0, T3 | [EX6](#ex6)? |
+| G7 | Unequal strand sharing, slack strands on a shared spool | S HP4, before `8aa519dc` | ● emerges | ○ | ○ | ○ | ○ | ● per-strand equal-strain target (planning only) | T3 | [A8](#a8) |
+| L1 | Linear EA | M, R DaRUS-5171 | ● | ● | ◐ flex flag | ◐ flex | ◐ flex | ● fit S (probe, else VarPro gravity split), exp | T0–T3 | [A7](#a7) |
+| L2 | EA(F) | R COPacabana sag | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
+| L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ◇ absorbed in S | — | [A9](#a9) |
+| L4 | Static tension distribution | M | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2 | [A7](#a7) |
+| L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
+| L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A1](#a1), [A4](#a4) |
+| L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ◇ VarPro `creep`/`rw_creep` ([gates](#varpro-selection-gates)) | T0, T3 | [A1](#a1), [A4](#a4) |
+| L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1) |
+| L9 | Thermal elongation | L | ○ | ○ | ○ | ○ | ○ | ○ | — | [EX2](#ex2)? |
+| S1 | Spool radius and gearing | M | ● | ● | ● | ● | ● | ● cfg; ◐ fit with `--find-radii`, exp | T0–T3 | — |
+| S2 | Buildup and layering (Q) | — | ◐ layering, see S2; combines with K/V | ◐ Q ≠ 0, excludes K/V | ◐ same as Flex | ◐ Q ≠ 0, excludes K/V | ◐ same | ◐ `--find-buildup-factor`, exp `K0 V0`; `--theta0-mode` | T0, T1 | [A5](#a5) |
+| S3 | Radial flattening (K) | M, R DaRUS-5171 | ● elastic cables | ◐ `flexEnabled`, K > 0 (default 0) | ◐ flex flag, K > 0 | ◐ flex, K > 0, S > 0 | ◐ flex, K > 0, EA > 0 | ◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit | T0, T1 | [A7](#a7), [EX5](#ex5)? |
+| S4 | Strained storage (V) | M, R DaRUS-3600/5171 | ● elastic cables | ◐ `flexEnabled`, V (default off) | ◐ flex flag, V | ◐ flex, V1, S > 0 | ◐ flex, V, EA > 0 | ◐ cfg V, S > 0, Q = 0 | T0, T1 | [A7](#a7) |
+| S5 | Winding history (LIFO by winding tension) | R DaRUS-5171 | ● general coil stack | ○ current tension only | ○ | ○ | ○ | ◐ per-pass pullout and LIFO rewind, with K/V | T0 | [A10](#a10) |
+| S6 | Initial storage tension | — | ◐ per path, default 0 | ○ | ○ | ○ | ○ | ◐ from `M666 T`, with K/V | T0 | [A10](#a10) |
+| S7 | Dynamic slip, unwind/rewind asymmetry | M DaRUS-3600/5171 | ○ steady state only | ○ | ○ | ○ | ○ | ○ | — | P4 |
+| S8 | Rope-on-drum friction ΔF_V | L Reichenbach | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
+| S9 | Radial crushing | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
+| S10 | Fleet-angle drag | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
+| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◇ VarPro `dir_fric` ([gates](#varpro-selection-gates)); ◐ force offset, force floor | T0, T2, T3 | [A2](#a2), [A4](#a4) |
+| B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
+| B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
+| B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
+| E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 | [A7](#a7) |
+| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ◐ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly | [A8](#a8) |
+| E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
+| M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ◐ slip recovery | T2 | [EX3](#ex3)? |
+| M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
+| M3 | Torque-mode electromechanics | — | ◐ torque | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | [A3](#a3) |
+| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ◐ torque, 0.2%/0.3% hold | ○ | ○ | ○ | ○ | ◇ `dir_fric` ([gates](#varpro-selection-gates)); ◐ force floor | T0, T2, T3 | [A1](#a1), [A3](#a3), [A4](#a4) |
+| M5 | Windage | — | ◐ torque | ○ | ○ | ○ | ○ | ○ | none | [A10](#a10) |
+| M6 | Cogging and force ripple | S HP3/HP4 | ◐ torque, 1% hold at the configured pole pairs | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T3 | [A1](#a1), [A3](#a3) |
+| M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
+| M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split`; ◐ shared sensor-force offset | T0, T3 | [A1](#a1) |
+| X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
+| X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◐ measures, never injected | T0 synthetic | [A6](#a6) |
+| X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ○ reports commanded torque | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | — | [A3](#a3) |
+| X4 | Motor-step quantisation | — | ◐ open-loop steps | ● integer steps | ● via Flex rounded `CartesianToMotorSteps` | ● | ● | — | T0 | — |
+
+A "?" after an exception or a ⊘ means it is only proposed. Until a human approves it, treat the cell as an asymmetry. Each open gap has an owner level in [Asymmetries](#asymmetries-ossification-findings).
+
+## Per-phenomenon detail
+
+Paths are relative to the repo root. Numbers come from the cited sources. Wherever a source's provenance is unknown, the entry says so. Code locations are given by symbol name.
+
+### VarPro selection gates
+
+`fit_stretch_varpro()` in [stretch_varpro.py](autocal/stretch_varpro.py) is on by default (`--stretch-varpro`; `--no-stretch-varpro` turns it off). It always fits `k` (the stretch scale). The other blocks are selected per run, so a row that says "VarPro" means "possibly, depending on the data":
+
+| Block | Phenomena it absorbs | Selected when |
+| --- | --- | --- |
+| `ripple` | M6 | `_detect_ripple_period()` scans 1–400 periods per turn. It needs at least one sensor motor with finite angles, ≥ 4 kept sweeps, ≥ 35% in-sample gain, leave-one-sweep-out folds that agree (all of them up to 10 folds, at most one dissent above that), and ≥ 65% held-out SSE improvement. Uncertainty replay (`anchor_uncertainty.py`) turns detection off but can reuse an already selected fixed period. |
+| `hyst` | L6 | Shared gate (below), then forward selection picks it if the SSE drops ≥ 25% |
+| `dir_fric` | M4, B1 | Shared gate, SSE drop ≥ 35% |
+| `creep` | L7 | Shared gate, SSE drop ≥ 45% |
+| `rw_creep` | L7, sudden stretch jumps | Shared gate, then separately: rms still > 0.12 mm and ≥ 55% SSE drop. It replaces `creep` if that was selected. |
+| `alpha_split` | M8, M3, E1 | Run with gravity, and either gravity makes EA identifiable (`ea_grav_std < 0.10`) or the split drops the SSE ≥ 25% (rms > 0.015 mm). If identifiability appears only after the anchors converge, a post-fit retry with the split runs and is adopted only if it succeeds. |
+
+- **Shared gate** for `hyst`, `dir_fric`, `creep`: real-world nuisances allowed (the default), ≥ 4 sweeps, and linearised rms > 0.015 mm. Forward selection takes the block with the largest SSE drop first, then repeats.
+- **Force ripple fit** (`--fit-force-ripple`, off by default, HP3) is separate from the VarPro block and needs home-offset fitting (`fit_stage.py`).
+- None of these blocks has a firmware parameter of its own ([A1](#a1)). One indirect path exists: when no compliance probes were collected and gravity made EA identifiable, the gravity-separated EA from `alpha_split` becomes the exported `M666 S` (`resolve_measured_stiffness` in `compliance.py`).
+
+### Geometry and reeving
+
+**G1 Anchors and attachments.**
+- Simulator: USD prim positions; the effector is a rigid body.
+- Firmware: anchors are set with `M669`. Attachments are `M666 E` in RRF and `attachment_*` in Klipper.
+- Flex: the force solve balances the attachment moments (`test_attachments_balance_moments_on_the_mover`).
+- Autocal: fits the anchors and keeps the attachments as configured.
+- Injection: `imperfect_machine.py` perturbs the anchors. `--top-offset-mm` and `--low-dz-mm` set them; otherwise they are drawn up to `--top-offset-max-mm` (default 50) and `--low-dz-max-mm` (default 30).
+
+**G2 Reeving.**
+- Firmware: `M666 U O N`; Klipper `winch_mechanical_advantage` and `winch_lines_per_axis`.
+- Simulator: real pulley geometry in `hp5_pulley_reduced.usda` (U2:2:2:2:4).
+- Tests: `test_buildup_model_scales_with_mechanical_advantage`, plus the HP5r T3 benchmarks.
+- Each added sheave also adds B1 loss.
+
+**G3 Guy wires and spring length.**
+- Firmware's spring length is `U·d + Y` (`M666 Y`, `winch_guy_wire_lengths`, Flex `guyWireLengths`).
+- On HP5r that expression omits 85.5 mm of effector-side reeving per path. That makes stretch per realised tension 2% wrong ([autocal-stretch.md](research/topics/autocal-stretch.md)).
+- ⚠ [A11](#a11): the firmware spring length has no term for effector-side reeving.
+
+**G4 Swivel pulleys.** This is a full-chain example.
+- Evidence: DaRUS-4614 statics (`darus4614_copacabana.rs`: "swivel pulleys follow IK", "swivel statics").
+- Code: `swivel()` in `engine.rs`; `swivel_pulley.h` in Flex, RRF and Klipper; `autocal/swivel_pulley.py`, which matches the firmware.
+- Activation: every level defaults the axis or radius to zero, and only `copacabana.usda` authors `swivel:axis`. Consistent opt-in at every level is fine.
+
+**G5 Home-tension stretch at the encoder origin.**
+- The line is already stretched at home by home tension `T`. RRF `homeFlex` (`HangprinterKinematics.cpp`), Klipper `home_flex` (`kin_winch.c`) and `autocal/flex.py` (`home_flex_mm`) compute it the same way.
+- It is flex-gated in firmware.
+- Autocal's replay correction for it is machine-specific: the default home-stretch term (`home_flex_mm` subtracted from the measured line lengths) helps HP3, but on HP5/HP5r it double-counts, because their per-point flex model already assumes slack at zero ([autocal-stretch.md](research/topics/autocal-stretch.md)). The same physical quantity is therefore handled differently per machine in autocal, while firmware applies `homeFlex` uniformly.
+
+**G6 Residual slack offset at the encoder origin.**
+- Autocal fits per-line `home_offsets_mm` by default: `--fit-home-offsets` defaults to "not spool fitting". Asking for both offsets and spool fitting is rejected.
+- The offsets are printed only as a `;` comment (`_print_ellipse_plan` in `_autocal_common.py`), not exported.
+- Proposed [EX6](#ex6): a measurement-only term. Whether the firmware's homing workflow makes it unnecessary has not been verified.
+
+**G7 Unequal strand sharing.** When several strands share one spool, only the taut strand sets the encoder reading.
+- Evidence (S), from the HP4 scene **before commit `8aa519dc`** ("Make HP4 and HP5 pulley-reduced top-line reeving non-chiral"): the effector rolled (E2), and at 0.99 N per strand one of each A/B/C parallel pair was below 0.1 N in 51–54% of poses. Feeding taut-line lengths into the production fit with zero stretch reproduced −7.02 mm D.z ([HP4 report](research/output/session-2026-11-18-hp4-autocal-dz-bias/report.md)).
+- After `8aa519dc` the roll is about 0.008°/m on HP4 and 0.003°/m on HP5r. Slack incidence and the resulting anchor error have not been re-measured on the current scenes. Hardware is unverified.
+- Autocal mitigates this through force planning (`equal_strain.py`): the equal-strain target is `/ min(N)` per strand rather than `/ min(N·U)`. In single runs that took HP4 from 4.57 to 1.52 mm and HP5r from 2.57 to 1.34 mm. The fit model itself assumes equal sharing.
+- No transform models it. ⚠ [A8](#a8).
+
+### Line mechanics
+
+**L1 Linear EA.** This is the best-supported phenomenon.
+- Evidence: DaRUS-5171 EA (D-Pro 118.5 kN, Vectran 139.2 kN, PolyTropFOX 72.1 kN).
+- Simulator: `cablePath:stiffnessPerUnitLength`, always on.
+- Flex: a linear spring. Fwd applies flex only with its flex-enable flag.
+- Firmware: `M666 S` and `winch_spring_constant`, used only with flex.
+- Autocal:
+  - Compliance probes measure S. They are on by default in simulation for flex machines and opt-in on hardware, and take about 150 s simulated per probe.
+  - VarPro `k` is always active.
+  - The exported S comes from the probes, or, without probes, from VarPro's gravity-separated EA when gravity made it identifiable (`resolve_measured_stiffness`).
+  - The probe is biased by ±4% because of force realisation (M8).
+- Injection: `--stiffness-scale` sets the true/configured EA ratio (0.9 in the stick-slip CI); otherwise it is drawn within `--stiffness-error` (default ±0.2).
+- Tests: `cable_physics.rs` (EA/L independent of guide count), `test_flex_reels_the_elastic_stretch_of_each_line`, `test_compliance.py`, T3.
+
+**L2 EA(F).**
+- Evidence (R): linear EA under-predicts COPacabana payload sag by 50–58%: −1.85 mm simulated vs −3.69/−4.40 mm FARO (`copacabana_blind_payload_sag_quantifies_prediction_error`).
+- Hangprinter runs at 2–30 N.
+- Autocal: only the `force_dependent_stiffness` diagnostic in `compliance_sysid.py`. A synthetic load-stiffening identification test exists (`test_force_dependent_stiffness_detects_load_stiffening`).
+- L3 competes as an explanation (P2). ⚠ [A9](#a9).
+
+**L3 Structural compliance.**
+- Not modelled anywhere; simulator anchors are rigid.
+- Autocal folds it into S, so S is an effective per-machine stiffness, not a rope property. ⚠ [A9](#a9).
+
+**L4 Static tension distribution.**
+- Firmware and Flex solve for tensions with QP or Tikhonov. QP keeps them within `M666 I X` (`winch_min_force`/`winch_max_force`); Tikhonov treats `I` as a soft target. Firmware uses this only with flex.
+- RRF `M666 P` and Klipper `ignore_pretension` drop the pretension target or lower bound. The gravity force solve still runs.
+- Simulator: tensions emerge from the motors.
+- Autocal: `equal_strain.py` builds the force profile from mover weight, reeving and gravity.
+- Tests: `test_forces.py`, the Tikhonov tests in `test_winch.py`, the `hp4/hp5_pretension` benchmarks.
+
+**L5 Viscous line damping.**
+- Simulator: Kelvin–Voigt `cablePath:dampingPerUnitLength`. The code default is 0. All catalog machine scenes and `hp4_worn_bearings` author 5; `flipper_scene.usda` sets 0.
+- No evidence sets the value.
+- No test asserts damping. `cable_physics.rs`'s pendulum energy test deliberately uses zero damping.
+- Proposed [EX4](#ex4).
+
+**L6 Line hysteresis.**
+- Simulator: `elongation_hysteresis()` in `engine.rs` relaxes a retained elongation towards `h·ε_el`.
+  - Loading uses τ_load = 0.25 s, hard-coded. Unloading uses `hysteresisRecoveryTime`; 0 makes it permanent.
+  - It is world-global (`options[11..12]`, see [OSSIFICATION.md](OSSIFICATION.md)) and off in every scene.
+- CI: the `*_hyst_stickslip` benchmarks inject h = 0.35 with 90 s recovery through `imperfect_machine.py --hysteresis-fraction --hysteresis-recovery-s` ([benchmark_history.py](autocal/tools/benchmark_history.py)). The sources do not say how these values were chosen. ⚠ [A4](#a4).
+- Autocal:
+  - VarPro may select `hyst` ([gates](#varpro-selection-gates)).
+  - `compliance_sysid.py` fits a Zener model and reports the transient as "unidentified".
+  - `--compliance-estimator transient` is opt-in.
+  - #143 adds separate loading and unloading stiffness. It is a diagnostic, and so far it has only seen simulated probe data.
+- Evidence: Reichenbach (L). No Hangprinter measurement. The retrospective says identification is "not achieved reliably".
+- Tests: `cable_elongation_hysteresis_loads_retains_and_recovers` (T0), native parity, T3. ⚠ [A1](#a1).
+
+**L7 Creep.**
+- Simulator: L6 with recovery 0 (`cable_elongation_hysteresis_loads_retains_and_recovers` asserts permanent retention).
+- Injection: `--hysteresis-recovery-s 0`.
+- Autocal: VarPro `creep` per anchor or per-sweep `rw_creep` ([gates](#varpro-selection-gates)).
+- No firmware term. ⚠ [A1](#a1).
+
+**L8 Catenary sag.** Approved exception [EX1](#ex1). What matters is the payout (length) error ΔL ≈ w²L³/(24H²), not the transverse sag. The bound is in EX1.
+
+**L9 Thermal elongation.** Proposed [EX2](#ex2), which is reopened:
+- The cited evidence bounds *operational heating*: ≤ 9 K at 5 m/s and 180 N, with negligible slip impact (Reichenbach 2026).
+- It does not bound *ambient* drift. HMPE has a negative axial CTE of roughly −10 ppm/K (literature value, not verified in-repo). That is about −0.15 mm on 3 m per 5 K.
+- The exception needs a measured or literature bound against a Hangprinter error budget.
+
+### Spool and drum
+
+**S1 Spool radius and gearing.**
+- Firmware: `M666 R L H J`.
+- Autocal reads the configured radii. `--find-radii` (off by default) fits them from raw motor angles (`spool_model.py`, `spool_fit.py`) and exports them.
+
+**S2 Buildup and layering.**
+- The simulator's geometric layering and firmware's `Q` buildup approximation are different models of the same thing.
+- Default by entry point:
+
+| Entry point | Default |
+| --- | --- |
+| Catalog `hp3/hp4/hp5/hp5_pulley_reduced/copacabana` | No layering; the `*_w_line_layers` variants have it |
+| Raw `createHeadlessWorld` | `lineLayeringEnabled = true` |
+| Autocal | Picks the layered variant for `--find-radii`, `--find-buildup-factor` or an explicit layering request (`_resolve_sim_config` in `_autocal_common.py`) |
+| RRF and Klipper | `Q` defaults to 0 |
+
+- Flex rejects `Q ≠ 0` together with K or V (`ApplyConfig` in `flex.cpp`), and Fwd inherits that rule, as do RRF and Klipper. Autocal exports `K0 V0` with Q.
+- Autocal's spool-angle origin is set by `--theta0-mode` (`_resolve_theta0_deg` in `spool_model.py`). The default `zero` uses the homed origin; `infer` estimates it, preferring zero-tension angles when `fit_stage.py` sees projected angles (`prefer_zero_tension_angles`). The buildup fit's origin is therefore itself a G5/G6 choice.
+- The simulator happily combines layering with K/V, so the P5 done criterion "Q > 0 + K > 0 + V = 1" cannot be met. ⚠ [A5](#a5).
+
+**S3 Radial flattening.** A full-chain example.
+- Evidence: the DaRUS-5171 radial slope k_r = 0.299 µm/N at a 50.18 mm reference radius gives `DEFAULT_SPOOL_RADIAL_COMPLIANCE` (0.015 mm²/N).
+- Simulator: `spool_rho()`, on by default for elastic cables and overridable (`spool_config()`).
+- Flex: `spoolFlattening`, default 0.
+- Firmware: `M666 K`, flex only, default 0. RRF rejects K or V without a positive, finite `M666 S`; Klipper `winch_spool_flattening` (default 0) likewise needs a positive `winch_spring_constant`. Flex skips both corrections when `flexEnabled` is false (`FlexDistances`). The HP3/HP5/HP5r configs ship `K0.015`.
+- The simulator flattens by default while every transform defaults off. ⚠ [A7](#a7).
+- Autocal reads K and never fits it. Its flex model (`autocal/flex.py`) applies K only with a positive, finite S, a positive radius and Q = 0, and V only with S > 0 and Q = 0. Both default off. Proposed [EX5](#ex5): K is an *adopted reference value* from lab data, not a measured per-machine constant.
+
+**S4 Strained storage.**
+- Flex `strainedSpoolStorage`, firmware `M666 V1` and Klipper `winch_strained_spool_storage` pay out line stored at the current tension. All default off; firmware also needs flex, and Klipper needs a positive EA.
+- The simulator stores strained line by default. ⚠ [A7](#a7).
+- Tests: `spool_physics.rs`, `darus3600_rig.rs`, `darus5171_ropes.rs` (blind held-out 158/155 ppm), `test_spool_storage_pays_out_strained_flattened_line`, Fwd `test_forward.py`.
+- Benefit: Print Squares HP4 RRF 85.9 → 95.2 and COPacabana 45.2 → 67.1 (PR #132).
+
+**S5 Winding history.**
+- The simulator's `SpoolEnd` keeps a LIFO stack of coils at their *winding* tension, plus a prewound baseline (`SpoolEnd` in `engine.rs`; tested by `historical_unwinding_jacobian_and_work_balance`).
+- Firmware's V correction uses only the *current* tension (`HangprinterKinematics.cpp`, strained-storage term).
+- Autocal has a sweep-specific approximation: with K or V active, `_compute_pass_spool_overrides()` (`autocal/flex.py`, used by `pose_fit.py`) applies a drive pullout and a LIFO sensor-rewind correction per collection pass.
+- The simulator and autocal agree with firmware only when the line is unwound at the tension it was wound at. ⚠ [A10](#a10). Decide whether history is negligible for printing (exception, with a bound) or firmware needs it, and whether autocal's approximation should match the simulator's stack.
+
+**S6 Initial storage tension.**
+- Simulator: `cablePath:initialStorageTension`, default 0.
+- Autocal: with K or V active, it assumes the stored line was wound at home tension `M666 T` (`rho_init` in `autocal/flex.py`). That differs from the simulator default of 0.
+- No transform or firmware term. ⚠ [A10](#a10).
+
+**S7–S10 Dynamic slip, rope-on-drum friction, radial crushing, fleet-angle drag.**
+- Not modelled at any level: P4, P3, P5, P5.
+- The simulator matches steady-state DaRUS-3600/5171 strained-storage ratios within 300 ppm.
+- The spool's capstan μ = 0.2 (`SpoolMaterial`) only holds the line on the drum; it is not a loss model.
+
+### Bearings and line guides
+
+**B1 Pulley-sheave bearing friction.**
+- Simulator: `bearing:frictionTorque` on Wheel prims. `friction()` caps the capstan ratio at `1 + (τ/r + inertial)/T`.
+  - Only `hp4_worn_bearings.usda` authors it (25 wheels).
+  - `hp5_pulley_reduced` gets 0.002 Nm only through `imperfect_machine.py --bearing-friction` in the `hangprinter_5_pulley_reduced_hyst_stickslip` benchmark.
+  - `copacabana.usda` has none.
+- Evidence:
+  - (R) COPacabana's 3.6% lower-axis and 12.8% upper-axis figures are directional guidance-loss coefficients. They were *fitted to static force closure*; bearing torque was never measured. The fit cut the residual from 133.4 to 46.2 N ([report](research/output/session-copacabana-planea/report.md)).
+  - (S) In the HP5r ablation, 0.002 Nm alone gives a −5.84 mm top-anchor Z (−6.03 mm with oracle EA) and a 33.4% apparent transient that mimics hysteresis ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)).
+- Flex, Fwd, RRF and Klipper: nothing. RRF's `C` comment says it assumes "no losses from any of the bearings or eyelets".
+- Autocal: only nuisances.
+  - VarPro `dir_fric` ([gates](#varpro-selection-gates)).
+  - `--fit-sensor-force-offset` (opt-in). It is *one shared scalar* added to the force array (`pose_fit.py`), bounded at ±3 N.
+  - `--adapt-friction-force-floor` (opt-in).
+- Tests: `worn_bearing_resists_the_line` (T0), `hp4_worn_bearings.test.mjs` (T2), `anchor_friction.test.mjs`, the HP5r stick-slip T3.
+- Injection: `--bearing-friction`. ⚠ [A4](#a4).
+- This is P1 and the retrospective's recommended next task. ⚠ [A2](#a2).
+
+**B2 Capstan friction at pinholes, eyelets and rollers.**
+- Simulator: `exp(μθ)` per material. In `hp5_pulley_reduced.usda`, `PinholeMaterial` μ = 0, and `WheelMaterial` μ = 0.5 (rim grip, so the line turns the wheel).
+- Research confirms there is "no pinhole or wheel friction in the sim" for default scenes.
+- Not modelled downstream. ⚠ [A10](#a10). Either state "μ = 0 at Hangprinter eyelets" as an assumption, or fold eyelet loss into the B1 work.
+
+**B3 Pulley inertia.**
+- Simulator only.
+- The free-wheel Atwood test uses negligible inertia. The bearing inertial term only applies to a passive wheel that has a bearing attribute (`friction()` in `engine.rs`).
+- No test validates finite-inertia tension transmission. Proposed [EX4](#ex4).
+
+**B4 LuGre pre-sliding friction.** Not modelled; the simulator's Stribeck curve is memoryless. P3 proposes an opt-in attribute that works in both motor modes.
+
+### Effector
+
+**E1 Gravity and mover weight.**
+- Simulator: `physics:gravityMagnitude`.
+- Firmware: `M666 W` and `winch_mover_weight`, flex only. RRF `M666 B` and Klipper `ignore_gravity` switch gravity off inside the flex solve.
+- L4 has the matching pretension overrides: RRF `M666 P` and Klipper `ignore_pretension`.
+- Fwd uses gravity (`test_forward_uses_gravity_and_near_planar_range_information`).
+- Autocal: `equal_strain.py`. VarPro's `alpha_split` uses gravity to separate EA from force scale ([gates](#varpro-selection-gates)).
+
+**E2 Effector rotation.**
+- Simulator: 6-DOF rigid body.
+- Flex balances moments but solves only translation. Everything else is 3T.
+- Quantified in simulation (S) ([report](research/output/session-2026-11-18-hp4-autocal-dz-bias/report.md)):
+  - HP4 **before `8aa519dc`**: median roll 0.097°, maximum 0.27°, about 0.21°/m off-centre. HP3 median roll is 0.003°.
+  - After `8aa519dc` removed the chiral top-line reeving: about 0.008°/m on HP4 and 0.003°/m on HP5r.
+  - No hardware measurement.
+- The roll itself is harmless. It matters through G7. A "negligible rotation" exception needs a current-scene bound on slack incidence and anchor error first. ⚠ [A8](#a8).
+
+**E3 Effector inertia.**
+- Simulator only.
+- Klipper's `flex_pretension_accel` is a ramp limit, not a force model.
+- Proposed [EX4](#ex4). It covers the static transforms and autocal's fitting models; collection settling and the transient estimator are dynamic and stay in scope.
+
+### Motor and drive
+
+The simulator has two motor modes, chosen per motor by `targetTorque ≠ 0` (`motors()` in `engine.rs`). Motor attributes come from USD through [rust_physics_engine.js](src/js/cable_joints_3d/rust_physics_engine.js). JS supplies the fallbacks for the basic attributes (`numPolePairs` 50, `maxSpeedRad` 600, `dampingCoeff` 0) and passes `NaN` for absent optional torque terms; Rust then computes those defaults.
+
+*Position mode* is used for printing:
+- Closed loop (`closedLoop` or the world option) uses `servo()`.
+- Open loop holds the rotor in a detent: `−holdingTorque·⟨sin(numPolePairs·Δθ)⟩ − dampingCoeff·ω`, averaged over the step's sweep so a slipping rotor does not alias.
+
+*Torque mode* is used by autocal collection through `M569.4` (`force_tuning.mjs`, `uncalibrated_actions.mjs`). Only torque mode applies the terms below, so they act during collection and not during printing ([A3](#a3)). ω is rotor speed and τ_h is `holdingTorque`.
+
+| Term | Formula | Attribute and fallback |
+| --- | --- | --- |
+| Electric torque with speed droop | `targetTorque · clamp(1 − |ω|/maxSpeedRad, 0, 1)` | `maxSpeedRad`, fallback 600 rad/s |
+| Back-EMF damping | `−(τ_h / maxSpeedRad) · ω` | — |
+| Windage | `−c_w · ω|ω|` | `windageCoeff`, fallback `1e-3 · dampingCoeff` |
+| Coulomb friction | `−τ_c · s(ω)` | `coulombFriction`, fallback `0.002 · τ_h` |
+| Stiction (Stribeck) | `−τ_s · exp(−|ω|/ω_s) · s(ω)` | `stictionTorque`, fallback `0.003 · τ_h`; `stictionSpeed` ω_s, fallback 1 rad/s |
+| Cogging | `−τ_cog · sin(f · θ)` | `coggingTorque`, fallback `0.01 · τ_h`; `coggingFreq` f, fallback `numPolePairs` (fallback 50) |
+
+Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
+
+**M1/M2 Stepper and servo.**
+- The hardware does this itself, and firmware drives it.
+- Autocal has `slip_recovery.mjs`.
+- Tests: `open_loop_torque_balance`, `hp4_open_loop_substeps`.
+- Proposed [EX3](#ex3).
+
+**M3 Torque-mode electromechanics.**
+- RRF `M569.4` sets ODrive torque mode from the requested force.
+- Klipper's `M569.4` in `hangprinter_m569.py` computes the commanded torque and stores placeholder state. On hardware it drives nothing yet.
+- Autocal treats the commanded-to-realised scale as VarPro `alpha_split`. ⚠ [A3](#a3).
+
+**M4 Motor friction.**
+- Evidence (R): COPacabana winch and gearbox Coulomb friction is 56–119 N per axis.
+- Injection: `--friction-scale` (×4 in the stick-slip CI) and `--stiction-speed`. ⚠ [A4](#a4).
+- Autocal:
+  - VarPro `dir_fric` ([gates](#varpro-selection-gates));
+  - `equal_strain.py` scales by measured breakaway;
+  - `--adapt-friction-force-floor`, opt-in.
+- ⚠ [A1](#a1), [A3](#a3).
+
+**M5 Windage.** The simulator default in torque mode. No test file references it, and there is no evidence for it. ⚠ [A10](#a10).
+
+**M6 Cogging.**
+- Evidence (S): the simulator's own 50-pole sinusoid explains 98–99% of held-out HP3 sensor-force-error variance. HP5r collection fails at 2× cogging. That evidence is about the simulator, not about hardware.
+- Injection: `--cogging-scale`, `--cogging-freq`.
+- Firmware: only RRF's ODrive anticogging passthrough (`MSG_START_ANTICOGGING`).
+- Autocal:
+  - VarPro `ripple` ([gates](#varpro-selection-gates));
+  - `force_ripple.py` (`--fit-force-ripple`, opt-in, HP3 point fit, needs home-offset fitting).
+- Tests: `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`. ⚠ [A1](#a1), [A3](#a3).
+
+**M7 Rotor inertia and mounted motors.** Simulator only (`mounted_rotor_dynamics`, `slideprinter_mounted_motors`). Proposed [EX4](#ex4).
+
+**M8 Force realisation.**
+- This row is about the *actuator*: the line tension the motor actually produces for a commanded torque. Sensing the force is X3.
+- Evidence (S): the compliance probe's realised tension differs from the commanded one by up to ±4% ([autocal-stretch.md](research/topics/autocal-stretch.md)). In the simulator it emerges from M3–M6 and B1. No hardware measurement.
+- Autocal: VarPro `alpha_split`, and the opt-in shared `--fit-sensor-force-offset`.
+- Firmware has nothing beyond `C`. ⚠ [A1](#a1).
+
+### Sensing
+
+**X1 Encoder.**
+- The simulator unwraps exactly (`native_engine.rs`). Autocal fits from raw motor angles.
+- Klipper's `M569.3` is an encoder-read placeholder; in simulation the bridge answers it.
+- The angle origin is chosen by homing (G5, G6) and, for spool fits, `--theta0-mode`.
+
+**X2 Encoder noise and quantisation.**
+- The simulator has neither.
+- Autocal:
+  - measures noise (`encoder_noise.mjs`, MAD; tested in `encoder_noise.test.mjs`);
+  - has a synthetic noisy-point fit test (`test_point_fit_keeps_points_with_ordinary_encoder_noise`);
+  - tests seeded corruption of lengths.
+- No end-to-end simulation includes realistic noise (P6). ⚠ [A6](#a6).
+
+**X3 Force readback.**
+- RRF `M569.8` reads axis force, using `M666 C` to convert measured current.
+- Klipper has no force readback.
+- Evidence (R): COPacabana's force sensors read √2 times the line force, a geometry gain from a 90° carriage pulley ([report](research/output/session-copacabana-planea/report.md)). That is a sensor-mounting fact, not an actuator effect (M8).
+- The simulator reports commanded torque rather than a sensed current. No level models current-sensing error. ⚠ [A3](#a3).
+
+**X4 Motor-step quantisation.**
+- Flex, RRF and Klipper convert line position to integer motor steps (`CartesianToMotorSteps` in `flex.cpp`). Fwd uses that rounded Flex function to predict steps (`motorstepstocartesiantest.cpp`).
+- The simulator's open-loop motors follow steps, but its encoder is continuous.
+- Consistent; no gap.
+
+## Asymmetries (ossification findings)
+
+Ordered by impact. *Owner* is the level expected to move first; the other levels follow the rule in [Maintenance rules](#maintenance-rules).
+
+| # | Finding | Owner | Close when |
+| --- | --- | --- | --- |
+| <a id="a1"></a>A1 | **Autocal-only nuisance physics.** VarPro is on by default (PR #124). It can select hysteresis, creep, random-walk creep, directional friction, cogging ripple and a force-scale split ([gates](#varpro-selection-gates)). None has a firmware counterpart. In the simulator, hysteresis and ×4 friction come only from CI injection, and cogging and friction exist only in torque mode. #146's opt-ins (shared sensor-force offset, force floor, transient estimator) extend the pattern. | Autocal | Each block either has a simulator model plus an approved "measurement-only nuisance" exception, or is removed. |
+| <a id="a2"></a>A2 | **Bearing friction exists only in the simulator.** It is the largest simulated bias (top Z −5.84 mm). No per-sheave model exists in Flex, Fwd, firmware or autocal. | Flex (P1) | One per-sheave tension-transmission parameter means the same thing at every level, and an `abl-bearing-only` rerun fitting it gets \|top Z\| ≤ 1.15 mm, the `abl-clean-ea09` reference. |
+| <a id="a3"></a>A3 | **The simulator's motor model depends on the control mode, and force command and readback are not modelled symmetrically.** Friction, cogging and windage act during collection but not during printing. The simulator readback is the commanded torque. | Sim | One motor model covers both modes (as P3 proposes), plus a stated readback model; or an approved exception. |
+| <a id="a4"></a>A4 | **Injection-only impairments.** The HP5r hysteresis, ×4 friction and bearing friction exist only through `imperfect_machine.py`. Only `hp4_worn_bearings` authors bearing friction in a catalog scene. Affects L6, L7, B1, M4. | Evidence | Evidence-based values in catalog scenes, or an approved "robustness stress test only" exception. |
+| <a id="a5"></a>A5 | **Buildup Q excludes K and V in Flex, Fwd and firmware, but not in the simulator.** The P5 done criterion cannot be met. | Flex | Transforms accept Q with K/V, or the simulator and P5 adopt the restriction. |
+| <a id="a6"></a>A6 | **Encoder noise is measured but never simulated.** All T3 runs are noise-free. | Sim (P6) | At least one T3 scenario injects measured noise and quantisation, or an approved exception. |
+| <a id="a7"></a>A7 | **Defaults differ between levels.** Flex compensation is off by default in both firmwares, although S, T, W and the force solve depend on it. K and V default off in Flex, Fwd and firmware, but the simulator flattens and stores strained line by default. Autocal collects with flex off ([hp5-validation.md](tests/benchmark/hp5-validation.md)) and models stretch itself, and exports K/V configs that only act with flex on. | Human decision | A recorded default decision, plus a T0 test per transform that checks both the defaults and the enabled behaviour against the simulator. |
+| <a id="a8"></a>A8 | **Rotation and slack strands.** E2 and G7 are simulator-only. The quantified case predates `8aa519dc`. Autocal mitigates through force planning but its model assumes equal sharing. | Sim | A current-scene run bounds both slack incidence and the anchor error, or the transforms model per-strand tension. |
+| <a id="a9"></a>A9 | **EA(F) and structural compliance are absorbed into S.** | Evidence (P2) | P2 separates them on DaRUS-4614. |
+| <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and, as a different approximation, in autocal (initial tension 0 in the simulator vs `M666 T` in autocal). Guide capstan μ (B2) and windage (M5, untested) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. S5 and S6 also need the simulator and autocal to agree on one model. |
+| <a id="a11"></a>A11 | **Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error). | Flex | A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%. |
+
+## Explicit exceptions
+
+A phenomenon may be missing at the listed levels only if a row here approves it. Rows marked **proposed** need a human decision; until then the matrix shows them as `⊘?` or links `EX?`.
+
+| # | ID | Missing at | Why, with the bound it relies on | Status |
+| --- | --- | --- | --- | --- |
+| <a id="ex1"></a>EX1 | L8 Catenary sag | All | The payout error is ΔL ≈ w²L³/(24H²). For a solid 1 mm HMPE line (970 kg/m³, w ≈ 7.5 mN/m) at 2 N it is 0.005 mm over 2 m and 0.04 mm over 4 m. It reaches 0.1 mm at about 5.6 m span at 2 N, or at about 1.2 N on a 4 m span. The exception holds inside that envelope; outside it, model catenary. Use the real braid density when known. | Approved, bound restated |
+| <a id="ex2"></a>EX2 | L9 Thermal elongation | All | Operational heating ≤ 9 K with negligible slip (Reichenbach 2026). Ambient drift is not yet bounded; see L9. | **Proposed** |
+| <a id="ex3"></a>EX3 | M1, M2 Stepper and servo | Flex, Fwd, Klipper, firmware compensation | The hardware behaves this way; firmware drives it rather than modelling it. RRF's ODrive passthrough is a driver, not a model. | **Proposed** |
+| <a id="ex4"></a>EX4 | L5, B3, E3, M7 Dynamics | Flex, Fwd, RRF, Klipper, and autocal's fitting models | They are quasi-static, and motion settles before position matters. It does not cover autocal collection settling or the transient estimator, which are dynamic. | **Proposed** |
+| <a id="ex5"></a>EX5 | S3 K identification | Autocal fitting | K is an adopted reference value from DaRUS-5171 lab data, shipped in configs. | **Proposed** |
+| <a id="ex6"></a>EX6 | G6 Slack offsets | Flex, Fwd, RRF, Klipper | Measurement artefact of slack lines at the encoder origin, fitted per run and reported only. Whether firmware homing needs it is unverified. | **Proposed** |
+
+## Audit of PRs #143, #144 and #146
+
+These PRs began as CI-speed work on the HP5r stick-slip benchmark. That benchmark injects unmodelled physics on purpose, to test how robust autocal is ([PR146_retrospective.md](PR146_retrospective.md)).
+
+| PR | Change | Level | Map status |
+| --- | --- | --- | --- |
+| #143 | Compliance-probe phase verification, separate loading and unloading stiffness, bootstrap cadence | Autocal | Measurement capability. The loading/unloading split is a diagnostic, seen so far only on simulated probe data. No model behind it. |
+| #144 | Research artifacts and an analysis script | Evidence | No production implementation changes. Feeds B1, L6 and M4. |
+| #146 | `compliance_sysid.py`: Zener fit, EA(F) diagnostic | Autocal | L6 ◇, L2 ◇. Keep as diagnostics. |
+| #146 | Transient estimator (`--compliance-estimator transient`, opt-in) | Autocal | L6 ◇. Its EA estimate and its diagnostic attribution are separate outputs. Bearing friction alone makes the attribution report a 33.4% apparent transient. |
+| #146 | `--fit-sensor-force-offset` (opt-in, one shared scalar) | Autocal | Stand-in for B1 and M8. ⚠ [A1](#a1), [A2](#a2) |
+| #146 | `--adapt-friction-force-floor` (opt-in) | Autocal | Stand-in for M4 and B1. No overall improvement shown. ⚠ [A1](#a1) |
+| #146 | Adaptive probe schedule, sweep-end placement (opt-in) | Autocal | Measurement planning, not physics |
+| #146 | `PosePhysicalModel` threaded through fit, VarPro, covariance, jackknife and planning | Autocal | The right direction: one model consumed everywhere. Its parameter semantics should become the shared spec with the simulator and firmware. |
+| #146 | Datasets in `output/experiments/hp5r-ts-20261201-abl-*` | Evidence (S) | B1, L6 and M4 evidence; keep |
+
+Simulated HP5r autocal time, per the retrospective. These are historical runs, not matched across revisions.
+
+| Revision | Simulated time | Sweeps |
+| --- | --- | --- |
+| Before #136 | 41.2 min | 5 |
+| After #136 | 80.2 min | 14 |
+| Settled baseline | 69.0 min | 9 |
+| #146 transient estimator | 78.1 min | 12 |
+| #146 friction offset | 83.8 min | 14 |
+| #146 offset and force floor | 81.0 min | 13 |
+
+No substantial HP5r speed-up has been demonstrated. A matched HP3 run was 3% faster in simulated time.
+
+The HP5r ablation results are single simulation runs at the tested impairment strengths ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)). `acc` is the worst-anchor error. "Live S" is the exported `M666 S` against the true 18,000 N. "Apparent transient" is the diagnostic attribution from `compliance_sysid.py`, not a fitted parameter.
+
+| Ablation | Sweeps | Stop | `acc` | Top Z | Live S | Apparent transient |
+| --- | --- | --- | --- | --- | --- | --- |
+| Clean, EA 0.9 | 7 | good-fit | 1.15 mm | −1.15 mm | −2.96% | 0 |
+| Motor friction only (×4, stiction 0.25) | 5 | good-fit | 0.79 mm | −0.79 mm | −2.55% | 0 |
+| Hysteresis only (h = 0.35, recovery 90 s) | 6 | good-fit | 3.24 mm | −0.49 mm | −2.90% | 27.0% |
+| Bearing friction only (0.002 Nm) | 7 | good-fit | 5.84 mm | −5.84 mm | +3.66% | 33.4% |
+| Full `hp5r_hyst_stickslip`, transient estimator | 12 | stable-estimate (rms 0.0715 mm blocked good-fit) | 2.18 mm | +2.18 mm | +13.68% | 38.1% |
+
+## Performance
+
+Most per-phenomenon costs are **unmeasured**.
+
+| Item | Cost | Source |
+| --- | --- | --- |
+| Substeps, which set the accuracy of every stiff phenomenon | HP4 wall time: 79 s at 1 substep vs 282 s at 4 substeps; 138 s at 10 iterations | [hp4_substeps.md](tests/benchmark/hp4_substeps.md) |
+| Native vs Wasm | 1.25–1.31× physics throughput | [native-performance.md](research/native-performance.md) |
+| Compliance probe (L1) | About 150 s simulated per probe. #146 made probes about 50% faster. | `autocal/compliance.py`, retrospective |
+| L6, M4 ×4 and B1 together | HP5r autocal went from 41 to 80 simulated minutes, mostly through extra sweeps | Retrospective |
+| VarPro forward selection (A1) | CPU unmeasured. Its effect on sweep count has not been isolated. | — |
+| Torque-mode motor terms, bearing friction, hysteresis | Constant work per motor or row per step; unmeasured | `engine.rs` |
+| Layering (S2) | Not split out | — |
+
+Add a measurement here whenever a benchmark isolates a single phenomenon.
+
+## Maintenance rules
+
+1. When a level adds or changes a phenomenon, fill in the whole row. Every other level gets a mark, and every gap gets an A*n* or EX*n* link.
+2. An autocal nuisance (◇) needs a simulator model and an approved exception, or a model at the transform and firmware levels. A passing CI run is not a justification.
+3. Injection in `imperfect_machine.py` is a robustness tool. A phenomenon that appears only there is not "modelled", whatever its ◐ says.
+4. Optional is fine when every level documents the same gate (G4 is the example). An option that is mandatory at one level and optional at another needs an exception. When a phenomenon is retired, delete its code at every level in the same PR.
