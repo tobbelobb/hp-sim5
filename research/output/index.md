@@ -246,6 +246,14 @@ One result sentence per session; follow the report for evidence.
 
 - [Firmware spool flattening and strained storage](session-2026-11-26-firmware-spool-storage/report.md) — Modelling drum flattening and strained rope storage in RRF and Klipper flex compensation raises the closed-loop headless Print Squares score on HP3, HP4, HP5, HP5r and COPacabana with both firmwares (for example HP4 RRF 85.9 → 95.2, COPacabana Klipper 45.7 → 67.3).
 
+- [session-2026-11-30-compliance-live](session-2026-11-30-compliance-live/report.md) — No result summary available.
+
+- [session-2026-12-01-adaptive-compliance-probe](session-2026-12-01-adaptive-compliance-probe/report.md) — No result summary available.
+
+- [session-2026-12-01-periodic-cogging-vs-antiphase](session-2026-12-01-periodic-cogging-vs-antiphase/report.md) — No result summary available.
+
+- [session-2026-12-01-timeseries-compliance-sysid](session-2026-12-01-timeseries-compliance-sysid/report.md) — No result summary available.
+
 - [Unsuccessful launch with no research record](session-32819264e12440d7b49abc9d4cfae1d3/abstract.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
 - [Saved HP4 recording Viewer inspection](session-338606b11fde452bb3886bb861a7e96c/report.md) — Retrospective summary of saved evidence, written 2026-10-08.

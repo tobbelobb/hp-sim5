@@ -16,7 +16,7 @@
 ## Executive Summary & Convergence Outcome
 
 1. **Honest Convergence Outcome (Why Production Default Stays `--compliance-estimator settled`):**
-   - On `hangprinter_5_pulley_reduced_hyst_stickslip` (seed 1, `EA_true = 18,000 N`), the previous settled baseline ([`session-2026-11-30-compliance-live/REPORT.md`](../session-2026-11-30-compliance-live/REPORT.md)) converged in **9 sweeps / 4137.6 sim s** (`all`, `max_anchor_err = 1.671 mm`), **9 sweeps / 3907.7 sim s** (`boot2`, `1.770 mm`), and **9 sweeps / 3836.8 sim s** (`none`, `1.856 mm`).
+   - On `hangprinter_5_pulley_reduced_hyst_stickslip` (seed 1, `EA_true = 18,000 N`), the previous settled baseline ([`session-2026-11-30-compliance-live/report.md`](../session-2026-11-30-compliance-live/report.md)) converged in **9 sweeps / 4137.6 sim s** (`all`, `max_anchor_err = 1.671 mm`), **9 sweeps / 3907.7 sim s** (`boot2`, `1.770 mm`), and **9 sweeps / 3836.8 sim s** (`none`, `1.856 mm`).
    - None of the transient-estimator or friction-strategy arms converged faster on `hp5r_hyst_stickslip`:
      - `abl-full-subsweep` (`transient`, `all`, `subsweep`): **12 sweeps / 4687.9 sim s** (`stable-estimate`, `acc = 2.18 mm`, `F1 = 0.089 / 0.021 mm`).
      - `fric-offset-only` (`transient`, `sweep-end`, `--fit-sensor-force-offset`): **14 sweeps / 5025.1 sim s** (`stable-estimate`, `acc = 1.90 mm`, `F1 = 0.105 / 0.050 mm`).
@@ -162,7 +162,7 @@ Because quiet-tail probe sampling and per-fold stiffness jackknife uncertainty (
 - Matched parent-vs-PR-head default validation: [`parent_vs_head_default_validation.json`](./parent_vs_head_default_validation.json)
 - Unified 12-run audited JSON: [`all_12_analysis.json`](./all_12_analysis.json)
 - Audit & experiment runners: [`analyze_batch.py`](./analyze_batch.py), [`run_experiment.py`](./run_experiment.py)
-- Previous settled baseline: [`research/output/session-2026-11-30-compliance-live/REPORT.md`](../session-2026-11-30-compliance-live/REPORT.md)
+- Previous settled baseline: [`research/output/session-2026-11-30-compliance-live/report.md`](../session-2026-11-30-compliance-live/report.md)
 - Subjob 1 (Periodic cogging vs antiphase): [`research/output/session-2026-12-01-periodic-cogging-vs-antiphase/`](../session-2026-12-01-periodic-cogging-vs-antiphase/)
-- Subjob 2 (Adaptive compliance-probe scheduler): [`research/output/session-2026-12-01-adaptive-compliance-probe/REPORT.md`](../session-2026-12-01-adaptive-compliance-probe/REPORT.md)
+- Subjob 2 (Adaptive compliance-probe scheduler): [`research/output/session-2026-12-01-adaptive-compliance-probe/report.md`](../session-2026-12-01-adaptive-compliance-probe/report.md)
 - Prioritized Simulator & CI Physics Gaps (Priority 1: Pulley-sheave bearing friction): [`research/topics/cdpr-physics-gaps.md`](../../topics/cdpr-physics-gaps.md)

@@ -41,8 +41,28 @@ launcher logs from .research-state/. Retain useful partial and negative evidence
 absence of a final report alone is not grounds to delete an investigation.
 
 Opening a client creates no corpus entry. Do not create placeholder abstracts or
-duplicate a session just to resume. Use the assigned artifact path. Regenerate the
-local browsing index after publishing with:
+duplicate a session just to resume. Use the assigned artifact path.
+
+Before submitting a report, run the corpus audit from the repository root with
+the directory assigned to your investigation:
+
+```bash
+.venv/bin/python tests/python/test_research_corpus.py --investigation research/output/<session-directory>
+```
+
+The command checks document names, catalog links and duplicate identities across
+the corpus. It also checks your investigation for an abstract, a recorded source
+revision and references to its evidence. Fix reported issues in your submission
+before publishing. Evidence checks recognize local artifacts and supported
+remote references. Verify that remote artifacts are accessible separately.
+
+For corpus maintenance, run the same command without `--investigation` to list
+all known gaps. The full audit and the pytest check fail on structural errors and
+treat completeness gaps as advisory. Use the findings to recover missing
+metadata or evidence. Review provenance and inbound links before considering
+removal, and preserve useful partial and negative results.
+
+Regenerate the local browsing index after publishing:
 
 ```bash
 .venv/bin/python scripts/research_index.py

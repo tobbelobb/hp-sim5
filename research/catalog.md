@@ -33,7 +33,7 @@ The following comparisons use simulated machines and datasets.
   ablations, the experimental transient and friction arms took longer on
   impaired HP5r than the earlier settled baseline. Sheave friction gave an
   apparent transient compliance signal even with cable hysteresis disabled.
-  [Live ablations, timed-out runs, and offline refits](output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)
+  [Live ablations, timed-out runs, and offline refits](output/session-2026-12-01-timeseries-compliance-sysid/report.md)
 - **Cogging correction.** Periodic fitting recovered stiffness with dense,
   well-distributed probes. Sparse primary HP5r measurements could not identify
   it. [Antiphase comparison](output/session-2026-12-01-periodic-cogging-vs-antiphase/report.md)
