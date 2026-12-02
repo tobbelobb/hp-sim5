@@ -158,8 +158,10 @@ const MAX_SPOOL_COILS: usize = 256;
 /// Adjacent wound segments whose rest-per-geometric ratio differs by at most this
 /// tolerance are coalesced by summing `(geom, rest)`, conserving both exactly.
 const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
-/// Version tag for serialized per-cable spool state.
-const SPOOL_STATE_VERSION: f64 = 1.0;
+/// Version tag for serialized per-cable spool state. Version 2 adds the
+/// state the cable carries between steps: link slip states, segment strains,
+/// hysteretic strain and worn wheels' rim travel and speed.
+const SPOOL_STATE_VERSION: f64 = 2.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
 ///
@@ -510,6 +512,16 @@ const LEFT: f64 = -1.0;
 const FREE: f64 = 2.0;
 /// Solves per step while link states still contradict their solution.
 const SOLVES: usize = 4;
+/// Further solves per step, with the link states kept, while a slipping worn
+/// wheel's drop misses its band at the solved tensions by over `BAND_TOLERANCE`.
+const REFINES: usize = 4;
+const BAND_TOLERANCE: f64 = 1e-2;
+/// What `transport` asks of the step's solve.
+enum Repeat {
+    Done,
+    States,
+    Ratios,
+}
 fn tried(state: f64) -> u8 {
     1 << (state + 1.0) as u8
 }
@@ -897,6 +909,8 @@ pub struct PhysicsWorld {
     scratch: Scratch,
     // Entities before the cable solve, restored when it is repeated.
     snapshot: Vec<Entity>,
+    // Closed-loop motors whose step is re-run at this signed current limit.
+    saturated: Vec<(usize, f64)>,
 }
 impl PhysicsWorld {
     /// Entity records and path records are prepared once by the scene adapter.
@@ -955,6 +969,7 @@ impl PhysicsWorld {
             topology_version: 0,
             scratch: Scratch::default(),
             snapshot: Vec::new(),
+            saturated: Vec::new(),
         }
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
@@ -1115,8 +1130,8 @@ impl PhysicsWorld {
     pub fn spool_coil_count(&self, index: usize, side: usize) -> usize {
         self.cables[index].spool_ends[side.min(1)].coils.len()
     }
-    /// Export per-cable spool parameters and both spool ends' winding histories for checkpointing,
-    /// ECS re-prepare, or Native↔WASM backend transfer.
+    /// Export per-cable spool parameters, both spool ends' winding histories and the cable's
+    /// state between steps for checkpointing, ECS re-prepare, or Native↔WASM backend transfer.
     pub fn export_spool_state(&self, index: usize) -> Vec<f64> {
         let Some(c) = self.cables.get(index) else {
             return Vec::new();
@@ -1143,6 +1158,15 @@ impl PhysicsWorld {
                 out.push(g);
                 out.push(r);
             }
+        }
+        out.push(c.slip.len() as f64);
+        out.extend(&c.slip);
+        out.push(c.strain.len() as f64);
+        out.extend(&c.strain);
+        out.push(c.hyst_strain);
+        for wheel in &c.wheels {
+            let (worn, travel, speed) = wheel.map_or((0.0, 0.0, 0.0), |w| (1.0, w.travel, w.speed));
+            out.extend([worn, travel, speed]);
         }
         out
     }
@@ -1197,9 +1221,30 @@ impl PhysicsWorld {
             }
             cursor += 2 * n;
         }
-        if cursor != data.len() {
+        // A count-prefixed run of `data` at `cursor`.
+        let run = |cursor: &mut usize| -> Option<Vec<f64>> {
+            let count = *data.get(*cursor)?;
+            if count < 0.0 || count.fract() != 0.0 || *cursor + 1 + count as usize > data.len() {
+                return None;
+            }
+            *cursor += 1 + count as usize;
+            Some(data[*cursor - count as usize..*cursor].to_vec())
+        };
+        let (Some(slip), Some(strain)) = (run(&mut cursor), run(&mut cursor)) else {
+            return false;
+        };
+        if cursor + 1 + 3 * slip.len() != data.len() {
             return false;
         }
+        let hyst_strain = data[cursor];
+        let wheels = data[cursor + 1..]
+            .chunks(3)
+            .map(|w| (w[0] != 0.0).then(|| Wheel { travel: w[1], speed: w[2], ..Wheel::default() }))
+            .collect();
+        c.slip = slip;
+        c.strain = strain;
+        c.hyst_strain = hyst_strain;
+        c.wheels = wheels;
         c.radial_flattening = radial_flattening;
         c.strained_spool = strained_spool;
         c.init_storage_tension = init_storage_tension;
@@ -1213,6 +1258,40 @@ impl PhysicsWorld {
         }) {
             return Err(InvalidPosition { row });
         }
+        // A closed-loop motor tests its current limit before the solve, with
+        // last step's cable torque. When the load changes, the drive the solve
+        // ends with can exceed it: the step is then re-run with that motor on
+        // its saturated branch.
+        let all = self.options[14] != 0.0;
+        let servo = |e: &Entity| has(e, MOTOR) && e[57] == 0.0 && (all || e[113] != 0.0);
+        if !self.entities.iter().any(servo) {
+            self.advance(dt);
+            return Ok(());
+        }
+        let start = (self.entities.clone(), self.cables.clone(), self.topology_version, self.options);
+        self.advance(dt);
+        // Unsaturated, the drive keeps its stiffness (slot 146).
+        self.saturated = (0..self.entities.len())
+            .map(|id| (id, self.entities[id]))
+            .filter(|(_, e)| servo(e) && e[146] != 0.0 && e[134].abs() > e[109].max(0.0))
+            .map(|(id, e)| (id, e[134]))
+            .collect();
+        if !self.saturated.is_empty() {
+            // The host views the entity and path buffers: restore them in place.
+            let (entities, cables, topology_version, options) = start;
+            self.entities.clone_from(&entities);
+            for (cable, saved) in self.cables.iter_mut().zip(cables) {
+                let mut data = std::mem::take(&mut cable.data);
+                data.clone_from(&saved.data);
+                *cable = Cable { data, ..saved };
+            }
+            (self.topology_version, self.options) = (topology_version, options);
+            self.advance(dt);
+            self.saturated.clear();
+        }
+        Ok(())
+    }
+    fn advance(&mut self, dt: f64) {
         self.sync_shared(None);
         self.previous();
         self.motors(dt, false);
@@ -1272,7 +1351,6 @@ impl PhysicsWorld {
         self.readback(dt);
         self.encoders();
         self.diagnostics();
-        Ok(())
     }
     fn sync_shared(&mut self, source: Option<usize>) {
         for owners in &self.shared {
@@ -2484,7 +2562,9 @@ impl PhysicsWorld {
                     let end = drive
                         - stiffness * compliance * (drive + cogging - c * omega + e[59])
                             / (1.0 + k * compliance);
-                    let saturated = end.abs() > limit;
+                    let forced = self.saturated.iter().find(|s| s.0 == id).map(|s| s.1);
+                    let saturated = forced.is_some() || end.abs() > limit;
+                    let end = forced.unwrap_or(end);
                     // Integrate only while the current is not limited (anti-windup).
                     if !saturated && valid_dt {
                         let e = &mut self.entities[id];
@@ -2517,16 +2597,38 @@ impl PhysicsWorld {
                 // tangent: then its work is its potential's change (with
                 // θ += ω_end·dt a free rotor's step loses ½I·Δω², never gains),
                 // and a rotor held by the cable feels it at its angle.
+                // Where the fixed point does not settle (strong, fine cogging
+                // on a light rotor), bisection finds it: the mean is within
+                // ±cog, so base ± cog brackets it.
                 let effective = inertia * (1.0 + stiffness * compliance);
                 let base = drive - c * omega;
-                let mut torque = base + cogging;
-                for _ in 0..8 {
+                let residual = |torque: f64| {
                     let sweep = (omega + (torque + e[59]) * dt / effective) * dt;
-                    let next = base + swept(cog, periods, angle, sweep).0;
-                    let settled = (next - torque).abs() <= 1e-15 * cog.abs();
-                    torque = next;
+                    base + swept(cog, periods, angle, sweep).0 - torque
+                };
+                let tolerance = 1e-15 * cog.abs();
+                let mut torque = base + cogging;
+                let mut settled = false;
+                for _ in 0..8 {
+                    let step = residual(torque);
+                    torque += step;
+                    settled = step.abs() <= tolerance;
                     if settled {
                         break;
+                    }
+                }
+                if !settled {
+                    let (mut lo, mut hi) = (base - cog.abs(), base + cog.abs());
+                    while hi - lo > tolerance {
+                        torque = 0.5 * (lo + hi);
+                        if torque <= lo || torque >= hi {
+                            break;
+                        }
+                        if residual(torque) > 0.0 {
+                            lo = torque;
+                        } else {
+                            hi = torque;
+                        }
                     }
                 }
                 (torque * dt / effective, torque)
@@ -2790,7 +2892,8 @@ impl PhysicsWorld {
             self.snapshot.clone_from(&self.entities);
         }
         let mut firsts = Vec::with_capacity(self.cables.len());
-        for attempt in 0.. {
+        let (mut solves, mut refines) = (0, 0);
+        loop {
             self.joints.clear();
             self.rows.clear();
             firsts.clear();
@@ -2951,8 +3054,10 @@ impl PhysicsWorld {
                     put_v(&mut c.data, jo + 13, v(j, 32));
                 }
             }
-            if self.transport(&firsts, !frictional || attempt + 1 == SOLVES) {
-                break;
+            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES) {
+                Repeat::Done => break,
+                Repeat::States => solves += 1,
+                Repeat::Ratios => refines += 1,
             }
             self.entities.clone_from(&self.snapshot);
         }
@@ -3047,12 +3152,13 @@ impl PhysicsWorld {
     /// Material only moves toward a slipping link's tighter side: otherwise
     /// the link holds it and sticks. A sticking link's tensions must lie
     /// inside its capstan cone, a worn wheel's inside its band at this
-    /// step's tensions: otherwise it slips. Returns false, with the
+    /// step's tensions: otherwise it slips. Returns `States`, with the
     /// states corrected and nothing else changed, for the solve to be
-    /// repeated with them. A link whose sticking solve calls for the slip
+    /// repeated with them, or `Ratios` for it to be repeated with only
+    /// slipping worn wheels' ratios corrected. A link whose sticking solve calls for the slip
     /// that its slipping solve refused keeps the slipping solve, holding its
     /// material: few solver iterations leave sticking rows the less accurate.
-    fn transport(&mut self, firsts: &[usize], last: bool) -> bool {
+    fn transport(&mut self, firsts: &[usize], last: bool, refine: bool) -> Repeat {
         let layering = self.options[3] != 0.0;
         // Per joint: span length (where needed) and rest length.
         let mut spans = vec![f64::NAN; self.joints.len()];
@@ -3154,8 +3260,10 @@ impl PhysicsWorld {
                 }
             }
         }
+        // Scenes without worn wheels skip their passes.
+        let worn = self.cables.iter().any(|c| c.wheels.iter().any(Option::is_some));
         // A worn wheel at a sticking link meets a line that does not travel.
-        for (p, c) in self.cables.iter().enumerate() {
+        for (p, c) in self.cables.iter().enumerate().filter(|_| worn) {
             for li in 1..c.count() {
                 if let (true, Some(wheel)) = (c.slip[li] == STICK, c.wheels[li]) {
                     wheels.push((p, li, wheel.turn(0.0)));
@@ -3170,7 +3278,7 @@ impl PhysicsWorld {
         let reported = |joint: usize| self.joints[joint][35];
         // A sticking worn wheel holds any tension difference inside its band.
         let mut ratios = Vec::new();
-        for (p, c) in self.cables.iter().enumerate() {
+        for (p, c) in self.cables.iter().enumerate().filter(|_| worn) {
             for li in 1..c.count() {
                 let Some(wheel) = c.wheels[li] else { continue };
                 if c.slip[li] != STICK {
@@ -3185,32 +3293,65 @@ impl PhysicsWorld {
             }
         }
         // A slipping worn wheel holds its bearing's tension difference, not
-        // the ratio it was solved with from the last step's tensions. A solve
-        // repeated for the link states takes the ratios that keep the tension
-        // at the row's start and step it by those differences along the row.
-        // Repeating it for the ratios alone would keep a single substep's
-        // solver error from settling the states.
-        for row in &self.rows {
+        // the ratio it was solved with from the last step's tensions. Where
+        // the solved drops miss it, the solve is repeated with the link states
+        // kept, so a jump in tension cannot carry a slipping wheel out of its
+        // band. The repeat steps the row's tension by those differences from
+        // a start that keeps the row's elongation, Σ T·length: keeping the
+        // start tension instead overshoots and diverges at one substep.
+        let mut missed = false;
+        for row in self.rows.iter().filter(|_| worn) {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
             let c = &self.cables[p];
             let s = row.start - firsts[p];
-            let mut t = reported(row.start);
-            for k in 1..row.end - row.start {
-                let li = s + k;
-                let next = match (c.wheels[li], c.slip[li]) {
-                    (Some(wheel), LEFT) => (t - wheel.force).max(t / wheel.capstan),
-                    (Some(wheel), RIGHT) => t + wheel.band(t),
-                    _ => {
-                        t *= self.joints[row.start + k][38] / self.joints[row.start + k - 1][38];
-                        continue;
-                    }
-                };
-                let wheel = c.wheels[li].unwrap();
-                let lo = t.min(next);
-                let ratio = if lo > EPS { t.max(next) / lo } else { wheel.capstan };
-                ratios.push((p, li, ratio, wheel.force <= (wheel.capstan - 1.0) * lo));
-                t = next;
+            let n = row.end - row.start;
+            let slipping = |k: usize| c.wheels[s + k].is_some() && (c.slip[s + k] == LEFT || c.slip[s + k] == RIGHT);
+            if !(1..n).any(slipping) {
+                continue;
             }
+            for k in 1..n {
+                let (left, right) = (reported(row.start + k - 1), reported(row.start + k));
+                if let (true, Some(wheel)) = (slipping(k), c.wheels[s + k]) {
+                    let band = wheel.band(left.min(right));
+                    missed |= ((left - right).abs() - band).abs() > BAND_TOLERANCE * band + 1e-12;
+                }
+            }
+            // Tensions along the row from `x` at its start, and their sum over
+            // span lengths with its slope in `x`.
+            let walk = |x: f64, ratios: &mut Vec<(usize, usize, f64, bool)>| {
+                let (mut t, mut slope) = (x, 1.0);
+                let (mut sum, mut dsum) = (x * spans[row.start], spans[row.start]);
+                for k in 1..n {
+                    let li = s + k;
+                    let next = match (slipping(k), c.wheels[li]) {
+                        (true, Some(wheel)) => {
+                            let next = if c.slip[li] == LEFT { (t - wheel.force).max(t / wheel.capstan) } else { t + wheel.band(t) };
+                            if wheel.force > (wheel.capstan - 1.0) * t.min(next) {
+                                slope *= next / t.max(EPS);
+                            }
+                            let lo = t.min(next);
+                            let ratio = if lo > EPS { t.max(next) / lo } else { wheel.capstan };
+                            ratios.push((p, li, ratio, wheel.force <= (wheel.capstan - 1.0) * lo));
+                            next
+                        }
+                        _ => {
+                            let ratio = self.joints[row.start + k][38] / self.joints[row.start + k - 1][38];
+                            slope *= ratio;
+                            t * ratio
+                        }
+                    };
+                    t = next;
+                    sum += t * spans[row.start + k];
+                    dsum += slope * spans[row.start + k];
+                }
+                (sum, dsum)
+            };
+            let x = reported(row.start);
+            let kept = ratios.len();
+            let (sum, slope) = walk(x, &mut ratios);
+            ratios.truncate(kept);
+            let target: f64 = (row.start..row.end).map(|joint| reported(joint) * spans[joint]).sum();
+            walk(if slope > EPS { (x + (target - sum) / slope).max(0.0) } else { x }, &mut ratios);
         }
         for row in &self.rows {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
@@ -3248,6 +3389,9 @@ impl PhysicsWorld {
                 wheel.grip = grip;
             }
         }
+        if !repeat && missed && refine {
+            return Repeat::Ratios;
+        }
         for (p, li, state, solve) in states {
             let c = &mut self.cables[p];
             if repeat && solve {
@@ -3261,7 +3405,7 @@ impl PhysicsWorld {
             }
         }
         if repeat {
-            return false;
+            return Repeat::States;
         }
         for (p, c) in self.cables.iter_mut().enumerate() {
             for i in 0..c.count() {
@@ -3287,7 +3431,7 @@ impl PhysicsWorld {
                 self.turn_wheel(id, angle);
             }
         }
-        true
+        Repeat::Done
     }
     /// Set a free wheel's rotation this step to `angle` about its own axis,
     /// relative to its carrier, replacing any predicted spin.
@@ -3393,16 +3537,13 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
 }
 /// A torque −amplitude·sin(periods·θ) averaged over the angle swept from
 /// `angle`, and the slope of that mean, ∂τ/∂θ ≥ 0 where it restores.
+/// Both are the midpoint's sine and cosine times sinc(half the phase), which
+/// keeps the mean exact (its work the potential's change) for any sweep.
 fn swept(amplitude: f64, periods: f64, angle: f64, sweep: f64) -> (f64, f64) {
-    let from = periods * angle;
-    let phase = periods * sweep;
-    let (mean, slope) = if phase.abs() > 1e-6 {
-        let to = from + phase;
-        ((cos(from) - cos(to)) / phase, (sin(to) - sin(from)) / phase)
-    } else {
-        (sin(from), cos(from))
-    };
-    (-amplitude * mean, (amplitude * periods * slope).max(0.0))
+    let half = 0.5 * periods * sweep;
+    let mid = periods * angle + half;
+    let sinc = if half == 0.0 { 1.0 } else { sin(half) / half };
+    (-amplitude * sin(mid) * sinc, (amplitude * periods * cos(mid) * sinc).max(0.0))
 }
 /// A rotor's losses as a damper c, so that −c·ω is their torque at the speed
 /// ω it ends the step with: `free` without them, less `mobility` per unit

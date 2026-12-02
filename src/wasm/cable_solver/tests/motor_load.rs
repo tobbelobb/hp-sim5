@@ -110,3 +110,40 @@ fn yielding_motor_keeps_its_friction() {
         assert!((kinetic(e[74].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[74].abs()), e[74]);
     }
 }
+
+#[test]
+fn servo_drive_stays_within_its_current_limit_when_the_load_steps() {
+    // A closed-loop motor (holding torque 0.05 N·m) holds a soft line at
+    // 1.4 N (0.042 N·m). Its target steps 0.00465 rad as the anchor moves
+    // 2.78 mm away: the cable torque rises past last step's, and the drive the
+    // solve ends with must still respect the current limit.
+    let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-5, None);
+    s[75] += 16.0; // motor
+    s[109] = 0.05;
+    s[110] = 50.0;
+    s[111] = 0.0;
+    s[112] = 1e12;
+    s[113] = 1.0; // closed loop
+    s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
+    let anchor = fixed(1, [1.0, R, 0.0], 0.0);
+    let segs = [Seg { a: 0, b: 1, rest: 1.0 / 1.014, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
+    let links = [(HYBRID, false, 0.0), (ATTACHMENT, false, 0.0)];
+    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 100.0, 0.0, 4.0)]);
+    w.options[1] = 0.0;
+    for _ in 0..1000 {
+        w.step(0.002).unwrap();
+    }
+    w.entities[0][107] += 0.00465;
+    w.entities[1][0] += 0.00278;
+    // The host views these buffers, so the re-run must not move them.
+    let buffers = (w.entities.as_ptr(), w.path_data(0).as_ptr());
+    for i in 0..200 {
+        w.step(0.002).unwrap();
+        let drive = w.entities[0][134];
+        assert!(drive.abs() <= 0.05, "step {i}: drive {drive} N·m");
+        assert!(buffers == (w.entities.as_ptr(), w.path_data(0).as_ptr()), "step {i}: buffers moved");
+    }
+    // The line ends under the limit and the drive holds it.
+    let e = w.entities[0];
+    assert!((e[134] + e[59]).abs() < 1e-5, "{} vs {}", e[134], e[59]);
+}
