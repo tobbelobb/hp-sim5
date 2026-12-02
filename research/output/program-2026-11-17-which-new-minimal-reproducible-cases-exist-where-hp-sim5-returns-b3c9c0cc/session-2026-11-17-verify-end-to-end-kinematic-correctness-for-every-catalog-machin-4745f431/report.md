@@ -1,4 +1,5 @@
 # End-to-end kinematic correctness for every catalog machine
+Source revision: `c2450975d7a3dcf1e6bd90d60afc1e7c3acc51f6`.
 
 **Program:** 2026-11-17 "which new minimal reproducible cases exist where hp-sim5 returns wrong results"
 **Session:** verify-end-to-end-kinematic-correctness-for-every-catalog-machin-4745f431

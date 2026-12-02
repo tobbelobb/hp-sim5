@@ -1,5 +1,7 @@
 # Independent review of workspace exploration and sensor reserve
 
+Source revision: `6ab979c3` (reviewed frozen candidate; diff `6ade9822..6ab979c3`).
+
 Reviewed the frozen diff `6ade9822..6ab979c3` on 2026-11-15. Three reproducible P2 defects remain in that candidate's sensor collection contract. The progressive grid removes the permanent fixed-delta budget without accepting scene geometry, but actual wider coverage and calibration accuracy are not established by this review. This investigation ran deterministic command/encoder mocks and ideal rigid geometry calculations only. It started no services or physics and changed no production files. The parent's separate trials and subsequent fixes are outside this review.
 
 ## Findings

@@ -265,3 +265,7 @@ No scientific result is available yet; evidence has not been admitted by review.
   }
 }
 ```
+
+## Source revision and evidence references
+
+The imported evidence metadata records source revision `d513aaddc1d03b1389c4c1ec03493eb6fd9d8f07`. The program stopped at planning and a blocked dispatch. The [program state](program.json), [controller observations](evidence/artifact-controller-boundary/runtime-observations.json), [proposed investigation contract](evidence/artifact-proposed-lineage-contract/proposed-investigation.json), and imported [CM-E1 report](evidence/artifact-cm-e1-report/report.md) and [inputs](evidence/artifact-cm-e1-inputs/inputs.json) are retained.

@@ -1,6 +1,7 @@
 # Independent review of local coupling and reeving-aware force profiles
 
 Reviewed frozen candidate `8338be8f585f4552bca4af74155bd87132daa9a9`, relative to `ecf052eb`, with `6ade9822` as the initial workspace-planning context. The revised per-point protocol rejects all three previously reported reserve failures in deterministic encoder/command mocks. One P2 force-model finding remains: the recorded strain target can disagree with the commanded force because tables clamp small positive forces and collection accepts points beyond the table's support. A smaller early-validation gap permits a mixed invalid legacy dataset to reach the simulator startup boundary. No P1 or additional P2 defect was established in the coupling protocol.
+**Source revision:** frozen candidate `8338be8f585f4552bca4af74155bd87132daa9a9`.
 
 This review started no services or physics, touched no running processes, and changed no production source or shared Git state. All calculations are synthetic, using the nominal geometry as a review fixture. The parent's stateful HP3/HP4 trials, concurrent corrections, and their physical accuracy are outside this report.
 

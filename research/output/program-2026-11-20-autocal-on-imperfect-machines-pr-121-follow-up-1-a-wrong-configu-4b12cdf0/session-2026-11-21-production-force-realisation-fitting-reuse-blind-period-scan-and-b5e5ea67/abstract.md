@@ -1,3 +1,3 @@
 # Production force-realisation fitting on HP3 and HP5r
 
-A sweep-validated ripple correction reduced mean HP3 print-frame error from 0.45 to 0.15 mm on 11 simulator recordings and is available as an opt-in; HP5r and joint stiffness fitting remain research candidates. [Report](report.md)
+Simulation and synthetic replay evidence supports enabling the HP3 differential force correction behind `--fit-force-ripple`, while retaining the HP5r commanded-force fit; the small HP5r joint fit can confuse range-model error with offsets or compliance. See [report.md](report.md).

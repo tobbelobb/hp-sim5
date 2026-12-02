@@ -1,5 +1,7 @@
 # Independent review: common terminal validation
 
+Source revision: `a2f47d14fa183337bd0b9242dd1fc91e76d3f25b` (reviewed candidate).
+
 Reviewed `a2f47d14fa183337bd0b9242dd1fc91e76d3f25b` against the requested contract: freeze the admitted history, collect separate fresh observations, score each frozen candidate on those common observations with its own length model and offsets, then apply a scored candidate. The experiment is **not ready to rely on as a validated-model application path**. Several defects are inherited from existing collection or summary machinery, but the new terminal branch invokes them after freezing its candidates and therefore exposes the pilot to them.
 
 No physics runtime was started and no parent pilot files were read or modified. The [counterexample tests](evidence/test_review.py) use synthetic data, mocked collection/application or small fragments extracted from the actual JavaScript parser and command builder. [Test results and environment](evidence/test-results.txt) record 102 passing selected tests, 15 deselected; this does not repeat the parent's reported 452-test battery. Counterexample tests pass when they demonstrate the defect.

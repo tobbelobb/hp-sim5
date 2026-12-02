@@ -1,5 +1,7 @@
 # Boundary recovery and feasible force-profile review
 
+Source revision: `dfc0e3e3f47be4e7ae915211a42645d40e5e8746` (reviewed candidate).
+
 Reviewed committed candidate **`dfc0e3e3f47be4e7ae915211a42645d40e5e8746`**, with primary delta from `8338be8f585f4552bca4af74155bd87132daa9a9`. The new frozen-fit rejection loop and feasible v2 force tables pass the checked offline comparisons. **Review outcome: changes requested for two P2 recovery/application gaps in surrounding production flow.** Ordinary return errors can still be swallowed, and the return primitive does not verify that an individual commanded return tracked its target. The latter weakens the new rejection handler's claim that recovery completed.
 
 No physics, simulator, service, hardware, scene state, or running process was started, stopped, or accessed. Production/test source and Git state were unchanged. This report is a pinned assessment, not acceptance of any later parent fix. [Source manifest](evidence/source-manifest.json) records the revision and eleven source hashes; [candidate diff](evidence/candidate.diff) preserves the reviewed delta.

@@ -4,6 +4,8 @@ Program: program-0a82df7fd4b34b8181716630492a1af4 · revision 214 · paused
 
 Reviewed findings are recorded in scoped admission history.
 
+Primary measured evidence is preserved in the [paired results](lower-force/evidence/pairs.json), the [lower-force report](lower-force/report.md) and its [evidence entry point](lower-force/README.md). The separate transport patch evidence and its no-full-autocal limitation are in the [finish report](finish/report.md).
+
 ## Program
 
 ```json

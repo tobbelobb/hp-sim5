@@ -2,6 +2,7 @@
 
 Question: does the extra range reach a good fit earlier, and does every stage use
 it? This is saved-data analysis only. No production code or simulation changed.
+**Source revision:** `089a7ad3` (profiled-only implementation under audit; recorded datasets and replay inputs are preserved alongside this report).
 
 ## Pipeline audit
 
@@ -68,6 +69,8 @@ schedule, measured in required sweeps, rather than a proven wall-time speedup.
 The four-range counterfactual uses data collected under the new force policy;
 an actual old-policy run would plan differently and spend less time probing.
 The unchanged rough-bootstrap cost is also excluded from these prefix counts.
+
+The saved replay outputs are [direct.json](direct.json), [reduced.json](reduced.json), and [summary.json](summary.json); the replay implementation is [replay.py](replay.py).
 
 Reproduce from the repo root with `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 PYTHONPATH=. .venv/bin/python .../prefix-audit/replay.py direct` (or `reduced`).

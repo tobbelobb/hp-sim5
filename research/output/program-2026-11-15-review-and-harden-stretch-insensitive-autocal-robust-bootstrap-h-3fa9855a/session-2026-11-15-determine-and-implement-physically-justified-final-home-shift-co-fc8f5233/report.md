@@ -1,5 +1,7 @@
 # Final home shift: identifiable only with independent reference evidence
 
+Source revision: `65e07479` (implementation introducing the evidence-gated physical-home correction).
+
 The equal-strain anchor fit fixes three of its home-length offsets to zero as a translation gauge; its remaining offsets are not an absolute home measurement. The existing data do not record the line extensions at the two required reference states, or establish their uncertainty. Neither a fitted offset nor configured stiffness alone identifies physical home. Automatic correction from nominal firmware settings would defeat stretch insensitivity.
 
 The implementation permits a final translation only when the selected fit's dataset provides independently measured effective extensions, their provenance and range uncertainty, and all sweeps were equal strain. It checks 3D geometric rank, a linearized uncertainty limit of 0.5 mm, range consistency within three supplied uncertainties, and a practically slack encoder home. Otherwise it leaves the previous output unchanged and reports the reason. The threshold is an engineering gate, not a statistical guarantee. The extension inputs are in *effective carriage-distance* mm, not spool travel or individual strand extension. No existing collector produces this evidence; ordinary runs therefore do not gain an automatic physical correction.

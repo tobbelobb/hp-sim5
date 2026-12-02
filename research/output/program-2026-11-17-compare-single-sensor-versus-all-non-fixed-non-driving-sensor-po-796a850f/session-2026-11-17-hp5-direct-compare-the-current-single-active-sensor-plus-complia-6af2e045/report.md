@@ -2,6 +2,7 @@
 
 **Status:** complete small-experiment investigation; simulation only. **Date:** 2026-11-17.
 **Scope:** HP5 direct scene, isolated headless worlds, no full autocal run, no production defaults changed.
+**Source revision:** `c2450975d7a3dcf1e6bd90d60afc1e7c3acc51f6` (worktree and root); native physics artifact identity is recorded below.
 
 ## Independent review corrections (authoritative for interpretation)
 

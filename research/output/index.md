@@ -4,31 +4,25 @@ One result sentence per session; follow the report for evidence.
 
 - [HP3 autocal stretch bias](autocal_research_with_Fable5p2/report.md) — No result summary available.
 
-- [program-0a82df7fd4b34b8181716630492a1af4](program-0a82df7fd4b34b8181716630492a1af4/report.md) — No result summary available.
+- [Force-varied autocal robustness across simulated HP3 worlds](program-0a82df7fd4b34b8181716630492a1af4/report.md) — The lower-force candidate improved both completed development and evaluation errors within the 20% effort allowance, but a nominal transport failure prevented adoption; see the program report.
 
 - [Autocal hardening and robustness](program-2026-11-15-review-and-harden-stretch-insensitive-autocal-robust-bootstrap-h-3fa9855a/report.md) — No result summary available.
 
 - [Integrated HP5 spare-line sensing](program-2026-11-17-compare-single-sensor-versus-all-non-fixed-non-driving-sensor-po-796a850f/report.md) — No result summary available.
 
-- [program-7aa80aa18f10499e85cb24ffeae712cb](program-7aa80aa18f10499e85cb24ffeae712cb/report.md) — No result summary available.
+- [Cloud research tooling validation](program-7aa80aa18f10499e85cb24ffeae712cb/report.md) — The program recorded reviewed, bounded tooling repairs and preserved an inconclusive final production lifecycle check; see report.md for the scoped admissions and evidence.
 
-- [program-d71e9395e72e43db97d4e21c0d052f51](program-d71e9395e72e43db97d4e21c0d052f51/report.md) — No result summary available.
+- [Saved-evidence lineage scout remains uncommissioned](program-d71e9395e72e43db97d4e21c0d052f51/report.md) — The program retained its no-new-experiment constraint and planned a bounded saved-lineage review, but no scientific result was admitted because supported controller access was unavailable; see report.md.
 
-- [program-e31e5321be5940baacf677409b2579e0](program-e31e5321be5940baacf677409b2579e0/report.md) — No result summary available.
-
-- [Unassigned research session with no summarized result](session-1cb5b4201a2c4545bc76b323721bca29/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
+- [Saved-evidence audit of finite-prediction consensus](program-e31e5321be5940baacf677409b2579e0/report.md) — An audit of eleven archived simulated histories found that finite-only consensus slightly reduced aggregate anchor error, while worsening two of eight additional datasets.
 
 - [Faster encoder autocalibration through exact spool-model dataset reuse](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-130caf5a/report.md) — No result summary available.
 
 - [Faster repeated encoder autocalibration with persistent JAX compilation](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-2c84dbc6/report.md) — Browser fixture provenance clarified by the user: reference data came from browser physics collection; much configuration is already in source and JSON.
 
-- [Improve encoder-based CDPR autocalibration in hp-sim5. The current algorithm can](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-b4c1444b/research.md) — The session has started.
-
 - [Faster encoder-only CDPR calibration collection with guarded settling windows](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-c812e7b9/report.md) — This study asks whether Hangprinter calibration can collect encoder data faster while preserving its one-click workflow and automatic stopping.
 
 - [Independently testable encoder calibration stages](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-df7f5fd7/report.md) — Encoder autocalibration was split into modeled-length transformation, fitting and assessment, frozen sweep planning, prediction evaluation and pure history ranking.
-
-- [Improve encoder-based CDPR autocalibration in hp-sim5. The current algorithm can](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-f5e17805/research.md) — The session has started.
 
 - [Critical review of headless autocal recording finalization](session-2026-10-09-headless-recording-review/report.md) — Review of commit 8ded7420 examined headless recording startup, clock labels, acknowledgement backpressure and shutdown.
 
@@ -42,11 +36,7 @@ One result sentence per session; follow the report for evidence.
 
 - [Autocal return waits fixed by lossless recorder batching](session-2026-10-10-autocal-recorder-waits/report.md) — The recorded reference run showed a 16,162-command return burst delaying event logging by 21.88 seconds and blocking physics after about 0.64 simulation seconds.
 
-- [HP3 encoder autocalibration: reference failure and runtime bottlenecks](session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-1687b8ed/report.md) — This investigation asks why zero-buildup HP3 encoder autocalibration is slow and can return poor anchors, and whether fewer points are safe.
-
 - [Faster HP3 encoder autocalibration by reusing settled measurements](session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-51aa157a/report.md) — We profiled a supplied HP3 encoder-autocalibration recording, audited candidate anchors against simulated truth, tested sparse recorded datasets, and compared matched physical collectors with known radii and no line buildup.
-
-- [Covariance metrics for encoder based CDPR autocalibration](session-2026-10-10-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-76802a07/report.md) — This study asks whether covariance metrics from Caverly et al.'s online CDPR self-calibration paper can improve hp-sim5's encoder-based autocalibration ranking.
 
 - [Supervisor-owned HP3 full-autocal through restricted MCP clients](session-2026-10-10-supervised-full-autocal/report.md) — This session validates launcher-owned asynchronous full-autocal jobs through MCP with client socket/connect syscalls denied by Linux seccomp.
 
@@ -60,15 +50,7 @@ One result sentence per session; follow the report for evidence.
 
 - [Headless JavaScript physics profiling](session-2026-10-13-headless-js-profiling/report.md) — The production headless JavaScript HP3/HP4 physics was measured on fixed firmware logo trajectories and complete recorded autocal movement/settling schedules, with layering enabled and disabled.
 
-- [Improve encoder-based CDPR autocalibration in hp-sim5. The current algorithm can](session-2026-10-13-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-76fad208/research.md) — The session has started.
-
-- [Improve encoder-based CDPR autocalibration in hp-sim5. The current algorithm can](session-2026-10-13-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-881b7eb9/research.md) — The session has started.
-
 - [Faster, more robust encoder-only autocalibration for a Hangprinter 3: a shorter encoder-quiet window plus a bracketed geometric consensus of fitted anchors](session-2026-10-13-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-b65aa69c/report.md) — Encoder-only autocalibration infers anchor geometry from cable-length measurements, so its two user-facing costs are collection time and the risk of applying a fit that scattered.
-
-- [PBD constraint hotspot optimization](session-2026-10-13-pbd-constraint-hotspot/report.md) — We tested whether settled-constraint skipping and per-update invariant caching can speed up the JavaScript 3D PBD solver without changing physics.
-
-- [Cumulative validation of three headless physics optimizations](session-2026-10-13-three-optimizations/report.md) — This experiment checked the cumulative effect of three JavaScript simulation optimization commits on exact trajectory behavior and unprofiled physics timing.
 
 - [Native Rust headless throughput versus Wasm and Python](session-2026-10-14-native-throughput/report.md) — Native Rust commit ab833759 was benchmarked against the exact preceding Rust/Wasm headless default at 7905e64f, and against the former Python default for fresh research trials.
 
@@ -98,11 +80,7 @@ One result sentence per session; follow the report for evidence.
 
 - [HP4 substep options and bounded size-tuning travel](session-2026-10-16-hp4-substep-options/report.md) — Substeps are now selectable in the browser and through autocal's --physics-substeps setting for browser/headless collection, defaulting to one.
 
-- [interactive research](session-2026-10-16-interactive-research-1c2eae68/research.md) — The session has started.
-
-- [interactive research](session-2026-10-16-interactive-research-2ecf1b18/research.md) — The session has started.
-
-- [interactive research](session-2026-10-19-interactive-research-050ce13b/research.md) — The session has started.
+- [HP4 interactive session: archived zero-step world](session-2026-10-16-interactive-research-2ecf1b18/research.md) — The retained native manifest records an archived HP4 world at step 0.
 
 - [HP4 one-substep autocal wobble: XPBD damping feedback and acceptance status](session-2026-10-19-interactive-research-41c8bab5/report.md) — Loaded HP4 autocal wobbled with the default one 2 ms physics step, disturbing settling and force selection.
 
@@ -118,7 +96,7 @@ One result sentence per session; follow the report for evidence.
 
 - [HP3 autocalibration at fresh centered and asymmetric encoder references](session-2026-10-20-interactive-research-ae0174ce/report.md) — Does moving the encoder reference near the anchors' centroid improve HP3 calibration or reduce collection effort?
 
-- [interactive research](session-2026-10-20-interactive-research-edf2eb7d/research.md) — The session has started.
+- [HP4 interactive session: archived zero-step world](session-2026-10-20-interactive-research-edf2eb7d/research.md) — The retained native manifest records an archived HP4 world at step 0.
 
 - [HP4 Print Squares substep bias and PR 77 review](session-2026-10-21-interactive-research-cdfb5278/report.md) — PR #77 proposes two corrections for HP4’s greater step loss at finer physics substeps.
 
@@ -184,9 +162,9 @@ One result sentence per session; follow the report for evidence.
 
 - [Common terminal validation pilot](program-2026-11-15-review-and-harden-stretch-insensitive-autocal-robust-bootstrap-h-3fa9855a/session-2026-11-15-test-one-bounded-terminal-validation-sweep-that-compares-frozen-43d8bbc3/report.md) — No result summary available.
 
-- [session-2026-11-17-check-cross-backend-and-state-lifecycle-correctness-wasm-vs-nati-8f0a1539](program-2026-11-17-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-b3c9c0cc/session-2026-11-17-check-cross-backend-and-state-lifecycle-correctness-wasm-vs-nati-8f0a1539/report.md) — No result summary available.
+- [Cross-backend and state-lifecycle correctness (Wasm vs native)](program-2026-11-17-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-b3c9c0cc/session-2026-11-17-check-cross-backend-and-state-lifecycle-correctness-wasm-vs-nati-8f0a1539/report.md) — The paired native/Wasm checks found independent worlds and repeatable state behavior alongside specific reset/reconfigure and backend-parity lifecycle findings scoped in the report; see the report.
 
-- [session-2026-11-17-fuzz-the-pure-numerical-and-geometry-helpers-for-invariant-viola-23ae4ea3](program-2026-11-17-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-b3c9c0cc/session-2026-11-17-fuzz-the-pure-numerical-and-geometry-helpers-for-invariant-viola-23ae4ea3/report.md) — No result summary available.
+- [Fuzzing the pure numerical and geometry helpers for invariant violations](program-2026-11-17-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-b3c9c0cc/session-2026-11-17-fuzz-the-pure-numerical-and-geometry-helpers-for-invariant-viola-23ae4ea3/report.md) — Seeded checks found a zero-axis rotation defect and a normalization-range defect, while the remaining tested invariants held within stated tolerances; see the report.
 
 - [HP5 direct: passive-axis sensor policy comparison](program-2026-11-17-compare-single-sensor-versus-all-non-fixed-non-driving-sensor-po-796a850f/session-2026-11-17-hp5-direct-compare-the-current-single-active-sensor-plus-complia-6af2e045/report.md) — At the current 0.05 N compliant force the redundant low axis intermittently loses take-up tension (up to 1.2–3.4 mm biased range), while raising it to 0.3–1 N keeps it taut (≤0.09 mm) and adds a consistency constraint that mainly improves the weakest anchor direction; the gain is real but bias-sensitive, so production defaults should stay unchanged pending a production-fitter replay.
 
@@ -208,15 +186,15 @@ One result sentence per session; follow the report for evidence.
 
 - [HP4 autocal D.z bias: effector roll and slack parallel lines](session-2026-11-18-hp4-autocal-dz-bias/report.md) — No result summary available.
 
-- [session-2026-11-18-investigate-bookkeeping-and-telemetry-conservation-including-ext-b4ebb599](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-bookkeeping-and-telemetry-conservation-including-ext-b4ebb599/report.md) — No result summary available.
+- [Bookkeeping and telemetry conservation in hp-sim5](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-bookkeeping-and-telemetry-conservation-including-ext-b4ebb599/report.md) — The investigation confirmed Python/native length-telemetry aliasing, an absolute-E over-extrusion bug in the Klipper player, and missing documented extrusion/tool-point recording telemetry; see the report.
 
-- [session-2026-11-18-investigate-flight-recorder-and-serialization-round-trip-correct-fe3f2bc3](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-flight-recorder-and-serialization-round-trip-correct-fe3f2bc3/report.md) — No result summary available.
+- [Flight-recorder and serialization round-trip correctness](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-flight-recorder-and-serialization-round-trip-correct-fe3f2bc3/report.md) — The trajectory round trip is accurate, but the reviewed headless recording contract has fabricated length-error telemetry, incorrect rigid-member frames, reset-generation collisions and a latent extrusion-position export defect; see the report.
 
-- [session-2026-11-18-investigate-the-external-command-bridge-protocol-lifecycle-two-c-312cceb7](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-the-external-command-bridge-protocol-lifecycle-two-c-312cceb7/report.md) — No result summary available.
+- [External command bridge protocol lifecycle](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-the-external-command-bridge-protocol-lifecycle-two-c-312cceb7/report.md) — Stub-level JavaScript probes found three reachable protocol defects and a latent queue/reset cluster, while documenting clean reconnect, malformed-input, and ordering cases; no browser, server, socket, or physics was exercised.
 
-- [session-2026-11-18-investigate-the-simulator-service-worker-boundary-ui-worker-auth-7838ab14](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-the-simulator-service-worker-boundary-ui-worker-auth-7838ab14/report.md) — No result summary available.
+- [Simulator service / worker boundary: completion, pacing and settings state](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-investigate-the-simulator-service-worker-boundary-ui-worker-auth-7838ab14/report.md) — Stubbed-worker reproductions show that linear-job quality history can be recorded before the world drains its queue and that fast-mode pacing state can survive worker replacement; see the report.
 
-- [session-2026-11-18-test-numerical-integration-accuracy-on-analytic-systems-damped-h-c6fd65ea](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-test-numerical-integration-accuracy-on-analytic-systems-damped-h-c6fd65ea/report.md) — No result summary available.
+- [Numerical integration accuracy on analytic systems](program-2026-11-18-which-new-minimal-reproducible-cases-exist-where-hp-sim5-returns-600802e7/session-2026-11-18-test-numerical-integration-accuracy-on-analytic-systems-damped-h-c6fd65ea/report.md) — At documented defaults the tested solver behaves as the documented first-order semi-implicit/PBD integrator, with no new integration defect; separate passive-wheel-inertia and gyroscopic fidelity gaps were measured.
 
 - [Preset `.can` vs Upload G-code on HP4: agreement to 0.47 mm, but the upload path's `G6` applies its line move and then cancels it (0 of −42 mm)](program-2026-11-19-discover-new-reproducible-cases-where-hp-sim5-behaves-incorrectl-b5234a7c/session-2026-11-19-do-the-app-two-shipped-playback-paths-for-the-same-g-code-file-a-4a9e9720/report.md) — The app's two shipped playback paths agree on HP4 within the documented flex-compensation envelope (≤0.023 % line payout, 0.47 mm max toolpath on a 600 mm square), while the Upload path's `G6` support emits its interpolated `Move` ramp and then an `Add to reference` carrying the same delta, which zeroes the net line payout (`public/gcode/tighten.gcode`: 0.0 mm instead of −42 mm per line) — see report.md.
 
@@ -236,27 +214,27 @@ One result sentence per session; follow the report for evidence.
 
 - [Force realisation in autocal data: fit the realised force, then compliance](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-force-realisation-error-in-autocal-data-replays-t3-test-complian-8252ab16/report.md) — No result summary available.
 
-- [HP5r top-anchor height bias and paired collection](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-isolate-the-remaining-hp5r-top-anchor-height-bias-with-controlle-76b38f06/report.md) — Small rotations of the effector explain the remaining positive HP5r top-anchor height bias in controlled replays, and paired data show that the speed and accuracy of ellipsoid collection vary by machine.
+- [HP5r top-anchor height bias and paired collection](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-isolate-the-remaining-hp5r-top-anchor-height-bias-with-controlle-76b38f06/report.md) — Simulation replays attribute most remaining positive I.z bias to small effector rotations; freezing orientation reduces geometry-only height error substantially, but no production correction is supported because orientation and routing are not independently measured.
 
 - [Home-stretch correction is now the default on HP3 (already on HP4; built into HP5/HP5r's stretch model)](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-make-the-home-stretch-correction-the-default-autocal-fit-the-com-01a484d6/report.md) — No result summary available.
 
-- [Production force-realisation fitting on HP3 and HP5r](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-production-force-realisation-fitting-reuse-blind-period-scan-and-b5e5ea67/report.md) — A sweep-validated ripple correction reduced mean HP3 print-frame error from 0.45 to 0.15 mm on 11 simulator recordings and is available as an opt-in; HP5r and joint stiffness fitting remain research candidates.
+- [Production force-realisation fitting on HP3 and HP5r](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-production-force-realisation-fitting-reuse-blind-period-scan-and-b5e5ea67/report.md) — Simulation and synthetic replay evidence supports enabling the HP3 differential force correction behind `--fit-force-ripple`, while retaining the HP5r commanded-force fit; the small HP5r joint fit can confuse range-model error with offsets or compliance.
 
 - [Rough-bootstrap robustness: the HP5r seed-3 failure was a one-sample force auto-tune plateau rule](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-rough-bootstrap-robustness-on-imperfect-machines-hp5-pulley-redu-20f0ffb5/report.md) — No result summary available.
 
 - [Firmware spool flattening and strained storage](session-2026-11-26-firmware-spool-storage/report.md) — Modelling drum flattening and strained rope storage in RRF and Klipper flex compensation raises the closed-loop headless Print Squares score on HP3, HP4, HP5, HP5r and COPacabana with both firmwares (for example HP4 RRF 85.9 → 95.2, COPacabana Klipper 45.7 → 67.3).
 
-- [session-2026-11-30-compliance-live](session-2026-11-30-compliance-live/report.md) — No result summary available.
+- [HP5r compliance experiments](session-2026-11-30-compliance-live/report.md) — Controlled simulator sweeps show settled branch slopes are useful observables, while material compliance proxies remain confounded by force recovery, friction, cogging, and spool history; see the full report.
 
-- [session-2026-12-01-adaptive-compliance-probe](session-2026-12-01-adaptive-compliance-probe/report.md) — No result summary available.
+- [Adaptive Compliance Probe Scheduler](session-2026-12-01-adaptive-compliance-probe/report.md) — Across seven completed paired simulator scenarios, adaptive probing reduced simulated time while preserving close stiffness agreement, but anchor accuracy worsened in two hysteretic HP3 cases; see the full report.
 
-- [session-2026-12-01-periodic-cogging-vs-antiphase](session-2026-12-01-periodic-cogging-vs-antiphase/report.md) — No result summary available.
+- [Periodic cogging correction for compliance probes](session-2026-12-01-periodic-cogging-vs-antiphase/report.md) — Recorded simulator sweeps support retaining the antiphase estimator: Fourier correction helps dense, well-distributed probes but does not identify stiffness from sparse HP5r data; see the full report.
 
-- [session-2026-12-01-timeseries-compliance-sysid](session-2026-12-01-timeseries-compliance-sysid/report.md) — No result summary available.
+- [Time-Series Compliance System-ID](session-2026-12-01-timeseries-compliance-sysid/report.md) — Across controlled simulator ablations, friction could mimic transient compliance, so the report keeps the settled estimator as default and leaves transient and scheduling options experimental; see the full report.
 
 - [Unsuccessful launch with no research record](session-32819264e12440d7b49abc9d4cfae1d3/abstract.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
-- [Saved HP4 recording Viewer inspection](session-338606b11fde452bb3886bb861a7e96c/report.md) — Retrospective summary of saved evidence, written 2026-10-08.
+- [Saved HP4 recording Viewer inspection](session-338606b11fde452bb3886bb861a7e96c/report.md) — The inspection report records that all six blueprint views rendered without warnings at step 200 and identifies the source run, with the original screenshot and event log unavailable.
 
 - [Native and Viewer MCP round-trip check](session-3725e1e99f2b4fa7a989ddd70b91aaa7/report.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
@@ -272,23 +250,11 @@ One result sentence per session; follow the report for evidence.
 
 - [Autocal history-ranking baseline, unfinished record](session-a71aec03021f470796a789ba7382e28a/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
-- [Anchor-layout search within a 2 m radius](session-anchor-layouts/report.md) — The highest-scoring layouts used six fixed guides in 2D and four kinematic cable groups in 3D.
-
-- [Retained batch research entry route](session-architecture-batch/report.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
 - [Architecture interactive](session-architecture-interactive/abstract.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
-- [Architecture interactive 2](session-architecture-interactive-2/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
 - [Interactive research tools and accepted steering](session-architecture-interactive-3/report.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
-- [Architecture resume](session-architecture-resume/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
 - [Architecture validation](session-architecture-validation/abstract.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
-- [Architecture viewer final](session-architecture-viewer-final/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
-- [Architecture viewer validation](session-architecture-viewer-validation/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
 - [Per-point encoder observations for HP3 calibration](program-4cfc6d5bf6a2484f976521ab8a321e92/session-attempt-8c3c74b7641e45c2acd1cd976f572e08/report.md) — A fresh per-point encoder fit reduced the largest error but still missed one millimetre on three anchors.
 
@@ -310,15 +276,9 @@ One result sentence per session; follow the report for evidence.
 
 - [COPacabana PlaneA replay](session-copacabana-planea/report.md) — With live moving swivel pulleys, kinematic encoder replay (`3.55e-15 rad` max error), bottom-rail reflector placement (`z = 0.0225 m`), and physical-Newton rope parameters (`EA = 118.5 kN`, default radial compliance `1.50e-8 m²/N`, and explicit `√2` sensor scaling on P0 initial tensions), the simulator settles within 1.6 mm of the controller's commanded pose (16.0 mm RMS vs tracker).
 
-- [Unassigned research session with unsuccessful exit](session-f9120c9b4bda4eaaa8eacff2cb00ece7/research.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
 - [Autocal validation, collection throughput and compiled Python physics](session-fdb616a454af4a6d9c1db074fbdc207d/report.md) — Saved autocal and throughput evidence plus compiled-solver follow-up, updated 2026-10-08.
 
 - [Why the fifth HP3 reference trajectory differs today](session-fifth-hp3-reference-audit/report.md) — Retrospective summary of saved evidence, written 2026-10-08.
-
-- [Production JS headless full-auto autocalibration](session-headless-autocal-validation/report.md) — The integration runs the existing full-auto autocal loop against production JavaScript physics in Node.
-
-- [Headless extended autocal recording validation](session-headless-extended-autocal-validation/report.md) — The production headless JavaScript world completed default full-auto calibration with one finalized extended-reference RRD: eight sweeps, 160 points, 267,711 physics observations and 616,025 events in 1525.41 wall seconds.
 
 - [Research Program usefulness audit](session-program-usefulness/report.md) — Five early programs demonstrated evidence handling and tool plumbing.
 
