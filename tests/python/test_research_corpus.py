@@ -195,14 +195,23 @@ def test_corpus_audit_reports_problems_without_removing_files(tmp_path):
 def test_nested_investigation_passes_audit_and_appears_in_index(tmp_path):
     output = tmp_path / 'research/output'
     investigation = output / 'program-example/production-validation/integrated-pipeline'
-    fixture = output / 'program-example/workers/selected-copy'
+    worker = output / 'program-example/workers/attempt-original'
+    copy = output / 'program-other/evidence/replay-copy'
+    worker_report = 'Source revision: 456abcd\n\n[Results](metrics.json)\n'
     documents = {
-        tmp_path / 'research/catalog.md': '',
+        tmp_path / 'research/catalog.md': '[Review](output/program-example/workers/attempt-original/report.md)',
         tmp_path / 'research/archive/README.md': '',
         investigation / 'abstract.md': '# Integrated sensing\n\nValidation passed.\n',
         investigation / 'report.md': 'Source revision: 123abcd\n\n[Results](metrics.json)\n',
         investigation / 'metrics.json': '{}',
-        fixture / 'report.md': 'A copied worker report without provenance.\n',
+        worker / 'abstract.md': '# Worker replay\n\nValidation passed.\n',
+        worker / 'report.md': worker_report,
+        worker / 'metrics.json': '{}',
+        copy / 'abstract.md': '# Copied replay\n\nRetained evidence.\n',
+        copy / 'report.md': worker_report,
+        copy / 'provenance.json': json.dumps({
+            'canonical_report': '../../../program-example/workers/attempt-original/report.md',
+        }),
     }
     for path, content in documents.items():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -211,7 +220,10 @@ def test_nested_investigation_passes_audit_and_appears_in_index(tmp_path):
     assert audit_corpus(tmp_path, documents) == ([], [])
     index = render_index(output, 'integrated')
     assert '[Integrated sensing](program-example/production-validation/integrated-pipeline/report.md)' in index
-    assert 'selected-copy' not in render_index(output)
+    index = render_index(output, 'replay')
+    assert '[Worker replay](program-example/workers/attempt-original/report.md)' in index
+    assert 'replay-copy' not in index
+    assert 'replay-copy' not in render_index(output)
 
 
 if __name__ == '__main__':

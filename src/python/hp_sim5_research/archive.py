@@ -30,7 +30,7 @@ def catalog_root(root):
 
 
 INVESTIGATION_DOCUMENTS = ('report.md', 'research.md', 'abstract.md')
-_EXPORT_DIRS = {'selected', 'workers', 'submissions', 'fixture-evidence'}
+_EXPORT_DIRS = {'selected', 'submissions', 'fixture-evidence'}
 
 
 def _excluded_directory(directory):
@@ -58,7 +58,7 @@ def _investigation_files(root):
 
 
 def investigation_documents(root, files=None):
-    """Group investigation documents at any depth, skipping exports and scratch."""
+    """Group original investigation documents at any depth."""
     root = Path(root)
     if files is None:
         files = _investigation_files(root)
@@ -70,7 +70,20 @@ def investigation_documents(root, files=None):
         directory = path.parent
         if directory != root and not _excluded_directory(directory.relative_to(root)):
             investigations.setdefault(directory, {})[name] = path
-    return investigations
+    return {directory: documents for directory, documents in investigations.items()
+            if not _is_evidence_copy(directory)}
+
+
+def _is_evidence_copy(directory):
+    try:
+        provenance = json.loads((directory / 'provenance.json').read_text())
+    except (OSError, ValueError):
+        return False
+    canonical = provenance.get('canonical_report') if isinstance(provenance, dict) else None
+    if not isinstance(canonical, str) or not canonical or Path(canonical).is_absolute():
+        return False
+    original = directory / canonical
+    return original.is_file() and original.resolve().parent != directory.resolve()
 
 
 def _catalog_records(root):
