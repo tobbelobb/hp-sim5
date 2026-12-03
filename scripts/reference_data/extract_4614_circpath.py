@@ -94,7 +94,8 @@ def extract(base, dest, rotation, exp, mode, mass):
     if not np.isfinite(rows).all():
         raise ValueError(f'{exp}: nonfinite observations')
     filename = f'{exp}.csv'
-    np.savetxt(dest / filename, rows, header=','.join(HEADER), comments='', delimiter=',', fmt='%.7f')
+    with (dest / filename).open('w', encoding='ascii', newline='\n') as stream:
+        np.savetxt(stream, rows, header=','.join(HEADER), comments='', delimiter=',', fmt='%.7f')
     sources = [scope_path, track_path, home_path]
     paper_targets = [channels('p_tar', 3)]
     # data_import.py concatenates all ten exports only for unloaded STD.
@@ -127,14 +128,25 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.dest) as scratch:
         staging = Path(scratch)
         cases = [extract(args.base, staging, rotation, *experiment) for experiment in EXPERIMENTS]
-        registration_file = staging / 'registration.json'
-        registration_file.write_text(json.dumps(registration, indent=2, allow_nan=False) + '\n')
-        registration_file.replace(args.dest / registration_file.name)
-        for case in cases:
-            (staging / case['fixture']).replace(args.dest / case['fixture'])
-        manifest = staging / 'cases.json'
-        manifest.write_text(json.dumps(cases, indent=2, allow_nan=False) + '\n')
-        manifest.replace(args.dest / manifest.name)
+        publish(args.dest, staging, cases, registration)
+
+
+def publish(dest, staging, cases, registration):
+    # A reader holding the previous manifest may still open any of its CSVs.
+    # Content-addressed names let concurrent writers safely share identical bytes.
+    files = []
+    for case in cases:
+        source = staging / case['fixture']
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        name = f'{source.stem}.{digest}.csv'
+        files.append((source, dest / name))
+        case['fixture'] = name
+    manifest = staging / 'cases.json'
+    manifest.write_text(json.dumps(dict(registration=registration, cases=cases),
+                                   indent=2, allow_nan=False) + '\n')
+    for source, target in files:
+        source.replace(target)
+    manifest.replace(dest / manifest.name)
 
 
 if __name__ == '__main__':

@@ -1,14 +1,19 @@
 // The same oracle accepts time-stamped reflector predictions from any implementation.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const directory = new URL('../../tests/fixtures/reference_data/circpath/', import.meta.url);
 const json = name => JSON.parse(fs.readFileSync(new URL(name, directory), 'utf8'));
 export const contract = json('contract.json');
-export const cases = json(contract.cases);
+export const cases = json(contract.cases).cases;
 
-function readTable(path, columns) {
-  const [header, ...lines] = fs.readFileSync(path, 'utf8').trim().split(/\r?\n/);
+function readTable(path, columns, caseId) {
+  const csv = fs.readFileSync(path, 'utf8');
+  if (caseId && !path.pathname.endsWith('/' + caseId + '.' + createHash('sha256').update(csv).digest('hex') + '.csv')) {
+    throw Error(`Fixture content does not match manifest for ${caseId}`);
+  }
+  const [header, ...lines] = csv.trim().split(/\r?\n/);
   if (header !== columns.join(',')) throw Error(`Unexpected columns in ${path}`);
   return lines.map((line, index) => {
     const cells = line.split(',');
@@ -26,7 +31,7 @@ export function readCase(id) {
   const columns = ['time_s', ...contract.axes.map(axis => `payout_${axis}_m`),
     ...['target', 'tracker', 'tracker_mean', 'controller_pose'].flatMap(signal => Array.from('xyz', a => `${signal}_${a}_m`)),
     'repeatability_m', ...contract.axes.map(axis => `winch_${axis}_logged_N`)];
-  const rows = readTable(new URL(spec.fixture, directory), columns);
+  const rows = readTable(new URL(spec.fixture, directory), columns, id);
   if (rows.length !== spec.samples || rows.some(([time], i) => Math.abs(time - i / 100) > 1e-8)) {
     throw Error(`Incomplete 100 Hz recording: ${id}`);
   }

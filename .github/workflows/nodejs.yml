@@ -133,7 +133,7 @@ jobs:
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'fast'
         run: scripts/run_ci_tests.sh
       - name: HP5r stick-slip acquisition and firmware checks
-        if: steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
+        if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
         run: .venv/bin/python -m pytest -v --durations=2 -m slow autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/hp5r-smoke"
       - name: Slow integration tests
         if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
