@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -68,6 +69,67 @@ def test_worktree_keeps_tracked_research_and_new_output_private(launcher, repo, 
     assert status == ''
     new=worktree/'research/output/session-new/report.md';new.parent.mkdir();new.write_text('Private evidence\n')
     assert not (repo/'research/output/session-new').exists()
+
+
+def test_worktrees_build_their_own_rrf_sources(launcher, repo, tmp_path, monkeypatch):
+    from scripts import build_test_artifacts
+
+    def git(directory, *args):
+        subprocess.run(['git', '-C', str(directory), '-c', 'user.name=Test',
+                        '-c', 'user.email=test@localhost', *args], check=True)
+
+    monkeypatch.setenv('GIT_ALLOW_PROTOCOL', 'file')
+    origin = tmp_path / 'firmware-origin'
+    (origin / 'src').mkdir(parents=True)
+    (origin / 'src/firmware.txt').write_text('recorded submodule revision')
+    git(origin, 'init', '-q')
+    git(origin, 'add', '.')
+    git(origin, 'commit', '-qm', 'firmware fixture')
+    for submodule in build_test_artifacts.RRF_SUBMODULES:
+        git(repo, 'submodule', 'add', '-q', str(origin), submodule)
+    (repo / 'RRF/CMakeLists.txt').write_text(
+        'cmake_minimum_required(VERSION 3.16)\n'
+        'project(firmware_fixture NONE)\n'
+        'add_custom_target(rrf_simulator COMMAND ${CMAKE_COMMAND} -E copy '
+        '${CMAKE_CURRENT_SOURCE_DIR}/ReprapFirmware/src/firmware.txt '
+        '${CMAKE_CURRENT_BINARY_DIR}/rrf_simulator)\n'
+    )
+    git(repo, 'add', 'RRF/CMakeLists.txt')
+    git(repo, 'commit', '-qm', 'firmware build fixture')
+    (repo / '.venv/bin').mkdir(parents=True)
+    (repo / '.venv/bin/python').touch()
+    (repo / 'RRF/build').mkdir()
+
+    first = launcher.create_worktree('firmware-first', tmp_path / 'worktrees')['path']
+    second = launcher.create_worktree('firmware-second', tmp_path / 'worktrees')['path']
+
+    def build_in(worktree):
+        binary = worktree / 'RRF/build/rrf_simulator'
+        monkeypatch.setattr(build_test_artifacts, 'ROOT', worktree)
+        monkeypatch.setattr(build_test_artifacts, 'RRF_BINARY', binary)
+        build_test_artifacts.build('rrf')
+        return binary.read_text()
+
+    first_build = first / 'RRF/build'
+    second_build = second / 'RRF/build'
+    assert not first_build.exists() and not second_build.exists()
+    assert build_in(first) == 'recorded submodule revision'
+    assert build_in(second) == 'recorded submodule revision'
+    (first / 'RRF/ReprapFirmware/src/firmware.txt').write_text('first worktree')
+    (second / 'RRF/ReprapFirmware/src/firmware.txt').write_text('second worktree')
+    assert build_in(first) == 'first worktree'
+    assert build_in(second) == 'second worktree'
+    assert (first_build / 'rrf_simulator').read_text() == 'first worktree'
+    assert not list((repo / 'RRF/build').iterdir())
+
+    shutil.copyfile(first_build / 'CMakeCache.txt', second_build / 'CMakeCache.txt')
+    with pytest.raises(RuntimeError, match='belongs to .*expected'):
+        build_in(second)
+    second_build.rename(second_build.with_name('build.saved'))
+    second_build.symlink_to(first_build, target_is_directory=True)
+    with pytest.raises(RuntimeError, match='must be local'):
+        build_in(second)
+    assert (first_build / 'rrf_simulator').read_text() == 'first worktree'
 
 
 def test_resume_registry_shared_across_worktrees(launcher, repo, tmp_path):

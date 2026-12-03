@@ -5,6 +5,7 @@ echo "=== Test 3: Motion Command Generation ==="
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN="$ROOT/RRF/build/rrf_simulator"
+"$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
 VSD="$ROOT/RRF/run/vsd"
 CFG="$VSD/sys/config_slideprinter.g"
 PORT="${PORT:-8080}"

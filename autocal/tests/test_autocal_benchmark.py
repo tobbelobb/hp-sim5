@@ -20,6 +20,16 @@ def verify_extra_sensor_run(dataset):
     assert manifest['stop_reason'] in ('good-fit', 'stable-estimate', 'patience')
     assert set(manifest['firmware_final']) == {'M669', 'M666'}
     data = json.loads(dataset.read_text())
+    points, accepted = verify_extra_sensor_dataset(data)
+    assert all(sweep['metadata']['sensor_force_profile'] for sweep in data['sweeps'])
+    for service in manifest['owned_services']:
+        with pytest.raises(ProcessLookupError):
+            os.kill(service['pid'], 0)
+    return dict(points=points, accepted=accepted,
+                stop_reason=manifest['stop_reason'], simulated_s=manifest['simulated_s'])
+
+
+def verify_extra_sensor_dataset(data):
     assert data['config']['extra_sensors_enabled']
     points = [point for sweep in data['sweeps'] for point in sweep['data_points']]
     extras = [extra for point in points for extra in point.get('extra_sensor_ranges', [])]
@@ -31,16 +41,11 @@ def verify_extra_sensor_run(dataset):
     assert np.isfinite(lengths).sum() == 4 * len(points) + sum(extra['accepted'] for extra in extras)
     assert dataset_stretch(data) is not None
     assert all(point.get('extra_sensor_ranges') for point in data['sweeps'][0]['data_points'])
-    assert all(sweep['metadata']['sensor_force_profile'] for sweep in data['sweeps'])
     for sweep in data['sweeps']:
         for point in sweep['data_points']:
             for extra in point['extra_sensor_ranges']:
                 assert extra['anchor'] not in [*sweep['fixed_anchors'], sweep['drive_anchor'], sweep['sensor_anchor']]
-    for service in manifest['owned_services']:
-        with pytest.raises(ProcessLookupError):
-            os.kill(service['pid'], 0)
-    return dict(points=len(points), accepted=sum(extra['accepted'] for extra in extras),
-                stop_reason=manifest['stop_reason'], simulated_s=manifest['simulated_s'])
+    return len(points), sum(extra['accepted'] for extra in extras)
 
 
 def verify_applied_calibration(dataset):
@@ -63,6 +68,8 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
                   if scene is not None else run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60))
         assert result == 0, log.read_text(errors='replace')[-4000:]
         verify(dataset)
+        manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
+        row['artifacts'] = {key: manifest[key] for key in ('rrf_sha256', 'physics_artifact') if key in manifest}
         metrics = benchmark_metrics(dataset, ROOT, truth_mm=truth_mm) if truth_mm is not None else benchmark_metrics(dataset, ROOT)
         row.update(metrics, status='ok')
     except Exception as error:
@@ -84,7 +91,7 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         sweep_files = dataset.parent.glob(f'{dataset.stem}.*')
         sweep_data = [path for path in sweep_files
                       if path.suffix == '.json' or path.name.endswith('.partial-points.jsonl')]
-        for source in (headless / 'manifest.json', headless / 'physics.log', headless / 'rrf.log',
+        for source in (headless / 'manifest.json', headless / 'physics.log', headless / 'rrf.log', headless / 'build.log',
                        dataset.with_suffix('.full_auto.log'), dataset.with_suffix('.full_auto_log.jsonl'),
                        *sweep_data):
             if source.is_file():

@@ -2,8 +2,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export CARGO_BUILD_JOBS=2
 
-echo "== Build physics and check HP4 production motion and settling =="
+echo "== HP4 production motion and settling =="
 (cd "$ROOT" && npm run test:physics)
 
 echo "== Native build without system Node headers =="

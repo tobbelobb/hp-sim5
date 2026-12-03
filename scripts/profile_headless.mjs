@@ -186,7 +186,8 @@ async function main() {
   const scene = fs.readFileSync(sceneFile, 'utf8');
   if (!['wasm', 'native'].includes(args.solver)) throw new Error('Expected --solver wasm or native');
   if (args['native-addon'] && args.solver !== 'native') throw new Error('--native-addon requires --solver native');
-  const nativeArtifact = args.solver === 'native' ? loadNativePhysicsAddon(args['native-addon']).artifact : null;
+  const native = args.solver === 'native' ? loadNativePhysicsAddon(args['native-addon']) : null;
+  const nativeArtifact = native?.artifact ?? null;
   const wasmBytes = args.solver === 'wasm' ? fs.readFileSync(path.join(root, 'public/wasm/cable_solver.wasm')) : null;
   const wasmModule = wasmBytes ? await compileCableSolverWasm(wasmBytes) : null;
   const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'],
@@ -225,8 +226,8 @@ async function main() {
     cpu: os.cpus()[0]?.model, execArgv: process.execArgv, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sourceSha256: sourceHash.digest('hex'), solver: args.solver, wasmSha256: wasmBytes ? sha(wasmBytes) : null,
     physicsEngine: args.solver === 'native' ? 'rust-native' : 'rust-wasm',
-    nativeArtifact, nativeSha256: nativeArtifact ? sha(fs.readFileSync(nativeArtifact)) : null,
-    nativeBuild: nativeArtifact && fs.existsSync(`${nativeArtifact}.json`) ? JSON.parse(fs.readFileSync(`${nativeArtifact}.json`)) : null,
+    nativeArtifact, nativeSha256: native?.info.sha256 ?? null,
+    nativeBuild: native?.info.build ?? null,
     runs: [] };
   for (let repeat = 0; repeat < repeats; repeat++) {
     const loadStart = performance.now();

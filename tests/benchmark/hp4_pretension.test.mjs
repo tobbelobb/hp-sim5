@@ -5,6 +5,9 @@ import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { PositionComponent, RigidBodyComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { CablePathComponent, CableJointComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp4.usda', import.meta.url), 'utf8');
 const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)));

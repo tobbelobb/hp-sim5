@@ -206,14 +206,33 @@ see the [regression test notes](tests/benchmark/README.md).
 
 Default Python runs exclude tests marked `slow` (simulators, recorders, MCP
 servers and research hosts) and `heavy` (multi-minute full auto-calibration).
-Use `-m slow` for the integration lane, `-m heavy` for the long runs, or
-`-m ""` to include all tests. CI runs the fast suites first, then
-`-m "slow and not heavy"`. Tests that need a real headless rerun viewer
+Run `-m "slow and not heavy"` for integration, `-m heavy` for full autocal,
+or `-m ""` to include all tests. Tests that need a real headless rerun viewer
 skip unless `HP_SIM5_TEST_RERUN_VIEWER=1` is set. The
 [3D harness guide](tests/parity3d/README.md) lists the opt-in lifecycle
 repeatability command; short lifecycle and loaded-torque checks remain in CI.
 
-Also check out `scripts/run_ci_tests.sh` which helps you run some more types of tests.
+[The test strategy](PHYSICS.md#testing-strategy) uses four tiers:
+
+| Tier | Scope |
+| --- | --- |
+| 0 | Isolated Rust, JavaScript and Python unit tests, including the rough-bootstrap and sheave-friction regressions. |
+| 1 | In-process contracts and recorded-data fits. The HP5r replay fits fresh anchors from a disturbed seed in an existing nominal dataset. CI also runs that fit and the two CPU-sensitive regressions under OpenBLAS Sandy Bridge. |
+| 2 | Bounded live integration in `-m "slow and not heavy"`, including an impaired HP5r force and encoder round trip and one real sweep through compliance probing, fitting, and refinement planning. |
+| 3 | Full headless calibration, scored against execution history. The HP5r hysteresis + stick-slip job checks on default-branch pushes and the first of each month, and runs when the fingerprint needs a new measurement. Workflow dispatch forces a paired run of the fast checks and the full benchmark. |
+
+The HP5r replay checks fit accuracy on fixed observations. The live check exercises
+the current firmware and physics together. The full job also covers adaptive
+acquisition and stopping, final parameter application, and calibration accuracy
+on newly collected data. On the scheduled or manual full run, the job summary
+shows the fast-check result alongside the full benchmark review.
+
+`scripts/run_ci_tests.sh` runs the fast CI lane locally. Simulator tests and
+headless autocal use the incremental CMake and Cargo builds, with two build jobs
+and a lock shared with direct native and Wasm builds. Native preparation retains
+the installed profile, including PGO. A build failure stops the test before motion. Use `HP_SIM5_NATIVE_ENGINE`, `HP_SIM5_WASM_PATH`, or
+`HP_SIM5_RRF_BINARY` explicitly when comparing historical builds. Headless
+manifests record the loaded binaries' hashes.
 
 ### Autocal-only filtering
 ```bash
@@ -228,9 +247,8 @@ Also check out `scripts/run_ci_tests.sh` which helps you run some more types of 
 tests/run_all_rrf_http_endpoint_tests.sh
 ```
 
-### Simulator / E2E tests (requires visible browser + rrf_simulator build)
+### Simulator / E2E tests (requires visible browser and CMake)
 ```bash
-cmake --build RRF/build --target rrf_simulator -j
 node autocal/control/tests/e2e/collect_single_sweep.e2e.test.mjs --sim
 node autocal/control/tests/e2e/find_minimum_moving_force.e2e.test.mjs --sim
 node autocal/control/tests/e2e/find_edge_force.e2e.test.mjs --sim

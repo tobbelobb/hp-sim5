@@ -8,14 +8,20 @@ import numpy as np
 import pytest
 
 from autocal.flex import FlexModel, spool_trace_corrections
+from scripts.build_test_artifacts import build
 
 REPO = Path(__file__).resolve().parents[2]
-ADDON = REPO / "src/wasm/cable_solver/target/native/physics.node"
 # Both sides sum the same coils in float64; only rounding separates them.
 TOLERANCE_MM = 1e-9
 
 
-@pytest.mark.skipif(not ADDON.exists() or not shutil.which("node"), reason="needs node and the native physics addon")
+@pytest.fixture(scope="module", autouse=True)
+def native_physics():
+    if not shutil.which("node"):
+        pytest.skip("needs Node to build and run the native physics addon")
+    build("native")
+
+
 @pytest.mark.parametrize("flattening_m_per_n, initial_tension_n", [(1e-5, 0.0), (2e-5, 20.0)])
 def test_spool_stack_replays_the_simulators_spool_end(flattening_m_per_n, initial_tension_n):
     out = subprocess.run(["node", str(Path(__file__).with_name("spool_end_trajectory.mjs")),

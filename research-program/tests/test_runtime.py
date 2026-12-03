@@ -16,6 +16,8 @@ def live_repo(repo):
     (repo/'scripts').mkdir()
     for name in ('research_agent.py','research_tools.py','research_runtime.py','research_attach.py','hp_sim5_mcp.py'):
         shutil.copyfile(ROOT/'scripts'/name,repo/'scripts'/name)
+    # Use the real checkout's build inputs for the fixture's shared firmware.
+    (repo/'scripts/build_test_artifacts.py').symlink_to(ROOT/'scripts/build_test_artifacts.py')
     for path in (ROOT/'scripts').glob('*.mjs'):
         (repo/'scripts'/path.name).symlink_to(path)
     for name in ('src','.venv','node_modules','machines','hp-sim-3d','autocal','integrations'):
