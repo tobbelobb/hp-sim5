@@ -1,4 +1,5 @@
 # Predeclared paired full autocalibration test on HP5 pulley-reduced: partial delivery
+Source revision: `c2450975d7a3dcf1e6bd90d60afc1e7c3acc51f6`.
 
 Investigation: `session-2026-11-17-run-a-predeclared-paired-full-autocalibration-test-on-hp5-pulley-3e03f53e`
 Program: `program-2026-11-17-compare-single-sensor-versus-all-non-fixed-non-driving-sensor-po-796a850f`

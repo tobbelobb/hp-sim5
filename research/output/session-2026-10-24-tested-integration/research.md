@@ -1,5 +1,7 @@
 # Task 015 notebook
 
+Source revision: 03ecf6322797a8eb80162ca59be98b0185906fcf.
+
 Objective: prepare and check combined reviewed patches without changing the human
 checkout or confusing scientific admission with engineering readiness.
 

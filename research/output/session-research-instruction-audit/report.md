@@ -117,3 +117,6 @@ registration, exact selected-prompt delivery and route provenance. The cloud
 skill passed its frontmatter validator, and `git diff --check` passed. These are
 code, CLI and process/relay tests; no new live model research trial was
 commissioned.
+
+
+Source revision: `68d0704f036534a22ae7a517a2b3bf213bb0c949` (the instruction graph was audited against this commit). The [audit input manifest](audit-inputs.json) records the exact Git blob IDs for the principal instruction and launcher files examined.

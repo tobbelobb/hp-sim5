@@ -5,6 +5,11 @@ loopback binding and HTTP round trip now all pass in the actual command context
 (0.013 seconds). The [follow-up report](../output/session-2026-10-12-network-enabled-preflight-revalidation-31a423c7/report.md)
 preserves the reproductions, fixes, JUnit results and current evidence.
 
+The exact Git revision for this follow-up's tested checkout was not recorded.
+Its surviving manifests contain per-file source hashes, which do not prove a
+commit identity. The report and evidence remain available for the measured
+results; do not attribute them to the adjacent baseline revision.
+
 Two bugs were reproduced and fixed:
 
 - Cached startup firmware identity let preflight pass after firmware changed to

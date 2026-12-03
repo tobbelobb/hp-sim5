@@ -1,0 +1,17 @@
+{
+  "evidence_type": "secondary_report_extraction",
+  "source_document": "research/output/session-autocal-physical-model-cleanup/report.md",
+  "base_revision": "00375083",
+  "source_manifest_and_raw_outputs_available_in_checkout": false,
+  "reported_checks": {
+    "objective_equivalence": "72/72 exact comparisons over twelve fixtures",
+    "reference_replays": "two reports of exact equality, including parameters, selected results and collection counts",
+    "collector_checks": "two suites, 24 tests passed",
+    "saved_geometry_probe": "two production sentinel fits had all checked sweep geometries invalid and zero numerical gradient, with rejection on and off"
+  },
+  "limitations": [
+    "Values are transcribed from the tracked report, not independently recomputed from raw outputs.",
+    "The source manifest, result JSON, regression logs and test logs cited by the report were stored under ignored output/research/sessions/ and are absent from this checkout.",
+    "The saved-geometry probe is a final-state diagnostic and does not establish how the optimizer entered the invalid region."
+  ]
+}

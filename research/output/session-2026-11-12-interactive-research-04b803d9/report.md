@@ -1,6 +1,6 @@
 # HP4 logo path error: two firmware flex errors plus an unconverged HP4 solver
 
-Status: complete for the stated scope (simulation only, no hardware data). Repo `8e2df52b`, RRF submodule `7eb7a97bf` (unmodified; instrumentation lived in a private build copy).
+Status: complete for the stated scope (simulation only, no hardware data). Source revision: `8e2df52b`, RRF submodule `7eb7a97bf` (unmodified; instrumentation lived in a private build copy).
 
 ## Question
 

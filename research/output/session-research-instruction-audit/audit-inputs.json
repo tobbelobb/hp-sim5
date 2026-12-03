@@ -1,0 +1,66 @@
+{
+  "source_revision": "68d0704f036534a22ae7a517a2b3bf213bb0c949",
+  "commit_subject": "Created a mermaid graph of research program prompt files and pruned doublettes",
+  "files": [
+    {
+      "path": ".agents/skills/cloud-research-client/SKILL.md",
+      "git_blob": "b1994ebf87e292e8eac6ff4243524c78fb24ad21"
+    },
+    {
+      "path": "research/AGENTS.md",
+      "git_blob": "0467327ced0fec63044453ff3a8ee9618db5f068"
+    },
+    {
+      "path": "research/README.md",
+      "git_blob": "6024920b726d3dd341592e51b11bd95758770886"
+    },
+    {
+      "path": "research/program-manager.md",
+      "git_blob": "d2e2bf049bb1028b72edcb3cce8f6d1049de845d"
+    },
+    {
+      "path": "research/program-strategy.md",
+      "git_blob": "444b963a847770699b0a31fea989349a71ab219d"
+    },
+    {
+      "path": "research/program-workers.md",
+      "git_blob": "f432c62b60f8ad5aa52afa8165ae014e89137de4"
+    },
+    {
+      "path": "research/program.md",
+      "git_blob": "8a7e4538326a09c218e877039e17dbf1d8ad4e33"
+    },
+    {
+      "path": "research/prompts/research-manager-workflow.txt",
+      "git_blob": "a248f01b9f70a5140e572804633219601e27c787"
+    },
+    {
+      "path": "research/prompts/research-program.txt",
+      "git_blob": "7b2bc334ff865ab174bc4cb9b262af794200d213"
+    },
+    {
+      "path": "research/prompts/reviewer.txt",
+      "git_blob": "c6c6506650552946a4951d6fda1c971a7a6419cb"
+    },
+    {
+      "path": "scripts/research_agent.py",
+      "git_blob": "6db0b66d906aecacddbebe2418e9801b6079e450"
+    },
+    {
+      "path": "src/python/hp_sim5_research/program_entry.py",
+      "git_blob": "f51145690a37b2e4af9af00a6318b1a28ed962d6"
+    },
+    {
+      "path": "src/python/hp_sim5_research/program_manager.py",
+      "git_blob": "24e29257458614266b70c027bb931386683ca9ab"
+    },
+    {
+      "path": "src/python/hp_sim5_research/program_workers.py",
+      "git_blob": "7c0e81c1dcf61a81850b3dd9c6d2164c328ce23c"
+    },
+    {
+      "path": "src/python/hp_sim5_research/program_review.py",
+      "git_blob": "d2401e418b61ed5b3598b8be19543e8df7d3d148"
+    }
+  ]
+}

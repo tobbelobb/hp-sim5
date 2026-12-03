@@ -1,5 +1,7 @@
 # Autocal physical-model cleanup after lane 05
 
+Source revision: baseline `00375083` (as recorded in the [integration notebook](research.md)); implementation changes followed this baseline.
+
 Status: implemented and verified, 2026-10-22.
 
 ## Abstract
@@ -19,6 +21,8 @@ Old flex-disabled stage artifacts remain replayable after removing their obsolet
 Origin inference and the shared low-anchor-plane constraint are unchanged. Lane 05's failed comparisons do not establish a superior policy. No simulation engine, motor control sequence, cable transport or scene dynamics changed. The collector change rejects invalid measurement results; it adds no movement and changes no force/settling sequence.
 
 ## Evidence and checks
+
+The saved local [verification script](verify.py) records the comparison procedure. Raw result JSON, test logs and source manifest mentioned below were stored under ignored `output/research/sessions/2026-10-22-autocal-physical-model-cleanup/` and are unavailable in this checkout. See the [report-extracted outcome record](evidence-summary.json) for the retained structured values and this limitation.
 
 Base revision is recorded in the [source manifest](../../output/research/sessions/2026-10-22-autocal-physical-model-cleanup/source.json). Raw evidence is in the [integration session](../../output/research/sessions/2026-10-22-autocal-physical-model-cleanup/).
 

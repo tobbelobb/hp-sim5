@@ -102,6 +102,12 @@ This corrects checkpoint timing and changes hashes without changing stepping.
 
 ## Verification and evidence
 
+Source revision: `8e0f788de0be888c0e6e607df439b3308716ba98` (the prior solver
+revision recorded by both source manifests; final measured file hashes are in
+[the final source manifest](final-source-manifest.json)). The report refers to a
+`matrix-precision/matrix.json` file from the original run workspace, but that
+matrix is absent from the surviving investigation directory.
+
 - 80 Node checks cover standalone kernels, the full pipeline, all eight scene
   designs with layering on/off, scene replacement/append, shared joints, topology,
   motor modes, rigid-cable coefficients, memory growth, clear/reused IDs and edits.

@@ -1,5 +1,7 @@
 # Production workspace exploration and sensor reserve
 
+**Source revision:** candidate `dfc0e3e3` (includes `6ab979c3`, `ecf052eb`, and `8338be8f`).
+
 ## Change and scope
 
 The permanent bootstrap-sized travel ceiling is removed from automatic HP3/HP4 collection. Candidate `dfc0e3e3` contains the production changes from `6ab979c3`, `ecf052eb`, `8338be8f` and `dfc0e3e3`. It learns per-anchor fixed-target bounds from completed nonempty sweeps, expanding each observed interval by one tuned excursion. `max_travel_mm` seeds that excursion; it no longer caps all future fixed targets. The old sum-of-fixed-deltas budget is deleted from both ordinary and rough planning. Lower-anchor targets may be negative. No scene geometry or physical positions enter planning.

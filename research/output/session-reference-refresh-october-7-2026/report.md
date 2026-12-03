@@ -69,3 +69,6 @@ AUTOCAL_REGRESSION_MAX_WORKERS=2 PYTHONFAULTHANDLER=1 \
 - [sixteenth_hp3_dataset_even_more_pressure.full_auto_reference_run_october_7_2026.log](/home/torbjorn/repos/hp-sim5/autocal/data/references/sixteenth_hp3_dataset_even_more_pressure.full_auto_reference_run_october_7_2026.log)
 - [nineteenth_hp3_dataset_even_more_pressure.full_auto_reference_run_october_7_2026.log](/home/torbjorn/repos/hp-sim5/autocal/data/references/nineteenth_hp3_dataset_even_more_pressure.full_auto_reference_run_october_7_2026.log)
 - [23_april_2026.full_auto_reference_run_october_7_2026.log](/home/torbjorn/repos/hp-sim5/autocal/data/references/23_april_2026.full_auto_reference_run_october_7_2026.log)
+
+
+The eleven dated reference logs and their verified SHA-256/size inventory are recorded in [the reference manifest](reference-manifest.json). The baseline source is `b60856d9d347c3bcacfd9a5bbf34c44aeda5176b`; the comparison checkout is `4daac40c77276c14d62c86db51abfc2a40292998`.

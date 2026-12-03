@@ -463,3 +463,7 @@ Or all four: `./run_all.sh` (exit 1 if any defect is present).
 | `evidence_settings_barrier_and_speed_order.json` | settings barrier vs commands; speed/pause ordering |
 | `evidence_repro_*.out.json` | the four reproducers' own output |
 | `harness.mjs`, `ws-stub/` | stubs used by every script |
+
+## Source revision and evidence references
+
+Source revision: `74ecdc95`, as recorded in the report. Evidence is indexed in the report and stored in the `evidence_*.json` files alongside the probe and reproducer scripts.

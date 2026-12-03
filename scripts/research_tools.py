@@ -6,12 +6,14 @@ a cooperative same-UID file transport, not a shell runner or a new physics host.
 import argparse
 import asyncio
 from contextlib import AsyncExitStack
+from itertools import islice
 import json
 import math
 import os
 from pathlib import Path
 import signal
 import sys
+import tempfile
 import time
 import uuid
 
@@ -189,26 +191,89 @@ def start(root, session):
     return process, connection_path
 
 
-def main():
+def preview(text, limit):
+    snippet = ' '.join(text[:limit].split())
+    return snippet + '…' if len(text) > limit else snippet
+
+
+def summarize_call(tool, result, output):
+    content = result.get('content') or []
+    summary = {'tool': tool, 'isError': bool(result.get('isError')),
+               'contentBlocks': len(content), 'responseFile': str(output)}
+    structured = result.get('structuredContent')
+    if isinstance(structured, dict):
+        priority = ('outcome', 'status', 'job_id', 'world_id', 'session_id', 'connected',
+                    'error', 'next_step', 'exit_code', 'directory', 'session_directory')
+        keys = dict.fromkeys((*priority, *structured))
+        fields = {}
+        scalars = (key for key in keys if key in structured
+                   and not isinstance(structured[key], (list, dict)))
+        for key in islice(scalars, 10):
+            value = structured[key]
+            fields[key] = preview(value, 240) if isinstance(value, str) else value
+        summary['fields'] = fields
+        summary['omittedFields'] = len(structured) - len(fields)
+    if not structured or summary['isError']:
+        message = next((block['text'] for block in content if block.get('type') == 'text'), None)
+        if message:
+            summary['textPreview'] = preview(message, 240)
+    return summary
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=('serve', 'list', 'call'))
+    parser.add_argument('operation', choices=('serve', 'list', 'schema', 'call'))
     parser.add_argument('connection', type=Path)
     parser.add_argument('tool', nargs='?')
     parser.add_argument('--server', choices=('hp_sim5', 'rerun'), default='hp_sim5')
     parser.add_argument('--params', default='{}')
     parser.add_argument('--timeout', type=float, default=120)
-    args = parser.parse_args()
+    parser.add_argument('--full', action='store_true', help='Print complete schemas for list')
+    parser.add_argument('--summary', action='store_true', help='Summarize a call and save the full response to a private temporary file')
+    parser.add_argument('--output', type=Path, help='Save the full call response here and print a summary')
+    args = parser.parse_args(argv)
+    if args.operation in ('call', 'schema') and not args.tool:
+        parser.error(f'{args.operation} requires a tool name')
+    if args.full and args.operation != 'list':
+        parser.error('--full is available for list')
+    if (args.summary or args.output) and args.operation != 'call':
+        parser.error('--summary and --output are available for call')
+    if args.output and (not args.output.parent.is_dir() or args.output.is_dir()):
+        parser.error('--output requires a file path in an existing directory')
     if args.operation == 'serve':
         try:
             asyncio.run(serve(args.connection))
         except asyncio.CancelledError:
             raise SystemExit(130)
+        return
+    if args.operation in ('list', 'schema'):
+        tools = call(args.connection, args.server, 'list_tools', timeout=args.timeout)
+        if args.operation == 'schema':
+            schema = next((tool for tool in tools if tool['name'] == args.tool), None)
+            if schema is None:
+                parser.error(f'unknown {args.server} tool {args.tool!r}; use list to discover tools')
+            print(json.dumps(schema))
+        elif args.full:
+            print(json.dumps(tools))
+        else:
+            print(json.dumps([
+                {'name': tool['name'], 'description': preview((tool.get('description') or '').partition('\n')[0], 120)}
+                for tool in tools
+            ], indent=2))
+        return
+
+    result = call(args.connection, args.server, 'call_tool', tool=args.tool,
+                  arguments=json.loads(args.params), timeout=args.timeout)
+    output = args.output
+    if args.summary and output is None:
+        output = Path(tempfile.mkdtemp(prefix='hp-sim5-tool-')) / 'response.json'
+    if output:
+        write(output, result)
+        print(json.dumps(summarize_call(args.tool, result, output), indent=2))
     else:
-        result = call(args.connection, args.server, 'list_tools' if args.operation == 'list' else 'call_tool',
-                      tool=args.tool, arguments=json.loads(args.params), timeout=args.timeout)
         print(json.dumps(result))
-        if args.operation == 'call' and result.get('isError'):
-            raise SystemExit(1)
+    if result.get('isError'):
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

@@ -50,3 +50,7 @@ Validation: 23 JS suites/126 tests passed, followed by a focused 4-test recovery
 ## References
 
 See [abstract.md](abstract.md) for E1–E4 outcomes and source links, [research.md](research.md) for budgets/decisions, [revision.txt](revision.txt) and [working.diff](working.diff) for tested code. [collect-probe.py](collect-probe.py) and [physics-service.mjs](physics-service.mjs) specify experiments and explicit open-loop fault injection. The [preceding investigation](../2026-10-09-trial004-upper-sweeps/report.md) establishes the original torque-overload cause.
+
+## Source provenance
+
+The slip-recovery implementation described here is present in commit `51b5ee2043300521e742d2706ecfa3806a9b50d1` (production recovery path and tests). This identifies the verified implementation source in Git; it does not recover an unavailable experiment checkout identifier.

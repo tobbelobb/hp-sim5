@@ -286,3 +286,7 @@ after stayed at ~1.3 GiB available and ~0.7 GiB free swap; no build was run.
 * `probe_integration_accuracy.mjs` — the 19-check harness (exit 0).
 * `repro_atwood_wheel_inertia.mjs` — exit 1, +33.3 % / +39.0 %.
 * `repro_gyroscopic_free_body.mjs` — exit 1, 14.19° / 27.25°.
+
+## Source revision and evidence references
+
+Source revision: initial checkout `74ecdc95`; post-rebase verification `e4785901`, as recorded in the report. Evidence is indexed in the report and stored in `evidence.json` with the probe and reproducer scripts.

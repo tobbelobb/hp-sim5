@@ -93,18 +93,21 @@ and [Agent SDK skills](https://platform.claude.com/docs/en/agent-sdk/skills).
 ./hp-sim5-research-agent --resume INVESTIGATION_ID --start-runtime
 # Copy the returned tool_connection path into TOOL_CONNECTION below.
 .venv/bin/python scripts/research_tools.py list TOOL_CONNECTION
-.venv/bin/python scripts/research_tools.py call TOOL_CONNECTION runtime_status
+.venv/bin/python scripts/research_tools.py schema TOOL_CONNECTION configure_session
+.venv/bin/python scripts/research_tools.py call TOOL_CONNECTION runtime_status --summary
 .venv/bin/python scripts/research_tools.py call TOOL_CONNECTION configure_session --params '{"configuration":{"machine":"hp3"}}'
 .venv/bin/python scripts/research_tools.py call TOOL_CONNECTION research_preflight
 ./hp-sim5-research-agent --resume INVESTIGATION_ID --runtime-status
 ./hp-sim5-research-agent --resume INVESTIGATION_ID --stop-runtime
 ```
 
-The supervisor initially has no world. configure_session creates one; tools list
-shows the exact supported arguments and units. Add `--viewer headless` to runtime
-startup when Rerun inspection is useful. Tools return actual MCP results including
-isError and structuredContent. A failed tool call exits nonzero while retaining its
-JSON response on stdout. Long jobs return IDs; inspect and explicitly cancel
+The supervisor initially has no world. `configure_session` creates one.
+`list` shows tool names and short descriptions. Use `schema` for one tool's
+arguments and units or `list --full` for every schema. Add `--viewer headless`
+to runtime startup when Rerun inspection is useful. A call prints the full MCP
+response by default. With `--summary` or `--output PATH`, stdout shows key
+fields and the path to the saved response. Tool errors still exit nonzero.
+Long jobs return IDs. Inspect and explicitly cancel
 jobs as needed. File calls default to 120 seconds; use --timeout up to 14500 only
 for a tool that needs it. After a timeout, outcome can be unknown: inspect status
 before retrying a mutation. Separate investigations have separate descriptors,

@@ -1,5 +1,7 @@
 # Two-worker scheduling measurement
 
+Source revision: `054362b79f13d429399aff75e3bebba08efa9d8f`, as recorded in the [preserved result report](../../session-autocal-native-crashes-october-7-2026/two-worker-scheduling-results.md).
+
 Objective: measure slowdown and native crash incidence of two-worker outer
 scheduling on the full production regression battery. Overall crash-fix goal
 remains open; this experiment does not redefine a workaround as a root fix.
@@ -56,3 +58,9 @@ runner exits 1 are historical-reference comparisons, not child crashes.
 Evidence archived beside tracked two-worker-scheduling-results.md, with SHA256
 manifest. No production scheduling change. Mitigation reliability benefit
 remains unproven; broad crash-fix goal remains open. No experiment still live.
+
+## Evidence
+
+- [Combined run summary](summary.json) and [run-by-run analysis](analysis.json).
+- Per-run summaries: [11 workers](01-workers-11/summary.json), [2 workers, first pair](02-workers-2/summary.json), [2 workers, reversed pair](03-workers-2/summary.json), [11 workers, reversed pair](04-workers-11/summary.json).
+- [Narrative result and source revision](../../session-autocal-native-crashes-october-7-2026/two-worker-scheduling-results.md).

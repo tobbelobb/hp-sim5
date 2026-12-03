@@ -1,5 +1,7 @@
 # Task 009 implementation record
 
+Source revision: cd2755f37f3a7df0462ef313d6bd66f0fac30a4f.
+
 Objective: dispatch one bounded assignment through the existing research worker,
 observe its actual paths/process/artifacts, and cancel through its cleanup owner.
 

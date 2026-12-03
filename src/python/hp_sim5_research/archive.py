@@ -1,6 +1,7 @@
 """Human-readable session names and a catalog built from short research abstracts."""
 from datetime import datetime, timezone
 import hashlib
+from itertools import chain, islice
 import json
 import os
 from pathlib import Path
@@ -28,56 +29,217 @@ def catalog_root(root):
     return root
 
 
-def catalog_entries(root):
-    root = catalog_root(root)
-    candidates = [p for p in root.iterdir()
-                  if p.is_dir() and p.name != 'sessions' and not p.name.startswith('scratch')]
-    candidates += [p for p in root.glob('program-*/session-*') if p.is_dir()]
-    legacy = root / 'sessions'
-    if legacy.is_dir():
-        candidates += [p for p in legacy.iterdir() if p.is_dir()]
+INVESTIGATION_DOCUMENTS = ('report.md', 'research.md', 'abstract.md')
+_EXPORT_DIRS = {'selected', 'submissions', 'fixture-evidence'}
+
+
+def _excluded_directory(directory):
+    return bool(_EXPORT_DIRS.intersection(directory.parts)) or (
+        bool(directory.parts) and directory.parts[0].startswith('scratch')
+    )
+
+
+def _investigation_files(root):
+    for path, folders, filenames in os.walk(root):
+        directory = Path(path)
+        folders[:] = [name for name in folders
+                      if not _excluded_directory((directory / name).relative_to(root))]
+        for name in filenames:
+            if name.lower() in INVESTIGATION_DOCUMENTS:
+                document = directory / name
+                if document.is_file():
+                    yield document
+        # Inspect legacy aliases without recursing through directory symlinks.
+        for name in folders:
+            alias = directory / name
+            if alias.is_symlink() and alias.is_dir():
+                yield from (path for path in alias.iterdir()
+                            if path.name.lower() in INVESTIGATION_DOCUMENTS and path.is_file())
+
+
+def investigation_documents(root, files=None):
+    """Group original investigation documents at any depth."""
+    root = Path(root)
+    if files is None:
+        files = _investigation_files(root)
+    investigations = {}
+    for path in sorted(files):
+        name = path.name.lower()
+        if name not in INVESTIGATION_DOCUMENTS or not path.is_relative_to(root):
+            continue
+        directory = path.parent
+        if directory != root and not _excluded_directory(directory.relative_to(root)):
+            investigations.setdefault(directory, {})[name] = path
+    return {directory: documents for directory, documents in investigations.items()
+            if not _is_evidence_copy(directory)}
+
+
+def _is_evidence_copy(directory):
+    try:
+        provenance = json.loads((directory / 'provenance.json').read_text())
+    except (OSError, ValueError):
+        return False
+    canonical = provenance.get('canonical_report') if isinstance(provenance, dict) else None
+    if not isinstance(canonical, str) or not canonical or Path(canonical).is_absolute():
+        return False
+    original = directory / canonical
+    return original.is_file() and original.resolve().parent != directory.resolve()
+
+
+def _catalog_records(root):
+    investigations = investigation_documents(root)
     # Prefer a descriptive alias over its old hash, and include each session once.
-    candidates.sort(key=lambda p: (bool(re.fullmatch(r'[0-9a-f]{32}', p.name)), p.name))
+    candidates = sorted(investigations, key=lambda p: (bool(re.fullmatch(r'[0-9a-f]{32}', p.name)), p.name))
     seen = set()
     for directory in candidates:
         resolved = directory.resolve()
         if resolved in seen:
             continue
         seen.add(resolved)
-        if not any((directory / name).is_file() for name in ('abstract.md', 'report.md', 'research.md')):
-            continue
-        abstract = directory / 'abstract.md'
-        summary = (abstract.read_text() if abstract.is_file() else
+        documents = investigations[directory]
+        abstract = documents.get('abstract.md')
+        summary = (abstract.read_text() if abstract is not None else
                    f'# {directory.name}\n\nStatus: abstract missing. '
                    'Consult the original artifacts; tested hypotheses have not been cataloged.\n')
-        if 'No research result is available yet.' in summary and not any(
-                (directory / name).is_file() for name in ('report.md', 'research.md')):
+        report = next(documents[name] for name in INVESTIGATION_DOCUMENTS if name in documents)
+        if 'No research result is available yet.' in summary and report == abstract:
             continue
-        yield directory, summary
+        yield directory, summary, report
 
 
-def _entry_link(root, directory, abstract):
+def catalog_entries(root):
+    for directory, abstract, _ in _catalog_records(catalog_root(root)):
+        yield directory, abstract
+
+
+def _archive_records(root):
+    yield from _catalog_records(root)
+    # Older archive reports are standalone notebooks without companion abstracts.
+    for report in sorted(root.glob('*.md')):
+        if report.name.casefold() in {'readme.md', 'index.md', 'topics.md'} or not report.is_file():
+            continue
+        with report.open(errors='replace') as stream:
+            heading = re.search(r'^#\s+([^\n]+)', stream.read(4096), re.M)
+        title = heading[1].strip() if heading else report.stem.replace('-', ' ')
+        yield report.with_suffix(''), f'# {title}\n', report
+
+
+def _entry_link(root, abstract, report):
     paragraphs = abstract.strip().split('\n\n')
     title = paragraphs[0].lstrip('# ').strip()
-    relative = directory.relative_to(root).as_posix()
-    report = next((name for name in ('report.md', 'research.md', 'abstract.md')
-                   if (directory / name).is_file()), '')
-    return paragraphs, title, f'[{title}]({quote(relative)}/{report})'
+    return paragraphs, f'[{title}]({quote(Path(os.path.relpath(report, root)).as_posix())})'
 
 
-def render_index(root, search=''):
+_REVISION_FIELDS = ('source_revision', 'source_revisions', 'revision', 'git_revision', 'git_commit', 'commit')
+_METADATA_FIELDS = ('investigation_id', 'session_id', 'date', 'evidence_type', 'status', 'machine')
+_EVIDENCE_TYPES = {'hardware', 'simulation', 'synthetic', 'theoretical', 'imported'}
+_FINDING_STATUSES = {'exploratory', 'reproduced', 'contradicted', 'superseded'}
+
+
+def _entry_metadata(report, abstract):
+    fields = {}
+    header = ''
+    if report.name.lower() != 'abstract.md':
+        with report.open(errors='replace') as stream:
+            # Older investigations often record provenance at the top of the report.
+            header = stream.read(4096)
+    for line in (header + '\n' + abstract[:4096]).splitlines():
+        label, separator, value = line.partition(':')
+        key = label.strip(' *-').casefold().replace(' ', '_')
+        if separator and key in _METADATA_FIELDS + _REVISION_FIELDS:
+            fields[key] = value.strip().lstrip('*').strip()
+
+    for name in ('manifest.json', 'provenance.json', 'session.json', 'handoff.json'):
+        try:
+            values = json.loads(report.with_name(name).read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(values, dict):
+            for key, value in values.items():
+                if key in _METADATA_FIELDS + _REVISION_FIELDS and value:
+                    fields[key] = value
+    return fields
+
+
+def _metadata_values(value):
+    if isinstance(value, str):
+        value = value.split(',')
+    if not isinstance(value, list):
+        return []
+    return [item.strip().casefold() for item in value if isinstance(item, str) and item.strip()]
+
+
+def _search_entries(records, search, machine, status, revision, evidence_type):
+    for directory, abstract, report in records:
+        if search not in (directory.name + '\n' + abstract).casefold():
+            continue
+        fields = _entry_metadata(report, abstract)
+        revisions = list(dict.fromkeys(
+            sha.lower() for key in _REVISION_FIELDS if key in fields
+            for sha in re.findall(r'\b[a-f0-9]{7,40}\b', str(fields[key]), flags=re.I)
+        ))
+        machines = _metadata_values(fields.get('machine'))
+        evidence = _EVIDENCE_TYPES.intersection(_metadata_values(fields.get('evidence_type')))
+        statuses = _FINDING_STATUSES.intersection(
+            item.rstrip('.') for item in _metadata_values(fields.get('status'))
+        )
+        if (machine and machine not in machines or status and status not in statuses
+                or revision and not any(sha.startswith(revision) for sha in revisions)
+                or evidence_type and evidence_type not in evidence):
+            continue
+        name = directory.resolve().name.removeprefix('session-')
+        identity = fields.get('investigation_id') or fields.get('session_id') or name
+        date = re.match(r'\d{4}-\d{2}-\d{2}', str(fields.get('date', name)))
+        details = (
+            f'ID {identity} | Date {date[0] if date else "unknown"} | '
+            f'Revision {", ".join(revisions) or "unknown"} | '
+            f'Evidence {", ".join(sorted(evidence)) or "unknown"} | '
+            f'Status {", ".join(sorted(statuses)) or "unknown"}'
+        )
+        if machines:
+            details += f' | Machine {", ".join(machines)}'
+        title = abstract.lstrip().partition('\n')[0].lstrip('# ').strip().casefold()
+        if search == title:
+            rank = 0
+        elif search in title:
+            rank = 1
+        elif search in directory.name.casefold():
+            rank = 2
+        else:
+            rank = 3
+        yield rank, (abstract, report, details)
+
+
+def render_index(root, search=None, *, limit=None, machine=None, status=None,
+                 revision=None, evidence_type=None, archive_root=None):
+    if limit is not None and limit < 1:
+        raise ValueError('limit must be positive')
     root = catalog_root(root)
     parts = ['# Research session catalog\n\n'
              'One result sentence per session; follow the report for evidence.\n']
-    for directory, abstract in catalog_entries(root):
-        if search.casefold() not in (directory.name + '\n' + abstract).casefold():
-            continue
-        paragraphs, _, link = _entry_link(root, directory, abstract)
+    searching = any(value is not None for value in (search, limit, machine, status, revision, evidence_type))
+    records = _catalog_records(root)
+    if searching:
+        if archive_root is not None:
+            records = chain(records, _archive_records(Path(archive_root)))
+        matches = _search_entries(records, *((value or '').casefold() for value in
+                                  (search, machine, status, revision, evidence_type)))
+        if search:
+            matches = sorted(matches, key=lambda match: match[0])
+        entries = (entry for _, entry in matches)
+    else:
+        entries = ((abstract, report, None) for _, abstract, report in records)
+    for abstract, report, details in islice(entries, limit):
+        paragraphs, link = _entry_link(root, abstract, report)
         summary = next((' '.join(p.split()) for p in paragraphs[1:]
                         if not p.startswith(('#', 'Status:', '[', '|', '-'))), 'No result summary available.')
         summary = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', summary)
         summary = re.split(r'(?<=[.!?])\s+', summary, maxsplit=1)[0]
-        parts.append(f'- {link} — {summary}\n')
+        parts.append(f'- {link} — {summary}\n' + (f'  {details}\n' if details else ''))
+    if searching and len(parts) == 1:
+        parts.append('No matching investigations.\n')
+    elif limit is not None and next(entries, None) is not None:
+        parts.append(f'Results capped at {limit}. Raise --limit or refine the search.\n')
     return '\n'.join(parts).rstrip() + '\n'
 
 
@@ -94,8 +256,8 @@ def render_topics(root):
     """Topic hubs for browsing sessions in a notes tool such as Obsidian."""
     root = catalog_root(root)
     topics = {}
-    for directory, abstract in catalog_entries(root):
-        _, _, link = _entry_link(root, directory, abstract)
+    for _, abstract, report in _catalog_records(root):
+        _, link = _entry_link(root, abstract, report)
         for topic in abstract_topics(abstract):
             topics.setdefault(topic.casefold(), []).append(link)
     parts = ['# Research topics\n\nTopics shared by at least two session abstracts.\n']

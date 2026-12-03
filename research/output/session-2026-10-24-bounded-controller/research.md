@@ -1,5 +1,7 @@
 # Bounded controller research record
 
+Source revision: 0419619575b7a6dcb6118254725ffa786e743028.
+
 Objective: enforce finite managed assignments and preserve honest recovery after interruptions.
 Development budget: up to 90 minutes; zero numerical runs, fits, physics steps or collections. Store/process/CLI fixtures suffice.
 Hypothesis: existing launcher ownership and a durable finite allocation ledger can enforce dispatch and wall limits without a second physics lifecycle.

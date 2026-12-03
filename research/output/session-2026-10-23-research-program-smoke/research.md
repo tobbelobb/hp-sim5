@@ -1,5 +1,7 @@
 # Research program smoke tests and question-only entry
 
+Source revision: 0606f031a802a5d5e17b7c16fbe4efde6764685b.
+
 Objective: exercise the shipped program workflow and teach question-only use.
 User requests a few smoke tests and a prompt an ordinary coding agent can use.
 

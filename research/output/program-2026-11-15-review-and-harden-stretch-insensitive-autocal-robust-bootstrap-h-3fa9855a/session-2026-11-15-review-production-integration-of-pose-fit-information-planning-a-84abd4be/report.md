@@ -1,6 +1,7 @@
 # Independent review: production pose fit, planning and equal strain
 
 Reviewed `1254e..5f718` at `5f7189de` on 2026-11-15. The HP3 d2 result in the [preceding report](../../autocal_research_with_Fable5p2/report.md) is a single simulated full-auto result, not a repeatability or hardware claim. This review found a reproducible profile-selection defect and concrete obstacles to extending the new planner to four-high and cube layouts. It does not establish that the defects caused d2's result. No hardware or new physics simulation was run.
+**Source revision:** `5f7189de` (reviewed range `1254e..5f718`).
 
 ## Findings and recommendations
 

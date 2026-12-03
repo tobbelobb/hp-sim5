@@ -212,3 +212,7 @@ The force-and-geometry controls for seeds 1, 5 and 7 are recorded in the
 [reduced replay fixtures](evidence/). The seed 1 result was independently
 reproduced from the reduced windows on the integrated branch. The archived
 pair results are in the `pair-*.json` files in the same directory.
+
+## Source revision and evidence references
+
+Source revision: archived replay `7a57be78` (PR #122 fitter) and paired replay source `e022c0953e2f8d69ca7601a10f11a5063843c2e5`; fresh evidence uses `f09bc8c67dbecc4f2952ecb3dd572084f1a1e820`. Evidence files are listed in the report and remain unchanged in `evidence/`.
