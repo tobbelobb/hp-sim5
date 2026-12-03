@@ -129,5 +129,7 @@ export class StepperMotorComponent {
     this.servoEngaged = false;
     this.servoIntegralTorque = 0.0;
     this.servoError = 0.0;
+    // Readback: the drive's torque k_t·I, written by the physics engine.
+    this.driveTorque = 0.0;
   }
 }

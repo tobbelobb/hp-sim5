@@ -19,7 +19,7 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 
 | Repository | Revision |
 | --- | --- |
-| hp-sim5 | `0db16c5c` |
+| hp-sim5 | `f0500924`; A1 rows at `2a5be1fd`; S5, S6, A2 and A10 at `c1abb843`; A1, A2, A10, A12, L7, S5, S6, B1 and EX7–EX8 at `29874e56` (2026-12-03) |
 | RRF/ReprapFirmware | `ea283032` |
 | klipper | `31643f1a` |
 | hangprinter-flex-compensation | `1b53ce7d` |
@@ -96,21 +96,21 @@ Two activation gates recur:
 | L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ◇ absorbed in S | — | [A9](#a9) |
 | L4 | Static tension distribution | M | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2 | [A7](#a7) |
 | L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
-| L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A1](#a1), [A4](#a4) |
-| L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ◇ VarPro `creep`/`rw_creep` ([gates](#varpro-selection-gates)) | T0, T3 | [A1](#a1), [A4](#a4) |
+| L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A12](#a12), [A4](#a4) |
+| L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ○ VarPro `creep` removed (made anchors worse) | T0, T3 | [A12](#a12), [A4](#a4) |
 | L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1) |
 | L9 | Thermal elongation | L | ○ | ○ | ○ | ○ | ○ | ○ | — | [EX2](#ex2)? |
 | S1 | Spool radius and gearing | M | ● | ● | ● | ● | ● | ● cfg; ◐ fit with `--find-radii`, exp | T0–T3 | — |
 | S2 | Buildup and layering (Q) | — | ◐ layering, see S2; combines with K/V | ◐ Q ≠ 0, excludes K/V | ◐ same as Flex | ◐ Q ≠ 0, excludes K/V | ◐ same | ◐ `--find-buildup-factor`, exp `K0 V0`; `--theta0-mode` | T0, T1 | [A5](#a5) |
 | S3 | Radial flattening (K) | M, R DaRUS-5171 | ● elastic cables | ◐ `flexEnabled`, K > 0 (default 0) | ◐ flex flag, K > 0 | ◐ flex, K > 0, S > 0 | ◐ flex, K > 0, EA > 0 | ◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit | T0, T1 | [A7](#a7), [EX5](#ex5)? |
 | S4 | Strained storage (V) | M, R DaRUS-3600/5171 | ● elastic cables | ◐ `flexEnabled`, V (default off) | ◐ flex flag, V | ◐ flex, V1, S > 0 | ◐ flex, V, EA > 0 | ◐ cfg V, S > 0, Q = 0 | T0, T1 | [A7](#a7) |
-| S5 | Winding history (LIFO by winding tension) | R DaRUS-5171 | ● general coil stack | ○ current tension only | ○ | ○ | ○ | ◐ per-pass pullout and LIFO rewind, with K/V | T0 | [A10](#a10) |
-| S6 | Initial storage tension | — | ◐ per path, default 0 | ○ | ○ | ○ | ○ | ◐ from `M666 T`, with K/V | T0 | [A10](#a10) |
+| S5 | Winding history (LIFO by winding tension) | R DaRUS-5171 | ● general coil stack | ○ current tension only | ○ | ○ | ○ | ● LIFO coil stack after `SpoolEnd`, replayed from the collector's `spool_trace`, with K/V; required, no untraced fallback | T0 | [A10](#a10) |
+| S6 | Initial storage tension | — | ◐ per path, default 0 | ○ | ○ | ○ | ○ | ◐ from `M666 T` (unset, so 0 N, on HP4 and HP5r), with K/V | T0 | [A10](#a10) |
 | S7 | Dynamic slip, unwind/rewind asymmetry | M DaRUS-3600/5171 | ○ steady state only | ○ | ○ | ○ | ○ | ○ | — | P4 |
 | S8 | Rope-on-drum friction ΔF_V | L Reichenbach | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
 | S9 | Radial crushing | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
 | S10 | Fleet-angle drag | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
-| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◇ VarPro `dir_fric` ([gates](#varpro-selection-gates)); ◐ force offset, force floor | T0, T2, T3 | [A2](#a2), [A4](#a4) |
+| B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step's tensions: hp4_worn_bearings, CI injection | ○ | ○ | ○ | ○ | ◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary | T0, T1, T2, T3 | [A2](#a2), [A4](#a4) |
 | B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
 | B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
@@ -119,15 +119,15 @@ Two activation gates recur:
 | E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
 | M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ◐ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
-| M3 | Torque-mode electromechanics | — | ◐ torque | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | [A3](#a3) |
-| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ◐ torque, 0.2%/0.3% hold | ○ | ○ | ○ | ○ | ◇ `dir_fric` ([gates](#varpro-selection-gates)); ◐ force floor | T0, T2, T3 | [A1](#a1), [A3](#a3), [A4](#a4) |
-| M5 | Windage | — | ◐ torque | ○ | ○ | ○ | ○ | ○ | none | [A10](#a10) |
-| M6 | Cogging and force ripple | S HP3/HP4 | ◐ torque, 1% hold at the configured pole pairs | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T3 | [A1](#a1), [A3](#a3) |
+| M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
+| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ○ collection force is tuned above the measured breakaway | T0, T2, T3 | [EX7](#ex7), [A4](#a4) |
+| M5 | Windage | — | ● all modes | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
+| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [EX7](#ex7) |
 | M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
-| M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split`; ◐ shared sensor-force offset | T0, T3 | [A1](#a1) |
+| M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split` | T0, T3 | [EX8](#ex8) |
 | X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
 | X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◐ measures, never injected | T0 synthetic | [A6](#a6) |
-| X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ○ reports commanded torque | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | — | [A3](#a3) |
+| X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ● drive torque `driveTorque`; no `M569.8` answer | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | T0 | [A3](#a3) |
 | X4 | Motor-step quantisation | — | ◐ open-loop steps | ● integer steps | ● via Flex rounded `CartesianToMotorSteps` | ● | ● | — | T0 | — |
 
 A "?" after an exception or a ⊘ means it is only proposed. Until a human approves it, treat the cell as an asymmetry. Each open gap has an owner level in [Asymmetries](#asymmetries-ossification-findings).
@@ -143,15 +143,17 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 | Block | Phenomena it absorbs | Selected when |
 | --- | --- | --- |
 | `ripple` | M6 | `_detect_ripple_period()` scans 1–400 periods per turn. It needs at least one sensor motor with finite angles, ≥ 4 kept sweeps, ≥ 35% in-sample gain, leave-one-sweep-out folds that agree (all of them up to 10 folds, at most one dissent above that), and ≥ 65% held-out SSE improvement. Uncertainty replay (`anchor_uncertainty.py`) turns detection off but can reuse an already selected fixed period. |
-| `hyst` | L6 | Shared gate (below), then forward selection picks it if the SSE drops ≥ 25% |
-| `dir_fric` | M4, B1 | Shared gate, SSE drop ≥ 35% |
-| `creep` | L7 | Shared gate, SSE drop ≥ 45% |
-| `rw_creep` | L7, sudden stretch jumps | Shared gate, then separately: rms still > 0.12 mm and ≥ 55% SSE drop. It replaces `creep` if that was selected. |
+| `hyst` | L6 | Real-world nuisances allowed (the default), ≥ 4 sweeps, linearised rms > 0.015 mm, and an SSE drop ≥ 25% |
 | `alpha_split` | M8, M3, E1 | Run with gravity, and either gravity makes EA identifiable (`ea_grav_std < 0.10`) or the split drops the SSE ≥ 25% (rms > 0.015 mm). If identifiability appears only after the anchors converge, a post-fit retry with the split runs and is adopted only if it succeeds. |
 
-- **Shared gate** for `hyst`, `dir_fric`, `creep`: real-world nuisances allowed (the default), ≥ 4 sweeps, and linearised rms > 0.015 mm. Forward selection takes the block with the largest SSE drop first, then repeats.
+- **Use and benefit** (2026-12-02 audit, [REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)). Logged live fits in the preserved experiments selected `k` 165 times, `k,ripple` 110, `k,creep` 54, `k,ripple,alpha_split` 20, `k,hyst` 16 and `k,ripple,dir_fric,creep` once. An offline replay that drops one selected block at a time changes the worst-anchor error as follows:
+  - `ripple`: better in 7 of 11 fits, with a median change of −0.09 mm. The sweep rms drops about 5×.
+  - `hyst`: better in 3 of 3, by about 1 mm (for example 2.26 → 1.28 mm).
+  - `creep`: the block increases the worst-anchor error in 5 of 7 replay fits, with a median change of +0.64 mm. Every replayed dataset injects *recoverable* hysteresis (90 s); none has permanent creep.
+  - `alpha_split`: one fit, 1.14 → 1.24 mm.
+  - `dir_fric` and `rw_creep` were removed in A1, and `creep` after this audit (2026-12-03, maintainer decision). `dir_fric` was selected once and cost 0.74 mm. `rw_creep` was never selected.
 - **Force ripple fit** (`--fit-force-ripple`, off by default, HP3) is separate from the VarPro block and needs home-offset fitting (`fit_stage.py`).
-- None of these blocks has a firmware parameter of its own ([A1](#a1)). One indirect path exists: when no compliance probes were collected and gravity made EA identifiable, the gravity-separated EA from `alpha_split` becomes the exported `M666 S` (`resolve_measured_stiffness` in `compliance.py`).
+- None of these blocks has a firmware parameter of its own. `ripple` and `alpha_split` are provisionally approved measurement-only nuisances ([EX7](#ex7), [EX8](#ex8)); `hyst` stays until a line model exists ([A12](#a12)). One indirect path exists: when no compliance probes were collected and gravity made EA identifiable, the gravity-separated EA from `alpha_split` becomes the exported `M666 S` (`resolve_measured_stiffness` in `compliance.py`).
 
 ### Geometry and reeving
 
@@ -240,16 +242,17 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - Autocal:
   - VarPro may select `hyst` ([gates](#varpro-selection-gates)).
   - `compliance_sysid.py` fits a Zener model and reports the transient as "unidentified".
-  - `--compliance-estimator transient` is opt-in.
+  - `--compliance-estimator transient` is an opt-in diagnostic. It was used in the #146 runs; its best HP5r run reached 2.18 mm in 12 sweeps, against 1.67–1.86 mm in 9 for `settled`.
   - #143 adds separate loading and unloading stiffness. It is a diagnostic, and so far it has only seen simulated probe data.
 - Evidence: Reichenbach (L). No Hangprinter measurement. The retrospective says identification is "not achieved reliably".
-- Tests: `cable_elongation_hysteresis_loads_retains_and_recovers` (T0), native parity, T3. ⚠ [A1](#a1).
+- Tests: `cable_elongation_hysteresis_loads_retains_and_recovers` (T0), native parity, T3.
+- Hysteresis is a line property, so it also acts while printing. That rules out a measurement-only exception. ⚠ [A12](#a12).
 
 **L7 Creep.**
 - Simulator: L6 with recovery 0 (`cable_elongation_hysteresis_loads_retains_and_recovers` asserts permanent retention).
 - Injection: `--hysteresis-recovery-s 0`.
-- Autocal: VarPro `creep` per anchor or per-sweep `rw_creep` ([gates](#varpro-selection-gates)).
-- No firmware term. ⚠ [A1](#a1).
+- Autocal: none. VarPro `creep` (one linear drift per anchor across sweeps) was removed on 2026-12-03: on the recorded runs it mostly absorbed recoverable hysteresis and made anchors worse ([gates](#varpro-selection-gates)). No run has injected permanent creep yet.
+- No firmware term. Creep is a line property that acts while printing. ⚠ [A12](#a12).
 
 **L8 Catenary sag.** Approved exception [EX1](#ex1). What matters is the payout (length) error ΔL ≈ w²L³/(24H²), not the transverse sag. The bound is in EX1.
 
@@ -296,12 +299,30 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 **S5 Winding history.**
 - The simulator's `SpoolEnd` keeps a LIFO stack of coils at their *winding* tension, plus a prewound baseline (`SpoolEnd` in `engine.rs`; tested by `historical_unwinding_jacobian_and_work_balance`).
 - Firmware's V correction uses only the *current* tension (`HangprinterKinematics.cpp`, strained-storage term).
-- Autocal has a sweep-specific approximation: with K or V active, `_compute_pass_spool_overrides()` (`autocal/flex.py`, used by `pose_fit.py`) applies a drive pullout and a LIFO sensor-rewind correction per collection pass.
-- The simulator and autocal agree with firmware only when the line is unwound at the tension it was wound at. ⚠ [A10](#a10). Decide whether history is negligible for printing (exception, with a bound) or firmware needs it, and whether autocal's approximation should match the simulator's stack.
+- Autocal replays a LIFO stack after `SpoolEnd` with K or V active (`SpoolStack` in `autocal/flex.py`). It is a model of the drum, not a copy of it; the approximations are listed below. Wound line is stored at rho of the spool-side tension F/(U·N) in effect when it was wound, and payout pops the newest coils first. The material-minus-encoder correction enters the stretch model per point (`dataset_spool_corrections` in `pose_fit.py`).
+- The history comes from the collector's `spool_trace` (`spool_trace.mjs`). It is a list of collector sessions, one per process.
+  - Each session holds its id, the angle scale, a re-zero flag, a count of every encoder read, and columnar rows of the reads that moved an axis by more than 0.05 deg or saw new `M569.4` forces.
+  - Data points record their session and read count, and replay places them by those, never by clock.
+  - Limitation: a point stores one read count, taken when it is recorded, before its encoder-noise window. The noise-mean lengths (`use_noise_mean`) average reads taken after it, so a spool that winds during that window is corrected with storage from before it. The collector holds still during the window, so the mismatch is limited to settling motion; a per-range reference would remove it.
+  - Sweep merges keep the longest snapshot of each session and append new sessions in collection order, rejected acquisitions included. A merge fails if a snapshot diverges from an earlier one, if the angle scale changes, or if a new session starts more than 1 mm from where the last one stopped (`_merge_spool_traces`).
+  - Limitation: motion between sessions is not recorded. That includes a collector stopped during its return to origin, after the first save, or a machine moved by hand. The 1 mm join check catches it only when the encoders end elsewhere. Winding that returns to the same encoder angles still changes the storage, and the merge accepts it.
+  - Replay fails on malformed or re-zeroed segments, a scale differing from the config, or any point the trace does not cover, such as traced and untraced collections merged together (`_spool_trace` in `pose_fit.py`).
+  - Compaction keeps 3,790 of 17,791 rows on the archived worn HP5r trace and moves the replayed storage by under 0.0001 mm.
+- Position-mode axes have no commanded force; autocal estimates theirs by point equilibrium against the torque-mode forces and the effector weight, and carries the last estimate where the system is underdetermined. On the archived worn HP5r run this gives a 0.028 mm rms error in the per-point correction against the simulator's material (bias +0.015 mm). A 1 N error on every axis shifts it by about 0.01 mm ([report](research/output/session-2026-12-02-s5-winding-history/REPORT.md)).
+- Parity: fed the simulator's own per-step geometric arc and spool-side segment tension (each step winds at the tension the previous step ended with), `SpoolStack` reproduces `SpoolEnd`'s stored material to 1e-9 mm through winding, payout past the start and tensions between 0 and 42 N (`test_spool_parity.py`, two K/T settings). Coils merge at the same 1e-6 rest/geometric ratio tolerance (`SPOOL_COIL_MERGE_TOL`).
+- Intentional approximations against `SpoolEnd` ([report](research/output/session-2026-12-03-pr149-autocal-fixes/REPORT.md)):
+  - The prewound base is unlimited, a well-stocked drum. `SpoolEnd`'s base is finite and refills a deficit at rho_init; autocal does not know the initial wrap arc, and paying out past it does not happen on the configured machines. Against simulator truth on the archived runs, finite 300–0 mm bases were no better ([review report](research/output/session-2026-12-02-s5-review-fixes/REPORT.md)).
+  - The stack is unbounded; `SpoolEnd` caps it at 256 coils and merges the oldest.
+  - Tensions are commanded torque-mode forces divided by U·N, and estimated equilibrium forces on position-mode axes (below), not the simulated segment tension.
+  - Rows are encoder reads, not physics steps. A read that spans a tension change winds all of it at the earlier tension. In the parity trajectory, reading every 5/15/30 steps errs by 0.36/0.65/1.37 mm against corrections up to 1.6 mm (K at 1e-5 m/N), and 0.68/1.2/2.56 mm against 3.0 mm (2e-5 m/N, T 20 N). That trajectory swings tension by tens of newtons within a few reads (`research/output/session-2026-12-03-pr149-autocal-fixes/scripts/read_sampling.py`); collection holds the commanded force while it moves, so the archived runs see the 0.028 mm rms below.
+  - Position-mode tensions come from equilibrium at the configured anchors. Moving every configured anchor 20 mm (radially or in random directions) changes the worn HP5r corrections by under 0.001 mm rms (0.004 mm max) and the refit's top Z by 0.02–0.05 mm; 5 mm moves change top Z by 0.005–0.013 mm (`research/output/session-2026-12-03-pr149-autocal-fixes/scripts/anchor_sensitivity.py`).
+- A dataset without a trace cannot be replayed while K or V is active: the fit raises, and `run_full_auto` and the CLI refuse to append to such a dataset before collecting (`untraced_history_error` in `pose_fit.py`). The old per-pass fallback was removed.
+- The collector saves the trace again after `--return-to-origin`, so a restarted collector's first read starts within the 1 mm join tolerance (`test_spool_history_continues_across_collector_restarts`).
+- The simulator and autocal agree with firmware only when the line is unwound at the tension it was wound at. ⚠ [A10](#a10). Decide whether history is negligible for printing (exception, with a bound) or firmware needs it.
 
 **S6 Initial storage tension.**
 - Simulator: `cablePath:initialStorageTension`, default 0.
-- Autocal: with K or V active, it assumes the stored line was wound at home tension `M666 T` (`rho_init` in `autocal/flex.py`). That differs from the simulator default of 0.
+- Autocal: with K or V active, the unlimited prewound base is stored at rho(`M666 T`) (`rho_init` in `autocal/flex.py`). `M666 T` is the configured counterpart of `initialStorageTension`. Autocal divides it by U·N; the simulator value is per strand. `M666 T` stays the tension the base was wound at, not a live tension. HP3, HP4, HP5 and HP5r set no T, so both levels prewind at rho = 1. COPacabana (U = N = 1) sets the same values in its config and scene.
 - No transform or firmware term. ⚠ [A10](#a10).
 
 **S7–S10 Dynamic slip, rope-on-drum friction, radial crushing, fleet-angle drag.**
@@ -312,7 +333,24 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 ### Bearings and line guides
 
 **B1 Pulley-sheave bearing friction.**
-- Simulator: `bearing:frictionTorque` on Wheel prims. `friction()` caps the capstan ratio at `1 + (τ/r + inertial)/T`.
+- Model (Coulomb): a passive wheel with bearing torque τ_b and line radius r holds |T_in − T_out| ≤ Δ = τ_b/r, independent of tension. The line radius is the wheel radius plus half the cable width when layering is on. HP5r at 0.002 N·m and r = 6.5 mm gives Δ = 0.3077 N with layering off (the archived runs), or 0.2667 N with the 7.5 mm layering default.
+  - A proportional efficiency per sheave was rejected. COPacabana's percentages come from static force closure, which cannot tell a constant loss from a proportional one, and the simulator is Coulomb. Revisit if hardware force readback (X3) shows a load-proportional loss.
+  - Strand k of a rope has passed n_k lossy wheels, counted from the spool. The counts come from the reeving, not from U. HP5r lower (U = 2): spool → anchor (guy) → effector pinhole → two effector wheels → effector pinhole → anchor, so n = [0, 2]. HP5r top (U = 4): spool → anchor wheel (guy) → effector, anchor and effector wheels → attachment, so n = [1, 2, 3, 4]. Pinholes and eyelets lose nothing (B2, [A10](#a10)), and the guy carries the spool-side T0.
+  - Moving with direction s at the spool (+1 reeling in), T_k = T0 − s·n_k·Δ, and per line F_line = U·T0 − s·D with D = Δ·Σn_k. At 0.3077 N, D is 0.62 N per lower line and 3.08 N per top line. At rest the wheels stick anywhere inside their bands, so an unresolved direction counts as s = 0.
+- Simulator: `bearing:frictionTorque` on Wheel prims. A worn wheel holds `|T_L − T_R| ≤ min(Δ, (e^{μθ} − 1)·T_lo)` on the current step's tensions, with Δ = (τ + inertial)/r. Slipping, it steps the tension by that band.
+  - Tensions are the ones the solve reports. `friction()` takes a slipping wheel's ratio from the last step's reported tensions. `transport()` checks a sticking wheel against its band on this step's reported tensions. When the step's solve repeats for link states, the repeat also takes slipping wheels' ratios from this step's tensions.
+  - Transients converge on the step. While a slipping wheel's drop misses its band by over 1% (`BAND_TOLERANCE`), `transport()` repeats the solve with the slip directions kept, up to 4 times (`REFINES`). The repeat steps the row by the bands from a start tension that keeps the row's elongation; keeping the start tension itself overshot and diverged at one substep. A 0.4 mm jump that doubles a slipping chain's tension used to carry each drop to 0.387 N against a 0.198 N band (the ratio 1 + Δ/T of the last step); it now holds the band on that step. Sticking wheels are only checked while state solves remain (4, `SOLVES`), so a sticking wheel can end a step past its band when they run out.
+  - Scenes without worn wheels skip these passes. Clean HP5r runs are bit-identical with and without the skip, and no faster within noise.
+  - Checkpoints carry the state a cable keeps between steps (spool state version 2): slip states, segment strains, hysteretic strain, and worn wheels' rim travel and speed. A slipping worn-wheel chain resumes bit-identically (`slipping_worn_wheels_resume_from_a_checkpoint`); without them it resumed 5e-8 N off.
+  - Strain-based tensions differ from the reported ones by the solver's damping and residual. A ratio from them made the reported drop T/T_strain times the band: 1.15–1.17 Δ on the top lines in the rise, 0.76 Δ in the descent. The lower lines' second wheel under-slipped (down to 0.33 Δ) after the old test's large start transient.
+  - The inertial term follows the rim's acceleration averaged over 10 ms (`RIM_AVERAGING`). A reaction from the last two steps alone amplified the solver's noise by I/(r·dt)².
+  - HP5r (T1, `hp5_sheave_friction`). The effector settles at rest at z = 0.087 m, then rises; three rise lengths vary where the hold and the descent start.
+    - Rise: 36–46 mm/s at 4 substeps, 15 mm/s at one.
+    - Descent: 145–165 mm/s at 4 substeps, 33–35 mm/s at one.
+    - Every lossy wheel drops 0.98–1.02 Δ while travelling, at both substep counts and in every variant.
+    - At 4 substeps the held effector moves under 1e-11 m and every wheel holds inside its band.
+  - Open (todo): at one substep the slower rise stops the effector at z 0.13–0.14 m, where the hold torques exceed what the bands hold at 4 substeps too. The held effector creeps 0.05–0.66 mm in 0.5 s (0.66, 0.14 and 0.05 mm for rises of 1300, 1500 and 1700 steps), and sticking top drops reach 1.63 Δ when the state solves run out.
+  - Cost on HP5r with every wheel worn, per update (native, no PGO, T1 phases, rise 1500): 295–316 µs at one substep and 0.95–1.01 ms at 4. The on-step convergence added under 10 µs at one substep and nothing measurable at 4.
   - Only `hp4_worn_bearings.usda` authors it (25 wheels).
   - `hp5_pulley_reduced` gets 0.002 Nm only through `imperfect_machine.py --bearing-friction` in the `hangprinter_5_pulley_reduced_hyst_stickslip` benchmark.
   - `copacabana.usda` has none.
@@ -320,11 +358,15 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
   - (R) COPacabana's 3.6% lower-axis and 12.8% upper-axis figures are directional guidance-loss coefficients. They were *fitted to static force closure*; bearing torque was never measured. The fit cut the residual from 133.4 to 46.2 N ([report](research/output/session-copacabana-planea/report.md)).
   - (S) In the HP5r ablation, 0.002 Nm alone gives a −5.84 mm top-anchor Z (−6.03 mm with oracle EA) and a 33.4% apparent transient that mimics hysteresis ([REPORT](research/output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)).
 - Flex, Fwd, RRF and Klipper: nothing. RRF's `C` comment says it assumes "no losses from any of the bearings or eyelets".
-- Autocal: only nuisances.
-  - VarPro `dir_fric` ([gates](#varpro-selection-gates)).
-  - `--fit-sensor-force-offset` (opt-in). It is *one shared scalar* added to the force array (`pose_fit.py`), bounded at ±3 N.
-  - `--adapt-friction-force-floor` (opt-in).
-- Tests: `worn_bearing_resists_the_line` (T0), `hp4_worn_bearings.test.mjs` (T2), `anchor_friction.test.mjs`, the HP5r stick-slip T3.
+- Autocal: `--matched-pairs` (default off) revisits every sweep point from half a step beyond it, which reverses each moving line. Unrecorded force biases that do not reverse cancel in the pair gaps. `fit_sheave_friction_from_pairs` fits one shared Δ to them at fixed geometry, and `PosePhysicalModel.sheave_friction_n` carries it through the pose fit, VarPro, covariance, jackknife and observed-data planning. Candidate sweeps plan with Δ = 0 because their directions are unknown.
+  - The anchor covariance marginalises Δ: the anchors were fitted at an estimated Δ, so its variance (`std_n`²) enters through the two-stage formula, I − b bᵀ/(1/σ_Δ² + bᵀ I⁻¹ b) with b = Jᵀ ∂r/∂Δ / σ² (`with_fixed_estimate_uncertainty` in `pose_planning.py`, checked by Monte Carlo). The CIs remain conditional on the fitted EA, and pose planning still ranks candidates on information conditional on Δ. The summary exports D per axis as `sheave_friction`, which no firmware reads yet.
+  - A revisit pairs with the latest earlier forward point of its sweep that has the same leg (sensor anchor) and drive setpoint (`matched_pairs`). The pair counts only if every torque-controlled line moved past the 0.5 mm deadband into both points and reversed between them. On the archived worn run, 30 of 120 pairs fail: 12 leg-start forward points and 18 extra-sensor approaches under 0.5 mm.
+  - With `--no-fit-home-offsets`, Δ is fitted on the point-fit anchors.
+  - The fit returns no Δ, with a warning, when the gaps do not depend on Δ or the machine's wheel counts are unverified. Only HP5r (`SHEAVE_TOPOLOGY_VERIFIED`) is verified; other machines would rest on the canonical block-and-tackle guess.
+  - D is a saturated estimate: every resolved line is taken to slip by the full band. The gaps also carry line stretch, so Δ and D move with the compliance probe's EA. The fit reports `d_delta_d_log_ea_n`, about +0.34 N per unit log EA on the worn HP5r run, so a 5% EA error moves Δ by 0.017 N. A line at rest, or one that has just reversed, carries any bias inside ±D. On the current engine, the worn run's pairs give Δ = 0.3073 N at true anchors and EA (truth 0.3077 N). The 7% bias seen earlier came from the old engine's band, which let a wheel drop about twice its band when tension jumped ([diagnosis](research/output/session-2026-12-03-pr149-worn-regression/report.md)).
+  - A1 removed the stand-ins: VarPro `dir_fric`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`.
+  - Historical, before S5: Δ is identified, but anchors are not fixed ([report](research/output/session-2026-12-02-b1-matched-pairs/REPORT.md)). In a live HP5r run with 0.002 N·m bearings, Δ came out at 0.315 N (truth 0.308), and a clean run gave 0.002 N. Top Z was −4.57 mm, though, against −2.95 mm without pairs and −0.74 mm clean. With the true Δ and EA, the same data still gives −4.73 mm. Forward points alone fit at the clean residual level (0.034 mm) at Δ = 0, with top Z −5.85 mm. So static points carry a friction effect that the force model cannot represent, and it depends on which sweeps were collected. Pairs cost about 45% more simulated time.
+- Tests: `worn_bearing_resists_the_line` and `sheave_friction.rs` (T0, including a tension jump while sticking and rim inertia), `hp5_sheave_friction.test.mjs` (T1), `hp4_worn_bearings.test.mjs` (T2), `anchor_friction.test.mjs`, the HP5r stick-slip T3. Autocal T0: `test_sheave_friction.py` (reeving counts, pair-gap estimator, D export, VarPro and planning with Δ) and the matched-pair case in `force_sweep_settling.test.mjs`.
 - Injection: `--bearing-friction`. ⚠ [A4](#a4).
 - This is P1 and the retrospective's recommended next task. ⚠ [A2](#a2).
 
@@ -365,24 +407,49 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 
 ### Motor and drive
 
-The simulator has two motor modes, chosen per motor by `targetTorque ≠ 0` (`motors()` in `engine.rs`). Motor attributes come from USD through [rust_physics_engine.js](src/js/cable_joints_3d/rust_physics_engine.js). JS supplies the fallbacks for the basic attributes (`numPolePairs` 50, `maxSpeedRad` 600, `dampingCoeff` 0) and passes `NaN` for absent optional torque terms; Rust then computes those defaults.
+The simulator has one motor model (`motors()` in `engine.rs`). The mode only chooses the drive term, the torque k_t·I that the driver produces. The passive rotor losses act in every mode. Motor attributes come from USD through [rust_physics_engine.js](src/js/cable_joints_3d/rust_physics_engine.js). JS supplies the fallbacks for the basic attributes (`numPolePairs` 50, `maxSpeedRad` 600, `dampingCoeff` 0) and passes `NaN` for absent optional torque terms; Rust then computes those defaults. ω is rotor speed and τ_h is `holdingTorque`.
 
-*Position mode* is used for printing:
-- Closed loop (`closedLoop` or the world option) uses `servo()`.
-- Open loop holds the rotor in a detent: `−holdingTorque·⟨sin(numPolePairs·Δθ)⟩ − dampingCoeff·ω`, averaged over the step's sweep so a slipping rotor does not alias.
-
-*Torque mode* is used by autocal collection through `M569.4` (`force_tuning.mjs`, `uncalibrated_actions.mjs`). Only torque mode applies the terms below, so they act during collection and not during printing ([A3](#a3)). ω is rotor speed and τ_h is `holdingTorque`.
-
-| Term | Formula | Attribute and fallback |
+| Mode | Used by | Drive term |
 | --- | --- | --- |
-| Electric torque with speed droop | `targetTorque · clamp(1 − |ω|/maxSpeedRad, 0, 1)` | `maxSpeedRad`, fallback 600 rad/s |
-| Back-EMF damping | `−(τ_h / maxSpeedRad) · ω` | — |
+| Torque (`torqueMode`) | Autocal collection through `M569.4` (`force_tuning.mjs`, `uncalibrated_actions.mjs`) | `targetTorque · clamp(1 − |ω|/maxSpeedRad, 0, 1) − (τ_h / maxSpeedRad) · ω`. The droop and the damping are back-EMF: the current falls with speed. `maxSpeedRad` falls back to 600 rad/s. |
+| Closed-loop position (`closedLoop` or the world option) | Printing | `servo()`, a PID limited to τ_h. Its current loop is taken as ideal below τ_h, so it has no back-EMF term. |
+| Open-loop position | Printing | Detent `−τ_h · ⟨sin(numPolePairs · Δθ)⟩ − dampingCoeff · ω`, averaged over the step's sweep so a slipping rotor does not alias. `dampingCoeff` stands in for back-EMF. |
+
+| Passive loss (all modes) | Formula | Attribute and fallback |
+| --- | --- | --- |
 | Windage | `−c_w · ω|ω|` | `windageCoeff`, fallback `1e-3 · dampingCoeff` |
 | Coulomb friction | `−τ_c · s(ω)` | `coulombFriction`, fallback `0.002 · τ_h` |
 | Stiction (Stribeck) | `−τ_s · exp(−|ω|/ω_s) · s(ω)` | `stictionTorque`, fallback `0.003 · τ_h`; `stictionSpeed` ω_s, fallback 1 rad/s |
 | Cogging | `−τ_cog · sin(f · θ)` | `coggingTorque`, fallback `0.01 · τ_h`; `coggingFreq` f, fallback `numPolePairs` (fallback 50) |
 
-Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
+Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a rotor at rest with static friction instead (below). The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
+
+*Discretisation.*
+- In torque mode, the cable solve holds the spool fixed, and the motor step afterwards is explicit in the drive, losses and cogging. The line's spring and damper on the spool (slots 60 and 58) enter its implicit denominator.
+- In position modes, the step runs before the solve and is linearly implicit. Two terms enter the effective inertia shared with the solve (slots 47 and 48), so steady torque balance is exact:
+  - the drive's restoring stiffness (slot 146);
+  - the losses as a damper c (below), which makes them −c·ω at the new speed, both in the step and in the solve. They never drive the rotor.
+- Cogging has no tangent. The rotor's step takes its mean over the angle the rotor will sweep, given its torques and last step's cable torque (a fixed point). The mean is exact for any sweep (the midpoint's sine times sinc). The fixed point iterates up to 8 times, then bisects between the torques ± τ_cog, which bracket it; any root loses energy. Eight unconverged iterations let a 1e-6 kg·m² rotor at 1 rad/s on 0.1 N·m, 50-period cogging gain 5.68 mJ in one step at 2 ms. A rotor held by the cable thus feels cogging at its angle. A free rotor's cogging work is its potential's change. As θ advances by the end speed, such a step loses ½I·Δω² and never gains energy: 60% in 2 s at 30 rad/s, p = 3 and 2 ms, and 13% at four substeps.
+- Friction law. c is the secant of the loss law at the end speed, given last step's cable torque (slot 59):
+  - windage enters as the damper c_w·|ω₀| at the start speed, so alone it is integrated exactly;
+  - Coulomb and Stribeck are taken at the end speed, which Newton finds from the free speed (the law is convex).
+- Stiction. If the free end speed is within mobility × breakaway (τ_c + τ_s) of zero, c = breakaway/1e-9 rad/s: the rotor is held, creeping below 1e-9 rad/s at breakaway. Above breakaway it slides with Coulomb plus Stribeck at the speed it reaches. A rotor starting from rest feels no windage and no more friction than that.
+- Closed loop: the current limit applies to the drive torque at the end of the step, given the losses, cogging and the cable torque. The step predicts the cable torque from the last step's. If the drive the solve ends with exceeds τ_h, the step re-runs from its start with that motor saturated at the drive's sign. A saturated drive is the limit with no stiffness. The integrator advances only while the drive is not saturated.
+  - The motors are coupled through the cables: one that saturates yields and loads the others. So after every solve, every unsaturated closed-loop motor is tested again, and the step re-runs with those over τ_h added to the saturated set. A saturated motor stays saturated for the rest of the step (a smaller load next step is caught by next step's test before the solve). So the set only grows, and a step takes at most one solve more than it has closed-loop motors. It always ends with every readback within τ_h.
+  - Each re-run restores the entity and path buffers in place, since the host views them. In scenes with closed-loop motors, every step copies the entities and cables first: HP4 `draw_squares_bigger` closed loop took 5.44 → 5.59 s wall (native, no PGO), and its score is unchanged. The active set left it unchanged too: score 95.180, 5.41 → 5.24 s wall (native, PGO), within noise.
+  - Without the re-run, a 0.00465 rad target step with a 2.78 mm anchor move ended a step at 0.0563 N·m against a 0.05 N·m limit. With one re-run and no re-test, two light servos in series on one line (`motor_load.rs`) ended a step with one at 1.15 τ_h after the other saturated.
+- A rotor that yields in the solve sheds only the drive's stiffness. It keeps c (slot 145). The rotation it makes while yielded is slot 148.
+- Slot 59 is the cable torque on the spool about its axis (tension × torque per unit tension). It has one sign for rolling and hybrid ends.
+- Tests:
+  - `native_engine.rs`: open-loop lag and holding against friction and cogging; no creep or chatter at rest; the current limit at 1 and 4 substeps; stiction hold, slide and start; cogging energy, including a light rotor on fine, strong cogging; exact windage; unchanged torque mode; readback.
+  - `motor_load.rs`: the cable torque sign on both end kinds; a yielding servo holding or paying out a hanging mass at its friction's terminal speed; a servo's drive within its limit while the load steps, with the host's buffers in place; two servos in series on one line within their limits when one's saturation loads the other.
+
+*Readback.*
+- Every step, the engine writes the drive torque to slot 134, which JS exposes as `StepperMotorComponent.driveTorque`.
+- In position modes this is the realized torque. It is the drive's law at the angle the rotor ends the step at, after the solve, less the rotation it made yielded. A closed-loop readback stays within τ_h.
+- This is what a driver's current sense reports. It excludes friction, windage and cogging, which the line tension does include (M8).
+- In torque mode at rest, the readback equals `targetTorque`.
+- No bridge answers `M569.8` from `driveTorque` yet (X3 is partial).
 
 **M1/M2 Stepper and servo.**
 - The hardware does this itself, and firmware drives it.
@@ -393,18 +460,15 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 **M3 Torque-mode electromechanics.**
 - RRF `M569.4` sets ODrive torque mode from the requested force.
 - Klipper's `M569.4` in `hangprinter_m569.py` computes the commanded torque and stores placeholder state. On hardware it drives nothing yet.
-- Autocal treats the commanded-to-realised scale as VarPro `alpha_split`. ⚠ [A3](#a3).
+- Autocal treats the commanded-to-realised scale as VarPro `alpha_split`.
 
 **M4 Motor friction.**
 - Evidence (R): COPacabana winch and gearbox Coulomb friction is 56–119 N per axis.
 - Injection: `--friction-scale` (×4 in the stick-slip CI) and `--stiction-speed`. ⚠ [A4](#a4).
-- Autocal:
-  - VarPro `dir_fric` ([gates](#varpro-selection-gates));
-  - `equal_strain.py` scales by measured breakaway;
-  - `--adapt-friction-force-floor`, opt-in.
-- ⚠ [A1](#a1), [A3](#a3).
+- Autocal: the collection force is a multiple of the tuned breakaway force (`equal_strain.py`). A1 removed VarPro `dir_fric` and `--adapt-friction-force-floor`.
+- Provisionally approved [EX7](#ex7).
 
-**M5 Windage.** The simulator default in torque mode. No test file references it, and there is no evidence for it. ⚠ [A10](#a10).
+**M5 Windage.** The simulator default in every mode. Only the torque-mode test in `native_engine.rs` checks it, and there is no evidence for it. ⚠ [A10](#a10).
 
 **M6 Cogging.**
 - Evidence (S): the simulator's own 50-pole sinusoid explains 98–99% of held-out HP3 sensor-force-error variance. HP5r collection fails at 2× cogging. That evidence is about the simulator, not about hardware.
@@ -413,15 +477,16 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 - Autocal:
   - VarPro `ripple` ([gates](#varpro-selection-gates));
   - `force_ripple.py` (`--fit-force-ripple`, opt-in, HP3 point fit, needs home-offset fitting).
-- Tests: `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`. ⚠ [A1](#a1), [A3](#a3).
+- Tests: `native_engine.rs`, `open_loop_torque_balance`, `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`.
+- Provisionally approved [EX7](#ex7).
 
 **M7 Rotor inertia and mounted motors.** Simulator only (`mounted_rotor_dynamics`, `slideprinter_mounted_motors`). Proposed [EX4](#ex4).
 
 **M8 Force realisation.**
 - This row is about the *actuator*: the line tension the motor actually produces for a commanded torque. Sensing the force is X3.
 - Evidence (S): the compliance probe's realised tension differs from the commanded one by up to ±4% ([autocal-stretch.md](research/topics/autocal-stretch.md)). In the simulator it emerges from M3–M6 and B1. No hardware measurement.
-- Autocal: VarPro `alpha_split`, and the opt-in shared `--fit-sensor-force-offset`.
-- Firmware has nothing beyond `C`. ⚠ [A1](#a1).
+- Autocal: VarPro `alpha_split`. A1 removed the shared `--fit-sensor-force-offset`.
+- Firmware has nothing beyond `C`. Provisionally approved [EX8](#ex8).
 
 ### Sensing
 
@@ -442,7 +507,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`. The 50 periods per turn are a machine setting (
 - RRF `M569.8` reads axis force, using `M666 C` to convert measured current.
 - Klipper has no force readback.
 - Evidence (R): COPacabana's force sensors read √2 times the line force, a geometry gain from a 90° carriage pulley ([report](research/output/session-copacabana-planea/report.md)). That is a sensor-mounting fact, not an actuator effect (M8).
-- The simulator reports commanded torque rather than a sensed current. No level models current-sensing error. ⚠ [A3](#a3).
+- The simulator reads back the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). No bridge answers `M569.8` with it yet, so autocal records the commanded force. No level models current-sensing error. ⚠ [A3](#a3).
 
 **X4 Motor-step quantisation.**
 - Flex, RRF and Klipper convert line position to integer motor steps (`CartesianToMotorSteps` in `flex.cpp`). Fwd uses that rounded Flex function to predict steps (`motorstepstocartesiantest.cpp`).
@@ -455,16 +520,17 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 
 | # | Finding | Owner | Close when |
 | --- | --- | --- | --- |
-| <a id="a1"></a>A1 | **Autocal-only nuisance physics.** VarPro is on by default (PR #124). It can select hysteresis, creep, random-walk creep, directional friction, cogging ripple and a force-scale split ([gates](#varpro-selection-gates)). None has a firmware counterpart. In the simulator, hysteresis and ×4 friction come only from CI injection, and cogging and friction exist only in torque mode. #146's opt-ins (shared sensor-force offset, force floor, transient estimator) extend the pattern. | Autocal | Each block either has a simulator model plus an approved "measurement-only nuisance" exception, or is removed. |
-| <a id="a2"></a>A2 | **Bearing friction exists only in the simulator.** It is the largest simulated bias (top Z −5.84 mm). No per-sheave model exists in Flex, Fwd, firmware or autocal. | Flex (P1) | One per-sheave tension-transmission parameter means the same thing at every level, and an `abl-bearing-only` rerun fitting it gets \|top Z\| ≤ 1.15 mm, the `abl-clean-ea09` reference. |
-| <a id="a3"></a>A3 | **The simulator's motor model depends on the control mode, and force command and readback are not modelled symmetrically.** Friction, cogging and windage act during collection but not during printing. The simulator readback is the commanded torque. | Sim | One motor model covers both modes (as P3 proposes), plus a stated readback model; or an approved exception. |
+| <a id="a1"></a>A1 | **Autocal-only nuisance physics. Audited 2026-12-02; maintainer decisions 2026-12-03.** Removed: VarPro `dir_fric`, `rw_creep` and `creep`, `--fit-sensor-force-offset` and `--adapt-friction-force-floor`. Provisionally approved measurement-only nuisances: `ripple` (M6, [EX7](#ex7)) and `alpha_split` (M8, [EX8](#ex8)). Line properties moved to [A12](#a12): `hyst` and the opt-in transient estimator ([REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)). | Autocal | EX7 gets its position-mode error bound and EX8 its probe-bias bound, then final approval. |
+| <a id="a2"></a>A2 | **Bearing friction exists only in the simulator and autocal.** It is the largest simulated bias (top Z −5.84 mm). The simulator holds each slipping wheel's drop at its band on the step, also through tension jumps, and checkpoints the wheels' state (B1 in [Bearings and line guides](#bearings-and-line-guides)). No per-sheave model exists in Flex, Fwd or firmware ([spec](planning/b1-sheave-friction-spec.md)). Autocal's `--matched-pairs` fits Δ and exports D per axis ([report](research/output/session-2026-12-02-b1-matched-pairs/REPORT.md)). Top Z stayed −4.6 mm even at the true Δ. The cause was autocal's spool-storage history, not the bearings ([diagnosis](research/output/session-2026-12-02-b1-topz-diagnosis/REPORT.md)). With the S5 coil stack replayed from the collector trace and pairs matched by leg and setpoint, the worn run passed at top Z +0.50 mm, but only on an engine build (`ed618ea9`) with two since-fixed bugs: a slipping wheel's drop nearly doubled through a tension jump, and the cogging solve could gain energy. **Open: on the corrected engine the worn HP5r run gives top Z −4.31 mm** (worst anchor 4.31 mm, clean +0.49 mm) ([diagnosis](research/output/session-2026-12-03-pr149-worn-regression/report.md)). Δ is right (0.3073 N against 0.3077 N at true anchors and EA), but the compliance probe's EA is 33% high. The probe assumes the commanded force step reaches the platform; worn wheels deliver about 73% of it (7.46 of 10.21 N), and the planner now leaves room for only one loading step before the force cap. Even at true EA and Δ the fit misses (top Z −1.22 to −2.06 mm), so held and recently reversed spans also bias the geometry. Next: a probe with two resolved same-direction increments and realised-force/bearing-loss terms, then per-span bearing states or bounded tension offsets in the pose fit. Δ's own error widens the anchor covariance (B1); the CIs are still conditional on EA ([report](research/output/session-2026-12-03-pr149-autocal-fixes/REPORT.md)). | Flex (P1) | One per-sheave tension-transmission parameter means the same thing at every level. The autocal top-Z target (\|top Z\| ≤ 1.15 mm) is met again on the current engine. |
+| <a id="a3"></a>A3 | **Closed in the simulator:** one motor model covers every mode, and the readback is the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). In position modes it is the realized drive torque within the current limit, against static friction, swept cogging and the cable torque (slot 59). A step whose solved drive exceeds the limit re-runs saturated, until no motor's does, so the readback stays within τ_h when the load changes. **Remaining, X3 only:** no bridge answers `M569.8` from `driveTorque`, so autocal still records the commanded force. Klipper has no readback. | Sim | Done: one motor model covers both modes, plus a stated readback model. Delete this row once the bridges answer `M569.8` from `driveTorque`, or X3 gets an exception. |
 | <a id="a4"></a>A4 | **Injection-only impairments.** The HP5r hysteresis, ×4 friction and bearing friction exist only through `imperfect_machine.py`. Only `hp4_worn_bearings` authors bearing friction in a catalog scene. Affects L6, L7, B1, M4. | Evidence | Evidence-based values in catalog scenes, or an approved "robustness stress test only" exception. |
 | <a id="a5"></a>A5 | **Buildup Q excludes K and V in Flex, Fwd and firmware, but not in the simulator.** The P5 done criterion cannot be met. | Flex | Transforms accept Q with K/V, or the simulator and P5 adopt the restriction. |
 | <a id="a6"></a>A6 | **Encoder noise is measured but never simulated.** All T3 runs are noise-free. | Sim (P6) | At least one T3 scenario injects measured noise and quantisation, or an approved exception. |
 | <a id="a7"></a>A7 | **Defaults differ between levels.** Flex compensation is off by default in both firmwares, although S, T, W and the force solve depend on it. K and V default off in Flex, Fwd and firmware, but the simulator flattens and stores strained line by default. Autocal collects with flex off ([hp5-validation.md](tests/benchmark/hp5-validation.md)) and models stretch itself, and exports K/V configs that only act with flex on. | Human decision | A recorded default decision, plus a T0 test per transform that checks both the defaults and the enabled behaviour against the simulator. |
 | <a id="a8"></a>A8 | **Rotation and slack strands.** E2 and G7 are simulator-only. The quantified case predates `8aa519dc`. Autocal mitigates through force planning but its model assumes equal sharing. | Sim | A current-scene run bounds both slack incidence and the anchor error, or the transforms model per-strand tension. |
 | <a id="a9"></a>A9 | **EA(F) and structural compliance are absorbed into S.** | Evidence (P2) | P2 separates them on DaRUS-4614. |
-| <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and, as a different approximation, in autocal (initial tension 0 in the simulator vs `M666 T` in autocal). Guide capstan μ (B2) and windage (M5, untested) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. S5 and S6 also need the simulator and autocal to agree on one model. |
+| <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and autocal only. Both levels use a LIFO coil stack over a base prewound at `initialStorageTension`, which autocal reads as `M666 T`/(U·N); the shipped configs and scenes agree. On the simulator's own steps and tensions autocal reproduces `SpoolEnd` to 1e-9 mm. It differs by an unlimited base, an unbounded stack, estimated tensions and sampled encoder reads (S5 lists the bounds; [report](research/output/session-2026-12-03-pr149-autocal-fixes/REPORT.md)). A trace is required; the untraced fallback is gone. Guide capstan μ (B2) and windage (M5) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. |
+| <a id="a12"></a>A12 | **Line hysteresis and creep (L6, L7) exist only in the simulator and in autocal nuisances.** VarPro `hyst` and the opt-in transient estimator absorb them per run; `creep` was removed on 2026-12-03 (maintainer decision). No firmware or Flex model exists, and the simulator values are injection-only ([A4](#a4)). These are line properties that act while printing, so no measurement-only exception fits. `creep` made anchors worse on 5 of 7 replayed fits, where the data held only recoverable hysteresis. `hyst` is retained pending this item. | Evidence | Hangprinter line hysteresis and creep are measured. Then each level gets a model or a bounded exception, and `hyst` is kept or removed. A run with permanent creep injected (`--hysteresis-recovery-s 0`) would show whether a creep term should return. |
 | <a id="a11"></a>A11 | **Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error). | Flex | A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%. |
 
 ## Explicit exceptions
@@ -479,6 +545,8 @@ A phenomenon may be missing at the listed levels only if a row here approves it.
 | <a id="ex4"></a>EX4 | L5, B3, E3, M7 Dynamics | Flex, Fwd, RRF, Klipper, and autocal's fitting models | They are quasi-static, and motion settles before position matters. It does not cover autocal collection settling or the transient estimator, which are dynamic. | **Proposed** |
 | <a id="ex5"></a>EX5 | S3 K identification | Autocal fitting | K is an adopted reference value from DaRUS-5171 lab data, shipped in configs. | **Proposed** |
 | <a id="ex6"></a>EX6 | G6 Slack offsets | Flex, Fwd, RRF, Klipper | Measurement artefact of slack lines at the encoder origin, fitted per run and reported only. Whether firmware homing needs it is unverified. | **Proposed** |
+| <a id="ex7"></a>EX7 | M4 Motor friction and M6 Cogging; VarPro `ripple` | Flex, Fwd, Klipper, firmware compensation | The simulator models both in every mode. They bias the *realised force* only during torque-mode collection; printing runs in position mode, where the drive's position loop holds the line length. Autocal has no friction term. The VarPro `ripple` block fits a per-sensor-motor sinusoid and exports nothing. In replay it lowered the anchor error in 7 of 11 fits (median −0.09 mm). The position-mode error bound, disturbance torque divided by servo stiffness, is not yet measured. | **Provisionally approved** 2026-12-03, pending the position-mode bound |
+| <a id="ex8"></a>EX8 | M8 Force realisation, VarPro `alpha_split` | Flex, Fwd, RRF, Klipper | The commanded-to-realised force scale emerges in the simulator from M3–M6 and B1. It matters only while autocal commands forces in torque mode. The split exports nothing, except the gravity-separated EA when no compliance probe ran (`resolve_measured_stiffness`). The probe bias it absorbs is up to ±4% (S). In the one replayed selection it cost 0.10 mm. | **Provisionally approved** 2026-12-03 |
 
 ## Audit of PRs #143, #144 and #146
 
@@ -489,9 +557,9 @@ These PRs began as CI-speed work on the HP5r stick-slip benchmark. That benchmar
 | #143 | Compliance-probe phase verification, separate loading and unloading stiffness, bootstrap cadence | Autocal | Measurement capability. The loading/unloading split is a diagnostic, seen so far only on simulated probe data. No model behind it. |
 | #144 | Research artifacts and an analysis script | Evidence | No production implementation changes. Feeds B1, L6 and M4. |
 | #146 | `compliance_sysid.py`: Zener fit, EA(F) diagnostic | Autocal | L6 ◇, L2 ◇. Keep as diagnostics. |
-| #146 | Transient estimator (`--compliance-estimator transient`, opt-in) | Autocal | L6 ◇. Its EA estimate and its diagnostic attribution are separate outputs. Bearing friction alone makes the attribution report a 33.4% apparent transient. |
-| #146 | `--fit-sensor-force-offset` (opt-in, one shared scalar) | Autocal | Stand-in for B1 and M8. ⚠ [A1](#a1), [A2](#a2) |
-| #146 | `--adapt-friction-force-floor` (opt-in) | Autocal | Stand-in for M4 and B1. No overall improvement shown. ⚠ [A1](#a1) |
+| #146 | Transient estimator (`--compliance-estimator transient`, opt-in) | Autocal | L6 ◇. Its EA estimate and its diagnostic attribution are separate outputs. Bearing friction alone makes the attribution report a 33.4% apparent transient. Kept opt-in under [A12](#a12). |
+| #146 | `--fit-sensor-force-offset` (opt-in, one shared scalar) | Autocal | Stand-in for B1 and M8. Removed in [A1](#a1): 14 sweeps and 1.90 mm against 9 and 1.67–1.86 mm without it. |
+| #146 | `--adapt-friction-force-floor` (opt-in) | Autocal | Stand-in for M4 and B1. Removed in [A1](#a1): with the offset, 13 sweeps and 2.68 mm. |
 | #146 | Adaptive probe schedule, sweep-end placement (opt-in) | Autocal | Measurement planning, not physics |
 | #146 | `PosePhysicalModel` threaded through fit, VarPro, covariance, jackknife and planning | Autocal | The right direction: one model consumed everywhere. Its parameter semantics should become the shared spec with the simulator and firmware. |
 | #146 | Datasets in `output/experiments/hp5r-ts-20261201-abl-*` | Evidence (S) | B1, L6 and M4 evidence; keep |
@@ -529,7 +597,7 @@ Most per-phenomenon costs are **unmeasured**.
 | Native vs Wasm | 1.25–1.31× physics throughput | [native-performance.md](research/archive/native-performance.md) |
 | Compliance probe (L1) | About 150 s simulated per probe. #146 made probes about 50% faster. | `autocal/compliance.py`, retrospective |
 | L6, M4 ×4 and B1 together | HP5r autocal went from 41 to 80 simulated minutes, mostly through extra sweeps | Retrospective |
-| VarPro forward selection (A1) | CPU unmeasured. Its effect on sweep count has not been isolated. | — |
+| VarPro forward selection ([gates](#varpro-selection-gates)) | CPU unmeasured. Its effect on sweep count has not been isolated. | — |
 | Torque-mode motor terms, bearing friction, hysteresis | Constant work per motor or row per step; unmeasured | `engine.rs` |
 | Layering (S2) | Not split out | — |
 

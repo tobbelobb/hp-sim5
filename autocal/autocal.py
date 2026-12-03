@@ -19,8 +19,6 @@ from autocal.planning_pass import plan_next_ellipse_sweep, plan_ellipse_sweep
 from autocal.compliance import assess_compliance_probe_sufficiency
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import (
-    InfeasibleForceProfileError,
-    friction_adapted_min_force_n,
     profile_policy_error,
     write_sensor_force_profile,
 )
@@ -39,6 +37,7 @@ from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
 from autocal.dataset_roles import measurement_groups
+from autocal.pose_fit import sheave_friction_per_line, untraced_history_error
 
 
 class BrowserCollector:
@@ -240,12 +239,10 @@ def _full_auto_loop(
     verbose: bool,
     fit_home_offsets: bool = True,
     fit_force_ripple: bool = False,
-    fit_sensor_force_offset: bool = False,
     fit_stretch_varpro: bool = True,
     fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
-    adapt_friction_force_floor: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
     no_collect: bool = False,
@@ -274,7 +271,9 @@ def _full_auto_loop(
         print(f"; {error}")
         return 2
     if dataset_path.exists() and not no_collect:
-        if error := profile_policy_error(_load_json(dataset_path), allow_force_contrast=force_contrast):
+        existing = _load_json(dataset_path)
+        if error := (untraced_history_error(existing)
+                     or profile_policy_error(existing, allow_force_contrast=force_contrast)):
             print(f"; {error}")
             return 2
     log_path = Path(full_auto_log) if full_auto_log is not None else _unique_path(
@@ -351,6 +350,10 @@ def _full_auto_loop(
         m666 = _m666_from_plan(best_plan)
         measured_stiffness = best_plan.get("measured_stiffness")
         anchors = best_plan.get("anchors")
+        sheave_delta = float(getattr(best_plan.get("physical_model"), "sheave_friction_n", 0.0))
+        # Firmware and transforms take D per axis (N per line); no target reads it yet.
+        sheave_friction = (sheave_friction_per_line(best_plan.get("dataset", dataset_now), sheave_delta)
+                           if sheave_delta > 0.0 else None)
         try:
             compliance = estimate_compliance_diagnostics(
                 best_plan.get("dataset", dataset_now), anchors, best_plan.get("home_offsets_mm"),
@@ -369,6 +372,7 @@ def _full_auto_loop(
             "timestamp": datetime.now().isoformat(), "dataset": str(work_path),
             "event": "summary", "m669": m669, "m666": m666,
             "measured_stiffness": measured_stiffness if isinstance(measured_stiffness, dict) else None,
+            "sheave_friction": sheave_friction,
             "compliance_diagnostics": compliance,
             "anchors": np.asarray(anchors, dtype=float).tolist(),
             "fitted_anchors": np.asarray(best_plan["anchors"], dtype=float).tolist(),
@@ -398,6 +402,9 @@ def _full_auto_loop(
                 f"(source={measured_stiffness.get('source', 'measured')}, "
                 f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
             )
+        if sheave_friction is not None:
+            _log_console(f"Sheave friction (D per axis, N): D{':'.join(f'{d:.3f}' for d in sheave_friction)} "
+                         f"(Delta={sheave_delta:.4f} N per wheel)")
         if compliance and compliance.get("system_identification"):
             sysid = compliance["system_identification"]
             atc = sysid.get("apparent_transient_compliance") or {}
@@ -876,20 +883,7 @@ def _full_auto_loop(
                 for index, cfg in enumerate(dataset_sweep_configs(rough), start=1):
                     write_bootstrap_state(dataset_path, "remeasuring", sweep=index)
                     profile = dataset_path.with_suffix(f".bootstrap_force_{index}.json")
-                    boot_floor = (
-                        friction_adapted_min_force_n(refined, rough_anchors)
-                        if adapt_friction_force_floor and refined["sweeps"]
-                        else None
-                    )
-                    try:
-                        wrote_profile = (
-                            write_sensor_force_profile(profile, rough, rough_anchors, [cfg], min_sensor_force_n=boot_floor)
-                            if boot_floor is not None
-                            else write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
-                        )
-                    except InfeasibleForceProfileError:
-                        wrote_profile = write_sensor_force_profile(profile, rough, rough_anchors, [cfg])
-                    if not wrote_profile:
+                    if not write_sensor_force_profile(profile, rough, rough_anchors, [cfg]):
                         raise ValueError("missing M666 W/N/Y/U or tuned forces for equal-strain bootstrap")
                     if compliance_bootstrap_sweeps is not None:
                         probe_this_sweep = index <= compliance_bootstrap_sweeps
@@ -1009,7 +1003,6 @@ def _full_auto_loop(
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
         "fit_home_offsets": bool(fit_home_offsets),
         "fit_force_ripple": bool(fit_force_ripple),
-        "fit_sensor_force_offset": bool(fit_sensor_force_offset),
         "fit_stretch_varpro": bool(fit_stretch_varpro),
         "compliance_estimator": str(compliance_estimator),
         "ellipse_reference_fit": bool(ellipse_reference_fit),
@@ -1097,8 +1090,6 @@ def _full_auto_loop(
                 "pose_fit_rms_mm": float(pose_fit["rms_mm"]),
                 "pose_fit_max_diff_mm": float(np.max(np.abs(pose_anchors - np.asarray(plan["anchors"], dtype=float)))),
                 "home_offsets_mm": np.asarray(plan["home_offsets_mm"], dtype=float).tolist(),
-                "sensor_force_offset_n": float(plan.get("sensor_force_offset_n", pose_fit.get("sensor_force_offset_n", 0.0))),
-                "sensor_force_offset_std_n": plan.get("sensor_force_offset_std_n"),
                 "compliance_estimator": str(plan.get("compliance_estimator", compliance_estimator)),
                 **(
                     {"measured_stiffness_n": float(plan["measured_stiffness"]["stiffness_n"])}
@@ -1232,13 +1223,11 @@ def _full_auto_loop(
                 ),
                 fit_home_offsets=bool(settings["fit_home_offsets"]),
                 fit_force_ripple=bool(settings["fit_force_ripple"]),
-                fit_sensor_force_offset=bool(settings.get("fit_sensor_force_offset", False)),
                 fit_stretch_varpro=bool(settings.get("fit_stretch_varpro", True)),
                 compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
                 equal_strain=bool(equal_strain),
                 force_contrast=bool(force_contrast),
-                adapt_friction_force_floor=bool(adapt_friction_force_floor),
                 candidate_count=int(candidate_count),
                 delta_min=delta_min,
                 delta_max=delta_max,
@@ -1771,10 +1760,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
     parser.add_argument("--compliance-estimator", choices=("settled", "transient"), default="settled",
                         help="Compliance probe stiffness estimator: settled (default baseline) or transient (experimental step-transient decomposition).")
-    parser.add_argument("--fit-sensor-force-offset", action="store_true",
-                        help="Experiment: fit a regularized scalar sensor force offset nuisance parameter when residuals improve")
-    parser.add_argument("--adapt-friction-force-floor", action="store_true",
-                        help="Experiment: raise minimum planned sensor force above observed motor/bearing friction within existing safety limits")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)
@@ -1824,7 +1809,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.dataset is not None and (error := bootstrap_state_error(args.dataset)):
         parser.error(error)
     if args.dataset is not None and args.dataset.exists() and not args.no_collect:
-        if error := profile_policy_error(_load_json(args.dataset), allow_force_contrast=bool(args.force_contrast)):
+        existing = _load_json(args.dataset)
+        if error := (untraced_history_error(existing)
+                     or profile_policy_error(existing, allow_force_contrast=bool(args.force_contrast))):
             parser.error(error)
     spool_opts = _resolve_spool_cli_options(parser, args)
     machine_type = _normalize_machine_type(str(args.machine_type))
@@ -1856,6 +1843,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args.extend(["--physics-substeps", str(args.physics_substeps)])
     if args.open_loop_motors and "--open-loop-motors" not in collector_args:
         collector_args.append("--open-loop-motors")
+    if args.matched_pairs and "--matched-pairs" not in collector_args:
+        collector_args.append("--matched-pairs")
     if args.speedup is not None and not _arg_has_flag(collector_args, "--speedup"):
         speedup_arg = (
             str(int(args.speedup))
@@ -1934,12 +1923,10 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         sigma_floor_mm=(None if spool_opts.get("sigma_floor_mm") is None else float(spool_opts["sigma_floor_mm"])),
         fit_home_offsets=bool(args.fit_home_offsets),
         fit_force_ripple=bool(args.fit_force_ripple),
-        fit_sensor_force_offset=bool(args.fit_sensor_force_offset),
         fit_stretch_varpro=bool(args.stretch_varpro),
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),
-        adapt_friction_force_floor=bool(args.adapt_friction_force_floor),
         candidate_count=int(args.candidate_count),
         delta_min=args.delta_min,
         delta_max=args.delta_max,

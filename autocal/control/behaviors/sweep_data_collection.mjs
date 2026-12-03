@@ -590,6 +590,10 @@ function validateSweepCollectionInput(context) {
   if (preserveBuildupFactor && forceBuildupFactor !== null) {
     throw new Error('Use either --preserve-buildup-factor or --force-buildup-factor, not both.');
   }
+  // The first sweeps (before the reserve probe) can only revisit points with extra sensors.
+  if (args.matchedPairs && !(config.numAnchors === 5 && config.dimensions === 3 && !args.noExtraSensors)) {
+    throw new Error('--matched-pairs needs the extra sensors of a 5-anchor 3D machine (drop --no-extra-sensors).');
+  }
 
   return {
     machineType,
@@ -623,6 +627,7 @@ function validateSweepCollectionInput(context) {
     sweepConfigFile: args.sweepConfigFile ?? null,
     sensorForceProfileFile: args.sensorForceProfile ?? null,
     extraSensors: config.numAnchors === 5 && config.dimensions === 3 && !args.noExtraSensors,
+    matchedPairs: !!args.matchedPairs,
     sim: !!args.sim,
     headlessUrl: args.headlessUrl ?? null,
     complianceProbe: args.complianceProbe ?? null,
@@ -1203,8 +1208,10 @@ function normalizeSweepConfig(config, machineConfig) {
 // two readings establish a history. After a plateau or a turning point, wait
 // for two resolved steps again. Keep this history local to one loaded sub-sweep.
 function spareRangeMoved(points, anchor, sigmaFloorDeg) {
-  if (points.length < 3) return false;
-  const [a, b, c] = points.slice(-3);
+  // A matched-pair revisit shares its forward point's setpoint and evidence.
+  const forward = points.filter(point => !point.approach_angles_deg);
+  if (forward.length < 3) return false;
+  const [a, b, c] = forward.slice(-3);
   if (b.step_index !== a.step_index + 1 || c.step_index !== b.step_index + 1) return false;
   const resolvedStep = (from, to) => {
     const change = to.mu[anchor] - from.mu[anchor];
@@ -1241,6 +1248,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     baseRadiusMm = null,
     sensorSpoolGearRatio = 1,
     probeSpoolReserve = false,
+    matchedPairs = false,
     complianceProbeMultiples = null,
     maxSensorForceN = null,
     maxForceByAnchor = null,
@@ -1458,6 +1466,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       clock_time_ms: measurementClockMs ?? sendFn.simulationClock?.now() ?? Date.now(),
       clock_source: sendFn.simulationClock ? 'simulation' : 'wall',
       raw_angles_deg: angles,
+      // This point's place in the winding history autocal replays.
+      spool_trace_session: sendFn.spoolTrace?.session_id,
+      spool_trace_reads: sendFn.spoolTrace?.read_count,
       drive_setpoint_mm: driveSetpointMm,
       step_index: stepIndex,
       step_count: stepCount,
@@ -1487,7 +1498,15 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
   const stepDelta = (driveStartPointMm - measurementStartMm) / remainingSteps;
   let currentDrive = measurementStartMm;
   let measurementPreloadActive = false;
-  for (let stepIdx = 1; stepIdx < steps; stepIdx += 1) {
+  // Matched pairs revisit each setpoint from half a step beyond it. That reverses every moving
+  // line, so the pair differs in the sign of sheave friction on its torque-controlled lines.
+  const pairing = matchedPairs && (probeSpoolReserve || extraAnchors.length > 0);
+  const pairOvershootMm = stepDirection * Math.abs(probeSpoolReserve ? totalDelta / (stepCount + 1) : stepDelta) / 2;
+  const visits = range(stepCount).flatMap(i => (pairing ? [[i + 1, false], [i + 1, true]] : [[i + 1, false]]));
+  let forwardRecorded = false;
+  for (const [stepIdx, reversed] of visits) {
+    if (reversed && !forwardRecorded) continue;
+    forwardRecorded = false;
     // Later sweeps probe interior points in place, at each intended preload;
     // they do not need a half-turn-long arc in order to establish coupling.
     const target = probeSpoolReserve
@@ -1497,15 +1516,17 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     if (sensorForceProfile) sensorCollectionForce = sensorForceAt(sensorForceProfile, target);
     let settledMeasurement = null;
     let settledNoiseStats = null;
+    let approach = null;
     measurementClockMs = null;
     if (probeSpoolReserve || extraAnchors.length) {
       const force = forceAt(target);
+      approach = reversed ? await moveForReserve(target + pairOvershootMm, force) : null;
       // The half-turn search already sampled the first target under this load.
-      let sample = reserved && stepIdx === 1 ? reserved : await moveForReserve(target, force);
-      reserveProbe = { accepted: false, reason: 'measured half-turn reserve' };
+      let sample = reserved && stepIdx === 1 && !reversed ? reserved : await moveForReserve(target, force);
+      if (!reversed) reserveProbe = { accepted: false, reason: 'measured half-turn reserve' };
       const rewind = sensorPayoutMm - sample.muByMotorDeg[sensorAnchor] * mmPerDeg[sensorAnchor];
       const margin = 5 * Math.max(noiseSigmaFloorDeg, sample.sigmaByMotorDeg[sensorAnchor]) * mmPerDeg[sensorAnchor];
-      if (probeSpoolReserve && rewind < sensorReserveMm + margin) {
+      if (!reversed && probeSpoolReserve && rewind < sensorReserveMm + margin) {
         const radius = Math.min(initialStepMm, Math.abs(target - driveEndPointMm), Math.abs(target - driveStartPointMm)) / 2;
         const tested = await probeSpoolInterval(value => moveForReserve(value, force), {
           start: target, away: target + stepDirection * radius, toward: target - stepDirection * radius,
@@ -1592,6 +1613,8 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       },
     });
     measurementPreloadActive = true;
+    forwardRecorded = true;
+    if (approach) dataPoints.at(-1).approach_angles_deg = approach.muByMotorDeg;
     const noiseStats = collected?.noiseStats;
     if (noiseStats && dataPoints.length > 0) {
       const point = dataPoints[dataPoints.length - 1];
@@ -1636,14 +1659,14 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       currentDrive = lengths[driveAnchor] ?? currentDrive;
     }
   }
-  if (dataPoints.length < Math.min(5, sweepPoints)) {
+  if (dataPoints.filter(point => !point.approach_angles_deg).length < Math.min(5, sweepPoints)) {
     throw new UnmeasurableSweepError('Insufficient coupled measurement points in the observed sweep interval',
       { rawDriveInterval, retained_points: dataPoints.length, coupling_probes: couplingProbes });
   }
   const complianceProbes = await probeComplianceWithAntiphase(sendFn, {
     axes, motorIds, mmPerDeg, feed, speedup, settleOptions, driveAnchor, sensorAnchor, fixedSet, forbidden,
     measurementSensorForces, forceLow, validatePhaseAngles: validateMeasurementAngles,
-    lastPoint: dataPoints.at(-1), prevPoint: dataPoints.at(-2) ?? null,
+    lastPoint: dataPoints.at(-1), prevPoint: dataPoints.filter(point => !point.approach_angles_deg).at(-2) ?? null,
     multiples: complianceProbeMultiples, maxSensorForceN, maxForceByAnchor, m669Anchors,
     mechanicalAdvantageByAnchor, strandsByAnchor, extraLengthByAnchor, weightN,
     stepsPerRev: Array.isArray(stepsPerRevByAnchor) ? stepsPerRevByAnchor[sensorAnchor] : stepsPerRevByAnchor,
@@ -2202,6 +2225,11 @@ export async function collectSweepData(send, context) {
   const profileModels = new Set((sensorForceProfiles ?? []).map(profile => profile.strain_model ?? 'legacy'));
   if (profileModels.size > 1) throw new Error('Cannot mix sensor force profile strain models');
   const profileModel = sensorForceProfiles ? [...profileModels][0] : null;
+  // Before the spool-reserve probe (three completed sweeps), revisits need the extra sensor load.
+  if (options.matchedPairs && options.completedSweeps < 3
+      && sensorForceProfiles?.some(profile => !(profile.extra_sensor_force_n > 0))) {
+    throw new Error('--matched-pairs needs extra_sensor_force_n in every sensor force profile.');
+  }
 
   if (debugSweep) {
     console.log(`Planned sweeps (${sweepConfigs.length}):`);
@@ -2512,6 +2540,7 @@ export async function collectSweepData(send, context) {
             sensorSpoolGearRatio: (Array.isArray(m666ForCollection?.H) ? m666ForCollection.H[subCfg.sensorAnchor] : m666ForCollection?.H ?? 1)
               / (Array.isArray(m666ForCollection?.L) ? m666ForCollection.L[subCfg.sensorAnchor] : m666ForCollection?.L ?? 1),
             probeSpoolReserve: options.completedSweeps >= 3,
+            matchedPairs: options.matchedPairs,
             complianceProbeMultiples: (
               options.complianceProbePlacement === 'sweep-end' && i < subSweeps.length - 1
             ) ? [] : complianceProbeMultiples,
@@ -2705,6 +2734,7 @@ export async function collectSweepData(send, context) {
     },
     sweeps,
     acquisition_rejections: rejectedSweeps,
+    spool_trace: send.spoolTrace && [{ ...send.spoolTrace, mm_per_degree: mmPerDeg }],
   };
 
   const outputDir = path.dirname(outputFile);
@@ -2727,6 +2757,13 @@ export async function collectSweepData(send, context) {
       } : {}),
     });
     console.log('Returned all motors to encoder origin.');
+    // Save again so the trace ends at the origin, where the next session's history starts.
+    if (send.spoolTrace) {
+      dataset.spool_trace = [{ ...send.spoolTrace, mm_per_degree: mmPerDeg }];
+      // Replace atomically: a failed write must not destroy the copy saved above.
+      await fs.writeFile(`${outputFile}.tmp`, JSON.stringify(dataset, null, 2));
+      await fs.rename(`${outputFile}.tmp`, outputFile);
+    }
   }
 
   return { sweeps, outputFile, collectionOptions: options };

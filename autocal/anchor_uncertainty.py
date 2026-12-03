@@ -39,7 +39,6 @@ from autocal.dataset_roles import measurement_groups
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
     PosePhysicalModel,
-    apply_sensor_force_offset,
     dataset_line_lengths,
     dataset_stretch,
     fit_point_positions,
@@ -81,7 +80,7 @@ def sweep_jackknife_details(
 
     Each refit leaves out one collection unit: a sweep, or a whole sphere mesh.
     When `physical_model` is provided, every fold uses the actual selected physical model
-    (home offsets, accepted sensor-force offset, VarPro, and stiffness).
+    (home offsets, VarPro and stiffness). Folds keep the full-dataset sheave friction.
 
     Stiffness handling modes (`reestimate_stiffness`) when `physical_model.stiffness_estimated` is True:
       - `False`: holds full-dataset `spring_k_multiplier` fixed across folds ->
@@ -120,17 +119,13 @@ def sweep_jackknife_details(
         fit_stretch_varpro = bool(physical_model.fit_stretch_varpro)
         varpro_fixed_ripple_period = physical_model.varpro_fixed_ripple_period
         spring_k_multiplier = float(physical_model.spring_k_multiplier)
-        fit_sensor_force_offset = bool(physical_model.sensor_force_offset_active)
-        df_prior = float(physical_model.sensor_force_offset_prior_sigma_n)
-        df_bound = float(physical_model.sensor_force_offset_bound_n)
+        sheave_friction_n = float(physical_model.sheave_friction_n)
         home_prior = float(physical_model.home_offset_prior_sigma_mm)
         stiffness_estimated = bool(physical_model.stiffness_estimated)
         compliance_estimator = str(physical_model.compliance_estimator)
     else:
         spring_k_multiplier = 1.0
-        fit_sensor_force_offset = False
-        df_prior = 2.0
-        df_bound = 3.0
+        sheave_friction_n = 0.0
         home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
         stiffness_estimated = False
         compliance_estimator = "settled"
@@ -162,7 +157,6 @@ def sweep_jackknife_details(
                         home_offset_prior_sigma_mm=home_prior,
                         use_noise_mean=use_noise_mean,
                         spring_k_multiplier=1.0,
-                        fit_sensor_force_offset=False,
                     )
                     if prelim["success"] and np.all(np.isfinite(prelim["anchors"])):
                         est_anchors = np.asarray(prelim["anchors"], dtype=float)
@@ -193,9 +187,7 @@ def sweep_jackknife_details(
                 varpro_allow_ripple=False,
                 varpro_fixed_ripple_period=varpro_fixed_ripple_period,
                 spring_k_multiplier=fold_k,
-                fit_sensor_force_offset=fit_sensor_force_offset,
-                sensor_force_offset_prior_sigma_n=df_prior,
-                sensor_force_offset_bound_n=df_bound,
+                sheave_friction_n=sheave_friction_n,
             )
         except (ValueError, np.linalg.LinAlgError):
             return {
@@ -312,8 +304,8 @@ def fold_information_ratios(
 ) -> np.ndarray:
     """Per fold and anchor coordinate: information-implied std without the unit over with it.
 
-    Uses the fitted physical model (swivel geometry, stretch with stiffness multiplier and
-    accepted sensor-force offset, actual home-offset inclusion and priors) when provided;
+    Uses the fitted physical model (swivel geometry, stretch with stiffness multiplier,
+    actual home-offset inclusion and priors) when provided;
     gauge-fixed coordinates get ratio 1.
     """
     from autocal.pose_planning import point_informations
@@ -325,16 +317,12 @@ def fold_information_ratios(
     if physical_model is not None:
         include_home_offsets = bool(physical_model.fit_home_offsets)
         home_prior = max(float(physical_model.home_offset_prior_sigma_mm), 1e-6)
-        base_stretch = dataset_stretch(dataset, spring_k_multiplier=float(physical_model.spring_k_multiplier))
-        stretch = apply_sensor_force_offset(base_stretch, float(physical_model.sensor_force_offset_n))
-        include_df = bool(physical_model.sensor_force_offset_active and stretch is not None)
-        df_prior = max(float(physical_model.sensor_force_offset_prior_sigma_n), 1e-6)
+        stretch = dataset_stretch(dataset, spring_k_multiplier=float(physical_model.spring_k_multiplier),
+                                  sheave_friction_n=float(physical_model.sheave_friction_n))
     else:
         include_home_offsets = True
         home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
         stretch = None
-        include_df = False
-        df_prior = 2.0
     offsets = (
         np.asarray(home_offsets_mm, dtype=float)
         if home_offsets_mm is not None and len(home_offsets_mm) == num_anchors
@@ -349,8 +337,6 @@ def fold_information_ratios(
         sigma_mm=1.0,
         swivel=swivel,
         include_home_offsets=include_home_offsets,
-        stretch=stretch if include_df else None,
-        include_sensor_force_offset=include_df,
     )
     vector = anchors_matrix_to_opt_vec(anchors, machine)
     num_params = int(vector.size)
@@ -360,8 +346,6 @@ def fold_information_ratios(
         prior[num_params:num_params + num_offsets, num_params:num_params + num_offsets] = (
             np.eye(num_offsets) / (home_prior ** 2)
         )
-    if infos.shape[1] > num_params + num_offsets:
-        prior[-1, -1] = 1.0 / (df_prior ** 2)
     mapping = np.stack([(anchor_opt_vec_to_matrix(vector + step, machine, num_anchors, dimensions)
                          - anchor_opt_vec_to_matrix(vector - step, machine, num_anchors, dimensions)).ravel() / 2e-3
                         for step in np.eye(num_params) * 1e-3], axis=1)

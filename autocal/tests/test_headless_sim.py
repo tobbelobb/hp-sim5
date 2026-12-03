@@ -7,6 +7,7 @@ import sys
 import time
 import signal
 
+import numpy as np
 import pytest
 
 from autocal import autocal as ac
@@ -513,3 +514,29 @@ def test_simulated_seconds_follows_latest_service_snapshot(tmp_path):
     assert service.simulated_seconds() is None
     (tmp_path / 'clock.json').write_text(json.dumps(dict(simulated_s=5.5, wall_s=1.)))
     assert service.simulated_seconds() == 5.5
+
+
+@pytest.mark.slow
+def test_spool_history_continues_across_collector_restarts(tmp_path):
+    from argparse import Namespace
+    from autocal._autocal_common import _merge_sweep_datasets
+    from autocal.flex import FlexModel
+    from autocal.pose_fit import dataset_spool_corrections
+    args = Namespace(machine_type='hangprinter_3', find_radii='off', find_buildup_factor='off', rrf_config=None,
+                     config=None, dataset=tmp_path / 'sweeps.json', buildup_factor=0, keep_sim_alive=False)
+    collector_args = []
+    with HeadlessSimulation(args, collector_args) as service:
+        for k in (1, 2):  # each collector process is a new trace session
+            subprocess.run(['node', 'autocal/control/cli/collect_sweep_data.mjs', '--machineType', 'hangprinter_3',
+                            '--maxSweeps', '1', '--sweepPoints', '3', '--fixed-targets', '0', '--force-low', '1',
+                            '--force-mid', '5', '--force-max', '10', '--return-to-origin',
+                            '--output-file', str(tmp_path / f'{k}.json'), *collector_args],
+                           cwd=ROOT, check=True, capture_output=True, timeout=300)
+    first, second = (json.loads((tmp_path / f'{k}.json').read_text()) for k in (1, 2))
+    # The merge rejects a session that starts away from where the previous one stopped.
+    merged = _merge_sweep_datasets(first, second)
+    assert [trace['session_id'] for trace in merged['spool_trace']] == [
+        first['spool_trace'][0]['session_id'], second['spool_trace'][0]['session_id']]
+    model = FlexModel.from_m666(merged['config']['m666_before_data_collection'], num_axes=merged['num_anchors'])
+    assert model.has_spool_physics
+    assert np.isfinite(dataset_spool_corrections(merged, model)).all()

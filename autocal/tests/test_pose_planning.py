@@ -4,7 +4,8 @@ import autocal.planning_pass as planning
 
 from autocal.active_learning import SweepConfig, generate_candidate_sweeps
 from autocal.pose_planning import (ANCHOR_CLEARANCE_SHARE, SWEEP_PRETENSION_SHARE, predict_sweep_positions,
-                                   rank_candidates_pose_information, pose_information)
+                                   rank_candidates_pose_information, pose_information,
+                                   with_fixed_estimate_uncertainty)
 
 ANCHORS = np.array([[0.0, -1900.0, -280.0], [1645.4, 950.0, -280.0], [-1645.4, 950.0, -280.0], [0.0, 0.0, 1900.0]])
 HOME = np.linalg.norm(ANCHORS, axis=1)
@@ -153,3 +154,15 @@ def test_forecast_counts_the_information_in_the_fifth_range():
     four=rank_candidates_pose_information(anchors,**options)
     five=rank_candidates_pose_information(anchors,measure_extra_ranges=True,**options)
     assert five[0][0]>four[0][0]
+
+
+def test_fixed_estimate_uncertainty_matches_the_two_stage_fits_spread():
+    rng = np.random.default_rng(1)
+    jacobian = rng.normal(size=(40, 3))
+    column = jacobian[:, 0] + rng.normal(0., .5, 40)  # a parameter the fit partly mistakes for the first
+    # Unit noise; the extra parameter (truly 0) is held at estimates scattered by 0.3.
+    data = rng.normal(size=(40, 50000)) - column[:, None] * rng.normal(0., .3, 50000)
+    spread = np.cov(np.linalg.pinv(jacobian) @ data)
+    info = with_fixed_estimate_uncertainty(jacobian.T @ jacobian, jacobian.T @ column, .3 ** 2)
+    np.testing.assert_allclose(np.linalg.inv(info), spread, atol=.03 * np.max(np.diag(spread)))
+    assert np.linalg.inv(info)[0, 0] > 2 * np.linalg.inv(jacobian.T @ jacobian)[0, 0]

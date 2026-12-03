@@ -1692,8 +1692,11 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
     if not isinstance(base_sweeps, list) or not isinstance(new_sweeps, list):
         raise ValueError("Invalid sweep datasets (missing sweeps list)")
     rejections = [*base.get("acquisition_rejections", []), *new.get("acquisition_rejections", [])]
+    # A rejected acquisition still wound and unwound the drums.
+    trace = ({"spool_trace": _merge_spool_traces(base.get("spool_trace"), new.get("spool_trace"))}
+             if base.get("spool_trace") or new.get("spool_trace") else {})
     if not new_sweeps and new.get("acquisition_rejections"):
-        return {**base, "acquisition_rejections": rejections}
+        return {**base, "acquisition_rejections": rejections, **trace}
 
     base_projection = resolve_projection_mode(base)
     new_projection = resolve_projection_mode(new)
@@ -1740,6 +1743,7 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
             if "force_tuning" in new_config or "torque_tuning" in new_config:
                 updated["force_tuning"] = new_config.get("force_tuning") or new_config.get("torque_tuning")
             merged["config"] = updated
+    merged.update(trace)
     resolved_projection = base_projection if base_projection is not None else new_projection
     if resolved_projection is not None:
         config = dict(merged.get("config") or {})
@@ -1748,6 +1752,48 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
         model["project_zero_tension"] = resolved_projection
         config["noise_model"] = model
         merged["config"] = config
+    return merged
+
+
+# Two sessions join where one stopped reading its encoders and the next started; the
+# machine does not move in between, so a larger jump means the history is broken.
+SPOOL_TRACE_JOIN_TOLERANCE_MM = 1.0
+
+
+def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
+    """Collector sessions of both traces, in collection order (see `spool_trace.mjs`).
+
+    Each snapshot of a session holds its whole trace so far, so the longer of two snapshots
+    replaces the other when it extends it. A new session must continue the encoder history
+    where the previous one stopped, at the same angle scale.
+    """
+    if not all(isinstance(trace, list) for trace in (base or [], new or [])):
+        raise ValueError("spool_trace predates collector sessions; delete it to merge")
+    merged = list(base or [])
+    for segment in new or []:
+        sessions = [previous.get("session_id") for previous in merged]
+        if segment.get("session_id") in sessions:
+            index = sessions.index(segment["session_id"])
+            short, long = sorted((merged[index], segment), key=lambda trace: trace["read_count"])
+            rows = len(short["read"])
+            if any(long[key][:rows] != short[key] for key in ("read", "time_ms")) or any(
+                    whole[:rows] != part for key in ("angles_deg", "forces_n")
+                    for whole, part in zip(long[key], short[key])):
+                raise ValueError(f"spool_trace session {segment['session_id']!r} has diverging snapshots")
+            merged[index] = long
+            continue
+        before, after = next((previous for previous in reversed(merged) if previous["read"]), None), segment
+        if before and after["read"]:
+            if before["mm_per_degree"] != after["mm_per_degree"]:
+                raise ValueError("spool_trace sessions use different mm_per_degree")
+            jump = [abs(b[-1] - a[0]) * scale for b, a, scale in
+                    zip(before["angles_deg"], after["angles_deg"], after["mm_per_degree"])
+                    if b[-1] is not None and a[0] is not None]
+            if max(jump, default=0.0) > SPOOL_TRACE_JOIN_TOLERANCE_MM:
+                raise ValueError(f"spool_trace session {after['session_id']!r} starts {max(jump):.2f} mm from where "
+                                 "the previous one stopped: the encoders were re-referenced or the machine "
+                                 "moved outside the collector")
+        merged.append(segment)
     return merged
 
 
@@ -3799,6 +3845,9 @@ def _add_collector_args(parser: argparse.ArgumentParser) -> None:
                         help="Physics steps per firmware tick, 1..16 (default: simulator setting)")
     parser.add_argument("--open-loop-motors", action="store_true",
                         help="Use open-loop motors in the simulator instead of closed-loop motors.")
+    parser.add_argument("--matched-pairs", action="store_true",
+                        help="Revisit each sweep point from beyond it, so the fit can identify and remove "
+                             "sheave bearing friction (B1). Adds two moves per point.")
     parser.add_argument(
         "--collector-args",
         nargs=argparse.REMAINDER,
