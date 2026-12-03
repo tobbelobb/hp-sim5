@@ -50,6 +50,7 @@ def _write_dataset(path, *, sweeps: int) -> None:
         "num_anchors": 3,
         "dimensions": 2,
         "sweeps": [_valid_sweep(i) for i in range(1, sweeps + 1)],
+        "spool_trace": [],
     }
     ac._write_json(path, payload)
 

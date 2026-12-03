@@ -371,35 +371,35 @@ def main() -> int:
     parser.add_argument("--cogging-scale", type=float, default=None)
     parser.add_argument("--eval-f1", action="store_true")
     parser.add_argument("--autocal-arg", action="append", default=[], help="Extra flag/token passed to autocal.main")
+    parser.add_argument("--score-only", action="store_true", help="Score the finished run in DIRECTORY, with its recorded truth.json and scene, without rerunning autocal")
     args = parser.parse_args()
 
     args.directory.mkdir(parents=True, exist_ok=True)
-    scene_path, truth = _prepare_custom_scene(
-        args.base_machine,
-        args.directory,
-        seed=args.seed,
-        stiffness_scale=args.stiffness_scale,
-        hysteresis=args.hysteresis,
-        hysteresis_recovery_s=args.hysteresis_recovery_s,
-        friction_scale=args.friction_scale,
-        stiction_speed=args.stiction_speed,
-        bearing_friction=args.bearing_friction,
-        cogging_scale=args.cogging_scale,
-    )
+    truth_path = args.directory / "truth.json"
+    scene_keys = ("base_machine", "seed", "stiffness_scale", "hysteresis", "hysteresis_recovery_s",
+                  "friction_scale", "stiction_speed", "bearing_friction", "cogging_scale")
+    if args.score_only:
+        # Score the scene the run used, not one rebuilt from this command line.
+        recorded = json.loads(truth_path.read_text(encoding="utf-8"))
+        for key in scene_keys:
+            setattr(args, key, recorded[key])
+        scene_path, truth = args.directory / "scene.usda", recorded["truth_anchors_mm"]
+    else:
+        scene_path, truth = _prepare_custom_scene(
+            args.base_machine,
+            args.directory,
+            seed=args.seed,
+            stiffness_scale=args.stiffness_scale,
+            hysteresis=args.hysteresis,
+            hysteresis_recovery_s=args.hysteresis_recovery_s,
+            friction_scale=args.friction_scale,
+            stiction_speed=args.stiction_speed,
+            bearing_friction=args.bearing_friction,
+            cogging_scale=args.cogging_scale,
+        )
+        _write_json(truth_path, {**{key: getattr(args, key) for key in scene_keys}, "truth_anchors_mm": truth})
     os.environ["HP_SIM5_AUTOCAL_SCENE"] = str(scene_path)
     dataset_path = args.directory / "sweeps.json"
-    _write_json(args.directory / "truth.json", {
-        "base_machine": args.base_machine,
-        "seed": args.seed,
-        "stiffness_scale": args.stiffness_scale,
-        "hysteresis": args.hysteresis,
-        "hysteresis_recovery_s": args.hysteresis_recovery_s,
-        "friction_scale": args.friction_scale,
-        "stiction_speed": args.stiction_speed,
-        "bearing_friction": args.bearing_friction,
-        "cogging_scale": args.cogging_scale,
-        "truth_anchors_mm": truth,
-    })
 
     # Unchanged stopping criteria (--patience 8, default precision/good-fit thresholds).
     command = [
@@ -411,8 +411,8 @@ def main() -> int:
         *args.autocal_arg,
     ]
     started = time.monotonic()
-    rc = autocal.main(command)
-    wall_s = time.monotonic() - started
+    rc = 0 if args.score_only else autocal.main(command)
+    wall_s = float("nan") if args.score_only else time.monotonic() - started
     if rc:
         raise SystemExit(rc)
 
@@ -454,18 +454,16 @@ def main() -> int:
             "stretch_sens_max_mm_per_n": float(np.max(sens["stretch_sensitivity_mm_per_n"])),
         }
 
-    # Extract final live rms_mm and sensor_force_offset_n from full_auto_log.jsonl.
+    # Extract final live rms_mm from full_auto_log.jsonl.
     rows = [json.loads(line) for line in dataset_path.with_suffix(".full_auto_log.jsonl").read_text().splitlines() if line.strip()]
     fit_rows = [r for r in rows if "selected_run" in r]
     live_rms_mm = None
-    live_sensor_force_offset_n = None
     if fit_rows:
         last_fit = fit_rows[-1]
         sel = next((r for r in last_fit["runs"] if r["id"] == last_fit["selected_run"]), None)
         if sel:
             metrics = sel.get("metrics", {})
             live_rms_mm = metrics.get("pose_fit_rms_mm")
-            live_sensor_force_offset_n = metrics.get("sensor_force_offset_n")
     probe_sweeps = [
         s for s in data.get("sweeps", [])
         if isinstance((s.get("metadata") or {}).get("compliance_probes"), list)
@@ -495,15 +493,6 @@ def main() -> int:
         fit_home_offsets=True,
         home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
         spring_k_multiplier=float(args.stiffness_scale),
-        fit_sensor_force_offset=False,
-    )
-    oracle_fit_df = fit_pose_least_squares(
-        data,
-        nom_arr,
-        fit_home_offsets=True,
-        home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-        spring_k_multiplier=float(args.stiffness_scale),
-        fit_sensor_force_offset=True,
     )
 
     result = {
@@ -531,7 +520,7 @@ def main() -> int:
             "precision_mm": bench.get("precision_mm"),
             "wall_s": round(wall_s, 2),
             "rms_residual_mm": live_rms_mm,
-            "sensor_force_offset_n": live_sensor_force_offset_n,
+            "sheave_friction": (summary_rows[-1].get("sheave_friction") if summary_rows else None),
             "accuracy_mm": bench.get("accuracy_mm"),
             "anchor_errors": live_anc_stats,
             "m666_s_est_n": ea_est,
@@ -546,12 +535,6 @@ def main() -> int:
             "rms_residual_mm": float(oracle_fit["rms_mm"]),
             "anchor_errors": _anchor_error_summary(oracle_fit["anchors"], truth_arr),
             "home_offsets_mm": [round(float(v), 4) for v in oracle_fit["home_offsets_mm"]],
-            "with_sensor_force_offset": {
-                "sensor_force_offset_n": float(oracle_fit_df["sensor_force_offset_n"]),
-                "rms_residual_mm": float(oracle_fit_df["rms_mm"]),
-                "anchor_errors": _anchor_error_summary(oracle_fit_df["anchors"], truth_arr),
-                "home_offsets_mm": [round(float(v), 4) for v in oracle_fit_df["home_offsets_mm"]],
-            },
         },
     }
     _write_json(args.directory / "result.json", result)
@@ -562,7 +545,6 @@ def main() -> int:
         },
         "live_rms_anchor_mm": live_anc_stats["rms_anchor_mm"],
         "oracle_rms_anchor_mm": result["oracle_refit_true_ea"]["anchor_errors"]["rms_anchor_mm"],
-        "oracle_df_rms_anchor_mm": result["oracle_refit_true_ea"]["with_sensor_force_offset"]["anchor_errors"]["rms_anchor_mm"],
     }, indent=2))
     return 0
 

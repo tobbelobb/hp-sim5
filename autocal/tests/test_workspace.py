@@ -1,5 +1,7 @@
 import copy
 
+import pytest
+
 from autocal.active_learning import generate_candidate_sweeps
 from autocal.workspace import exploration_grid
 from autocal._autocal_common import _merge_sweep_datasets
@@ -56,3 +58,32 @@ def test_failed_probe_records_boundary_without_changing_measurements_or_force_re
     assert merged['config'] == base['config']
     assert len(merged['acquisition_rejections']) == 1
     assert exploration_grid(merged, 9)[1] == exploration_grid(base, 9)[1]
+
+
+def _session(session_id, reads, angles, read_count=None):
+    return {'session_id': session_id, 'mm_per_degree': [0.5], 'encoder_rezeroed': False,
+            'read_count': read_count or reads[-1] + 1, 'read': reads, 'time_ms': [10 * r for r in reads],
+            'angles_deg': [angles], 'forces_n': [[None] * len(reads)]}
+
+
+def _traced(*sessions):
+    return {**_data(), 'machine_type': 'hangprinter_3', 'dimensions': 3, 'spool_trace': list(sessions)}
+
+
+def test_merge_keeps_the_longest_snapshot_of_each_session_in_collection_order():
+    first, longer = _session('a', [0, 1], [0., 1.]), _session('a', [0, 1, 4], [0., 1., 2.])
+    second = _session('b', [0, 3], [2.5, 6.])
+    later = {**_traced(longer, second), 'sweeps': [], 'acquisition_rejections': [{'reason': 'uncoupled'}]}
+    assert _merge_sweep_datasets(_traced(first), later)['spool_trace'] == [longer, second]
+    assert _merge_sweep_datasets(_traced(longer), _traced(first))['spool_trace'] == [longer]
+
+
+@pytest.mark.parametrize('trace, message', [
+    ([_session('a', [0, 1, 4], [0., 3., 2.])], 'diverging snapshots'),
+    ([_session('b', [0], [4.])], 'starts 1.50 mm from where'),
+    ([{**_session('b', [0], [1.]), 'mm_per_degree': [0.25]}], 'different mm_per_degree'),
+    ({'time_ms': [0], 'angles_deg': [[1.]], 'forces_n': [[None]]}, 'predates collector sessions'),
+])
+def test_merge_rejects_a_broken_encoder_history(trace, message):
+    with pytest.raises(ValueError, match=message):
+        _merge_sweep_datasets(_traced(_session('a', [0, 1], [0., 1.])), {**_traced(), 'spool_trace': trace})

@@ -13,7 +13,7 @@ from typing import Callable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from autocal.active_learning import SweepConfig
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, consistency_residuals
+from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, consistency_residuals, with_sheave_friction
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
 
 _CIRCLE_SAMPLES = 360
@@ -93,15 +93,12 @@ def point_informations(
     sigma_mm: float,
     swivel=None,
     include_home_offsets: bool = True,
-    stretch=None,
-    include_sensor_force_offset: bool = False,
 ) -> np.ndarray:
-    """Information of each point, at known positions, about anchors, optional home offsets, and optional dF.
+    """Information of each point, at known positions, about anchors and optional home offsets.
 
     Each point's d pose coordinates are eliminated analytically. NaN lengths are
-    unmeasured lines. When `swivel` or `stretch` + `include_sensor_force_offset`
-    are provided, line directions and sensor-force nuisance columns match the fitted
-    physical model.
+    unmeasured lines. When `swivel` is provided, line directions match the
+    fitted physical model.
     """
     from autocal.swivel_pulley import line_geometry
 
@@ -119,26 +116,15 @@ def point_informations(
         plus = anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, num_anchors, dimensions)
         minus = anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, num_anchors, dimensions)
         mapping[:, :, index] = (plus - minus) / (2 * _FD_STEP_MM)
-    eff_swivel = swivel if swivel is not None else (stretch.get("swivel") if isinstance(stretch, dict) else None)
-    _, dir_to_anchor = line_geometry(anchors, np.asarray(positions, dtype=float), swivel=eff_swivel)
+    _, dir_to_anchor = line_geometry(anchors, np.asarray(positions, dtype=float), swivel=swivel)
     direction = -dir_to_anchor
-    _, home_dir_to_anchor = line_geometry(anchors, np.zeros((1, dimensions), dtype=float), swivel=eff_swivel)
+    _, home_dir_to_anchor = line_geometry(anchors, np.zeros((1, dimensions), dtype=float), swivel=swivel)
     home_direction = home_dir_to_anchor[0]
     jacobian = np.einsum('pnd,ndk->pnk', -direction - home_direction[None, :, :], mapping)
     parts = [jacobian]
     if num_offsets > 0:
         offset_jacobian = -np.eye(num_anchors)[:, -num_offsets:]
         parts.append(np.broadcast_to(offset_jacobian, (*lengths_mm.shape, num_offsets)))
-    if include_sensor_force_offset and stretch is not None:
-        basis = _stretch_basis_from_stretch(stretch, num_anchors)
-        if basis is not None:
-            from autocal.stretch_varpro import static_tension_superposition
-            meas_bool = np.isfinite(lengths_mm)
-            _, _, _, t_unit, _, _, g = static_tension_superposition(
-                anchors, np.asarray(positions, dtype=float), meas_bool, basis,
-            )
-            t_df = t_unit[np.arange(lengths_mm.shape[0]), :, np.asarray(basis["sensors"], dtype=int)]
-            parts.append((-g * t_df)[:, :, None])
     jacobian = np.concatenate(parts, axis=2) if len(parts) > 1 else parts[0]
     measured = np.isfinite(lengths_mm)[:, :, None]
     direction = direction * measured
@@ -158,42 +144,63 @@ def pose_information(
     positions: Optional[np.ndarray] = None,
     stretch=None,
     swivel=None,
-    sensor_force_offset_n: float = 0.0,
-    include_sensor_force_offset: bool = False,
 ) -> np.ndarray:
-    """Information the given length changes carry about anchors, home offsets, and optional sensor-force offset."""
-    from autocal.pose_fit import apply_sensor_force_offset
+    """Information the given length changes carry about anchors and home offsets."""
+    if positions is not None:
+        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm), axis=0)
+    jacobian = pose_jacobian(anchors, lengths_mm, machine_type=machine_type, stretch=stretch, swivel=swivel)
+    return jacobian.T @ jacobian / sigma_mm ** 2
 
+
+def pose_jacobian(anchors: np.ndarray, lengths_mm: np.ndarray, *, machine_type: str, stretch=None,
+                  swivel=None) -> np.ndarray:
+    """Consistency residuals (mm) per unit step of the anchor parameters and home offsets."""
     anchors = np.asarray(anchors, dtype=float)
     num_anchors, dimensions = anchors.shape
     num_offsets = num_anchors - dimensions
     anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-    with_df = bool(include_sensor_force_offset and stretch is not None)
-
-    if positions is not None and not with_df:
-        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm), axis=0)
-
-    eff_stretch = apply_sensor_force_offset(stretch, sensor_force_offset_n)
 
     def residuals(step: np.ndarray) -> np.ndarray:
         moved = anchor_opt_vec_to_matrix(anchor_vec + step[:anchor_vec.size], machine_type, num_anchors,
                                          dimensions)
         offsets = np.zeros(num_anchors)
         offsets[num_anchors - num_offsets:] = step[anchor_vec.size:anchor_vec.size + num_offsets]
-        st_eval = (
-            apply_sensor_force_offset(stretch, float(sensor_force_offset_n) + float(step[-1]))
-            if with_df else eff_stretch
-        )
-        return consistency_residuals(moved, lengths_mm, offsets, stretch=st_eval, swivel=swivel).ravel()
+        return consistency_residuals(moved, lengths_mm, offsets, stretch=stretch, swivel=swivel).ravel()
 
-    size = anchor_vec.size + num_offsets + (1 if with_df else 0)
+    size = anchor_vec.size + num_offsets
     jacobian = np.zeros((lengths_mm.size, size))
     for index in range(size):
         step = np.zeros(size)
-        h = 1e-3 if (with_df and index == size - 1) else _FD_STEP_MM
-        step[index] = h
-        jacobian[:, index] = (residuals(step) - residuals(-step)) / (2.0 * h)
-    return jacobian.T @ jacobian / sigma_mm ** 2
+        step[index] = _FD_STEP_MM
+        jacobian[:, index] = (residuals(step) - residuals(-step)) / (2.0 * _FD_STEP_MM)
+    return jacobian
+
+
+def sheave_friction_jacobian(anchors: np.ndarray, lengths_mm: np.ndarray, *, stretch: dict, swivel=None,
+                             step_n: float = 0.05) -> np.ndarray:
+    """Consistency residuals (mm) per N of sheave friction `Delta`, as `pose_jacobian` columns."""
+    delta = float(stretch.get("sheave_friction_n", 0.0))
+    offsets = np.zeros(len(anchors))
+
+    def residuals(value: float) -> np.ndarray:
+        return consistency_residuals(anchors, lengths_mm, offsets, stretch=with_sheave_friction(stretch, value),
+                                     swivel=swivel).ravel()
+
+    return (residuals(delta + step_n) - residuals(delta - step_n)) / (2.0 * step_n)
+
+
+def with_fixed_estimate_uncertainty(info: np.ndarray, coupling: np.ndarray, variance: float) -> np.ndarray:
+    """Information about parameters fitted with one more parameter held at a separate estimate.
+
+    `coupling` is that parameter's cross-information with the fitted ones and `variance` the
+    variance of its estimate. Holding it there shifts the fit by `G = -info^-1 coupling` per
+    unit error, so the covariance gains `G variance G^T`; by Woodbury, the information loses
+    `coupling coupling^T / (1 / variance + coupling^T info^-1 coupling)`.
+    """
+    if not variance > 0.0:
+        return info
+    spread = float(coupling @ np.linalg.pinv(info) @ coupling)
+    return info - np.outer(coupling, coupling) / (1.0 / variance + spread)
 
 
 def schur_anchor_information(
@@ -239,8 +246,9 @@ def _stretch_basis_from_stretch(stretch: dict, num_anchors: int) -> Optional[dic
         "guy": guy,
         "strands": strands,
         "ea_cfg": float(model.effective_stiffness_n(0)),
-        "spool_history": stretch.get("spool_history"),
         "swivel": stretch.get("swivel"),
+        "sheave_basis": stretch.get("sheave_basis"),
+        "sheave_friction_n": float(stretch.get("sheave_friction_n", 0.0)),
     }
 
 
@@ -278,6 +286,8 @@ def _candidate_stretch_basis(
         "sensors": sensors,
         "known": known,
         "forces": forces,
+        # Line directions of an uncollected sweep are unknown, so plan without sheave friction.
+        "sheave_friction_n": 0.0,
     }
 
 
@@ -289,13 +299,12 @@ def point_joint_stretch_information(
     machine_type: str,
     sigma_mm: float,
     stretch_basis: dict,
-    include_sensor_force_offset: bool = False,
 ) -> np.ndarray:
-    """Analytic joint Fisher information over (anchors, home_offsets, dk_grav, dalpha_sensor[, dF_sensor]).
+    """Analytic joint Fisher information over (anchors, home_offsets, dk_grav, dalpha_sensor).
 
     Costs zero extra finite differences: the geometric and linear stretch nuisance columns
-    (gravity compliance 1/EA, sensor-force compliance alpha/EA, and optional scalar sensor
-    force offset dF_sensor) are computed analytically and pose-eliminated together.
+    (gravity compliance 1/EA and sensor-force compliance alpha/EA) are computed
+    analytically and pose-eliminated together.
     """
     from autocal.stretch_varpro import project_pose_orthogonal, static_tension_superposition
 
@@ -321,12 +330,9 @@ def point_joint_stretch_information(
     offset_jac = np.broadcast_to(-np.eye(num_anchors)[:, -num_offsets:], (*lengths_mm.shape, num_offsets))
     j_anchor = np.concatenate([j_geom, offset_jac], axis=2) * measured[:, :, None]
 
-    _, _, t_grav, t_unit, _, t_nom, g = static_tension_superposition(anchors, positions, measured, stretch_basis)
+    _, _, t_grav, _, _, t_nom, g = static_tension_superposition(anchors, positions, measured, stretch_basis)
     t_cmd = t_nom - t_grav
     cols = [g * t_grav, g * t_cmd]
-    if include_sensor_force_offset:
-        t_df = t_unit[np.arange(lengths_mm.shape[0]), :, np.asarray(stretch_basis["sensors"], dtype=int)]
-        cols.append(g * t_df)
     b_psi = np.stack(cols, axis=2) * measured[:, :, None]
     j_full = np.concatenate([j_anchor, -b_psi], axis=2)
     j_proj = project_pose_orthogonal(direction, measured, j_full)
@@ -351,8 +357,6 @@ def rank_candidates_force_aware(
     max_extra_force_n: Optional[float] = None,
     effective_scale_fn: Optional[Callable[[SweepConfig, float], Optional[float]]] = None,
     nuisance_prior_sigma: Tuple[float, float] = (0.35, 0.35),
-    include_sensor_force_offset: bool = False,
-    sensor_force_offset_prior_sigma_n: float = 2.0,
 ) -> List[Tuple[float, SweepConfig, float]]:
     """Rank (sweep, force_scale) candidates by Schur-complement Ds-optimal anchor information gain.
 
@@ -431,24 +435,19 @@ def rank_candidates_force_aware(
         scored.sort(key=lambda item: (round(item[0], 6), -item[2]), reverse=True)
         return _resolve_lazy(scored, lambda cfg, _s: gain_by_cfg.get(id(cfg)))
 
-    # Joint observed information over (anchors, home_offsets, dk_grav, dalpha_sensor[, dF_sensor]).
+    # Joint observed information over (anchors, home_offsets, dk_grav, dalpha_sensor).
     obs_positions, _ = fit_point_positions(
         anchors, observed_lengths_mm, np.zeros(num_anchors), stretch=observed_stretch,
     )
-    use_df_nuis = bool(include_sensor_force_offset)
     base_joint = point_joint_stretch_information(
         anchors, observed_lengths_mm, obs_positions,
         machine_type=machine_type, sigma_mm=sigma_mm, stretch_basis=basis,
-        include_sensor_force_offset=use_df_nuis,
     )
-    num_nuis = 3 if use_df_nuis else 2
-    num_geom = base_joint.shape[0] - num_nuis
+    num_geom = base_joint.shape[0] - 2
     prior_geom = np.full(num_geom, float(regularization))
     prior_geom[num_geom - num_offsets:] += 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2
     base_joint[:num_geom, :num_geom] += np.diag(prior_geom)
     nuis_prior = [1.0 / (float(s) ** 2) for s in nuisance_prior_sigma]
-    if use_df_nuis:
-        nuis_prior.append(1.0 / (max(float(sensor_force_offset_prior_sigma_n), 1e-6) ** 2))
     base_eff = schur_anchor_information(base_joint, num_geom, nuis_prior)
     base_logdet = float(np.linalg.slogdet(base_eff)[1])
 
@@ -479,7 +478,6 @@ def rank_candidates_force_aware(
         info_c = point_joint_stretch_information(
             anchors, lengths, positions,
             machine_type=machine_type, sigma_mm=sigma_mm, stretch_basis=cand_basis,
-            include_sensor_force_offset=use_df_nuis,
         )
         eff = schur_anchor_information(base_joint + info_c, num_geom, nuis_prior)
         gain = float(np.linalg.slogdet(eff)[1] - base_logdet)
@@ -516,8 +514,6 @@ def rank_candidates_pose_information(
     top_k: int,
     measure_extra_ranges: bool = False,
     observed_stretch=None,
-    include_sensor_force_offset: bool = False,
-    sensor_force_offset_prior_sigma_n: float = 2.0,
 ) -> List[Tuple[float, SweepConfig]]:
     """Rank candidates by the gain in log-determinant of the point-fit information.
 
@@ -535,7 +531,5 @@ def rank_candidates_pose_information(
         measure_extra_ranges=measure_extra_ranges,
         observed_stretch=observed_stretch,
         candidate_force_scales=(1.0,),
-        include_sensor_force_offset=include_sensor_force_offset,
-        sensor_force_offset_prior_sigma_n=sensor_force_offset_prior_sigma_n,
     )
     return [(score, cfg) for score, cfg, _ in ranked]

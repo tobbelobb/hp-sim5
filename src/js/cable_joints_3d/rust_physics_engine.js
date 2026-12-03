@@ -96,13 +96,13 @@ export class RustPhysicsEngine {
     const encode = arr => Array.from(arr, v => Number.isFinite(v) ? v : String(v));
     const regions = this.regions.map(region => encode(region.data));
     const spoolStates = this.pathIds.map((_, p) => encode(this.transport.exportSpoolState?.(p) ?? []));
-    return { formatVersion: 2, regions, spoolStates };
+    return { formatVersion: 3, regions, spoolStates };
   }
   // Restore a checkpoint produced by `exportCheckpoint()`. Throws on mismatched shapes or corrupt spool state.
   importCheckpoint(checkpoint) {
     if (!this.world) throw new Error('Prepare physics engine before importing checkpoint');
-    if (!checkpoint || checkpoint.formatVersion !== 2 || !Array.isArray(checkpoint.regions)) {
-      throw new Error('Invalid physics checkpoint format (expected formatVersion 2)');
+    if (!checkpoint || checkpoint.formatVersion !== 3 || !Array.isArray(checkpoint.regions)) {
+      throw new Error('Invalid physics checkpoint format (expected formatVersion 3)');
     }
     this.refreshMemory();
     if (checkpoint.regions.length !== this.regions.length) {
@@ -211,7 +211,7 @@ export class RustPhysicsEngine {
         m?.stictionSpeed ?? NaN, m?.coggingTorque ?? NaN, m?.coggingFreq ?? NaN], 107);
       putV(a, 121, c.encoder?.axis); a[124] = c.mass?.mass ?? 0;
       a[125] = m?.missedSteps ?? 0; a[126] = m?.currentMissedSteps ?? 0; a[127] = m?.missedStepEncoderOffset ?? NaN;
-      a[130] = m?.servoIntegralTorque ?? 0; a[132] = m?.servoError ?? 0; a[136] = +Boolean(m?.servoEngaged);
+      a[130] = m?.servoIntegralTorque ?? 0; a[134] = m?.driveTorque ?? 0; a[132] = m?.servoError ?? 0; a[136] = +Boolean(m?.servoEngaged);
       a[133] = +Boolean(get(id, ecs.HybridKnotAngleComponent));
       a[135] = Object.keys(get(id, ecs.HybridKnotAngleComponent)?.pathAngles ?? {}).filter(k => k !== '__default__').length;
       a[128] = id;
@@ -300,6 +300,7 @@ export class RustPhysicsEngine {
         this.bind(c.motor, 'missedStepEncoderOffset', o + 127, null, x => Number.isNaN(x) ? null : x, x => x ?? NaN);
         this.bind(c.motor, 'servoIntegralTorque', o + 130); this.bind(c.motor, 'servoError', o + 132);
         this.bind(c.motor, 'servoEngaged', o + 136, null, Boolean, Number);
+        this.bind(c.motor, 'driveTorque', o + 134);
       }
     }
   }

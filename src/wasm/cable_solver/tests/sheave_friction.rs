@@ -1,0 +1,275 @@
+//! B1 sheave friction (planning/b1-sheave-friction-spec.md): a passive wheel
+//! with `bearing:frictionTorque` tau holds a tension difference of at most
+//! Delta = tau / r_eff, r_eff the wheel radius plus half the line thickness
+//! when layering is on. Strand k, past n_k such wheels from the driven end,
+//! carries T0 - s*n_k*Delta while the line moves (s = +1 reeling in).
+mod common;
+use common::*;
+
+const EA: f64 = 1e5;
+const R: f64 = 0.05;
+const HALF: f64 = 5e-4; // half line thickness
+const TAU: f64 = 0.01; // Nm
+const DT: f64 = 0.001;
+
+fn delta() -> f64 {
+    TAU / (R + HALF)
+}
+
+/// Driven end (0) -> three half-wrapped wheels (1, 2, 3; over, under, over) ->
+/// fixed end (4). Every span is a vertical metre. `lossy` gives the wheels a
+/// worn bearing; otherwise the middle wheel is a frictionless pinhole and wheels 1 and
+/// 3 have ideal bearings. Each wheel's moment of inertia is that of a `rim` kg rim.
+/// The line starts at rest, every span at `pretension` N.
+fn chain(lossy: bool, rim: f64, pretension: f64) -> PhysicsWorld {
+    let r = R + HALF;
+    let bearing = lossy.then_some(TAU);
+    let middle = if lossy {
+        wheel(2, [2.0 * r, -1.0, 0.0], R, 0.5, rim * R * R, bearing)
+    } else {
+        fixed(2, [2.0 * r, -1.0, 0.0], 0.0)
+    };
+    let es = vec![
+        fixed(0, [-r, -1.0, 0.0], 0.0),
+        wheel(1, [0.0, 0.0, 0.0], R, 0.5, rim * R * R, bearing),
+        middle,
+        wheel(3, [4.0 * r, 0.0, 0.0], R, 0.5, rim * R * R, bearing),
+        fixed(4, [5.0 * r, -1.0, 0.0], 0.0),
+    ];
+    let (bottom_in, bottom_out) = if lossy { (r, 3.0 * r) } else { (2.0 * r, 2.0 * r) };
+    let span = |a, b, pa: [f64; 3], pb: [f64; 3]| {
+        let rest = ((pa[0] - pb[0]).powi(2) + (pa[1] - pb[1]).powi(2)).sqrt() * (1.0 - pretension / EA);
+        Seg { a, b, rest, pa, pb }
+    };
+    let segs = [
+        span(0, 1, [-r, -1.0, 0.0], [-r, 0.0, 0.0]),
+        span(1, 2, [r, 0.0, 0.0], [bottom_in, -1.0, 0.0]),
+        span(2, 3, [bottom_out, -1.0, 0.0], [3.0 * r, 0.0, 0.0]),
+        span(3, 4, [5.0 * r, 0.0, 0.0], [5.0 * r, -1.0, 0.0]),
+    ];
+    let middle_link = if lossy { (ROLLING, false, PI * r) } else { (PINHOLE, true, 0.0) };
+    let links = [
+        (ATTACHMENT, true, 0.0),
+        (ROLLING, true, PI * r),
+        middle_link,
+        (ROLLING, true, PI * r),
+        (ATTACHMENT, true, 0.0),
+    ];
+    let mut d = path(&links, &segs, EA, 0.0, 10.0);
+    d[6] = HALF;
+    let mut w = world(es, vec![d]);
+    w.options[1] = 0.0; // no gravity: only the driven end loads the line
+    w.options[3] = 1.0; // layering: the line runs at r + HALF
+    w
+}
+
+fn tensions(w: &mut PhysicsWorld) -> Vec<f64> {
+    (0..4).map(|i| tension(w, 0, i)).collect()
+}
+
+/// Move the driven end to `y` over `steps`, then hold it for 200 steps.
+fn drive(w: &mut PhysicsWorld, y: f64, steps: usize) -> Vec<f64> {
+    let y0 = w.entities[0][1];
+    for k in 1..=steps {
+        w.entities[0][1] = y0 + (y - y0) * k as f64 / steps as f64;
+        w.step(DT).unwrap();
+    }
+    for _ in 0..200 {
+        w.step(DT).unwrap();
+    }
+    tensions(w)
+}
+
+/// Tension drops across the wheels, driven end first.
+fn drops(t: &[f64]) -> Vec<f64> {
+    t.windows(2).map(|p| p[0] - p[1]).collect()
+}
+
+#[test]
+fn worn_wheels_step_tension_by_torque_over_radius() {
+    let delta = delta();
+    let mut w = chain(true, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    // Reel in: 1.2 mm over the 4 m line, about 30 N.
+    let t_in = drive(&mut w, y0 - 1.2e-3, 2000);
+    // Pay out half of it.
+    let t_out = drive(&mut w, y0 - 0.6e-3, 2000);
+    let (d_in, d_out) = (drops(&t_in), drops(&t_out));
+    eprintln!("Delta {delta:.5} N; reel in T {t_in:.4?} drops {d_in:.5?}; pay out T {t_out:.4?} drops {d_out:.5?}");
+    for (d_in, d_out) in d_in.iter().zip(&d_out) {
+        assert!((d_in - delta).abs() < 2e-3 * delta, "reel-in drop {d_in} vs {delta}");
+        assert!((d_out + delta).abs() < 2e-3 * delta, "payout drop {d_out} vs {}", -delta);
+    }
+}
+
+#[test]
+fn worn_wheels_hold_inside_the_band() {
+    let delta = delta();
+    let mut w = chain(true, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    let held = drive(&mut w, y0 - 1.2e-3, 2000);
+    // Back off the driven end by a tension drop of Delta in its own span: wheel 1
+    // goes from the reel-in edge of its band to its middle, the rest stay put.
+    let y = w.entities[0][1];
+    let backed = drive(&mut w, y + delta / EA, 200);
+    eprintln!("held {:.5?}; backed off {:.5?}", drops(&held), drops(&backed));
+    assert!((held[0] - backed[0] - delta).abs() < 0.02 * delta, "driven span {} -> {}", held[0], backed[0]);
+    assert!(drops(&backed)[0].abs() < 0.02 * delta, "wheel 1 drop {}", drops(&backed)[0]);
+    for i in 1..4 {
+        assert!((held[i] - backed[i]).abs() < 0.02 * delta, "span {i} moved {} -> {}", held[i], backed[i]);
+    }
+}
+
+#[test]
+fn ideal_wheels_and_pinholes_pass_tension_unchanged() {
+    let mut w = chain(false, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    let t_in = drive(&mut w, y0 - 1.2e-3, 2000);
+    let t_out = drive(&mut w, y0 - 0.6e-3, 2000);
+    eprintln!("zero-loss reel in {t_in:.6?}; pay out {t_out:.6?}");
+    for t in [t_in, t_out] {
+        for d in drops(&t) {
+            assert!(d.abs() < 1e-6 * t[0], "drop {d} at {}", t[0]);
+        }
+    }
+}
+
+/// A jump in tension while the wheels stick: each wheel's band is the
+/// bearing's Delta at this step's tensions, not the ratio 1 + Delta/T that
+/// Delta made at the last step's lower tension, already on the jump step.
+#[test]
+fn sticking_worn_wheels_slip_at_delta_when_the_tension_jumps() {
+    let delta = delta();
+    let mut w = chain(true, 1e-4, 5.0);
+    for _ in 0..10 {
+        w.step(DT).unwrap();
+    }
+    let before = tensions(&mut w);
+    // 0.1 mm in one step, about 10 N more were the wheels to hold.
+    w.entities[0][1] -= 0.1e-3;
+    let mut after = Vec::new();
+    for _ in 0..3 {
+        w.step(DT).unwrap();
+        after.push(tensions(&mut w));
+    }
+    let later: Vec<_> = after.iter().map(|t| drops(t)).collect();
+    eprintln!("Delta {delta:.5} N; before {before:.4?}; after the jump {after:.4?}, drops {later:.5?}");
+    for d in drops(&before) {
+        assert!(d.abs() < 1e-3 * delta, "drop {d} at rest");
+    }
+    assert!(after[2][3] > 1.4 * before[3], "the far span only went {} -> {} N", before[3], after[2][3]);
+    for d in later.concat() {
+        assert!((d - delta).abs() < 1e-2 * delta, "drop {d} vs {delta} after the jump");
+    }
+}
+
+/// A jump in tension while the wheels already slip: the ratios 1 + Delta/T
+/// from the last step's tensions would double each drop when T doubles. The
+/// step repeats its solve with the slip directions kept until every drop is
+/// Delta at the solved tensions.
+#[test]
+fn slipping_worn_wheels_keep_delta_when_the_tension_jumps() {
+    let delta = delta();
+    let mut w = chain(true, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    drive(&mut w, y0 - 0.4e-3, 400);
+    // Keep reeling in, so the wheels slip.
+    for _ in 0..20 {
+        w.entities[0][1] -= 1e-6;
+        w.step(DT).unwrap();
+    }
+    let before = tensions(&mut w);
+    // 0.4 mm in one step doubles the tension.
+    w.entities[0][1] -= 0.4e-3;
+    w.step(DT).unwrap();
+    let jump = tensions(&mut w);
+    eprintln!("Delta {delta:.5} N; before {before:.4?} drops {:.5?}; jump {jump:.4?} drops {:.5?}", drops(&before), drops(&jump));
+    assert!(jump[3] > 1.8 * before[3], "the far span only went {} -> {} N", before[3], jump[3]);
+    for d in drops(&before).into_iter().chain(drops(&jump)) {
+        assert!((d - delta).abs() < 1e-2 * delta, "drop {d} vs {delta}");
+    }
+}
+
+
+/// Rims of `rim` kg accelerating at `a` add rim * a * (R / r)^2 to each drop.
+fn accelerated_drops(rim: f64, a: f64) -> (Vec<f64>, Vec<f64>) {
+    let mut w = chain(true, rim, 0.0);
+    let y0 = w.entities[0][1];
+    drive(&mut w, y0 - 0.4e-3, 200);
+    // Both ends travel together, the line runs from end 4 toward end 0.
+    let (y0, y4) = (w.entities[0][1], w.entities[4][1]);
+    let mut moved = 0.0;
+    for k in 1..=200 {
+        moved = 0.5 * a * (k as f64 * DT).powi(2);
+        w.entities[0][1] = y0 - moved;
+        w.entities[4][1] = y4 + moved;
+        w.step(DT).unwrap();
+    }
+    let accelerating = drops(&tensions(&mut w));
+    // Then on at the speed reached.
+    let speed = a * 200.0 * DT;
+    for k in 1..=100 {
+        let at = moved + speed * k as f64 * DT;
+        w.entities[0][1] = y0 - at;
+        w.entities[4][1] = y4 + at;
+        w.step(DT).unwrap();
+    }
+    (accelerating, drops(&tensions(&mut w)))
+}
+
+#[test]
+fn worn_wheel_inertia_adds_to_the_drop_while_accelerating() {
+    let delta = delta();
+    let a = 1.0;
+    let r = R + HALF;
+    for rim in [1e-4, 0.05] {
+        let inertial = rim * R * R * a / (r * r);
+        let (accelerating, steady) = accelerated_drops(rim, a);
+        eprintln!("rim {rim} kg: Delta {delta:.5} + {inertial:.5} N; accelerating {accelerating:.5?}, steady {steady:.5?}");
+        for d in accelerating {
+            assert!((d - delta - inertial).abs() < 0.01 * delta, "rim {rim}: drop {d} vs {}", delta + inertial);
+        }
+        for d in steady {
+            assert!((d - delta).abs() < 0.01 * delta, "rim {rim}: steady drop {d} vs {delta}");
+        }
+    }
+}
+
+
+#[test]
+fn slipping_worn_wheels_resume_from_a_checkpoint() {
+    // Reeling in, so the wheels slip and their rims carry speed.
+    let creep = |w: &mut PhysicsWorld, steps: usize| {
+        for _ in 0..steps {
+            w.entities[0][1] -= 1e-6;
+            w.step(DT).unwrap();
+        }
+    };
+    let mut w = chain(true, 1e-4, 0.0);
+    let y0 = w.entities[0][1];
+    drive(&mut w, y0 - 0.4e-3, 400);
+    creep(&mut w, 20);
+    // A fresh world restored from the checkpoint: entity, option and path
+    // records, and each cable's state.
+    let mut restored = chain(true, 1e-4, 0.0);
+    restored.entities.clone_from(&w.entities);
+    restored.options = w.options;
+    let data = w.path_data(0).to_vec();
+    restored.path_data(0).copy_from_slice(&data);
+    assert!(restored.import_spool_state(0, &w.export_spool_state(0)));
+    // A corrupt count anywhere is rejected, never a panic.
+    let state = w.export_spool_state(0);
+    let mut scratch = chain(true, 1e-4, 0.0);
+    for i in 0..state.len() {
+        let mut bad = state.clone();
+        bad[i] = 1e100;
+        let _ = scratch.import_spool_state(0, &bad);
+    }
+    creep(&mut w, 50);
+    creep(&mut restored, 50);
+    assert_eq!(tensions(&mut restored), tensions(&mut w));
+    assert_eq!(restored.export_spool_state(0), w.export_spool_state(0));
+    for (a, b) in restored.entities.iter().zip(&w.entities) {
+        assert_eq!(a[..7], b[..7]);
+    }
+}

@@ -232,89 +232,134 @@ def test_equal_strain_home_reference_reaches_the_second_fit_once(machine_type):
     assert np.max(np.abs(refit["anchors"] - ANCHORS)) < 0.05
 
 
+def _trace_each_point(dataset, raw_lengths, sensor_forces, sensor):
+    """Give `dataset` a collector trace with one encoder read per point (mm_per_degree 1)."""
+    num = len(raw_lengths)
+    forces = [[float(f) if axis == sensor else None for f in sensor_forces] for axis in range(raw_lengths.shape[1])]
+    dataset["config"]["mm_per_degree"] = [1.0] * raw_lengths.shape[1]
+    dataset["spool_trace"] = [{
+        "session_id": "s1", "mm_per_degree": [1.0] * raw_lengths.shape[1], "encoder_rezeroed": False,
+        "read_count": num, "read": list(range(num)), "time_ms": [1000.0 * (k + 1) for k in range(num)],
+        "angles_deg": [[float(v) for v in axis] for axis in np.asarray(raw_lengths).T], "forces_n": forces,
+    }]
+    for k, point in enumerate(dataset["sweeps"][0]["data_points"]):
+        point.update(spool_trace_session="s1", spool_trace_reads=k + 1)
+
+
+def _spool_dataset(sensor_forces, positions, *, traced=True):
+    m666 = {"S": 20000.0, "W": 0.081, "U": [1.0] * 4, "N": [1.0] * 4, "Y": [500.0, 500.0, 500.0, 400.0],
+            "R": [30.0] * 4, "K": 0.015, "V": 1}
+    raw_lengths = np.array([np.linalg.norm(ANCHORS - p, axis=1) - np.linalg.norm(ANCHORS, axis=1) for p in positions])
+    points = [{"l_drive": float(row[1]), "l_sensor": float(row[2]), "sensor_force_n": float(force),
+               "clock_time_ms": 1000.0 * (k + 1)}
+              for k, (row, force) in enumerate(zip(raw_lengths, sensor_forces))]
+    dataset = {
+        "machine_type": "hangprinter_3", "num_anchors": 4, "dimensions": 3,
+        "config": {"m666_before_data_collection": m666, "force_tuning": {"force_low_n": 0.2}},
+        "sweeps": [{"id": "sweep_001", "fixed_anchors": [0, 3],
+                    "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
+                    "drive_anchor": 1, "sensor_anchor": 2, "data_points": points}],
+    }
+    if traced:
+        _trace_each_point(dataset, raw_lengths, sensor_forces, 2)
+    return dataset, raw_lengths
+
+
 def test_rejected_point_preserves_physical_spool_winding_history_under_varying_tension():
-    from autocal.flex import FlexModel, extract_spool_history, spool_rest_correction_mm
     from autocal.pose_fit import consistency_residuals, dataset_stretch, fit_point_positions
 
-    anchors = ANCHORS
-    m666 = {
-        "S": 20000.0,
-        "W": 0.081,
-        "U": [1.0, 1.0, 1.0, 1.0],
-        "N": [1.0, 1.0, 1.0, 1.0],
-        "Y": [500.0, 500.0, 500.0, 400.0],
-        "R": [30.0, 30.0, 30.0, 30.0],
-        "K": 0.015,
-        "V": 1,
-    }
-    home = np.linalg.norm(anchors, axis=1)
-    # Four sweep points with strongly nonlinearly varying sensor tension (2 -> 18 -> 3 -> 14 N).
-    # Rejecting point 1 from the geometric fit must NOT alter the LIFO spool winding integral
-    # for subsequent points 2 and 3 because point 1 still physically occurred on the machine.
-    sensor_forces = [2.0, 18.0, 3.0, 14.0]
-    positions = [
-        np.array([-200.0, 150.0, 100.0]),
-        np.array([-100.0, 120.0, 150.0]),
-        np.array([50.0, 90.0, 200.0]),
-        np.array([200.0, 60.0, 250.0]),
-    ]
-    raw_lengths = np.array([np.linalg.norm(anchors - p, axis=1) - home for p in positions], dtype=float)
-    points = []
-    for k, (row, force) in enumerate(zip(raw_lengths, sensor_forces)):
-        points.append({
-            "l_drive": float(row[1]),
-            "l_sensor": float(row[2]),
-            "sensor_force_n": float(force),
-        })
-    dataset = {
-        "machine_type": "hangprinter_3",
-        "num_anchors": 4,
-        "dimensions": 3,
-        "config": {
-            "m666_before_data_collection": m666,
-            "force_tuning": {"force_low_n": 0.2, "pullout_force_n": 4.0},
-        },
-        "sweeps": [{
-            "id": "sweep_001",
-            "fixed_anchors": [0, 3],
-            "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
-            "drive_anchor": 1,
-            "sensor_anchor": 2,
-            "metadata": {
-                "spool_reserves": [{"sensor_payout_mm": float(np.max(raw_lengths[:, 2]) + 300.0)}],
-                "direction_forces": [{"pullout_force_n": 4.0}],
-            },
-            "data_points": points,
-        }],
-    }
+    # Sensor tension varies nonlinearly (2 -> 18 -> 3 -> 14 N). Rejecting point 1 from the
+    # geometric fit must not alter the winding history of points 2 and 3: it still happened.
+    positions = [np.array([-200.0, 150.0, 100.0]), np.array([-100.0, 120.0, 150.0]),
+                 np.array([50.0, 90.0, 200.0]), np.array([200.0, 60.0, 250.0])]
+    dataset, _ = _spool_dataset([2.0, 18.0, 3.0, 14.0], positions)
     stretch = dataset_stretch(dataset)
-    assert stretch is not None and stretch["model"].has_spool_physics
+    assert stretch is not None and np.any(stretch["spool_correction_mm"][:, 2])
     lengths = dataset_line_lengths(dataset)["lengths_mm"]
-    kept = np.array([True, False, True, True])
-    masked = np.where(kept[:, None], lengths, np.nan)
-
-    # First verify that naively skipping row 1 (without history_lengths_mm) DOES change rows 2..3
-    # because sensor tension varies nonlinearly across row 1.
-    _, abs_full = fit_point_positions(anchors, lengths, np.zeros(4), stretch=stretch)
-    _, abs_naive = fit_point_positions(anchors, masked, np.zeros(4), stretch=stretch)
-    assert not np.allclose(abs_naive[[2, 3], 2], abs_full[[2, 3], 2], atol=1e-6)
-
-    # With physical history preserved via history_lengths_mm, kept rows 0, 2, 3 are bit-for-bit identical.
-    _, abs_preserved = fit_point_positions(
-        anchors, masked, np.zeros(4), stretch=stretch, history_lengths_mm=lengths
-    )
-    np.testing.assert_allclose(abs_preserved[[0, 2, 3], :], abs_full[[0, 2, 3], :], atol=1e-12)
-
-    res_full = consistency_residuals(anchors, lengths, np.zeros(4), stretch=stretch)
-    res_preserved = consistency_residuals(
-        anchors, masked, np.zeros(4), stretch=stretch, history_lengths_mm=lengths
-    )
-    assert np.all(res_preserved[1] == 0.0)
-    np.testing.assert_allclose(res_preserved[[0, 2, 3], :], res_full[[0, 2, 3], :], atol=1e-12)
+    masked = np.where(np.array([True, False, True, True])[:, None], lengths, np.nan)
+    _, abs_full = fit_point_positions(ANCHORS, lengths, np.zeros(4), stretch=stretch)
+    _, abs_masked = fit_point_positions(ANCHORS, masked, np.zeros(4), stretch=stretch)
+    np.testing.assert_allclose(abs_masked[[0, 2, 3], :], abs_full[[0, 2, 3], :], atol=1e-12)
+    res_full = consistency_residuals(ANCHORS, lengths, np.zeros(4), stretch=stretch)
+    res_masked = consistency_residuals(ANCHORS, masked, np.zeros(4), stretch=stretch)
+    assert np.all(res_masked[1] == 0.0)
+    np.testing.assert_allclose(res_masked[[0, 2, 3], :], res_full[[0, 2, 3], :], atol=1e-12)
 
 
-def test_point_friction_sensitivity_and_sensor_force_offset_guard():
-    """Friction sensitivity computes finite amplification, and sensor_force_offset_n stays 0 on clean data."""
+def _traced_spool_dataset():
+    """Two points at 5 N after the sensor wound 300 mm at 20 N, with the collector's trace.
+
+    Reads 1 and 2 repeat the clock tick of read 0; read 4 is an unstored still read.
+    """
+    from autocal.pose_fit import dataset_stretch
+
+    positions = [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])]
+    dataset, raw = _spool_dataset([5.0, 5.0], positions)
+    detour = raw[0, 2] - 300.0
+    rows = [[0.0] * 4, [0.0, 0.0, detour, 0.0], [*raw[0]], [*raw[1]]]
+    forces = [[None] * 4, [None, None, 20.0, None], [None, None, 5.0, None], [None, None, 5.0, None]]
+    dataset["config"]["mm_per_degree"] = [1.0] * 4
+    dataset["spool_trace"] = [{
+        "session_id": "s1", "mm_per_degree": [1.0] * 4, "encoder_rezeroed": False, "read_count": 6,
+        "read": [0, 1, 2, 5], "time_ms": [0.0, 0.0, 0.0, 2000.0],
+        "angles_deg": [list(axis) for axis in zip(*rows)], "forces_n": [list(axis) for axis in zip(*forces)],
+    }]
+    for point, reads in zip(dataset["sweeps"][0]["data_points"], (4, 6)):
+        point.update(spool_trace_session="s1", spool_trace_reads=reads)
+    return dataset, [(detour, 20.0), (raw[0, 2], 5.0), (raw[1, 2], 5.0)], dataset_stretch(dataset)["model"]
+
+
+def test_collector_trace_replaces_point_history():
+    from autocal.flex import SpoolStack
+    from autocal.pose_fit import dataset_stretch
+
+    dataset, moves, model = _traced_spool_dataset()
+    stack = SpoolStack()
+    expected = []
+    for length, force in moves:
+        stack.move(length, model.spool_rho(np.array([force]), axis=2)[0])
+        expected.append(stack.correction_mm)
+    np.testing.assert_allclose(dataset_stretch(dataset)["spool_correction_mm"][:, 2], expected[1:])
+
+
+@pytest.mark.parametrize("corrupt, message", [
+    (lambda d: d.update(spool_trace={}), "must list the collector sessions"),
+    (lambda d: d.update(spool_trace={"time_ms": [], "angles_deg": [], "forces_n": []}), "must list"),
+    (lambda d: d["spool_trace"][0]["angles_deg"].pop(), "malformed"),
+    (lambda d: d["spool_trace"][0].update(read=[0, 2, 1, 5]), "malformed"),
+    (lambda d: d["spool_trace"][0].update(read_count=5), "malformed"),
+    (lambda d: d["spool_trace"][0].update(encoder_rezeroed=True), "re-zeroed"),
+    (lambda d: d["spool_trace"][0].update(mm_per_degree=[2.0] * 4), "mm_per_degree"),
+    (lambda d: d["sweeps"][0]["data_points"][1].pop("spool_trace_session"), "cannot be merged"),
+    (lambda d: d["sweeps"][0]["data_points"][1].update(spool_trace_reads=7), "cannot be merged"),
+])
+def test_inconsistent_spool_trace_is_an_error(corrupt, message):
+    from autocal.pose_fit import dataset_stretch
+
+    dataset, _, _ = _traced_spool_dataset()
+    corrupt(dataset)
+    with pytest.raises(ValueError, match=message):
+        dataset_stretch(dataset)
+
+
+def test_untraced_dataset_with_drum_storage_is_an_error():
+    from autocal.pose_fit import dataset_stretch, untraced_history_error
+
+    dataset, _ = _spool_dataset([5.0, 5.0], [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])],
+                                traced=False)
+    with pytest.raises(ValueError, match="fresh calibration"):
+        dataset_stretch(dataset)
+    assert "fresh calibration" in untraced_history_error(dataset)
+    traced, _, _ = _traced_spool_dataset()
+    assert untraced_history_error(traced) is None
+    assert untraced_history_error({"sweeps": []}) is None
+    # Without K and V too: the next collection may enable them, and these points have no history.
+    dataset["config"]["m666_before_data_collection"].update(K=0.0, V=0)
+    assert "fresh calibration" in untraced_history_error(dataset)
+
+
+def test_point_friction_sensitivity():
+    """Friction sensitivity computes finite amplification."""
     from autocal.pose_fit import dataset_stretch, point_friction_sensitivity
 
     anchors = np.array([
@@ -358,6 +403,7 @@ def test_point_friction_sensitivity_and_sensor_force_offset_guard():
             ],
         }],
     }
+    _trace_each_point(dataset, raw, forces, 2)
     stretch = dataset_stretch(dataset)
     lengths = dataset_line_lengths(dataset)["lengths_mm"]
     sens = point_friction_sensitivity(anchors, lengths, np.zeros(4), stretch)
@@ -365,215 +411,6 @@ def test_point_friction_sensitivity_and_sensor_force_offset_guard():
     assert np.all(np.isfinite(sens["tension_amplification"]))
     assert np.all(sens["tension_amplification"] >= 1.0)
     assert np.all(sens["stretch_sensitivity_mm_per_n"] > 0.0)
-
-    # On clean data (no force bias), significance guard keeps sensor_force_offset_n == 0.0.
-    res = fit_pose_least_squares(
-        dataset, anchors,
-        fit_home_offsets=False,
-        home_offset_prior_sigma_mm=5.0,
-        fit_sensor_force_offset=True,
-    )
-    assert res["sensor_force_offset_n"] == 0.0
-    assert res["physical_model"].sensor_force_offset_active is False
-
-
-def test_force_offset_physical_model_coherence_across_varpro_info_jackknife_and_planning(tmp_path):
-    """Reported dF, VarPro, Fisher information/covariance, jackknife, and planning all share one physical model."""
-    import json
-    from autocal.anchor_uncertainty import plan_anchor_uncertainty
-    from autocal.fit_stage import fit_ellipse_dataset
-    from autocal.planning_pass import plan_ellipse_sweep
-    from autocal.pose_fit import PosePhysicalModel, apply_sensor_force_offset, dataset_stretch, fit_point_positions
-    from autocal.pose_planning import point_joint_stretch_information, pose_information
-    from autocal.stretch_varpro import fit_pose_varpro
-
-    anchors = np.array([
-        [0.0, -1900.0, -280.0],
-        [1645.4, 950.0, -280.0],
-        [-1645.4, 950.0, -280.0],
-        [0.0, 0.0, 1900.0],
-    ], dtype=float)
-    home = np.linalg.norm(anchors, axis=1)
-    m666 = {
-        "S": 6000.0, "U": [1, 1, 1, 1], "N": [1, 1, 1, 1],
-        "Y": [200.0, 200.0, 200.0, 200.0], "W": 0.4,
-        "K": 0.0, "V": 0, "R": [30.0, 30.0, 30.0, 30.0], "T": [1e-6, 0.0, 0.0, 0.0],
-    }
-    true_df = 2.0
-    sweep_specs = [
-        ([0, 3], 1, 2, [-250.0, 0.0]),
-        ([1, 3], 2, 0, [-250.0, 0.0]),
-        ([2, 3], 0, 1, [-250.0, 0.0]),
-        ([0, 3], 1, 2, [-250.0, -100.0]),
-        ([1, 3], 2, 0, [-250.0, -100.0]),
-    ]
-    from autocal.active_learning import SweepConfig
-    from autocal.pose_planning import predict_sweep_positions
-    real_sweeps = []
-    for sw_i, (fixed, drive, sensor, fixed_l_motor) in enumerate(sweep_specs):
-        cfg = SweepConfig(
-            fixed_anchors=list(fixed),
-            fixed_deltas_mm=list(fixed_l_motor),
-            drive_anchor=drive,
-            sensor_anchor=sensor,
-        )
-        pos_arr = predict_sweep_positions(anchors, cfg, 6, 0.05)
-        f_cmds = np.linspace(1.2, 5.5, len(pos_arr))
-        motor_pts = []
-        for p, f_cmd in zip(pos_arr, f_cmds):
-            p_cur = p.copy()
-            for _ in range(8):
-                dist = np.linalg.norm(anchors - p_cur, axis=1)
-                dirs = (anchors - p_cur) / dist[:, None]
-                unk = [i for i in range(4) if i != sensor]
-                rhs = np.array([0.0, 0.0, m666["W"] * 9.81]) - (f_cmd + true_df) * dirs[sensor]
-                t_all = np.zeros(4)
-                t_all[sensor] = f_cmd + true_df
-                t_all[unk] = np.maximum(np.linalg.solve(dirs[unk].T, rhs), 0.0)
-                st = (t_all / m666["S"]) * (dist + 200.0)
-                err_f = (dist[fixed] - home[fixed] - st[fixed]) - np.asarray(fixed_l_motor)
-                j_f = -dirs[fixed]
-                p_cur += np.linalg.lstsq(j_f, -err_f, rcond=None)[0]
-            dist = np.linalg.norm(anchors - p_cur, axis=1)
-            dirs = (anchors - p_cur) / dist[:, None]
-            unk = [i for i in range(4) if i != sensor]
-            rhs = np.array([0.0, 0.0, m666["W"] * 9.81]) - (f_cmd + true_df) * dirs[sensor]
-            t_all = np.zeros(4)
-            t_all[sensor] = f_cmd + true_df
-            t_all[unk] = np.maximum(np.linalg.solve(dirs[unk].T, rhs), 0.0)
-            st = (t_all / m666["S"]) * (dist + 200.0)
-            dl_motor = dist - home - st
-            motor_pts.append({
-                "l_drive": float(dl_motor[drive]),
-                "l_sensor": float(dl_motor[sensor]),
-                "sensor_force_n": float(f_cmd),
-            })
-        real_sweeps.append({
-            "id": f"sweep_{sw_i + 1:03d}",
-            "fixed_anchors": list(fixed),
-            "fixed_lengths": list(fixed_l_motor),
-            "drive_anchor": drive,
-            "sensor_anchor": sensor,
-            "metadata": {"sensor_force_profile": True, "strand_tension_n": 3.0},
-            "data_points": motor_pts,
-        })
-
-    ds_path = tmp_path / "biased_df.json"
-    dataset = {
-        "version": "1.0",
-        "machine_type": "hangprinter_3",
-        "num_anchors": 4,
-        "dimensions": 3,
-        "config": {
-            "m666_before_data_collection": m666,
-            "force_tuning": {"force_low_n": 0.2, "force_mid_n": 0.5, "force_max_n": 10.0},
-        },
-        "sweeps": real_sweeps,
-    }
-    ds_path.write_text(json.dumps(dataset))
-
-    common = dict(
-        solve_restarts=1, solve_iterations=50, solve_optimizer="lbfgsb",
-        pointwise_residual_mode="sampson", pointwise_filtering=True,
-        pointwise_global_mad=True, sweep_wise_filtering=True,
-        sweep_metric="outlier_ratio", use_noise_mean=False, sigma_source="auto",
-        robust_debug=False, residuals_csv=None, generate_report=False,
-        find_radii="off", find_buildup_factor="off", base_radii=None, buildup_factor=None,
-        r0_bounds=None, b_bounds=None, r0_prior_sigma_mm=None, b_prior_sigma=None,
-        spool_outer_iters=1, theta0_mode="zero", line_width=0.0, sigma_floor_mm=None,
-        fd_eps_mm=1.0, regularization=1e-6, collector_args=(),
-        fit_home_offsets=False, fit_stretch_varpro=False, initial_guess=anchors,
-    )
-    fit_no_df = fit_ellipse_dataset(ds_path, fit_sensor_force_offset=False, **common)
-    fit_with_df = fit_ellipse_dataset(ds_path, fit_sensor_force_offset=True, **common)
-
-    model = fit_with_df["physical_model"]
-    assert isinstance(model, PosePhysicalModel)
-    assert model.fit_sensor_force_offset is True
-    assert model.sensor_force_offset_active is True
-    assert model.sensor_force_offset_n == pytest.approx(true_df, abs=0.25)
-    assert fit_with_df["sensor_force_offset_n"] == pytest.approx(model.sensor_force_offset_n)
-    assert fit_with_df["pose_fit"]["rms_mm"] < 0.25 * fit_no_df["pose_fit"]["rms_mm"]
-
-    # 1. Information matrix, covariance & confidence intervals are geometry-only (mm) with dF
-    # Schur-marginalized out; noise_metrics["params"] counts dF and force std is reported separately in N.
-    assert fit_with_df["info"].shape == fit_no_df["info"].shape
-    assert fit_with_df["covariance"].shape == fit_no_df["covariance"].shape
-    assert len(fit_with_df["confidence_intervals"]["std_mm"]) == fit_no_df["info"].shape[0]
-    assert fit_with_df["calibration"]["details"]["noise_metrics"]["params"] == fit_with_df["info"].shape[0] + 1
-    assert fit_no_df["sensor_force_offset_std_n"] is None
-    assert fit_with_df["sensor_force_offset_std_n"] is not None
-    assert np.isfinite(fit_with_df["sensor_force_offset_std_n"]) and fit_with_df["sensor_force_offset_std_n"] > 0.0
-    assert fit_with_df["sensor_force_offset_ci95_n"] == pytest.approx(
-        1.96 * fit_with_df["sensor_force_offset_std_n"], rel=1e-9,
-    )
-    # Cross-check exact block-matrix marginalization identity against explicit joint inverse.
-    from autocal.pose_planning import pose_information
-    obs_len_check = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
-    base_st_check = dataset_stretch(dataset, spring_k_multiplier=model.spring_k_multiplier)
-    sigma_check = float(fit_with_df["pose_fit"]["robust_scale_mm"])
-    info_full = pose_information(
-        fit_with_df["anchors"], obs_len_check, machine_type="hangprinter_3",
-        sigma_mm=sigma_check, stretch=base_st_check,
-        sensor_force_offset_n=model.sensor_force_offset_n, include_sensor_force_offset=True,
-    )
-    keep_idx = list(range(info_full.shape[0] - 2)) + [info_full.shape[0] - 1]
-    info_full = info_full[np.ix_(keep_idx, keep_idx)]
-    info_full[-1, -1] += 1.0 / (model.sensor_force_offset_prior_sigma_n ** 2)
-    info_full_reg = info_full.copy()
-    info_full_reg[:-1, :-1] += 1e-6 * np.eye(info_full.shape[0] - 1)
-    cov_joint_exact = np.linalg.inv(info_full_reg)
-    np.testing.assert_allclose(fit_with_df["covariance"], cov_joint_exact[:-1, :-1], rtol=1e-5, atol=1e-8)
-    cov_scale = float(fit_with_df["covariance_scale"])
-    expected_df_std_n = float(np.sqrt(cov_joint_exact[-1, -1] * cov_scale))
-    assert fit_with_df["sensor_force_offset_std_n"] == pytest.approx(expected_df_std_n, rel=1e-5)
-
-    # 2. VarPro invoked explicitly with sensor_force_offset_n=0.0 never leaks a stale offset from baseline.
-    vp_zero = fit_pose_varpro(
-        dataset, {**fit_with_df["pose_fit"], "rms_mm": 0.05},
-        use_noise_mean=False, allow_ripple=False, sensor_force_offset_n=0.0,
-    )
-    if vp_zero is not None:
-        assert vp_zero["sensor_force_offset_n"] == 0.0
-
-    # 3. Sweep jackknife consumes physical_model (refits subsets with fit_sensor_force_offset=True and same k_mult).
-    import autocal.anchor_uncertainty as au
-    seen_jk_kwargs = []
-    orig_fit = au.fit_pose_least_squares
-    def _spy_fit(*args, **kwargs):
-        seen_jk_kwargs.append(dict(kwargs))
-        return orig_fit(*args, **kwargs)
-    au.fit_pose_least_squares = _spy_fit
-    try:
-        jk_details = au.plan_anchor_uncertainty_details(fit_with_df)
-    finally:
-        au.fit_pose_least_squares = orig_fit
-    jk_mm = jk_details["uncertainty_mm"]
-    assert jk_details["uncertainty_scope"] == "fixed_stiffness"
-    assert len(seen_jk_kwargs) == len(sweep_specs)
-    assert all(kw["fit_sensor_force_offset"] is True for kw in seen_jk_kwargs)
-    assert all(kw["spring_k_multiplier"] == pytest.approx(model.spring_k_multiplier) for kw in seen_jk_kwargs)
-    assert jk_mm is not None and np.isfinite(jk_mm)
-    assert jk_mm < 1.0
-
-    # 4. Active sweep planning uses force-offset-adjusted stretch and includes dF in Schur information.
-    obs_len = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
-    st_adj = apply_sensor_force_offset(dataset_stretch(dataset), model.sensor_force_offset_n)
-    from autocal.stretch_varpro import dataset_stretch_basis
-    basis_adj = dataset_stretch_basis(dataset, obs_len, use_noise_mean=False)
-    basis_adj = {**basis_adj, "forces": np.maximum(basis_adj["forces"] + model.sensor_force_offset_n, 0.05)}
-    pos_adj, _ = fit_point_positions(fit_with_df["anchors"], obs_len, np.zeros(4), stretch=st_adj)
-    j_no_df = point_joint_stretch_information(
-        fit_with_df["anchors"], obs_len, pos_adj, machine_type="hangprinter_3",
-        sigma_mm=0.05, stretch_basis=basis_adj, include_sensor_force_offset=False,
-    )
-    j_with_df = point_joint_stretch_information(
-        fit_with_df["anchors"], obs_len, pos_adj, machine_type="hangprinter_3",
-        sigma_mm=0.05, stretch_basis=basis_adj, include_sensor_force_offset=True,
-    )
-    assert j_with_df.shape[0] == j_no_df.shape[0] + 1
-    planned = plan_ellipse_sweep(fit_with_df, ds_path, candidate_deltas=[-200.0, 0.0], top_k=2)
-    assert planned["physical_model"] == model
 
 
 def test_fit_stage_preserves_skipped_home_offsets_and_uncertainty_scope(tmp_path):

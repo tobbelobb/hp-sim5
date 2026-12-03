@@ -3,7 +3,7 @@ import { EncoderStabilityTimeoutError, FixedAnchorDriftError } from '../../primi
 
 // Endpoint travel may continue indefinitely under force. Measurements must still
 // settle after the drive is held, and every fixed-anchor reading stays guarded.
-function movingPullout({ fixedDrift = false, measurementDrift = false, transportError = null, stalled = false, preparationDrift = false, sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false, pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false, sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null, firstMoveElasticRelaxMm = 0, driveScale = 1 } = {}) {
+function movingPullout({ fixedDrift = false, measurementDrift = false, transportError = null, stalled = false, preparationDrift = false, sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false, pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false, sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null, firstMoveElasticRelaxMm = 0, driveScale = 1, matchedPairs = false } = {}) {
   let now = 0;
   let modes = preparationDrift ? [0, 2.4, 2.4, 0] : [0, 0, 0, 0];
   let preparing = preparationDrift;
@@ -62,7 +62,7 @@ function movingPullout({ fixedDrift = false, measurementDrift = false, transport
     forbiddenForceAnchors: [3], baseRadiusMm: 30, projectZeroTension: false,
     noiseSampleCount: 16, noiseSampleIntervalMs: 40, noiseMinSamples: 4, noiseSigmaFloorDeg: .01,
     onPoint: point => points.push(point), sensorForceProfile, sensorSpoolGearRatio, probeSpoolReserve,
-    stepMmByAnchor, extraSensors: extraGain !== null,
+    stepMmByAnchor, extraSensors: extraGain !== null, matchedPairs,
   });
   return { run, commands, points };
 }
@@ -268,4 +268,20 @@ test('the spare line is a sensor in the first constant-force measurement, withou
   const extras = result.dataPoints.map(point=>point.extra_sensor_ranges[0]);
   expect(extras.every(extra=>extra.anchor===4 && Math.abs(extra.force_n-1.15)<1e-9)).toBe(true);
   expect(extras.some(extra=>extra.accepted)).toBe(true);
+});
+
+test('matched pairs revisit every setpoint from half a step beyond it', async () => {
+  const trial = movingPullout({ extraGain: 2, sweepPoints: 5, matchedPairs: true });
+  const points = (await trial.run()).dataPoints;
+  const forward = points.filter((_, idx) => idx % 2 === 0), revisits = points.filter((_, idx) => idx % 2 === 1);
+  expect(forward.every(point => point.approach_angles_deg === undefined)).toBe(true);
+  expect(revisits.map(point => point.step_index)).toEqual(forward.map(point => point.step_index));
+  const step = forward[1].raw_angles_deg[1] - forward[0].raw_angles_deg[1];
+  revisits.forEach((point, idx) => {
+    expect(point.raw_angles_deg[1]).toBeCloseTo(forward[idx].raw_angles_deg[1], 6);
+    expect(point.approach_angles_deg[1] - point.raw_angles_deg[1]).toBeCloseTo(step / 2, 6);
+  });
+  // Without the option nothing is revisited.
+  const plain = await movingPullout({ extraGain: 2, sweepPoints: 5 }).run();
+  expect(plain.dataPoints).toHaveLength(forward.length);
 });
