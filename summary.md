@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 9d64034fda | v2 69c181e47e055a1077d7 | 2026-12-03T21:56 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
 | 65634fb572 | v2 050a24d95a4fe791fdb4 | 2026-12-03T19:29 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 050a24d95a4fe791fdb4 | 2026-12-03T18:39 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 050a24d95a4fe791fdb4 | 2026-12-03T18:02 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
@@ -104,6 +105,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 9d64034fda | v2 e44f198eed7ac18bcb54 | 2026-12-03T21:56 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
 | 65634fb572 | v2 27d9a338eea65e9d4b64 | 2026-12-03T19:29 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 27d9a338eea65e9d4b64 | 2026-12-03T18:39 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 27d9a338eea65e9d4b64 | 2026-12-03T18:02 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
@@ -200,6 +202,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 9d64034fda | v2 e503e1c73393a98edb9f | 2026-12-03T21:56 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
 | 65634fb572 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T19:29 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T18:39 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T18:02 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
@@ -296,6 +299,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 9d64034fda | v2 98d423f87c0190ccbab0 | 2026-12-03T21:56 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
 | 65634fb572 | v2 f55173e6a672d348fa11 | 2026-12-03T19:29 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 f55173e6a672d348fa11 | 2026-12-03T18:39 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 f55173e6a672d348fa11 | 2026-12-03T18:02 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
@@ -392,6 +396,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 9d64034fda | v2 a7d2414a645374c2a507 | 2026-12-03T21:56 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
 | 65634fb572 | v2 2a48dfd588de10014939 | 2026-12-03T19:29 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 2a48dfd588de10014939 | 2026-12-03T18:39 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 2a48dfd588de10014939 | 2026-12-03T18:02 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
@@ -410,6 +415,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 9d64034fda | v2 e8e98d674c4cac7cc6d7 | 2026-12-03T21:56 | 1/1 | **3.35 ▲** | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
 | 65634fb572 | v2 4394477a2f4465e6a3af | 2026-12-03T19:29 | 1/1 | 3.04 | **1.70 ▲** | unavailable | 2627 | 6 | good-fit | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 4394477a2f4465e6a3af | 2026-12-03T18:39 | 1/1 | **3.35 ▲** | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 4394477a2f4465e6a3af | 2026-12-03T18:02 | 1/1 | 3.04 | **1.70 ▲** | unavailable | 2627 | 6 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
