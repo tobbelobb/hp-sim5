@@ -8,6 +8,8 @@ import { resolvePresetStreams } from '../../../hp-sim-3d/app/commandPresetResolv
 import { RemoteSpoolSystem } from '../../../hp-sim-3d/app/remoteSpoolSystem.js';
 import { createWorkerController } from '../../../hp-sim-3d/app/workerController.js';
 import { createCommandJobController } from '../../../hp-sim-3d/app/commandJobController.js';
+import { createInspectionToolsController } from '../../../hp-sim-3d/app/inspectionToolsController.js';
+import { DEFAULT_UPLOAD_PRESET_EXTENSIONS, DEFAULT_UPLOAD_PRESET_MATCHES } from '../../../hp-sim-3d/app/uploadPresetConfig.js';
 import { createExternalCommandController } from '../../../hp-sim-3d/app/externalCommandSocket.js';
 import { SpoolStateComponent, SpoolTagComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -25,12 +27,14 @@ import { workerSink } from '../../../integrations/shared/firmwarePlayerWorker.js
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../integrations/rrf/rrfCanPlayer.js?worker&url', () => '', { virtual: true });
-jest.mock('../../../hp-sim-3d/app/workers/moveCommander.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/workers/simulationClock.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/machineCatalog.js', () => ({ buildRepositoryFileUrl: (path) => path }));
 
+const nodeFetch = globalThis.fetch;
+
 afterEach(() => {
   jest.restoreAllMocks();
+  globalThis.fetch = nodeFetch;
 });
 
 test('machines share a preset stream only when they play the same file and config', () => {
@@ -49,7 +53,7 @@ test('machines share a preset stream only when they play the same file and confi
   expect(streams[1].rrfConfig).toBe('RRF/run/vsd/sys/config_hp3.g');
 });
 
-function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, onReset } = {}) {
+function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, onReset, controllerOptions = () => ({}) } = {}) {
   const world = new World();
   world.setResource('dt', worldDt);
   const steppers = {};
@@ -66,6 +70,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
   const onWorkerDrained = jest.fn();
   jest.spyOn(console, 'log').mockImplementation(() => {});
   let commands;
+  const createdWorkers = [];
   const state = { currentTimeScale: 1, jobSequenceCounter: 0, printActive: true, simDtSec: stateDt };
   const workers = createWorkerController({
     state,
@@ -75,6 +80,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
     onWorkerError: () => commands.handleWorkerError(),
     WorkerCtor: class {
       messages = [];
+      constructor() { createdWorkers.push(this); }
       postMessage(message) { this.messages.push(message); }
       terminate() { this.terminated = true; }
       receive(data) { this.onmessage({ data }); }
@@ -94,6 +100,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
       isStageReady: () => true,
       getGameControls: () => gameControls,
     },
+    ...controllerOptions({ state, world }),
   });
   const [w1, w2] = workers.ensureRrfWorkers(2);
   workers.resetRemoteQueue([{ worker: w1, machineIds: ['m1'] }, { worker: w2, machineIds: ['m2'] }]);
@@ -104,7 +111,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
     return true;
   };
   const angles = () => [steppers.m1.commandedAngle, steppers.m2.commandedAngle];
-  return { world, remote, workers, commands, state, onWorkerDrained, w1, w2, step, angles, steppers };
+  return { world, remote, workers, commands, state, onWorkerDrained, w1, w2, step, angles, steppers, createdWorkers };
 }
 
 test('each stream drives only its own machines and the job ends when all have drained', () => {
@@ -1003,4 +1010,230 @@ test('Klipper bridge to page: each command moves by its own steps, across comman
   } finally {
     klipper.close();
   }
+});
+
+test('G-code and model uploads never start playback; they point to the compile script', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const { remote, commands, state, w1, w2 } = setupTwoStreams({ getActiveSourceKeys: () => ['hp4.usda'] });
+  for (const name of ['benchy.gcode', 'part.stl']) {
+    await commands.handleUpload({ name });
+    expect(warn).toHaveBeenLastCalledWith(`hp-sim-3d: ${name} must be compiled with scripts/compile_gcode.py before upload.`);
+  }
+  await commands.queueCommandFile({ name: 'direct.gcode' });
+  expect(warn).toHaveBeenLastCalledWith('hp-sim-3d: unsupported upload format', 'direct.gcode');
+  // The running job keeps its streams: nothing was reset or replaced.
+  expect(state.printActive).toBe(true);
+  expect(remote.streams.map((stream) => stream.worker)).toEqual([w1, w2]);
+});
+
+// Print jobs with a real reference-path controller. Uploaded G-code text and every fetch, of
+// preset G-code or firmware configs, arrive only when release() lets them, optionally only
+// those whose name or URL matches. fetchFails(part) makes fetches of matching URLs fail.
+// The default machine list is one uploaded scene, so a running job really resets.
+function setupReferenceUploads(machines = { getMachines: () => [{ id: 'm1', sourceKey: null }], getActiveSourceKeys: () => [] }) {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.spyOn(console, 'info').mockImplementation(() => {});
+  const pending = [];
+  const gated = (name, value) => new Promise((resolve) => pending.push({ name, resolve: () => resolve(value()) }));
+  const gcode = (name, text) => ({ name, size: text.length, lastModified: 0, text: () => gated(name, () => text) });
+  const failing = [];
+  const fetchFails = (part) => failing.push(part);
+  globalThis.fetch = jest.fn((url) => gated(url, () => (failing.some((part) => url.includes(part))
+    ? { ok: false, status: 404 }
+    : { ok: true, text: async () => readFileSync(url.startsWith('file:') ? new URL(url) : url, 'utf8') })));
+  const release = async (matches = () => true) => {
+    for (const entry of pending.filter(({ name }) => matches(name))) {
+      pending.splice(pending.indexOf(entry), 1);
+      entry.resolve();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const isConfig = (name) => name.includes('RRF/run/vsd/sys/');
+  let inspectionTools;
+  const onReset = jest.fn();
+  const setup = setupTwoStreams(machines, {
+    onReset,
+    controllerOptions: ({ state, world }) => {
+      state.referenceOverlay = { visible: false, segments: null };
+      inspectionTools = createInspectionToolsController({ state, dom: {}, world });
+      return {
+        inspectionTools,
+        uploadPresetConfig: {
+          presets: DEFAULT_UPLOAD_PRESET_MATCHES,
+          extensionSet: new Set(DEFAULT_UPLOAD_PRESET_EXTENSIONS),
+        },
+      };
+    },
+  });
+  const reference = () => setup.state.referenceOverlay.metadata?.label ?? null;
+  // Names of the files whose firmware commands were sent for playback, uploads and presets, in order.
+  const played = () => setup.createdWorkers.flatMap((worker) => worker.messages
+    .filter((message) => message.type === 'filename_upload' || message.type === 'filename_fetch')
+    .map(({ filename }) => filename.name ?? path.basename(filename)));
+  const play = async (file) => {
+    const upload = setup.commands.handleUpload(file);
+    await release();
+    await upload;
+  };
+  return { ...setup, inspectionTools, gcode, release, isConfig, fetchFails, reference, onReset, played, play };
+}
+
+test('a compiled upload plays only once its G-code reference is ready, also when that outlasts the reset', async () => {
+  const { commands, state, gcode, release, reference, onReset, played } = setupReferenceUploads();
+  // A print is running, so the G-code is remembered but not activated yet.
+  await commands.handleUpload(gcode('bracket.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
+  expect(state.printActive).toBe(true);
+  const upload = commands.handleUpload({ name: 'bracket.can' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // The running job was reset, and nothing plays while the reference loads.
+  expect(onReset).toHaveBeenCalledWith({ autoPause: true });
+  expect(state.printActive).toBe(false);
+  expect(played()).toEqual([]);
+  await release();
+  await upload;
+  expect(reference()).toBe('bracket.gcode');
+  expect(state.referenceOverlay.segments).toHaveLength(1);
+  expect(played()).toEqual(['bracket.can']);
+  expect(state.printActive).toBe(true);
+});
+
+test('an upload without a matching reference drops the previous one, and a later match brings it back', async () => {
+  const { commands, state, gcode, reference, play, played } = setupReferenceUploads();
+  await commands.handleUpload(gcode('benchy.gcode', 'G1 X0 Y0\nG1 X10 E1\nG1 Y10 E2\n'));
+  await play({ name: 'benchy_v2.can' });
+  expect(reference()).toBe('benchy.gcode');
+
+  await play({ name: 'bracket.can' });
+  expect(reference()).toBeNull();
+  expect(state.referenceOverlay).toMatchObject({ segments: null, visible: false });
+
+  await play({ name: 'benchy.serial' });
+  expect(reference()).toBe('benchy.gcode');
+  expect(state.referenceOverlay.segments).toHaveLength(2);
+  expect(played()).toEqual(['benchy_v2.can', 'bracket.can', 'benchy.serial']);
+});
+
+test('a failed reference load leaves no previous reference behind, and the upload still plays', async () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const { commands, gcode, reference, play, played } = setupReferenceUploads();
+  await commands.handleUpload(gcode('benchy.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
+  await play({ name: 'benchy.can' });
+  expect(reference()).toBe('benchy.gcode');
+
+  await commands.handleUpload({ name: 'bracket.gcode', size: 1, lastModified: 0, text: () => Promise.reject(new Error('unreadable')) });
+  await play({ name: 'bracket.can' });
+  expect(error).toHaveBeenCalled();
+  expect(reference()).toBeNull();
+  expect(played()).toEqual(['benchy.can', 'bracket.can']);
+});
+
+test('a reset or a newer upload while the reference loads cancels the waiting upload', async () => {
+  const { commands, state, gcode, release, reference, played } = setupReferenceUploads();
+  await commands.handleUpload(gcode('bracket.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
+  const reset = commands.handleUpload({ name: 'bracket.can' });
+  commands.handleUserReset();
+  await release();
+  await reset;
+  expect(played()).toEqual([]);
+  expect(state.printActive).toBe(false);
+
+  const replaced = commands.handleUpload({ name: 'bracket.can' });
+  const newer = commands.handleUpload({ name: 'other.can' });
+  await release();
+  await Promise.all([replaced, newer]);
+  expect(played()).toEqual(['other.can']);
+  expect(reference()).toBeNull();
+});
+
+test('the upload guide names selected machines whose firmware configs differ from the first one', () => {
+  const machineList = [
+    { id: 'a', sourceKey: 'hp4.usda' },
+    { id: 'b', sourceKey: 'hp4_worn_bearings.usda' },
+    { id: 'c', sourceKey: 'hp3.usda' },
+    { id: 'd', sourceKey: null, name: 'My scene' },
+  ];
+  const machines = {
+    getMachines: () => machineList,
+    getActiveSourceKeys: () => machineList.map((machine) => machine.sourceKey).filter(Boolean),
+    getMachineDisplayName: (machine) => machine.name ?? machine.id,
+  };
+  const { commands } = setupTwoStreams(machines);
+  // Worn bearings share HP4's firmware configs; HP3 and an uploaded scene don't.
+  expect(commands.resolveGuideMachines()).toEqual({
+    machine: expect.objectContaining({ nickname: 'hp4' }),
+    conflicts: ['Hangprinter version 3', 'My scene'],
+  });
+  machineList.splice(2);
+  expect(commands.resolveGuideMachines().conflicts).toEqual([]);
+});
+
+const catalogMachines = (...sourceKeys) => ({
+  getMachines: () => sourceKeys.map((sourceKey, index) => ({ id: `m${index + 1}`, sourceKey })),
+  getActiveSourceKeys: () => sourceKeys,
+});
+
+test('a preset plays on every stream only once its reference path is ready, each stream with its own firmware config', async () => {
+  const { commands, state, remote, release, isConfig, reference, onReset, played } = setupReferenceUploads(
+    catalogMachines('hp4.usda', 'hp3.usda'));
+  const run = commands.runPreset('straightMoves');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // The running job was reset, and the firmware configs alone don't start playback.
+  expect(onReset).toHaveBeenCalledWith({ autoPause: true });
+  expect(state.printActive).toBe(false);
+  await release(isConfig);
+  expect(played()).toEqual([]);
+  expect(reference()).toBeNull();
+
+  await release();
+  await run;
+  expect(reference()).toBe('Draw Bigger Squares (G-code)');
+  expect(state.printActive).toBe(true);
+  expect(played()).toEqual(['draw_squares_bigger_hp4_no_buildup.can', 'draw_squares_bigger_hp3_no_buildup.can']);
+  expect(remote.streams.map((stream) => stream.machineIds)).toEqual([['m1'], ['m2']]);
+  for (const { worker } of remote.streams) {
+    expect(worker.messages.slice(-3).map((message) => message.type)).toEqual(['set_dt', 'set_driver_to_axis', 'filename_fetch']);
+  }
+  expect(globalThis.fetch.mock.calls.map(([url]) => url).filter(isConfig))
+    .toEqual(['RRF/run/vsd/sys/config_hp4.g', 'RRF/run/vsd/sys/config_hp3.g']);
+});
+
+test('a COPacabana replay whose reference fails to load drops the previous job\'s reference and still plays', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const { commands, state, gcode, release, fetchFails, reference, play, played } = setupReferenceUploads(
+    catalogMachines('copacabana.usda'));
+  await commands.handleUpload(gcode('benchy.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
+  await play({ name: 'benchy.can' });
+  expect(reference()).toBe('benchy.gcode');
+
+  fetchFails('copacabana_planeA_tracker.gcode');
+  const replay = commands.runPreset('planeATargets');
+  await release();
+  await replay;
+  expect(console.error).toHaveBeenCalledWith('hp-sim-3d: failed to load preset G-code reference', 'copacabanaPlaneATracker', expect.any(Error));
+  expect(reference()).toBeNull();
+  expect(state.referenceOverlay).toMatchObject({ segments: null, visible: false });
+  expect(played()).toEqual(['benchy.can', 'copacabana_planeA_targets.can']);
+  expect(state.printActive).toBe(true);
+});
+
+test('a preset or upload replaced while its firmware config loads never starts', async () => {
+  const machines = catalogMachines('hp4.usda');
+  const { commands, state, release, isConfig, reference, played } = setupReferenceUploads(machines);
+  const preset = commands.runPreset('straightMoves');
+  await release((name) => !isConfig(name));
+  expect(reference()).toBe('Draw Bigger Squares (G-code)');
+  commands.handleUserReset();
+  await release();
+  await preset;
+  expect(played()).toEqual([]);
+  expect(state.printActive).toBe(false);
+
+  const upload = commands.handleUpload({ name: 'part.can' });
+  await release((name) => !isConfig(name));
+  const logo = commands.runPreset('hangprinterLogo');
+  await release();
+  await Promise.all([upload, logo]);
+  expect(played()).toEqual(['Hangprinter_logo6_hp4_no_buildup.can']);
+  expect(reference()).toBe('Hangprinter Logo (G-code)');
+  expect(state.printActive).toBe(true);
 });

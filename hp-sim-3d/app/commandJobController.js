@@ -13,6 +13,8 @@ import { buildRepositoryFileUrl } from './machineCatalog.js';
 import { setKinematicMotorMode } from './hangprinter_runtime.js';
 import { RemoteSpoolSystem } from './remoteSpoolSystem.js';
 import { KLIPPER_UPLOAD_PIPELINE, shouldUseRawKlipperUploadPipeline } from './workerController.js';
+import { classifyGuidedUpload, createUploadGuideController, describeGuideMachine } from './uploadGuide.js';
+import { findUploadedReference } from './uploadPresetConfig.js';
 
 // Highest target speed reachable with the 2x button (and its '>' shortcut).
 const MAX_UI_TIME_SCALE = 10000;
@@ -46,6 +48,8 @@ export function createCommandJobController({
   view,
   uploadPresetConfig,
 } = {}) {
+  // Bumped by every reset and new job, so a job still preparing can tell it was replaced.
+  let jobRequest = 0;
   const asapState = {
     active: false,
     finishingPromise: null,
@@ -143,7 +147,9 @@ export function createCommandJobController({
     recordFinalQualityAndResetJob();
   }
 
+  // Also cancels a job still preparing, which would otherwise start on a cleared world.
   function stopAndClearWorkers() {
+    jobRequest++;
     workers.stopAndClearWorkers();
   }
 
@@ -164,6 +170,7 @@ export function createCommandJobController({
 
   // Returns false when the reset was refused; a world with nothing to reset counts as reset.
   function handleUserReset() {
+    jobRequest++;
     if (!runtime.getGameControls() || machines.getMachines().length === 0) {
       return true;
     }
@@ -236,39 +243,91 @@ export function createCommandJobController({
     return null;
   }
 
-  // Returns false when the machine's firmware config could not be loaded: a reused
-  // worker would otherwise keep the previous machine's axis mapping.
-  async function configureWorker(worker, format, configPath) {
-    if (!configPath) {
-      return true;
-    }
+  // The firmware config's motor-driver-to-axis map for a worker, or null when it could not be
+  // loaded: a reused worker would otherwise keep the previous machine's axis mapping.
+  async function loadDriverToAxis(configPath) {
     try {
       const response = await fetch(buildRepositoryFileUrl(configPath));
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const configText = await response.text();
-      if (format === FileFormat.GCODE) {
-        worker.postMessage({ type: 'set_kinematics_config', configText });
-        return true;
-      }
-      const driverToAxis = parseRrfMotorAxisMapFromConfigText(configText);
+      const driverToAxis = parseRrfMotorAxisMapFromConfigText(await response.text());
       if (driverToAxis.size === 0) {
         throw new Error('config maps no motor drivers');
       }
-      worker.postMessage({
-        type: 'set_driver_to_axis',
-        driverToAxis: Array.from(driverToAxis.entries()),
-      });
-      return true;
+      return Array.from(driverToAxis.entries());
     } catch (error) {
       console.error(`hp-sim-3d: unable to load firmware config ${configPath}; stopping the job.`, error);
-      return false;
+      return null;
     }
   }
 
-  async function runPreset(presetKey) {
+  // Resets the previous job and makes this one the current one. The returned check turns false
+  // once a newer job, a reset or a scene change replaces it.
+  function claimJob() {
     ensureReadyForNewJob();
+    const request = ++jobRequest;
+    return () => request === jobRequest;
+  }
+
+  // The request of the last job that loaded its reference path and firmware configs; while it
+  // equals jobRequest, the current job is still loading them.
+  let preparingRequest = null;
+
+  // Every print job, preset or upload, goes through these steps:
+  // 1. Reset the previous job and drop its reference path, so this job is never drawn or
+  //    measured against an unrelated path, also when its own reference is missing or fails.
+  // 2. Load this job's reference path and every stream's firmware config together.
+  // 3. Stop if anything replaced the job meanwhile, and fail it if a firmware config is missing.
+  // 4. Start playback in one synchronous step. No step awaits after playback starts, so a
+  //    replaced job never resumes, and a reference never arrives mid-print, where it would
+  //    restart the quality measurements already collected.
+  // job: {
+  //   descriptor,                         beginJob's job descriptor
+  //   streams: [{ machineIds, rrfConfig }], one firmware stream each, rrfConfig null for none
+  //   loadReference(),                    sets the active reference path, if there is one
+  //   createWorkers(count),               the workers that play the streams, in order
+  //   onStart(),                          optional, runs once the simulation has started
+  //   playMessage(stream),                the message that makes a stream's worker play
+  // }
+  async function runJob(job, isCurrent = claimJob()) {
+    inspectionTools?.setSegments?.(null);
+    preparingRequest = jobRequest;
+    const [, driverToAxisMaps] = await Promise.all([
+      (async () => job.loadReference())().catch((error) => {
+        console.warn(`hp-sim-3d: unable to load the reference path for ${job.descriptor.label}.`, error);
+      }),
+      Promise.all(job.streams.map(({ rrfConfig }) => (rrfConfig ? loadDriverToAxis(rrfConfig) : undefined))),
+    ]);
+    if (!isCurrent()) {
+      return false;
+    }
+    preparingRequest = null;
+    if (driverToAxisMaps.includes(null)) {
+      handleWorkerError();
+      return false;
+    }
+    const jobWorkers = job.createWorkers(job.streams.length);
+    const streams = job.streams.map((stream, index) => ({ ...stream, worker: jobWorkers[index] }));
+    if (!startSimulation(streams, job.descriptor)) {
+      return false;
+    }
+    job.onStart?.();
+    const simDtSec = workers.getSimDtSec();
+    streams.forEach((stream, index) => {
+      const { worker } = stream;
+      if (simDtSec != null) {
+        worker.postMessage({ type: 'set_dt', dt: simDtSec });
+      }
+      if (driverToAxisMaps[index]) {
+        worker.postMessage({ type: 'set_driver_to_axis', driverToAxis: driverToAxisMaps[index] });
+      }
+      worker.postMessage(job.playMessage(stream));
+    });
+    return true;
+  }
+
+  async function runPreset(presetKey) {
     if (!runtime.isStageReady()) {
       return;
     }
@@ -278,47 +337,41 @@ export function createCommandJobController({
       console.warn('hp-sim-3d: unknown preset', presetKey);
       return;
     }
-    const [preset] = presets;
-    const rrfWorkers = workers.ensureRrfWorkers(presets.length);
-    const streams = presets.map((entry, index) => ({ ...entry, worker: rrfWorkers[index] }));
-    const { referencePresetKey } = preset;
-    state.currentPresetKey = referencePresetKey;
-    const jobDescriptor = {
-      type: 'preset',
-      key: presetKey,
-      label: PRESET_GCODE_MAP[referencePresetKey]?.label || presetKey,
-      kinematicMotors: Boolean(preset.kinematicMotors),
-    };
-    if (!startSimulation(streams, jobDescriptor)) {
-      return;
-    }
-    inspectionTools?.loadForPreset?.(referencePresetKey, { setActive: true, makeVisible: preset.preserveTiming }).catch((error) => {
-      console.warn('hp-sim-3d: failed to prepare reference path for preset', referencePresetKey, error);
+    const [{ referencePresetKey, preserveTiming, kinematicMotors, traceEntity }] = presets;
+    await runJob({
+      descriptor: {
+        type: 'preset',
+        key: presetKey,
+        label: PRESET_GCODE_MAP[referencePresetKey]?.label || presetKey,
+        kinematicMotors: Boolean(kinematicMotors),
+      },
+      streams: presets,
+      loadReference: () => inspectionTools?.loadForPreset?.(referencePresetKey, { setActive: true, makeVisible: preserveTiming }),
+      createWorkers: (count) => workers.ensureRrfWorkers(count),
+      onStart: () => {
+        state.currentPresetKey = referencePresetKey;
+        if (traceEntity) {
+          tracePositionOf(traceEntity);
+        }
+      },
+      playMessage: (stream) => {
+        const presetUrl = buildRepositoryFileUrl(stream.path);
+        console.info(`hp-sim-3d: ${getPresetActionLabel(presetKey)} selected file`, describeSelectedPresetFile(presetUrl));
+        return { type: 'filename_fetch', filename: presetUrl, preserveTiming: stream.preserveTiming };
+      },
     });
-    if (preset.traceEntity) {
-      const renderer = world.getResource('renderSystem');
-      const entity = world.query([SceneEntityInfoComponent]).find(id =>
-        world.getComponent(id, SceneEntityInfoComponent).name === preset.traceEntity);
-      if (renderer && entity != null) {
-        renderer.positionTraceEntity = entity;
-        renderer.clearPositionTracePoints();
-        renderer.setPositionTraceEnabled(true);
-        inspectionTools?.updatePositionTraceToggleUI?.();
-      }
+  }
+
+  function tracePositionOf(entityName) {
+    const renderer = world.getResource('renderSystem');
+    const entity = world.query([SceneEntityInfoComponent]).find(id =>
+      world.getComponent(id, SceneEntityInfoComponent).name === entityName);
+    if (renderer && entity != null) {
+      renderer.positionTraceEntity = entity;
+      renderer.clearPositionTracePoints();
+      renderer.setPositionTraceEnabled(true);
+      inspectionTools?.updatePositionTraceToggleUI?.();
     }
-    const simDtSec = workers.getSimDtSec();
-    await Promise.all(streams.map(async ({ worker, path, rrfConfig, preserveTiming }) => {
-      const presetUrl = buildRepositoryFileUrl(path);
-      console.info(`hp-sim-3d: ${getPresetActionLabel(presetKey)} selected file`, describeSelectedPresetFile(presetUrl));
-      if (simDtSec != null) {
-        worker.postMessage({ type: 'set_dt', dt: simDtSec });
-      }
-      if (!(await configureWorker(worker, FileFormat.RRF_CAN_BINARY, rrfConfig))) {
-        handleWorkerError();
-        return;
-      }
-      worker.postMessage({ type: 'filename_fetch', filename: presetUrl, preserveTiming });
-    }));
   }
 
   async function queueCommandFile(file, detectedFormat = null) {
@@ -327,7 +380,7 @@ export function createCommandJobController({
     }
     const format = detectedFormat ?? detectFileFormat(file.name);
     if (format === FileFormat.USD_STAGE) {
-      ensureReadyForNewJob();
+      claimJob();
       await machines.addUploadedMachine(file);
       return;
     }
@@ -335,39 +388,29 @@ export function createCommandJobController({
       console.warn('hp-sim-3d: unable to queue print job because no scene is loaded.');
       return;
     }
-    ensureReadyForNewJob();
-    let worker = null;
-    if (format === FileFormat.GCODE) {
-      worker = workers.ensureMoveWorker();
-    } else if (isKlipperFormat(format)) {
-      worker = shouldUseRawKlipperUploadPipeline(KLIPPER_UPLOAD_PIPELINE)
-        ? workers.createKlipperRawUploadBridge()
-        : workers.ensureKlipperMcuCommandPlayerWorker();
-    } else if (isRrfFormat(format)) {
-      [worker] = workers.ensureRrfWorkers(1);
-    } else {
+    if (!isKlipperFormat(format) && !isRrfFormat(format)) {
       console.warn('hp-sim-3d: unsupported upload format', file?.name || 'unknown');
       return;
     }
-    const jobDescriptor = {
-      type: 'upload',
-      name: file?.name || 'Uploaded File',
-      label: file?.name || 'Uploaded File',
-      format,
-    };
-    if (!startSimulation([{ worker, machineIds: null }], jobDescriptor)) {
-      return;
-    }
-    const simDtSec = workers.getSimDtSec();
-    if (simDtSec != null) {
-      worker.postMessage({ type: 'set_dt', dt: simDtSec });
-    }
-    if ((isRrfFormat(format) || format === FileFormat.GCODE)
-      && !(await configureWorker(worker, format, resolveActiveRrfConfigPath()))) {
-      handleWorkerError();
-      return;
-    }
-    worker.postMessage({ type: 'filename_upload', filename: file, format });
+    await runJob({
+      descriptor: {
+        type: 'upload',
+        name: file?.name || 'Uploaded File',
+        label: file?.name || 'Uploaded File',
+        format,
+      },
+      streams: [{ machineIds: null, rrfConfig: isRrfFormat(format) ? resolveActiveRrfConfigPath() : null }],
+      loadReference: () => loadReferenceForUpload(file),
+      createWorkers: () => {
+        if (!isKlipperFormat(format)) {
+          return workers.ensureRrfWorkers(1);
+        }
+        return [shouldUseRawKlipperUploadPipeline(KLIPPER_UPLOAD_PIPELINE)
+          ? workers.createKlipperRawUploadBridge()
+          : workers.ensureKlipperMcuCommandPlayerWorker()];
+      },
+      playMessage: () => ({ type: 'filename_upload', filename: file, format }),
+    });
   }
 
   function getPresetKeyForUploadFile(file) {
@@ -388,8 +431,58 @@ export function createCommandJobController({
     return null;
   }
 
-  async function handleUpload(file) {
-    if (!file) {
+  // The catalogue machine whose firmware configs the upload guide's commands use: the first
+  // selected one, as for the uploaded print itself. An upload drives every selected machine,
+  // so conflicts names the selected machines whose firmware configs differ from it.
+  function resolveGuideMachines() {
+    const lineLayering = state.lineLayeringEnabled === true;
+    const selected = machines.getMachines?.() ?? machines.getActiveSourceKeys().map((sourceKey) => ({ sourceKey }));
+    const entries = selected.map((machine) => ({
+      machine,
+      entry: machine.sourceKey ? machineForSourceKey(machine.sourceKey, lineLayering) : null,
+    }));
+    const primary = entries.find(({ entry }) => entry)?.entry;
+    if (!primary) {
+      return { machine: null, conflicts: [] };
+    }
+    const conflicts = new Set();
+    for (const { machine, entry } of entries) {
+      if (entry?.rrf_config === primary.rrf_config && entry?.klipper_config === primary.klipper_config) continue;
+      const name = machines.getMachineDisplayName?.(machine) ?? machine.name;
+      conflicts.add(entry ? describeGuideMachine(entry).sceneName : name || 'an uploaded scene');
+    }
+    return { machine: describeGuideMachine(primary), conflicts: [...conflicts] };
+  }
+
+  // Draws a G-code file's path in the scene without simulating a print.
+  async function previewToolpath(file) {
+    claimJob();
+    await inspectionTools?.loadFromFile?.(file, { setActive: true, makeVisible: true });
+  }
+
+  // Uploaded G-code, by file name, waiting for its compiled .can or .serial. Kept for this page load.
+  const uploadedReferences = new Map();
+
+  // Keeps G-code as a reference path. It becomes the active one at once unless a print is
+  // running or preparing, so Show Reference Path can draw it before the compiled print arrives.
+  function rememberReference(file) {
+    uploadedReferences.delete(file.name);
+    uploadedReferences.set(file.name, file);
+    inspectionTools?.loadFromFile?.(file, { setActive: !state.printActive && preparingRequest !== jobRequest }).catch((error) => {
+      console.warn('hp-sim-3d: unable to keep the G-code as a reference path.', error);
+    });
+  }
+
+  // Reference path for a firmware upload: uploaded G-code with a matching name first, then a
+  // preset. Remembered G-code files stay available for later uploads.
+  async function loadReferenceForUpload(file) {
+    if (!uploadPresetConfig) {
+      return;
+    }
+    const gcodeName = findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet);
+    if (gcodeName) {
+      console.log(`hp-sim-3d: upload "${file.name}" matched uploaded G-code "${gcodeName}".`);
+      await inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true });
       return;
     }
     const matchedPresetKey = getPresetKeyForUploadFile(file);
@@ -397,21 +490,38 @@ export function createCommandJobController({
       const descriptor = PRESET_GCODE_MAP[matchedPresetKey];
       const label = descriptor?.label || matchedPresetKey;
       console.log(`hp-sim-3d: upload "${file.name}" matched preset "${matchedPresetKey}" (${label}).`);
-      void inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true });
+      await inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true });
     }
-    const detectedFormat = detectFileFormat(file.name);
-    if (detectedFormat === FileFormat.GCODE) {
-      const wantsSimulation = window.confirm('Do you want to simulate a print of this G-code?\nPress OK to simulate, or Cancel to draw the toolpath only.');
-      if (!wantsSimulation) {
-        ensureReadyForNewJob();
+  }
+
+  const uploadGuide = dom.uploadGuide ? createUploadGuideController({
+    document: dom.uploadGuide.ownerDocument,
+    window,
+    dialog: dom.uploadGuide,
+    onChooseFile: () => dom.gcodeInput?.click(),
+    onPreviewToolpath: (file) => previewToolpath(file).catch((error) => {
+      console.error('hp-sim-3d: unable to draw the G-code toolpath.', error);
+    }),
+  }) : null;
+
+  // G-code and 3D models need real firmware first; the guide explains how to compile them.
+  async function handleUpload(file) {
+    if (!file) {
+      return;
+    }
+    const guidedKind = classifyGuidedUpload(file.name);
+    if (guidedKind) {
+      if (guidedKind === 'gcode') {
+        rememberReference(file);
       }
-      await inspectionTools?.loadFromFile?.(file, { setActive: true, makeVisible: !wantsSimulation });
-      if (wantsSimulation) {
-        await queueCommandFile(file, detectedFormat);
+      if (uploadGuide) {
+        uploadGuide.show({ kind: guidedKind, file, ...resolveGuideMachines() });
+      } else {
+        console.warn(`hp-sim-3d: ${file.name} must be compiled with scripts/compile_gcode.py before upload.`);
       }
       return;
     }
-    await queueCommandFile(file, detectedFormat);
+    await queueCommandFile(file, detectFileFormat(file.name));
   }
 
   function applyTimeScaleChange(scale, { show = false } = {}) {
@@ -684,7 +794,9 @@ export function createCommandJobController({
     bindUi,
     runPreset,
     handleUpload,
+    previewToolpath,
     queueCommandFile,
+    resolveGuideMachines,
     stopAndClearWorkers,
     beginJob,
     finishJob,

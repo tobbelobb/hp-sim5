@@ -46,3 +46,28 @@ export function buildUploadPresetConfig(inputElement) {
   };
 }
 
+
+function fileStem(fileName) {
+  const name = String(fileName ?? '').trim().toLowerCase();
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
+// Picks the uploaded G-code whose name a firmware upload carries, so benchy.can and
+// benchy_klipper.serial both find benchy.gcode. The longest matching name wins.
+export function findUploadedReference(fileName, gcodeNames, extensionSet = new Set(DEFAULT_UPLOAD_PRESET_EXTENSIONS)) {
+  const name = String(fileName ?? '').trim().toLowerCase();
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0 || !extensionSet.has(name.slice(dot))) {
+    return null;
+  }
+  const stem = fileStem(name);
+  let best = null;
+  for (const gcodeName of gcodeNames) {
+    const gcodeStem = fileStem(gcodeName);
+    if (gcodeStem && stem.includes(gcodeStem) && (!best || gcodeStem.length > fileStem(best).length)) {
+      best = gcodeName;
+    }
+  }
+  return best;
+}

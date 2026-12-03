@@ -5,7 +5,6 @@ import { scheduledCommandFromMessage } from '../../integrations/shared/scheduled
 // broke preview/prod builds before by emitting worker files with unresolved relative imports.
 import klipperMcuCommandPlayerWorkerUrl from '../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url';
 import rrfCanPlayerWorkerUrl from '../../integrations/rrf/rrfCanPlayer.js?worker&url';
-import moveCommanderWorkerUrl from './workers/moveCommander.js?worker&url';
 import simulationClockWorkerUrl from './workers/simulationClock.js?worker&url';
 
 // Pace physics independently of rendering and the window's background timers.
@@ -53,7 +52,6 @@ export function createWorkerController({
   let klipperRawUploadBridge = null;
   // One RRF worker per command stream, so machines can play different files.
   let rrfCanPlayerWorkers = [];
-  let moveCommanderWorker = null;
 
   function getSimDtSec() {
     const dt = Number(getDtSec?.());
@@ -186,15 +184,8 @@ export function createWorkerController({
     return rrfCanPlayerWorkers.slice(0, count);
   }
 
-  function ensureMoveWorker() {
-    if (!moveCommanderWorker) {
-      moveCommanderWorker = createModuleWorker(moveCommanderWorkerUrl, 'G-code');
-    }
-    return moveCommanderWorker;
-  }
-
   function stopInactiveWorkers(activeWorkers = []) {
-    for (const worker of [moveCommanderWorker, klipperMcuCommandPlayerWorker, ...rrfCanPlayerWorkers]) {
+    for (const worker of [klipperMcuCommandPlayerWorker, ...rrfCanPlayerWorkers]) {
       if (worker && !activeWorkers.includes(worker)) {
         worker.postMessage({ type: 'pause' });
       }
@@ -226,7 +217,6 @@ export function createWorkerController({
     stopInactiveWorkers();
     resetRemoteQueue();
     for (const [label, worker] of [
-      ['G-code', moveCommanderWorker],
       ['Klipper', klipperMcuCommandPlayerWorker],
       ...rrfCanPlayerWorkers.map((rrfWorker) => ['RRF', rrfWorker]),
     ]) {
@@ -236,7 +226,6 @@ export function createWorkerController({
         console.warn(`hp-sim-3d: unable to terminate ${label} worker cleanly.`, err);
       }
     }
-    moveCommanderWorker = null;
     klipperMcuCommandPlayerWorker = null;
     rrfCanPlayerWorkers = [];
     terminateKlipperRawUploadBridge();
@@ -244,7 +233,7 @@ export function createWorkerController({
 
   function applyTimeScale(scale) {
     const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1.0;
-    for (const worker of [klipperMcuCommandPlayerWorker, klipperRawUploadBridge, moveCommanderWorker, ...rrfCanPlayerWorkers]) {
+    for (const worker of [klipperMcuCommandPlayerWorker, klipperRawUploadBridge, ...rrfCanPlayerWorkers]) {
       worker?.postMessage?.({ type: 'set_speed_scale', value: safeScale });
     }
   }
@@ -253,7 +242,6 @@ export function createWorkerController({
     ensureKlipperMcuCommandPlayerWorker,
     createKlipperRawUploadBridge,
     ensureRrfWorkers,
-    ensureMoveWorker,
     stopInactiveWorkers,
     resetRemoteQueue,
     stopAndClearWorkers,

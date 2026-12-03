@@ -53,8 +53,8 @@ same workflow to agents. Continuing collection, full autocal and test jobs run
 through the launcher-owned supervisor.
 
 Native commands use motor radians and metres of extrusion. The headless worker
-does not consume G-code directly; use the firmware command players or the
-browser uploader.
+does not consume G-code directly; compile G-code with `scripts/compile_gcode.py`
+and play the result with the firmware command players or the browser uploader.
 
 ### World Configuration
 
