@@ -2,15 +2,27 @@
 
 One result sentence per session; follow the report for evidence.
 
-- [Finite-prediction consensus: broader replay rejects a blanket restriction](program-d71e9395e72e43db97d4e21c0d052f51/evidence/artifact-cm-e1-report/report.md) — Archived simulation evidence favors keeping current consensus defaults: the blanket restriction worsened two additional datasets, and predictive benefit was unresolved without common unseen sweeps.
+- [Lower measurement force: interrupted setup](program-0a82df7fd4b34b8181716630492a1af4/workers/attempt-11d12ea8033e4ba291598eb250d6e416/report.md) — The authenticated worker hit an account usage limit.
+
+- [HP3 lower sensor measurement force under motor drag and encoder noise](program-0a82df7fd4b34b8181716630492a1af4/workers/attempt-7b09fff3cc5b4bb89c33586f94cc4ebe/report.md) — We compare the fixed4×midpoint sensor measurement force with the current5×midpoint rule in six fresh paired HP3 autocalibrations.
+
+- [Bounded research assignment](program-7aa80aa18f10499e85cb24ffeae712cb/workers/attempt-7b5eec5ff1044841ae609b067012e7ec/research.md) — The session has started.
+
+- [CM-E1 saved-source audit: aggregate improvement fails per-dataset nonworsening](program-e31e5321be5940baacf677409b2579e0/workers/attempt-8cc3e522df934dafbc74a9639e34721e/report.md) — Do four archived CM-E1 sources support unconditional finite-prediction-only final-consensus nonworsening?
+
+- [HP3 autocalibration under asymmetric friction and sensor noise](program-0a82df7fd4b34b8181716630492a1af4/workers/attempt-939c073f49004eb6949910600200be51/report.md) — Nominal defaults and the frozen bounded-preload policy both accepted all four anchors below 5 mm.
+
+- [HP3 cloud tools reveal shared-output and isolated-cache defects](program-7aa80aa18f10499e85cb24ffeae712cb/workers/attempt-ca404fcaf323469eb35cc37b515ca3a7/report.md) — This audit asked whether current cloud research tools operate smoothly after runtime setup passes.
+
+- [Cloud relay enables production trials but exposes two remaining tool defects](program-7aa80aa18f10499e85cb24ffeae712cb/workers/attempt-e13302e362f545e39608027dcb85f963/report.md) — This actual cloud actor tested source 379318b2 through the launcher-owned MCP file relay while its own socket creation remained denied.
+
+- [Bounded research assignment](program-7aa80aa18f10499e85cb24ffeae712cb/workers/attempt-ec6fcc17c6e247ee9bf04a236b5b2ff0/research.md) — The session has started.
 
 - [HP3 autocal stretch bias](autocal_research_with_Fable5p2/report.md) — No result summary available.
 
 - [CLI preflight smoke check](session-2026-10-12-preflight-and-supervised-integration-tests-718724fb/cli-preflight-385fae9e/research.md) — The CLI `--preflight` route completed a non-moving recorder handshake, finalized the isolated recording and read it back successfully.
 
 - [CLI preflight revalidation](session-2026-10-12-network-enabled-preflight-revalidation-31a423c7/cli-preflight-e48269fa/research.md) — The CLI preflight route passed with a recorder handshake, finalization and readable RRD.
-
-- [Finite-prediction consensus: broader replay rejects a blanket restriction](program-e31e5321be5940baacf677409b2579e0/evidence/cm-source-report/report.md) — The saved comparison covers eleven simulated histories: two of eight additional datasets worsened under the finite-only rule, and there was no common unseen sweep for the three changed selections.
 
 - [Lower measurement force: interrupted setup](program-0a82df7fd4b34b8181716630492a1af4/continuation-setup/report.md) — The authenticated worker hit an account usage limit.
 

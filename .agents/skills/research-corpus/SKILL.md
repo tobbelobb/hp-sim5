@@ -45,6 +45,10 @@ moving or renaming an investigation. For older entries the index can use the
 directory identity and date, plus labeled metadata near the top of the abstract
 or report. A completed run alone does not establish a finding status.
 
+If you retain a copy of an existing report as evidence, set `canonical_report`
+in the copy's `provenance.json` to the relative path of the original report.
+The index and audit use that link to recognize the copy as evidence.
+
 Before publishing, explain the question, comparisons, observed result, strongest
 alternative explanation, limitations, and what would change the conclusion. Make
 simulation, synthetic, imported, and hardware evidence distinguishable. Separate an
