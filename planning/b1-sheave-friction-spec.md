@@ -16,8 +16,8 @@ What the exported D is worth:
 - Its accuracy rests on the compliance probe. The pair gaps also carry line stretch, so Δ moves
   with the fitted EA, about +0.34 N per unit log EA on the worn HP5r run (`d_delta_d_log_ea_n` in
   the fit output).
-- Even at the true anchors and EA, that run gives Δ = 0.331 N against 0.308 N. The 7% bias is
-  unresolved.
+- At the true anchors and EA, the worn HP5r pairs give Δ = 0.3073 N against 0.3077 N. The probe's
+  EA is the weak link: it is 33% high with worn wheels (A2 in the map).
 - Autocal fits and exports it only on machines whose wheel counts are verified against the scene,
   which for now means only HP5r.
 
