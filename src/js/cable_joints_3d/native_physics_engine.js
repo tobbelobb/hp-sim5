@@ -10,7 +10,7 @@ export function loadNativePhysicsAddon(addonPath = globalThis.process?.env?.HP_S
   if (!globalThis.process?.versions?.node) throw new Error('Native physics requires Node');
   const { createRequire } = process.getBuiltinModule('module');
   const { fileURLToPath } = process.getBuiltinModule('url');
-  const { resolve } = process.getBuiltinModule('path');
+  const { basename, dirname, resolve } = process.getBuiltinModule('path');
   const fs = process.getBuiltinModule('fs');
   const artifact = addonPath instanceof URL ? fileURLToPath(addonPath) : resolve(addonPath);
   if (!modules.has(artifact)) {
@@ -18,6 +18,17 @@ export function loadNativePhysicsAddon(addonPath = globalThis.process?.env?.HP_S
     const { createHash } = process.getBuiltinModule('crypto');
     const sha = bytes => createHash('sha256').update(bytes).digest('hex');
     const published = fs.realpathSync(artifact);
+    const generation = dirname(published);
+    if (/^\.physics-[a-zA-Z0-9]{6}$/.test(basename(generation)) &&
+        ['native', 'native-portable'].includes(basename(dirname(generation)))) {
+      // The collector checks the PID and starts the retirement grace period
+      // after exit so running worlds can finish writing their provenance.
+      try {
+        fs.writeFileSync(resolve(generation, `.gc-user-${process.pid}`), '');
+      } catch (error) {
+        if (!['EACCES', 'EPERM', 'EROFS'].includes(error.code)) throw error;
+      }
+    }
     const build = fs.existsSync(`${published}.json`) ? JSON.parse(fs.readFileSync(`${published}.json`)) : null;
     const artifactSha256 = sha(fs.readFileSync(published));
     // A custom artifact is an explicit experiment choice. The default must
@@ -32,7 +43,7 @@ export function loadNativePhysicsAddon(addonPath = globalThis.process?.env?.HP_S
       }
     }
     const addon = createRequire(import.meta.url)(published);
-    modules.set(artifact, { addon, artifact, info: { path: artifact, sha256: artifactSha256, build } });
+    modules.set(artifact, { addon, artifact, info: { path: published, sha256: artifactSha256, build } });
   }
   return modules.get(artifact);
 }
