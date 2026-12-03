@@ -1364,6 +1364,18 @@ body {
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+.upload-guide-warning {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--control);
+  color: var(--chrome-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .upload-guide-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

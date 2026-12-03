@@ -102,8 +102,21 @@ function firmwareSteps({ firmware, gcodeName, machine }) {
   };
 }
 
+function listNames(names) {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+// An upload drives every selected machine, but its commands fit only one firmware config.
+function mixedMachinesWarning(machine, conflicts) {
+  if (!machine.known || conflicts.length === 0) return null;
+  return `${listNames(conflicts)} ${conflicts.length === 1 ? 'is' : 'are'} also selected under Machines. `
+    + `An uploaded file drives every selected machine, and these commands fit only ${machine.sceneName}, `
+    + `so remove the others before you upload.`;
+}
+
 // Plain data for the guide, so wording and commands are testable without a DOM.
-export function buildUploadGuide({ kind, fileName, machine = null }) {
+// conflicts: names of selected machines that need other firmware configs than machine.
+export function buildUploadGuide({ kind, fileName, machine = null, conflicts = [] }) {
   const target = machine ?? FALLBACK_MACHINE;
   const gcodeName = kind === 'model' ? replaceExtension(fileName, '.gcode') : fileName;
   const slicing = kind === 'model'
@@ -126,7 +139,8 @@ export function buildUploadGuide({ kind, fileName, machine = null }) {
       title: 'Kept as a reference path',
       before: `When ${firmwares.rrf.output} or ${firmwares.klipper.output} plays, turn on `,
       setting: 'Show Reference Path',
-      after: ` in Settings to compare the print with ${fileName}. Kept until you reload the page.`,
+      after: ` in Settings to compare the print with ${fileName}. Kept until you reload the page. `
+        + 'Arcs (G2/G3) are not drawn, so turn off arc fitting in your slicer for an exact path.',
       action: 'Draw it now',
     }
     : null;
@@ -134,6 +148,7 @@ export function buildUploadGuide({ kind, fileName, machine = null }) {
     kind,
     fileName,
     machine: target,
+    mixedMachines: mixedMachinesWarning(target, conflicts),
     reference,
     title: kind === 'model' ? 'Slice it, then let real firmware plan it' : 'Let real firmware plan this print',
     lead: kind === 'model'
@@ -315,6 +330,7 @@ export function createUploadGuideController({ document = globalThis.document, wi
           el(document, 'span', { text: 'Commands are for ' }),
           el(document, 'strong', { text: guide.machine.name }),
           el(document, 'code', { text: guide.machine.nickname })),
+        guide.mixedMachines ? el(document, 'p', { class: 'upload-guide-warning', role: 'note', text: guide.mixedMachines }) : null,
         tabs,
         panels),
       footer);
@@ -322,10 +338,11 @@ export function createUploadGuideController({ document = globalThis.document, wi
   }
 
   // machine: { nickname, name, known } for the selected catalogue machine, or null.
-  function show({ kind, file, machine = null }) {
+  // conflicts: names of other selected machines that the commands don't fit.
+  function show({ kind, file, machine = null, conflicts = [] }) {
     if (!dialog) return;
     current = { file };
-    render(buildUploadGuide({ kind, fileName: file?.name || 'print.gcode', machine }), readFirmwareChoice());
+    render(buildUploadGuide({ kind, fileName: file?.name || 'print.gcode', machine, conflicts }), readFirmwareChoice());
     if (dialog.open) dialog.close();
     dialog.showModal();
     // Focus the dialog itself: reading starts at the title, and Tab reaches the controls.
