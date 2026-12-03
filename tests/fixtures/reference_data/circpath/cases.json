@@ -1,0 +1,326 @@
+{
+  "registration": {
+    "rotation_tracker_to_machine": [
+      [
+        -0.948858667248119,
+        0.3156797034576296,
+        -0.0036816318428594154
+      ],
+      [
+        -0.31569251790988295,
+        -0.9488544816283648,
+        0.0036615337613251954
+      ],
+      [
+        -0.002337460981827601,
+        0.004636541671344587,
+        0.9999865192878795
+      ]
+    ],
+    "translation_m": [
+      1.2128362268471378,
+      -2.1277909732675067,
+      0.7203236206250972
+    ],
+    "source_sha256": {
+      "tracker/00_Lasertracker_Ref/COPacabana_Ref/COP_Ref.csv": "a2e4e35b902d5f23f01d2d420cd49ea364bfe1ce8c9d9dfc24e53111717d7821",
+      "tracker/00_Lasertracker_Ref/p1.csv": "2c358c9e562d194a5a324a856ea62e55254ab3920ada23772a9dba1cc627750b",
+      "tracker/00_Lasertracker_Ref/p2.csv": "bbc600f6cee7f436c42d2774973912a650d5e2ebc74b0bd337e8664f63ce4a80",
+      "tracker/00_Lasertracker_Ref/p3.csv": "ef9dd91426d6bd99fd023e0aaac79f132523b094d3d2fe6be4e89a43f822c110",
+      "tracker/00_Lasertracker_Ref/p4.csv": "a722238a034fc74c859202616b067f70516f9cbd967b91f1c7f6e55eaa9a404f",
+      "tracker/00_Lasertracker_Ref/p5.csv": "7096928a1f9bc83c39a747a1fcaeaebc790a4e11c9b5bc59583fee5659d13cfd",
+      "tracker/00_Lasertracker_Ref/p6.csv": "5b2e92878fb81aaa1edd5f37c969c3c99211ef419784a8966dc628e755d3e326"
+    }
+  },
+  "cases": [
+    {
+      "id": "20_Std_Load13900",
+      "mode": "STD",
+      "mass_kg": 13.9,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9323739124061072,
+        -0.002022603889577084,
+        0.11266158075006194
+      ],
+      "initial_winch_force_logged_N": [
+        97.2,
+        218.9,
+        213.2,
+        98.9,
+        118.4,
+        154.7,
+        244.3,
+        70.1
+      ],
+      "first_clock_offset_s": 0.8282643,
+      "publication_alignment": {
+        "accuracy_mm": 82.241,
+        "repeatability_mm": 14.4645,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "20_Std_Load13900.bc653f9255d6ee905e7f0a2e20ba2c30a13589f6f31557ea4f036a26a32c5081.csv",
+      "source_sha256": {
+        "robot/20_Std_Load13900/CircPath/Export 1.csv": "669221e18fe5fd400b690e7713ae39fe4e5f00a3e01c34cbf0c1af0ba322c952",
+        "tracker/20_Std_Load13900/CircPath.csv": "db90a44b2e32e3e70e8ac87a7614789e87745006cf5ad85d33a49e9b33c32e90",
+        "tracker/20_Std_Load13900/CircPath_Home_Z600.csv": "6ef11686af1cf77c29cce246b22820e8449629160e787d7af07bd49d34162405",
+        "robot/20_Std_Load13900/CircPath/Export 2.csv": "4d49dc58fcdd6b6f162f892334e40e97b45900ef03d59c22604440aa40f274ef",
+        "robot/20_Std_Load13900/CircPath/Export 3.csv": "592504717edbaa29bb3273578ef1213b54596b5ed369b5dadcccce2d6e6e44a7",
+        "robot/20_Std_Load13900/CircPath/Export 4.csv": "68d76db7f2089228465c8c0b56eb962e4a762d77fdcdfef6b2d00bca372e9a9c",
+        "robot/20_Std_Load13900/CircPath/Export 5.csv": "b17d863029ff4b9f47f16b625e23671819c8cf3fdb35141e278784a26ec10184",
+        "robot/20_Std_Load13900/CircPath/Export 6.csv": "84a724a9c372de7037c22eb7f6f5c0362a7edc76edcf8aa0d1b4ea07bf52f2f9",
+        "robot/20_Std_Load13900/CircPath/Export 7.csv": "864408ede8b9167bd64e275592a510f796d0dda6909f477453ba5436b72285af",
+        "robot/20_Std_Load13900/CircPath/Export 8.csv": "03aa950adc56ccfa90cffdfac86e98ca4a8f32800b83d6675fe91755d13778b4",
+        "robot/20_Std_Load13900/CircPath/Export 9.csv": "44d3e77d7a08d28b1067f474e47dabb4c21bc79dee5864faea951ce906afd163",
+        "robot/20_Std_Load13900/CircPath/Export 10.csv": "81d8d348f9382d4910b36a2405f24ea52dd573f24bdcbbf0d5d87f1a1c0c3a65"
+      }
+    },
+    {
+      "id": "40_Apc_Load13900_V25",
+      "mode": "APC25",
+      "mass_kg": 13.9,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9322808494951017,
+        -0.0025319594219588375,
+        0.11274470244588486
+      ],
+      "initial_winch_force_logged_N": [
+        83.1,
+        172.7,
+        177.9,
+        76.2,
+        72.2,
+        120.1,
+        181.9,
+        56.8
+      ],
+      "first_clock_offset_s": 0.8590209,
+      "publication_alignment": {
+        "accuracy_mm": 42.9982,
+        "repeatability_mm": 11.3462,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "40_Apc_Load13900_V25.ae97a6ef513f5c43f016b758587a2c06f4c2762f9e915c33812ff1943a024a59.csv",
+      "source_sha256": {
+        "robot/40_Apc_Load13900_V25/CircPath/Export 1.csv": "52a6bd4244c13cb749500991fa3508bb7bb45e85cf4e7080da746180ef8e0171",
+        "tracker/40_Apc_Load13900_V25/CircPath.csv": "0bd34d35b1f280acd3484f36ac72e5e40de90415ac0fd049ef5073a2060238be",
+        "tracker/40_Apc_Load13900_V25/CircPath_Home_Z600.csv": "1e4b37ea0ea6b3220cc7f85636c36631462d7e9e0c5fcc4d368f13763d5fca90"
+      }
+    },
+    {
+      "id": "41_Apc_Load13900_V50",
+      "mode": "APC50",
+      "mass_kg": 13.9,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9321619575128259,
+        -0.0025406999511095115,
+        0.11287109734399992
+      ],
+      "initial_winch_force_logged_N": [
+        104.4,
+        228.1,
+        222.0,
+        99.2,
+        93.4,
+        184.9,
+        266.8,
+        98.2
+      ],
+      "first_clock_offset_s": 0.9548972,
+      "publication_alignment": {
+        "accuracy_mm": 41.7079,
+        "repeatability_mm": 10.7046,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "41_Apc_Load13900_V50.b2e3f95e00ea7034e3dabac7efefa305ce4f72ca8d0d060eba0b6905fef2441f.csv",
+      "source_sha256": {
+        "robot/41_Apc_Load13900_V50/CircPath/Export 1.csv": "664cada68cf7917d00ee782b793ee994b9cbfd733da2434d61386aff3d81cbf7",
+        "tracker/41_Apc_Load13900_V50/CircPath.csv": "2e4b82c9c7a38525e3227b69c91e1b3f11e07c14498069d7751227e935549fb6",
+        "tracker/41_Apc_Load13900_V50/CircPath_Home_Z600.csv": "d84c54e819558d6f47ae7b6970c4d79d42e84cc14c03350b3d47cc5eae2c02b1"
+      }
+    },
+    {
+      "id": "42_Apc_Load13900_V75",
+      "mode": "APC75",
+      "mass_kg": 13.9,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9320231638204735,
+        -0.002573659633217316,
+        0.11301643320076538
+      ],
+      "initial_winch_force_logged_N": [
+        119.9,
+        264.2,
+        254.7,
+        114.7,
+        112.2,
+        220.4,
+        302.5,
+        123.0
+      ],
+      "first_clock_offset_s": 1.2306253,
+      "publication_alignment": {
+        "accuracy_mm": 39.5225,
+        "repeatability_mm": 10.3966,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "42_Apc_Load13900_V75.1264fcf6fa0a6e06c13c942fef543360c4174514308ec92860b5305457ee3ccb.csv",
+      "source_sha256": {
+        "robot/42_Apc_Load13900_V75/CircPath/Export 1.csv": "ad2cc7fee895e214ae2101bab18358e19481651b1d615d1beb244ca282e378a3",
+        "tracker/42_Apc_Load13900_V75/CircPath.csv": "f8ee93807c8e3f6a0d785f4d480562965562035bd654dc8b5b2d7f7337d0540a",
+        "tracker/42_Apc_Load13900_V75/CircPath_Home_Z600.csv": "801c02a6cf9017b1846583cda5c30a524c9ae9a29945601c974125605a887f0b"
+      }
+    },
+    {
+      "id": "10_Std_Load29100",
+      "mode": "STD",
+      "mass_kg": 29.1,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9323730608652092,
+        -0.0020178104216983786,
+        0.11266319267187341
+      ],
+      "initial_winch_force_logged_N": [
+        109.6,
+        204.6,
+        209.9,
+        95.7,
+        60.6,
+        110.7,
+        154.3,
+        51.4
+      ],
+      "first_clock_offset_s": 1.0373537,
+      "publication_alignment": {
+        "accuracy_mm": 101.5684,
+        "repeatability_mm": 24.6948,
+        "accuracy_pairs": 1,
+        "repeatability_segments": 8
+      },
+      "fixture": "10_Std_Load29100.00d5eaf80125ffde0248036410c75230b5d5e9528b2f0d82ae1dfdd999b184ca.csv",
+      "source_sha256": {
+        "robot/10_Std_Load29100/CircPath/Export 1.csv": "83b68db971b0a8dfbc4e6255c928701869793b2e3a67aad01133d5672401a165",
+        "tracker/10_Std_Load29100/CircPath.csv": "60a15d9af290bc5f907b6c3d93d37cedde77c9ea5742b3a0f70db7e44e1020ec",
+        "tracker/10_Std_Load29100/CircPath_Home_Z600.csv": "a8424e5b8e96dce476f470a4b975562936feac3b7172713a3d5cc70e6d594415"
+      }
+    },
+    {
+      "id": "30_Apc_Load29100_V25",
+      "mode": "APC25",
+      "mass_kg": 29.1,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.932261000698227,
+        -0.0025277822232079514,
+        0.11276433188599078
+      ],
+      "initial_winch_force_logged_N": [
+        94.0,
+        190.1,
+        193.7,
+        90.1,
+        41.0,
+        87.0,
+        127.2,
+        35.0
+      ],
+      "first_clock_offset_s": 0.3715503,
+      "publication_alignment": {
+        "accuracy_mm": 53.6719,
+        "repeatability_mm": 9.69,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "30_Apc_Load29100_V25.02749cd2db5af9dd644729d72687da792ddc76032db74c86dccfc6f37130b4ad.csv",
+      "source_sha256": {
+        "robot/30_Apc_Load29100_V25/CircPath/Export 1.csv": "b55b0af669f6b9732f622f918a30811b6bf1d72fdf8177cb354dcda3c62e8f33",
+        "tracker/30_Apc_Load29100_V25/CircPath.csv": "6eb3135faae8b5fcdd5af01b290144911ebeae03f2521947a3ee4bc84093cdb1",
+        "tracker/30_Apc_Load29100_V25/CircPath_Home_Z600.csv": "3517905a364a03e88f90276c9c20246a017e29f9d7f18c64ef2d65b6b08f72c3"
+      }
+    },
+    {
+      "id": "31_Apc_Load29100_V50",
+      "mode": "APC50",
+      "mass_kg": 29.1,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9320967795132006,
+        -0.0025630482634629924,
+        0.11293573749005503
+      ],
+      "initial_winch_force_logged_N": [
+        100.9,
+        203.7,
+        204.4,
+        94.4,
+        57.3,
+        91.2,
+        155.7,
+        29.0
+      ],
+      "first_clock_offset_s": 0.7777429,
+      "publication_alignment": {
+        "accuracy_mm": 47.2706,
+        "repeatability_mm": 9.8328,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "31_Apc_Load29100_V50.b16e2a0db85122c15b35d765eef20a955300b6cdd73acb70d2210a55bb43682e.csv",
+      "source_sha256": {
+        "robot/31_Apc_Load29100_V50/CircPath/Export 1.csv": "fd7ca22b9265384a29a540777fc67ef4279d0fd43594c8fc17fe61345d476b7d",
+        "tracker/31_Apc_Load29100_V50/CircPath.csv": "16c527390e33b3ba759e4026428ca79d944f668a7313384bb638aad8646ed3f2",
+        "tracker/31_Apc_Load29100_V50/CircPath_Home_Z600.csv": "406bcb0d986004e43b4aada42a31f45913ba9b1625e90e7c3d461e7f7f17ee15"
+      }
+    },
+    {
+      "id": "32_Apc_Load29100_V75",
+      "mode": "APC75",
+      "mass_kg": 29.1,
+      "samples": 597,
+      "tracker_laps": 10,
+      "initial_position_m": [
+        0.9319601957354937,
+        -0.00256276630336989,
+        0.11308202584673799
+      ],
+      "initial_winch_force_logged_N": [
+        117.2,
+        247.4,
+        238.7,
+        115.4,
+        68.5,
+        139.5,
+        199.6,
+        67.6
+      ],
+      "first_clock_offset_s": 0.4891738,
+      "publication_alignment": {
+        "accuracy_mm": 42.7828,
+        "repeatability_mm": 10.5926,
+        "accuracy_pairs": 9,
+        "repeatability_segments": 9
+      },
+      "fixture": "32_Apc_Load29100_V75.65ae8025f592f6c27533c9def200f8ebdbf798cd6677de9b0258d01f6b23f94c.csv",
+      "source_sha256": {
+        "robot/32_Apc_Load29100_V75/CircPath/Export 1.csv": "2a539f6e0f92bbd8d18b57ac1f4f53801137af4fa32ccf0f3d5bad286ee353ef",
+        "tracker/32_Apc_Load29100_V75/CircPath.csv": "029a86aac129794292fd2f68d3256425bb48a3bff4fc4aa4ad679c70514740af",
+        "tracker/32_Apc_Load29100_V75/CircPath_Home_Z600.csv": "3c44a9cf64cf612cbd3a5b283d29f41201b1c56315b885f35426137dde354163"
+      }
+    }
+  ]
+}

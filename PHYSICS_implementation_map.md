@@ -19,13 +19,17 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 
 | Repository | Revision |
 | --- | --- |
-| hp-sim5 | `f0500924`; A1 rows at `2a5be1fd`; S5, S6, A2 and A10 at `c1abb843`; A1, A2, A10, A12, L7, S5, S6, B1 and EX7–EX8 at `29874e56` (2026-12-03) |
+| hp-sim5 | `f0500924`; A1 rows at `2a5be1fd`; S5, S6, A2 and A10 at `c1abb843`; A1, A2, A10, A12, L7, S5, S6, B1 and EX7–EX8 at `29874e56` (2026-12-03); CircPath simulator baseline at `aeb93260` |
 | RRF/ReprapFirmware | `ea283032` |
 | klipper | `31643f1a` |
 | hangprinter-flex-compensation | `1b53ce7d` |
 | hangprinter-forward-transform | `8fd3a538` |
 
 When a change touches a phenomenon at any level, update its row, its section and these revisions in the same PR.
+
+## Executable hardware references
+
+The simulator’s [PlaneA replay](tests/js/hp-sim-3d/copacabanaPlaneAReplay.test.js) covers commanded and measured spool motion through five settled poses. The [CircPath contract](tests/fixtures/reference_data/circpath/contract.json) tests the moving reflector against FARO across two masses and four preload modes. Each linked row contributes to this system-level prediction. A single reflector trajectory cannot identify an individual row’s parameter. The [fixture guide](tests/fixtures/reference_data/circpath/README.md) defines the physical inputs, coordinate frame, scorer and simulator error limits. A new implementation can submit its own prediction on the same clock.
 
 ## Levels and legend
 
@@ -87,14 +91,14 @@ Two activation gates recur:
 | G1 | Anchor and attachment geometry | M | ● | ● | ● | ● | ● | ● fit anchors, cfg attachments, exp | T0–T3 | — |
 | G2 | Reeving (U O N) | M | ● geometry | ● | ● | ● | ● | ● cfg | T0, T3 | — |
 | G3 | Guy wires and spring length (Y) | S | ● geometry | ● | ● | ● | ● | ● cfg | T0 | [A11](#a11) |
-| G4 | Swivel pulleys | R DaRUS-4614 | ◐ `SWIVEL` flag from `swivel:axis`, COPacabana only | ◐ radius > 0, valid axis | ◐ same | ◐ same | ◐ same | ◐ cfg | T0, T1 | — |
+| G4 | Swivel pulleys | R DaRUS-4614 | ◐ `SWIVEL` flag from `swivel:axis`, COPacabana only | ◐ radius > 0, valid axis | ◐ same | ◐ same | ◐ same | ◐ cfg | T0, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | — |
 | G5 | Encoder origin: home-tension stretch | S | ● emerges | ● | ◐ flex flag | ◐ flex | ◐ flex | ● cfg T; replay correction differs by machine | T0 | [A7](#a7) |
 | G6 | Encoder origin: residual slack offset | S | ● emerges | ⊘? | ⊘? | ⊘? | ⊘? | ● fit unless spool fit, diag comment | T0, T3 | [EX6](#ex6)? |
 | G7 | Unequal strand sharing, slack strands on a shared spool | S HP4, before `8aa519dc` | ● emerges | ○ | ○ | ○ | ○ | ● per-strand equal-strain target (planning only) | T3 | [A8](#a8) |
-| L1 | Linear EA | M, R DaRUS-5171 | ● | ● | ◐ flex flag | ◐ flex | ◐ flex | ● fit S (probe, else VarPro gravity split), exp | T0–T3 | [A7](#a7) |
-| L2 | EA(F) | R COPacabana sag | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
+| L1 | Linear EA | M, R DaRUS-5171 | ● | ● | ◐ flex flag | ◐ flex | ◐ flex | ● fit S (probe, else VarPro gravity split), exp | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
+| L2 | EA(F) | M COPacabana sag, cause unresolved | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
 | L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ◇ absorbed in S | — | [A9](#a9) |
-| L4 | Static tension distribution | M | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2 | [A7](#a7) |
+| L4 | Static tension distribution | M DaRUS-4614 preload trials | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
 | L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
 | L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A12](#a12), [A4](#a4) |
 | L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ○ VarPro `creep` removed (made anchors worse) | T0, T3 | [A12](#a12), [A4](#a4) |
@@ -114,8 +118,8 @@ Two activation gates recur:
 | B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
 | B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
-| E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 | [A7](#a7) |
-| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ◐ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly | [A8](#a8) |
+| E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
+| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ◐ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A8](#a8) |
 | E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
 | M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ◐ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
@@ -213,6 +217,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 
 **L2 EA(F).**
 - Evidence (R): linear EA under-predicts COPacabana payload sag by 50–58%: −1.85 mm simulated vs −3.69/−4.40 mm FARO (`copacabana_blind_payload_sag_quantifies_prediction_error`).
+- The sag test holds simulated rest lengths fixed across payloads. The two STD hardware runs used separate homing preloads. At P0, for example, the first logged winch force changes from 64.0 to 119.6 N. Resolve the initial state before attributing the residual to L2 or L3 ([PlaneA fixture](tests/fixtures/reference_data/darus4614_planeA.csv)).
 - Hangprinter runs at 2–30 N.
 - Autocal: only the `force_dependent_stiffness` diagnostic in `compliance_sysid.py`. A synthetic load-stiffening identification test exists (`test_force_dependent_stiffness_detects_load_stiffening`).
 - L3 competes as an explanation (P2). ⚠ [A9](#a9).
@@ -222,6 +227,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - Autocal folds it into S, so S is an effective per-machine stiffness, not a rope property. ⚠ [A9](#a9).
 
 **L4 Static tension distribution.**
+- COPacabana’s adaptive preload controller adjusts bounded cable-force targets in the wrench nullspace and feeds winch force error back into motor velocity. At 75% preload the main benefit appeared on the moving circle. The five settled poses showed no clear preload trend. The executable CircPath replay serves as a held-out check of the existing plant with recorded encoder motion before considering controller changes. The paper’s Eq. 14 computes geometric stiffness from pose and forces; it provides no independent rope modulus ([Reichenbach et al., §§2–4](https://doi.org/10.1007/978-3-031-94608-0_17)).
 - Firmware and Flex solve for tensions with QP or Tikhonov. QP keeps them within `M666 I X` (`winch_min_force`/`winch_max_force`); Tikhonov treats `I` as a soft target. Firmware uses this only with flex.
 - RRF `M666 P` and Klipper `ignore_pretension` drop the pretension target or lower bound. The gravity force solve still runs.
 - Simulator: tensions emerge from the motors.
@@ -506,7 +512,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a
 **X3 Force readback.**
 - RRF `M569.8` reads axis force, using `M666 C` to convert measured current.
 - Klipper has no force readback.
-- Evidence (R): COPacabana's force sensors read √2 times the line force, a geometry gain from a 90° carriage pulley ([report](research/output/session-copacabana-planea/report.md)). That is a sensor-mounting fact, not an actuator effect (M8).
+- Evidence (R): COPacabana measures force at the winch output carriage pulley. The repository converts its logged reading to proximal line tension as `F_line = √2 × f_logged` ([report](research/output/session-copacabana-planea/report.md)). That is a sensor-mounting fact, not an actuator effect (M8).
 - The simulator reads back the drive torque `driveTorque` ([Motor and drive](#motor-and-drive)). No bridge answers `M569.8` with it yet, so autocal records the commanded force. No level models current-sensing error. ⚠ [A3](#a3).
 
 **X4 Motor-step quantisation.**
@@ -528,7 +534,7 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 | <a id="a6"></a>A6 | **Encoder noise is measured but never simulated.** All T3 runs are noise-free. | Sim (P6) | At least one T3 scenario injects measured noise and quantisation, or an approved exception. |
 | <a id="a7"></a>A7 | **Defaults differ between levels.** Flex compensation is off by default in both firmwares, although S, T, W and the force solve depend on it. K and V default off in Flex, Fwd and firmware, but the simulator flattens and stores strained line by default. Autocal collects with flex off ([hp5-validation.md](tests/benchmark/hp5-validation.md)) and models stretch itself, and exports K/V configs that only act with flex on. | Human decision | A recorded default decision, plus a T0 test per transform that checks both the defaults and the enabled behaviour against the simulator. |
 | <a id="a8"></a>A8 | **Rotation and slack strands.** E2 and G7 are simulator-only. The quantified case predates `8aa519dc`. Autocal mitigates through force planning but its model assumes equal sharing. | Sim | A current-scene run bounds both slack incidence and the anchor error, or the transforms model per-strand tension. |
-| <a id="a9"></a>A9 | **EA(F) and structural compliance are absorbed into S.** | Evidence (P2) | P2 separates them on DaRUS-4614. |
+| <a id="a9"></a>A9 | **EA(F) and structural compliance are absorbed into S.** | Evidence (P2) | P2 bounds the preload and geometry contributions, then distinguishes L2 and L3 on held-out data or obtains independent compliance measurements. |
 | <a id="a10"></a>A10 | **Details without evidence or a firmware model:** winding history (S5) and initial storage tension (S6) exist in the simulator and autocal only. Both levels use a LIFO coil stack over a base prewound at `initialStorageTension`, which autocal reads as `M666 T`/(U·N); the shipped configs and scenes agree. On the simulator's own steps and tensions autocal reproduces `SpoolEnd` to 1e-9 mm. It differs by an unlimited base, an unbounded stack, estimated tensions and sampled encoder reads (S5 lists the bounds; [report](research/output/session-2026-12-03-pr149-autocal-fixes/report.md)). A trace is required; the untraced fallback is gone. Guide capstan μ (B2) and windage (M5) are simulator-only. | Sim | Each gets an approved exception with a numeric bound, a cross-level model, or deletion. |
 | <a id="a12"></a>A12 | **Line hysteresis and creep (L6, L7) exist only in the simulator and in autocal nuisances.** VarPro `hyst` and the opt-in transient estimator absorb them per run; `creep` was removed on 2026-12-03 (maintainer decision). No firmware or Flex model exists, and the simulator values are injection-only ([A4](#a4)). These are line properties that act while printing, so no measurement-only exception fits. `creep` made anchors worse on 5 of 7 replayed fits, where the data held only recoverable hysteresis. `hyst` is retained pending this item. | Evidence | Hangprinter line hysteresis and creep are measured. Then each level gets a model or a bounded exception, and `hyst` is kept or removed. A run with permanent creep injected (`--hysteresis-recovery-s 0`) would show whether a creep term should return. |
 | <a id="a11"></a>A11 | **Firmware spring length `U·d + Y` omits effector-side reeving** (85.5 mm per path on HP5r, 2% stretch error). | Flex | A T0 spring-length contract test against the simulator's path length, and an HP5r replay where stretch per realised tension matches within 0.5%. |
