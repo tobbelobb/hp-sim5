@@ -120,6 +120,9 @@ jobs:
         id: wasm
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
         run: npm run build:wasm
+      - name: Measured COPacabana circular paths against the rebuilt simulator
+        if: steps.wasm.outcome == 'success' && matrix.suite == 'slow'
+        run: node --test tests/benchmark/copacabana_circpath.test.mjs
       - name: Autocal fit checks under the Sandy Bridge OpenBLAS kernel
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'fast'
         env:
