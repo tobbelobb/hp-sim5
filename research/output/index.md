@@ -266,6 +266,22 @@ One result sentence per session; follow the report for evidence.
 
 - [Time-Series Compliance System-ID](session-2026-12-01-timeseries-compliance-sysid/report.md) — Across controlled simulator ablations, friction could mimic transient compliance, so the report keeps the settled estimator as default and leaves transient and scheduling options experimental; see the full report.
 
+- [session-2026-12-02-a1-nuisance-audit](session-2026-12-02-a1-nuisance-audit/report.md) — No result summary available.
+
+- [session-2026-12-02-b1-matched-pairs](session-2026-12-02-b1-matched-pairs/report.md) — No result summary available.
+
+- [session-2026-12-02-b1-sheave-friction](session-2026-12-02-b1-sheave-friction/report.md) — No result summary available.
+
+- [session-2026-12-02-b1-topz-diagnosis](session-2026-12-02-b1-topz-diagnosis/report.md) — No result summary available.
+
+- [session-2026-12-02-s5-review-fixes](session-2026-12-02-s5-review-fixes/report.md) — No result summary available.
+
+- [session-2026-12-02-s5-winding-history](session-2026-12-02-s5-winding-history/report.md) — No result summary available.
+
+- [session-2026-12-03-pr149-autocal-fixes](session-2026-12-03-pr149-autocal-fixes/report.md) — No result summary available.
+
+- [session-2026-12-03-pr149-worn-regression](session-2026-12-03-pr149-worn-regression/report.md) — No result summary available.
+
 - [Unsuccessful launch with no research record](session-32819264e12440d7b49abc9d4cfae1d3/abstract.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
 - [Saved HP4 recording Viewer inspection](session-338606b11fde452bb3886bb861a7e96c/report.md) — The inspection report records that all six blueprint views rendered without warnings at step 200 and identifies the source run, with the original screenshot and event log unavailable.
