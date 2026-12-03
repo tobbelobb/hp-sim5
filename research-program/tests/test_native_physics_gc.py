@@ -91,16 +91,74 @@ def test_gc_preserves_lease_registered_during_archive_scan(repo, monkeypatch):
     assert not (generation / native_physics_gc.SWEEPING).exists()
 
 
-def test_gc_skips_sweep_when_archive_scan_times_out(repo, monkeypatch):
+@pytest.mark.parametrize('operation', ['run_references', 'reference_tokens'])
+def test_gc_skips_sweep_when_cleanup_times_out(repo, monkeypatch, operation):
     generation = make_generation(repo, 'SlowIO')
     now = int(time.time())
     collect(repo, now=now)
     monkeypatch.setattr(native_physics_gc, 'ARCHIVE_SCAN_SECONDS', 0.02)
-    monkeypatch.setattr(native_physics_gc, 'run_references', lambda *_: time.sleep(1))
-    with pytest.raises(TimeoutError, match='archive reference scan'):
+    monkeypatch.setattr(native_physics_gc, operation, lambda *_: time.sleep(1))
+    with pytest.raises(TimeoutError, match='native cleanup'):
         collect(repo, now=now + GRACE_SECONDS)
     assert (generation / 'physics.node').is_file()
     assert (generation / RETIREMENT).is_file()
+
+
+def test_gc_resumes_large_records_and_reuses_binary_hashes(repo, monkeypatch):
+    protected = make_generation(repo, 'Pinned')
+    unused = make_generation(repo, 'Unused')
+    manifest = repo / 'output/manifest.json'
+    manifest.parent.mkdir()
+    digest = hashlib.sha256(b'Pinned').hexdigest().encode()
+    manifest.write_bytes(b' ' * 100 + digest)
+    monkeypatch.setattr(native_physics_gc, 'CHUNK_SIZE', 128)
+    now = int(time.time())
+    collect(repo, now=now)
+
+    pattern = native_physics_gc.REFERENCE
+
+    class InterruptedScan:
+        def finditer(self, data):
+            if digest[-16:] in data:
+                raise TimeoutError('cleanup budget used')
+            return pattern.finditer(data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(native_physics_gc, 'REFERENCE', InterruptedScan())
+        with pytest.raises(TimeoutError, match='budget used'):
+            collect(repo, now=now + GRACE_SECONDS)
+    assert unused.is_dir() and protected.is_dir()
+
+    original_open = Path.open
+    reads = []
+    scanned = []
+
+    def track_reads(path, *args, **kwargs):
+        stream = original_open(path, *args, **kwargs)
+        if path.suffix == '.node':
+            reads.append(path)
+        return stream
+
+    monkeypatch.setattr(Path, 'open', track_reads)
+    with monkeypatch.context() as patch:
+        class TrackScan:
+            findall = pattern.findall
+
+            def finditer(self, data):
+                if digest[-16:] in data:
+                    scanned.append(len(data))
+                return pattern.finditer(data)
+
+        patch.setattr(native_physics_gc, 'REFERENCE', TrackScan())
+        assert collect(repo, now=now + GRACE_SECONDS) == [unused]
+    # Only the unread portion plus overlap is scanned on the second build.
+    assert scanned == [len(manifest.read_bytes()) - 128 + native_physics_gc.REFERENCE_OVERLAP]
+    assert protected.is_dir()
+    assert not reads
+
+    manifest.write_text('{}')
+    collect(repo, now=now + 2 * GRACE_SECONDS)
+    assert collect(repo, now=now + 3 * GRACE_SECONDS) == [protected]
 
 
 def test_gc_finds_runs_in_registered_external_research_sessions(repo, launcher, tmp_path):
