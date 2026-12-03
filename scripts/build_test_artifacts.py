@@ -11,6 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 RRF_BINARY = ROOT / 'RRF/build/rrf_simulator'
+RRF_SUBMODULES = ('RRF/ReprapFirmware', 'RRF/RRFLibraries', 'RRF/CANlib')
 
 
 def build(artifact, *, stdout=None):
@@ -33,8 +34,27 @@ def build(artifact, *, stdout=None):
         cmake = shutil.which('cmake') or Path(sys.executable).with_name('cmake')
         if not Path(cmake).is_file():
             raise RuntimeError('Install CMake to build rrf_simulator')
-        if not (RRF_BINARY.parent / 'CMakeCache.txt').is_file():
-            run(cmake, '-S', 'RRF', '-B', RRF_BINARY.parent)
+        source = ROOT.resolve() / 'RRF'
+        build_dir = RRF_BINARY.parent
+        cache = build_dir / 'CMakeCache.txt'
+        if build_dir.is_symlink() or build_dir.resolve() != source / 'build':
+            raise RuntimeError(f'RRF build directory must be local to {source}. '
+                               f'Move the shared build link at {build_dir} aside and retry.')
+        if cache.is_file():
+            key = 'CMAKE_HOME_DIRECTORY:INTERNAL='
+            configured = next((line[len(key):] for line in cache.read_text().splitlines()
+                               if line.startswith(key)), None)
+            if not configured or Path(configured).resolve() != source:
+                raise RuntimeError(f'RRF build cache {cache} belongs to {configured or "an unknown source tree"}, '
+                                   f'expected {source}. Move the incompatible build directory aside and retry.')
+        # Git worktrees start with empty submodule directories. Materialize
+        # only missing sources, preserving initialized submodules and edits.
+        if (ROOT / '.gitmodules').is_file():
+            missing = [path for path in RRF_SUBMODULES if not (ROOT / path / 'src').is_dir()]
+            if missing:
+                run('git', 'submodule', 'update', '--init', '--', *missing)
+        if not cache.is_file():
+            run(cmake, '-S', source, '-B', build_dir)
         # A replaced executable can be newer than every object file.
         # Force a relink if it did not come from this incremental build.
         stamp = RRF_BINARY.with_suffix('.sha256')

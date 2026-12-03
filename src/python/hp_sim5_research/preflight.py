@@ -136,7 +136,7 @@ async def preflight(runtime, root, expected_configuration=None):
 
     async def capabilities():
         missing = [str(path.relative_to(root)) for path in
-                   [root / '.venv/bin/python', root / 'RRF/build/rrf_simulator', root / 'autocal/autocal.py',
+                   [root / '.venv/bin/python', root / 'autocal/autocal.py',
                     *(root / path for paths in SUITES.values() for path in paths)] if not path.is_file()]
         if shutil.which('node') is None:
             missing.append('node (PATH)')

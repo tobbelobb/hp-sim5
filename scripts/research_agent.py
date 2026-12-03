@@ -28,7 +28,7 @@ from hp_sim5_research.services import process_identity, process_live
 ENV_FILE = ROOT / '.env'
 CHATGPT_SIGN_IN = 'openai'
 # Only ignored runtime pieces are shared; tracked research stays in each checkout.
-WORKTREE_LINKS = ('.venv', '.env', 'node_modules', 'RRF/build', 'output',
+WORKTREE_LINKS = ('.venv', '.env', 'node_modules', 'output',
                   'src/wasm/cable_solver/target/native/physics.node')
 
 
