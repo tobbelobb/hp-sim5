@@ -25,8 +25,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.compliance import has_compliance_probes
-from autocal.flex import (FlexModel, _axis_value, extract_spool_history, spool_rest_correction_mm,
-                          spool_trace_corrections)
+from autocal.flex import FlexModel, _axis_value, spool_trace_corrections
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds
@@ -379,8 +378,7 @@ def _spool_trace(dataset: dict, points):
     mm_per_degree = np.asarray((dataset.get("config") or {}).get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
     segments = dataset["spool_trace"]
     if not isinstance(segments, list) or not segments:
-        raise ValueError("spool_trace must list the collector sessions; delete an older spool_trace "
-                         "to fit with the legacy per-pass spool model")
+        raise ValueError("spool_trace must list the collector sessions; recollect the dataset")
     lengths, forces, sessions, rows = [], [], {}, 0
     for segment in segments:
         session = segment.get("session_id")
@@ -443,32 +441,35 @@ def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.
     return tensions
 
 
+UNTRACED_HISTORY_ERROR = ("was collected without spool_trace, the encoder history that drum storage (M666 K/V) "
+                          "is replayed from, and that history cannot be reconstructed. Start a fresh calibration "
+                          "with a new dataset")
+
+
+def untraced_history_error(dataset: dict) -> Optional[str]:
+    """Why new sweeps cannot be appended to `dataset`, or None when they can."""
+    if "spool_trace" in dataset or not any(sweep.get("data_points") for sweep in dataset.get("sweeps", [])):
+        return None
+    m666 = (dataset.get("config") or {}).get("m666_before_data_collection")
+    model = FlexModel.from_m666(m666, num_axes=int(dataset.get("num_anchors", 0)))
+    if model is None or not model.has_spool_physics:
+        return None
+    return f"The dataset {UNTRACED_HISTORY_ERROR}."
+
+
 def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
     """Drum-storage correction (mm) of every point and line from the winding history."""
+    if "spool_trace" not in dataset:
+        raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
     num_anchors = int(dataset["num_anchors"])
     config = dataset.get("config") or {}
     weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
     anchors = _config_anchors(config, num_anchors)
     points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    if "spool_trace" in dataset:
-        lengths, forces, ends = _spool_trace(dataset, points)
-        tensions = trace_spool_tensions(lengths, forces, anchors, swivel, weight)
-        return spool_trace_corrections(model, lengths, tensions, ends)
-    warnings.warn("dataset has no spool_trace: using the legacy per-pass spool model, which starts "
-                  "every sweep direction from a fresh drum; recollect to replay the winding history")
-    lengths = dataset_line_lengths(dataset)["lengths_mm"]
-    # Every encoder, used or not, places the pose that sets the position-mode tensions.
-    encoders = dataset_line_lengths(dataset, use_noise_mean=False)["lengths_mm"]
-    forces = np.full_like(lengths, np.nan)
-    for index, (sweep, point) in enumerate(points):
-        if point.get("raw_angles_deg") is not None:
-            encoders[index] = np.asarray(point["raw_angles_deg"], dtype=float) * np.asarray(config["mm_per_degree"])
-        forces[index, int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))] = point["sensor_force_n"]
-        for extra in point.get("extra_sensor_ranges", []):
-            forces[index, int(extra["anchor"])] = extra["force_n"]
-    tensions = trace_spool_tensions(encoders, forces, anchors, swivel, weight)
-    return spool_rest_correction_mm(lengths, tensions, model, extract_spool_history(dataset))
+    lengths, forces, ends = _spool_trace(dataset, points)
+    tensions = trace_spool_tensions(lengths, forces, anchors, swivel, weight)
+    return spool_trace_corrections(model, lengths, tensions, ends)
 
 
 def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_friction_n: float = 0.0):

@@ -2,7 +2,7 @@ import numpy as np
 
 import pytest
 
-from autocal.flex import FlexModel, SpoolStack, extract_spool_history, spool_rest_correction_mm, spool_trace_corrections
+from autocal.flex import FlexModel, SpoolStack, spool_trace_corrections
 
 
 def test_flex_model_corrects_length_monotonically():
@@ -150,85 +150,3 @@ def test_trace_corrections_skip_missing_reads_and_vanish_without_spool_physics()
     np.testing.assert_allclose(corrections, [[50 * wound, 20 * wound]])
     rigid = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0]}, num_axes=2)
     assert not spool_trace_corrections(rigid, lengths, np.zeros((3, 2)), np.array([3])).any()
-
-
-def test_spool_rest_correction_tracks_lifo_sensor_rewind_and_drive_pullout():
-    m666 = {"S": 20000.0, "U": [1.0, 1.0], "N": [1.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1}
-    model = FlexModel.from_m666(m666, num_axes=2)
-    # One pass: drive=0 winds to -100..-300 at pullout_force=4 N;
-    # sensor=1 paid out to +200 mm (pre-wound at rho_init=1), then rewound to +100, 0, -100 at T=[2, 6, 10] N.
-    dataset = {
-        "config": {"force_tuning": {"pullout_force_n": 4.0}},
-        "sweeps": [
-            {
-                "drive_anchor": 0,
-                "sensor_anchor": 1,
-                "metadata": {
-                    "spool_reserves": [{"sensor_payout_mm": 200.0}],
-                    "direction_forces": [{"pullout_force_n": 4.0}],
-                },
-                "data_points": [
-                    {"l_drive": -100.0, "l_sensor": 100.0},
-                    {"l_drive": -200.0, "l_sensor": 0.0},
-                    {"l_drive": -300.0, "l_sensor": -100.0},
-                ],
-            }
-        ],
-    }
-    history = extract_spool_history(dataset)
-    lengths = np.array([[-100.0, 100.0], [-200.0, 0.0], [-300.0, -100.0]])
-    tensions = np.array([[10.0, 2.0], [10.0, 6.0], [10.0, 10.0]])
-    corr = spool_rest_correction_mm(lengths, tensions, model, history)
-
-    # Drive coils were wound at pullout force (4 N), not current tension (10 N).
-    drho_pull = 1.0 - float(model.spool_rho(np.array([4.0]), axis=0)[0])
-    np.testing.assert_allclose(corr[:, 0], np.array([100.0, 200.0, 300.0]) * drho_pull, atol=1e-12)
-
-    # Sensor integrated LIFO rewind from payout=200 mm:
-    drho_s = 1.0 - model.spool_rho(tensions[:, 1], axis=1)
-    c0 = 100.0 * drho_s[0]
-    c1 = c0 + 100.0 * 0.5 * (drho_s[0] + drho_s[1])
-    c2 = c1 + 100.0 * 0.5 * (drho_s[1] + drho_s[2])
-    np.testing.assert_allclose(corr[:, 1], np.array([c0, c1, c2]), atol=1e-12)
-
-
-def test_spool_rest_correction_skips_nan_rejected_points_without_corrupting_subsequent_coils():
-    m666 = {"S": 20000.0, "U": [1.0, 1.0], "N": [1.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1}
-    model = FlexModel.from_m666(m666, num_axes=2)
-    dataset = {
-        "config": {"force_tuning": {"pullout_force_n": 4.0}},
-        "sweeps": [
-            {
-                "drive_anchor": 0,
-                "sensor_anchor": 1,
-                "metadata": {
-                    "spool_reserves": [{"sensor_payout_mm": 500.0}],
-                    "direction_forces": [{"pullout_force_n": 4.0}],
-                },
-                "data_points": [
-                    {"l_drive": -300.0, "l_sensor": 400.0},
-                    {"l_drive": -200.0, "l_sensor": 300.0},
-                    {"l_drive": -100.0, "l_sensor": 200.0},
-                    {"l_drive": 0.0, "l_sensor": 100.0},
-                ],
-            }
-        ],
-    }
-    history = extract_spool_history(dataset)
-    lengths_clean = np.array([[-300.0, 400.0], [-200.0, 300.0], [-100.0, 200.0], [0.0, 100.0]])
-    tensions = np.array([[10.0, 8.0], [10.0, 8.0], [10.0, 8.0], [10.0, 8.0]])
-    corr_clean = spool_rest_correction_mm(lengths_clean, tensions, model, history)
-
-    # Rejecting a mid-sweep point (masking row 1 to NaN) must not inject a fake jump to 0 mm.
-    lengths_masked = lengths_clean.copy()
-    lengths_masked[1, :] = np.nan
-    corr_masked = spool_rest_correction_mm(lengths_masked, tensions, model, history)
-    assert corr_masked[1, 1] == 0.0
-    np.testing.assert_allclose(corr_masked[[0, 2, 3], 1], corr_clean[[0, 2, 3], 1], atol=1e-12)
-
-    # Rejecting the very first point of a pass must also initialize cleanly from payout to row 1.
-    lengths_first_nan = lengths_clean.copy()
-    lengths_first_nan[0, :] = np.nan
-    corr_first_nan = spool_rest_correction_mm(lengths_first_nan, tensions, model, history)
-    assert corr_first_nan[0, 1] == 0.0
-    np.testing.assert_allclose(corr_first_nan[[1, 2, 3], 1], corr_clean[[1, 2, 3], 1], atol=1e-12)

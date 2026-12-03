@@ -38,7 +38,7 @@ from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
 from autocal.dataset_roles import measurement_groups
-from autocal.pose_fit import sheave_friction_per_line
+from autocal.pose_fit import sheave_friction_per_line, untraced_history_error
 
 
 class BrowserCollector:
@@ -272,7 +272,9 @@ def _full_auto_loop(
         print(f"; {error}")
         return 2
     if dataset_path.exists() and not no_collect:
-        if error := profile_policy_error(_load_json(dataset_path), allow_force_contrast=force_contrast):
+        existing = _load_json(dataset_path)
+        if error := (untraced_history_error(existing)
+                     or profile_policy_error(existing, allow_force_contrast=force_contrast)):
             print(f"; {error}")
             return 2
     log_path = Path(full_auto_log) if full_auto_log is not None else _unique_path(
@@ -1808,7 +1810,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.dataset is not None and (error := bootstrap_state_error(args.dataset)):
         parser.error(error)
     if args.dataset is not None and args.dataset.exists() and not args.no_collect:
-        if error := profile_policy_error(_load_json(args.dataset), allow_force_contrast=bool(args.force_contrast)):
+        existing = _load_json(args.dataset)
+        if error := (untraced_history_error(existing)
+                     or profile_policy_error(existing, allow_force_contrast=bool(args.force_contrast))):
             parser.error(error)
     spool_opts = _resolve_spool_cli_options(parser, args)
     machine_type = _normalize_machine_type(str(args.machine_type))
