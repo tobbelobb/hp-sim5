@@ -72,8 +72,6 @@ def filter_static_plane_a(pos, dt=0.01, thres=0.01, vmax=5.0, n_pts=5):
 def registration_inputs(tracker_root):
     ref_dir = tracker_root / '00_Lasertracker_Ref'
     survey = sorted(ref_dir.glob('p*.csv'))
-    if len(survey) != 6:
-        raise ValueError(f'Expected six FARO registration points under {ref_dir}')
     return ref_dir / 'COPacabana_Ref' / 'COP_Ref.csv', survey
 
 

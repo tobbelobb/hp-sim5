@@ -119,8 +119,10 @@ def main():
     parser.add_argument('--dest', type=Path, default=DEST)
     args = parser.parse_args()
     args.dest.mkdir(parents=True, exist_ok=True)
-    rotation, translation = load_registration(args.base / 'tracker')
     geometry, survey = registration_inputs(args.base / 'tracker')
+    if len(survey) != 6:
+        raise ValueError(f'Expected six CircPath survey recordings under {geometry.parent.parent}')
+    rotation, translation = load_registration(args.base / 'tracker')
     registration = dict(rotation_tracker_to_machine=rotation.tolist(), translation_m=translation.tolist(),
                         source_sha256={str(p.relative_to(args.base)): hashlib.sha256(p.read_bytes()).hexdigest()
                                        for p in [geometry, *survey]})
