@@ -69,11 +69,19 @@ def filter_static_plane_a(pos, dt=0.01, thres=0.01, vmax=5.0, n_pts=5):
     return p0, [means[i:n_cycles * n_pts:n_pts] for i in range(n_pts)]
 
 
-def load_registration(tracker_root):
+def registration_inputs(tracker_root):
     ref_dir = tracker_root / '00_Lasertracker_Ref'
-    lines = (ref_dir / 'COPacabana_Ref' / 'COP_Ref.csv').read_text().splitlines()[3:]
+    survey = sorted(ref_dir.glob('p*.csv'))
+    if len(survey) != 6:
+        raise ValueError(f'Expected six FARO registration points under {ref_dir}')
+    return ref_dir / 'COPacabana_Ref' / 'COP_Ref.csv', survey
+
+
+def load_registration(tracker_root):
+    geometry, survey = registration_inputs(tracker_root)
+    lines = geometry.read_text().splitlines()[3:]
     c0 = np.array([[float(x) for x in l.split(';')] for l in lines if l.strip()]) / 1000.0
-    c_t = np.array([read_tracker(p)[0].mean(axis=0) for p in sorted(ref_dir.glob('p*.csv'))])
+    c_t = np.array([read_tracker(p)[0].mean(axis=0) for p in survey])
     return kabsch(c_t, c0)
 
 
