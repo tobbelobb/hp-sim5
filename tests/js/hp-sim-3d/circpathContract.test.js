@@ -20,6 +20,7 @@ test('both payloads have all four control modes and complete measured trajectori
     expect(spec.tracker_laps).toBe(10);
     expect(spec.initial_winch_force_logged_N).toHaveLength(8);
     expect(spec.initial_winch_force_logged_N.every(f => Number.isFinite(f) && f >= 0)).toBe(true);
+    expect(observations[0].winchForceLoggedN).toEqual(spec.initial_winch_force_logged_N);
     expect(drive.samples[0].payout).toEqual(Array(8).fill(0));
     expect(spec.publication_alignment.repeatability_segments).toBeGreaterThan(1);
     expect(Math.max(...observations.map(r => r.tracker[0])) - Math.min(...observations.map(r => r.tracker[0]))).toBeGreaterThan(1.6);
@@ -52,3 +53,13 @@ test.each([[13.9, 52, 30], [29.1, 58, 55]])(
     }
   },
 );
+
+test('the per-case envelope rejects loss of the measured unloaded STD improvement', () => {
+  const recording = readCase('20_Std_Load13900');
+  const rigid = score(recording, recording.observations.map(row => [row.time, ...row.controllerPose]));
+  const { limits, regression } = contract.layers['hp-sim-3d'];
+  expect(rigid.reflector_rms_mm).toBeLessThan(limits.reflector_rms_mm);
+  expect(rigid.reflector_max_mm).toBeLessThan(limits.reflector_max_mm);
+  expect(() => checkLimits(rigid, 'hp-sim-3d')).toThrow(/exceeds/);
+  expect(Object.keys(regression.cases).sort()).toEqual(cases.map(c => c.id).sort());
+});

@@ -25,7 +25,7 @@ export function readCase(id) {
   if (!spec) throw Error(`Unknown ${contract.id} case: ${id}`);
   const columns = ['time_s', ...contract.axes.map(axis => `payout_${axis}_m`),
     ...['target', 'tracker', 'tracker_mean', 'controller_pose'].flatMap(signal => Array.from('xyz', a => `${signal}_${a}_m`)),
-    'repeatability_m'];
+    'repeatability_m', ...contract.axes.map(axis => `winch_${axis}_logged_N`)];
   const rows = readTable(new URL(spec.fixture, directory), columns);
   if (rows.length !== spec.samples || rows.some(([time], i) => Math.abs(time - i / 100) > 1e-8)) {
     throw Error(`Incomplete 100 Hz recording: ${id}`);
@@ -37,7 +37,7 @@ export function readCase(id) {
   };
   const observations = rows.map(row => ({
     time: row[0], target: row.slice(9, 12), tracker: row.slice(12, 15),
-    mean: row.slice(15, 18), controllerPose: row.slice(18, 21), repeatability: row[21],
+    mean: row.slice(15, 18), controllerPose: row.slice(18, 21), repeatability: row[21], winchForceLoggedN: row.slice(22),
   }));
   return { spec, drive, observations };
 }
@@ -65,7 +65,13 @@ export function score({ spec, observations }, prediction) {
 }
 
 export function checkLimits(result, layer) {
-  for (const [metric, limit] of Object.entries(contract.layers[layer].limits)) {
+  const { limits, regression } = contract.layers[layer];
+  const baseline = regression?.cases[result.case];
+  if (regression && !baseline) throw Error(`Missing ${layer} reference run for ${result.case}`);
+  for (const [metric, absoluteLimit] of Object.entries(limits)) {
+    const limit = regression
+      ? Math.min(absoluteLimit, baseline[metric] + regression.margin_mm[metric])
+      : absoluteLimit;
     if (!(result[metric] <= limit)) throw Error(`${result.case}: ${metric} = ${result[metric]} exceeds ${limit}`);
   }
 }

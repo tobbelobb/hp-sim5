@@ -7,12 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
-from summarize_4614 import EXPERIMENTS, P0_TAR, dataset_root, load_registration, read_scope, read_tracker
+from summarize_4614 import EXPERIMENTS, P0_TAR, dataset_root, load_registration, registration_inputs, read_scope, read_tracker
 
 DEST = Path(__file__).resolve().parents[2] / 'tests/fixtures/reference_data/circpath'
 HEADER = ['time_s', *[f'payout_{a}_m' for a in 'ABCDIJLO'],
           *[f'{signal}_{a}_m' for signal in ('target', 'tracker', 'tracker_mean', 'controller_pose') for a in 'xyz'],
-          'repeatability_m']
+          'repeatability_m', *[f'winch_{a}_logged_N' for a in 'ABCDIJLO']]
 
 
 def landmarks(time, xyz):
@@ -89,7 +89,8 @@ def extract(base, dest, rotation, exp, mode, mass):
     mean = laps.mean(axis=0)
     distances = np.linalg.norm(laps - mean, axis=2)
     repeatability = distances.mean(axis=0) + 3 * distances.std(axis=0, ddof=1)
-    rows = np.column_stack((time, payout - payout[0], target, laps[0], mean, pose - P0_TAR, repeatability))
+    rows = np.column_stack((time, payout - payout[0], target, laps[0], mean, pose - P0_TAR, repeatability,
+                            channels('f', 8)[:len(time)]))
     if not np.isfinite(rows).all():
         raise ValueError(f'{exp}: nonfinite observations')
     filename = f'{exp}.csv'
@@ -117,11 +118,18 @@ def main():
     parser.add_argument('--dest', type=Path, default=DEST)
     args = parser.parse_args()
     args.dest.mkdir(parents=True, exist_ok=True)
-    rotation, _ = load_registration(args.base / 'tracker')
+    rotation, translation = load_registration(args.base / 'tracker')
+    geometry, survey = registration_inputs(args.base / 'tracker')
+    registration = dict(rotation_tracker_to_machine=rotation.tolist(), translation_m=translation.tolist(),
+                        source_sha256={str(p.relative_to(args.base)): hashlib.sha256(p.read_bytes()).hexdigest()
+                                       for p in [geometry, *survey]})
     # Finish checking every source before replacing any tracked fixture.
     with tempfile.TemporaryDirectory(dir=args.dest) as scratch:
         staging = Path(scratch)
         cases = [extract(args.base, staging, rotation, *experiment) for experiment in EXPERIMENTS]
+        registration_file = staging / 'registration.json'
+        registration_file.write_text(json.dumps(registration, indent=2, allow_nan=False) + '\n')
+        registration_file.replace(args.dest / registration_file.name)
         for case in cases:
             (staging / case['fixture']).replace(args.dest / case['fixture'])
         manifest = staging / 'cases.json'

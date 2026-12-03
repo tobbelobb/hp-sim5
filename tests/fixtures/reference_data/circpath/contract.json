@@ -4,15 +4,81 @@
   "publication": "https://doi.org/10.1007/978-3-031-94608-0_17",
   "license": "CC-BY-4.0",
   "machine": "copacabana",
-  "phenomena": ["G4", "L1", "L4", "E1", "E2"],
+  "phenomena": [
+    "G4",
+    "L1",
+    "L4",
+    "E1",
+    "E2"
+  ],
   "cases": "cases.json",
-  "axes": ["A", "B", "C", "D", "I", "J", "L", "O"],
+  "axes": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "I",
+    "J",
+    "L",
+    "O"
+  ],
   "observable": "Reflector displacement from measured home in the registered machine frame, metres",
-  "prediction_columns": ["time_s", "x_m", "y_m", "z_m"],
+  "prediction_columns": [
+    "time_s",
+    "x_m",
+    "y_m",
+    "z_m"
+  ],
   "layers": {
     "hp-sim-3d": {
       "entry": "scripts/reference_data/replay_4614_circpath.mjs",
-      "limits": {"reflector_rms_mm": 35, "reflector_max_mm": 65}
+      "limits": {
+        "reflector_rms_mm": 35,
+        "reflector_max_mm": 65
+      },
+      "regression": {
+        "source_revision": "344e31238e799381ed4e48f3ba5585400a6fd27f",
+        "wasm_sha256": "1385cf5132fd188fcef2ccafbc11a08471aae418c1c85eb7f8594f7ada03413e",
+        "margin_mm": {
+          "reflector_rms_mm": 0.5,
+          "reflector_max_mm": 1.0
+        },
+        "cases": {
+          "20_Std_Load13900": {
+            "reflector_rms_mm": 27.306,
+            "reflector_max_mm": 44.19
+          },
+          "40_Apc_Load13900_V25": {
+            "reflector_rms_mm": 26.924,
+            "reflector_max_mm": 43.64
+          },
+          "41_Apc_Load13900_V50": {
+            "reflector_rms_mm": 24.698,
+            "reflector_max_mm": 34.329
+          },
+          "42_Apc_Load13900_V75": {
+            "reflector_rms_mm": 23.998,
+            "reflector_max_mm": 32.789
+          },
+          "10_Std_Load29100": {
+            "reflector_rms_mm": 31.958,
+            "reflector_max_mm": 55.014
+          },
+          "30_Apc_Load29100_V25": {
+            "reflector_rms_mm": 30.433,
+            "reflector_max_mm": 56.143
+          },
+          "31_Apc_Load29100_V50": {
+            "reflector_rms_mm": 30.232,
+            "reflector_max_mm": 54.395
+          },
+          "32_Apc_Load29100_V75": {
+            "reflector_rms_mm": 26.05,
+            "reflector_max_mm": 42.238
+          }
+        }
+      }
     }
-  }
+  },
+  "registration": "registration.json"
 }
