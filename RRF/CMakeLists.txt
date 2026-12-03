@@ -190,6 +190,7 @@ set(RRF_HEADERS_TO_USE
     Movement/Kinematics/HangprinterKinematics.h
     Movement/Kinematics/ForwardWorkspace.h
     Movement/Kinematics/SwivelPulley.h
+    Movement/Kinematics/line_transforms.h
     # Tier 3 Dependencies
     Movement/DriveMovement.h
     Movement/DDA.h

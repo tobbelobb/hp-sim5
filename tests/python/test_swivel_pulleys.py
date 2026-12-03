@@ -121,6 +121,30 @@ def test_rrf_motor_steps_follow_swivel_lengths(tmp_path, firmware_simulator):
     assert np.max(abs(counts - steps_per_mm * pinhole)) > 5
 
 
+@pytest.mark.parametrize('flex_mode', [0, 1])
+def test_klipper_recovers_pose_from_rrf_motor_steps(tmp_path, firmware_simulator, klipper, flex_mode):
+    """Send real, rounded RRF commands through the Klipper forward transform."""
+    ffi, lib, wf, _, d = klipper
+    target = np.array([300., -200., 100.])
+    # Match the fixture's unloaded home reference and constant-radius drum.
+    gcode = ('M666 K0 V0 T0:0:0:0:0:0:0:0\nG28\n'
+             f'M666 F{flex_mode}\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n')
+    output = rrf(gcode, tmp_path, firmware_simulator)
+    assert 'Error:' not in output
+    (*_, counts), = POSITION.findall(output)
+    steps = np.array(counts.split(), float)[:len(ANCHORS)]
+    motor_mm = steps * (2 * np.pi * 49) / (200 * 16)
+    lib.winch_flex_set_enabled(wf, flex_mode)
+    try:
+        pose = ffi.new('double[3]')
+        assert lib.winch_forward_solve(wf, d(motor_mm), d([0, 0, 0]), 1e-3, 1e-3,
+                                       3, 30, pose, ffi.NULL, ffi.NULL)
+        # One motor step pays out 0.0962 mm on the COPacabana drum.
+        np.testing.assert_allclose(list(pose), target, atol=.1, rtol=0)
+    finally:
+        lib.winch_flex_set_enabled(wf, 0)
+
+
 MOVE = 'M666 F1\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n'
 
 

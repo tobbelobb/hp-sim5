@@ -114,6 +114,45 @@ Instead of mapping every possible physical quantity we accept that each translat
  11. [geometric_distance_A, geometric_distance_B, ...]
  12. [X, Y, Z]
 
+## The implemented motion transform
+
+An array index identifies an anchor throughout a motion command. Positive payout
+means paying line out from its homed reference. Lengths in the table are in
+effector-equivalent millimetres unless the row names a different unit.
+
+| Quantity | Inputs | Meaning |
+| --- | --- | --- |
+| Routed length | Pose and anchor geometry | Absolute path length including the swivel wrap when configured. The exit point also sets the free-span direction. |
+| Direction force (N) | Pose, exit directions, applied load and tension limits | One static equilibrium solve couples all anchors. Each result is the total force in that direction. |
+| Elastic correction | Direction force, routed length, spring rate, reeving, parallel line count and home extension | Home extension minus current extension. One reeving factor converts direction force to rope tension and the other converts rope extension back to effector travel. |
+| Relative rest payout | Routed length, homed routed length and elastic correction | Change in routed length from home plus elastic correction. |
+| Relative motor-side payout | Relative rest payout, winding strain and fractional drum radius loss | Rest payout plus the signed storage correction. Both payouts already use the same effector-equivalent length unit. |
+| Motor command | Relative motor-side payout and configured spool model | RRF rounds to integer steps. Klipper hands a continuous motor coordinate to its step generator. |
+
+Geometry feeds both the length and force branches. Winding strain and radius
+loss use tension in an individual line. Each firmware evaluates the graph in
+a fixed order using local arrays and inline scalar transforms. With flex
+disabled the payout reduces to the change in routed length.
+
+For pose evaluation the measured motor positions first become relative
+motor-side payouts. Every candidate pose predicts those same payouts. The
+solver gets one signed residual per anchor in millimetres and minimizes half
+the sum of their squares. The workspace and equilibrium solves still depend
+on the complete anchor set.
+
+The Flex development probe accepts `--line-trace` with its ordinary batched
+input. Each anchor row gives routed length, elastic correction, storage
+correction, requested payout and the signed payout error introduced by rounding
+to a motor step. This makes the rounding contribution directly measurable for
+each command. Identifying physical error sources such as friction or uncertain
+stiffness needs independent observations. A forward residual alone cannot
+attribute them.
+
+The [reference vectors](tests/fixtures/kinematics/relative_payout.csv) specify
+the signs and units at the branch joins for rigid take-up, home under tension,
+reeved payout and loaded take-up. The [contract test](tests/python/test_line_transforms.py)
+runs the firmware and development kernels at their native precision.
+
 ## What's Forward, what's Inverse?
 
 Robot are usually commanded by sending Cartesian coordinates (our type 3 movements) to them.
