@@ -304,20 +304,23 @@ class FlexModel:
         return (mat - home_flex + (guy_tension * vec["guy"][None, :]) / vec["s_eff_ma"][None, :]) / denom
 
 
+# Adjacent coils whose rho differs by at most this are merged, conserving material, as
+# `SPOOL_COIL_MERGE_TOL` in `engine.rs` does.
+SPOOL_COIL_MERGE_TOL = 1e-6
+
+
 class SpoolStack:
-    """One axis's drum storage, mirroring the simulator's `SpoolEnd` (`engine.rs`).
+    """One axis's drum storage, after the simulator's `SpoolEnd` (`engine.rs`).
 
     Lengths are encoder line-length changes in axis units, positive when paid out. At encoder
-    zero the drum holds `base_arc_mm` of prewound rope at `rho_init` material per unit of arc,
-    `rho(M666 T)`, the counterpart of the simulator's `cablePath:initialStorageTension` (0 N by
-    default). Winding lays a coil at the spool-side tension of that moment; paying out unwinds the
-    newest coil first, then the base. Paying out past the base leaves a deficit at `rho_init`,
-    which later winding refills at `rho_init` before it lays new coils, as `SpoolEnd` does.
+    zero the drum holds an unlimited prewound base at `rho_init` material per unit of arc,
+    `rho(M666 T)`. Winding lays a coil at the spool-side tension of that moment; paying out
+    unwinds the newest coil first, then the base. See the map's S5 section for where this differs
+    from `SpoolEnd`.
     """
 
-    def __init__(self, rho_init: float = 1.0, base_arc_mm: float = float("inf")):
+    def __init__(self, rho_init: float = 1.0):
         self.rho_init = float(rho_init)
-        self.base_arc_mm = float(base_arc_mm)  # negative: deficit below the base
         self.coils: List[List[float]] = []  # [arc, rho], newest last
         self.length_mm = 0.0
         self.material_mm = 0.0
@@ -327,15 +330,10 @@ class SpoolStack:
         step = float(length_mm) - self.length_mm
         self.length_mm = float(length_mm)
         if step < 0.0:
-            refill = min(-step, max(-self.base_arc_mm, 0.0)) if not self.coils else 0.0
-            self.base_arc_mm += refill
-            self.material_mm -= refill * self.rho_init
-            step += refill
-            if step == 0.0:
-                return
             self.material_mm += step * rho
-            if self.coils and abs(self.coils[-1][1] - rho) < 1e-12:
-                self.coils[-1][0] -= step
+            if self.coils and abs(self.coils[-1][1] - rho) <= SPOOL_COIL_MERGE_TOL:
+                arc, coil_rho = self.coils[-1]
+                self.coils[-1] = [arc - step, (arc * coil_rho - step * rho) / (arc - step)]
             else:
                 self.coils.append([-step, float(rho)])
             return
@@ -348,7 +346,6 @@ class SpoolStack:
                 self.coils[-1][0] = arc - taken
             else:
                 self.coils.pop()
-        self.base_arc_mm -= step
         self.material_mm += step * self.rho_init
 
     @property
@@ -362,7 +359,6 @@ def spool_trace_corrections(
     lengths_mm: np.ndarray,
     tensions_n: np.ndarray,
     row_ends: np.ndarray,
-    base_arc_mm: float = float("inf"),
 ) -> np.ndarray:
     """Storage correction `material - length` (mm) on every axis after each `row_ends[q]` trace rows.
 
@@ -376,7 +372,7 @@ def spool_trace_corrections(
     if not model.has_spool_physics or not lengths.size:
         return result
     rho = model.spool_rho_matrix(np.asarray(tensions_n, dtype=float))
-    stacks = [SpoolStack(r, base_arc_mm) for r in model._arrays_for(lengths.shape[1])["rho_init"]]
+    stacks = [SpoolStack(r) for r in model._arrays_for(lengths.shape[1])["rho_init"]]
     done = 0
     for index in np.argsort(ends, kind="stable"):
         for row in range(done, ends[index]):

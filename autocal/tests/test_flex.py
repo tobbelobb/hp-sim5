@@ -114,24 +114,6 @@ def test_reversal_past_the_coils_pays_out_prewound_rope():
     assert stack.correction_mm == pytest.approx(50.0 * (0.995 - RHO_2))
 
 
-def test_payout_past_the_base_leaves_a_deficit_refilled_at_rho_init():
-    # SpoolEnd: paying out past the prewound base borrows at rho_init; winding back refills that
-    # deficit at rho_init before it lays coils at the winding tension.
-    stack = SpoolStack(rho_init=0.995, base_arc_mm=30.0)
-    stack.move(-20.0, RHO_1)
-    stack.move(50.0, RHO_2)
-    assert stack.coils == [] and stack.base_arc_mm == pytest.approx(-20.0)
-    assert stack.material_mm == pytest.approx(-20.0 * RHO_1 + 20.0 * RHO_1 + 50.0 * 0.995)
-    stack.move(-10.0, RHO_2)
-    assert stack.base_arc_mm == pytest.approx(0.0) and stack.coils == [[pytest.approx(40.0), RHO_2]]
-    assert stack.correction_mm == pytest.approx(40.0 * (1.0 - RHO_2) - 30.0 * (1.0 - 0.995))
-    # An unlimited base (the default) never runs dry: the same moves leave no deficit to refill.
-    unlimited = SpoolStack(rho_init=0.995)
-    for length, rho in ((-20.0, RHO_1), (50.0, RHO_2), (-10.0, RHO_2)):
-        unlimited.move(length, rho)
-    assert unlimited.coils == [[pytest.approx(60.0), RHO_2]]
-
-
 def test_held_axis_keeps_its_coils_while_tension_changes():
     model = FlexModel.from_m666({"S": 20000.0, "U": [1.0], "N": [1.0], "R": [30.0], "K": 0.015, "V": 1}, num_axes=1)
     lengths = np.array([[0.0], [-100.0], [-100.0], [-100.0], [-90.0]])
