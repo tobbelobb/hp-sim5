@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| aeb9326099 | v2 050a24d95a4fe791fdb4 | 2026-12-03T18:02 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 b148491bec8c04f2c709 | 2026-12-03T16:47 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
 | e99b0a154f | v2 6175119e060653aa94ee | 2026-12-03T13:20 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #149 from tobbelobb/physics/top-three-asymmetries |
 | 62d5dadc8b | v2 50a132e51f98c6b220dd | 2026-12-02T20:48 | 2/2 | 0.43 | 0.70 | 2384 | 3026 | 6 | stable-estimate | ok | Some cleanup |
@@ -95,6 +96,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| aeb9326099 | v2 27d9a338eea65e9d4b64 | 2026-12-03T18:02 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 0be66376a441f7cb0432 | 2026-12-03T16:47 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
 | e99b0a154f | v2 f9d653745d620442b74d | 2026-12-03T13:20 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #149 from tobbelobb/physics/top-three-asymmetries |
 | 62d5dadc8b | v2 ca44d83a567c12706e23 | 2026-12-02T20:48 | 2/2 | 1.05 | 0.61 | 2640 | 3224 | 6 | stable-estimate | ok | Some cleanup |
@@ -182,6 +184,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| aeb9326099 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T18:02 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 89c43d29cfacf4cf3a4a | 2026-12-03T16:47 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
 | e99b0a154f | v2 cf9f8321a775114e178e | 2026-12-03T13:20 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #149 from tobbelobb/physics/top-three-asymmetries |
 | 62d5dadc8b | v2 795d693ae2b7dbb4a757 | 2026-12-02T20:48 | 2/2 | 0.29 | 2.77 | 2357 | 2648 | 5.5 | good-fit | ok | Some cleanup |
@@ -269,6 +272,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| aeb9326099 | v2 f55173e6a672d348fa11 | 2026-12-03T18:02 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 49e8cf4d44d9ac2e5ba7 | 2026-12-03T16:47 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
 | e99b0a154f | v2 00167fcdaa9aeb404386 | 2026-12-03T13:20 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #149 from tobbelobb/physics/top-three-asymmetries |
 | 62d5dadc8b | v2 ae1340e65273a357d64a | 2026-12-02T20:48 | 2/2 | 1.24 | 0.53 | 2705 | 3009 | 6 | good-fit | ok | Some cleanup |
@@ -356,6 +360,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| aeb9326099 | v2 2a48dfd588de10014939 | 2026-12-03T18:02 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 2ac64170b8e4aa7618a6 | 2026-12-03T16:47 | 1/1 | 5.75 | 1.45 | unavailable | 5290 | 14 | stable-estimate | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
 | e99b0a154f | v2 76dffb3bb1f77fb535f2 | 2026-12-03T13:20 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #149 from tobbelobb/physics/top-three-asymmetries |
 | 62d5dadc8b | v2 c10ff9116c5a5ef1aec3 | 2026-12-02T20:48 | 2/2 | 1.36 | 0.89 | 3257 | 4440 | 11 | stable-estimate | ok | Some cleanup |
@@ -368,6 +373,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| aeb9326099 | v2 4394477a2f4465e6a3af | 2026-12-03T18:02 | 1/1 | 3.04 | 1.70 | unavailable | 2627 | 6 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 78a9a782cde11b484d6b | 2026-12-03T16:47 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
 | e99b0a154f | v2 d6afe492b559129687fc | 2026-12-03T13:20 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #149 from tobbelobb/physics/top-three-asymmetries |
 | 62d5dadc8b | v2 c8a575ff79ff0a73229c | 2026-12-02T20:48 | 2/2 | 2.39 | 0.89 | unavailable | 3760 | 8.5 | good-fit, stable-estimate | ok | Some cleanup |
