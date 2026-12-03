@@ -20,16 +20,26 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 | Repository | Revision |
 | --- | --- |
 | hp-sim5 | `f0500924`; A1 rows at `2a5be1fd`; S5, S6, A2 and A10 at `c1abb843`; A1, A2, A10, A12, L7, S5, S6, B1 and EX7–EX8 at `29874e56` (2026-12-03); CircPath simulator baseline at `aeb93260` |
-| RRF/ReprapFirmware | `ea283032` |
-| klipper | `31643f1a` |
-| hangprinter-flex-compensation | `1b53ce7d` |
-| hangprinter-forward-transform | `8fd3a538` |
+| RRF/ReprapFirmware | `701a3f3a` |
+| klipper | `387aa57c` |
+| hangprinter-flex-compensation | `ab3b4fe` |
+| hangprinter-forward-transform | `7d65e37` |
 
 When a change touches a phenomenon at any level, update its row, its section and these revisions in the same PR.
 
 ## Executable hardware references
 
 The simulator’s [PlaneA replay](tests/js/hp-sim-3d/copacabanaPlaneAReplay.test.js) covers commanded and measured spool motion through five settled poses. The [CircPath contract](tests/fixtures/reference_data/circpath/contract.json) tests the moving reflector against FARO across two masses and four preload modes. Each linked row contributes to this system-level prediction. A single reflector trajectory cannot identify an individual row’s parameter. The [fixture guide](tests/fixtures/reference_data/circpath/README.md) defines the physical inputs, coordinate frame, scorer and simulator error limits. A new implementation can submit its own prediction on the same clock.
+
+The [motion transform contract](Kinematics_spaces_lists.md#the-implemented-motion-transform)
+defines the routed length, direction force, relative payout and motor coordinates
+used by Flex, Fwd and both firmwares. Its [executable payout cases](tests/python/test_line_transforms.py)
+cover reeving, parallel lines, home tension and drum storage together.
+A [cross-firmware round trip](tests/python/test_swivel_pulleys.py) compares both
+firmwares' motor commands with an independent fixed-tension reference. Each
+firmware then recovers three poses from the other's motor commands within
+0.1 mm per axis. The cases cover rigid geometry, loaded home, reeved parallel
+lines, drum storage and nonlinear buildup on COPacabana geometry.
 
 ## Levels and legend
 
@@ -105,9 +115,9 @@ Two activation gates recur:
 | L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1) |
 | L9 | Thermal elongation | L | ○ | ○ | ○ | ○ | ○ | ○ | — | [EX2](#ex2)? |
 | S1 | Spool radius and gearing | M | ● | ● | ● | ● | ● | ● cfg; ◐ fit with `--find-radii`, exp | T0–T3 | — |
-| S2 | Buildup and layering (Q) | — | ◐ layering, see S2; combines with K/V | ◐ Q ≠ 0, excludes K/V | ◐ same as Flex | ◐ Q ≠ 0, excludes K/V | ◐ same | ◐ `--find-buildup-factor`, exp `K0 V0`; `--theta0-mode` | T0, T1 | [A5](#a5) |
-| S3 | Radial flattening (K) | M, R DaRUS-5171 | ● elastic cables | ◐ `flexEnabled`, K > 0 (default 0) | ◐ flex flag, K > 0 | ◐ flex, K > 0, S > 0 | ◐ flex, K > 0, EA > 0 | ◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit | T0, T1 | [A7](#a7), [EX5](#ex5)? |
-| S4 | Strained storage (V) | M, R DaRUS-3600/5171 | ● elastic cables | ◐ `flexEnabled`, V (default off) | ◐ flex flag, V | ◐ flex, V1, S > 0 | ◐ flex, V, EA > 0 | ◐ cfg V, S > 0, Q = 0 | T0, T1 | [A7](#a7) |
+| S2 | Buildup and layering (Q) | — | ◐ layering, see S2; combines with K/V | ◐ Q ≠ 0, excludes K/V | ◐ same as Flex | ◐ Q ≠ 0, excludes K/V | ◐ same | ◐ `--find-buildup-factor`, exp `K0 V0`; `--theta0-mode` | T0, T1 [winch motor coordinates](klipper/test/klippy/test_winch.py) | [A5](#a5) |
+| S3 | Radial flattening (K) | M, R DaRUS-5171 | ● elastic cables | ◐ `flexEnabled`, K > 0 (default 0) | ◐ flex flag, K > 0 | ◐ flex, K > 0, S > 0 | ◐ flex, K > 0, EA > 0 | ◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit | T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv) | [A7](#a7), [EX5](#ex5)? |
+| S4 | Strained storage (V) | M, R DaRUS-3600/5171 | ● elastic cables | ◐ `flexEnabled`, V (default off) | ◐ flex flag, V | ◐ flex, V1, S > 0 | ◐ flex, V, EA > 0 | ◐ cfg V, S > 0, Q = 0 | T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv) | [A7](#a7) |
 | S5 | Winding history (LIFO by winding tension) | R DaRUS-5171 | ● general coil stack | ○ current tension only | ○ | ○ | ○ | ● LIFO coil stack after `SpoolEnd`, replayed from the collector's `spool_trace`, with K/V; required, no untraced fallback | T0 | [A10](#a10) |
 | S6 | Initial storage tension | — | ◐ per path, default 0 | ○ | ○ | ○ | ○ | ◐ from `M666 T` (unset, so 0 N, on HP4 and HP5r), with K/V | T0 | [A10](#a10) |
 | S7 | Dynamic slip, unwind/rewind asymmetry | M DaRUS-3600/5171 | ○ steady state only | ○ | ○ | ○ | ○ | ○ | — | P4 |
@@ -274,6 +284,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - Autocal reads the configured radii. `--find-radii` (off by default) fits them from raw motor angles (`spool_model.py`, `spool_fit.py`) and exports them.
 
 **S2 Buildup and layering.**
+- Klipper evaluates the buildup conversion in a cancellation-resistant form in both directions. An immediate flex-mode transition commands the difference between stepper motor coordinates at the same pose. The small-buildup and flex-transition regressions are in `test_winch.py`.
 - The simulator's geometric layering and firmware's `Q` buildup approximation are different models of the same thing.
 - Default by entry point:
 
@@ -292,7 +303,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - Evidence: the DaRUS-5171 radial slope k_r = 0.299 µm/N at a 50.18 mm reference radius gives `DEFAULT_SPOOL_RADIAL_COMPLIANCE` (0.015 mm²/N).
 - Simulator: `spool_rho()`, on by default for elastic cables and overridable (`spool_config()`).
 - Flex: `spoolFlattening`, default 0.
-- Firmware: `M666 K`, flex only, default 0. RRF rejects K or V without a positive, finite `M666 S`; Klipper `winch_spool_flattening` (default 0) likewise needs a positive `winch_spring_constant`. Flex skips both corrections when `flexEnabled` is false (`FlexDistances`). The HP3/HP5/HP5r configs ship `K0.015`.
+- Firmware: `M666 K`, flex only, default 0. RRF rejects K or V without a positive, finite `M666 S`; Klipper `winch_spool_flattening` (default 0) likewise needs a positive `winch_spring_constant`. Flex skips both corrections when `flexEnabled` is false (`PayoutCorrections`). The HP3/HP5/HP5r configs ship `K0.015`.
 - The simulator flattens by default while every transform defaults off. ⚠ [A7](#a7).
 - Autocal reads K and never fits it. Its flex model (`autocal/flex.py`) applies K only with a positive, finite S, a positive radius and Q = 0, and V only with S > 0 and Q = 0. Both default off. Proposed [EX5](#ex5): K is an *adopted reference value* from lab data, not a measured per-machine constant.
 
