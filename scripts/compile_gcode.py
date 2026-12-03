@@ -96,15 +96,29 @@ def main(argv=None):
         machine = machines.machine(args.machine)
     except ValueError as error:
         parser.error(f'{error}. Run with --list to see the machines.')
+    suffix = SUFFIX[args.firmware]
+    target = args.output or args.gcode.with_suffix(suffix)
+    if target.suffix.lower() != suffix:
+        parser.error(f'{target} must end in {suffix}: hp-sim-3d picks the {args.firmware} player by extension.')
+    if target.resolve() == args.gcode.resolve() or (target.exists() and target.samefile(args.gcode)):
+        parser.error(f'{target} is the G-code file itself. Give another output path with -o.')
     problem = missing_prerequisite(args.firmware)
     if problem:
         print(problem, file=sys.stderr)
         return 1
-    target = args.output or args.gcode.with_suffix(SUFFIX[args.firmware])
     if args.firmware == 'rrf':
         compile_rrf(args.gcode, machine['rrf_config'], target)
     else:
         compile_klipper(args.gcode, machine['klipper_config'], target)
+    if target.stat().st_size == 0:
+        # ReprapFirmware reports rejected moves, such as moves before G28, but still exits cleanly.
+        # Its host build can also finish a file of only a few moves before it starts moving them.
+        target.unlink()
+        print('\nThe firmware sent no motor commands, so nothing was written. Check the errors above: '
+              'moves only run after homing, so start the G-code with G28 as slicer start code does. '
+              'ReprapFirmware can also skip a file of only a few moves; Klipper plays those.',
+              file=sys.stderr)
+        return 1
     scene = machines.CATALOG['scenes'].get(machine['scene'], {}).get('name', machine['name'])
     print(f'\nWrote {target}\nIn hp-sim-3d, keep {scene} selected under Machines and Line Layering '
           f'{"on" if machine["line_layering"] else "off"} in Settings, then press Upload File and pick it.')

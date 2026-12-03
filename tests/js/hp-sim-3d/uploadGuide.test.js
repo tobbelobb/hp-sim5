@@ -68,6 +68,7 @@ test('a G-code guide offers the file as a reference path; a model guide does not
   expect(gcode.reference).toMatchObject({ setting: 'Show Reference Path', action: 'Draw it now' });
   expect(gcode.reference.before).toContain('benchy.can');
   expect(gcode.reference.after).toContain('benchy.gcode');
+  expect(gcode.reference.after).toContain('G2/G3');
   expect(buildUploadGuide({ kind: 'model', fileName: 'part.stl', machine: hp4Layered }).reference).toBeNull();
 });
 
@@ -80,4 +81,15 @@ test('firmware uploads find the uploaded G-code their name carries', () => {
   expect(findUploadedReference('squares.can', uploaded)).toBeNull();
   expect(findUploadedReference('benchy.usda', uploaded)).toBeNull();
   expect(findUploadedReference('benchy.can', [])).toBeNull();
+});
+
+test('the guide warns when other selected machines need other firmware configs', () => {
+  expect(buildUploadGuide({ kind: 'gcode', fileName: 'a.gcode', machine: hp4Layered }).mixedMachines).toBeNull();
+  const one = buildUploadGuide({ kind: 'gcode', fileName: 'a.gcode', machine: hp4Layered, conflicts: ['Hangprinter version 3'] });
+  expect(one.mixedMachines).toBe('Hangprinter version 3 is also selected under Machines. An uploaded file drives every '
+    + 'selected machine, and these commands fit only Hangprinter version 4, so remove the others before you upload.');
+  const two = buildUploadGuide({ kind: 'model', fileName: 'a.stl', machine: hp4Layered, conflicts: ['A', 'B', 'C'] });
+  expect(two.mixedMachines).toMatch(/^A, B and C are also selected/);
+  // Without a catalogue machine the guide already says to pick the closest one.
+  expect(buildUploadGuide({ kind: 'gcode', fileName: 'a.gcode', machine: null, conflicts: ['A'] }).mixedMachines).toBeNull();
 });

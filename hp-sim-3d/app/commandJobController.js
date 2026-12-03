@@ -355,6 +355,7 @@ export function createCommandJobController({
     if (!startSimulation([{ worker, machineIds: null }], jobDescriptor)) {
       return;
     }
+    loadReferenceForUpload(file);
     const simDtSec = workers.getSimDtSec();
     if (simDtSec != null) {
       worker.postMessage({ type: 'set_dt', dt: simDtSec });
@@ -384,15 +385,27 @@ export function createCommandJobController({
     return null;
   }
 
-  // The catalogue machine whose firmware configs the upload guide's commands should use.
-  function resolveGuideMachine() {
-    for (const sourceKey of machines.getActiveSourceKeys()) {
-      const machine = machineForSourceKey(sourceKey, state.lineLayeringEnabled === true);
-      if (machine) {
-        return describeGuideMachine(machine);
-      }
+  // The catalogue machine whose firmware configs the upload guide's commands use: the first
+  // selected one, as for the uploaded print itself. An upload drives every selected machine,
+  // so conflicts names the selected machines whose firmware configs differ from it.
+  function resolveGuideMachines() {
+    const lineLayering = state.lineLayeringEnabled === true;
+    const selected = machines.getMachines?.() ?? machines.getActiveSourceKeys().map((sourceKey) => ({ sourceKey }));
+    const entries = selected.map((machine) => ({
+      machine,
+      entry: machine.sourceKey ? machineForSourceKey(machine.sourceKey, lineLayering) : null,
+    }));
+    const primary = entries.find(({ entry }) => entry)?.entry;
+    if (!primary) {
+      return { machine: null, conflicts: [] };
     }
-    return null;
+    const conflicts = new Set();
+    for (const { machine, entry } of entries) {
+      if (entry?.rrf_config === primary.rrf_config && entry?.klipper_config === primary.klipper_config) continue;
+      const name = machines.getMachineDisplayName?.(machine) ?? machine.name;
+      conflicts.add(entry ? describeGuideMachine(entry).sceneName : name || 'an uploaded scene');
+    }
+    return { machine: describeGuideMachine(primary), conflicts: [...conflicts] };
   }
 
   // Draws a G-code file's path in the scene without simulating a print.
@@ -414,21 +427,29 @@ export function createCommandJobController({
     });
   }
 
-  // Reference path for a firmware upload: uploaded G-code with a matching name first, then a preset.
+  // Reference path for a firmware upload: uploaded G-code with a matching name first, then a
+  // preset. Without a match the previous job's reference is dropped, so the print is never
+  // drawn or measured against an unrelated path; remembered G-code files stay available.
+  // Called after the reset that starts the job, which would otherwise cancel a pending load.
   function loadReferenceForUpload(file) {
-    const gcodeName = findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet);
+    const warn = (error) => console.warn('hp-sim-3d: unable to load the reference path for', file.name, error);
+    const gcodeName = uploadPresetConfig
+      ? findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet)
+      : null;
     if (gcodeName) {
       console.log(`hp-sim-3d: upload "${file.name}" matched uploaded G-code "${gcodeName}".`);
-      void inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true });
+      inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true })?.catch?.(warn);
       return;
     }
-    const matchedPresetKey = getPresetKeyForUploadFile(file);
+    const matchedPresetKey = uploadPresetConfig ? getPresetKeyForUploadFile(file) : null;
     if (matchedPresetKey) {
       const descriptor = PRESET_GCODE_MAP[matchedPresetKey];
       const label = descriptor?.label || matchedPresetKey;
       console.log(`hp-sim-3d: upload "${file.name}" matched preset "${matchedPresetKey}" (${label}).`);
-      void inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true });
+      inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true })?.catch?.(warn);
+      return;
     }
+    inspectionTools?.setSegments?.(null);
   }
 
   const uploadGuide = dom.uploadGuide ? createUploadGuideController({
@@ -452,13 +473,12 @@ export function createCommandJobController({
         rememberReference(file);
       }
       if (uploadGuide) {
-        uploadGuide.show({ kind: guidedKind, file, machine: resolveGuideMachine() });
+        uploadGuide.show({ kind: guidedKind, file, ...resolveGuideMachines() });
       } else {
         console.warn(`hp-sim-3d: ${file.name} must be compiled with scripts/compile_gcode.py before upload.`);
       }
       return;
     }
-    loadReferenceForUpload(file);
     await queueCommandFile(file, detectFileFormat(file.name));
   }
 
@@ -734,6 +754,7 @@ export function createCommandJobController({
     handleUpload,
     previewToolpath,
     queueCommandFile,
+    resolveGuideMachines,
     stopAndClearWorkers,
     beginJob,
     finishJob,
