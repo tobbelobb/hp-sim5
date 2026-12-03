@@ -282,3 +282,23 @@ test('held lengths are the targets the fixed error angles refer to, not a later 
     expect(dataset.sweeps[0].fixed_lengths).toEqual([5, -7]);
   } finally { rmSync(directory, {recursive: true, force: true}); }
 });
+
+test('the saved spool trace includes the return to origin', async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'return-trace-'));
+  const outputFile = path.join(directory, 'sweeps.json');
+  tuneForce.mockResolvedValue({ forceLow: .01, forceMid: .2, forceMax: 2 });
+  collectWithSlipRecovery.mockResolvedValue({ forces: { forceLow: .01, forceMid: .2, forceMax: 2 },
+    dataPoints: [{ l_drive: 1, l_sensor: 2 }], recoveries: [] });
+  const send = async line => ({ reply: line === 'M666' ? 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1' : '' });
+  send.spoolTrace = { session_id: 's1', read_count: 1, read: [0] };
+  returnMotorsToOrigin.mockImplementation(async () => { send.spoolTrace.read_count = 2; send.spoolTrace.read.push(1); });
+  try {
+    await collectSweepData(send, {
+      args: { outputFile, maxSweeps: 1, sensorCollectionForce: 1, fixedTargets: '0,0', returnToOrigin: true },
+      machineType: 'hangprinter_3', machineConfig: MACHINE_CONFIGS.hangprinter_3,
+      motorIds: ['40.0', '41.0', '42.0', '43.0'], speedup: 1,
+    });
+    const [trace] = JSON.parse(readFileSync(outputFile, 'utf8')).spool_trace;
+    expect(trace).toMatchObject({ session_id: 's1', read_count: 2, read: [0, 1] });
+  } finally { rmSync(directory, {recursive: true, force: true}); }
+});

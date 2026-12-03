@@ -2748,6 +2748,11 @@ export async function collectSweepData(send, context) {
       } : {}),
     });
     console.log('Returned all motors to encoder origin.');
+    // Save again so the trace ends at the origin, where the next session's history starts.
+    if (send.spoolTrace) {
+      dataset.spool_trace = [{ ...send.spoolTrace, mm_per_degree: mmPerDeg }];
+      await fs.writeFile(outputFile, JSON.stringify(dataset, null, 2));
+    }
   }
 
   return { sweeps, outputFile, collectionOptions: options };

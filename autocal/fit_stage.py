@@ -21,7 +21,7 @@ from autocal.pose_fit import (
 from autocal.projection_mode import resolve_projection_mode
 from autocal.ellipse_fit import fit_ellipses
 from autocal.spool_fit import fit_spools
-from autocal.pose_planning import pose_information
+from autocal.pose_planning import pose_jacobian, sheave_friction_jacobian, with_fixed_estimate_uncertainty
 from autocal.swivel_pulley import swivel_geometry_from_m669
 
 
@@ -571,20 +571,19 @@ def fit_ellipse_dataset(
         base_stretch = dataset_stretch(dataset_for_estimation, spring_k_multiplier=physical_model.spring_k_multiplier,
                                        sheave_friction_n=physical_model.sheave_friction_n)
         home_offsets_active = bool(physical_model.fit_home_offsets)
-        info_joint = pose_information(
-            anchors,
-            lengths,
-            machine_type=machine_type,
-            sigma_mm=sigma,
-            stretch=base_stretch,
-            swivel=swivel,
-        )
+        jacobian = pose_jacobian(anchors, lengths, machine_type=machine_type, stretch=base_stretch, swivel=swivel)
         offsets = num_anchors - dimensions
         home_prior = max(float(physical_model.home_offset_prior_sigma_mm), 1e-6)
+        if not home_offsets_active:
+            jacobian = jacobian[:, :-offsets]
+        info_joint = jacobian.T @ jacobian / sigma**2
         if home_offsets_active:
             info_joint[-offsets:, -offsets:] += np.eye(offsets) / (home_prior ** 2)
-        else:
-            info_joint = info_joint[:-offsets, :-offsets]
+        if sheave_friction is not None:
+            # The anchors were fitted at Delta from the matched pairs; carry its error into theirs.
+            coupling = jacobian.T @ sheave_friction_jacobian(anchors, lengths, stretch=base_stretch,
+                                                             swivel=swivel) / sigma**2
+            info_joint = with_fixed_estimate_uncertainty(info_joint, coupling, sheave_friction["std_n"] ** 2)
         info_obs = info_joint
         total_params = int(info_obs.shape[0])
         observations = int(np.isfinite(lengths).sum())
