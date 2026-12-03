@@ -110,9 +110,10 @@ def print_batch_summary(results: list[ExperimentResult], elapsed: float, output:
 
     print(f"Batch complete\nRuns: {len(results)}\nSuccessful: {successful}\nFailed: {len(failed)}")
     if accuracies:
-        print(f"Anchor accuracy measured for {len(accuracies)}/{successful} successful runs")
-        print(f"Median anchor error: {median(accuracies):.4g} mm")
-        print(f"Maximum anchor error: {max(accuracies):.4g} mm")
+        print(f"Maximum absolute anchor coordinate error per run "
+              f"({len(accuracies)}/{successful} successful runs scored)")
+        print(f"Median across runs: {median(accuracies):.4g} mm")
+        print(f"Maximum across runs: {max(accuracies):.4g} mm")
     print(f"Wall time: {elapsed:.2f} s")
     if failed:
         print("\nFailed runs:")
@@ -250,7 +251,7 @@ def cmd_find(args: argparse.Namespace) -> int:
             print(f"{level}: Could not search {store.uri}: {err}", file=sys.stderr)
             error |= store is not implicit_drive
 
-    roots = [ROOT / "output", ROOT / "research/output"]
+    roots = [ROOT / "output", ROOT / "research/output", ROOT / "research/archive"]
     if stores[0].experiments_dir.is_symlink():
         roots.append(canonical)
     for path in args.path:

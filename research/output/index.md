@@ -2,7 +2,27 @@
 
 One result sentence per session; follow the report for evidence.
 
+- [Finite-prediction consensus: broader replay rejects a blanket restriction](program-d71e9395e72e43db97d4e21c0d052f51/evidence/artifact-cm-e1-report/report.md) — Archived simulation evidence favors keeping current consensus defaults: the blanket restriction worsened two additional datasets, and predictive benefit was unresolved without common unseen sweeps.
+
 - [HP3 autocal stretch bias](autocal_research_with_Fable5p2/report.md) — No result summary available.
+
+- [CLI preflight smoke check](session-2026-10-12-preflight-and-supervised-integration-tests-718724fb/cli-preflight-385fae9e/research.md) — The CLI `--preflight` route completed a non-moving recorder handshake, finalized the isolated recording and read it back successfully.
+
+- [CLI preflight revalidation](session-2026-10-12-network-enabled-preflight-revalidation-31a423c7/cli-preflight-e48269fa/research.md) — The CLI preflight route passed with a recorder handshake, finalization and readable RRD.
+
+- [Finite-prediction consensus: broader replay rejects a blanket restriction](program-e31e5321be5940baacf677409b2579e0/evidence/cm-source-report/report.md) — The saved comparison covers eleven simulated histories: two of eight additional datasets worsened under the finite-only rule, and there was no common unseen sweep for the three changed selections.
+
+- [Lower measurement force: interrupted setup](program-0a82df7fd4b34b8181716630492a1af4/continuation-setup/report.md) — The authenticated worker hit an account usage limit.
+
+- [Paused before final review and integration](program-0a82df7fd4b34b8181716630492a1af4/finish/report.md) — All six frozen primary attempts are complete and pushed.
+
+- [HP5 autocal under elevated motor cogging](program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/validation/high-cogging/report.md) — The tension cap cleared both prior 3× HP5r profiled-bootstrap failures, and all four 2×/3× runs applied calibrations with 0.94–1.69 mm largest coordinate error.
+
+- [HP5 integrated sensing and early acceptance](program-2026-11-17-compare-single-sensor-versus-all-non-fixed-non-driving-sensor-po-796a850f/production-validation/integrated-pipeline/report.md) — Implementation `68260871` integrates the fifth sensor range into HP5 collection, force-aware fitting, candidate information, frozen validation, and qualified stopping; see the report.
+
+- [HP3 lower sensor force and encoder reply budgets](program-0a82df7fd4b34b8181716630492a1af4/lower-force/report.md) — Topics: HP3, autocalibration, sensor force, motor friction, encoder noise, WebSocket, reply timeout.
+
+- [Extra-sensor pipeline and prefix audit](program-2026-11-17-compare-single-sensor-versus-all-non-fixed-non-driving-sensor-po-796a850f/production-validation/prefix-audit/report.md) — Recorded-data replay found that extra ranges improve early weak-geometry fits, with a ≤2 mm crossing only earlier on direct HP5, while several planning and validation stages still omitted them; see the report.
 
 - [Force-varied autocal robustness across simulated HP3 worlds](program-0a82df7fd4b34b8181716630492a1af4/report.md) — The lower-force candidate improved both completed development and evaluation errors within the 20% effort allowance, but a nominal transport failure prevented adoption; see the program report.
 
@@ -15,6 +35,8 @@ One result sentence per session; follow the report for evidence.
 - [Saved-evidence lineage scout remains uncommissioned](program-d71e9395e72e43db97d4e21c0d052f51/report.md) — The program retained its no-new-experiment constraint and planned a bounded saved-lineage review, but no scientific result was admitted because supported controller access was unavailable; see report.md.
 
 - [Saved-evidence audit of finite-prediction consensus](program-e31e5321be5940baacf677409b2579e0/report.md) — An audit of eleven archived simulated histories found that finite-only consensus slightly reduced aggregate anchor error, while worsening two of eight additional datasets.
+
+- [Two-worker scheduling comparison](session-autocal-crash-fix-20261007/scheduling-comparison/research.md) — The two-worker setting was 2.65 times slower than eleven workers across two matched batteries, while both settings completed 22 datasets without native crashes; this sample does not establish a reliability benefit (report).
 
 - [Faster encoder autocalibration through exact spool-model dataset reuse](session-2026-10-08-improve-encoder-based-cdpr-autocalibration-in-hp-sim5-the-curren-130caf5a/report.md) — No result summary available.
 
@@ -285,3 +307,5 @@ One result sentence per session; follow the report for evidence.
 - [Future-sweep selection versus refreshed autocal references](session-reference-refresh-october-7-2026/report.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
 - [Research instruction audit](session-research-instruction-audit/report.md) — The November 2026 audit mapped the instructions loaded by the legacy research manager, worker, and reviewer.
+
+- [Production workspace exploration and sensor reserve](program-2026-11-15-review-and-harden-stretch-insensitive-autocal-robust-bootstrap-h-3fa9855a/validation/workspace-expansion/report.md) — Candidate `dfc0e3e3` expands HP3/HP4 automatic fixed-target bounds from observed sweeps and requires measured rewind reserve or local coupling evidence before accepting sensor measurements; see the report.

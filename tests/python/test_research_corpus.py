@@ -6,12 +6,15 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from urllib.parse import unquote, urlsplit
 import warnings
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCUMENTS = {'report.md', 'abstract.md', 'research.md'}
+sys.path.insert(0, str(ROOT / 'src/python'))
+from hp_sim5_research.archive import INVESTIGATION_DOCUMENTS, investigation_documents, render_index
+
 LINK = re.compile(r'\]\(\s*(?:<([^>]+)>|([^\s)]+))|^\s*\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))', re.M)
 REVISION = re.compile(
     r'\b(?:commit|revision|sha|head)\b[^\n]*?\b(?=[a-f0-9]*[0-9])[a-f0-9]{7,40}\b'
@@ -71,20 +74,12 @@ def has_evidence(document, markdown, files):
 
 def audit_corpus(root, files, investigation=None):
     errors, gaps = [], []
-    investigations = defaultdict(dict)
     identities = defaultdict(set)
     for path in sorted(files):
         name = path.name.lower()
-        if name not in DOCUMENTS:
-            continue
-        if path.name != name:
+        if name in INVESTIGATION_DOCUMENTS and path.name != name:
             errors.append(f'{path.relative_to(root)}: expected filename {name}')
-        relative = path.relative_to(root)
-        # Review exports and fixture snapshots carry their original identities.
-        if relative.parts[:2] == ('research', 'output') and not {
-            'selected', 'workers', 'submissions', 'fixture-evidence',
-        }.intersection(relative.parts[2:-1]):
-            investigations[path.parent][name] = path
+    investigations = investigation_documents(root / 'research/output', files)
 
     for catalog in (root / 'research/catalog.md', root / 'research/archive/README.md'):
         for link in links(catalog.read_text()):
@@ -195,6 +190,28 @@ def test_corpus_audit_reports_problems_without_removing_files(tmp_path):
         'research/output/session-example: missing evidence references',
     ]
     assert all((tmp_path / name).read_text() == content for name, content in documents.items())
+
+
+def test_nested_investigation_passes_audit_and_appears_in_index(tmp_path):
+    output = tmp_path / 'research/output'
+    investigation = output / 'program-example/production-validation/integrated-pipeline'
+    fixture = output / 'program-example/workers/selected-copy'
+    documents = {
+        tmp_path / 'research/catalog.md': '',
+        tmp_path / 'research/archive/README.md': '',
+        investigation / 'abstract.md': '# Integrated sensing\n\nValidation passed.\n',
+        investigation / 'report.md': 'Source revision: 123abcd\n\n[Results](metrics.json)\n',
+        investigation / 'metrics.json': '{}',
+        fixture / 'report.md': 'A copied worker report without provenance.\n',
+    }
+    for path, content in documents.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    assert audit_corpus(tmp_path, documents) == ([], [])
+    index = render_index(output, 'integrated')
+    assert '[Integrated sensing](program-example/production-validation/integrated-pipeline/report.md)' in index
+    assert 'selected-copy' not in render_index(output)
 
 
 if __name__ == '__main__':
