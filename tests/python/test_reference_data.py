@@ -87,3 +87,41 @@ def test_darus5171_and_4614_fixtures_have_expected_coverage():
     with (FIXTURES / 'darus3600_replay_pair.csv').open() as f:
         replay_3600 = list(csv.DictReader(f))
     assert {r['phase'] for r in replay_3600} == {'unwind', 'rewind'}
+
+
+def test_circpath_manifest_commits_a_complete_generation(tmp_path, monkeypatch):
+    import json
+    monkeypatch.syspath_prepend(str(FIXTURES.parents[2] / 'scripts/reference_data'))
+    from extract_4614_circpath import publish
+
+    staging = tmp_path / 'stage'
+    staging.mkdir()
+
+    def generate(label, registration):
+        (staging / 'lap.csv').write_text(label)
+        publish(tmp_path, staging, [{'fixture': 'lap.csv'}], registration)
+
+    generate('first lap', {})
+    manifest = tmp_path / 'cases.json'
+    first = manifest.read_bytes()
+    old_csv = tmp_path / json.loads(first)['cases'][0]['fixture']
+    with pytest.raises(ValueError):
+        generate('second lap', {'bad': float('nan')})
+    assert manifest.read_bytes() == first
+    assert list(tmp_path.glob('*.csv')) == [old_csv]
+
+    replace = Path.replace
+
+    def interrupt(source, target):
+        if target == manifest:
+            raise InterruptedError()
+        return replace(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, 'replace', interrupt)
+        with pytest.raises(InterruptedError):
+            generate('second lap', {})
+    assert manifest.read_bytes() == first
+    generate('second lap', {})
+    assert old_csv.read_text() == 'first lap'
+    assert (tmp_path / json.loads(manifest.read_text())['cases'][0]['fixture']).read_text() == 'second lap'
