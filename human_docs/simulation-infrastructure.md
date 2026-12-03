@@ -62,7 +62,8 @@ Run a parallel batch on a Google Colab high-RAM CPU VM (8 cores, 50 GiB RAM) and
 ```
 
 With `--output`, the full JSON goes to the file and stdout shows counts,
-elapsed batch time, anchor errors when scored, and up to 10 failed run IDs.
+elapsed batch time, the median and maximum across scored runs of each run's
+maximum absolute anchor coordinate error, and up to 10 failed run IDs.
 Use `--summary` for the same view without a results file, `--quiet` to suppress
 stdout, or `--full` to also print the complete JSON when saving it.
 
@@ -91,8 +92,8 @@ session. Archive a finished capture with `artifacts push` when it needs to be sh
 Omit `--summary` on `manifest` to see the full file list and checksums.
 
 `find` searches the default local store, recognized run manifests under
-`output/` and `research/output/`, the active research session, and the default
-Drive store when Google credentials are available. Use `--local-only` for local
+`output/`, `research/output/`, and `research/archive/`, the active research
+session, and the default Drive store when Google credentials are available. Use `--local-only` for local
 files and explicitly selected local stores. Use `--store` to select a different store and
 `--also-store` for another store, including `drivemount://...`, and `--path`
 for another local run tree. Exact filters include `--machine`, `--kind`,

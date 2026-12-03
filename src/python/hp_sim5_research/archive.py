@@ -1,7 +1,7 @@
 """Human-readable session names and a catalog built from short research abstracts."""
 from datetime import datetime, timezone
 import hashlib
-from itertools import islice
+from itertools import chain, islice
 import json
 import os
 from pathlib import Path
@@ -29,44 +29,92 @@ def catalog_root(root):
     return root
 
 
-def catalog_entries(root):
-    root = catalog_root(root)
-    candidates = [p for p in root.iterdir()
-                  if p.is_dir() and p.name != 'sessions' and not p.name.startswith('scratch')]
-    candidates += [p for p in root.glob('program-*/session-*') if p.is_dir()]
-    legacy = root / 'sessions'
-    if legacy.is_dir():
-        candidates += [p for p in legacy.iterdir() if p.is_dir()]
+INVESTIGATION_DOCUMENTS = ('report.md', 'research.md', 'abstract.md')
+_EXPORT_DIRS = {'selected', 'workers', 'submissions', 'fixture-evidence'}
+
+
+def _excluded_directory(directory):
+    return bool(_EXPORT_DIRS.intersection(directory.parts)) or (
+        bool(directory.parts) and directory.parts[0].startswith('scratch')
+    )
+
+
+def _investigation_files(root):
+    for path, folders, filenames in os.walk(root):
+        directory = Path(path)
+        folders[:] = [name for name in folders
+                      if not _excluded_directory((directory / name).relative_to(root))]
+        for name in filenames:
+            if name.lower() in INVESTIGATION_DOCUMENTS:
+                document = directory / name
+                if document.is_file():
+                    yield document
+        # Inspect legacy aliases without recursing through directory symlinks.
+        for name in folders:
+            alias = directory / name
+            if alias.is_symlink() and alias.is_dir():
+                yield from (path for path in alias.iterdir()
+                            if path.name.lower() in INVESTIGATION_DOCUMENTS and path.is_file())
+
+
+def investigation_documents(root, files=None):
+    """Group investigation documents at any depth, skipping exports and scratch."""
+    root = Path(root)
+    if files is None:
+        files = _investigation_files(root)
+    investigations = {}
+    for path in sorted(files):
+        name = path.name.lower()
+        if name not in INVESTIGATION_DOCUMENTS or not path.is_relative_to(root):
+            continue
+        directory = path.parent
+        if directory != root and not _excluded_directory(directory.relative_to(root)):
+            investigations.setdefault(directory, {})[name] = path
+    return investigations
+
+
+def _catalog_records(root):
+    investigations = investigation_documents(root)
     # Prefer a descriptive alias over its old hash, and include each session once.
-    candidates.sort(key=lambda p: (bool(re.fullmatch(r'[0-9a-f]{32}', p.name)), p.name))
+    candidates = sorted(investigations, key=lambda p: (bool(re.fullmatch(r'[0-9a-f]{32}', p.name)), p.name))
     seen = set()
     for directory in candidates:
         resolved = directory.resolve()
         if resolved in seen:
             continue
         seen.add(resolved)
-        if not any(p.is_file() and p.name.lower() in ('abstract.md', 'report.md', 'research.md') for p in directory.iterdir()):
-            continue
-        abstract = directory / 'abstract.md'
-        summary = (abstract.read_text() if abstract.is_file() else
+        documents = investigations[directory]
+        abstract = documents.get('abstract.md')
+        summary = (abstract.read_text() if abstract is not None else
                    f'# {directory.name}\n\nStatus: abstract missing. '
                    'Consult the original artifacts; tested hypotheses have not been cataloged.\n')
-        if 'No research result is available yet.' in summary and not any(
-                (directory / name).is_file() for name in ('report.md', 'research.md')):
+        report = next(documents[name] for name in INVESTIGATION_DOCUMENTS if name in documents)
+        if 'No research result is available yet.' in summary and report == abstract:
             continue
-        yield directory, summary
+        yield directory, summary, report
 
 
-def _entry_report(directory):
-    files = {p.name.lower(): p.name for p in directory.iterdir() if p.is_file()}
-    return directory / next(files[name] for name in ('report.md', 'research.md', 'abstract.md')
-                            if name in files)
+def catalog_entries(root):
+    for directory, abstract, _ in _catalog_records(catalog_root(root)):
+        yield directory, abstract
+
+
+def _archive_records(root):
+    yield from _catalog_records(root)
+    # Older archive reports are standalone notebooks without companion abstracts.
+    for report in sorted(root.glob('*.md')):
+        if report.name.casefold() in {'readme.md', 'index.md', 'topics.md'} or not report.is_file():
+            continue
+        with report.open(errors='replace') as stream:
+            heading = re.search(r'^#\s+([^\n]+)', stream.read(4096), re.M)
+        title = heading[1].strip() if heading else report.stem.replace('-', ' ')
+        yield report.with_suffix(''), f'# {title}\n', report
 
 
 def _entry_link(root, abstract, report):
     paragraphs = abstract.strip().split('\n\n')
     title = paragraphs[0].lstrip('# ').strip()
-    return paragraphs, f'[{title}]({quote(report.relative_to(root).as_posix())})'
+    return paragraphs, f'[{title}]({quote(Path(os.path.relpath(report, root)).as_posix())})'
 
 
 _REVISION_FIELDS = ('source_revision', 'source_revisions', 'revision', 'git_revision', 'git_commit', 'commit')
@@ -108,11 +156,10 @@ def _metadata_values(value):
     return [item.strip().casefold() for item in value if isinstance(item, str) and item.strip()]
 
 
-def _search_entries(root, search, machine, status, revision, evidence_type):
-    for directory, abstract in catalog_entries(root):
+def _search_entries(records, search, machine, status, revision, evidence_type):
+    for directory, abstract, report in records:
         if search not in (directory.name + '\n' + abstract).casefold():
             continue
-        report = _entry_report(directory)
         fields = _entry_metadata(report, abstract)
         revisions = list(dict.fromkeys(
             sha.lower() for key in _REVISION_FIELDS if key in fields
@@ -151,22 +198,24 @@ def _search_entries(root, search, machine, status, revision, evidence_type):
 
 
 def render_index(root, search=None, *, limit=None, machine=None, status=None,
-                 revision=None, evidence_type=None):
+                 revision=None, evidence_type=None, archive_root=None):
     if limit is not None and limit < 1:
         raise ValueError('limit must be positive')
     root = catalog_root(root)
     parts = ['# Research session catalog\n\n'
              'One result sentence per session; follow the report for evidence.\n']
     searching = any(value is not None for value in (search, limit, machine, status, revision, evidence_type))
+    records = _catalog_records(root)
     if searching:
-        matches = _search_entries(root, *((value or '').casefold() for value in
+        if archive_root is not None:
+            records = chain(records, _archive_records(Path(archive_root)))
+        matches = _search_entries(records, *((value or '').casefold() for value in
                                   (search, machine, status, revision, evidence_type)))
         if search:
             matches = sorted(matches, key=lambda match: match[0])
         entries = (entry for _, entry in matches)
     else:
-        entries = ((abstract, _entry_report(directory), None)
-                   for directory, abstract in catalog_entries(root))
+        entries = ((abstract, report, None) for _, abstract, report in records)
     for abstract, report, details in islice(entries, limit):
         paragraphs, link = _entry_link(root, abstract, report)
         summary = next((' '.join(p.split()) for p in paragraphs[1:]
@@ -194,8 +243,8 @@ def render_topics(root):
     """Topic hubs for browsing sessions in a notes tool such as Obsidian."""
     root = catalog_root(root)
     topics = {}
-    for directory, abstract in catalog_entries(root):
-        _, link = _entry_link(root, abstract, _entry_report(directory))
+    for _, abstract, report in _catalog_records(root):
+        _, link = _entry_link(root, abstract, report)
         for topic in abstract_topics(abstract):
             topics.setdefault(topic.casefold(), []).append(link)
     parts = ['# Research topics\n\nTopics shared by at least two session abstracts.\n']

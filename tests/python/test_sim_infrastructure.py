@@ -765,8 +765,8 @@ def test_cli_batch_saves_full_results_and_bounds_stdout(tmp_path, monkeypatch, c
     assert hp_sim5_run.main([*command, "--output", str(output)]) == 1
     summary = capsys.readouterr().out
     assert "Successful: 4\nFailed: 1" in summary
-    assert "2/4 successful runs" in summary
-    assert "Median anchor error: 2 mm\nMaximum anchor error: 3 mm" in summary
+    assert "Maximum absolute anchor coordinate error per run (2/4 successful runs scored)" in summary
+    assert "Median across runs: 2 mm\nMaximum across runs: 3 mm" in summary
     assert "Wall time: 15.00 s" in summary
     assert "run-4 (timeout)" in summary and f"Full results: {output}" in summary
     assert "bulk" not in summary
@@ -870,6 +870,23 @@ def test_lookup_prefers_canonical_run_and_keeps_local_results_on_drive_error(
     assert row["experiment_id"] == run_id
     assert row.get("metadata_path") == (None if packaged else str(shared / "manifest.json"))
     assert "WARNING:" in result.err and "fixture credentials invalid" in result.err
+
+
+def test_lookup_finds_archived_run_without_explicit_path(tmp_path, monkeypatch, capsys):
+    from scripts import hp_sim5_run
+
+    run = tmp_path / "research/archive/session-history/native/archived-run"
+    run.mkdir(parents=True)
+    manifest = run / "manifest.json"
+    manifest.write_text(json.dumps({"run_id": "archived-run", "commands_sha256": "hash"}))
+    monkeypatch.setattr(hp_sim5_run, "ROOT", tmp_path)
+    monkeypatch.setattr(hp_sim5_run, "DEFAULT_LOCAL_STORE", tmp_path / "output")
+    monkeypatch.delenv("HP_SIM5_SESSION_DIR", raising=False)
+
+    assert hp_sim5_run.main(["artifacts", "find", "--local-only", "archived-run"]) == 0
+    row, = json.loads(capsys.readouterr().out)
+    assert row["experiment_id"] == "archived-run"
+    assert row["metadata_path"] == str(manifest)
 
 
 # ---------------------------------------------------------------------------
