@@ -11,6 +11,9 @@ import { GRAB_SPRING_STIFFNESS, updateGrabSpring } from '../../hp-sim-3d/app/han
 import { registerSimulationSystems } from '../../hp-sim-3d/app/simulationSystems.js';
 import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { FULL_STEPS_PER_SLIP, getMachineMotorDiagnostics, resetMachineMotorDiagnostics } from '../../hp-sim-3d/app/motor-diagnostics.js';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 // Grab the effector with the app's hand cord, drag it, let go. Open-loop
 // steppers skip whole electrical cycles and stay there; closed-loop servos

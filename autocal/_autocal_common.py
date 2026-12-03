@@ -31,7 +31,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 DEFAULT_RRF_PORT = 8081
-RRF_SIM_BINARY = REPO_ROOT / "RRF" / "build" / "rrf_simulator"
 RRF_SIM_VSD_PATH = "RRF/run/vsd"
 RRF_SIM_DEFAULT_CONFIG = "sys/config_slideprinter.g"
 RRF_SIM_LINE_LAYER_CONFIG = "sys/config_slideprinter_w_line_layers.g"
@@ -621,11 +620,10 @@ def _wait_for_rrf_server(server: str, *, timeout_s: float = 7.0) -> None:
 
 
 def _start_rrf_simulator(port: int, *, sim_config: Optional[str] = None) -> subprocess.Popen:
-    if not RRF_SIM_BINARY.exists():
-        raise FileNotFoundError(f"rrf_simulator not found at {RRF_SIM_BINARY}")
+    from scripts.build_test_artifacts import rrf_simulator
     cfg = str(sim_config or RRF_SIM_DEFAULT_CONFIG)
     args = [
-        str(RRF_SIM_BINARY),
+        str(rrf_simulator()),
         "--vsd",
         RRF_SIM_VSD_PATH,
         "-c",

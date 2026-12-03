@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 
-SIMULATOR = Path(__file__).resolve().parents[2] / "RRF/build/rrf_simulator"
 CARTESIAN_CONFIG = """\
 G21
 G90
@@ -30,7 +29,7 @@ M564 H0 S0
         ("G1 X10 F600\nG1 X0\nM400\nG1 X1\nM400", [800, -800, 80], 1.0),
     ],
 )
-def test_cartesian_standstill_matches_can_steps(tmp_path, moves, expected_steps, expected_x):
+def test_cartesian_standstill_matches_can_steps(tmp_path, moves, expected_steps, expected_x, firmware_simulator):
     (tmp_path / "sys").mkdir()
     (tmp_path / "sys/config.g").write_text(CARTESIAN_CONFIG)
     (tmp_path / "gcodes").mkdir()
@@ -39,7 +38,7 @@ def test_cartesian_standstill_matches_can_steps(tmp_path, moves, expected_steps,
     capture = tmp_path / "can.csv"
 
     result = subprocess.run(
-        [str(SIMULATOR), "--vsd", str(tmp_path), "-c", "sys/config.g",
+        [str(firmware_simulator), "--vsd", str(tmp_path), "-c", "sys/config.g",
          "--gcode", str(gcode), "--can-log", str(capture)],
         capture_output=True, text=True, timeout=30,
     )

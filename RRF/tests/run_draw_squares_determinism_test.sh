@@ -15,7 +15,7 @@ BASE_LOG="$VSD_DIR/logs/test_draw_squares.csv"
 TEST_LOG="$VSD_DIR/logs/test_draw_squares2.csv"
 
 echo "Building rrf_simulator once..."
-cmake --build "$BUILD_DIR" --target rrf_simulator -j
+"$ROOT_DIR/.venv/bin/python" "$ROOT_DIR/scripts/build_test_artifacts.py" rrf || exit 1
 
 incorrect=0
 correct=0

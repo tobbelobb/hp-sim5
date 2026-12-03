@@ -63,6 +63,24 @@ execFileSync('cargo', ['build', '--manifest-path', path.join(crate, 'Cargo.toml'
 const destination = path.resolve(args.output ?? path.join(crate, 'target/native/physics.node'));
 fs.mkdirSync(path.dirname(destination), { recursive: true });
 const library = path.join(crate, 'target', target, args.profile === 'dev' ? 'debug' : args.profile, 'libhp_sim5_cable_solver.a');
+const files = ['Cargo.toml', 'Cargo.lock', 'native/node_bridge.c', ...headerFiles.map(file => `native/node-api/${file}`),
+  ...fs.readdirSync(path.join(crate, 'src')).filter(f => f.endsWith('.rs')).map(f => `src/${f}`)];
+const metadata = { profile: args.profile, platform: process.platform, arch: process.arch,
+  nodeApi: 8, librarySha256: sha(fs.readFileSync(library)),
+  nodeApiHeaders: { directory: headers, sha256: Object.fromEntries(headerFiles.map(file => [file, sha(fs.readFileSync(path.join(headers, file)))])) },
+  sources: Object.fromEntries(files.map(file => [file, sha(fs.readFileSync(path.join(crate, file)))])),
+  rustc, target, rustflags,
+  compiler: process.env.CC ?? 'cc', buildScriptSha256: sha(fs.readFileSync(fileURLToPath(import.meta.url))),
+};
+try {
+  const { artifactSha256, ...previous } = JSON.parse(fs.readFileSync(`${destination}.json`, 'utf8'));
+  if (JSON.stringify(previous) === JSON.stringify(metadata) && artifactSha256 === sha(fs.readFileSync(destination))) {
+    console.log(`Native Rust physics is current: ${destination}`);
+    process.exit(0);
+  }
+} catch (error) {
+  if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+}
 const temporary = `${destination}.${process.pid}.tmp`;
 // Rust staticlib archives omit the instrumentation runtime. Force its atexit
 // writer into the Node addon so profile-generate actually produces usable data.
@@ -78,14 +96,10 @@ execFileSync(process.env.CC ?? 'cc', ['-std=c11', '-Wall', '-Wextra', '-Werror',
   '-shared', '-I', headers, path.join(crate, 'native/node_bridge.c'), library, ...instrumentation,
   ...(process.platform === 'darwin' ? ['-undefined', 'dynamic_lookup'] : ['-ldl', '-lpthread']), '-lm', '-o', temporary],
   { cwd: root, stdio: 'inherit' });
-fs.renameSync(temporary, destination);
-const files = ['Cargo.toml', 'Cargo.lock', 'native/node_bridge.c', ...headerFiles.map(file => `native/node-api/${file}`),
-  ...fs.readdirSync(path.join(crate, 'src')).filter(f => f.endsWith('.rs')).map(f => `src/${f}`)];
-fs.writeFileSync(`${destination}.json`, JSON.stringify({ profile: args.profile, platform: process.platform, arch: process.arch,
-  nodeApi: 8, artifactSha256: sha(fs.readFileSync(destination)),
-  nodeApiHeaders: { directory: headers, sha256: Object.fromEntries(headerFiles.map(file => [file, sha(fs.readFileSync(path.join(headers, file)))])) },
-  sources: Object.fromEntries(files.map(file => [file, sha(fs.readFileSync(path.join(crate, file)))])),
-  rustc, target, rustflags,
-  compiler: process.env.CC ?? 'cc', buildScriptSha256: sha(fs.readFileSync(fileURLToPath(import.meta.url))),
+const sidecar = `${temporary}.json`;
+fs.writeFileSync(sidecar, JSON.stringify({
+  ...metadata, artifactSha256: sha(fs.readFileSync(temporary)),
 }, null, 2) + '\n');
+fs.renameSync(temporary, destination);
+fs.renameSync(sidecar, `${destination}.json`);
 console.log(`Built native Rust physics (${args.profile}): ${destination}`);

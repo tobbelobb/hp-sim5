@@ -49,7 +49,7 @@ BACKFILL_DIR = ROOT / 'output/autocal-benchmark-backfill'
 HISTORY_REF = 'refs/heads/benchmark-history'
 FINGERPRINT_VERSION = 2
 SCORER_ENTRY = 'autocal/tools/autocal_benchmark.py'
-EXECUTION_INPUTS = ('autocal/tests/test_autocal_benchmark.py', 'package.json', '.github/workflows/nodejs.yml',
+EXECUTION_INPUTS = ('autocal/tests/test_autocal_benchmark.py', 'scripts/build_test_artifacts.py', 'package.json', '.github/workflows/nodejs.yml',
                     'scripts/autocal_benchmark_ci.py', 'autocal/tools/benchmark_history.py')
 CATALOG = 'machines/catalog.json'
 LEGACY_TRANSFORM = 'autocal/auto-calibration-simulation-for-hangprinter'
@@ -266,18 +266,26 @@ def installed_node_packages(modules):
 @lru_cache(maxsize=8)
 def dependency_environment(modules):
     return dict(python=platform.python_version(),
+                system=platform.system(), architecture=platform.machine(),
+                openblas_coretype=os.environ.get('OPENBLAS_CORETYPE'),
                 python_packages=sorted([d.metadata['Name'].lower(), d.version] for d in metadata.distributions()),
                 node=subprocess.check_output(['node', '--version'], text=True).strip(),
                 node_packages=installed_node_packages(modules))
 
 
 def settings(max_steps=MAX_PHYSICS_STEPS):
-    return dict(max_physics_steps=max_steps, patience=PATIENCE, recording_mode='none',
-                omp_threads=1, blas_threads=1, xla_cpu_multi_thread_eigen=False)
+    result = dict(max_physics_steps=max_steps, patience=PATIENCE, recording_mode='none',
+                  omp_threads=1, blas_threads=1, xla_cpu_multi_thread_eigen=False)
+    if core := os.environ.get('OPENBLAS_CORETYPE'):
+        result['openblas_coretype'] = core
+    return result
 
 
-def run_autocal(machine, dataset, repo, log, timeout_s, max_steps=MAX_PHYSICS_STEPS, scene=None, extra_args=()):
-    env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'HP_SIM5_COMPLIANCE_PROBE') if key in os.environ}
+def run_autocal(machine, dataset, repo, log, timeout_s, max_steps=MAX_PHYSICS_STEPS, scene=None, extra_args=(), *, prebuilt=False):
+    env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'HP_SIM5_COMPLIANCE_PROBE', 'OPENBLAS_CORETYPE') if key in os.environ}
+    if prebuilt:
+        env['HP_SIM5_RRF_BINARY'] = str(repo / 'RRF/build/rrf_simulator')
+        env['HP_SIM5_NATIVE_ENGINE'] = str(repo / 'src/wasm/cable_solver/target/native/physics.node')
     if scene is not None:
         env['HP_SIM5_AUTOCAL_SCENE'] = str(scene)
     env.update(OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1',
@@ -307,7 +315,8 @@ def measurement(commit, machine, *, repeat=1, max_steps=MAX_PHYSICS_STEPS, ci=Fa
                 scorer_revision=git('rev-parse', 'HEAD'),
                 scorer=scorer_fingerprint(ROOT),
                 execution_fingerprint=execution_fingerprint(commit) if ci else None,
-                github_run_id=run_id, github_run_attempt=attempt)
+                github_run_id=run_id, github_run_attempt=attempt,
+                runner_arch=os.environ.get('RUNNER_ARCH') if ci else None)
 
 
 def regressions(previous, current):

@@ -6,6 +6,9 @@ import Vector3 from '../../src/js/cable_joints_3d/vector3.js';
 import Quaternion from '../../src/js/cable_joints_3d/quaternion.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { NativePhysicsEngine } from '../../src/js/cable_joints_3d/native_physics_engine.js';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 const fixture = JSON.parse(fs.readFileSync(new URL('../fixtures/engine_parity/mounted_rotor_momentum.json', import.meta.url)));
 const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)));

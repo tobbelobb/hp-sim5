@@ -23,10 +23,12 @@ const sceneText = fs.readFileSync(scene, 'utf8');
 const clockPath = `${directory}/clock.json`;
 const solverChoice = (process.env.HP_SIM5_PHYSICS_SOLVER || 'native').toLowerCase();
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-let wasmModule = null;
+let wasmModule = null, wasmArtifact;
 if (solverChoice === 'wasm') {
-  const wasmPath = process.env.HP_SIM5_WASM_PATH || path.join(repoRoot, 'public/wasm/cable_solver.wasm');
-  wasmModule = await compileCableSolverWasm(fs.readFileSync(wasmPath));
+  const wasmPath = path.resolve(process.env.HP_SIM5_WASM_PATH || path.join(repoRoot, 'public/wasm/cable_solver.wasm'));
+  const bytes = fs.readFileSync(wasmPath);
+  wasmModule = await compileCableSolverWasm(bytes);
+  wasmArtifact = { path: wasmPath, sha256: createHash('sha256').update(bytes).digest('hex') };
 } else if (solverChoice !== 'native') {
   throw new Error(`Unsupported HP_SIM5_PHYSICS_SOLVER: ${solverChoice} (expected native or wasm)`);
 }
@@ -39,6 +41,7 @@ function buildWorld() {
   ({ world, remote, dt, bakedScene } = createHeadlessWorld(sceneText, {
     lineLayeringEnabled, closedLoopMotorsEnabled, physicsSubsteps, solverIterations, cableSolverBackend,
   }));
+  if (wasmArtifact) world.setResource('physicsArtifact', wasmArtifact);
   bakedSceneFile = `baked-scene${epoch ? `-${epoch}` : ''}.usda`;
   fs.writeFileSync(`${directory}/${bakedSceneFile}`, bakedScene);
   bakedSceneHash = createHash('sha256').update(bakedScene).digest('hex');
