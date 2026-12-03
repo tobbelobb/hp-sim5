@@ -147,3 +147,58 @@ fn servo_drive_stays_within_its_current_limit_when_the_load_steps() {
     let e = w.entities[0];
     assert!((e[134] + e[59]).abs() < 1e-5, "{} vs {}", e[134], e[59]);
 }
+
+
+/// A closed-loop motor spool A at the origin (axis z) pays a line out over
+/// the top of a closed-loop motor wheel B, half a metre on and 0.1 m lower,
+/// to an anchor 1 m away: in series, B holds the tension difference across
+/// it. Both rotors are light (1e-7 kg·m²), so their drives follow a load
+/// step within a step.
+fn series(limits: [f64; 2]) -> PhysicsWorld {
+    let motor = |id: usize, p: [f64; 3], limit: f64| {
+        let mut s = wheel(id, p, R, 0.0, 1e-7, None);
+        s[75] += 16.0; // motor
+        s[109] = limit;
+        s[110] = 50.0;
+        s[111] = 0.0;
+        s[112] = 1e12;
+        s[113] = 1.0; // closed loop
+        s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
+        s
+    };
+    let b = [0.5, -0.1, 0.0];
+    let tangent = [0.5, R - 0.1, 0.0];
+    let segs = [
+        Seg { a: 0, b: 1, rest: 0.5, pa: [0.0, R, 0.0], pb: tangent },
+        Seg { a: 1, b: 2, rest: 0.5, pa: tangent, pb: [1.0, R, 0.0] },
+    ];
+    let links = [(HYBRID, false, 0.0), (ROLLING, true, 0.0), (ATTACHMENT, false, 0.0)];
+    let entities = vec![motor(0, [0.0; 3], limits[0]), motor(1, b, limits[1]), fixed(2, [1.0, R, 0.0], 0.0)];
+    let mut w = world(entities, vec![path(&links, &segs, 1e4, 0.0, 4.0)]);
+    w.options[1] = 0.0;
+    w
+}
+
+#[test]
+fn coupled_servos_all_stay_within_their_current_limits() {
+    // The line settles at about 0.5 N, well inside both limits (A 0.062,
+    // B 0.015 N·m). The anchor jumps 11–14 mm away and the line rings: B's
+    // drive ends a step over its limit, and saturated, B yields and loads A
+    // past its own, which a single re-run of the step left there.
+    for jump in [0.011, 0.0125, 0.014] {
+        let mut w = series([0.062, 0.015]);
+        for _ in 0..2000 {
+            w.step(0.002).unwrap();
+        }
+        w.entities[2][0] += jump;
+        let buffers = (w.entities.as_ptr(), w.path_data(0).as_ptr());
+        for i in 0..50 {
+            w.step(0.002).unwrap();
+            for k in 0..2 {
+                let (drive, limit) = (w.entities[k][134], w.entities[k][109]);
+                assert!(drive.abs() <= limit * (1.0 + 1e-9), "jump {jump}, step {i}: motor {k} drive {drive} > {limit} N·m");
+            }
+            assert!(buffers == (w.entities.as_ptr(), w.path_data(0).as_ptr()), "step {i}: buffers moved");
+        }
+    }
+}
