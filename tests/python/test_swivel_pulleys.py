@@ -41,13 +41,21 @@ def test_firmware_copies_of_the_geometry_header_are_identical():
 
 
 @pytest.fixture(scope='module')
-def klipper():
+def klipper_api():
     sys.path.insert(0, str(ROOT / 'klipper/klippy'))
     import chelper
     ffi, lib = chelper.get_ffi()
+    def doubles(values):
+        return ffi.new('double[]', np.asarray(values, dtype=float).ravel().tolist())
+
+    return ffi, lib, doubles
+
+
+@pytest.fixture(scope='module')
+def klipper(klipper_api):
+    ffi, lib, d = klipper_api
     wf = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
     n = len(ANCHORS)
-    d = lambda values: ffi.new('double[]', [float(v) for v in np.ravel(values)])
     lib.winch_flex_configure(wf, n, d(ANCHORS), d(ATTACHMENTS), 0., 13.9, EA, d([50.] * n), d([700.] * n),
                              d([GUY] * n), 1, 0, 0, ffi.new('int[]', [1] * n), ffi.new('int[]', [1] * n), 0., 0)
     lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(np.zeros(n)))
@@ -121,28 +129,83 @@ def test_rrf_motor_steps_follow_swivel_lengths(tmp_path, firmware_simulator):
     assert np.max(abs(counts - steps_per_mm * pinhole)) > 5
 
 
-@pytest.mark.parametrize('flex_mode', [0, 1])
-def test_klipper_recovers_pose_from_rrf_motor_steps(tmp_path, firmware_simulator, klipper, flex_mode):
-    """Send real, rounded RRF commands through the Klipper forward transform."""
-    ffi, lib, wf, _, d = klipper
-    target = np.array([300., -200., 100.])
-    # Match the fixture's unloaded home reference and constant-radius drum.
-    gcode = ('M666 K0 V0 T0:0:0:0:0:0:0:0\nG28\n'
-             f'M666 F{flex_mode}\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n')
+@pytest.mark.parametrize('elastic,reeved,flattening,strained,buildup', [
+    pytest.param(False, False, 0., 0, 0., id='rigid'),
+    pytest.param(True, False, 0., 0, 0., id='loaded-home'),
+    pytest.param(True, True, 0., 0, 0., id='reeved-parallel'),
+    pytest.param(True, True, .15, 1, 0., id='drum-storage'),
+    pytest.param(True, True, 0., 0, .35, id='drum-buildup'),
+])
+def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api,
+                                 elastic, reeved, flattening, strained, buildup):
+    ffi, lib, d = klipper_api
+    wf = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+    n = len(ANCHORS)
+    ma = np.array([1, 2, 2, 3, 1, 2, 2, 3] if reeved else [1] * n)
+    lines = np.array([2, 1, 3, 2, 2, 1, 3, 2] if reeved else [1] * n)
+    # Equal tension limits give an analytic oracle independent of either force solver.
+    force = np.arange(100, 180, 10)
+    lib.winch_flex_configure(wf, n, d(ANCHORS), d(ATTACHMENTS), buildup, 13.9, EA,
+                             d(force), d(force), d([GUY] * n), 1, 0, 0,
+                             ffi.new('int[]', ma.tolist()), ffi.new('int[]', lines.tolist()),
+                             flattening, strained)
+    lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_anchor_mode(wf, 3)
+    lib.winch_flex_set_enabled(wf, int(elastic))
+    radius, steps_per_rev = 49., 3200
+    rotation_distance = 2 * np.pi * radius / ma
+    for i in range(n):
+        lib.winch_flex_set_spool_params(wf, i, rotation_distance[i], steps_per_rev)
+    steppers = [ffi.gc(lib.winch_stepper_alloc(wf, i), lib.free) for i in range(n)]
+
+    poses = [(300, -200, 100), (-450, 320, -150), (50, 180, 420)]
+    def axes(values):
+        return ':'.join(map(str, values))
+
+    gcode = (f'M666 K{flattening} V{strained} Q{buildup}\n'
+             f'M666 U{axes(ma)} N{axes(lines)} I{axes(force)} X{axes(force)}\n'
+             f'G28\nM666 F{int(elastic)}\n')
+    raw_moves = gcode
+    for x, y, z in poses:
+        gcode += f'G1 X{x} Y{y} Z{z} F1200\nM400\nM114\n'
     output = rrf(gcode, tmp_path, firmware_simulator)
     assert 'Error:' not in output
-    (*_, counts), = POSITION.findall(output)
-    steps = np.array(counts.split(), float)[:len(ANCHORS)]
-    motor_mm = steps * (2 * np.pi * 49) / (200 * 16)
-    lib.winch_flex_set_enabled(wf, flex_mode)
-    try:
+    records = POSITION.findall(output)
+    assert len(records) == len(poses)
+    home = swivel_lengths((0., 0., 0.))
+    for target, (*_, counts) in zip(poses, records):
+        routed = swivel_lengths(target)
+        payout = routed - home
+        if elastic:
+            home_extension = HOME * (home * ma + GUY) / (EA * ma**2 * lines)
+            extension = force * (routed * ma + GUY) / (EA * ma**2 * lines)
+            payout += home_extension - extension
+            tension = force / (ma * lines)
+            payout *= (1 + strained * tension / EA) / (1 - flattening * tension / radius**2)
+        assert payout.min() < 0 < payout.max()
+        # Integrate the changing radius and express rotation in origin-equivalent mm.
+        expected_motor = 2 * radius * payout / (radius + np.sqrt(radius**2 - buildup * ma * payout))
+        step_mm = rotation_distance / steps_per_rev
+        klipper_motor = np.array([lib.itersolve_calc_position_from_coord(sk, *target) for sk in steppers])
+        np.testing.assert_allclose(klipper_motor, expected_motor, atol=1e-6, rtol=0)
+        rrf_steps = np.array(counts.split(), int)[:n]
+        # Half a step for rounding plus 0.02 step for firmware float arithmetic.
+        np.testing.assert_allclose(rrf_steps, expected_motor / step_mm, atol=.52, rtol=0)
+        np.testing.assert_allclose(rrf_steps, klipper_motor / step_mm, atol=.52, rtol=0)
+        axes_mm = ' '.join(f'{axis}{mm:.8f}' for axis, mm in zip('XYZUVWAB', klipper_motor))
+        raw_moves += f'G1 H2 {axes_mm} F1200\nM400\nM114\n'
         pose = ffi.new('double[3]')
-        assert lib.winch_forward_solve(wf, d(motor_mm), d([0, 0, 0]), 1e-3, 1e-3,
-                                       3, 30, pose, ffi.NULL, ffi.NULL)
-        # One motor step pays out 0.0962 mm on the COPacabana drum.
+        assert lib.winch_forward_solve(wf, d(rrf_steps * step_mm), d([0, 0, 0]),
+                                       1e-3, 1e-3, 3, 30, pose, ffi.NULL, ffi.NULL)
         np.testing.assert_allclose(list(pose), target, atol=.1, rtol=0)
-    finally:
-        lib.winch_flex_set_enabled(wf, 0)
+
+    # Start a fresh firmware instance using only Klipper's motor coordinates.
+    raw_output = rrf(raw_moves, tmp_path, firmware_simulator)
+    assert 'Error:' not in raw_output
+    raw_records = POSITION.findall(raw_output)
+    assert len(raw_records) == len(poses)
+    for target, (x, y, z, _) in zip(poses, raw_records):
+        np.testing.assert_allclose(np.array([x, y, z], float), target, atol=.1, rtol=0)
 
 
 MOVE = 'M666 F1\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n'

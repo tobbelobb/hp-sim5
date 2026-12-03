@@ -21,7 +21,7 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 | --- | --- |
 | hp-sim5 | `f0500924`; A1 rows at `2a5be1fd`; S5, S6, A2 and A10 at `c1abb843`; A1, A2, A10, A12, L7, S5, S6, B1 and EX7–EX8 at `29874e56` (2026-12-03); CircPath simulator baseline at `aeb93260` |
 | RRF/ReprapFirmware | `701a3f3a` |
-| klipper | `543e06f4` |
+| klipper | `387aa57c` |
 | hangprinter-flex-compensation | `ab3b4fe` |
 | hangprinter-forward-transform | `7d65e37` |
 
@@ -35,9 +35,11 @@ The [motion transform contract](Kinematics_spaces_lists.md#the-implemented-motio
 defines the routed length, direction force, relative payout and motor coordinates
 used by Flex, Fwd and both firmwares. Its [executable payout cases](tests/python/test_line_transforms.py)
 cover reeving, parallel lines, home tension and drum storage together.
-A [cross-firmware round trip](tests/python/test_swivel_pulleys.py) feeds RRF's
-rounded COPacabana motor commands to Klipper and checks the recovered pose
-within 0.1 mm per axis with flex both enabled and disabled.
+A [cross-firmware round trip](tests/python/test_swivel_pulleys.py) compares both
+firmwares' motor commands with an independent fixed-tension reference. Each
+firmware then recovers three poses from the other's motor commands within
+0.1 mm per axis. The cases cover rigid geometry, loaded home, reeved parallel
+lines, drum storage and nonlinear buildup on COPacabana geometry.
 
 ## Levels and legend
 
