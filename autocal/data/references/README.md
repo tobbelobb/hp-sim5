@@ -89,7 +89,7 @@ fixed 30 mm radii and zero buildup to match this collection.
 The seventh fixture's poor fitted coordinates do not establish a scene/truth
 mismatch. At its first-data revision `0a5a0f6d`,
 `examples/usd_scenes/hp3.usda` gives the same nominal effective anchors as today's
-`public/usd_scenes/hp3_rigid_body.usda`: subtract each paired mover attachment's
+`public/usd_scenes/hp3.usda`: subtract each paired mover attachment's
 home position from its fixed pinhole position. Both A branches give
 `(0,-1900,-280)` mm, both B branches `(1645.44826719,950,-280)`, both C branches
 `(-1645.44826719,950,-280)`, and all D branches `(0,0,1900)`.

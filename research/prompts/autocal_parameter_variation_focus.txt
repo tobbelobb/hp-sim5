@@ -61,7 +61,7 @@ What earlier runs have already established
   pull-outs, force tuning and travel all matter. Native Rust, headless collection
   and cheaper recording modes are available. Do not start another general
   profiling or engine-rewrite project without identifying a new bottleneck.
-  See research/autocal-recording-performance.md and
+  See research/archive/autocal-recording-performance.md and
   research/output/session-2026-10-15-native-optimization/abstract.md.
 - Earlier warm-start work improved simulated HP3 fits without new measurements.
   Blind point thinning, more restarts and simply collecting at half density did
@@ -241,7 +241,7 @@ Do not abandon encoder-only calibration while plausible alternatives remain.
 Execution and reporting
 
 - Read research-program/roles/researcher.md, research/README.md and
-  research/autocal-recording-performance.md. Use the local .venv/bin/python.
+  research/archive/autocal-recording-performance.md. Use the local .venv/bin/python.
 - Start with saved/synthetic evidence, then collect when the question requires
   fresh data. Use native Rust, supported --speedup 25, events for routine live
   work and none for fit-only matrices. Keep detailed recordings for motion

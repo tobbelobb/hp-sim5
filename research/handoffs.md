@@ -1,14 +1,19 @@
-# Portable research handoffs and historical autocal status
+# Portable evidence handoffs
+
+Export selected files from a saved investigation to share its evidence.
+Use the [program review workflow](../research-program/README.md#fixed-evidence-for-review)
+when the reviewer needs the exact committed candidate and diff.
 
 Use the archive CLI without starting a supervisor, world or Viewer:
 
 ```bash
 .venv/bin/python scripts/research_handoff.py export SESSION SELECTION.json NEW_DIRECTORY
 .venv/bin/python scripts/research_handoff.py show NEW_DIRECTORY
-.venv/bin/python scripts/research_handoff.py job SESSION/autocal/JOB_ID/job.json
+.venv/bin/python scripts/research_handoff.py job SESSION/native/autocal/JOB_ID/job.json
 ```
 
-Copy the resulting directory to another machine, then run `show` there. The CLI
+Use the job path returned by `autocal_status` if it differs from the default
+above. Copy an exported directory to another machine and run `show` there. The CLI
 uses only Python's standard library. `show` locates the report and abstract,
 returns the scoped claim/decision, checks selected file hashes and interprets any
 selected saved jobs. It never reads the original source paths during recovery.

@@ -150,7 +150,7 @@ If recovery fails, the loop continues toward more data.
 Patience counts iterations without a new lowest anchor uncertainty.
 The default patience is three.
 Collection also stops once two consecutive sweeps each move every anchor
-coordinate by at most `--stable-step-mm` (0.5 mm). Stability does not establish
+coordinate by at most `--precision` (default 1 mm). Stability does not establish
 accuracy. Cost/std stopping thresholds have been removed because
 their scales were not calibrated to physical error. The manifest reason for
 patience acceptance is `patience`.

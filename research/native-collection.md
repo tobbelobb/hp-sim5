@@ -1,142 +1,95 @@
-# Headless HP3/HP4/RRF collection
+# Continuing RRF collection
 
-The researcher launcher owns one continuing physics world, a private RRF
-simulator and the production WebSocket bridge. Collection uses
-`autocal/control/behaviors/sweep_data_collection.mjs`; it does not synthesize
-records from motor targets. RRF plans G-code and converts force to torque, physics
-executes those motor records, and the collector observes actual encoders.
+Use this workflow for encoder sweeps in a continuing simulated machine. RRF
+plans G-code, the native Rust world in Node executes it, and the production
+[collector](../autocal/control/behaviors/sweep_data_collection.mjs) measures
+encoder motion. The transport is named `headless-js`, and the engine is
+reported as `rust-native`. Python supervises the services and mirrors
+observations for telemetry and Rerun.
 
-The default backend is `headless-js`: the production native Rust physics engine
-runs in Node without rendering; JavaScript owns commands and observations. Python supervises it and mirrors detached
-observation fields for the existing numerical telemetry and Rerun recorder;
-Python does not advance that mirror. Backend identity is explicit in status,
-context, point journals and manifests. The
-transport backend name remains `headless-js`; `physics_engine: rust-native` names
-the core. Manifests and stale-source checks include Rust, the native host adapter and the loaded native artifact. Build it with
-`npm run build:native`; missing/stale builds fail explicitly. Browser worlds still
-use the Wasm build of the same core. See [native engine details](rust-native-engine.md).
+Start a runtime using the [research tools guide](README.md), then call
+`configure_session` with a machine from the [catalogue](../machines/catalog.json).
+This selects a matching scene, firmware, machine type, and layering. HP3, HP4,
+HP5, and HP5r have continuing-world configuration coverage. The supervisor
+uses the selected machine to generate sweep roles and validate the resulting
+dataset. See [world configuration](architecture.md#world-configuration) for
+spool settings.
 
-No world exists until `configure_session` names a machine from
-[`machines/catalog.json`](../machines/catalog.json); the catalogue selects its
-scene, RRF configuration and line layering together. The collector and residual
-validation use that scene's catalogued machine type, including `hangprinter_3`
-for HP3.
-For numerical batches, `--viewer none --no-record` skips Rerun while retaining
-the frozen scene, command/sensor trace, point journal, dataset and manifest.
-See [performance measurements and limitations](collection-performance.md).
+## Collect sweeps
 
-Call `capabilities()` first, then `runtime_status()`. For example:
+After `research_preflight` passes, call `start_collection`. This HP3 example
+collects six points in each drive direction:
 
 ```json
 {"configs":[{"fixed":[2,3],"drive":0,"sensor":1}],"options":{"sweepPoints":6,"noiseSamples":16}}
 ```
 
-Pass that object to `start_collection` and retain its `job_id`. Poll
-`collection_status(job_id)` while continuing the Codex conversation. Indices 0–3 correspond to physical spools
-A/B/C/D and CAN addresses 40–43; firmware movement axes are X/Y/Z/U. Both designs
-keeps anchor 3 fixed. The production collector performs both physical drive
-directions and stores them in canonical drive/sensor orientation. The default
-six points per direction produce twelve measurements in one combined sweep.
+Omit `configs` to use the generated default for the configured machine.
+Explicit configs use zero-based anchor indices. The fixed, drive, and sensor
+indices must be distinct, and the fixed set must contain the carrying anchors
+required by that machine. The tool accepts 1–12 configurations, 3–100 points
+per direction, and a `settling_timeout_s` of 1–120 simulation seconds
+(default 30). Inspect the tool schema for force, feed, noise, and fixed-target
+options. Fixed targets are in millimetres and forces are in newtons.
 
-The default collection uses fixed deltas `0,0` mm, forces low/mid/max of
-0.01/0.05/0.5 N, and a 1 N measurement sensor preload. The larger sensor preload
-avoids the stationary sensor observed with the original 0.25 N default on this
-authored scene. Overrides are explicit in `options`: `fixedTargets` (comma-separated
-millimetres), `feed`, `forceLow`, `forceMid`, `forceMax`, `sensorCollectionForce`,
-`noiseSamples`, `returnToOrigin`, `projectZeroTension` and `preserveBuildupFactor`.
-`sweepPoints` accepts 3–100; 1–12 configurations can be collected together.
+Keep the job ID and check `collection_status(job_id)`. The completed
+version-2 dataset records both physical drive directions in canonical
+drive/sensor orientation. Use `cancel_collection(job_id)` to stop an active
+job and `reset_session` before moving again after a failed or cancelled run.
 
-## Clock and completion
+## Clock and encoder reads
 
-Physics uses the RRF bridge's 0.002 s buckets. A world survives positioning,
-force transitions, settling, noise sampling and subsequent calls. The runtime
-advances when the collector waits or a caller requests `step_physics`; it does
-not consume CPU while idle. This makes simulation time independent of engine
-throughput. A requested delay rounds up to whole timesteps; the default 25 ms
-noise interval becomes 26 ms and its reported effective rate reflects that.
+The bridge runs fixed 2 ms physics steps. The collector advances simulation
+when it waits, and the world stays available for later calls. Wall time
+depends on runtime throughput.
 
-Empty-axis encoder requests acknowledge delivery without advancing physics.
-Real reads drain queued commands before returning angles. `send_gcode` returns
-the firmware reply; use `M569.3 P40.0:41.0:42.0:43.0` to wait for motor playback
-and observe actual motion. Queue completion alone does not prove settling.
-The existing collector's stability/vibration windows and tolerances are retained,
-with a default 30 s simulation-time deadline (`settling_timeout_s`, range 1–120).
-Collection also has a wall-time budget and queues have a 60,000-command bound.
-
-The WebSocket adapter returns the first mapped raw, unwrapped encoder angle in
-degrees, exactly as the browser endpoint does. No diagnostic offset is subtracted.
-The existing bridge owns encoder references; the collector's `raw_angles_deg`
-therefore retains its existing reference-relative meaning. Experiment telemetry
-separately names raw and offset-adjusted diagnostic angles.
+A `send_gcode` reply acknowledges firmware planning. An `M569.3` request for
+the configured drives drains queued motor motion before returning encoders.
+The collector separately checks its stability and vibration windows before
+measuring. The WebSocket adapter reports raw, unwrapped encoder angles in
+degrees. The collector's `raw_angles_deg` retain the production bridge's
+reference-relative convention. Dataset lengths are in millimetres, while
+physics lengths are in metres.
 
 ## Evidence and lifecycle
 
-A completed `collection_status` result returns absolute paths to the collector's version-2 JSON, a
-finalized RRD when recording is enabled, frozen authored scene and firmware configuration, an immutable
-command/sensor trace, and a manifest. The manifest records step ranges, hashes
-of loaded sources/firmware/inputs, package versions, effective collector options,
-validation and wall time. A trace includes earlier session actions so replay can
-reconstruct the world; byte offsets identify the individual collection.
+A completed job returns paths to the dataset, frozen world inputs, command and
+sensor events, manifest, and an RRD when enabled. The manifest includes step
+bounds, hashes, effective options, and evidence paths. The trace may include
+earlier actions in the same world, and its byte offsets locate the job.
 
-Rerun records at 10 simulated Hz and at encoder observations. It batches output
-for up to five wall seconds and streams to the launcher's Viewer when enabled.
-Each recorded collection finalizes its own RRD without replacing the physics world.
-Later collections cannot change already returned evidence.
+The recorder samples at 10 simulated Hz and at encoder observations. It
+finalizes each collection's RRD while the world stays available. Use
+`--no-record` on runtime startup to retain numerical evidence without Rerun.
+The [recording cost report](archive/autocal-recording-performance.md) records
+the trade-offs for historical full-autocal workloads.
 
-`configure_session(configuration)` validates the catalogued machine and
-spool design settings, then archives the old world and restarts world, firmware
-and encoder references together. `reset_session` performs the same coordinated
-restart with the accepted configuration. Both require explicit cancellation of
-active jobs first. See [configuration examples and supported limits](README.md). A failed or cancelled collection saves evidence and requires that reset.
-`cancel_collection` freezes execution at a reported fixed-step boundary, aborts
-collector waits before further commands, flushes completed-point evidence, retires
-firmware/bridge queues and reports the exact stopped step. The JS worker yields
-between batches of at most 50 steps (0.1 simulation seconds); cancellation
-reports the completed batch boundary and submits no further batch. Polling a job or
-interrupting Codex is not cancellation; Rerun playback pause is only inspection.
-The cancelled manifest and finalized RRD/events preserve partial observations.
-Completed raw measurements also survive in `partial-points.jsonl` with their
-actual physical drive/sensor roles, even if the full dataset was not completed.
-Before positioning and sweeps, the collector atomically writes
-`OUTPUT.force-tuning.json` with selected forces, tuning diagnostics and the
-machine/spool context. Its stage distinguishes successful tuning, failed-tuning
-fallback and manual selection. A manual rerun refreshes the file too. The file
-records a selection at that time; later slip recovery may adjust collection
-forces. Inspect its timestamp and context before any explicit reuse. The
-collector does not load it automatically.
-`runtime_status` reports stale source changes: restart the launcher to load changed
-the browser physics engine; reset the session to reload changed JS bridge/collector code.
-`start_browser_service` supervises Vite on a free loopback port. Its ordinary web
-scene is independent of the native world; native visualization uses Rerun.
+On cancellation, the worker finishes the current batch of at most 50 steps
+and submits no further batch. The supervisor retires the firmware and bridge
+queues and returns the stopped boundary, partial RRD and events when available,
+and a `partial-points.jsonl` journal of completed measurements with their
+physical roles. A partial journal can explain a failure while a full dataset
+requires a completed collection.
 
-## What explicit doctor proves
+The production collector writes a force-tuning sidecar with the selected forces
+and tuning diagnostics when it reaches that stage. Later slip recovery can
+change the forces. Check the current run's effective options and events when
+interpreting the sidecar.
 
-`./hp-sim5-research-agent --doctor` explicitly runs the collection proof. Normal
-prompt launches prepare services without collecting data; the agent chooses
-whether and when to call `start_collection`.
+## Verification
 
-Doctor performs actual collection and checks version-2 schema, raw-angle presence,
-canonical roles, angle-to-millimetre conversion, noise statistics, drive travel,
-physical sensor response in each sub-sweep, and finite autocal residual evaluation.
-The short six-point proof does not identify anchors or radii. The current solver
-requires more points and multiple independent sweeps; its optimizer `success`
-flag alone can coexist with an underconstrained score of 100 and no valid sweeps.
-
-Use full independent sweeps/configurations for training and holdout evaluation.
-Compare fitted radii with the USD spool radii and disclose the distributed
-anchor/pulley geometry when comparing effective point-anchor fits. Do not treat
-firmware M669 guesses as authored scene ground truth. The browser/native replay
-check exercises production browser physics and its encoder endpoint under the
-same real firmware schedule; it does not test browser rendering or an independent
-wall-clock collection.
-
-The [verification report](native-collection-verification.md) links actual
-collections, browser replay, Viewer inspection and fitting limitations.
-
-Klipper streamed stepper/trapq motion and hardware control are outside this adapter.
+`./hp-sim5-research-agent --doctor` runs an explicit simulated collection and
+checks the version-2 schema, encoder response, angle-to-length conversion, and
+autocal residual loading. A short proof establishes that the collection path
+works. Accuracy requires comparisons across independent sweeps or configurations
+and appropriate ground truth. Firmware anchor guesses and authored simulator
+geometry are different inputs.
 
 ```bash
-.venv/bin/python -m pytest -q tests/python/test_native_collector.py
-.venv/bin/python -m pytest -q tests/python/test_native_collector.py -m slow
-node tests/parity3d/collector_replay.mjs SCENE_USDA EVENTS_JSONL OUTPUT_JSON
+.venv/bin/python -m pytest -q tests/python/test_world_configuration.py
+.venv/bin/python -m pytest -q -m slow tests/python/test_native_collector.py
 ```
+
+See the [original collection verification](archive/native-collection-verification.md)
+and [throughput measurements](archive/collection-performance.md) for historical
+results. For the isolated full-auto workflow, see [full-autocal jobs](README.md#run-full-autocal).
