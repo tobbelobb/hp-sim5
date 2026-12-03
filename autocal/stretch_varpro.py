@@ -3,8 +3,8 @@
 Static equilibrium is linear in cable tensions, so elastic stretch splits cleanly into a
 gravity-driven part (proportional to 1/EA) and a sensor-force-driven part (proportional to
 alpha_m / EA and periodic cogging / EA).
-Additional real-world effects — retained peak-load line compliance hysteresis and permanent
-per-line creep across sweeps — also enter the pose-eliminated range residual linearly.
+Retained peak-load line compliance hysteresis also enters the pose-eliminated range residual
+linearly.
 
 Eliminating these nuisance parameters analytically in a closed-form inner linear solve inside
 the outer geometric least-squares loop:
@@ -12,7 +12,7 @@ the outer geometric least-squares loop:
   2. Exposes whether true EA (1/EA via gravity mg) actually separated from motor force scale
      (alpha / EA) before exporting stiffness to config.g.
   3. Protects anchor geometry against wrong configured stiffness, motor cogging, line
-     compliance hysteresis and creep.
+     compliance hysteresis.
 """
 from __future__ import annotations
 
@@ -46,10 +46,9 @@ PRIOR_K_SIGMA = 0.35
 PRIOR_ALPHA_SPLIT_SIGMA = 0.35
 PRIOR_RIPPLE_N_SIGMA = 1.5
 PRIOR_HYST_SIGMA = 0.6
-PRIOR_CREEP_MM_SIGMA = 3.0
 
 # Safety gates: skip VarPro when the nominal fit is already near-exact, and only enable extra
-# hysteresis/creep blocks when residual exceeds the noise floor and drops substantially.
+# hysteresis blocks when residual exceeds the noise floor and drops substantially.
 _EXACT_BASELINE_RMS_MM = 0.015
 _EXTRA_NUISANCE_RMS_FLOOR_MM = 0.015
 _MIN_NUIS_SCALE_MM = 0.003
@@ -539,7 +538,6 @@ def fit_pose_varpro(
 
     num_sweeps = len(dataset.get("sweeps", []))
     sweep_idx = basis["sweep_idx"]
-    progress = sweep_idx.astype(float) / max(1, num_sweeps - 1)
     cmd_mat = basis["known"].copy()
     cmd_mat[np.arange(num_points), basis["sensors"]] = basis["forces"]
     sensor_motors = np.flatnonzero(np.isfinite(cmd_mat).any(axis=0))
@@ -639,13 +637,6 @@ def fit_pose_varpro(
             cols.append(g * (t_peak - t_pos))
             p_inv.append(1.0 / PRIOR_HYST_SIGMA)
             names.append("dhyst_ret")
-        if "creep" in active_blocks and num_sweeps >= 4:
-            for a_i in range(n):
-                col = np.zeros((num_points, n))
-                col[:, a_i] = progress
-                cols.append(col)
-                p_inv.append(1.0 / PRIOR_CREEP_MM_SIGMA)
-                names.append(f"creep_a{a_i}")
 
         if not cols:
             return r0, np.zeros((num_points, n, 0)), np.zeros(0), names, positions, meas, leverage
@@ -672,26 +663,14 @@ def fit_pose_varpro(
         sse = float(np.sum(res ** 2))
         return float(np.sqrt(sse / max(int(np.sum(kept_init)), 1))), sse, res
 
-    # Gate real-world nuisance blocks (hysteresis, gradual creep)
-    # strictly when residual exceeds the noise floor and drops materially on linearized fit.
+    # Gate retained-load hysteresis strictly on a residual above the noise floor that the
+    # linearized fit with it drops materially.
     if allow_real_world_nuisance and num_sweeps >= 4:
         cur_rms, cur_sse, _ = _lin_fit(active_list)
-        if cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM:
-            # Forward-select the strongest genuine nuisance block first (highest SSE drop)
-            # rather than a fixed order so true creep isn't shadowed by hysteresis.
-            remaining = [("hyst", 0.25), ("creep", 0.45)]
-            while remaining and cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM and cur_sse > 0.0:
-                best = None
-                for blk, min_drop in remaining:
-                    cand_rms, cand_sse, _ = _lin_fit([*active_list, blk])
-                    drop = 1.0 - cand_sse / cur_sse
-                    if drop >= min_drop and (best is None or drop > best[0]):
-                        best = (drop, blk, cand_rms, cand_sse)
-                if best is None:
-                    break
-                _, blk, cur_rms, cur_sse = best
-                active_list.append(blk)
-                remaining = [(b, t) for b, t in remaining if b != blk]
+        if cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM and cur_sse > 0.0:
+            _, cand_sse, _ = _lin_fit([*active_list, "hyst"])
+            if 1.0 - cand_sse / cur_sse >= 0.25:
+                active_list.append("hyst")
 
     # Gate the gravity-vs-sensor split (`dk_grav` vs `dalpha_scale`) on either gravity identifiability
     # or strong direct residual evidence of alpha != 1, avoiding weak-gravity collinearity on single-force runs.
@@ -731,7 +710,6 @@ def fit_pose_varpro(
     def _run_varpro_solve(blocks: Tuple[str, ...], x_start: np.ndarray):
         _, _, _, c_names, _, _, _ = build_blocks(a0, o0, None, blocks)
         num_prior = num_offsets + len(c_names)
-        has_creep = "creep" in blocks
         split_alpha = bool(has_gravity and "alpha_split" in blocks)
 
         def residuals_fn(x, prior_weight, nuis_scale, kept=None, pt_weights=None, lev_weights=None):
@@ -769,7 +747,7 @@ def fit_pose_varpro(
             lr = eff_r[kept][measured[kept]]
             mad = 1.4826 * float(np.median(np.abs(lr - np.median(lr))))
             scale = max(mad, _MIN_ROBUST_SCALE_MM)
-            nuis_scale = max(mad, 0.01 if has_creep else _MIN_NUIS_SCALE_MM)
+            nuis_scale = max(mad, _MIN_NUIS_SCALE_MM)
             eff_pt = np.linalg.norm(eff_r, axis=1)
             pt_weights = 1.0 / (1.0 + (eff_pt / (3.0 * scale)) ** 2)
             fit_res = least_squares(

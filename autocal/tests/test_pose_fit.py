@@ -232,7 +232,21 @@ def test_equal_strain_home_reference_reaches_the_second_fit_once(machine_type):
     assert np.max(np.abs(refit["anchors"] - ANCHORS)) < 0.05
 
 
-def _spool_dataset(sensor_forces, positions):
+def _trace_each_point(dataset, raw_lengths, sensor_forces, sensor):
+    """Give `dataset` a collector trace with one encoder read per point (mm_per_degree 1)."""
+    num = len(raw_lengths)
+    forces = [[float(f) if axis == sensor else None for f in sensor_forces] for axis in range(raw_lengths.shape[1])]
+    dataset["config"]["mm_per_degree"] = [1.0] * raw_lengths.shape[1]
+    dataset["spool_trace"] = [{
+        "session_id": "s1", "mm_per_degree": [1.0] * raw_lengths.shape[1], "encoder_rezeroed": False,
+        "read_count": num, "read": list(range(num)), "time_ms": [1000.0 * (k + 1) for k in range(num)],
+        "angles_deg": [[float(v) for v in axis] for axis in np.asarray(raw_lengths).T], "forces_n": forces,
+    }]
+    for k, point in enumerate(dataset["sweeps"][0]["data_points"]):
+        point.update(spool_trace_session="s1", spool_trace_reads=k + 1)
+
+
+def _spool_dataset(sensor_forces, positions, *, traced=True):
     m666 = {"S": 20000.0, "W": 0.081, "U": [1.0] * 4, "N": [1.0] * 4, "Y": [500.0, 500.0, 500.0, 400.0],
             "R": [30.0] * 4, "K": 0.015, "V": 1}
     raw_lengths = np.array([np.linalg.norm(ANCHORS - p, axis=1) - np.linalg.norm(ANCHORS, axis=1) for p in positions])
@@ -246,6 +260,8 @@ def _spool_dataset(sensor_forces, positions):
                     "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
                     "drive_anchor": 1, "sensor_anchor": 2, "data_points": points}],
     }
+    if traced:
+        _trace_each_point(dataset, raw_lengths, sensor_forces, 2)
     return dataset, raw_lengths
 
 
@@ -326,12 +342,17 @@ def test_inconsistent_spool_trace_is_an_error(corrupt, message):
         dataset_stretch(dataset)
 
 
-def test_untraced_dataset_warns_and_uses_the_legacy_per_pass_model():
-    from autocal.pose_fit import dataset_stretch
+def test_untraced_dataset_with_drum_storage_is_an_error():
+    from autocal.pose_fit import dataset_stretch, untraced_history_error
 
-    dataset, _ = _spool_dataset([5.0, 5.0], [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])])
-    with pytest.warns(UserWarning, match="legacy per-pass spool model"):
-        assert np.isfinite(dataset_stretch(dataset)["spool_correction_mm"]).all()
+    dataset, _ = _spool_dataset([5.0, 5.0], [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])],
+                                traced=False)
+    with pytest.raises(ValueError, match="fresh calibration"):
+        dataset_stretch(dataset)
+    assert "fresh calibration" in untraced_history_error(dataset)
+    traced, _, _ = _traced_spool_dataset()
+    assert untraced_history_error(traced) is None
+    assert untraced_history_error({"sweeps": []}) is None
 
 
 def test_point_friction_sensitivity():
@@ -379,6 +400,7 @@ def test_point_friction_sensitivity():
             ],
         }],
     }
+    _trace_each_point(dataset, raw, forces, 2)
     stretch = dataset_stretch(dataset)
     lengths = dataset_line_lengths(dataset)["lengths_mm"]
     sens = point_friction_sensitivity(anchors, lengths, np.zeros(4), stretch)

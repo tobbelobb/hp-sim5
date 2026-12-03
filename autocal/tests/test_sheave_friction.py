@@ -150,6 +150,17 @@ def test_pairs_match_by_leg_and_setpoint_and_need_a_reversal_on_the_sensor_line(
     assert matched_pairs(dataset).tolist() == [[2, 3], [1, 4]]
 
 
+def test_pairs_need_resolved_motion_not_a_kept_direction():
+    # Row 2 pays both lines back past the deadband, so the revisit (row 3) keeps a direction
+    # opposite to row 1's, but its own approach moved only 0.2 mm: the pair is unresolved.
+    lengths = [[0., 0.], [-5., 3.], [-2., 1.], [-5., 3.]]
+    dataset = _pair_dataset(lengths, [None, None, None, [-5.2, 3.2]], [0, 5, 2, 5])
+    assert line_motion_directions(dataset).tolist()[1:] == [[1, -1], [-1, 1], [-1, 1]]
+    assert matched_pairs(dataset).tolist() == []
+    dataset['sweeps'][0]['data_points'][3]['approach_angles_deg'] = [-5.6, 3.6]
+    assert matched_pairs(dataset).tolist() == [[1, 3]]
+
+
 def test_pair_gaps_identify_sheave_friction_despite_leg_force_bias():
     bias = (.4, -.3, .2, -.5)
     seed = ANCHORS + [[1., -.5, .5], [-.5, .5, .5], [.5, 1., -.5], [.5, -.5, .5], [.5, .5, -1.]]
