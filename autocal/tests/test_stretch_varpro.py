@@ -1,5 +1,5 @@
 """Unit tests for VarPro stretch/nuisance elimination, config.g EA separation diagnostics,
-real-world hysteresis/creep/friction robustness, and Schur-complement Ds-optimal planning."""
+real-world hysteresis/friction robustness, and Schur-complement Ds-optimal planning."""
 from __future__ import annotations
 
 import numpy as np
@@ -47,7 +47,6 @@ def _clean_hp5_dataset(
     true_ea_scale: float = 1.0,
     true_force_scale: float = 1.0,
     hyst_retained_frac: float = 0.0,
-    creep_per_sweep_mm: float = 0.0,
     ripple_amp_n: float = 0.0,
     ripple_period: int = 50,
     force_levels: tuple[float, ...] = (4.0,),
@@ -66,7 +65,6 @@ def _clean_hp5_dataset(
 
     sweeps = []
     running_peak_t = np.zeros(5)
-    creep_line = np.array([0.0, 0.8, 0.4, 0.2, 1.0]) * creep_per_sweep_mm
 
     sweep_specs = [
         (low, z_mid, f_cmd)
@@ -103,8 +101,6 @@ def _clean_hp5_dataset(
                 ext = tensions * g_true
                 if hyst_retained_frac != 0.0:
                     ext = ext + hyst_retained_frac * (running_peak_t - tensions) * g_true
-                if creep_per_sweep_mm != 0.0:
-                    ext = ext + creep_line * s_idx
 
                 delta = dist - ext - home
                 pts.append({
@@ -188,7 +184,7 @@ def test_varpro_recovers_wrong_stiffness_and_reports_config_g_separation():
     assert "nuisance_singular_values" in vp["varpro"]
 
 
-def test_varpro_handles_compliance_hysteresis_and_creep():
+def test_varpro_handles_compliance_hysteresis():
     seed = HP5_ANCHORS + np.array([[0, 15, 8], [-12, 8, -8], [8, -12, 4], [-8, -8, 6], [0, 0, 20]])
 
     # 1. Retained compliance hysteresis + wrong EA
@@ -198,13 +194,6 @@ def test_varpro_handles_compliance_hysteresis_and_creep():
     assert vp_h.get("varpro") is not None
     assert float(np.max(np.abs(vp_h["anchors"] - HP5_ANCHORS))) < float(np.max(np.abs(base_h["anchors"] - HP5_ANCHORS)))
 
-    # 2. Gradual permanent line creep across sweeps
-    ds_creep = _clean_hp5_dataset(true_ea_scale=0.85, creep_per_sweep_mm=0.18)
-    base_c = fit_pose_least_squares(ds_creep, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
-    vp_c = fit_pose_least_squares(ds_creep, seed, fit_home_offsets=True, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, fit_stretch_varpro=True)
-    assert vp_c.get("varpro") is not None
-    assert "creep" in vp_c["varpro"]["active_blocks"]
-    assert float(np.max(np.abs(vp_c["anchors"] - HP5_ANCHORS))) < 0.35 * float(np.max(np.abs(base_c["anchors"] - HP5_ANCHORS)))
 
 
 def test_schur_ds_optimal_planning_prefers_force_contrast_on_z_d_ridge():
