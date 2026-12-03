@@ -56,9 +56,6 @@ def main():
     exp = '20_Std_Load13900'
     scope = read_scope(base / 'robot' / exp / 'PlaneA/Export 1.csv')
     time = scope.t - scope.t[0]
-    for channel, name in [('x_tar', 'targets'), ('x', 'encoders')]:
-        positions = np.column_stack([scope[f'{channel}[{i}]'] for i in range(8)])
-        write_commands(time, positions, name)
 
     pos, tracker_time = read_tracker(base / 'tracker' / exp / 'PlaneA.csv')
     rotation, translation = load_registration(base / 'tracker')
@@ -80,6 +77,10 @@ def main():
     cycle[:, 2] -= z_origin_offset
     print(f'Removed tracker-vs-XML Z-origin offset {z_origin_offset:.6f} m -> P0 reflector {cycle[0].round(7)}')
     force = np.column_stack([scope[f'f[{i}]'][::2] for i in range(8)])
+    for channel, name in [('x_tar', 'targets'), ('x', 'encoders')]:
+        positions = np.column_stack([scope[f'{channel}[{i}]'] for i in range(8)])
+        write_commands(time, positions, name)
+
     header = 't,x,y,z,' + ','.join(f'f{i}' for i in range(8)) + ',target_x,target_y,target_z'
     np.savetxt(ROOT / 'tests/fixtures/reference_data/darus4614_planeA_cycle.csv',
                np.column_stack([sample, cycle, force, command[::2] - P0_TAR]), delimiter=',', header=header, comments='', fmt='%.7f')
