@@ -1,6 +1,7 @@
 """Reclaim unreferenced native addon generations under the physics build lock."""
 
-from contextlib import contextmanager
+from collections import defaultdict
+from contextlib import closing, contextmanager
 import fcntl
 import hashlib
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import sqlite3
 import stat
 import subprocess
 import time
@@ -120,46 +122,98 @@ def archive_roots(root, checkouts):
     return {path.expanduser().resolve() for path in roots}
 
 
-def run_references(roots, tokens, protected):
+def file_version(info):
+    return ':'.join(str(value) for value in (info.st_dev, info.st_ino, info.st_size,
+                                            info.st_mtime_ns, info.st_ctime_ns))
+
+
+# The index stores all supported references, independent of the current
+# deletion candidates. Consume each record once per version rather than
+# searching its contents separately for every generation.
+REFERENCE = re.compile(rb'\.physics-[a-zA-Z0-9]{6}|[0-9a-f]{64}|pgo-[a-zA-Z0-9]{6}/(?:instrumented|trained)\.node')
+CHUNK_SIZE = 1024 * 1024
+REFERENCE_OVERLAP = 63
+RECORD_EXTENSIONS = {'.json', '.jsonl', '.log', '.md', '.txt', '.toml', '.yaml', '.yml'}
+
+
+def record_references(index, path, info):
+    key, version = os.fsencode(path), file_version(info)
+    row = index.execute('SELECT offset, tail, refs FROM records WHERE path=? AND version=?',
+                        (key, version)).fetchone()
+    offset, tail, encoded = row or (0, b'', b'')
+    if offset == -1:
+        return encoded.split()
+    refs = set(encoded.split())
+    with path.open('rb') as stream:
+        if file_version(os.fstat(stream.fileno())) != version:
+            raise OSError(f'Archive record changed during cleanup: {path}')
+        stream.seek(offset)
+        while chunk := stream.read(CHUNK_SIZE):
+            data = tail + chunk
+            # Save the suffix for patterns that straddle a chunk boundary.
+            last = max(0, len(data) - REFERENCE_OVERLAP)
+            for match in REFERENCE.finditer(data):
+                if match.start() < last:
+                    refs.add(match[0])
+            tail = data[last:]
+            offset += len(chunk)
+            index.execute('INSERT OR REPLACE INTO records VALUES (?,?,?,?,?)',
+                          (key, version, offset, tail, b'\n'.join(sorted(refs))))
+        refs.update(REFERENCE.findall(tail))
+        if file_version(os.fstat(stream.fileno())) != version:
+            raise OSError(f'Archive record changed during cleanup: {path}')
+    index.execute('INSERT OR REPLACE INTO records VALUES (?,?,?,?,?)',
+                  (key, version, -1, b'', b'\n'.join(sorted(refs))))
+    return refs
+
+
+def run_references(roots, tokens, protected, index):
     """Match immutable names and legacy digests in local run records."""
     visited = set()
-    overlap = max(len(needle) for needles in tokens.values() for needle in needles) - 1
+    remaining = set(tokens) - protected
+    by_token = defaultdict(set)
+    for generation, needles in tokens.items():
+        for needle in needles:
+            by_token[needle].add(generation)
 
-    def walk_error(error):
-        if not isinstance(error, FileNotFoundError):
-            raise error
-
-    for root in sorted(roots, key=lambda path: len(path.parts)):
-        for directory, folders, files in os.walk(root, onerror=walk_error, followlinks=True):
-            directory = Path(directory).resolve()
-            # Use canonical paths so linked archives are scanned once and a
-            # link back to an ancestor terminates the walk.
-            if directory in visited or any(GENERATION.fullmatch(path.name)
-                                           for path in (directory, *directory.parents)):
-                folders.clear()
-                continue
-            visited.add(directory)
-            for target in link_targets(directory / name for name in folders + files):
-                protected.update((target, *target.parents))
-            for name in files:
-                if tokens.keys() <= protected:
+    pending = sorted(roots, key=lambda path: len(path.parts), reverse=True)
+    while pending and remaining:
+        directory = pending.pop()
+        if directory in visited or any(GENERATION.fullmatch(path.name)
+                                       for path in (directory, *directory.parents)):
+            continue
+        visited.add(directory)
+        try:
+            children = os.scandir(directory)
+        except FileNotFoundError:
+            continue
+        with children:
+            for entry in children:
+                if not remaining:
                     return
-                record = directory / name
-                if record.suffix.lower() not in {'.json', '.jsonl', '.log', '.md', '.txt', '.toml', '.yaml', '.yml'}:
-                    continue
+                record = Path(entry.path)
                 try:
-                    if not stat.S_ISREG(record.stat().st_mode):
+                    if entry.is_symlink():
+                        target = next(link_targets((record,)), None)
+                        if target is None:
+                            continue
+                        targets = (target, *target.parents)
+                        protected.update(targets)
+                        remaining.difference_update(targets)
+                        if entry.is_dir():
+                            pending.append(target)
+                            continue
+                    elif entry.is_dir():
+                        pending.append(record)
                         continue
-                    with record.open('rb') as stream:
-                        tail = b''
-                        while chunk := stream.read(1024 * 1024):
-                            data = tail + chunk
-                            for generation, needles in tokens.items():
-                                if generation not in protected and any(needle in data for needle in needles):
-                                    protected.add(generation)
-                            if tokens.keys() <= protected:
-                                return
-                            tail = data[-overlap:]
+                    if record.suffix.lower() not in RECORD_EXTENSIONS:
+                        continue
+                    info = entry.stat()
+                    if stat.S_ISREG(info.st_mode):
+                        for token in record_references(index, record, info):
+                            matches = by_token.get(token, ())
+                            protected.update(matches)
+                            remaining.difference_update(matches)
                 except FileNotFoundError:
                     # Run writers can replace these files atomically.
                     continue
@@ -181,21 +235,36 @@ def has_recent_user(generation):
     return seen
 
 
-def reference_tokens(generation):
+def reference_tokens(generation, index):
     tokens = {os.fsencode(generation.name)}
     for binary in generation.glob('*.node'):
         if PGO_STAGE.fullmatch(generation.parent.name):
             # Older records may point at the stage's private alias.
             tokens.add(os.fsencode(f'{generation.parent.name}/{binary.name}'))
         # Hash the bytes so older records still match if sidecar metadata is missing.
-        tokens.add(hashlib.sha256(binary.read_bytes()).hexdigest().encode())
+        key, version = os.fsencode(binary), file_version(binary.stat())
+        row = index.execute('SELECT digest FROM binaries WHERE path=? AND version=?',
+                            (key, version)).fetchone()
+        if row is None:
+            with binary.open('rb') as stream:
+                if file_version(os.fstat(stream.fileno())) != version:
+                    raise OSError(f'Native addon changed during cleanup: {binary}')
+                digest = hashlib.sha256()
+                while chunk := stream.read(CHUNK_SIZE):
+                    digest.update(chunk)
+                if file_version(os.fstat(stream.fileno())) != version:
+                    raise OSError(f'Native addon changed during cleanup: {binary}')
+            row = (digest.hexdigest().encode(),)
+            index.execute('INSERT OR REPLACE INTO binaries VALUES (?,?,?)',
+                          (key, version, row[0]))
+        tokens.add(row[0])
     return tokens
 
 
 @contextmanager
 def archive_scan_timeout():
     def timeout(*_):
-        raise TimeoutError('archive reference scan exceeded its time budget')
+        raise TimeoutError('native cleanup exceeded its time budget')
 
     previous_handler = signal.signal(signal.SIGALRM, timeout)
     signal.setitimer(signal.ITIMER_REAL, ARCHIVE_SCAN_SECONDS)
@@ -208,6 +277,23 @@ def archive_scan_timeout():
 
 def collect(root, *, now=None):
     """Mark new orphans, then sweep those still unreferenced after the grace period."""
+    with archive_scan_timeout():
+        db_path = build_lock_path(root).with_name('native-references.sqlite3')
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(db_path)) as index:
+            index.execute('CREATE TABLE IF NOT EXISTS records '
+                          '(path BLOB PRIMARY KEY, version TEXT, offset INTEGER, tail BLOB, refs BLOB)')
+            index.execute('CREATE TABLE IF NOT EXISTS binaries '
+                          '(path BLOB PRIMARY KEY, version TEXT, digest BLOB)')
+            try:
+                return collect_indexed(root, index, now=now)
+            finally:
+                # Preserve completed records, partial reads and binary hashes
+                # even if this build used its cleanup budget.
+                index.commit()
+
+
+def collect_indexed(root, index, *, now=None):
     now = time.time() if now is None else now
     checkouts = worktrees(root)
     stores = {checkout / store for checkout in checkouts for store in STORES}
@@ -241,12 +327,11 @@ def collect(root, *, now=None):
             marker.touch(exist_ok=False)
             os.utime(marker, (now, now))
         elif now - marker.stat().st_mtime >= GRACE_SECONDS:
-            ready[generation] = reference_tokens(generation)
+            ready[generation] = reference_tokens(generation, index)
 
     if not ready:
         return []
-    with archive_scan_timeout():
-        run_references(archive_roots(root, checkouts), ready, protected)
+    run_references(archive_roots(root, checkouts), ready, protected, index)
     removed = []
     for generation in sorted(ready):
         if generation in protected:
@@ -269,6 +354,9 @@ def collect(root, *, now=None):
         retired = generation.rename(generation.with_name(f'{REMOVED_PREFIX}{generation.name}'))
         for alias in aliases:
             alias.unlink()
+        for binary in retired.glob('*.node'):
+            index.execute('DELETE FROM binaries WHERE path=?',
+                          (os.fsencode(generation / binary.name),))
         shutil.rmtree(retired)
         removed.append(generation)
     return removed

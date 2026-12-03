@@ -1,6 +1,7 @@
 """Serialize the canonical native and Wasm build commands on Linux and macOS."""
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 
@@ -21,7 +22,7 @@ with physics_build_lock(root) as lock:
             removed = collect(root)
             if removed:
                 print(f'Removed {len(removed)} unused native physics generation(s)', file=sys.stderr)
-        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        except (OSError, ValueError, RuntimeError, sqlite3.Error, subprocess.CalledProcessError) as error:
             print(f'Native physics cleanup skipped: {error}', file=sys.stderr)
         sys.exit(0)
     os.set_inheritable(lock.fileno(), True)
