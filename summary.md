@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 65634fb572 | v2 050a24d95a4fe791fdb4 | 2026-12-03T19:29 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 050a24d95a4fe791fdb4 | 2026-12-03T18:39 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 050a24d95a4fe791fdb4 | 2026-12-03T18:02 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 b148491bec8c04f2c709 | 2026-12-03T16:47 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
@@ -103,6 +104,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 65634fb572 | v2 27d9a338eea65e9d4b64 | 2026-12-03T19:29 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 27d9a338eea65e9d4b64 | 2026-12-03T18:39 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 27d9a338eea65e9d4b64 | 2026-12-03T18:02 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 0be66376a441f7cb0432 | 2026-12-03T16:47 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
@@ -198,6 +200,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 65634fb572 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T19:29 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T18:39 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 6d97b8ca0404efb1cf92 | 2026-12-03T18:02 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 89c43d29cfacf4cf3a4a | 2026-12-03T16:47 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
@@ -293,6 +296,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 65634fb572 | v2 f55173e6a672d348fa11 | 2026-12-03T19:29 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 f55173e6a672d348fa11 | 2026-12-03T18:39 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 f55173e6a672d348fa11 | 2026-12-03T18:02 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 49e8cf4d44d9ac2e5ba7 | 2026-12-03T16:47 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
@@ -388,6 +392,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 65634fb572 | v2 2a48dfd588de10014939 | 2026-12-03T19:29 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 2a48dfd588de10014939 | 2026-12-03T18:39 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 2a48dfd588de10014939 | 2026-12-03T18:02 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 2ac64170b8e4aa7618a6 | 2026-12-03T16:47 | 1/1 | 5.75 | 1.45 | unavailable | 5290 | 14 | stable-estimate | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
@@ -405,6 +410,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 65634fb572 | v2 4394477a2f4465e6a3af | 2026-12-03T19:29 | 1/1 | 3.04 | **1.70 ▲** | unavailable | 2627 | 6 | good-fit | ok | Merge pull request #153 from tobbelobb/physics/darus4614-circular-path |
 | d2837111e1 | v2 4394477a2f4465e6a3af | 2026-12-03T18:39 | 1/1 | **3.35 ▲** | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #154 from tobbelobb/docs/research-mcp-discovery |
 | aeb9326099 | v2 4394477a2f4465e6a3af | 2026-12-03T18:02 | 1/1 | 3.04 | **1.70 ▲** | unavailable | 2627 | 6 | good-fit | ok | Merge pull request #152 from tobbelobb/t3/native-physics-generation-gc |
 | d0e7d41004 | v2 78a9a782cde11b484d6b | 2026-12-03T16:47 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #151 from tobbelobb/t3/shift-left-autocal-ci |
