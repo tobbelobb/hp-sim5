@@ -942,7 +942,7 @@ def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing
 
     def _run_scenario(initial_sweeps, collected_sequence):
         dataset_path = tmp_path / f"ds_{len(initial_sweeps)}_{len(collected_sequence)}.json"
-        init_ds = {**full_ds, "sweeps": list(initial_sweeps)}
+        init_ds = {**full_ds, "sweeps": list(initial_sweeps), "spool_trace": []}
         dataset_path.write_text(json.dumps(init_ds))
         collected_cmds = []
         seq = iter(collected_sequence)

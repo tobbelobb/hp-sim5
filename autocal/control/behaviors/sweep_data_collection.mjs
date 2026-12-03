@@ -590,6 +590,10 @@ function validateSweepCollectionInput(context) {
   if (preserveBuildupFactor && forceBuildupFactor !== null) {
     throw new Error('Use either --preserve-buildup-factor or --force-buildup-factor, not both.');
   }
+  // The first sweeps (before the reserve probe) can only revisit points with extra sensors.
+  if (args.matchedPairs && !(config.numAnchors === 5 && config.dimensions === 3 && !args.noExtraSensors)) {
+    throw new Error('--matched-pairs needs the extra sensors of a 5-anchor 3D machine (drop --no-extra-sensors).');
+  }
 
   return {
     machineType,
@@ -2751,7 +2755,9 @@ export async function collectSweepData(send, context) {
     // Save again so the trace ends at the origin, where the next session's history starts.
     if (send.spoolTrace) {
       dataset.spool_trace = [{ ...send.spoolTrace, mm_per_degree: mmPerDeg }];
-      await fs.writeFile(outputFile, JSON.stringify(dataset, null, 2));
+      // Replace atomically: a failed write must not destroy the copy saved above.
+      await fs.writeFile(`${outputFile}.tmp`, JSON.stringify(dataset, null, 2));
+      await fs.rename(`${outputFile}.tmp`, outputFile);
     }
   }
 

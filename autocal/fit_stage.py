@@ -430,8 +430,9 @@ def fit_ellipse_dataset(
                     spring_k_multiplier=spring_k_multiplier,
                     sheave_friction_n=sheave_friction_n,
                 )
-                if refit["success"]:
-                    offset_fit = refit
+                if not refit["success"]:
+                    raise ValueError("Corrected home-offset refit did not converge: " + str(refit["message"]))
+                offset_fit = refit
             home_offsets_mm = offset_fit["home_offsets_mm"]
             stretch_varpro = offset_fit.get("varpro")
             dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
@@ -477,8 +478,9 @@ def fit_ellipse_dataset(
                             spring_k_multiplier=spring_k_multiplier,
                             sheave_friction_n=sheave_friction_n,
                         )
-                        if refit["success"]:
-                            primary_pose_fit = refit
+                        if not refit["success"]:
+                            raise ValueError("Corrected point refit did not converge: " + str(refit["message"]))
+                        primary_pose_fit = refit
                 if primary_pose_fit.get("varpro") is not None:
                     stretch_varpro = primary_pose_fit["varpro"]
             if (fit_force_ripple and fit_home_offsets and not ellipse_reference_fit

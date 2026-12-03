@@ -353,6 +353,9 @@ def test_untraced_dataset_with_drum_storage_is_an_error():
     traced, _, _ = _traced_spool_dataset()
     assert untraced_history_error(traced) is None
     assert untraced_history_error({"sweeps": []}) is None
+    # Without K and V too: the next collection may enable them, and these points have no history.
+    dataset["config"]["m666_before_data_collection"].update(K=0.0, V=0)
+    assert "fresh calibration" in untraced_history_error(dataset)
 
 
 def test_point_friction_sensitivity():

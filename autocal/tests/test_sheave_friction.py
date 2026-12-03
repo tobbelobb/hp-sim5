@@ -124,7 +124,9 @@ def test_fit_with_known_sheave_friction_recovers_the_anchors():
 
 
 def _pair_dataset(lengths, approach, setpoints, legs=None):
-    return dict(num_anchors=2, config={'mm_per_degree': [1., 1.]}, sweeps=[dict(sensor_anchor=0, data_points=[
+    num_anchors = len(lengths[0])
+    return dict(num_anchors=num_anchors, config={'mm_per_degree': [1.] * num_anchors}, sweeps=[dict(
+        sensor_anchor=0, drive_anchor=1, fixed_anchors=[], data_points=[
         dict(raw_angles_deg=row, drive_setpoint_mm=setpoint, source_sensor_anchor=leg,
              **({} if a is None else {'approach_angles_deg': a}))
         for row, a, setpoint, leg in zip(lengths, approach, setpoints, legs or [0] * len(lengths))])])
@@ -148,6 +150,18 @@ def test_pairs_match_by_leg_and_setpoint_and_need_a_reversal_on_the_sensor_line(
     assert matched_pairs(dataset).tolist() == [[2, 3]]
     dataset['sweeps'][0]['data_points'][4]['approach_angles_deg'] = [-8., 6.]
     assert matched_pairs(dataset).tolist() == [[2, 3], [1, 4]]
+
+
+def test_pairs_need_a_reversal_on_spare_torque_lines():
+    # Line 2 is neither driven nor fixed, so it runs in torque mode without a recorded range.
+    lengths = [[0., 0., 0.], [-5., 3., 2.], [-5., 3., 2.]]
+    dataset = _pair_dataset(lengths, [None, None, [-8., 6., 2.]], [0, 5, 5])
+    assert matched_pairs(dataset).tolist() == []
+    dataset['sweeps'][0]['data_points'][2]['approach_angles_deg'] = [-8., 6., 4.]
+    assert matched_pairs(dataset).tolist() == [[1, 2]]
+    # A spare line that never moves keeps its direction in both points, as the fit assumes.
+    still = _pair_dataset([[0., 0., 0.], [-5., 3., 0.], [-5., 3., 0.]], [None, None, [-8., 6., 0.]], [0, 5, 5])
+    assert matched_pairs(still).tolist() == [[1, 2]]
 
 
 def test_pairs_need_resolved_motion_not_a_kept_direction():

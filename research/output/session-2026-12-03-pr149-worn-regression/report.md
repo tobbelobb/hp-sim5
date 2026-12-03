@@ -75,15 +75,15 @@ The bisection output is in local `output/experiments/pr149-worn-bisect/`. The na
 
 Use `HP_SIM5_NATIVE_ENGINE=/path/to/physics.node node research/output/session-2026-12-03-pr149-worn-regression/probe.mjs /path/to/scene.usda` for the controlled physical probe. Compare the first two settled levels with `autocal.compliance._step_terms` at the sampled pose and true anchors. Platform force is the sum of joints 1 and 5 on each of the two lower D paths, using zero-based indices. The wound sensor displacement uses the nominal mm/degree and the same winding factor as the compliance estimator.
 
-The worn archives have byte-identical scene inputs (SHA-256 `94c5bf7a183bbc6150cd90f30f671ca2884f5322c669f286ced17e4eb3493cc5`). They were recovered from sibling worktrees. These are the dataset hashes.
+The worn archives have byte-identical scene inputs (SHA-256 `94c5bf7a183bbc6150cd90f30f671ca2884f5322c669f286ced17e4eb3493cc5`). They were recovered from sibling worktrees and copied to the maintainer's local checkout, `output/experiments/pr149-worn-archives/<run>.<file>` (git-ignored). They are not in durable shared storage: access needs that machine, and nothing has been pushed to `gdrive://hp-sim5-artifacts`. If the copies are lost, regenerate them with the recipe above and compare against these hashes.
 
-| Run | File | SHA-256 |
-| --- | --- | --- |
-| `rvfix-worn-seed1` | `sweeps.json` | `b783dc9597092bffe277bab14686bc03f17d284e85a637c35a631af64a20b213` |
-| `pr149fix-worn-seed1` | `sweeps.json` | `317cfd65dadc2e9ebe275b61c0112ea8caf840e5771bd08156936d168915ca0e` |
-| `pr149fix-clean-seed1` | `sweeps.json` | `0745a59fdd562e77df3be0afedc363708c18ef4399ad038eae4e91bceadf9db2` |
-| `pr149fix-worn-seed1` | `sweeps.headless/events.jsonl` | `c891d85096283ed80dbce938e6541ed72100cb5ddaa4921d61ec6229c1a06402` |
-| `probe-b886e978` | `sweeps.equal_strain_1.json` | `a3b240365f93591427c0dd616e633d9682d91e898d5caa89e074b5132bb3d779` |
-| `probe-head-old-b1` | `sweeps.equal_strain_1.json` | `fb7b7fc65772ebde2f5b1ec7fe0f5dd2caa62656939bc7cfb88540377bc9a400` |
+| Run | File | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| `rvfix-worn-seed1` | `sweeps.json` | 1949925 | `b783dc9597092bffe277bab14686bc03f17d284e85a637c35a631af64a20b213` |
+| `pr149fix-worn-seed1` | `sweeps.json` | 2048542 | `317cfd65dadc2e9ebe275b61c0112ea8caf840e5771bd08156936d168915ca0e` |
+| `pr149fix-clean-seed1` | `sweeps.json` | 1958959 | `0745a59fdd562e77df3be0afedc363708c18ef4399ad038eae4e91bceadf9db2` |
+| `pr149fix-worn-seed1` | `sweeps.headless/events.jsonl` | 183932433 | `c891d85096283ed80dbce938e6541ed72100cb5ddaa4921d61ec6229c1a06402` |
+| `probe-b886e978` | `sweeps.equal_strain_1.json` | 633800 | `a3b240365f93591427c0dd616e633d9682d91e898d5caa89e074b5132bb3d779` |
+| `probe-head-old-b1` | `sweeps.equal_strain_1.json` | 541209 | `fb7b7fc65772ebde2f5b1ec7fe0f5dd2caa62656939bc7cfb88540377bc9a400` |
 
 Verification on the current tree passed `cargo test` (70 passed, one ignored), 38 compliance and sheave-friction pytest cases, 46 Jest settling and force-tuning cases, and three HP5r sheave benchmark cases (one existing TODO). The native and WASM builds succeeded. The rebuilt WASM is byte-identical to the checked-in artifact.
