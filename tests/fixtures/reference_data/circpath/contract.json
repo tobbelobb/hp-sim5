@@ -1,0 +1,18 @@
+{
+  "id": "darus4614-circpath",
+  "dataset": "https://doi.org/10.18419/darus-4614",
+  "publication": "https://doi.org/10.1007/978-3-031-94608-0_17",
+  "license": "CC-BY-4.0",
+  "machine": "copacabana",
+  "phenomena": ["G4", "L1", "L4", "E1", "E2"],
+  "cases": "cases.json",
+  "axes": ["A", "B", "C", "D", "I", "J", "L", "O"],
+  "observable": "Reflector displacement from measured home in the registered machine frame, metres",
+  "prediction_columns": ["time_s", "x_m", "y_m", "z_m"],
+  "layers": {
+    "hp-sim-3d": {
+      "entry": "scripts/reference_data/replay_4614_circpath.mjs",
+      "limits": {"reflector_rms_mm": 35, "reflector_max_mm": 65}
+    }
+  }
+}
