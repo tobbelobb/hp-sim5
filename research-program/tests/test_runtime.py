@@ -14,7 +14,8 @@ from conftest import ROOT
 @pytest.fixture
 def live_repo(repo):
     (repo/'scripts').mkdir()
-    for name in ('research_agent.py','research_tools.py','research_runtime.py','research_attach.py','hp_sim5_mcp.py'):
+    for name in ('research_agent.py', 'research_tools.py', 'research_runtime.py',
+                 'research_attach.py', 'hp_sim5_mcp.py', 'native_physics_gc.py'):
         shutil.copyfile(ROOT/'scripts'/name,repo/'scripts'/name)
     # Use the real checkout's build inputs for the fixture's shared firmware.
     (repo/'scripts/build_test_artifacts.py').symlink_to(ROOT/'scripts/build_test_artifacts.py')
