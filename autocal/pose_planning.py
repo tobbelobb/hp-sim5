@@ -13,7 +13,7 @@ from typing import Callable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from autocal.active_learning import SweepConfig
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, consistency_residuals
+from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, consistency_residuals, with_sheave_friction
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
 
 _CIRCLE_SAMPLES = 360
@@ -146,13 +146,19 @@ def pose_information(
     swivel=None,
 ) -> np.ndarray:
     """Information the given length changes carry about anchors and home offsets."""
+    if positions is not None:
+        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm), axis=0)
+    jacobian = pose_jacobian(anchors, lengths_mm, machine_type=machine_type, stretch=stretch, swivel=swivel)
+    return jacobian.T @ jacobian / sigma_mm ** 2
+
+
+def pose_jacobian(anchors: np.ndarray, lengths_mm: np.ndarray, *, machine_type: str, stretch=None,
+                  swivel=None) -> np.ndarray:
+    """Consistency residuals (mm) per unit step of the anchor parameters and home offsets."""
     anchors = np.asarray(anchors, dtype=float)
     num_anchors, dimensions = anchors.shape
     num_offsets = num_anchors - dimensions
     anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-
-    if positions is not None:
-        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm), axis=0)
 
     def residuals(step: np.ndarray) -> np.ndarray:
         moved = anchor_opt_vec_to_matrix(anchor_vec + step[:anchor_vec.size], machine_type, num_anchors,
@@ -167,7 +173,34 @@ def pose_information(
         step = np.zeros(size)
         step[index] = _FD_STEP_MM
         jacobian[:, index] = (residuals(step) - residuals(-step)) / (2.0 * _FD_STEP_MM)
-    return jacobian.T @ jacobian / sigma_mm ** 2
+    return jacobian
+
+
+def sheave_friction_jacobian(anchors: np.ndarray, lengths_mm: np.ndarray, *, stretch: dict, swivel=None,
+                             step_n: float = 0.05) -> np.ndarray:
+    """Consistency residuals (mm) per N of sheave friction `Delta`, as `pose_jacobian` columns."""
+    delta = float(stretch.get("sheave_friction_n", 0.0))
+    offsets = np.zeros(len(anchors))
+
+    def residuals(value: float) -> np.ndarray:
+        return consistency_residuals(anchors, lengths_mm, offsets, stretch=with_sheave_friction(stretch, value),
+                                     swivel=swivel).ravel()
+
+    return (residuals(delta + step_n) - residuals(delta - step_n)) / (2.0 * step_n)
+
+
+def with_fixed_estimate_uncertainty(info: np.ndarray, coupling: np.ndarray, variance: float) -> np.ndarray:
+    """Information about parameters fitted with one more parameter held at a separate estimate.
+
+    `coupling` is that parameter's cross-information with the fitted ones and `variance` the
+    variance of its estimate. Holding it there shifts the fit by `G = -info^-1 coupling` per
+    unit error, so the covariance gains `G variance G^T`; by Woodbury, the information loses
+    `coupling coupling^T / (1 / variance + coupling^T info^-1 coupling)`.
+    """
+    if not variance > 0.0:
+        return info
+    spread = float(coupling @ np.linalg.pinv(info) @ coupling)
+    return info - np.outer(coupling, coupling) / (1.0 / variance + spread)
 
 
 def schur_anchor_information(
