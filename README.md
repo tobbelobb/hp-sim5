@@ -134,7 +134,7 @@ configs and compiled commands. Choose a workflow for your experiment:
 
 | Goal | Workflow |
 | --- | --- |
-| Print a logo, load G-code or interact with machines | Open the 3D browser app and use **Print Logo**, **Print Squares**, **Upload File** or **Machines**. |
+| Print a logo, play your own print or interact with machines | Open the 3D browser app and use **Print Logo**, **Print Squares**, **Upload File** or **Machines**. Compile G-code first with `scripts/compile_gcode.py`; uploading `.gcode` shows how. |
 | Inspect a browser print step by step | Run the Python flight-recorder receiver, then connect with **Settings → Rerun Recorder** in the browser. The browser's Wasm core still runs the physics. |
 | Run machine physics without a browser or firmware | Use the native Rust headless worker with the same USDA and a JSON sequence of motor commands. |
 | Check numerical agreement between Wasm and native | Run the headless differential tests; visual inspection alone does not establish parity. |
@@ -155,7 +155,8 @@ another simulation or recording.
 For headless native Rust work, use `hp_sim5_research.experiments.run_experiment`
 or the MCP tools described in [`research/README.md`](research/README.md). Native
 commands use **motor radians and metres of extrusion**. The headless worker does
-not consume G-code directly; use the firmware players or the browser uploader.
+not consume G-code directly; compile it with `scripts/compile_gcode.py` and play
+the result with the firmware players or the browser uploader.
 
 The [recording and manual-test guide](hp-sim-3d/FLIGHT_RECORDER.md) covers the
 browser recorder, viewer and locating the effector marker. The

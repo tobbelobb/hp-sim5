@@ -71,6 +71,5 @@ describe('hp-sim-3d wiring', () => {
     expect(source).toContain('?worker&url');
     expect(source).toContain('klipperMcuCommandPlayerWorkerUrl');
     expect(source).toContain('rrfCanPlayerWorkerUrl');
-    expect(source).toContain('moveCommanderWorkerUrl');
   });
 });

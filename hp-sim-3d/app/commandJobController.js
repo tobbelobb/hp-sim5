@@ -13,6 +13,8 @@ import { buildRepositoryFileUrl } from './machineCatalog.js';
 import { setKinematicMotorMode } from './hangprinter_runtime.js';
 import { RemoteSpoolSystem } from './remoteSpoolSystem.js';
 import { KLIPPER_UPLOAD_PIPELINE, shouldUseRawKlipperUploadPipeline } from './workerController.js';
+import { classifyGuidedUpload, createUploadGuideController, describeGuideMachine } from './uploadGuide.js';
+import { findUploadedReference } from './uploadPresetConfig.js';
 
 // Highest target speed reachable with the 2x button (and its '>' shortcut).
 const MAX_UI_TIME_SCALE = 10000;
@@ -238,7 +240,7 @@ export function createCommandJobController({
 
   // Returns false when the machine's firmware config could not be loaded: a reused
   // worker would otherwise keep the previous machine's axis mapping.
-  async function configureWorker(worker, format, configPath) {
+  async function configureWorker(worker, configPath) {
     if (!configPath) {
       return true;
     }
@@ -248,10 +250,6 @@ export function createCommandJobController({
         throw new Error(`HTTP ${response.status}`);
       }
       const configText = await response.text();
-      if (format === FileFormat.GCODE) {
-        worker.postMessage({ type: 'set_kinematics_config', configText });
-        return true;
-      }
       const driverToAxis = parseRrfMotorAxisMapFromConfigText(configText);
       if (driverToAxis.size === 0) {
         throw new Error('config maps no motor drivers');
@@ -313,7 +311,7 @@ export function createCommandJobController({
       if (simDtSec != null) {
         worker.postMessage({ type: 'set_dt', dt: simDtSec });
       }
-      if (!(await configureWorker(worker, FileFormat.RRF_CAN_BINARY, rrfConfig))) {
+      if (!(await configureWorker(worker, rrfConfig))) {
         handleWorkerError();
         return;
       }
@@ -335,19 +333,18 @@ export function createCommandJobController({
       console.warn('hp-sim-3d: unable to queue print job because no scene is loaded.');
       return;
     }
+    if (!isKlipperFormat(format) && !isRrfFormat(format)) {
+      console.warn('hp-sim-3d: unsupported upload format', file?.name || 'unknown');
+      return;
+    }
     ensureReadyForNewJob();
     let worker = null;
-    if (format === FileFormat.GCODE) {
-      worker = workers.ensureMoveWorker();
-    } else if (isKlipperFormat(format)) {
+    if (isKlipperFormat(format)) {
       worker = shouldUseRawKlipperUploadPipeline(KLIPPER_UPLOAD_PIPELINE)
         ? workers.createKlipperRawUploadBridge()
         : workers.ensureKlipperMcuCommandPlayerWorker();
-    } else if (isRrfFormat(format)) {
-      [worker] = workers.ensureRrfWorkers(1);
     } else {
-      console.warn('hp-sim-3d: unsupported upload format', file?.name || 'unknown');
-      return;
+      [worker] = workers.ensureRrfWorkers(1);
     }
     const jobDescriptor = {
       type: 'upload',
@@ -362,8 +359,7 @@ export function createCommandJobController({
     if (simDtSec != null) {
       worker.postMessage({ type: 'set_dt', dt: simDtSec });
     }
-    if ((isRrfFormat(format) || format === FileFormat.GCODE)
-      && !(await configureWorker(worker, format, resolveActiveRrfConfigPath()))) {
+    if (isRrfFormat(format) && !(await configureWorker(worker, resolveActiveRrfConfigPath()))) {
       handleWorkerError();
       return;
     }
@@ -388,8 +384,42 @@ export function createCommandJobController({
     return null;
   }
 
-  async function handleUpload(file) {
-    if (!file) {
+  // The catalogue machine whose firmware configs the upload guide's commands should use.
+  function resolveGuideMachine() {
+    for (const sourceKey of machines.getActiveSourceKeys()) {
+      const machine = machineForSourceKey(sourceKey, state.lineLayeringEnabled === true);
+      if (machine) {
+        return describeGuideMachine(machine);
+      }
+    }
+    return null;
+  }
+
+  // Draws a G-code file's path in the scene without simulating a print.
+  async function previewToolpath(file) {
+    ensureReadyForNewJob();
+    await inspectionTools?.loadFromFile?.(file, { setActive: true, makeVisible: true });
+  }
+
+  // Uploaded G-code, by file name, waiting for its compiled .can or .serial. Kept for this page load.
+  const uploadedReferences = new Map();
+
+  // Keeps G-code as a reference path. It becomes the active one at once unless a print is
+  // running, so Show Reference Path can draw it before the compiled print arrives.
+  function rememberReference(file) {
+    uploadedReferences.delete(file.name);
+    uploadedReferences.set(file.name, file);
+    inspectionTools?.loadFromFile?.(file, { setActive: !state.printActive }).catch((error) => {
+      console.warn('hp-sim-3d: unable to keep the G-code as a reference path.', error);
+    });
+  }
+
+  // Reference path for a firmware upload: uploaded G-code with a matching name first, then a preset.
+  function loadReferenceForUpload(file) {
+    const gcodeName = findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet);
+    if (gcodeName) {
+      console.log(`hp-sim-3d: upload "${file.name}" matched uploaded G-code "${gcodeName}".`);
+      void inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true });
       return;
     }
     const matchedPresetKey = getPresetKeyForUploadFile(file);
@@ -399,19 +429,37 @@ export function createCommandJobController({
       console.log(`hp-sim-3d: upload "${file.name}" matched preset "${matchedPresetKey}" (${label}).`);
       void inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true });
     }
-    const detectedFormat = detectFileFormat(file.name);
-    if (detectedFormat === FileFormat.GCODE) {
-      const wantsSimulation = window.confirm('Do you want to simulate a print of this G-code?\nPress OK to simulate, or Cancel to draw the toolpath only.');
-      if (!wantsSimulation) {
-        ensureReadyForNewJob();
+  }
+
+  const uploadGuide = dom.uploadGuide ? createUploadGuideController({
+    document: dom.uploadGuide.ownerDocument,
+    window,
+    dialog: dom.uploadGuide,
+    onChooseFile: () => dom.gcodeInput?.click(),
+    onPreviewToolpath: (file) => previewToolpath(file).catch((error) => {
+      console.error('hp-sim-3d: unable to draw the G-code toolpath.', error);
+    }),
+  }) : null;
+
+  // G-code and 3D models need real firmware first; the guide explains how to compile them.
+  async function handleUpload(file) {
+    if (!file) {
+      return;
+    }
+    const guidedKind = classifyGuidedUpload(file.name);
+    if (guidedKind) {
+      if (guidedKind === 'gcode') {
+        rememberReference(file);
       }
-      await inspectionTools?.loadFromFile?.(file, { setActive: true, makeVisible: !wantsSimulation });
-      if (wantsSimulation) {
-        await queueCommandFile(file, detectedFormat);
+      if (uploadGuide) {
+        uploadGuide.show({ kind: guidedKind, file, machine: resolveGuideMachine() });
+      } else {
+        console.warn(`hp-sim-3d: ${file.name} must be compiled with scripts/compile_gcode.py before upload.`);
       }
       return;
     }
-    await queueCommandFile(file, detectedFormat);
+    loadReferenceForUpload(file);
+    await queueCommandFile(file, detectFileFormat(file.name));
   }
 
   function applyTimeScaleChange(scale, { show = false } = {}) {
@@ -684,6 +732,7 @@ export function createCommandJobController({
     bindUi,
     runPreset,
     handleUpload,
+    previewToolpath,
     queueCommandFile,
     stopAndClearWorkers,
     beginJob,

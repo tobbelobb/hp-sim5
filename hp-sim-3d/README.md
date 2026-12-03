@@ -19,7 +19,15 @@ files for replay.
 From the repository root, run `npx vite` and open
 <http://localhost:5173/hp-sim5/hp-sim-3d/>. The default is Hangprinter v4. Use
 **Print Logo** or **Print Squares** for a built-in print, **Upload File** for
-G-code/command logs or an authored USDA, and **Machines** to add/remove presets.
+firmware output (`.can`, `.serial`, `.csv`, `.txt`) or an authored USDA, and
+**Machines** to add/remove presets. The app does not plan G-code itself: uploading
+`.gcode` or `.stl` opens a guide to compiling it with
+`scripts/compile_gcode.py`, which runs ReprapFirmware (`.can`) or Klipper
+(`.serial`) on your computer. The uploaded G-code stays loaded as a reference
+path until the page reloads: a later `.can` or `.serial` whose name contains the
+G-code's name (`benchy.can`, `benchy_klipper.serial` for `benchy.gcode`) uses it,
+so **Show Reference Path** in Settings compares the print with the original
+G-code. The guide's **Draw it now** button draws the G-code path right away.
 **Controls** holds **Pause**, **Reset**, **Finish ASAP**, speed and view tools.
 **0.5x**/**2x** halve or double the target speed. When the machine cannot reach
 the target, the readout shows **Max** and the simulator runs as fast as it can.

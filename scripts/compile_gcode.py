@@ -1,0 +1,115 @@
+"""Turn G-code into a print file that hp-sim-3d's Upload File button plays.
+
+The simulator plays what firmware sends to the motors, so G-code first goes
+through a real firmware planner running on this computer:
+
+  ReprapFirmware writes CAN motion packets (.can):
+    python3 scripts/compile_gcode.py ~/Downloads/benchy.gcode --machine hp4 --firmware rrf
+
+  Klipper writes MCU serial traffic (.serial):
+    .venv/bin/python scripts/compile_gcode.py ~/Downloads/benchy.gcode --machine hp4 --firmware klipper
+
+The output lands next to the G-code unless -o is given. --list shows the machines.
+"""
+import argparse
+import importlib.util
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import machines  # noqa: E402
+
+RRF_SIMULATOR = ROOT / 'RRF/build/rrf_simulator'
+KLIPPY = ROOT / 'klipper/klippy/klippy.py'
+KLIPPER_DICT = ROOT / 'public/klipper/linux_mcu/klipper.dict'
+SUFFIX = {'rrf': '.can', 'klipper': '.serial'}
+
+
+def compile_rrf(gcode, rrf_config, target):
+    """Plan gcode with the host build of ReprapFirmware and write its CAN packets to target."""
+    with tempfile.TemporaryDirectory(prefix='compile-gcode-') as temporary:
+        work = Path(temporary)
+        shutil.copytree(ROOT / 'RRF/run/vsd/sys', work / 'sys')
+        (work / 'gcodes').mkdir()
+        shutil.copyfile(gcode, work / 'gcodes/job.gcode')
+        capture = work / 'job.csv'
+        subprocess.run([str(RRF_SIMULATOR), '--vsd', str(work), '--gcode', 'gcodes/job.gcode',
+            '-c', 'sys/' + Path(rrf_config).name, '--can-log', str(capture)], cwd=ROOT, check=True)
+        subprocess.run([sys.executable, str(ROOT / 'RRF/csv2can.py'), str(capture)], check=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(capture.with_suffix('.can'), target)
+
+
+def compile_klipper(gcode, klipper_config, target):
+    """Plan gcode with Klipper's batch mode and write its MCU serial traffic to target."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, str(KLIPPY), str(ROOT / klipper_config), '-i', str(Path(gcode).resolve()),
+        '-o', str(Path(target).resolve()), '-d', str(KLIPPER_DICT)], cwd=ROOT, check=True)
+
+
+def missing_prerequisite(firmware):
+    """Return how to fix a missing build or dependency, or None when everything is in place."""
+    if firmware == 'rrf':
+        if not (ROOT / 'RRF/ReprapFirmware/src').is_dir():
+            return ('ReprapFirmware source is missing. Fetch it with:\n'
+                    '  git submodule update --init --depth 1 RRF/ReprapFirmware RRF/RRFLibraries RRF/CANlib')
+        if not RRF_SIMULATOR.is_file():
+            return ('ReprapFirmware is not built yet. Build it once with:\n'
+                    '  cmake -S RRF -B RRF/build\n'
+                    '  cmake --build RRF/build --target rrf_simulator -j4')
+        return None
+    if not KLIPPY.is_file():
+        return 'Klipper source is missing. Fetch it with:\n  git submodule update --init --depth 1 klipper'
+    if not all(importlib.util.find_spec(name) for name in ('cffi', 'greenlet', 'jinja2', 'msgspec')):
+        return ("Klipper's Python packages are not installed for this Python. Install them once with:\n"
+                '  python3 -m venv .venv\n'
+                '  .venv/bin/pip install -r klipper/scripts/klippy-requirements.txt\n'
+                'then run this script with .venv/bin/python.')
+    return None
+
+
+def list_machines():
+    for entry in machines.CATALOG['machines']:
+        print(f"{entry['nicknames'][0]:<45} {entry['name']}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('gcode', nargs='?', type=Path, help='G-code file to compile')
+    parser.add_argument('--machine', default='hp4', help='machine name or nickname, see --list (default: hp4)')
+    parser.add_argument('--firmware', choices=sorted(SUFFIX), default='rrf', help='firmware to plan with (default: rrf)')
+    parser.add_argument('-o', '--output', type=Path, help='output file (default: next to the G-code)')
+    parser.add_argument('--list', action='store_true', help='list machine nicknames and exit')
+    args = parser.parse_args(argv)
+    if args.list:
+        list_machines()
+        return 0
+    if args.gcode is None:
+        parser.error('give a G-code file, or --list')
+    if not args.gcode.is_file():
+        parser.error(f'{args.gcode} is not a file')
+    try:
+        machine = machines.machine(args.machine)
+    except ValueError as error:
+        parser.error(f'{error}. Run with --list to see the machines.')
+    problem = missing_prerequisite(args.firmware)
+    if problem:
+        print(problem, file=sys.stderr)
+        return 1
+    target = args.output or args.gcode.with_suffix(SUFFIX[args.firmware])
+    if args.firmware == 'rrf':
+        compile_rrf(args.gcode, machine['rrf_config'], target)
+    else:
+        compile_klipper(args.gcode, machine['klipper_config'], target)
+    scene = machines.CATALOG['scenes'].get(machine['scene'], {}).get('name', machine['name'])
+    print(f'\nWrote {target}\nIn hp-sim-3d, keep {scene} selected under Machines and Line Layering '
+          f'{"on" if machine["line_layering"] else "off"} in Settings, then press Upload File and pick it.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

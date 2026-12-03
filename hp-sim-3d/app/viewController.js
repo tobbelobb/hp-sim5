@@ -779,7 +779,8 @@ export function createViewController({
       }
       const target = event.target;
       const tagName = target?.tagName ? target.tagName.toUpperCase() : '';
-      if (target?.isContentEditable || tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
+      if (target?.isContentEditable || tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT'
+        || target?.closest?.('dialog[open]')) {
         return;
       }
       const keyToButton = {

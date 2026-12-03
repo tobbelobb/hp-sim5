@@ -36,6 +36,7 @@ function collectDomRefs(ownerDocument, canvasArg, controlsRootArg) {
     printSquareBtn: ownerDocument.getElementById('printSquareBtn'),
     uploadBtn: ownerDocument.getElementById('uploadBtn'),
     gcodeInput: ownerDocument.getElementById('gcodeFile'),
+    uploadGuide: ownerDocument.getElementById('uploadGuide'),
     resetBtn: ownerDocument.getElementById('resetBtn'),
     pauseBtn: ownerDocument.getElementById('pauseBtn'),
     finishAsapBtn: ownerDocument.getElementById('finishAsapBtn'),

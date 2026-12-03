@@ -2,7 +2,6 @@ import { PlaybackPacer } from '../../../integrations/shared/playbackPacer.js';
 import { serveFirmwarePlayer } from '../../../integrations/shared/firmwarePlayerWorker.js';
 import { RrfCanPlayer } from '../../../integrations/rrf/rrfCanPlayer.js';
 import { KlipperMcuCommandPlayer } from '../../../integrations/klipper/klipperMcuCommandPlayer.js';
-import { MoveCommander } from '../../../hp-sim-3d/app/workers/moveCommander.js';
 
 function recordingSink() {
   const out = [];
@@ -39,7 +38,6 @@ test('a paused pacer holds the next step until resumed', async () => {
 test.each([
   ['RrfCanPlayer', RrfCanPlayer],
   ['KlipperMcuCommandPlayer', KlipperMcuCommandPlayer],
-  ['MoveCommander', MoveCommander],
 ])('the worker protocol drives %s through the shared pacer', async (label, Player) => {
   const player = new Player({ sink: recordingSink() });
   expect(player.pacer).toBeInstanceOf(PlaybackPacer);
@@ -65,11 +63,6 @@ const FIXTURES = [
     'config_stepper oid=0 step_pin=gpiochip1/gpio0', 'config_stepper oid=1 step_pin=gpiochip1/gpio3',
     'queue_step oid=0 interval=100000 count=40 add=0', 'queue_step oid=1 interval=900000 count=3 add=0',
   ].join('\n')]).stream(), 'mcu-text'],
-  ['MoveCommander', () => {
-    const commander = new MoveCommander({ sink: recordingSink() });
-    commander.configure('M669 A100:0:0 B0:100:0 C0:0:100\nM666 R30:30:30');
-    return commander;
-  }, () => new Blob(['G1 X2 F600\nG1 Y1 F300\n']).stream(), 'gcode'],
 ];
 
 function holds(entries) {

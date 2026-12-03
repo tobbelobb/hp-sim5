@@ -12,7 +12,6 @@ import { MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../integrations/rrf/rrfCanPlayer.js?worker&url', () => '', { virtual: true });
-jest.mock('../../../hp-sim-3d/app/workers/moveCommander.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/workers/simulationClock.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/machineCatalog.js', () => ({ buildRepositoryFileUrl: (path) => path }));
 
@@ -284,7 +283,7 @@ test('an unreachable target shows Max and limits command queues to the achieved 
   expect(speed.textContent).toBe('– / 1x');
 });
 
-async function setupWorkerPrint(segments, fileName = 'print.gcode') {
+async function setupWorkerPrint(segments, fileName = 'print.serial') {
   jest.spyOn(console, 'log').mockImplementation(() => {});
   const clock = wallClock();
   const world = new World();
@@ -404,7 +403,7 @@ test.each(['reset', 'clear queue', 'replacement', 'worker error'])('%s does not 
   } else if (action === 'clear queue') {
     remote.clearCommandQueue();
   } else if (action === 'replacement') {
-    await commands.queueCommandFile({ name: 'replacement.gcode' });
+    await commands.queueCommandFile({ name: 'replacement.serial' });
   }
   worker.receive({ type: 'done' });
   tick();

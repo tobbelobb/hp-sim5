@@ -1213,3 +1213,525 @@ body {
   font-size: 15px;
   text-align: center;
 }
+
+/* Upload guide: how to compile G-code or a 3D model into a playable print */
+
+.upload-guide {
+  width: min(680px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(880px, calc(100dvh - 32px));
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--chrome-text);
+  box-shadow: var(--panel-shadow);
+  overflow: hidden;
+}
+
+.upload-guide:focus {
+  outline: none;
+}
+
+.upload-guide[open] {
+  display: flex;
+  flex-direction: column;
+  animation: upload-guide-in 0.18s ease-out;
+}
+
+.upload-guide::backdrop {
+  background: rgba(8, 10, 14, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+@keyframes upload-guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-guide[open] {
+    animation: none;
+  }
+}
+
+.upload-guide button {
+  cursor: pointer;
+}
+
+.upload-guide button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.upload-guide-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 18px 16px 22px;
+}
+
+.upload-guide-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.upload-guide-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.upload-guide-file {
+  margin: 0;
+  overflow: hidden;
+  color: var(--chrome-muted);
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-guide-heading h2 {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.upload-guide-close {
+  align-self: start;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--chrome-muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.upload-guide-close:hover {
+  background: var(--control-hover);
+  color: var(--chrome-text);
+}
+
+.upload-guide-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 22px 6px;
+}
+
+.upload-guide-lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.upload-guide-machine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 12px 0 0;
+  color: var(--chrome-muted);
+  font-size: 12.5px;
+}
+
+.upload-guide-machine strong {
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+
+.upload-guide-machine code {
+  padding: 1px 7px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--chrome-text);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.upload-guide-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  margin: 16px 0 0;
+  padding: 3px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--chrome);
+}
+
+.upload-guide-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--chrome-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.upload-guide-tab:hover {
+  color: var(--chrome-text);
+}
+
+.upload-guide-tab[aria-selected='true'] {
+  background: var(--control);
+  color: var(--chrome-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--glass-border);
+}
+
+.upload-guide-tab-ext {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font: 600 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.upload-guide-steps {
+  margin: 20px 0 4px;
+  padding: 0;
+  list-style: none;
+  counter-reset: upload-guide-step;
+}
+
+.upload-guide-steps li {
+  position: relative;
+  padding: 0 0 20px 40px;
+  counter-increment: upload-guide-step;
+}
+
+.upload-guide-steps li::before {
+  content: counter(upload-guide-step);
+  position: absolute;
+  top: -2px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.upload-guide-steps li::after {
+  content: '';
+  position: absolute;
+  top: 28px;
+  bottom: 2px;
+  left: 12.5px;
+  width: 1.5px;
+  background: var(--control-border);
+}
+
+.upload-guide-steps li:last-child {
+  padding-bottom: 8px;
+}
+
+.upload-guide-steps li:last-child::before {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.upload-guide-steps li:last-child::after {
+  content: none;
+}
+
+.upload-guide-step-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.upload-guide-once {
+  padding: 0 7px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  color: var(--chrome-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 17px;
+  text-transform: uppercase;
+}
+
+.upload-guide-note {
+  margin: 3px 0 0;
+  color: var(--chrome-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.upload-guide-code {
+  position: relative;
+  margin-top: 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--chrome);
+}
+
+.upload-guide-code pre {
+  margin: 0;
+  padding: 11px 72px 11px 13px;
+  color: var(--chrome-text);
+  font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: normal;
+}
+
+.upload-guide-command {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.upload-guide-command + .upload-guide-command {
+  margin-top: 2px;
+}
+
+.upload-guide-command::before {
+  content: '$ ';
+  content: '$ ' / '';
+  color: var(--chrome-muted);
+  user-select: none;
+}
+
+.upload-guide-copy {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--chrome-text);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.upload-guide-copy:hover {
+  background: var(--control-hover);
+}
+
+.upload-guide-copy[data-copied='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.upload-guide-copy-buffer {
+  position: fixed;
+  left: -9999px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.upload-guide-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.upload-guide-primary,
+.upload-guide-secondary {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.12s ease;
+}
+
+.upload-guide-primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.upload-guide-primary:hover {
+  background: var(--accent-hover);
+}
+
+.upload-guide-secondary {
+  margin-right: auto;
+  border: 1px solid var(--control-border);
+  background: transparent;
+  color: var(--chrome-text);
+}
+
+.upload-guide-secondary:hover {
+  background: var(--control-hover);
+}
+
+.upload-guide-reference {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--control-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.upload-guide-reference-icon {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.upload-guide-reference-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.upload-guide-reference-text p {
+  margin: 0;
+  color: var(--chrome-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.upload-guide-reference-text .upload-guide-reference-title {
+  margin-bottom: 2px;
+  color: var(--chrome-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.upload-guide-reference-text strong {
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+
+.upload-guide-reference .upload-guide-secondary {
+  margin-right: 0;
+}
+
+@media (max-width: 600px) {
+  .upload-guide {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .upload-guide-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 16px 12px 12px 16px;
+  }
+
+  .upload-guide-body {
+    padding: 0 16px 4px;
+  }
+
+  .upload-guide-icon {
+    display: none;
+  }
+
+  .upload-guide-tab {
+    flex-direction: column;
+    gap: 3px;
+    height: auto;
+    padding: 7px 4px;
+  }
+
+  /* The Copy button sits above the commands, so they keep the full width. */
+  .upload-guide-code pre {
+    padding: 38px 12px 11px;
+  }
+
+  .upload-guide-steps li {
+    padding-left: 36px;
+  }
+
+  .upload-guide-reference {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .upload-guide-reference .upload-guide-secondary {
+    grid-column: 1 / -1;
+  }
+
+  .upload-guide-footer {
+    padding: 12px 16px 16px;
+  }
+
+  .upload-guide-primary,
+  .upload-guide-secondary {
+    flex: 1 1 auto;
+    margin-right: 0;
+  }
+}
+
+/* Landscape phones: give the scrolling steps most of the height. */
+@media (max-height: 520px) {
+  .upload-guide {
+    max-height: calc(100dvh - 16px);
+  }
+
+  .upload-guide-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .upload-guide-icon {
+    display: none;
+  }
+
+  .upload-guide-heading h2 {
+    font-size: 17px;
+  }
+
+  .upload-guide-footer {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+}
