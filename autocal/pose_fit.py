@@ -88,15 +88,23 @@ def line_motion_directions(dataset: dict) -> np.ndarray:
     revisit records the angles it approached from (`approach_angles_deg`), and its lines move
     from there.
     """
+    return _line_motion(dataset)[0]
+
+
+def _line_motion(dataset: dict):
+    """`line_motion_directions`, and whether each line moved past the deadband into each point."""
     num_anchors = int(dataset["num_anchors"])
     mm_per_degree = (dataset.get("config") or {}).get("mm_per_degree")
     rows: List[np.ndarray] = []
+    moved: List[np.ndarray] = []
     for sweep in dataset.get("sweeps", []):
         leg, previous, direction = None, None, np.zeros(num_anchors)
         for point in sweep.get("data_points", []):
             angles = point.get("raw_angles_deg")
+            resolved = np.zeros(num_anchors, dtype=bool)
             if mm_per_degree is None or angles is None:
                 rows.append(np.zeros(num_anchors))
+                moved.append(resolved)
                 leg = None
                 continue
             length = np.asarray(angles, dtype=float) * np.asarray(mm_per_degree, dtype=float)
@@ -108,10 +116,13 @@ def line_motion_directions(dataset: dict) -> np.ndarray:
                 direction = np.zeros(num_anchors)
             if approach is not None or point_leg == leg:
                 step = length - previous
-                direction = np.where(np.abs(step) > SHEAVE_MOTION_DEADBAND_MM, -np.sign(step), direction)
+                resolved = np.abs(step) > SHEAVE_MOTION_DEADBAND_MM
+                direction = np.where(resolved, -np.sign(step), direction)
             rows.append(direction)
+            moved.append(resolved)
             leg, previous = point_leg, length
-    return np.asarray(rows, dtype=float).reshape(-1, num_anchors)
+    return (np.asarray(rows, dtype=float).reshape(-1, num_anchors),
+            np.asarray(moved, dtype=bool).reshape(-1, num_anchors))
 
 
 def matched_pairs(dataset: dict) -> np.ndarray:
@@ -119,10 +130,10 @@ def matched_pairs(dataset: dict) -> np.ndarray:
 
     A revisit holds a forward point's setpoint after approaching it from beyond. It pairs with the
     latest earlier forward point of its sweep with the same leg (sensor anchor) and drive setpoint.
-    A pair counts only when every torque-controlled line moved measurably into both points and
-    reversed between them; otherwise its sheave loss is unresolved.
+    A pair counts only when every torque-controlled line moved past the deadband into both points
+    and reversed between them; a direction kept from earlier motion does not count.
     """
-    directions = line_motion_directions(dataset)
+    directions, moved = _line_motion(dataset)
     pairs, row = [], 0
     for sweep in dataset.get("sweeps", []):
         forward: Dict[tuple, int] = {}
@@ -132,10 +143,11 @@ def matched_pairs(dataset: dict) -> np.ndarray:
             if point.get("approach_angles_deg") is None:
                 forward[key] = row + index
             elif key[1] is not None and key in forward:
-                first = forward.pop(key)
+                first, second = forward.pop(key), row + index
                 torque = [sensor, *(int(extra["anchor"]) for extra in point.get("extra_sensor_ranges", []))]
-                if np.all(directions[first, torque] * directions[row + index, torque] < 0):
-                    pairs.append((first, row + index))
+                if (np.all(moved[[first, second]][:, torque])
+                        and np.all(directions[first, torque] * directions[second, torque] < 0)):
+                    pairs.append((first, second))
         row += len(sweep.get("data_points", []))
     return np.asarray(pairs, dtype=int).reshape(-1, 2)
 
