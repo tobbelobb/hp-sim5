@@ -232,6 +232,9 @@ def bundle_workspace(
         if include_portable_native:
             portable = ensure_portable_native_physics(root)
             if portable is not None and portable.is_file() and Path(f"{portable}.json").is_file():
+                # Pin the published generation and ship files, since the
+                # generation directory is outside the remote workspace.
+                portable = portable.resolve(strict=True)
                 tar.add(portable, arcname="src/wasm/cable_solver/target/native/physics.node", recursive=False)
                 tar.add(
                     Path(f"{portable}.json"),

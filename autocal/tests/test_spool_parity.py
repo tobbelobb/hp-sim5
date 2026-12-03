@@ -1,5 +1,6 @@
 """SpoolStack (autocal) against the simulator's SpoolEnd on the same drum trajectory."""
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -16,6 +17,8 @@ TOLERANCE_MM = 1e-9
 
 @pytest.fixture(scope="module", autouse=True)
 def native_physics():
+    if not shutil.which("node"):
+        pytest.skip("needs Node to build and run the native physics addon")
     build("native")
 
 

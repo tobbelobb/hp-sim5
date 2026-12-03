@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { lockPhysicsBuild } from './physics_build_lock.mjs';
+
+lockPhysicsBuild(import.meta.url);
 const root = fileURLToPath(new URL('../', import.meta.url));
 execFileSync('cargo', ['build', '--manifest-path', 'src/wasm/cable_solver/Cargo.toml',
   '--release', '--target', 'wasm32-unknown-unknown', '--locked'], { cwd: root, stdio: 'inherit', env: { ...process.env, CARGO_TARGET_DIR: fileURLToPath(new URL('../src/wasm/cable_solver/target', import.meta.url)) } });

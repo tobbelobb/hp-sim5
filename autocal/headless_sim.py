@@ -24,6 +24,9 @@ from autocal._autocal_common import (
 
 from scripts.build_test_artifacts import build_headless_physics, rrf_simulator
 
+# Older research scripts assign this attribute before launching a run.
+RRF_SIM_BINARY = None
+
 
 def free_port():
     with socket.socket() as sock:
@@ -161,7 +164,7 @@ class HeadlessSimulation:
             with (self.directory / "build.log").open("w") as log:
                 try:
                     if owns_rrf:
-                        binary = rrf_simulator(stdout=log)
+                        binary = rrf_simulator(stdout=log, historical_override=RRF_SIM_BINARY)
                     build_headless_physics(stdout=log)
                 except subprocess.CalledProcessError as error:
                     raise RuntimeError(f"Headless simulator build failed; see {log.name}") from error
@@ -170,6 +173,7 @@ class HeadlessSimulation:
             shutil.copyfile(self.scene, self.directory / "scene.usda")
             shutil.copyfile(cfg_path, self.directory / "firmware-config.g")
             if owns_rrf:
+                self.manifest["rrf_binary"] = str(binary)
                 self.manifest["rrf_sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
                 vsd_dir = self.directory / "vsd"
                 shutil.copytree(REPO_ROOT / RRF_SIM_VSD_PATH / "sys", vsd_dir / "sys", dirs_exist_ok=True)

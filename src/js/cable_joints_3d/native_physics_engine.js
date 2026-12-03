@@ -17,8 +17,9 @@ export function loadNativePhysicsAddon(addonPath = globalThis.process?.env?.HP_S
     if (!fs.existsSync(artifact)) throw new Error(`Native Rust physics is missing: ${artifact}. Run npm run build:native`);
     const { createHash } = process.getBuiltinModule('crypto');
     const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-    const build = fs.existsSync(`${artifact}.json`) ? JSON.parse(fs.readFileSync(`${artifact}.json`)) : null;
-    const artifactSha256 = sha(fs.readFileSync(artifact));
+    const published = fs.realpathSync(artifact);
+    const build = fs.existsSync(`${published}.json`) ? JSON.parse(fs.readFileSync(`${published}.json`)) : null;
+    const artifactSha256 = sha(fs.readFileSync(published));
     // A custom artifact is an explicit experiment choice. The default must
     // match this checkout; never silently profile stale code or fall back.
     if (artifact === fileURLToPath(defaultArtifact)) {
@@ -30,7 +31,7 @@ export function loadNativePhysicsAddon(addonPath = globalThis.process?.env?.HP_S
         throw new Error('Native Rust physics build is stale. Run npm run build:native');
       }
     }
-    const addon = createRequire(import.meta.url)(artifact);
+    const addon = createRequire(import.meta.url)(published);
     modules.set(artifact, { addon, artifact, info: { path: artifact, sha256: artifactSha256, build } });
   }
   return modules.get(artifact);

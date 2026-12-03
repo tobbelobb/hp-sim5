@@ -1,16 +1,22 @@
 """HP5r calibration checks at the fit and live firmware boundaries."""
 from argparse import Namespace
+import hashlib
 import json
 import os
+import shutil
+import subprocess
 
 import numpy as np
 import pytest
 
+from autocal.active_learning import dataset_sweep_configs
 from autocal.headless_sim import HeadlessSimulation
 from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, fit_pose_least_squares
+from autocal.rough_bootstrap import assess_rough_geometry, next_rough_sweep
 from autocal.tests.test_autocal_benchmark import verify_extra_sensor_dataset
 from autocal.tools.benchmark_history import ROOT, prepare_benchmark_scene
 from autocal.tools.imperfect_machine import convention_frame
+from scripts.build_test_artifacts import RRF_BINARY, build
 
 IMPAIRED_HP5R = 'hangprinter_5_pulley_reduced_hyst_stickslip'
 REFERENCE = ROOT / 'autocal/data/references/benchmark_923c2baa_hangprinter_5_pulley_reduced.json'
@@ -35,6 +41,10 @@ def test_hp5r_fit_on_recorded_sweeps():
 
 @pytest.mark.slow
 def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
+    build('rrf')
+    archived_rrf = tmp_path / 'archived-rrf'
+    shutil.copy2(RRF_BINARY, archived_rrf)
+    monkeypatch.setenv('HP_SIM5_RRF_BINARY', str(archived_rrf))
     machine, scene, _ = prepare_benchmark_scene(IMPAIRED_HP5R, tmp_path)
     monkeypatch.setenv('HP_SIM5_AUTOCAL_SCENE', str(scene))
     monkeypatch.setenv('HP_SIM5_AUTOCAL_MAX_PHYSICS_STEPS', '5000')
@@ -73,6 +83,8 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
             'initial_deg': initial, 'after_move_deg': moved, 'force_cycle_deg': levels,
         }))
 
+    assert service.manifest['rrf_binary'] == str(archived_rrf)
+    assert service.manifest['rrf_sha256'] == hashlib.sha256(archived_rrf.read_bytes()).hexdigest()
     assert -25 < moved[3] - initial[3] < -15
     angles = np.asarray(levels)
     assert angles.shape == (4, 5) and np.isfinite(angles).all()
@@ -85,3 +97,50 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
     for process in service.manifest['owned_services']:
         with pytest.raises(ProcessLookupError):
             os.kill(process['pid'], 0)
+
+@pytest.mark.slow
+def test_hp5r_impaired_sweep_probes_fits_and_plans_refinement(tmp_path, monkeypatch):
+    machine, scene, _ = prepare_benchmark_scene(IMPAIRED_HP5R, tmp_path)
+    monkeypatch.setenv('HP_SIM5_AUTOCAL_SCENE', str(scene))
+    monkeypatch.setenv('HP_SIM5_AUTOCAL_MAX_PHYSICS_STEPS', '120000')
+    # Resume at a representative post-bootstrap acquisition from the seed-1
+    # impaired benchmark. Freeze its held lines and manual pullout envelope
+    # so the test budget goes to acquisition, probing, and the subsequent fit.
+    config = tmp_path / 'sweep.cfg'
+    config.write_text('0,4 1 3 fixed=-523.5778,0\n')
+    args = Namespace(machine_type=machine, find_radii='off', find_buildup_factor='off',
+                     rrf_config=None, config=None, dataset=tmp_path / 'sweeps.json',
+                     buildup_factor=0, keep_sim_alive=False)
+    collector = []
+    with HeadlessSimulation(args, collector) as service:
+        command = [
+            'node', 'autocal/control/cli/collect_sweep_data.mjs', '--sim',
+            '--machineType', machine, '--sweep-config-file', str(config),
+            '--sweepPoints', '10', '--solver-iterations', '10', '--completed-sweeps', '3',
+            '--force-low', '0.0396857387', '--force-mid', '0.7937147733',
+            '--force-max', '11.7135557595', '--sensor-collection-force', '3.9685738663',
+            '--compliance-probe', '2,3,1', '--compliance-probe-placement', 'sweep-end',
+            '--no-trace', '--output-file', str(args.dataset), *collector,
+        ]
+        with (service.directory / 'collector.log').open('w') as log:
+            subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                           check=True, timeout=225)
+
+    data = json.loads(args.dataset.read_text())
+    points, accepted = verify_extra_sensor_dataset(data)
+    assert points == 20
+    assert accepted >= 10
+    sweep, = data['sweeps']
+    probes = sweep['metadata']['compliance_probes']
+    assert probes and all(probe['sensor_anchor'] == 1 for probe in probes)
+    for probe in probes:
+        base, first, continued, restored = [level['force_n'] for level in probe['levels']]
+        assert base < first < continued
+        assert restored == pytest.approx(base)
+
+    anchors, quality = assess_rough_geometry(data)
+    assert quality['converged'] and quality['rms_mm'] < 0.15, quality
+    assert not quality['ready'], quality
+    observed, = dataset_sweep_configs(data)
+    planned = next_rough_sweep(data, anchors)
+    assert planned.normalized_key(tol_mm=1.) != observed.normalized_key(tol_mm=1.)
