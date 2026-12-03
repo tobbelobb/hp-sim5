@@ -1261,34 +1261,46 @@ impl PhysicsWorld {
         // A closed-loop motor tests its current limit before the solve, with
         // last step's cable torque. When the load changes, the drive the solve
         // ends with can exceed it: the step is then re-run with that motor on
-        // its saturated branch.
+        // its saturated branch. The motors are coupled through the cables (one
+        // that yields loads the others), so each re-run tests every motor
+        // again and adds those over their limit. A saturated motor stays
+        // saturated for the rest of the step, so the set only grows and the
+        // step takes at most one solve more than it has closed-loop motors.
         let all = self.options[14] != 0.0;
         let servo = |e: &Entity| has(e, MOTOR) && e[57] == 0.0 && (all || e[113] != 0.0);
         if !self.entities.iter().any(servo) {
             self.advance(dt);
             return Ok(());
         }
-        let start = (self.entities.clone(), self.cables.clone(), self.topology_version, self.options);
-        self.advance(dt);
-        // Unsaturated, the drive keeps its stiffness (slot 146).
-        self.saturated = (0..self.entities.len())
-            .map(|id| (id, self.entities[id]))
-            .filter(|(_, e)| servo(e) && e[146] != 0.0 && e[134].abs() > e[109].max(0.0))
-            .map(|(id, e)| (id, e[134]))
-            .collect();
-        if !self.saturated.is_empty() {
+        let (entities, cables, topology_version, options) =
+            (self.entities.clone(), self.cables.clone(), self.topology_version, self.options);
+        loop {
+            self.advance(dt);
+            // Unsaturated, the drive keeps its stiffness (slot 146).
+            let over: Vec<_> = (0..self.entities.len())
+                .map(|id| (id, self.entities[id]))
+                .filter(|(id, e)| {
+                    servo(e)
+                        && e[146] != 0.0
+                        && e[134].abs() > e[109].max(0.0)
+                        && !self.saturated.iter().any(|s| s.0 == *id)
+                })
+                .map(|(id, e)| (id, e[134]))
+                .collect();
+            if over.is_empty() {
+                break;
+            }
+            self.saturated.extend(over);
             // The host views the entity and path buffers: restore them in place.
-            let (entities, cables, topology_version, options) = start;
             self.entities.clone_from(&entities);
-            for (cable, saved) in self.cables.iter_mut().zip(cables) {
+            for (cable, saved) in self.cables.iter_mut().zip(&cables) {
                 let mut data = std::mem::take(&mut cable.data);
                 data.clone_from(&saved.data);
-                *cable = Cable { data, ..saved };
+                *cable = Cable { data, ..saved.clone() };
             }
             (self.topology_version, self.options) = (topology_version, options);
-            self.advance(dt);
-            self.saturated.clear();
         }
+        self.saturated.clear();
         Ok(())
     }
     fn advance(&mut self, dt: f64) {
