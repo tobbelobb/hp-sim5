@@ -158,7 +158,7 @@
             <input
               type="file"
               id="gcodeFile"
-              accept=".gcode,.txt,.serial,.usda,.csv,.can"
+              accept=".can,.serial,.csv,.txt,.usda,.gcode,.gc,.stl,.3mf,.obj"
               data-reference-presets="Hangprinter_logo6=hangprinterLogo,draw_squares_bigger=straightMovesBigger,draw_squares=straightMoves"
               data-reference-extensions=".txt,.serial,.csv,.can"
               hidden
@@ -170,7 +170,7 @@
             <div id="welcomeHint" class="sim-welcome sim-hidden" role="note">
               <p>
                 <strong>Watch a simulated Hangprinter print.</strong>
-                Press <b>Logo</b> or <b>Squares</b> for a test print, or <b>Upload</b> your own G-code.
+                Press <b>Logo</b> or <b>Squares</b> for a test print, or <b>Upload</b> your own print.
                 <b>Machines</b> picks the printer; <b>Controls</b> pauses, changes speed and measures.
               </p>
               <button id="welcomeHintDismiss" type="button" class="sim-welcome-dismiss" aria-label="Dismiss hint">×</button>
@@ -233,6 +233,8 @@
         </div>
       </section>
     </main>
+
+    <dialog id="uploadGuide" class="upload-guide" aria-labelledby="uploadGuideTitle" aria-describedby="uploadGuideLead"></dialog>
 
     <script type="module" src="./app/hp-sim-3d.js"></script>
   </body>

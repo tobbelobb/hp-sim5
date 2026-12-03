@@ -25,7 +25,6 @@ import { workerSink } from '../../../integrations/shared/firmwarePlayerWorker.js
 jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../integrations/rrf/rrfCanPlayer.js?worker&url', () => '', { virtual: true });
-jest.mock('../../../hp-sim-3d/app/workers/moveCommander.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/workers/simulationClock.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/machineCatalog.js', () => ({ buildRepositoryFileUrl: (path) => path }));
 
@@ -1003,4 +1002,18 @@ test('Klipper bridge to page: each command moves by its own steps, across comman
   } finally {
     klipper.close();
   }
+});
+
+test('G-code and model uploads never start playback; they point to the compile script', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const { remote, commands, state, w1, w2 } = setupTwoStreams({ getActiveSourceKeys: () => ['hp4.usda'] });
+  for (const name of ['benchy.gcode', 'part.stl']) {
+    await commands.handleUpload({ name });
+    expect(warn).toHaveBeenLastCalledWith(`hp-sim-3d: ${name} must be compiled with scripts/compile_gcode.py before upload.`);
+  }
+  await commands.queueCommandFile({ name: 'direct.gcode' });
+  expect(warn).toHaveBeenLastCalledWith('hp-sim-3d: unsupported upload format', 'direct.gcode');
+  // The running job keeps its streams: nothing was reset or replaced.
+  expect(state.printActive).toBe(true);
+  expect(remote.streams.map((stream) => stream.worker)).toEqual([w1, w2]);
 });

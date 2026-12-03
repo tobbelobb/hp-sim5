@@ -50,7 +50,8 @@ per unpaused timestep and use motor radians plus metres of extrusion:
 `{"type":"Move","A":0.1,"B":-0.05}`, `{"type":"SetTorqueMode","axis":"D","torqueNm":-0.01}`,
 `{"type":"SetPositionMode","axis":"D"}`, `{"type":"Add to reference","A":0.01}`,
 and `{}` to hold targets for one step. The headless worker does not parse G-code;
-use the browser uploader or firmware command players for G-code prints.
+compile G-code with `scripts/compile_gcode.py`, then play the `.can` or `.serial`
+result with the browser uploader or firmware command players.
 
 The recording includes the initial state and every completed step, with live
 rigid-member hierarchies, cable lengths/forces, motor and encoder state, tool
