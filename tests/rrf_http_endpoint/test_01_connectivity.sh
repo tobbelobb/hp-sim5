@@ -5,6 +5,7 @@ echo "=== Test 1: Basic Connectivity ==="
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN="$ROOT/RRF/build/rrf_simulator"
+"$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
 VSD="$ROOT/RRF/run/vsd"
 CFG="$VSD/sys/config_slideprinter.g"
 PORT="${PORT:-8080}"
@@ -19,7 +20,6 @@ fail() {
     exit 1
 }
 
-cmake --build "$ROOT/RRF/build" --target rrf_simulator -j
 
 if [[ "${RRF_HTTP_DEBUG:-}" == "1" ]]; then
     "$BIN" --vsd "$VSD" -c "$CFG" --server -p "$PORT" &

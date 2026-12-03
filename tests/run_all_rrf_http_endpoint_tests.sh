@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "Building rrf_simulator..."
-cmake --build "$ROOT/RRF/build" --target rrf_simulator -j
+"$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
 
 echo ""
 echo "Running end-to-end tests..."

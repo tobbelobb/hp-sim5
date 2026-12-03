@@ -9,6 +9,9 @@ import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_eng
 import { CableJointComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { PositionComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { runTrajectory } from '../../scripts/profile_headless.mjs';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 const fixtures = new URL('../fixtures/engine_parity/', import.meta.url);
 test('local defaults are native, isolated, editable and safe to clear', () => {

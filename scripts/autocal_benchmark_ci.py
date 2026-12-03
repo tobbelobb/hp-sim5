@@ -36,7 +36,8 @@ def should_run(candidate, rows, parent):
                 and row.get('fingerprint_version') == candidate['fingerprint_version']
                 and row['fingerprint'] == candidate['fingerprint']
                 and row.get('execution_fingerprint') == candidate['execution_fingerprint']
-                and row.get('settings') == candidate['settings'] and row.get('scorer') == candidate['scorer']]
+                and row.get('settings') == candidate['settings'] and row.get('scorer') == candidate['scorer']
+                and row.get('runner_arch') == candidate.get('runner_arch')]
     last = max(matching, key=lambda row: row['recorded_at'], default={})
     return last.get('status') != 'ok'
 
@@ -53,14 +54,16 @@ def metrics_table(current, baseline=None):
     return lines
 
 
-def review_measurement(current, rows):
+def review_measurement(current, rows, *, smoke=None):
     machine, commit = current['machine'], current['commit']
-    heading = f'### Autocal {machine} at {commit[:12]}'
+    heading = [f'### Autocal {machine} at {commit[:12]}', '']
+    if smoke in ('success', 'failure'):
+        heading += [f'HP5r replay and smoke on this revision: **{smoke}**.', '']
     if current['status'] != 'ok':
-        return [heading, '', f'Benchmark status: **{current["status"]}**. See the benchmark artifact.']
+        return [*heading, f'Benchmark status: **{current["status"]}**. See the benchmark artifact.']
     candidates = [row for row in rows if row['machine'] == machine and row['status'] == 'ok']
     if not candidates:
-        return [heading, '', 'No successful historical measurements are available.', '', *metrics_table(current)]
+        return [*heading, 'No successful historical measurements are available.', '', *metrics_table(current)]
     # The matrix jobs use a shallow checkout. Only the commit graph is needed here.
     if git('rev-parse', '--is-shallow-repository') == 'true':
         git('fetch', '--unshallow', '--filter=tree:0', '--no-tags', 'origin', commit)
@@ -74,14 +77,16 @@ def review_measurement(current, rows):
     prior = compatible or next(
         (by_commit[ancestor][-1] for ancestor in ancestors if ancestor in by_commit), None)
     if prior is None:
-        return [heading, '', 'No successful first-parent baseline is available.', '', *metrics_table(current)]
+        return [*heading, 'No successful first-parent baseline is available.', '', *metrics_table(current)]
     prior_protocol = protocol(prior)
     baseline = [row for row in by_commit[prior['commit']] if protocol(row) == prior_protocol]
     medians = metric_medians(baseline)
     findings = regressions(medians, current)
     reference = f'Baseline: {prior["commit"][:12]} ({len(baseline)} successful measurements).'
     caveat = '' if compatible else 'The benchmark protocols differ or are unknown. Treat this comparison as exploratory.'
-    lines = [heading, '', reference, caveat, '', *metrics_table(current, medians), '']
+    lines = [*heading, reference, caveat, '', *metrics_table(current, medians), '']
+    if findings and smoke == 'success':
+        lines += ['The fast checks passed while the full benchmark crossed a review threshold.', '']
     for finding in findings.values():
         print(f'::warning::{machine} {commit[:12]} vs {prior["commit"][:12]}: {finding}' +
               (' (mixed or unknown protocol)' if caveat else ''))
@@ -157,7 +162,7 @@ def main():
     if args.action == 'review':
         current, = read_results(args.result)
         rows = remote_history()[1] if current['status'] == 'ok' else []
-        summary = review_measurement(current, rows)
+        summary = review_measurement(current, rows, smoke=os.environ.get('HP5R_SMOKE_OUTCOME'))
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
             output.write('\n'.join(summary) + '\n')
         return
@@ -165,7 +170,8 @@ def main():
     row = measurement(commit, args.machine, ci=True)
     if args.action == 'check':
         parent = git('rev-list', '--parents', '-n', '1', commit).split()[1:2]
-        run = (os.environ.get('GITHUB_RUN_ATTEMPT', '1') != '1'
+        run = (os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+               or os.environ.get('GITHUB_RUN_ATTEMPT', '1') != '1'
                or should_run(row, remote_history()[1], parent[0] if parent else None))
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
             output.write(f'run={str(run).lower()}\n')

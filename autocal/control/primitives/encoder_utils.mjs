@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { formatCallSite, getDebugState, parseCallSite } from './debug_trace.mjs';
 import { resolveRrfSimulatorConfig } from './machine_type.mjs';
 import { STEP_CLOCK_HZ_RRF_HOST } from '../../../integrations/rrf/rrfFirmwareModel.js';
@@ -310,7 +310,11 @@ export async function startRrfSimulator({
   preferLineLayerConfig = false,
 } = {}) {
   const args = buildRrfSimulatorArgs(port, { machineType, preferLineLayerConfig });
-  const child = spawn(RRF_SIM_BINARY, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const binary = process.env.HP_SIM5_RRF_BINARY || RRF_SIM_BINARY;
+  if (!process.env.HP_SIM5_RRF_BINARY) {
+    execFileSync('.venv/bin/python', ['scripts/build_test_artifacts.py', 'rrf'], { stdio: ['ignore', 2, 2] });
+  }
+  const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   if (debug && child?.stdout) {
     child.stdout.on('data', (data) => {
       process.stdout.write(`[rrf_sim] ${data}`);

@@ -122,4 +122,5 @@ if [[ -z "$config" ]]; then
   fi
 fi
 
+./.venv/bin/python scripts/build_test_artifacts.py rrf
 exec ./RRF/build/rrf_simulator --vsd RRF/run/vsd -c "$config" --server -p 8080

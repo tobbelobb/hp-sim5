@@ -104,9 +104,10 @@ At each stage we of course want to nail down behavior with tests in a fashion th
 Keeping the tests small enables us to have a layered battery of tests, with many small, isolated, super fast tests nailing down most of the behavior.
 Effects of combining pieces together, such as cumulative error of multiple forward or inverse translation layers then get tested separately.
 
-We currently only have "fast" and "slow" categories among the tests I think.
-We should make it tiered in 4 levels, level 0, 1, 2, 3, with 3 being the slowest where full autocal runs are simulated headlessly. Such tests should be fingerprinted and
-results saved in the repo so that they're never done twice needlessly.
+Use four tiers. Tier 0 covers isolated behavior. Tier 1 covers contracts between components and fits on recorded data.
+Tier 2 runs bounded live integration. Tier 3 runs full headless autocal. Fingerprint full runs and save the results in
+benchmark history so unchanged inputs can reuse a previous result. The [test commands and CI schedule](README.md#tests)
+show how these tiers are run.
 
 Whatever failure we find in a higher level, should be followed by an effort to catch exactly that
 type of error in a lower, faster, more focused tier. Eg if an error in friction calculations makes a tier 2 test fail then a new test in tier 0 should be implemented that

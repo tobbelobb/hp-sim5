@@ -175,6 +175,14 @@ either client. `--model-provider` is Codex-only. Pass client flags after `--`.
 The Viewer defaults to `none`. Use `--viewer headless` or `--viewer window`
 when you need it.
 
+Each worktree builds RRF in its own `RRF/build` directory. The first build
+initializes any missing firmware submodules at the checkout's recorded revisions.
+For an older worktree with a shared `RRF/build` symlink, move the link aside and
+retry. Use `HP_SIM5_RRF_BINARY` to select an archived executable deliberately.
+
+Automatic builds retain native physics generations. Any future cleanup
+must keep generations referenced by research worktrees or archived runs.
+
 Resuming an investigation restores its artifact path. The coding conversation
 has its own resume identity, and a stopped physics world starts fresh. Add
 `--conversation CLIENT_ID` to bind an existing standalone conversation.

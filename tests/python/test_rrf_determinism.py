@@ -21,7 +21,6 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SIMULATOR = ROOT / "RRF/build/rrf_simulator"
 CSV2CAN = ROOT / "RRF/csv2can.py"
 POSITION_RE = re.compile(
     r"^X:([-\d.]+) Y:([-\d.]+) Z:([-\d.]+)(?: U:([-\d.]+))?.* Count ([-\d ]+) Machine",
@@ -42,6 +41,7 @@ M564 H0 S0
 
 
 def _run_capture(
+    simulator: Path,
     work: Path,
     gcode_name: str,
     config_name: str,
@@ -52,7 +52,7 @@ def _run_capture(
     capture = work / f"capture_{run_id}.csv"
     result = subprocess.run(
         [
-            str(SIMULATOR),
+            str(simulator),
             "--vsd", str(work),
             "--gcode", f"gcodes/{gcode_name}",
             "-c", f"sys/{config_name}",
@@ -107,8 +107,7 @@ def _parse_m114(stdout: str) -> tuple[list[tuple[float, float, float]], list[tup
     return positions, counts
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
-def test_copacabana_planeA_deterministic_solo_and_parallel():
+def test_copacabana_planeA_deterministic_solo_and_parallel(firmware_simulator):
     with tempfile.TemporaryDirectory(prefix="rrf-det-copa-", dir="/tmp") as tmp:
         work = Path(tmp)
         shutil.copytree(ROOT / "RRF/run/vsd/sys", work / "sys")
@@ -119,7 +118,7 @@ def test_copacabana_planeA_deterministic_solo_and_parallel():
         )
 
         solo_digest, solo_lines, solo_csv, _ = _run_capture(
-            work, "copacabana_planeA.gcode", "config_copacabana.g", "solo"
+            firmware_simulator, work, "copacabana_planeA.gcode", "config_copacabana.g", "solo"
         )
         assert len(solo_lines) > 0
 
@@ -134,7 +133,7 @@ def test_copacabana_planeA_deterministic_solo_and_parallel():
             parallel = list(
                 pool.map(
                     lambda i: _run_capture(
-                        work, "copacabana_planeA.gcode", "config_copacabana.g", f"p{i}"
+                        firmware_simulator, work, "copacabana_planeA.gcode", "config_copacabana.g", f"p{i}"
                     ),
                     range(8),
                 )
@@ -150,8 +149,7 @@ def test_copacabana_planeA_deterministic_solo_and_parallel():
         assert solo_csv.with_suffix(".can").read_bytes() == parallel[0][2].with_suffix(".can").read_bytes()
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
-def test_draw_squares_parallel_determinism_and_correctness():
+def test_draw_squares_parallel_determinism_and_correctness(firmware_simulator):
     with tempfile.TemporaryDirectory(prefix="rrf-det-sq-", dir="/tmp") as tmp:
         work = Path(tmp)
         shutil.copytree(ROOT / "RRF/run/vsd/sys", work / "sys")
@@ -163,7 +161,7 @@ def test_draw_squares_parallel_determinism_and_correctness():
         )
 
         solo_digest, solo_lines, _, solo_out = _run_capture(
-            work, "draw_squares.gcode", "config_hangprinter.g", "solo"
+            firmware_simulator, work, "draw_squares.gcode", "config_hangprinter.g", "solo"
         )
         assert len(solo_lines) > 1000
 
@@ -181,7 +179,7 @@ def test_draw_squares_parallel_determinism_and_correctness():
 
         # With flex disabled (M666 F0), returning to origin must yield exactly zero net steps.
         _, f0_lines, _, f0_out = _run_capture(
-            work, "draw_squares_f0.gcode", "config_hangprinter.g", "f0"
+            firmware_simulator, work, "draw_squares_f0.gcode", "config_hangprinter.g", "f0"
         )
         f0_positions, f0_counts = _parse_m114(f0_out)
         assert f0_positions == [(0.0, 0.0, 0.0)]
@@ -192,7 +190,7 @@ def test_draw_squares_parallel_determinism_and_correctness():
             parallel = list(
                 pool.map(
                     lambda i: _run_capture(
-                        work, "draw_squares.gcode", "config_hangprinter.g", f"p{i}"
+                        firmware_simulator, work, "draw_squares.gcode", "config_hangprinter.g", f"p{i}"
                     ),
                     range(8),
                 )
@@ -203,7 +201,6 @@ def test_draw_squares_parallel_determinism_and_correctness():
             assert digest == solo_digest, f"parallel run {idx} output diverged"
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
 @pytest.mark.parametrize(
     "shaper_cmd",
     [
@@ -213,7 +210,7 @@ def test_draw_squares_parallel_determinism_and_correctness():
         'M593 P"ei3" F15',
     ],
 )
-def test_input_shaping_standstill_and_parallel_determinism(shaper_cmd):
+def test_input_shaping_standstill_and_parallel_determinism(shaper_cmd, firmware_simulator):
     """M400 and G4 must wait for delayed input-shaped segments to retire so motor
     counts, reconstructed Cartesian coordinates, and subsequent moves stay exact."""
     gcode = (
@@ -229,7 +226,7 @@ def test_input_shaping_standstill_and_parallel_determinism(shaper_cmd):
         (work / "gcodes").mkdir()
         (work / "gcodes/test.gcode").write_text(gcode)
 
-        solo_digest, solo_lines, _, solo_out = _run_capture(work, "test.gcode", "config.g", "solo")
+        solo_digest, solo_lines, _, solo_out = _run_capture(firmware_simulator, work, "test.gcode", "config.g", "solo")
         positions, counts = _parse_m114(solo_out)
         assert positions == [(10.0, 0.0, 0.0), (0.0, 0.0, 0.0)], solo_out
         assert counts == [(800, 0, 0), (0, 0, 0)], solo_out
@@ -241,15 +238,14 @@ def test_input_shaping_standstill_and_parallel_determinism(shaper_cmd):
 
         with ThreadPoolExecutor(max_workers=6) as pool:
             parallel = list(
-                pool.map(lambda i: _run_capture(work, "test.gcode", "config.g", f"p{i}"), range(6))
+                pool.map(lambda i: _run_capture(firmware_simulator, work, "test.gcode", "config.g", f"p{i}"), range(6))
             )
         for idx, (digest, lines, _, _) in enumerate(parallel):
             assert len(lines) == len(solo_lines), f"{shaper_cmd} run {idx} length mismatch"
             assert digest == solo_digest, f"{shaper_cmd} run {idx} output diverged"
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
-def test_gcode_queue_overflow_correctness_and_parallel_determinism():
+def test_gcode_queue_overflow_correctness_and_parallel_determinism(firmware_simulator):
     m106s = "\n".join(f"M106 P0 S{(i + 1) / 40.0:.3f}" for i in range(40))
     gcode = (
         "G21\nG90\nG92 X0 Y0 Z0\n"
@@ -265,7 +261,7 @@ def test_gcode_queue_overflow_correctness_and_parallel_determinism():
         (work / "gcodes/test.gcode").write_text(gcode)
 
         solo_digest, solo_lines, _, solo_out = _run_capture(
-            work, "test.gcode", "config_slideprinter.g", "solo", allow_queue_drain=True
+            firmware_simulator, work, "test.gcode", "config_slideprinter.g", "solo", allow_queue_drain=True
         )
         assert len(solo_lines) > 0
         positions, counts = _parse_m114(solo_out)
@@ -287,7 +283,7 @@ def test_gcode_queue_overflow_correctness_and_parallel_determinism():
             parallel = list(
                 pool.map(
                     lambda i: _run_capture(
-                        work, "test.gcode", "config_slideprinter.g", f"p{i}", allow_queue_drain=True
+                        firmware_simulator, work, "test.gcode", "config_slideprinter.g", f"p{i}", allow_queue_drain=True
                     ),
                     range(6),
                 )
@@ -297,8 +293,7 @@ def test_gcode_queue_overflow_correctness_and_parallel_determinism():
             assert digest == solo_digest, f"queue overflow run {idx} output diverged"
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
-def test_copacabana_flex_correctness_and_parallel_determinism():
+def test_copacabana_flex_correctness_and_parallel_determinism(firmware_simulator):
     gcode = (
         "G21\nG90\nG92 X0 Y0 Z0\nM666 F1\n"
         "G1 X97.4 Y-2.5 Z-150.6 F30000\nM400\nM114\n"
@@ -314,7 +309,7 @@ def test_copacabana_flex_correctness_and_parallel_determinism():
         (work / "gcodes/test.gcode").write_text(gcode)
 
         solo_digest, solo_lines, _, solo_out = _run_capture(
-            work, "test.gcode", "config_copacabana.g", "solo"
+            firmware_simulator, work, "test.gcode", "config_copacabana.g", "solo"
         )
         assert len(solo_lines) > 0
         positions, counts = _parse_m114(solo_out)
@@ -335,7 +330,7 @@ def test_copacabana_flex_correctness_and_parallel_determinism():
         with ThreadPoolExecutor(max_workers=6) as pool:
             parallel = list(
                 pool.map(
-                    lambda i: _run_capture(work, "test.gcode", "config_copacabana.g", f"p{i}"),
+                    lambda i: _run_capture(firmware_simulator, work, "test.gcode", "config_copacabana.g", f"p{i}"),
                     range(6),
                 )
             )

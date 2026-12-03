@@ -15,13 +15,17 @@ from urllib.request import Request, urlopen
 from autocal._autocal_common import (
     NORMAL_STOP_REASONS,
     REPO_ROOT,
-    RRF_SIM_BINARY,
     RRF_SIM_VSD_PATH,
     _stop_process,
     _resolve_sim_config,
     catalogued_machine,
     _arg_has_flag,
 )
+
+from scripts.build_test_artifacts import build_headless_physics, rrf_simulator
+
+# Older research scripts assign this attribute before launching a run.
+RRF_SIM_BINARY = None
 
 
 def free_port():
@@ -156,12 +160,21 @@ class HeadlessSimulation:
                 port = port if _arg_value(self.collector_args, "--port") else free_port()
                 rrf_url = f"http://127.0.0.1:{port}"
             cfg_path = REPO_ROOT / RRF_SIM_VSD_PATH / self.config
-            for label, path in (("scene", self.scene), ("firmware_config", cfg_path), ("rrf", RRF_SIM_BINARY)):
+            owns_rrf = not explicit and not _arg_has_flag(self.collector_args, "--no-spawn-rrf-simulator")
+            with (self.directory / "build.log").open("w") as log:
+                try:
+                    if owns_rrf:
+                        binary = rrf_simulator(stdout=log, historical_override=RRF_SIM_BINARY)
+                    build_headless_physics(stdout=log)
+                except subprocess.CalledProcessError as error:
+                    raise RuntimeError(f"Headless simulator build failed; see {log.name}") from error
+            for label, path in (("scene", self.scene), ("firmware_config", cfg_path)):
                 self.manifest[f"{label}_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
             shutil.copyfile(self.scene, self.directory / "scene.usda")
             shutil.copyfile(cfg_path, self.directory / "firmware-config.g")
-            owns_rrf = not explicit and not _arg_has_flag(self.collector_args, "--no-spawn-rrf-simulator")
             if owns_rrf:
+                self.manifest["rrf_binary"] = str(binary)
+                self.manifest["rrf_sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
                 vsd_dir = self.directory / "vsd"
                 shutil.copytree(REPO_ROOT / RRF_SIM_VSD_PATH / "sys", vsd_dir / "sys", dirs_exist_ok=True)
                 (vsd_dir / "gcodes").mkdir(exist_ok=True)
@@ -175,7 +188,7 @@ class HeadlessSimulation:
                     link.symlink_to(vsd_dir)
                     self.vsd_symlink = link
                     vsd_arg = str(link)
-                self.spawn("rrf", [str(RRF_SIM_BINARY), "--vsd", vsd_arg, "-c", self.config,
+                self.spawn("rrf", [str(binary), "--vsd", vsd_arg, "-c", self.config,
                                    "--server", "-p", str(port)])
             _wait_for_rrf_server(rrf_url)
             buildup = getattr(self.args, 'buildup_factor', None)
