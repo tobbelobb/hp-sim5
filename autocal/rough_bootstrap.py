@@ -113,7 +113,9 @@ def assess_rough_geometry(dataset, *, use_noise_mean=True):
     sigma = max(ROUGH_LINE_SIGMA_MM, 3.0 * float(fit["robust_scale_mm"]))
     max_std = (float(np.max(np.linalg.norm(np.linalg.pinv(jacobian), axis=1))) * sigma
                if rank == vector.size else float("inf"))
-    restart_difference = float(np.max(np.abs(fits[0]["anchors"] - fits[1]["anchors"])))
+    # A start stuck in a far worse minimum failed; only equally good fits are rival geometries.
+    rivals = [result["anchors"] for result in fits if result["rms_mm"] <= fit["rms_mm"] + ROUGH_LINE_SIGMA_MM]
+    restart_difference = float(np.max(np.abs(rivals[0] - rivals[-1])))
     ready = (all(result["success"] for result in fits) and rank == vector.size
              and max_std <= MAX_ROUGH_ANCHOR_STD_MM and restart_difference <= MAX_ROUGH_ANCHOR_STD_MM
              and np.mean(inliers) >= 0.8 and fit["robust_scale_mm"] <= ROUGH_LINE_SIGMA_MM)

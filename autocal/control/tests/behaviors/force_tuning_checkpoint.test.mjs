@@ -302,3 +302,23 @@ test('the saved spool trace includes the return to origin', async () => {
     expect(trace).toMatchObject({ session_id: 's1', read_count: 2, read: [0, 1] });
   } finally { rmSync(directory, {recursive: true, force: true}); }
 });
+
+test.each([[undefined, 0, true], [1.5, 0, false], [undefined, 3, false]])(
+  'matched pairs refuse a profile without an extra sensor load before motion, extra=%s completed=%s',
+  async (extra, completedSweeps, refused) => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), 'matched-pairs-'));
+    const profile = path.join(directory, 'profile.json');
+    writeFileSync(profile, JSON.stringify([{ drive_mm: [-600, 0], force_n: [1, 3], extra_sensor_force_n: extra }]));
+    collectWithSlipRecovery.mockRejectedValue(new Error('collection reached'));
+    const send = async line => ({ reply: line === 'M666' ? 'M666 R30:30:30:30:30 Q0 U2:2:2:2:4 O1:1:1:1:1' : '' });
+    try {
+      const pending = collectSweepData(send, {
+        args: { outputFile: path.join(directory, 'sweeps.json'), maxSweeps: 1, fixedTargets: '0,0',
+          forceLow: .01, forceMid: .2, forceMax: 2, matchedPairs: true, completedSweeps, sensorForceProfile: profile },
+        machineType: 'hangprinter_5_pulley_reduced', machineConfig: MACHINE_CONFIGS.hangprinter_5_pulley_reduced,
+        motorIds: ['40.0', '41.0', '42.0', '43.0', '44.0'], speedup: 1,
+      });
+      await expect(pending).rejects.toThrow(refused ? 'needs extra_sensor_force_n' : /./);
+      expect(collectWithSlipRecovery).toHaveBeenCalledTimes(refused ? 0 : 1);
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
