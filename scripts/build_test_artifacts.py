@@ -14,40 +14,46 @@ RRF_BINARY = ROOT / 'RRF/build/rrf_simulator'
 
 
 def build(artifact, *, stdout=None):
+    def run(*command):
+        subprocess.run(command, cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
+
+    if artifact == 'native':
+        run('node', 'scripts/build_native_physics.mjs', '--ensure')
+        return
+    if artifact == 'wasm':
+        run('node', 'scripts/build_cable_wasm.mjs')
+        return
+    if artifact != 'rrf':
+        raise ValueError(f'Unknown simulator artifact {artifact}')
+
     lock_dir = ROOT / 'output/build-locks'
     lock_dir.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, CARGO_BUILD_JOBS='2')
-    with (lock_dir / ('rrf.lock' if artifact == 'rrf' else 'physics.lock')).open('a') as lock:
+    with (lock_dir / 'rrf.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-
-        def run(*command):
-            subprocess.run(command, cwd=ROOT, env=env, check=True, stdout=stdout, stderr=stdout)
-
-        if artifact == 'rrf':
-            cmake = shutil.which('cmake') or Path(sys.executable).with_name('cmake')
-            if not Path(cmake).is_file():
-                raise RuntimeError('Install CMake to build rrf_simulator')
-            if not (RRF_BINARY.parent / 'CMakeCache.txt').is_file():
-                run(cmake, '-S', 'RRF', '-B', RRF_BINARY.parent)
-            # A replaced executable can be newer than every object file.
-            # Force a relink if it did not come from this incremental build.
-            stamp = RRF_BINARY.with_suffix('.sha256')
-            if RRF_BINARY.is_file() and (not stamp.is_file() or
-                    stamp.read_text() != hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest()):
-                RRF_BINARY.unlink()
-            run(cmake, '--build', RRF_BINARY.parent, '--target', 'rrf_simulator', '--parallel', '2')
-            stamp.write_text(hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest())
-        elif artifact == 'native':
-            run('node', 'scripts/build_native_physics.mjs', '--no-pgo')
-        elif artifact == 'wasm':
-            run('node', 'scripts/build_cable_wasm.mjs')
-        else:
-            raise ValueError(f'Unknown simulator artifact {artifact}')
+        cmake = shutil.which('cmake') or Path(sys.executable).with_name('cmake')
+        if not Path(cmake).is_file():
+            raise RuntimeError('Install CMake to build rrf_simulator')
+        if not (RRF_BINARY.parent / 'CMakeCache.txt').is_file():
+            run(cmake, '-S', 'RRF', '-B', RRF_BINARY.parent)
+        # A replaced executable can be newer than every object file.
+        # Force a relink if it did not come from this incremental build.
+        stamp = RRF_BINARY.with_suffix('.sha256')
+        if RRF_BINARY.is_file() and (not stamp.is_file() or
+                stamp.read_text() != hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest()):
+            RRF_BINARY.unlink()
+        run(cmake, '--build', RRF_BINARY.parent, '--target', 'rrf_simulator', '--parallel', '2')
+        stamp.write_text(hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest())
 
 
-def rrf_simulator(*, stdout=None):
+def rrf_simulator(*, stdout=None, historical_override=None):
     """Build the default firmware or resolve an explicitly selected prebuilt binary."""
-    if override := os.environ.get('HP_SIM5_RRF_BINARY'):
+    override = os.environ.get('HP_SIM5_RRF_BINARY')
+    if historical_override is not None:
+        historical_override = Path(historical_override).resolve(strict=True)
+        if override and Path(override).resolve(strict=True) != historical_override:
+            raise ValueError('HP_SIM5_RRF_BINARY disagrees with the historical firmware override')
+        override = historical_override
+    if override:
         binary = Path(override).resolve(strict=True)
         if not binary.is_file() or not os.access(binary, os.X_OK):
             raise RuntimeError(f'Cannot execute HP_SIM5_RRF_BINARY at {binary}')

@@ -218,8 +218,8 @@ repeatability command; short lifecycle and loaded-torque checks remain in CI.
 | --- | --- |
 | 0 | Isolated Rust, JavaScript and Python unit tests, including the rough-bootstrap and sheave-friction regressions. |
 | 1 | In-process contracts and recorded-data fits. The HP5r replay fits fresh anchors from a disturbed seed in an existing nominal dataset. CI also runs that fit and the two CPU-sensitive regressions under OpenBLAS Sandy Bridge. |
-| 2 | Bounded live integration in `-m "slow and not heavy"`, including an impaired HP5r force and encoder round trip. |
-| 3 | Full headless calibration, scored against execution history. The HP5r hysteresis + stick-slip job checks on the first of each month and runs when the fingerprint needs a new measurement. Workflow dispatch forces a paired run of the fast checks and the full benchmark. |
+| 2 | Bounded live integration in `-m "slow and not heavy"`, including an impaired HP5r force and encoder round trip and one real sweep through compliance probing, fitting, and refinement planning. |
+| 3 | Full headless calibration, scored against execution history. The HP5r hysteresis + stick-slip job checks on default-branch pushes and the first of each month, and runs when the fingerprint needs a new measurement. Workflow dispatch forces a paired run of the fast checks and the full benchmark. |
 
 The HP5r replay checks fit accuracy on fixed observations. The live check exercises
 the current firmware and physics together. The full job also covers adaptive
@@ -229,8 +229,8 @@ shows the fast-check result alongside the full benchmark review.
 
 `scripts/run_ci_tests.sh` runs the fast CI lane locally. Simulator tests and
 headless autocal use the incremental CMake and Cargo builds, with two build jobs
-and a lock shared by test processes in a checkout. A build failure stops the
-test before motion. Use `HP_SIM5_NATIVE_ENGINE`, `HP_SIM5_WASM_PATH`, or
+and a lock shared with direct native and Wasm builds. Native preparation retains
+the installed profile, including PGO. A build failure stops the test before motion. Use `HP_SIM5_NATIVE_ENGINE`, `HP_SIM5_WASM_PATH`, or
 `HP_SIM5_RRF_BINARY` explicitly when comparing historical builds. Headless
 manifests record the loaded binaries' hashes.
 

@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { createHash } from 'node:crypto';
+
+const run = promisify(execFile);
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const bundled = path.join(root, 'src/wasm/cable_solver/native/node-api');
@@ -66,4 +70,28 @@ test('an incomplete explicit SDK fails before compilation with the missing filen
   assert(result.stderr.includes(`Node-API headers are incomplete in ${folder}`));
   for (const file of Object.keys(upstream.headers)) assert(result.stderr.includes(file));
   assert(!fs.existsSync(path.join(folder, 'physics.node')));
+});
+
+test('concurrent native builders serialize and publish coherent generations', async t => {
+  const folder = directory(t);
+  const marker = path.join(folder, 'compiling');
+  const output = path.join(folder, 'physics.node');
+  // Different compiler paths force both callers to link. The probe fails
+  // immediately if another linker invocation is already running.
+  const linkers = ['first', 'second'].map(name => {
+    const linker = path.join(folder, name);
+    fs.writeFileSync(linker, [
+      '#!/bin/sh', 'set -eu', 'mkdir "$PROBE_LOCK"', "trap 'rmdir \"$PROBE_LOCK\"' EXIT",
+      'sleep 0.2', 'cc "$@"', '',
+    ].join('\n'), { mode: 0o755 });
+    return linker;
+  });
+  await Promise.all(linkers.map(CC => run(process.execPath,
+    ['scripts/build_native_physics.mjs', '--no-pgo', '--output', output],
+    { cwd: root, env: { ...process.env, CC, PROBE_LOCK: marker } })));
+  const published = fs.realpathSync(output);
+  const metadata = JSON.parse(fs.readFileSync(`${published}.json`));
+  assert.equal(metadata.artifactSha256, createHash('sha256').update(fs.readFileSync(published)).digest('hex'));
+  assert.equal(fs.realpathSync(`${output}.json`), `${published}.json`);
+  assert.equal(fs.readdirSync(folder).filter(name => name.startsWith('.physics-')).length, 2);
 });

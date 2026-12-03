@@ -8,8 +8,7 @@ import experiment as trial
 
 out, archive = map(Path, sys.argv[1:3])
 if len(sys.argv) > 3:
-    import autocal.headless_sim as headless
-    headless.RRF_SIM_BINARY = Path(sys.argv[3]).resolve()
+    os.environ["HP_SIM5_RRF_BINARY"] = str(Path(sys.argv[3]).resolve(strict=True))
 out = out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 machine, scene, truth = trial.prepare_benchmark_scene(trial.MACHINE, out)

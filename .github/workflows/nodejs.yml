@@ -54,12 +54,14 @@ jobs:
         id: lane
         env:
           MACHINE: ${{ matrix.machine }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == push && "$MACHINE" != hangprinter_5_pulley_reduced_hyst_stickslip ]] ||
-             [[ "$GITHUB_EVENT_NAME" != push && "$MACHINE" == hangprinter_5_pulley_reduced_hyst_stickslip ]]; then
+             [[ "$MACHINE" == hangprinter_5_pulley_reduced_hyst_stickslip &&
+                ( "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ) ]]; then
             echo "selected=true" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            echo "The full HP5r stick-slip benchmark runs on the monthly schedule or manual dispatch." >> "$GITHUB_STEP_SUMMARY"
+            echo "The full HP5r stick-slip benchmark runs on changed default-branch inputs, the monthly schedule, or manual dispatch." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/checkout@v5
         if: steps.lane.outputs.selected == 'true'
@@ -115,6 +117,7 @@ jobs:
         if: steps.lane.outputs.selected == 'true' && (matrix.suite == 'slow' || steps.benchmark.outputs.run == 'true')
         run: .venv/bin/python scripts/build_test_artifacts.py rrf native
       - name: Build Wasm physics for slow integration tests
+        id: wasm
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
         run: npm run build:wasm
       - name: Autocal fit checks under the Sandy Bridge OpenBLAS kernel
@@ -126,11 +129,11 @@ jobs:
       - name: Fast tests
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'fast'
         run: scripts/run_ci_tests.sh
-      - name: HP5r stick-slip force and encoder smoke test
+      - name: HP5r stick-slip acquisition and firmware checks
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
         run: .venv/bin/python -m pytest -v --durations=2 -m slow autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/hp5r-smoke"
       - name: Slow integration tests
-        if: steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
+        if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
         run: .venv/bin/python -m pytest -v --durations=10 -o faulthandler_timeout=60 -m "slow and not heavy" --ignore=autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/slow-integration"
       - name: Upload simulator startup logs
         if: failure() && steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
