@@ -23,13 +23,14 @@ from hp_sim5_research.services import RuntimeService, free_port, stop_process, r
 from hp_sim5_research.archive import write_index
 from hp_sim5_research.workspace import Sessions, lock, read_json, researcher_handoff, role, write_json
 from hp_sim5_research.services import process_identity, process_live
+from scripts.native_physics_gc import common_root, physics_build_lock
 
 
 ENV_FILE = ROOT / '.env'
 CHATGPT_SIGN_IN = 'openai'
+NATIVE_ADDON = 'src/wasm/cable_solver/target/native/physics.node'
 # Only ignored runtime pieces are shared; tracked research stays in each checkout.
-WORKTREE_LINKS = ('.venv', '.env', 'node_modules', 'output',
-                  'src/wasm/cable_solver/target/native/physics.node')
+WORKTREE_LINKS = ('.venv', '.env', 'node_modules', 'output', NATIVE_ADDON)
 
 
 def provider_env_key(provider):
@@ -100,12 +101,11 @@ def create_worktree(topic, directory=None):
                          capture_output=True, text=True)
     if add.returncode != 0:
         raise RuntimeError(f'git worktree add failed: {(add.stderr or add.stdout).strip()}')
-    common_git = subprocess.run(
-        ['git', '-C', str(ROOT), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-        check=True, capture_output=True, text=True)
-    shared_output = Path(common_git.stdout.strip()).parent / 'output'
+    shared_output = common_root(ROOT) / 'output'
     shared_output.mkdir(exist_ok=True)
     for entry in WORKTREE_LINKS:
+        if entry == NATIVE_ADDON:
+            continue
         source, target = ROOT / entry, plan['path'] / entry
         if entry == 'output':
             source = shared_output.resolve()
@@ -117,16 +117,20 @@ def create_worktree(topic, directory=None):
                 shutil.rmtree(target)
         if source.exists() and not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.symlink_to(source.resolve() if entry.endswith('physics.node') else source,
-                              target_is_directory=source.is_dir())
+            target.symlink_to(source, target_is_directory=source.is_dir())
     # Share the immutable starting addon, but keep build metadata and future
     # outputs local. The native build atomically replaces physics.node, which
     # turns this worktree's symlink into its own file on rebuild.
-    target_addon = plan['path'] / 'src/wasm/cable_solver/target/native/physics.node'
-    source_metadata = Path(f'{target_addon.resolve()}.json')
-    target_metadata = Path(f'{target_addon}.json')
-    if source_metadata.is_file() and not target_metadata.exists():
-        shutil.copyfile(source_metadata, target_metadata)
+    with physics_build_lock(ROOT):
+        source_addon, target_addon = ROOT / NATIVE_ADDON, plan['path'] / NATIVE_ADDON
+        if source_addon.is_file() and not target_addon.exists():
+            published = source_addon.resolve(strict=True)
+            target_addon.parent.mkdir(parents=True, exist_ok=True)
+            target_addon.symlink_to(published)
+            source_metadata = Path(f'{published}.json')
+            target_metadata = Path(f'{target_addon}.json')
+            if source_metadata.is_file() and not target_metadata.exists():
+                shutil.copyfile(source_metadata, target_metadata)
     plan['includes'] = copy_worktree_includes(plan['path'])
     return plan
 
