@@ -41,6 +41,24 @@ def test_weak_bootstrap_is_rejected_despite_exact_residuals_and_improves_with_he
     assert check["ready"]
 
 
+@pytest.mark.parametrize("rival_rms_mm, ready", [(140.0, True), (0.01, False)])
+def test_only_equally_good_restarts_count_as_rival_geometries(monkeypatch, rival_rms_mm, ready):
+    # On some BLAS kernels one HP5 start ended at 143 mm RMS, 1331 mm from the 0.03 mm fit.
+    monkeypatch.setattr(bootstrap, "build_anchor_initial_guess", lambda *a, **kw: ANCHORS * 1.05)
+    dataset = _dataset()
+    dataset["sweeps"].append(_sweep(SweepConfig((0, 3), (390., -390.), 1, 2)))
+    fit = bootstrap.fit_pose_least_squares
+
+    def second_start_lands_elsewhere(data, start, **options):
+        result = fit(data, start, **options)
+        if np.allclose(start, ANCHORS * 1.05 * 1.15):
+            return {**result, "anchors": result["anchors"] * 1.5, "rms_mm": rival_rms_mm}
+        return result
+
+    monkeypatch.setattr(bootstrap, "fit_pose_least_squares", second_start_lands_elsewhere)
+    assert bootstrap.assess_rough_geometry(dataset)[1]["ready"] is ready
+
+
 def test_no_encoder_travel_cannot_silently_produce_a_force_profile():
     with pytest.raises(ValueError, match="raw encoder travel"):
         bootstrap.assess_rough_geometry(_dataset())

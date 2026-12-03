@@ -2225,6 +2225,11 @@ export async function collectSweepData(send, context) {
   const profileModels = new Set((sensorForceProfiles ?? []).map(profile => profile.strain_model ?? 'legacy'));
   if (profileModels.size > 1) throw new Error('Cannot mix sensor force profile strain models');
   const profileModel = sensorForceProfiles ? [...profileModels][0] : null;
+  // Before the spool-reserve probe (three completed sweeps), revisits need the extra sensor load.
+  if (options.matchedPairs && options.completedSweeps < 3
+      && sensorForceProfiles?.some(profile => !(profile.extra_sensor_force_n > 0))) {
+    throw new Error('--matched-pairs needs extra_sensor_force_n in every sensor force profile.');
+  }
 
   if (debugSweep) {
     console.log(`Planned sweeps (${sweepConfigs.length}):`);
