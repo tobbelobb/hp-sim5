@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import time
@@ -24,6 +25,9 @@ PGO_STAGE = re.compile(r'pgo-[a-zA-Z0-9]{6}')
 USER = re.compile(r'\.gc-user-([1-9][0-9]*)')
 GRACE_SECONDS = 24 * 60 * 60
 RETIREMENT = '.gc-unreferenced'
+SWEEPING = '.gc-sweeping'
+REMOVED_PREFIX = '.gc-removed-'
+ARCHIVE_SCAN_SECONDS = 15
 
 
 def git(root, *args):
@@ -78,7 +82,7 @@ def generation_paths(stores):
             # A published generation contains a binary and metadata. Accept a
             # partial publication too, but leave unrelated directory layouts alone.
             if any(not stat.S_ISREG(file.lstat().st_mode)
-                   or not (file.name == RETIREMENT or USER.fullmatch(file.name)
+                   or not (file.name in (RETIREMENT, SWEEPING) or USER.fullmatch(file.name)
                            or re.fullmatch(r'[^/]+\.node(?:\.json)?', file.name))
                    for file in entries(directory)):
                 continue
@@ -188,6 +192,20 @@ def reference_tokens(generation):
     return tokens
 
 
+@contextmanager
+def archive_scan_timeout():
+    def timeout(*_):
+        raise TimeoutError('archive reference scan exceeded its time budget')
+
+    previous_handler = signal.signal(signal.SIGALRM, timeout)
+    signal.setitimer(signal.ITIMER_REAL, ARCHIVE_SCAN_SECONDS)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
+
+
 def collect(root, *, now=None):
     """Mark new orphans, then sweep those still unreferenced after the grace period."""
     now = time.time() if now is None else now
@@ -197,6 +215,12 @@ def collect(root, *, now=None):
     local_stores = {store for store in stores if store.resolve() == store}
     stages = {path for store in local_stores for path in entries(store)
               if PGO_STAGE.fullmatch(path.name) and stat.S_ISDIR(path.lstat().st_mode)}
+    for store in local_stores | stages:
+        for path in entries(store):
+            if (path.name.startswith(REMOVED_PREFIX)
+                    and GENERATION.fullmatch(path.name.removeprefix(REMOVED_PREFIX))
+                    and stat.S_ISDIR(path.lstat().st_mode)):
+                shutil.rmtree(path)
     candidates = set(generation_paths(local_stores | stages))
     if not candidates:
         return []
@@ -206,6 +230,10 @@ def collect(root, *, now=None):
     ready = {}
     for generation in candidates:
         marker = generation / RETIREMENT
+        seal = generation / SWEEPING
+        if seal.exists():
+            # Recover a sweep interrupted before the atomic move.
+            seal.replace(marker)
         if has_recent_user(generation) or generation in protected:
             marker.unlink(missing_ok=True)
             continue
@@ -217,20 +245,30 @@ def collect(root, *, now=None):
 
     if not ready:
         return []
-    run_references(archive_roots(root, checkouts), ready, protected)
+    with archive_scan_timeout():
+        run_references(archive_roots(root, checkouts), ready, protected)
     removed = []
     for generation in sorted(ready):
-        if generation in protected or has_recent_user(generation):
+        if generation in protected:
             (generation / RETIREMENT).unlink(missing_ok=True)
-        else:
-            if generation.parent in stages:
-                # Stage aliases are internal to the PGO build. Keep the
-                # profile and training metadata used by the final build.
-                aliases = [alias for alias in entries(generation.parent)
-                           if any(target == generation or generation in target.parents
-                                  for target in link_targets((alias,)))]
-                for alias in aliases:
-                    alias.unlink()
-            shutil.rmtree(generation)
-            removed.append(generation)
+            continue
+        seal = (generation / RETIREMENT).replace(generation / SWEEPING)
+        # A loader must create its marker before checking the seal. Any
+        # loader that saw no seal is visible in this check.
+        if has_recent_user(generation):
+            seal.unlink()
+            continue
+        aliases = []
+        if generation.parent in stages:
+            # Preserve the profile and training metadata used by the final build.
+            aliases = [alias for alias in entries(generation.parent)
+                       if any(target == generation or generation in target.parents
+                              for target in link_targets((alias,)))]
+        # Keep the seal visible at the original path until it becomes
+        # impossible to register there, even during recursive removal.
+        retired = generation.rename(generation.with_name(f'{REMOVED_PREFIX}{generation.name}'))
+        for alias in aliases:
+            alias.unlink()
+        shutil.rmtree(retired)
+        removed.append(generation)
     return removed

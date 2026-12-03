@@ -6,9 +6,12 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT))
+from scripts import native_physics_gc
 from scripts.native_physics_gc import GRACE_SECONDS, RETIREMENT, STORES, build_lock_path, collect
 
 
@@ -70,6 +73,33 @@ def test_gc_waits_for_live_users_and_restarts_the_grace_period(repo):
     marker.unlink()
     assert collect(repo, now=now + 2 * GRACE_SECONDS) == []
     assert collect(repo, now=now + 3 * GRACE_SECONDS) == [generation]
+
+
+def test_gc_preserves_lease_registered_during_archive_scan(repo, monkeypatch):
+    generation = make_generation(repo, 'Racing')
+    lease = generation / f'.gc-user-{os.getpid()}'
+    now = int(time.time())
+    collect(repo, now=now)
+
+    def register_during_scan(*_):
+        lease.touch()
+
+    monkeypatch.setattr(native_physics_gc, 'run_references', register_during_scan)
+    assert collect(repo, now=now + GRACE_SECONDS) == []
+    assert lease.is_file()
+    assert not (generation / native_physics_gc.SWEEPING).exists()
+
+
+def test_gc_skips_sweep_when_archive_scan_times_out(repo, monkeypatch):
+    generation = make_generation(repo, 'SlowIO')
+    now = int(time.time())
+    collect(repo, now=now)
+    monkeypatch.setattr(native_physics_gc, 'ARCHIVE_SCAN_SECONDS', 0.02)
+    monkeypatch.setattr(native_physics_gc, 'run_references', lambda *_: time.sleep(1))
+    with pytest.raises(TimeoutError, match='archive reference scan'):
+        collect(repo, now=now + GRACE_SECONDS)
+    assert (generation / 'physics.node').is_file()
+    assert (generation / RETIREMENT).is_file()
 
 
 def test_gc_finds_runs_in_registered_external_research_sessions(repo, launcher, tmp_path):

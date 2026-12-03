@@ -20,13 +20,16 @@ export function loadNativePhysicsAddon(addonPath = globalThis.process?.env?.HP_S
     const published = fs.realpathSync(artifact);
     const generation = dirname(published);
     if (/^\.physics-[a-zA-Z0-9]{6}$/.test(basename(generation)) &&
-        ['native', 'native-portable'].includes(basename(dirname(generation)))) {
+        /^(native|native-portable|pgo-[a-zA-Z0-9]{6})$/.test(basename(dirname(generation)))) {
       // The collector checks the PID and starts the retirement grace period
       // after exit so running worlds can finish writing their provenance.
       try {
         fs.writeFileSync(resolve(generation, `.gc-user-${process.pid}`), '');
       } catch (error) {
         if (!['EACCES', 'EPERM', 'EROFS'].includes(error.code)) throw error;
+      }
+      if (fs.existsSync(resolve(generation, '.gc-sweeping'))) {
+        throw new Error(`Native Rust physics generation is being retired: ${published}`);
       }
     }
     const build = fs.existsSync(`${published}.json`) ? JSON.parse(fs.readFileSync(`${published}.json`)) : null;
