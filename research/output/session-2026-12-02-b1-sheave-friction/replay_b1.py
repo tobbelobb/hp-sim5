@@ -1,5 +1,8 @@
 """Offline replay of recorded HP5r ablations with the B1 sheave-friction model in autocal's pose fit.
 
+Historical: runs only at commit 3764b561. The joint Delta fit it calls (fit_sheave_friction)
+was removed in 1a77e687, superseded by matched pairs.
+
 Usage: replay_b1.py EXPERIMENT_DIR [EXPERIMENT_DIR ...] [--case NAME] [--leg-start zero|leg] [--json OUT]
 
 Each EXPERIMENT_DIR holds sweeps.json, truth.json and sweeps.headless/manifest.json of one run

@@ -96,13 +96,13 @@ export class RustPhysicsEngine {
     const encode = arr => Array.from(arr, v => Number.isFinite(v) ? v : String(v));
     const regions = this.regions.map(region => encode(region.data));
     const spoolStates = this.pathIds.map((_, p) => encode(this.transport.exportSpoolState?.(p) ?? []));
-    return { formatVersion: 2, regions, spoolStates };
+    return { formatVersion: 3, regions, spoolStates };
   }
   // Restore a checkpoint produced by `exportCheckpoint()`. Throws on mismatched shapes or corrupt spool state.
   importCheckpoint(checkpoint) {
     if (!this.world) throw new Error('Prepare physics engine before importing checkpoint');
-    if (!checkpoint || checkpoint.formatVersion !== 2 || !Array.isArray(checkpoint.regions)) {
-      throw new Error('Invalid physics checkpoint format (expected formatVersion 2)');
+    if (!checkpoint || checkpoint.formatVersion !== 3 || !Array.isArray(checkpoint.regions)) {
+      throw new Error('Invalid physics checkpoint format (expected formatVersion 3)');
     }
     this.refreshMemory();
     if (checkpoint.regions.length !== this.regions.length) {
