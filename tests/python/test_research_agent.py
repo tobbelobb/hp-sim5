@@ -12,6 +12,60 @@ ROOT = Path(__file__).resolve().parents[2]
 SCENE = 'public/usd_scenes/hp3.usda'
 
 
+def test_research_tool_cli_discloses_one_schema_and_saves_full_call(monkeypatch, capsys, tmp_path):
+    from scripts import research_tools
+
+    schemas = [
+        {'name': 'status', 'description': 'Check job status.\nMore details.', 'inputSchema': {'type': 'object'}},
+        {'name': 'start', 'inputSchema': {'type': 'object'}},
+    ]
+    response = {
+        'isError': True,
+        'structuredContent': {'outcome': 'blocked', 'job_id': 'job-1', 'rows': list(range(1000))},
+        'content': [{'type': 'text', 'text': 'Failure details. ' * 100}],
+    }
+
+    def relay(connection, server, operation, **kwargs):
+        assert server == 'rerun'
+        return schemas if operation == 'list_tools' else response
+
+    monkeypatch.setattr(research_tools, 'call', relay)
+    flags = ['--server', 'rerun']
+    research_tools.main(['list', 'connection', *flags])
+    assert json.loads(capsys.readouterr().out) == [
+        {'name': 'status', 'description': 'Check job status.'}, {'name': 'start', 'description': ''},
+    ]
+    research_tools.main(['schema', 'connection', 'status', *flags])
+    assert json.loads(capsys.readouterr().out) == schemas[0]
+    research_tools.main(['list', 'connection', '--full', *flags])
+    assert json.loads(capsys.readouterr().out) == schemas
+
+    output = tmp_path / 'response.json'
+    with pytest.raises(SystemExit) as failure:
+        research_tools.main(['call', 'connection', 'status', '--output', str(output), *flags])
+    assert failure.value.code == 1
+    summary = json.loads(capsys.readouterr().out)
+    assert summary['fields'] == {'outcome': 'blocked', 'job_id': 'job-1'}
+    assert summary['isError'] and summary['omittedFields'] == 1
+    assert len(summary['textPreview']) < 250
+    assert summary['responseFile'] == str(output)
+    assert json.loads(output.read_text()) == response
+
+    monkeypatch.setenv('TMPDIR', str(tmp_path))
+    monkeypatch.setattr(research_tools.tempfile, 'tempdir', None)
+    with pytest.raises(SystemExit) as failure:
+        research_tools.main(['call', 'connection', 'status', '--summary', *flags])
+    assert failure.value.code == 1
+    saved = Path(json.loads(capsys.readouterr().out)['responseFile'])
+    assert saved.is_relative_to(tmp_path) and saved.stat().st_mode & 0o777 == 0o600
+    assert json.loads(saved.read_text()) == response
+
+    with pytest.raises(SystemExit) as failure:
+        research_tools.main(['call', 'connection', 'status', *flags])
+    assert failure.value.code == 1
+    assert json.loads(capsys.readouterr().out) == response
+
+
 @pytest.mark.parametrize('error,build_code', [('', 0),
     ('Native Rust physics build is stale.', 0),
     ('Native Rust physics is missing: physics.node', 0),

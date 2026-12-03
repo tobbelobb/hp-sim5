@@ -1,5 +1,7 @@
 # Targeted review of restart, model purity, and joint baseline
 
+Source revision: `cbc80581` (reviewed candidate).
+
 Reviewed candidate `cbc80581`, especially `129b5068` and `5d0eca22`, against the [prior independent review](../session-2026-11-15-independently-review-the-combined-autocal-hardening-candidate-fo-ec4f1013/report.md). No production changes or runtime collection were made. The prior three counterexamples are addressed in their ordinary supported paths, with one remaining startup integrity gap below. This review does not establish accuracy or physical validity.
 
 ## Finding

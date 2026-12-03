@@ -1,6 +1,6 @@
 # Firmware spool flattening and strained storage
 
-2026-11-26, simulation only, PR #132. Firmware: RRF `d820c0d11`, Klipper `ea7cd51a`. Simulator: native Rust solver from main after PR #131, closed-loop motors, catalogue physics settings.
+2026-11-26, simulation only, PR #132. Source revision: `caf4a6b7d8031277986e43192de3ed6ece3dc090` (spool-storage implementation and review revision). Firmware: RRF `d820c0d11`, Klipper `ea7cd51a`. Simulator: native Rust solver from main after PR #131, closed-loop motors, catalogue physics settings.
 
 ## Question
 

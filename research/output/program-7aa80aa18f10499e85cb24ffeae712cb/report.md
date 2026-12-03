@@ -3670,3 +3670,9 @@ Reviewed findings are recorded in scoped admission history.
   }
 }
 ```
+
+## Evidence references
+
+This program is an aggregate record with source revisions varying by trial; the tested candidate and runtime revisions are recorded in the admission and decision records above. The evidence and reviewed conclusions are indexed in this report and its linked program records. No single source revision describes the full program.
+
+Primary local evidence examples: [collection validation](selected/output/research/sessions/attempt-e13302e362f545e39608027dcb85f963/collection-independent-validation.json), [browser recording verification](selected/output/research/sessions/attempt-e13302e362f545e39608027dcb85f963/browser-recording-verification.json), and [experiment equality check](selected/output/research/sessions/attempt-e13302e362f545e39608027dcb85f963/experiment-equality.json).

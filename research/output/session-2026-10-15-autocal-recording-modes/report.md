@@ -83,5 +83,7 @@ No full-autocal run or alternate backend was benchmarked in this session.
 - [Final harness revalidation](revalidation/results.json): four additional trials reproduce the main matrix hashes after deferring reads to saved response boundaries.
 - [Pilot](pilot/results.json): short 20,000-step / 32-command preliminary check; not used for headline numbers.
 - [Archived measured harness](harness-v1/autocal_recording_modes.py) and [Node runner](harness-v1/autocal_recording_modes.mjs): exact measured source; main Git base aba370774108cd856e88b524e4b65658021b4d7c with [dirty diff](matrix/working.diff) and hashes in results.
+- Source revision: `aba370774108cd856e88b524e4b65658021b4d7c` (measured harness
+  changes are retained in `matrix/working.diff` and identified by result hashes).
 - [Published cost guidance](../../../../research/autocal-recording-performance.md): researcher-facing numbers, scope and reproduction command.
 - [Research notebook](research.md): accepted steering, budgets and boundary audit.

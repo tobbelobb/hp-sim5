@@ -2,6 +2,9 @@
 
 Status: complete (desk exercise; next numerical assignment not tested).
 
+Source revision: `0606f031a802a5d5e17b7c16fbe4efde6764685b` (task 005 agenda
+allocation), building on saved consensus evidence at `166f0352e032266711887d0abd01d194cbd4acf2`.
+
 ## Abstract
 
 What should receive the next research allocation after broader replay rejects

@@ -1,5 +1,7 @@
 # Worker pool research record
 
+Source revision: aea237e65d5589eb433a90c345fb7f2e364bf6a9.
+
 Objective: complete task 014 with bounded parallel existing-launcher workers and
 one coherent durable decision history. Base revision supplied by parent:
 aea237e65d5589eb433a90c345fb7f2e364bf6a9.

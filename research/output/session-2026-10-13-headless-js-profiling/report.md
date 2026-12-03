@@ -89,6 +89,9 @@ Next: choose one isolated code optimization, repeat the same plain runs with `--
 - [Research notebook](research.md): hypotheses, constraints, progress and steering.
 - [Frozen source and dependency evidence](source/): working physics/headless diff, harness, summary reader, dependency versions and lockfile.
 - Baseline Git revision `854430c6c2731eb5c85eb34c305213c2419a28a1`; actual JS source SHA-256 `bd4847f81f25f5f7e1ff26d3f7d71f6950ab0576bf6dd59c03a3e9d1a2a02566`. All 32 result files share this source hash.
+- Source revision: `854430c6c2731eb5c85eb34c305213c2419a28a1`.
+- [Retained profile evidence](hp3-autocal-on-cpu-summary.json) and the related
+  per-case CPU/allocation summaries in this directory.
 - Original HP3 autocal schedule: `output/research/autocal-comfortable-force-20261010/isolated.headless_1/events.jsonl`.
 - Original HP4 autocal schedule: `output/research/sessions/fdb616a454af4a6d9c1db074fbdc207d/P03-final-numeric/events.jsonl`.
 - [Node CPU profiler](https://nodejs.org/api/cli.html#--cpu-prof), [GC performance hooks](https://nodejs.org/api/perf_hooks.html) and [V8 sampled allocations](https://chromedevtools.github.io/devtools-protocol/tot/HeapProfiler/#method-startSampling): native attribution mechanisms.

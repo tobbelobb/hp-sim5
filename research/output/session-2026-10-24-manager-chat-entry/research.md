@@ -1,5 +1,7 @@
 # Task 011 notebook
 
+Source revision: 7840797b5a81d265ebb0c5091d3e0b6322ef9a6d.
+
 Objective: operate durable research programs from an existing chat through CLI
 and through a dedicated supported-client/MCP manager entry, with no manager world.
 

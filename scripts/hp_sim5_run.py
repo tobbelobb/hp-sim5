@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import subprocess
 import sys
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -24,6 +27,7 @@ from hp_sim5_sim import (  # noqa: E402
     ColabConfig,
     ColabScheduler,
     ColabShutdownError,
+    ExperimentResult,
     ExperimentSpec,
     LocalArtifactStore,
     LocalScheduler,
@@ -39,6 +43,7 @@ from hp_sim5_sim.storage import (  # noqa: E402
     MANIFEST_NAME,
     UPLOAD_PENDING_NAME,
     default_adc_path,
+    manifest_summary,
 )
 
 DEFAULT_LOCAL_STORE = ROOT / LOCAL_STORE_DIR
@@ -97,16 +102,46 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0 if result.status == "ok" else (result.exit_code or 1)
 
 
+def print_batch_summary(results: list[ExperimentResult], elapsed: float, output: Path | None) -> None:
+    failed = [result for result in results if result.status != "ok"]
+    successful = len(results) - len(failed)
+    scores = (result.metrics.get("accuracy_mm") for result in results if result.status == "ok")
+    accuracies = [score for score in scores if type(score) in (int, float) and math.isfinite(score)]
+
+    print(f"Batch complete\nRuns: {len(results)}\nSuccessful: {successful}\nFailed: {len(failed)}")
+    if accuracies:
+        print(f"Maximum absolute anchor coordinate error per run "
+              f"({len(accuracies)}/{successful} successful runs scored)")
+        print(f"Median across runs: {median(accuracies):.4g} mm")
+        print(f"Maximum across runs: {max(accuracies):.4g} mm")
+    print(f"Wall time: {elapsed:.2f} s")
+    if failed:
+        print("\nFailed runs:")
+        for result in failed[:10]:
+            print(f"  {result.experiment_id} ({result.status})")
+        if len(failed) > 10:
+            print(f"  … and {len(failed) - 10} more")
+    if output:
+        print(f"\nFull results: {output}")
+
+
 def cmd_batch(args: argparse.Namespace) -> int:
     raw = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
     items = raw["experiments"] if isinstance(raw, dict) else raw
     specs = [ExperimentSpec.from_dict(item) for item in items]
     scheduler, store = _compute_target(args)
+    started = time.monotonic()
     results = scheduler.run_batch(specs, max_workers=args.workers, store=store, keep_scratch=args.keep_scratch)
-    payload = [r.to_dict() for r in results]
+    elapsed = time.monotonic() - started
+    print_full = args.full or not (args.output or args.summary or args.quiet)
+    if args.output or print_full:
+        payload = json.dumps([result.to_dict() for result in results], indent=2, sort_keys=True)
     if args.output:
-        Path(args.output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps(payload, indent=2, sort_keys=True))
+        args.output.write_text(payload + "\n", encoding="utf-8")
+    if print_full:
+        print(payload)
+    elif not args.quiet:
+        print_batch_summary(results, elapsed, args.output)
     return 0 if all(r.status == "ok" for r in results) else 1
 
 
@@ -124,7 +159,19 @@ def cmd_artifacts(args: argparse.Namespace) -> int:
         print(json.dumps(rows, indent=2, sort_keys=True))
         return 0
     if args.action == "manifest":
-        print(json.dumps(store.get_manifest(args.experiment_id), indent=2, sort_keys=True))
+        manifest = store.get_manifest(args.experiment_id)
+        if args.summary:
+            files = manifest.get("files") or []
+            manifest = {
+                **manifest_summary(manifest),
+                "store_uri": store.uri,
+                "sample_files": [
+                    {key: record[key] for key in ("rel_path", "size_bytes") if key in record}
+                    for record in files[:10]
+                ],
+                "remaining_files": max(0, len(files) - 10),
+            }
+        print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
     if args.action == "push":
         source_dir = Path(args.source)
@@ -204,7 +251,7 @@ def cmd_find(args: argparse.Namespace) -> int:
             print(f"{level}: Could not search {store.uri}: {err}", file=sys.stderr)
             error |= store is not implicit_drive
 
-    roots = [ROOT / "output", ROOT / "research/output"]
+    roots = [ROOT / "output", ROOT / "research/output", ROOT / "research/archive"]
     if stores[0].experiments_dir.is_symlink():
         roots.append(canonical)
     for path in args.path:
@@ -335,7 +382,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_compute_flags(batch_p)
     batch_p.add_argument("manifest", help="Path to JSON list or {experiments: [...]} file")
     batch_p.add_argument("--workers", type=int, help="Parallel worker count")
-    batch_p.add_argument("--output", help="Optional path to write JSON results")
+    batch_p.add_argument("--output", type=Path, help="Write full JSON results to this path and summarize on stdout")
+    batch_format = batch_p.add_mutually_exclusive_group()
+    batch_format.add_argument("--summary", action="store_true", help="Print batch counts, timings, anchor errors and failed IDs")
+    batch_format.add_argument("--quiet", action="store_true", help="Suppress result output on stdout")
+    batch_format.add_argument("--full", action="store_true", help="Print full JSON even with --output")
     batch_p.set_defaults(func=cmd_batch)
 
     art_p = sub.add_parser("artifacts", help="Manage artifacts in local or Google Drive storage")
@@ -359,6 +410,7 @@ def build_parser() -> argparse.ArgumentParser:
     ls_p.add_argument("--limit", type=int, default=50)
     man_p = art_sub.add_parser("manifest")
     man_p.add_argument("experiment_id")
+    man_p.add_argument("--summary", action="store_true", help="Show run metadata, totals, and up to 10 file paths")
     push_p = art_sub.add_parser("push")
     push_p.add_argument("experiment_id")
     push_p.add_argument("source")

@@ -1,5 +1,7 @@
 # Independent review of combined autocal hardening
 
+Source revision: `95d4ca4d` (reviewed candidate).
+
 Reviewed candidate `95d4ca4d` against `5f7189de`, including production commits `2fbf80cb`, `65e07479`, and `3d41c608`. The question is whether the combined collector, estimator, and output behavior supports robust and accurate calibration and a meaningful comparison with independent least squares. The candidate fixes the earlier profile collision and adds useful gates, but the bootstrap recovery path can bypass those gates. The evidence does not establish an accuracy improvement or hardware validity. No production code was changed in this review.
 
 ## Findings

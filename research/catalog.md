@@ -23,7 +23,7 @@ see the [research tools guide](README.md).
 - **Spool flattening and strained storage.** RRF and Klipper compensation
   improved simulated Print Squares scores across the tested machines, including
   COPacabana. [Firmware validation](output/session-2026-11-26-firmware-spool-storage/report.md)
-- **Anchor layout.** [Search within a 2 m radius](output/session-anchor-layouts/report.md)
+- **Anchor layout.** [Search within a 2 m radius](archive/session-anchor-layouts/report.md)
 
 ## Autocal physics and machine geometry
 
@@ -33,7 +33,7 @@ The following comparisons use simulated machines and datasets.
   ablations, the experimental transient and friction arms took longer on
   impaired HP5r than the earlier settled baseline. Sheave friction gave an
   apparent transient compliance signal even with cable hysteresis disabled.
-  [Live ablations, timed-out runs, and offline refits](output/session-2026-12-01-timeseries-compliance-sysid/REPORT.md)
+  [Live ablations, timed-out runs, and offline refits](output/session-2026-12-01-timeseries-compliance-sysid/report.md)
 - **Cogging correction.** Periodic fitting recovered stiffness with dense,
   well-distributed probes. Sparse primary HP5r measurements could not identify
   it. [Antiphase comparison](output/session-2026-12-01-periodic-cogging-vs-antiphase/report.md)

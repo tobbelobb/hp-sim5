@@ -36,3 +36,8 @@ reference regression, invalid geometry, underconstrained sentinel, solver stagna
 - [Report](report.md): changes, metrics, source links and raw evidence.
 - [Notebook](research.md): scope, decisions and failure preservation.
 - [Verification script](verify.py): fit-free before/after and saved-geometry checks.
+
+## Evidence references
+
+- [Report](report.md) documents the measured outcomes, caveats, and links to the provenance manifest, regression outputs, collector checks and saved-geometry results.
+- [Verification script](verify.py) identifies the reproducible comparisons and their input requirements.

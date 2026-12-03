@@ -308,3 +308,8 @@ Evidence: [complete measurements](cuda-long-run/results.json),
 failed setup and device-access evidence remains retained.
 
 [Benchmark script](cuda-long-run/benchmark.py), [CPU profile](cuda-long-run/L03-native-warp.txt), [CUDA profile](cuda-long-run/L03-native-warp-cuda.txt), [GPU event intervals](cuda-long-run/L03-kernel-events.json).
+
+
+## Source revision and retained evidence
+
+This investigation spans multiple implementations rather than one checkout. The guarded autocal selection policy and October reference baseline are associated with commit `31e81bed02d41048311355472de8e4b4cc352f05`; the later compiled Warp solver and CUDA follow-up are associated with commit `62c086eb9f4ede26cff7d2f2c50d8576da11c15` (the report records this revision at the long-run measurements). The frozen solver used for measured comparisons and its timing artifacts are retained in [compiled-solver](compiled-solver/solver-source.py) and [the CUDA long-run manifest](cuda-long-run/results.json). These are scoped revisions; neither hash is asserted as the single source snapshot for every experiment in this report.

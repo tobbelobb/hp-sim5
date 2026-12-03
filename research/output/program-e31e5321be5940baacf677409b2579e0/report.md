@@ -1,5 +1,15 @@
 # Inspect saved Hangprinter research. Complete one small saved-evidence investigation and a separate review, explain the next decision, then commit the small research results. Run no new numerical experiments.
 
+## Curated abstract and evidence
+
+The audit of eleven archived simulated histories found that finite-only
+consensus slightly reduced aggregate anchor error while worsening two of eight
+additional datasets. Changed selections lacked common unseen sweeps, leaving
+predictive benefit unestablished. Keep current defaults and do not adopt the
+blanket restriction. See the [copied source report](evidence/cm-source-report/report.md),
+[inputs](evidence/cm-source-inputs/inputs.json), [results](evidence/cm-source-results/results.json),
+and [audit](evidence/cm-source-audit/audit.json).
+
 Program: program-e31e5321be5940baacf677409b2579e0 · revision 72 · active
 
 Reviewed findings are recorded in scoped admission history.

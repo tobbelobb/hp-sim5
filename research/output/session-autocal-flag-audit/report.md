@@ -1,5 +1,7 @@
 # Autocal flag investigation and experiment handoff
 
+Source revision: `e7179384192a9a06bda3b548b16aaa94d864e5dc`, recorded in [usage.json](usage.json).
+
 Status: static investigation complete; numerical experiments proposed, not run.
 Date: 2026-10-22.
 

@@ -1,5 +1,7 @@
 # Frozen candidate production and paired-fit evaluation
 
+Source revision: `921ced3c9523847c03753f5bf0e227d6c45519e6` (simulated candidate under evaluation).
+
 Candidate `921ced3c9523847c03753f5bf0e227d6c45519e6`. These are simulated production collector/firmware/fitter runs and recorded simulated-data replays, not hardware measurements. Each condition is one run; no robustness bound follows. Firmware M669, rounded to 0.01 mm, is the nominal scene reference; translation alignment subtracts the mean four-anchor error. The question is whether the hardened rough bootstrap and final selection eliminate earlier full-path accuracy failures. They do not in these examples.
 
 ## Full production runs

@@ -1,5 +1,7 @@
 # HP4 effector instability investigation
 
+Implementation revision `966ead90985d75371147a249d394a95a5716c60a` contains the reported four-substep scheduling, unilateral cable damping, and `atan2` small-rotation changes. The experiments used local changes before that commit. The [final stress summary](stress-summary.json) and [pre-small-angle comparison](stress-summary-pre-small-angle.json) do not record the exact run checkout.
+
 The reproduced loaded-state rocking is fixed in offline tests. The original full-autocal command has not been rerun. All code changes remain local and uncommitted; autocal acceptance thresholds are unchanged.
 
 ## Original failure

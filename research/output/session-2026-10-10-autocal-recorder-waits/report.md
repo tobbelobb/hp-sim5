@@ -75,3 +75,7 @@ EXP-002 (localhost receiver replay): the production receiver consumed the exact 
 The recorder/headless Python suite passed (24 tests, two slow tests excluded by the repository default). JavaScript recorder, reference logger, clock, force-trial, return and slip-recovery checks passed. Coverage includes the full 16,162-event burst with interleaved physics, exact RRD envelope preservation, source timelines, final partial batches, reset/disconnect, byte/count bounds, acknowledgement validation and write failures.
 
 A fresh browser calibration run with a live Viewer has not been performed, and no calibration-accuracy gain is claimed. The benchmark used --no-viewer. No physics motion was commanded outside existing regression tests. Batching leaves the bounded serialized receiver in place; the measured throughput made a larger scheduler redesign unnecessary. Restart the recorder and reload the simulator before the next collection so both sides use the new batch protocol.
+
+## Source provenance
+
+The recorder batching implementation and corresponding receiver/browser tests are present in commit `bdc2ac1fa4b92c77df68d374e5947c21e8a5d532`. This is a verifiable implementation reference; the original experiment checkout identifier was not retained.
