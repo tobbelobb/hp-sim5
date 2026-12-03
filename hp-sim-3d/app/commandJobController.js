@@ -48,6 +48,8 @@ export function createCommandJobController({
   view,
   uploadPresetConfig,
 } = {}) {
+  // Bumped by every reset and new job, so a job still preparing can tell it was replaced.
+  let jobRequest = 0;
   const asapState = {
     active: false,
     finishingPromise: null,
@@ -166,6 +168,7 @@ export function createCommandJobController({
 
   // Returns false when the reset was refused; a world with nothing to reset counts as reset.
   function handleUserReset() {
+    jobRequest++;
     if (!runtime.getGameControls() || machines.getMachines().length === 0) {
       return true;
     }
@@ -267,6 +270,7 @@ export function createCommandJobController({
 
   async function runPreset(presetKey) {
     ensureReadyForNewJob();
+    jobRequest++;
     if (!runtime.isStageReady()) {
       return;
     }
@@ -326,6 +330,7 @@ export function createCommandJobController({
     const format = detectedFormat ?? detectFileFormat(file.name);
     if (format === FileFormat.USD_STAGE) {
       ensureReadyForNewJob();
+      jobRequest++;
       await machines.addUploadedMachine(file);
       return;
     }
@@ -338,6 +343,13 @@ export function createCommandJobController({
       return;
     }
     ensureReadyForNewJob();
+    // The reference path is in place before playback: a reference arriving mid-print would
+    // replace the one in use and restart the quality measurements already collected.
+    const request = ++jobRequest;
+    await loadReferenceForUpload(file);
+    if (request !== jobRequest) {
+      return;
+    }
     let worker = null;
     if (isKlipperFormat(format)) {
       worker = shouldUseRawKlipperUploadPipeline(KLIPPER_UPLOAD_PIPELINE)
@@ -355,7 +367,6 @@ export function createCommandJobController({
     if (!startSimulation([{ worker, machineIds: null }], jobDescriptor)) {
       return;
     }
-    loadReferenceForUpload(file);
     const simDtSec = workers.getSimDtSec();
     if (simDtSec != null) {
       worker.postMessage({ type: 'set_dt', dt: simDtSec });
@@ -411,6 +422,7 @@ export function createCommandJobController({
   // Draws a G-code file's path in the scene without simulating a print.
   async function previewToolpath(file) {
     ensureReadyForNewJob();
+    jobRequest++;
     await inspectionTools?.loadFromFile?.(file, { setActive: true, makeVisible: true });
   }
 
@@ -428,28 +440,31 @@ export function createCommandJobController({
   }
 
   // Reference path for a firmware upload: uploaded G-code with a matching name first, then a
-  // preset. Without a match the previous job's reference is dropped, so the print is never
-  // drawn or measured against an unrelated path; remembered G-code files stay available.
-  // Called after the reset that starts the job, which would otherwise cancel a pending load.
-  function loadReferenceForUpload(file) {
-    const warn = (error) => console.warn('hp-sim-3d: unable to load the reference path for', file.name, error);
-    const gcodeName = uploadPresetConfig
-      ? findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet)
-      : null;
-    if (gcodeName) {
-      console.log(`hp-sim-3d: upload "${file.name}" matched uploaded G-code "${gcodeName}".`);
-      inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true })?.catch?.(warn);
-      return;
-    }
-    const matchedPresetKey = uploadPresetConfig ? getPresetKeyForUploadFile(file) : null;
-    if (matchedPresetKey) {
-      const descriptor = PRESET_GCODE_MAP[matchedPresetKey];
-      const label = descriptor?.label || matchedPresetKey;
-      console.log(`hp-sim-3d: upload "${file.name}" matched preset "${matchedPresetKey}" (${label}).`);
-      inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true })?.catch?.(warn);
-      return;
-    }
+  // preset. The previous job's reference is dropped first, so the print is never drawn or
+  // measured against an unrelated path, also when no reference matches or loading fails.
+  // Remembered G-code files stay available for later uploads.
+  async function loadReferenceForUpload(file) {
     inspectionTools?.setSegments?.(null);
+    if (!uploadPresetConfig) {
+      return;
+    }
+    try {
+      const gcodeName = findUploadedReference(file.name, uploadedReferences.keys(), uploadPresetConfig.extensionSet);
+      if (gcodeName) {
+        console.log(`hp-sim-3d: upload "${file.name}" matched uploaded G-code "${gcodeName}".`);
+        await inspectionTools?.loadFromFile?.(uploadedReferences.get(gcodeName), { setActive: true });
+        return;
+      }
+      const matchedPresetKey = getPresetKeyForUploadFile(file);
+      if (matchedPresetKey) {
+        const descriptor = PRESET_GCODE_MAP[matchedPresetKey];
+        const label = descriptor?.label || matchedPresetKey;
+        console.log(`hp-sim-3d: upload "${file.name}" matched preset "${matchedPresetKey}" (${label}).`);
+        await inspectionTools?.loadForPreset?.(matchedPresetKey, { setActive: true });
+      }
+    } catch (error) {
+      console.warn('hp-sim-3d: unable to load the reference path for', file.name, error);
+    }
   }
 
   const uploadGuide = dom.uploadGuide ? createUploadGuideController({

@@ -67,6 +67,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
   const onWorkerDrained = jest.fn();
   jest.spyOn(console, 'log').mockImplementation(() => {});
   let commands;
+  const createdWorkers = [];
   const state = { currentTimeScale: 1, jobSequenceCounter: 0, printActive: true, simDtSec: stateDt };
   const workers = createWorkerController({
     state,
@@ -76,6 +77,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
     onWorkerError: () => commands.handleWorkerError(),
     WorkerCtor: class {
       messages = [];
+      constructor() { createdWorkers.push(this); }
       postMessage(message) { this.messages.push(message); }
       terminate() { this.terminated = true; }
       receive(data) { this.onmessage({ data }); }
@@ -106,7 +108,7 @@ function setupTwoStreams(machines = {}, { worldDt = 0.002, stateDt = worldDt, on
     return true;
   };
   const angles = () => [steppers.m1.commandedAngle, steppers.m2.commandedAngle];
-  return { world, remote, workers, commands, state, onWorkerDrained, w1, w2, step, angles, steppers };
+  return { world, remote, workers, commands, state, onWorkerDrained, w1, w2, step, angles, steppers, createdWorkers };
 }
 
 test('each stream drives only its own machines and the job ends when all have drained', () => {
@@ -1051,39 +1053,82 @@ function setupReferenceUploads(machines = { getMachines: () => [{ id: 'm1', sour
     },
   });
   const reference = () => setup.state.referenceOverlay.metadata?.label ?? null;
-  return { ...setup, inspectionTools, gcode, release, reference, onReset };
+  // Names of the files whose firmware commands were sent for playback, in order.
+  const uploadsPlayed = () => setup.createdWorkers.flatMap((worker) => worker.messages
+    .filter((message) => message.type === 'filename_upload').map((message) => message.filename.name));
+  const play = async (file) => {
+    const upload = setup.commands.handleUpload(file);
+    await release();
+    await upload;
+  };
+  return { ...setup, inspectionTools, gcode, release, reference, onReset, uploadsPlayed, play };
 }
 
-test('a compiled upload gets its G-code reference even when the load outlasts the previous job\'s reset', async () => {
-  const { commands, state, gcode, release, reference, onReset } = setupReferenceUploads();
+test('a compiled upload plays only once its G-code reference is ready, also when that outlasts the reset', async () => {
+  const { commands, state, gcode, release, reference, onReset, uploadsPlayed } = setupReferenceUploads();
   // A print is running, so the G-code is remembered but not activated yet.
   await commands.handleUpload(gcode('bracket.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
   expect(state.printActive).toBe(true);
-  // The upload resets the running job first; the delayed reference load must survive that.
-  await commands.handleUpload({ name: 'bracket.can' });
+  const upload = commands.handleUpload({ name: 'bracket.can' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // The running job was reset, and nothing plays while the reference loads.
   expect(onReset).toHaveBeenCalledWith({ autoPause: true });
-  expect(state.printActive).toBe(true);
+  expect(state.printActive).toBe(false);
+  expect(uploadsPlayed()).toEqual([]);
   await release();
+  await upload;
   expect(reference()).toBe('bracket.gcode');
   expect(state.referenceOverlay.segments).toHaveLength(1);
+  expect(uploadsPlayed()).toEqual(['bracket.can']);
+  expect(state.printActive).toBe(true);
 });
 
 test('an upload without a matching reference drops the previous one, and a later match brings it back', async () => {
-  const { commands, state, gcode, release, reference } = setupReferenceUploads();
+  const { commands, state, gcode, reference, play, uploadsPlayed } = setupReferenceUploads();
   await commands.handleUpload(gcode('benchy.gcode', 'G1 X0 Y0\nG1 X10 E1\nG1 Y10 E2\n'));
-  await commands.handleUpload({ name: 'benchy_v2.can' });
-  await release();
+  await play({ name: 'benchy_v2.can' });
   expect(reference()).toBe('benchy.gcode');
 
-  await commands.handleUpload({ name: 'bracket.can' });
-  await release();
+  await play({ name: 'bracket.can' });
   expect(reference()).toBeNull();
   expect(state.referenceOverlay).toMatchObject({ segments: null, visible: false });
 
-  await commands.handleUpload({ name: 'benchy.serial' });
-  await release();
+  await play({ name: 'benchy.serial' });
   expect(reference()).toBe('benchy.gcode');
   expect(state.referenceOverlay.segments).toHaveLength(2);
+  expect(uploadsPlayed()).toEqual(['benchy_v2.can', 'bracket.can', 'benchy.serial']);
+});
+
+test('a failed reference load leaves no previous reference behind, and the upload still plays', async () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const { commands, gcode, reference, play, uploadsPlayed } = setupReferenceUploads();
+  await commands.handleUpload(gcode('benchy.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
+  await play({ name: 'benchy.can' });
+  expect(reference()).toBe('benchy.gcode');
+
+  await commands.handleUpload({ name: 'bracket.gcode', size: 1, lastModified: 0, text: () => Promise.reject(new Error('unreadable')) });
+  await play({ name: 'bracket.can' });
+  expect(error).toHaveBeenCalled();
+  expect(reference()).toBeNull();
+  expect(uploadsPlayed()).toEqual(['benchy.can', 'bracket.can']);
+});
+
+test('a reset or a newer upload while the reference loads cancels the waiting upload', async () => {
+  const { commands, state, gcode, release, reference, uploadsPlayed } = setupReferenceUploads();
+  await commands.handleUpload(gcode('bracket.gcode', 'G1 X0 Y0\nG1 X10 E1\n'));
+  const reset = commands.handleUpload({ name: 'bracket.can' });
+  commands.handleUserReset();
+  await release();
+  await reset;
+  expect(uploadsPlayed()).toEqual([]);
+  expect(state.printActive).toBe(false);
+
+  const replaced = commands.handleUpload({ name: 'bracket.can' });
+  const newer = commands.handleUpload({ name: 'other.can' });
+  await release();
+  await Promise.all([replaced, newer]);
+  expect(uploadsPlayed()).toEqual(['other.can']);
+  expect(reference()).toBeNull();
 });
 
 test('the upload guide names selected machines whose firmware configs differ from the first one', () => {
