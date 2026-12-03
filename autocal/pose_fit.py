@@ -143,7 +143,13 @@ def matched_pairs(dataset: dict) -> np.ndarray:
                 forward[key] = row + index
             elif key[1] is not None and key in forward:
                 first, second = forward.pop(key), row + index
-                torque = [sensor, *(int(extra["anchor"]) for extra in point.get("extra_sensor_ranges", []))]
+                # Every line neither driven nor fixed runs in torque mode. A spare one without a
+                # recorded range must reverse too once it moves; a still line keeps its direction.
+                drive = int(point.get("source_drive_anchor", sweep["drive_anchor"]))
+                held = {drive, *(int(anchor) for anchor in sweep["fixed_anchors"])}
+                ranged = {sensor, *(int(extra["anchor"]) for extra in point.get("extra_sensor_ranges", []))}
+                torque = [anchor for anchor in range(moved.shape[1]) if anchor not in held
+                          and (anchor in ranged or moved[[first, second], anchor].any())]
                 if (np.all(moved[[first, second]][:, torque])
                         and np.all(directions[first, torque] * directions[second, torque] < 0)):
                     pairs.append((first, second))
@@ -447,12 +453,12 @@ UNTRACED_HISTORY_ERROR = ("was collected without spool_trace, the encoder histor
 
 
 def untraced_history_error(dataset: dict) -> Optional[str]:
-    """Why new sweeps cannot be appended to `dataset`, or None when they can."""
+    """Why new sweeps cannot be appended to `dataset`, or None when they can.
+
+    The collector always records spool_trace, so untraced points predate it. They are refused even
+    with K and V at zero: the new collection may enable them, and the old points have no history.
+    """
     if "spool_trace" in dataset or not any(sweep.get("data_points") for sweep in dataset.get("sweeps", [])):
-        return None
-    m666 = (dataset.get("config") or {}).get("m666_before_data_collection")
-    model = FlexModel.from_m666(m666, num_axes=int(dataset.get("num_anchors", 0)))
-    if model is None or not model.has_spool_physics:
         return None
     return f"The dataset {UNTRACED_HISTORY_ERROR}."
 
@@ -538,7 +544,13 @@ def _prepare_stretch_precomp(anchors_shape, measured, stretch):
     load = np.zeros((num_points, dims))
     load[:, -1] = stretch["weight"]
     rhs_known = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
-    return {"selectors": selectors, "rhs_known": rhs_known, "ridge": 1e-12 * np.eye(num_anchors)}
+    guy_excess = _sheave_excess(stretch)
+    if guy_excess is not None:
+        # A commanded line's guy wire carries the command itself, even where the wheels slacken it.
+        spool = _known_forces({**stretch, "sheave_friction_n": 0.0}, measured)
+        guy_excess = np.where(np.isfinite(spool), spool - known, guy_excess)
+    return {"selectors": selectors, "rhs_known": rhs_known, "ridge": 1e-12 * np.eye(num_anchors),
+            "guy_excess": guy_excess}
 
 
 def stretch_corrected_lengths(anchors, positions, absolute, measured, stretch, *, _precomp=None):
@@ -558,7 +570,7 @@ def stretch_corrected_lengths(anchors, positions, absolute, measured, stretch, *
     material = absolute if spool is None else absolute + np.where(measured, spool, 0.0)
     home_dist = home_line_lengths(anchors, swivel=swivel) if model.has_home_tension else None
     return model.corrected_distance_matrix(material, tensions, home_distance_mm=home_dist,
-                                           guy_excess_n=_sheave_excess(stretch))
+                                           guy_excess_n=precomp["guy_excess"])
 
 
 def consistency_residuals(

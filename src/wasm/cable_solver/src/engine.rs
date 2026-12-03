@@ -1224,7 +1224,8 @@ impl PhysicsWorld {
         // A count-prefixed run of `data` at `cursor`.
         let run = |cursor: &mut usize| -> Option<Vec<f64>> {
             let count = *data.get(*cursor)?;
-            if count < 0.0 || count.fract() != 0.0 || *cursor + 1 + count as usize > data.len() {
+            // Compare as f64 first: a huge count would saturate the conversion and overflow the sum.
+            if count < 0.0 || count.fract() != 0.0 || count > (data.len() - *cursor - 1) as f64 {
                 return None;
             }
             *cursor += 1 + count as usize;

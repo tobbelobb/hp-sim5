@@ -149,7 +149,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - **Use and benefit** (2026-12-02 audit, [REPORT](research/output/session-2026-12-02-a1-nuisance-audit/REPORT.md)). Logged live fits in the preserved experiments selected `k` 165 times, `k,ripple` 110, `k,creep` 54, `k,ripple,alpha_split` 20, `k,hyst` 16 and `k,ripple,dir_fric,creep` once. An offline replay that drops one selected block at a time changes the worst-anchor error as follows:
   - `ripple`: better in 7 of 11 fits, with a median change of −0.09 mm. The sweep rms drops about 5×.
   - `hyst`: better in 3 of 3, by about 1 mm (for example 2.26 → 1.28 mm).
-  - `creep`: worse in 5 of 7, with a median change of +0.64 mm. Every replayed dataset injects *recoverable* hysteresis (90 s); none has permanent creep.
+  - `creep`: the block increases the worst-anchor error in 5 of 7 replay fits, with a median change of +0.64 mm. Every replayed dataset injects *recoverable* hysteresis (90 s); none has permanent creep.
   - `alpha_split`: one fit, 1.14 → 1.24 mm.
   - `dir_fric` and `rw_creep` were removed in A1, and `creep` after this audit (2026-12-03, maintainer decision). `dir_fric` was selected once and cost 0.74 mm. `rw_creep` was never selected.
 - **Force ripple fit** (`--fit-force-ripple`, off by default, HP3) is separate from the VarPro block and needs home-offset fitting (`fit_stage.py`).
@@ -303,6 +303,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - The history comes from the collector's `spool_trace` (`spool_trace.mjs`). It is a list of collector sessions, one per process.
   - Each session holds its id, the angle scale, a re-zero flag, a count of every encoder read, and columnar rows of the reads that moved an axis by more than 0.05 deg or saw new `M569.4` forces.
   - Data points record their session and read count, and replay places them by those, never by clock.
+  - Limitation: a point stores one read count, taken when it is recorded, before its encoder-noise window. The noise-mean lengths (`use_noise_mean`) average reads taken after it, so a spool that winds during that window is corrected with storage from before it. The collector holds still during the window, so the mismatch is limited to settling motion; a per-range reference would remove it.
   - Sweep merges keep the longest snapshot of each session and append new sessions in collection order, rejected acquisitions included. A merge fails if a snapshot diverges from an earlier one, if the angle scale changes, or if a new session starts more than 1 mm from where the last one stopped (`_merge_spool_traces`).
   - Replay fails on malformed or re-zeroed segments, a scale differing from the config, or any point the trace does not cover, such as traced and untraced collections merged together (`_spool_trace` in `pose_fit.py`).
   - Compaction keeps 3,790 of 17,791 rows on the archived worn HP5r trace and moves the replayed storage by under 0.0001 mm.
