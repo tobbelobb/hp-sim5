@@ -185,8 +185,10 @@ portable build stores, even when the build is already current. The collector
 checks the current addon, linked worktrees, active native processes, local
 artifact stores, and registered research sessions and archives. Older records
 can retain a generation by its binary SHA-256. A generation must pass a
-24-hour grace period before a subsequent build can remove it. Explicit output
-directories outside the default and portable stores keep their own generations.
+24-hour grace period before a subsequent build can remove it. If the archive
+scan runs out of time, cleanup leaves the candidates for a later build.
+Explicit output directories outside the default and portable stores keep their
+own generations.
 
 Resuming an investigation restores its artifact path. The coding conversation
 has its own resume identity, and a stopped physics world starts fresh. Add
