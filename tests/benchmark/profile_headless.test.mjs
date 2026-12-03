@@ -8,6 +8,9 @@ import path from 'node:path';
 import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { loadWorkload, runTrajectory, compareCheckpoints } from '../../scripts/profile_headless.mjs';
 import { summarizeCpu, summarizeHeap } from '../../scripts/summarize_v8_profile.mjs';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 const events = rows => rows.map(row => JSON.stringify({ epoch: 0, ...row })).join('\n');
 

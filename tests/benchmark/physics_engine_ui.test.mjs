@@ -7,6 +7,9 @@ import { NativePhysicsEngine } from '../../src/js/cable_joints_3d/native_physics
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { compareCheckpoints } from '../../scripts/profile_headless.mjs';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)));
 const attachments = world => world.query([CableJointComponent]).map(id => {

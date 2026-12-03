@@ -9,11 +9,7 @@ VSD="$ROOT/RRF/run/vsd"
 CFG="$VSD/sys/config_slideprinter.g"
 PORT="${PORT:-8080}"
 
-if [ ! -x "$BIN" ]; then
-    echo "rrf_simulator binary not found at $BIN"
-    echo "Build it with: cmake --build RRF/build --target rrf_simulator -j"
-    exit 1
-fi
+"$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
 
 "$BIN" --vsd "$VSD" -c "$CFG" --server -p "$PORT" &
 SERVER_PID=$!

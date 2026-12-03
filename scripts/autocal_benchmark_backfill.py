@@ -124,8 +124,8 @@ def benchmark(commit, machine, repeat, worktree, out, timeout_s, max_steps):
     try:
         row['environment'] = dependency_environment((worktree / 'node_modules').resolve())
         base, scene, truth_mm = prepare_benchmark_scene(machine, directory, worktree)
-        code = (run_autocal(base, dataset, worktree, log, timeout_s, max_steps, scene=scene)
-                if scene is not None else run_autocal(base, dataset, worktree, log, timeout_s, max_steps))
+        code = (run_autocal(base, dataset, worktree, log, timeout_s, max_steps, scene=scene, prebuilt=True)
+                if scene is not None else run_autocal(base, dataset, worktree, log, timeout_s, max_steps, prebuilt=True))
         details = log.read_text(errors='replace')[-2000:]
         if code:
             collection_log = dataset.with_suffix('.full_auto.log')

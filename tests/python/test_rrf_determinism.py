@@ -21,6 +21,8 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
+pytestmark = pytest.mark.usefixtures("firmware_simulator")
+
 SIMULATOR = ROOT / "RRF/build/rrf_simulator"
 CSV2CAN = ROOT / "RRF/csv2can.py"
 POSITION_RE = re.compile(
@@ -107,7 +109,6 @@ def _parse_m114(stdout: str) -> tuple[list[tuple[float, float, float]], list[tup
     return positions, counts
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
 def test_copacabana_planeA_deterministic_solo_and_parallel():
     with tempfile.TemporaryDirectory(prefix="rrf-det-copa-", dir="/tmp") as tmp:
         work = Path(tmp)
@@ -150,7 +151,6 @@ def test_copacabana_planeA_deterministic_solo_and_parallel():
         assert solo_csv.with_suffix(".can").read_bytes() == parallel[0][2].with_suffix(".can").read_bytes()
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
 def test_draw_squares_parallel_determinism_and_correctness():
     with tempfile.TemporaryDirectory(prefix="rrf-det-sq-", dir="/tmp") as tmp:
         work = Path(tmp)
@@ -203,7 +203,6 @@ def test_draw_squares_parallel_determinism_and_correctness():
             assert digest == solo_digest, f"parallel run {idx} output diverged"
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
 @pytest.mark.parametrize(
     "shaper_cmd",
     [
@@ -248,7 +247,6 @@ def test_input_shaping_standstill_and_parallel_determinism(shaper_cmd):
             assert digest == solo_digest, f"{shaper_cmd} run {idx} output diverged"
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
 def test_gcode_queue_overflow_correctness_and_parallel_determinism():
     m106s = "\n".join(f"M106 P0 S{(i + 1) / 40.0:.3f}" for i in range(40))
     gcode = (
@@ -297,7 +295,6 @@ def test_gcode_queue_overflow_correctness_and_parallel_determinism():
             assert digest == solo_digest, f"queue overflow run {idx} output diverged"
 
 
-@pytest.mark.skipif(not SIMULATOR.exists(), reason="build RRF/build/rrf_simulator first")
 def test_copacabana_flex_correctness_and_parallel_determinism():
     gcode = (
         "G21\nG90\nG92 X0 Y0 Z0\nM666 F1\n"

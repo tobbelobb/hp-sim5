@@ -2,6 +2,9 @@
 
 set -e
 
+RRF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+"$RRF_DIR/../.venv/bin/python" "$RRF_DIR/../scripts/build_test_artifacts.py" rrf
+cd "$RRF_DIR"
 SIMULATOR="./build/rrf_simulator"
 VSD_DIR="run/vsd"
 GCODE="gcodes/draw_squares.gcode"

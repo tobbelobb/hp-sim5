@@ -1,7 +1,6 @@
 """Exercise the real M666/standstill pipeline and captured CAN motion.
 
 Run from the repo root with .venv/bin/python RRF/tests/test_flex_mode_position.py.
-Build RRF/build/rrf_simulator first.
 """
 
 import csv
@@ -9,15 +8,23 @@ import math
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.build_test_artifacts import RRF_BINARY, build
+
 POSITION = re.compile(r'^X:([-\d.]+) Y:([-\d.]+) Z:([-\d.]+)(?: U:([-\d.]+))?.* Count ([-\d ]+) Machine', re.M)
 
 
 class FlexModePositionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        build('rrf')
+
     def run_gcode(self, code, config='config_hp4.g', hidden_anchor=False, allow_error=False):
         with tempfile.TemporaryDirectory(prefix='rrf-flex-') as directory:
             vsd = Path(directory)
@@ -30,7 +37,7 @@ class FlexModePositionTest(unittest.TestCase):
             # The host file-input reader needs trailing data to execute short files.
             (vsd / 'gcodes/test.gcode').write_text(code + '\n' + '; padding\n' * 1000)
             result = subprocess.run([
-                str(ROOT / 'RRF/build/rrf_simulator'), '--vsd', str(vsd),
+                str(RRF_BINARY), '--vsd', str(vsd),
                 '--gcode', 'gcodes/test.gcode', '-c', f'sys/{config}',
                 '--can-log', 'logs/test.csv',
             ], capture_output=True, text=True, timeout=30)
@@ -125,7 +132,7 @@ class FlexModePositionTest(unittest.TestCase):
             outputs = []
             for code in ('M666 K0.02 V1 W0.081\nM500\n', 'M666 K0 V0 W1\nM501\nM666\n'):
                 (vsd / 'gcodes/test.gcode').write_text(code + '; padding\n' * 1000)
-                outputs.append(subprocess.run([str(ROOT / 'RRF/build/rrf_simulator'), '--vsd', str(vsd),
+                outputs.append(subprocess.run([str(RRF_BINARY), '--vsd', str(vsd),
                     '--gcode', 'gcodes/test.gcode', '-c', 'sys/config_hp4.g', '--can-log', 'logs/test.csv'],
                     capture_output=True, text=True, timeout=30, check=True).stdout)
             saved = (vsd / 'sys/config-override.g').read_text()

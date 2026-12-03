@@ -8,6 +8,9 @@ import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_eng
 
 import { commands } from './hp4_logo_commands.mjs';
 import { scheduledPrefix } from '../../integrations/shared/scheduledCommands.js';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native', 'wasm');
 
 const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp4.usda', import.meta.url), 'utf8');
 const module = new WebAssembly.Module(fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url)));

@@ -6,6 +6,9 @@ import { createHash } from 'node:crypto';
 import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { PositionComponent, AngularVelocityComponent, RigidBodyComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_motor.js';
+import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
+
+preparePhysicsArtifacts('native');
 
 // A loaded HP4 rocked indefinitely with fixed motor targets. The numeric state
 // avoids replaying 584,000 steps; idle/initial-tilt tests do not expose this case.

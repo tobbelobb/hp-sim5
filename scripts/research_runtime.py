@@ -28,6 +28,7 @@ from hp_sim5_research.autocal_jobs import AutocalJobs
 from hp_sim5_research.configuration import is_hangprinter_config, world_configuration, prepare_world
 from hp_sim5_research.preflight import preflight
 from hp_sim5_research.test_jobs import TestJobs
+from scripts.build_test_artifacts import rrf_simulator
 
 
 UNAVAILABLE = 'No world exists yet; configure_session builds one for a named machine'
@@ -106,7 +107,8 @@ class Runtime:
         try:
             metadata.update(prepare_world(ROOT, directory, configuration))
             # Validate physics/backend availability before retiring a usable world.
-            rrf_hash = hashlib.sha256((ROOT / 'RRF/build/rrf_simulator').read_bytes()).hexdigest()
+            binary = await asyncio.to_thread(rrf_simulator, stdout=sys.stderr)
+            rrf_hash = hashlib.sha256(binary.read_bytes()).hexdigest()
             candidate = NativeSession(ROOT, directory, backend=configuration.backend,
                 record=os.environ.get('HP_SIM5_RECORD', '1') != '0',
                 frozen_scene=(directory / 'scene.usda').read_text(), layering=configuration.layering)
@@ -141,7 +143,7 @@ class Runtime:
                 rrf_port, ws_port, collector_port = free_ports(3)
                 self.rrf_url = f'http://127.0.0.1:{rrf_port}'
                 self.collector_url = f'http://127.0.0.1:{collector_port}'
-                self.spawn('rrf', [str(ROOT / 'RRF/build/rrf_simulator'), '--vsd', str(vsd),
+                self.spawn('rrf', [str(binary), '--vsd', str(vsd),
                                    '-c', 'sys/research.g', '--server', '-p', str(rrf_port)])
                 process, log = self.spawn('collector', ['node', 'scripts/research_collector.mjs', self.rrf_url,
                                                        str(ws_port), str(collector_port), self.endpoint])
@@ -186,7 +188,7 @@ class Runtime:
                 'source_changed': {
                     'scene_requires_session_reset': self.configuration is not None and self.input_changed(ROOT / self.configuration.scene, self.world_metadata.get('authored_scene_sha256')),
                     'firmware_requires_session_reset': self.configuration is not None and self.input_changed(ROOT / 'RRF/run/vsd' / self.configuration.firmware_config, self.world_metadata.get('firmware_source_sha256')),
-                    'rrf_requires_session_reset': self.input_changed(ROOT / 'RRF/build/rrf_simulator', self.world_metadata.get('rrf_sha256')),
+                    'rrf_requires_session_reset': self.input_changed(Path(os.environ.get('HP_SIM5_RRF_BINARY') or ROOT / 'RRF/build/rrf_simulator'), self.world_metadata.get('rrf_sha256')),
                     'python_requires_launcher_restart': self.python_source_hash != self.hash_sources([ROOT / 'src/python', ROOT / 'scripts'], '*.py'),
                     'bridge_requires_session_reset': self.generation > 0 and self.bridge_source_hash != self.hash_sources(
                         [ROOT / 'integrations/rrf', ROOT / 'integrations/shared', ROOT / 'autocal/control', ROOT / 'scripts'], '*.*js'),

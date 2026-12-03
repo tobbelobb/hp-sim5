@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Prepare the local simulator artifacts with the incremental build tools."""
+import argparse
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+RRF_BINARY = ROOT / 'RRF/build/rrf_simulator'
+
+
+def build(artifact, *, stdout=None):
+    lock_dir = ROOT / 'output/build-locks'
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, CARGO_BUILD_JOBS='2')
+    with (lock_dir / ('rrf.lock' if artifact == 'rrf' else 'physics.lock')).open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+        def run(*command):
+            subprocess.run(command, cwd=ROOT, env=env, check=True, stdout=stdout, stderr=stdout)
+
+        if artifact == 'rrf':
+            cmake = shutil.which('cmake') or Path(sys.executable).with_name('cmake')
+            if not Path(cmake).is_file():
+                raise RuntimeError('Install CMake to build rrf_simulator')
+            if not (RRF_BINARY.parent / 'CMakeCache.txt').is_file():
+                run(cmake, '-S', 'RRF', '-B', RRF_BINARY.parent)
+            # A replaced executable can be newer than every object file.
+            # Force a relink if it did not come from this incremental build.
+            stamp = RRF_BINARY.with_suffix('.sha256')
+            if RRF_BINARY.is_file() and (not stamp.is_file() or
+                    stamp.read_text() != hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest()):
+                RRF_BINARY.unlink()
+            run(cmake, '--build', RRF_BINARY.parent, '--target', 'rrf_simulator', '--parallel', '2')
+            stamp.write_text(hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest())
+        elif artifact == 'native':
+            run('node', 'scripts/build_native_physics.mjs', '--no-pgo')
+        elif artifact == 'wasm':
+            run('node', 'scripts/build_cable_wasm.mjs')
+        else:
+            raise ValueError(f'Unknown simulator artifact {artifact}')
+
+
+def rrf_simulator(*, stdout=None):
+    """Build the default firmware or resolve an explicitly selected prebuilt binary."""
+    if override := os.environ.get('HP_SIM5_RRF_BINARY'):
+        binary = Path(override).resolve(strict=True)
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise RuntimeError(f'Cannot execute HP_SIM5_RRF_BINARY at {binary}')
+        return binary
+    build('rrf', stdout=stdout)
+    return RRF_BINARY
+
+
+def build_headless_physics(*, stdout=None):
+    solver = os.environ.get('HP_SIM5_PHYSICS_SOLVER', 'native').lower()
+    override = {'native': 'HP_SIM5_NATIVE_ENGINE', 'wasm': 'HP_SIM5_WASM_PATH'}.get(solver)
+    if override is None:
+        raise ValueError(f'Unsupported headless physics solver {solver}')
+    if not os.environ.get(override):
+        build(solver, stdout=stdout)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('artifacts', nargs='+', choices=('rrf', 'native', 'wasm'))
+    for artifact in parser.parse_args().artifacts:
+        build(artifact)

@@ -17,6 +17,7 @@ import { scheduleFirmwareRecording } from '../../integrations/shared/scheduleFir
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const simulator = join(repo, 'RRF/build/rrf_simulator');
 const python = join(repo, '.venv/bin/python');
+execFileSync(python, ['scripts/build_test_artifacts.py', 'rrf'], { cwd: repo, stdio: 'inherit' });
 const port = process.env.PORT || 8093;
 const config = `
 G21

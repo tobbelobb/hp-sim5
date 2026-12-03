@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'vite';
 import puppeteer from 'puppeteer';
@@ -21,6 +21,7 @@ async function port() {
   const value = probe.address().port; await new Promise(resolve => probe.close(resolve)); return value;
 }
 try {
+  execFileSync('.venv/bin/python', ['scripts/build_test_artifacts.py', 'rrf', 'native', 'wasm'], { stdio: 'inherit' });
   const rrfPort = await port(), wsPort = await port();
   const rrfUrl = `http://127.0.0.1:${rrfPort}`;
   const log = fs.openSync(path.join(outputDir, 'rrf.log'), 'a');
