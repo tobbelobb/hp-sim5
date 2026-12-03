@@ -180,8 +180,13 @@ initializes any missing firmware submodules at the checkout's recorded revisions
 For an older worktree with a shared `RRF/build` symlink, move the link aside and
 retry. Use `HP_SIM5_RRF_BINARY` to select an archived executable deliberately.
 
-Automatic builds retain native physics generations. Any future cleanup
-must keep generations referenced by research worktrees or archived runs.
+Native builds automatically reclaim unused generations from the default and
+portable build stores, even when the build is already current. The collector
+checks the current addon, linked worktrees, active native processes, local
+artifact stores, and registered research sessions and archives. Older records
+can retain a generation by its binary SHA-256. A generation must pass a
+24-hour grace period before a subsequent build can remove it. Explicit output
+directories outside the default and portable stores keep their own generations.
 
 Resuming an investigation restores its artifact path. The coding conversation
 has its own resume identity, and a stopped physics world starts fresh. Add

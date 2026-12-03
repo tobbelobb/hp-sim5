@@ -1,0 +1,119 @@
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+from conftest import ROOT
+
+sys.path.insert(0, str(ROOT))
+from scripts.native_physics_gc import GRACE_SECONDS, RETIREMENT, STORES, build_lock_path, collect
+
+
+def make_generation(repo, name, *, store=STORES[0]):
+    generation = repo / store / f'.physics-{name}'
+    generation.mkdir(parents=True)
+    (generation / 'physics.node').write_text(name)
+    return generation
+
+
+def test_gc_keeps_current_worktree_and_archived_generations(repo, launcher, tmp_path):
+    pinned = make_generation(repo, 'Pinned')
+    current = make_generation(repo, 'Latest')
+    legacy = make_generation(repo, 'Digest')
+    archived = make_generation(repo, 'ByPath')
+    linked = make_generation(repo, 'Linked', store=STORES[1])
+    unused = make_generation(repo, 'Unused')
+    external = tmp_path / '.physics-Unsafe'
+    external.mkdir()
+    (current.parent / external.name).symlink_to(external, target_is_directory=True)
+    reference = current.parent / '.physics.node.current'
+    reference.symlink_to(pinned.name)
+    (current.parent / 'physics.node').symlink_to('.physics.node.current/physics.node')
+    (repo / '.venv/bin').mkdir(parents=True)
+    (repo / '.venv/bin/python').touch()
+    worktree = launcher.create_worktree('keeps older build', tmp_path / 'work trees')['path']
+    assert build_lock_path(worktree) == build_lock_path(repo)
+    assert (worktree / STORES[0] / 'physics.node').resolve() == pinned / 'physics.node'
+    reference.unlink()
+    reference.symlink_to(current.name)
+
+    run = worktree / 'research/output/run'
+    run.mkdir()
+    (run / 'reference.node').symlink_to(linked / 'physics.node')
+    (run / 'manifest.json').write_text(json.dumps({
+        'physics_artifact': {'path': str(current.parent / 'physics.node'),
+                             'sha256': hashlib.sha256(b'Digest').hexdigest()},
+        'previous': str(archived / 'physics.node'),
+    }))
+    now = int(time.time())
+    assert collect(worktree, now=now) == []
+    assert collect(repo, now=now + GRACE_SECONDS) == [unused]
+    assert all(path.is_dir() for path in (current, pinned, legacy, archived, linked, external))
+
+    subprocess.run(['git', 'worktree', 'remove', '--force', str(worktree)], cwd=repo, check=True)
+    assert collect(repo, now=now + 2 * GRACE_SECONDS) == []
+    assert set(collect(repo, now=now + 3 * GRACE_SECONDS)) == {pinned, legacy, archived, linked}
+    assert current.is_dir()
+
+
+def test_gc_waits_for_live_users_and_restarts_the_grace_period(repo):
+    generation = make_generation(repo, 'InUse1')
+    now = int(time.time())
+    collect(repo, now=now)
+    marker = generation / f'.gc-user-{os.getpid()}'
+    marker.touch()
+    assert collect(repo, now=now + GRACE_SECONDS) == []
+    assert not (generation / RETIREMENT).exists()
+    marker.unlink()
+    assert collect(repo, now=now + 2 * GRACE_SECONDS) == []
+    assert collect(repo, now=now + 3 * GRACE_SECONDS) == [generation]
+
+
+def test_gc_finds_runs_in_registered_external_research_sessions(repo, launcher, tmp_path):
+    generation = make_generation(repo, 'Extern')
+    directory = tmp_path / 'external research'
+    launcher.Sessions(repo).open(directory=directory)
+    directory.mkdir()
+    (directory / 'manifest.json').write_text(json.dumps({'binary': str(generation / 'physics.node')}))
+    now = int(time.time())
+    collect(repo, now=now)
+    assert collect(repo, now=now + GRACE_SECONDS) == []
+    assert generation.is_dir()
+
+
+def test_gc_reclaims_pgo_stage_binaries_but_preserves_the_profile(repo):
+    stage_path = f'{STORES[0]}/pgo-Stage1'
+    generation = make_generation(repo, 'Train1', store=stage_path)
+    stage = generation.parent
+    (stage / '.physics.node.current').symlink_to(generation.name)
+    alias = stage / 'physics.node'
+    alias.symlink_to('.physics.node.current/physics.node')
+    (stage / 'merged.profdata').touch()
+    now = int(time.time())
+    collect(repo, now=now)
+    assert collect(repo, now=now + GRACE_SECONDS) == [generation]
+    assert (stage / 'merged.profdata').is_file()
+    assert not alias.is_symlink()
+
+
+def test_native_build_launcher_runs_gc_on_a_cache_hit(repo):
+    generation = make_generation(repo, 'Unused')
+    collect(repo)
+    past = time.time() - GRACE_SECONDS - 60
+    os.utime(generation / RETIREMENT, (past, past))
+    scripts = repo / 'scripts'
+    scripts.mkdir()
+    for name in ('physics_build_lock.py', 'native_physics_gc.py'):
+        shutil.copyfile(ROOT / 'scripts' / name, scripts / name)
+    # Stub out compilation, keeping the real command, lock and GC path.
+    builder = scripts / 'build_native_physics.mjs'
+    builder.write_text('console.log("Native Rust physics is current");\n')
+    result = subprocess.run([sys.executable, scripts / 'physics_build_lock.py', 'node', builder],
+                            cwd=repo, env={**os.environ, 'HP_SIM5_BUILD_CWD': str(repo)},
+                            check=True, capture_output=True, text=True)
+    assert 'is current' in result.stdout
+    assert 'Removed 1 unused native physics generation' in result.stderr
+    assert not generation.exists()
