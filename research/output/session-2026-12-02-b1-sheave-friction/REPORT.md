@@ -112,7 +112,7 @@ which these runs did not record.
 
 ## Files
 
-- `replay_b1.py`: the replay harness. Run it from the repo root. It takes experiment directories holding sweeps.json, truth.json and sweeps.headless/manifest.json.
+- `replay_b1.py`: the replay harness. Run it from the repo root at commit `3764b561`; the joint Δ fit it calls was removed in `1a77e687`, superseded by matched pairs. It takes experiment directories holding sweeps.json, truth.json and sweeps.headless/manifest.json.
 - `replay_{bearing-only,clean-ea09,full-subsweep}_{zero,leg}.json`: the results behind the table.
 - `diag_truth.py`, `diag_legs.py`, `diag_start.py` and `diag_oracle_forces.py`, with their output in `diagnostics.txt`.
 - Data: Drive `hp-sim5-artifacts/experiments/hp5r-ts-20261201-abl-{bearing-only,clean-ea09,full-subsweep}`, read only.
