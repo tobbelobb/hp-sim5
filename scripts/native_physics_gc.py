@@ -130,17 +130,17 @@ def run_references(roots, tokens, protected):
             raise error
 
     for root in sorted(roots, key=lambda path: len(path.parts)):
-        for directory, folders, files in os.walk(root, onerror=walk_error):
-            directory = Path(directory)
-            if directory in visited:
+        for directory, folders, files in os.walk(root, onerror=walk_error, followlinks=True):
+            directory = Path(directory).resolve()
+            # Use canonical paths so linked archives are scanned once and a
+            # link back to an ancestor terminates the walk.
+            if directory in visited or any(GENERATION.fullmatch(path.name)
+                                           for path in (directory, *directory.parents)):
                 folders.clear()
                 continue
             visited.add(directory)
             for target in link_targets(directory / name for name in folders + files):
                 protected.update((target, *target.parents))
-            # Build metadata must not pin itself. Symlinks above are checked
-            # separately, and os.walk does not descend into their targets.
-            folders[:] = [name for name in folders if not GENERATION.fullmatch(name)]
             for name in files:
                 if tokens.keys() <= protected:
                     return

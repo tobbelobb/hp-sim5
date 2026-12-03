@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -112,6 +113,36 @@ def test_gc_finds_runs_in_registered_external_research_sessions(repo, launcher, 
     collect(repo, now=now)
     assert collect(repo, now=now + GRACE_SECONDS) == []
     assert generation.is_dir()
+
+
+def test_gc_follows_linked_archives_once_without_sweeping_their_directories(repo, tmp_path, monkeypatch):
+    protected = make_generation(repo, 'Pinned')
+    unused = make_generation(repo, 'Unused')
+    archive = tmp_path / 'external archive'
+    external_generation = make_generation(archive, 'Extern')
+    manifest = archive / 'manifest.json'
+    manifest.write_text(json.dumps({'binary': str(protected / 'physics.node')}))
+    output = repo / 'output'
+    output.mkdir()
+    (output / 'first').symlink_to(archive, target_is_directory=True)
+    (output / 'second').symlink_to(archive, target_is_directory=True)
+    (archive / 'cycle').symlink_to(output, target_is_directory=True)
+    manifest_reads = []
+    original_open = Path.open
+
+    def track_manifest(path, *args, **kwargs):
+        if path.resolve() == manifest:
+            manifest_reads.append(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'open', track_manifest)
+    now = int(time.time())
+    collect(repo, now=now)
+    assert collect(repo, now=now + GRACE_SECONDS) == [unused]
+    assert len(manifest_reads) == 1
+    assert protected.is_dir()
+    assert external_generation.is_dir()
+    assert not (external_generation / RETIREMENT).exists()
 
 
 def test_gc_reclaims_pgo_stage_binaries_but_preserves_the_profile(repo):
