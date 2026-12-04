@@ -18,4 +18,5 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   tests/python/test_swivel_pulleys.py::test_klipper_reference_payouts \
   tests/python/test_swivel_pulleys.py::test_reference_payouts_against_independent_wrap_solver \
   tests/python/test_swivel_pulleys.py::test_klipper_against_plane_a_controller_targets \
+  tests/python/test_swivel_pulleys.py::test_autocal_drum_storage_replays_prewound_and_new_material \
   "${firmware_tests[@]}"
