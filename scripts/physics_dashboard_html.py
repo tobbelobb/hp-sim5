@@ -128,6 +128,7 @@ def render(data, repo_url):
 
     layer_names = {'sim': 'Simulator', 'flex': 'Flex', 'fwd': 'Forward', 'rrf': 'RRF',
                    'klipper': 'Klipper', 'autocal': 'Autocal'}
+    matrix = {row["id"]: row for row in data["map_rows"]}
     packages = []
     for package in data['packages']:
         val = package['validation']
@@ -137,6 +138,13 @@ def render(data, repo_url):
             f'<span class="layer" data-status="{escape(status)}" title="{escape(layer_names.get(k, k))} · {escape(status)}">'
             f'{escape(k)}</span>' for k, status in package['implementation'].items()
         )
+        definitions = []
+        for map_id in package['map_ids']:
+            row = matrix[map_id]
+            cells = ''.join(f'<dt>{name}</dt><dd>{escape(row[key])}</dd>' for key, name in layer_names.items())
+            definitions.append(f'<h4>{escape(map_id)} · {escape(row["name"])}</h4><dl>{cells}</dl>')
+        related = [link('#metric-' + m['id'], m['name']) for m in data['metrics']
+                   if set(m['map_ids']).intersection(package['map_ids'])]
         validations = ''.join(f'<dt>{escape(k.replace("_", " ").capitalize())}</dt><dd>{escape(v)}</dd>'
                               for k, v in val.items())
         tests = ''.join(f'<li>{link(blob(p), PurePosixPath(p).name)}</li>' for p in package['tests'])
@@ -153,7 +161,10 @@ def render(data, repo_url):
 <span class="layers" aria-hidden="true">{layers}</span><span class="facts"><b>{escape(package['maturity'])}</b><span>Parity · {escape(val['cross_layer_parity'])}</span>
 <span>Evidence · {escape(val['physical_evidence'])}</span></span><span class="milestone">{escape(package['next_milestone'])}</span>
 <span class="expand" aria-hidden="true"></span></summary><div class="body">
-<h3>Implementation</h3><dl>{impl}</dl><h3>Validation</h3><dl>{validations}</dl>
+<h3>Implementation</h3><dl>{impl}</dl>
+<details><summary>Mechanisms and activation gates</summary>{''.join(definitions)}</details>
+<h3>Validation</h3><dl>{validations}</dl>
+<h4>Benchmarks</h4>{' · '.join(related) or 'No scoped metric recorded'}
 <h4>Tests</h4><ul>{tests}</ul><h4>Evidence</h4>{evidence(package['evidence'])}
 <h4>Map gaps and exceptions</h4>{' · '.join(gaps) or 'None recorded'}
 <h4>Workflow</h4>{escape(package['stage'])} · {escape(package['owner'])}
