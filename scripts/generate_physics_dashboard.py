@@ -7,13 +7,14 @@ import sys
 from pathlib import Path
 
 from physics_dashboard_html import render
+from sync_physics_project import STAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/tobbelobb/hp-sim5"
 LAYERS = ("sim", "flex", "fwd", "rrf", "klipper", "autocal")
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
-STAGES = ("Investigation", "Contract established", "Implementation", "Integration",
-          "Physical validation", "Maintainer acceptance")
+CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
+EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
 
 
 def require(ok, message):
@@ -69,12 +70,19 @@ def load_registry(root, additional=None):
         for field, targets in (("evidence", sources), ("map_ids", matrix)):
             require(row[field] and set(row[field]) <= targets.keys(),
                     f"{row['id']} has missing or unknown {field}: {row[field]}")
+    issue_ids = [p["parent_issue"] for p in packages.values()]
+    require(len(set(issue_ids)) == len(issue_ids), "packages must have distinct parent issues")
     for p in packages.values():
         require(set(p["implementation"]) == set(LAYERS), f"{p['id']} implementation layers")
         require(set(p["validation"]) == set(VALIDATION), f"{p['id']} validation dimensions")
         require(set(p["implementation"].values()) <= {
             "implemented", "partial", "missing", "not-applicable", "exception", "unknown"
         }, f"{p['id']} invalid implementation status")
+        for field, value in p["validation"].items():
+            allowed = EVIDENCE_STATES if field == "physical_evidence" else CHECK_STATES
+            require(value in allowed, f"{p['id']} invalid {field}: {value}")
+        require(all(type(n) is int and n > 0 for n in p["active_prs"]), f"{p['id']} PR references")
+        require(p["next_milestone"] and p["owner"] and p["maturity"], f"{p['id']} incomplete assessment")
         require(p["stage"] in STAGES, f"{p['id']} stage")
         require(isinstance(p["parent_issue"], int) and p["parent_issue"] > 0, f"{p['id']} issue")
         file_reference(root, p["work_package"])

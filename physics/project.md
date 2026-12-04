@@ -20,3 +20,5 @@ The command creates or reuses **Physics Completion** under `tobbelobb`, links it
 Advance the stage in the package registry when the work changes and run the sync again. Link investigation, implementation and validation PRs with `Refs #NUMBER` in the PR body. Keep the parent issue open through the maintainer’s decision.
 
 The sync updates the registered issues’ stage field. It preserves unrelated project items, fields, option IDs and archive state. Rerun after an interrupted request. Use `--repo OWNER/REPO` for another checkout with its own issue numbers. If several projects share the title, select one with `--project-number NUMBER`.
+
+For automatic stage updates after merge, configure the repository Actions secret `PHYSICS_PROJECT_TOKEN` with the same Projects and repository access. The Physics Completion workflow reads this credential only on main.
