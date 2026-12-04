@@ -151,6 +151,16 @@ def render(data, repo_url, source_base):
     layer_names = {'sim': 'Simulator', 'flex': 'Flex', 'fwd': 'Forward', 'rrf': 'RRF',
                    'klipper': 'Klipper', 'autocal': 'Autocal'}
     matrix = {row["id"]: row for row in data["map_rows"]}
+    inventory = []
+    for row in matrix.values():
+        cells = ''.join(f'<dt>{name}</dt><dd>{escape(row["implementation"][key])} · {escape(row[key])}</dd>'
+                        for key, name in layer_names.items())
+        metrics = [link('#metric-' + m['id'], m['name']) for m in data['metrics']
+                   if row['id'] in m['map_ids']]
+        inventory.append(f'<details id="phenomenon-{escape(row["id"])}"><summary>'
+                         f'{escape(row["id"])} · {escape(row["name"])}</summary><dl>{cells}'
+                         f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd></dl>'
+                         f'{" · ".join(metrics)}</details>')
     packages = []
     for package in data['packages']:
         val = package['validation']
@@ -206,9 +216,12 @@ def render(data, repo_url, source_base):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Physics Completion · Hangprinter</title><style>{STYLE}</style></head>
 <body><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
-<a href="#packages">Work packages</a><a href="#benchmarks">Benchmark history</a>
+<a href="#inventory">Phenomenon inventory</a><a href="#packages">Work packages</a><a href="#benchmarks">Benchmark history</a>
 {link(blob("PHYSICS_implementation_map.md"), "Implementation map")}</nav></header>
-<main><section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
+<main><section id="inventory"><h2>Phenomenon inventory</h2>
+<p>{link(blob("Kinematics_spaces_lists.md#the-implemented-motion-transform"), "Motion transform and spaces")} ·
+{link(blob("PHYSICS_implementation_map.md#overview-matrix"), "Activation gates, tests and evidence")}</p>
+{''.join(inventory)}</section><section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
 <section id="benchmarks"><h2>Benchmark history</h2><div class="grid">{''.join(benchmarks)}</div></section></main>
 <footer>{link(blob("physics/status.json"), "Status registry")} · {link(blob("physics/evidence.json"), "Evidence registry")}</footer>
 </body></html>

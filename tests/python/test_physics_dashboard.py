@@ -18,6 +18,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         (self.root / "physics").mkdir()
         for name in ("status", "evidence", "history"):
             shutil.copy(ROOT / "physics" / f"{name}.json", self.root / "physics")
+        shutil.copy(ROOT / "PHYSICS.md", self.root)
         shutil.copy(ROOT / "PHYSICS_implementation_map.md", self.root)
         data = load_registry(ROOT)
         paths = {s["path"] for s in data["sources"]}
@@ -42,6 +43,19 @@ class PhysicsRegistryTests(unittest.TestCase):
         path.write_text(text)
         self.assertEqual(packages()["S5-S6"]["sim"], "implemented")
         self.assertEqual(packages()["S5-S6"]["flex"], "missing")
+
+    def test_every_phenomenon_reaches_both_public_views(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        html, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        for row in data["map_rows"]:
+            self.assertIn(f'id="phenomenon-{row["id"]}"', html)
+            self.assertIn(f'| {row["id"]} | {row["name"]} |', snapshot)
+        path = self.root / "PHYSICS_implementation_map.md"
+        path.write_text("\n".join(line for line in path.read_text().splitlines()
+                                  if not line.startswith("| L1 |")))
+        with self.assertRaisesRegex(ValueError, "disagree.*L1"):
+            load_registry(self.root)
 
     def test_unrecognized_implementation_mark(self):
         path = self.root / "PHYSICS_implementation_map.md"
