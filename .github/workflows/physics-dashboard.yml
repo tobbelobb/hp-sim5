@@ -16,8 +16,16 @@ jobs:
       - run: python3 scripts/generate_physics_dashboard.py --check
       - run: python3 -m unittest discover -s tests/python -p test_physics_dashboard.py
 
-      - run: python3 scripts/generate_physics_dashboard.py --output-dir "${{ runner.temp }}/review-dashboard" --revision "$GITHUB_SHA"
+      - name: Measure candidate against blind sag reference
+        if: github.event_name == 'pull_request'
+        env:
+          PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
+        run: |
+          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact
+          python3 scripts/collect_physics_sag.py "$PHYSICS_SAG_RESULT" "$RUNNER_TEMP/candidate.json"
+          python3 scripts/generate_physics_dashboard.py --additional-history "$RUNNER_TEMP/candidate.json" --output-dir "$RUNNER_TEMP/review-dashboard" --revision "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
         with:
           name: physics-review-dashboard
           path: ${{ runner.temp }}/review-dashboard
@@ -56,3 +64,24 @@ jobs:
         with:
           name: physics-dashboard
           path: ../physics-results/dashboard.*
+
+  sync-project:
+    needs: registry
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: physics-project-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Sync work-package stages when Projects access is configured
+        env:
+          GH_TOKEN: ${{ secrets.PHYSICS_PROJECT_TOKEN }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then
+            python3 scripts/sync_physics_project.py --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Projects sync is inactive. Configure PHYSICS_PROJECT_TOKEN to publish registry stages." >> "$GITHUB_STEP_SUMMARY"
+          fi
