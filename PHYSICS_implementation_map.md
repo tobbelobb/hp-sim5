@@ -1,5 +1,7 @@
 # Physics implementation map
 
+[Physics Completion dashboard](physics/dashboard.md) · [Work packages and benchmark history](physics/README.md)
+
 This map lists every phenomenon in [PHYSICS.md](PHYSICS.md#physical-phenomena). For each one it shows:
 - how each implementation level handles it;
 - what turns it on;

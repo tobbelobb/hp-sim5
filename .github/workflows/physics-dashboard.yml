@@ -1,0 +1,58 @@
+name: Physics Completion
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/generate_physics_dashboard.py --check
+      - run: python3 -m unittest discover -s tests/python -p test_physics_dashboard.py
+
+      - run: python3 scripts/generate_physics_dashboard.py --output-dir "${{ runner.temp }}/review-dashboard" --revision "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: physics-review-dashboard
+          path: ${{ runner.temp }}/review-dashboard
+
+  benchmark:
+    needs: registry
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    concurrency:
+      group: physics-benchmark-history
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure blind sag with existing acceptance limits
+        env:
+          PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
+        run: cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact
+      - name: Extend benchmark history
+        run: |
+          if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
+            git fetch --depth=1 origin physics-benchmark-history
+            git worktree add -b physics-benchmark-history ../physics-results FETCH_HEAD
+          else
+            test "$?" -eq 2
+            git worktree add --orphan -b physics-benchmark-history ../physics-results
+          fi
+          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" ../physics-results/measurements.json
+          python3 scripts/generate_physics_dashboard.py --revision "$GITHUB_SHA" --additional-history ../physics-results/measurements.json --output-dir ../physics-results
+          cd ../physics-results
+          git add measurements.json dashboard.*
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Physics measurements for ${GITHUB_SHA}" || git diff --cached --quiet
+          git push origin HEAD:physics-benchmark-history
+      - uses: actions/upload-artifact@v4
+        with:
+          name: physics-dashboard
+          path: ../physics-results/dashboard.*
