@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from autocal.pose_fit import dataset_spool_corrections
 from autocal.flex import FlexModel
 from autocal.spool_model import WinchSpoolModel
 
@@ -193,8 +194,8 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
         # Half a step for rounding plus 0.02 step for firmware float arithmetic.
         np.testing.assert_allclose(rrf_steps, expected_motor / step_mm, atol=.52, rtol=0)
         np.testing.assert_allclose(rrf_steps, klipper_motor / step_mm, atol=.52, rtol=0)
-        # Decode the two ends of each observed step bin through autocal. At
-        # fixed direction force all these inverse transforms are monotone.
+        # Invert the firmware S3/S4 approximation at both ends of the step bin.
+        # Every mm uses current force here. A collected dataset replays S5 winding history.
         angles = (rrf_steps + np.array([[-.52], [.52]])) * (360 / steps_per_rev)
         decoded = np.array([[drum.theta_deg_to_linepos_mm(angle) for drum, angle in zip(drums, row)]
                             for row in angles])
@@ -301,3 +302,38 @@ def test_rrf_against_plane_a_controller_targets(tmp_path, firmware_simulator):
         payout = np.array(counts.split(), int)[:8] * mm_per_step
         np.testing.assert_allclose(payout, target["relative_payout_mm"], atol=.2 + .52 * mm_per_step,
                                    rtol=0, err_msg=target["pose"])
+
+
+def test_autocal_drum_storage_replays_prewound_and_new_material():
+    """Axis A of the drum-storage case starts prewound at its home force."""
+    case = next(c for c in MOTOR["cases"] if c["name"] == "drum-storage")
+    radius = MACHINE["drum_radius_mm"]
+    u = MOTOR["reeved_mechanical_advantage"][0]
+    lines = MOTOR["reeved_parallel_lines"][0]
+    current_force = MOTOR["direction_force_n"][0]
+    config = {"R": radius, "U": u, "N": lines, "S": EA, "T": HOME[0],
+              "K": case["K"], "V": case["V"], "Q": case["Q"]}
+    model = FlexModel.from_m666(config, num_axes=1)
+    mm_per_degree = 2 * np.pi * radius / (360 * u)
+    payout = np.array([10., -10., 5.])
+    dataset = {
+        "num_anchors": 1,
+        "config": {"mm_per_degree": [mm_per_degree], "m666_before_data_collection": config},
+        "spool_trace": [{"session_id": "A", "read_count": 3, "read": [0, 1, 2],
+                         "mm_per_degree": [mm_per_degree], "angles_deg": [(payout / mm_per_degree).tolist()],
+                         "forces_n": [[current_force] * 3]}],
+        "sweeps": [{"data_points": [{"spool_trace_session": "A", "spool_trace_reads": n}
+                                    for n in (1, 2, 3)]}],
+    }
+
+    def material_per_mm(force):
+        strand = force / (u * lines)
+        return (1 - case["K"] * strand / radius**2) / (1 + case["V"] * strand / EA)
+
+    prewound = 10 * material_per_mm(HOME[0])
+    current = material_per_mm(current_force)
+    # Pay out 10 mm of the base, wind 20 fresh mm, then unwind 15 of that coil.
+    material = payout + dataset_spool_corrections(dataset, model)[:, 0]
+    np.testing.assert_allclose(material, [prewound, prewound - 20 * current, prewound - 5 * current],
+                               atol=1e-10, rtol=0)
+    assert abs(prewound - payout[0] * current) > 1e-6
