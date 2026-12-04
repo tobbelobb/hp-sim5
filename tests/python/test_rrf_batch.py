@@ -100,3 +100,16 @@ def test_capture_flush_error_fails_job(tmp_path, firmware_simulator):
     assert result.returncode == 1
     assert 'Failed to write CAN log' in result.stderr
     assert 'Completed G-code' not in result.stdout
+
+
+@pytest.mark.parametrize('ending', ['', '\nM400'])
+def test_deferred_command_error_fails_motion_job(job, ending):
+    output, rows = job('G28\nG1 X100 F600\nM280 P999 S90' + ending, status=1)
+    assert rows
+    assert "M280: parameter 'P' too high" in output
+    assert 'Completed G-code' not in output
+
+
+def test_successful_deferred_command(job):
+    output, _ = job('G28\nG1 X100 F600\nM117 ready\nM400')
+    assert final_x(output) == pytest.approx(100, abs=.05)
