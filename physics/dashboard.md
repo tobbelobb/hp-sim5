@@ -1,0 +1,41 @@
+# Physics Completion
+
+Work-package assessments cover the active investigations. The JSON includes every phenomenon in the implementation map.
+
+| Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |
+|---|---|---|---|---|---|---|---|---|---|
+| [B1 · Sheave friction](../physics/work_packages/B1.md) | implemented | missing | missing | missing | missing | partial | missing | indirect | missing |
+| [S5-S6 · Winding history](../physics/work_packages/S5-S6.md) | implemented | missing | missing | missing | missing | implemented | partial | indirect | missing |
+| [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | partial | missing | partial | missing | indirect | missing |
+| [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | partial | not-applicable | not-applicable | partial | missing | partial | missing | indirect | missing |
+| [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | partial | missing | missing | missing | missing | partial | missing | literature | missing |
+
+## Current work
+
+- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Implementation · Flex · Shared force-transmission contract
+- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Simulator · Bound the printing error of instantaneous storage
+- [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Establish a position-mode error bound
+- [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Investigation · Simulator bridge · Carry realized drive readback through collection
+- [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Investigation · Evidence · Identify recoverable and permanent extension on real line
+
+## Scientific baselines
+
+| Metric | Reported reference | Direction | Evidence |
+|---|---|---|---|
+| Bearing-only top-Z bias | −5.84 mm | Toward zero | [ablation](../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md) |
+| Compliance probe EA bias with worn wheels | +33.2% | Toward zero | [worn](../research/output/session-2026-12-03-pr149-worn-regression/report.md) |
+| Sim–autocal ideal winding parity | ≤10⁻⁹ mm | Preserve | [parity](../research/output/session-2026-12-03-pr149-autocal-fixes/report.md) |
+| Archived HP5r winding correction error | 0.028 mm RMS | Reduce | [winding](../research/output/session-2026-12-02-s5-winding-history/report.md) |
+| Realized-force probe bias | About ±4% | Measure and reduce | [probe](../research/topics/autocal-stretch.md) |
+| COPacabana payload sag discrepancy | 50–58% | Explain before fitting | [sag](../tests/fixtures/reference_data/darus4614_planeA.csv), [sag-replay](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |
+| Position-mode motor-friction error | Unknown | Establish bound | [exceptions](../PHYSICS_implementation_map.md) |
+| Real Hangprinter hysteresis parameters | Unknown | Measure and identify | [exceptions](../PHYSICS_implementation_map.md), [nuisance](../research/output/session-2026-12-02-a1-nuisance-audit/report.md) |
+
+## Benchmark history
+
+| Series | Revision | Measurement |
+|---|---|---|
+| HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [ed618ea9](https://github.com/tobbelobb/hp-sim5/commit/ed618ea96b053d5fd705787745720c067b980f8f) | [13.5 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) |
+| HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [dcb3dc8f](https://github.com/tobbelobb/hp-sim5/commit/dcb3dc8f943bc5994f29b696c344c9e7c9e398d7) | [33.2 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) |
+| COPacabana PlaneA P0, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [49.8279 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |
+| COPacabana PlaneA P1, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [57.9742 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |

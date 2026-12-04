@@ -5,6 +5,7 @@ on:
     branches-ignore:
       - deploy_flipper
       - benchmark-history
+      - physics-benchmark-history
   schedule:
     - cron: '23 4 1 * *'
   workflow_dispatch:

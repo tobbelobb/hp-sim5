@@ -1,0 +1,1035 @@
+{
+  "packages": [
+    {
+      "id": "B1",
+      "name": "Sheave friction",
+      "maturity": "Implemented",
+      "stage": "Implementation",
+      "map_ids": [
+        "B1"
+      ],
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A2",
+        "A4"
+      ],
+      "tests": [
+        "autocal/tests/test_sheave_friction.py",
+        "tests/benchmark/hp4_worn_bearings.test.mjs"
+      ],
+      "evidence": [
+        "planea",
+        "ablation",
+        "worn"
+      ],
+      "owner": "Flex",
+      "next_milestone": "Shared force-transmission contract",
+      "work_package": "physics/work_packages/B1.md",
+      "active_prs": [],
+      "parent_issue": 159
+    },
+    {
+      "id": "S5-S6",
+      "name": "Winding history",
+      "maturity": "Implemented",
+      "stage": "Integration",
+      "map_ids": [
+        "S5",
+        "S6"
+      ],
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "implemented"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "partial",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A10"
+      ],
+      "tests": [
+        "autocal/tests/test_spool_parity.py",
+        "src/wasm/cable_solver/tests/spool_physics.rs",
+        "autocal/control/tests/primitives/spool_trace.test.mjs"
+      ],
+      "evidence": [
+        "winding",
+        "parity",
+        "spool-lab"
+      ],
+      "owner": "Simulator",
+      "next_milestone": "Bound the printing error of instantaneous storage",
+      "work_package": "physics/work_packages/S5-S6.md",
+      "active_prs": [],
+      "parent_issue": 160
+    },
+    {
+      "id": "M4-M6",
+      "name": "Motor friction and cogging",
+      "maturity": "Hypothesis",
+      "stage": "Investigation",
+      "map_ids": [
+        "M4",
+        "M6"
+      ],
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "partial",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [
+        "EX7"
+      ],
+      "open_gaps": [
+        "A1",
+        "A4"
+      ],
+      "tests": [
+        "src/wasm/cable_solver/tests/native_engine.rs",
+        "tests/benchmark/open_loop_torque_balance.test.mjs",
+        "autocal/tests/test_force_ripple.py"
+      ],
+      "evidence": [
+        "planea",
+        "nuisance",
+        "exceptions"
+      ],
+      "owner": "Evidence",
+      "next_milestone": "Establish a position-mode error bound",
+      "work_package": "physics/work_packages/M4-M6.md",
+      "active_prs": [],
+      "parent_issue": 161
+    },
+    {
+      "id": "M8-X3",
+      "name": "Force realization and readback",
+      "maturity": "Hypothesis",
+      "stage": "Investigation",
+      "map_ids": [
+        "M8",
+        "X3"
+      ],
+      "implementation": {
+        "sim": "partial",
+        "flex": "not-applicable",
+        "fwd": "not-applicable",
+        "rrf": "partial",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [
+        "EX8"
+      ],
+      "open_gaps": [
+        "A1",
+        "A3"
+      ],
+      "tests": [
+        "src/wasm/cable_solver/tests/native_engine.rs",
+        "autocal/tests/test_compliance.py"
+      ],
+      "evidence": [
+        "probe",
+        "planea",
+        "worn",
+        "exceptions"
+      ],
+      "owner": "Simulator bridge",
+      "next_milestone": "Carry realized drive readback through collection",
+      "work_package": "physics/work_packages/M8-X3.md",
+      "active_prs": [],
+      "parent_issue": 162
+    },
+    {
+      "id": "L6-L7",
+      "name": "Line hysteresis and creep",
+      "maturity": "Hypothesis",
+      "stage": "Investigation",
+      "map_ids": [
+        "L6",
+        "L7"
+      ],
+      "implementation": {
+        "sim": "partial",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "literature",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A4",
+        "A12"
+      ],
+      "tests": [
+        "src/wasm/cable_solver/tests/cable_physics.rs",
+        "autocal/tests/test_compliance.py"
+      ],
+      "evidence": [
+        "nuisance",
+        "ablation",
+        "exceptions"
+      ],
+      "owner": "Evidence",
+      "next_milestone": "Identify recoverable and permanent extension on real line",
+      "work_package": "physics/work_packages/L6-L7.md",
+      "active_prs": [],
+      "parent_issue": 163
+    }
+  ],
+  "sources": [
+    {
+      "id": "planea",
+      "kind": "hardware inference",
+      "path": "research/output/session-copacabana-planea/report.md",
+      "scope": "COPacabana proximal sensing, winch friction and fitted upper/lower path losses. Several mechanisms can explain static closure."
+    },
+    {
+      "id": "ablation",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-01-timeseries-compliance-sysid/report.md",
+      "scope": "Single-impairment HP5r live runs with known truth, including the 0.002 N·m bearing-only case."
+    },
+    {
+      "id": "worn",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-03-pr149-worn-regression/report.md",
+      "scope": "Corrected engine, HP5r seed 1. Probe force transmission and held-span states both affect the fit."
+    },
+    {
+      "id": "winding",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-02-s5-winding-history/report.md",
+      "scope": "Archived HP5r correction against simulator material truth with sampled collector traces and estimated tensions."
+    },
+    {
+      "id": "parity",
+      "kind": "numerical parity",
+      "path": "research/output/session-2026-12-03-pr149-autocal-fixes/report.md",
+      "scope": "Per-step simulator tension and geometric arc, two K/T settings, winding and payout through reversals."
+    },
+    {
+      "id": "probe",
+      "kind": "simulation",
+      "path": "research/topics/autocal-stretch.md",
+      "scope": "HP3e and HP5r EA estimates with commanded versus realized tensions. Includes exact replay at true anchors."
+    },
+    {
+      "id": "sag",
+      "kind": "hardware",
+      "path": "tests/fixtures/reference_data/darus4614_planeA.csv",
+      "scope": "FARO positions and winch force measurements from separate COPacabana preload and payload runs."
+    },
+    {
+      "id": "sag-replay",
+      "kind": "hardware comparison",
+      "path": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
+      "scope": "Blind payload sag comparison with transferred EA and fixed simulator rest lengths."
+    },
+    {
+      "id": "exceptions",
+      "kind": "map audit",
+      "path": "PHYSICS_implementation_map.md",
+      "scope": "EX7 and EX8 are provisional. A12 records missing hardware identification for L6/L7."
+    },
+    {
+      "id": "nuisance",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-02-a1-nuisance-audit/report.md",
+      "scope": "Replayed simulated fits quantify the effects of optional calibration terms on anchor accuracy."
+    },
+    {
+      "id": "spool-lab",
+      "kind": "hardware comparison",
+      "path": "src/wasm/cable_solver/tests/darus5171_ropes.rs",
+      "scope": "Lab rope and drum validation constrains storage physics. It provides indirect support for Hangprinter winding history."
+    }
+  ],
+  "metrics": [
+    {
+      "id": "bearing-top-z",
+      "name": "Bearing-only top-Z bias",
+      "baseline": "−5.84 mm",
+      "unit": "mm",
+      "direction": "Toward zero",
+      "scope": "HP5r, 0.002 N·m bearing-only ablation. Signed fitted top anchor Z minus truth.",
+      "evidence": [
+        "ablation"
+      ],
+      "map_ids": [
+        "B1"
+      ]
+    },
+    {
+      "id": "worn-ea-bias",
+      "name": "Compliance probe EA bias with worn wheels",
+      "baseline": "+33.2%",
+      "unit": "%",
+      "direction": "Toward zero",
+      "scope": "HP5r worn seed 1, engine dcb3dc8f, true EA 18,000 N. Signed relative EA error.",
+      "evidence": [
+        "worn"
+      ],
+      "map_ids": [
+        "B1",
+        "M8"
+      ]
+    },
+    {
+      "id": "winding-parity",
+      "name": "Sim–autocal ideal winding parity",
+      "baseline": "≤10⁻⁹ mm",
+      "unit": "mm",
+      "direction": "Preserve",
+      "scope": "Absolute-error tolerance on per-step material-minus-encoder correction with identical inputs. This is a gate.",
+      "evidence": [
+        "parity"
+      ],
+      "map_ids": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "winding-replay",
+      "name": "Archived HP5r winding correction error",
+      "baseline": "0.028 mm RMS",
+      "unit": "mm",
+      "direction": "Reduce",
+      "scope": "Worn run, per-point correction against simulated material truth using estimated position-mode tensions.",
+      "evidence": [
+        "winding"
+      ],
+      "map_ids": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "probe-bias",
+      "name": "Realized-force probe bias",
+      "baseline": "About ±4%",
+      "unit": "%",
+      "direction": "Measure and reduce",
+      "scope": "Bias in inferred EA relative to scene EA. HP3e −4.0 ± 1.9%, HP5r +4.1 ± 2.0%.",
+      "evidence": [
+        "probe"
+      ],
+      "map_ids": [
+        "M8",
+        "X3"
+      ]
+    },
+    {
+      "id": "payload-sag",
+      "name": "COPacabana payload sag discrepancy",
+      "baseline": "50–58%",
+      "unit": "%",
+      "direction": "Explain before fitting",
+      "scope": "Magnitude underprediction, 13.9 to 29.1 kg. Simulated −1.85 mm, FARO −3.69 and −4.40 mm. Hardware initial preloads differ.",
+      "evidence": [
+        "sag",
+        "sag-replay"
+      ],
+      "map_ids": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ]
+    },
+    {
+      "id": "position-friction",
+      "name": "Position-mode motor-friction error",
+      "baseline": "Unknown",
+      "unit": "mm",
+      "direction": "Establish bound",
+      "scope": "Measure disturbance-induced position error over a stated load and servo-stiffness envelope before final EX7 acceptance.",
+      "evidence": [
+        "exceptions"
+      ],
+      "map_ids": [
+        "M4",
+        "M6"
+      ]
+    },
+    {
+      "id": "line-hysteresis",
+      "name": "Real Hangprinter hysteresis parameters",
+      "baseline": "Unknown",
+      "unit": "fraction, s",
+      "direction": "Measure and identify",
+      "scope": "Retained strain fraction and recovery time on Hangprinter line across repeated load histories. Separate irreversible extension.",
+      "evidence": [
+        "exceptions",
+        "nuisance"
+      ],
+      "map_ids": [
+        "L6",
+        "L7"
+      ]
+    }
+  ],
+  "history": [
+    {
+      "metric": "worn-ea-bias",
+      "series": "HP5r worn wheels, seed 1, matched pairs",
+      "commit": "ed618ea96b053d5fd705787745720c067b980f8f",
+      "value": 13.5,
+      "source": "research/output/session-2026-12-03-pr149-worn-regression/report.md"
+    },
+    {
+      "metric": "worn-ea-bias",
+      "series": "HP5r worn wheels, seed 1, matched pairs",
+      "commit": "dcb3dc8f943bc5994f29b696c344c9e7c9e398d7",
+      "value": 33.2,
+      "source": "research/output/session-2026-12-03-pr149-worn-regression/report.md"
+    },
+    {
+      "metric": "payload-sag",
+      "series": "COPacabana PlaneA P0, blind EA v1",
+      "commit": "2eb5acf779e9f82add6a2fffd3ecf36043f5a712",
+      "value": 49.827903605585256,
+      "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs"
+    },
+    {
+      "metric": "payload-sag",
+      "series": "COPacabana PlaneA P1, blind EA v1",
+      "commit": "2eb5acf779e9f82add6a2fffd3ecf36043f5a712",
+      "value": 57.974218867880346,
+      "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs"
+    }
+  ],
+  "map_rows": [
+    {
+      "id": "G1",
+      "name": "Anchor and attachment geometry",
+      "evidence": "M",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● fit anchors, cfg attachments, exp",
+      "tests": "T0–T3",
+      "links": "—"
+    },
+    {
+      "id": "G2",
+      "name": "Reeving (U O N)",
+      "evidence": "M",
+      "sim": "● geometry",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● cfg",
+      "tests": "T0, T3",
+      "links": "—"
+    },
+    {
+      "id": "G3",
+      "name": "Guy wires and spring length (Y)",
+      "evidence": "S",
+      "sim": "● geometry",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● cfg",
+      "tests": "T0",
+      "links": "[A11](#a11)"
+    },
+    {
+      "id": "G4",
+      "name": "Swivel pulleys",
+      "evidence": "R DaRUS-4614",
+      "sim": "◐ `SWIVEL` flag from `swivel:axis`, COPacabana only",
+      "flex": "◐ radius > 0, valid axis",
+      "fwd": "◐ same",
+      "rrf": "◐ same",
+      "klipper": "◐ same",
+      "autocal": "◐ cfg",
+      "tests": "T0, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "—"
+    },
+    {
+      "id": "G5",
+      "name": "Encoder origin: home-tension stretch",
+      "evidence": "S",
+      "sim": "● emerges",
+      "flex": "●",
+      "fwd": "◐ flex flag",
+      "rrf": "◐ flex",
+      "klipper": "◐ flex",
+      "autocal": "● cfg T; replay correction differs by machine",
+      "tests": "T0",
+      "links": "[A7](#a7)"
+    },
+    {
+      "id": "G6",
+      "name": "Encoder origin: residual slack offset",
+      "evidence": "S",
+      "sim": "● emerges",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "● fit unless spool fit, diag comment",
+      "tests": "T0, T3",
+      "links": "[EX6](#ex6)?"
+    },
+    {
+      "id": "G7",
+      "name": "Unequal strand sharing, slack strands on a shared spool",
+      "evidence": "S HP4, before `8aa519dc`",
+      "sim": "● emerges",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "● per-strand equal-strain target (planning only)",
+      "tests": "T3",
+      "links": "[A8](#a8)"
+    },
+    {
+      "id": "L1",
+      "name": "Linear EA",
+      "evidence": "M, R DaRUS-5171",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "◐ flex flag",
+      "rrf": "◐ flex",
+      "klipper": "◐ flex",
+      "autocal": "● fit S (probe, else VarPro gravity split), exp",
+      "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A7](#a7)"
+    },
+    {
+      "id": "L2",
+      "name": "EA(F)",
+      "evidence": "M COPacabana sag, cause unresolved",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ diag",
+      "tests": "T0 synthetic, T1 error",
+      "links": "[A9](#a9)"
+    },
+    {
+      "id": "L3",
+      "name": "Structural compliance",
+      "evidence": "—",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ absorbed in S",
+      "tests": "—",
+      "links": "[A9](#a9)"
+    },
+    {
+      "id": "L4",
+      "name": "Static tension distribution",
+      "evidence": "M DaRUS-4614 preload trials",
+      "sim": "● emerges",
+      "flex": "●",
+      "fwd": "◐ flex flag",
+      "rrf": "◐ flex; `P` drops the pretension target",
+      "klipper": "◐ flex; `ignore_pretension` drops it",
+      "autocal": "● force profile",
+      "tests": "T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A7](#a7)"
+    },
+    {
+      "id": "L5",
+      "name": "Viscous line damping",
+      "evidence": "—",
+      "sim": "● scene value 5 in machine scenes",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "⊘?",
+      "tests": "none found",
+      "links": "[EX4](#ex4)?"
+    },
+    {
+      "id": "L6",
+      "name": "Line hysteresis",
+      "evidence": "L",
+      "sim": "◐ world-global; CI injection only",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator",
+      "tests": "T0, T3",
+      "links": "[A12](#a12), [A4](#a4)"
+    },
+    {
+      "id": "L7",
+      "name": "Creep, permanent",
+      "evidence": "L",
+      "sim": "◐ hysteresis with recovery 0",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○ VarPro `creep` removed (made anchors worse)",
+      "tests": "T0, T3",
+      "links": "[A12](#a12), [A4](#a4)"
+    },
+    {
+      "id": "L8",
+      "name": "Catenary sag",
+      "evidence": "L",
+      "sim": "⊘ massless lines",
+      "flex": "⊘",
+      "fwd": "⊘",
+      "rrf": "⊘",
+      "klipper": "⊘",
+      "autocal": "⊘",
+      "tests": "—",
+      "links": "[EX1](#ex1)"
+    },
+    {
+      "id": "L9",
+      "name": "Thermal elongation",
+      "evidence": "L",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "[EX2](#ex2)?"
+    },
+    {
+      "id": "S1",
+      "name": "Spool radius and gearing",
+      "evidence": "M",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "● cfg; ◐ fit with `--find-radii`, exp",
+      "tests": "T0–T3",
+      "links": "—"
+    },
+    {
+      "id": "S2",
+      "name": "Buildup and layering (Q)",
+      "evidence": "—",
+      "sim": "◐ layering, see S2; combines with K/V",
+      "flex": "◐ Q ≠ 0, excludes K/V",
+      "fwd": "◐ same as Flex",
+      "rrf": "◐ Q ≠ 0, excludes K/V",
+      "klipper": "◐ same",
+      "autocal": "◐ `--find-buildup-factor`, exp `K0 V0`; `--theta0-mode`",
+      "tests": "T0, T1 [winch motor coordinates](klipper/test/klippy/test_winch.py)",
+      "links": "[A5](#a5)"
+    },
+    {
+      "id": "S3",
+      "name": "Radial flattening (K)",
+      "evidence": "M, R DaRUS-5171",
+      "sim": "● elastic cables",
+      "flex": "◐ `flexEnabled`, K > 0 (default 0)",
+      "fwd": "◐ flex flag, K > 0",
+      "rrf": "◐ flex, K > 0, S > 0",
+      "klipper": "◐ flex, K > 0, EA > 0",
+      "autocal": "◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit",
+      "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv)",
+      "links": "[A7](#a7), [EX5](#ex5)?"
+    },
+    {
+      "id": "S4",
+      "name": "Strained storage (V)",
+      "evidence": "M, R DaRUS-3600/5171",
+      "sim": "● elastic cables",
+      "flex": "◐ `flexEnabled`, V (default off)",
+      "fwd": "◐ flex flag, V",
+      "rrf": "◐ flex, V1, S > 0",
+      "klipper": "◐ flex, V, EA > 0",
+      "autocal": "◐ cfg V, S > 0, Q = 0",
+      "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv)",
+      "links": "[A7](#a7)"
+    },
+    {
+      "id": "S5",
+      "name": "Winding history (LIFO by winding tension)",
+      "evidence": "R DaRUS-5171",
+      "sim": "● general coil stack",
+      "flex": "○ current tension only",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "● LIFO coil stack after `SpoolEnd`, replayed from the collector's `spool_trace`, with K/V; required, no untraced fallback",
+      "tests": "T0",
+      "links": "[A10](#a10)"
+    },
+    {
+      "id": "S6",
+      "name": "Initial storage tension",
+      "evidence": "—",
+      "sim": "◐ per path, default 0",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◐ from `M666 T` (unset, so 0 N, on HP4 and HP5r), with K/V",
+      "tests": "T0",
+      "links": "[A10](#a10)"
+    },
+    {
+      "id": "S7",
+      "name": "Dynamic slip, unwind/rewind asymmetry",
+      "evidence": "M DaRUS-3600/5171",
+      "sim": "○ steady state only",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P4"
+    },
+    {
+      "id": "S8",
+      "name": "Rope-on-drum friction ΔF_V",
+      "evidence": "L Reichenbach",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P3"
+    },
+    {
+      "id": "S9",
+      "name": "Radial crushing",
+      "evidence": "L",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P5"
+    },
+    {
+      "id": "S10",
+      "name": "Fleet-angle drag",
+      "evidence": "L",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P5"
+    },
+    {
+      "id": "B1",
+      "name": "Bearing friction ΔT_sheave",
+      "evidence": "R COPacabana guidance loss; S HP5r",
+      "sim": "◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step's tensions: hp4_worn_bearings, CI injection",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary",
+      "tests": "T0, T1, T2, T3",
+      "links": "[A2](#a2), [A4](#a4)"
+    },
+    {
+      "id": "B2",
+      "name": "Capstan friction at pinholes and rollers",
+      "evidence": "—",
+      "sim": "◐ per-material μ; HP5r pinholes μ = 0",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "T0",
+      "links": "[A10](#a10)"
+    },
+    {
+      "id": "B3",
+      "name": "Pulley inertia",
+      "evidence": "—",
+      "sim": "●",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "⊘?",
+      "tests": "T0, negligible inertia only",
+      "links": "[EX4](#ex4)?"
+    },
+    {
+      "id": "B4",
+      "name": "Pre-sliding friction (LuGre)",
+      "evidence": "M DaRUS-5171",
+      "sim": "○",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "—",
+      "links": "P3"
+    },
+    {
+      "id": "E1",
+      "name": "Gravity and mover weight",
+      "evidence": "M",
+      "sim": "●",
+      "flex": "●",
+      "fwd": "●",
+      "rrf": "◐ flex, not `B`",
+      "klipper": "◐ flex, not `ignore_gravity`",
+      "autocal": "● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates))",
+      "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A7](#a7)"
+    },
+    {
+      "id": "E2",
+      "name": "Effector rotation",
+      "evidence": "S HP4, before `8aa519dc`",
+      "sim": "● 6-DOF",
+      "flex": "◐ moment balance, no rotation",
+      "fwd": "○ 3T",
+      "rrf": "○ 3T",
+      "klipper": "○ 3T",
+      "autocal": "○ 3T",
+      "tests": "T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
+      "links": "[A8](#a8)"
+    },
+    {
+      "id": "E3",
+      "name": "Effector inertia",
+      "evidence": "—",
+      "sim": "●",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "⊘?",
+      "tests": "T2",
+      "links": "[EX4](#ex4)?"
+    },
+    {
+      "id": "M1",
+      "name": "Open-loop stepper, missed steps",
+      "evidence": "—",
+      "sim": "● position mode",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "◐ slip recovery",
+      "tests": "T2",
+      "links": "[EX3](#ex3)?"
+    },
+    {
+      "id": "M2",
+      "name": "Closed-loop servo",
+      "evidence": "—",
+      "sim": "◐ closed-loop flag",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘? model; ODrive driver passthrough",
+      "klipper": "⊘?",
+      "autocal": "○",
+      "tests": "T2",
+      "links": "[EX3](#ex3)?"
+    },
+    {
+      "id": "M3",
+      "name": "Torque-mode electromechanics",
+      "evidence": "—",
+      "sim": "◐ `torqueMode`",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "◐ `M569.4` command",
+      "klipper": "◐ `M569.4` placeholder",
+      "autocal": "◇ VarPro `alpha_split`",
+      "tests": "T0, T2",
+      "links": "—"
+    },
+    {
+      "id": "M4",
+      "name": "Motor Coulomb friction and stiction",
+      "evidence": "R COPacabana 56–119 N",
+      "sim": "● 0.2%/0.3% hold, all modes",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○ collection force is tuned above the measured breakaway",
+      "tests": "T0, T2, T3",
+      "links": "[EX7](#ex7), [A4](#a4)"
+    },
+    {
+      "id": "M5",
+      "name": "Windage",
+      "evidence": "—",
+      "sim": "● all modes",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "T0",
+      "links": "[A10](#a10)"
+    },
+    {
+      "id": "M6",
+      "name": "Cogging and force ripple",
+      "evidence": "S HP3/HP4",
+      "sim": "● 1% hold at the configured pole pairs, all modes",
+      "flex": "○",
+      "fwd": "○",
+      "rrf": "◐ ODrive anticogging passthrough",
+      "klipper": "○",
+      "autocal": "◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets)",
+      "tests": "T0, T2, T3",
+      "links": "[EX7](#ex7)"
+    },
+    {
+      "id": "M7",
+      "name": "Rotor inertia and mounted motors",
+      "evidence": "—",
+      "sim": "●",
+      "flex": "⊘?",
+      "fwd": "⊘?",
+      "rrf": "⊘?",
+      "klipper": "⊘?",
+      "autocal": "⊘?",
+      "tests": "T2",
+      "links": "[EX4](#ex4)?"
+    },
+    {
+      "id": "M8",
+      "name": "Force realisation, commanded vs actual tension",
+      "evidence": "S probe bias ±4% (COPacabana √2 is X3)",
+      "sim": "● emerges",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "○",
+      "klipper": "○",
+      "autocal": "◇ `alpha_split`",
+      "tests": "T0, T3",
+      "links": "[EX8](#ex8)"
+    },
+    {
+      "id": "X1",
+      "name": "Encoder angle, unwrap and origin",
+      "evidence": "M",
+      "sim": "● exact",
+      "flex": "—",
+      "fwd": "●",
+      "rrf": "●",
+      "klipper": "● `M569.3` via simulator bridge",
+      "autocal": "● cfg; `--theta0-mode`",
+      "tests": "T0",
+      "links": "—"
+    },
+    {
+      "id": "X2",
+      "name": "Encoder noise and quantisation",
+      "evidence": "M",
+      "sim": "○",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "—",
+      "klipper": "—",
+      "autocal": "◐ measures, never injected",
+      "tests": "T0 synthetic",
+      "links": "[A6](#a6)"
+    },
+    {
+      "id": "X3",
+      "name": "Force readback (current → force)",
+      "evidence": "M; R COPacabana √2 sensor gain",
+      "sim": "● drive torque `driveTorque`; no `M569.8` answer",
+      "flex": "—",
+      "fwd": "—",
+      "rrf": "◐ `M569.8`, `M666 C`",
+      "klipper": "○",
+      "autocal": "○",
+      "tests": "T0",
+      "links": "[A3](#a3)"
+    },
+    {
+      "id": "X4",
+      "name": "Motor-step quantisation",
+      "evidence": "—",
+      "sim": "◐ open-loop steps",
+      "flex": "● integer steps",
+      "fwd": "● via Flex rounded `CartesianToMotorSteps`",
+      "rrf": "●",
+      "klipper": "●",
+      "autocal": "—",
+      "tests": "T0",
+      "links": "—"
+    }
+  ],
+  "revision": "main"
+}
