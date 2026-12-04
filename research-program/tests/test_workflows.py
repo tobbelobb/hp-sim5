@@ -309,3 +309,31 @@ def test_runtime_process_creates_log_directory_on_first_use(tmp_path):
         if process.poll() is None:
             process.kill()
             process.wait()
+
+
+@pytest.mark.parametrize('mode', ['model-stack', 'implement'])
+def test_program_mode_survives_resume_and_handoffs(cli, repo, capsys, mode):
+    program = invoke(cli, capsys, '--question', 'Scope the force contract', '--mode', mode)
+    directory = Path(program['directory'])
+    assert read_json(directory / 'program.json')['mode'] == mode
+    reopened = invoke(cli, capsys, '--resume', program['program_id'])
+    worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent', 'Bound force error')
+    resumed_worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent-id', worker['id'])
+    assert Sessions(repo).open(resume=worker['id'])['mode'] == mode
+    write_json(repo / 'selection.json', {'claim': 'Scoped result', 'files': ['research/output/session-prior/report.md']})
+    reviewer = invoke(cli, capsys, '--resume', program['program_id'], '--review', str(repo / 'selection.json'))
+    for handoff in [program, reopened, worker, resumed_worker, reviewer]:
+        assert handoff['mode'] == mode
+        assert f'Program mode: {mode}.' in handoff['instructions']
+
+
+def test_stack_decision_changes_future_commissions(cli, repo, capsys):
+    program = invoke(cli, capsys, '--question', 'Legacy invocation')
+    resume = ('--resume', program['program_id'])
+    assert program['mode'] == 'model-stack'
+    worker = invoke(cli, capsys, *resume, '--agent', 'Study measurements')
+    invoke(cli, capsys, *resume, '--mode', 'implement', '--dry-run')
+    assert invoke(cli, capsys, *resume)['mode'] == 'model-stack'
+    invoke(cli, capsys, *resume, '--mode', 'implement')
+    assert invoke(cli, capsys, *resume, '--agent-id', worker['id'])['mode'] == 'model-stack'
+    assert invoke(cli, capsys, *resume, '--agent', 'Extend the reference suite')['mode'] == 'implement'

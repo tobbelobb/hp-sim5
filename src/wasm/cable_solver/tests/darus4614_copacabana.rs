@@ -426,6 +426,9 @@ fn copacabana_blind_payload_sag_quantifies_prediction_error() {
     assert!(dz_sim_mm < 0.0 && dz_meas_p1_mm < 0.0, "sag must be negative (downward)");
     assert!(err_p0_mm.abs() < 2.2, "P0 sag prediction error {err_p0_mm:+.2} mm exceeded 2.2 mm");
     assert!(err_p1_mm.abs() < 3.0, "P1 sag prediction error {err_p1_mm:+.2} mm exceeded 3.0 mm");
+    if let Some(path) = std::env::var_os("PHYSICS_SAG_RESULT") {
+        std::fs::write(path, format!(r#"{{"P0":{rel_p0},"P1":{rel_p1}}}"#)).unwrap();
+    }
 }
 
 /// Swivel wheel centre and wrap arc `r * beta` of cable `i` at platform position `pos`.

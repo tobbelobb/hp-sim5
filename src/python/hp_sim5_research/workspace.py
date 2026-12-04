@@ -60,7 +60,7 @@ class Sessions:
     def save(self, session):
         write_json(self.path(session['id']), session)
 
-    def open(self, *, resume=None, directory=None, topic='research', backend=None, conversation=None, dry_run=False):
+    def open(self, *, resume=None, directory=None, topic='research', backend=None, conversation=None, mode=None, dry_run=False):
         session = None
         if resume:
             if resume == 'latest':
@@ -85,7 +85,7 @@ class Sessions:
                 candidate = self.root / 'research/output' / resume
                 if not candidate.is_dir():
                     raise ValueError(f'Unknown investigation: {resume}; supply its ID or artifact directory')
-                return self.open(resume=str(candidate), backend=backend, conversation=conversation, dry_run=dry_run)
+                return self.open(resume=str(candidate), backend=backend, conversation=conversation, mode=mode, dry_run=dry_run)
         if session is None:
             identity = (Path(directory).name if directory and Path(directory).name.startswith('session-')
                         else 'session-' + session_name(topic))
@@ -104,6 +104,8 @@ class Sessions:
         session.setdefault('conversations', {})
         session.setdefault('topic', topic)
         session.setdefault('repo', str(self.root))
+        if mode is not None:
+            session['mode'] = mode
         if backend:
             session['backend'] = backend
         if conversation:
@@ -121,8 +123,20 @@ class Sessions:
         return directory
 
 
-def role(root, name):
-    return (Path(root) / 'research-program/roles' / (name + '.md')).read_text().strip()
+PROGRAM_MODES = {
+    'model-stack': 'Map the supplied or candidate stack to physical observations. Record competing mechanisms, '
+                   'identifiability and the evidence for inclusion or bounded omission.',
+    'implement': 'Use the agreed stack in PHYSICS.md and PHYSICS_implementation_map.md. '
+                 'Name the work package, target matrix cells and acceptance comparison. '
+                 'Follow the physics development protocol in the research-program skill.',
+}
+
+
+def role(root, name, mode=None):
+    instructions = (Path(root) / 'research-program/roles' / (name + '.md')).read_text().strip()
+    if mode is not None:
+        instructions += f'\nProgram mode: {mode}. {PROGRAM_MODES[mode]}'
+    return instructions
 
 
 def researcher_handoff(root, session):
@@ -133,7 +147,8 @@ def researcher_handoff(root, session):
                 if Path(directory).is_relative_to(session['repo']) else 'research/output/' + session['id'])
     return {'id': session['id'], 'session_dir': directory, 'repo': session['repo'],
             'artifact_relative': relative,
-            'instructions': role(root, 'researcher'),
+            **({'mode': session['mode']} if 'mode' in session else {}),
+            'instructions': role(root, 'researcher', session.get('mode')),
             'task': f"{session['topic']}\n\nInvestigation: {session['id']}\nArtifacts: {directory}\n"
                     'Continue existing evidence. In a platform-provided worktree, bind this handoff and use its returned artifact path:\n'
                     f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --workspace\n"

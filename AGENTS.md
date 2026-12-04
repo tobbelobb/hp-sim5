@@ -16,3 +16,8 @@ Store scientific findings in the version-controlled research corpus, not agent-s
 When independently validating previous research, derive predictions from primary evidence before reading earlier agents' interpretations.
 
 For overall physics strategy, read PHYSICS.md.
+
+For kinematics, use the [physics development protocol](.agents/skills/research-program/SKILL.md#physics-development-protocol)
+and the applicable package in `physics/work_packages/`. Run `npm run test:kinematics`
+before and after transform changes. Record implementation, parity and physical evidence
+separately, with links to the checks and measurements behind each change.
