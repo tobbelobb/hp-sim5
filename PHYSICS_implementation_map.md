@@ -1,6 +1,6 @@
 # Physics implementation map
 
-[Physics Completion dashboard](physics/dashboard.md) · [Work packages and benchmark history](physics/README.md)
+[Live Physics Completion dashboard](https://tobbelobb.github.io/hp-sim5/physics/) · [Registry snapshot](physics/dashboard.md) · [Work packages and benchmark history](physics/README.md)
 
 This map lists every phenomenon in [PHYSICS.md](PHYSICS.md#physical-phenomena). For each one it shows:
 - how each implementation level handles it;

@@ -38,10 +38,16 @@ if [ -d "${WORKTREE_DIR}" ]; then
 fi
 
 echo "🌿 Adding worktree for ${DEPLOY_BRANCH}..."
-run git worktree add "${WORKTREE_DIR}" "${DEPLOY_BRANCH}"
+run git fetch origin "${DEPLOY_BRANCH}"
+run git worktree add --detach "${WORKTREE_DIR}" FETCH_HEAD
 
 echo "🧹 Cleaning old files in ${DEPLOY_BRANCH}..."
 cd "${WORKTREE_DIR}"
+# The physics workflow publishes its measured history independently of the Vite build.
+if [[ -f physics/index.html ]]; then
+  run mkdir -p "${DIST_DIR}/physics"
+  run cp physics/index.html "${DIST_DIR}/physics/index.html"
+fi
 run rm -rf *
 
 echo "📦 Copying build output from dist/..."
@@ -55,7 +61,7 @@ run git add .
 GIT_HASH=$(git rev-parse --short HEAD)
 COMMIT_MSG="Deploy Vite build from ${GIT_HASH} on $(date +'%Y-%m-%d %H:%M:%S')"
 run git commit -m "${COMMIT_MSG}" || run echo "No changes to commit"
-run git push
+run git push origin "HEAD:${DEPLOY_BRANCH}"
 
 echo "🧼 Cleaning up worktree..."
 cd "${REPO_DIR}"

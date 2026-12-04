@@ -28,6 +28,51 @@ class PhysicsRegistryTests(unittest.TestCase):
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).touch()
 
+    def test_package_implementation_follows_map_cells(self):
+        def packages():
+            return {p["id"]: p["implementation"] for p in load_registry(self.root)["packages"]}
+
+        before = packages()
+        self.assertEqual(before["B1"]["sim"], "gated")
+        self.assertEqual(before["S5-S6"]["sim"], "mixed")  # S5 active, S6 gated
+        self.assertEqual(before["M8-X3"]["flex"], "not-applicable")
+        self.assertEqual(before["M4-M6"]["autocal"], "mixed")
+        path = self.root / "PHYSICS_implementation_map.md"
+        text = path.read_text().replace("◐ per path, default 0 |", "● per path |")
+        path.write_text(text)
+        self.assertEqual(packages()["S5-S6"]["sim"], "implemented")
+        self.assertEqual(packages()["S5-S6"]["flex"], "missing")
+
+    def test_unrecognized_implementation_mark(self):
+        path = self.root / "PHYSICS_implementation_map.md"
+        original = path.read_text()
+        for cell in ("? general coil stack", "● general coil stack; ★ experimental"):
+            with self.subTest(cell=cell):
+                path.write_text(original.replace("● general coil stack |", f"{cell} |"))
+                with self.assertRaisesRegex(ValueError, "S5 sim: unknown map mark"):
+                    load_registry(self.root)
+
+    def test_mixed_cell_and_exception_marks(self):
+        path = self.root / "physics/status.json"
+        status = json.loads(path.read_text())
+        for map_id, layer, state in (("L6", "autocal", "mixed"),
+                                     ("M8", "autocal", "diagnostic"),
+                                     ("L8", "flex", "exception"),
+                                     ("L5", "flex", "proposed-exception")):
+            with self.subTest(map_id=map_id, layer=layer):
+                status["packages"][0]["map_ids"] = [map_id]
+                path.write_text(json.dumps(status))
+                package = load_registry(self.root)["packages"][0]
+                self.assertEqual(package["implementation"][layer], state)
+
+    def test_handwritten_implementation_conflicts_with_map(self):
+        path = self.root / "physics/status.json"
+        status = json.loads(path.read_text())
+        status["packages"][0]["implementation"] = {"sim": "missing"}
+        path.write_text(json.dumps(status))
+        with self.assertRaisesRegex(ValueError, "implementation is generated"):
+            load_registry(self.root)
+
     def test_bad_package_reference(self):
         path = self.root / "physics/status.json"
         original = path.read_text()
@@ -50,3 +95,53 @@ class PhysicsRegistryTests(unittest.TestCase):
         history = self.root / "physics/history.json"
         with self.assertRaisesRegex(ValueError, "duplicate"):
             load_registry(self.root, additional=history)
+
+    def test_source_links_follow_output_location(self):
+        import subprocess
+        generator = [sys.executable, str(ROOT / "scripts/generate_physics_dashboard.py")]
+        subprocess.run([*generator, "--check"], check=True)
+        reference = "physics/work_packages/B1.md"
+        self.assertIn(f'href="../{reference}"', (ROOT / "physics/dashboard.html").read_text())
+        output = self.root / "standalone"
+        sha = "1" * 40
+        subprocess.run([*generator, "--output-dir", str(output), "--revision", sha], check=True)
+        self.assertIn(f'/blob/{sha}/{reference}', (output / "dashboard.html").read_text())
+
+    def test_histories_preserve_success_threshold_failure_and_crash(self):
+        from collect_physics_sag import record
+        result = self.root / "result.json"
+        history = self.root / "live.json"
+        commit = "a" * 40
+        result.write_text('{"P0":{"value":40,"accepted":true},"P1":{"value":55,"accepted":true}}')
+        self.assertTrue(record(result, history, exit_code=0, commit=commit, attempt="100.1"))
+        result.write_text('{"P0":{"value":40,"accepted":true},"P1":{"value":99,"accepted":false}}')
+        self.assertFalse(record(result, history, exit_code=101, commit=commit, attempt="100.2"))
+        result.unlink()
+        self.assertFalse(record(result, history, exit_code=101, commit=commit, attempt="100.3"))
+        self.assertFalse(record(result, history, exit_code=101, commit=commit, attempt="100.3"))
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root, additional=history)
+        self.assertIn("Missing or invalid sag output", render(data, REPO, "../"))
+        self.assertIn("No measurement", markdown(data, "../"))
+        points = data["history"][-6:]
+        self.assertEqual([(p["status"], p["value"]) for p in points],
+                         [("passed", 40), ("passed", 55), ("passed", 40), ("failed", 99),
+                          ("error", None), ("error", None)])
+        points[-1]["protocol"]["pose"] = "P3"
+        history.write_text(json.dumps(points))
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            load_registry(self.root, additional=history)
+
+    def test_fingerprints_track_changes_in_fixture_harness_and_tested_revision(self):
+        from collect_physics_sag import INPUTS, experiment_fingerprint, fingerprint, sag_protocol
+        for path in INPUTS:
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"fixture")
+        protocol = sag_protocol(self.root, "P1")
+        self.assertNotEqual(experiment_fingerprint("a"*40, protocol), experiment_fingerprint("b"*40, protocol))
+        for path in INPUTS:
+            with self.subTest(path=path):
+                (self.root / path).write_bytes(b"new")
+                self.assertNotEqual(fingerprint(protocol), fingerprint(sag_protocol(self.root, "P1")))
+                (self.root / path).write_bytes(b"fixture")

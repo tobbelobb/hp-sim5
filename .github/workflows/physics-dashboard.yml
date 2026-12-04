@@ -18,17 +18,27 @@ jobs:
 
       - name: Measure candidate against blind sag reference
         if: github.event_name == 'pull_request'
+        id: measure
         env:
           PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
         run: |
-          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact
-          python3 scripts/collect_physics_sag.py "$PHYSICS_SAG_RESULT" "$RUNNER_TEMP/candidate.json"
+          result=0
+          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact || result=$?
+          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
+      - name: Record candidate measurement and test outcome
+        if: github.event_name == 'pull_request'
+        id: candidate
+        run: |
+          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" "$RUNNER_TEMP/candidate.json" --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
           python3 scripts/generate_physics_dashboard.py --additional-history "$RUNNER_TEMP/candidate.json" --output-dir "$RUNNER_TEMP/review-dashboard" --revision "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
           name: physics-review-dashboard
           path: ${{ runner.temp }}/review-dashboard
+      - name: Enforce candidate benchmark acceptance
+        if: github.event_name == 'pull_request'
+        run: test "${{ steps.candidate.outputs.accepted }}" = true
 
   benchmark:
     needs: registry
@@ -36,16 +46,22 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       contents: write
+      pages: write
     concurrency:
       group: physics-benchmark-history
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - name: Measure blind sag with existing acceptance limits
+        id: measure
         env:
           PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
-        run: cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact
+        run: |
+          result=0
+          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact || result=$?
+          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
       - name: Extend benchmark history
+        id: history
         run: |
           if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
             git fetch --depth=1 origin physics-benchmark-history
@@ -54,7 +70,7 @@ jobs:
             test "$?" -eq 2
             git worktree add --orphan -b physics-benchmark-history ../physics-results
           fi
-          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" ../physics-results/measurements.json
+          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" ../physics-results/measurements.json --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
           python3 scripts/generate_physics_dashboard.py --revision "$GITHUB_SHA" --additional-history ../physics-results/measurements.json --output-dir ../physics-results
           cd ../physics-results
           git add measurements.json dashboard.*
@@ -64,6 +80,28 @@ jobs:
         with:
           name: physics-dashboard
           path: ../physics-results/dashboard.*
+      - name: Check out the existing Pages site
+        uses: actions/checkout@v4
+        with:
+          ref: deploy_flipper
+          path: pages-site
+          sparse-checkout: /physics/index.html
+          sparse-checkout-cone-mode: false
+      - name: Publish the dashboard on GitHub Pages
+        working-directory: pages-site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install -D "$GITHUB_WORKSPACE/../physics-results/dashboard.html" physics/index.html
+          git add physics/index.html
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Publish physics dashboard for $GITHUB_SHA"
+            git push origin HEAD:deploy_flipper
+          fi
+          # Pushes made with GITHUB_TOKEN need an explicit branch-site rebuild.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+      - name: Enforce benchmark acceptance after publication
+        run: test "${{ steps.history.outputs.accepted }}" = true
 
   sync-project:
     needs: registry
