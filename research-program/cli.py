@@ -1,5 +1,6 @@
 """A research agenda and portable handoffs. The coding platform owns its agents."""
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import subprocess
@@ -102,16 +103,16 @@ def main(argv=None):
         else:
             directory = resolve_program(sessions, args.resume)
             program = read_program(directory)
-            if args.mode and args.mode != program['mode']:
-                if args.dry_run:
-                    program['mode'] = args.mode
-                else:
-                    with lock(sessions.state / 'program-locks' / (program['id'] + '.lock')):
-                        program = read_program(directory)
+            if args.mode:
+                guard = nullcontext() if args.dry_run else lock(sessions.state / 'program-locks' / (program['id'] + '.lock'))
+                with guard:
+                    program = read_program(directory)
+                    if args.mode != program['mode']:
                         for member in program['agents']:
                             member.setdefault('mode', program['mode'])
                         program['mode'] = args.mode
-                        write_json(directory / 'program.json', program)
+                        if not args.dry_run:
+                            write_json(directory / 'program.json', program)
         if not args.dry_run:
             if not (directory / 'agenda.md').exists():
                 (directory / 'agenda.md').write_text(f'# {program["question"]}\n\n'
@@ -134,10 +135,12 @@ def main(argv=None):
             if not args.agent.strip():
                 raise ValueError('Researcher question must not be empty')
             identity = 'session-' + session_name(args.agent)
-            session = sessions.open(directory=directory / identity, topic=args.agent, dry_run=args.dry_run, mode=program['mode'])
-            if not args.dry_run:
-                with lock(sessions.state / 'program-locks' / (program['id'] + '.lock')):
+            guard = nullcontext() if args.dry_run else lock(sessions.state / 'program-locks' / (program['id'] + '.lock'))
+            with guard:
+                if not args.dry_run:
                     program = read_program(directory)
+                session = sessions.open(directory=directory / identity, topic=args.agent, dry_run=args.dry_run, mode=program['mode'])
+                if not args.dry_run:
                     program['agents'].append({'id': session['id'], 'question': args.agent, 'directory': identity, 'mode': session['mode']})
                     write_json(directory / 'program.json', program)
         if args.agent or args.agent_id:

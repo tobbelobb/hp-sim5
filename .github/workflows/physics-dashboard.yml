@@ -71,7 +71,10 @@ jobs:
             git worktree add --orphan -b physics-benchmark-history ../physics-results
           fi
           python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" ../physics-results/measurements.json --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
-          python3 scripts/generate_physics_dashboard.py --revision "$GITHUB_SHA" --additional-history ../physics-results/measurements.json --output-dir ../physics-results
+          # A rerun measures its original checkout, but publishes the current registry.
+          git fetch --depth=1 origin main
+          git switch --detach FETCH_HEAD
+          python3 scripts/generate_physics_dashboard.py --revision "$(git rev-parse HEAD)" --additional-history ../physics-results/measurements.json --output-dir ../physics-results
           cd ../physics-results
           git add measurements.json dashboard.*
           git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Physics measurements for ${GITHUB_SHA}" || git diff --cached --quiet
