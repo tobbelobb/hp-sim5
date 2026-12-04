@@ -29,6 +29,13 @@ jobs:
         if: github.event_name == 'pull_request'
         id: candidate
         run: |
+          # Exercise the publisher's full input, including prior main-branch attempts.
+          if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
+            git fetch --depth=1 origin refs/heads/physics-benchmark-history
+            git show FETCH_HEAD:measurements.json > "$RUNNER_TEMP/candidate.json"
+          else
+            test "$?" -eq 2
+          fi
           python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" "$RUNNER_TEMP/candidate.json" --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
           python3 scripts/generate_physics_dashboard.py --additional-history "$RUNNER_TEMP/candidate.json" --output-dir "$RUNNER_TEMP/review-dashboard" --revision "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
