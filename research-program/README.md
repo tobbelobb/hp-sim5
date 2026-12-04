@@ -28,10 +28,19 @@ platform guidance, historical documents, and the corpus are read when relevant.
 In T3 Code or a hosted chat, use the current authenticated conversation:
 
 ```bash
-./hp-sim5-research-program --question 'Improve calibration reliability'
+./hp-sim5-research-program --mode model-stack --question 'Map a human-supplied stack against COPacabana measurements'
+./hp-sim5-research-program --mode implement --question 'Establish a shared B1 reference'
 ./hp-sim5-research-program --resume PROGRAM_ID
 ./hp-sim5-research-program --resume                 # latest on this checkout's host
 ```
+
+Use `model-stack` to select or map phenomena for an application and `implement`
+to complete specific cells in the agreed implementation matrix. The program
+stores its mode in program.json and includes it in manager, worker and review
+handoffs. Programs without a recorded mode use `model-stack`. To move an
+accepted stack into implementation, record the decision and work package in the agenda and run
+`./hp-sim5-research-program --resume PROGRAM_ID --mode implement`. Earlier
+investigations keep the mode they were commissioned under.
 
 The JSON response supplies `instructions`, `task`, the program directory, and its
 agenda. Read these in the current conversation. `--cloud` explicitly selects this

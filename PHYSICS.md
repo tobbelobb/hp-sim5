@@ -1,5 +1,7 @@
 # hp-sim5 Physics Overview
 
+[Live Physics Completion dashboard](https://tobbelobb.github.io/hp-sim5/physics/) · [Registry snapshot](physics/dashboard.md) · [Work packages and benchmark history](physics/README.md)
+
 Our main strategy in hp-sim5 is explicit modeling of physics, one phenomenon or behavior at a time.
 We're translating lists of numbers and keep track of the physical phenomena and therefore errors thats accounted for and not accounted for, and therefore the expected
 or attributable errors in each translation.

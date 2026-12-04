@@ -1,0 +1,102 @@
+[
+  {
+    "metric": "worn-ea-bias",
+    "series": "HP5r worn wheels, seed 1, matched pairs",
+    "commit": "ed618ea96b053d5fd705787745720c067b980f8f",
+    "value": 13.5,
+    "source": "research/output/session-2026-12-03-pr149-worn-regression/report.md",
+    "revision_role": "native engine",
+    "status": "reported",
+    "protocol": {
+      "run": "rvfix-worn-seed1",
+      "machine": "HP5r",
+      "seed": 1,
+      "estimator": "matched pairs",
+      "EA_N": 18000,
+      "bearing_friction_N_m": 0.002,
+      "dt_s": 0.002,
+      "substeps": 1,
+      "iterations": 20,
+      "layering": false,
+      "scene_sha256": "94c5bf7a183bbc6150cd90f30f671ca2884f5322c669f286ced17e4eb3493cc5",
+      "trajectory_sha256": "b783dc9597092bffe277bab14686bc03f17d284e85a637c35a631af64a20b213",
+      "collector_revision": null,
+      "calibration_revision": null,
+      "collector_and_calibration_scope": "PR #149 head (dc0fb2cc) per acceptance report; component revisions unverified.",
+      "engine_revision": "ed618ea96b053d5fd705787745720c067b980f8f"
+    },
+    "fingerprint": "ddd1046155eac5eeb05f6f2fb7db6f517c7c36c6c03cf7e66838c9772827c2a3",
+    "experiment_fingerprint": "5d3d9bd704ccaf933a314f0e0a46ba0f04daf9291301215875b071f23b446dd8"
+  },
+  {
+    "metric": "worn-ea-bias",
+    "series": "HP5r worn wheels, seed 1, matched pairs",
+    "commit": "dcb3dc8f943bc5994f29b696c344c9e7c9e398d7",
+    "value": 33.2,
+    "source": "research/output/session-2026-12-03-pr149-worn-regression/report.md",
+    "revision_role": "native engine",
+    "status": "reported",
+    "protocol": {
+      "run": "pr149fix-worn-seed1",
+      "machine": "HP5r",
+      "seed": 1,
+      "estimator": "matched pairs",
+      "EA_N": 18000,
+      "bearing_friction_N_m": 0.002,
+      "dt_s": 0.002,
+      "substeps": 1,
+      "iterations": 20,
+      "layering": false,
+      "scene_sha256": "94c5bf7a183bbc6150cd90f30f671ca2884f5322c669f286ced17e4eb3493cc5",
+      "trajectory_sha256": "317cfd65dadc2e9ebe275b61c0112ea8caf840e5771bd08156936d168915ca0e",
+      "collector_revision": null,
+      "calibration_revision": null,
+      "collector_and_calibration_scope": "physics/pr149-autocal-fixes per acceptance report; exact run checkout unverified.",
+      "engine_revision": "dcb3dc8f943bc5994f29b696c344c9e7c9e398d7"
+    },
+    "fingerprint": "d9f0f172604621777ae37e0d9babffbc6a3f37e29ca5be4ecf88f03df9f640f2",
+    "experiment_fingerprint": "10ab7d7f482c3d4642055c4c613922bfdcc5943552a75164335da93d74ff7ecc"
+  },
+  {
+    "metric": "payload-sag",
+    "series": "COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1",
+    "commit": "2eb5acf779e9f82add6a2fffd3ecf36043f5a712",
+    "value": 49.827903605585256,
+    "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
+    "status": "passed",
+    "protocol": {
+      "test": "copacabana_blind_payload_sag_quantifies_prediction_error",
+      "inputs_sha256": {
+        "src/wasm/cable_solver/tests/darus4614_copacabana.rs": "84c382b99e9c740162a317c97cb70316a6c8156095f42735c503b9dc5d70ccc5",
+        "src/wasm/cable_solver/tests/common/mod.rs": "b1faf792cff4d0b63c01ce53e14f120c51d77028709b04129d7dae5a5c74a9fc",
+        "tests/fixtures/reference_data/darus4614_planeA.csv": "dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6",
+        "tests/fixtures/reference_data/darus5171_fdp_fc_map.csv": "40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118"
+      },
+      "simulation_pose": "P1",
+      "measurement_pose": "P0"
+    },
+    "fingerprint": "225039260aa525a47550d883e8919988bb5c16c31a0ecd24c9b262488383b18e",
+    "experiment_fingerprint": "7fe467a115e352e7bd9f8740dee4404630eb1ef11bdc1335c0685b1b0281e26e"
+  },
+  {
+    "metric": "payload-sag",
+    "series": "COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1",
+    "commit": "2eb5acf779e9f82add6a2fffd3ecf36043f5a712",
+    "value": 57.974218867880346,
+    "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
+    "status": "passed",
+    "protocol": {
+      "test": "copacabana_blind_payload_sag_quantifies_prediction_error",
+      "inputs_sha256": {
+        "src/wasm/cable_solver/tests/darus4614_copacabana.rs": "84c382b99e9c740162a317c97cb70316a6c8156095f42735c503b9dc5d70ccc5",
+        "src/wasm/cable_solver/tests/common/mod.rs": "b1faf792cff4d0b63c01ce53e14f120c51d77028709b04129d7dae5a5c74a9fc",
+        "tests/fixtures/reference_data/darus4614_planeA.csv": "dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6",
+        "tests/fixtures/reference_data/darus5171_fdp_fc_map.csv": "40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118"
+      },
+      "simulation_pose": "P1",
+      "measurement_pose": "P1"
+    },
+    "fingerprint": "d1d17c1f31b2f0428cbf83cb8b3266be00be727d6df2c0db4a14179b8c1b51f3",
+    "experiment_fingerprint": "a4c02c1b1de95db69495cba0265bf3507a6a6de5b065746f93d395686b40dc90"
+  }
+]

@@ -384,8 +384,8 @@ fn copacabana_blind_apc_preload_across_all_poses_and_levels() {
 }
 
 /// Review Item 13: Blind vertical elastic sag prediction when payload increases from 13.9 kg to
-/// 29.1 kg (+149.1 N) in STD mode at home P0 and workspace center P1, compared directly with the
-/// FARO laser tracker.
+/// 29.1 kg (+149.1 N) in STD mode at P1. FARO supplies the same-pose P1 measurement and a separate
+/// cross-pose comparison at home P0. Both comparisons use the same simulated displacement.
 ///
 /// Unlike force-vs-force benchmarks, gravity (m*g) is already in physical Newtons, so converting
 /// EA from 83.8 kN to 118.5 kN reduces simulated linear-elastic sag from -2.62 mm to ~-1.85 mm
@@ -418,14 +418,26 @@ fn copacabana_blind_payload_sag_quantifies_prediction_error() {
     let rel_p0 = 100.0 * err_p0_mm.abs() / dz_meas_p0_mm.abs();
     let rel_p1 = 100.0 * err_p1_mm.abs() / dz_meas_p1_mm.abs();
     eprintln!(
-        "COPacabana 29.1-13.9 kg sag (blind EA={:.1} kN): sim={dz_sim_mm:+.2} mm vs tracker P0={dz_meas_p0_mm:+.2} mm (err={err_p0_mm:+.2} mm, {rel_p0:.1}%), P1={dz_meas_p1_mm:+.2} mm (err={err_p1_mm:+.2} mm, {rel_p1:.1}%)",
+        "COPacabana 29.1-13.9 kg sag (blind EA={:.1} kN): sim P1={dz_sim_mm:+.2} mm vs tracker P0={dz_meas_p0_mm:+.2} mm (err={err_p0_mm:+.2} mm, {rel_p0:.1}%), P1={dz_meas_p1_mm:+.2} mm (err={err_p1_mm:+.2} mm, {rel_p1:.1}%)",
         ea * 1e-3,
     );
+    let downward = dz_sim_mm < 0.0 && dz_meas_p1_mm < 0.0;
+    let p0_in_bounds = err_p0_mm.abs() < 2.2;
+    let p1_in_bounds = err_p1_mm.abs() < 3.0;
+    if let Some(path) = std::env::var_os("PHYSICS_SAG_RESULT") {
+        // Preserve each pose's measurement and acceptance before an assertion can stop the test.
+        let observation = |value: f64, in_bounds: bool| {
+            let number = if value.is_finite() { value.to_string() } else { "null".to_owned() };
+            format!(r#"{{"value":{number},"accepted":{}}}"#, downward && in_bounds)
+        };
+        std::fs::write(path, format!(r#"{{"P0":{},"P1":{}}}"#,
+            observation(rel_p0, p0_in_bounds), observation(rel_p1, p1_in_bounds))).unwrap();
+    }
     // Explicit prediction-error bounds: linear elastic model predicts the right sign and order of
     // magnitude (~-1.85 mm vs -3.69/-4.40 mm), with an openly documented ~50-58% unmodeled residual.
-    assert!(dz_sim_mm < 0.0 && dz_meas_p1_mm < 0.0, "sag must be negative (downward)");
-    assert!(err_p0_mm.abs() < 2.2, "P0 sag prediction error {err_p0_mm:+.2} mm exceeded 2.2 mm");
-    assert!(err_p1_mm.abs() < 3.0, "P1 sag prediction error {err_p1_mm:+.2} mm exceeded 3.0 mm");
+    assert!(downward, "sag must be negative (downward)");
+    assert!(p0_in_bounds, "P1 prediction vs P0 measurement error {err_p0_mm:+.2} mm exceeded 2.2 mm");
+    assert!(p1_in_bounds, "P1 sag prediction error {err_p1_mm:+.2} mm exceeded 3.0 mm");
 }
 
 /// Swivel wheel centre and wrap arc `r * beta` of cable `i` at platform position `pos`.

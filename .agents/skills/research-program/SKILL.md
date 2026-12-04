@@ -9,7 +9,8 @@ running actors. The platform owns actor IDs, steering, waiting, cancellation, an
 conversation resumption. Read research-program/README.md for the small CLI contract.
 
 ```bash
-./hp-sim5-research-program --question 'The human research question'
+./hp-sim5-research-program --mode model-stack --question 'Bound the effect in the machine envelope'
+./hp-sim5-research-program --mode implement --question 'Establish a shared B1 reference'
 ./hp-sim5-research-program --resume PROGRAM_ID
 ./hp-sim5-research-program --resume PROGRAM_ID --agent 'A useful independent question'
 ```
@@ -54,3 +55,47 @@ successful process exit or intact checksums. Inspect discrepancies and run relev
 checks on the final combined candidate. Physics changes require npm run test:physics.
 Delivery uses the platform's ordinary Git/PR workflow and the human's authority;
 this program does not automatically merge, push, or mark science successful.
+
+## Physics development protocol
+
+Select the program mode at creation. Use `--mode model-stack` to choose or
+map a stack for one machine and operating envelope. Start from observations,
+including a human-supplied stack when available. Rank candidate mechanisms
+against simpler baselines. Record support, competing explanations, parameter
+identifiability, and bounded omissions in PHYSICS.md and the implementation
+map. Bring changes to the chosen stack to the maintainer for decision.
+
+After a stack decision, record its evidence in the agenda and use
+`./hp-sim5-research-program --resume PROGRAM_ID --mode implement` to work
+on the agreed matrix. Read the
+package under `physics/work_packages/`, its parent issue in Physics Completion,
+and the matching rows in PHYSICS_implementation_map.md. Link the investigation,
+implementation and validation PRs to that issue. Advance its stage when the
+corresponding contract, parity result, or physical comparison is available.
+The maintainer decides acceptance, rejection and exceptions.
+
+1. State the mechanism, equations, operating range, units, signs and coordinate
+   spaces. Use Kinematics_spaces_lists.md. Assign parameter ownership, state
+   initialization and reset, and activation gates. Identify the owner of each
+   effect so parallel compensation terms cannot count it twice.
+2. Before editing transforms, run `npm run test:kinematics`. Put independent
+   reference vectors in `tests/fixtures/kinematics/`. Carry the same vectors
+   through the applicable sim, transforms, controllers and autocal. Repeat the
+   suite on the candidate. For RRF changes include
+   `npm run test:kinematics -- --firmware`. Preserve the reference thresholds.
+   Record runtime and state cost where the model runs.
+3. Isolate the effect with a controlled on/off comparison. Compare predictions
+   to observations on held-out data when available. Record sensor uncertainty,
+   machine, configuration, commands, revision and comparison metric. Identify
+   autocal parameters only when independently observable. Check recovery against
+   known parameters or independent measurements. Residual reduction alone
+   cannot establish accuracy. For weak identification deliver a bound, rejected
+   hypothesis or measurement procedure.
+4. Update PHYSICS_implementation_map.md, the package and its underlying
+   `physics/status.json` and `physics/evidence.json` entries. Cite tests,
+   ablations and scoped evidence (hardware, imported, simulated or synthetic).
+   Record the measured result, uncertainty or unresolved gap, and the next
+   milestone. Link approved exceptions to their bound. Regenerate with
+   `.venv/bin/python scripts/generate_physics_dashboard.py`, then run it
+   with `--check`. Check the package's benchmark history and parent issue
+   against the evidence before requesting review.

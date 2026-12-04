@@ -1,0 +1,135 @@
+name: Physics Completion
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/generate_physics_dashboard.py --check
+      - run: python3 -m unittest discover -s tests/python -p test_physics_dashboard.py
+
+      - name: Measure candidate against blind sag reference
+        if: github.event_name == 'pull_request'
+        id: measure
+        env:
+          PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
+        run: |
+          result=0
+          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact || result=$?
+          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
+      - name: Record candidate measurement and test outcome
+        if: github.event_name == 'pull_request'
+        id: candidate
+        run: |
+          # Exercise the publisher's full input, including prior main-branch attempts.
+          if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
+            git fetch --depth=1 origin refs/heads/physics-benchmark-history
+            git show FETCH_HEAD:measurements.json > "$RUNNER_TEMP/candidate.json"
+          else
+            test "$?" -eq 2
+          fi
+          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" "$RUNNER_TEMP/candidate.json" --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          python3 scripts/generate_physics_dashboard.py --additional-history "$RUNNER_TEMP/candidate.json" --output-dir "$RUNNER_TEMP/review-dashboard" --revision "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: physics-review-dashboard
+          path: ${{ runner.temp }}/review-dashboard
+      - name: Enforce candidate benchmark acceptance
+        if: github.event_name == 'pull_request'
+        run: test "${{ steps.candidate.outputs.accepted }}" = true
+
+  benchmark:
+    needs: registry
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+      pages: write
+    concurrency:
+      group: physics-benchmark-history
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure blind sag with existing acceptance limits
+        id: measure
+        env:
+          PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
+        run: |
+          result=0
+          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact || result=$?
+          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
+      - name: Extend benchmark history
+        id: history
+        run: |
+          if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
+            git fetch --depth=1 origin physics-benchmark-history
+            git worktree add -b physics-benchmark-history ../physics-results FETCH_HEAD
+          else
+            test "$?" -eq 2
+            git worktree add --orphan -b physics-benchmark-history ../physics-results
+          fi
+          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" ../physics-results/measurements.json --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          # A rerun measures its original checkout, but publishes the current registry.
+          git fetch --depth=1 origin main
+          git switch --detach FETCH_HEAD
+          python3 scripts/generate_physics_dashboard.py --revision "$(git rev-parse HEAD)" --additional-history ../physics-results/measurements.json --output-dir ../physics-results
+          cd ../physics-results
+          git add measurements.json dashboard.*
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Physics measurements for ${GITHUB_SHA}" || git diff --cached --quiet
+          git push origin HEAD:physics-benchmark-history
+      - uses: actions/upload-artifact@v4
+        with:
+          name: physics-dashboard
+          path: ../physics-results/dashboard.*
+      - name: Check out the existing Pages site
+        uses: actions/checkout@v4
+        with:
+          ref: deploy_flipper
+          path: pages-site
+          sparse-checkout: /physics/index.html
+          sparse-checkout-cone-mode: false
+      - name: Publish the dashboard on GitHub Pages
+        working-directory: pages-site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install -D "$GITHUB_WORKSPACE/../physics-results/dashboard.html" physics/index.html
+          git add physics/index.html
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Publish physics dashboard for $GITHUB_SHA"
+            git push origin HEAD:deploy_flipper
+          fi
+          # Pushes made with GITHUB_TOKEN need an explicit branch-site rebuild.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+      - name: Enforce benchmark acceptance after publication
+        run: test "${{ steps.history.outputs.accepted }}" = true
+
+  sync-project:
+    needs: registry
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: physics-project-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Sync work-package stages when Projects access is configured
+        env:
+          GH_TOKEN: ${{ secrets.PHYSICS_PROJECT_TOKEN }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then
+            python3 scripts/sync_physics_project.py --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Projects sync is inactive. Configure PHYSICS_PROJECT_TOKEN to publish registry stages." >> "$GITHUB_STEP_SUMMARY"
+          fi
