@@ -49,12 +49,15 @@ def test_parallel_commissions_do_not_lose_records(cli, repo, capsys):
     (repo/'src/python').mkdir(parents=True)
     (repo/'src/python/hp_sim5_research').symlink_to(ROOT/'src/python/hp_sim5_research', target_is_directory=True)
     def commission(index):
-        output = subprocess.check_output([sys.executable, str(script), '--resume', program['program_id'], '--agent', f'Alternative {index}'], text=True)
+        output = subprocess.check_output([sys.executable, str(script), '--resume', program['program_id'], '--mode', ('implement', 'model-stack')[index % 2], '--agent', f'Alternative {index}'], text=True)
         return json.loads(output)
     with ThreadPoolExecutor(max_workers=4) as pool:
         workers=list(pool.map(commission, range(8)))
     saved=read_json(Path(program['directory'])/'program.json')
     assert {w['id'] for w in workers} == {w['id'] for w in saved['agents']}
+    for index, worker in enumerate(workers):
+        assert worker['mode'] == ('implement', 'model-stack')[index % 2]
+        assert next(a['mode'] for a in saved['agents'] if a['id'] == worker['id']) == worker['mode']
     assert len({w['session_dir'] for w in workers}) == 8
     assert all(not Path(w['session_dir']).exists() for w in workers)
 
@@ -319,7 +322,7 @@ def test_program_mode_survives_resume_and_handoffs(cli, repo, capsys, mode):
     reopened = invoke(cli, capsys, '--resume', program['program_id'])
     worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent', 'Bound force error')
     resumed_worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent-id', worker['id'])
-    assert f'--mode {mode}' in worker['task']
+    assert f"--resume {worker['artifact_relative']} --mode {mode}" in worker['task']
     assert Sessions(repo).open(resume=worker['id'])['mode'] == mode
     write_json(repo / 'selection.json', {'claim': 'Scoped result', 'files': ['research/output/session-prior/report.md']})
     reviewer = invoke(cli, capsys, '--resume', program['program_id'], '--review', str(repo / 'selection.json'))
