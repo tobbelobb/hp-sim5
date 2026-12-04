@@ -580,7 +580,7 @@ bool WaitForPrintCompletion() noexcept
         if (!reprap.GetPrintMonitor().IsPrinting() && fileBuffer->IsCompletelyIdle()
             && reprap.GetMove().NoLiveMovement())
         {
-            return !HostPrintStatus::failed;
+            return true;
         }
 
         if (std::chrono::steady_clock::now() - start > kPrintTimeout)
@@ -616,7 +616,7 @@ bool StartPrint(const std::string& relativePath) noexcept
         return false;
     }
 
-    HostPrintStatus::failed = false;
+    HostPrintStatus::Begin();
     reprap.GetPrintMonitor().StartingPrint(relativePath.c_str());
     reprap.GetGCodes().StartPrinting(true);
 
@@ -629,7 +629,9 @@ bool StartPrint(const std::string& relativePath) noexcept
         daemonBuffer->PushState(false);
     }
 
-    const bool ok = WaitForPrintCompletion();
+    const bool completed = WaitForPrintCompletion();
+    const bool commandsOk = HostPrintStatus::Finish();
+    const bool ok = completed && commandsOk;
 
     // Pop the machine state from the daemon buffer
     if (daemonBuffer != nullptr)
