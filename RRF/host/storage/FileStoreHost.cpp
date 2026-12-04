@@ -123,32 +123,25 @@ bool FileStore::Open(const char* filePath, OpenMode mode,
 
 bool FileStore::Read(char& b) noexcept
 {
-    if (!EnsureOpen() || usageMode == FileUseMode::free)
-    {
-        return false;
-    }
-
-    handle->stream.read(&b, 1);
-    if (!handle->stream)
-    {
-        return false;
-    }
-
-    handle->position = static_cast<FilePosition>(handle->stream.tellg());
-    return true;
+    return Read(&b, 1) == 1;
 }
 
 int FileStore::Read(char* buf, size_t nBytes) noexcept
 {
-    if (!EnsureOpen() || usageMode == FileUseMode::free || nBytes == 0)
+    if (!EnsureOpen() || usageMode == FileUseMode::free)
     {
         return -1;
     }
 
     handle->stream.read(buf, static_cast<std::streamsize>(nBytes));
     const std::streamsize bytesRead = handle->stream.gcount();
-    handle->position = static_cast<FilePosition>(handle->stream.tellg());
-
+    // A short final read sets eofbit and failbit, making tellg() return -1.
+    // The parser needs this byte position to rewind unread data around macros.
+    handle->position += static_cast<FilePosition>(bytesRead);
+    if (handle->stream.bad() || (handle->stream.fail() && !handle->stream.eof()))
+    {
+        return -1;
+    }
     return static_cast<int>(bytesRead);
 }
 
@@ -204,16 +197,23 @@ bool FileStore::Seek(FilePosition pos) noexcept
         return false;
     }
 
+    if (handle->stream.eof() && !handle->stream.bad())
+    {
+        handle->stream.clear();
+    }
     if (handle->writeMode)
     {
-        handle->stream.seekp(static_cast<std::streamoff>(pos), std::ios::beg);
-        handle->position = static_cast<FilePosition>(handle->stream.tellp());
+        handle->stream.seekp(pos, std::ios::beg);
     }
     else
     {
-        handle->stream.seekg(static_cast<std::streamoff>(pos), std::ios::beg);
-        handle->position = static_cast<FilePosition>(handle->stream.tellg());
+        handle->stream.seekg(pos, std::ios::beg);
     }
+    if (!handle->stream)
+    {
+        return false;
+    }
+    handle->position = pos;
     return true;
 }
 

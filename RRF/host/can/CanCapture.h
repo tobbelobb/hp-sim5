@@ -38,5 +38,5 @@ uint64_t GetCaptureCount() noexcept;
 void Reset() noexcept;
 
 // Flush any pending output and release resources.
-void Shutdown() noexcept;
+bool Shutdown() noexcept;
 }  // namespace HostCanCapture
