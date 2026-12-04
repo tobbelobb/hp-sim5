@@ -127,7 +127,11 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual([(p["status"], p["value"]) for p in points],
                          [("passed", 40), ("passed", 55), ("passed", 40), ("failed", 99),
                           ("error", None), ("error", None)])
-        points[-1]["protocol"]["pose"] = "P3"
+        for point, measurement in zip(points, ("P0", "P1") * 3):
+            self.assertEqual(point["protocol"]["simulation_pose"], "P1")
+            self.assertEqual(point["protocol"]["measurement_pose"], measurement)
+            self.assertIn(f"P1 prediction vs {measurement} measurement", point["series"])
+        points[-1]["protocol"]["measurement_pose"] = "P3"
         history.write_text(json.dumps(points))
         with self.assertRaisesRegex(ValueError, "fingerprint"):
             load_registry(self.root, additional=history)

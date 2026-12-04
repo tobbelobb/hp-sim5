@@ -28,10 +28,14 @@ def experiment_fingerprint(commit, protocol):
     return fingerprint({"tested_revision": commit, "protocol": protocol})
 
 
-def sag_protocol(root, pose):
+def sag_series(measurement_pose):
+    return f"COPacabana PlaneA P1 prediction vs {measurement_pose} measurement, blind EA v1"
+
+
+def sag_protocol(root, measurement_pose):
     digests = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() if (root / name).is_file() else None
                for name in INPUTS}
-    return {"test": TEST, "pose": pose, "inputs_sha256": digests}
+    return {"test": TEST, "simulation_pose": "P1", "measurement_pose": measurement_pose, "inputs_sha256": digests}
 
 
 def record(result, history, *, exit_code, commit, attempt, root=ROOT):
@@ -53,7 +57,7 @@ def record(result, history, *, exit_code, commit, attempt, root=ROOT):
         status = ("passed" if passed else "failed") if measured else "error"
         accepted &= status == "passed"
         protocol = sag_protocol(root, pose)
-        row = dict(metric="payload-sag", series=f"COPacabana PlaneA {pose}, blind EA v1",
+        row = dict(metric="payload-sag", series=sag_series(pose),
                    commit=commit, source=SOURCE, value=value if measured else None,
                    status=status, exit_code=exit_code, attempt=attempt,
                    protocol=protocol, fingerprint=fingerprint(protocol),

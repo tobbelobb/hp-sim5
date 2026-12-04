@@ -370,7 +370,7 @@
       "baseline": "50–58%",
       "unit": "%",
       "direction": "Explain before fitting",
-      "scope": "Magnitude underprediction, 13.9 to 29.1 kg. Simulated −1.85 mm, FARO −3.69 and −4.40 mm. Hardware initial preloads differ.",
+      "scope": "From 13.9 to 29.1 kg the P1 prediction is −1.85 mm. FARO measured −4.40 mm at P1 (58% same-pose discrepancy) and −3.69 mm at P0 (50% cross-pose discrepancy). Hardware initial preloads differ.",
       "evidence": [
         "sag",
         "sag-replay"
@@ -475,43 +475,45 @@
     },
     {
       "metric": "payload-sag",
-      "series": "COPacabana PlaneA P0, blind EA v1",
+      "series": "COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1",
       "commit": "2eb5acf779e9f82add6a2fffd3ecf36043f5a712",
       "value": 49.827903605585256,
       "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
       "status": "passed",
       "protocol": {
         "test": "copacabana_blind_payload_sag_quantifies_prediction_error",
-        "pose": "P0",
         "inputs_sha256": {
           "src/wasm/cable_solver/tests/darus4614_copacabana.rs": "84c382b99e9c740162a317c97cb70316a6c8156095f42735c503b9dc5d70ccc5",
           "src/wasm/cable_solver/tests/common/mod.rs": "b1faf792cff4d0b63c01ce53e14f120c51d77028709b04129d7dae5a5c74a9fc",
           "tests/fixtures/reference_data/darus4614_planeA.csv": "dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6",
           "tests/fixtures/reference_data/darus5171_fdp_fc_map.csv": "40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118"
-        }
+        },
+        "simulation_pose": "P1",
+        "measurement_pose": "P0"
       },
-      "fingerprint": "e5f02b9fb612e58a161fda95fd879fc49f0dcd9dc38c98ba7166fca41bdbca3e",
-      "experiment_fingerprint": "c3e71d8e2ee5a87cc17ef43e6ea1c8bf75ea673c90eb352d959722c084c9dc89"
+      "fingerprint": "225039260aa525a47550d883e8919988bb5c16c31a0ecd24c9b262488383b18e",
+      "experiment_fingerprint": "7fe467a115e352e7bd9f8740dee4404630eb1ef11bdc1335c0685b1b0281e26e"
     },
     {
       "metric": "payload-sag",
-      "series": "COPacabana PlaneA P1, blind EA v1",
+      "series": "COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1",
       "commit": "2eb5acf779e9f82add6a2fffd3ecf36043f5a712",
       "value": 57.974218867880346,
       "source": "src/wasm/cable_solver/tests/darus4614_copacabana.rs",
       "status": "passed",
       "protocol": {
         "test": "copacabana_blind_payload_sag_quantifies_prediction_error",
-        "pose": "P1",
         "inputs_sha256": {
           "src/wasm/cable_solver/tests/darus4614_copacabana.rs": "84c382b99e9c740162a317c97cb70316a6c8156095f42735c503b9dc5d70ccc5",
           "src/wasm/cable_solver/tests/common/mod.rs": "b1faf792cff4d0b63c01ce53e14f120c51d77028709b04129d7dae5a5c74a9fc",
           "tests/fixtures/reference_data/darus4614_planeA.csv": "dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6",
           "tests/fixtures/reference_data/darus5171_fdp_fc_map.csv": "40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118"
-        }
+        },
+        "simulation_pose": "P1",
+        "measurement_pose": "P1"
       },
-      "fingerprint": "2723182b78539eb9ac7a79b5e2e313289bdf198fdc7108a33f4fd9ec2e049a43",
-      "experiment_fingerprint": "f1367c58f362e883936bfd0a1c66e7a3b00228bc2e02ff1f02f437a4310db555"
+      "fingerprint": "d1d17c1f31b2f0428cbf83cb8b3266be00be727d6df2c0db4a14179b8c1b51f3",
+      "experiment_fingerprint": "a4c02c1b1de95db69495cba0265bf3507a6a6de5b065746f93d395686b40dc90"
     }
   ],
   "map_rows": [
