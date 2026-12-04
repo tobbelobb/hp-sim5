@@ -148,7 +148,7 @@
       "baseline": "50–58%",
       "unit": "%",
       "direction": "Explain before fitting",
-      "scope": "Magnitude underprediction, 13.9 to 29.1 kg. Simulated −1.85 mm, FARO −3.69 and −4.40 mm. Hardware initial preloads differ.",
+      "scope": "From 13.9 to 29.1 kg the P1 prediction is −1.85 mm. FARO measured −4.40 mm at P1 (58% same-pose discrepancy) and −3.69 mm at P0 (50% cross-pose discrepancy). Hardware initial preloads differ.",
       "evidence": [
         "sag",
         "sag-replay"

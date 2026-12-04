@@ -230,7 +230,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 - Tests: `cable_physics.rs` (EA/L independent of guide count), `test_flex_reels_the_elastic_stretch_of_each_line`, `test_compliance.py`, T3.
 
 **L2 EA(F).**
-- Evidence (R): linear EA under-predicts COPacabana payload sag by 50–58%: −1.85 mm simulated vs −3.69/−4.40 mm FARO (`copacabana_blind_payload_sag_quantifies_prediction_error`).
+- Evidence (R): the COPacabana P1 prediction of −1.85 mm under-predicts FARO sag at P1 (−4.40 mm) by 58%. Comparing that same prediction to FARO at P0 (−3.69 mm) gives a 50% cross-pose discrepancy (`copacabana_blind_payload_sag_quantifies_prediction_error`).
 - The sag test holds simulated rest lengths fixed across payloads. The two STD hardware runs used separate homing preloads. At P0, for example, the first logged winch force changes from 64.0 to 119.6 N. Resolve the initial state before attributing the residual to L2 or L3 ([PlaneA fixture](tests/fixtures/reference_data/darus4614_planeA.csv)).
 - Hangprinter runs at 2–30 N.
 - Autocal: only the `force_dependent_stiffness` diagnostic in `compliance_sysid.py`. A synthetic load-stiffening identification test exists (`test_force_dependent_stiffness_detects_load_stiffening`).
