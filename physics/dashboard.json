@@ -528,7 +528,15 @@
       "klipper": "●",
       "autocal": "● fit anchors, cfg attachments, exp",
       "tests": "T0–T3",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "implemented",
+        "rrf": "implemented",
+        "klipper": "implemented",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "G2",
@@ -541,7 +549,15 @@
       "klipper": "●",
       "autocal": "● cfg",
       "tests": "T0, T3",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "implemented",
+        "rrf": "implemented",
+        "klipper": "implemented",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "G3",
@@ -554,7 +570,15 @@
       "klipper": "●",
       "autocal": "● cfg",
       "tests": "T0",
-      "links": "[A11](#a11)"
+      "links": "[A11](#a11)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "implemented",
+        "rrf": "implemented",
+        "klipper": "implemented",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "G4",
@@ -567,7 +591,15 @@
       "klipper": "◐ same",
       "autocal": "◐ cfg",
       "tests": "T0, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "gated",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "gated"
+      }
     },
     {
       "id": "G5",
@@ -580,7 +612,15 @@
       "klipper": "◐ flex",
       "autocal": "● cfg T; replay correction differs by machine",
       "tests": "T0",
-      "links": "[A7](#a7)"
+      "links": "[A7](#a7)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "G6",
@@ -593,7 +633,15 @@
       "klipper": "⊘?",
       "autocal": "● fit unless spool fit, diag comment",
       "tests": "T0, T3",
-      "links": "[EX6](#ex6)?"
+      "links": "[EX6](#ex6)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "G7",
@@ -606,11 +654,19 @@
       "klipper": "○",
       "autocal": "● per-strand equal-strain target (planning only)",
       "tests": "T3",
-      "links": "[A8](#a8)"
+      "links": "[A8](#a8)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "L1",
-      "name": "Linear EA",
+      "name": "Linear line flex (constant EA)",
       "evidence": "M, R DaRUS-5171",
       "sim": "●",
       "flex": "●",
@@ -619,11 +675,19 @@
       "klipper": "◐ flex",
       "autocal": "● fit S (probe, else VarPro gravity split), exp",
       "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
-      "links": "[A7](#a7)"
+      "links": "[A7](#a7)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "L2",
-      "name": "EA(F)",
+      "name": "Non-linear line flex (tension-dependent EA)",
       "evidence": "M COPacabana sag, cause unresolved",
       "sim": "○",
       "flex": "○",
@@ -632,7 +696,15 @@
       "klipper": "○",
       "autocal": "◇ diag",
       "tests": "T0 synthetic, T1 error",
-      "links": "[A9](#a9)"
+      "links": "[A9](#a9)",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "diagnostic"
+      }
     },
     {
       "id": "L3",
@@ -645,7 +717,15 @@
       "klipper": "○",
       "autocal": "◇ absorbed in S",
       "tests": "—",
-      "links": "[A9](#a9)"
+      "links": "[A9](#a9)",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "diagnostic"
+      }
     },
     {
       "id": "L4",
@@ -658,7 +738,15 @@
       "klipper": "◐ flex; `ignore_pretension` drops it",
       "autocal": "● force profile",
       "tests": "T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
-      "links": "[A7](#a7)"
+      "links": "[A7](#a7)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "L5",
@@ -671,7 +759,15 @@
       "klipper": "⊘?",
       "autocal": "⊘?",
       "tests": "none found",
-      "links": "[EX4](#ex4)?"
+      "links": "[EX4](#ex4)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "proposed-exception"
+      }
     },
     {
       "id": "L6",
@@ -684,7 +780,15 @@
       "klipper": "○",
       "autocal": "◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator",
       "tests": "T0, T3",
-      "links": "[A12](#a12), [A4](#a4)"
+      "links": "[A12](#a12), [A4](#a4)",
+      "implementation": {
+        "sim": "gated",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "mixed"
+      }
     },
     {
       "id": "L7",
@@ -697,7 +801,15 @@
       "klipper": "○",
       "autocal": "○ VarPro `creep` removed (made anchors worse)",
       "tests": "T0, T3",
-      "links": "[A12](#a12), [A4](#a4)"
+      "links": "[A12](#a12), [A4](#a4)",
+      "implementation": {
+        "sim": "gated",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "L8",
@@ -710,7 +822,15 @@
       "klipper": "⊘",
       "autocal": "⊘",
       "tests": "—",
-      "links": "[EX1](#ex1)"
+      "links": "[EX1](#ex1)",
+      "implementation": {
+        "sim": "exception",
+        "flex": "exception",
+        "fwd": "exception",
+        "rrf": "exception",
+        "klipper": "exception",
+        "autocal": "exception"
+      }
     },
     {
       "id": "L9",
@@ -723,7 +843,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "—",
-      "links": "[EX2](#ex2)?"
+      "links": "[EX2](#ex2)?",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "S1",
@@ -736,7 +864,15 @@
       "klipper": "●",
       "autocal": "● cfg; ◐ fit with `--find-radii`, exp",
       "tests": "T0–T3",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "implemented",
+        "rrf": "implemented",
+        "klipper": "implemented",
+        "autocal": "mixed"
+      }
     },
     {
       "id": "S2",
@@ -749,7 +885,15 @@
       "klipper": "◐ same",
       "autocal": "◐ `--find-buildup-factor`, exp `K0 V0`; `--theta0-mode`",
       "tests": "T0, T1 [winch motor coordinates](klipper/test/klippy/test_winch.py)",
-      "links": "[A5](#a5)"
+      "links": "[A5](#a5)",
+      "implementation": {
+        "sim": "gated",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "gated"
+      }
     },
     {
       "id": "S3",
@@ -762,7 +906,15 @@
       "klipper": "◐ flex, K > 0, EA > 0",
       "autocal": "◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit",
       "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv)",
-      "links": "[A7](#a7), [EX5](#ex5)?"
+      "links": "[A7](#a7), [EX5](#ex5)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "gated"
+      }
     },
     {
       "id": "S4",
@@ -775,7 +927,15 @@
       "klipper": "◐ flex, V, EA > 0",
       "autocal": "◐ cfg V, S > 0, Q = 0",
       "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv)",
-      "links": "[A7](#a7)"
+      "links": "[A7](#a7)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "gated"
+      }
     },
     {
       "id": "S5",
@@ -788,7 +948,15 @@
       "klipper": "○",
       "autocal": "● LIFO coil stack after `SpoolEnd`, replayed from the collector's `spool_trace`, with K/V; required, no untraced fallback",
       "tests": "T0",
-      "links": "[A10](#a10)"
+      "links": "[A10](#a10)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "S6",
@@ -801,7 +969,15 @@
       "klipper": "○",
       "autocal": "◐ from `M666 T` (unset, so 0 N, on HP4 and HP5r), with K/V",
       "tests": "T0",
-      "links": "[A10](#a10)"
+      "links": "[A10](#a10)",
+      "implementation": {
+        "sim": "gated",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "gated"
+      }
     },
     {
       "id": "S7",
@@ -814,7 +990,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "—",
-      "links": "P4"
+      "links": "P4",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "S8",
@@ -827,7 +1011,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "—",
-      "links": "P3"
+      "links": "P3",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "S9",
@@ -840,7 +1032,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "—",
-      "links": "P5"
+      "links": "P5",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "S10",
@@ -853,7 +1053,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "—",
-      "links": "P5"
+      "links": "P5",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "B1",
@@ -866,7 +1074,15 @@
       "klipper": "○",
       "autocal": "◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary",
       "tests": "T0, T1, T2, T3",
-      "links": "[A2](#a2), [A4](#a4)"
+      "links": "[A2](#a2), [A4](#a4)",
+      "implementation": {
+        "sim": "gated",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "gated"
+      }
     },
     {
       "id": "B2",
@@ -879,7 +1095,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "T0",
-      "links": "[A10](#a10)"
+      "links": "[A10](#a10)",
+      "implementation": {
+        "sim": "gated",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "B3",
@@ -892,7 +1116,15 @@
       "klipper": "⊘?",
       "autocal": "⊘?",
       "tests": "T0, negligible inertia only",
-      "links": "[EX4](#ex4)?"
+      "links": "[EX4](#ex4)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "proposed-exception"
+      }
     },
     {
       "id": "B4",
@@ -905,7 +1137,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "—",
-      "links": "P3"
+      "links": "P3",
+      "implementation": {
+        "sim": "missing",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "E1",
@@ -918,7 +1158,15 @@
       "klipper": "◐ flex, not `ignore_gravity`",
       "autocal": "● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates))",
       "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
-      "links": "[A7](#a7)"
+      "links": "[A7](#a7)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "implemented",
+        "fwd": "implemented",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "E2",
@@ -931,7 +1179,15 @@
       "klipper": "○ 3T",
       "autocal": "○ 3T",
       "tests": "T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
-      "links": "[A8](#a8)"
+      "links": "[A8](#a8)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "gated",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "E3",
@@ -944,7 +1200,15 @@
       "klipper": "⊘?",
       "autocal": "⊘?",
       "tests": "T2",
-      "links": "[EX4](#ex4)?"
+      "links": "[EX4](#ex4)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "proposed-exception"
+      }
     },
     {
       "id": "M1",
@@ -957,7 +1221,15 @@
       "klipper": "⊘?",
       "autocal": "◐ slip recovery",
       "tests": "T2",
-      "links": "[EX3](#ex3)?"
+      "links": "[EX3](#ex3)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "gated"
+      }
     },
     {
       "id": "M2",
@@ -970,7 +1242,15 @@
       "klipper": "⊘?",
       "autocal": "○",
       "tests": "T2",
-      "links": "[EX3](#ex3)?"
+      "links": "[EX3](#ex3)?",
+      "implementation": {
+        "sim": "gated",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "missing"
+      }
     },
     {
       "id": "M3",
@@ -983,7 +1263,15 @@
       "klipper": "◐ `M569.4` placeholder",
       "autocal": "◇ VarPro `alpha_split`",
       "tests": "T0, T2",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "gated",
+        "flex": "not-applicable",
+        "fwd": "not-applicable",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "diagnostic"
+      }
     },
     {
       "id": "M4",
@@ -996,7 +1284,15 @@
       "klipper": "○",
       "autocal": "○ collection force is tuned above the measured breakaway",
       "tests": "T0, T2, T3",
-      "links": "[EX7](#ex7), [A4](#a4)"
+      "links": "[EX7](#ex7), [A4](#a4)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "M5",
@@ -1009,7 +1305,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "T0",
-      "links": "[A10](#a10)"
+      "links": "[A10](#a10)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "M6",
@@ -1022,7 +1326,15 @@
       "klipper": "○",
       "autocal": "◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets)",
       "tests": "T0, T2, T3",
-      "links": "[EX7](#ex7)"
+      "links": "[EX7](#ex7)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "gated",
+        "klipper": "missing",
+        "autocal": "mixed"
+      }
     },
     {
       "id": "M7",
@@ -1035,7 +1347,15 @@
       "klipper": "⊘?",
       "autocal": "⊘?",
       "tests": "T2",
-      "links": "[EX4](#ex4)?"
+      "links": "[EX4](#ex4)?",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "proposed-exception",
+        "fwd": "proposed-exception",
+        "rrf": "proposed-exception",
+        "klipper": "proposed-exception",
+        "autocal": "proposed-exception"
+      }
     },
     {
       "id": "M8",
@@ -1048,7 +1368,15 @@
       "klipper": "○",
       "autocal": "◇ `alpha_split`",
       "tests": "T0, T3",
-      "links": "[EX8](#ex8)"
+      "links": "[EX8](#ex8)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "not-applicable",
+        "fwd": "not-applicable",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "diagnostic"
+      }
     },
     {
       "id": "X1",
@@ -1061,7 +1389,15 @@
       "klipper": "● `M569.3` via simulator bridge",
       "autocal": "● cfg; `--theta0-mode`",
       "tests": "T0",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "not-applicable",
+        "fwd": "implemented",
+        "rrf": "implemented",
+        "klipper": "implemented",
+        "autocal": "implemented"
+      }
     },
     {
       "id": "X2",
@@ -1074,7 +1410,15 @@
       "klipper": "—",
       "autocal": "◐ measures, never injected",
       "tests": "T0 synthetic",
-      "links": "[A6](#a6)"
+      "links": "[A6](#a6)",
+      "implementation": {
+        "sim": "missing",
+        "flex": "not-applicable",
+        "fwd": "not-applicable",
+        "rrf": "not-applicable",
+        "klipper": "not-applicable",
+        "autocal": "gated"
+      }
     },
     {
       "id": "X3",
@@ -1087,7 +1431,15 @@
       "klipper": "○",
       "autocal": "○",
       "tests": "T0",
-      "links": "[A3](#a3)"
+      "links": "[A3](#a3)",
+      "implementation": {
+        "sim": "implemented",
+        "flex": "not-applicable",
+        "fwd": "not-applicable",
+        "rrf": "gated",
+        "klipper": "missing",
+        "autocal": "missing"
+      }
     },
     {
       "id": "X4",
@@ -1100,7 +1452,15 @@
       "klipper": "●",
       "autocal": "—",
       "tests": "T0",
-      "links": "—"
+      "links": "—",
+      "implementation": {
+        "sim": "gated",
+        "flex": "implemented",
+        "fwd": "implemented",
+        "rrf": "implemented",
+        "klipper": "implemented",
+        "autocal": "not-applicable"
+      }
     }
   ]
 }

@@ -100,6 +100,8 @@ Two activation gates recur:
 
 ## Overview matrix
 
+Read this inventory alongside the [implemented motion transform](Kinematics_spaces_lists.md#the-implemented-motion-transform). L1 supplies its elastic correction. L2 is a candidate law at that same step, and L3 describes compliance elsewhere in the load path. A9 records the measurement needed to distinguish them. Package assignment schedules work on a row and has no bearing on whether the row appears here.
+
 | ID | Phenomenon | Evid. | Sim | Flex | Fwd | RRF | Klip. | Autocal | Tests | Link |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | G1 | Anchor and attachment geometry | M | ● | ● | ● | ● | ● | ● fit anchors, cfg attachments, exp | T0–T3 | — |
@@ -109,8 +111,8 @@ Two activation gates recur:
 | G5 | Encoder origin: home-tension stretch | S | ● emerges | ● | ◐ flex flag | ◐ flex | ◐ flex | ● cfg T; replay correction differs by machine | T0 | [A7](#a7) |
 | G6 | Encoder origin: residual slack offset | S | ● emerges | ⊘? | ⊘? | ⊘? | ⊘? | ● fit unless spool fit, diag comment | T0, T3 | [EX6](#ex6)? |
 | G7 | Unequal strand sharing, slack strands on a shared spool | S HP4, before `8aa519dc` | ● emerges | ○ | ○ | ○ | ○ | ● per-strand equal-strain target (planning only) | T3 | [A8](#a8) |
-| L1 | Linear EA | M, R DaRUS-5171 | ● | ● | ◐ flex flag | ◐ flex | ◐ flex | ● fit S (probe, else VarPro gravity split), exp | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
-| L2 | EA(F) | M COPacabana sag, cause unresolved | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
+| L1 | Linear line flex (constant EA) | M, R DaRUS-5171 | ● | ● | ◐ flex flag | ◐ flex | ◐ flex | ● fit S (probe, else VarPro gravity split), exp | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
+| L2 | Non-linear line flex (tension-dependent EA) | M COPacabana sag, cause unresolved | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
 | L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ◇ absorbed in S | — | [A9](#a9) |
 | L4 | Static tension distribution | M DaRUS-4614 preload trials | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
 | L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
