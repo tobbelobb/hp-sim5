@@ -589,3 +589,40 @@ fn swivel_pulley_statics_match_fixed_pulley_ik_tangents() {
     assert!(pos_err < 0.005, "swivel statics moved {pos_err:.4} mm from fixed pulley_ik tangents");
     assert!(force_err < 0.1, "swivel tensions differ by {force_err:.3} N from fixed pulley_ik tangents");
 }
+
+/// Kinematics contract in axis mm relative to PlaneA P0, with a kinematic mover.
+#[test]
+fn swivel_reference_payouts() {
+    fn routed_mm(world: &mut PhysicsWorld, axis: usize) -> f64 {
+        let span: [f64; 3] = std::array::from_fn(|k| {
+            seg_field(world, axis, 1, 7 + k) - seg_field(world, axis, 1, 4 + k)
+        });
+        1000.0 * (stored(world, axis, 1) + norm3(span))
+    }
+
+    let mut previous = [0.0, 0.0, 0.6]; // P0 in the XML world frame (m)
+    let mut world = build_swivel_copacabana(previous, 0.0, 118_500.0, [0.0; 8], true);
+    world.step(0.002).unwrap();
+    let home: [f64; 8] = std::array::from_fn(|axis| routed_mm(&mut world, axis));
+    let poses = include_str!("../../../../tests/fixtures/kinematics/rigid_poses.csv");
+    for row in poses.lines().skip(1) {
+        let v: Vec<f64> = row.split(',').map(|s| s.parse().unwrap()).collect();
+        assert_eq!(v.len(), 11);
+        let target = [v[0] / 1000.0, v[1] / 1000.0, 0.6 + v[2] / 1000.0];
+        for step in 1..=16 {
+            let pos: [f64; 3] = std::array::from_fn(|k| {
+                previous[k] + (target[k] - previous[k]) * step as f64 / 16.0
+            });
+            world.entities[0][0..3].copy_from_slice(&pos);
+            world.entities[0][69..75].fill(0.0);
+            world.step(0.002).unwrap();
+        }
+        for axis in 0..8 {
+            let payout = routed_mm(&mut world, axis) - home[axis];
+            let expected = v[3 + axis];
+            assert!((payout - expected).abs() < 1e-6,
+                    "pose {target:?}, axis {axis}: {payout} vs {expected} mm");
+        }
+        previous = target;
+    }
+}

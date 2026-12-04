@@ -31,13 +31,15 @@ When a change touches a phenomenon at any level, update its row, its section and
 
 The simulator’s [PlaneA replay](tests/js/hp-sim-3d/copacabanaPlaneAReplay.test.js) covers commanded and measured spool motion through five settled poses. The [CircPath contract](tests/fixtures/reference_data/circpath/contract.json) tests the moving reflector against FARO across two masses and four preload modes. Each linked row contributes to this system-level prediction. A single reflector trajectory cannot identify an individual row’s parameter. The [fixture guide](tests/fixtures/reference_data/circpath/README.md) defines the physical inputs, coordinate frame, scorer and simulator error limits. A new implementation can submit its own prediction on the same clock.
 
+Run `npm run test:kinematics` when changing a transform. The [shared specifications and case guide](tests/fixtures/kinematics/README.md) connects G1/G4 routed geometry to the simulator scene baker, Rust physics, autocal, Klipper and the standalone forward solver. The runner also reads the six logged PlaneA controller targets and checks measured APC force changes and payload sag. Add `-- --firmware` to compare RRF motor counts against those targets and check the inverse of the firmware’s instantaneous S3/S4 storage approximation. A separate autocal dataset test exercises S5 winding history across reversals.
+
 The [motion transform contract](Kinematics_spaces_lists.md#the-implemented-motion-transform)
 defines the routed length, direction force, relative payout and motor coordinates
 used by Flex, Fwd and both firmwares. Its [executable payout cases](tests/python/test_line_transforms.py)
 cover reeving, parallel lines, home tension and drum storage together.
 A [cross-firmware round trip](tests/python/test_swivel_pulleys.py) compares both
 firmwares' motor commands with an independent fixed-tension reference. Each
-firmware then recovers three poses from the other's motor commands within
+firmware then recovers the [reference poses](tests/fixtures/kinematics/rigid_poses.csv) from the other's motor commands within
 0.1 mm per axis. The cases cover rigid geometry, loaded home, reeved parallel
 lines, drum storage and nonlinear buildup on COPacabana geometry.
 

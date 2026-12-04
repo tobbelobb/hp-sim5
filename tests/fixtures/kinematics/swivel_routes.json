@@ -1,0 +1,46 @@
+[
+  {
+    "case": "quarter turn",
+    "entry_mm": [100, -200, 300],
+    "entry_axis": [0, 1, 0],
+    "radius_mm": 20,
+    "attachment_mm": [200, -180, 300],
+    "center_mm": [120, -200, 300],
+    "exit_mm": [120, -180, 300],
+    "span_mm": 80,
+    "wrap_mm": 31.41592653589793
+  },
+  {
+    "case": "obtuse turn on reversed axis",
+    "entry_mm": [7, 8, 9],
+    "entry_axis": [-1, 0, 0],
+    "radius_mm": 25,
+    "attachment_mm": [17, 8, -71],
+    "center_mm": [7, 8, -16],
+    "exit_mm": [-13, 8, -31],
+    "span_mm": 50,
+    "wrap_mm": 55.35743588970452
+  },
+  {
+    "case": "COPacabana PlaneA P0 cable A",
+    "entry_mm": [-2427.578, 1959.987, 2157.96],
+    "entry_axis": [-1.0, 0.0, 0.0],
+    "radius_mm": 37,
+    "attachment_mm": [-150.0, 236.5, 22.5],
+    "center_mm": [-2427.578, 1936.7491985404745, 2129.167560309559],
+    "exit_mm": [-2455.640195925122, 1921.604065716576, 2110.4022169445543],
+    "span_mm": 3537.638773657107,
+    "wrap_mm": 84.38515823367696
+  },
+  {
+    "case": "quarter turn with oblique entry and exit",
+    "entry_mm": [5, -6, 7],
+    "entry_axis": [0.6666666666666666, -0.3333333333333333, 0.6666666666666666],
+    "radius_mm": 30,
+    "attachment_mm": [105, 64, -13],
+    "center_mm": [25, 14, -3],
+    "exit_mm": [45, 4, 17],
+    "span_mm": 90,
+    "wrap_mm": 47.1238898038469
+  }
+]
