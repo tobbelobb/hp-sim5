@@ -206,6 +206,7 @@ set(RRF_HEADERS_TO_USE
     GCodes/RestorePoint.h
     GCodes/GCodeChannel.h
     GCodes/GCodeInput.h
+    GCodes/HostPrintStatus.h
     GCodes/CollisionAvoider.h
     GCodes/KeepoutZone.h
     GCodes/TriggerItem.h

@@ -14,6 +14,7 @@
 #undef protected
 #undef private
 #include <GCodes/GCodeBuffer/GCodeBuffer.h>
+#include <GCodes/HostPrintStatus.h>
 #include <GCodes/SimulationMode.h>
 #include <General/String.h>
 #include <HostIdle.h>
@@ -62,8 +63,6 @@ struct CommandLineOptions
 
 constexpr unsigned int kDefaultCanBuffers = 64;
 constexpr std::chrono::minutes kPrintTimeout{30};
-constexpr unsigned int kIdleSettlingCycles = 25;
-constexpr bool kTraceCompletion = true;
 constexpr auto kServerSpinSleep = std::chrono::milliseconds(1);
 std::atomic<bool> gServerShutdown{false};
 
@@ -545,7 +544,7 @@ bool ConfigureCapture(const CommandLineOptions& options,
 
             if (!HostCanCapture::Configure(capturePath))
             {
-                std::cerr << "Failed to open CAN log file '" << capturePath << "'\n";
+                std::cerr << "Failed to initialize CAN log file '" << capturePath << "'\n";
                 return false;
             }
             std::cout << "CAN capture enabled: " << capturePath << '\n';
@@ -568,120 +567,20 @@ bool WaitForPrintCompletion() noexcept
     }
 
     const auto start = std::chrono::steady_clock::now();
-    unsigned int idleCycles = 0;
-    uint64_t lastCaptureCount = HostCanCapture::GetCaptureCount();
-    unsigned int captureIdleCycles = 0;
-    bool seenCapture = (lastCaptureCount != 0);
-    bool wasPrinting = reprap.GetPrintMonitor().IsPrinting();
-
     for (;;)
     {
         reprap.Spin();
-
-        const uint64_t currentCaptureCount = HostCanCapture::GetCaptureCount();
-        if (currentCaptureCount != lastCaptureCount)
-        {
-            lastCaptureCount = currentCaptureCount;
-            captureIdleCycles = 0;
-            seenCapture = true;
-        }
-        else if (currentCaptureCount != 0)
-        {
-            if (captureIdleCycles < kIdleSettlingCycles)
-            {
-                ++captureIdleCycles;
-            }
-            else
-            {
-                // No new captures but still active; fall through to time advancement below.
-            }
-        }
-        else
-        {
-            captureIdleCycles = 0;
-        }
-
-        const bool fileIdle = fileBuffer->IsCompletelyIdle();
-        const bool moveIdle = reprap.GetMove().NoLiveMovement();
-        const bool printingActive = reprap.GetPrintMonitor().IsPrinting();
-
-        if (wasPrinting && !printingActive)
-        {
-            idleCycles = 0;
-            captureIdleCycles = 0;
-        }
-        wasPrinting = printingActive;
-
-        const auto readyToFinish = [&](bool idleConditionMet) noexcept -> bool
-        {
-            return idleConditionMet && !printingActive;
-        };
-
-        if (seenCapture)
-        {
-            if (currentCaptureCount != 0)
-            {
-                if (readyToFinish(fileIdle && moveIdle &&
-                                  captureIdleCycles >= kIdleSettlingCycles))
-                {
-                    return true;
-                }
-                idleCycles = 0;
-            }
-            else
-            {
-                if (fileIdle && moveIdle)
-                {
-                    if (readyToFinish(++idleCycles > kIdleSettlingCycles))
-                    {
-                        return true;
-                    }
-                }
-                else
-                {
-                    idleCycles = 0;
-                }
-            }
-        }
-        else
-        {
-            if (fileIdle && moveIdle)
-            {
-                if (readyToFinish(++idleCycles > kIdleSettlingCycles))
-                {
-                    return true;
-                }
-            }
-            else
-            {
-                idleCycles = 0;
-            }
-        }
-
-        uint64_t const scheduled = reprap.GetMove().GetScheduledMoves(0);
-        uint64_t const completed = reprap.GetMove().GetCompletedMoves(0);
-        if constexpr (kTraceCompletion)
-        {
-            static uint64_t debugCounter = 0;
-            if ((debugCounter++ % 10000000ULL) == 0)
-            {
-                std::cout << "[wait] captures=" << currentCaptureCount
-                          << " captureIdle=" << captureIdleCycles
-                          << " seen=" << seenCapture << " fileIdle=" << fileIdle
-                          << " moveIdle=" << moveIdle
-                          << " scheduled=" << scheduled
-                          << " completed=" << completed
-                          << " scheduled-completed=" << scheduled - completed
-                          << " Move.GetSimulationTime()=" << reprap.GetMove().GetSimulationTime()
-                          << " GetVirtualStepClocks()=" << HostTiming::StepClocks64()
-                          << '\n';
-            }
-        }
 
         if (reprap.IsStopped())
         {
             std::cerr << "Firmware entered stopped state\n";
             return false;
+        }
+
+        if (!reprap.GetPrintMonitor().IsPrinting() && fileBuffer->IsCompletelyIdle()
+            && reprap.GetMove().NoLiveMovement())
+        {
+            return true;
         }
 
         if (std::chrono::steady_clock::now() - start > kPrintTimeout)
@@ -717,6 +616,7 @@ bool StartPrint(const std::string& relativePath) noexcept
         return false;
     }
 
+    HostPrintStatus::Begin();
     reprap.GetPrintMonitor().StartingPrint(relativePath.c_str());
     reprap.GetGCodes().StartPrinting(true);
 
@@ -729,9 +629,9 @@ bool StartPrint(const std::string& relativePath) noexcept
         daemonBuffer->PushState(false);
     }
 
-    const auto start = std::chrono::steady_clock::now();
-    const bool ok = WaitForPrintCompletion();
-    const auto stop = std::chrono::steady_clock::now();
+    const bool completed = WaitForPrintCompletion();
+    const bool commandsOk = HostPrintStatus::Finish();
+    const bool ok = completed && commandsOk;
 
     // Pop the machine state from the daemon buffer
     if (daemonBuffer != nullptr)
@@ -739,14 +639,7 @@ bool StartPrint(const std::string& relativePath) noexcept
         daemonBuffer->PopState(false);
     }
 
-    const auto elapsed =
-        std::chrono::duration_cast<std::chrono::milliseconds>(stop - start);
-    if (ok)
-    {
-        std::cout << "Completed G-code '" << relativePath << "' in " << elapsed.count()
-                  << " ms\n";
-    }
-    else
+    if (!ok)
     {
         std::cerr << "Failed to complete G-code '" << relativePath << "'\n";
     }
@@ -852,9 +745,10 @@ int main(int argc, char** argv)
             reprap.GetPlatform().Exit();
             reprapInitialised = false;
         }
-        HostCanCapture::Shutdown();
+        const bool captureOk = HostCanCapture::Shutdown();
         MassStorage::CloseAllFiles();
         MassStorage::ClearSysConfigOverride();
+        return captureOk;
     };
 
     try
@@ -917,6 +811,7 @@ int main(int argc, char** argv)
         reprap.GetGCodes().daemonRunning = false;  // Reset daemon state for deterministic timing
 
         bool success = true;
+        std::optional<std::string> completedJob;
         if (options.serverMode)
         {
             if (options.gcodeArgument)
@@ -939,6 +834,7 @@ int main(int argc, char** argv)
             {
                 std::cout << "Starting G-code '" << *relative << "'\n";
                 success = StartPrint(*relative);
+                completedJob = *relative;
             }
         }
         else
@@ -952,8 +848,12 @@ int main(int argc, char** argv)
         }
 
         HostTiming::DumpClockStats();
-        cleanup();
-        return success ? 0 : 1;
+        const bool captureOk = cleanup();
+        if (success && captureOk && completedJob)
+        {
+            std::cout << "Completed G-code '" << *completedJob << "'\n";
+        }
+        return (success && captureOk) ? 0 : 1;
     }
     catch (const std::exception& ex)
     {

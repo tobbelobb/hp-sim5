@@ -25,7 +25,7 @@ class FlexModePositionTest(unittest.TestCase):
     def setUpClass(cls):
         build('rrf')
 
-    def run_gcode(self, code, config='config_hp4.g', hidden_anchor=False, allow_error=False):
+    def run_gcode(self, code, config='config_hp4.g', hidden_anchor=False, expect_error=False):
         with tempfile.TemporaryDirectory(prefix='rrf-flex-') as directory:
             vsd = Path(directory)
             shutil.copytree(ROOT / 'RRF/run/vsd/sys', vsd / 'sys')
@@ -34,35 +34,34 @@ class FlexModePositionTest(unittest.TestCase):
                 config_path.write_text(config_path.read_text().replace('P4 ;', 'P3 ;'))
             (vsd / 'gcodes').mkdir()
             (vsd / 'logs').mkdir()
-            # The host file-input reader needs trailing data to execute short files.
-            (vsd / 'gcodes/test.gcode').write_text(code + '\n' + '; padding\n' * 1000)
+            (vsd / 'gcodes/test.gcode').write_text(code + '\n')
             result = subprocess.run([
                 str(RRF_BINARY), '--vsd', str(vsd),
                 '--gcode', 'gcodes/test.gcode', '-c', f'sys/{config}',
                 '--can-log', 'logs/test.csv',
             ], capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.returncode, int(expect_error), result.stdout + result.stderr)
             positions = [tuple(float(value or 0) for value in match[:4]) for match in POSITION.findall(result.stdout)]
             counts = [tuple(map(int, match[4].split())) for match in POSITION.findall(result.stdout)]
             with (vsd / 'logs/test.csv').open() as capture:
                 next(capture)  # JSON metadata
                 motion = list(csv.reader(capture))
-            if not allow_error:
+            if not expect_error:
                 self.assertNotIn('Error:', result.stdout)
             return positions, counts, motion, result.stdout
 
     def test_cube_corner_mode_requires_exactly_eight_anchors(self):
-        _, _, _, output = self.run_gcode('M666\nM669 N7\nM666\n', 'config_cubecorners.g')
+        _, _, _, output = self.run_gcode('M666\nM669 N7\nM666\n', 'config_cubecorners.g', expect_error=True)
         self.assertIn('M666 A3', output)
         self.assertIn('U1:1:1:1:1:1:1:1', output)
-        _, _, _, output = self.run_gcode('M666 A3\nM666\n')
+        _, _, _, output = self.run_gcode('M666 A3\nM666\n', expect_error=True)
         self.assertIn('M666 A1', output)
 
     def test_cube_corner_moves_stay_inside_cube_or_lower_prism(self):
         for invalid in ('X1300', 'Z1950'):
             positions, _, _, output = self.run_gcode(
                 'G28\nG1 X0 Y0 Z-500 F1200\nM400\nM114\n'
-                f'G1 {invalid}\nM400\nM114\n', 'config_cubecorners.g')
+                f'G1 {invalid}\nM400\nM114\n', 'config_cubecorners.g', expect_error=True)
             # RRF cancels the file at an unreachable move, retaining its last pose.
             self.assertEqual(len(positions), 1, output)
             self.assertIn('Cancelled printing file', output)
@@ -106,19 +105,19 @@ class FlexModePositionTest(unittest.TestCase):
         # A rejected command changes nothing, not even its other parameters.
         _, _, _, output = self.run_gcode('M666 Q0 K0.015 V1\nM666 Q0.007 R31:31:31:31\nM666\nM666 V2\nM666 V1.5\n'
                                          'M666 K-1\nM666 K1e99\nM666 Q0.007 K0 V0 R31:\nM666\nM666 V0 K0 Q0.007\nM666\n',
-                                         allow_error=True)
+                                         expect_error=True)
         # (A malformed array can still overwrite its own leading values, as for any M666 array.)
         replies = re.findall(r'^M666 A1 (Q\S+ K\S+ V\d)$', output, re.M)
         self.assertEqual(replies, ['Q0.0000 K0.0150 V1'] * 2 + ['Q0.0070 K0.0000 V0'], output)
         self.assertIn('R30.00:30.00:30.00:30.00', output.split('M666 A1')[1])
         # Another invalid value in the same command also keeps the spool model.
-        _, _, _, output = self.run_gcode('M666 K0 V0 Q0.007 F3\nM666\nM666 K0 V0 S0 F3\nM666\n', allow_error=True)
+        _, _, _, output = self.run_gcode('M666 K0 V0 Q0.007 F3\nM666\nM666 K0 V0 S0 F3\nM666\n', expect_error=True)
         self.assertEqual(re.findall(r'^M666 A1 (Q\S+ K\S+ V\d)$', output, re.M), ['Q0.0000 K0.0150 V1'] * 2, output)
         self.assertEqual(re.findall(r'^S(\S+)$', output, re.M), ['20000.00'] * 2, output)
 
     def test_spool_storage_requires_positive_finite_stiffness(self):
         _, _, _, output = self.run_gcode('M666 S0\nM666 S-1\nM666 S1e99\nM666 K0 V0 S0\nM666 K0.015\nM666\n',
-                                         allow_error=True)
+                                         expect_error=True)
         # With spool storage enabled S must stay usable; without it the old S rules apply.
         self.assertRegex(output, r'(?m)^M666 A1 Q0\.0000 K0\.0000 V0$')
         self.assertRegex(output, r'(?m)^S0\.00$')
@@ -131,7 +130,7 @@ class FlexModePositionTest(unittest.TestCase):
             (vsd / 'logs').mkdir()
             outputs = []
             for code in ('M666 K0.02 V1 W0.081\nM500\n', 'M666 K0 V0 W1\nM501\nM666\n'):
-                (vsd / 'gcodes/test.gcode').write_text(code + '; padding\n' * 1000)
+                (vsd / 'gcodes/test.gcode').write_text(code)
                 outputs.append(subprocess.run([str(RRF_BINARY), '--vsd', str(vsd),
                     '--gcode', 'gcodes/test.gcode', '-c', 'sys/config_hp4.g', '--can-log', 'logs/test.csv'],
                     capture_output=True, text=True, timeout=30, check=True).stdout)
@@ -195,7 +194,7 @@ M114
         code = 'G28\nM666 F1\nM400\nM114\n'
         code += 'M666 F1\nM400\nM114\n' * 5
         code += 'M666 F3\nG1 X0 Y0 Z0 F60\nM400\nM114\n'
-        positions, counts, motion, output = self.run_gcode(code)
+        positions, counts, motion, output = self.run_gcode(code, expect_error=True)
         self.assertEqual(len(positions), 7, output)
         self.assertTrue(all(count == counts[0] for count in counts), counts)
         self.assertTrue(all(pos == positions[0] for pos in positions), positions)

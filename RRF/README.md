@@ -37,6 +37,18 @@ cmake --build build --target rrf_simulator -j
 ./build/rrf_simulator --vsd run/vsd --gcode gcodes/test_cartesian.gcode --can-log run/vsd/logs/first.csv -c sys/config_hangprinter.g
 ```
 
+## Batch job results
+
+A successful `--gcode` run drains the file and motion planner and closes the requested CAN log before reporting completion. A comment-only file can succeed with zero motion rows. A rejected file command, cancelled print, timeout, or capture write failure gives a nonzero exit status. A failed run can leave diagnostic rows in its CSV. Use the exit status to decide whether to consume it. The upload compiler requires motor commands and publishes a completed RRF packet file by atomic replacement.
+
+To run the batch regression tests from the hp-sim5 root:
+
+```sh
+.venv/bin/python -m pytest -q tests/python/test_rrf_batch.py tests/python/test_compile_gcode.py
+```
+
+The tests vary command count independently of file length, compare complete trajectories at implicit EOF and explicit standstill, and exercise nested macro returns at the file-reader buffer boundaries. They also cover motionless jobs, rejected commands, and output failures.
+
 ## hp-sim5 Integration (repo root)
 
 Commands in this section assume you are running them from the repository root.

@@ -100,17 +100,16 @@ def test_klipper_home_tension_is_the_stretch_already_in_the_lines(klipper):
 POSITION = re.compile(r'^X:([-\d.]+) Y:([-\d.]+) Z:([-\d.]+).* Count ([-\d ]+) Machine', re.M)
 
 
-def rrf(code, tmp_path, firmware_simulator, config='config_copacabana.g'):
+def rrf(code, tmp_path, firmware_simulator, config='config_copacabana.g', *, expect_error=False):
     if not (tmp_path / 'sys').exists():
         shutil.copytree(ROOT / 'RRF/run/vsd/sys', tmp_path / 'sys')
         (tmp_path / 'gcodes').mkdir()
         (tmp_path / 'logs').mkdir()
-    # The host file-input reader needs trailing data to execute short files.
-    (tmp_path / 'gcodes/test.gcode').write_text(code + '\n' + '; padding\n' * 1000)
+    (tmp_path / 'gcodes/test.gcode').write_text(code + '\n')
     result = subprocess.run([str(firmware_simulator), '--vsd', str(tmp_path), '--gcode',
                              'gcodes/test.gcode', '-c', f'sys/{config}', '--can-log', 'logs/test.csv'],
                             capture_output=True, text=True, timeout=60)
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == int(expect_error), result.stdout + result.stderr
     return result.stdout + result.stderr
 
 
@@ -213,12 +212,12 @@ MOVE = 'M666 F1\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n'
 
 def test_rrf_rejected_swivel_geometry_changes_nothing(tmp_path, firmware_simulator):
     zero_axes = 'M669 N8 A0:0:2000 V' + ':'.join(['0'] * 24)
-    output = rrf(f'G28\n{zero_axes}\n{MOVE}', tmp_path, firmware_simulator)
+    output = rrf(f'G28\n{zero_axes}\n{MOVE}', tmp_path, firmware_simulator, expect_error=True)
     assert 'Swivel pulley A needs a nonzero V axis' in output
     plain = rrf(f'G28\n{MOVE}', tmp_path, firmware_simulator)
     assert POSITION.findall(output) == POSITION.findall(plain)
     # An array of the wrong length for a new anchor count must not change the count either.
-    hp4 = rrf('M669 N5 R37:37:37:37\nM669 N5 P-1\nM500\n', tmp_path, firmware_simulator, 'config_hp4.g')
+    hp4 = rrf('M669 N5 R37:37:37:37\nM669 N5 P-1\nM500\n', tmp_path, firmware_simulator, 'config_hp4.g', expect_error=True)
     assert 'expected 5' in hp4
     assert 'M669 K6 N4\n' in (tmp_path / 'sys/config-override.g').read_text()
 
@@ -233,8 +232,7 @@ def test_rrf_saved_parameters_reload(tmp_path, config, firmware_simulator):
     if 'copacabana' in config:
         scrambled += '\nM669 R' + ':'.join(['0'] * 8) + '\nM666 T' + ':'.join(['0'] * 8)
     reloaded = rrf(f'{scrambled}\nM98 P"config-override.g"\nG28\n{MOVE}', tmp_path, firmware_simulator, config)
-    # GCodes3.cpp writes workplace offsets with %zu, which the host printf lacks.
-    assert [l for l in reloaded.splitlines() if 'Error' in l and 'G10' not in l] == []
+    assert 'Error:' not in reloaded
     # Same motor counts; the forward transform converges to .001 mm from its seed.
     reloaded, direct = POSITION.findall(reloaded), POSITION.findall(direct)
     assert [r[-1] for r in reloaded] == [r[-1] for r in direct] and len(direct) > 0
