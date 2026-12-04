@@ -143,6 +143,7 @@ def researcher_handoff(root, session):
     if not Path(session['repo']).is_dir():
         raise ValueError(f'Saved workspace is unavailable: {session["repo"]}; restore committed evidence before resuming')
     directory = session['directory']
+    mode_arg = ' --mode ' + shlex.quote(session['mode']) if 'mode' in session else ''
     relative = (str(Path(directory).relative_to(session['repo']))
                 if Path(directory).is_relative_to(session['repo']) else 'research/output/' + session['id'])
     return {'id': session['id'], 'session_dir': directory, 'repo': session['repo'],
@@ -153,7 +154,7 @@ def researcher_handoff(root, session):
                     'Continue existing evidence. In a platform-provided worktree, bind this handoff and use its returned artifact path:\n'
                     f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --workspace\n"
                     'If the ID is absent on this host, reopen copied evidence by its directory, or prepare the same ID locally:\n'
-                    f'./hp-sim5-research-agent --session-dir {shlex.quote(relative)} --prompt {shlex.quote(session["topic"])}\n'
+                    f'./hp-sim5-research-agent --session-dir {shlex.quote(relative)} --prompt {shlex.quote(session["topic"])}{mode_arg}\n'
                     'Start tools only if needed:\n'
                     f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --start-runtime\n"
                     'The returned tool connection supports shell calls without command sockets.'}

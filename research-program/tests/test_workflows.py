@@ -319,6 +319,7 @@ def test_program_mode_survives_resume_and_handoffs(cli, repo, capsys, mode):
     reopened = invoke(cli, capsys, '--resume', program['program_id'])
     worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent', 'Bound force error')
     resumed_worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent-id', worker['id'])
+    assert f'--mode {mode}' in worker['task']
     assert Sessions(repo).open(resume=worker['id'])['mode'] == mode
     write_json(repo / 'selection.json', {'claim': 'Scoped result', 'files': ['research/output/session-prior/report.md']})
     reviewer = invoke(cli, capsys, '--resume', program['program_id'], '--review', str(repo / 'selection.json'))
@@ -332,7 +333,13 @@ def test_stack_decision_changes_future_commissions(cli, repo, capsys):
     resume = ('--resume', program['program_id'])
     assert program['mode'] == 'model-stack'
     worker = invoke(cli, capsys, *resume, '--agent', 'Study measurements')
-    invoke(cli, capsys, *resume, '--mode', 'implement', '--dry-run')
+    manifest = Path(program['directory']) / 'program.json'
+    legacy = read_json(manifest)
+    del legacy['agents'][0]['mode']
+    write_json(manifest, legacy)
+    preview = invoke(cli, capsys, *resume, '--mode', 'implement', '--agent-id', worker['id'], '--dry-run')
+    assert preview['mode'] == 'model-stack'
+    assert read_json(manifest) == legacy
     assert invoke(cli, capsys, *resume)['mode'] == 'model-stack'
     invoke(cli, capsys, *resume, '--mode', 'implement')
     assert invoke(cli, capsys, *resume, '--agent-id', worker['id'])['mode'] == 'model-stack'
