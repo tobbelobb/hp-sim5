@@ -3,9 +3,11 @@ import argparse
 import json
 import math
 import re
+import subprocess
 import sys
 from pathlib import Path
 
+from collect_physics_sag import INPUTS, experiment_fingerprint, fingerprint
 from physics_dashboard_html import render
 from sync_physics_project import STAGES
 
@@ -13,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/tobbelobb/hp-sim5"
 LAYERS = ("sim", "flex", "fwd", "rrf", "klipper", "autocal")
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
+MAP_MARKS = {
+    "●": "implemented", "◐": "gated", "◇": "diagnostic", "○": "missing",
+    "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
+}
+CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘—])(?=\s|$)")
 CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
 EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
 
@@ -37,6 +44,30 @@ def file_reference(root, path):
             f"missing or invalid repository file {path}")
 
 
+def cell_marks(cell, map_id, layer):
+    # The leading mark is required. A second clause can describe a separate
+    # capability, e.g. "● cfg; ◐ fit". Keep the prose in the original map row.
+    clauses = [clause.strip() for clause in cell.split(";")]
+    first = CELL_MARK.match(clauses[0])
+    require(first, f"{map_id} {layer}: unknown map mark in {cell!r}")
+    marks = {first.group()}
+    for clause in clauses[1:]:
+        match = CELL_MARK.match(clause)
+        if match:
+            marks.add(match.group())
+        elif re.match(r"[^\w\s`]+(?:\s|$)", clause):
+            raise ValueError(f"{map_id} {layer}: unknown map mark in {clause!r}")
+    return marks
+
+
+def implementation_summary(map_ids, coverage):
+    summary = {}
+    for layer in LAYERS:
+        marks = set().union(*(coverage[map_id][layer] for map_id in map_ids))
+        summary[layer] = MAP_MARKS[next(iter(marks))] if len(marks) == 1 else "mixed"
+    return summary
+
+
 def map_rows(document):
     overview = document.split("## Overview matrix\n", 1)[1].split("\n## ", 1)[0]
     rows = []
@@ -56,8 +87,12 @@ def load_registry(root, additional=None):
 
     document = (root / "PHYSICS_implementation_map.md").read_text()
     matrix = map_rows(document)
+    coverage = {
+        row["id"]: {layer: cell_marks(row[layer], row["id"], layer) for layer in LAYERS}
+        for row in matrix.values()
+    }
     data = {**read("status.json"), **read("evidence.json"), "history": read("history.json"),
-            "map_rows": list(matrix.values()), "revision": "main"}
+            "map_rows": list(matrix.values())}
     if additional:
         data["history"].extend(json.loads(additional.read_text()))
     sources = index(data["sources"], "evidence")
@@ -73,11 +108,9 @@ def load_registry(root, additional=None):
     issue_ids = [p["parent_issue"] for p in packages.values()]
     require(len(set(issue_ids)) == len(issue_ids), "packages must have distinct parent issues")
     for p in packages.values():
-        require(set(p["implementation"]) == set(LAYERS), f"{p['id']} implementation layers")
+        require("implementation" not in p, f"{p['id']} implementation is generated from the map")
+        p["implementation"] = implementation_summary(p["map_ids"], coverage)
         require(set(p["validation"]) == set(VALIDATION), f"{p['id']} validation dimensions")
-        require(set(p["implementation"].values()) <= {
-            "implemented", "partial", "missing", "not-applicable", "exception", "unknown"
-        }, f"{p['id']} invalid implementation status")
         for field, value in p["validation"].items():
             allowed = EVIDENCE_STATES if field == "physical_evidence" else CHECK_STATES
             require(value in allowed, f"{p['id']} invalid {field}: {value}")
@@ -94,11 +127,27 @@ def load_registry(root, additional=None):
                         f'<a id="{ref.lower()}"></a>{ref} |' in document, f"{p['id']} invalid {ref}")
     seen = set()
     for point in data["history"]:
-        key = tuple(point[k] for k in ("metric", "series", "commit"))
+        key = (point["metric"], point["series"], point["commit"], point["fingerprint"], point.get("attempt"))
         require(key not in seen and key[0] in metrics and key[1] and re.fullmatch("[0-9a-f]{40}", key[2]),
                 f"duplicate or invalid benchmark point {key}")
-        require(type(point["value"]) in (int, float) and math.isfinite(point["value"]),
-                f"invalid measurement {key}")
+        status, value = point["status"], point["value"]
+        require(status in {"reported", "passed", "failed", "error"}, f"invalid benchmark status {key}")
+        if status == "error":
+            require(value is None and point.get("detail"), f"execution error requires a reason and null value {key}")
+        else:
+            require(type(value) in (int, float) and math.isfinite(value), f"invalid measurement {key}")
+        if "exit_code" in point:
+            require(type(point["exit_code"]) is int, f"invalid process exit code {key}")
+        protocol = point["protocol"]
+        require(isinstance(protocol, dict) and protocol and point["fingerprint"] == fingerprint(protocol)
+                and point["experiment_fingerprint"] == experiment_fingerprint(point["commit"], protocol),
+                f"invalid benchmark fingerprint {key}")
+        if point["metric"] == "payload-sag":
+            inputs = protocol["inputs_sha256"]
+            require(set(INPUTS) <= inputs.keys() and all(
+                (digest is None and status == "error") or re.fullmatch(r"[a-f0-9]{64}", digest or "")
+                for digest in inputs.values()
+            ), f"incomplete sag protocol {key}")
         file_reference(root, point["source"])
         seen.add(key)
     return data
@@ -124,12 +173,13 @@ def markdown(data, base):
     for m in data["metrics"]:
         refs = ", ".join(f"[{s}]({base}{sources[s]['path']})" for s in m["evidence"])
         lines.append(f"| {m['name']} | {m['baseline']} | {m['direction']} | {refs} |")
-    lines += ["", "## Benchmark history", "", "| Series | Revision | Measurement |", "|---|---|---|"]
+    lines += ["", "## Benchmark history", "", "| Series | Revision | Measurement | Outcome | Experiment |", "|---|---|---|---|---|"]
     metrics = index(data["metrics"], "metric")
     for p in data["history"]:
         sha = p["commit"]
+        reading = "No measurement" if p["value"] is None else f"{p['value']:g} {metrics[p['metric']]['unit']}"
         lines.append(f"| {p['series']} · {metrics[p['metric']]['name']} | "
-                     f"[{sha[:8]}]({REPO}/commit/{sha}) | [{p['value']:g} {metrics[p['metric']]['unit']}]({base}{p['source']}) |")
+                     f"[{sha[:8]}]({REPO}/commit/{sha}) | [{reading}]({base}{p['source']}) | {p['status']} | `{p['experiment_fingerprint'][:12]}` |")
     return "\n".join(lines) + "\n"
 
 
@@ -138,13 +188,18 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "physics")
     parser.add_argument("--additional-history", type=Path)
-    parser.add_argument("--revision", default="main", help="source revision for standalone links")
+    parser.add_argument("--revision", help="full source commit for standalone links (defaults to HEAD)")
     args = parser.parse_args()
     data = load_registry(ROOT, args.additional_history)
-    data["revision"] = args.revision
-    base = "../" if args.output_dir.resolve() == ROOT / "physics" else f"{REPO}/blob/{args.revision}/"
+    base = "../"
+    if args.output_dir.resolve() != ROOT / "physics":
+        revision = args.revision or subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        require(re.fullmatch(r"[a-f0-9]{40}", revision), "standalone source revision must be a full Git SHA")
+        data["revision"] = revision
+        base = f"{REPO}/blob/{revision}/"
     outputs = {"dashboard.json": json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-               "dashboard.md": markdown(data, base), "dashboard.html": render(data, REPO)}
+               "dashboard.md": markdown(data, base), "dashboard.html": render(data, REPO, base)}
     for name, content in outputs.items():
         path = args.output_dir / name
         if args.check:

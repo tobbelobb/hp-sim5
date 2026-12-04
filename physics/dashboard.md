@@ -4,11 +4,11 @@ Work-package assessments cover the active investigations. The JSON includes ever
 
 | Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |
 |---|---|---|---|---|---|---|---|---|---|
-| [B1 · Sheave friction](../physics/work_packages/B1.md) | implemented | missing | missing | missing | missing | partial | missing | indirect | missing |
-| [S5-S6 · Winding history](../physics/work_packages/S5-S6.md) | implemented | missing | missing | missing | missing | implemented | partial | indirect | missing |
-| [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | partial | missing | partial | missing | indirect | missing |
-| [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | partial | not-applicable | not-applicable | partial | missing | partial | missing | indirect | missing |
-| [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | partial | missing | missing | missing | missing | partial | missing | literature | missing |
+| [B1 · Sheave friction](../physics/work_packages/B1.md) | gated | missing | missing | missing | missing | gated | missing | indirect | missing |
+| [S5-S6 · Winding history](../physics/work_packages/S5-S6.md) | mixed | missing | missing | missing | missing | mixed | partial | indirect | missing |
+| [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | mixed | missing | mixed | missing | indirect | missing |
+| [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | implemented | not-applicable | not-applicable | mixed | missing | mixed | missing | indirect | missing |
+| [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | gated | missing | missing | missing | missing | mixed | missing | literature | missing |
 
 ## Current work
 
@@ -33,9 +33,9 @@ Work-package assessments cover the active investigations. The JSON includes ever
 
 ## Benchmark history
 
-| Series | Revision | Measurement |
-|---|---|---|
-| HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [ed618ea9](https://github.com/tobbelobb/hp-sim5/commit/ed618ea96b053d5fd705787745720c067b980f8f) | [13.5 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) |
-| HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [dcb3dc8f](https://github.com/tobbelobb/hp-sim5/commit/dcb3dc8f943bc5994f29b696c344c9e7c9e398d7) | [33.2 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) |
-| COPacabana PlaneA P0, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [49.8279 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |
-| COPacabana PlaneA P1, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [57.9742 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |
+| Series | Revision | Measurement | Outcome | Experiment |
+|---|---|---|---|---|
+| HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [ed618ea9](https://github.com/tobbelobb/hp-sim5/commit/ed618ea96b053d5fd705787745720c067b980f8f) | [13.5 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) | reported | `5d3d9bd704cc` |
+| HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [dcb3dc8f](https://github.com/tobbelobb/hp-sim5/commit/dcb3dc8f943bc5994f29b696c344c9e7c9e398d7) | [33.2 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) | reported | `10ab7d7f482c` |
+| COPacabana PlaneA P0, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [49.8279 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `c3e71d8e2ee5` |
+| COPacabana PlaneA P1, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [57.9742 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `f1367c58f362` |

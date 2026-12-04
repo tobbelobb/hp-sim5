@@ -8,14 +8,6 @@
       "map_ids": [
         "B1"
       ],
-      "implementation": {
-        "sim": "implemented",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
-        "autocal": "partial"
-      },
       "validation": {
         "analytic_reference": "partial",
         "cross_layer_parity": "missing",
@@ -51,14 +43,6 @@
         "S5",
         "S6"
       ],
-      "implementation": {
-        "sim": "implemented",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
-        "autocal": "implemented"
-      },
       "validation": {
         "analytic_reference": "partial",
         "cross_layer_parity": "partial",
@@ -94,14 +78,6 @@
         "M4",
         "M6"
       ],
-      "implementation": {
-        "sim": "implemented",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "partial",
-        "klipper": "missing",
-        "autocal": "partial"
-      },
       "validation": {
         "analytic_reference": "partial",
         "cross_layer_parity": "missing",
@@ -140,14 +116,6 @@
         "M8",
         "X3"
       ],
-      "implementation": {
-        "sim": "partial",
-        "flex": "not-applicable",
-        "fwd": "not-applicable",
-        "rrf": "partial",
-        "klipper": "missing",
-        "autocal": "partial"
-      },
       "validation": {
         "analytic_reference": "partial",
         "cross_layer_parity": "missing",
@@ -186,14 +154,6 @@
         "L6",
         "L7"
       ],
-      "implementation": {
-        "sim": "partial",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
-        "autocal": "partial"
-      },
       "validation": {
         "analytic_reference": "partial",
         "cross_layer_parity": "missing",

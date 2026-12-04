@@ -1,6 +1,7 @@
 """Render the Physics Completion registry as a self-contained, read-only HTML page."""
 from collections import defaultdict
 from html import escape
+import json
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
@@ -35,7 +36,9 @@ summary{cursor:pointer}
 .layers{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin:.75rem 0;font:11px/1.6 ui-monospace,monospace;text-transform:uppercase}
 .layer{min-width:0;border-top:4px solid var(--line);color:var(--muted)}
 .layer[data-status=implemented]{border-color:var(--accent)}
-.layer[data-status=partial]{border-color:var(--amber);border-top-style:dashed}
+.layer[data-status=gated]{border-color:var(--accent);border-top-style:dashed}
+.layer[data-status=mixed],.layer[data-status=diagnostic]{border-color:var(--amber);border-top-style:dashed}
+.layer[data-status=exception],.layer[data-status=proposed-exception]{border-color:var(--amber);border-top-style:dotted}
 .layer[data-status=not-applicable]{border-top-style:dotted}
 .milestone{display:block;color:var(--muted)}
 .expand{color:var(--accent);display:block;font-size:.82rem;margin-top:.7rem}
@@ -57,6 +60,7 @@ h4{margin:1rem 0 .35rem;font-size:.85rem;letter-spacing:.025em}
 figcaption{font-size:.92rem}
 svg{display:block;width:100%;height:auto}
 svg text{font:12px ui-monospace,monospace;fill:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:23rem}
 table{border-collapse:collapse;width:100%;font-size:.88rem}
 th,td{text-align:left;padding:.3rem .5rem;border-bottom:1px solid var(--line)}
 footer{padding-block:2rem;color:var(--muted);font-size:.85rem}
@@ -69,13 +73,13 @@ def link(url, label):
 
 def chart(rows, unit, repo, blob):
     """The horizontal axis is the recorded sequence, with equal spacing per revision."""
-    values = [row['value'] for row in rows]
-    low, high = min(values), max(values)
-    span = high - low
-    if not span:
-        span = abs(high) * .1 or 1
-        low, high = low - span, high + span
-    points = []
+    values = [row['value'] for row in rows if row['value'] is not None]
+    low, high = (min(values), max(values)) if values else (0, 1)
+    if low == high:
+        margin = abs(high) * .1 or 1
+        low, high = low - margin, high + margin
+    path = []
+    move = 'M'
     guides = []
     for fraction in (0, .5, 1):
         y = 18 + 96 * fraction
@@ -86,36 +90,54 @@ def chart(rows, unit, repo, blob):
     table_rows = []
     for i, row in enumerate(rows):
         x = 75 + (357 * i / (len(rows)-1) if len(rows) > 1 else 178.5)
-        y = 18 + 96 * (high - row['value']) / (high - low)
-        points.append(f'{x:.2f},{y:.2f}')
         revision = row['commit']
-        tip = escape(f"{revision[:8]} · {row['value']} {unit}")
-        dots.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="3" fill="var(--accent)"><title>{tip}</title></circle>')
+        value = row['value']
+        status = escape(row['status'])
+        if i and rows[i - 1]['fingerprint'] != row['fingerprint']:
+            move = 'M'
+        if value is None:
+            move = 'M'
+            reading = escape(row.get("detail", "No measurement"))
+        else:
+            reading = f'{value:.6g}'
+            y = 18 + 96 * (high - value) / (high - low)
+            path.append(f'{move}{x:.2f},{y:.2f}')
+            move = 'L'
+            tip = escape(f"{revision[:8]} · {reading} {unit} · {status}")
+            color = 'var(--amber)' if status == 'failed' else 'var(--accent)'
+            dots.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="3" fill="{color}"><title>{tip}</title></circle>')
         commit = link(f'{repo}/commit/{revision}', revision[:8])
+        if row.get('revision_role'):
+            commit += '<br>' + escape(row['revision_role'])
+        if row.get('attempt'):
+            commit += '<br>' + escape(row['attempt'])
         # Sources may be retrospective reports written after the measured revision.
         source = link(blob(row['source']), 'Evidence')
-        table_rows.append(f'<tr><td>{commit}</td><td>{escape(str(row["value"]))}</td><td>{source}</td></tr>')
+        fingerprint = escape(row['experiment_fingerprint'])
+        inputs = escape(json.dumps(row['protocol'], ensure_ascii=False, indent=2))
+        provenance = f'<details><summary>{fingerprint[:12]}</summary><pre>{inputs}</pre></details>'
+        table_rows.append(f'<tr><td>{commit}</td><td>{reading}</td><td>{status}</td>'
+                          f'<td>{source}{provenance}</td></tr>')
     first, last = rows[0]['commit'][:8], rows[-1]['commit'][:8]
     axis = (f'<text x="75" y="136">{escape(first)}</text>'
             f'<text x="432" y="136" text-anchor="end">{escape(last)}</text>') if len(rows) > 1 else (
             f'<text x="254" y="136" text-anchor="middle">{escape(first)}</text>')
     series = escape(rows[0]['series'])
     unit = escape(unit)
-    return (f'<figure><figcaption>{series} ({unit})</figcaption>'
-            f'<svg viewBox="0 0 450 146" role="img" aria-label="{series}, by measured commit">'
-            f'{"".join(guides)}<polyline points="{" ".join(points)}" fill="none" stroke="var(--accent)" '
-            f'stroke-width="2"/>{"".join(dots)}{axis}</svg>'
-            f'<details><summary>Measurements ({len(rows)})</summary><table><thead><tr>'
-            f'<th>Commit</th><th>Value ({unit})</th><th>Source</th></tr></thead><tbody>'
+    plot = (f'<svg viewBox="0 0 450 146" role="img" aria-label="{series}, by measured commit">'
+            f'{"".join(guides)}<path d="{" ".join(path)}" fill="none" stroke="var(--accent)" '
+            f'stroke-width="2"/>{"".join(dots)}{axis}</svg>') if values else ''
+    return (f'<figure><figcaption>{series} ({unit})</figcaption>{plot}'
+            f'<details{" open" if any(r["status"] in ("failed", "error") for r in rows) else ""}><summary>Results ({len(rows)})</summary><table><thead><tr>'
+            f'<th>Commit</th><th>Value ({unit})</th><th>Outcome</th><th>Experiment</th></tr></thead><tbody>'
             f'{"".join(table_rows)}</tbody></table></details></figure>')
 
 
-def render(data, repo_url):
+def render(data, repo_url, source_base):
     repo = repo_url.rstrip('/')
-    revision = quote(data['revision'], safe='')
 
     def blob(path):
-        return f'{repo}/blob/{revision}/{quote(path, safe="/#")}'
+        return source_base + quote(path, safe="/#")
 
     sources = {s['id']: s for s in data['sources']}
 
