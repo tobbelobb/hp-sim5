@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+firmware_tests=()
+case "${1:-}" in
+  "") ;;
+  --firmware) firmware_tests+=(tests/python/test_swivel_pulleys.py::test_motor_commands_and_pose
+                               tests/python/test_swivel_pulleys.py::test_rrf_against_plane_a_controller_targets) ;;
+  *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
+esac
+
+node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js
+cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
+  --test darus4614_copacabana -- --test-threads=1
+.venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \
+  tests/python/test_kinematics_contract.py \
+  tests/python/test_swivel_pulleys.py::test_klipper_reference_payouts \
+  tests/python/test_swivel_pulleys.py::test_reference_payouts_against_independent_wrap_solver \
+  tests/python/test_swivel_pulleys.py::test_klipper_against_plane_a_controller_targets \
+  "${firmware_tests[@]}"

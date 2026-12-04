@@ -59,6 +59,8 @@
 [submodule "forward-transform-dev/hangprinter-forward-transform"]
 	path = forward-transform-dev/hangprinter-forward-transform
 	url = https://gitlab.com/tobben/hangprinter-forward-transform.git
+	branch = main
 [submodule "flex-compensation-dev/hangprinter-flex-compensation"]
 	path = flex-compensation-dev/hangprinter-flex-compensation
 	url = https://gitlab.com/tobben/hangprinter-flex-compensation.git
+	branch = main
