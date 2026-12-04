@@ -116,6 +116,13 @@ bool HostCanCapture::Configure(const std::filesystem::path& filePath) noexcept
             << "\"}\n";
     gStream.flush();
 
+    if (!gStream)
+    {
+        gStream.close();
+        gEnabled = false;
+        return false;
+    }
+
     gOutputPath = filePath;
     gEnabled = true;
     gCaptureIndex.store(0, std::memory_order_relaxed);
@@ -247,18 +254,25 @@ void HostCanCapture::Reset() noexcept
     }
 }
 
-void HostCanCapture::Shutdown() noexcept
+bool HostCanCapture::Shutdown() noexcept
 {
     std::lock_guard<std::mutex> lock(gMutex);
+    bool success = true;
     if (gStream.is_open())
     {
         gStream.flush();
         gStream.close();
+        success = static_cast<bool>(gStream);
+        if (!success)
+        {
+            std::cerr << "Failed to write CAN log " << gOutputPath << '\n';
+        }
     }
     gOutputPath.clear();
     gEnabled = false;
     gBaseMasterClock.store(std::numeric_limits<uint64_t>::max(),
                            std::memory_order_relaxed);
+    return success;
 }
 
 void HostCanCapture::StartCapture() noexcept

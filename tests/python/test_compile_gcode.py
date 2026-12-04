@@ -62,3 +62,38 @@ def test_rrf_output_without_motor_commands_is_an_error(tmp_path):
     gcode.write_text('G90\nG1 X100 Y0 Z0 F3000\nG1 X100 Y100\nG1 X0 Y0\n')
     assert compile_gcode.main([str(gcode), '--firmware', 'rrf']) == 1
     assert not gcode.with_suffix('.can').exists()
+
+
+@pytest.mark.parametrize('code', [
+    '; a valid job with no motion',
+    'G28\nG1 X10 F600\nM400\nG1 X1000000',
+])
+def test_rrf_failed_conversion_preserves_previous_output(tmp_path, firmware_simulator, code):
+    source = tmp_path / 'job.gcode'
+    target = source.with_suffix('.can')
+    source.write_text('G28\nG1 X10 F600')
+    assert compile_gcode.main([str(source)]) == 0
+    before = target.read_bytes()
+    assert before
+    source.write_text(code)
+    assert compile_gcode.main([str(source)]) == 1
+    assert target.read_bytes() == before
+
+
+def test_rrf_interrupted_output_copy_preserves_previous_job(tmp_path, firmware_simulator, monkeypatch):
+    source = tmp_path / 'job.gcode'
+    target = tmp_path / 'job.can'
+    source.write_text('G28\nG1 X10 F600')
+    target.write_bytes(b'previous job')
+    copyfile = shutil.copyfile
+
+    def interrupted_copy(src, dst, **kwargs):
+        if Path(src).suffix == '.can':
+            Path(dst).write_bytes(b'partial')
+            raise OSError('injected write failure')
+        return copyfile(src, dst, **kwargs)
+
+    monkeypatch.setattr(shutil, 'copyfile', interrupted_copy)
+    assert compile_gcode.main([str(source)]) == 1
+    assert target.read_bytes() == b'previous job'
+    assert set(tmp_path.iterdir()) == {source, target}

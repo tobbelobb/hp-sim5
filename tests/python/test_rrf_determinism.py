@@ -204,7 +204,7 @@ def test_draw_squares_parallel_determinism_and_correctness(firmware_simulator):
 @pytest.mark.parametrize(
     "shaper_cmd",
     [
-        'M593 P"zv" F40',
+        'M593 P"mzv" F40',
         'M593 P"zvd" F20',
         'M593 P"ei2" F20',
         'M593 P"ei3" F15',
