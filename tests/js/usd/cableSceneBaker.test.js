@@ -584,12 +584,11 @@ def Xform "World"
     expect(() => bakeCableSceneUsdaSource(source)).toThrow(/manual/);
   });
 
-  test('swivels a pulley towards its leaving line and derives its exit tangent and wrap', async () => {
-    // COPacabana cable A at PlaneA P0 (COPacabana.xml, shifted by P0).
-    const entry = new Vector3(-2.427578, 1.959987, 2.15796);
-    const b = new Vector3(-0.15, 0.2365, 0.0225);
-    const axis = new Vector3(-1, 0, 0);
-    const r = 0.037;
+  async function bakeSwivel(route) {
+    const metres = mm => mm.map(x => x / 1000);
+    const entry = metres(route.entry_mm);
+    const axis = route.entry_axis;
+    const feed = entry.map((x, i) => x - 0.2 * axis[i]);
     const source = `#usda 1.0
 
 def Xform "World"
@@ -598,22 +597,22 @@ def Xform "World"
     {
         def Xform "Feed"
         {
-            double3 xformOp:translate = (-2.227578, 1.959987, 2.15796)
+            double3 xformOp:translate = (${feed})
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
         def Circle "Pulley"
         {
             token[] ecs:tags = ["SwivelPulley"]
-            double radius = 0.037
-            double3 xformOp:translate = (-2.427578, 1.959987, 2.15796)
+            double radius = ${route.radius_mm / 1000}
+            double3 xformOp:translate = (${entry})
             uniform token[] xformOpOrder = ["xformOp:translate"]
-            custom vector3d swivel:axis = (-1, 0, 0)
+            custom vector3d swivel:axis = (${axis})
         }
 
         def Xform "Attach"
         {
-            double3 xformOp:translate = (-0.15, 0.2365, 0.0225)
+            double3 xformOp:translate = (${metres(route.attachment_mm)})
             uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
@@ -642,21 +641,39 @@ def Xform "World"
 }
 `;
     const stage = await UsdOpen(bakeCableSceneUsdaSource(source).source);
-    const get = (path, name) => getAttribute(stage.GetPrimAtPath(`/World/Scene/${path}`), name);
-    // WireX/IPAnema swivel-pulley inverse kinematics.
-    const v = b.clone().subtract(entry), z = v.dot(axis);
-    const radial = v.clone().subtract(axis, z), rho = radial.length(), d = Math.hypot(rho - r, z);
-    const theta = Math.atan2(z, rho - r) + Math.acos(r / d);
-    const center = entry.clone().add(radial, r / rho);
-    const exit = center.clone().add(radial, r * Math.cos(theta) / rho).add(axis, r * Math.sin(theta));
-    // The exit tangent is the fixed home tangent the scene used before swivel pulleys.
-    expect(exit.distanceTo(new Vector3(-2.45564020, 1.92160407, 2.11040222))).toBeLessThan(1e-8);
-    expectVectorClose(get('Pulley', 'swivel:center'), center);
-    expectVectorClose(get('Joint0', 'localPos1'), entry.clone().subtract(center));
-    expectVectorClose(get('Joint1', 'localPos0'), exit.clone().subtract(center));
+    return (path, name) => getAttribute(stage.GetPrimAtPath(`/World/Scene/${path}`), name);
+  }
+
+  const swivelRoutes = require('../../fixtures/kinematics/swivel_routes.json');
+  test.each(swivelRoutes)('swivel route: $case', async route => {
+    const get = await bakeSwivel(route);
+    const center = route.center_mm.map(x => x / 1000);
+    const entry = route.entry_mm.map(x => x / 1000);
+    for (let i = 0; i < 3; i++) {
+      expect(get('Pulley', 'swivel:center')[i]).toBeCloseTo(center[i], 11);
+      expect(get('Joint0', 'localPos1')[i]).toBeCloseTo(entry[i] - center[i], 11);
+      expect(get('Joint1', 'localPos0')[i]).toBeCloseTo(route.exit_mm[i] / 1000 - center[i], 11);
+    }
     expect(get('Joint0', 'restLength')).toBeCloseTo(0.2, 12);
-    expect(get('Joint1', 'restLength')).toBeCloseTo(Math.sqrt(d * d - r * r), 12);
-    expect(get('CablePathA', 'cablePath:stored')[1]).toBeCloseTo(r * (Math.PI - theta), 12);
+    expect(get('Joint1', 'restLength')).toBeCloseTo(route.span_mm / 1000, 11);
+    expect(get('CablePathA', 'cablePath:stored')[1]).toBeCloseTo(route.wrap_mm / 1000, 11);
+  });
+  const machine = require('../../fixtures/kinematics/copacabana_plane_a.json');
+  const poses = require('node:fs').readFileSync(
+    'tests/fixtures/kinematics/rigid_poses.csv', 'utf8',
+  ).trim().split('\n').slice(1).map(row => {
+    const values = row.split(',').map(Number);
+    return { xyz_mm: values.slice(0, 3), relative_payout_mm: values.slice(3) };
+  });
+  test.each(poses)('COPacabana routed lengths at $xyz_mm', async pose => {
+    for (const [i, entry] of machine.entry_mm.entries()) {
+      const get = await bakeSwivel({
+        entry_mm: entry, entry_axis: machine.entry_axis[i], radius_mm: machine.pulley_radius_mm[i],
+        attachment_mm: machine.attachment_mm[i].map((x, j) => x + pose.xyz_mm[j]),
+      });
+      const routedMm = 1000 * (get('Joint1', 'restLength') + get('CablePathA', 'cablePath:stored')[1]);
+      expect(routedMm - machine.home_routed_mm[i]).toBeCloseTo(pose.relative_payout_mm[i], 7);
+    }
   });
 });
 

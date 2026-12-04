@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -19,24 +20,12 @@ sys.path.insert(0, str(ROOT / "flex-compensation-dev/hangprinter-flex-compensati
 from test_swivel import reference as swivel_reference  # noqa: E402
 
 # COPacabana (DaRUS-4614) anchors, swivel axes, pulley radii, and home tensions (mm / N)
-ENTRIES = np.array([
-    [-2427.578, 1959.987, 2157.96],
-    [2411.243, 1944.128, 2170.735],
-    [2408.63, -1976.237, 2149.285],
-    [-2433.437, -1965.415, 2158.603],
-    [-2298.856, 1609.864, -925.174],
-    [2315.327, 1615.126, -848.102],
-    [2308.631, -1613.281, -925.031],
-    [-2385.985, -1614.363, -846.768],
-])
-ATTACHMENTS = np.array([
-    [-150, 236.5, 22.5], [150, 236.5, 22.5], [150, -236.5, 22.5], [-150, -236.5, 22.5],
-    [-200, 150, 575], [200, 150, 575], [200, -150, 575], [-200, -150, 575],
-], dtype=float)
-ANCHORS = ENTRIES - ATTACHMENTS
-AXES = np.array([[-1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]] * 2)
-RADII = np.array([37.0] * 4 + [33.0] * 4)
-HOME_TENSION = np.array([90.51, 84.99, 90.51, 84.15, 40.16, 34.93, 35.64, 30.83])
+MACHINE = json.loads((ROOT / "tests/fixtures/kinematics/copacabana_plane_a.json").read_text())
+ATTACHMENTS = np.array(MACHINE["attachment_mm"])
+ANCHORS = np.array(MACHINE["entry_mm"]) - ATTACHMENTS
+AXES = np.array(MACHINE["entry_axis"])
+RADII = np.array(MACHINE["pulley_radius_mm"])
+HOME_TENSION = np.array(MACHINE["home_direction_force_n"])
 
 
 def test_swivel_length_and_exit_matches_reference_implementation():
