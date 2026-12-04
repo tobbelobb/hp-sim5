@@ -496,7 +496,7 @@ def main():
             return 0
         if live:
             raise ValueError('Runtime is already open. Use its file tools, or --stop-runtime before reopening a client')
-        instructions = role(ROOT, 'researcher') + f'\nInvestigation artifacts: {session["directory"]}\n'
+        instructions = role(ROOT, 'researcher', session.get('mode')) + f'\nInvestigation artifacts: {session["directory"]}\n'
         instructions += 'The runtime has no physics world until configure_session builds one.\n'
         if args.resume:
             instructions += 'Continue the existing report and evidence; the previous live world is not restored.\n'

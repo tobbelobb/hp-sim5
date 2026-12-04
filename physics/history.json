@@ -1,0 +1,16 @@
+[
+  {
+    "metric": "worn-ea-bias",
+    "series": "HP5r worn wheels, seed 1, matched pairs",
+    "commit": "ed618ea96b053d5fd705787745720c067b980f8f",
+    "value": 13.5,
+    "source": "research/output/session-2026-12-03-pr149-worn-regression/report.md"
+  },
+  {
+    "metric": "worn-ea-bias",
+    "series": "HP5r worn wheels, seed 1, matched pairs",
+    "commit": "dcb3dc8f943bc5994f29b696c344c9e7c9e398d7",
+    "value": 33.2,
+    "source": "research/output/session-2026-12-03-pr149-worn-regression/report.md"
+  }
+]

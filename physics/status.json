@@ -1,0 +1,224 @@
+{
+  "packages": [
+    {
+      "id": "B1",
+      "name": "Sheave friction",
+      "maturity": "Implemented",
+      "stage": "Implementation",
+      "map_ids": [
+        "B1"
+      ],
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A2",
+        "A4"
+      ],
+      "tests": [
+        "autocal/tests/test_sheave_friction.py",
+        "tests/benchmark/hp4_worn_bearings.test.mjs"
+      ],
+      "evidence": [
+        "planea",
+        "ablation",
+        "worn"
+      ],
+      "owner": "Flex",
+      "next_milestone": "Shared force-transmission contract",
+      "work_package": "physics/work_packages/B1.md",
+      "active_prs": [],
+      "parent_issue": 159
+    },
+    {
+      "id": "S5-S6",
+      "name": "Winding history",
+      "maturity": "Implemented",
+      "stage": "Integration",
+      "map_ids": [
+        "S5",
+        "S6"
+      ],
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "implemented"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "partial",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A10"
+      ],
+      "tests": [
+        "autocal/tests/test_spool_parity.py",
+        "src/wasm/cable_solver/tests/spool_physics.rs",
+        "autocal/control/tests/primitives/spool_trace.test.mjs"
+      ],
+      "evidence": [
+        "winding",
+        "parity",
+        "spool-lab"
+      ],
+      "owner": "Simulator",
+      "next_milestone": "Bound the printing error of instantaneous storage",
+      "work_package": "physics/work_packages/S5-S6.md",
+      "active_prs": [],
+      "parent_issue": 160
+    },
+    {
+      "id": "M4-M6",
+      "name": "Motor friction and cogging",
+      "maturity": "Hypothesis",
+      "stage": "Investigation",
+      "map_ids": [
+        "M4",
+        "M6"
+      ],
+      "implementation": {
+        "sim": "implemented",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "partial",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [
+        "EX7"
+      ],
+      "open_gaps": [
+        "A1",
+        "A4"
+      ],
+      "tests": [
+        "src/wasm/cable_solver/tests/native_engine.rs",
+        "tests/benchmark/open_loop_torque_balance.test.mjs",
+        "autocal/tests/test_force_ripple.py"
+      ],
+      "evidence": [
+        "planea",
+        "nuisance",
+        "exceptions"
+      ],
+      "owner": "Evidence",
+      "next_milestone": "Establish a position-mode error bound",
+      "work_package": "physics/work_packages/M4-M6.md",
+      "active_prs": [],
+      "parent_issue": 161
+    },
+    {
+      "id": "M8-X3",
+      "name": "Force realization and readback",
+      "maturity": "Hypothesis",
+      "stage": "Investigation",
+      "map_ids": [
+        "M8",
+        "X3"
+      ],
+      "implementation": {
+        "sim": "partial",
+        "flex": "not-applicable",
+        "fwd": "not-applicable",
+        "rrf": "partial",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [
+        "EX8"
+      ],
+      "open_gaps": [
+        "A1",
+        "A3"
+      ],
+      "tests": [
+        "src/wasm/cable_solver/tests/native_engine.rs",
+        "autocal/tests/test_compliance.py"
+      ],
+      "evidence": [
+        "probe",
+        "planea",
+        "worn",
+        "exceptions"
+      ],
+      "owner": "Simulator bridge",
+      "next_milestone": "Carry realized drive readback through collection",
+      "work_package": "physics/work_packages/M8-X3.md",
+      "active_prs": [],
+      "parent_issue": 162
+    },
+    {
+      "id": "L6-L7",
+      "name": "Line hysteresis and creep",
+      "maturity": "Hypothesis",
+      "stage": "Investigation",
+      "map_ids": [
+        "L6",
+        "L7"
+      ],
+      "implementation": {
+        "sim": "partial",
+        "flex": "missing",
+        "fwd": "missing",
+        "rrf": "missing",
+        "klipper": "missing",
+        "autocal": "partial"
+      },
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "missing",
+        "physical_evidence": "literature",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A4",
+        "A12"
+      ],
+      "tests": [
+        "src/wasm/cable_solver/tests/cable_physics.rs",
+        "autocal/tests/test_compliance.py"
+      ],
+      "evidence": [
+        "nuisance",
+        "ablation",
+        "exceptions"
+      ],
+      "owner": "Evidence",
+      "next_milestone": "Identify recoverable and permanent extension on real line",
+      "work_package": "physics/work_packages/L6-L7.md",
+      "active_prs": [],
+      "parent_issue": 163
+    }
+  ]
+}

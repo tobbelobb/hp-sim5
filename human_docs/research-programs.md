@@ -5,7 +5,8 @@ both entry points, stable investigation IDs, explicit resume, platform-owned par
 researchers, optional physics worlds, fixed-evidence review, and storage.
 
 ```bash
-./hp-sim5-research-program --question 'Your research question'
+./hp-sim5-research-program --mode model-stack --question 'Map the stack for this machine'
+./hp-sim5-research-program --mode implement --question 'Establish a shared B1 reference'
 ./hp-sim5-research-program --resume PROGRAM_ID
 ./hp-sim5-research-agent --codex --prompt 'Your independent investigation'
 ./hp-sim5-research-agent --resume INVESTIGATION_ID
