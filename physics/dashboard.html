@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Physics Completion · Hangprinter</title><style>
+:root{color-scheme:dark;--bg:#101817;--panel:#192321;--ink:#f2f5ee;--muted:#b0beb6;
+--line:#3b4a44;--accent:#8be3c5;--amber:#e6c997}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,sans-serif}
+main,header,footer{max-width:74rem;margin:auto;padding:0 clamp(1rem,4vw,3rem)}
+header{padding-top:2.5rem}
+h1,h2,h3,p,figure,dl{margin:0}
+h1,h2,h3{line-height:1.16;letter-spacing:-.03em}
+h1{font-size:clamp(2.4rem,6vw,4.7rem);font-weight:620}
+h2{font-size:1.85rem;margin:2.6rem 0 1rem}
+h3{font-size:1.22rem}
+a{color:var(--accent);text-underline-offset:.2em;overflow-wrap:anywhere}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+nav,.quick,.facts{display:flex;flex-wrap:wrap;gap:.45rem 1.15rem}
+nav{margin:1rem 0;padding:.8rem 0;border-block:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr));gap:.85rem;align-items:start}
+.card,.bench{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;overflow:hidden}
+summary{cursor:pointer}
+.card>summary{list-style:none;padding:1.15rem}
+.card>summary::-webkit-details-marker{display:none}
+.row{display:flex;align-items:baseline;gap:1rem;justify-content:space-between}
+.code,.value{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.code,.muted,dt{color:var(--muted)}
+.row strong{font-size:1.2rem}
+.facts{margin:.65rem 0;font-size:.85rem;gap:.3rem 1rem}
+.facts b{font-weight:550;color:var(--accent)}
+.layers{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin:.75rem 0;font:11px/1.6 ui-monospace,monospace;text-transform:uppercase}
+.layer{min-width:0;border-top:4px solid var(--line);color:var(--muted)}
+.layer[data-status=implemented]{border-color:var(--accent)}
+.layer[data-status=gated]{border-color:var(--accent);border-top-style:dashed}
+.layer[data-status=mixed],.layer[data-status=diagnostic]{border-color:var(--amber);border-top-style:dashed}
+.layer[data-status=exception],.layer[data-status=proposed-exception]{border-color:var(--amber);border-top-style:dotted}
+.layer[data-status=not-applicable]{border-top-style:dotted}
+.milestone{display:block;color:var(--muted)}
+.expand{color:var(--accent);display:block;font-size:.82rem;margin-top:.7rem}
+.expand:after{content:"Show assessment  +"}
+.card[open] .expand:after{content:"Hide assessment  −"}
+.body,.bench{padding:1.15rem}
+.body{border-top:1px solid var(--line)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:.75rem 0 1.1rem}
+dd{margin:0}
+ul{padding-left:1.25rem}
+h4{margin:1rem 0 .35rem;font-size:.85rem;letter-spacing:.025em}
+.quick{margin-top:1rem}
+.scope{color:var(--muted);margin:.5rem 0}
+.value{font-size:1.3rem;color:var(--amber)}
+.bench .row{flex-wrap:wrap}
+.bench details{margin-top:.7rem}
+.bench summary{color:var(--accent)}
+.bench figure{margin:.9rem 0;border-top:1px solid var(--line);padding-top:.8rem}
+figcaption{font-size:.92rem}
+svg{display:block;width:100%;height:auto}
+svg text{font:12px ui-monospace,monospace;fill:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:23rem}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:.3rem .5rem;border-bottom:1px solid var(--line)}
+footer{padding-block:2rem;color:var(--muted);font-size:.85rem}
+</style></head>
+<body><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
+<a href="#packages">Work packages</a><a href="#benchmarks">Benchmark history</a>
+<a href="../PHYSICS_implementation_map.md">Implementation map</a></nav></header>
+<main><section id="packages"><h2>Work packages</h2><div class="grid"><details class="card" id="B1"><summary>
+<span class="row"><strong>Sheave friction</strong><span class="code">B1</span></span>
+<span class="layers" aria-hidden="true"><span class="layer" data-status="gated" title="Simulator · gated">sim</span><span class="layer" data-status="missing" title="Flex · missing">flex</span><span class="layer" data-status="missing" title="Forward · missing">fwd</span><span class="layer" data-status="missing" title="RRF · missing">rrf</span><span class="layer" data-status="missing" title="Klipper · missing">klipper</span><span class="layer" data-status="gated" title="Autocal · gated">autocal</span></span><span class="facts"><b>Implemented</b><span>Parity · missing</span>
+<span>Evidence · indirect</span></span><span class="milestone">Shared force-transmission contract</span>
+<span class="expand" aria-hidden="true"></span></summary><div class="body">
+<h3>Implementation</h3><dl><dt>Simulator</dt><dd>gated</dd><dt>Flex</dt><dd>missing</dd><dt>Forward</dt><dd>missing</dd><dt>RRF</dt><dd>missing</dd><dt>Klipper</dt><dd>missing</dd><dt>Autocal</dt><dd>gated</dd></dl>
+<details><summary>Mechanisms and activation gates</summary><h4>B1 · Bearing friction ΔT_sheave</h4><dl><dt>Simulator</dt><dd>◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step&#x27;s tensions: hp4_worn_bearings, CI injection</dd><dt>Flex</dt><dd>○</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary</dd></dl></details>
+<h3>Validation</h3><dl><dt>Analytic reference</dt><dd>partial</dd><dt>Cross layer parity</dt><dd>missing</dd><dt>Physical evidence</dt><dd>indirect</dd><dt>Held out validation</dt><dd>missing</dd></dl>
+<h4>Benchmarks</h4><a href="#metric-bearing-top-z">Bearing-only top-Z bias</a> · <a href="#metric-worn-ea-bias">Compliance probe EA bias with worn wheels</a>
+<h4>Tests</h4><ul><li><a href="../autocal/tests/test_sheave_friction.py">test_sheave_friction.py</a></li><li><a href="../tests/benchmark/hp4_worn_bearings.test.mjs">hp4_worn_bearings.test.mjs</a></li></ul><h4>Evidence</h4><ul><li><a href="../research/output/session-copacabana-planea/report.md">hardware inference</a> · COPacabana proximal sensing, winch friction and fitted upper/lower path losses. Several mechanisms can explain static closure.</li><li><a href="../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md">simulation</a> · Single-impairment HP5r live runs with known truth, including the 0.002 N·m bearing-only case.</li><li><a href="../research/output/session-2026-12-03-pr149-worn-regression/report.md">simulation</a> · Corrected engine, HP5r seed 1. Probe force transmission and held-span states both affect the fit.</li></ul>
+<h4>Map gaps and exceptions</h4><a href="../PHYSICS_implementation_map.md#a2">A2</a> · <a href="../PHYSICS_implementation_map.md#a4">A4</a>
+<h4>Workflow</h4>Implementation · Flex
+<div class="quick"><a href="../physics/work_packages/B1.md">Work package</a><a href="https://github.com/tobbelobb/hp-sim5/issues/159">Issue #159</a></div></div></details><details class="card" id="S5-S6"><summary>
+<span class="row"><strong>Winding history</strong><span class="code">S5/S6</span></span>
+<span class="layers" aria-hidden="true"><span class="layer" data-status="mixed" title="Simulator · mixed">sim</span><span class="layer" data-status="missing" title="Flex · missing">flex</span><span class="layer" data-status="missing" title="Forward · missing">fwd</span><span class="layer" data-status="missing" title="RRF · missing">rrf</span><span class="layer" data-status="missing" title="Klipper · missing">klipper</span><span class="layer" data-status="mixed" title="Autocal · mixed">autocal</span></span><span class="facts"><b>Implemented</b><span>Parity · partial</span>
+<span>Evidence · indirect</span></span><span class="milestone">Bound the printing error of instantaneous storage</span>
+<span class="expand" aria-hidden="true"></span></summary><div class="body">
+<h3>Implementation</h3><dl><dt>Simulator</dt><dd>mixed</dd><dt>Flex</dt><dd>missing</dd><dt>Forward</dt><dd>missing</dd><dt>RRF</dt><dd>missing</dd><dt>Klipper</dt><dd>missing</dd><dt>Autocal</dt><dd>mixed</dd></dl>
+<details><summary>Mechanisms and activation gates</summary><h4>S5 · Winding history (LIFO by winding tension)</h4><dl><dt>Simulator</dt><dd>● general coil stack</dd><dt>Flex</dt><dd>○ current tension only</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>● LIFO coil stack after `SpoolEnd`, replayed from the collector&#x27;s `spool_trace`, with K/V; required, no untraced fallback</dd></dl><h4>S6 · Initial storage tension</h4><dl><dt>Simulator</dt><dd>◐ per path, default 0</dd><dt>Flex</dt><dd>○</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>◐ from `M666 T` (unset, so 0 N, on HP4 and HP5r), with K/V</dd></dl></details>
+<h3>Validation</h3><dl><dt>Analytic reference</dt><dd>partial</dd><dt>Cross layer parity</dt><dd>partial</dd><dt>Physical evidence</dt><dd>indirect</dd><dt>Held out validation</dt><dd>missing</dd></dl>
+<h4>Benchmarks</h4><a href="#metric-winding-parity">Sim–autocal ideal winding parity</a> · <a href="#metric-winding-replay">Archived HP5r winding correction error</a>
+<h4>Tests</h4><ul><li><a href="../autocal/tests/test_spool_parity.py">test_spool_parity.py</a></li><li><a href="../src/wasm/cable_solver/tests/spool_physics.rs">spool_physics.rs</a></li><li><a href="../autocal/control/tests/primitives/spool_trace.test.mjs">spool_trace.test.mjs</a></li></ul><h4>Evidence</h4><ul><li><a href="../research/output/session-2026-12-02-s5-winding-history/report.md">simulation</a> · Archived HP5r correction against simulator material truth with sampled collector traces and estimated tensions.</li><li><a href="../research/output/session-2026-12-03-pr149-autocal-fixes/report.md">numerical parity</a> · Per-step simulator tension and geometric arc, two K/T settings, winding and payout through reversals.</li><li><a href="../src/wasm/cable_solver/tests/darus5171_ropes.rs">hardware comparison</a> · Lab rope and drum validation constrains storage physics. It provides indirect support for Hangprinter winding history.</li></ul>
+<h4>Map gaps and exceptions</h4><a href="../PHYSICS_implementation_map.md#a10">A10</a>
+<h4>Workflow</h4>Integration · Simulator
+<div class="quick"><a href="../physics/work_packages/S5-S6.md">Work package</a><a href="https://github.com/tobbelobb/hp-sim5/issues/160">Issue #160</a></div></div></details><details class="card" id="M4-M6"><summary>
+<span class="row"><strong>Motor friction and cogging</strong><span class="code">M4/M6</span></span>
+<span class="layers" aria-hidden="true"><span class="layer" data-status="implemented" title="Simulator · implemented">sim</span><span class="layer" data-status="missing" title="Flex · missing">flex</span><span class="layer" data-status="missing" title="Forward · missing">fwd</span><span class="layer" data-status="mixed" title="RRF · mixed">rrf</span><span class="layer" data-status="missing" title="Klipper · missing">klipper</span><span class="layer" data-status="mixed" title="Autocal · mixed">autocal</span></span><span class="facts"><b>Hypothesis</b><span>Parity · missing</span>
+<span>Evidence · indirect</span></span><span class="milestone">Establish a position-mode error bound</span>
+<span class="expand" aria-hidden="true"></span></summary><div class="body">
+<h3>Implementation</h3><dl><dt>Simulator</dt><dd>implemented</dd><dt>Flex</dt><dd>missing</dd><dt>Forward</dt><dd>missing</dd><dt>RRF</dt><dd>mixed</dd><dt>Klipper</dt><dd>missing</dd><dt>Autocal</dt><dd>mixed</dd></dl>
+<details><summary>Mechanisms and activation gates</summary><h4>M4 · Motor Coulomb friction and stiction</h4><dl><dt>Simulator</dt><dd>● 0.2%/0.3% hold, all modes</dd><dt>Flex</dt><dd>○</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>○ collection force is tuned above the measured breakaway</dd></dl><h4>M6 · Cogging and force ripple</h4><dl><dt>Simulator</dt><dd>● 1% hold at the configured pole pairs, all modes</dd><dt>Flex</dt><dd>○</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>◐ ODrive anticogging passthrough</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets)</dd></dl></details>
+<h3>Validation</h3><dl><dt>Analytic reference</dt><dd>partial</dd><dt>Cross layer parity</dt><dd>missing</dd><dt>Physical evidence</dt><dd>indirect</dd><dt>Held out validation</dt><dd>missing</dd></dl>
+<h4>Benchmarks</h4><a href="#metric-position-friction">Position-mode motor-friction error</a>
+<h4>Tests</h4><ul><li><a href="../src/wasm/cable_solver/tests/native_engine.rs">native_engine.rs</a></li><li><a href="../tests/benchmark/open_loop_torque_balance.test.mjs">open_loop_torque_balance.test.mjs</a></li><li><a href="../autocal/tests/test_force_ripple.py">test_force_ripple.py</a></li></ul><h4>Evidence</h4><ul><li><a href="../research/output/session-copacabana-planea/report.md">hardware inference</a> · COPacabana proximal sensing, winch friction and fitted upper/lower path losses. Several mechanisms can explain static closure.</li><li><a href="../research/output/session-2026-12-02-a1-nuisance-audit/report.md">simulation</a> · Replayed simulated fits quantify the effects of optional calibration terms on anchor accuracy.</li><li><a href="../PHYSICS_implementation_map.md">map audit</a> · EX7 and EX8 are provisional. A12 records missing hardware identification for L6/L7.</li></ul>
+<h4>Map gaps and exceptions</h4><a href="../PHYSICS_implementation_map.md#a1">A1</a> · <a href="../PHYSICS_implementation_map.md#a4">A4</a> · <a href="../PHYSICS_implementation_map.md#ex7">EX7</a>
+<h4>Workflow</h4>Investigation · Evidence
+<div class="quick"><a href="../physics/work_packages/M4-M6.md">Work package</a><a href="https://github.com/tobbelobb/hp-sim5/issues/161">Issue #161</a></div></div></details><details class="card" id="M8-X3"><summary>
+<span class="row"><strong>Force realization and readback</strong><span class="code">M8/X3</span></span>
+<span class="layers" aria-hidden="true"><span class="layer" data-status="implemented" title="Simulator · implemented">sim</span><span class="layer" data-status="not-applicable" title="Flex · not-applicable">flex</span><span class="layer" data-status="not-applicable" title="Forward · not-applicable">fwd</span><span class="layer" data-status="mixed" title="RRF · mixed">rrf</span><span class="layer" data-status="missing" title="Klipper · missing">klipper</span><span class="layer" data-status="mixed" title="Autocal · mixed">autocal</span></span><span class="facts"><b>Hypothesis</b><span>Parity · missing</span>
+<span>Evidence · indirect</span></span><span class="milestone">Carry realized drive readback through collection</span>
+<span class="expand" aria-hidden="true"></span></summary><div class="body">
+<h3>Implementation</h3><dl><dt>Simulator</dt><dd>implemented</dd><dt>Flex</dt><dd>not-applicable</dd><dt>Forward</dt><dd>not-applicable</dd><dt>RRF</dt><dd>mixed</dd><dt>Klipper</dt><dd>missing</dd><dt>Autocal</dt><dd>mixed</dd></dl>
+<details><summary>Mechanisms and activation gates</summary><h4>M8 · Force realisation, commanded vs actual tension</h4><dl><dt>Simulator</dt><dd>● emerges</dd><dt>Flex</dt><dd>—</dd><dt>Forward</dt><dd>—</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>◇ `alpha_split`</dd></dl><h4>X3 · Force readback (current → force)</h4><dl><dt>Simulator</dt><dd>● drive torque `driveTorque`; no `M569.8` answer</dd><dt>Flex</dt><dd>—</dd><dt>Forward</dt><dd>—</dd><dt>RRF</dt><dd>◐ `M569.8`, `M666 C`</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>○</dd></dl></details>
+<h3>Validation</h3><dl><dt>Analytic reference</dt><dd>partial</dd><dt>Cross layer parity</dt><dd>missing</dd><dt>Physical evidence</dt><dd>indirect</dd><dt>Held out validation</dt><dd>missing</dd></dl>
+<h4>Benchmarks</h4><a href="#metric-worn-ea-bias">Compliance probe EA bias with worn wheels</a> · <a href="#metric-probe-bias">Realized-force probe bias</a>
+<h4>Tests</h4><ul><li><a href="../src/wasm/cable_solver/tests/native_engine.rs">native_engine.rs</a></li><li><a href="../autocal/tests/test_compliance.py">test_compliance.py</a></li></ul><h4>Evidence</h4><ul><li><a href="../research/topics/autocal-stretch.md">simulation</a> · HP3e and HP5r EA estimates with commanded versus realized tensions. Includes exact replay at true anchors.</li><li><a href="../research/output/session-copacabana-planea/report.md">hardware inference</a> · COPacabana proximal sensing, winch friction and fitted upper/lower path losses. Several mechanisms can explain static closure.</li><li><a href="../research/output/session-2026-12-03-pr149-worn-regression/report.md">simulation</a> · Corrected engine, HP5r seed 1. Probe force transmission and held-span states both affect the fit.</li><li><a href="../PHYSICS_implementation_map.md">map audit</a> · EX7 and EX8 are provisional. A12 records missing hardware identification for L6/L7.</li></ul>
+<h4>Map gaps and exceptions</h4><a href="../PHYSICS_implementation_map.md#a1">A1</a> · <a href="../PHYSICS_implementation_map.md#a3">A3</a> · <a href="../PHYSICS_implementation_map.md#ex8">EX8</a>
+<h4>Workflow</h4>Investigation · Simulator bridge
+<div class="quick"><a href="../physics/work_packages/M8-X3.md">Work package</a><a href="https://github.com/tobbelobb/hp-sim5/issues/162">Issue #162</a></div></div></details><details class="card" id="L6-L7"><summary>
+<span class="row"><strong>Line hysteresis and creep</strong><span class="code">L6/L7</span></span>
+<span class="layers" aria-hidden="true"><span class="layer" data-status="gated" title="Simulator · gated">sim</span><span class="layer" data-status="missing" title="Flex · missing">flex</span><span class="layer" data-status="missing" title="Forward · missing">fwd</span><span class="layer" data-status="missing" title="RRF · missing">rrf</span><span class="layer" data-status="missing" title="Klipper · missing">klipper</span><span class="layer" data-status="mixed" title="Autocal · mixed">autocal</span></span><span class="facts"><b>Hypothesis</b><span>Parity · missing</span>
+<span>Evidence · literature</span></span><span class="milestone">Identify recoverable and permanent extension on real line</span>
+<span class="expand" aria-hidden="true"></span></summary><div class="body">
+<h3>Implementation</h3><dl><dt>Simulator</dt><dd>gated</dd><dt>Flex</dt><dd>missing</dd><dt>Forward</dt><dd>missing</dd><dt>RRF</dt><dd>missing</dd><dt>Klipper</dt><dd>missing</dd><dt>Autocal</dt><dd>mixed</dd></dl>
+<details><summary>Mechanisms and activation gates</summary><h4>L6 · Line hysteresis</h4><dl><dt>Simulator</dt><dd>◐ world-global; CI injection only</dd><dt>Flex</dt><dd>○</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator</dd></dl><h4>L7 · Creep, permanent</h4><dl><dt>Simulator</dt><dd>◐ hysteresis with recovery 0</dd><dt>Flex</dt><dd>○</dd><dt>Forward</dt><dd>○</dd><dt>RRF</dt><dd>○</dd><dt>Klipper</dt><dd>○</dd><dt>Autocal</dt><dd>○ VarPro `creep` removed (made anchors worse)</dd></dl></details>
+<h3>Validation</h3><dl><dt>Analytic reference</dt><dd>partial</dd><dt>Cross layer parity</dt><dd>missing</dd><dt>Physical evidence</dt><dd>literature</dd><dt>Held out validation</dt><dd>missing</dd></dl>
+<h4>Benchmarks</h4><a href="#metric-line-hysteresis">Real Hangprinter hysteresis parameters</a>
+<h4>Tests</h4><ul><li><a href="../src/wasm/cable_solver/tests/cable_physics.rs">cable_physics.rs</a></li><li><a href="../autocal/tests/test_compliance.py">test_compliance.py</a></li></ul><h4>Evidence</h4><ul><li><a href="../research/output/session-2026-12-02-a1-nuisance-audit/report.md">simulation</a> · Replayed simulated fits quantify the effects of optional calibration terms on anchor accuracy.</li><li><a href="../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md">simulation</a> · Single-impairment HP5r live runs with known truth, including the 0.002 N·m bearing-only case.</li><li><a href="../PHYSICS_implementation_map.md">map audit</a> · EX7 and EX8 are provisional. A12 records missing hardware identification for L6/L7.</li></ul>
+<h4>Map gaps and exceptions</h4><a href="../PHYSICS_implementation_map.md#a4">A4</a> · <a href="../PHYSICS_implementation_map.md#a12">A12</a>
+<h4>Workflow</h4>Investigation · Evidence
+<div class="quick"><a href="../physics/work_packages/L6-L7.md">Work package</a><a href="https://github.com/tobbelobb/hp-sim5/issues/163">Issue #163</a></div></div></details></div></section>
+<section id="benchmarks"><h2>Benchmark history</h2><div class="grid"><article class="bench" id="metric-bearing-top-z"><div class="row"><h3>Bearing-only top-Z bias</h3>
+<span class="value"><small class="muted">Baseline </small>−5.84 mm</span></div><p>Toward zero</p>
+<p class="scope">HP5r, 0.002 N·m bearing-only ablation. Signed fitted top anchor Z minus truth.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md">simulation</a> · Single-impairment HP5r live runs with known truth, including the 0.002 N·m bearing-only case.</li></ul></details></article><article class="bench" id="metric-worn-ea-bias"><div class="row"><h3>Compliance probe EA bias with worn wheels</h3>
+<span class="value"><small class="muted">Baseline </small>+33.2%</span></div><p>Toward zero</p>
+<p class="scope">HP5r worn seed 1, engine dcb3dc8f, true EA 18,000 N. Signed relative EA error.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../research/output/session-2026-12-03-pr149-worn-regression/report.md">simulation</a> · Corrected engine, HP5r seed 1. Probe force transmission and held-span states both affect the fit.</li></ul></details><figure><figcaption>HP5r worn wheels, seed 1, matched pairs (%)</figcaption><svg viewBox="0 0 450 146" role="img" aria-label="HP5r worn wheels, seed 1, matched pairs, by measured commit"><path d="M75 18H432" stroke="var(--line)"/><text x="69" y="22" text-anchor="end">33.2</text><path d="M75 66.0H432" stroke="var(--line)"/><text x="69" y="70.0" text-anchor="end">23.35</text><path d="M75 114H432" stroke="var(--line)"/><text x="69" y="118" text-anchor="end">13.5</text><path d="M75.00,114.00 M432.00,18.00" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="75.00" cy="114.00" r="3" fill="var(--accent)"><title>ed618ea9 · 13.5 % · reported</title></circle><circle cx="432.00" cy="18.00" r="3" fill="var(--accent)"><title>dcb3dc8f · 33.2 % · reported</title></circle><text x="75" y="136">ed618ea9</text><text x="432" y="136" text-anchor="end">dcb3dc8f</text></svg><details><summary>Results (2)</summary><table><thead><tr><th>Commit</th><th>Value (%)</th><th>Outcome</th><th>Experiment</th></tr></thead><tbody><tr><td><a href="https://github.com/tobbelobb/hp-sim5/commit/ed618ea96b053d5fd705787745720c067b980f8f">ed618ea9</a><br>native engine</td><td>13.5</td><td>reported</td><td><a href="../research/output/session-2026-12-03-pr149-worn-regression/report.md">Evidence</a><details><summary>5d3d9bd704cc</summary><pre>{
+  &quot;run&quot;: &quot;rvfix-worn-seed1&quot;,
+  &quot;machine&quot;: &quot;HP5r&quot;,
+  &quot;seed&quot;: 1,
+  &quot;estimator&quot;: &quot;matched pairs&quot;,
+  &quot;EA_N&quot;: 18000,
+  &quot;bearing_friction_N_m&quot;: 0.002,
+  &quot;dt_s&quot;: 0.002,
+  &quot;substeps&quot;: 1,
+  &quot;iterations&quot;: 20,
+  &quot;layering&quot;: false,
+  &quot;scene_sha256&quot;: &quot;94c5bf7a183bbc6150cd90f30f671ca2884f5322c669f286ced17e4eb3493cc5&quot;,
+  &quot;trajectory_sha256&quot;: &quot;b783dc9597092bffe277bab14686bc03f17d284e85a637c35a631af64a20b213&quot;,
+  &quot;collector_revision&quot;: null,
+  &quot;calibration_revision&quot;: null,
+  &quot;collector_and_calibration_scope&quot;: &quot;PR #149 head (dc0fb2cc) per acceptance report; component revisions unverified.&quot;,
+  &quot;engine_revision&quot;: &quot;ed618ea96b053d5fd705787745720c067b980f8f&quot;
+}</pre></details></td></tr><tr><td><a href="https://github.com/tobbelobb/hp-sim5/commit/dcb3dc8f943bc5994f29b696c344c9e7c9e398d7">dcb3dc8f</a><br>native engine</td><td>33.2</td><td>reported</td><td><a href="../research/output/session-2026-12-03-pr149-worn-regression/report.md">Evidence</a><details><summary>10ab7d7f482c</summary><pre>{
+  &quot;run&quot;: &quot;pr149fix-worn-seed1&quot;,
+  &quot;machine&quot;: &quot;HP5r&quot;,
+  &quot;seed&quot;: 1,
+  &quot;estimator&quot;: &quot;matched pairs&quot;,
+  &quot;EA_N&quot;: 18000,
+  &quot;bearing_friction_N_m&quot;: 0.002,
+  &quot;dt_s&quot;: 0.002,
+  &quot;substeps&quot;: 1,
+  &quot;iterations&quot;: 20,
+  &quot;layering&quot;: false,
+  &quot;scene_sha256&quot;: &quot;94c5bf7a183bbc6150cd90f30f671ca2884f5322c669f286ced17e4eb3493cc5&quot;,
+  &quot;trajectory_sha256&quot;: &quot;317cfd65dadc2e9ebe275b61c0112ea8caf840e5771bd08156936d168915ca0e&quot;,
+  &quot;collector_revision&quot;: null,
+  &quot;calibration_revision&quot;: null,
+  &quot;collector_and_calibration_scope&quot;: &quot;physics/pr149-autocal-fixes per acceptance report; exact run checkout unverified.&quot;,
+  &quot;engine_revision&quot;: &quot;dcb3dc8f943bc5994f29b696c344c9e7c9e398d7&quot;
+}</pre></details></td></tr></tbody></table></details></figure></article><article class="bench" id="metric-winding-parity"><div class="row"><h3>Sim–autocal ideal winding parity</h3>
+<span class="value"><small class="muted">Baseline </small>≤10⁻⁹ mm</span></div><p>Preserve</p>
+<p class="scope">Absolute-error tolerance on per-step material-minus-encoder correction with identical inputs. This is a gate.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../research/output/session-2026-12-03-pr149-autocal-fixes/report.md">numerical parity</a> · Per-step simulator tension and geometric arc, two K/T settings, winding and payout through reversals.</li></ul></details></article><article class="bench" id="metric-winding-replay"><div class="row"><h3>Archived HP5r winding correction error</h3>
+<span class="value"><small class="muted">Baseline </small>0.028 mm RMS</span></div><p>Reduce</p>
+<p class="scope">Worn run, per-point correction against simulated material truth using estimated position-mode tensions.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../research/output/session-2026-12-02-s5-winding-history/report.md">simulation</a> · Archived HP5r correction against simulator material truth with sampled collector traces and estimated tensions.</li></ul></details></article><article class="bench" id="metric-probe-bias"><div class="row"><h3>Realized-force probe bias</h3>
+<span class="value"><small class="muted">Baseline </small>About ±4%</span></div><p>Measure and reduce</p>
+<p class="scope">Bias in inferred EA relative to scene EA. HP3e −4.0 ± 1.9%, HP5r +4.1 ± 2.0%.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../research/topics/autocal-stretch.md">simulation</a> · HP3e and HP5r EA estimates with commanded versus realized tensions. Includes exact replay at true anchors.</li></ul></details></article><article class="bench" id="metric-payload-sag"><div class="row"><h3>COPacabana payload sag discrepancy</h3>
+<span class="value"><small class="muted">Baseline </small>50–58%</span></div><p>Explain before fitting</p>
+<p class="scope">From 13.9 to 29.1 kg the P1 prediction is −1.85 mm. FARO measured −4.40 mm at P1 (58% same-pose discrepancy) and −3.69 mm at P0 (50% cross-pose discrepancy). Hardware initial preloads differ.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../tests/fixtures/reference_data/darus4614_planeA.csv">hardware</a> · FARO positions and winch force measurements from separate COPacabana preload and payload runs.</li><li><a href="../src/wasm/cable_solver/tests/darus4614_copacabana.rs">hardware comparison</a> · Blind payload sag comparison with transferred EA and fixed simulator rest lengths.</li></ul></details><figure><figcaption>COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1 (%)</figcaption><svg viewBox="0 0 450 146" role="img" aria-label="COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1, by measured commit"><path d="M75 18H432" stroke="var(--line)"/><text x="69" y="22" text-anchor="end">54.81</text><path d="M75 66.0H432" stroke="var(--line)"/><text x="69" y="70.0" text-anchor="end">49.83</text><path d="M75 114H432" stroke="var(--line)"/><text x="69" y="118" text-anchor="end">44.85</text><path d="M253.50,66.00" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="253.50" cy="66.00" r="3" fill="var(--accent)"><title>2eb5acf7 · 49.8279 % · passed</title></circle><text x="254" y="136" text-anchor="middle">2eb5acf7</text></svg><details><summary>Results (1)</summary><table><thead><tr><th>Commit</th><th>Value (%)</th><th>Outcome</th><th>Experiment</th></tr></thead><tbody><tr><td><a href="https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712">2eb5acf7</a></td><td>49.8279</td><td>passed</td><td><a href="../src/wasm/cable_solver/tests/darus4614_copacabana.rs">Evidence</a><details><summary>7fe467a115e3</summary><pre>{
+  &quot;test&quot;: &quot;copacabana_blind_payload_sag_quantifies_prediction_error&quot;,
+  &quot;inputs_sha256&quot;: {
+    &quot;src/wasm/cable_solver/tests/darus4614_copacabana.rs&quot;: &quot;84c382b99e9c740162a317c97cb70316a6c8156095f42735c503b9dc5d70ccc5&quot;,
+    &quot;src/wasm/cable_solver/tests/common/mod.rs&quot;: &quot;b1faf792cff4d0b63c01ce53e14f120c51d77028709b04129d7dae5a5c74a9fc&quot;,
+    &quot;tests/fixtures/reference_data/darus4614_planeA.csv&quot;: &quot;dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6&quot;,
+    &quot;tests/fixtures/reference_data/darus5171_fdp_fc_map.csv&quot;: &quot;40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118&quot;
+  },
+  &quot;simulation_pose&quot;: &quot;P1&quot;,
+  &quot;measurement_pose&quot;: &quot;P0&quot;
+}</pre></details></td></tr></tbody></table></details></figure><figure><figcaption>COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1 (%)</figcaption><svg viewBox="0 0 450 146" role="img" aria-label="COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1, by measured commit"><path d="M75 18H432" stroke="var(--line)"/><text x="69" y="22" text-anchor="end">63.77</text><path d="M75 66.0H432" stroke="var(--line)"/><text x="69" y="70.0" text-anchor="end">57.97</text><path d="M75 114H432" stroke="var(--line)"/><text x="69" y="118" text-anchor="end">52.18</text><path d="M253.50,66.00" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="253.50" cy="66.00" r="3" fill="var(--accent)"><title>2eb5acf7 · 57.9742 % · passed</title></circle><text x="254" y="136" text-anchor="middle">2eb5acf7</text></svg><details><summary>Results (1)</summary><table><thead><tr><th>Commit</th><th>Value (%)</th><th>Outcome</th><th>Experiment</th></tr></thead><tbody><tr><td><a href="https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712">2eb5acf7</a></td><td>57.9742</td><td>passed</td><td><a href="../src/wasm/cable_solver/tests/darus4614_copacabana.rs">Evidence</a><details><summary>a4c02c1b1de9</summary><pre>{
+  &quot;test&quot;: &quot;copacabana_blind_payload_sag_quantifies_prediction_error&quot;,
+  &quot;inputs_sha256&quot;: {
+    &quot;src/wasm/cable_solver/tests/darus4614_copacabana.rs&quot;: &quot;84c382b99e9c740162a317c97cb70316a6c8156095f42735c503b9dc5d70ccc5&quot;,
+    &quot;src/wasm/cable_solver/tests/common/mod.rs&quot;: &quot;b1faf792cff4d0b63c01ce53e14f120c51d77028709b04129d7dae5a5c74a9fc&quot;,
+    &quot;tests/fixtures/reference_data/darus4614_planeA.csv&quot;: &quot;dfd28b64edd7f8e76d31a6f107c7fb9382e3ee899971768fa41d783beba090a6&quot;,
+    &quot;tests/fixtures/reference_data/darus5171_fdp_fc_map.csv&quot;: &quot;40463d839d33336fbdc29d92f362b13c8b919f15a5f2b425e7dab7d8db660118&quot;
+  },
+  &quot;simulation_pose&quot;: &quot;P1&quot;,
+  &quot;measurement_pose&quot;: &quot;P1&quot;
+}</pre></details></td></tr></tbody></table></details></figure></article><article class="bench" id="metric-position-friction"><div class="row"><h3>Position-mode motor-friction error</h3>
+<span class="value"><small class="muted">Baseline </small>Unknown</span></div><p>Establish bound</p>
+<p class="scope">Measure disturbance-induced position error over a stated load and servo-stiffness envelope before final EX7 acceptance.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../PHYSICS_implementation_map.md">map audit</a> · EX7 and EX8 are provisional. A12 records missing hardware identification for L6/L7.</li></ul></details></article><article class="bench" id="metric-line-hysteresis"><div class="row"><h3>Real Hangprinter hysteresis parameters</h3>
+<span class="value"><small class="muted">Baseline </small>Unknown</span></div><p>Measure and identify</p>
+<p class="scope">Retained strain fraction and recovery time on Hangprinter line across repeated load histories. Separate irreversible extension.</p><details><summary>Baseline evidence</summary>
+<ul><li><a href="../PHYSICS_implementation_map.md">map audit</a> · EX7 and EX8 are provisional. A12 records missing hardware identification for L6/L7.</li><li><a href="../research/output/session-2026-12-02-a1-nuisance-audit/report.md">simulation</a> · Replayed simulated fits quantify the effects of optional calibration terms on anchor accuracy.</li></ul></details></article></div></section></main>
+<footer><a href="../physics/status.json">Status registry</a> · <a href="../physics/evidence.json">Evidence registry</a></footer>
+</body></html>

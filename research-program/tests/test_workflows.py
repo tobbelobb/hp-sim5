@@ -49,12 +49,15 @@ def test_parallel_commissions_do_not_lose_records(cli, repo, capsys):
     (repo/'src/python').mkdir(parents=True)
     (repo/'src/python/hp_sim5_research').symlink_to(ROOT/'src/python/hp_sim5_research', target_is_directory=True)
     def commission(index):
-        output = subprocess.check_output([sys.executable, str(script), '--resume', program['program_id'], '--agent', f'Alternative {index}'], text=True)
+        output = subprocess.check_output([sys.executable, str(script), '--resume', program['program_id'], '--mode', ('implement', 'model-stack')[index % 2], '--agent', f'Alternative {index}'], text=True)
         return json.loads(output)
     with ThreadPoolExecutor(max_workers=4) as pool:
         workers=list(pool.map(commission, range(8)))
     saved=read_json(Path(program['directory'])/'program.json')
     assert {w['id'] for w in workers} == {w['id'] for w in saved['agents']}
+    for index, worker in enumerate(workers):
+        assert worker['mode'] == ('implement', 'model-stack')[index % 2]
+        assert next(a['mode'] for a in saved['agents'] if a['id'] == worker['id']) == worker['mode']
     assert len({w['session_dir'] for w in workers}) == 8
     assert all(not Path(w['session_dir']).exists() for w in workers)
 
@@ -309,3 +312,38 @@ def test_runtime_process_creates_log_directory_on_first_use(tmp_path):
         if process.poll() is None:
             process.kill()
             process.wait()
+
+
+@pytest.mark.parametrize('mode', ['model-stack', 'implement'])
+def test_program_mode_survives_resume_and_handoffs(cli, repo, capsys, mode):
+    program = invoke(cli, capsys, '--question', 'Scope the force contract', '--mode', mode)
+    directory = Path(program['directory'])
+    assert read_json(directory / 'program.json')['mode'] == mode
+    reopened = invoke(cli, capsys, '--resume', program['program_id'])
+    worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent', 'Bound force error')
+    resumed_worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent-id', worker['id'])
+    assert f"--resume {worker['artifact_relative']} --mode {mode}" in worker['task']
+    assert Sessions(repo).open(resume=worker['id'])['mode'] == mode
+    write_json(repo / 'selection.json', {'claim': 'Scoped result', 'files': ['research/output/session-prior/report.md']})
+    reviewer = invoke(cli, capsys, '--resume', program['program_id'], '--review', str(repo / 'selection.json'))
+    for handoff in [program, reopened, worker, resumed_worker, reviewer]:
+        assert handoff['mode'] == mode
+        assert f'Program mode: {mode}.' in handoff['instructions']
+
+
+def test_stack_decision_changes_future_commissions(cli, repo, capsys):
+    program = invoke(cli, capsys, '--question', 'Legacy invocation')
+    resume = ('--resume', program['program_id'])
+    assert program['mode'] == 'model-stack'
+    worker = invoke(cli, capsys, *resume, '--agent', 'Study measurements')
+    manifest = Path(program['directory']) / 'program.json'
+    legacy = read_json(manifest)
+    del legacy['agents'][0]['mode']
+    write_json(manifest, legacy)
+    preview = invoke(cli, capsys, *resume, '--mode', 'implement', '--agent-id', worker['id'], '--dry-run')
+    assert preview['mode'] == 'model-stack'
+    assert read_json(manifest) == legacy
+    assert invoke(cli, capsys, *resume)['mode'] == 'model-stack'
+    invoke(cli, capsys, *resume, '--mode', 'implement')
+    assert invoke(cli, capsys, *resume, '--agent-id', worker['id'])['mode'] == 'model-stack'
+    assert invoke(cli, capsys, *resume, '--agent', 'Extend the reference suite')['mode'] == 'implement'

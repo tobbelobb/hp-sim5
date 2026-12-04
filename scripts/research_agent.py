@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from hp_sim5_research import coding_client
 from hp_sim5_research.services import RuntimeService, free_port, stop_process, register_test_process
 from hp_sim5_research.archive import write_index
-from hp_sim5_research.workspace import Sessions, lock, read_json, researcher_handoff, role, write_json
+from hp_sim5_research.workspace import PROGRAM_MODES, Sessions, lock, read_json, researcher_handoff, role, write_json
 from hp_sim5_research.services import process_identity, process_live
 from scripts.native_physics_gc import common_root, physics_build_lock
 
@@ -332,6 +332,7 @@ def main():
     backend.add_argument('--codex', help='Open a local Codex conversation', action='store_const', const='codex', dest='backend')
     backend.add_argument('--claude', help='Open a local Claude Code conversation', action='store_const', const='claude', dest='backend')
     task = parser.add_mutually_exclusive_group()
+    parser.add_argument('--mode', choices=PROGRAM_MODES, help='Research program mode for this investigation')
     task.add_argument('--prompt', help='Research question or continuation instruction')
     task.add_argument('--prompt-file', type=Path, help='Read the question from a file')
     parser.add_argument('--resume', nargs='?', const='latest', help='Reopen investigation ID or artifact directory; omit value for latest')
@@ -399,7 +400,7 @@ def main():
             parser.error('Batch mode requires --prompt or --prompt-file')
         topic = args.name or (prompt.strip().splitlines()[0] if prompt and prompt.strip() else 'interactive research')
         session = sessions.open(resume=args.resume, directory=args.session_dir, topic=topic,
-                                backend=args.backend, conversation=args.conversation, dry_run=args.dry_run)
+                                backend=args.backend, conversation=args.conversation, dry_run=args.dry_run, mode=args.mode)
         if args.workspace:
             old_root = Path(session['repo'])
             old_directory = Path(session['directory'])
@@ -496,7 +497,7 @@ def main():
             return 0
         if live:
             raise ValueError('Runtime is already open. Use its file tools, or --stop-runtime before reopening a client')
-        instructions = role(ROOT, 'researcher') + f'\nInvestigation artifacts: {session["directory"]}\n'
+        instructions = role(ROOT, 'researcher', session.get('mode')) + f'\nInvestigation artifacts: {session["directory"]}\n'
         instructions += 'The runtime has no physics world until configure_session builds one.\n'
         if args.resume:
             instructions += 'Continue the existing report and evidence; the previous live world is not restored.\n'
