@@ -41,7 +41,14 @@ def compile_rrf(gcode, rrf_config, target):
             '-c', 'sys/' + Path(rrf_config).name, '--can-log', str(capture)], cwd=ROOT, check=True)
         subprocess.run([sys.executable, str(ROOT / 'RRF/csv2can.py'), str(capture)], check=True)
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(capture.with_suffix('.can'), target)
+        packets = capture.with_suffix('.can')
+        if not packets.stat().st_size:
+            raise ValueError('The firmware sent no motor commands. Check that the job contains motion.')
+        # Stage on the destination filesystem so readers only see complete jobs.
+        with tempfile.TemporaryDirectory(dir=target.parent) as staging:
+            staged = Path(staging) / 'job.can'
+            shutil.copyfile(packets, staged)
+            staged.replace(target)
 
 
 def compile_klipper(gcode, klipper_config, target):
@@ -107,16 +114,19 @@ def main(argv=None):
         print(problem, file=sys.stderr)
         return 1
     if args.firmware == 'rrf':
-        compile_rrf(args.gcode, machine['rrf_config'], target)
+        try:
+            compile_rrf(args.gcode, machine['rrf_config'], target)
+        except (ValueError, OSError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        except subprocess.CalledProcessError as error:
+            print(f'RRF compilation failed (exit {error.returncode}). See diagnostics above.', file=sys.stderr)
+            return 1
     else:
         compile_klipper(args.gcode, machine['klipper_config'], target)
     if target.stat().st_size == 0:
-        # ReprapFirmware reports rejected moves, such as moves before G28, but still exits cleanly.
-        # Its host build can also finish a file of only a few moves before it starts moving them.
         target.unlink()
-        print('\nThe firmware sent no motor commands, so nothing was written. Check the errors above: '
-              'moves only run after homing, so start the G-code with G28 as slicer start code does. '
-              'ReprapFirmware can also skip a file of only a few moves; Klipper plays those.',
+        print('The firmware sent no motor commands. Check that the job contains motion.',
               file=sys.stderr)
         return 1
     scene = machines.CATALOG['scenes'].get(machine['scene'], {}).get('name', machine['name'])
