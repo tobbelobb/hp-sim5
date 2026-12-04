@@ -1,6 +1,8 @@
 # Physics Completion on GitHub
 
-Run this from the checkout using an authenticated GitHub CLI account with project write access for the repository owner and read access to the parent issues. For a CLI-managed classic OAuth token, add the Projects scope with `gh auth refresh -s project`.
+[Open Physics Completion](https://github.com/users/tobbelobb/projects/1).
+
+Run this from the checkout using an authenticated GitHub CLI account with project write access for the repository owner and permission to link the repository. For a CLI-managed classic OAuth token, use the `project` and `public_repo` scopes together for this public repository.
 
 ```sh
 .venv/bin/python scripts/sync_physics_project.py

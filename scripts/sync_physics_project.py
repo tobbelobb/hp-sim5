@@ -25,10 +25,10 @@ def graphql(query, **variables):
     return json.loads(result.stdout)["data"]
 
 
-def mutate(name, fields, **values):
-    input_type = name[0].upper() + name[1:] + "Input"
-    query = f"mutation($input:{input_type}!) {{ {name}(input:$input) {{ {fields} }} }}"
-    return graphql(query, input=values)[name]
+def mutate(operation, fields, **values):
+    input_type = operation[0].upper() + operation[1:] + "Input"
+    query = f"mutation($input:{input_type}!) {{ {operation}(input:$input) {{ {fields} }} }}"
+    return graphql(query, input=values)[operation]
 
 
 def nodes(node_id, node_type, connection, selection, arguments=""):
@@ -80,18 +80,16 @@ def sync(repo, number):
         if number is not None:
             raise ValueError(f"No {TITLE} project with number {number} under {owner}")
         project = mutate("createProjectV2", "projectV2 {id url}", ownerId=owner_id,
-                         repositoryId=repository["id"], title=TITLE)["projectV2"]
+                         title=TITLE)["projectV2"]
     else:
         project = projects[0]
         if project["closed"]:
             raise ValueError(f"The selected project is closed: {project['url']}")
-        if repository["id"] not in {r["id"] for r in nodes(project["id"], "ProjectV2", "repositories", "id")}:
-            mutate("linkProjectV2ToRepository", "repository {id}", projectId=project["id"],
-                   repositoryId=repository["id"])
     pid = project["id"]
-    field = graphql(f"""query($id:ID!, $name:String!) {{ node(id:$id) {{ ... on ProjectV2 {{
-        field(name:$name) {{ __typename ... on ProjectV2SingleSelectField {{ {SELECT} }} }}
-    }} }} }}""", id=pid, name=FIELD)["node"]["field"]
+    selection = f"""__typename ... on ProjectV2FieldCommon {{ name }}
+        ... on ProjectV2SingleSelectField {{ {SELECT} }}"""
+    field = next((f for f in nodes(pid, "ProjectV2", "fields", selection)
+                  if f.get("name") == FIELD), None)
     if field and field["__typename"] != "ProjectV2SingleSelectField":
         raise ValueError(f"{FIELD} exists with incompatible type {field['__typename']}")
     options = list(field["options"]) if field else []
@@ -122,6 +120,9 @@ def sync(repo, number):
         mutate("updateProjectV2ItemFieldValue", "projectV2Item {id}", projectId=pid,
                itemId=item["id"], fieldId=field["id"], value={"singleSelectOptionId": option_ids[stage]})
         print(f"#{issue_number} → {stage}")
+    if repository["id"] not in {r["id"] for r in nodes(project["id"], "ProjectV2", "repositories", "id")}:
+        mutate("linkProjectV2ToRepository", "repository {id}", projectId=project["id"],
+               repositoryId=repository["id"])
     print(project["url"])
 
 
