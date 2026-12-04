@@ -152,8 +152,10 @@ def researcher_handoff(root, session):
             'instructions': role(root, 'researcher', session.get('mode')),
             'task': f"{session['topic']}\n\nInvestigation: {session['id']}\nArtifacts: {directory}\n"
                     'Continue existing evidence. In a platform-provided worktree, bind this handoff and use its returned artifact path:\n'
-                    f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --workspace\n"
-                    'If the ID is absent on this host, reopen copied evidence by its directory, or prepare the same ID locally:\n'
+                    f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --workspace{mode_arg}\n"
+                    'If the ID is absent on this host and the evidence was copied, reopen its directory:\n'
+                    f'./hp-sim5-research-agent --resume {shlex.quote(relative)}{mode_arg}\n'
+                    'If the evidence directory is absent, prepare the same ID locally:\n'
                     f'./hp-sim5-research-agent --session-dir {shlex.quote(relative)} --prompt {shlex.quote(session["topic"])}{mode_arg}\n'
                     'Start tools only if needed:\n'
                     f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --start-runtime\n"

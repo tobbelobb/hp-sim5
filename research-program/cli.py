@@ -103,16 +103,26 @@ def main(argv=None):
         else:
             directory = resolve_program(sessions, args.resume)
             program = read_program(directory)
-            if args.mode:
-                guard = nullcontext() if args.dry_run else lock(sessions.state / 'program-locks' / (program['id'] + '.lock'))
-                with guard:
+        if args.agent is not None and not args.agent.strip():
+            raise ValueError('Researcher question must not be empty')
+        if args.mode or args.agent:
+            guard = nullcontext() if args.dry_run else lock(sessions.state / 'program-locks' / (program['id'] + '.lock'))
+            with guard:
+                if not args.dry_run:
                     program = read_program(directory)
-                    if args.mode != program['mode']:
-                        for member in program['agents']:
-                            member.setdefault('mode', program['mode'])
-                        program['mode'] = args.mode
-                        if not args.dry_run:
-                            write_json(directory / 'program.json', program)
+                changed = args.mode is not None and args.mode != program['mode']
+                if changed:
+                    for member in program['agents']:
+                        member.setdefault('mode', program['mode'])
+                    program['mode'] = args.mode
+                if args.agent:
+                    identity = 'session-' + session_name(args.agent)
+                    session = sessions.open(directory=directory / identity, topic=args.agent,
+                                            dry_run=args.dry_run, mode=program['mode'])
+                    program['agents'].append({'id': session['id'], 'question': args.agent,
+                                              'directory': identity, 'mode': session['mode']})
+                if not args.dry_run and (changed or args.agent):
+                    write_json(directory / 'program.json', program)
         if not args.dry_run:
             if not (directory / 'agenda.md').exists():
                 (directory / 'agenda.md').write_text(f'# {program["question"]}\n\n'
@@ -131,18 +141,6 @@ def main(argv=None):
                     session = sessions.open(resume=str(target), dry_run=args.dry_run, mode=mode)
                 else:
                     session = sessions.open(directory=target, topic=member['question'], dry_run=args.dry_run, mode=mode)
-        elif args.agent:
-            if not args.agent.strip():
-                raise ValueError('Researcher question must not be empty')
-            identity = 'session-' + session_name(args.agent)
-            guard = nullcontext() if args.dry_run else lock(sessions.state / 'program-locks' / (program['id'] + '.lock'))
-            with guard:
-                if not args.dry_run:
-                    program = read_program(directory)
-                session = sessions.open(directory=directory / identity, topic=args.agent, dry_run=args.dry_run, mode=program['mode'])
-                if not args.dry_run:
-                    program['agents'].append({'id': session['id'], 'question': args.agent, 'directory': identity, 'mode': session['mode']})
-                    write_json(directory / 'program.json', program)
         if args.agent or args.agent_id:
             result = researcher_handoff(ROOT, session)
         elif args.review or args.verify:
