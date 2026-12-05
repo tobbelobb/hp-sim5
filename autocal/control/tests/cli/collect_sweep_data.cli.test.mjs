@@ -641,6 +641,15 @@ m569_address: 43.0
       status: 'invalid_pose', reason: 'sensor reserve exhausted',
     });
 
+    const capped = await probeCompliance(sendMoveFail, {
+      ...baseOpts, multiples: [2, 3, 1], maxForceByAnchor: [40, 40, 10, 40],
+    });
+    const [baseline, loading, continued, returnedForce] = capped.levels.map(level => level.force_n);
+    expect(loading).toBeGreaterThan(baseline);
+    expect(continued - loading).toBeCloseTo(loading - baseline);
+    expect(continued).toBeLessThanOrEqual(10);
+    expect(returnedForce).toBe(baseline);
+
     // 5. Direct probeCompliance calls must also reject multipliers below 1.0.
     await expect(probeCompliance(sendAntiphaseOk, { ...baseOpts, multiples: [0.2, 2] }))
       .rejects.toThrow(/multipliers must be finite numbers >= 1\.0/i);
