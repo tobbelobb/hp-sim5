@@ -504,6 +504,7 @@ def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
     monkeypatch.setattr(ac, "_run_full_auto", fake_run_full_auto)
     for extra, expected_state, expected_flag in (
         ([], None, None),
+        (["--compliance-estimator", "continued"], None, ["--redistribute-probe-forces"]),
         (["--compliance-probe"], True, ["--compliance-probe", "2,3,1"]),
         (["--no-compliance-probe"], False, ["--no-compliance-probe"]),
     ):
@@ -511,6 +512,7 @@ def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
         assert rc == 0
         state, forwarded = seen_collector_args[-1]
         assert state is expected_state
+        assert ("--redistribute-probe-forces" in forwarded) == ("continued" in extra)
         if expected_flag is None:
             assert "--compliance-probe" not in forwarded
             assert "--no-compliance-probe" not in forwarded
@@ -1131,6 +1133,8 @@ def test_adaptive_scheduler_rejects_between_cycle_systematic_disagreement():
 
 def test_continued_estimator_excludes_initial_bearing_takeup_and_requires_motion():
     ds = _synthetic_probe_dataset(HP3_ANCHORS)
+    with pytest.raises(ValueError, match="requires the loading branch"):
+        estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued", branch="unloading")
     for sw in ds["sweeps"]:
         probe, = sw["metadata"]["compliance_probes"]
         levels = probe["levels"]

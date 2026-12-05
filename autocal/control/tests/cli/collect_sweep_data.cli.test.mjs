@@ -641,9 +641,10 @@ m569_address: 43.0
       status: 'invalid_pose', reason: 'sensor reserve exhausted',
     });
 
-    const capped = await probeCompliance(sendMoveFail, {
-      ...baseOpts, multiples: [2, 3, 1], maxForceByAnchor: [40, 40, 10, 40],
-    });
+    const cappedOpts = { ...baseOpts, multiples: [2, 3, 1], maxForceByAnchor: [40, 40, 10, 40] };
+    const legacy = await probeCompliance(sendMoveFail, cappedOpts);
+    const capped = await probeCompliance(sendMoveFail, { ...cappedOpts, redistributeProbeForces: true });
+    expect(legacy.levels.map(level => level.force_n)).toEqual([5, capped.levels[2].force_n, 5]);
     const [baseline, loading, continued, returnedForce] = capped.levels.map(level => level.force_n);
     expect(loading).toBeGreaterThan(baseline);
     expect(continued - loading).toBeCloseTo(loading - baseline);

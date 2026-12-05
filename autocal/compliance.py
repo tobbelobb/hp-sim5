@@ -453,6 +453,8 @@ def estimate_compliance_scale(
     else:
         use_transient = bool(use_transient_elastic)
         est_mode = "transient" if use_transient else "settled"
+    if est_mode == "continued" and branch == "unloading":
+        raise ValueError("The continued compliance estimator requires the loading branch")
     desc = _line_description(dataset)
     if desc is None:
         return None

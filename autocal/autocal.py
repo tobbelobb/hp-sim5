@@ -1866,6 +1866,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args, "--no-compliance-probe", "--compliance-probe"
     ):
         collector_args.extend(["--compliance-probe", "2,3,1"])
+    if args.compliance_estimator == "continued" and "--redistribute-probe-forces" not in collector_args:
+        collector_args.append("--redistribute-probe-forces")
     if args.compliance_probe_placement is not None and not _arg_has_flag(
         collector_args, "--compliance-probe-placement"
     ):
