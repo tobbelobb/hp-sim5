@@ -9,3 +9,7 @@ The native sensor-D trial at two poses separated by 153 mm found that preload an
 ## Outstanding decisions
 
 Check clean/worn whole-machine fits against independent anchor truth. Separate probe EA from the anchor residual at true EA and drop. The held top rope shows mixed contact signs and unequal parallel-rope tensions. Identification of their history, physical validation and maintainer acceptance remain open.
+
+## Whole-machine comparison and review
+
+The continued-loading worn seed now reaches −2.334 mm top Z and the clean seed +0.486 mm. At true EA/drop the worn top error is −1.382 mm, with +0.465 mm under all-strand oracle substitution. See the [refit and provenance](session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md). Review restored historical per-level force clipping to the default path. A separate clean seed-1 parent/head comparison selects the settled estimator, with common packaged native and RRF binaries and source-verified calibration code at c433ef56 and 9252c6bf.

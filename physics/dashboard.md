@@ -64,7 +64,7 @@
 
 ## Current work
 
-- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Identify held contact states and validate clean/worn anchor recovery
+- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation
 - [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Simulator · Bound the printing error of instantaneous storage
 - [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Establish a position-mode error bound
 - [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Simulator bridge · Compare current-derived force to synchronized proximal and distal measurements
@@ -74,8 +74,8 @@
 
 | Metric | Reported reference | Direction | Evidence |
 |---|---|---|---|
-| Bearing-only top-Z bias | −5.84 mm | Toward zero | [ablation](../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md) |
-| Compliance probe EA bias with worn wheels | +33.2% | Toward zero | [worn](../research/output/session-2026-12-03-pr149-worn-regression/report.md) |
+| Bearing-only top-Z bias | −5.84 mm | Toward zero | [ablation](../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md), [b1-live-continued](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) |
+| Compliance probe EA bias with worn wheels | +33.2% | Toward zero | [worn](../research/output/session-2026-12-03-pr149-worn-regression/report.md), [b1-live-continued](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) |
 | Sim–autocal ideal winding parity | ≤10⁻⁹ mm | Preserve | [parity](../research/output/session-2026-12-03-pr149-autocal-fixes/report.md) |
 | Archived HP5r winding correction error | 0.028 mm RMS | Reduce | [winding](../research/output/session-2026-12-02-s5-winding-history/report.md) |
 | Realized-force probe bias | About ±4% | Measure and reduce | [probe](../research/topics/autocal-stretch.md) |
@@ -91,3 +91,5 @@
 | HP5r worn wheels, seed 1, matched pairs · Compliance probe EA bias with worn wheels | [dcb3dc8f](https://github.com/tobbelobb/hp-sim5/commit/dcb3dc8f943bc5994f29b696c344c9e7c9e398d7) | [33.2 %](../research/output/session-2026-12-03-pr149-worn-regression/report.md) | reported | `10ab7d7f482c` |
 | COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [49.8279 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `7fe467a115e3` |
 | COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [57.9742 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `a4c02c1b1de9` |
+| HP5r worn wheels, seed 1, continued loading · Bearing-only top-Z bias | [b577f3cc](https://github.com/tobbelobb/hp-sim5/commit/b577f3ccc7951520b84dd16adb7ae650a0aea274) | [-2.33397 mm](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) | failed | `91cfc1ca0e94` |
+| HP5r worn wheels, seed 1, continued loading · Compliance probe EA bias with worn wheels | [b577f3cc](https://github.com/tobbelobb/hp-sim5/commit/b577f3ccc7951520b84dd16adb7ae650a0aea274) | [2.27 %](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) | reported | `91cfc1ca0e94` |
