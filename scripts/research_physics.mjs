@@ -1,5 +1,6 @@
 // Fixed-step native Rust physics, with JS command and observation adapters.
 // Python owns collection/lifecycle and uses these detached states only for telemetry.
+import { sampleForceObservation } from '../hp-sim-3d/app/forceObservation.js';
 import fs from 'node:fs';
 import readline from 'node:readline';
 import { PositionComponent, OrientationComponent, VelocityComponent, AngularVelocityComponent,
@@ -63,7 +64,9 @@ const fields = [
     ]))})],
 ];
 function state() {
-  return {step, dt_s: world.getResource('dt'), physics_engine: world.getResource('physicsEngine'), physics_artifact: world.getResource('physicsArtifact'), physics_wall_s: physicsWallS, queue_length: remote.getQueueLength(),
+  const forceObservation = sampleForceObservation(world, remote.axisToEntity, Object.keys(remote.axisToEntity),
+    { step, time: step * world.getResource('dt'), source: 'native.fixedStep' });
+  return {forceObservation, step, dt_s: world.getResource('dt'), physics_engine: world.getResource('physicsEngine'), physics_artifact: world.getResource('physicsArtifact'), physics_wall_s: physicsWallS, queue_length: remote.getQueueLength(),
     identities: world.query([SceneEntityInfoComponent]).map(id => [id, world.getComponent(id, SceneEntityInfoComponent).name]),
     axes: Object.fromEntries(Object.entries(remote.axisToEntity).map(([axis, ids]) => [axis, ids])),
     cable_half_widths: [...new Set(world.query([CablePathComponent]).map(id => world.getComponent(id, CablePathComponent).cableHalfWidth))].sort((a,b)=>a-b),

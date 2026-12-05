@@ -139,6 +139,7 @@ export async function sampleEncoderNoise(sendFn, motorIds, options = {}) {
 
   const samplesByMotor = Array.from({ length: motorIds.length }, () => []);
   let samples = 0;
+  let forceObservation;
   const startMs = nowFn();
 
   for (let i = 0; i < targetSamples; i += 1) {
@@ -149,6 +150,7 @@ export async function sampleEncoderNoise(sendFn, motorIds, options = {}) {
       for (let idx = 0; idx < angles.length; idx += 1) {
         samplesByMotor[idx].push(angles[idx]);
       }
+      forceObservation = reply.forceObservation;
       samples += 1;
     }
     // eslint-disable-next-line no-await-in-loop
@@ -156,5 +158,6 @@ export async function sampleEncoderNoise(sendFn, motorIds, options = {}) {
   }
 
   const durationMs = nowFn() - startMs;
-  return summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs: intervalMsEff });
+  return { ...summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs: intervalMsEff }),
+    ...(forceObservation && { forceObservation }) };
 }

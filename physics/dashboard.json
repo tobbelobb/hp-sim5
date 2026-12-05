@@ -135,14 +135,14 @@
       "id": "M8-X3",
       "name": "Force realization and readback",
       "maturity": "Hypothesis",
-      "stage": "Investigation",
+      "stage": "Integration",
       "map_ids": [
         "M8",
         "X3"
       ],
       "validation": {
         "analytic_reference": "partial",
-        "cross_layer_parity": "missing",
+        "cross_layer_parity": "partial",
         "physical_evidence": "indirect",
         "held_out_validation": "missing"
       },
@@ -155,16 +155,18 @@
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
-        "autocal/tests/test_compliance.py"
+        "autocal/tests/test_compliance.py",
+        "tests/js/rrf/forceObservation.test.js"
       ],
       "evidence": [
         "probe",
         "planea",
         "worn",
-        "exceptions"
+        "exceptions",
+        "force-contract"
       ],
       "owner": "Simulator bridge",
-      "next_milestone": "Carry realized drive readback through collection",
+      "next_milestone": "Compare current-derived force to synchronized proximal and distal measurements",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162,
@@ -173,8 +175,8 @@
         "flex": "not-applicable",
         "fwd": "not-applicable",
         "rrf": "mixed",
-        "klipper": "missing",
-        "autocal": "mixed"
+        "klipper": "mixed",
+        "autocal": "diagnostic"
       }
     },
     {
@@ -287,6 +289,12 @@
       "kind": "hardware comparison",
       "path": "src/wasm/cable_solver/tests/darus5171_ropes.rs",
       "scope": "Lab rope and drum validation constrains storage physics. It provides indirect support for Hangprinter winding history."
+    },
+    {
+      "id": "force-contract",
+      "kind": "synthetic reference",
+      "path": "tests/js/rrf/forceObservation.test.js",
+      "scope": "Single-step motor readback at rest and two signed speeds through Rust/Wasm, the RRF simulation bridge and encoder sampling. Separate projected two-leg force reference."
     }
   ],
   "metrics": [
@@ -1424,12 +1432,12 @@
       "id": "X3",
       "name": "Force readback (current → force)",
       "evidence": "M; R COPacabana √2 sensor gain",
-      "sim": "● drive torque `driveTorque`; no `M569.8` answer",
+      "sim": "● drive torque and strand snapshot",
       "flex": "—",
       "fwd": "—",
-      "rrf": "◐ `M569.8`, `M666 C`",
-      "klipper": "○",
-      "autocal": "○",
+      "rrf": "◐ hardware `M569.8`, sim snapshot",
+      "klipper": "◇ sim bridge snapshot",
+      "autocal": "◇ sampled sweep and probe readback",
       "tests": "T0",
       "links": "[A3](#a3)",
       "implementation": {
@@ -1437,8 +1445,8 @@
         "flex": "not-applicable",
         "fwd": "not-applicable",
         "rrf": "gated",
-        "klipper": "missing",
-        "autocal": "missing"
+        "klipper": "diagnostic",
+        "autocal": "diagnostic"
       }
     },
     {

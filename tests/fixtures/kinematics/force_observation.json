@@ -1,0 +1,19 @@
+{
+  "holding_nm": 0.5,
+  "max_speed_rad_s": 100,
+  "command_nm": -0.2,
+  "motor_cases": [
+    {"speed_rad_s": 0, "realized_nm": -0.2},
+    {"speed_rad_s": -20, "realized_nm": -0.06},
+    {"speed_rad_s": 100, "realized_nm": -0.5}
+  ],
+  "reeved": {
+    "proximal_n": 12,
+    "distal_legs": [
+      {"distal": true, "tension_n": 10, "pull_unit_xyz": [0.6, 0.8, 0]},
+      {"distal": true, "tension_n": 9, "pull_unit_xyz": [-0.6, 0.8, 0]}
+    ],
+    "direction": [0, 1, 0],
+    "total_direction_force_n": 15.2
+  }
+}

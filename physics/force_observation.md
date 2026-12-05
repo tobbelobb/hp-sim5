@@ -1,0 +1,28 @@
+# Force observations at the kinematics boundaries
+
+A sweep can contain both a requested pull and a snapshot of the drive and strands at the encoder read. Use the quantity at the physical boundary where a model acts. The table follows the motor-to-mover branch in [Kinematics spaces](../Kinematics_spaces_lists.md).
+
+| Quantity | Coordinate, units and provenance | Model owner or consumer |
+| --- | --- | --- |
+| Requested direction force | RRF Hangprinter `M569.4 T` in N. The controller converts this setpoint to a signed torque using configured radius, gearing, reeving and driver polarity. Zero selects position mode. Sweep `sensor_force_n`, compliance `force_n` and spool trace `forces_n` describe commands. | Controller |
+| Commanded motor torque | `commanded_torque_nm`, signed N·m about the motor's positive local rotation axis. Null in position mode. Sampled after the command reaches the motor. | Motor input, M3/M8 |
+| Realized motor torque | `realized_motor_torque_nm`, signed electromagnetic drive torque on the same axis. In the simulator this is solver state. With a physical current sensor, measured signed current in A and the calibrated motor constant in N·m/A give an **inferred** torque. | Drive output before passive rotor torque, M3–M6 |
+| Proximal strand tension | `strands[].tension_n` with `proximal` true, tensile magnitude in N on one free leg adjacent to the drum. Multiple paths on one spool retain separate IDs. Winding and payout have opposite velocities while tensile force remains positive. | Drum contact and winding history, S3–S6. Input to B1 in the payout traversal |
+| Distal strand tension | Same field with `distal` true, on a leg crossing the mover boundary. Both ends of a direct leg can qualify it for both roles. A moving pulley can have two distinct distal legs. | B1 transmission and L1/L2/L5–L7 span constitutive laws |
+| Total direction force | For unit world pull direction **d**, sum **d**·**u**ᵢ Tᵢ over the complete set of unique distal carrying legs (path, segment), with **u**ᵢ pointing from the mover toward the remote end. In the equal, aligned case this gives reeving × parallel line count × strand tension. Supply the direction and leg membership from the machine geometry. | G2/L4 static equilibrium. [Executable projection](../integrations/shared/forceObservation.js) |
+
+Motor torque and joint tension are independent outputs of a dynamics step. In static equilibrium on an ideal drum, the signed net shaft torque times gear ratio balances the sum of signed radius × proximal tension. During acceleration the torque balance includes angular inertia. M4 owns passive motor loss, B1 owns the change across a sheave, and the constitutive law consumes its own segment tension. S5 records the individual proximal tension when material is wound. Applying a single loss correction again at a downstream boundary double-counts it.
+
+## Sample identity and provenance
+
+The v1 simulator snapshot is carried in the structured encoder response as `forceObservation`. Collectors save it as `force_observation` on sweep points and compliance levels. Its clock, scene generation, physics step and time in milliseconds identify the sample. The bridge adds `encoder_channels` in reply order, pairing each firmware driver identifier with its mapped axis. Within that generation, `axis` is the spool axis and the motor, path and segment entity IDs identify physical locations. Each distal leg with a resolved tangent carries `pull_unit_xyz` in world XYZ. Routes are discovered from drum endpoints and the mover bodies associated with the extruder's center sources. A machine with unresolved mover membership requires an explicit route mapping before aggregating direction force.
+
+`source: "simulator"` identifies modeled drive and cable state. The snapshot represents the last accepted encoder read used in the angle statistic. The independent sample time matters when the statistic averages a window. Older recordings, unsupported readers, clock polls, kinematic playback and a newly reset simulator can lack the snapshot. An absent observation is unavailable. A numeric zero is a reading. Collection retains at most one snapshot per point or level, uses the existing encoder request, and adds no integrator state.
+
+Physical measurements must identify the sensor, location, units, sign, sample clock and calibration. Retain the raw sensor quantity alongside any inferred quantity, including conversion scale and assumptions. For example, RRF hardware `M569.8` reports a direction-force estimate from signed current × `M666 C` × spool/motor gear ratio × mechanical advantage / configured radius in metres, with driver polarity applied. Its assumptions include an ideal transmission and nominal radius. A carriage load cell measures force along its own sensing axis. COPacabana's √2 conversion to proximal tension belongs to that mounting geometry. Neither readout independently measures the distal leg.
+
+## Executable reference
+
+With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
+
+[Reference vectors](../tests/fixtures/kinematics/force_observation.json) · [Executable checks](../tests/js/rrf/forceObservation.test.js) · [M8/X3 milestones](work_packages/M8-X3.md)

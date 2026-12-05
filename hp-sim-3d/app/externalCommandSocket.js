@@ -1,3 +1,4 @@
+import { sampleForceObservation } from './forceObservation.js';
 import { setSolverIterations } from './solver-iterations.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { EncoderComponent } from '../../src/js/cable_joints_3d/ecs.js';
@@ -322,6 +323,8 @@ export function createExternalCommandController({
       requestId,
       axes,
       anglesDeg: resolveEncoderAngles(axes),
+      forceObservation: sessionError ? undefined : sampleForceObservation(
+        world, getRemoteSystem()?.axisToEntity, axes, world.getResource('researchClock')),
       session: payload.session,
       ...(sessionError ? { sessionError } : {}),
       simulationSettings: {

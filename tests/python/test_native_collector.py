@@ -48,9 +48,17 @@ async def test_persistent_world_batch_motion_barrier_and_advance(tmp_path):
                                            'driver': 41, 'timestamp': 123}]})
         ack = await session.handle({'type': 'encoder_request', 'requestId': 1, 'axes': []})
         assert ack['anglesDeg'] == []
+        assert 'forceObservation' not in ack
         assert session.step == 0 and session.remote.get_queue_length() == 3
         result = await session.handle({'type': 'encoder_request', 'requestId': 2, 'axes': list('ABCD')})
         assert len(result['anglesDeg']) == 4
+        observed = result['forceObservation']
+        assert observed['step'] == session.step
+        motor = next(m for m in observed['motors'] if m['axis'] == 'B')
+        assert motor['commanded_torque_nm'] == -.001
+        assert math.isfinite(motor['realized_motor_torque_nm'])
+        assert any(s['proximal'] for s in motor['strands'])
+        assert any(s['distal'] for s in motor['strands'])
         assert session.remote.get_queue_length() == 0 and session.step == 3
         await session.advance(.01)
         assert session.world is world and session.step == 8
