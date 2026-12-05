@@ -32,7 +32,7 @@
 | S8 | Rope-on-drum friction ΔF_V | missing | missing | missing | missing | missing | missing |
 | S9 | Radial crushing | missing | missing | missing | missing | missing | missing |
 | S10 | Fleet-angle drag | missing | missing | missing | missing | missing | missing |
-| B1 | Bearing friction ΔT_sheave | gated | missing | missing | missing | missing | gated |
+| B1 | Bearing friction ΔT_sheave | gated | gated | gated | diagnostic | diagnostic | gated |
 | B2 | Capstan friction at pinholes and rollers | gated | missing | missing | missing | missing | missing |
 | B3 | Pulley inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
 | B4 | Pre-sliding friction (LuGre) | missing | missing | missing | missing | missing | missing |
@@ -56,7 +56,7 @@
 
 | Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |
 |---|---|---|---|---|---|---|---|---|---|
-| [B1 · Sheave friction](../physics/work_packages/B1.md) | gated | missing | missing | missing | missing | gated | missing | indirect | missing |
+| [B1 · Sheave friction](../physics/work_packages/B1.md) | gated | gated | gated | diagnostic | diagnostic | gated | partial | indirect | partial |
 | [S5-S6 · Winding history](../physics/work_packages/S5-S6.md) | mixed | missing | missing | missing | missing | mixed | partial | indirect | missing |
 | [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | mixed | missing | mixed | missing | indirect | missing |
 | [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | implemented | not-applicable | not-applicable | mixed | mixed | diagnostic | partial | indirect | missing |
@@ -64,7 +64,7 @@
 
 ## Current work
 
-- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Implementation · Flex · Shared force-transmission contract
+- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Identify held contact states and validate clean/worn anchor recovery
 - [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Simulator · Bound the printing error of instantaneous storage
 - [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Establish a position-mode error bound
 - [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Simulator bridge · Compare current-derived force to synchronized proximal and distal measurements

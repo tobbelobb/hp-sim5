@@ -431,8 +431,8 @@ def estimate_compliance_scale(
     `source = "compliance_probe"`, or None if insufficient/implausible.
     """
     est_mode = str(estimator or "settled").strip().lower()
-    if est_mode not in ("settled", "transient"):
-        raise ValueError(f"Unsupported compliance estimator {estimator!r}; expected 'settled' or 'transient'")
+    if est_mode not in ("settled", "transient", "continued"):
+        raise ValueError(f"Unsupported compliance estimator {estimator!r}; expected 'settled', 'transient' or 'continued'")
     if use_transient_elastic is None:
         use_transient = est_mode == "transient"
     else:
@@ -525,6 +525,11 @@ def estimate_compliance_scale(
         ) = row
         if pairs is not None:
             level_pairs = pairs
+        elif est_mode == "continued":
+            # The first pull may take up a static bearing difference. Require
+            # two consecutive shortening motions at increasing commanded force.
+            level_pairs = [(i, j) for i, j in _continuation_loading_pairs(forces)
+                           if lengths[i - 1, sensor] > lengths[i, sensor] > lengths[j, sensor]]
         elif friction_reversal_filtered:
             cont = _continuation_loading_pairs(forces)
             level_pairs = cont if cont else (

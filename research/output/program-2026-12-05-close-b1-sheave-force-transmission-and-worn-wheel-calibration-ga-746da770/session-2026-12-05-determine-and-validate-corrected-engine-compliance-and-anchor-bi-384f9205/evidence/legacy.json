@@ -1,0 +1,77 @@
+{
+  "hp5r-ts-20261201-abl-bearing-only": {
+    "sweeps_sha256": "2cf704ddbc0333ed709c1a7e507edc88760c183e1cf24e6d37eddd66f74d8074",
+    "first": {
+      "primary_cycles": 14,
+      "ea_n": 18687.572203991727
+    },
+    "second": {
+      "primary_cycles": 0,
+      "ea_n": null
+    },
+    "third": {
+      "primary_cycles": 0,
+      "ea_n": null
+    }
+  },
+  "hp5r-ts-20261201-abl-clean-ea09": {
+    "sweeps_sha256": "15adc2e8a86f19906d9e8bd59dc163e833cda1ce30c95ed251097c6d6e766484",
+    "first": {
+      "primary_cycles": 14,
+      "ea_n": 17481.549646748223
+    },
+    "second": {
+      "primary_cycles": 14,
+      "ea_n": 17602.628390834336
+    },
+    "third": {
+      "primary_cycles": 0,
+      "ea_n": null
+    }
+  },
+  "hp5r-ts-20261201-abl-full-subsweep": {
+    "sweeps_sha256": "b8df1a58a1a59948294fb5a51c3dee6fe8f01a40f9d4b26e3eedc5e376cfe82f",
+    "first": {
+      "primary_cycles": 24,
+      "ea_n": 16973.612382638665
+    },
+    "second": {
+      "primary_cycles": 24,
+      "ea_n": 14344.985030230415
+    },
+    "third": {
+      "primary_cycles": 0,
+      "ea_n": null
+    }
+  },
+  "hp5r-ts-20261201-abl-hyst-only": {
+    "sweeps_sha256": "e9fa071f19192bfa7e844780ce9234b7c3991ebcb6b607c03154ba1d37a32819",
+    "first": {
+      "primary_cycles": 12,
+      "ea_n": 15502.680204659773
+    },
+    "second": {
+      "primary_cycles": 12,
+      "ea_n": 12253.651836692634
+    },
+    "third": {
+      "primary_cycles": 0,
+      "ea_n": null
+    }
+  },
+  "hp5r-ts-20261201-abl-motor-fric-only": {
+    "sweeps_sha256": "3137c2beb969da61ed8ad17f0502dd204862e818700b220c945ddba2704ff577",
+    "first": {
+      "primary_cycles": 10,
+      "ea_n": 17545.66524420117
+    },
+    "second": {
+      "primary_cycles": 10,
+      "ea_n": 17710.981446098136
+    },
+    "third": {
+      "primary_cycles": 0,
+      "ea_n": null
+    }
+  }
+}

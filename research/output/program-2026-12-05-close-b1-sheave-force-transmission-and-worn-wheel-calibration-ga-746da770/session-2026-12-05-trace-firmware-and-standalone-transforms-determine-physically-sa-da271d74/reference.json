@@ -1,0 +1,116 @@
+{
+  "inputs": {
+    "torque_nm": 0.002,
+    "bare_radius_m": 0.0065,
+    "half_width_m": 0.001,
+    "EA_N": 20000
+  },
+  "per_wheel_drop_n": {
+    "layering_off": 0.3076923076923077,
+    "layering_on": 0.26666666666666666
+  },
+  "routes": [
+    {
+      "label": "A-D",
+      "wheel_counts": [
+        0,
+        2
+      ],
+      "parallel_ropes": 2,
+      "guy_mm": 429.1,
+      "saturated_loss_n_per_rope": 0.6153846153846154,
+      "guy_extension_shift_mm_takeup": 0.003300769230769231,
+      "force_20N": {
+        "take_up": {
+          "proximal_n": 5.3076923076923075,
+          "distal_n_per_rope": [
+            5.3076923076923075,
+            4.692307692307692
+          ],
+          "axis_dir_n": 20.0
+        },
+        "payout": {
+          "proximal_n": 4.6923076923076925,
+          "distal_n_per_rope": [
+            4.6923076923076925,
+            5.307692307692308
+          ],
+          "axis_dir_n": 20.0
+        }
+      }
+    },
+    {
+      "label": "I",
+      "wheel_counts": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "parallel_ropes": 4,
+      "guy_mm": 352.3,
+      "saturated_loss_n_per_rope": 3.076923076923077,
+      "guy_extension_shift_mm_takeup": 0.0033875,
+      "force_20N": {
+        "take_up": {
+          "proximal_n": 2.019230769230769,
+          "distal_n_per_rope": [
+            1.7115384615384615,
+            1.4038461538461537,
+            1.096153846153846,
+            0.7884615384615383
+          ],
+          "axis_dir_n": 20.0
+        },
+        "payout": {
+          "proximal_n": 0.4807692307692307,
+          "distal_n_per_rope": [
+            0.7884615384615384,
+            1.0961538461538463,
+            1.4038461538461537,
+            1.7115384615384617
+          ],
+          "axis_dir_n": 20.0
+        }
+      }
+    }
+  ],
+  "rejected_top_payout_at_direction_force_10n": {
+    "predicted_proximal_n": -0.14423076923076927,
+    "minimum_direction_force_for_nonnegative_proximal_n": 12.307692307692308
+  },
+  "held_counterexample": [
+    {
+      "proximal_n": 5,
+      "signed_drop_n": [
+        0.2,
+        0,
+        0,
+        0
+      ],
+      "legs_n": [
+        4.8,
+        4.8,
+        4.8,
+        4.8
+      ],
+      "sum_legs_n": 19.2
+    },
+    {
+      "proximal_n": 5,
+      "signed_drop_n": [
+        0,
+        0.2,
+        0.1,
+        0
+      ],
+      "legs_n": [
+        5,
+        4.8,
+        4.7,
+        4.7
+      ],
+      "sum_legs_n": 19.200000000000003
+    }
+  ]
+}

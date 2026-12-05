@@ -191,6 +191,7 @@ set(RRF_HEADERS_TO_USE
     Movement/Kinematics/ForwardWorkspace.h
     Movement/Kinematics/SwivelPulley.h
     Movement/Kinematics/line_transforms.h
+    Movement/Kinematics/sheave_route.h
     # Tier 3 Dependencies
     Movement/DriveMovement.h
     Movement/DDA.h

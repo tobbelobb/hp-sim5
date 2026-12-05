@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770",
+  "question": "Close B1 sheave force transmission and worn-wheel calibration gaps (#159)",
+  "mode": "implement",
+  "agents": [
+    {
+      "id": "session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205",
+      "question": "Determine and validate corrected-engine compliance and anchor biases from archived observations, deliver analysis and candidate correction",
+      "directory": "session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205",
+      "mode": "implement"
+    },
+    {
+      "id": "session-2026-12-05-trace-firmware-and-standalone-transforms-determine-physically-sa-da271d74",
+      "question": "Trace firmware and standalone transforms. Determine physically safe implementation and parity gaps",
+      "directory": "session-2026-12-05-trace-firmware-and-standalone-transforms-determine-physically-sa-da271d74",
+      "mode": "implement"
+    },
+    {
+      "id": "session-2026-12-05-independent-physical-evidence-and-code-review-of-b1-fixed-branch-3f7363f3",
+      "question": "Independent physical evidence and code review of B1 fixed-branch candidate, probe and fit. Identify unsafe or unsupported inferences; inspect raw trials and tests.",
+      "directory": "session-2026-12-05-independent-physical-evidence-and-code-review-of-b1-fixed-branch-3f7363f3",
+      "mode": "implement"
+    }
+  ]
+}

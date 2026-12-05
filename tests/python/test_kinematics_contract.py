@@ -77,3 +77,32 @@ def test_dev_forward_pose_from_reference_payout(forward_driver, poses, atol_mm):
         converged, x, y, z, *_ = map(float, result.stdout.split())
         assert converged == 1, pose
         np.testing.assert_allclose([x, y, z], pose["xyz_mm"], atol=atol_mm, rtol=0)
+
+
+def test_forward_cli_freezes_contact_state_through_pose_queries(tmp_path):
+    flex = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
+    forward = ROOT / 'forward-transform-dev/hangprinter-forward-transform'
+    executable = tmp_path / 'quadratic'
+    subprocess.run(['c++', '-std=c++20', '-DRUN_DATASET_CLI', '-I', flex, flex / 'flex.cpp',
+                    flex / 'flex_qp.cpp', flex / 'flex_tikhonov.cpp',
+                    forward / 'motorstepstocartesiantest_quadratic.cpp', '-o', executable], check=True)
+    anchors = np.array([[100, 100, 100], [-100, -100, 100], [-100, 100, -100], [100, -100, -100]])
+    pos = np.array([3., 1., -2.])
+    length = np.linalg.norm(anchors - pos, axis=1)
+    # One rope and one aligned carrying strand. At fixed 10 N distal pull,
+    # four independently supplied signed drops act on the 400 mm guys.
+    drop = np.array([.25, -.25, .1, -.2])
+    extension = (10 * length + (10 + drop) * 400) / 1000
+    degrees = np.rad2deg((length - np.linalg.norm(anchors, axis=1) - extension) / 30)
+    query = ' '.join(map(str, [4, 1, *degrees, *anchors.ravel()]))
+    cfg = ' '.join(map(str, ['CFG', 4, 0, 1000, 0, 1, 1, 200, 1, 0, 0, .001, .001, 100, 9.81,
+                            *([30]*4), *([1]*8), *([10]*8), *([400]*4)]))
+    suffix = ' B1 ' + ' '.join(f'0 1 {d} 2 1' for d in drop)
+    for optional in ('', ' 1 1 1 1', ' 1 1 1 1 0'):
+        result = subprocess.run([executable], input=cfg + optional + suffix + '\n' + query + '\n',
+                                text=True, capture_output=True, check=True)
+        status, *fields = result.stdout.split()
+        assert status == 'ok'
+        np.testing.assert_allclose(np.array(fields[:3], dtype=float), pos, atol=.001)
+    malformed = subprocess.run([executable], input=cfg + ' B1 0 1\n', text=True, capture_output=True)
+    assert malformed.returncode != 0

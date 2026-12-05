@@ -4,15 +4,15 @@
       "id": "B1",
       "name": "Sheave friction",
       "maturity": "Implemented",
-      "stage": "Implementation",
+      "stage": "Integration",
       "map_ids": [
         "B1"
       ],
       "validation": {
         "analytic_reference": "partial",
-        "cross_layer_parity": "missing",
+        "cross_layer_parity": "partial",
         "physical_evidence": "indirect",
-        "held_out_validation": "missing"
+        "held_out_validation": "partial"
       },
       "exceptions": [],
       "open_gaps": [
@@ -21,24 +21,30 @@
       ],
       "tests": [
         "autocal/tests/test_sheave_friction.py",
-        "tests/benchmark/hp4_worn_bearings.test.mjs"
+        "tests/benchmark/hp4_worn_bearings.test.mjs",
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_kinematics_contract.py",
+        "tests/python/test_swivel_pulleys.py",
+        "autocal/tests/test_compliance.py"
       ],
       "evidence": [
         "planea",
         "ablation",
-        "worn"
+        "worn",
+        "b1-fixed-state",
+        "b1-continued-probe"
       ],
       "owner": "Flex",
-      "next_milestone": "Shared force-transmission contract",
+      "next_milestone": "Identify held contact states and validate clean/worn anchor recovery",
       "work_package": "physics/work_packages/B1.md",
       "active_prs": [],
       "parent_issue": 159,
       "implementation": {
         "sim": "gated",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "diagnostic",
+        "klipper": "diagnostic",
         "autocal": "gated"
       }
     },
@@ -295,6 +301,18 @@
       "kind": "synthetic reference",
       "path": "tests/js/rrf/forceObservation.test.js",
       "scope": "Single-step motor readback at rest and two signed speeds through Rust/Wasm, the RRF simulation bridge and encoder sampling. Separate projected two-leg force reference."
+    },
+    {
+      "id": "b1-fixed-state",
+      "kind": "synthetic reference",
+      "path": "tests/fixtures/kinematics/sheave_transmission.csv",
+      "scope": "Ordered contacts, holds, low traction, reversal endpoints, load jump and layered radius. Read-only firmware and transform evaluation with equal parallel ropes."
+    },
+    {
+      "id": "b1-continued-probe",
+      "kind": "simulation",
+      "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205/report.md",
+      "scope": "Two controlled HP5r poses on sensor D, clean and worn. Force transmission, corrected stiffness and mixed held-top contact signs. Configured motor phase is independently supplied."
     }
   ],
   "metrics": [
@@ -1076,19 +1094,19 @@
       "name": "Bearing friction ΔT_sheave",
       "evidence": "R COPacabana guidance loss; S HP5r",
       "sim": "◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step's tensions: hp4_worn_bearings, CI injection",
-      "flex": "○",
-      "fwd": "○",
-      "rrf": "○",
-      "klipper": "○",
+      "flex": "◐ frozen contact route",
+      "fwd": "◐ fixed branch in pose solve",
+      "rrf": "◇ fixed-state payout query",
+      "klipper": "◇ fixed-state payout query",
       "autocal": "◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary",
       "tests": "T0, T1, T2, T3",
       "links": "[A2](#a2), [A4](#a4)",
       "implementation": {
         "sim": "gated",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "diagnostic",
+        "klipper": "diagnostic",
         "autocal": "gated"
       }
     },
