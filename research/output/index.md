@@ -282,6 +282,8 @@ One result sentence per session; follow the report for evidence.
 
 - [session-2026-12-03-pr149-worn-regression](session-2026-12-03-pr149-worn-regression/report.md) — No result summary available.
 
+- [The recovered prefix of the worn seed-1 collection contains 20 observations with drive B and 14 with drive D. The two configurations both hold the top axis I. Predictions use encoder displacement, force commands, roles, nominal geometry and trial bearing loss. The simulated strand tensions enter only in scoring. The nominal geometry and prescribed losses make this a conditional diagnostic. These 34 observations represent two segments of one machine.](program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) — No result summary available.
+
 - [HP5r force transmission during compliance probes](program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205/report.md) — At two worn-wheel poses the median stiffness from continued D pulls moved from 20.76–21.24 to 18.44–18.68 kN with a calibrated sensor-motor phase correction, while held top-wheel losses spanned both signs.
 
 - [B1 contact state and preload review](program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-independent-physical-evidence-and-code-review-of-b1-fixed-branch-3f7363f3/report.md) — Independent sums reproduced the preload deficit, and unequal top rope loads limit fixed-state parity.
