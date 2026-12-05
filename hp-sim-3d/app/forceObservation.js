@@ -46,7 +46,7 @@ function appendStrands(world, motors) {
       const leg = readLeg(current, movers.has(bodyOf(current.entityA)), movers.has(bodyOf(current.entityB)));
       for (const drum of drums) {
         const proximal = (drum === start && segment === segments[0]) || (drum === end && segment === segments.at(-1));
-        if (proximal || leg.distal) motors.get(drum).strands.push({ path, segment, proximal, ...leg });
+        motors.get(drum).strands.push({ path, segment, proximal, ...leg });
       }
     }
   }

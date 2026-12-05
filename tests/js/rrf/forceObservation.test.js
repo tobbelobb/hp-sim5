@@ -54,27 +54,34 @@ test.each(cases.motor_cases)('shaft readback at $speed_rad_s rad/s reaches colle
   } finally { engine.dispose(); }
 });
 
-test('direction force includes each distal carrying leg exactly once', () => {
+test('projection uses the path and segment together as the carrying-leg identity', () => {
   const { distal_legs, direction, total_direction_force_n } = cases.reeved;
   expect(totalDirectionForceN(distal_legs, direction)).toBeCloseTo(total_direction_force_n, 12);
+  const first = distal_legs[0];
+  expect(totalDirectionForceN([first, { ...first, path: 1 }], direction)).toBeCloseTo(16, 12);
+  expect(totalDirectionForceN([first, { ...first, tension_n: 11 }], direction)).toBeNull();
+  expect(totalDirectionForceN([first, { ...first, pull_unit_xyz: [0, 1, 0] }], direction)).toBeNull();
+  expect(totalDirectionForceN([{ ...first, segment: undefined }], direction)).toBeNull();
   expect(totalDirectionForceN([], direction)).toBeNull();
 });
 
-test('identify the drum and both carrying legs of a moving pulley on a reversed path', () => {
+test('a two-drum path preserves stationary sheave spans and contributes each mover leg once', () => {
   const world = new ecs.World();
   const drum = world.createEntity();
   const guide = world.createEntity();
+  const secondGuide = world.createEntity();
   const mover = world.createEntity();
-  const anchor = world.createEntity();
+  const otherDrum = world.createEntity();
+  world.addComponent(otherDrum, new StepperMotorComponent());
   world.addComponent(drum, new StepperMotorComponent());
   const extruder = new ExtruderComponent();
   extruder.centerSources.fixture = [mover];
   world.addComponent(world.createEntity(), extruder);
-  const positions = new Map([[mover, new Vector3()], [anchor, new Vector3(.6, .8, 0)],
-    [guide, new Vector3(-.6, .8, 0)], [drum, new Vector3(-1, .8, 0)]]);
+  const positions = new Map([[mover, new Vector3()], [otherDrum, new Vector3(.6, .8, 0)],
+    [guide, new Vector3(-.6, .8, 0)], [secondGuide, new Vector3(-.9, .8, 0)], [drum, new Vector3(-1, .8, 0)]]);
   const { distal_legs, proximal_n, direction, total_direction_force_n } = cases.reeved;
-  const segments = [[anchor, mover, distal_legs[0].tension_n], [mover, guide, distal_legs[1].tension_n],
-    [guide, drum, proximal_n]].map(([a, b, force]) => {
+  const segments = [[otherDrum, mover, distal_legs[0].tension_n], [mover, guide, distal_legs[1].tension_n],
+    [guide, secondGuide, 11], [secondGuide, drum, proximal_n]].map(([a, b, force]) => {
     const id = world.createEntity();
     const joint = new CableJointComponent(a, b, 1, positions.get(a), positions.get(b));
     joint.constraintForceMagnitude = force;
@@ -85,11 +92,19 @@ test('identify the drum and both carrying legs of a moving pulley on a reversed 
   path.jointEntities = segments;
   world.addComponent(world.createEntity(), path);
   const clock = { generation: 1, step: 1, time: .002 };
-  const read = () => sampleForceObservation(world, { A: [drum] }, ['A'], clock);
-  const [motor] = read().motors;
+  const read = () => sampleForceObservation(world, { A: [drum], B: [otherDrum] }, ['A', 'B'], clock);
+  const { motors } = read();
+  const [motor, otherMotor] = motors;
   expect(motor.commanded_torque_nm).toBeNull();
-  expect(motor.strands.filter(s => s.proximal)).toMatchObject([{ segment: segments[2], tension_n: proximal_n }]);
-  expect(totalDirectionForceN(motor.strands.filter(s => s.distal), direction)).toBeCloseTo(total_direction_force_n, 12);
+  expect(motor.strands.filter(s => s.proximal)).toMatchObject([{ segment: segments[3], tension_n: proximal_n }]);
+  expect(otherMotor.strands.filter(s => s.proximal)).toMatchObject([{ segment: segments[0], distal: true }]);
+  for (const row of motors) {
+    expect(row.strands.map(s => s.segment)).toEqual(segments);
+    expect(row.strands[2]).toMatchObject({ proximal: false, distal: false, tension_n: 11 });
+  }
+  const carryingLegs = motors.flatMap(row => row.strands.filter(s => s.distal));
+  expect(carryingLegs).toHaveLength(4);
+  expect(totalDirectionForceN(carryingLegs, direction)).toBeCloseTo(total_direction_force_n, 12);
   world.setResource('kinematicMotors', true);
   expect(read()).toBeUndefined();
 });
