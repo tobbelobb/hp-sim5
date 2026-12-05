@@ -17,9 +17,9 @@ LAYERS = ("sim", "flex", "fwd", "rrf", "klipper", "autocal")
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
 MAP_MARKS = {
     "●": "implemented", "◐": "gated", "◇": "diagnostic", "○": "missing",
-    "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
+    "≈": "mitigation", "↗": "interface", "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
 }
-CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘—])(?=\s|$)")
+CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘≈↗—])(?=\s|$)")
 CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
 EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
 

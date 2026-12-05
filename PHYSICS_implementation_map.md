@@ -63,7 +63,9 @@ lines, drum storage and nonlinear buildup on COPacabana geometry.
 | --- | --- |
 | ● | Modelled with a physical parameter and active by default |
 | ◐ | Modelled, but active only through a gate. The gate is named in the cell, for example a flag, scene, mode or nonzero parameter. |
-| ◇ | Absorbed by a nuisance or diagnostic term that has no physical parameter. Nothing is exported. |
+| ≈ | Indirect compensation or mitigation, including effects absorbed into another fitted parameter. |
+| ↗ | Interface to an external implementation, such as a driver command. |
+| ◇ | Diagnostic or nuisance estimate without an independently exported physical model. |
 | ○ | Not handled |
 | ⊘ | Not handled, covered by an exception |
 | — | Not applicable at this level |
@@ -110,10 +112,10 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | G4 | Swivel pulleys | R DaRUS-4614 | ◐ `SWIVEL` flag from `swivel:axis`, COPacabana only | ◐ radius > 0, valid axis | ◐ same | ◐ same | ◐ same | ◐ cfg | T0, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | — |
 | G5 | Encoder origin: home-tension stretch | S | ● emerges | ● | ◐ flex flag | ◐ flex | ◐ flex | ● cfg T; replay correction differs by machine | T0 | [A7](#a7) |
 | G6 | Encoder origin: residual slack offset | S | ● emerges | ⊘? | ⊘? | ⊘? | ⊘? | ● fit unless spool fit, diag comment | T0, T3 | [EX6](#ex6)? |
-| G7 | Unequal strand sharing, slack strands on a shared spool | S HP4, before `8aa519dc` | ● emerges | ○ | ○ | ○ | ○ | ● per-strand equal-strain target (planning only) | T3 | [A8](#a8) |
+| G7 | Unequal strand sharing, slack strands on a shared spool | S HP4, before `8aa519dc` | ● emerges | ○ | ○ | ○ | ○ | ≈ per-strand equal-strain target in measurement planning; fit assumes equal sharing | T3 | [A8](#a8) |
 | L1 | Linear line flex (constant EA) | M, R DaRUS-5171 | ● | ● | ◐ flex flag | ◐ flex | ◐ flex | ● fit S (probe, else VarPro gravity split), exp | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
 | L2 | Non-linear line flex (tension-dependent EA) | M COPacabana sag, cause unresolved | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
-| L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ◇ absorbed in S | — | [A9](#a9) |
+| L3 | Structural compliance | — | ○ | ○ | ○ | ○ | ○ | ≈ absorbed in effective S | — | [A9](#a9) |
 | L4 | Static tension distribution | M DaRUS-4614 preload trials | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
 | L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
 | L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A12](#a12), [A4](#a4) |
@@ -135,18 +137,18 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
 | E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
-| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ◐ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A8](#a8) |
+| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ≈ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A8](#a8) |
 | E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
-| M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ◐ slip recovery | T2 | [EX3](#ex3)? |
+| M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ≈ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
-| M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ◐ `M569.4` command | ◐ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
-| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ○ collection force is tuned above the measured breakaway | T0, T2, T3 | [EX7](#ex7), [A4](#a4) |
+| M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ↗ `M569.4` command | ○ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
+| M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ≈ collection force is tuned above the measured breakaway | T0, T2, T3 | [EX7](#ex7), [A4](#a4) |
 | M5 | Windage | — | ● all modes | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
-| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ◐ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [EX7](#ex7) |
+| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ↗ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [EX7](#ex7) |
 | M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
 | M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split` | T0, T3 | [EX8](#ex8) |
 | X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
-| X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◐ measures, never injected | T0 synthetic | [A6](#a6) |
+| X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◇ measures encoder noise | T0 synthetic | [A6](#a6) |
 | X3 | Force readback (current → force) | M; R COPacabana √2 sensor gain | ● drive torque `driveTorque`; no `M569.8` answer | — | — | ◐ `M569.8`, `M666 C` | ○ | ○ | T0 | [A3](#a3) |
 | X4 | Motor-step quantisation | — | ◐ open-loop steps | ● integer steps | ● via Flex rounded `CartesianToMotorSteps` | ● | ● | — | T0 | — |
 

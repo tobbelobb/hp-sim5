@@ -12,10 +12,10 @@
 | G4 | Swivel pulleys | gated | gated | gated | gated | gated | gated |
 | G5 | Encoder origin: home-tension stretch | implemented | implemented | gated | gated | gated | implemented |
 | G6 | Encoder origin: residual slack offset | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | implemented |
-| G7 | Unequal strand sharing, slack strands on a shared spool | implemented | missing | missing | missing | missing | implemented |
+| G7 | Unequal strand sharing, slack strands on a shared spool | implemented | missing | missing | missing | missing | mitigation |
 | L1 | Linear line flex (constant EA) | implemented | implemented | gated | gated | gated | implemented |
 | L2 | Non-linear line flex (tension-dependent EA) | missing | missing | missing | missing | missing | diagnostic |
-| L3 | Structural compliance | missing | missing | missing | missing | missing | diagnostic |
+| L3 | Structural compliance | missing | missing | missing | missing | missing | mitigation |
 | L4 | Static tension distribution | implemented | implemented | gated | gated | gated | implemented |
 | L5 | Viscous line damping | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
 | L6 | Line hysteresis | gated | missing | missing | missing | missing | mixed |
@@ -37,18 +37,18 @@
 | B3 | Pulley inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
 | B4 | Pre-sliding friction (LuGre) | missing | missing | missing | missing | missing | missing |
 | E1 | Gravity and mover weight | implemented | implemented | implemented | gated | gated | implemented |
-| E2 | Effector rotation | implemented | gated | missing | missing | missing | missing |
+| E2 | Effector rotation | implemented | mitigation | missing | missing | missing | missing |
 | E3 | Effector inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
-| M1 | Open-loop stepper, missed steps | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | gated |
+| M1 | Open-loop stepper, missed steps | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | mitigation |
 | M2 | Closed-loop servo | gated | proposed-exception | proposed-exception | proposed-exception | proposed-exception | missing |
-| M3 | Torque-mode electromechanics | gated | not-applicable | not-applicable | gated | gated | diagnostic |
-| M4 | Motor Coulomb friction and stiction | implemented | missing | missing | missing | missing | missing |
+| M3 | Torque-mode electromechanics | gated | not-applicable | not-applicable | interface | missing | diagnostic |
+| M4 | Motor Coulomb friction and stiction | implemented | missing | missing | missing | missing | mitigation |
 | M5 | Windage | implemented | missing | missing | missing | missing | missing |
-| M6 | Cogging and force ripple | implemented | missing | missing | gated | missing | mixed |
+| M6 | Cogging and force ripple | implemented | missing | missing | interface | missing | mixed |
 | M7 | Rotor inertia and mounted motors | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
 | M8 | Force realisation, commanded vs actual tension | implemented | not-applicable | not-applicable | missing | missing | diagnostic |
 | X1 | Encoder angle, unwrap and origin | implemented | not-applicable | implemented | implemented | implemented | implemented |
-| X2 | Encoder noise and quantisation | missing | not-applicable | not-applicable | not-applicable | not-applicable | gated |
+| X2 | Encoder noise and quantisation | missing | not-applicable | not-applicable | not-applicable | not-applicable | diagnostic |
 | X3 | Force readback (current → force) | implemented | not-applicable | not-applicable | gated | missing | missing |
 | X4 | Motor-step quantisation | gated | implemented | implemented | implemented | implemented | not-applicable |
 
