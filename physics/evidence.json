@@ -71,6 +71,18 @@
       "kind": "synthetic reference",
       "path": "tests/js/rrf/forceObservation.test.js",
       "scope": "Single-step motor readback at rest and two signed speeds through Rust/Wasm, the RRF simulation bridge and encoder sampling. Separate projected two-leg force reference."
+    },
+    {
+      "id": "b1-fixed-state",
+      "kind": "synthetic reference",
+      "path": "tests/fixtures/kinematics/sheave_transmission.csv",
+      "scope": "Ordered contacts, holds, low traction, reversal endpoints, load jump and layered radius. Read-only firmware and transform evaluation with equal parallel ropes."
+    },
+    {
+      "id": "b1-continued-probe",
+      "kind": "simulation",
+      "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205/report.md",
+      "scope": "Two controlled HP5r poses on sensor D, clean and worn. Force transmission, corrected stiffness and mixed held-top contact signs. Configured motor phase is independently supplied."
     }
   ],
   "metrics": [

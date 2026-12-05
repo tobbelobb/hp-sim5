@@ -12,9 +12,10 @@ esac
 
 node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js
 cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
-  --test darus4614_copacabana -- --test-threads=1
+  --test darus4614_copacabana --test sheave_friction -- --test-threads=1
 .venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \
   tests/python/test_kinematics_contract.py \
+  tests/python/test_swivel_pulleys.py::test_klipper_fixed_sheave_state_and_autocal_range_inverse \
   tests/python/test_swivel_pulleys.py::test_klipper_reference_payouts \
   tests/python/test_swivel_pulleys.py::test_reference_payouts_against_independent_wrap_solver \
   tests/python/test_swivel_pulleys.py::test_klipper_against_plane_a_controller_targets \

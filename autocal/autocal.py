@@ -1758,8 +1758,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                              "stiffness evidence across sensors is sufficient ('adaptive').")
     parser.add_argument("--compliance-probe-placement", choices=["subsweep", "sweep-end"], default=None,
                         help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
-    parser.add_argument("--compliance-estimator", choices=("settled", "transient"), default="settled",
-                        help="Compliance probe stiffness estimator: settled (default baseline) or transient (experimental step-transient decomposition).")
+    parser.add_argument("--compliance-estimator", choices=("settled", "transient", "continued"), default="settled",
+                        help="Compliance probe stiffness estimator: settled (default), transient decomposition, or continued loading after a preload (experimental bearing probe).")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)

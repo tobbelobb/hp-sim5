@@ -337,3 +337,40 @@ def test_autocal_drum_storage_replays_prewound_and_new_material():
     np.testing.assert_allclose(material, [prewound, prewound - 20 * current, prewound - 5 * current],
                                atol=1e-10, rtol=0)
     assert abs(prewound - payout[0] * current) > 1e-6
+
+
+def test_klipper_fixed_sheave_state_and_autocal_range_inverse(klipper_api):
+    import csv
+
+    ffi, lib, doubles = klipper_api
+    n = len(ANCHORS)
+    with (FIXTURES / "sheave_transmission.csv").open() as stream:
+        for case in csv.DictReader(stream):
+            # Two identical ropes per spool, with aligned carrying segments.
+            N = 2
+            carrying = int(case["carrying_before"])
+            after = list(map(int, case["carrying_after"].split()))
+            U = carrying + sum(after)
+            force = N * float(case["rope_pull_n"])
+            proximal = float(case["proximal_n"])
+            delta = 1000 * float(case["torque_nm"]) / (float(case["bare_radius_mm"]) + float(case["half_width_mm"]))
+            wheels = ffi.new("struct hp_sheave_contact[]", [
+                (fraction * delta, ratio, flag) for fraction, ratio, flag in zip(
+                    map(float, case["signed_fractions"].split()), map(float, case["grip_ratios"].split()), after)])
+            routes = ffi.new("struct hp_sheave_route[]", [(carrying, len(after), wheels)] * n)
+            wf = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+            lib.winch_flex_configure(wf, n, doubles(ANCHORS), doubles(ATTACHMENTS), 0., 0., EA,
+                                     doubles([force]*n), doubles([force]*n), doubles([GUY]*n), 1, 0, 0,
+                                     ffi.new("int[]", [U]*n), ffi.new("int[]", [N]*n), 0., 0)
+            lib.winch_flex_set_enabled(wf, 1)
+            distances, correction = ffi.new("double[]", n), ffi.new("double[]", n)
+            assert lib.winch_flex_calc_sheave_arrays(wf, 0., 0., 0., routes, n, distances, correction)
+            distance = np.array(list(distances))
+            expected = -(distance * force / N + GUY * proximal) / (EA * U)
+            np.testing.assert_allclose(list(correction), expected, atol=1e-10)
+            model = FlexModel.from_m666({"S": EA, "U": U, "N": N, "Y": GUY}, num_axes=n)
+            tension = np.full((1, n), force)
+            geometric = model.corrected_distance_matrix(
+                (distance + np.array(list(correction)))[None, :], tension,
+                guy_excess_n=np.full_like(tension, proximal * N * U - force))
+            np.testing.assert_allclose(geometric[0], distance, atol=1e-9)

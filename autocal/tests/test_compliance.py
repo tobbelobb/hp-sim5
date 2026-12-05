@@ -1127,3 +1127,23 @@ def test_adaptive_scheduler_rejects_between_cycle_systematic_disagreement():
     assert decision["between_cycle_rel_se"] is not None
     assert decision["between_cycle_rel_se"] > 0.05
     assert "rel_k_std=" in decision["reason"]
+
+
+def test_continued_estimator_excludes_initial_bearing_takeup_and_requires_motion():
+    ds = _synthetic_probe_dataset(HP3_ANCHORS)
+    for sw in ds["sweeps"]:
+        probe, = sw["metadata"]["compliance_probes"]
+        levels = probe["levels"]
+        sensor = probe["sensor_anchor"]
+        # A previous held drop halves the response to the first force step.
+        baseline, first = [level["mu_deg"][sensor] for level in levels[:2]]
+        for level in levels[1:3]:
+            level["mu_deg"][sensor] += (baseline - first) / 2
+    result = estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued")
+    assert result["estimator"] == "continued"
+    assert result["stiffness_n"] == pytest.approx(16000, rel=.02)
+    for sw in ds["sweeps"]:
+        probe, = sw["metadata"]["compliance_probes"]
+        levels = probe["levels"]
+        levels[1]["mu_deg"] = levels[0]["mu_deg"]
+    assert estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued") is None
