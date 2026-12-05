@@ -10,7 +10,7 @@ case "${1:-}" in
   *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
 esac
 
-node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js
+node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js
 cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   --test darus4614_copacabana -- --test-threads=1
 .venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \

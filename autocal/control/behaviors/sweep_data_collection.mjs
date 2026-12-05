@@ -1618,6 +1618,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     const noiseStats = collected?.noiseStats;
     if (noiseStats && dataPoints.length > 0) {
       const point = dataPoints[dataPoints.length - 1];
+      if (noiseStats.forceObservation) point.force_observation = noiseStats.forceObservation;
       point.mu = noiseStats.muByMotorDeg;
       point.sigma = noiseStats.sigmaByMotorDeg;
       point.sample_count = noiseStats.sampleCount;
@@ -2059,6 +2060,7 @@ export async function probeCompliance(sendFn, {
     return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg } };
   };
   const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
+    ...(lastPoint.force_observation && { force_observation: lastPoint.force_observation }),
     clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline' }];
   const captureLevel = async (force, previousForce, commandClockMs, stepCapture) => {
     const quiet = stepCapture?.settleResult?.quietSamples;
@@ -2069,6 +2071,7 @@ export async function probeCompliance(sendFn, {
       const durationMs = Math.max(0, tail.at(-1).timestampMs - tail[0].timestampMs);
       const intervalMs = tail.length > 1 ? durationMs / (tail.length - 1) : 0;
       sample = summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs });
+      sample.forceObservation = tail.at(-1).forceObservation;
     } else {
       sample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
     }
@@ -2079,6 +2082,7 @@ export async function probeCompliance(sendFn, {
     }
     levels.push({
       force_n: force,
+      ...(sample.forceObservation && { force_observation: sample.forceObservation }),
       mu_deg: sample.muByMotorDeg,
       sigma_deg: sample.sigmaByMotorDeg,
       clock_ms: now(),
@@ -2160,6 +2164,7 @@ export async function probeComplianceWithAntiphase(sendFn, options) {
     mu: sample.muByMotorDeg,
     sigma: sample.sigmaByMotorDeg,
     clock_time_ms: sample.clockMs,
+    ...(sample.forceObservation && { force_observation: sample.forceObservation }),
   };
   const second = await probeCompliance(sendFn, { ...options, lastPoint });
   if (!second) {

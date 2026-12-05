@@ -559,7 +559,8 @@ m569_address: 43.0
     const sendAntiphaseOk = async (cmd) => {
       if (cmd.startsWith('G1 ')) nudged = true;
       if (cmd.startsWith('M569.3')) {
-        return { reply: nudged ? '0.0 -7.2 -3.6 0.0' : '0.0 0.0 -0.2 0.0' };
+        return { reply: nudged ? '0.0 -7.2 -3.6 0.0' : '0.0 0.0 -0.2 0.0',
+          forceObservation: { time_ms: sendAntiphaseOk.simulationClock.now() } };
       }
       return { reply: 'ok' };
     };
@@ -567,6 +568,10 @@ m569_address: 43.0
     const paired = await probeComplianceWithAntiphase(sendAntiphaseOk, { ...baseOpts, multiples: [2, 1] });
     expect(paired).toHaveLength(2);
     expect(paired[0].pair_id).toBe(paired[1].pair_id);
+    expect(paired[0].levels[0].force_observation).toBeUndefined();
+    for (const level of [...paired[0].levels.slice(1), ...paired[1].levels]) {
+      expect(level.force_observation.time_ms).toBeLessThanOrEqual(level.clock_ms);
+    }
     expect(paired[0].phase_role).toBe('primary');
     expect(paired[1].phase_role).toBe('antiphase');
     expect(paired[0].antiphase_verified).toBe(true);

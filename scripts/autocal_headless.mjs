@@ -228,7 +228,7 @@ const rrfBridge = new RrfHttpBridge({
   },
   encoderResolver: async ({ axes }) => {
     const res = await dispatchPayload({ type: 'encoder_request', requestId: encoderRequestSeq++, axes });
-    return Array.isArray(res?.anglesDeg) ? res.anglesDeg : [];
+    return res;
   },
 });
 

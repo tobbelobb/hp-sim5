@@ -112,6 +112,9 @@ export class RrfHttpBridge {
                     const skipOverride = /^Error:\s*M569\.3:\s*Message not received/i.test(replyText);
                     if (!skipOverride) {
                         parsed.reply = simulated.reply;
+                        if (simulated.forceObservation && generation === this._referenceGeneration) {
+                            parsed.forceObservation = simulated.forceObservation;
+                        }
                     }
                 }
             }
@@ -251,6 +254,7 @@ export class RrfHttpBridge {
         }
 
         let anglesDeg = null;
+        let forceObservation;
         try {
             const resolverResult = await this.encoderResolver({
                 axes: axesForQuery,
@@ -261,6 +265,12 @@ export class RrfHttpBridge {
                 anglesDeg = resolverResult;
             } else if (resolverResult && Array.isArray(resolverResult.anglesDeg)) {
                 anglesDeg = resolverResult.anglesDeg;
+                if (resolverResult.forceObservation && !setReference && !resolverResult.sessionError
+                    && axesForQuery.length === descriptors.length
+                    && anglesDeg.length === descriptors.length && anglesDeg.every(Number.isFinite)) {
+                    forceObservation = { ...resolverResult.forceObservation,
+                        encoder_channels: descriptorEntries.map(({ key, axis }) => ({ driver: key, axis })) };
+                }
             }
         } catch (err) {
             const message = err?.message || 'encoder read failed';
@@ -297,7 +307,7 @@ export class RrfHttpBridge {
                 // Ignore listener errors
             }
         }
-        return { reply, motion: [], rawMotionLines: [] };
+        return { reply, forceObservation, motion: [], rawMotionLines: [] };
     }
 
     _formatEncoderReply(values) {
@@ -378,9 +388,9 @@ export class RrfHttpBridge {
         return this.sendGCode(`G1 ${parts.join(' ')} F${feedrate}`);
     }
 
-    async setTorqueMode(driver, torqueNm) {
+    async setTorqueMode(driver, directionForceN) {
         const target = this._formatDriverSpecifier(driver);
-        return this.sendGCode(`M569.4 P${target} T${torqueNm}`);
+        return this.sendGCode(`M569.4 P${target} T${directionForceN}`);
     }
 
     async setPositionMode(driver) {
