@@ -116,6 +116,7 @@ class World:
 
 def apply_state(world: World, state: dict, *, scene_generation=None):
     """Replace detached observations with one worker state snapshot."""
+    world.set_resource('forceObservation', state.get('forceObservation'))
     seen = set()
     for name, rows in state.get('components', []):
         component_class = COMPONENTS.get(name)

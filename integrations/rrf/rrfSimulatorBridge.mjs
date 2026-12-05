@@ -32,7 +32,7 @@ export function createGcodeBridge({
       const response = await helpers.sendEncoderRequest(axes, timeout);
       simulationClock?.observe(response.simulationClock);
       if (response && Array.isArray(response.anglesDeg)) {
-        return response.anglesDeg;
+        return response;
       }
       if (Array.isArray(response?.angles)) {
         return response.angles;

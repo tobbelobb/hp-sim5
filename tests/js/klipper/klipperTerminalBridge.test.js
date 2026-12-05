@@ -496,7 +496,7 @@ rotation_distance: 246.20
   test('overrides placeholder M569.3 output with simulated encoder values', async () => {
     const encoderResolver = jest.fn(async ({ axes }) => {
       expect(axes).toEqual(['A', 'B']);
-      return [12.3456, -4.4];
+      return { anglesDeg: [12.3456, -4.4], forceObservation: { source: 'simulator', step: 7 } };
     });
     const tempConfig = createTempKlipperConfig(`
 [stepper_a]
@@ -524,6 +524,7 @@ rotation_distance: 246.20
       expect(encoderResolver).toHaveBeenCalledTimes(1);
       expect(result).toMatchObject({
         reply: '[12.35, -4.40, ]',
+        forceObservation: { source: 'simulator', step: 7 },
         hadMotion: false,
         printedLiveOutput: false,
       });
@@ -563,7 +564,7 @@ m569_address: 56.0
 
     const encoderResolver = jest.fn(async ({ axes }) => {
       expect(axes).toEqual(['A', 'B']);
-      return [12.3456, -4.4];
+      return { anglesDeg: [12.3456, -4.4], forceObservation: { source: 'simulator', step: 7 } };
     });
     const { bridge, payloads } = createHarness({ encoderResolver, configPath });
 
@@ -576,6 +577,7 @@ m569_address: 56.0
       expect(encoderResolver).toHaveBeenCalledTimes(1);
       expect(result).toMatchObject({
         reply: '[12.35, -4.40, ]',
+        forceObservation: { source: 'simulator', step: 7 },
         hadMotion: false,
         printedLiveOutput: false,
       });
