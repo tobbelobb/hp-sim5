@@ -144,6 +144,8 @@ effector-equivalent millimetres unless the row names a different unit.
 
 In the numbered hierarchy, L1 supplies the spring approximation between absolute rest length (10) and geometric distance (11), using span tension (8). L2 would replace the constant-EA law at that boundary with a tension-dependent law. L3 would attribute part of the observed displacement to the frame, anchors or drives. The [line mechanics inventory](PHYSICS_implementation_map.md#line-mechanics) records the current gates and the evidence needed to distinguish these explanations. L6 and L7 add load history to elongation. S5 and S6 instead track tension history on the drum at the storage step.
 
+The [shared force-observation contract](physics/force_observation.md) defines the command and readback quantities at spaces 2 and 5–8, their provenance, and the projection into direction force.
+
 Geometry feeds both the length and force branches. Winding strain and radius
 loss use tension in an individual line. Each firmware evaluates the graph in
 a fixed order using local arrays and inline scalar transforms. With flex

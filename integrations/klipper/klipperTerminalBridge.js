@@ -368,7 +368,7 @@ export function createKlipperTerminalBridge({
             : encoderTimeoutMs,
         );
         if (Array.isArray(response?.anglesDeg)) {
-          return response.anglesDeg;
+          return response;
         }
         if (Array.isArray(response?.angles)) {
           return response.angles;
@@ -627,6 +627,12 @@ export function createKlipperTerminalBridge({
         anglesDeg = resolverResult;
       } else if (resolverResult && Array.isArray(resolverResult.anglesDeg)) {
         anglesDeg = resolverResult.anglesDeg;
+        if (resolverResult.forceObservation && !setReference && !resolverResult.sessionError
+            && axesForQuery.length === tokens.length && anglesDeg.length === tokens.length
+            && anglesDeg.every(Number.isFinite)) {
+          session.forceObservation = { ...resolverResult.forceObservation,
+            encoder_channels: axesForQuery.map((axis, i) => ({ driver: tokens[i], axis })) };
+        }
       }
     } catch (error) {
       // Motion that did not run as sent fails the command. An unanswered query never
@@ -760,6 +766,7 @@ export function createKlipperTerminalBridge({
     return {
       reply,
       replyLines,
+      ...(session.forceObservation && { forceObservation: session.forceObservation }),
       hadMotion: session.motionStreamStarted,
       printedLiveOutput: session.printedLiveOutput,
     };

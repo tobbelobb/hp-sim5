@@ -303,7 +303,13 @@ class NativeSession:
             if self.recording is not None and self.live_viewer:
                 self.recorder.flush()
             self.event('encoder_response', request_id=payload['requestId'], axes=payload['axes'], angles_deg=angles)
-            return {'type': 'encoder_response', 'requestId': payload['requestId'], 'session': payload.get('session'),
+            observation = self.world.get_resource('forceObservation')
+            extra = {}
+            if observation and payload['axes']:
+                motors = [m for m in observation['motors'] if m['axis'] in payload['axes']]
+                if motors:
+                    extra['forceObservation'] = {**observation, 'motors': motors, 'generation': self.world.get_resource('sceneGeneration')}
+            return {'type': 'encoder_response', **extra, 'requestId': payload['requestId'], 'session': payload.get('session'),
                     'axes': payload['axes'], 'anglesDeg': angles}
         if kind == 'set_speed_scale':
             value = payload['value']
