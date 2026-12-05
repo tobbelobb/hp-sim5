@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c433ef5674 | v2 80fb9c282619a4867da4 | 2026-12-05T14:22 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #166 from tobbelobb/physics/force-observation-contract |
 | 5a22b7c199 | v2 c69b588cd222e3586721 | 2026-12-04T15:47 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #164 from tobbelobb/physics/completion-dashboard |
 | bd4861260e | v2 c69b588cd222e3586721 | 2026-12-04T10:39 | 2/2 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #157 from tobbelobb/fix/rrf-host-file-completion |
 | 9d64034fda | v2 69c181e47e055a1077d7 | 2026-12-03T21:56 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
@@ -99,6 +100,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c433ef5674 | v2 2562fd6d74d03d4f0084 | 2026-12-05T14:22 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #166 from tobbelobb/physics/force-observation-contract |
 | 5a22b7c199 | v2 f449fc29185f6d702ac5 | 2026-12-04T15:47 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #164 from tobbelobb/physics/completion-dashboard |
 | bd4861260e | v2 f449fc29185f6d702ac5 | 2026-12-04T10:39 | 2/2 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #157 from tobbelobb/fix/rrf-host-file-completion |
 | 9d64034fda | v2 e44f198eed7ac18bcb54 | 2026-12-03T21:56 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
@@ -190,6 +192,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c433ef5674 | v2 f196f2d7cb6c92a9d689 | 2026-12-05T14:22 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #166 from tobbelobb/physics/force-observation-contract |
 | 5a22b7c199 | v2 6a41f04f07db95912b57 | 2026-12-04T15:47 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #164 from tobbelobb/physics/completion-dashboard |
 | bd4861260e | v2 6a41f04f07db95912b57 | 2026-12-04T10:39 | 2/2 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #157 from tobbelobb/fix/rrf-host-file-completion |
 | 9d64034fda | v2 e503e1c73393a98edb9f | 2026-12-03T21:56 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
@@ -281,6 +284,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c433ef5674 | v2 c7cc646a242a9f8acf36 | 2026-12-05T14:22 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #166 from tobbelobb/physics/force-observation-contract |
 | 5a22b7c199 | v2 de4a7a692e12f81b420a | 2026-12-04T15:47 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #164 from tobbelobb/physics/completion-dashboard |
 | bd4861260e | v2 de4a7a692e12f81b420a | 2026-12-04T10:39 | 2/2 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #157 from tobbelobb/fix/rrf-host-file-completion |
 | 9d64034fda | v2 98d423f87c0190ccbab0 | 2026-12-03T21:56 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
@@ -372,6 +376,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c433ef5674 | v2 ddc3b07c7ac3955284f1 | 2026-12-05T14:22 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #166 from tobbelobb/physics/force-observation-contract |
 | 5a22b7c199 | v2 88af85bbeb9b125d411d | 2026-12-04T15:47 | 1/1 | 5.75 | 1.45 | unavailable | 5290 | 14 | stable-estimate | ok | Merge pull request #164 from tobbelobb/physics/completion-dashboard |
 | bd4861260e | v2 88af85bbeb9b125d411d | 2026-12-04T10:39 | 2/2 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #157 from tobbelobb/fix/rrf-host-file-completion |
 | 9d64034fda | v2 a7d2414a645374c2a507 | 2026-12-03T21:56 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
@@ -388,6 +393,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| c433ef5674 | v2 0b00eb9aaf8b146ab1af | 2026-12-05T14:22 | 1/1 | 3.04 | 1.70 | unavailable | 2627 | 6 | good-fit | ok | Merge pull request #166 from tobbelobb/physics/force-observation-contract |
 | 5a22b7c199 | v2 f8e55ddabd0c0c67094c | 2026-12-04T15:47 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #164 from tobbelobb/physics/completion-dashboard |
 | bd4861260e | v2 f8e55ddabd0c0c67094c | 2026-12-04T10:39 | 2/2 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #157 from tobbelobb/fix/rrf-host-file-completion |
 | 9d64034fda | v2 e8e98d674c4cac7cc6d7 | 2026-12-03T21:56 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #155 from tobbelobb/cdpr/line-transforms |
