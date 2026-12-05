@@ -38,3 +38,7 @@ OPENBLAS_NUM_THREADS=1 .venv/bin/python -m pytest -q \
 ```
 
 Acceptance at each enabled cell requires measured strand or explicitly bounded outputs for a shared fixed branch, an interior hold, a reversal, a same-step load jump, inadequate traction and block continuation. Test query-order invariance, configuration round-trip, disabled-path identity, command/readback units and polarity. Establish hardware validity with synchronized proximal and distal loads through both directions and reversals. The worn-wheel top-Z ≤ 1.15 mm target is a separate held-out calibration comparison. [B1 package](../../../../physics/work_packages/B1.md)
+
+## Integrated RRF readback check
+
+The Linux host harness relinks the existing RRF host objects and invokes the public fixed-state APIs on the G-code-configured machine before shutdown. All eight contact vectors passed at (215, −137, 68) mm with two ropes, swivel routing, nonzero home tension and K/V drum storage. Against independent analytic payouts, the maximum absolute payout correction error was below 9 × 10⁻⁸ mm. Starting from independently rounded motor steps produced a maximum component error of 0.0114 mm. The probe leaves the motion planner and controller contact-state selection outside the test. [Reproduction script](rrf_roundtrip.py) · [Host probe](rrf_probe.cpp) · [Errors by case](rrf_roundtrip.txt)
