@@ -1,0 +1,46 @@
+{
+  "worn": {
+    "run": "b1-cap-worn-seed1-20261205-continued",
+    "url": "gdrive://hp-sim5-artifacts/experiments/b1-cap-worn-seed1-20261205-continued",
+    "checkout": "b577f3ccc7951520b84dd16adb7ae650a0aea274",
+    "dirty": true,
+    "dataset_sha256": "a8de00d8436a966cdeb679800bf87fe1d583c6a3133884bbc7aca03fc76195bb",
+    "summary_sha256": "7c17a68eafb6fb399a351e36badb802d6d1d2de61ca6e51263f71d66fed7f726",
+    "m669": "M669 A0.00:-1899.03:-286.64 B1898.90:3.06:-267.06 C-4.29:1902.42:-294.61 D-1901.29:-1.16:-239.16 I0.00:0.00:1897.73",
+    "m666": "M666 S18408.3",
+    "top_z_error_mm": -2.333971853620824,
+    "live_summary": {
+      "stop_reason": "good-fit",
+      "num_sweeps": 5,
+      "total_sim_s": 3385.666,
+      "rms_residual_mm": 0.040963179360485935,
+      "accuracy_mm": 2.333971853620824,
+      "m666_s_est_n": 18408.3,
+      "m666_s_err_pct": 2.27
+    },
+    "live_rms_anchor_mm": 1.292947504055532,
+    "oracle_rms_anchor_mm": 0.4605635392779223
+  },
+  "clean": {
+    "run": "b1-cap-clean-seed1-20261205-continued",
+    "url": "gdrive://hp-sim5-artifacts/experiments/b1-cap-clean-seed1-20261205-continued",
+    "checkout": "b577f3ccc7951520b84dd16adb7ae650a0aea274",
+    "dirty": true,
+    "dataset_sha256": "60dbe7f66f47c59c0808f6f8fce3cbb54453a37064807d5d6e9ad5f56387f924",
+    "summary_sha256": "320bddd6622634eeeb86e48809d7dba2218bd09e6f3d27ded1705d5f2c8a8189",
+    "m669": "M669 A0.00:-1898.64:-286.28 B1897.98:3.06:-266.52 C-4.25:1900.94:-293.97 D-1901.95:-1.13:-239.19 I0.00:0.00:1900.55",
+    "m666": "M666 S17556.1",
+    "top_z_error_mm": 0.4860281463791125,
+    "live_summary": {
+      "stop_reason": "good-fit",
+      "num_sweeps": 5,
+      "total_sim_s": 3594.3940000000002,
+      "rms_residual_mm": 0.002509076192316876,
+      "accuracy_mm": 0.4860281463791125,
+      "m666_s_est_n": 17556.1,
+      "m666_s_err_pct": -2.47
+    },
+    "live_rms_anchor_mm": 0.32874498147936965,
+    "oracle_rms_anchor_mm": 0.48851982093868224
+  }
+}

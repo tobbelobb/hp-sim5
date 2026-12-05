@@ -32,10 +32,11 @@
         "ablation",
         "worn",
         "b1-fixed-state",
-        "b1-continued-probe"
+        "b1-continued-probe",
+        "b1-live-continued"
       ],
       "owner": "Flex",
-      "next_milestone": "Identify held contact states and validate clean/worn anchor recovery",
+      "next_milestone": "Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation",
       "work_package": "physics/work_packages/B1.md",
       "active_prs": [
         167
@@ -315,6 +316,12 @@
       "kind": "simulation",
       "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205/report.md",
       "scope": "Two controlled HP5r poses on sensor D, clean and worn. Force transmission, corrected stiffness and mixed held-top contact signs. Configured motor phase is independently supplied."
+    },
+    {
+      "id": "b1-live-continued",
+      "kind": "simulation",
+      "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md",
+      "scope": "Corrected-engine HP5r seed 1 live clean and worn trials, with fixed-EA diagnostic refits."
     }
   ],
   "metrics": [
@@ -326,7 +333,8 @@
       "direction": "Toward zero",
       "scope": "HP5r, 0.002 N·m bearing-only ablation. Signed fitted top anchor Z minus truth.",
       "evidence": [
-        "ablation"
+        "ablation",
+        "b1-live-continued"
       ],
       "map_ids": [
         "B1"
@@ -338,9 +346,10 @@
       "baseline": "+33.2%",
       "unit": "%",
       "direction": "Toward zero",
-      "scope": "HP5r worn seed 1, engine dcb3dc8f, true EA 18,000 N. Signed relative EA error.",
+      "scope": "HP5r worn seed 1 with true EA 18,000 N. Each history entry identifies its engine or calibration checkout and protocol.",
       "evidence": [
-        "worn"
+        "worn",
+        "b1-live-continued"
       ],
       "map_ids": [
         "B1",
@@ -542,6 +551,50 @@
       },
       "fingerprint": "d1d17c1f31b2f0428cbf83cb8b3266be00be727d6df2c0db4a14179b8c1b51f3",
       "experiment_fingerprint": "a4c02c1b1de95db69495cba0265bf3507a6a6de5b065746f93d395686b40dc90"
+    },
+    {
+      "metric": "bearing-top-z",
+      "series": "HP5r worn wheels, seed 1, continued loading",
+      "commit": "b577f3ccc7951520b84dd16adb7ae650a0aea274",
+      "value": -2.333971853620824,
+      "source": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md",
+      "revision_role": "recorded source checkout, dirty",
+      "status": "failed",
+      "protocol": {
+        "run": "b1-cap-worn-seed1-20261205-continued",
+        "machine": "HP5r",
+        "seed": 1,
+        "EA_N": 18000,
+        "bearing_friction_N_m": 0.002,
+        "estimator": "continued, matched pairs; 2,3,4,1 multipliers under common cap; before endpoint spread gate",
+        "trajectory_sha256": "a8de00d8436a966cdeb679800bf87fe1d583c6a3133884bbc7aca03fc76195bb",
+        "clean_control_sha256": "60dbe7f66f47c59c0808f6f8fce3cbb54453a37064807d5d6e9ad5f56387f924",
+        "bundle_dirty": true
+      },
+      "fingerprint": "cd8924e3c97ed9eb29c17ad48730b9cabbf5f4fab25f801f251c21fd34d9f92a",
+      "experiment_fingerprint": "91cfc1ca0e948878efa49b14fa07bfa0402f8cc3d252a3af4c1f1068467de31a"
+    },
+    {
+      "metric": "worn-ea-bias",
+      "series": "HP5r worn wheels, seed 1, continued loading",
+      "commit": "b577f3ccc7951520b84dd16adb7ae650a0aea274",
+      "value": 2.27,
+      "source": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md",
+      "revision_role": "recorded source checkout, dirty",
+      "status": "reported",
+      "protocol": {
+        "run": "b1-cap-worn-seed1-20261205-continued",
+        "machine": "HP5r",
+        "seed": 1,
+        "EA_N": 18000,
+        "bearing_friction_N_m": 0.002,
+        "estimator": "continued, matched pairs; 2,3,4,1 multipliers under common cap; before endpoint spread gate",
+        "trajectory_sha256": "a8de00d8436a966cdeb679800bf87fe1d583c6a3133884bbc7aca03fc76195bb",
+        "clean_control_sha256": "60dbe7f66f47c59c0808f6f8fce3cbb54453a37064807d5d6e9ad5f56387f924",
+        "bundle_dirty": true
+      },
+      "fingerprint": "cd8924e3c97ed9eb29c17ad48730b9cabbf5f4fab25f801f251c21fd34d9f92a",
+      "experiment_fingerprint": "91cfc1ca0e948878efa49b14fa07bfa0402f8cc3d252a3af4c1f1068467de31a"
     }
   ],
   "map_rows": [

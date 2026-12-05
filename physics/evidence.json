@@ -83,6 +83,12 @@
       "kind": "simulation",
       "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205/report.md",
       "scope": "Two controlled HP5r poses on sensor D, clean and worn. Force transmission, corrected stiffness and mixed held-top contact signs. Configured motor phase is independently supplied."
+    },
+    {
+      "id": "b1-live-continued",
+      "kind": "simulation",
+      "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md",
+      "scope": "Corrected-engine HP5r seed 1 live clean and worn trials, with fixed-EA diagnostic refits."
     }
   ],
   "metrics": [
@@ -94,7 +100,8 @@
       "direction": "Toward zero",
       "scope": "HP5r, 0.002 N·m bearing-only ablation. Signed fitted top anchor Z minus truth.",
       "evidence": [
-        "ablation"
+        "ablation",
+        "b1-live-continued"
       ],
       "map_ids": [
         "B1"
@@ -106,9 +113,10 @@
       "baseline": "+33.2%",
       "unit": "%",
       "direction": "Toward zero",
-      "scope": "HP5r worn seed 1, engine dcb3dc8f, true EA 18,000 N. Signed relative EA error.",
+      "scope": "HP5r worn seed 1 with true EA 18,000 N. Each history entry identifies its engine or calibration checkout and protocol.",
       "evidence": [
-        "worn"
+        "worn",
+        "b1-live-continued"
       ],
       "map_ids": [
         "B1",
