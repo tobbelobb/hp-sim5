@@ -631,6 +631,7 @@ function validateSweepCollectionInput(context) {
     sim: !!args.sim,
     headlessUrl: args.headlessUrl ?? null,
     complianceProbe: args.complianceProbe ?? null,
+    redistributeProbeForces: Boolean(args.redistributeProbeForces),
     complianceProbePlacement: args.complianceProbePlacement ?? 'subsweep',
     noComplianceProbe: !!args.noComplianceProbe,
     completedSweeps: parseOptionalNumber(args.completedSweeps, 'completed-sweeps', { integer: true }) ?? 0,
@@ -1250,6 +1251,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     probeSpoolReserve = false,
     matchedPairs = false,
     complianceProbeMultiples = null,
+    redistributeProbeForces = false,
     maxSensorForceN = null,
     maxForceByAnchor = null,
     m669Anchors = null,
@@ -1668,7 +1670,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     axes, motorIds, mmPerDeg, feed, speedup, settleOptions, driveAnchor, sensorAnchor, fixedSet, forbidden,
     measurementSensorForces, forceLow, validatePhaseAngles: validateMeasurementAngles,
     lastPoint: dataPoints.at(-1), prevPoint: dataPoints.filter(point => !point.approach_angles_deg).at(-2) ?? null,
-    multiples: complianceProbeMultiples, maxSensorForceN, maxForceByAnchor, m669Anchors,
+    redistributeProbeForces, multiples: complianceProbeMultiples, maxSensorForceN, maxForceByAnchor, m669Anchors,
     mechanicalAdvantageByAnchor, strandsByAnchor, extraLengthByAnchor, weightN,
     stepsPerRev: Array.isArray(stepsPerRevByAnchor) ? stepsPerRevByAnchor[sensorAnchor] : stepsPerRevByAnchor,
     noiseOptions: { sampleCount: noiseSampleCount, sampleIntervalMs: noiseSampleIntervalMs, speedup },
@@ -1954,7 +1956,7 @@ export function computeSafeProbeMaxForceN({
 // locked in position mode, step the sensor force and record all encoders.
 export async function probeCompliance(sendFn, {
   motorIds, mmPerDeg, speedup, settleOptions, driveAnchor, sensorAnchor, fixedSet, forbidden,
-  measurementSensorForces, forceLow, lastPoint, multiples = null, maxSensorForceN = null,
+  measurementSensorForces, forceLow, lastPoint, multiples = null, redistributeProbeForces = false, maxSensorForceN = null,
   maxForceByAnchor = null, m669Anchors = null, mechanicalAdvantageByAnchor = null,
   strandsByAnchor = null, extraLengthByAnchor = null, weightN = 0, noiseOptions,
 }) {
@@ -2099,9 +2101,10 @@ export async function probeCompliance(sendFn, {
     // Fit the requested loading history inside the verified envelope. Clipping
     // individual levels can turn two successive pulls into one reversal step.
     const peak = Math.max(...resolved);
-    const scale = peak > 1 ? Math.min(base, (cap - base) / (peak - 1)) : 0;
+    const scale = redistributeProbeForces && peak > 1 ? Math.min(base, (cap - base) / (peak - 1)) : base;
     for (const multiple of resolved) {
-      const force = Math.min(scale === base ? base * multiple : base + (multiple - 1) * scale, cap);
+      const requested = scale === base ? base * multiple : base + (multiple - 1) * scale;
+      const force = Math.min(Math.max(requested, base), cap);
       if (!Number.isFinite(force) || force <= 0) continue;
       const prevLevel = levels.at(-1);
       const prevForce = prevLevel.force_n;
@@ -2550,6 +2553,7 @@ export async function collectSweepData(send, context) {
               / (Array.isArray(m666ForCollection?.L) ? m666ForCollection.L[subCfg.sensorAnchor] : m666ForCollection?.L ?? 1),
             probeSpoolReserve: options.completedSweeps >= 3,
             matchedPairs: options.matchedPairs,
+            redistributeProbeForces: options.redistributeProbeForces,
             complianceProbeMultiples: (
               options.complianceProbePlacement === 'sweep-end' && i < subSweeps.length - 1
             ) ? [] : complianceProbeMultiples,
