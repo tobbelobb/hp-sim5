@@ -232,7 +232,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
 
     if (anglesDeg.length === motorIds.length && anglesDeg.every((v) => Number.isFinite(v))) {
       validateAngles?.(anglesDeg);
-      samples.push({ timestampMs: nowMs, anglesDeg });
+      samples.push({ timestampMs: nowMs, anglesDeg, forceObservation: encoderReply?.forceObservation });
       onSample?.({ timestampMs: nowMs, anglesDeg: anglesDeg.slice() });
       const cutoff = nowMs - Math.max(windowMs, vibrationMs) - pollMs;
       while (samples.length > 1 && samples[1].timestampMs <= cutoff) {
@@ -248,7 +248,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
       const quietSamples = stableNow
         ? samples
           .filter((entry) => entry.timestampMs >= quietCutoff)
-          .map((entry) => ({ timestampMs: entry.timestampMs, anglesDeg: entry.anglesDeg.slice() }))
+          .map((entry) => ({ ...entry, anglesDeg: entry.anglesDeg.slice() }))
         : [];
       const result = {
         anglesDeg: samples[samples.length - 1].anglesDeg.slice(),

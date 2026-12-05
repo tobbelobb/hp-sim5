@@ -68,7 +68,8 @@ export async function positionComplianceAntiphase(send, options, probe) {
   const target = position + (targetPhase - phase) / gain;
   if (!isAntiphase(phase, period) && (target < 0 || target > bound)) return { report, sample: null };
 
-  let sample = { muByMotorDeg: restored.mu_deg, sigmaByMotorDeg: restored.sigma_deg, clockMs: restored.clock_ms };
+  let sample = { muByMotorDeg: restored.mu_deg, sigmaByMotorDeg: restored.sigma_deg, clockMs: restored.clock_ms,
+    forceObservation: restored.force_observation };
   for (let attempt = 0; attempt < 2 && !isAntiphase(phase, period); attempt++) {
     const next = position + (targetPhase - phase) / gain;
     if (next < 0 || next > bound || Math.abs(next - position) < MIN_MOVE_MM) break;

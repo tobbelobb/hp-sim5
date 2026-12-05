@@ -84,6 +84,7 @@
                 "l_sensor"
               ],
               "properties": {
+                "force_observation": { "$ref": "#/$defs/forceObservation" },
                 "l_drive": {
                   "type": "number"
                 },
@@ -110,6 +111,56 @@
           }
         },
         "additionalProperties": true
+      }
+    }
+  },
+  "$defs": {
+    "forceObservation": {
+      "description": "Simulator readback at the final accepted encoder sample. See physics/force_observation.md.",
+      "type": "object",
+      "required": ["version", "source", "clock", "generation", "step", "time_ms", "motors"],
+      "properties": {
+        "version": { "const": 1 },
+        "source": { "const": "simulator" },
+        "clock": { "type": "string" },
+        "generation": { "type": "integer" },
+        "step": { "type": "integer", "minimum": 1 },
+        "time_ms": { "type": "number", "minimum": 0 },
+        "encoder_channels": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["driver", "axis"],
+            "properties": { "driver": { "type": "string" }, "axis": { "type": "string" } }
+          }
+        },
+        "motors": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["axis", "entity", "commanded_torque_nm", "realized_motor_torque_nm", "strands"],
+            "properties": {
+              "axis": { "type": "string" },
+              "entity": { "type": "integer" },
+              "commanded_torque_nm": { "type": ["number", "null"] },
+              "realized_motor_torque_nm": { "type": "number" },
+              "strands": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "segment", "proximal", "distal", "tension_n"],
+                  "properties": {
+                    "path": { "type": "integer" },
+                    "segment": { "type": "integer" },
+                    "proximal": { "type": "boolean" },
+                    "distal": { "type": "boolean" },
+                    "tension_n": { "type": "number", "minimum": 0 },
+                    "pull_unit_xyz": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

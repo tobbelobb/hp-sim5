@@ -111,14 +111,14 @@
       "id": "M8-X3",
       "name": "Force realization and readback",
       "maturity": "Hypothesis",
-      "stage": "Investigation",
+      "stage": "Integration",
       "map_ids": [
         "M8",
         "X3"
       ],
       "validation": {
         "analytic_reference": "partial",
-        "cross_layer_parity": "missing",
+        "cross_layer_parity": "partial",
         "physical_evidence": "indirect",
         "held_out_validation": "missing"
       },
@@ -131,16 +131,18 @@
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
-        "autocal/tests/test_compliance.py"
+        "autocal/tests/test_compliance.py",
+        "tests/js/rrf/forceObservation.test.js"
       ],
       "evidence": [
         "probe",
         "planea",
         "worn",
-        "exceptions"
+        "exceptions",
+        "force-contract"
       ],
       "owner": "Simulator bridge",
-      "next_milestone": "Carry realized drive readback through collection",
+      "next_milestone": "Compare current-derived force to synchronized proximal and distal measurements",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162
