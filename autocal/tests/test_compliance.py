@@ -1144,6 +1144,13 @@ def test_continued_estimator_excludes_initial_bearing_takeup_and_requires_motion
     assert result["stiffness_n"] == pytest.approx(16000, rel=.02)
     for sw in ds["sweeps"]:
         probe, = sw["metadata"]["compliance_probes"]
+        for level in probe["levels"]:
+            level["sigma_deg"] = [1000.] * len(level["mu_deg"])
+    assert estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued") is None
+    for sw in ds["sweeps"]:
+        probe, = sw["metadata"]["compliance_probes"]
         levels = probe["levels"]
+        for level in levels:
+            level.pop("sigma_deg")
         levels[1]["mu_deg"] = levels[0]["mu_deg"]
     assert estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued") is None

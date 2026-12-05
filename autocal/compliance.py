@@ -278,6 +278,21 @@ def _branch_level_pairs(forces: np.ndarray, branch: str) -> List[Tuple[int, int]
     return pairs
 
 
+def _resolved_shortening(levels, lengths, sensor, mm_per_degree):
+    """Compare successive sensor motions with the quadrature endpoint spread."""
+    spread = []
+    for level in levels:
+        sigma = level.get("sigma_deg")
+        if sigma is None:
+            spread.append(0.)  # Older probes recorded only the settled mean.
+        else:
+            values = np.asarray(sigma, dtype=float)
+            value = values[sensor] if values.shape == (lengths.shape[1],) else np.nan
+            spread.append(value if value >= 0 else np.nan)
+    noise = np.asarray(spread) * abs(mm_per_degree[sensor])
+    return -np.diff(lengths[:, sensor]) > np.hypot(noise[:-1], noise[1:])
+
+
 def _probe_material_lengths(lengths, forces, sensor, model):
     """Track sensor rest length during one cycle, unwinding recent wraps first."""
     material = [float(lengths[0])]
@@ -528,8 +543,9 @@ def estimate_compliance_scale(
         elif est_mode == "continued":
             # The first pull may take up a static bearing difference. Require
             # two consecutive shortening motions at increasing commanded force.
+            shortening = _resolved_shortening(levels, lengths, sensor, mm_per_deg)
             level_pairs = [(i, j) for i, j in _continuation_loading_pairs(forces)
-                           if lengths[i - 1, sensor] > lengths[i, sensor] > lengths[j, sensor]]
+                           if shortening[i - 1] and shortening[j - 1]]
         elif friction_reversal_filtered:
             cont = _continuation_loading_pairs(forces)
             level_pairs = cont if cont else (
