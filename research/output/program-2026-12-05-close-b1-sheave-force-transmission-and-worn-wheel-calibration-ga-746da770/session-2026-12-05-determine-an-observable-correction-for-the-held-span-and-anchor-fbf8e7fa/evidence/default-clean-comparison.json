@@ -1,0 +1,72 @@
+[
+  {
+    "run": "b1-default-clean-parent-c433ef56",
+    "artifact_uri": "gdrive://hp-sim5-artifacts/experiments/b1-default-clean-parent-c433ef56",
+    "calibration_revision": "c433ef5674950d7874a9426ea6d36514d58c9548",
+    "verified_source_sha256": {
+      "autocal/autocal.py": "7068cbf4f6447c5863f6433edf6475556043cb362ca31abd9eadcbcdc79ff741",
+      "autocal/compliance.py": "0479488e7b2a368371ddd33a674e8484fffe33203f6e851ecd0092a747df064e",
+      "autocal/control/behaviors/sweep_data_collection.mjs": "3ecbb43db96ce156298b0d3bcf85d757b3501b31d80045fa85b0363dac62f45e",
+      "autocal/control/cli/collect_sweep_data.mjs": "94c716cfb41cbcd14c063879832dc1650bcbeaf2ec036d6c2e734a834f28da2e",
+      "autocal/pose_fit.py": "2391116f3c6e5497d5de3e20adff6f933e588e90352cd1edd12e6433a97b7a8d"
+    },
+    "score_sha256": "437070f65c77b03364fe5bea64d6ab03c46f986b5b9c62d290f6aedf94915c32",
+    "dataset_sha256": "453f3a62adf0671107284ce2e7b997b0968abab795b60e204faaec78ab9f3434",
+    "scene_sha256": "1aa8e7fc4d2acde78fcd561464a996cce7661075a81611217e46d4da7fedbd61",
+    "live": {
+      "num_points": 100,
+      "num_sweeps": 5,
+      "num_probe_cycles": 20,
+      "stop_reason": "good-fit",
+      "m666_s_est_n": 17554.8,
+      "anchor_errors": {
+        "max_abs_coord_mm": 0.4860281463791125,
+        "rms_anchor_mm": 0.3311120162561753,
+        "per_anchor_mm": [
+          0.3795,
+          0.2949,
+          0.2183,
+          0.1824,
+          0.486
+        ],
+        "top_dz_mm": 0.4860281463791125
+      },
+      "rms_residual_mm": 0.0025135390917929014
+    }
+  },
+  {
+    "run": "b1-default-clean-head-9252c6bf",
+    "artifact_uri": "gdrive://hp-sim5-artifacts/experiments/b1-default-clean-head-9252c6bf",
+    "calibration_revision": "9252c6bffc9d27d048460f55ee3a58eeddf09fe4",
+    "verified_source_sha256": {
+      "autocal/autocal.py": "76440dc3c880829be52e705f5875449e910cfa506877b71cf1c145517a2de67c",
+      "autocal/compliance.py": "8ab3bf5aa9c832289abed1196fbe39cd5b51950681a5ad009dace010bfecdcf1",
+      "autocal/control/behaviors/sweep_data_collection.mjs": "fa8c2577de34760214cbfccc5af404ff534266be8408147d113a42e27a5235f8",
+      "autocal/control/cli/collect_sweep_data.mjs": "62baa6f13bc3f008f91c749ebc85a9a9115f5225f94c2b230957c4ae6d5f13ef",
+      "autocal/pose_fit.py": "f590cb8f5cd4cbaf2ccc9d0daadacb95a85a52e1e012c1c67ebafc29623775e7"
+    },
+    "score_sha256": "00236a35222b66ff39148a3a00dadbb861dcda0af10485923434733917a7137a",
+    "dataset_sha256": "1075c73da8efe3516c947cb4b199a63c14cc89155287942a8484c0138cadf28c",
+    "scene_sha256": "1aa8e7fc4d2acde78fcd561464a996cce7661075a81611217e46d4da7fedbd61",
+    "live": {
+      "num_points": 100,
+      "num_sweeps": 5,
+      "num_probe_cycles": 20,
+      "stop_reason": "good-fit",
+      "m666_s_est_n": 17554.8,
+      "anchor_errors": {
+        "max_abs_coord_mm": 0.4860281463791125,
+        "rms_anchor_mm": 0.3311120162561753,
+        "per_anchor_mm": [
+          0.3795,
+          0.2949,
+          0.2183,
+          0.1824,
+          0.486
+        ],
+        "top_dz_mm": 0.4860281463791125
+      },
+      "rms_residual_mm": 0.0025135390917929014
+    }
+  }
+]
