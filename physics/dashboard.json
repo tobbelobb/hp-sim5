@@ -33,14 +33,13 @@
         "worn",
         "b1-fixed-state",
         "b1-continued-probe",
-        "b1-live-continued"
+        "b1-live-continued",
+        "b1-default-clean"
       ],
       "owner": "Flex",
       "next_milestone": "Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation",
       "work_package": "physics/work_packages/B1.md",
-      "active_prs": [
-        167
-      ],
+      "active_prs": [],
       "parent_issue": 159,
       "implementation": {
         "sim": "gated",
@@ -322,6 +321,12 @@
       "kind": "simulation",
       "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md",
       "scope": "Corrected-engine HP5r seed 1 live clean and worn trials, with fixed-EA diagnostic refits."
+    },
+    {
+      "id": "b1-default-clean",
+      "kind": "simulation",
+      "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/evidence/default-clean-comparison.json",
+      "scope": "Parent/head clean HP5r seed 1, default settled estimator, common firmware and native binaries."
     }
   ],
   "metrics": [

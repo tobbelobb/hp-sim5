@@ -33,14 +33,13 @@
         "worn",
         "b1-fixed-state",
         "b1-continued-probe",
-        "b1-live-continued"
+        "b1-live-continued",
+        "b1-default-clean"
       ],
       "owner": "Flex",
       "next_milestone": "Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation",
       "work_package": "physics/work_packages/B1.md",
-      "active_prs": [
-        167
-      ],
+      "active_prs": [],
       "parent_issue": 159
     },
     {
