@@ -18,6 +18,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         (self.root / "physics").mkdir()
         for name in ("status", "evidence", "history"):
             shutil.copy(ROOT / "physics" / f"{name}.json", self.root / "physics")
+        shutil.copy(ROOT / "PHYSICS.md", self.root)
         shutil.copy(ROOT / "PHYSICS_implementation_map.md", self.root)
         data = load_registry(ROOT)
         paths = {s["path"] for s in data["sources"]}
@@ -42,6 +43,35 @@ class PhysicsRegistryTests(unittest.TestCase):
         path.write_text(text)
         self.assertEqual(packages()["S5-S6"]["sim"], "implemented")
         self.assertEqual(packages()["S5-S6"]["flex"], "missing")
+
+    def test_every_phenomenon_reaches_both_public_views(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        html, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        for row in data["map_rows"]:
+            summary = html.split(f'<details id="phenomenon-{row["id"]}"><summary>', 1)[1].split("</summary>", 1)[0]
+            self.assertEqual(summary.count('class="layer"'), 6)
+            for layer, status in row["implementation"].items():
+                self.assertIn(f'>{layer}<small>{status}</small>', summary)
+            self.assertIn(f'| {row["id"]} | {row["name"]} |', snapshot)
+        path = self.root / "PHYSICS_implementation_map.md"
+        path.write_text("\n".join(line for line in path.read_text().splitlines()
+                                  if not line.startswith("| L1 |")))
+        with self.assertRaisesRegex(ValueError, "disagree.*L1"):
+            load_registry(self.root)
+
+    def test_planning_mitigation_is_distinct_from_a_fit_model(self):
+        from generate_physics_dashboard import markdown
+        data = load_registry(self.root)
+        rows = {row["id"]: row for row in data["map_rows"]}
+        self.assertEqual(rows["G7"]["implementation"]["sim"], "implemented")
+        self.assertEqual(rows["G7"]["implementation"]["autocal"], "mitigation")
+        self.assertEqual(rows["L2"]["implementation"]["autocal"], "diagnostic")
+        self.assertEqual(rows["L3"]["implementation"]["autocal"], "mitigation")
+        self.assertEqual(rows["M3"]["implementation"]["rrf"], "interface")
+        snapshot = markdown(data, "../")
+        g7 = next(line for line in snapshot.splitlines() if line.startswith("| G7 |"))
+        self.assertTrue(g7.endswith("| mitigation |"))
 
     def test_unrecognized_implementation_mark(self):
         path = self.root / "PHYSICS_implementation_map.md"

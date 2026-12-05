@@ -35,6 +35,8 @@ summary{cursor:pointer}
 .facts b{font-weight:550;color:var(--accent)}
 .layers{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin:.75rem 0;font:11px/1.6 ui-monospace,monospace;text-transform:uppercase}
 .layer{min-width:0;border-top:4px solid var(--line);color:var(--muted)}
+.layer small{display:block;font:10px/1.3 system-ui,sans-serif;text-transform:none;overflow-wrap:anywhere}
+.layer[data-status=mitigation],.layer[data-status=interface]{border-color:var(--amber)}
 .layer[data-status=implemented]{border-color:var(--accent)}
 .layer[data-status=gated]{border-color:var(--accent);border-top-style:dashed}
 .layer[data-status=mixed],.layer[data-status=diagnostic]{border-color:var(--amber);border-top-style:dashed}
@@ -150,16 +152,31 @@ def render(data, repo_url, source_base):
 
     layer_names = {'sim': 'Simulator', 'flex': 'Flex', 'fwd': 'Forward', 'rrf': 'RRF',
                    'klipper': 'Klipper', 'autocal': 'Autocal'}
+    def layer_indicators(implementation):
+        badges = []
+        for layer, status in implementation.items():
+            label = escape(layer_names[layer])
+            state = escape(status)
+            badges.append(f'<span class="layer" data-status="{state}" title="{label} · {state}">'
+                          f'{escape(layer)}<small>{state}</small></span>')
+        return '<span class="layers">' + ''.join(badges) + '</span>'
+
     matrix = {row["id"]: row for row in data["map_rows"]}
+    inventory = []
+    for row in matrix.values():
+        cells = ''.join(f'<dt>{name}</dt><dd>{escape(row["implementation"][key])} · {escape(row[key])}</dd>'
+                        for key, name in layer_names.items())
+        metrics = [link('#metric-' + m['id'], m['name']) for m in data['metrics']
+                   if row['id'] in m['map_ids']]
+        inventory.append(f'<details id="phenomenon-{escape(row["id"])}"><summary>'
+                         f'{escape(row["id"])} · {escape(row["name"])}{layer_indicators(row["implementation"])}</summary><dl>{cells}'
+                         f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd></dl>'
+                         f'{" · ".join(metrics)}</details>')
     packages = []
     for package in data['packages']:
         val = package['validation']
         impl = ''.join(f'<dt>{escape(layer_names.get(k, k))}</dt><dd>{escape(v)}</dd>'
                        for k, v in package['implementation'].items())
-        layers = ''.join(
-            f'<span class="layer" data-status="{escape(status)}" title="{escape(layer_names.get(k, k))} · {escape(status)}">'
-            f'{escape(k)}</span>' for k, status in package['implementation'].items()
-        )
         definitions = []
         for map_id in package['map_ids']:
             row = matrix[map_id]
@@ -180,7 +197,7 @@ def render(data, repo_url, source_base):
             links.append(link(f'{repo}/pull/{pr}', f'PR #{pr}'))
         packages.append(f'''<details class="card" id="{escape(package['id'])}"><summary>
 <span class="row"><strong>{escape(package['name'])}</strong><span class="code">{escape('/'.join(package['map_ids']))}</span></span>
-<span class="layers" aria-hidden="true">{layers}</span><span class="facts"><b>{escape(package['maturity'])}</b><span>Parity · {escape(val['cross_layer_parity'])}</span>
+{layer_indicators(package['implementation'])}<span class="facts"><b>{escape(package['maturity'])}</b><span>Parity · {escape(val['cross_layer_parity'])}</span>
 <span>Evidence · {escape(val['physical_evidence'])}</span></span><span class="milestone">{escape(package['next_milestone'])}</span>
 <span class="expand" aria-hidden="true"></span></summary><div class="body">
 <h3>Implementation</h3><dl>{impl}</dl>
@@ -206,9 +223,12 @@ def render(data, repo_url, source_base):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Physics Completion · Hangprinter</title><style>{STYLE}</style></head>
 <body><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
-<a href="#packages">Work packages</a><a href="#benchmarks">Benchmark history</a>
+<a href="#inventory">Phenomenon inventory</a><a href="#packages">Work packages</a><a href="#benchmarks">Benchmark history</a>
 {link(blob("PHYSICS_implementation_map.md"), "Implementation map")}</nav></header>
-<main><section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
+<main><section id="inventory"><h2>Phenomenon inventory</h2>
+<p>{link(blob("Kinematics_spaces_lists.md#the-implemented-motion-transform"), "Motion transform and spaces")} ·
+{link(blob("PHYSICS_implementation_map.md#overview-matrix"), "Activation gates, tests and evidence")}</p>
+{''.join(inventory)}</section><section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
 <section id="benchmarks"><h2>Benchmark history</h2><div class="grid">{''.join(benchmarks)}</div></section></main>
 <footer>{link(blob("physics/status.json"), "Status registry")} · {link(blob("physics/evidence.json"), "Evidence registry")}</footer>
 </body></html>

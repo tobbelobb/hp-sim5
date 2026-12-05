@@ -65,6 +65,8 @@ against simpler baselines. Record support, competing explanations, parameter
 identifiability, and bounded omissions in PHYSICS.md and the implementation
 map. Bring changes to the chosen stack to the maintainer for decision.
 
+For each machine and envelope, walk the numbered spaces in Kinematics_spaces_lists.md in both command and observation directions. Record each boundary's inputs, outputs, phenomenon IDs and configured gates, including the implemented baseline and any identity approximation. Follow shared force and geometry inputs at branch joins. For each competing or omitted mechanism, record where it would act, the evidence for its disposition, and what measurement would reopen the decision. Keep the ID in PHYSICS.md and the overview matrix through implementation, acceptance, deferral or rejection. The dashboard inventory follows those rows. Open a work package when there is a specific milestone to pursue.
+
 After a stack decision, record its evidence in the agenda and use
 `./hp-sim5-research-program --resume PROGRAM_ID --mode implement` to work
 on the agreed matrix. Read the
