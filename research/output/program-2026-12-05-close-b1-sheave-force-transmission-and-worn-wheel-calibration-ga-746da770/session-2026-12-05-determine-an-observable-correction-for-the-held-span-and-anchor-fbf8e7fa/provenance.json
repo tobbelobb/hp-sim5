@@ -1,0 +1,8 @@
+{
+  "investigation_id": "session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa",
+  "date": "2026-12-05",
+  "source_revision": "b577f3ccc7951520b84dd16adb7ae650a0aea274",
+  "machine": "hangprinter_5_pulley_reduced",
+  "evidence_type": "simulation",
+  "status": "exploratory"
+}

@@ -1,0 +1,9 @@
+# Held-span force prediction from encoder motion
+
+The recovered prefix of the worn seed-1 collection contains 20 observations with drive B and 14 with drive D. The two configurations both hold the top axis I. Predictions use encoder displacement, force commands, roles, nominal geometry and trial bearing loss. The simulated strand tensions enter only in scoring. The nominal geometry and prescribed losses make this a conditional diagnostic. These 34 observations represent two segments of one machine.
+
+For a nominal 0.3 N loss per contact, using motion direction lowered the mean absolute platform-to-drum force-gap error on torque-controlled axes from 1.147 to 0.128 N with drive B and from 1.171 to 0.121 N with drive D. On the held top axis, motion left the corresponding errors at 2.050 and 2.376 N. Assigning the full signed band from the inferred change in equilibrium load increased them to 10.604 and 11.266 N. Retaining a clipped previous difference gave 4.643 and 4.696 N. The full-band rule also worsened the top force-gap error in both configurations at the smaller 0.1 and 0.2 N trial losses.
+
+The controlled-axis result supports a moving-contact correction in this geometry. The top-axis result rejects using these two held-state rules to correct anchor fits. The held encoder measures common drum motion and the recorded strands have unequal tensions. Geometry, rope compliance and the initial state of individual contacts remain possible sources of error. This prefix cannot score whole-machine anchor recovery or clean-machine performance.
+
+From the repository root, run the session's analyze.py with .venv/bin/python. [Predictions and scoring](analyze.py) · [Complete scores by role, loss and drive](evidence/scores.txt) · [Synchronized source records](evidence/partial.jsonl.gz)

@@ -21,6 +21,12 @@
       "question": "Independent physical evidence and code review of B1 fixed-branch candidate, probe and fit. Identify unsafe or unsupported inferences; inspect raw trials and tests.",
       "directory": "session-2026-12-05-independent-physical-evidence-and-code-review-of-b1-fixed-branch-3f7363f3",
       "mode": "implement"
+    },
+    {
+      "id": "session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa",
+      "question": "Determine an observable correction for the held-span and anchor biases from production encoder histories and synchronized snapshots; design bounded truth-blind prediction ablation",
+      "directory": "session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa",
+      "mode": "implement"
     }
   ]
 }
