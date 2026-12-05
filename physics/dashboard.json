@@ -652,7 +652,7 @@
       "fwd": "○",
       "rrf": "○",
       "klipper": "○",
-      "autocal": "● per-strand equal-strain target (planning only)",
+      "autocal": "≈ per-strand equal-strain target in measurement planning; fit assumes equal sharing",
       "tests": "T3",
       "links": "[A8](#a8)",
       "implementation": {
@@ -661,7 +661,7 @@
         "fwd": "missing",
         "rrf": "missing",
         "klipper": "missing",
-        "autocal": "implemented"
+        "autocal": "mitigation"
       }
     },
     {
@@ -715,7 +715,7 @@
       "fwd": "○",
       "rrf": "○",
       "klipper": "○",
-      "autocal": "◇ absorbed in S",
+      "autocal": "≈ absorbed in effective S",
       "tests": "—",
       "links": "[A9](#a9)",
       "implementation": {
@@ -724,7 +724,7 @@
         "fwd": "missing",
         "rrf": "missing",
         "klipper": "missing",
-        "autocal": "diagnostic"
+        "autocal": "mitigation"
       }
     },
     {
@@ -1173,7 +1173,7 @@
       "name": "Effector rotation",
       "evidence": "S HP4, before `8aa519dc`",
       "sim": "● 6-DOF",
-      "flex": "◐ moment balance, no rotation",
+      "flex": "≈ moment balance, no rotation",
       "fwd": "○ 3T",
       "rrf": "○ 3T",
       "klipper": "○ 3T",
@@ -1182,7 +1182,7 @@
       "links": "[A8](#a8)",
       "implementation": {
         "sim": "implemented",
-        "flex": "gated",
+        "flex": "mitigation",
         "fwd": "missing",
         "rrf": "missing",
         "klipper": "missing",
@@ -1219,7 +1219,7 @@
       "fwd": "⊘?",
       "rrf": "⊘?",
       "klipper": "⊘?",
-      "autocal": "◐ slip recovery",
+      "autocal": "≈ slip recovery",
       "tests": "T2",
       "links": "[EX3](#ex3)?",
       "implementation": {
@@ -1228,7 +1228,7 @@
         "fwd": "proposed-exception",
         "rrf": "proposed-exception",
         "klipper": "proposed-exception",
-        "autocal": "gated"
+        "autocal": "mitigation"
       }
     },
     {
@@ -1259,8 +1259,8 @@
       "sim": "◐ `torqueMode`",
       "flex": "—",
       "fwd": "—",
-      "rrf": "◐ `M569.4` command",
-      "klipper": "◐ `M569.4` placeholder",
+      "rrf": "↗ `M569.4` command",
+      "klipper": "○ `M569.4` placeholder",
       "autocal": "◇ VarPro `alpha_split`",
       "tests": "T0, T2",
       "links": "—",
@@ -1268,8 +1268,8 @@
         "sim": "gated",
         "flex": "not-applicable",
         "fwd": "not-applicable",
-        "rrf": "gated",
-        "klipper": "gated",
+        "rrf": "interface",
+        "klipper": "missing",
         "autocal": "diagnostic"
       }
     },
@@ -1282,7 +1282,7 @@
       "fwd": "○",
       "rrf": "○",
       "klipper": "○",
-      "autocal": "○ collection force is tuned above the measured breakaway",
+      "autocal": "≈ collection force is tuned above the measured breakaway",
       "tests": "T0, T2, T3",
       "links": "[EX7](#ex7), [A4](#a4)",
       "implementation": {
@@ -1291,7 +1291,7 @@
         "fwd": "missing",
         "rrf": "missing",
         "klipper": "missing",
-        "autocal": "missing"
+        "autocal": "mitigation"
       }
     },
     {
@@ -1322,7 +1322,7 @@
       "sim": "● 1% hold at the configured pole pairs, all modes",
       "flex": "○",
       "fwd": "○",
-      "rrf": "◐ ODrive anticogging passthrough",
+      "rrf": "↗ ODrive anticogging passthrough",
       "klipper": "○",
       "autocal": "◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets)",
       "tests": "T0, T2, T3",
@@ -1331,7 +1331,7 @@
         "sim": "implemented",
         "flex": "missing",
         "fwd": "missing",
-        "rrf": "gated",
+        "rrf": "interface",
         "klipper": "missing",
         "autocal": "mixed"
       }
@@ -1408,7 +1408,7 @@
       "fwd": "—",
       "rrf": "—",
       "klipper": "—",
-      "autocal": "◐ measures, never injected",
+      "autocal": "◇ measures encoder noise",
       "tests": "T0 synthetic",
       "links": "[A6](#a6)",
       "implementation": {
@@ -1417,7 +1417,7 @@
         "fwd": "not-applicable",
         "rrf": "not-applicable",
         "klipper": "not-applicable",
-        "autocal": "gated"
+        "autocal": "diagnostic"
       }
     },
     {
