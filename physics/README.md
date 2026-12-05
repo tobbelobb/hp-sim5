@@ -2,6 +2,8 @@
 
 [Capability dashboard](dashboard.md) · [Agent JSON](dashboard.json) · [Published phone dashboard](https://tobbelobb.github.io/hp-sim5/physics/) · [Implementation map](../PHYSICS_implementation_map.md) · [Shared kinematics fixtures](../tests/fixtures/kinematics/README.md)
 
+The [phenomenon inventory](dashboard.md#phenomenon-inventory) covers every ID in PHYSICS.md, including implemented transforms, diagnostics and omissions. Use the [space-by-space index](../Kinematics_spaces_lists.md#where-phenomena-enter-the-hierarchy) to locate a mechanism on the command or measurement path. CI checks the inventory against the overview matrix even for rows without an active package.
+
 Each work package has a parent issue. Link contributing PRs with `Refs #NUMBER` and record decisions in the package. Edit layer coverage in the overview matrix of the detailed map. Record package membership, stage, parity and physical validation in `status.json`. Cite evidence by ID from `evidence.json`. Record what was measured, on which machine or fixture, with which revision and units. Keep historical values scoped to their original conditions.
 
 Run `python3 scripts/generate_physics_dashboard.py` from the checkout to regenerate the three views. CI runs the same command with `--check` to validate references and detect stale outputs. A change to the requested scientific scope belongs in the map and contract before promotion across implementations.
@@ -26,14 +28,18 @@ The generator reads the six implementation columns in the [overview matrix](../P
 | --- | --- |
 | ● | implemented |
 | ◐ | gated |
+| ≈ | mitigation or indirect compensation |
+| ↗ | external driver interface |
 | ◇ | diagnostic |
 | ○ | missing |
 | ⊘ | exception |
 | ⊘? | proposed-exception |
 | — | not-applicable |
 
-For example, B1 is gated in the simulator. S5 and S6 have different simulator marks, so the winding package reports mixed. A gated entry can describe an injection, command or passthrough. Its cell text identifies the precise capability. Package maturity, validation and the next milestone are separate assessments.
+For example, B1 is gated in the simulator. S5 and S6 have different simulator marks, so the winding package reports mixed. A gated model may run only during an injection experiment. A planning mitigation, diagnostic estimate or command to an external driver has its own mark. Its cell text identifies the precise capability. Package maturity, validation and the next milestone are separate assessments.
 
 ## Recovering publication
+
+The publisher pushes each completed measurement to `physics-benchmark-history` before rendering. If validation fails, the last published dashboard stays available and the next successful render includes the saved attempt. PR runs upload their candidate measurements before rendering.
 
 The `physics-benchmark-history` branch retains the generated dashboard alongside its measurements. To recover after an interrupted deployment, run the Physics Completion workflow on main. It records the new attempt, regenerates from the latest main registry and republishes the combined history. To restore a specific published snapshot, copy `dashboard.html` from the chosen history commit to `physics/index.html` on `deploy_flipper`, then rebuild Pages. A Vite-only deployment preserves the currently selected dashboard.

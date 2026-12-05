@@ -114,20 +114,35 @@ Instead of mapping every possible physical quantity we accept that each translat
  11. [geometric_distance_A, geometric_distance_B, ...]
  12. [X, Y, Z]
 
+### Where phenomena enter the hierarchy
+
+Use this index with the [implementation matrix](PHYSICS_implementation_map.md#overview-matrix) to trace a command or a measurement. The numbers refer to the lists above. A row can affect several lists. The matrix gives its status in each implementation.
+
+| Spaces | Physical dependency | Phenomena to check |
+| --- | --- | --- |
+| 1–2 and 3–6 | The drive generates torque, moves the rotor and spool, and measures their position relative to an origin. | M1–M7 drive dynamics and losses, S1 gearing, X1–X2 encoder origin and noise, X4 commanded step quantisation |
+| 2, 5–8 | Effective radius converts torque to spool-side tension. Routing and losses affect tension delivered to the span. Force readback supplies an observation of this branch. | M8 force realisation, X3 readback, S1–S3 radius and buildup, S8 rope-on-drum friction, S10 fleet-angle drag, B1–B4 guide losses and inertia |
+| 5–6 and 9 | Winding converts spool travel to relative rest payout. The stored strain and effective radius can depend on previous loads. | S1–S6 storage model and initial state, S7 dynamic slip, S9 crushing, G2 reeving |
+| 9–10 | The home reference relates relative payout to absolute rest length. | G1 geometry, G5 loaded home, G6 residual slack |
+| 8 and 10–11 | Span tension and the amount of loaded line determine extension. The supports can move and a massive span can sag. | G2–G3 reeving and spring length, G7 strand sharing, L1–L3 elastic and structural compliance, L5–L9 damping, history, sag and temperature |
+| 8, 11–12 | Pose determines routed lengths and exit directions. Load and equilibrium couple the forces across anchors. | G1–G4 geometry and routing, L4 static tension distribution, E1–E3 gravity, rotation and inertia |
+
 ## The implemented motion transform
 
 An array index identifies an anchor throughout a motion command. Positive payout
 means paying line out from its homed reference. Lengths in the table are in
 effector-equivalent millimetres unless the row names a different unit.
 
-| Quantity | Inputs | Meaning |
-| --- | --- | --- |
-| Routed length | Pose and anchor geometry | Absolute path length including the swivel wrap when configured. The exit point also sets the free-span direction. |
-| Direction force (N) | Pose, exit directions, applied load and tension limits | One static equilibrium solve couples all anchors. Each result is the total force in that direction. |
-| Elastic correction | Direction force, routed length, spring rate, reeving, parallel line count and home extension | Home extension minus current extension. One reeving factor converts direction force to rope tension and the other converts rope extension back to effector travel. |
-| Relative rest payout | Routed length, homed routed length and elastic correction | Change in routed length from home plus elastic correction. |
-| Relative motor-side payout | Relative rest payout, winding strain and fractional drum radius loss | Rest payout plus the signed storage correction. Both payouts already use the same effector-equivalent length unit. |
-| Motor command | Relative motor-side payout and configured spool model | RRF rounds to integer steps. Klipper hands a continuous motor coordinate to its step generator. |
+| Quantity | Inputs | Meaning | Physics map IDs |
+| --- | --- | --- | --- |
+| Routed length | Pose and anchor geometry | Absolute path length including the swivel wrap when configured. The exit point also sets the free-span direction. | G1, G4 |
+| Direction force (N) | Pose, exit directions, applied load and tension limits | One static equilibrium solve couples all anchors. Each result is the total force in that direction. | G2, L4, E1 |
+| Elastic correction | Direction force, routed length, spring rate, reeving, parallel line count and home extension | Home extension minus current extension. One reeving factor converts direction force to rope tension and the other converts rope extension back to effector travel. | L1, G2, G3, G5 |
+| Relative rest payout | Routed length, homed routed length and elastic correction | Change in routed length from home plus elastic correction. | G5, L1 |
+| Relative motor-side payout | Relative rest payout, winding strain and fractional drum radius loss | Rest payout plus the signed storage correction. Both payouts already use the same effector-equivalent length unit. | S3, S4 |
+| Motor command | Relative motor-side payout and configured spool model | RRF rounds to integer steps. Klipper hands a continuous motor coordinate to its step generator. | S1, S2, X4 |
+
+In the numbered hierarchy, L1 supplies the spring approximation between absolute rest length (10) and geometric distance (11), using span tension (8). L2 would replace the constant-EA law at that boundary with a tension-dependent law. L3 would attribute part of the observed displacement to the frame, anchors or drives. The [line mechanics inventory](PHYSICS_implementation_map.md#line-mechanics) records the current gates and the evidence needed to distinguish these explanations. L6 and L7 add load history to elongation. S5 and S6 instead track tension history on the drum at the storage step.
 
 Geometry feeds both the length and force branches. Winding strain and radius
 loss use tension in an individual line. Each firmware evaluates the graph in

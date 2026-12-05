@@ -17,9 +17,9 @@ LAYERS = ("sim", "flex", "fwd", "rrf", "klipper", "autocal")
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
 MAP_MARKS = {
     "●": "implemented", "◐": "gated", "◇": "diagnostic", "○": "missing",
-    "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
+    "≈": "mitigation", "↗": "interface", "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
 }
-CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘—])(?=\s|$)")
+CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘≈↗—])(?=\s|$)")
 CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
 EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
 
@@ -87,12 +87,19 @@ def load_registry(root, additional=None):
 
     document = (root / "PHYSICS_implementation_map.md").read_text()
     matrix = map_rows(document)
+    strategy = (root / "PHYSICS.md").read_text().split("# Physical phenomena\n", 1)[1].split("\n# ", 1)[0]
+    phenomena = re.findall(r"^- ([A-Z]+\d+) ", strategy, re.MULTILINE)
+    require(len(phenomena) == len(set(phenomena)), "duplicate phenomenon in PHYSICS.md")
+    difference = set(phenomena).symmetric_difference(matrix)
+    require(not difference, f"PHYSICS.md and overview matrix disagree: {sorted(difference)}")
     coverage = {
         row["id"]: {layer: cell_marks(row[layer], row["id"], layer) for layer in LAYERS}
         for row in matrix.values()
     }
     data = {**read("status.json"), **read("evidence.json"), "history": read("history.json"),
             "map_rows": list(matrix.values())}
+    for row in matrix.values():
+        row["implementation"] = implementation_summary([row["id"]], coverage)
     if additional:
         data["history"].extend(json.loads(additional.read_text()))
     sources = index(data["sources"], "evidence")
@@ -155,7 +162,15 @@ def load_registry(root, additional=None):
 
 def markdown(data, base):
     lines = ["# Physics Completion", "",
-             "Work-package assessments cover the active investigations. The JSON includes every phenomenon in the implementation map.", "",
+             f"[Motion transform and spaces]({base}Kinematics_spaces_lists.md#the-implemented-motion-transform) · "
+             f"[Activation gates, tests and evidence]({base}PHYSICS_implementation_map.md#overview-matrix)", "",
+             "## Phenomenon inventory", "",
+             "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal |",
+             "|---|---|---|---|---|---|---|---|"]
+    for row in data["map_rows"]:
+        cells = [row["id"], row["name"], *(row["implementation"][k] for k in LAYERS)]
+        lines.append("| " + " | ".join(cells) + " |")
+    lines += ["", "## Work packages", "",
              "| Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     for p in data["packages"]:
