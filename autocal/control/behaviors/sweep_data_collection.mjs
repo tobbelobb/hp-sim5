@@ -2096,8 +2096,12 @@ export async function probeCompliance(sendFn, {
   let aborted = false;
   let probeError = null;
   try {
+    // Fit the requested loading history inside the verified envelope. Clipping
+    // individual levels can turn two successive pulls into one reversal step.
+    const peak = Math.max(...resolved);
+    const scale = peak > 1 ? Math.min(base, (cap - base) / (peak - 1)) : 0;
     for (const multiple of resolved) {
-      const force = Math.min(Math.max(base * multiple, base), cap);
+      const force = Math.min(scale === base ? base * multiple : base + (multiple - 1) * scale, cap);
       if (!Number.isFinite(force) || force <= 0) continue;
       const prevLevel = levels.at(-1);
       const prevForce = prevLevel.force_n;
