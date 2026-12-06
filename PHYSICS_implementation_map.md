@@ -27,6 +27,8 @@ Structural issues that callers work around belong in [OSSIFICATION.md](OSSIFICAT
 | hangprinter-flex-compensation | `ab3b4fe` |
 | hangprinter-forward-transform | `7d65e37` |
 
+The B1 audit on 2026-12-06 covers hp-sim5 at `7bfc119a`, RRF at `e80cbcf9`, Klipper at `98ebb1de`, Flex at `d748c27c` and Forward at `b8f6f051`. [B1 integration checks](physics/work_packages/B1.md)
+
 When a change touches a phenomenon at any level, update its row, its section and these revisions in the same PR.
 
 ## Executable hardware references

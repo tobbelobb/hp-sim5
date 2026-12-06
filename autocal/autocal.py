@@ -1765,6 +1765,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         args.fit = resolve_fit(args.shape, args.fit)
     except ValueError as error:
         parser.error(str(error))
+    if args.shape == "ellipsoid" and args.compliance_estimator == "continued":
+        parser.error("--compliance-estimator continued requires --ellipse-shape")
     if args.precision is not None and args.stable_step_mm is not None:
         parser.error("Use either --precision/--thoroughness or --stable-step-mm, not both.")
     if args.stable_step_mm is not None:
