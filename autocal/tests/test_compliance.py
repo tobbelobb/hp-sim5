@@ -490,6 +490,13 @@ def test_experimental_bootstrap_cadence_rejects_disabled_probes(tmp_path):
     assert not (tmp_path / "sweeps.json").exists()
 
 
+def test_ellipsoid_point_fit_rejects_continued_probe(capsys):
+    with pytest.raises(SystemExit) as error:
+        ac.main(["--machine-type", "hangprinter_3", "--ellipsoid-shape", "--point-fit", "--compliance-estimator", "continued"])
+    assert error.value.code == 2
+    assert "--compliance-estimator continued requires --ellipse-shape" in capsys.readouterr().err
+
+
 def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
     dataset = tmp_path / "sweeps.json"
     dataset.write_text(
