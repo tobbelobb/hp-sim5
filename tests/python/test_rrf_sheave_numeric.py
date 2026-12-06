@@ -8,28 +8,29 @@ from pathlib import Path
 
 import pytest
 
+from scripts.build_test_artifacts import local_rrf_build
 from .kinematics_reference import FIXTURES
 
 
 @pytest.mark.slow
 @pytest.mark.skipif(bool(os.environ.get('HP_SIM5_RRF_BINARY')),
                     reason='Relinking requires objects from the local RRF test build')
-def test_rrf_rejects_nonfinite_sheave_evaluations(firmware_simulator, tmp_path):
-    build = firmware_simulator.parent
-    target = build / 'CMakeFiles/rrf_simulator.dir'
-    if not (target / 'flags.make').is_file():
-        pytest.skip('Host API probe requires local RRF objects built with GNU Makefiles')
-    flags = (target / 'flags.make').read_text().splitlines()
-    args = [arg for line in flags if line.startswith(('CXX_DEFINES =', 'CXX_INCLUDES ='))
-            for arg in shlex.split(line.split('=', 1)[1])]
-    obj = tmp_path / 'probe.o'
-    subprocess.run(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c', FIXTURES / 'rrf_sheave_numeric.cpp',
-                    '-o', obj], check=True)
-    link = [arg for arg in shlex.split((target / 'link.txt').read_text())
-            if not arg.startswith('-Wl,--dependency-file')]
+def test_rrf_rejects_nonfinite_sheave_evaluations(tmp_path):
     exe = tmp_path / 'probe'
-    link[link.index('-o') + 1] = str(exe)
-    subprocess.run([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build, check=True)
+    with local_rrf_build() as build:
+        target = build / 'CMakeFiles/rrf_simulator.dir'
+        if not (target / 'flags.make').is_file():
+            pytest.skip('Host API probe requires local RRF objects built with GNU Makefiles')
+        flags = (target / 'flags.make').read_text().splitlines()
+        args = [arg for line in flags if line.startswith(('CXX_DEFINES =', 'CXX_INCLUDES ='))
+                for arg in shlex.split(line.split('=', 1)[1])]
+        obj = tmp_path / 'probe.o'
+        subprocess.run(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c', FIXTURES / 'rrf_sheave_numeric.cpp',
+                        '-o', obj], check=True)
+        link = [arg for arg in shlex.split((target / 'link.txt').read_text())
+                if not arg.startswith('-Wl,--dependency-file')]
+        link[link.index('-o') + 1] = str(exe)
+        subprocess.run([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build, check=True)
 
     # The firmware's VSD path buffer requires a short directory name.
     with tempfile.TemporaryDirectory() as vsd_name:
