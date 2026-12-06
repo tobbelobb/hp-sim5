@@ -1,4 +1,5 @@
 """Exercise the fixed-state C++ API on the configured Linux RRF host."""
+import os
 import shlex
 import shutil
 import subprocess
@@ -10,6 +11,9 @@ import pytest
 from .kinematics_reference import FIXTURES
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(bool(os.environ.get('HP_SIM5_RRF_BINARY')),
+                    reason='Relinking requires objects from the local RRF test build')
 def test_rrf_rejects_nonfinite_sheave_evaluations(firmware_simulator, tmp_path):
     build = firmware_simulator.parent
     target = build / 'CMakeFiles/rrf_simulator.dir'
