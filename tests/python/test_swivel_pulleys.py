@@ -382,3 +382,72 @@ def test_klipper_fixed_sheave_state_and_autocal_range_inverse(klipper_api):
             assert lib.winch_forward_solve_at_sheave_state(
                 wf, doubles(payout), ffi.NULL, 1e-3, 1e-3, 3, 30, out, ffi.NULL, ffi.NULL, routes, n)
             np.testing.assert_allclose(list(out), pose, atol=1e-3)
+
+            for x in (float("nan"), float("inf"), 1e308):
+                assert not lib.winch_flex_calc_sheave_arrays(
+                    wf, x, 0., 0., routes, n, distances, correction)
+
+
+def test_klipper_sheave_wrappers_are_read_only(klipper_api):
+    from kinematics.winch import WinchFlexHelper, WinchKinematics
+
+    ffi, lib, doubles = klipper_api
+    n = len(ANCHORS)
+    # Use the real CFFI helpers with a configured machine and named stepper
+    # positions, without starting Klippy's printer and MCU services.
+    helper = WinchFlexHelper.__new__(WinchFlexHelper)
+    helper.ffi_main, helper.ffi_lib, helper.num = ffi, lib, n
+    helper.ptr = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+    lib.winch_flex_configure(
+        helper.ptr, n, doubles(ANCHORS), doubles(ATTACHMENTS), 0., 0., EA,
+        doubles([20.] * n), doubles([20.] * n), doubles([GUY] * n), 1, 0, 0,
+        ffi.new('int[]', [1] * n), ffi.new('int[]', [1] * n), 0., 0)
+    lib.winch_flex_set_enabled(helper.ptr, 1)
+    kin = WinchKinematics.__new__(WinchKinematics)
+    kin.flex_helper = helper
+    kin._halley_eta = kin._halley_tol = 1e-3
+    kin._halley_hybrid_iters, kin._halley_max_iters = 3, 30
+    kin._last_forward = None
+
+    class Stepper:
+        def __init__(self, index):
+            self.name = f'winch_{index}'
+
+        def get_name(self):
+            return self.name
+
+    kin.steppers = [Stepper(i) for i in range(n)]
+    home, _ = helper.calc_arrays([0., 0., 0.])
+
+    def motors(distances, corrections):
+        payout = np.asarray(distances) - home + corrections
+        return {s.get_name(): v for s, v in zip(kin.steppers, payout)}
+
+    initial = [-90., 40., 12.]
+    ordinary_motors = motors(*helper.calc_arrays(initial))
+    cached = kin.calc_position(ordinary_motors)
+    np.testing.assert_allclose(cached, initial, atol=1e-3, rtol=0.)
+    pose = [215., -137., 68.]
+    ordinary = helper.calc_arrays(pose)
+    snapshots = [[(0, [(drop, 2., 1)]) if i % 2 == 0 else (0, [])
+                  for i in range(n)] for drop in (1., -1.)]
+    for routes in (snapshots[0], snapshots[1], snapshots[0]):
+        distances, correction = helper.calc_arrays(pose, routes)
+        drop = routes[0][1][0][0]
+        np.testing.assert_allclose(distances, ordinary[0], rtol=0., atol=1e-10)
+        expected_delta = np.where(np.arange(n) % 2 == 0, -drop * GUY / EA, 0.)
+        np.testing.assert_allclose(np.asarray(correction) - ordinary[1], expected_delta, atol=1e-10)
+        np.testing.assert_allclose(kin.calc_position(motors(distances, correction), routes),
+                                   pose, atol=1e-3, rtol=0.)
+        assert kin._last_forward is cached
+        np.testing.assert_array_equal(helper.calc_arrays(pose), ordinary)
+
+    with pytest.raises(ValueError, match='one sheave route per axis'):
+        kin.calc_position(ordinary_motors, snapshots[0][:-1])
+    invalid = [(0, [(1., 0.5, 1)]), *snapshots[0][1:]]
+    with pytest.raises(ValueError, match='Invalid sheave state'):
+        helper.calc_arrays(pose, invalid)
+    assert kin.calc_position(ordinary_motors, invalid) == [None] * 3
+    assert kin._last_forward is cached
+    np.testing.assert_allclose(cached, initial, atol=1e-3, rtol=0.)
+    np.testing.assert_allclose(kin.calc_position(ordinary_motors), initial, atol=1e-3, rtol=0.)

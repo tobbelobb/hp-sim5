@@ -31,9 +31,7 @@ To control which files get used in our build, we populate a physically isolated 
 
 ```
 # cd RRF # Assumed start directory
-# Possibly rm -rf build if a corrupted one already exists, then cmake -B build to make a new one
-cmake -B build # only needed first time
-cmake --build build --target rrf_simulator -j
+../.venv/bin/python ../scripts/build_test_artifacts.py rrf
 ./build/rrf_simulator --vsd run/vsd --gcode gcodes/test_cartesian.gcode --can-log run/vsd/logs/first.csv -c sys/config_hangprinter.g
 ```
 
@@ -55,8 +53,7 @@ Commands in this section assume you are running them from the repository root.
 
 To compile and invoke the `x86_64` version of ReprapFirmware, do:
 ```
-cd RRF; cmake -B build; cd .. # only needed first time
-cmake --build RRF/build --target rrf_simulator -j
+.venv/bin/python scripts/build_test_artifacts.py rrf
 ./RRF/build/rrf_simulator --vsd RRF/run/vsd --gcode gcodes/draw_squares.gcode --can-log logs/draw_squares.csv -c sys/config_slideprinter.g
 ```
 
@@ -186,18 +183,19 @@ Fans, object model, and such are nice-to-haves.
 
 Don't make any changes directly in the `RRF/build/generated_sources` directory.
 If you need to make a change there go via the RRF/CMakeLists.txt file:
-`cd RRF; cmake --build build --target rrf_simulator -j`
+`.venv/bin/python scripts/build_test_artifacts.py rrf` from the repository root.
 
 
 ### Instructions For Adding New Pieces of ReprapFirmware Logic and Compiling It
 
 Start off by changing the CMakeLists.txt file so your header and source file is available to the compiler and linker.
-Then do `make prepare_sources && make help` in the build directory, and find an object (.o) file corresponding to your newly added implementation file (.cpp) if any.
+For direct CMake or Make development alongside tests, configure a separate output directory with `cmake -S RRF -B /tmp/rrf-dev` from the repository root. The test build helper serializes access to `RRF/build`; direct CMake and Make invocations do not acquire that lock.
+Then do `make prepare_sources && make help` in the separate build directory, and find an object (.o) file corresponding to your newly added implementation file (.cpp) if any.
 Get this object file to compile cleanly first, with something like `make generated_sources/some/file.o`.
 If you know the logic of many object files were touched you can build them all in one go with:
 
 ```
-./build-all-objs.sh -C build
+./build-all-objs.sh -C /tmp/rrf-dev
 ```
 
 Once you've identified which object files give warnings and errors, I recommend building them individually, for less terminal noise.

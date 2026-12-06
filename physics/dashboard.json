@@ -23,6 +23,7 @@
         "autocal/tests/test_sheave_friction.py",
         "tests/benchmark/hp4_worn_bearings.test.mjs",
         "tests/python/test_line_transforms.py",
+        "tests/python/test_rrf_sheave_numeric.py",
         "tests/python/test_kinematics_contract.py",
         "tests/python/test_swivel_pulleys.py",
         "autocal/tests/test_compliance.py"
@@ -32,6 +33,7 @@
         "ablation",
         "worn",
         "b1-fixed-state",
+        "b1-numerical-contract",
         "b1-continued-probe",
         "b1-live-continued",
         "b1-default-clean"
@@ -309,6 +311,12 @@
       "kind": "synthetic reference",
       "path": "tests/fixtures/kinematics/sheave_transmission.csv",
       "scope": "Ordered contacts, holds, low traction, reversal endpoints, load jump and layered radius. Read-only firmware and transform evaluation with equal parallel ropes."
+    },
+    {
+      "id": "b1-numerical-contract",
+      "kind": "synthetic reference",
+      "path": "tests/python/test_line_transforms.py",
+      "scope": "Native RRF, Klipper and Flex inverse tests across 500 orders of load magnitude, overflow in the former drop-sum bracket, and an unrepresentable inverse. Configured RRF host exercises nonfinite position and unresolved inversion in test_rrf_sheave_numeric.py."
     },
     {
       "id": "b1-continued-probe",

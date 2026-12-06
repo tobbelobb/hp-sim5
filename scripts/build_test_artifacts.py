@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the local simulator artifacts with the incremental build tools."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import os
@@ -15,17 +16,24 @@ RRF_SUBMODULES = ('RRF/ReprapFirmware', 'RRF/RRFLibraries', 'RRF/CANlib')
 
 
 def build(artifact, *, stdout=None):
-    def run(*command):
-        subprocess.run(command, cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
-
     if artifact == 'native':
-        run('node', 'scripts/build_native_physics.mjs', '--ensure')
+        subprocess.run(['node', 'scripts/build_native_physics.mjs', '--ensure'], cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
         return
     if artifact == 'wasm':
-        run('node', 'scripts/build_cable_wasm.mjs')
+        subprocess.run(['node', 'scripts/build_cable_wasm.mjs'], cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
         return
     if artifact != 'rrf':
         raise ValueError(f'Unknown simulator artifact {artifact}')
+
+    with local_rrf_build(stdout=stdout):
+        pass
+
+
+@contextmanager
+def local_rrf_build(*, stdout=None):
+    """Build the simulator and exclude other helper-managed builds until the caller exits."""
+    def run(*command):
+        subprocess.run(command, cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
 
     lock_dir = ROOT / 'output/build-locks'
     lock_dir.mkdir(parents=True, exist_ok=True)
@@ -63,6 +71,7 @@ def build(artifact, *, stdout=None):
             RRF_BINARY.unlink()
         run(cmake, '--build', RRF_BINARY.parent, '--target', 'rrf_simulator', '--parallel', '2')
         stamp.write_text(hashlib.sha256(RRF_BINARY.read_bytes()).hexdigest())
+        yield build_dir
 
 
 def rrf_simulator(*, stdout=None, historical_override=None):
