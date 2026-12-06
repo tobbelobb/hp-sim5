@@ -1,0 +1,43 @@
+"""Exercise the fixed-state C++ API on the configured Linux RRF host."""
+import shlex
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from .kinematics_reference import FIXTURES
+
+
+def test_rrf_rejects_nonfinite_sheave_evaluations(firmware_simulator, tmp_path):
+    build = firmware_simulator.parent
+    target = build / 'CMakeFiles/rrf_simulator.dir'
+    if not (target / 'flags.make').is_file():
+        pytest.skip('Host API probe requires local RRF objects built with GNU Makefiles')
+    flags = (target / 'flags.make').read_text().splitlines()
+    args = [arg for line in flags if line.startswith(('CXX_DEFINES =', 'CXX_INCLUDES ='))
+            for arg in shlex.split(line.split('=', 1)[1])]
+    obj = tmp_path / 'probe.o'
+    subprocess.run(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c', FIXTURES / 'rrf_sheave_numeric.cpp',
+                    '-o', obj], check=True)
+    link = [arg for arg in shlex.split((target / 'link.txt').read_text())
+            if not arg.startswith('-Wl,--dependency-file')]
+    exe = tmp_path / 'probe'
+    link[link.index('-o') + 1] = str(exe)
+    subprocess.run([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build, check=True)
+
+    # The firmware's VSD path buffer requires a short directory name.
+    with tempfile.TemporaryDirectory() as vsd_name:
+        vsd = Path(vsd_name)
+        shutil.copytree(FIXTURES.parents[2] / 'RRF/run/vsd/sys', vsd / 'sys')
+        (vsd / 'gcodes').mkdir()
+        (vsd / 'logs').mkdir()
+        (vsd / 'gcodes/test.gcode').write_text(
+            'M666 U1:1:1:1:1:1:1:1 N1:1:1:1:1:1:1:1\n'
+            'M666 I5:5:5:5:5:5:5:5 X5:5:5:5:5:5:5:5\nG28\nM666 F1\n')
+        result = subprocess.run([exe, '--vsd', vsd, '--gcode', 'gcodes/test.gcode',
+                                 '-c', 'sys/config_copacabana.g', '--can-log', 'disable'],
+                                text=True, capture_output=True, timeout=60)
+        assert result.returncode == 0, result.stderr
+        assert 'B1 numerical rejection passed' in result.stdout

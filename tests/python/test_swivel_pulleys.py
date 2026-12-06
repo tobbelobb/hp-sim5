@@ -382,3 +382,7 @@ def test_klipper_fixed_sheave_state_and_autocal_range_inverse(klipper_api):
             assert lib.winch_forward_solve_at_sheave_state(
                 wf, doubles(payout), ffi.NULL, 1e-3, 1e-3, 3, 30, out, ffi.NULL, ffi.NULL, routes, n)
             np.testing.assert_allclose(list(out), pose, atol=1e-3)
+
+            for x in (float("nan"), float("inf"), 1e308):
+                assert not lib.winch_flex_calc_sheave_arrays(
+                    wf, x, 0., 0., routes, n, distances, correction)
