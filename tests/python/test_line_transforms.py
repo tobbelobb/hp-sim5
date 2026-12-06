@@ -1,5 +1,6 @@
 """Run the signed payout reference vectors with each implementation's native precision."""
 import csv
+import math
 from pathlib import Path
 import subprocess
 
@@ -81,3 +82,16 @@ int main(void) {
                                     capture_output=True, check=True)
             expected = [case['proximal_n'], case['rope_pull_n'], *case['distal_n'].split()]
             assert list(map(float, result.stdout.split())) == pytest.approx(list(map(float, expected)), abs=1e-10), case
+
+    # Traction caps both enormous drops. The sum of requested magnitudes
+    # overflows double, but the only carrying tension is proximal / 4.
+    for scale in (1e-250, 1., 1e250):
+        row = f'{4 * scale} {scale} 0 2 1.7e308 2 0 1.7e308 2 1'
+        result = subprocess.run([executable], input=row, text=True, capture_output=True, check=True)
+        assert list(map(float, result.stdout.split())) == pytest.approx(
+            [4 * scale, scale, 2 * scale, scale], rel=1e-12, abs=0.)
+
+    # A finite target with no representable proximal solution must fail.
+    result = subprocess.run([executable], input='0 1.7e308 0 1 1.7e308 2 1',
+                            text=True, capture_output=True, check=True)
+    assert math.isnan(float(result.stdout.split()[0]))

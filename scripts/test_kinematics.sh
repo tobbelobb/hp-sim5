@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 firmware_tests=()
 case "${1:-}" in
   "") ;;
-  --firmware) firmware_tests+=(tests/python/test_swivel_pulleys.py::test_motor_commands_and_pose
+  --firmware) firmware_tests+=(tests/python/test_rrf_sheave_numeric.py
+                               tests/python/test_swivel_pulleys.py::test_motor_commands_and_pose
                                tests/python/test_swivel_pulleys.py::test_rrf_against_plane_a_controller_targets) ;;
   *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
 esac

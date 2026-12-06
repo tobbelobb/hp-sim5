@@ -79,6 +79,12 @@
       "scope": "Ordered contacts, holds, low traction, reversal endpoints, load jump and layered radius. Read-only firmware and transform evaluation with equal parallel ropes."
     },
     {
+      "id": "b1-numerical-contract",
+      "kind": "synthetic reference",
+      "path": "tests/python/test_line_transforms.py",
+      "scope": "Native RRF, Klipper and Flex inverse tests across 500 orders of load magnitude, overflow in the former drop-sum bracket, and an unrepresentable inverse. Configured RRF host exercises nonfinite position and unresolved inversion in test_rrf_sheave_numeric.py."
+    },
+    {
       "id": "b1-continued-probe",
       "kind": "simulation",
       "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-and-validate-corrected-engine-compliance-and-anchor-bi-384f9205/report.md",
