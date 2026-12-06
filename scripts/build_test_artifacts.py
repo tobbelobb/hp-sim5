@@ -31,7 +31,7 @@ def build(artifact, *, stdout=None):
 
 @contextmanager
 def local_rrf_build(*, stdout=None):
-    """Build the simulator and keep its inputs stable while callers use them."""
+    """Build the simulator and exclude other helper-managed builds until the caller exits."""
     def run(*command):
         subprocess.run(command, cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
 
