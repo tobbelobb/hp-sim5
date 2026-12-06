@@ -1,6 +1,7 @@
 """Exercise the fixed-state C++ API on the configured Linux RRF host."""
 import os
 import shlex
+import signal
 import shutil
 import subprocess
 import tempfile
@@ -10,6 +11,19 @@ import pytest
 
 from scripts.build_test_artifacts import local_rrf_build
 from .kinematics_reference import FIXTURES
+
+
+def _run_probe_tool(command, *, cwd=None, timeout=60):
+    # Compiler drivers spawn their own tools. Stop the group before unlocking.
+    with subprocess.Popen(command, cwd=cwd, start_new_session=True) as process:
+        try:
+            status = process.wait(timeout=timeout)
+        except BaseException:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            raise
+        if status:
+            raise subprocess.CalledProcessError(status, command)
 
 
 @pytest.mark.slow
@@ -25,12 +39,12 @@ def test_rrf_rejects_nonfinite_sheave_evaluations(tmp_path):
         args = [arg for line in flags if line.startswith(('CXX_DEFINES =', 'CXX_INCLUDES ='))
                 for arg in shlex.split(line.split('=', 1)[1])]
         obj = tmp_path / 'probe.o'
-        subprocess.run(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c', FIXTURES / 'rrf_sheave_numeric.cpp',
-                        '-o', obj], check=True)
+        _run_probe_tool(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c', FIXTURES / 'rrf_sheave_numeric.cpp',
+                        '-o', obj])
         link = [arg for arg in shlex.split((target / 'link.txt').read_text())
                 if not arg.startswith('-Wl,--dependency-file')]
         link[link.index('-o') + 1] = str(exe)
-        subprocess.run([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build, check=True)
+        _run_probe_tool([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build)
 
     # The firmware's VSD path buffer requires a short directory name.
     with tempfile.TemporaryDirectory() as vsd_name:

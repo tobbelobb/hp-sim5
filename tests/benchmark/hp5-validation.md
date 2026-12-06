@@ -73,7 +73,7 @@ was not a stable-stop pass. Its last fit steps were 3.254/.535/1.288/.494/.523 m
 Use a fresh dataset path for each run, including after interrupted bootstrap:
 
 ```bash
-cmake --build RRF/build --target rrf_simulator -j 4
+.venv/bin/python scripts/build_test_artifacts.py rrf
 bash forward-transform-dev/hangprinter-forward-transform/test.sh
 bash flex-compensation-dev/hangprinter-flex-compensation/test.sh
 .venv/bin/python scripts/compile_machine_commands.py --machine hp3 --machine hp4 --machine hp3_w_line_layers --machine hp4_w_line_layers --machine hp5 --machine hp5_pulley_reduced
