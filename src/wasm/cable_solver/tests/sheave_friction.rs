@@ -22,18 +22,23 @@ fn delta() -> f64 {
 /// 3 have ideal bearings. Each wheel's moment of inertia is that of a `rim` kg rim.
 /// The line starts at rest, every span at `pretension` N.
 fn chain(lossy: bool, rim: f64, pretension: f64) -> PhysicsWorld {
-    let r = R + HALF;
-    let bearing = lossy.then_some(TAU);
+    chain_at_radius(lossy, rim, pretension, R, HALF, TAU, true)
+}
+
+fn chain_at_radius(lossy: bool, rim: f64, pretension: f64, radius: f64,
+                   half_width: f64, torque: f64, layering: bool) -> PhysicsWorld {
+    let r = radius + if layering { half_width } else { 0.0 };
+    let bearing = lossy.then_some(torque);
     let middle = if lossy {
-        wheel(2, [2.0 * r, -1.0, 0.0], R, 0.5, rim * R * R, bearing)
+        wheel(2, [2.0 * r, -1.0, 0.0], radius, 0.5, rim * radius * radius, bearing)
     } else {
         fixed(2, [2.0 * r, -1.0, 0.0], 0.0)
     };
     let es = vec![
         fixed(0, [-r, -1.0, 0.0], 0.0),
-        wheel(1, [0.0, 0.0, 0.0], R, 0.5, rim * R * R, bearing),
+        wheel(1, [0.0, 0.0, 0.0], radius, 0.5, rim * radius * radius, bearing),
         middle,
-        wheel(3, [4.0 * r, 0.0, 0.0], R, 0.5, rim * R * R, bearing),
+        wheel(3, [4.0 * r, 0.0, 0.0], radius, 0.5, rim * radius * radius, bearing),
         fixed(4, [5.0 * r, -1.0, 0.0], 0.0),
     ];
     let (bottom_in, bottom_out) = if lossy { (r, 3.0 * r) } else { (2.0 * r, 2.0 * r) };
@@ -56,10 +61,10 @@ fn chain(lossy: bool, rim: f64, pretension: f64) -> PhysicsWorld {
         (ATTACHMENT, true, 0.0),
     ];
     let mut d = path(&links, &segs, EA, 0.0, 10.0);
-    d[6] = HALF;
+    d[6] = half_width;
     let mut w = world(es, vec![d]);
     w.options[1] = 0.0; // no gravity: only the driven end loads the line
-    w.options[3] = 1.0; // layering: the line runs at r + HALF
+    w.options[3] = if layering { 1.0 } else { 0.0 };
     w
 }
 
@@ -271,5 +276,99 @@ fn slipping_worn_wheels_resume_from_a_checkpoint() {
     assert_eq!(restored.export_spool_state(0), w.export_spool_state(0));
     for (a, b) in restored.entities.iter().zip(&w.entities) {
         assert_eq!(a[..7], b[..7]);
+    }
+}
+
+#[test]
+fn shared_hp5r_slip_vectors_at_both_effective_radii() {
+    // Impose travel on the native three-wheel rig and compare actual tensions.
+    // Extension sets its absolute load; saturated differences are load-independent.
+    let rows = include_str!("../../../../tests/fixtures/kinematics/sheave_transmission.csv");
+    for name in ["hp5r lower reel", "hp5r lower reversal", "hp5r top layered reel"] {
+        let fields: Vec<_> = rows.lines().map(|line| line.split(',').collect::<Vec<_>>())
+            .find(|fields| fields[0] == name).unwrap();
+        let torque = fields[1].parse::<f64>().unwrap();
+        let radius = fields[2].parse::<f64>().unwrap() / 1000.;
+        let half_width = fields[3].parse::<f64>().unwrap() / 1000.;
+        let mut rig = chain_at_radius(true, 1e-4, 0., radius, half_width, torque, half_width > 0.);
+        let y0 = rig.entities[0][1];
+        let mut measured = drive(&mut rig, y0 - 1.2e-3, 2000);
+        if name == "hp5r lower reversal" {
+            measured = drive(&mut rig, y0 - 0.6e-3, 2000);
+        }
+        let proximal = fields[8].parse::<f64>().unwrap();
+        let first = fields[9].split_whitespace().next().unwrap().parse::<f64>().unwrap();
+        let expected = proximal - first;
+        for drop in drops(&measured) {
+            assert!((drop - expected).abs() < 0.002 * expected.abs(), "{name}: {drop} vs {expected}");
+        }
+    }
+}
+
+/// Build a half-wrapped wheel train with the same route length as each fixture.
+#[test]
+fn shared_contact_vectors_reproduce_all_native_strand_tensions() {
+    let csv = include_str!("../../../../tests/fixtures/kinematics/sheave_transmission.csv");
+    for row in csv.lines().skip(1) {
+        let f: Vec<_> = row.split(',').collect();
+        let number = |s: &str| s.parse::<f64>().unwrap();
+        let list = |s: &str| s.split_whitespace().map(number).collect::<Vec<_>>();
+        let tau = number(f[1]);
+        let radius = number(f[2]) / 1000.;
+        let half = number(f[3]) / 1000.;
+        let r = radius + half;
+        let grips = list(f[6]);
+        let n = grips.len();
+        let mut target = vec![number(f[8])];
+        target.extend(list(f[9]));
+        let held = f[0] == "held opposite drops";
+        // Start unloaded for take-up. Start uniformly loaded for payout.
+        // The interior hold is a specified residual state, set by its span rest lengths.
+        let preload = if number(f[5].split_whitespace().next().unwrap()) < 0. {
+            2. * target.iter().copied().fold(0., f64::max) + 1.
+        } else { 0. };
+        let mut entities = vec![fixed(0, [-r, -1., 0.], 0.)];
+        let mut links = vec![(ATTACHMENT, true, 0.)];
+        let mut spans = Vec::new();
+        for (i, grip) in grips.iter().enumerate() {
+            let at_top = i % 2 == 0;
+            let y = if at_top { 0. } else { -1. };
+            entities.push(wheel(i + 1, [2. * i as f64 * r, y, 0.], radius,
+                                grip.ln() / PI, 1e-4 * radius * radius, Some(tau)));
+            links.push((ROLLING, at_top, PI * r));
+        }
+        let far_y = if n % 2 == 0 { 0. } else { -1. };
+        entities.push(fixed(n + 1, [(2. * n as f64 - 1.) * r, far_y, 0.], 0.));
+        links.push((ATTACHMENT, true, 0.));
+        for (i, load) in target.iter().enumerate() {
+            let x = (2. * i as f64 - 1.) * r;
+            let y = if i % 2 == 0 { -1. } else { 0. };
+            let initial_load = if held { *load } else { preload };
+            spans.push(Seg { a: i, b: i + 1, pa: [x, y, 0.], pb: [x, -1.-y, 0.],
+                             rest: 1. / (1. + initial_load / EA) });
+        }
+        let mut data = path(&links, &spans, EA, 0., 10.);
+        data[6] = half;
+        let mut w = world(entities, vec![data]);
+        w.options[1] = 0.;
+        w.options[3] = if half > 0. { 1. } else { 0. };
+        // Choose the end displacement by material conservation. This imposes
+        // one scalar length; every contact and every strand force is solved.
+        let distal_material: f64 = target[1..].iter().map(|t| 1. / (1. + t / EA)).sum();
+        let rest_total: f64 = spans.iter().map(|s| s.rest).sum();
+        let end_length = (rest_total - distal_material) * (1. + target[0] / EA);
+        for k in 1..=600 {
+            w.entities[0][1] = -1. - (end_length - 1.) * f64::min(k as f64 / 400., 1.);
+            w.step(DT).unwrap();
+        }
+        let mut carrying = vec![number(f[4])];
+        carrying.extend(list(f[7]));
+        let mut pull = 0.;
+        for (i, expected) in target.iter().enumerate() {
+            let actual = tension(&mut w, 0, i);
+            pull += carrying[i] * actual;
+            assert!((actual - expected).abs() < 0.002, "{} span {i}: {actual} vs {expected}", f[0]);
+        }
+        assert!((pull - number(f[10])).abs() < 0.002 * carrying.iter().sum::<f64>());
     }
 }

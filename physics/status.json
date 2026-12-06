@@ -4,15 +4,15 @@
       "id": "B1",
       "name": "Sheave friction",
       "maturity": "Implemented",
-      "stage": "Implementation",
+      "stage": "Integration",
       "map_ids": [
         "B1"
       ],
       "validation": {
         "analytic_reference": "partial",
-        "cross_layer_parity": "missing",
+        "cross_layer_parity": "partial",
         "physical_evidence": "indirect",
-        "held_out_validation": "missing"
+        "held_out_validation": "partial"
       },
       "exceptions": [],
       "open_gaps": [
@@ -21,15 +21,23 @@
       ],
       "tests": [
         "autocal/tests/test_sheave_friction.py",
-        "tests/benchmark/hp4_worn_bearings.test.mjs"
+        "tests/benchmark/hp4_worn_bearings.test.mjs",
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_kinematics_contract.py",
+        "tests/python/test_swivel_pulleys.py",
+        "autocal/tests/test_compliance.py"
       ],
       "evidence": [
         "planea",
         "ablation",
-        "worn"
+        "worn",
+        "b1-fixed-state",
+        "b1-continued-probe",
+        "b1-live-continued",
+        "b1-default-clean"
       ],
       "owner": "Flex",
-      "next_milestone": "Shared force-transmission contract",
+      "next_milestone": "Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation",
       "work_package": "physics/work_packages/B1.md",
       "active_prs": [],
       "parent_issue": 159

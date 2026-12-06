@@ -221,6 +221,28 @@ def test_headless_apply_parameters_verifies_before_m500_and_fails_on_m500_error(
     assert service.manifest["saved_parameters_permanent"] is False
 
 
+@pytest.mark.parametrize(("fit_args", "collector_args"), [
+    (["--base-radii", "30"], []),
+    (["--buildup-factor", "0"], []),
+    ([], ["--forceBaseRadii", "30"]),
+    ([], ["--force-buildup-factor=0.5"]),
+])
+def test_external_continued_collection_rejects_spool_writes_before_probe(
+    tmp_path, monkeypatch, capsys, fit_args, collector_args,
+):
+    def unexpected_collection(*args, **kwargs):
+        pytest.fail("Started the collector with an external spool override")
+
+    monkeypatch.setattr(ac.subprocess, "Popen", unexpected_collection)
+    rc = ac.main([
+        "--machine-type", "slideprinter", "--dataset", str(tmp_path / "sweeps.json"),
+        "--compliance-estimator", "continued", *fit_args,
+        "--collector-args", "--server", "http://127.0.0.1:12345", *collector_args,
+    ])
+    assert rc == 2
+    assert "write M666 before measurement" in capsys.readouterr().out
+
+
 def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, monkeypatch, capsys):
     dataset = tmp_path / "sweeps.json"
     dataset.write_text(
@@ -278,6 +300,39 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     out = capsys.readouterr().out
     assert "Line model (M666): M666 S16250.0" in out
     assert "Stiffness (M666 S): S16250.0 N (source=compliance_probe" in out
+
+    sent.clear()
+    rc = ac.main([
+        "--sim", "--no-collect", "--machine-type", "slideprinter", "--dataset", str(dataset),
+        "--compliance-estimator", "continued", "--max-steps", "2",
+        "--collector-args", "--server", "http://127.0.0.1:12345",
+    ])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "report-only on external firmware" in out
+    assert "Line model (M666): M666 S16250.0" in out
+    assert sent == []
+
+    # A headless physics service can be attached to a separately owned RRF.
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+    service = Mock(directory=tmp_path)
+    service.simulated_seconds.return_value = 0.
+    monkeypatch.setattr("autocal.headless_sim.HeadlessSimulation", lambda *_: nullcontext(service))
+    import json
+    recorded = json.loads(dataset.read_text())
+    recorded["spool_trace"] = []
+    dataset.write_text(json.dumps(recorded))
+    for owned in (False, True):
+        service.manifest = {"owned_rrf": owned}
+        spool_args = ["--force-buildup-factor", "0.5"] if owned else ["--preserve-buildup-factor"]
+        assert ac.main([
+            "--headless-sim", "--machine-type", "slideprinter", "--dataset", str(dataset),
+            "--compliance-estimator", "continued", "--max-steps", "2",
+            "--collector-args", "--server", "http://127.0.0.1:12345", *spool_args,
+        ]) == 0
+        assert service.apply_parameters.call_count == int(owned)
+        assert sent == []
 
     # Live RRF path must fail non-zero and skip M500 when firmware ignores M666 S...
     sent.clear()
@@ -490,6 +545,13 @@ def test_experimental_bootstrap_cadence_rejects_disabled_probes(tmp_path):
     assert not (tmp_path / "sweeps.json").exists()
 
 
+def test_ellipsoid_point_fit_rejects_continued_probe(capsys):
+    with pytest.raises(SystemExit) as error:
+        ac.main(["--machine-type", "hangprinter_3", "--ellipsoid-shape", "--point-fit", "--compliance-estimator", "continued"])
+    assert error.value.code == 2
+    assert "--compliance-estimator continued requires --ellipse-shape" in capsys.readouterr().err
+
+
 def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
     dataset = tmp_path / "sweeps.json"
     dataset.write_text(
@@ -504,6 +566,7 @@ def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
     monkeypatch.setattr(ac, "_run_full_auto", fake_run_full_auto)
     for extra, expected_state, expected_flag in (
         ([], None, None),
+        (["--compliance-estimator", "continued"], None, ["--redistribute-probe-forces"]),
         (["--compliance-probe"], True, ["--compliance-probe", "2,3,1"]),
         (["--no-compliance-probe"], False, ["--no-compliance-probe"]),
     ):
@@ -511,6 +574,7 @@ def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
         assert rc == 0
         state, forwarded = seen_collector_args[-1]
         assert state is expected_state
+        assert ("--redistribute-probe-forces" in forwarded) == ("continued" in extra)
         if expected_flag is None:
             assert "--compliance-probe" not in forwarded
             assert "--no-compliance-probe" not in forwarded
@@ -1127,3 +1191,32 @@ def test_adaptive_scheduler_rejects_between_cycle_systematic_disagreement():
     assert decision["between_cycle_rel_se"] is not None
     assert decision["between_cycle_rel_se"] > 0.05
     assert "rel_k_std=" in decision["reason"]
+
+
+def test_continued_estimator_excludes_initial_bearing_takeup_and_requires_motion():
+    ds = _synthetic_probe_dataset(HP3_ANCHORS)
+    with pytest.raises(ValueError, match="requires the loading branch"):
+        estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued", branch="unloading")
+    for sw in ds["sweeps"]:
+        probe, = sw["metadata"]["compliance_probes"]
+        levels = probe["levels"]
+        sensor = probe["sensor_anchor"]
+        # A previous held drop halves the response to the first force step.
+        baseline, first = [level["mu_deg"][sensor] for level in levels[:2]]
+        for level in levels[1:3]:
+            level["mu_deg"][sensor] += (baseline - first) / 2
+    result = estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued")
+    assert result["estimator"] == "continued"
+    assert result["stiffness_n"] == pytest.approx(16000, rel=.02)
+    for sw in ds["sweeps"]:
+        probe, = sw["metadata"]["compliance_probes"]
+        for level in probe["levels"]:
+            level["sigma_deg"] = [1000.] * len(level["mu_deg"])
+    assert estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued") is None
+    for sw in ds["sweeps"]:
+        probe, = sw["metadata"]["compliance_probes"]
+        levels = probe["levels"]
+        for level in levels:
+            level.pop("sigma_deg")
+        levels[1]["mu_deg"] = levels[0]["mu_deg"]
+    assert estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued") is None

@@ -1,0 +1,11 @@
+{
+  "investigation_id": "session-2026-12-05-trace-firmware-and-standalone-transforms-determine-physically-sa-da271d74",
+  "date": "2026-12-05",
+  "source_revision": "c433ef5674950d7874a9426ea6d36514d58c9548",
+  "machine": "hangprinter_5_pulley_reduced",
+  "evidence_type": [
+    "theoretical",
+    "synthetic"
+  ],
+  "status": "exploratory"
+}

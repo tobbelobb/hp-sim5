@@ -359,6 +359,8 @@ export function parseBridgeArgs(argv) {
     } else if (arg === '--compliance-probe') {
       args.complianceProbe = argv[++i] || null;
       args.noComplianceProbe = false;
+    } else if (arg === '--redistribute-probe-forces') {
+      args.redistributeProbeForces = true;
     } else if (arg === '--compliance-probe-placement' || arg.startsWith('--compliance-probe-placement=')) {
       const value = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : (argv[++i] || '');
       const normalized = String(value).trim().toLowerCase();
@@ -468,6 +470,7 @@ Options:
   --no-extra-sensors        Keep unused HP5 lines compliant (legacy collection)
   --matched-pairs           Revisit each sweep point from beyond it (sheave friction)
   --compliance-probe <csv>   Enable fixed-pose compliance probe force multipliers >= 1.0 (opt-in on hardware; default 2,3,1 in --sim for flex machines)
+  --redistribute-probe-forces Scale loading increments together to fit the force cap (experimental)
   --compliance-probe-placement <mode>
                              Where to run compliance probes inside a sweep: subsweep (after each sub-sweep, default) or sweep-end (only after final sub-sweep)
   --no-compliance-probe      Disable fixed-pose compliance probes even in simulation
