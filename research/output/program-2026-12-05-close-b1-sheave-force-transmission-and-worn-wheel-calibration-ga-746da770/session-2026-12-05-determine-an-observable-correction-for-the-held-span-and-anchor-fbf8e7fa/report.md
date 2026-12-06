@@ -1,0 +1,29 @@
+# Held-span force prediction from encoder motion
+
+The recovered prefix of the worn seed-1 collection contains 20 observations with drive B and 14 with drive D. The two configurations both hold the top axis I. Predictions use encoder displacement, force commands, roles, nominal geometry and trial bearing loss. The simulated strand tensions enter only in scoring. The nominal geometry and prescribed losses make this a conditional diagnostic. These 34 observations represent two segments of one machine.
+
+For a nominal 0.3 N loss per contact, using motion direction lowered the mean absolute platform-to-drum force-gap error on torque-controlled axes from 1.147 to 0.128 N with drive B and from 1.171 to 0.121 N with drive D. On the held top axis, motion left the corresponding errors at 2.050 and 2.376 N. Assigning the full signed band from the inferred change in equilibrium load increased them to 10.604 and 11.266 N. Retaining a clipped previous difference gave 4.643 and 4.696 N. The full-band rule also worsened the top force-gap error in both configurations at the smaller 0.1 and 0.2 N trial losses.
+
+The controlled-axis result supports a moving-contact correction in this geometry. The top-axis result rejects using these two held-state rules to correct anchor fits. The held encoder measures common drum motion and the recorded strands have unequal tensions. Geometry, rope compliance and the initial state of individual contacts remain possible sources of error. This prefix cannot score whole-machine anchor recovery or clean-machine performance.
+
+From the repository root, run the session's analyze.py with .venv/bin/python. [Predictions and scoring](analyze.py) · [Complete scores by role, loss and drive](evidence/scores.txt) · [Synchronized source records](evidence/partial.jsonl.gz)
+
+## Held-axis drive readback
+
+A separate instrumented diagnostic converts realized drive torque to a proximal direction force using the configured 30 mm drum radius, direct gearing and reeving. At the top axis, replacing the held proximal estimate with that current-readback proxy reduced force-gap MAE from 2.050 to 0.766 N on drive B and from 2.376 to 0.702 N on drive D. The lower held axis A also improved in proximal force, but its force-gap MAE increased from 0.491 to 1.088 N and from 0.595 to 1.238 N. Errors in the inferred distal and proximal forces can cancel. No correction was fitted to the strand readings. Simulated drive torque is available here, while deployment requires calibrated signed current and a synchronized read at rest. The readback includes neither passive rotor torque nor individual rope sharing. [Calculation](drive_readback.py) · [Scores](evidence/drive_readback.txt)
+
+## Rough-sweep geometry with observed strand loads
+
+The first three bootstrap sweeps contained 120 points with 600 axis force observations and no compliance probes. At the prescribed true EA (18 kN) and bearing drop (0.307692 N), with nominal initial anchors, the uninstrumented fit gave −6.733 mm top-Z error and 0.0340 mm RMS range residual. Replacing both free-span and guy tension estimates with the recorded strand sums moved top Z to +4.143 mm and reduced the residual to 0.0081 mm. The sign reversal and remaining error show that reducing the range residual alone is insufficient on the rough geometry. Both fits use the existing winding history, home model and offset-selection rule. These scores apply only to the bootstrap prefix.
+
+Run the session’s anchor_refit.py on evidence/bootstrap-3.json.gz and evidence/bootstrap-truth.json with the mode baseline or strand-oracle and arguments --ea-n 18000 --drop-n 0.307692307692. The oracle uses simulator strand tensions at the encoder read. [Uninstrumented fit](evidence/bootstrap-baseline.json) · [Instrumented fit](evidence/bootstrap-strand-oracle.json)
+
+## Whole-machine continued-loading result
+
+On HP5r seed 1 the worn live fit ended at −2.334 mm top Z and EA 18.408 kN, after five sweeps. The archived corrected-engine run ended at −4.314 mm and 23.976 kN. Clean top Z remained +0.486 mm, with EA 17.556 kN. Both new runs used matched pairs, 20 primary/antiphase probe cycles in total per machine, and three cap-scaled loading increments before returning to base. They predate the endpoint-spread filter. The batch manifest records a dirty checkout at b577f3cc. The signed errors here use the known perturbed machine in the convention frame. The generic runner accuracy field references nominal geometry and is unsuitable for this comparison. [Live results, data checksums and Drive run IDs](evidence/live-continued.json)
+
+On the final 200 worn points, fixing EA and bearing drop at truth gave −1.382 mm top Z. Replacing the held top guy's proximal estimate with the drive-current proxy gave −1.389 mm. Substituting simulated strand loads on all five axes gave +0.465 mm. Together with the bootstrap sign reversal, this isolates a discrepancy in the modeled force distribution and shows that improving top proximal force alone does little for the fitted anchor. The all-strand result uses quantities unavailable to the ordinary estimator. [Fixed parameters](evidence/b1-full-worn-baseline.json) · [Top current](evidence/b1-full-worn-current.json) · [All-strand diagnostic](evidence/b1-full-worn-oracle.json)
+
+## Default clean calibration after review
+
+The default settled calibration on clean HP5r seed 1 returned identical fits at parent c433ef56 and reviewed calibration head 9252c6bf. Both collected 100 points in five sweeps, estimated EA at 17,554.8 N, and gave +0.486028 mm top-Z error and 0.331112 mm RMS anchor error. The sweep records differ only in the dataset timestamp and spool-trace session identifier. The comparison used the same packaged firmware and native engine and verified the calibration source files before each run. [Scores, source hashes and Drive runs](evidence/default-clean-comparison.json)

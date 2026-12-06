@@ -41,3 +41,43 @@ int main(void) {
                                     text=True, capture_output=True, check=True)
             assert list(map(float, result.stdout.split())) == pytest.approx(
                 list(map(float, values[-3:])), abs=1e-5), name
+
+
+@pytest.mark.parametrize('directory,compiler', HEADERS)
+def test_fixed_sheave_state_strands_and_inverse(directory, compiler, tmp_path):
+    source = tmp_path / ('route.c' if compiler == 'cc' else 'route.cpp')
+    source.write_text(r'''
+#include <stdio.h>
+#include "sheave_route.h"
+int main(void) {
+    double t, pull;
+    int carrying, count;
+    while (scanf("%lf%lf%d%d", &t, &pull, &carrying, &count) == 4) {
+        hp_sheave_contact wheels[4];
+        if (count < 1 || count > 4) return 1;
+        for (int i = 0; i < count; ++i)
+            if (scanf("%lf%lf%d", &wheels[i].requested_drop, &wheels[i].grip_ratio,
+                      &wheels[i].carrying_after) != 3) return 2;
+        printf("%.15g %.15g", hp_proximal_tension(pull, carrying, wheels, count),
+               hp_rope_pull(t, carrying, wheels, count));
+        for (int i = 0; i < count; ++i) {
+            t = hp_distal_tension(t, wheels[i]);
+            printf(" %.15g", t);
+        }
+        puts("");
+    }
+}
+''')
+    executable = tmp_path / 'route'
+    subprocess.run([compiler, '-I', ROOT / directory, source, '-o', executable], check=True)
+    with (ROOT / 'tests/fixtures/kinematics/sheave_transmission.csv').open() as stream:
+        for case in csv.DictReader(stream):
+            delta = 1000 * float(case['torque_nm']) / (float(case['bare_radius_mm']) + float(case['half_width_mm']))
+            contacts = zip((delta * float(f) for f in case['signed_fractions'].split()),
+                           case['grip_ratios'].split(), case['carrying_after'].split(), strict=True)
+            row = [case['proximal_n'], case['rope_pull_n'], case['carrying_before'], len(case['distal_n'].split()),
+                   *(v for contact in contacts for v in contact)]
+            result = subprocess.run([executable], input=' '.join(map(str, row)), text=True,
+                                    capture_output=True, check=True)
+            expected = [case['proximal_n'], case['rope_pull_n'], *case['distal_n'].split()]
+            assert list(map(float, result.stdout.split())) == pytest.approx(list(map(float, expected)), abs=1e-10), case

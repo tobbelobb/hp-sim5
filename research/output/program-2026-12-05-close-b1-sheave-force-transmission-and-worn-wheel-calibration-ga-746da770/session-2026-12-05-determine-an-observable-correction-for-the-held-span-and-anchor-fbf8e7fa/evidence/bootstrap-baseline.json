@@ -1,0 +1,12 @@
+{
+  "mode": "baseline",
+  "ea_n": 18000.0,
+  "drop_n": 0.307692307692,
+  "sha256": "52bb23d8ffd5bfd004c6f5b7ed891d4cc15d86f60f01d05817c9532b6d455aa1",
+  "sweeps": 3,
+  "points": 120,
+  "instrumented_axis_samples": 0,
+  "rms_residual_mm": 0.03396267126723688,
+  "top_z_error_mm": -6.732955932134246,
+  "worst_anchor_mm": 6.732955932134246
+}

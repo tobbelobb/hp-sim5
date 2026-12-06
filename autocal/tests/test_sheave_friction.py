@@ -97,6 +97,9 @@ def test_line_direction_is_the_last_resolved_motion_within_a_leg():
     # Unresolved at a leg start, reeling in (+1) on shortening, paying out (-1) on lengthening;
     # sub-deadband steps keep the last direction, and a new leg starts unresolved again.
     assert line_motion_directions(dataset).tolist() == [[0, 0], [1, -1], [1, -1], [1, 1], [0, 0]]
+    # An approach on the next leg resolves only the lines that actually moved.
+    dataset["sweeps"][0]["data_points"][-1]["approach_angles_deg"] = [-12., 2.]
+    assert line_motion_directions(dataset)[-1].tolist() == [-1, 0]
 
 
 def test_strand_tensions_with_sheave_friction_explain_the_lengths():

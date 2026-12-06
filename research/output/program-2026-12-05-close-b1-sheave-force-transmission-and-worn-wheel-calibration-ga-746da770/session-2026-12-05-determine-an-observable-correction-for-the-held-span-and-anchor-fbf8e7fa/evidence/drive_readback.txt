@@ -1,0 +1,9 @@
+axis drive source proximal_MAE_N gap_MAE_N
+A B equilibrium 0.828 0.491
+A B current_proxy 0.55 1.088
+A D equilibrium 0.943 0.595
+A D current_proxy 0.452 1.238
+I B equilibrium 1.821 2.05
+I B current_proxy 0.473 0.766
+I D equilibrium 2.204 2.376
+I D current_proxy 0.448 0.702

@@ -109,10 +109,10 @@ def _line_motion(dataset: dict):
             length = np.asarray(angles, dtype=float) * np.asarray(mm_per_degree, dtype=float)
             point_leg = int(point.get("source_sensor_anchor", sweep["sensor_anchor"]))
             approach = point.get("approach_angles_deg")
+            if point_leg != leg:
+                direction = np.zeros(num_anchors)
             if approach is not None:
                 previous = np.asarray(approach, dtype=float) * np.asarray(mm_per_degree, dtype=float)
-            elif point_leg != leg:
-                direction = np.zeros(num_anchors)
             if approach is not None or point_leg == leg:
                 step = length - previous
                 resolved = np.abs(step) > SHEAVE_MOTION_DEADBAND_MM

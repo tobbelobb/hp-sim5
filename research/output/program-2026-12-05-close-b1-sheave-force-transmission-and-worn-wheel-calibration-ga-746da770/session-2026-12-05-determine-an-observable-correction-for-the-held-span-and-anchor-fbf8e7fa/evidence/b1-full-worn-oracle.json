@@ -1,0 +1,12 @@
+{
+  "mode": "strand-oracle",
+  "ea_n": 18000.0,
+  "drop_n": 0.307692307692,
+  "sha256": "a8de00d8436a966cdeb679800bf87fe1d583c6a3133884bbc7aca03fc76195bb",
+  "sweeps": 5,
+  "points": 200,
+  "instrumented_axis_samples": 1000,
+  "rms_residual_mm": 0.00844693569068355,
+  "top_z_error_mm": 0.4647292366664715,
+  "worst_anchor_mm": 0.4647292366664715
+}
