@@ -221,6 +221,28 @@ def test_headless_apply_parameters_verifies_before_m500_and_fails_on_m500_error(
     assert service.manifest["saved_parameters_permanent"] is False
 
 
+@pytest.mark.parametrize(("fit_args", "collector_args"), [
+    (["--base-radii", "30"], []),
+    (["--buildup-factor", "0"], []),
+    ([], ["--forceBaseRadii", "30"]),
+    ([], ["--force-buildup-factor=0.5"]),
+])
+def test_external_continued_collection_rejects_spool_writes_before_probe(
+    tmp_path, monkeypatch, capsys, fit_args, collector_args,
+):
+    def unexpected_collection(*args, **kwargs):
+        pytest.fail("Started the collector with an external spool override")
+
+    monkeypatch.setattr(ac.subprocess, "Popen", unexpected_collection)
+    rc = ac.main([
+        "--machine-type", "slideprinter", "--dataset", str(tmp_path / "sweeps.json"),
+        "--compliance-estimator", "continued", *fit_args,
+        "--collector-args", "--server", "http://127.0.0.1:12345", *collector_args,
+    ])
+    assert rc == 2
+    assert "write M666 before measurement" in capsys.readouterr().out
+
+
 def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, monkeypatch, capsys):
     dataset = tmp_path / "sweeps.json"
     dataset.write_text(
@@ -303,10 +325,11 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     dataset.write_text(json.dumps(recorded))
     for owned in (False, True):
         service.manifest = {"owned_rrf": owned}
+        spool_args = ["--force-buildup-factor", "0.5"] if owned else ["--preserve-buildup-factor"]
         assert ac.main([
             "--headless-sim", "--machine-type", "slideprinter", "--dataset", str(dataset),
             "--compliance-estimator", "continued", "--max-steps", "2",
-            "--collector-args", "--server", "http://127.0.0.1:12345",
+            "--collector-args", "--server", "http://127.0.0.1:12345", *spool_args,
         ]) == 0
         assert service.apply_parameters.call_count == int(owned)
         assert sent == []

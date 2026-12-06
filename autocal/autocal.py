@@ -318,6 +318,17 @@ def _full_auto_loop(
         line = _write_entry(msg)
         print(line if verbose else msg, file=console, flush=True)
 
+    def _finalize(code: int) -> int:
+        extended_reference.artifact(work_path)
+        extended_reference.artifact(text_log_path)
+        extended_reference.artifact(log_path)
+        extended_reference.emit("run_complete", returncode=code)
+        return code
+
+    owns_headless_rrf = (
+        headless_sim is not None and not no_collect and headless_sim.manifest.get("owned_rrf") is True
+    )
+
     if extended_reference.enabled() and stage_artifacts is None:
         stage_artifacts = dataset_path.with_name(f"{dataset_path.stem}.stages")
     if stage_artifacts is not None:
@@ -430,8 +441,7 @@ def _full_auto_loop(
         model = best_plan.get("physical_model")
         continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
                      or getattr(model, "compliance_estimator", None) == "continued")
-        if continued and not (headless_sim is not None and not no_collect
-                              and headless_sim.manifest.get("owned_rrf") is True):
+        if continued and not owns_headless_rrf:
             _log_console("; continued-loading calibration is report-only on external firmware")
             return _finalize(0)
         skip_sim_send = bool(sim and no_collect and not server_explicit)
@@ -566,6 +576,14 @@ def _full_auto_loop(
         base_radii=base_radii,
         buildup_factor=buildup_factor,
     )
+    if compliance_estimator == "continued" and not no_collect and not owns_headless_rrf:
+        if (_collector_has_base_radii_override(collector_args_eff)
+                or _arg_has_flag(collector_args_eff, "--force-buildup-factor", "--forceBuildupFactor")):
+            _log_console(
+                "; continued-loading collection on external firmware requires the current spool settings. "
+                "Remove the base-radii and buildup-factor overrides, which write M666 before measurement."
+            )
+            return _finalize(2)
     hp_sim_reset_eff = _effective_hp_sim_reset(
         sim=bool(sim),
         hp_sim_reset=bool(hp_sim_reset),
@@ -635,13 +653,6 @@ def _full_auto_loop(
                 on_spawn=(lambda p: headless_sim.track_process('collector', p)) if headless_sim is not None else None,
             )
             resources.callback(browser_collector.close)
-
-    def _finalize(code: int) -> int:
-        extended_reference.artifact(work_path)
-        extended_reference.artifact(text_log_path)
-        extended_reference.artifact(log_path)
-        extended_reference.emit("run_complete", returncode=code)
-        return code
 
     def _run_collection_command(cmd):
         extended_reference.emit("collection_start", command=cmd)
