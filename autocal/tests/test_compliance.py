@@ -279,6 +279,18 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     assert "Line model (M666): M666 S16250.0" in out
     assert "Stiffness (M666 S): S16250.0 N (source=compliance_probe" in out
 
+    sent.clear()
+    rc = ac.main([
+        "--sim", "--no-collect", "--machine-type", "slideprinter", "--dataset", str(dataset),
+        "--compliance-estimator", "continued", "--max-steps", "2",
+        "--collector-args", "--server", "http://127.0.0.1:12345",
+    ])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "report-only on external firmware" in out
+    assert "Line model (M666): M666 S16250.0" in out
+    assert sent == []
+
     # Live RRF path must fail non-zero and skip M500 when firmware ignores M666 S...
     sent.clear()
     replies["M666"] = "M666 S20000.00 Q0.0000"
