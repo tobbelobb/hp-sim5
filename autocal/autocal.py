@@ -436,6 +436,11 @@ def _full_auto_loop(
                 _log_console(f"; failed to apply parameters: {exc}")
                 return _finalize(1)
             return _finalize(0)
+        model = best_plan.get("physical_model")
+        if (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
+                or getattr(model, "compliance_estimator", None) == "continued"):
+            _log_console("; continued-loading calibration is report-only on external firmware")
+            return _finalize(0)
         commands_to_send = [
             (name, cmd)
             for name, cmd in (("M669", m669), ("M666", m666))
