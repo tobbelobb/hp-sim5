@@ -291,6 +291,26 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     assert "Line model (M666): M666 S16250.0" in out
     assert sent == []
 
+    # A headless physics service can be attached to a separately owned RRF.
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+    service = Mock(directory=tmp_path)
+    service.simulated_seconds.return_value = 0.
+    monkeypatch.setattr("autocal.headless_sim.HeadlessSimulation", lambda *_: nullcontext(service))
+    import json
+    recorded = json.loads(dataset.read_text())
+    recorded["spool_trace"] = []
+    dataset.write_text(json.dumps(recorded))
+    for owned in (False, True):
+        service.manifest = {"owned_rrf": owned}
+        assert ac.main([
+            "--headless-sim", "--machine-type", "slideprinter", "--dataset", str(dataset),
+            "--compliance-estimator", "continued", "--max-steps", "2",
+            "--collector-args", "--server", "http://127.0.0.1:12345",
+        ]) == 0
+        assert service.apply_parameters.call_count == int(owned)
+        assert sent == []
+
     # Live RRF path must fail non-zero and skip M500 when firmware ignores M666 S...
     sent.clear()
     replies["M666"] = "M666 S20000.00 Q0.0000"

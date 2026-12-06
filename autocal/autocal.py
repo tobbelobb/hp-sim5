@@ -427,6 +427,13 @@ def _full_auto_loop(
             label = best_flags or best_run or "default"
             _log_console(f"Selected variant/flag setup: {label}")
 
+        model = best_plan.get("physical_model")
+        continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
+                     or getattr(model, "compliance_estimator", None) == "continued")
+        if continued and not (headless_sim is not None and not no_collect
+                              and headless_sim.manifest.get("owned_rrf") is True):
+            _log_console("; continued-loading calibration is report-only on external firmware")
+            return _finalize(0)
         skip_sim_send = bool(sim and no_collect and not server_explicit)
         if headless_sim is not None and not no_collect:
             applying_solution = True
@@ -435,11 +442,6 @@ def _full_auto_loop(
             except Exception as exc:
                 _log_console(f"; failed to apply parameters: {exc}")
                 return _finalize(1)
-            return _finalize(0)
-        model = best_plan.get("physical_model")
-        if (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
-                or getattr(model, "compliance_estimator", None) == "continued"):
-            _log_console("; continued-loading calibration is report-only on external firmware")
             return _finalize(0)
         commands_to_send = [
             (name, cmd)
