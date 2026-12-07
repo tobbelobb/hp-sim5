@@ -203,3 +203,35 @@ def test_spool_stack_ignores_nonfinite_inputs_without_mutation():
         stack.move(bad, 0.99)
         stack.move(-20.0, bad)
         assert (stack.length_mm, stack.material_mm, stack.coils) == snap
+
+
+def test_spool_rho_and_trace_reject_nan_tension_when_winding():
+    from autocal.pose_fit import trace_spool_tensions_with_sources
+
+    model = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0], "N": [1.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1},
+                                num_axes=2)
+    rho_vec = model.spool_rho(np.array([10.0, np.nan]), axis=0)
+    assert np.isfinite(rho_vec[0]) and np.isnan(rho_vec[1])
+    rho_mat = model.spool_rho_matrix(np.array([[10.0, np.nan], [np.inf, 20.0]]))
+    assert np.isfinite(rho_mat[0, 0]) and np.isnan(rho_mat[0, 1])
+    assert np.isnan(rho_mat[1, 0]) and np.isfinite(rho_mat[1, 1])
+
+    # Stationary (de == 0) and pure unwind (de > 0) do not use rho_now, so NaN tension is accepted.
+    lengths_ok = np.array([[0.0, 0.0], [15.0, 10.0]])
+    tensions_ok = np.array([[np.nan, np.nan], [np.nan, 10.0]])
+    corr_ok = spool_trace_corrections(model, lengths_ok, tensions_ok, np.array([2]))
+    assert corr_ok.shape == (1, 2)
+
+    # Winding (de < 0) with NaN tension MUST raise ValueError rather than silently zero-substituting.
+    lengths_wind = np.array([[0.0, 0.0], [-25.0, 0.0]])
+    tensions_wind = np.array([[np.nan, 10.0], [np.nan, 10.0]])
+    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
+        spool_trace_corrections(model, lengths_wind, tensions_wind, np.array([2]))
+
+    # trace_spool_tensions_with_sources reports provenance and leaves leading missing entries as NaN.
+    raw_f = np.array([[np.nan, np.nan], [5.0, np.nan], [np.nan, 8.0], [np.nan, np.nan]])
+    solved_t, src = trace_spool_tensions_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0)
+    assert np.isnan(solved_t[0, 0]) and np.isnan(solved_t[0, 1])
+    assert np.isnan(solved_t[1, 1])
+    assert list(src[:, 0]) == ["missing", "measured", "carried", "carried"]
+    assert list(src[:, 1]) == ["missing", "missing", "measured", "carried"]

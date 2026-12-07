@@ -42,7 +42,7 @@ def test_firmware_copies_of_the_geometry_header_are_identical():
     dev = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h').read_bytes()
     assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h').read_bytes() == dev
     assert (ROOT / 'klipper/klippy/chelper/swivel_pulley.h').read_bytes() == dev
-    for header in ('spool_history.h', 'physics_state.h'):
+    for header in ('sheave_route.h', 'spool_history.h', 'physics_state.h'):
         canonical = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation' / header).read_bytes()
         assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics' / header).read_bytes() == canonical
         assert (ROOT / 'klipper/klippy/chelper' / header).read_bytes() == canonical

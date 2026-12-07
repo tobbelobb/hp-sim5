@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible validation benchmark suite for S5/S6 unified spool material history."""
+import copy
+from fractions import Fraction
 import json
 import math
 import os
@@ -25,6 +27,19 @@ sys.path.insert(0, str(ROOT / "flex-compensation-dev/hangprinter-flex-compensati
 
 import chelper  # noqa: E402
 from autocal.flex import FlexModel, SpoolStack, spool_trace_corrections  # noqa: E402
+from autocal.pose_fit import (  # noqa: E402
+    _config_anchors,
+    _spool_trace,
+    consistency_residuals,
+    dataset_line_lengths,
+    dataset_spool_corrections,
+    dataset_spool_force_summary,
+    dataset_stretch,
+    fit_pose_least_squares,
+    trace_spool_tensions,
+)
+from autocal.swivel_pulley import swivel_geometry_from_m669  # noqa: E402
+from autocal.tools.imperfect_machine import convention_frame  # noqa: E402
 from kinematics.winch import WinchFlexHelper  # noqa: E402
 from scripts.build_test_artifacts import local_rrf_build, rrf_simulator  # noqa: E402
 
@@ -347,7 +362,7 @@ def study_a_machine_printing_and_lifecycle():
 
 
 def study_b_closed_loop_sim_tracking():
-    """Drive native Rust physics engine (copacabana.usda) using real RRF CAN captures."""
+    """Drive native Rust physics engine (copacabana.usda) using matched G1 H2 and native G1 RRF CAN captures."""
     binary = rrf_simulator()
     cfg_path = ROOT / "RRF/run/vsd/sys/config_copacabana.g"
     cfg = _parse_rrf_config(cfg_path)
@@ -373,13 +388,42 @@ def study_b_closed_loop_sim_tracking():
         )
         return vsd / "logs/can.csv"
 
-    def _inst_motor_mm_at(wf_zero, sk_zero, target_mm):
-        return np.array([LIB.itersolve_calc_position_from_coord(sk, *target_mm) for sk in sk_zero])
+    def _segmented_h2_gcode(sample_fn) -> str:
+        gcode = "M666 K0 V0 Q0\nG28\nM666 F0\n"
+        prev_mm = np.zeros(3)
+        for tgt_mm in waypoints_mm:
+            tgt = np.array(tgt_mm)
+            dist = float(np.linalg.norm(tgt - prev_mm))
+            sub = max(1, int(math.ceil(dist / 20.0)))
+            for j in range(1, sub + 1):
+                pk = prev_mm + (j / sub) * (tgt - prev_mm)
+                m_cmd = sample_fn(pk)
+                axes_str = " ".join(f"{ax}{val:.6f}" for ax, val in zip("XYZUVWAB", m_cmd))
+                gcode += f"G1 H2 {axes_str} F6000\n"
+            gcode += "M400\nG4 P250\n"
+            prev_mm = tgt
+        return gcode
+
+    def _run_replay(kr_m_per_n: float, case_specs: list) -> dict:
+        payload = {
+            "scenePath": str(ROOT / "public/usd_scenes/copacabana.usda"),
+            "configPath": str(cfg_path),
+            "krMPerN": kr_m_per_n,
+            "strained": True,
+            "cases": case_specs,
+        }
+        sim_res = subprocess.run(
+            ["node", str(OUT_DIR / "scripts/replay_rrf_in_sim.mjs")],
+            input=json.dumps(payload), text=True, check=True, capture_output=True, timeout=180,
+        )
+        return json.loads(sim_res.stdout)
 
     results = {}
-    with tempfile.TemporaryDirectory(prefix="rrf-s5-") as tmp_name:
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="rrf-s5-") as tmp_name:
         tmp = Path(tmp_name)
         wf_span_zh = _build_wf(cfg, flattening=0.0, strained=0, home_tension=np.zeros(n))
+        wf_rigid = _build_wf(cfg, flattening=0.0, strained=0, home_tension=cfg["home_tension"])
+        sk_rigid = [FFI.gc(LIB.winch_stepper_alloc(wf_rigid, i), LIB.free) for i in range(n)]
         orig_d = FFI.new("double[]", n)
         orig_f = FFI.new("double[]", n)
         LIB.winch_flex_calc_arrays(wf_span_zh, 0.0, 0.0, 0.0, orig_d, orig_f)
@@ -390,7 +434,42 @@ def study_b_closed_loop_sim_tracking():
 
         for fl_val in (0.015, 0.25):
             kr_m_per_n = fl_val / (1000.0 * cfg["spool_radii"][0])
-            # Dwell G4 P250 after each move so Effector settles cleanly before sampling!
+            model = FlexModel.from_m666({
+                "S": cfg["ea"], "U": cfg["ma"].tolist(), "N": cfg["lines_per_axis"].tolist(),
+                "Y": cfg["guy"].tolist(), "R": cfg["spool_radii"].tolist(),
+                "K": fl_val, "V": 1, "T": cfg["home_tension"].tolist(),
+            }, num_axes=n)
+            wf_hist = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=cfg["home_tension"])
+            sk_hist = [FFI.gc(LIB.winch_stepper_alloc(wf_hist, i), LIB.free) for i in range(n)]
+
+            def _sample_f0(pk):
+                dists, fl = FFI.new("double[]", n), FFI.new("double[]", n)
+                LIB.winch_flex_calc_arrays(wf_span_zh, float(pk[0]), float(pk[1]), float(pk[2]), dists, fl)
+                return np.array(list(dists), dtype=float) - orig_arr
+
+            def _sample_rigid(pk):
+                return np.array([LIB.itersolve_calc_position_from_coord(sk, *pk) for sk in sk_rigid])
+
+            def _sample_inst(pk):
+                return _exact_inst_motor_mm(wf_span_zh, cfg, model, pk, home_flex_mm)
+
+            def _sample_s5_s6(pk):
+                LIB.winch_flex_commit_pose(wf_hist, float(pk[0]), float(pk[1]), float(pk[2]))
+                return np.array([LIB.itersolve_calc_position_from_coord(sk, *pk) for sk in sk_hist])
+
+            tag_pfx = f"k{str(fl_val).replace('.', '')}"
+            h2_f0_csv = _run_rrf_can(_segmented_h2_gcode(_sample_f0), f"{tag_pfx}_h2_f0", tmp)
+            h2_rigid_csv = _run_rrf_can(_segmented_h2_gcode(_sample_rigid), f"{tag_pfx}_h2_rigid", tmp)
+            h2_inst_csv = _run_rrf_can(_segmented_h2_gcode(_sample_inst), f"{tag_pfx}_h2_inst", tmp)
+            h2_s5_csv = _run_rrf_can(_segmented_h2_gcode(_sample_s5_s6), f"{tag_pfx}_h2_s5", tmp)
+            matched_res = _run_replay(kr_m_per_n, [
+                {"name": "uncompensated_f0", "csvPath": str(h2_f0_csv), "targetsM": waypoints},
+                {"name": "rigid_drum_flex", "csvPath": str(h2_rigid_csv), "targetsM": waypoints},
+                {"name": "instantaneous_storage", "csvPath": str(h2_inst_csv), "targetsM": waypoints},
+                {"name": "unified_s5_s6", "csvPath": str(h2_s5_csv), "targetsM": waypoints},
+            ])
+
+            # Separate native Cartesian G1 suite (native RRF segmentation vs segmented H2):
             g_common = f"M666 K{fl_val} V1 Q0\nG28\nM666 F1\n"
             g_rigid = "M666 K0 V0 Q0\nG28\nM666 F1\n"
             g_f0 = "M666 K0 V0 Q0\nG28\nM666 F0\n"
@@ -399,58 +478,73 @@ def study_b_closed_loop_sim_tracking():
                 g_common += seg
                 g_rigid += seg
                 g_f0 += seg
+            nat_f0_csv = _run_rrf_can(g_f0, f"{tag_pfx}_nat_f0", tmp)
+            nat_rigid_csv = _run_rrf_can(g_rigid, f"{tag_pfx}_nat_rigid", tmp)
+            nat_s5_csv = _run_rrf_can(g_common, f"{tag_pfx}_nat_s5", tmp)
+            native_res = _run_replay(kr_m_per_n, [
+                {"name": "uncompensated_f0", "csvPath": str(nat_f0_csv), "targetsM": waypoints},
+                {"name": "rigid_drum_flex", "csvPath": str(nat_rigid_csv), "targetsM": waypoints},
+                {"name": "unified_s5_s6", "csvPath": str(nat_s5_csv), "targetsM": waypoints},
+            ])
 
-            model = FlexModel.from_m666({
-                "S": cfg["ea"], "U": cfg["ma"].tolist(), "N": cfg["lines_per_axis"].tolist(),
-                "Y": cfg["guy"].tolist(), "R": cfg["spool_radii"].tolist(),
-                "K": fl_val, "V": 1, "T": cfg["home_tension"].tolist(),
-            }, num_axes=n)
-            g_inst = "M666 K0 V0 Q0\nG28\nM666 F0\n"
-            prev_mm = np.zeros(3)
-            for tgt_mm in waypoints_mm:
-                tgt = np.array(tgt_mm)
-                dist = float(np.linalg.norm(tgt - prev_mm))
-                sub = max(1, int(math.ceil(dist / 20.0)))
-                for j in range(1, sub + 1):
-                    pk = prev_mm + (j / sub) * (tgt - prev_mm)
-                    m_cmd = _exact_inst_motor_mm(wf_span_zh, cfg, model, pk, home_flex_mm)
-                    axes_str = " ".join(f"{ax}{val:.6f}" for ax, val in zip("XYZUVWAB", m_cmd))
-                    g_inst += f"G1 H2 {axes_str} F6000\n"
-                g_inst += "M400\nG4 P250\n"
-                prev_mm = tgt
-
-            tag_pfx = f"k{str(fl_val).replace('.', '')}"
-            s5_csv = _run_rrf_can(g_common, f"{tag_pfx}_s5", tmp)
-            rigid_csv = _run_rrf_can(g_rigid, f"{tag_pfx}_rigid", tmp)
-            f0_csv = _run_rrf_can(g_f0, f"{tag_pfx}_f0", tmp)
-            inst_csv = _run_rrf_can(g_inst, f"{tag_pfx}_inst", tmp)
-
-            node_payload = {
-                "scenePath": str(ROOT / "public/usd_scenes/copacabana.usda"),
-                "configPath": str(cfg_path),
-                "krMPerN": kr_m_per_n,
-                "strained": True,
-                "cases": [
-                    {"name": "uncompensated_f0", "csvPath": str(f0_csv), "targetsM": waypoints},
-                    {"name": "rigid_drum_flex", "csvPath": str(rigid_csv), "targetsM": waypoints},
-                    {"name": "instantaneous_storage", "csvPath": str(inst_csv), "targetsM": waypoints},
-                    {"name": "unified_s5_s6", "csvPath": str(s5_csv), "targetsM": waypoints},
-                ],
+            results[f"K_{fl_val}"] = {
+                "matched_segmented_g1_h2": matched_res,
+                "native_cartesian_g1": native_res,
             }
-            sim_res = subprocess.run(
-                ["node", str(OUT_DIR / "scripts/replay_rrf_in_sim.mjs")],
-                input=json.dumps(node_payload), text=True, check=True, capture_output=True, timeout=120,
-            )
-            results[f"K_{fl_val}"] = json.loads(sim_res.stdout)
     return results
 
 
+def _fraction_lifo_reference(enc_seq, omr_seq, omr0: float) -> np.ndarray:
+    """Exact rational (fractions.Fraction) LIFO spool storage reference without float roundoff or merges."""
+    coils = []
+    cur_e = Fraction(0)
+    cur_r = Fraction(0)
+    rho0 = Fraction(1) - Fraction(str(float(omr0)))
+    corrs = []
+    for e_val, o_val in zip(enc_seq, omr_seq):
+        e = Fraction(str(float(e_val)))
+        o = Fraction(str(float(o_val)))
+        if o < 0:
+            o = Fraction(0)
+        elif o > Fraction("0.999999"):
+            o = Fraction("0.999999")
+        rho = Fraction(1) - o
+        de = e - cur_e
+        if de < 0:
+            add_g = -de
+            add_d = add_g * o
+            cur_r += de * rho
+            if coils and abs(coils[-1][1] / coils[-1][0] - o) <= Fraction(1, 10**6):
+                coils[-1][0] += add_g
+                coils[-1][1] += add_d
+            else:
+                coils.append([add_g, add_d])
+        elif de > 0:
+            rem = de
+            while rem > 0 and coils:
+                g, d = coils[-1]
+                r = g - d
+                if rem < g:
+                    frac = (g - rem) / g
+                    cur_r += r * (rem / g)
+                    coils[-1][0] = g * frac
+                    coils[-1][1] = d * frac
+                    rem = Fraction(0)
+                else:
+                    cur_r += r
+                    rem -= g
+                    coils.pop()
+            if rem > 0:
+                cur_r += rem * rho0
+        cur_e = e
+        corrs.append(float(cur_r - cur_e))
+    return np.array(corrs, dtype=float)
+
+
 def study_c_capacity_merge_and_float32():
-    """Compare max_coils capacities, merge policies, and float32(geom, deficit) vs naive float32(geom, rest)."""
-    rng = np.random.default_rng(20261207)
+    """Unconfounded capacity, merge-policy, float32 representation, Fraction ref, and adversarial bound."""
     steps = 20000
     t = np.linspace(0.0, 40.0 * math.pi, steps)
-    # Continuous oscillatory winding/unwinding across 300+ distinct tension levels (0..180 N).
     enc = -80.0 - 75.0 * np.sin(t) - 25.0 * np.cos(0.37 * t)
     forces = np.maximum(0.0, 60.0 + 55.0 * np.sin(3.1 * t) + 15.0 * np.cos(7.3 * t))
     omr = np.clip((forces / 20000.0 + 0.05 * forces / 900.0) / (1.0 + forces / 20000.0), 0.0, 0.999999)
@@ -473,30 +567,52 @@ int main(void) {
     return 0;
 }
 '''
-    # Also compile naive float(geom, rest) storage for direct comparison vs (geom, deficit)
-    c_naive = r'''
+    # Parameterized float32 (geom, rest) with IDENTICAL closest_rho merge and configurable CAP!
+    c_rest_rep = r'''
 #include <stdio.h>
 #include <math.h>
+#ifndef REST_CAP
+#define REST_CAP 64
+#endif
 int main(void) {
     double omr0, cur_e = 0.0, cur_r = 0.0;
     if (scanf("%lf", &omr0) != 1) return 2;
-    float cg[256], cr[256];
+    float cg[REST_CAP], cr[REST_CAP];
     int cnt = 0;
     double e, o;
     while (scanf("%lf %lf", &e, &o) == 2) {
+        if (o < 0.0) o = 0.0;
+        if (o > 0.999999) o = 0.999999;
         double rho = 1.0 - o;
         double de = e - cur_e;
         if (de < 0.0) {
             double add_g = -de, add_r = add_g * rho;
             cur_r += de * rho;
-            if (cnt > 0 && fabs(((double)cr[cnt-1]/(double)cg[cnt-1]) - rho) <= 1e-6) {
+            if (cnt > 0 && fabs((1.0 - ((double)cr[cnt-1]/(double)cg[cnt-1])) - o) <= 1e-6) {
                 cg[cnt-1] = (float)((double)cg[cnt-1] + add_g);
                 cr[cnt-1] = (float)((double)cr[cnt-1] + add_r);
-            } else if (cnt < 256) {
+            } else if (cnt < REST_CAP) {
                 cg[cnt] = (float)add_g; cr[cnt] = (float)add_r; cnt++;
             } else {
-                cg[255] = (float)((double)cg[255] + add_g);
-                cr[255] = (float)((double)cr[255] + add_r);
+                int best = 0;
+                double best_diff = 1e30;
+                double prev_omr = 1.0 - ((double)cr[0] / (double)cg[0]);
+                for (int k = 0; k + 1 < REST_CAP; ++k) {
+                    double next_omr = 1.0 - ((double)cr[k+1] / (double)cg[k+1]);
+                    double diff = fabs(prev_omr - next_omr);
+                    if (diff < best_diff) { best_diff = diff; best = k; }
+                    prev_omr = next_omr;
+                }
+                if (fabs(prev_omr - o) < best_diff) best = REST_CAP - 1;
+                if (best + 1 == REST_CAP) {
+                    cg[REST_CAP-1] = (float)((double)cg[REST_CAP-1] + add_g);
+                    cr[REST_CAP-1] = (float)((double)cr[REST_CAP-1] + add_r);
+                } else {
+                    cg[best] = (float)((double)cg[best] + (double)cg[best+1]);
+                    cr[best] = (float)((double)cr[best] + (double)cr[best+1]);
+                    for (int k = best + 1; k + 1 < REST_CAP; ++k) { cg[k] = cg[k+1]; cr[k] = cr[k+1]; }
+                    cg[REST_CAP-1] = (float)add_g; cr[REST_CAP-1] = (float)add_r;
+                }
             }
         } else if (de > 0.0) {
             double rem = de;
@@ -520,22 +636,39 @@ int main(void) {
 }
 '''
     stdin_text = f"{omr0:.17g}\n" + "\n".join(f"{float(e):.17g} {float(o):.17g}" for e, o in zip(enc, omr)) + "\n"
+    frac_steps = 2000
+    frac_ref = _fraction_lifo_reference(enc[:frac_steps], omr[:frac_steps], omr0)
+
     cc = shutil.which("cc") or shutil.which("gcc")
     profile_results = {}
+    double_capacity_ablation = {}
+    repr_ablation = {}
+
     with tempfile.TemporaryDirectory(dir=ROOT / ".pytest_cache") as tmp_dir:
         tmp = Path(tmp_dir)
         (tmp / "test.c").write_text(c_src)
-        (tmp / "naive.c").write_text(c_naive)
+        (tmp / "rest.c").write_text(c_rest_rep)
 
-        def _run_c(name, defs):
+        def _run_c(name, defs, src_file="test.c", inp=stdin_text):
             exe = tmp / name
-            subprocess.run([cc, *defs, "-O2", "-I", str(HEADER_DIR), str(tmp / "test.c"), "-lm", "-o", str(exe)], check=True)
-            res = subprocess.run([str(exe)], input=stdin_text, text=True, check=True, capture_output=True)
+            subprocess.run([cc, *defs, "-O2", "-I", str(HEADER_DIR), str(tmp / src_file), "-lm", "-o", str(exe)], check=True)
+            res = subprocess.run([str(exe)], input=inp, text=True, check=True, capture_output=True)
             return np.array([float(x) for x in res.stdout.split()], dtype=float)
 
-        truth = _run_c("double256", [])
+        # Unbounded double (cap=4096, 0 merges on this oscillatory trace) vs exact rational Fraction on first 2k steps:
+        truth = _run_c("double4096", ["-DHP_SPOOL_MAX_COILS=4096"])
+        frac_err = truth[:frac_steps] - frac_ref
+
+        for cap in (4096, 256, 128, 64, 32, 16, 8):
+            arr = truth if cap == 4096 else _run_c(f"double_{cap}", [f"-DHP_SPOOL_MAX_COILS={cap}"])
+            err = arr - truth
+            double_capacity_ablation[f"cap_{cap}"] = {
+                "rms_mm": float(np.sqrt(np.mean(err ** 2))),
+                "max_mm": float(np.max(np.abs(err))),
+                "final_mm": float(abs(err[-1])),
+            }
+
         for name, defs in [
-            ("double64", ["-DHP_SPOOL_MAX_COILS=64"]),
             ("float256", ["-DHP_SPOOL_MAX_COILS=256", "-DHP_SPOOL_COIL_SCALAR=float"]),
             ("float128", ["-DHP_SPOOL_MAX_COILS=128", "-DHP_SPOOL_COIL_SCALAR=float"]),
             ("float64_rrf", ["-DHP_SPOOL_MAX_COILS=64", "-DHP_SPOOL_COIL_SCALAR=float"]),
@@ -550,17 +683,46 @@ int main(void) {
                 "max_mm": float(np.max(np.abs(err))),
                 "final_mm": float(abs(err[-1])),
             }
-        exe_n = tmp / "naive"
-        subprocess.run([cc, "-O2", str(tmp / "naive.c"), "-lm", "-o", str(exe_n)], check=True)
-        arr_n = np.array([float(x) for x in subprocess.run([str(exe_n)], input=stdin_text, text=True, check=True, capture_output=True).stdout.split()])
-        err_n = arr_n - truth
-        profile_results["naive_float256_geom_rest"] = {
-            "rms_mm": float(np.sqrt(np.mean(err_n ** 2))),
-            "max_mm": float(np.max(np.abs(err_n))),
-            "final_mm": float(abs(err_n[-1])),
+
+        # Unconfounded representation ablation: float(geom, deficit) vs float(geom, rest) at identical cap & merge rule
+        for cap in (4096, 256, 64):
+            a_def = _run_c(f"fdef_{cap}", [f"-DHP_SPOOL_MAX_COILS={cap}", "-DHP_SPOOL_COIL_SCALAR=float"])
+            a_rst = _run_c(f"frst_{cap}", [f"-DREST_CAP={cap}"], src_file="rest.c")
+            e_def = a_def - truth
+            e_rst = a_rst - truth
+            repr_ablation[f"cap_{cap}_{'unbounded' if cap == 4096 else 'closest_rho'}"] = {
+                "float_geom_deficit": {"rms_mm": float(np.sqrt(np.mean(e_def ** 2))), "max_mm": float(np.max(np.abs(e_def)))},
+                "float_geom_rest": {"rms_mm": float(np.sqrt(np.mean(e_rst ** 2))), "max_mm": float(np.max(np.abs(e_rst)))},
+            }
+
+        # Adversarial worst-case stratified staircase for cap=64: 256 strictly distinct layers wound & unwound
+        layers = 256
+        omr_min, omr_max = 0.0005, 0.012
+        layer_len = 2.0
+        adv_omr = np.linspace(omr_min, omr_max, layers)
+        adv_wind = [(-(k + 1) * layer_len, float(adv_omr[k])) for k in range(layers)]
+        # Unwind smoothly in 128 sub-steps through half the stack so interior merged layers are exercised
+        n_unw = 128
+        adv_unw = [(-(layers * layer_len) + (k + 1) * 2.0, float(omr_min)) for k in range(n_unw)]
+        adv_seq = adv_wind + adv_unw
+        adv_stdin = f"{omr_min:.17g}\n" + "\n".join(f"{e:.17g} {o:.17g}" for e, o in adv_seq) + "\n"
+        adv_truth = _run_c("double4096", ["-DHP_SPOOL_MAX_COILS=4096"], inp=adv_stdin)
+        adv_d64 = _run_c("double_64", ["-DHP_SPOOL_MAX_COILS=64"], inp=adv_stdin)
+        adv_f64 = _run_c("float64_rrf", ["-DHP_SPOOL_MAX_COILS=64", "-DHP_SPOOL_COIL_SCALAR=float"], inp=adv_stdin)
+        l_tot = layers * layer_len
+        analytical_bound_mm = 0.5 * l_tot * (omr_max - omr_min) / (64 - 1)
+        adversarial_staircase = {
+            "layers": layers,
+            "layer_len_mm": layer_len,
+            "total_wound_mm": l_tot,
+            "omr_range": [omr_min, omr_max],
+            "double64_max_err_mm": float(np.max(np.abs(adv_d64 - adv_truth))),
+            "double64_rms_err_mm": float(np.sqrt(np.mean((adv_d64 - adv_truth) ** 2))),
+            "float64_rrf_max_err_mm": float(np.max(np.abs(adv_f64 - adv_truth))),
+            "analytical_cap64_staircase_bound_mm": float(analytical_bound_mm),
         }
 
-    # Merge policy comparison at cap=64 in Python (`closest_rho` vs `merge_oldest` vs `merge_newest`)
+    # Pure merge policy comparison at cap=64 in Python float64 (`closest_rho` vs `oldest` vs `newest`)
     def _run_policy(policy: str, cap: int = 64):
         coils = []
         cur_e, cur_r = 0.0, 0.0
@@ -611,11 +773,58 @@ int main(void) {
         return {"rms_mm": float(np.sqrt(np.mean(err ** 2))), "max_mm": float(np.max(np.abs(err)))}
 
     policy_results = {p: _run_policy(p, 64) for p in ("closest_rho", "oldest", "newest")}
-    return {"steps": steps, "profiles": profile_results, "merge_policies_cap64": policy_results}
+    return {
+        "steps": steps,
+        "fraction_reference_2000_steps": {
+            "double_unbounded_max_err_mm": float(np.max(np.abs(frac_err))),
+            "double_unbounded_rms_err_mm": float(np.sqrt(np.mean(frac_err ** 2))),
+        },
+        "double_capacity_ablation": double_capacity_ablation,
+        "representation_ablation": repr_ablation,
+        "profiles": profile_results,
+        "merge_policies_cap64": policy_results,
+        "adversarial_staircase_cap64": adversarial_staircase,
+    }
+
+
+def _decimate_trace(ds: dict, thresh_deg: float) -> dict:
+    d = copy.deepcopy(ds)
+    for seg in d["spool_trace"]:
+        reads = seg["read"]
+        angles = np.asarray(seg["angles_deg"], dtype=float)
+        keep = [0]
+        last = angles[:, 0]
+        for c in range(1, len(reads)):
+            if np.nanmax(np.abs(angles[:, c] - last)) >= thresh_deg:
+                keep.append(c)
+                last = angles[:, c]
+        seg["read"] = [seg["read"][i] for i in keep]
+        seg["time_ms"] = [seg["time_ms"][i] for i in keep]
+        seg["angles_deg"] = [[row[i] for i in keep] for row in seg["angles_deg"]]
+        seg["forces_n"] = [[row[i] for i in keep] for row in seg["forces_n"]]
+    return d
+
+
+def _points_only_trace(ds: dict) -> dict:
+    d = copy.deepcopy(ds)
+    pts_reads = {pt["spool_trace_reads"] for sw in d["sweeps"] for pt in sw["data_points"]}
+    for seg in d["spool_trace"]:
+        reads = seg["read"]
+        keep = {0}
+        for pr in sorted(pts_reads):
+            idx = int(np.searchsorted(reads, pr, side="left")) - 1
+            if 0 <= idx < len(reads):
+                keep.add(idx)
+        idxs = sorted(keep)
+        seg["read"] = [seg["read"][i] for i in idxs]
+        seg["time_ms"] = [seg["time_ms"][i] for i in idxs]
+        seg["angles_deg"] = [[row[i] for i in idxs] for row in seg["angles_deg"]]
+        seg["forces_n"] = [[row[i] for i in idxs] for row in seg["forces_n"]]
+    return d
 
 
 def study_d_parity_and_sensitivity():
-    """Keep ideal per-step parity strictly separate from sampled-read, noise, and gap sensitivity."""
+    """Keep ideal per-step parity strictly separate from collector trace ablation on real archived HP5r datasets."""
     out = subprocess.run(
         ["node", str(ROOT / "autocal/tests/spool_end_trajectory.mjs"), "2e-5", "20.0"],
         cwd=ROOT, check=True, capture_output=True, text=True, timeout=120,
@@ -631,9 +840,9 @@ def study_d_parity_and_sensitivity():
     truth_corr = material - lengths
     tensions = np.r_[np.nan, tension[:-1]]
     t_clean = np.where(np.isfinite(tensions), tensions, 20.0)
+    # Row 0 is stationary (de == 0), so strict NaN winding check passes directly on `tensions`!
     ac_corr = spool_trace_corrections(model, lengths[:, None], tensions[:, None], np.arange(1, len(lengths) + 1))[:, 0]
 
-    # Sampled encoder strides & tension noise & reversal gap (computed cleanly as distinct degradation sensitivity).
     stride_sens = {}
     for stride in (5, 15, 30):
         idx = np.unique(np.r_[np.arange(0, len(lengths), stride), len(lengths) - 1])
@@ -655,11 +864,73 @@ def study_d_parity_and_sensitivity():
             "rms_mm": float(np.sqrt(np.mean(err ** 2))),
             "max_mm": float(np.max(np.abs(err))),
         }
-
-    # Instantaneous error on same simulator trajectory:
     rho_inst = model.spool_rho(t_clean, axis=0)
-    inst_corr = lengths * (rho_inst - 1.0)
-    inst_err = inst_corr - truth_corr
+    inst_err = lengths * (rho_inst - 1.0) - truth_corr
+
+    # Realistic collector end-to-end autocal on archived full-auto HP5r datasets:
+    realistic = {}
+    for name in ("b1-default-clean-head-9252c6bf", "b1-cap-clean-seed1-20261205-continued"):
+        exp_dir = ROOT / "output/experiments" / name
+        ds = json.loads((exp_dir / "sweeps.json").read_text())
+        truth = json.loads((exp_dir / "truth.json").read_text())
+        ea_scale = float(truth["stiffness_scale"])
+        truth_arr = np.array([truth["truth_anchors_mm"][k] for k in "ABCDI"], dtype=float)
+        truth_frame, _ = convention_frame(truth_arr)
+        cfg_anchors = _config_anchors(ds["config"], ds["num_anchors"])
+        m666 = ds["config"]["m666_before_data_collection"]
+        hp5_model = FlexModel.from_m666(m666, num_axes=5, spring_k_multiplier=ea_scale)
+        force_summary = dataset_spool_force_summary(ds)
+
+        c_prod = dataset_spool_corrections(ds, hp5_model)
+        pts = [(sw, pt) for sw in ds["sweeps"] for pt in sw["data_points"]]
+        tr_lengths, tr_forces, tr_ends = _spool_trace(ds, pts)
+        swivel = swivel_geometry_from_m669(ds["config"].get("m669"), 5)
+        t_solved = trace_spool_tensions(tr_lengths, tr_forces, cfg_anchors, swivel, float(m666["W"]) * 9.81)
+        pt_idx = np.clip(tr_ends - 1, 0, len(tr_lengths) - 1)
+        c_inst = tr_lengths[pt_idx] * (hp5_model.spool_rho_matrix(t_solved[pt_idx]) - 1.0)
+
+        ds_nospool = copy.deepcopy(ds)
+        ds_nospool["config"]["m666_before_data_collection"]["K"] = 0.0
+        ds_nospool["config"]["m666_before_data_collection"]["V"] = 0
+        variants = {
+            "production_0p05deg": (ds, c_prod),
+            "decimated_0p5deg": (_decimate_trace(ds, 0.5), None),
+            "decimated_2p0deg": (_decimate_trace(ds, 2.0), None),
+            "points_only": (_points_only_trace(ds), None),
+            "instantaneous_rho": (None, c_inst),
+            "no_spool_correction": (ds_nospool, np.zeros_like(c_prod)),
+        }
+        ds_out = {
+            "force_summary": force_summary,
+            "prod_max_correction_mm": float(np.max(np.abs(c_prod))),
+            "variants": {},
+        }
+        lengths_mm = dataset_line_lengths(ds)["lengths_mm"]
+        for v_name, (v_ds, v_corr) in variants.items():
+            corr = v_corr if v_corr is not None else dataset_spool_corrections(v_ds, hp5_model)
+            corr_diff = corr - c_prod
+            entry = {
+                "corr_rms_vs_prod_mm": float(np.sqrt(np.mean(corr_diff ** 2))),
+                "corr_max_vs_prod_mm": float(np.max(np.abs(corr_diff))),
+            }
+            if v_ds is not None:
+                entry["trace_rows"] = int(sum(len(seg["read"]) for seg in v_ds["spool_trace"]))
+                st = dataset_stretch(v_ds, spring_k_multiplier=ea_scale)
+                res_truth = consistency_residuals(truth_arr, lengths_mm, np.zeros(5), stretch=st)
+                entry["truth_consistency_rms_mm"] = float(np.sqrt(np.mean(res_truth ** 2)))
+                if v_name in ("production_0p05deg", "decimated_0p5deg", "decimated_2p0deg", "points_only", "no_spool_correction"):
+                    fit = fit_pose_least_squares(
+                        v_ds, cfg_anchors, fit_home_offsets=True,
+                        home_offset_prior_sigma_mm=5.0, spring_k_multiplier=ea_scale,
+                    )
+                    est_frame, _ = convention_frame(np.asarray(fit["anchors"], dtype=float))
+                    a_err = est_frame - truth_frame
+                    entry["fit_rms_mm"] = float(fit["rms_mm"])
+                    entry["anchor_rms_mm"] = float(np.sqrt(np.mean(a_err ** 2)))
+                    entry["anchor_max_mm"] = float(np.max(np.abs(a_err)))
+                    entry["top_home_offset_mm"] = float(fit["home_offsets_mm"][4])
+            ds_out["variants"][v_name] = entry
+        realistic[name] = ds_out
 
     return {
         "ideal_autocal_vs_sim_max_mm": float(np.max(np.abs(ac_corr - truth_corr))),
@@ -669,6 +940,7 @@ def study_d_parity_and_sensitivity():
         },
         "sampled_encoder_sensitivity": stride_sens,
         "tension_noise_sensitivity": noise_sens,
+        "realistic_collector_autocal": realistic,
     }
 
 
@@ -818,15 +1090,26 @@ int main(void) {
                 "pred_load_minus_test_drum_mm": pred_dx_l_mm - meas_dx_t_mm,
                 "drum_diff_err_mm": float((pred_dx_l_mm - meas_dx_t_mm) - meas_diff_drum_mm),
             }
-        # Instantaneous baseline on WC180/DP75 (ignores wound coils from ~77N pass, assumes stored tension == unwind ~177N):
-        rho_unwind_mean = float(np.mean([(1.0 - kr_dpro * f / RADIUS_MM**2) / (1.0 + f / ea_dpro) for f in ft[i0:i1 + 1]]))
-        inst_rest = meas_dx_t_mm * rho_unwind_mean
-        inst_lsv_ratio = (inst_rest * (1.0 + float(np.mean(ft[i0:i1 + 1])) / ea_dpro)) / meas_dx_t_mm
+        # Identical per-step observation model for instantaneous_baseline (uses live unwind omr(ft[k]) instead of stored coils).
+        omr_inst = np.array([
+            max(0.0, min(0.999999, (float(f) / ea_dpro + min(0.5, kr_dpro * float(f) / RADIUS_MM**2)) / (1.0 + float(f) / ea_dpro)))
+            for f in ft
+        ])
+        d_rest_inst = np.diff(enc_seq) * (1.0 - omr_inst[1:])
+        inst_rest_seq = np.concatenate([[0.0], np.cumsum(d_rest_inst)])
+        inst_travel_mm = float(np.sum(np.diff(inst_rest_seq[i0:i1 + 1]) * (1.0 + ft[i0 + 1:i1 + 1] / ea_dpro)))
+        inst_lsv_ratio = inst_travel_mm / meas_dx_t_mm
+        inst_lsv_plus_b0 = inst_lsv_ratio + b0_dpro * 1e-6
+        span_mm = 2000.0
+        d_span_stretch_wc = span_mm * (ft[i1] - ft[i0]) / ea_dpro
+        rho_load_inst = float(np.mean([(1.0 - kr_dpro * f / RADIUS_MM**2) / (1.0 + f / ea_dpro) for f in fl[i0:i1 + 1]]))
+        inst_dx_l_mm = float((inst_rest_seq[i1] - inst_rest_seq[i0] - d_span_stretch_wc) / rho_load_inst)
         wc_out["instantaneous_baseline"] = {
-            "pred_lsv_plus_b0": inst_lsv_ratio + b0_dpro * 1e-6,
-            "lsv_err_ppm": float((inst_lsv_ratio + b0_dpro * 1e-6 - meas_lsv_ratio) * 1e6),
-            "pred_load_minus_test_drum_mm": 0.0,
-            "drum_diff_err_mm": -meas_diff_drum_mm,
+            "pred_lsv_ratio": inst_lsv_ratio,
+            "pred_lsv_plus_b0": inst_lsv_plus_b0,
+            "lsv_err_ppm": float((inst_lsv_plus_b0 - meas_lsv_ratio) * 1e6),
+            "pred_load_minus_test_drum_mm": inst_dx_l_mm - meas_dx_t_mm,
+            "drum_diff_err_mm": float((inst_dx_l_mm - meas_dx_t_mm) - meas_diff_drum_mm),
         }
         replay_summary = wc_out
     return {"stat_compensation_valid": stat_summary, "wc180_dp75_replay": replay_summary}
@@ -908,6 +1191,45 @@ def study_f_computational_cost():
     t1 = time.perf_counter()
     LIB.steppersyncmgr_gen_steps(ssm, max(0.0, t_cur - 0.1), t_cur, 0.0)
     stepgen_ms = (time.perf_counter() - t1) * 1000.0
+
+    # 1b. Worst-case forced-merge benchmark on compiled float64_rrf (cap=64, 10,000 strictly distinct layers)
+    c_bench = r'''
+#include <stdio.h>
+#include <time.h>
+#include "spool_history.h"
+int main(void) {
+    hp_spool_axis_state st;
+    hp_spool_axis_init(&st, 0.001, 1);
+    const int N = 10000;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    double sink = 0.0;
+    for (int k = 1; k <= N; ++k) {
+        double omr = 0.001 + 0.05 * ((double)k / (double)N);
+        sink += hp_spool_commit_enc(&st, -2.0 * (double)k, omr);
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    double ns = ((double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec)) / (double)N;
+    printf("FORCED_MERGE_NS=%.2f COUNT=%u SINK=%.6f\n", ns, (unsigned)st.count, sink);
+    return 0;
+}
+'''
+    cc = shutil.which("cc") or shutil.which("gcc")
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="bench-s5-") as bdir:
+        bpath = Path(bdir)
+        (bpath / "bench.c").write_text(c_bench)
+        exe_b = bpath / "bench_f64"
+        subprocess.run([cc, "-O2", "-DHP_SPOOL_MAX_COILS=64", "-DHP_SPOOL_COIL_SCALAR=float",
+                        "-I", str(HEADER_DIR), str(bpath / "bench.c"), "-lm", "-o", str(exe_b)], check=True)
+        out_b = subprocess.run([str(exe_b)], text=True, check=True, capture_output=True).stdout
+        m_b = re.search(r"FORCED_MERGE_NS=([\d.]+) COUNT=(\d+)", out_b)
+        assert int(m_b.group(2)) == 64
+        ns_forced = float(m_b.group(1))
+        rrf_metrics["forced_merge_float64_cap64"] = {
+            "commits": 10000,
+            "ns_per_forced_merge_commit": ns_forced,
+            "projected_64_forced_merges_us": (ns_forced * 64.0) / 1000.0,
+        }
 
     klipper_metrics = {
         "moves_flushed": 100,

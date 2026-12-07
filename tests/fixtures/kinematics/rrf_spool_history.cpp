@@ -53,7 +53,7 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
     assert(sizeof(hp_physics_move_transition) <= 48);
 
     // 2. Reset to clean home baseline and verify speculative queries are 100% pure
-    kin.OnAxesHomedPreTransform(XyzAxes, (const float[MaxAxes]){0.f, 0.f, 0.f}, nVis, nTot);
+    kin.OnPhysicalStateInitPreTransform(XyzAxes, (const float[MaxAxes]){0.f, 0.f, 0.f}, nVis, nTot);
     const hp_physics_state homeExec = kin.GetExecutedPhysicsState();
     const hp_physics_state homePlan = kin.GetPlannedPhysicsState();
     assert(StatesEqual(homeExec, homePlan));
@@ -107,7 +107,7 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
     assert(StatesEqual(kin.GetExecutedPhysicsState(), expectedAfterAll3));
 
     // 4. Interrupted partial-move rollback & replay equivalence
-    kin.OnAxesHomedPreTransform(XyzAxes, (const float[MaxAxes]){0.f, 0.f, 0.f}, nVis, nTot);
+    kin.OnPhysicalStateInitPreTransform(XyzAxes, (const float[MaxAxes]){0.f, 0.f, 0.f}, nVis, nTot);
     assert(kin.PlanMove(p1, dummyStepsPerMm, nVis, nTot, s1, true, t1) == MovementError::ok);
     kin.CommitPlannedMove(s1, t1, nTot);
     kin.CommitExecutedMove(s1, t1, nTot); // M1 finished & executed
@@ -127,14 +127,33 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
     kin.CommitExecutedMove(abortedMid, t2, nTot);
     assert(StatesEqual(kin.GetExecutedPhysicsState(), replayedMid));
 
-    // 5. Partial Z homing/G92 does NOT reset X/Y spool coils; full XYZ homing DOES reset; M37 isolates executed
+    // 5. Partial Z homing does NOT reset X/Y spool coils; full XYZ homing DOES reset; coordinate rebase preserves coils & deficit
     const bool hadCoils = kin.GetExecutedPhysicsState().spool[0].count > 0
         || fabs(kin.GetExecutedPhysicsState().spool[0].enc_mm) > 1.0;
     assert(hadCoils);
-    kin.OnAxesHomedPreTransform(AxesBitmap::MakeFromBits(Z_AXIS), p1, nVis, nTot);
+    kin.OnPhysicalStateInitPreTransform(AxesBitmap::MakeFromBits(Z_AXIS), p1, nVis, nTot);
     assert(StatesEqual(kin.GetExecutedPhysicsState(), replayedMid)); // Z-only preserved!
 
-    kin.OnAxesHomedPreTransform(XyzAxes, p3, nVis, nTot);
+    const float pRebase[MaxAxes] = { 10.0F, -10.0F, 5.0F };
+    kin.OnCoordinatesRebased(XyzAxes, pRebase, nVis, nTot);
+    const hp_physics_state rebasedState = kin.GetExecutedPhysicsState();
+    for (size_t ax = 0; ax < 4; ++ax)
+    {
+        assert(rebasedState.spool[ax].count == replayedMid.spool[ax].count);
+        assert(fabs((rebasedState.spool[ax].rest_mm - rebasedState.spool[ax].enc_mm)
+                    - (replayedMid.spool[ax].rest_mm - replayedMid.spool[ax].enc_mm)) < 1e-6);
+    }
+
+    int32_t badSteps[MaxAxes] = { -5000000, -5000000, -5000000, -5000000 };
+    hp_physics_move_transition tBad{};
+    kin.PlanRawMotorMove(badSteps, dummyStepsPerMm, nVis, nTot, tBad);
+    assert(tBad.valid && (tBad.active_flags & HP_PHYSICS_FLAG_UNCERTAIN) != 0u);
+    kin.CommitPlannedMove(badSteps, tBad, nTot);
+    kin.CommitExecutedMove(badSteps, tBad, nTot);
+    assert((kin.GetExecutedPhysicsState().active_flags & HP_PHYSICS_FLAG_UNCERTAIN) != 0u);
+
+    kin.OnPhysicalStateInitPreTransform(XyzAxes, p3, nVis, nTot);
+    assert((kin.GetExecutedPhysicsState().active_flags & HP_PHYSICS_FLAG_UNCERTAIN) == 0u);
     assert(kin.GetExecutedPhysicsState().spool[0].count == 0);
     assert(fabs(kin.GetExecutedPhysicsState().spool[0].enc_mm) < 1e-12);
 

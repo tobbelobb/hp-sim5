@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -415,36 +415,86 @@ def _spool_trace(dataset: dict, points):
     return np.concatenate(lengths), np.concatenate(forces), np.asarray(ends, dtype=int)
 
 
-def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
-    """Spool-side tension of every axis on every trace row.
+def trace_spool_tensions_with_sources(
+    lengths_mm, forces_n, anchors, swivel, weight_n
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Spool-side tension of every axis on every trace row plus per-cell provenance.
 
-    Torque-mode axes carry their commanded force. Position-mode axes take static
-    equilibrium at the rigid pose of the configured anchors when the known forces and the
-    effector weight determine them; otherwise each keeps its last estimate (0 N before any,
-    as every line starts slack).
+    Returns `(tensions_n, sources)` where `sources` entries are one of:
+    `"measured"`, `"estimated"` (solved from static equilibrium), `"carried"`,
+    or `"missing"` (left as `np.nan` rather than synthesizing `0 N`).
     """
     tensions = np.array(forces_n, dtype=float)
     unknown = ~np.isfinite(tensions)
+    sources = np.where(unknown, "missing", "measured").astype("<U9")
     if anchors is not None and len(tensions):
         dims = anchors.shape[1]
         rows = np.flatnonzero(unknown.any(axis=1) & (unknown.sum(axis=1) <= dims))
-        positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
-        _, directions = line_geometry(anchors, positions, swivel=swivel)
-        known = tensions[rows]
-        matrix = np.concatenate([directions.transpose(0, 2, 1),
-                                 np.eye(len(anchors))[None] * np.isfinite(known)[:, :, None]], axis=1)
-        load = np.zeros((len(rows), dims))
-        load[:, -1] = weight_n
-        rhs = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
-        transpose = matrix.transpose(0, 2, 1)
-        solution = np.linalg.solve(transpose @ matrix + 1e-9 * np.eye(len(anchors)), transpose @ rhs)[:, :, 0]
-        tensions[rows] = np.where(unknown[rows], np.maximum(solution, 0.0), known)
-    # Carry each axis's last tension through rows that equilibrium does not determine.
+        if len(rows):
+            positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
+            _, directions = line_geometry(anchors, positions, swivel=swivel)
+            known = tensions[rows]
+            matrix = np.concatenate([directions.transpose(0, 2, 1),
+                                     np.eye(len(anchors))[None] * np.isfinite(known)[:, :, None]], axis=1)
+            load = np.zeros((len(rows), dims))
+            load[:, -1] = weight_n
+            rhs = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
+            transpose = matrix.transpose(0, 2, 1)
+            solution = np.linalg.solve(transpose @ matrix + 1e-9 * np.eye(len(anchors)), transpose @ rhs)[:, :, 0]
+            tensions[rows] = np.where(unknown[rows], np.maximum(solution, 0.0), known)
+            est_mask = np.zeros_like(unknown)
+            est_mask[rows] = unknown[rows]
+            sources = np.where(est_mask, "estimated", sources)
+    # Carry each axis's last finite tension forward; leave unobserved leading entries as NaN ("missing").
     for axis in range(tensions.shape[1]):
         finite = np.isfinite(tensions[:, axis])
         last = np.maximum.accumulate(np.where(finite, np.arange(len(tensions)), -1))
-        tensions[:, axis] = np.where(last >= 0, tensions[np.maximum(last, 0), axis], 0.0)
+        carry = (~finite) & (last >= 0)
+        if np.any(carry):
+            tensions[carry, axis] = tensions[last[carry], axis]
+            sources[carry, axis] = "carried"
+    return tensions, sources
+
+
+def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
+    """Spool-side tension of every axis on every trace row."""
+    tensions, _ = trace_spool_tensions_with_sources(lengths_mm, forces_n, anchors, swivel, weight_n)
     return tensions
+
+
+def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
+    """Summarize measured vs equilibrium-solved, carried, and missing tensions on a dataset."""
+    if "spool_trace" not in dataset:
+        raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
+    num_anchors = int(dataset["num_anchors"])
+    config = dataset.get("config") or {}
+    weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
+    swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
+    anchors = _config_anchors(config, num_anchors)
+    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+    lengths, forces, _ = _spool_trace(dataset, points)
+    tensions, sources = trace_spool_tensions_with_sources(lengths, forces, anchors, swivel, weight)
+    total = int(tensions.size)
+    counts = {k: int(np.sum(sources == k)) for k in ("measured", "estimated", "carried", "missing")}
+    missing_wind = 0
+    for axis in range(lengths.shape[1]):
+        cur = 0.0
+        for row in range(lengths.shape[0]):
+            val = lengths[row, axis]
+            if np.isfinite(val):
+                de = float(val) - cur
+                if de < 0.0 and not np.isfinite(tensions[row, axis]):
+                    missing_wind += 1
+                cur = float(val)
+    return {
+        "total_entries": total,
+        "rows": int(lengths.shape[0]),
+        "num_anchors": int(num_anchors),
+        "raw_missing_entries": int(np.sum(~np.isfinite(forces))),
+        "counts": counts,
+        "fractions": {k: (counts[k] / total if total else 0.0) for k in counts},
+        "missing_winding_rows": int(missing_wind),
+    }
 
 
 UNTRACED_HISTORY_ERROR = ("was collected without spool_trace, the encoder history that drum storage (M666 K/V) "

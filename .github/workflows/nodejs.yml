@@ -88,6 +88,15 @@ jobs:
             autocal/auto-calibration-simulation-for-hangprinter \
             forward-transform-dev/hangprinter-forward-transform \
             flex-compensation-dev/hangprinter-flex-compensation
+      - name: Verify shared firmware/core physics header parity
+        if: steps.lane.outputs.selected == 'true' && (matrix.suite == 'fast' || matrix.suite == 'slow')
+        run: |
+          cmp -s flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h
+          cmp -s flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h klipper/klippy/chelper/swivel_pulley.h
+          for hdr in sheave_route.h spool_history.h physics_state.h; do
+            cmp -s "flex-compensation-dev/hangprinter-flex-compensation/$hdr" "RRF/ReprapFirmware/src/Movement/Kinematics/$hdr"
+            cmp -s "flex-compensation-dev/hangprinter-flex-compensation/$hdr" "klipper/klippy/chelper/$hdr"
+          done
       - name: Use latest Node.js LTS
         if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
         uses: actions/setup-node@v5
