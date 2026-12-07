@@ -144,9 +144,10 @@ class FlexModel:
         if not self.has_spool_physics:
             return np.ones_like(tension_arr, dtype=float)
 
+        finite = np.isfinite(tension_arr)
         ma = max(float(_axis_value(self.mechanical_advantage, axis, 1.0)), 1e-9)
         strands = max(float(_axis_value(self.lines_per_axis, axis, 1.0)), 1e-9)
-        tension = np.where(np.isfinite(tension_arr) & (tension_arr > 0.0), tension_arr, 0.0)
+        tension = np.where(finite & (tension_arr > 0.0), tension_arr, 0.0)
         t_strand = tension / (ma * strands)
 
         radius = float(_axis_value(self.spool_radii_mm, axis, 0.0)) if self.spool_radii_mm else 0.0
@@ -160,7 +161,7 @@ class FlexModel:
             s_scale = 1.0 / (1.0 + t_strand / ea_eff)
         else:
             s_scale = np.ones_like(t_strand)
-        return r_scale * s_scale
+        return np.where(finite, r_scale * s_scale, np.nan)
 
     def home_flex_mm(self, home_distance_mm: float, *, axis: int) -> float:
         """Elastic extension already present in line `axis` at encoder zero (`M666 T`)."""
@@ -263,8 +264,9 @@ class FlexModel:
         t_arr = np.asarray(tensions_n, dtype=float)
         if not self.has_spool_physics:
             return np.ones_like(t_arr, dtype=float)
+        finite = np.isfinite(t_arr)
         vec = self._arrays_for(t_arr.shape[1])
-        tension = np.where(np.isfinite(t_arr) & (t_arr > 0.0), t_arr, 0.0)
+        tension = np.where(finite & (t_arr > 0.0), t_arr, 0.0)
         t_strand = tension * vec["inv_ma_strands"][None, :]
         r_scale = (
             np.maximum(1.0 - t_strand * vec["flat_coeff"][None, :], 0.5)
@@ -276,7 +278,7 @@ class FlexModel:
             if self.strained_spool_storage
             else 1.0
         )
-        return np.asarray(r_scale * s_scale, dtype=float)
+        return np.asarray(np.where(finite, r_scale * s_scale, np.nan), dtype=float)
 
     def corrected_distance_matrix(
         self,
@@ -514,7 +516,17 @@ def spool_trace_corrections(
         for row in range(done, ends[index]):
             for axis, stack in enumerate(stacks):
                 if np.isfinite(lengths[row, axis]):
-                    stack.move(lengths[row, axis], rho[row, axis])
+                    target = float(lengths[row, axis])
+                    de = target - stack.length_mm
+                    rho_val = float(rho[row, axis])
+                    if not np.isfinite(rho_val):
+                        if de < 0.0:
+                            raise ValueError(
+                                f"Missing/non-finite spool tension on winding row {row}, "
+                                f"axis {axis} (d_enc={de:.6f} mm); cannot synthesize 0 N drum storage."
+                            )
+                        rho_val = stack.rho_init
+                    stack.move(target, rho_val)
         done = max(done, ends[index])
         result[index] = [stack.correction_mm for stack in stacks]
     return result

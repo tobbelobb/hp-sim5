@@ -176,6 +176,17 @@ The [line transform](tests/python/test_line_transforms.py) and
 [kinematics contract](tests/python/test_kinematics_contract.py) tests run Sim, Flex, Fwd,
 RRF, Klipper, and Autocal kernels at their native precision.
 
+### Physical-State Lifecycle Contract (`physics_state.h`)
+
+History-dependent spool storage (`S5`/`S6`, shared with future B1 sheave-contact and L6/L7 creep states) follows a 6-operation firmware-independent lifecycle contract across Flex, RRF, and Klipper:
+
+1. **Speculative preview** (`hp_spool_preview_enc` / `hp_spool_preview_rest`): solver/Jacobian/IK preview queries evaluate payout corrections without mutating any state or coil stack.
+2. **Committed motion**: executed motion advances physical drum state using the actually executed trajectory and strand tension, **even when payout compensation output is disabled (`M666 F0`)**.
+3. **Compensation toggle** (`M666 F0`/`F1`): switches compensation output only and reconciles executed motor positions; toggling must never wipe tracked winding history.
+4. **Coordinate rebase** (`G92` outside homing / Klipper `SET_KINEMATIC_POSITION`): shifts coordinates via `hp_physics_state_rebase_enc` (`F0`) or `hp_physics_state_rebase_rest` (`F1`) while preserving all stored coils and material deficit (`rest_mm - enc_mm`).
+5. **Motion reconciliation & uncertainty**: homing checkpoints/overshoots, uncompensated raw motion without tracked forces (`G1 H2` when unreconstructable), or uninterpolated Klipper shutdown/cancellation rollbacks advance or rewind to known endpoints and flag `HP_PHYSICS_FLAG_UNCERTAIN` (`spoolUncertain` / `spool_history['uncertain']`) whenever unknown sub-interval winding occurred.
+6. **Physical storage init** (`G28` full homing / explicit `M666 D1` / `WINCH_RESET_SPOOL_HISTORY`): initializes uniform baseline preload stacks from `M666 T` and clears `HP_PHYSICS_FLAG_UNCERTAIN`.
+
 ## What's Forward, what's Inverse?
 
 Robot are usually commanded by sending Cartesian coordinates (our type 3 movements) to them.

@@ -255,7 +255,8 @@ def _spool_dataset(sensor_forces, positions, *, traced=True):
               for k, (row, force) in enumerate(zip(raw_lengths, sensor_forces))]
     dataset = {
         "machine_type": "hangprinter_3", "num_anchors": 4, "dimensions": 3,
-        "config": {"m666_before_data_collection": m666, "force_tuning": {"force_low_n": 0.2}},
+        "config": {"m669": {k: row.tolist() for k, row in zip("ABCD", ANCHORS)},
+                   "m666_before_data_collection": m666, "force_tuning": {"force_low_n": 0.2}},
         "sweeps": [{"id": "sweep_001", "fixed_anchors": [0, 3],
                     "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
                     "drive_anchor": 1, "sensor_anchor": 2, "data_points": points}],
@@ -352,6 +353,11 @@ def test_untraced_dataset_with_drum_storage_is_an_error():
     assert "fresh calibration" in untraced_history_error(dataset)
     traced, _, _ = _traced_spool_dataset()
     assert untraced_history_error(traced) is None
+    # Without configured anchors (M669), position-mode rows during winding remain missing and raise.
+    no_m669, _, _ = _traced_spool_dataset()
+    no_m669["config"].pop("m669", None)
+    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
+        dataset_stretch(no_m669)
     assert untraced_history_error({"sweeps": []}) is None
     # Without K and V too: the next collection may enable them, and these points have no history.
     dataset["config"]["m666_before_data_collection"].update(K=0.0, V=0)
@@ -387,6 +393,7 @@ def test_point_friction_sensitivity():
         "num_anchors": 4,
         "dimensions": 3,
         "config": {
+            "m669": {k: row.tolist() for k, row in zip("ABCD", anchors)},
             "m666_before_data_collection": m666,
             "force_tuning": {"force_low_n": 0.2, "force_mid_n": 0.5, "force_max_n": 10.0},
         },
