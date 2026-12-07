@@ -132,3 +132,74 @@ def test_trace_corrections_skip_missing_reads_and_vanish_without_spool_physics()
     np.testing.assert_allclose(corrections, [[50 * wound, 20 * wound]])
     rigid = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0]}, num_axes=2)
     assert not spool_trace_corrections(rigid, lengths, np.zeros((3, 2)), np.array([3])).any()
+
+
+def test_spool_stack_bounded_overflow_and_speculative_preview_match_reference():
+    import json
+    from pathlib import Path
+
+    payload = json.loads(
+        (Path(__file__).resolve().parents[2] / "tests/fixtures/kinematics/spool_history.json").read_text()
+    )
+    for case in payload["cases"]:
+        params = case["params"]
+        model = FlexModel.from_m666(
+            {
+                "S": params["ea_n"],
+                "U": [params["ma"]],
+                "N": [params["lines_per_axis"]],
+                "R": [params["spool_radius_mm"]],
+                "K": params["spool_flattening"],
+                "V": params["strained_storage"],
+                "T": [params["home_tension_n"]],
+            },
+            num_axes=1,
+        )
+        assert model is not None
+        rho_init = float(model.spool_rho(np.array([params["home_tension_n"]]), axis=0)[0])
+        assert 1.0 - rho_init == pytest.approx(case["expected_omr_init"], abs=1e-12)
+        stack = SpoolStack(rho_init=rho_init, max_coils=params["max_coils"])
+        for step in case["steps"]:
+            rho_now = float(model.spool_rho(np.array([step["axis_force_n"]]), axis=0)[0])
+            assert 1.0 - rho_now == pytest.approx(step["expected_omr"], abs=1e-12)
+            snap = (stack.length_mm, stack.material_mm, [list(c) for c in stack.coils])
+            if step["mode"] == "rest":
+                p_enc = stack.preview_enc(step["target_mm"], rho_now)
+                assert (stack.length_mm, stack.material_mm, stack.coils) == snap
+                if step["commit"]:
+                    c_enc = stack.commit_rest(step["target_mm"], rho_now)
+                    assert p_enc == pytest.approx(c_enc, abs=1e-14)
+                    assert stack.preview_rest(c_enc, rho_now) == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+                    assert stack.length_mm == pytest.approx(step["expected_enc_mm"], abs=1e-11)
+                    assert stack.material_mm == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+                else:
+                    assert p_enc == pytest.approx(step["expected_enc_mm"], abs=1e-11)
+            else:
+                p_rest = stack.preview_rest(step["target_mm"], rho_now)
+                assert (stack.length_mm, stack.material_mm, stack.coils) == snap
+                if step["commit"]:
+                    stack.move(step["target_mm"], rho_now)
+                    assert p_rest == pytest.approx(stack.material_mm, abs=1e-14)
+                    assert stack.length_mm == pytest.approx(step["expected_enc_mm"], abs=1e-11)
+                    assert stack.material_mm == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+                else:
+                    assert p_rest == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+            assert len(stack.coils) == step["expected_coil_count"]
+
+
+def test_spool_stack_ignores_nonfinite_inputs_without_mutation():
+    init_nan = SpoolStack(rho_init=float("nan"))
+    assert init_nan.rho_init == pytest.approx(1.0)
+    stack = SpoolStack(rho_init=0.995)
+    stack.move(-50.0, 0.99)
+    snap = (stack.length_mm, stack.material_mm, [list(c) for c in stack.coils])
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert np.isnan(stack.preview_enc(bad, 0.99))
+        assert np.isnan(stack.preview_enc(-10.0, bad))
+        assert np.isnan(stack.preview_rest(bad, 0.99))
+        assert np.isnan(stack.preview_rest(-10.0, bad))
+        assert np.isnan(stack.commit_rest(bad, 0.99))
+        assert np.isnan(stack.commit_rest(-10.0, bad))
+        stack.move(bad, 0.99)
+        stack.move(-20.0, bad)
+        assert (stack.length_mm, stack.material_mm, stack.coils) == snap

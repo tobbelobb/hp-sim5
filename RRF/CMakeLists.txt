@@ -192,6 +192,9 @@ set(RRF_HEADERS_TO_USE
     Movement/Kinematics/SwivelPulley.h
     Movement/Kinematics/line_transforms.h
     Movement/Kinematics/sheave_route.h
+    Movement/Kinematics/spool_history.h
+    Movement/Kinematics/physics_state.h
+    Movement/Kinematics/PhysicsStateConfig.h
     # Tier 3 Dependencies
     Movement/DriveMovement.h
     Movement/DDA.h

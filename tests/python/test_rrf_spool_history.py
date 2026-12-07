@@ -1,0 +1,132 @@
+"""Exercise the history-dependent S5/S6 dual-horizon C++ API and G-code lifecycle on RRF."""
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from scripts.build_test_artifacts import local_rrf_build
+from .kinematics_reference import FIXTURES
+from .test_rrf_sheave_numeric import _run_probe_tool
+
+
+POSITION = re.compile(r'^X:([-\d.]+) Y:([-\d.]+) Z:([-\d.]+).* Count ([-\d ]+) Machine', re.M)
+
+
+def _run_gcode(binary, code, config='config_hp4.g'):
+    with tempfile.TemporaryDirectory(prefix='rrf-s5-') as vsd_name:
+        vsd = Path(vsd_name)
+        shutil.copytree(FIXTURES.parents[2] / 'RRF/run/vsd/sys', vsd / 'sys')
+        (vsd / 'gcodes').mkdir()
+        (vsd / 'logs').mkdir()
+        (vsd / 'gcodes/test.gcode').write_text(code + '\n')
+        res = subprocess.run(
+            [str(binary), '--vsd', str(vsd), '--gcode', 'gcodes/test.gcode',
+             '-c', f'sys/{config}', '--can-log', 'disable'],
+            capture_output=True, text=True, timeout=60,
+        )
+        assert res.returncode == 0, res.stdout + res.stderr
+        positions = [tuple(map(float, m[:3])) for m in POSITION.findall(res.stdout)]
+        counts = [tuple(map(int, m[3].split())) for m in POSITION.findall(res.stdout)]
+        return positions, counts, res.stdout
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(bool(os.environ.get('HP_SIM5_RRF_BINARY')),
+                    reason='Relinking requires objects from the local RRF test build')
+def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):
+    exe = tmp_path / 'probe_s5'
+    with local_rrf_build() as build:
+        target = build / 'CMakeFiles/rrf_simulator.dir'
+        if not (target / 'flags.make').is_file():
+            pytest.skip('Host API probe requires local RRF objects built with GNU Makefiles')
+        flags = (target / 'flags.make').read_text().splitlines()
+        args = [arg for line in flags if line.startswith(('CXX_DEFINES =', 'CXX_INCLUDES ='))
+                for arg in shlex.split(line.split('=', 1)[1])]
+        obj = tmp_path / 'probe_s5.o'
+        _run_probe_tool(['c++', '-std=gnu++20', *args, '-UNDEBUG', '-c',
+                         FIXTURES / 'rrf_spool_history.cpp', '-o', obj])
+        link = [arg for arg in shlex.split((target / 'link.txt').read_text())
+                if not arg.startswith('-Wl,--dependency-file')]
+        link[link.index('-o') + 1] = str(exe)
+        _run_probe_tool([*link, '-Wl,--wrap=_ZN4Move4ExitEv', obj], cwd=build)
+
+    with tempfile.TemporaryDirectory() as vsd_name:
+        vsd = Path(vsd_name)
+        shutil.copytree(FIXTURES.parents[2] / 'RRF/run/vsd/sys', vsd / 'sys')
+        (vsd / 'gcodes').mkdir()
+        (vsd / 'logs').mkdir()
+        (vsd / 'gcodes/test.gcode').write_text(
+            'M666 Q0 K0.05 V1 T10:10:10:10\nG28\nM666 F1\n')
+        result = subprocess.run([exe, '--vsd', vsd, '--gcode', 'gcodes/test.gcode',
+                                 '-c', 'sys/config_hp4.g', '--can-log', 'disable'],
+                                text=True, capture_output=True, timeout=60)
+        assert result.returncode == 0, result.stderr
+        assert 'RRF spool history probe passed' in result.stdout
+        m = re.search(
+            r'RRF_METRICS axis=(\d+) physics=(\d+) transition=(\d+) dda=(\d+) kin=(\d+) plan_replay_us=([\d.]+) max_coils=(\d+)',
+            result.stdout,
+        )
+        assert m, result.stdout
+        print(m.group(0))
+        axis_b, phys_b, tr_b = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        assert axis_b <= 560
+        assert phys_b <= 4500
+        assert tr_b <= 48
+        assert float(m.group(6)) < 2000.0
+
+
+@pytest.mark.slow
+def test_rrf_gcode_homing_simulation_and_flex_toggle_preserve_spool_invariants(firmware_simulator):
+    binary = firmware_simulator
+    # 1. Re-homing with G28 resets winding history so identical second print matches first bit-for-bit.
+    print_seq = 'G1 X400 Y-300 Z120 F6000\nG1 X-350 Y380 Z320\nG1 X200 Y200 Z80\nM400\nM114'
+    pos, cnt, out = _run_gcode(
+        binary,
+        f'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n{print_seq}\nG28\n{print_seq}\n',
+    )
+    assert len(pos) == 2, out
+    assert cnt[0] == cnt[1]
+    assert pos[0] == pytest.approx(pos[1], abs=1e-4)
+
+    # 2. M37 simulation (both S1 debug and S2 normal) running moves and G28 must NOT corrupt real executed/planned state!
+    ref_test = (
+        'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
+        'G1 X300 Y-250 Z100 F6000\nM400\nM114\n'
+        'M400\nM114\nG1 X-200 Y250 Z250 F6000\nM400\nM114\n'
+    )
+    r_pos, r_cnt, _ = _run_gcode(binary, ref_test)
+    for sim_mode in (1, 2):
+        sim_test = (
+            'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
+            'G1 X300 Y-250 Z100 F6000\nM400\nM114\n'
+            f'M37 S{sim_mode}\nG1 X-400 Y400 Z300 F6000\nG28\nG1 X100 Y100 Z50\nM37 S0\n'
+            'M400\nM114\nG1 X-200 Y250 Z250 F6000\nM400\nM114\n'
+        )
+        s_pos, s_cnt, _ = _run_gcode(binary, sim_test)
+        assert s_cnt == r_cnt
+        assert s_pos[0] == r_pos[0]
+        # EndSimulation reconstructs user coords from step-quantized endpoints, so allow 1 step (~0.05 mm).
+        assert s_pos[1] == pytest.approx(r_pos[1], abs=0.05)
+        assert s_pos[2] == r_pos[2]
+
+    # 3. Toggling M666 F0 -> F1 during a print pause preserves wound coils so resumed motion matches uninterrupted F1.
+    uninterrupted = (
+        'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
+        'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\n'
+        'G1 X220 Y220 Z90\nG1 X0 Y0 Z0\nM400\nM114\n'
+    )
+    toggled = (
+        'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
+        'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\n'
+        'M666 F0\nM400\nM666 F1\n'
+        'G1 X220 Y220 Z90\nG1 X0 Y0 Z0\nM400\nM114\n'
+    )
+    u_pos, u_cnt, _ = _run_gcode(binary, uninterrupted)
+    t_pos, t_cnt, _ = _run_gcode(binary, toggled)
+    assert t_cnt == u_cnt
+    assert t_pos == u_pos

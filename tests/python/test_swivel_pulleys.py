@@ -8,13 +8,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from autocal.pose_fit import dataset_spool_corrections
-from autocal.flex import FlexModel
+from autocal.flex import FlexModel, SpoolStack
 from autocal.spool_model import WinchSpoolModel
 
 from .kinematics_reference import FIXTURES, MACHINE, POSES, plane_a_targets
@@ -41,6 +42,10 @@ def test_firmware_copies_of_the_geometry_header_are_identical():
     dev = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h').read_bytes()
     assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h').read_bytes() == dev
     assert (ROOT / 'klipper/klippy/chelper/swivel_pulley.h').read_bytes() == dev
+    for header in ('spool_history.h', 'physics_state.h'):
+        canonical = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation' / header).read_bytes()
+        assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics' / header).read_bytes() == canonical
+        assert (ROOT / 'klipper/klippy/chelper' / header).read_bytes() == canonical
 
 
 @pytest.fixture(scope='module')
@@ -104,14 +109,33 @@ POSITION = re.compile(r'^X:([-\d.]+) Y:([-\d.]+) Z:([-\d.]+).* Count ([-\d ]+) M
 
 
 def rrf(code, tmp_path, firmware_simulator, config='config_copacabana.g', *, expect_error=False):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     if not (tmp_path / 'sys').exists():
         shutil.copytree(ROOT / 'RRF/run/vsd/sys', tmp_path / 'sys')
-        (tmp_path / 'gcodes').mkdir()
-        (tmp_path / 'logs').mkdir()
-    (tmp_path / 'gcodes/test.gcode').write_text(code + '\n')
-    result = subprocess.run([str(firmware_simulator), '--vsd', str(tmp_path), '--gcode',
-                             'gcodes/test.gcode', '-c', f'sys/{config}', '--can-log', 'logs/test.csv'],
-                            capture_output=True, text=True, timeout=60)
+        (tmp_path / 'gcodes').mkdir(exist_ok=True)
+        (tmp_path / 'logs').mkdir(exist_ok=True)
+    if len(str(tmp_path)) > 75:
+        with tempfile.TemporaryDirectory(prefix='rrf-') as vsd_dir:
+            vsd = Path(vsd_dir)
+            shutil.copytree(tmp_path / 'sys', vsd / 'sys')
+            (vsd / 'gcodes').mkdir()
+            (vsd / 'logs').mkdir()
+            (vsd / 'gcodes/test.gcode').write_text(code + '\n')
+            result = subprocess.run(
+                [str(firmware_simulator), '--vsd', str(vsd), '--gcode',
+                 'gcodes/test.gcode', '-c', f'sys/{config}', '--can-log', 'logs/test.csv'],
+                capture_output=True, text=True, timeout=60,
+            )
+            override = vsd / 'sys/config-override.g'
+            if override.exists():
+                shutil.copy2(override, tmp_path / 'sys/config-override.g')
+    else:
+        (tmp_path / 'gcodes/test.gcode').write_text(code + '\n')
+        result = subprocess.run(
+            [str(firmware_simulator), '--vsd', str(tmp_path), '--gcode',
+             'gcodes/test.gcode', '-c', f'sys/{config}', '--can-log', 'logs/test.csv'],
+            capture_output=True, text=True, timeout=60,
+        )
     assert result.returncode == int(expect_error), result.stdout + result.stderr
     return result.stdout + result.stderr
 
@@ -175,44 +199,78 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     records = POSITION.findall(output)
     assert len(records) == len(poses)
     home = np.array(MACHINE["home_routed_mm"])
+    has_history = elastic and (flattening > 0 or strained != 0)
+    oracle_stacks = [
+        SpoolStack(rho_init=float(r)) for r in model.spool_rho_matrix(HOME[None, :])[0]
+    ]
+    tq = ffi.gc(lib.trapq_alloc(), lib.trapq_free)
+    prev_pose = [0.0, 0.0, 0.0]
+    t_cur = 1.0
+    step_mm = rotation_distance / steps_per_rev
     for sample, (*_, counts) in zip(POSES, records):
         target = sample["xyz_mm"]
-        payout = np.array(sample["relative_payout_mm"])
-        routed = home + payout
+        rest_payout = np.array(sample["relative_payout_mm"], dtype=float)
+        routed = home + rest_payout
+        rrf_steps = np.array(counts.split(), int)[:n]
+        # Causal forward check from pre-move spool state before committing `target`.
+        pose = ffi.new('double[3]')
+        assert lib.winch_forward_solve(wf, d(rrf_steps * step_mm), d([0, 0, 0]),
+                                       1e-3, 1e-3, 3, 30, pose, ffi.NULL, ffi.NULL)
+        np.testing.assert_allclose(list(pose), target, atol=.1, rtol=0)
+
+        rho_now = model.spool_rho_matrix(force[None, :])[0]
         if elastic:
             home_extension = HOME * (home * ma + GUY) / (EA * ma**2 * lines)
             extension = force * (routed * ma + GUY) / (EA * ma**2 * lines)
-            payout += home_extension - extension
-            tension = force / (ma * lines)
-            payout *= (1 + strained * tension / EA) / (1 - flattening * tension / radius**2)
-        # Integrate the changing radius and express rotation in origin-equivalent mm.
-        expected_motor = 2 * radius * payout / (radius + np.sqrt(radius**2 - buildup * ma * payout))
-        step_mm = rotation_distance / steps_per_rev
-        klipper_motor = np.array([lib.itersolve_calc_position_from_coord(sk, *target) for sk in steppers])
-        np.testing.assert_allclose(klipper_motor, expected_motor, atol=1e-6, rtol=0)
-        rrf_steps = np.array(counts.split(), int)[:n]
-        # Half a step for rounding plus 0.02 step for firmware float arithmetic.
-        np.testing.assert_allclose(rrf_steps, expected_motor / step_mm, atol=.52, rtol=0)
-        np.testing.assert_allclose(rrf_steps, klipper_motor / step_mm, atol=.52, rtol=0)
-        # Invert the firmware S3/S4 approximation at both ends of the step bin.
-        # Every mm uses current force here. A collected dataset replays S5 winding history.
+            rest_payout = rest_payout + home_extension - extension
+
+        # Advance Klipper via trapq + winching timeline flush along straight segment prev_pose -> target.
+        dx, dy, dz = [target[k] - prev_pose[k] for k in range(3)]
+        seg_len = float(np.sqrt(dx * dx + dy * dy + dz * dz))
+        dur = max(seg_len / 200.0, 0.05)
+        if seg_len > 0.0:
+            lib.trapq_append(tq, t_cur, 0.0, dur, 0.0,
+                             prev_pose[0], prev_pose[1], prev_pose[2],
+                             dx / seg_len, dy / seg_len, dz / seg_len,
+                             200.0, 200.0, 0.0)
+        t_cur += dur
+        lib.winch_flex_prepare_flush(wf, tq, t_cur, 0.0)
+        prev_pose = list(target)
+
         angles = (rrf_steps + np.array([[-.52], [.52]])) * (360 / steps_per_rev)
         decoded = np.array([[drum.theta_deg_to_linepos_mm(angle) for drum, angle in zip(drums, row)]
                             for row in angles])
         if elastic:
             forces = np.broadcast_to(force, decoded.shape)
-            material = home + decoded * model.spool_rho_matrix(forces)
+            if has_history:
+                material = home + np.array([
+                    [oracle_stacks[ax].preview_rest(float(decoded[row_i, ax]), float(rho_now[ax]))
+                     for ax in range(n)]
+                    for row_i in range(decoded.shape[0])
+                ])
+                payout = np.array([
+                    st.commit_rest(float(rp), float(rn))
+                    for st, rp, rn in zip(oracle_stacks, rest_payout, rho_now)
+                ])
+            else:
+                material = home + decoded
+                payout = rest_payout
             bounds = model.corrected_distance_matrix(material, forces, home_distance_mm=home)
         else:
+            payout = rest_payout
             bounds = home + decoded
+
+        # Integrate the changing radius and express rotation in origin-equivalent mm.
+        expected_motor = 2 * radius * payout / (radius + np.sqrt(radius**2 - buildup * ma * payout))
+        klipper_motor = np.array([lib.itersolve_calc_position_from_coord(sk, *target) for sk in steppers])
+        np.testing.assert_allclose(klipper_motor, expected_motor, atol=1e-6, rtol=0)
+        # Half a step for rounding plus 0.02 step for firmware float arithmetic.
+        np.testing.assert_allclose(rrf_steps, expected_motor / step_mm, atol=.52, rtol=0)
+        np.testing.assert_allclose(rrf_steps, klipper_motor / step_mm, atol=.52, rtol=0)
         np.testing.assert_array_less(bounds[0], routed)
         np.testing.assert_array_less(routed, bounds[1])
         axes_mm = ' '.join(f'{axis}{mm:.8f}' for axis, mm in zip('XYZUVWAB', klipper_motor))
         raw_moves += f'G1 H2 {axes_mm} F1200\nM400\nM114\n'
-        pose = ffi.new('double[3]')
-        assert lib.winch_forward_solve(wf, d(rrf_steps * step_mm), d([0, 0, 0]),
-                                       1e-3, 1e-3, 3, 30, pose, ffi.NULL, ffi.NULL)
-        np.testing.assert_allclose(list(pose), target, atol=.1, rtol=0)
 
     # Start a fresh firmware instance using only Klipper's motor coordinates.
     raw_output = rrf(raw_moves, tmp_path, firmware_simulator)
@@ -221,6 +279,207 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     assert len(raw_records) == len(poses)
     for target, (x, y, z, _) in zip(poses, raw_records):
         np.testing.assert_allclose(np.array([x, y, z], float), target, atol=.1, rtol=0)
+
+
+def test_cross_layer_s5_s6_multi_reversal_trajectory(tmp_path, firmware_simulator, klipper_api):
+    """Verify RRF, Klipper, Flex, and Autocal agree on varying-tension S5/S6 reversals and differ from instantaneous."""
+    ffi, lib, d = klipper_api
+    n = len(ANCHORS)
+    flattening, strained = 0.05, 1
+    ma, lines = [1] * n, [1] * n
+    lower, upper = [10.0] * n, [120.0] * n
+    radius = float(MACHINE["drum_radius_mm"])
+    steps_per_rev = float(MACHINE["motor_steps_per_revolution"])
+    rotation_dist = 2.0 * np.pi * radius
+    step_mm = rotation_dist / steps_per_rev
+    waypoints = [
+        [350.0, -280.0, 120.0],
+        [-320.0, 340.0, 260.0],
+        [220.0, 180.0, 90.0],
+        [-200.0, -220.0, 180.0],
+        [0.0, 0.0, 0.0],
+    ]
+
+    # 1. RRF execution via rrf_simulator (embedded float64 spool profile)
+    rrf_dir = tmp_path / "rrf"
+    gcode = (
+        f"M666 K{flattening} V{strained} Q0\n"
+        f"M666 I{':'.join(map(str, lower))} X{':'.join(map(str, upper))}\n"
+        "G28\nM666 F1\n"
+    )
+    for x, y, z in waypoints:
+        gcode += f"G1 X{x} Y{y} Z{z} F2400\nM400\nM114\n"
+    rrf_out = rrf(gcode, rrf_dir, firmware_simulator)
+    assert "Error:" not in rrf_out
+    rrf_records = POSITION.findall(rrf_out)
+    assert len(rrf_records) == len(waypoints)
+    rrf_steps_seq = np.array([list(map(int, m[3].split()))[:n] for m in rrf_records], dtype=float)
+
+    # 2. Klipper trapq timeline (match single-step waypoint progression as baseline + subdivided)
+    wf = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+    lib.winch_flex_configure(
+        wf, n, d(ANCHORS), d(ATTACHMENTS), 0.0, MACHINE["mover_mass_kg"], EA,
+        d(lower), d(upper), d([GUY] * n), 1, 0, 0,
+        ffi.new("int[]", ma), ffi.new("int[]", lines), flattening, strained)
+    lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_anchor_mode(wf, 3)
+    lib.winch_flex_set_enabled(wf, 1)
+    for i in range(n):
+        lib.winch_flex_set_spool_params(wf, i, rotation_dist, steps_per_rev)
+    steppers = [ffi.gc(lib.winch_stepper_alloc(wf, i), lib.free) for i in range(n)]
+
+    tq = ffi.gc(lib.trapq_alloc(), lib.trapq_free)
+    prev = [0.0, 0.0, 0.0]
+    t_cur = 1.0
+    klipper_seq = []
+    for target in waypoints:
+        dx, dy, dz = [target[k] - prev[k] for k in range(3)]
+        dist = float(np.sqrt(dx * dx + dy * dy + dz * dz))
+        dur = dist / 200.0
+        lib.trapq_append(tq, t_cur, 0.0, dur, 0.0,
+                         prev[0], prev[1], prev[2],
+                         dx / dist, dy / dist, dz / dist, 200.0, 200.0, 0.0)
+        t_cur += dur
+        lib.winch_flex_prepare_flush(wf, tq, t_cur, 0.0)
+        klipper_seq.append([lib.itersolve_calc_position_from_coord(sk, *target) for sk in steppers])
+        prev = target
+    klipper_seq = np.array(klipper_seq, dtype=float)
+
+    # 3. Flex C++ library compiled with exact COPacabana config (match RRF/Klipper S5/S6)
+    flex_dir = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
+    flex_exe = tmp_path / "flex_copa"
+    flex_src = tmp_path / "flex_copa.cpp"
+    flex_src.write_text(r'''
+#include <iostream>
+#include <iomanip>
+#include "flex.hpp"
+int main() {
+    int n = 0; std::cin >> n;
+    std::vector<std::array<float, 3>> anchors(n);
+    FlexConfig c;
+    std::cin >> c.moverWeightKg >> c.springKPerUnitLength >> c.spoolFlattening >> c.strainedSpoolStorage;
+    for (int i = 0; i < n; ++i) std::cin >> anchors[i][0] >> anchors[i][1] >> anchors[i][2];
+    for (int i = 0; i < n; ++i) std::cin >> c.attachments[i][0] >> c.attachments[i][1] >> c.attachments[i][2];
+    for (int i = 0; i < n; ++i) std::cin >> c.pulleyRadii[i];
+    for (int i = 0; i < n; ++i) std::cin >> c.swivelAxes[i][0] >> c.swivelAxes[i][1] >> c.swivelAxes[i][2];
+    for (int i = 0; i < n; ++i) std::cin >> c.homeTension[i];
+    for (int i = 0; i < n; ++i) std::cin >> c.minPlannedForce[i];
+    for (int i = 0; i < n; ++i) std::cin >> c.maxPlannedForce[i];
+    for (int i = 0; i < n; ++i) std::cin >> c.guyWireLengths[i];
+    for (int i = 0; i < n; ++i) std::cin >> c.spoolRadii[i];
+    c.mechanicalAdvantage.fill(1.0f); c.linesPerAxis.fill(1.0f); c.linesPerSpool.fill(1.0f);
+    c.spoolBuildupFactor = 0.0f; c.useTikhonov = false; c.lambdaReg = 1e-3f;
+    c.providedAnchors = n; c.stepsPerRevolution = 3200.0f;
+    Flex f(anchors); f.ApplyConfig(c, n);
+    hp_physics_state st = f.MakeHomePhysicsState();
+    int k; std::cin >> k;
+    float prev[3] = {0.0f, 0.0f, 0.0f};
+    float forces[HANGPRINTER_MAX_ANCHORS]{};
+    StaticForcesConfig sc{};
+    sc.massKg = c.moverWeightKg; sc.lambda = c.lambdaReg;
+    sc.Tmin = c.minPlannedForce.data(); sc.Tmax = c.maxPlannedForce.data();
+    StaticForcesResult sr{forces, 0};
+    std::cout << std::setprecision(10);
+    for (int s = 0; s < k; ++s) {
+        float p[3]; std::cin >> p[0] >> p[1] >> p[2];
+        float dx = p[0] - prev[0], dy = p[1] - prev[1], dz = p[2] - prev[2];
+        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        int sub = dist > 0.0f ? (int)std::ceil(dist / 5.0f) : 1;
+        if (sub < 1) sub = 1;
+        ssize_t motors[HANGPRINTER_MAX_ANCHORS]{};
+        LineTransformTraces trace{};
+        for (int j = 1; j <= sub; ++j) {
+            float alpha = (float)j / (float)sub;
+            float pk[3] = {prev[0] + alpha * dx, prev[1] + alpha * dy, prev[2] + alpha * dz};
+            f.AdvancePhysicsStateToPose(pk, st, false, motors, &trace);
+            f.SolveStaticForcesQp(pk, sc, sr);
+            std::cout << "SUB";
+            for (int i = 0; i < n; ++i)
+                std::cout << ' ' << st.spool[i].rest_mm << ' ' << forces[i];
+            std::cout << '\n';
+        }
+        prev[0] = p[0]; prev[1] = p[1]; prev[2] = p[2];
+        std::cout << "WAY";
+        for (int i = 0; i < n; ++i)
+            std::cout << ' ' << trace[i].requestedPayoutMm;
+        std::cout << " " << sub << '\n';
+    }
+    return 0;
+}
+''')
+    subprocess.run([
+        "c++", "-O2", "-std=gnu++20", "-I", str(flex_dir),
+        str(flex_dir / "flex.cpp"), str(flex_dir / "flex_qp.cpp"),
+        str(flex_dir / "flex_tikhonov.cpp"), str(flex_src), "-o", str(flex_exe),
+    ], check=True)
+    flex_in = [
+        str(n),
+        f"{MACHINE['mover_mass_kg']} {EA} {flattening} {strained}",
+        *[f"{a[0]} {a[1]} {a[2]}" for a in ANCHORS],
+        *[f"{a[0]} {a[1]} {a[2]}" for a in ATTACHMENTS],
+        " ".join(map(str, RADII)),
+        *[f"{a[0]} {a[1]} {a[2]}" for a in AXES],
+        " ".join(map(str, HOME)),
+        " ".join(map(str, lower)),
+        " ".join(map(str, upper)),
+        " ".join([str(GUY)] * n),
+        " ".join([str(radius)] * n),
+        str(len(waypoints)),
+        *[f"{p[0]} {p[1]} {p[2]}" for p in waypoints],
+    ]
+    flex_res = subprocess.run([str(flex_exe)], input="\n".join(flex_in) + "\n",
+                              text=True, check=True, capture_output=True)
+    flex_seq = []
+    way_sub_counts = []
+    sub_rows = []
+    for ln in flex_res.stdout.splitlines():
+        parts = ln.split()
+        if parts[0] == "WAY":
+            flex_seq.append([float(v) for v in parts[1:-1]])
+            way_sub_counts.append(int(parts[-1]))
+        elif parts[0] == "SUB":
+            vals = [float(v) for v in parts[1:]]
+            sub_rows.append((vals[0::2], vals[1::2]))
+    flex_seq = np.array(flex_seq, dtype=float)
+
+    # 4. Autocal SpoolStack replaying exact Flex sub-step rest targets and tensions
+    model = FlexModel.from_m666(
+        {"S": EA, "U": ma, "N": lines, "Y": GUY, "R": radius,
+         "T": HOME.tolist(), "K": flattening, "V": strained}, num_axes=n)
+    autocal_stacks = [
+        SpoolStack(rho_init=float(r), max_coils=64)
+        for r in model.spool_rho_matrix(HOME[None, :])[0]
+    ]
+    autocal_seq = []
+    sub_cursor = 0
+    for count in way_sub_counts:
+        for rest_sub, force_sub in sub_rows[sub_cursor:sub_cursor + count]:
+            rho_sub = model.spool_rho_matrix(np.asarray(force_sub, float)[None, :])[0]
+            for ax, st in enumerate(autocal_stacks):
+                st.commit_rest(float(rest_sub[ax]), float(rho_sub[ax]))
+        sub_cursor += count
+        autocal_seq.append([st.length_mm for st in autocal_stacks])
+    autocal_seq = np.array(autocal_seq, dtype=float)
+
+    # With aligned 5 mm path segmentation, Klipper (double), Flex (float32), Autocal (float64), and RRF (float32, 64 coils) agree across all waypoints!
+    np.testing.assert_allclose(autocal_seq, flex_seq, atol=1e-4, rtol=0)
+    np.testing.assert_allclose(autocal_seq, klipper_seq, atol=0.015, rtol=0)
+    np.testing.assert_allclose(klipper_seq, flex_seq, atol=0.015, rtol=0)
+    np.testing.assert_allclose(rrf_steps_seq * step_mm, klipper_seq, atol=0.06, rtol=0)
+    np.testing.assert_allclose(rrf_steps_seq * step_mm, flex_seq, atol=0.06, rtol=0)
+    # Speculative direct query without winding history diverges significantly (> 0.05 mm) on reversals.
+    wf_inst = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+    lib.winch_flex_configure(
+        wf_inst, n, d(ANCHORS), d(ATTACHMENTS), 0.0, MACHINE["mover_mass_kg"], EA,
+        d(lower), d(upper), d([GUY] * n), 1, 0, 0,
+        ffi.new("int[]", ma), ffi.new("int[]", lines), flattening, strained)
+    lib.winch_flex_set_swivels(wf_inst, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_enabled(wf_inst, 1)
+    for i in range(n):
+        lib.winch_flex_set_spool_params(wf_inst, i, rotation_dist, steps_per_rev)
+    sk_inst = [ffi.gc(lib.winch_stepper_alloc(wf_inst, i), lib.free) for i in range(n)]
+    direct_wp2 = np.array([lib.itersolve_calc_position_from_coord(sk, *waypoints[2]) for sk in sk_inst])
+    assert np.max(np.abs(klipper_seq[2] - direct_wp2)) > 0.05
 
 
 MOVE = 'M666 F1\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n'

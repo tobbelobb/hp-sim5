@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Union
 
@@ -307,46 +308,181 @@ class FlexModel:
 # Adjacent coils whose rho differs by at most this are merged, conserving material, as
 # `SPOOL_COIL_MERGE_TOL` in `engine.rs` does.
 SPOOL_COIL_MERGE_TOL = 1e-6
+SPOOL_MAX_COILS = 256
+
+
+def _clamp_rho(rho: float) -> float:
+    val = float(rho)
+    if not math.isfinite(val):
+        return float("nan")
+    return min(max(val, 1e-6), 1.0)
 
 
 class SpoolStack:
-    """One axis's drum storage, after the simulator's `SpoolEnd` (`engine.rs`).
+    """One axis's drum storage, matching `spool_history.h` and Rust `SpoolEnd` (`engine.rs`).
 
     Lengths are encoder line-length changes in axis units, positive when paid out. At encoder
     zero the drum holds an unlimited prewound base at `rho_init` material per unit of arc,
     `rho(M666 T)`. Winding lays a coil at the spool-side tension of that moment; paying out
-    unwinds the newest coil first, then the base. See the map's S5 section for where this differs
-    from `SpoolEnd`.
+    unwinds the newest coil first, then the base.
     """
 
-    def __init__(self, rho_init: float = 1.0):
-        self.rho_init = float(rho_init)
-        self.coils: List[List[float]] = []  # [arc, rho], newest last
+    def __init__(self, rho_init: float = 1.0, *, max_coils: Optional[int] = SPOOL_MAX_COILS):
+        clamped = _clamp_rho(rho_init)
+        self.rho_init = clamped if math.isfinite(clamped) else 1.0
+        self.max_coils = None if max_coils is None else max(int(max_coils), 1)
+        self.coils: List[List[float]] = []  # [arc_geom_mm, rho], newest last
         self.length_mm = 0.0
         self.material_mm = 0.0
 
+    def _push_wind(self, add_geom: float, rho: float) -> None:
+        add_geom = float(add_geom)
+        rho = _clamp_rho(rho)
+        if not math.isfinite(add_geom) or not math.isfinite(rho) or not (add_geom > 0.0):
+            return
+        if self.coils and abs(self.coils[-1][1] - rho) <= SPOOL_COIL_MERGE_TOL:
+            arc, coil_rho = self.coils[-1]
+            total = arc + add_geom
+            self.coils[-1] = [total, (arc * coil_rho + add_geom * rho) / total]
+            return
+        if self.max_coils is None or len(self.coils) < self.max_coils:
+            self.coils.append([add_geom, rho])
+            return
+        cap = len(self.coils)
+        best = 0
+        best_diff = float("inf")
+        for k in range(cap - 1):
+            diff = abs(self.coils[k][1] - self.coils[k + 1][1])
+            if diff < best_diff:
+                best_diff = diff
+                best = k
+        top_diff = abs(self.coils[cap - 1][1] - rho)
+        if top_diff < best_diff:
+            best = cap - 1
+        if best + 1 == cap:
+            arc, coil_rho = self.coils[cap - 1]
+            total = arc + add_geom
+            self.coils[cap - 1] = [total, (arc * coil_rho + add_geom * rho) / total]
+        else:
+            a0, r0 = self.coils[best]
+            a1, r1 = self.coils[best + 1]
+            total = a0 + a1
+            self.coils[best] = [total, (a0 * r0 + a1 * r1) / total if total > 0.0 else r0]
+            del self.coils[best + 1]
+            self.coils.append([add_geom, rho])
+
+    def preview_enc(self, target_rest_mm: float, rho_now: float) -> float:
+        """Return encoder position for `target_rest_mm` without mutating stack."""
+        target_rest = float(target_rest_mm)
+        rho_now = _clamp_rho(rho_now)
+        if not math.isfinite(target_rest) or not math.isfinite(rho_now):
+            return float("nan")
+        d_rest = target_rest - self.material_mm
+        if d_rest == 0.0:
+            return self.length_mm
+        if d_rest < 0.0:
+            return self.length_mm + d_rest / rho_now
+        rem = d_rest
+        d_enc = 0.0
+        for arc, coil_rho in reversed(self.coils):
+            rest_cap = arc * coil_rho
+            if not (rest_cap > 0.0) or not (arc > 0.0):
+                continue
+            if rem <= rest_cap:
+                d_enc += arc * (rem / rest_cap)
+                rem = 0.0
+                break
+            d_enc += arc
+            rem -= rest_cap
+        if rem > 0.0:
+            d_enc += rem / self.rho_init
+        return self.length_mm + d_enc
+
+    def preview_rest(self, target_enc_mm: float, rho_now: float) -> float:
+        """Return rest material position for `target_enc_mm` without mutating stack."""
+        target_enc = float(target_enc_mm)
+        rho_now = _clamp_rho(rho_now)
+        if not math.isfinite(target_enc) or not math.isfinite(rho_now):
+            return float("nan")
+        d_enc = target_enc - self.length_mm
+        if d_enc == 0.0:
+            return self.material_mm
+        if d_enc < 0.0:
+            return self.material_mm + d_enc * rho_now
+        rem = d_enc
+        d_rest = 0.0
+        for arc, coil_rho in reversed(self.coils):
+            if not (arc > 0.0):
+                continue
+            if rem <= arc:
+                d_rest += rem * coil_rho
+                rem = 0.0
+                break
+            d_rest += arc * coil_rho
+            rem -= arc
+        if rem > 0.0:
+            d_rest += rem * self.rho_init
+        return self.material_mm + d_rest
+
+    def commit_rest(self, target_rest_mm: float, rho_now: float) -> float:
+        """Commit a step to `target_rest_mm` at current `rho_now` and return `target_enc_mm`."""
+        target_rest = float(target_rest_mm)
+        rho_now = _clamp_rho(rho_now)
+        if not math.isfinite(target_rest) or not math.isfinite(rho_now):
+            return float("nan")
+        target_enc = self.preview_enc(target_rest, rho_now)
+        if not math.isfinite(target_enc):
+            return float("nan")
+        d_rest = target_rest - self.material_mm
+        if d_rest < 0.0:
+            self._push_wind(self.length_mm - target_enc, rho_now)
+        elif d_rest > 0.0:
+            rem = d_rest
+            while rem > 0.0 and self.coils:
+                arc, coil_rho = self.coils[-1]
+                rest_cap = arc * coil_rho
+                if not (rest_cap > 0.0) or not (arc > 0.0):
+                    self.coils.pop()
+                    continue
+                if rem < rest_cap:
+                    frac = (rest_cap - rem) / rest_cap
+                    new_arc = arc * frac
+                    if new_arc > 0.0:
+                        self.coils[-1][0] = new_arc
+                    else:
+                        self.coils.pop()
+                    rem = 0.0
+                else:
+                    rem -= rest_cap
+                    self.coils.pop()
+        self.length_mm = target_enc
+        self.material_mm = target_rest
+        return target_enc
+
     def move(self, length_mm: float, rho: float) -> None:
         """Move the encoder to `length_mm`, winding any take-up at `rho`."""
-        step = float(length_mm) - self.length_mm
-        self.length_mm = float(length_mm)
-        if step < 0.0:
-            self.material_mm += step * rho
-            if self.coils and abs(self.coils[-1][1] - rho) <= SPOOL_COIL_MERGE_TOL:
-                arc, coil_rho = self.coils[-1]
-                self.coils[-1] = [arc - step, (arc * coil_rho - step * rho) / (arc - step)]
-            else:
-                self.coils.append([-step, float(rho)])
+        target_enc = float(length_mm)
+        rho = _clamp_rho(rho)
+        if not math.isfinite(target_enc) or not math.isfinite(rho):
             return
-        while step > 0.0 and self.coils:
-            arc, coil_rho = self.coils[-1]
-            taken = min(step, arc)
-            self.material_mm += taken * coil_rho
-            step -= taken
-            if taken < arc:
-                self.coils[-1][0] = arc - taken
-            else:
-                self.coils.pop()
-        self.material_mm += step * self.rho_init
+        target_rest = self.preview_rest(target_enc, rho)
+        if not math.isfinite(target_rest):
+            return
+        step = target_enc - self.length_mm
+        if step < 0.0:
+            self._push_wind(-step, rho)
+        elif step > 0.0:
+            rem = step
+            while rem > 0.0 and self.coils:
+                arc, _ = self.coils[-1]
+                taken = min(rem, arc)
+                rem -= taken
+                if taken < arc:
+                    self.coils[-1][0] = arc - taken
+                else:
+                    self.coils.pop()
+        self.length_mm = target_enc
+        self.material_mm = target_rest
 
     @property
     def correction_mm(self) -> float:

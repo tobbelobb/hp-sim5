@@ -6,16 +6,19 @@ firmware_tests=()
 case "${1:-}" in
   "") ;;
   --firmware) firmware_tests+=(tests/python/test_rrf_sheave_numeric.py
+                               tests/python/test_rrf_spool_history.py
                                tests/python/test_swivel_pulleys.py::test_motor_commands_and_pose
+                               tests/python/test_swivel_pulleys.py::test_cross_layer_s5_s6_multi_reversal_trajectory
                                tests/python/test_swivel_pulleys.py::test_rrf_against_plane_a_controller_targets) ;;
   *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
 esac
 
 node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js
 cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
-  --test darus4614_copacabana --test sheave_friction -- --test-threads=1
+  --test darus4614_copacabana --test sheave_friction --test spool_physics -- --test-threads=1
 .venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \
   tests/python/test_kinematics_contract.py \
+  tests/python/test_swivel_pulleys.py::test_firmware_copies_of_the_geometry_header_are_identical \
   tests/python/test_swivel_pulleys.py::test_klipper_fixed_sheave_state_and_autocal_range_inverse \
   tests/python/test_swivel_pulleys.py::test_klipper_sheave_wrappers_are_read_only \
   tests/python/test_swivel_pulleys.py::test_klipper_reference_payouts \
