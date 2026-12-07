@@ -1,6 +1,6 @@
 {
-  "source_revision": "12a8293225b8f1f1d301eb74538e248f2334f05f",
-  "generated_utc": "2026-12-07T19:23:27Z",
+  "source_revision": "fcb535074871dd10ed087dc4546c509628175a80",
+  "generated_utc": "2026-12-07T20:39:40Z",
   "study_a_machines": {
     "hp3": {
       "shipped": {
@@ -1616,13 +1616,15 @@
           "num_anchors": 5,
           "raw_missing_entries": 7962,
           "counts": {
-            "measured": 8763,
+            "measured": 0,
+            "commanded": 8763,
             "estimated": 7677,
             "carried": 280,
             "missing": 5
           },
           "fractions": {
-            "measured": 0.5239461883408072,
+            "measured": 0.0,
+            "commanded": 0.5239461883408072,
             "estimated": 0.4590134529147982,
             "carried": 0.01674140508221226,
             "missing": 0.00029895366218236175
@@ -1694,13 +1696,15 @@
           "num_anchors": 5,
           "raw_missing_entries": 10910,
           "counts": {
-            "measured": 10720,
+            "measured": 0,
+            "commanded": 10720,
             "estimated": 10615,
             "carried": 290,
             "missing": 5
           },
           "fractions": {
-            "measured": 0.49560795191863155,
+            "measured": 0.0,
+            "commanded": 0.49560795191863155,
             "estimated": 0.4907535829865927,
             "carried": 0.013407304669440592,
             "missing": 0.0002311604253351826
@@ -1867,19 +1871,19 @@
       "transition_bytes": 44,
       "dda_bytes": 408,
       "kinematics_bytes": 9904,
-      "plan_replay_us": 1.885,
+      "plan_replay_us": 1.783,
       "max_coils": 64,
       "forced_merge_float64_cap64": {
         "commits": 10000,
-        "ns_per_forced_merge_commit": 195.48,
-        "projected_64_forced_merges_us": 12.51072
+        "ns_per_forced_merge_commit": 205.79,
+        "projected_64_forced_merges_us": 13.17056
       }
     },
     "klipper": {
       "moves_flushed": 100,
-      "prepare_flush_total_ms": 89.60342826321721,
-      "prepare_flush_us_per_move": 896.0342826321721,
-      "steppersync_gen_steps_total_ms": 4758.723513688892,
+      "prepare_flush_total_ms": 89.85963137820363,
+      "prepare_flush_us_per_move": 898.5963137820363,
+      "steppersync_gen_steps_total_ms": 4600.866063032299,
       "hp_spool_axis_state_double256_bytes": 4136
     }
   }
