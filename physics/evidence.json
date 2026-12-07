@@ -67,6 +67,18 @@
       "scope": "Lab rope and drum validation constrains storage physics. It provides indirect support for Hangprinter winding history."
     },
     {
+      "id": "s5-s6-contract",
+      "kind": "synthetic reference",
+      "path": "tests/fixtures/kinematics/spool_history.json",
+      "scope": "Exact Fraction-derived LIFO coil stack, S6 rho_init baseline, partial unwind, reversal, and bounded closest_rho merge contract verified across Sim, Flex, Fwd, RRF, Klipper, and Autocal."
+    },
+    {
+      "id": "s5-s6-unified",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+      "scope": "Multi-machine printing/rehoming/interruption bounds, closed-loop RRF CAN to hp-sim-3d tracking (COPacabana K=0.015 and K=0.25), float32/capacity/merge ablations, DaRUS-5171 compiled-header validation, and RRF/Klipper RAM/CPU budgets."
+    },
+    {
       "id": "force-contract",
       "kind": "synthetic reference",
       "path": "tests/js/rrf/forceObservation.test.js",
@@ -143,7 +155,9 @@
       "direction": "Preserve",
       "scope": "Absolute-error tolerance on per-step material-minus-encoder correction with identical inputs. This is a gate.",
       "evidence": [
-        "parity"
+        "parity",
+        "s5-s6-contract",
+        "s5-s6-unified"
       ],
       "map_ids": [
         "S5",
@@ -159,6 +173,37 @@
       "scope": "Worn run, per-point correction against simulated material truth using estimated position-mode tensions.",
       "evidence": [
         "winding"
+      ],
+      "map_ids": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "winding-closed-loop-k025",
+      "name": "Closed-loop COPacabana K=0.25 RMS tracking error",
+      "baseline": "0.931 mm RMS (instantaneous) → 0.290 mm RMS (unified S5/S6)",
+      "unit": "mm",
+      "direction": "Reduce",
+      "scope": "End-to-end rrf_simulator CAN capture replayed step-for-step into hp-sim-3d on copacabana.usda with stressed radial flattening K = 0.25 mm²/N.",
+      "evidence": [
+        "s5-s6-unified"
+      ],
+      "map_ids": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "winding-darus5171-lsv",
+      "name": "DaRUS-5171 WC180/DP75 held-out cyclic LSV error",
+      "baseline": "−2057.7 ppm (instantaneous) → −41.5 ppm (RRF float64)",
+      "unit": "ppm",
+      "direction": "Toward zero",
+      "scope": "Blind held-out asymmetric wind/unwind lab drum test replayed through compiled spool_history.h (RRF float64_rrf).",
+      "evidence": [
+        "spool-lab",
+        "s5-s6-unified"
       ],
       "map_ids": [
         "S5",

@@ -1,0 +1,18 @@
+{
+  "investigation_id": "session-2026-12-07-s5-s6-unified-spool-history",
+  "date": "2026-12-07",
+  "source_revision": "11f385b3734bc896ca10bd4bb94597fd5290cb3c",
+  "machine": [
+    "HP3",
+    "HP4",
+    "HP5r",
+    "COPacabana",
+    "DaRUS-5171"
+  ],
+  "evidence_type": [
+    "synthetic",
+    "simulation",
+    "hardware"
+  ],
+  "status": "reproduced"
+}
