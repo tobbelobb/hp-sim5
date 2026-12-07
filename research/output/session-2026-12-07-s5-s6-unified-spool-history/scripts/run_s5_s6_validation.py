@@ -78,6 +78,7 @@ def _parse_rrf_config(path: Path) -> dict:
     max_f = []
     guy = []
     home_t = []
+    init_st = []
     attach = []
 
     for raw_line in text.splitlines():
@@ -128,6 +129,8 @@ def _parse_rrf_config(path: Path) -> dict:
                     guy = _floats(v)
                 elif k == "T":
                     home_t = _floats(v)
+                elif k == "Z":
+                    init_st = _floats(v)
                 elif k == "E":
                     attach = _floats(v)
 
@@ -169,14 +172,16 @@ def _parse_rrf_config(path: Path) -> dict:
         "max_force": np.array(max_f or [120.0] * num_anchors, dtype=float),
         "guy": np.array(guy or [0.0] * num_anchors, dtype=float),
         "home_tension": np.array(home_t or [0.0] * num_anchors, dtype=float),
+        "initial_storage_tension": np.array(init_st or [0.0] * num_anchors, dtype=float),
     }
 
 
-def _build_wf(cfg: dict, *, flattening=None, strained=None, home_tension=None):
+def _build_wf(cfg: dict, *, flattening=None, strained=None, home_tension=None, initial_storage_tension=None):
     n = cfg["num_anchors"]
     fl = cfg["flattening"] if flattening is None else flattening
     st = cfg["strained"] if strained is None else strained
     ht = cfg["home_tension"] if home_tension is None else np.asarray(home_tension, float)
+    st_t = cfg["initial_storage_tension"] if initial_storage_tension is None else np.asarray(initial_storage_tension, float)
     wf = FFI.gc(LIB.winch_flex_alloc(), LIB.winch_flex_free)
     LIB.winch_flex_configure(
         wf, n, _doubles(cfg["anchors"]), _doubles(cfg["attachments"]),
@@ -190,6 +195,7 @@ def _build_wf(cfg: dict, *, flattening=None, strained=None, home_tension=None):
     LIB.winch_flex_set_swivels(
         wf, _doubles(cfg["swivel_radii"]), _doubles(cfg["swivel_axes"]), _doubles(ht)
     )
+    LIB.winch_flex_set_initial_storage_tension(wf, _doubles(st_t))
     LIB.winch_flex_set_anchor_mode(wf, cfg["anchor_mode"])
     LIB.winch_flex_set_enabled(wf, 1)
     for i in range(n):
@@ -258,30 +264,41 @@ def study_a_machine_printing_and_lifecycle():
         LIB.winch_flex_calc_arrays(wf_span_zh, 0.0, 0.0, 0.0, orig_d, orig_f)
         orig_arr = np.array(list(orig_d), dtype=float)
 
-        # Test both shipped K/T and high-flattening preloaded scenario (where worn/soft drums matter).
-        variants = [("shipped", cfg["flattening"], cfg["home_tension"])]
+        # Test both shipped K/T/Z and high-flattening/decoupled preloaded scenarios.
+        variants = [("shipped", cfg["flattening"], cfg["home_tension"], cfg["initial_storage_tension"])]
         if name in ("hp4", "hp5r"):
-            variants.append(("stressed_K0.05_T25", 0.05, np.full(n, 25.0)))
+            variants.append(("stressed_K0.05_T40_Z15", 0.05, np.full(n, 40.0), np.full(n, 15.0)))
         elif name == "copacabana":
-            variants.append(("stressed_K0.25", 0.25, cfg["home_tension"]))
+            variants.append(("stressed_K0.25", 0.25, cfg["home_tension"], cfg["initial_storage_tension"]))
+            variants.append(("decoupled_K0.25_T_home_Z0", 0.25, cfg["home_tension"], np.zeros(n)))
 
         cfg_out = {}
-        for var_name, fl_val, ht_val in variants:
-            wf_hist = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=ht_val)
+        for var_name, fl_val, ht_val, st_val in variants:
+            wf_hist = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=ht_val, initial_storage_tension=st_val)
+            wf_conf = (
+                _build_wf(cfg, flattening=fl_val, strained=1, home_tension=ht_val, initial_storage_tension=ht_val)
+                if var_name == "decoupled_K0.25_T_home_Z0" else None
+            )
             ma = cfg["ma"].astype(float)
             strands = cfg["lines_per_axis"].astype(float)
             home_flex_mm = ht_val * (orig_arr * ma + cfg["guy"]) / (cfg["ea"] * (ma ** 2) * strands)
             model = FlexModel.from_m666({
                 "S": cfg["ea"], "U": cfg["ma"].tolist(), "N": cfg["lines_per_axis"].tolist(),
                 "Y": cfg["guy"].tolist(), "R": cfg["spool_radii"].tolist(),
-                "K": fl_val, "V": 1, "T": ht_val.tolist(),
+                "K": fl_val, "V": 1, "T": ht_val.tolist(), "Z": st_val.tolist(),
             }, num_axes=n)
             tq = FFI.gc(LIB.trapq_alloc(), LIB.trapq_free)
             sk_hist = [FFI.gc(LIB.winch_stepper_alloc(wf_hist, i), LIB.free) for i in range(n)]
+            sk_conf = (
+                [FFI.gc(LIB.winch_stepper_alloc(wf_conf, i), LIB.free) for i in range(n)]
+                if wf_conf is not None else None
+            )
 
             # Feed full path into hist timeline incrementally along waypoints.
             axis_errs = []
             pose_errs = []
+            conf_axis_errs = []
+            conf_pose_errs = []
             t_cur = 1.0
             prev = np.zeros(3)
             out_pos = FFI.new("double[3]")
@@ -299,6 +316,8 @@ def study_a_machine_printing_and_lifecycle():
                                      dx / dist, dy / dist, dz / dist, 200.0, 200.0, 0.0)
                 t_cur += dur
                 LIB.winch_flex_prepare_flush(wf_hist, tq, t_cur, 0.0)
+                if wf_conf is not None:
+                    LIB.winch_flex_prepare_flush(wf_conf, tq, t_cur, 0.0)
                 prev = pt.copy()
                 m_hist = np.array([LIB.itersolve_calc_position_from_coord(sk, *pt) for sk in sk_hist])
 
@@ -312,6 +331,17 @@ def study_a_machine_printing_and_lifecycle():
                     )
                     if ok:
                         pose_errs.append(float(np.linalg.norm(np.array(list(out_pos)) - pt)))
+                if sk_conf is not None:
+                    m_conf = np.array([LIB.itersolve_calc_position_from_coord(sk, *pt) for sk in sk_conf])
+                    conf_axis_errs.append(m_conf - m_hist)
+                    if idx_pt % 20 == 0 or idx_pt == len(dense_pts) - 1:
+                        ok_c = LIB.winch_forward_solve(
+                            wf_hist, FFI.new("double[]", m_conf.tolist()),
+                            FFI.new("double[3]", pt.tolist()),
+                            1e-3, 1e-3, 3, 30, out_pos, out_cost, out_iters,
+                        )
+                        if ok_c:
+                            conf_pose_errs.append(float(np.linalg.norm(np.array(list(out_pos)) - pt)))
 
             axis_errs = np.array(axis_errs, dtype=float)
             axis_rms = float(np.sqrt(np.mean(axis_errs ** 2)))
@@ -321,7 +351,7 @@ def study_a_machine_printing_and_lifecycle():
 
             # Re-initializing at origin without explicit M666 D1 / WINCH_RESET_SPOOL_HISTORY after
             # physically resetting drums (stale coils) vs after explicit drum reset (0 error):
-            wf_excursion = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=ht_val)
+            wf_excursion = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=ht_val, initial_storage_tension=st_val)
             tq_ex = FFI.gc(LIB.trapq_alloc(), LIB.trapq_free)
             LIB.trapq_append(tq_ex, 1.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0,
                              450.0 / 581.1, -340.0 / 581.1, 140.0 / 581.1, 290.55, 290.55, 0.0)
@@ -350,6 +380,7 @@ def study_a_machine_printing_and_lifecycle():
             cfg_out[var_name] = {
                 "flattening_mm2_per_n": fl_val,
                 "home_tension_mean_n": float(np.mean(ht_val)),
+                "initial_storage_tension_mean_n": float(np.mean(st_val)),
                 "axis_rms_mm": axis_rms,
                 "axis_max_mm": axis_max,
                 "cartesian_rms_mm": pose_rms,
@@ -357,6 +388,14 @@ def study_a_machine_printing_and_lifecycle():
                 "rehome_without_reset_max_mm": rehome_unreset_max_mm,
                 "interrupted_without_reconcile_max_mm": interrupted_unreconciled_max_mm,
             }
+            if conf_axis_errs:
+                conf_axis_arr = np.array(conf_axis_errs, dtype=float)
+                cfg_out[var_name].update({
+                    "conflation_Z_equals_T_axis_rms_mm": float(np.sqrt(np.mean(conf_axis_arr ** 2))),
+                    "conflation_Z_equals_T_axis_max_mm": float(np.max(np.abs(conf_axis_arr))),
+                    "conflation_Z_equals_T_cartesian_rms_mm": float(np.sqrt(np.mean(np.square(conf_pose_errs)))) if conf_pose_errs else 0.0,
+                    "conflation_Z_equals_T_cartesian_max_mm": float(max(conf_pose_errs)) if conf_pose_errs else 0.0,
+                })
         out[name] = cfg_out
     return out
 
@@ -404,12 +443,13 @@ def study_b_closed_loop_sim_tracking():
             prev_mm = tgt
         return gcode
 
-    def _run_replay(kr_m_per_n: float, case_specs: list) -> dict:
+    def _run_replay(kr_m_per_n: float, case_specs: list, *, override_initial_storage_tension=None) -> dict:
         payload = {
             "scenePath": str(ROOT / "public/usd_scenes/copacabana.usda"),
             "configPath": str(cfg_path),
             "krMPerN": kr_m_per_n,
             "strained": True,
+            "overrideInitialStorageTension": override_initial_storage_tension,
             "cases": case_specs,
         }
         sim_res = subprocess.run(
@@ -438,8 +478,13 @@ def study_b_closed_loop_sim_tracking():
                 "S": cfg["ea"], "U": cfg["ma"].tolist(), "N": cfg["lines_per_axis"].tolist(),
                 "Y": cfg["guy"].tolist(), "R": cfg["spool_radii"].tolist(),
                 "K": fl_val, "V": 1, "T": cfg["home_tension"].tolist(),
+                "Z": cfg["initial_storage_tension"].tolist(),
             }, num_axes=n)
-            wf_hist = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=cfg["home_tension"])
+            wf_hist = _build_wf(
+                cfg, flattening=fl_val, strained=1,
+                home_tension=cfg["home_tension"],
+                initial_storage_tension=cfg["initial_storage_tension"],
+            )
             sk_hist = [FFI.gc(LIB.winch_stepper_alloc(wf_hist, i), LIB.free) for i in range(n)]
 
             def _sample_f0(pk):
@@ -491,6 +536,52 @@ def study_b_closed_loop_sim_tracking():
                 "matched_segmented_g1_h2": matched_res,
                 "native_cartesian_g1": native_res,
             }
+
+        # Decoupled G5 (T=home_tension) vs S6 (Z=0 N) at K=0.25: quantify error of conflating Z=T.
+        kr_dec = 0.25 / (1000.0 * cfg["spool_radii"][0])
+        wf_dec = _build_wf(
+            cfg, flattening=0.25, strained=1,
+            home_tension=cfg["home_tension"], initial_storage_tension=np.zeros(n),
+        )
+        sk_dec = [FFI.gc(LIB.winch_stepper_alloc(wf_dec, i), LIB.free) for i in range(n)]
+        wf_conf = _build_wf(
+            cfg, flattening=0.25, strained=1,
+            home_tension=cfg["home_tension"], initial_storage_tension=cfg["home_tension"],
+        )
+        sk_conf = [FFI.gc(LIB.winch_stepper_alloc(wf_conf, i), LIB.free) for i in range(n)]
+
+        def _sample_dec_z0(pk):
+            LIB.winch_flex_commit_pose(wf_dec, float(pk[0]), float(pk[1]), float(pk[2]))
+            return np.array([LIB.itersolve_calc_position_from_coord(sk, *pk) for sk in sk_dec])
+
+        def _sample_conf_zt(pk):
+            LIB.winch_flex_commit_pose(wf_conf, float(pk[0]), float(pk[1]), float(pk[2]))
+            return np.array([LIB.itersolve_calc_position_from_coord(sk, *pk) for sk in sk_conf])
+
+        h2_dec_csv = _run_rrf_can(_segmented_h2_gcode(_sample_dec_z0), "dec_h2_z0", tmp)
+        h2_conf_csv = _run_rrf_can(_segmented_h2_gcode(_sample_conf_zt), "dec_h2_zt", tmp)
+        dec_matched_res = _run_replay(kr_dec, [
+            {"name": "decoupled_Z0", "csvPath": str(h2_dec_csv), "targetsM": waypoints},
+            {"name": "conflated_Z_equals_T", "csvPath": str(h2_conf_csv), "targetsM": waypoints},
+        ], override_initial_storage_tension=0.0)
+
+        g_dec = "M666 K0.25 V1 Q0 Z0:0:0:0:0:0:0:0 D1\nG28\nM666 F1\n"
+        g_conf = "M666 K0.25 V1 Q0\nG28\nM666 F1\n"
+        for x, y, z in waypoints_mm:
+            seg = f"G1 X{x:.3f} Y{y:.3f} Z{z:.3f} F6000\nM400\nG4 P250\nM114\n"
+            g_dec += seg
+            g_conf += seg
+        nat_dec_csv = _run_rrf_can(g_dec, "dec_nat_z0", tmp)
+        nat_conf_csv = _run_rrf_can(g_conf, "dec_nat_zt", tmp)
+        dec_native_res = _run_replay(kr_dec, [
+            {"name": "decoupled_Z0", "csvPath": str(nat_dec_csv), "targetsM": waypoints},
+            {"name": "conflated_Z_equals_T", "csvPath": str(nat_conf_csv), "targetsM": waypoints},
+        ], override_initial_storage_tension=0.0)
+
+        results["decoupled_K_0.25_T_home_Z0"] = {
+            "matched_segmented_g1_h2": dec_matched_res,
+            "native_cartesian_g1": dec_native_res,
+        }
     return results
 
 
@@ -834,7 +925,7 @@ def study_d_parity_and_sensitivity():
     radius_mm = run["radius"] * 1000.0
     model = FlexModel.from_m666(
         {"S": run["stiffness"], "U": [1.0], "N": [1.0], "R": [radius_mm],
-         "K": 2e-5 * 1000.0 * radius_mm, "V": 1, "T": [20.0]}, num_axes=1)
+         "K": 2e-5 * 1000.0 * radius_mm, "V": 1, "T": [65.0], "Z": [20.0]}, num_axes=1)
     lengths = (geom[0] - geom) * 1000.0
     material = (stored[0] - stored) * 1000.0
     truth_corr = material - lengths
@@ -901,6 +992,8 @@ def study_d_parity_and_sensitivity():
             "no_spool_correction": (ds_nospool, np.zeros_like(c_prod)),
         }
         ds_out = {
+            "has_home_tension": bool(hp5_model.has_home_tension),
+            "has_initial_storage_tension": bool(hp5_model.has_initial_storage_tension),
             "force_summary": force_summary,
             "prod_max_correction_mm": float(np.max(np.abs(c_prod))),
             "variants": {},
@@ -1138,7 +1231,7 @@ def study_f_computational_cost():
         shutil.copytree(ROOT / "RRF/run/vsd/sys", vsd / "sys")
         (vsd / "gcodes").mkdir()
         (vsd / "logs").mkdir()
-        (vsd / "gcodes/test.gcode").write_text("M666 Q0 K0.05 V1 T10:10:10:10\nG28\nM666 F1\n")
+        (vsd / "gcodes/test.gcode").write_text("M666 Q0 K0.05 V1 T40:40:40:40 Z10:10:10:10\nG28\nM666 F1\n")
         res = subprocess.run([str(exe), "--vsd", str(vsd), "--gcode", "gcodes/test.gcode",
                               "-c", "sys/config_hp4.g", "--can-log", "disable"],
                              text=True, capture_output=True, check=True)
@@ -1158,7 +1251,11 @@ def study_f_computational_cost():
 
     # 2. Klipper prepare_flush + itersolve timeline lookup benchmark (500 moves across HP4)
     cfg = _parse_rrf_config(ROOT / "RRF/run/vsd/sys/config_hp4.g")
-    wf = _build_wf(cfg, flattening=0.05, strained=1, home_tension=np.full(cfg["num_anchors"], 15.0))
+    wf = _build_wf(
+        cfg, flattening=0.05, strained=1,
+        home_tension=np.full(cfg["num_anchors"], 40.0),
+        initial_storage_tension=np.full(cfg["num_anchors"], 15.0),
+    )
     steppers = [FFI.gc(LIB.winch_stepper_alloc(wf, i), LIB.free) for i in range(cfg["num_anchors"])]
     tq = FFI.gc(LIB.trapq_alloc(), LIB.trapq_free)
     rng = np.random.default_rng(7)

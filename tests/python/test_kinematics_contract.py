@@ -124,9 +124,11 @@ def test_spool_history_reference_contract_across_layers(tmp_path):
         model = FlexModel.from_m666({
             'S': p['ea_n'], 'U': [p['ma']], 'N': [p['lines_per_axis']],
             'R': [p['spool_radius_mm']], 'K': p['spool_flattening'],
-            'V': p['strained_storage'], 'T': [p['home_tension_n']],
+            'V': p['strained_storage'], 'Z': [p['initial_storage_tension_n']],
+            'T': [p['initial_storage_tension_n'] + 37.5],
         }, num_axes=1)
-        rho0 = float(model.spool_rho(np.array([p['home_tension_n']]), axis=0)[0])
+        rho0 = float(model.spool_rho(np.array([p['initial_storage_tension_n']]), axis=0)[0])
+        assert 1.0 - float(model._arrays_for(1)['rho_init'][0]) == pytest.approx(case['expected_omr_init'], abs=1e-12)
         assert 1.0 - rho0 == pytest.approx(case['expected_omr_init'], abs=1e-12)
         st = SpoolStack(rho_init=rho0, max_coils=p['max_coils'])
         for step in case['steps']:
@@ -156,15 +158,16 @@ def test_spool_history_reference_contract_across_layers(tmp_path):
                 assert (st.length_mm, st.material_mm, st.coils) == snap
             assert len(st.coils) == step['expected_coil_count']
 
-    # Verify combined B1 + S5 + S6 (nonzero omr_init) snapshot inversion on Fwd quadratic solver.
+    # Verify combined B1 + S5 + S6 (distinct G5 home tension vs S6 initial storage tension) snapshot inversion on Fwd quadratic solver.
     anchors = np.array([[100, 100, 100], [-100, -100, 100], [-100, 100, -100], [100, -100, -100]])
     pos = np.array([3.0, 1.0, -2.0])
     length = np.linalg.norm(anchors - pos, axis=1)
     drop = np.array([0.25, -0.25, 0.1, -0.2])
-    t_home = 15.0
+    t_home = 35.0
+    t_storage = 15.0
     t_eff = 10.0 + drop
     k_flat, ea, radius = 0.05, 1000.0, 30.0
-    omr0 = (t_home / ea + 0.05 * t_home / 900.0) / (1.0 + t_home / ea)
+    omr0 = (t_storage / ea + 0.05 * t_storage / 900.0) / (1.0 + t_storage / ea)
     rho0 = 1.0 - omr0
     origin_len = np.linalg.norm(anchors, axis=1)
     extension = (t_home * (origin_len + 400.0) - (10.0 * length + t_eff * 400.0)) / ea
@@ -192,3 +195,19 @@ def test_spool_history_reference_contract_across_layers(tmp_path):
     status, *fields = result.stdout.split()
     assert status == 'ok'
     np.testing.assert_allclose(np.array(fields[:3], dtype=float), pos, atol=0.005)
+    # Conflating omr0 = omr(t_home=35) instead of omr(t_storage=15) shifts the recovered pose measurably.
+    bad_omr0 = (t_home / ea + 0.05 * t_home / 900.0) / (1.0 + t_home / ea)
+    bad_states = []
+    for ax in range(4):
+        st_pre = SpoolStack(rho_init=rho0, max_coils=64)
+        st_pre.move(-40.0, 0.995)
+        coils_str = ' '.join(f'{c[0]:.10f} {c[0] * (1.0 - c[1]):.10f}' for c in st_pre.coils)
+        bad_states.append(
+            f'{t_home} {st_pre.length_mm:.10f} {st_pre.material_mm:.10f} {bad_omr0:.12g} {len(st_pre.coils)} {coils_str}'.strip()
+        )
+    bad_sfx = ' B1 ' + ' '.join(f'0 1 {d} 2 1' for d in drop) + f' S5 {k_flat} 1 ' + ' '.join(bad_states)
+    bad_res = subprocess.run([quadratic], input=cfg + bad_sfx + '\n' + query_pre + '\n',
+                             text=True, capture_output=True, check=True)
+    b_status, *b_fields = bad_res.stdout.split()
+    assert b_status == 'ok'
+    assert np.linalg.norm(np.array(b_fields[:3], dtype=float) - pos) > 0.05

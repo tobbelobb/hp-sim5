@@ -171,6 +171,8 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
                              ffi.new('int[]', ma.tolist()), ffi.new('int[]', lines.tolist()),
                              flattening, strained)
     lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
+    storage_init = np.zeros(n) if case.get("zero_initial_storage") else HOME
+    lib.winch_flex_set_initial_storage_tension(wf, d(storage_init))
     lib.winch_flex_set_anchor_mode(wf, 3)
     lib.winch_flex_set_enabled(wf, int(elastic))
     radius, steps_per_rev = MACHINE["drum_radius_mm"], MACHINE["motor_steps_per_revolution"]
@@ -178,8 +180,8 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     drums = [WinchSpoolModel.from_firmware(base_radius=radius, buildup_factor=buildup,
              spool_to_motor_gearing_factor=1, mechanical_advantage=u, lines_per_spool=1) for u in ma]
     model = FlexModel.from_m666({"S": EA, "U": ma.tolist(), "N": lines.tolist(), "Y": GUY,
-                                 "R": radius, "T": HOME.tolist(), "Q": buildup,
-                                 "K": flattening, "V": strained}, num_axes=n)
+                                 "R": radius, "T": HOME.tolist(), "Z": storage_init.tolist(),
+                                 "Q": buildup, "K": flattening, "V": strained}, num_axes=n)
     for i in range(n):
         lib.winch_flex_set_spool_params(wf, i, rotation_distance[i], steps_per_rev)
     steppers = [ffi.gc(lib.winch_stepper_alloc(wf, i), lib.free) for i in range(n)]
@@ -188,7 +190,7 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     def axes(values):
         return ':'.join(map(str, values))
 
-    gcode = (f'M666 K{flattening} V{strained} Q{buildup}\n'
+    gcode = (f'M666 K{flattening} V{strained} Q{buildup} Z{axes(storage_init)}\n'
              f'M666 U{axes(ma)} N{axes(lines)} I{axes(force)} X{axes(force)}\n'
              f'G28\nM666 F{int(elastic)}\n')
     raw_moves = gcode
@@ -201,7 +203,7 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     home = np.array(MACHINE["home_routed_mm"])
     has_history = elastic and (flattening > 0 or strained != 0)
     oracle_stacks = [
-        SpoolStack(rho_init=float(r)) for r in model.spool_rho_matrix(HOME[None, :])[0]
+        SpoolStack(rho_init=float(r)) for r in model.spool_rho_matrix(storage_init[None, :])[0]
     ]
     tq = ffi.gc(lib.trapq_alloc(), lib.trapq_free)
     prev_pose = [0.0, 0.0, 0.0]
@@ -300,10 +302,13 @@ def test_cross_layer_s5_s6_multi_reversal_trajectory(tmp_path, firmware_simulato
         [0.0, 0.0, 0.0],
     ]
 
+    # Deliberately choose S6 initial storage tensions != G5 home tensions across all 4 layers.
+    STORAGE_INIT = np.array([0.0, 25.0, 0.0, 40.0, 15.0, 0.0, 10.0, 30.0])
+
     # 1. RRF execution via rrf_simulator (embedded float64 spool profile)
     rrf_dir = tmp_path / "rrf"
     gcode = (
-        f"M666 K{flattening} V{strained} Q0\n"
+        f"M666 K{flattening} V{strained} Q0 Z{':'.join(map(str, STORAGE_INIT))}\n"
         f"M666 I{':'.join(map(str, lower))} X{':'.join(map(str, upper))}\n"
         "G28\nM666 F1\n"
     )
@@ -322,6 +327,7 @@ def test_cross_layer_s5_s6_multi_reversal_trajectory(tmp_path, firmware_simulato
         d(lower), d(upper), d([GUY] * n), 1, 0, 0,
         ffi.new("int[]", ma), ffi.new("int[]", lines), flattening, strained)
     lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_initial_storage_tension(wf, d(STORAGE_INIT))
     lib.winch_flex_set_anchor_mode(wf, 3)
     lib.winch_flex_set_enabled(wf, 1)
     for i in range(n):
@@ -363,6 +369,7 @@ int main() {
     for (int i = 0; i < n; ++i) std::cin >> c.pulleyRadii[i];
     for (int i = 0; i < n; ++i) std::cin >> c.swivelAxes[i][0] >> c.swivelAxes[i][1] >> c.swivelAxes[i][2];
     for (int i = 0; i < n; ++i) std::cin >> c.homeTension[i];
+    for (int i = 0; i < n; ++i) std::cin >> c.initialStorageTension[i];
     for (int i = 0; i < n; ++i) std::cin >> c.minPlannedForce[i];
     for (int i = 0; i < n; ++i) std::cin >> c.maxPlannedForce[i];
     for (int i = 0; i < n; ++i) std::cin >> c.guyWireLengths[i];
@@ -420,6 +427,7 @@ int main() {
         " ".join(map(str, RADII)),
         *[f"{a[0]} {a[1]} {a[2]}" for a in AXES],
         " ".join(map(str, HOME)),
+        " ".join(map(str, STORAGE_INIT)),
         " ".join(map(str, lower)),
         " ".join(map(str, upper)),
         " ".join([str(GUY)] * n),
@@ -445,10 +453,11 @@ int main() {
     # 4. Autocal SpoolStack replaying exact Flex sub-step rest targets and tensions
     model = FlexModel.from_m666(
         {"S": EA, "U": ma, "N": lines, "Y": GUY, "R": radius,
-         "T": HOME.tolist(), "K": flattening, "V": strained}, num_axes=n)
+         "T": HOME.tolist(), "Z": STORAGE_INIT.tolist(),
+         "K": flattening, "V": strained}, num_axes=n)
     autocal_stacks = [
         SpoolStack(rho_init=float(r), max_coils=64)
-        for r in model.spool_rho_matrix(HOME[None, :])[0]
+        for r in model.spool_rho_matrix(STORAGE_INIT[None, :])[0]
     ]
     autocal_seq = []
     sub_cursor = 0
@@ -474,12 +483,28 @@ int main() {
         d(lower), d(upper), d([GUY] * n), 1, 0, 0,
         ffi.new("int[]", ma), ffi.new("int[]", lines), flattening, strained)
     lib.winch_flex_set_swivels(wf_inst, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_initial_storage_tension(wf_inst, d(STORAGE_INIT))
     lib.winch_flex_set_enabled(wf_inst, 1)
     for i in range(n):
         lib.winch_flex_set_spool_params(wf_inst, i, rotation_dist, steps_per_rev)
     sk_inst = [ffi.gc(lib.winch_stepper_alloc(wf_inst, i), lib.free) for i in range(n)]
     direct_wp2 = np.array([lib.itersolve_calc_position_from_coord(sk, *waypoints[2]) for sk in sk_inst])
     assert np.max(np.abs(klipper_seq[2] - direct_wp2)) > 0.05
+
+    # Verify conflating Z=HOME instead of distinct STORAGE_INIT shifts Klipper unwound command measurably!
+    wf_conflated = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+    lib.winch_flex_configure(
+        wf_conflated, n, d(ANCHORS), d(ATTACHMENTS), 0.0, MACHINE["mover_mass_kg"], EA,
+        d(lower), d(upper), d([GUY] * n), 1, 0, 0,
+        ffi.new("int[]", ma), ffi.new("int[]", lines), flattening, strained)
+    lib.winch_flex_set_swivels(wf_conflated, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_initial_storage_tension(wf_conflated, d(HOME))
+    lib.winch_flex_set_anchor_mode(wf_conflated, 3)
+    lib.winch_flex_set_enabled(wf_conflated, 1)
+    for i in range(n):
+        lib.winch_flex_set_spool_params(wf_conflated, i, rotation_dist, steps_per_rev)
+    sk_conflated = [ffi.gc(lib.winch_stepper_alloc(wf_conflated, i), lib.free) for i in range(n)]
+    assert np.max(np.abs(klipper_seq[0] - np.array([lib.itersolve_calc_position_from_coord(sk, *waypoints[0]) for sk in sk_conflated]))) > 0.01
 
 
 MOVE = 'M666 F1\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n'
@@ -505,9 +530,10 @@ def test_rrf_saved_parameters_reload(tmp_path, config, firmware_simulator):
     # Reload the saved parameters over neutral geometry before the same move.
     scrambled = 'M669 A0:-2000:-100 B2000:1000:-100 C-2000:1000:-100 D0:0:3000'
     if 'copacabana' in config:
-        scrambled += '\nM669 R' + ':'.join(['0'] * 8) + '\nM666 T' + ':'.join(['0'] * 8)
+        scrambled += '\nM669 R' + ':'.join(['0'] * 8) + '\nM666 T' + ':'.join(['0'] * 8) + '\nM666 Z' + ':'.join(['0'] * 8)
     reloaded = rrf(f'{scrambled}\nM98 P"config-override.g"\nG28\n{MOVE}', tmp_path, firmware_simulator, config)
     assert 'Error:' not in reloaded
+    assert 'M666 Z' in override
     # Same motor counts; the forward transform converges to .001 mm from its seed.
     reloaded, direct = POSITION.findall(reloaded), POSITION.findall(direct)
     assert [r[-1] for r in reloaded] == [r[-1] for r in direct] and len(direct) > 0
@@ -564,13 +590,14 @@ def test_rrf_against_plane_a_controller_targets(tmp_path, firmware_simulator):
 
 
 def test_autocal_drum_storage_replays_prewound_and_new_material():
-    """Axis A of the drum-storage case starts prewound at its home force."""
+    """Axis A of the drum-storage case starts prewound at its S6 initial storage tension (Z), independent of G5 home tension (T)."""
     case = next(c for c in MOTOR["cases"] if c["name"] == "drum-storage")
     radius = MACHINE["drum_radius_mm"]
     u = MOTOR["reeved_mechanical_advantage"][0]
     lines = MOTOR["reeved_parallel_lines"][0]
     current_force = MOTOR["direction_force_n"][0]
-    config = {"R": radius, "U": u, "N": lines, "S": EA, "T": HOME[0],
+    storage_init = 25.0
+    config = {"R": radius, "U": u, "N": lines, "S": EA, "T": HOME[0], "Z": storage_init,
               "K": case["K"], "V": case["V"], "Q": case["Q"]}
     model = FlexModel.from_m666(config, num_axes=1)
     mm_per_degree = 2 * np.pi * radius / (360 * u)
@@ -589,13 +616,22 @@ def test_autocal_drum_storage_replays_prewound_and_new_material():
         strand = force / (u * lines)
         return (1 - case["K"] * strand / radius**2) / (1 + case["V"] * strand / EA)
 
-    prewound = 10 * material_per_mm(HOME[0])
+    prewound = 10 * material_per_mm(storage_init)
     current = material_per_mm(current_force)
     # Pay out 10 mm of the base, wind 20 fresh mm, then unwind 15 of that coil.
     material = payout + dataset_spool_corrections(dataset, model)[:, 0]
     np.testing.assert_allclose(material, [prewound, prewound - 20 * current, prewound - 5 * current],
                                atol=1e-10, rtol=0)
     assert abs(prewound - payout[0] * current) > 1e-6
+    assert abs(prewound - 10 * material_per_mm(HOME[0])) > 1e-6
+
+    # Without explicit Z, initial storage tension defaults to 0 N (rho_init=1.0) despite nonzero G5 T!
+    config_default_z = {k: v for k, v in config.items() if k != "Z"}
+    ds_default_z = {**dataset, "config": {**dataset["config"], "m666_before_data_collection": config_default_z}}
+    model_default_z = FlexModel.from_m666(config_default_z, num_axes=1)
+    material_default = payout + dataset_spool_corrections(ds_default_z, model_default_z)[:, 0]
+    np.testing.assert_allclose(material_default, [10.0, 10.0 - 20 * current, 10.0 - 5 * current],
+                               atol=1e-10, rtol=0)
 
 
 def test_klipper_fixed_sheave_state_and_autocal_range_inverse(klipper_api):

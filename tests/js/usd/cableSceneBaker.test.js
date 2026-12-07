@@ -76,6 +76,7 @@ def Xform "World"
 
     const loadedSource = source.replace('custom double cablePath:halfWidth', `
       custom double cablePath:initialTension = 100
+      custom double cablePath:initialStorageTension = 25
       custom double cablePath:stiffnessPerUnitLength = 1000
       custom double cablePath:halfWidth`);
     const loaded = await UsdOpen(bakeCableSceneUsdaSource(loadedSource).source);

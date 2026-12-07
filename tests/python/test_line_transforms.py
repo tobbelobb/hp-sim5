@@ -160,7 +160,7 @@ int main(void) {
         p = case['params']
         lines.append(
             f"{p['ma']} {p['lines_per_axis']} {p['spool_radius_mm']} {p['spool_flattening']} "
-            f"{p['strained_storage']} {p['ea_n']} {p['home_tension_n']} {p['max_coils']} {len(case['steps'])}"
+            f"{p['strained_storage']} {p['ea_n']} {p['initial_storage_tension_n']} {p['max_coils']} {len(case['steps'])}"
         )
         for st in case['steps']:
             lines.append(f"{st['mode']} {st['target_mm']} {st['axis_force_n']} {int(st['commit'])}")
@@ -199,7 +199,7 @@ int main(void) {
         p = case['params']
         cap_lines = [
             f"{p['ma']} {p['lines_per_axis']} {p['spool_radius_mm']} {p['spool_flattening']} "
-            f"{p['strained_storage']} {p['ea_n']} {p['home_tension_n']} {p['max_coils']} {len(case['steps'])}"
+            f"{p['strained_storage']} {p['ea_n']} {p['initial_storage_tension_n']} {p['max_coils']} {len(case['steps'])}"
         ]
         for st in case['steps']:
             cap_lines.append(f"{st['mode']} {st['target_mm']} {st['axis_force_n']} {int(st['commit'])}")

@@ -11,7 +11,7 @@
         "spool_flattening": 0.05,
         "strained_storage": 1,
         "ea_n": 50000.0,
-        "home_tension_n": 0.0,
+        "initial_storage_tension_n": 0.0,
         "max_coils": 64
       },
       "expected_omr_init": 0.0,
@@ -39,7 +39,7 @@
         "spool_flattening": 0.05,
         "strained_storage": 1,
         "ea_n": 50000.0,
-        "home_tension_n": 40.0,
+        "initial_storage_tension_n": 40.0,
         "max_coils": 64
       },
       "expected_omr_init": 0.0007554044746606234,
@@ -78,7 +78,7 @@
         "spool_flattening": 0.1,
         "strained_storage": 1,
         "ea_n": 40000.0,
-        "home_tension_n": 0.0,
+        "initial_storage_tension_n": 0.0,
         "max_coils": 64
       },
       "expected_omr_init": 0.0,
@@ -161,7 +161,7 @@
         "spool_flattening": 0.05,
         "strained_storage": 1,
         "ea_n": 100000.0,
-        "home_tension_n": 0.0,
+        "initial_storage_tension_n": 0.0,
         "max_coils": 64
       },
       "expected_omr_init": 0.0,
@@ -222,7 +222,7 @@
         "spool_flattening": 0.05,
         "strained_storage": 1,
         "ea_n": 50000.0,
-        "home_tension_n": 20.0,
+        "initial_storage_tension_n": 20.0,
         "max_coils": 64
       },
       "expected_omr_init": 0.001510506908347772,
@@ -283,7 +283,7 @@
         "spool_flattening": 0.1,
         "strained_storage": 1,
         "ea_n": 40000.0,
-        "home_tension_n": 0.0,
+        "initial_storage_tension_n": 0.0,
         "max_coils": 4
       },
       "expected_omr_init": 0.0,
@@ -388,7 +388,7 @@
         "spool_flattening": 0.5,
         "strained_storage": 1,
         "ea_n": 10000.0,
-        "home_tension_n": 0.0,
+        "initial_storage_tension_n": 0.0,
         "max_coils": 64
       },
       "expected_omr_init": 0.0,

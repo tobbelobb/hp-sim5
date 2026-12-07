@@ -982,3 +982,65 @@ fn bounded_coil_compression_accuracy_characterization() {
     // Even adversarial >300-transition 50<->250 N square wave stays bounded (< 0.5 mm / < 15 N).
     assert!(alt_mm < 0.5 && alt_n < 15.0, "alternating high/low error too high: {alt_mm} mm / {alt_n} N");
 }
+
+#[test]
+fn home_span_initial_tension_and_initial_storage_tension_are_independent() {
+    let r = 0.050;
+    let ea = 40_000.0;
+    let k_r = 0.5e-6;
+    let span = 2.0;
+    let g5_tension = 80.0;
+
+    let run_with_init_storage = |init_storage_f: f64| {
+        let test = wheel(0, [-span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
+        let load = wheel(1, [span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
+        // Simulate G5 baked free-span rest length under g5_tension (80 N) independently of S6 init_storage_f.
+        let segs = [Seg {
+            a: 0,
+            b: 1,
+            rest: span / (1.0 + g5_tension / ea),
+            pa: [-span / 2.0, r, 0.0],
+            pb: [span / 2.0, r, 0.0],
+        }];
+        let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        w.options[1] = 0.0;
+        w.set_cable_spool_params(0, k_r, true, init_storage_f);
+        w.step(0.001).unwrap();
+        let t_start = tension(&mut w, 0, 0);
+        let s0 = stored(&mut w, 0, 0);
+        let a0 = w.entities[0][66];
+        for _ in 0..400 {
+            let t_now = tension(&mut w, 0, 0);
+            let v_t = 2.0;
+            let v_l = v_t + 5e-4 * (g5_tension - t_now);
+            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -v_t / r]);
+            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -v_l / r]);
+            w.step(0.001).unwrap();
+        }
+        let d_rest = s0 - stored(&mut w, 0, 0);
+        let d_geom = (w.entities[0][66] - a0).abs() * r;
+        (t_start, d_rest / d_geom)
+    };
+
+    let (t_start_0, ratio_0) = run_with_init_storage(0.0);
+    let (t_start_25, ratio_25) = run_with_init_storage(25.0);
+    let expected_span_t = g5_tension / (1.0 + g5_tension / ea);
+    // Starting span tension matches G5 (80 N baked rest length) regardless of S6 init_storage_f.
+    assert!(
+        (t_start_0 - expected_span_t).abs() < 1e-3,
+        "t_start_0={t_start_0} expected={expected_span_t}"
+    );
+    assert!(
+        (t_start_25 - expected_span_t).abs() < 1e-3,
+        "t_start_25={t_start_25} expected={expected_span_t}"
+    );
+    assert!(
+        (t_start_0 - t_start_25).abs() < 1e-9,
+        "S6 init_storage_f affected G5 span tension: {t_start_0} vs {t_start_25}"
+    );
+    let rho_of = |f: f64| ((r - k_r * f) / r) / (1.0 + f / ea);
+    assert!((ratio_0 - rho_of(0.0)).abs() < 2e-4);
+    assert!((ratio_25 - rho_of(25.0)).abs() < 2e-4);
+    assert!((ratio_0 - ratio_25).abs() > 5e-4);
+}

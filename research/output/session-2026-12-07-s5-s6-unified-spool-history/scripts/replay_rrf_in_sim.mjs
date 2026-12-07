@@ -13,9 +13,15 @@ import { commandSteps, scheduledStepCount } from '../../../../integrations/share
 import { scheduleFirmwareRecording } from '../../../../integrations/shared/scheduleFirmwareRecording.js';
 
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const { scenePath, configPath, krMPerN, strained, cases } = input;
+const { scenePath, configPath, krMPerN, strained, overrideInitialStorageTension, cases } = input;
 
 let sceneText = fs.readFileSync(scenePath, 'utf8');
+if (overrideInitialStorageTension !== undefined && overrideInitialStorageTension !== null) {
+  sceneText = sceneText.replace(
+    /(^\s*custom double cablePath:initialStorageTension\s*=\s*)[-+\d.eE]+\s*$/gm,
+    `$1${Number(overrideInitialStorageTension)}`
+  );
+}
 if (krMPerN > 0 || strained) {
   sceneText = sceneText.replace(
     /(^\s*custom double cablePath:stiffnessPerUnitLength\s*=\s*[-+\d.eE]+)\s*$/gm,

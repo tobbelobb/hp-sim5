@@ -151,12 +151,14 @@ def test_spool_stack_bounded_overflow_and_speculative_preview_match_reference():
                 "R": [params["spool_radius_mm"]],
                 "K": params["spool_flattening"],
                 "V": params["strained_storage"],
-                "T": [params["home_tension_n"]],
+                "Z": [params["initial_storage_tension_n"]],
+                "T": [params["initial_storage_tension_n"] + 50.0],
             },
             num_axes=1,
         )
         assert model is not None
-        rho_init = float(model.spool_rho(np.array([params["home_tension_n"]]), axis=0)[0])
+        rho_init = float(model.spool_rho(np.array([params["initial_storage_tension_n"]]), axis=0)[0])
+        assert 1.0 - float(model._arrays_for(1)["rho_init"][0]) == pytest.approx(case["expected_omr_init"], abs=1e-12)
         assert 1.0 - rho_init == pytest.approx(case["expected_omr_init"], abs=1e-12)
         stack = SpoolStack(rho_init=rho_init, max_coils=params["max_coils"])
         for step in case["steps"]:
@@ -253,3 +255,32 @@ def test_spool_rho_and_trace_reject_nan_tension_when_winding():
     )
     assert list(src_mixed[:, 0]) == ["missing", "measured", "carried", "carried"]
     assert list(src_mixed[:, 1]) == ["missing", "missing", "commanded", "carried"]
+
+
+def test_home_tension_and_initial_storage_tension_are_independent():
+    base = {"S": 20000.0, "U": [2.0, 2.0], "N": [2.0, 2.0], "R": [30.0, 30.0], "Y": [200.0, 200.0], "K": 0.05, "V": 1}
+    m_default_z = FlexModel.from_m666({**base, "T": [40.0, 20.0]}, num_axes=2)
+    assert m_default_z is not None and m_default_z.has_home_tension and not m_default_z.has_initial_storage_tension
+    # Default S6=0 -> rho_init == 1.0 despite nonzero G5 T!
+    np.testing.assert_allclose(m_default_z._arrays_for(2)["rho_init"], [1.0, 1.0], atol=1e-12)
+    assert m_default_z.home_flex_mm(2000.0, axis=0) > 0.5
+
+    # Explicit Z sets rho_init without affecting home_flex_mm, and T never leaks into spool_trace_corrections.
+    m_z = FlexModel.from_m666({**base, "T": [40.0, 20.0], "Z": [24.0, 12.0]}, num_axes=2)
+    m_z_diff_t = FlexModel.from_m666({**base, "T": [0.0, 80.0], "Z": [24.0, 12.0]}, num_axes=2)
+    assert m_z is not None and m_z.has_initial_storage_tension
+    assert m_z_diff_t is not None
+    assert m_z.home_flex_mm(2000.0, axis=0) == pytest.approx(m_default_z.home_flex_mm(2000.0, axis=0))
+    np.testing.assert_allclose(
+        m_z.with_spring_k_multiplier(0.9)._arrays_for(2)["t_initial_storage"],
+        [24.0, 12.0],
+    )
+    # Unwind (positive length) uses rho_init(Z), independent of T.
+    lengths = np.array([[0.0, 0.0], [100.0, 80.0]])
+    tensions = np.array([[10.0, 10.0], [10.0, 10.0]])
+    corr_default = spool_trace_corrections(m_default_z, lengths, tensions, np.array([2]))
+    corr_z = spool_trace_corrections(m_z, lengths, tensions, np.array([2]))
+    corr_z_diff_t = spool_trace_corrections(m_z_diff_t, lengths, tensions, np.array([2]))
+    np.testing.assert_allclose(corr_default, 0.0, atol=1e-12)
+    np.testing.assert_allclose(corr_z, corr_z_diff_t, atol=1e-12)
+    assert np.all(corr_z[0] < -1e-3)

@@ -18,6 +18,8 @@ describe('CablePathAPI schema', () => {
     expect(schemaText).toContain('double cablePath:totalLength');
     expect(schemaText).toContain('double cablePath:stiffnessPerUnitLength = 1000.0');
     expect(schemaText).toContain('double cablePath:dampingPerUnitLength = 0.0');
+    expect(schemaText).toContain('double cablePath:initialTension = 0.0');
+    expect(schemaText).toContain('double cablePath:initialStorageTension = 0.0');
     expect(schemaText).toContain('double cablePath:halfWidth = 0.0');
     expect(schemaText).toContain('double cablePath:tension = 0.0');
 
