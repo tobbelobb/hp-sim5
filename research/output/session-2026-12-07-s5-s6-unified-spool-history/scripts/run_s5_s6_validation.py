@@ -319,8 +319,8 @@ def study_a_machine_printing_and_lifecycle():
             pose_rms = float(np.sqrt(np.mean(np.square(pose_errs)))) if pose_errs else 0.0
             pose_max = float(max(pose_errs)) if pose_errs else 0.0
 
-            # Rehoming without reset (corrupted 2nd print) vs with G28 reset (0 error):
-            # If user re-homed at origin WITHOUT clearing S5 coils after an excursion leaving residual coils:
+            # Re-initializing at origin without explicit M666 D1 / WINCH_RESET_SPOOL_HISTORY after
+            # physically resetting drums (stale coils) vs after explicit drum reset (0 error):
             wf_excursion = _build_wf(cfg, flattening=fl_val, strained=1, home_tension=ht_val)
             tq_ex = FFI.gc(LIB.trapq_alloc(), LIB.trapq_free)
             LIB.trapq_append(tq_ex, 1.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0,
