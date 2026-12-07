@@ -72,8 +72,7 @@
         "tests/python/test_kinematics_contract.py",
         "tests/python/test_line_transforms.py",
         "tests/python/test_swivel_pulleys.py",
-        "tests/python/test_rrf_spool_history.py",
-        "klipper/test/klippy/test_winch.py"
+        "tests/python/test_rrf_spool_history.py"
       ],
       "evidence": [
         "winding",

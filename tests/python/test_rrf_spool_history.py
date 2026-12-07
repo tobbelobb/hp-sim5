@@ -158,10 +158,31 @@ def _extract_axes_status(stdout):
 @pytest.mark.slow
 def test_rrf_gcode_f0_tracking_rebase_m666_d1_and_uncertainty_flags(firmware_simulator):
     binary = firmware_simulator
+    # 0. Firmware startup (even with default Z=0) initializes storage history as uncertain;
+    # this is strictly advisory and non-blocking across G28, G1, G92, M666 F0/F1, and ONLY M666 D1 clears it.
+    boot_pos, _, out_boot = _run_gcode(
+        binary,
+        'M666 Q0 K0.05 V1 T40:40:40:40\nM666 F1\nG28\n'
+        'M409 K"move.kinematics"\n'
+        'G1 X120 Y-90 Z60 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
+        'G28\nG92 X0 Y0 Z0\nM666 F0\nM666 F1\nM400\nM409 K"move.kinematics"\n'
+        'M666 D1\nM400\nM409 K"move.kinematics"\n',
+    )
+    assert len(boot_pos) == 1 and boot_pos[0] == pytest.approx((120.0, -90.0, 60.0), abs=0.1)
+    st_boot = _extract_kinematics_status(out_boot)
+    assert len(st_boot) == 4, out_boot
+    assert st_boot[0]['spoolUncertain'] is True
+    assert st_boot[1]['spoolUncertain'] is True
+    assert any(c > 0 for c in st_boot[1]['spoolCoils'])
+    assert st_boot[2]['spoolUncertain'] is True
+    assert st_boot[2]['spoolCoils'] == st_boot[1]['spoolCoils']
+    assert st_boot[3]['spoolUncertain'] is False
+    assert st_boot[3]['spoolCoils'] == [0, 0, 0, 0]
+
     # 1. Moving under M666 F0 continues tracking physical winding history and exposes OM fields cleanly.
     _, _, out_f0 = _run_gcode(
         binary,
-        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12 D1\nM666 F1\nG28\n'
         'G1 X350 Y-280 Z140 F6000\nM400\nM409 K"move.kinematics"\n'
         'M666 F0\nG1 X-250 Y320 Z260 F6000\nM400\nM409 K"move.kinematics"\n'
         'M666 F1\nG1 X220 Y220 Z90 F6000\nM400\nM409 K"move.kinematics"\n',
@@ -181,7 +202,7 @@ def test_rrf_gcode_f0_tracking_rebase_m666_d1_and_uncertainty_flags(firmware_sim
     # M666 D1 alone resets coils to 0 and clears uncertainty.
     g92_pos, g92_cnt, out_g92 = _run_gcode(
         binary,
-        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12 D1\nM666 F1\nG28\n'
         'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\nM409 K"move.kinematics"\n'
         'G92 X10 Y-10 Z5\nM400\nM114\nM409 K"move.kinematics"\n'
         'G1 X10 Y-10 Z5 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
@@ -209,7 +230,7 @@ def test_rrf_gcode_f0_tracking_rebase_m666_d1_and_uncertainty_flags(firmware_sim
     # unknown storage history MUST NOT block G1, G92, G28, or F0/F1; ONLY M666 D1 clears spoolCoils and spoolUncertain.
     h2_pos, _, out_h2 = _run_gcode(
         binary,
-        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12 D1\nM666 F1\nG28\n'
         'G1 X350 Y-280 Z140 F6000\nM400\n'
         'G1 H2 X-2500 Y-2500 Z-2500 U-2500 F6000\nM400\nM409 K"move.kinematics"\n'
         'G28\nM400\nM409 K"move.kinematics"\n'
@@ -242,7 +263,7 @@ def test_rrf_parameter_updates_preserve_and_invalidate_properly(firmware_simulat
     # (d) M666 S with V1, and M666 Z after motion preserve coils AND mark spoolUncertain=True without unhoming!
     _, _, out_v0 = _run_gcode(
         binary,
-        'M666 Q0 K0.05 V0 T12:12:12:12 Z5:5:5:5\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V0 T12:12:12:12 Z5:5:5:5 D1\nM666 F1\nG28\n'
         'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\nM409 K"move.kinematics"\n'
         'M666 S20000 K0.05 V0 W0.081 T12:12:12:12 Z5:5:5:5\nM400\nM409 K"move.kinematics"\n'
         'M666 W0.15 S25000\nM400\nM409 K"move.kinematics"\n'
@@ -266,7 +287,7 @@ def test_rrf_parameter_updates_preserve_and_invalidate_properly(firmware_simulat
 
     v1_pos, _, out_v1 = _run_gcode(
         binary,
-        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12 D1\nM666 F1\nG28\n'
         'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\nM409 K"move.kinematics"\n'
         'M666 W0.20\nM400\nM409 K"move.kinematics"\n'
         'M666 T60:60:60:60\nM400\nM409 K"move.kinematics"\n'
@@ -295,7 +316,7 @@ def test_rrf_parameter_updates_preserve_and_invalidate_properly(firmware_simulat
     h_pos, _, out_homed = _run_gcode(
         binary,
         'M208 S1 X-500 Y-500 Z-10\nM208 X500 Y500 Z2000\nM564 H1 S1\n'
-        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12 D1\nM666 F1\nG28\n'
         'G1 X120 Y-90 Z50 F6000\nM400\nM409 K"move.axes"\nM409 K"move.kinematics"\n'
         'M666 Z18:18:18:18\nM400\nM409 K"move.axes"\nM409 K"move.kinematics"\n'
         'G1 X80 Y-40 Z40 F6000\nM400\nM114\n'
@@ -347,7 +368,7 @@ def test_rrf_parameter_updates_preserve_and_invalidate_properly(firmware_simulat
 
     _, _, out_neg_z = _run_gcode(
         binary,
-        'M666 Q0 K0.05 V1 T40:40:40:40 Z15:15:15:15\nM666 F1\nG28\n'
+        'M666 Q0 K0.05 V1 T40:40:40:40 Z15:15:15:15 D1\nM666 F1\nG28\n'
         'M666 Z-1:15:15:15\nM400\nM409 K"move.kinematics"\nM666\n',
         expect_error=True,
     )
