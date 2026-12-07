@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<style>
+body { margin: 0; color: var(--foreground); font: 14px var(--font-sans, system-ui); }
+figure { margin: 4px 0; }
+figcaption { font-size: 15px; font-weight: 650; margin-bottom: 5px; }
+p { font-size: 12px; color: var(--muted-foreground, var(--foreground)); margin: 4px 0 12px; }
+.row { display: grid; grid-template-columns: minmax(100px, 30%) 1fr 54px; align-items: center; gap: 8px; padding: 5px 0; }
+small { display: block; opacity: .75; font-size: 11px; }
+.track { position: relative; border-radius: 2px; height: 13px; background: var(--border); }
+.bar { display: block; height: 100%; background: var(--chart-1); border-radius: 2px; }
+.off { display: block; position: absolute; top: -3px; bottom: -3px; border-left: 2px solid var(--chart-2); }
+b { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+<figure>
+<figcaption>HP5r Cartesian RMS with fixed fitted anchors</figcaption>
+<p>Bars show QP flex enabled (F1), in mm. The tick marks the default F0 error of 0.038 mm.</p>
+<div class="row"><span>Loading estimate<small>13.50 kN</small></span><div class="track"><span class="bar" style="width:80.92%"></span><span class="off" style="left:15.09%"></span></div><b>0.202</b></div>
+<div class="row"><span>Unloading estimate<small>18.94 kN</small></span><div class="track"><span class="bar" style="width:47.65%"></span><span class="off" style="left:15.09%"></span></div><b>0.119</b></div>
+<div class="row"><span>Configured<small>20.00 kN</small></span><div class="track"><span class="bar" style="width:54.47%"></span><span class="off" style="left:15.09%"></span></div><b>0.136</b></div>
+<div class="row"><span>Scene elastic value<small>18.00 kN</small></span><div class="track"><span class="bar" style="width:60.01%"></span><span class="off" style="left:15.09%"></span></div><b>0.150</b></div>
+</figure></html>

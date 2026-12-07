@@ -24,10 +24,10 @@
         }
       }
     </script>
-    <script type="module" crossorigin src="/hp-sim5/assets/hp-sim-3d/index.html-DV0o8tjP.js"></script>
+    <script type="module" crossorigin src="/hp-sim5/assets/hp-sim-3d/index.html-B-KA7pna.js"></script>
     <link rel="modulepreload" crossorigin href="/hp-sim5/assets/modulepreload-polyfill-B5Qt9EMX.js">
-    <link rel="modulepreload" crossorigin href="/hp-sim5/assets/cable_scene_baker-ThPNiWoX.js">
-    <link rel="stylesheet" crossorigin href="/hp-sim5/assets/index-NtyhGfmT.css">
+    <link rel="modulepreload" crossorigin href="/hp-sim5/assets/cable_scene_baker-DTo08Dyv.js">
+    <link rel="stylesheet" crossorigin href="/hp-sim5/assets/index-BKFcG9-p.css">
   </head>
   <body>
     <main class="layout">
@@ -162,7 +162,7 @@
             <input
               type="file"
               id="gcodeFile"
-              accept=".gcode,.txt,.serial,.usda,.csv,.can"
+              accept=".can,.serial,.csv,.txt,.usda,.gcode,.gc,.stl,.3mf,.obj"
               data-reference-presets="Hangprinter_logo6=hangprinterLogo,draw_squares_bigger=straightMovesBigger,draw_squares=straightMoves"
               data-reference-extensions=".txt,.serial,.csv,.can"
               hidden
@@ -174,7 +174,7 @@
             <div id="welcomeHint" class="sim-welcome sim-hidden" role="note">
               <p>
                 <strong>Watch a simulated Hangprinter print.</strong>
-                Press <b>Logo</b> or <b>Squares</b> for a test print, or <b>Upload</b> your own G-code.
+                Press <b>Logo</b> or <b>Squares</b> for a test print, or <b>Upload</b> your own print.
                 <b>Machines</b> picks the printer; <b>Controls</b> pauses, changes speed and measures.
               </p>
               <button id="welcomeHintDismiss" type="button" class="sim-welcome-dismiss" aria-label="Dismiss hint">×</button>
@@ -237,6 +237,8 @@
         </div>
       </section>
     </main>
+
+    <dialog id="uploadGuide" class="upload-guide" aria-labelledby="uploadGuideTitle" aria-describedby="uploadGuideLead"></dialog>
 
   </body>
 </html>
