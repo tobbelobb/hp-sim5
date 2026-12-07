@@ -48,35 +48,45 @@
       "id": "S5-S6",
       "name": "Winding history",
       "maturity": "Implemented",
-      "stage": "Integration",
+      "stage": "Physical validation",
       "map_ids": [
         "S5",
         "S6"
       ],
       "validation": {
-        "analytic_reference": "partial",
-        "cross_layer_parity": "partial",
+        "analytic_reference": "verified",
+        "cross_layer_parity": "verified",
         "physical_evidence": "indirect",
-        "held_out_validation": "missing"
+        "held_out_validation": "partial"
       },
       "exceptions": [],
       "open_gaps": [
-        "A10"
+        "A7"
       ],
       "tests": [
+        "autocal/tests/test_flex.py",
+        "autocal/tests/test_pose_fit.py",
         "autocal/tests/test_spool_parity.py",
         "src/wasm/cable_solver/tests/spool_physics.rs",
-        "autocal/control/tests/primitives/spool_trace.test.mjs"
+        "autocal/control/tests/primitives/spool_trace.test.mjs",
+        "tests/python/test_kinematics_contract.py",
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_swivel_pulleys.py",
+        "tests/python/test_rrf_spool_history.py"
       ],
       "evidence": [
         "winding",
         "parity",
-        "spool-lab"
+        "spool-lab",
+        "s5-s6-contract",
+        "s5-s6-unified"
       ],
-      "owner": "Simulator",
-      "next_milestone": "Bound the printing error of instantaneous storage",
+      "owner": "All layers",
+      "next_milestone": "Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history",
       "work_package": "physics/work_packages/S5-S6.md",
-      "active_prs": [],
+      "active_prs": [
+        171
+      ],
       "parent_issue": 160
     },
     {

@@ -6,6 +6,7 @@ import subprocess
 import numpy as np
 import pytest
 
+from autocal.flex import FlexModel, SpoolStack
 from autocal.swivel_pulley import line_geometry, swivel_geometry_from_m669, swivel_length_and_exit
 
 from .kinematics_reference import FIXTURES, MACHINE, POSES, plane_a_targets
@@ -106,3 +107,107 @@ def test_forward_cli_freezes_contact_state_through_pose_queries(tmp_path):
         np.testing.assert_allclose(np.array(fields[:3], dtype=float), pos, atol=.001)
     malformed = subprocess.run([executable], input=cfg + ' B1 0 1\n', text=True, capture_output=True)
     assert malformed.returncode != 0
+
+
+def test_spool_history_reference_contract_across_layers(tmp_path):
+    flex = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
+    forward = ROOT / 'forward-transform-dev/hangprinter-forward-transform'
+    quadratic = tmp_path / 'quadratic_s5'
+    subprocess.run(['c++', '-std=c++20', '-DRUN_DATASET_CLI', '-I', flex, flex / 'flex.cpp',
+                    flex / 'flex_qp.cpp', flex / 'flex_tikhonov.cpp',
+                    forward / 'motorstepstocartesiantest_quadratic.cpp', '-o', quadratic], check=True)
+
+    # Verify analytic spool_history.json reference vectors match Autocal SpoolStack (commit + read-only preview).
+    payload = json.loads((FIXTURES / 'spool_history.json').read_text())
+    for case in payload['cases']:
+        p = case['params']
+        model = FlexModel.from_m666({
+            'S': p['ea_n'], 'U': [p['ma']], 'N': [p['lines_per_axis']],
+            'R': [p['spool_radius_mm']], 'K': p['spool_flattening'],
+            'V': p['strained_storage'], 'Z': [p['initial_storage_tension_n']],
+            'T': [p['initial_storage_tension_n'] + 37.5],
+        }, num_axes=1)
+        rho0 = float(model.spool_rho(np.array([p['initial_storage_tension_n']]), axis=0)[0])
+        assert 1.0 - float(model._arrays_for(1)['rho_init'][0]) == pytest.approx(case['expected_omr_init'], abs=1e-12)
+        assert 1.0 - rho0 == pytest.approx(case['expected_omr_init'], abs=1e-12)
+        st = SpoolStack(rho_init=rho0, max_coils=p['max_coils'])
+        for step in case['steps']:
+            rho_now = float(model.spool_rho(np.array([step['axis_force_n']]), axis=0)[0])
+            snap = (st.length_mm, st.material_mm, [list(c) for c in st.coils])
+            if step['mode'] == 'rest':
+                p_enc = st.preview_enc(step['target_mm'], rho_now)
+                assert (st.length_mm, st.material_mm, st.coils) == snap
+                if step['commit']:
+                    enc = st.commit_rest(step['target_mm'], rho_now)
+                    assert enc == pytest.approx(step['expected_enc_mm'], abs=1e-11)
+                    assert p_enc == pytest.approx(enc, abs=1e-14)
+                else:
+                    assert p_enc == pytest.approx(step['expected_enc_mm'], abs=1e-11)
+            else:
+                p_rest = st.preview_rest(step['target_mm'], rho_now)
+                assert (st.length_mm, st.material_mm, st.coils) == snap
+                if step['commit']:
+                    st.move(step['target_mm'], rho_now)
+                    assert st.material_mm == pytest.approx(p_rest, abs=1e-14)
+                else:
+                    assert p_rest == pytest.approx(step['expected_rest_mm'], abs=1e-11)
+            if step['commit']:
+                assert st.length_mm == pytest.approx(step['expected_enc_mm'], abs=1e-11)
+                assert st.material_mm == pytest.approx(step['expected_rest_mm'], abs=1e-11)
+            else:
+                assert (st.length_mm, st.material_mm, st.coils) == snap
+            assert len(st.coils) == step['expected_coil_count']
+
+    # Verify combined B1 + S5 + S6 (distinct G5 home tension vs S6 initial storage tension) snapshot inversion on Fwd quadratic solver.
+    anchors = np.array([[100, 100, 100], [-100, -100, 100], [-100, 100, -100], [100, -100, -100]])
+    pos = np.array([3.0, 1.0, -2.0])
+    length = np.linalg.norm(anchors - pos, axis=1)
+    drop = np.array([0.25, -0.25, 0.1, -0.2])
+    t_home = 35.0
+    t_storage = 15.0
+    t_eff = 10.0 + drop
+    k_flat, ea, radius = 0.05, 1000.0, 30.0
+    omr0 = (t_storage / ea + 0.05 * t_storage / 900.0) / (1.0 + t_storage / ea)
+    rho0 = 1.0 - omr0
+    origin_len = np.linalg.norm(anchors, axis=1)
+    extension = (t_home * (origin_len + 400.0) - (10.0 * length + t_eff * 400.0)) / ea
+    rest_rel = length - origin_len + extension
+    enc_mm = np.zeros(4)
+    pre_states = []
+    for ax in range(4):
+        st_pre = SpoolStack(rho_init=rho0, max_coils=64)
+        st_pre.move(-40.0, 0.995)
+        enc_mm[ax] = st_pre.preview_enc(
+            float(rest_rel[ax]),
+            float((1.0 - k_flat * t_eff[ax] / 900.0) / (1.0 + t_eff[ax] / ea)),
+        )
+        coils_str = ' '.join(f'{c[0]:.10f} {c[0] * (1.0 - c[1]):.10f}' for c in st_pre.coils)
+        pre_states.append(
+            f'{t_home} {st_pre.length_mm:.10f} {st_pre.material_mm:.10f} {omr0:.12g} {len(st_pre.coils)} {coils_str}'.strip()
+        )
+    degrees_pre = np.rad2deg(enc_mm / radius)
+    cfg = ' '.join(map(str, ['CFG', 4, 0, ea, 0, 1, 1, 200, 1, 0, 0, 0.001, 0.001, 100, 9.81,
+                            *([radius]*4), *([1]*8), *([10]*8), *([400]*4)]))
+    suffix_pre = ' B1 ' + ' '.join(f'0 1 {d} 2 1' for d in drop) + f' S5 {k_flat} 1 ' + ' '.join(pre_states)
+    query_pre = ' '.join(map(str, [4, 1, *degrees_pre, *anchors.ravel()]))
+    result = subprocess.run([quadratic], input=cfg + suffix_pre + '\n' + query_pre + '\n',
+                            text=True, capture_output=True, check=True)
+    status, *fields = result.stdout.split()
+    assert status == 'ok'
+    np.testing.assert_allclose(np.array(fields[:3], dtype=float), pos, atol=0.005)
+    # Conflating omr0 = omr(t_home=35) instead of omr(t_storage=15) shifts the recovered pose measurably.
+    bad_omr0 = (t_home / ea + 0.05 * t_home / 900.0) / (1.0 + t_home / ea)
+    bad_states = []
+    for ax in range(4):
+        st_pre = SpoolStack(rho_init=rho0, max_coils=64)
+        st_pre.move(-40.0, 0.995)
+        coils_str = ' '.join(f'{c[0]:.10f} {c[0] * (1.0 - c[1]):.10f}' for c in st_pre.coils)
+        bad_states.append(
+            f'{t_home} {st_pre.length_mm:.10f} {st_pre.material_mm:.10f} {bad_omr0:.12g} {len(st_pre.coils)} {coils_str}'.strip()
+        )
+    bad_sfx = ' B1 ' + ' '.join(f'0 1 {d} 2 1' for d in drop) + f' S5 {k_flat} 1 ' + ' '.join(bad_states)
+    bad_res = subprocess.run([quadratic], input=cfg + bad_sfx + '\n' + query_pre + '\n',
+                             text=True, capture_output=True, check=True)
+    b_status, *b_fields = bad_res.stdout.split()
+    assert b_status == 'ok'
+    assert np.linalg.norm(np.array(b_fields[:3], dtype=float) - pos) > 0.05

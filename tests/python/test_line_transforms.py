@@ -1,5 +1,6 @@
 """Run the signed payout reference vectors with each implementation's native precision."""
 import csv
+import json
 import math
 from pathlib import Path
 import subprocess
@@ -95,3 +96,169 @@ int main(void) {
     result = subprocess.run([executable], input='0 1.7e308 0 1 1.7e308 2 1',
                             text=True, capture_output=True, check=True)
     assert math.isnan(float(result.stdout.split()[0]))
+
+
+@pytest.mark.parametrize('directory,compiler', HEADERS)
+@pytest.mark.parametrize('profile', ['double256', 'float64'])
+def test_spool_history_reference_cases(directory, compiler, profile, tmp_path):
+    defs = (
+        ['-DHP_SPOOL_MAX_COILS=64', '-DHP_SPOOL_COIL_SCALAR=float']
+        if profile == 'float64' else []
+    )
+    source = tmp_path / ('spool.c' if compiler == 'cc' else 'spool.cpp')
+    source.write_text(r'''
+#include <stdio.h>
+#include <string.h>
+#include "physics_state.h"
+
+int main(void) {
+    printf("SIZES %zu %zu %zu\n",
+           sizeof(hp_spool_axis_state),
+           sizeof(hp_physics_state),
+           sizeof(hp_physics_move_transition));
+    double ma, lines, r, k, ea, t_home;
+    int strained, max_coils_ignore, nsteps;
+    while (scanf("%lf%lf%lf%lf%d%lf%lf%d%d",
+                 &ma, &lines, &r, &k, &strained, &ea, &t_home,
+                 &max_coils_ignore, &nsteps) == 9) {
+        (void)max_coils_ignore;
+        double omr0 = hp_spool_axis_omr(t_home, ma, lines, r, k, strained, ea);
+        printf("OMR0 %.15g\n", omr0);
+        hp_spool_axis_state st;
+        hp_spool_axis_init(&st, omr0, 1);
+        for (int s = 0; s < nsteps; ++s) {
+            char mode[16];
+            double tgt, f_ax;
+            int commit;
+            if (scanf("%15s%lf%lf%d", mode, &tgt, &f_ax, &commit) != 4)
+                return 2;
+            double omr = hp_spool_axis_omr(f_ax, ma, lines, r, k, strained, ea);
+            double enc, rest;
+            if (strcmp(mode, "rest") == 0) {
+                enc = commit ? hp_spool_commit_rest(&st, tgt, omr)
+                             : hp_spool_preview_enc(&st, tgt, omr);
+                rest = tgt;
+            } else {
+                rest = commit ? hp_spool_commit_enc(&st, tgt, omr)
+                              : hp_spool_preview_rest(&st, tgt, omr);
+                enc = tgt;
+            }
+            printf("%.15g %.15g %.15g %.15g %u\n",
+                   omr, enc, rest, enc - rest, (unsigned)st.count);
+        }
+    }
+    return 0;
+}
+''')
+    executable = tmp_path / 'spool'
+    subprocess.run([compiler, *defs, '-I', ROOT / directory, source, '-lm', '-o', executable], check=True)
+
+    payload = json.loads((ROOT / 'tests/fixtures/kinematics/spool_history.json').read_text())
+    cases = [c for c in payload['cases'] if c['params']['max_coils'] != 4]
+    lines = []
+    for case in cases:
+        p = case['params']
+        lines.append(
+            f"{p['ma']} {p['lines_per_axis']} {p['spool_radius_mm']} {p['spool_flattening']} "
+            f"{p['strained_storage']} {p['ea_n']} {p['initial_storage_tension_n']} {p['max_coils']} {len(case['steps'])}"
+        )
+        for st in case['steps']:
+            lines.append(f"{st['mode']} {st['target_mm']} {st['axis_force_n']} {int(st['commit'])}")
+    result = subprocess.run([executable], input='\n'.join(lines) + '\n', text=True, capture_output=True, check=True)
+    out_lines = iter(result.stdout.strip().splitlines())
+    tag, sz_axis, sz_phys, sz_tr = next(out_lines).split()
+    assert tag == 'SIZES'
+    if profile == 'float64':
+        assert int(sz_axis) <= 560
+        assert int(sz_phys) <= 4500
+        assert int(sz_tr) <= 48
+
+    atol = 1e-11 if profile == 'double256' else 1e-5
+    for case in cases:
+        omr0_tag, omr0_val = next(out_lines).split()
+        assert omr0_tag == 'OMR0'
+        assert float(omr0_val) == pytest.approx(case['expected_omr_init'], abs=1e-12)
+        for idx, st in enumerate(case['steps']):
+            omr, enc, rest, stor, cnt = map(float, next(out_lines).split())
+            assert omr == pytest.approx(st['expected_omr'], abs=1e-12)
+            assert enc == pytest.approx(st['expected_enc_mm'], abs=atol), (case['case'], idx)
+            assert rest == pytest.approx(st['expected_rest_mm'], abs=atol), (case['case'], idx)
+            assert stor == pytest.approx(st['expected_storage_mm'], abs=atol), (case['case'], idx)
+            assert int(cnt) == st['expected_coil_count'], (case['case'], idx)
+
+    cap4_defs = ['-DHP_SPOOL_MAX_COILS=4', *(
+        ['-DHP_SPOOL_COIL_SCALAR=float'] if profile == 'float64' else []
+    )]
+    cap4_atol = 1e-11 if profile == 'double256' else 1e-5
+    cap4_bin = tmp_path / f'spool_cap4_{profile}'
+    subprocess.run([compiler, *cap4_defs, '-I', ROOT / directory,
+                    source, '-lm', '-o', cap4_bin], check=True)
+    for case in payload['cases']:
+        if case['params']['max_coils'] != 4:
+            continue
+        p = case['params']
+        cap_lines = [
+            f"{p['ma']} {p['lines_per_axis']} {p['spool_radius_mm']} {p['spool_flattening']} "
+            f"{p['strained_storage']} {p['ea_n']} {p['initial_storage_tension_n']} {p['max_coils']} {len(case['steps'])}"
+        ]
+        for st in case['steps']:
+            cap_lines.append(f"{st['mode']} {st['target_mm']} {st['axis_force_n']} {int(st['commit'])}")
+        res4 = subprocess.run([cap4_bin], input='\n'.join(cap_lines) + '\n', text=True, capture_output=True, check=True)
+        it4 = iter(res4.stdout.strip().splitlines())
+        next(it4)
+        omr0_tag, omr0_val = next(it4).split()
+        assert omr0_tag == 'OMR0'
+        assert float(omr0_val) == pytest.approx(case['expected_omr_init'], abs=1e-12)
+        for idx, st in enumerate(case['steps']):
+            omr, enc, rest, stor, cnt = map(float, next(it4).split())
+            assert omr == pytest.approx(st['expected_omr'], abs=1e-12)
+            assert enc == pytest.approx(st['expected_enc_mm'], abs=cap4_atol), (case['case'], idx)
+            assert rest == pytest.approx(st['expected_rest_mm'], abs=cap4_atol), (case['case'], idx)
+            assert stor == pytest.approx(st['expected_storage_mm'], abs=cap4_atol), (case['case'], idx)
+            assert int(cnt) == st['expected_coil_count'], (case['case'], idx)
+
+
+@pytest.mark.parametrize('directory,compiler', HEADERS)
+def test_spool_history_float_drift_and_nonfinite(directory, compiler, tmp_path):
+    source = tmp_path / ('edge.c' if compiler == 'cc' else 'edge.cpp')
+    source.write_text(r'''
+#include <stdio.h>
+#define HP_SPOOL_MAX_COILS 64
+#define HP_SPOOL_COIL_SCALAR float
+#include "physics_state.h"
+
+int main(void) {
+    double omr0 = hp_spool_axis_omr(20.0, 2.0, 2.0, 30.0, 0.05, 1, 50000.0);
+    hp_spool_axis_state st;
+    hp_spool_axis_init(&st, omr0, 1);
+
+    // Non-finite tension or target must return NAN without mutating state.
+    double r1 = hp_spool_preview_enc(&st, -10.0, NAN);
+    double r2 = hp_spool_commit_rest(&st, NAN, 0.001);
+    double r3 = hp_spool_commit_enc(&st, -10.0, INFINITY);
+    printf("EDGE %d %d %d %.15g %.15g %u\n",
+           isnan(r1) ? 1 : 0, isnan(r2) ? 1 : 0, isnan(r3) ? 1 : 0,
+           st.enc_mm, st.rest_mm, (unsigned)st.count);
+
+    // 10,000 tiny 0.05 mm wind steps + 10,000 tiny unwind steps back to origin
+    for (int i = 1; i <= 10000; ++i) {
+        double f = 5.0 + (i % 100) * 0.5;
+        double omr = hp_spool_axis_omr(f, 2.0, 2.0, 30.0, 0.05, 1, 50000.0);
+        hp_spool_commit_rest(&st, -0.05 * i, omr);
+    }
+    for (int i = 9999; i >= 0; --i) {
+        double omr = hp_spool_axis_omr(30.0, 2.0, 2.0, 30.0, 0.05, 1, 50000.0);
+        hp_spool_commit_rest(&st, -0.05 * i, omr);
+    }
+    printf("DRIFT %.15g %.15g %u\n", st.enc_mm, st.rest_mm, (unsigned)st.count);
+    return 0;
+}
+''')
+    executable = tmp_path / 'edge'
+    subprocess.run([compiler, '-I', ROOT / directory, source, '-lm', '-o', executable], check=True)
+    out = subprocess.run([executable], text=True, capture_output=True, check=True).stdout.splitlines()
+    assert out[0] == 'EDGE 1 1 1 0 0 0'
+    _, enc_s, rest_s, cnt_s = out[1].split()
+    assert abs(float(enc_s)) < 1e-4
+    assert float(rest_s) == 0.0
+    assert int(cnt_s) == 0

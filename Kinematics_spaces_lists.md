@@ -139,36 +139,53 @@ effector-equivalent millimetres unless the row names a different unit.
 | Direction force (N) | Pose, exit directions, applied load and tension limits | One static equilibrium solve couples all anchors. Each result is the total force in that direction. | G2, L4, E1 |
 | Elastic correction | Direction force, routed length, spring rate, reeving, parallel line count and home extension | Home extension minus current extension. One reeving factor converts direction force to rope tension and the other converts rope extension back to effector travel. | L1, G2, G3, G5 |
 | Relative rest payout | Routed length, homed routed length and elastic correction | Change in routed length from home plus elastic correction. | G5, L1 |
-| Relative motor-side payout | Relative rest payout, winding strain and fractional drum radius loss | Rest payout plus the signed storage correction. Both payouts already use the same effector-equivalent length unit. | S3, S4 |
+| Relative motor-side payout | Relative rest payout, winding tension history (S5), initial storage tension (S6), winding strain and fractional drum radius loss | Rest payout plus the signed LIFO storage correction over wound coils and prewound baseline, or read-only preview for speculative probes | S3, S4, S5, S6 |
 | Motor command | Relative motor-side payout and configured spool model | RRF rounds to integer steps. Klipper hands a continuous motor coordinate to its step generator. | S1, S2, X4 |
 
-In the numbered hierarchy, L1 supplies the spring approximation between absolute rest length (10) and geometric distance (11), using span tension (8). L2 would replace the constant-EA law at that boundary with a tension-dependent law. L3 would attribute part of the observed displacement to the frame, anchors or drives. The [line mechanics inventory](PHYSICS_implementation_map.md#line-mechanics) records the current gates and the evidence needed to distinguish these explanations. L6 and L7 add load history to elongation. S5 and S6 instead track tension history on the drum at the storage step.
+In the numbered hierarchy, L1 supplies the spring approximation between absolute rest length (10) and geometric distance (11), using span tension (8). L2 would replace the constant-EA law at that boundary with a tension-dependent law. L3 would attribute part of the observed displacement to the frame, anchors or drives. The [line mechanics inventory](PHYSICS_implementation_map.md#line-mechanics) records the current gates and the evidence needed to distinguish these explanations. L6 and L7 add load history to elongation. S5 and S6 track tension history and initial storage tension (`rho_init`) on the drum at the storage step via the shared C99 LIFO `(geom_mm, deficit_mm)` stack (`spool_history.h`) and dual executed/planned checkpoint container (`physics_state.h`) across Sim, Flex, RRF, Klipper, and Autocal.
 
 The [shared force-observation contract](physics/force_observation.md) defines the command and readback quantities at spaces 2 and 5–8, their provenance, and the projection into direction force.
 
 Geometry feeds both the length and force branches. Winding strain and radius
-loss use tension in an individual line. Each firmware evaluates the graph in
-a fixed order using local arrays and inline scalar transforms. With flex
+loss use tension in an individual line alongside the stored LIFO coil state. Each
+firmware separates read-only speculative queries (`hp_spool_preview_*` in `spool_history.h`,
+or explicit frozen `S5` snapshots in Forward `spool_snapshot.hpp`) from committed
+execution transitions (`DDARing` `executedState`/`plannedState` in RRF and immutable
+main-thread timelines with homing checkpoint reconciliation in Klipper). With flex
 disabled the payout reduces to the change in routed length.
 
 For pose evaluation the measured motor positions first become relative
-motor-side payouts. Every candidate pose predicts those same payouts. The
-solver gets one signed residual per anchor in millimetres and minimizes half
-the sum of their squares. The workspace and equilibrium solves still depend
-on the complete anchor set.
+motor-side payouts. Every candidate pose predicts those same payouts without mutating
+stored spool history (Flex `hp_spool_preview_enc`, Klipper `m->node.next == NULL`,
+Forward `S5` snapshot). The solver gets one signed residual per anchor in millimetres
+and minimizes half the sum of their squares. The workspace and equilibrium solves still
+depend on the complete anchor set.
 
-The Flex development probe accepts `--line-trace` with its ordinary batched
-input. Each anchor row gives routed length, elastic correction, storage
-correction, requested payout and the signed payout error introduced by rounding
-to a motor step. This makes the rounding contribution directly measurable for
-each command. Identifying physical error sources such as friction or uncertain
-stiffness needs independent observations. A forward residual alone cannot
-attribute them.
+The Flex development probe accepts `--line-trace` and `--trajectory` with batched
+input so sequential poses commit state transitions across reversals. Each anchor row
+gives routed length, elastic correction, storage correction, requested payout and the
+signed payout error introduced by rounding to a motor step. This makes the rounding
+contribution directly measurable for each command. Identifying physical error sources
+such as friction or uncertain stiffness needs independent observations. A forward
+residual alone cannot attribute them.
 
-The [reference vectors](tests/fixtures/kinematics/relative_payout.csv) specify
-the signs and units at the branch joins for rigid take-up, home under tension,
-reeved payout and loaded take-up. The [contract test](tests/python/test_line_transforms.py)
-runs the firmware and development kernels at their native precision.
+The [relative payout](tests/fixtures/kinematics/relative_payout.csv) and
+[spool history](tests/fixtures/kinematics/spool_history.json) reference vectors specify
+the signs, units, LIFO coil stack behavior, partial pops, and capacity bounds at the branch joins.
+The [line transform](tests/python/test_line_transforms.py) and
+[kinematics contract](tests/python/test_kinematics_contract.py) tests run Sim, Flex, Fwd,
+RRF, Klipper, and Autocal kernels at their native precision.
+
+### Physical-State Lifecycle Contract (`physics_state.h`)
+
+History-dependent spool storage (`S5`/`S6`, shared with future B1 sheave-contact and L6/L7 creep states) follows a 6-operation firmware-independent lifecycle contract across Flex, RRF, and Klipper under the invariant that **software operations must never turn unknown physical history into known physical history**:
+
+1. **Firmware startup & speculative preview** (`hp_spool_preview_enc` / `hp_spool_preview_rest`): real firmware (`RRF` `HangprinterKinematics::Init` and `Klipper` `recalc_origin`) initializes storage history with `HP_PHYSICS_FLAG_UNCERTAIN` set as an advisory, non-blocking flag (even when S6 defaults to `0 N`). Solver/Jacobian/IK preview queries evaluate payout corrections without mutating any state or coil stack.
+2. **Committed motion**: executed motion advances physical drum state using the actually executed trajectory and strand tension, **even when payout compensation output is disabled (`M666 F0`)**.
+3. **Compensation toggle** (`M666 F0`/`F1`): switches compensation output only and reconciles executed motor positions; toggling must never wipe tracked winding history or clear `HP_PHYSICS_FLAG_UNCERTAIN`.
+4. **Coordinate rebase & ordinary homing** (`G92`, RRF `G28` / `homeall.g`, Klipper `home()`, `SET_KINEMATIC_POSITION`): shifts coordinates via `hp_physics_state_rebase_enc` (`F0`) or `hp_physics_state_rebase_rest` (`F1`) while preserving all stored coils, material deficit (`rest_mm - enc_mm`), and any sticky `HP_PHYSICS_FLAG_UNCERTAIN`. Ordinary homing does not physically wind drums to baseline storage tension (`M666 Z` / `winch_initial_storage_tension`) and therefore never initializes storage state.
+5. **Parameter updates, motion reconciliation & uncertainty**: compatible or identical parameter updates (`M669` geometry/swivels, `M666 W`/`I`/`X`/`Y`/`T`/`E`/`C`/`B`/`P`, Klipper `winch_home_tension`, or `M666 S` when `V0`) preserve coils and uncertainty without invalidation; storage-law, step-scale, or axis-count changes (`M666 K`/`V`/`Q`/`Z`/`R`/`U`/`N`/`L`/`H`/`J`, Klipper `winch_initial_storage_tension`, `M666 S` when `V1`, `M669 N`, `M502`) after accumulated motion preserve coils and flag `HP_PHYSICS_FLAG_UNCERTAIN` (without unhoming axes on storage-only `M666 Z`); homing checkpoints/overshoots (`winch_flex_reconcile_pose` / `winch_flex_reconcile_motor_positions`, including restoration from an older certain checkpoint), unreconstructable raw moves (`G1 H2`), non-finite endpoints, or uninterpolated Klipper shutdowns keep `HP_PHYSICS_FLAG_UNCERTAIN` sticky across later reconciliations. `HP_PHYSICS_FLAG_UNCERTAIN` never blocks torque mode, homing, calibration, or printing.
+6. **Explicit physical storage init** (`M666 D1` optionally with `M666 Z...` / `WINCH_RESET_SPOOL_HISTORY` optionally with `TENSION=` **only**): initializes uniform baseline preload stacks from `M666 Z` / `winch_initial_storage_tension` (default `0 N`) and clears `HP_PHYSICS_FLAG_UNCERTAIN` under the explicit physical precondition that the machine is at standstill and all drums physically hold uniform prewound material at that baseline tension, without invalidating axis homing (`M666 Z` / `M666 Z... D1`).
 
 ## What's Forward, what's Inverse?
 

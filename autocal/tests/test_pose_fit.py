@@ -255,7 +255,8 @@ def _spool_dataset(sensor_forces, positions, *, traced=True):
               for k, (row, force) in enumerate(zip(raw_lengths, sensor_forces))]
     dataset = {
         "machine_type": "hangprinter_3", "num_anchors": 4, "dimensions": 3,
-        "config": {"m666_before_data_collection": m666, "force_tuning": {"force_low_n": 0.2}},
+        "config": {"m669": {k: row.tolist() for k, row in zip("ABCD", ANCHORS)},
+                   "m666_before_data_collection": m666, "force_tuning": {"force_low_n": 0.2}},
         "sweeps": [{"id": "sweep_001", "fixed_anchors": [0, 3],
                     "fixed_lengths": [float(raw_lengths[0, 0]), float(raw_lengths[0, 3])],
                     "drive_anchor": 1, "sensor_anchor": 2, "data_points": points}],
@@ -322,6 +323,41 @@ def test_collector_trace_replaces_point_history():
     np.testing.assert_allclose(dataset_stretch(dataset)["spool_correction_mm"][:, 2], expected[1:])
 
 
+def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
+    from autocal.pose_fit import dataset_spool_force_summary
+
+    dataset, _, _ = _traced_spool_dataset()
+    # Row 0 has all 4 axes None (> dims=3 -> "missing"); rows 1..3 have 1 known commanded force + 3 None (-> "estimated").
+    cmd_only = dataset_spool_force_summary(dataset)
+    assert cmd_only["counts"] == {
+        "measured": 0,
+        "commanded": 3,
+        "estimated": 9,
+        "carried": 0,
+        "missing": 4,
+    }
+
+    # Adding an explicit measured_forces_n reading distinguishes independent measurements
+    # from M569.4 commanded torques in summary counts, and an all-None trailing row is "carried".
+    tr = dataset["spool_trace"][0]
+    tr["read"].append(6)
+    tr["read_count"] = 7
+    tr["time_ms"].append(2100.0)
+    for ax in range(4):
+        tr["angles_deg"][ax].append(tr["angles_deg"][ax][-1])
+        tr["forces_n"][ax].append(None)
+    meas = [[None] * 4, [None] * 4, [None, None, 6.2, None], [None] * 4, [None] * 4]
+    tr["measured_forces_n"] = [list(axis) for axis in zip(*meas)]
+    with_meas = dataset_spool_force_summary(dataset)
+    assert with_meas["counts"] == {
+        "measured": 1,
+        "commanded": 2,
+        "estimated": 9,
+        "carried": 4,
+        "missing": 4,
+    }
+
+
 @pytest.mark.parametrize("corrupt, message", [
     (lambda d: d.update(spool_trace={}), "must list the collector sessions"),
     (lambda d: d.update(spool_trace={"time_ms": [], "angles_deg": [], "forces_n": []}), "must list"),
@@ -352,6 +388,11 @@ def test_untraced_dataset_with_drum_storage_is_an_error():
     assert "fresh calibration" in untraced_history_error(dataset)
     traced, _, _ = _traced_spool_dataset()
     assert untraced_history_error(traced) is None
+    # Without configured anchors (M669), position-mode rows during winding remain missing and raise.
+    no_m669, _, _ = _traced_spool_dataset()
+    no_m669["config"].pop("m669", None)
+    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
+        dataset_stretch(no_m669)
     assert untraced_history_error({"sweeps": []}) is None
     # Without K and V too: the next collection may enable them, and these points have no history.
     dataset["config"]["m666_before_data_collection"].update(K=0.0, V=0)
@@ -387,6 +428,7 @@ def test_point_friction_sensitivity():
         "num_anchors": 4,
         "dimensions": 3,
         "config": {
+            "m669": {k: row.tolist() for k, row in zip("ABCD", anchors)},
             "m666_before_data_collection": m666,
             "force_tuning": {"force_low_n": 0.2, "force_mid_n": 0.5, "force_max_n": 10.0},
         },
