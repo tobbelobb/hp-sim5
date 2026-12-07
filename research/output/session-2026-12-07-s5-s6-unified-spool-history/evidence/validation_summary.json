@@ -1,11 +1,12 @@
 {
-  "source_revision": "fcb535074871dd10ed087dc4546c509628175a80",
-  "generated_utc": "2026-12-07T20:39:40Z",
+  "source_revision": "7230933e51a199fe5d6748967ea29a8dde529898",
+  "generated_utc": "2026-12-07T21:38:44Z",
   "study_a_machines": {
     "hp3": {
       "shipped": {
         "flattening_mm2_per_n": 0.015,
         "home_tension_mean_n": 0.0,
+        "initial_storage_tension_mean_n": 0.0,
         "axis_rms_mm": 0.03845565977407211,
         "axis_max_mm": 0.06530051501464168,
         "cartesian_rms_mm": 0.038334371165404744,
@@ -18,6 +19,7 @@
       "shipped": {
         "flattening_mm2_per_n": 0.015,
         "home_tension_mean_n": 0.0,
+        "initial_storage_tension_mean_n": 0.0,
         "axis_rms_mm": 0.06699174329665435,
         "axis_max_mm": 0.12397927941996767,
         "cartesian_rms_mm": 0.06445215075884692,
@@ -25,21 +27,23 @@
         "rehome_without_reset_max_mm": 0.1880184319592786,
         "interrupted_without_reconcile_max_mm": 0.11301537604049372
       },
-      "stressed_K0.05_T25": {
+      "stressed_K0.05_T40_Z15": {
         "flattening_mm2_per_n": 0.05,
-        "home_tension_mean_n": 25.0,
-        "axis_rms_mm": 0.14023215075437642,
-        "axis_max_mm": 0.33325198810143775,
-        "cartesian_rms_mm": 0.14771263730187736,
-        "cartesian_max_mm": 0.21526077609543712,
-        "rehome_without_reset_max_mm": 0.08208868174369854,
-        "interrupted_without_reconcile_max_mm": 0.04928393965775513
+        "home_tension_mean_n": 40.0,
+        "initial_storage_tension_mean_n": 15.0,
+        "axis_rms_mm": 0.047200082683414545,
+        "axis_max_mm": 0.1810160771033793,
+        "cartesian_rms_mm": 0.055324099473523354,
+        "cartesian_max_mm": 0.10022663639758131,
+        "rehome_without_reset_max_mm": 0.07007061956517191,
+        "interrupted_without_reconcile_max_mm": 0.042038712128714906
       }
     },
     "hp5r": {
       "shipped": {
         "flattening_mm2_per_n": 0.015,
         "home_tension_mean_n": 0.0,
+        "initial_storage_tension_mean_n": 0.0,
         "axis_rms_mm": 0.06009245049905962,
         "axis_max_mm": 0.09098837019639139,
         "cartesian_rms_mm": 0.06460001235633764,
@@ -47,21 +51,23 @@
         "rehome_without_reset_max_mm": 0.15129620072920602,
         "interrupted_without_reconcile_max_mm": 0.09253199301886639
       },
-      "stressed_K0.05_T25": {
+      "stressed_K0.05_T40_Z15": {
         "flattening_mm2_per_n": 0.05,
-        "home_tension_mean_n": 25.0,
-        "axis_rms_mm": 0.1501434655482421,
-        "axis_max_mm": 0.27104596554312366,
-        "cartesian_rms_mm": 0.1512081881821234,
-        "cartesian_max_mm": 0.2234930960020438,
-        "rehome_without_reset_max_mm": 0.08421088613775396,
-        "interrupted_without_reconcile_max_mm": 0.05143298755587011
+        "home_tension_mean_n": 40.0,
+        "initial_storage_tension_mean_n": 15.0,
+        "axis_rms_mm": 0.05307693492120001,
+        "axis_max_mm": 0.14123376446053726,
+        "cartesian_rms_mm": 0.05069470950330957,
+        "cartesian_max_mm": 0.07812913456457479,
+        "rehome_without_reset_max_mm": 0.045506089226023505,
+        "interrupted_without_reconcile_max_mm": 0.02777085080509778
       }
     },
     "copacabana": {
       "shipped": {
         "flattening_mm2_per_n": 0.015,
         "home_tension_mean_n": 61.465,
+        "initial_storage_tension_mean_n": 61.465,
         "axis_rms_mm": 0.09467083901094771,
         "axis_max_mm": 0.29888368799947784,
         "cartesian_rms_mm": 0.10001620384777918,
@@ -72,12 +78,28 @@
       "stressed_K0.25": {
         "flattening_mm2_per_n": 0.25,
         "home_tension_mean_n": 61.465,
+        "initial_storage_tension_mean_n": 61.465,
         "axis_rms_mm": 0.7352902534200472,
         "axis_max_mm": 2.36453854816466,
         "cartesian_rms_mm": 0.7697180008581979,
         "cartesian_max_mm": 1.6755825352714373,
         "rehome_without_reset_max_mm": 3.221431370681188,
         "interrupted_without_reconcile_max_mm": 1.938437900780599
+      },
+      "decoupled_K0.25_T_home_Z0": {
+        "flattening_mm2_per_n": 0.25,
+        "home_tension_mean_n": 61.465,
+        "initial_storage_tension_mean_n": 0.0,
+        "axis_rms_mm": 2.741570472391706,
+        "axis_max_mm": 4.6569948462200585,
+        "cartesian_rms_mm": 2.196787156734242,
+        "cartesian_max_mm": 3.1509684103222195,
+        "rehome_without_reset_max_mm": 6.879738889527344,
+        "interrupted_without_reconcile_max_mm": 4.230587829831277,
+        "conflation_Z_equals_T_axis_rms_mm": 2.2294695623574206,
+        "conflation_Z_equals_T_axis_max_mm": 4.084708371698099,
+        "conflation_Z_equals_T_cartesian_rms_mm": 1.6664565097791402,
+        "conflation_Z_equals_T_cartesian_max_mm": 2.1596546046881375
       }
     }
   },
@@ -1437,6 +1459,396 @@
           ]
         }
       }
+    },
+    "decoupled_K_0.25_T_home_Z0": {
+      "matched_segmented_g1_h2": {
+        "decoupled_Z0": {
+          "sampled": [
+            {
+              "idx": 0,
+              "timeS": 10,
+              "posMm": [
+                350.048241134713,
+                -280.1547676004879,
+                119.94862549657635
+              ],
+              "targetMm": [
+                350,
+                -280,
+                120
+              ],
+              "errMm": 0.17005751039340336,
+              "deltaMm": [
+                0.04824113471302294,
+                -0.15476760048788174,
+                -0.051374503423642914
+              ]
+            },
+            {
+              "idx": 1,
+              "timeS": 28.882,
+              "posMm": [
+                -320.0048899535624,
+                340.15837149620216,
+                259.9425635392269
+              ],
+              "targetMm": [
+                -320,
+                340,
+                260
+              ],
+              "errMm": 0.16853601835003268,
+              "deltaMm": [
+                -0.004889953562348115,
+                0.15837149620212543,
+                -0.057436460773108156
+              ]
+            },
+            {
+              "idx": 2,
+              "timeS": 41.872,
+              "posMm": [
+                220.04415965345942,
+                179.88383260221826,
+                90.0137045686712
+              ],
+              "targetMm": [
+                220,
+                180,
+                90
+              ],
+              "errMm": 0.1250310141664733,
+              "deltaMm": [
+                0.04415965345941353,
+                -0.11616739778172458,
+                0.013704568671210615
+              ]
+            },
+            {
+              "idx": 3,
+              "timeS": 48.216,
+              "posMm": [
+                0.010603668392965426,
+                -0.048107915502627344,
+                -0.05416585761567374
+              ],
+              "targetMm": [
+                0,
+                0,
+                0
+              ],
+              "errMm": 0.07321713903613926,
+              "deltaMm": [
+                0.010603668392965426,
+                -0.048107915502627344,
+                -0.05416585761567374
+              ]
+            }
+          ],
+          "rmsErrMm": 0.13992627547624786,
+          "maxErrMm": 0.17005751039340336,
+          "finalStoredM": [
+            3.0002649316135965,
+            3.0003761880968693,
+            3.0002795807202056,
+            3.0003915195209916,
+            3.0002726565763096,
+            3.0003835475717175,
+            3.0003835365076865,
+            3.0005563497798846
+          ]
+        },
+        "conflated_Z_equals_T": {
+          "sampled": [
+            {
+              "idx": 0,
+              "timeS": 10.028,
+              "posMm": [
+                351.8230085855807,
+                -281.37834922168844,
+                119.78195767158161
+              ],
+              "targetMm": [
+                350,
+                -280,
+                120
+              ],
+              "errMm": 2.2958112590132678,
+              "deltaMm": [
+                1.8230085855807099,
+                -1.3783492216883908,
+                -0.21804232841839133
+              ]
+            },
+            {
+              "idx": 1,
+              "timeS": 28.93,
+              "posMm": [
+                -320.9427281548479,
+                340.86560806912905,
+                260.0050877034099
+              ],
+              "targetMm": [
+                -320,
+                340,
+                260
+              ],
+              "errMm": 1.2798592063231669,
+              "deltaMm": [
+                -0.9427281548478605,
+                0.8656080691290535,
+                0.005087703409900612
+              ]
+            },
+            {
+              "idx": 2,
+              "timeS": 41.926,
+              "posMm": [
+                221.25080545038912,
+                180.83072799672982,
+                89.29996065391143
+              ],
+              "targetMm": [
+                220,
+                180,
+                90
+              ],
+              "errMm": 1.6567070849567809,
+              "deltaMm": [
+                1.2508054503891086,
+                0.8307279967298409,
+                -0.700039346088574
+              ]
+            },
+            {
+              "idx": 3,
+              "timeS": 48.27,
+              "posMm": [
+                0.6688875083555568,
+                0.16346308443046295,
+                -1.045391016945599
+              ],
+              "targetMm": [
+                0,
+                0,
+                0
+              ],
+              "errMm": 1.25178794414876,
+              "deltaMm": [
+                0.6688875083555568,
+                0.16346308443046295,
+                -1.045391016945599
+              ]
+            }
+          ],
+          "rmsErrMm": 1.6748462875353984,
+          "maxErrMm": 2.2958112590132678,
+          "finalStoredM": [
+            2.997719445183558,
+            3.0003759194298016,
+            2.998428272868231,
+            2.999130927841983,
+            2.9996113251455503,
+            3.0002246166769395,
+            2.999965042810863,
+            3.0003321475669873
+          ]
+        }
+      },
+      "native_cartesian_g1": {
+        "decoupled_Z0": {
+          "sampled": [
+            {
+              "idx": 0,
+              "timeS": 4.874,
+              "posMm": [
+                350.1756525854643,
+                -280.08804349226534,
+                119.80317062722354
+              ],
+              "targetMm": [
+                350,
+                -280,
+                120
+              ],
+              "errMm": 0.27811380637819005,
+              "deltaMm": [
+                0.1756525854643698,
+                -0.08804349226532171,
+                -0.19682937277645807
+              ]
+            },
+            {
+              "idx": 1,
+              "timeS": 14.452,
+              "posMm": [
+                -320.04452306914754,
+                340.07683722283826,
+                259.82750954155404
+              ],
+              "targetMm": [
+                -320,
+                340,
+                260
+              ],
+              "errMm": 0.19400830073662442,
+              "deltaMm": [
+                -0.04452306914753956,
+                0.07683722283824412,
+                -0.172490458445973
+              ]
+            },
+            {
+              "idx": 2,
+              "timeS": 20.678,
+              "posMm": [
+                220.2986708260115,
+                179.92535666077524,
+                89.95563436610674
+              ],
+              "targetMm": [
+                220,
+                180,
+                90
+              ],
+              "errMm": 0.3110372965927919,
+              "deltaMm": [
+                0.2986708260114823,
+                -0.07464333922474475,
+                -0.04436563389326187
+              ]
+            },
+            {
+              "idx": 3,
+              "timeS": 24.042,
+              "posMm": [
+                0.24069208103403084,
+                -0.2862334918252952,
+                -0.07788892132254946
+              ],
+              "targetMm": [
+                0,
+                0,
+                0
+              ],
+              "errMm": 0.38200651012749,
+              "deltaMm": [
+                0.24069208103403084,
+                -0.2862334918252952,
+                -0.07788892132254946
+              ]
+            }
+          ],
+          "rmsErrMm": 0.299023278234494,
+          "maxErrMm": 0.38200651012749,
+          "finalStoredM": [
+            3.0002831389674713,
+            3.0003783550299823,
+            3.0002881718289878,
+            3.0003871132248072,
+            3.0002827919719963,
+            3.000390388362983,
+            3.0003848508567788,
+            3.000551326831464
+          ]
+        },
+        "conflated_Z_equals_T": {
+          "sampled": [
+            {
+              "idx": 0,
+              "timeS": 4.874,
+              "posMm": [
+                351.94377935729955,
+                -281.3149217079217,
+                119.64375817750208
+              ],
+              "targetMm": [
+                350,
+                -280,
+                120
+              ],
+              "errMm": 2.3736481466140273,
+              "deltaMm": [
+                1.9437793572995576,
+                -1.3149217079216902,
+                -0.35624182249791025
+              ]
+            },
+            {
+              "idx": 1,
+              "timeS": 14.452,
+              "posMm": [
+                -321.01237823261414,
+                340.7763611930793,
+                259.95065959169426
+              ],
+              "targetMm": [
+                -320,
+                340,
+                260
+              ],
+              "errMm": 1.2767462018279776,
+              "deltaMm": [
+                -1.0123782326141306,
+                0.776361193079278,
+                -0.04934040830573139
+              ]
+            },
+            {
+              "idx": 2,
+              "timeS": 20.678,
+              "posMm": [
+                221.4572469071741,
+                180.88030277878522,
+                89.26699075781332
+              ],
+              "targetMm": [
+                220,
+                180,
+                90
+              ],
+              "errMm": 1.8535922097204969,
+              "deltaMm": [
+                1.4572469071740812,
+                0.8803027787852302,
+                -0.7330092421866802
+              ]
+            },
+            {
+              "idx": 3,
+              "timeS": 24.042,
+              "posMm": [
+                0.8794016948269748,
+                -0.13572955242010923,
+                -1.059032476731279
+              ],
+              "targetMm": [
+                0,
+                0,
+                0
+              ],
+              "errMm": 1.3832279779690353,
+              "deltaMm": [
+                0.8794016948269748,
+                -0.13572955242010923,
+                -1.059032476731279
+              ]
+            }
+          ],
+          "rmsErrMm": 1.7757681511657988,
+          "maxErrMm": 2.3736481466140273,
+          "finalStoredM": [
+            2.997733328823757,
+            3.000377686950573,
+            2.998436899725414,
+            2.9991280549513157,
+            2.9996182873670287,
+            3.0002236818408425,
+            2.999966557570453,
+            3.000330470902853
+          ]
+        }
+      }
     }
   },
   "study_c_capacity_float32": {
@@ -1610,6 +2022,8 @@
     },
     "realistic_collector_autocal": {
       "b1-default-clean-head-9252c6bf": {
+        "has_home_tension": false,
+        "has_initial_storage_tension": false,
         "force_summary": {
           "total_entries": 16725,
           "rows": 3345,
@@ -1690,6 +2104,8 @@
         }
       },
       "b1-cap-clean-seed1-20261205-continued": {
+        "has_home_tension": false,
+        "has_initial_storage_tension": false,
         "force_summary": {
           "total_entries": 21630,
           "rows": 4326,
@@ -1870,20 +2286,20 @@
       "physics_state_bytes": 4432,
       "transition_bytes": 44,
       "dda_bytes": 408,
-      "kinematics_bytes": 9904,
-      "plan_replay_us": 1.783,
+      "kinematics_bytes": 9936,
+      "plan_replay_us": 1.368,
       "max_coils": 64,
       "forced_merge_float64_cap64": {
         "commits": 10000,
-        "ns_per_forced_merge_commit": 205.79,
-        "projected_64_forced_merges_us": 13.17056
+        "ns_per_forced_merge_commit": 206.53,
+        "projected_64_forced_merges_us": 13.21792
       }
     },
     "klipper": {
       "moves_flushed": 100,
-      "prepare_flush_total_ms": 89.85963137820363,
-      "prepare_flush_us_per_move": 898.5963137820363,
-      "steppersync_gen_steps_total_ms": 4600.866063032299,
+      "prepare_flush_total_ms": 85.65905271098018,
+      "prepare_flush_us_per_move": 856.5905271098018,
+      "steppersync_gen_steps_total_ms": 4538.341884035617,
       "hp_spool_axis_state_double256_bytes": 4136
     }
   }
