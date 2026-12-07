@@ -52,10 +52,15 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
     assert(sizeof(hp_physics_state) <= 4500);
     assert(sizeof(hp_physics_move_transition) <= 48);
 
-    // 2. Initialize clean storage baseline explicitly and verify speculative queries are 100% pure
+    // 2. Startup initializes storage history as uncertain (advisory, non-blocking);
+    // explicit InitializePhysicalStorageState clears uncertainty, and speculative queries are 100% pure
+    assert((kin.GetExecutedPhysicsState().active_flags & HP_PHYSICS_FLAG_UNCERTAIN) != 0u);
+    assert((kin.GetPlannedPhysicsState().active_flags & HP_PHYSICS_FLAG_UNCERTAIN) != 0u);
     kin.InitializePhysicalStorageState();
     const hp_physics_state homeExec = kin.GetExecutedPhysicsState();
     const hp_physics_state homePlan = kin.GetPlannedPhysicsState();
+    assert((homeExec.active_flags & HP_PHYSICS_FLAG_UNCERTAIN) == 0u);
+    assert((homePlan.active_flags & HP_PHYSICS_FLAG_UNCERTAIN) == 0u);
     assert(StatesEqual(homeExec, homePlan));
     assert(homePlan.active_flags & HP_PHYSICS_FLAG_SPOOL_HISTORY);
     assert(homeExec.spool[0].omr_init > 0.0);
