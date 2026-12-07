@@ -60,6 +60,7 @@ class FlexModel:
     spool_flattening: float = 0.0
     strained_spool_storage: bool = False
     home_tension_n: Sequence[float] = ()
+    initial_storage_tension_n: Sequence[float] = ()
     _vec_cache: Dict[int, Dict[str, np.ndarray]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -101,6 +102,12 @@ class FlexModel:
             if raw_t is not None
             else ()
         )
+        raw_z = m666.get("Z")
+        initial_storage_tension = (
+            [max(_axis_value(raw_z, i, 0.0), 0.0) for i in range(num_axes)]
+            if raw_z is not None
+            else ()
+        )
         return cls(
             spring_k_per_unit_length=float(spring_k_per_unit_length),
             mechanical_advantage=mechanical_advantage,
@@ -111,6 +118,7 @@ class FlexModel:
             spool_flattening=float(spool_flattening),
             strained_spool_storage=bool(strained_spool_storage),
             home_tension_n=home_tension,
+            initial_storage_tension_n=initial_storage_tension,
         )
 
     @property
@@ -120,6 +128,13 @@ class FlexModel:
     @property
     def has_home_tension(self) -> bool:
         return bool(self.home_tension_n and any(float(t) > 0.0 for t in self.home_tension_n))
+
+    @property
+    def has_initial_storage_tension(self) -> bool:
+        return bool(
+            self.initial_storage_tension_n
+            and any(float(t) > 0.0 for t in self.initial_storage_tension_n)
+        )
 
     def with_spring_k_multiplier(self, spring_k_multiplier: Union[float, Sequence[float]]) -> "FlexModel":
         return FlexModel(
@@ -132,6 +147,7 @@ class FlexModel:
             spool_flattening=self.spool_flattening,
             strained_spool_storage=self.strained_spool_storage,
             home_tension_n=self.home_tension_n,
+            initial_storage_tension_n=self.initial_storage_tension_n,
         )
 
     def effective_stiffness_n(self, axis: int) -> float:
@@ -238,6 +254,16 @@ class FlexModel:
             dtype=float,
         )
         t_home = np.where(np.isfinite(t_home_raw) & (t_home_raw > 0.0), t_home_raw, 0.0)
+        t_storage_raw = np.array(
+            [
+                _axis_value(self.initial_storage_tension_n, a, 0.0)
+                if self.initial_storage_tension_n
+                else 0.0
+                for a in range(num_axes)
+            ],
+            dtype=float,
+        )
+        t_storage = np.where(np.isfinite(t_storage_raw) & (t_storage_raw > 0.0), t_storage_raw, 0.0)
         vec = {
             "ma": ma,
             "strands": strands,
@@ -248,12 +274,13 @@ class FlexModel:
             "inv_ma_strands": inv_ma_strands,
             "flat_coeff": flat_coeff,
             "t_home": t_home,
+            "t_initial_storage": t_storage,
         }
         if self.has_spool_physics:
-            t_strand_h = t_home * inv_ma_strands
-            r_h = np.maximum(1.0 - t_strand_h * flat_coeff, 0.5) if self.spool_flattening > 0.0 else 1.0
-            s_h = (1.0 / (1.0 + t_strand_h / ea_eff)) if self.strained_spool_storage else 1.0
-            vec["rho_init"] = np.asarray(r_h * s_h, dtype=float)
+            t_strand_s = t_storage * inv_ma_strands
+            r_s = np.maximum(1.0 - t_strand_s * flat_coeff, 0.5) if self.spool_flattening > 0.0 else 1.0
+            s_s = (1.0 / (1.0 + t_strand_s / ea_eff)) if self.strained_spool_storage else 1.0
+            vec["rho_init"] = np.asarray(r_s * s_s, dtype=float)
         else:
             vec["rho_init"] = np.ones(num_axes, dtype=float)
         self._vec_cache[num_axes] = vec
@@ -325,8 +352,9 @@ class SpoolStack:
 
     Lengths are encoder line-length changes in axis units, positive when paid out. At encoder
     zero the drum holds an unlimited prewound base at `rho_init` material per unit of arc,
-    `rho(M666 T)`. Winding lays a coil at the spool-side tension of that moment; paying out
-    unwinds the newest coil first, then the base.
+    `rho(M666 Z)` (default `0 N` -> `rho_init = 1.0`), independent of `M666 T`. Winding lays a
+    coil at the spool-side tension of that moment; paying out unwinds the newest coil first,
+    then the base.
     """
 
     def __init__(self, rho_init: float = 1.0, *, max_coils: Optional[int] = SPOOL_MAX_COILS):

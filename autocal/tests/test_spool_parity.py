@@ -32,7 +32,8 @@ def test_spool_stack_replays_the_simulators_spool_end(flattening_m_per_n, initia
     radius_mm = run["radius"] * 1000.0
     # The simulator flattens a radius r by k_r * T metres; M666 K flattens R by K * T / R mm.
     model = FlexModel.from_m666({"S": run["stiffness"], "U": [1.0], "N": [1.0], "R": [radius_mm],
-                                 "K": flattening_m_per_n * 1000.0 * radius_mm, "V": 1, "T": [initial_tension_n]},
+                                 "K": flattening_m_per_n * 1000.0 * radius_mm, "V": 1,
+                                 "Z": [initial_tension_n], "T": [initial_tension_n + 45.0]},
                                 num_axes=1)
     lengths = (geom[0] - geom) * 1000.0  # encoder payout: geometric arc leaving the drum
     material = (stored[0] - stored) * 1000.0

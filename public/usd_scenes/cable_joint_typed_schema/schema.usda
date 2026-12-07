@@ -141,7 +141,11 @@ class "CablePathAPI" (
     )
 
     uniform double cablePath:initialTension = 0.0 (
-        doc = "Tension in N used to derive initial free span rest lengths as length / (1 + tension / EA)."
+        doc = "Tension in N used to derive initial free span rest lengths as length / (1 + tension / EA) (G5)."
+    )
+
+    uniform double cablePath:initialStorageTension = 0.0 (
+        doc = "Per-strand tension in N at which prewound cable on the spool was stored before tracked motion (S6). Independent of cablePath:initialTension (G5)."
     )
 
     uniform double cablePath:dampingPerUnitLength = 0.0 (

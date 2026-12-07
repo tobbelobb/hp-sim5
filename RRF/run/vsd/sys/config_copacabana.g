@@ -1,6 +1,6 @@
 ; COPacabana simulation. Home is PlaneA P0. Equivalent direct-drive drum.
 ; Anchors are swivel pulley entry points (COPacabana.xml) minus the platform attachments.
-; Each drum feeds its pulley along the swivel axis over 200 mm. T is the PlaneA P0 line tension.
+; Each drum feeds its pulley along the swivel axis over 200 mm. T is the PlaneA P0 home-span tension (G5) and Z is the prewound storage tension (S6).
 G21
 G90
 M83
@@ -27,6 +27,7 @@ M666 X700.0:700.0:700.0:700.0:700.0:700.0:700.0:700.0
 M666 Y200:200:200:200:200:200:200:200
 M666 B0
 M666 T90.51:84.99:90.51:84.15:40.16:34.93:35.64:30.83
+M666 Z90.51:84.99:90.51:84.15:40.16:34.93:35.64:30.83 ; Prewound drum initial storage tension (S6), independent of M666 T
 M666 P0
 M666 E-150.0:236.5:22.5:150.0:236.5:22.5:150.0:-236.5:22.5:-150.0:-236.5:22.5:-200.0:150.0:575.0:200.0:150.0:575.0:200.0:-150.0:575.0:-200.0:-150.0:575.0
 M564 S0

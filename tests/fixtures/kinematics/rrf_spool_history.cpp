@@ -58,6 +58,7 @@ extern "C" void __wrap__ZN4Move4ExitEv(Move* move)
     const hp_physics_state homePlan = kin.GetPlannedPhysicsState();
     assert(StatesEqual(homeExec, homePlan));
     assert(homePlan.active_flags & HP_PHYSICS_FLAG_SPOOL_HISTORY);
+    assert(homeExec.spool[0].omr_init > 0.0);
 
     int32_t tmpSteps[MaxAxes] = {};
     float tmpPos[MaxAxes] = {};

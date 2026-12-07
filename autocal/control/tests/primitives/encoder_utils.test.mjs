@@ -1,8 +1,18 @@
-import { parseEncoderReply, parseM92, runMoveWithWait, sendHpSimSettings } from '../../primitives/encoder_utils.mjs';
+import { parseEncoderReply, parseM666, parseM92, runMoveWithWait, sendHpSimSettings } from '../../primitives/encoder_utils.mjs';
 
 test('parses RRF steps per mm for every axis', () => {
   expect(parseM92('Steps/mm: X: 16.977, Y: 16.977, Z: 16.977, U: 16.977, E: 95.922'))
     .toEqual({ X: 16.977, Y: 16.977, Z: 16.977, U: 16.977, E: 95.922 });
+});
+
+test('parses M666 G5 T and S6 Z arrays independently', () => {
+  const parsed = parseM666(
+    'M666 A0 Q0.0000 K0.0150 V1\nR75.00:75.00\nS20000.00\nT40.00:35.00\nZ15.00:0.00\nF1 B0 P0'
+  );
+  expect(parsed.T).toEqual([40, 35]);
+  expect(parsed.Z).toEqual([15, 0]);
+  expect(parsed.K).toBeCloseTo(0.015, 9);
+  expect(parsed.V).toBe(1);
 });
 
 test('scientific encoder values near zero remain one value per motor', () => {
