@@ -76,7 +76,7 @@
       "id": "s5-s6-unified",
       "kind": "simulation",
       "path": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
-      "scope": "Multi-machine printing/rehoming/interruption bounds, closed-loop RRF CAN to hp-sim-3d tracking (COPacabana K=0.015 and K=0.25), float32/capacity/merge ablations, DaRUS-5171 compiled-header validation, and RRF/Klipper RAM/CPU budgets."
+      "scope": "Multi-machine printing/rehoming/interruption bounds, matched G1 H2 vs native G1 closed-loop RRF CAN -> hp-sim-3d tracking (COPacabana K=0.015 & K=0.25), Fraction/capacity/representation/merge ablations, archived HP5r collector autocal, DaRUS-5171 compiled-header validation, and RRF/Klipper RAM/CPU/forced-merge budgets."
     },
     {
       "id": "force-contract",
@@ -182,7 +182,7 @@
     {
       "id": "winding-closed-loop-k025",
       "name": "Closed-loop COPacabana K=0.25 RMS tracking error",
-      "baseline": "0.931 mm RMS (instantaneous) → 0.290 mm RMS (unified S5/S6)",
+      "baseline": "0.931 mm RMS (instantaneous) → 0.133 mm RMS (unified S5/S6 matched G1 H2; 0.290 mm native G1)",
       "unit": "mm",
       "direction": "Reduce",
       "scope": "End-to-end rrf_simulator CAN capture replayed step-for-step into hp-sim-3d on copacabana.usda with stressed radial flattening K = 0.25 mm²/N.",
@@ -197,10 +197,10 @@
     {
       "id": "winding-darus5171-lsv",
       "name": "DaRUS-5171 WC180/DP75 held-out cyclic LSV error",
-      "baseline": "−2057.7 ppm (instantaneous) → −41.5 ppm (RRF float64)",
+      "baseline": "−2057.6 ppm (instantaneous) → −41.5 ppm (RRF float64)",
       "unit": "ppm",
       "direction": "Toward zero",
-      "scope": "Blind held-out asymmetric wind/unwind lab drum test replayed through compiled spool_history.h (RRF float64_rrf).",
+      "scope": "Blind held-out asymmetric wind/unwind lab drum test replayed through compiled spool_history.h (RRF float64_rrf), with −4.80 mm raw drum-difference residual noted as indirect support.",
       "evidence": [
         "spool-lab",
         "s5-s6-unified"
