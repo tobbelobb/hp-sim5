@@ -91,7 +91,9 @@
       "owner": "All layers",
       "next_milestone": "Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history",
       "work_package": "physics/work_packages/S5-S6.md",
-      "active_prs": [],
+      "active_prs": [
+        171
+      ],
       "parent_issue": 160,
       "implementation": {
         "sim": "mixed",
