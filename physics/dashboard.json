@@ -56,42 +56,49 @@
       "id": "S5-S6",
       "name": "Winding history",
       "maturity": "Implemented",
-      "stage": "Integration",
+      "stage": "Physical validation",
       "map_ids": [
         "S5",
         "S6"
       ],
       "validation": {
-        "analytic_reference": "partial",
-        "cross_layer_parity": "partial",
+        "analytic_reference": "verified",
+        "cross_layer_parity": "verified",
         "physical_evidence": "indirect",
-        "held_out_validation": "missing"
+        "held_out_validation": "partial"
       },
       "exceptions": [],
       "open_gaps": [
-        "A10"
+        "A7"
       ],
       "tests": [
         "autocal/tests/test_spool_parity.py",
         "src/wasm/cable_solver/tests/spool_physics.rs",
-        "autocal/control/tests/primitives/spool_trace.test.mjs"
+        "autocal/control/tests/primitives/spool_trace.test.mjs",
+        "tests/python/test_kinematics_contract.py",
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_swivel_pulleys.py",
+        "tests/python/test_rrf_spool_history.py",
+        "klipper/test/klippy/test_winch.py"
       ],
       "evidence": [
         "winding",
         "parity",
-        "spool-lab"
+        "spool-lab",
+        "s5-s6-contract",
+        "s5-s6-unified"
       ],
-      "owner": "Simulator",
-      "next_milestone": "Bound the printing error of instantaneous storage",
+      "owner": "All layers",
+      "next_milestone": "Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history",
       "work_package": "physics/work_packages/S5-S6.md",
       "active_prs": [],
       "parent_issue": 160,
       "implementation": {
         "sim": "mixed",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
         "autocal": "mixed"
       }
     },
@@ -301,6 +308,18 @@
       "scope": "Lab rope and drum validation constrains storage physics. It provides indirect support for Hangprinter winding history."
     },
     {
+      "id": "s5-s6-contract",
+      "kind": "synthetic reference",
+      "path": "tests/fixtures/kinematics/spool_history.json",
+      "scope": "Exact Fraction-derived LIFO coil stack, S6 rho_init baseline, partial unwind, reversal, and bounded closest_rho merge contract verified across Sim, Flex, Fwd, RRF, Klipper, and Autocal."
+    },
+    {
+      "id": "s5-s6-unified",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+      "scope": "Multi-machine printing/rehoming/interruption bounds, closed-loop RRF CAN to hp-sim-3d tracking (COPacabana K=0.015 and K=0.25), float32/capacity/merge ablations, DaRUS-5171 compiled-header validation, and RRF/Klipper RAM/CPU budgets."
+    },
+    {
       "id": "force-contract",
       "kind": "synthetic reference",
       "path": "tests/js/rrf/forceObservation.test.js",
@@ -377,7 +396,9 @@
       "direction": "Preserve",
       "scope": "Absolute-error tolerance on per-step material-minus-encoder correction with identical inputs. This is a gate.",
       "evidence": [
-        "parity"
+        "parity",
+        "s5-s6-contract",
+        "s5-s6-unified"
       ],
       "map_ids": [
         "S5",
@@ -393,6 +414,37 @@
       "scope": "Worn run, per-point correction against simulated material truth using estimated position-mode tensions.",
       "evidence": [
         "winding"
+      ],
+      "map_ids": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "winding-closed-loop-k025",
+      "name": "Closed-loop COPacabana K=0.25 RMS tracking error",
+      "baseline": "0.931 mm RMS (instantaneous) → 0.290 mm RMS (unified S5/S6)",
+      "unit": "mm",
+      "direction": "Reduce",
+      "scope": "End-to-end rrf_simulator CAN capture replayed step-for-step into hp-sim-3d on copacabana.usda with stressed radial flattening K = 0.25 mm²/N.",
+      "evidence": [
+        "s5-s6-unified"
+      ],
+      "map_ids": [
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "id": "winding-darus5171-lsv",
+      "name": "DaRUS-5171 WC180/DP75 held-out cyclic LSV error",
+      "baseline": "−2057.7 ppm (instantaneous) → −41.5 ppm (RRF float64)",
+      "unit": "ppm",
+      "direction": "Toward zero",
+      "scope": "Blind held-out asymmetric wind/unwind lab drum test replayed through compiled spool_history.h (RRF float64_rrf).",
+      "evidence": [
+        "spool-lab",
+        "s5-s6-unified"
       ],
       "map_ids": [
         "S5",
@@ -608,6 +660,78 @@
       },
       "fingerprint": "cd8924e3c97ed9eb29c17ad48730b9cabbf5f4fab25f801f251c21fd34d9f92a",
       "experiment_fingerprint": "91cfc1ca0e948878efa49b14fa07bfa0402f8cc3d252a3af4c1f1068467de31a"
+    },
+    {
+      "metric": "winding-parity",
+      "series": "Autocal SpoolStack vs Rust SpoolEnd (451-step oscillatory)",
+      "commit": "11f385b3734bc896ca10bd4bb94597fd5290cb3c",
+      "value": 1.8616219676914625e-12,
+      "source": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+      "revision_role": "code commit",
+      "status": "passed",
+      "protocol": {
+        "study": "study_d_parity_and_sensitivity",
+        "steps": 451,
+        "buildup_factor_m_per_rad": 2e-05,
+        "home_tension_N": 20.0,
+        "inputs_sha256": {
+          "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py": "ec73e2bff01fe7acb89b91081c719a9f2dc37f778c145800b347f2d7fe67ddd2",
+          "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/replay_rrf_in_sim.mjs": "8a4a8ee8805ffae58c9c8ff6261070c842a4ce45aa2547c172f06036b59abbfc",
+          "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h": "6281261e9616d53bceff8b21376a04d9542779232086c2c2feaf4f679800bdc8"
+        }
+      },
+      "fingerprint": "41a7ebe1588ff4738bf68c8374a14be0e3d5048c8c3c46a233da7e4331d3e5ba",
+      "experiment_fingerprint": "48db724f5051244a8dcf5692ddf5884f9dababe1138eb598152a099defcf2d4f"
+    },
+    {
+      "metric": "winding-closed-loop-k025",
+      "series": "COPacabana K=0.25 unified S5/S6 (rrf_simulator -> hp-sim-3d)",
+      "commit": "11f385b3734bc896ca10bd4bb94597fd5290cb3c",
+      "value": 0.28964408353434706,
+      "source": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+      "revision_role": "code commit",
+      "status": "reported",
+      "protocol": {
+        "study": "study_b_closed_loop_sim",
+        "scene": "copacabana.usda",
+        "K_mm2_per_n": 0.25,
+        "V": 1,
+        "mode": "unified_s5_s6",
+        "subrepo_revisions": {
+          "rrf": "4622630955e43fbeae15a7a799a6046038d074d0",
+          "klipper": "e38dbb139d1fdfaaa025a38bc468bb3d223fb108",
+          "flex": "c202e3b246be1c499721b08fbb2e34cbf9a46ecc",
+          "fwd": "c04b0e2ebdf0024d40058001575c80b800fd5ad6"
+        },
+        "inputs_sha256": {
+          "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py": "ec73e2bff01fe7acb89b91081c719a9f2dc37f778c145800b347f2d7fe67ddd2",
+          "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/replay_rrf_in_sim.mjs": "8a4a8ee8805ffae58c9c8ff6261070c842a4ce45aa2547c172f06036b59abbfc",
+          "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h": "6281261e9616d53bceff8b21376a04d9542779232086c2c2feaf4f679800bdc8"
+        }
+      },
+      "fingerprint": "f30cbaa2d700630357a34594de7a0edc40c0ed0267a6c130690a84d615c41ce1",
+      "experiment_fingerprint": "09f02dd3d0f8949f2d117bf61793778ff3e4ff361b528ae1e7c893f17492c014"
+    },
+    {
+      "metric": "winding-darus5171-lsv",
+      "series": "DaRUS-5171 WC180/DP75 compiled spool_history.h (RRF float64)",
+      "commit": "11f385b3734bc896ca10bd4bb94597fd5290cb3c",
+      "value": -41.46724648501632,
+      "source": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+      "revision_role": "code commit",
+      "status": "reported",
+      "protocol": {
+        "study": "study_e_darus5171",
+        "dataset": "DaRUS-5171 WC180/DP75",
+        "profile": "float64_rrf (HP_SPOOL_MAX_COILS=64, float, closest_rho)",
+        "inputs_sha256": {
+          "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py": "ec73e2bff01fe7acb89b91081c719a9f2dc37f778c145800b347f2d7fe67ddd2",
+          "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/replay_rrf_in_sim.mjs": "8a4a8ee8805ffae58c9c8ff6261070c842a4ce45aa2547c172f06036b59abbfc",
+          "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h": "6281261e9616d53bceff8b21376a04d9542779232086c2c2feaf4f679800bdc8"
+        }
+      },
+      "fingerprint": "c945eb9ed0d69a8878ef93517fe4df2a3b2fa2e1cf4fad19e6aa1b2a18794e65",
+      "experiment_fingerprint": "be8963e5f4bf353463581cb2440c3b86ca9e034df588c743d3435e192311648c"
     }
   ],
   "map_rows": [
@@ -1036,19 +1160,19 @@
       "name": "Winding history (LIFO by winding tension)",
       "evidence": "R DaRUS-5171",
       "sim": "● general coil stack",
-      "flex": "○ current tension only",
-      "fwd": "○",
-      "rrf": "○",
-      "klipper": "○",
-      "autocal": "● LIFO coil stack after `SpoolEnd`, replayed from the collector's `spool_trace`, with K/V; required, no untraced fallback",
-      "tests": "T0",
-      "links": "[A10](#a10)",
+      "flex": "◐ LIFO coil stack (`spool_history.h`), `flexEnabled` + K/V",
+      "fwd": "◐ read-only spool snapshot (`spool_snapshot.hpp`, `S5`), flex + K/V",
+      "rrf": "◐ dual executed/planned LIFO stack (`spool_history.h`, 64-coil `float`), flex + K/V",
+      "klipper": "◐ main-thread timeline LIFO stack (`spool_history.h`, 256-coil `double`), flex + K/V",
+      "autocal": "● LIFO coil stack (`SpoolStack`, 256-coil, `closest_rho` merge) after `SpoolEnd`, replayed from `spool_trace`, with K/V; required, no untraced fallback",
+      "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json), [RRF lifecycle](tests/python/test_rrf_spool_history.py), [Klipper winch](klipper/test/klippy/test_winch.py)",
+      "links": "[A7](#a7)",
       "implementation": {
         "sim": "implemented",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
         "autocal": "implemented"
       }
     },
@@ -1057,19 +1181,19 @@
       "name": "Initial storage tension",
       "evidence": "—",
       "sim": "◐ per path, default 0",
-      "flex": "○",
-      "fwd": "○",
-      "rrf": "○",
-      "klipper": "○",
+      "flex": "◐ `homeTension`/(U·N) base with K/V",
+      "fwd": "◐ snapshot base `one_minus_rho_init` (`S5`) with K/V",
+      "rrf": "◐ `M666 T`/(U·N) base (`rho_init`) with flex + K/V",
+      "klipper": "◐ `winch_home_tension`/(U·N) base (`rho_init`) with flex + K/V",
       "autocal": "◐ from `M666 T` (unset, so 0 N, on HP4 and HP5r), with K/V",
-      "tests": "T0",
-      "links": "[A10](#a10)",
+      "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json)",
+      "links": "[A7](#a7)",
       "implementation": {
         "sim": "gated",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
         "autocal": "gated"
       }
     },
