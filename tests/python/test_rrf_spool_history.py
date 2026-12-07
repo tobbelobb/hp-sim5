@@ -84,17 +84,18 @@ def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):
 @pytest.mark.slow
 def test_rrf_gcode_homing_simulation_and_flex_toggle_preserve_spool_invariants(firmware_simulator):
     binary = firmware_simulator
-    # 1. Re-homing with G28 resets winding history so identical second print matches first bit-for-bit.
+    # 1. Explicit M666 D1 (+ G28) resets winding history so identical second print matches first bit-for-bit,
+    # whereas ordinary G28 alone preserves coils across re-homing.
     print_seq = 'G1 X400 Y-300 Z120 F6000\nG1 X-350 Y380 Z320\nG1 X200 Y200 Z80\nM400\nM114'
     pos, cnt, out = _run_gcode(
         binary,
-        f'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n{print_seq}\nG28\n{print_seq}\n',
+        f'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n{print_seq}\nM666 D1\nG28\n{print_seq}\n',
     )
     assert len(pos) == 2, out
     assert cnt[0] == cnt[1]
     assert pos[0] == pytest.approx(pos[1], abs=1e-4)
 
-    # 2. M37 simulation (both S1 debug and S2 normal) running moves and G28 must NOT corrupt real executed/planned state!
+    # 2. M37 simulation (both S1 debug and S2 normal) running moves, G28, and M666 D1 must NOT corrupt executedState!
     ref_test = (
         'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
         'G1 X300 Y-250 Z100 F6000\nM400\nM114\n'
@@ -105,7 +106,7 @@ def test_rrf_gcode_homing_simulation_and_flex_toggle_preserve_spool_invariants(f
         sim_test = (
             'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
             'G1 X300 Y-250 Z100 F6000\nM400\nM114\n'
-            f'M37 S{sim_mode}\nG1 X-400 Y400 Z300 F6000\nG28\nG1 X100 Y100 Z50\nM37 S0\n'
+            f'M37 S{sim_mode}\nG1 X-400 Y400 Z300 F6000\nM666 D1\nG28\nG1 X100 Y100 Z50\nM37 S0\n'
             'M400\nM114\nG1 X-200 Y250 Z250 F6000\nM400\nM114\n'
         )
         s_pos, s_cnt, _ = _run_gcode(binary, sim_test)
@@ -164,18 +165,19 @@ def test_rrf_gcode_f0_tracking_rebase_m666_d1_and_uncertainty_flags(firmware_sim
     assert any(c > 0 for c in st_f0[2]['spoolCoils'])
     assert st_f0[2]['spoolUncertain'] is False
 
-    # 2. Standalone G92 rebases coordinates while preserving coils & deficit and causing zero jump on
-    # an immediate zero-motion move; M666 D1 resets coils to 0 and clears uncertainty.
+    # 2. Standalone G92 and ordinary G28 BOTH rebase coordinates while preserving coils & deficit and causing zero jump;
+    # M666 D1 alone resets coils to 0 and clears uncertainty.
     g92_pos, g92_cnt, out_g92 = _run_gcode(
         binary,
         'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
         'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\nM409 K"move.kinematics"\n'
         'G92 X10 Y-10 Z5\nM400\nM114\nM409 K"move.kinematics"\n'
         'G1 X10 Y-10 Z5 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
+        'G28\nM400\nM409 K"move.kinematics"\n'
         'M666 D1\nM400\nM409 K"move.kinematics"\n',
     )
     st_g92 = _extract_kinematics_status(out_g92)
-    assert len(st_g92) == 4, out_g92
+    assert len(st_g92) == 5, out_g92
     assert any(c > 0 for c in st_g92[0]['spoolCoils'])
     assert st_g92[1]['spoolCoils'] == st_g92[0]['spoolCoils']
     assert st_g92[1]['spoolCorrection'] == pytest.approx(st_g92[0]['spoolCorrection'], abs=1e-4)
@@ -184,19 +186,78 @@ def test_rrf_gcode_f0_tracking_rebase_m666_d1_and_uncertainty_flags(firmware_sim
     assert st_g92[2]['spoolCorrection'] == pytest.approx(st_g92[1]['spoolCorrection'], abs=1e-4)
     assert g92_cnt[1] == g92_cnt[0]
     assert g92_pos[1] == pytest.approx(g92_pos[0], abs=1e-4)
+    # Ordinary G28 (homeall.g) preserves coils & correction; does NOT initialize physical drums.
+    assert st_g92[3]['spoolCoils'] == st_g92[2]['spoolCoils']
+    assert st_g92[3]['spoolCorrection'] == pytest.approx(st_g92[2]['spoolCorrection'], abs=1e-4)
     # M666 D1 explicitly resets drum storage stacks.
-    assert st_g92[3]['spoolCoils'] == [0, 0, 0, 0]
-    assert st_g92[3]['spoolUncertain'] is False
+    assert st_g92[4]['spoolCoils'] == [0, 0, 0, 0]
+    assert st_g92[4]['spoolUncertain'] is False
 
-    # 3. Unreconstructable G1 H2 raw motor move sets spoolUncertain=true; M666 D1 and G28 clear it.
+    # 3. Unreconstructable G1 H2 raw motor move sets spoolUncertain=true; G28 and parameter resends keep it sticky;
+    # ONLY M666 D1 clears spoolCoils and spoolUncertain.
     _, _, out_h2 = _run_gcode(
         binary,
         'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
+        'G1 X350 Y-280 Z140 F6000\nM400\n'
         'G1 H2 X-2500 Y-2500 Z-2500 U-2500 F6000\nM400\nM409 K"move.kinematics"\n'
+        'G28\nM400\nM409 K"move.kinematics"\n'
+        'M666 S20000 K0.05 V1 T12:12:12:12 W0.081\nM400\nM409 K"move.kinematics"\n'
         'M666 D1\nM400\nM409 K"move.kinematics"\n',
     )
     st_h2 = _extract_kinematics_status(out_h2)
-    assert len(st_h2) == 2, out_h2
+    assert len(st_h2) == 4, out_h2
     assert st_h2[0]['spoolUncertain'] is True
-    assert st_h2[1]['spoolUncertain'] is False
-    assert st_h2[1]['spoolCoils'] == [0, 0, 0, 0]
+    assert st_h2[1]['spoolUncertain'] is True  # G28 did NOT clear uncertainty!
+    assert st_h2[1]['spoolCoils'] == st_h2[0]['spoolCoils']
+    assert st_h2[2]['spoolUncertain'] is True  # Identical M666 resend did NOT clear uncertainty or coils!
+    assert st_h2[2]['spoolCoils'] == st_h2[0]['spoolCoils']
+    assert st_h2[3]['spoolUncertain'] is False
+    assert st_h2[3]['spoolCoils'] == [0, 0, 0, 0]
+
+
+@pytest.mark.slow
+def test_rrf_parameter_updates_preserve_and_invalidate_properly(firmware_simulator):
+    binary = firmware_simulator
+    # Build wound history first, then test:
+    # (a) Identical M666/M669 resends preserve coils, correction, and spoolUncertain=False
+    # (b) Compatible updates (M666 W, M669 A) preserve coils and keep spoolUncertain=False
+    # (c) M666 S with V0 (K > 0) preserves coils and keeps spoolUncertain=False
+    # (d) M666 S with V1 (and M666 K / T) preserves coils (no erasure!) and marks spoolUncertain=True
+    _, _, out_v0 = _run_gcode(
+        binary,
+        'M666 Q0 K0.05 V0 T12:12:12:12\nM666 F1\nG28\n'
+        'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\nM409 K"move.kinematics"\n'
+        'M666 S20000 K0.05 V0 W0.081 T12:12:12:12\nM400\nM409 K"move.kinematics"\n'
+        'M666 W0.15 S25000\nM400\nM409 K"move.kinematics"\n'
+        'M669 A0.0:-1901.0:-280.0\nG28\nM400\nM409 K"move.kinematics"\n',
+    )
+    st_v0 = _extract_kinematics_status(out_v0)
+    assert len(st_v0) == 4, out_v0
+    assert any(c > 0 for c in st_v0[0]['spoolCoils'])
+    assert st_v0[0]['spoolUncertain'] is False
+    assert st_v0[1]['spoolCoils'] == st_v0[0]['spoolCoils']
+    assert st_v0[1]['spoolCorrection'] == pytest.approx(st_v0[0]['spoolCorrection'], abs=1e-4)
+    assert st_v0[1]['spoolUncertain'] is False
+    assert st_v0[2]['spoolCoils'] == st_v0[0]['spoolCoils']
+    assert st_v0[2]['spoolUncertain'] is False  # V0 + W/S update did not affect drum coil omr
+    assert st_v0[3]['spoolCoils'] == st_v0[0]['spoolCoils']
+    assert st_v0[3]['spoolUncertain'] is False  # M669 anchor update + G28 preserved coils cleanly
+
+    _, _, out_v1 = _run_gcode(
+        binary,
+        'M666 Q0 K0.05 V1 T12:12:12:12\nM666 F1\nG28\n'
+        'G1 X350 Y-280 Z140 F6000\nG1 X-250 Y320 Z260\nM400\nM409 K"move.kinematics"\n'
+        'M666 W0.20\nM400\nM409 K"move.kinematics"\n'
+        'M666 S25000\nM400\nM409 K"move.kinematics"\n'
+        'M666 D1\nM400\nM409 K"move.kinematics"\n',
+    )
+    st_v1 = _extract_kinematics_status(out_v1)
+    assert len(st_v1) == 4, out_v1
+    assert any(c > 0 for c in st_v1[0]['spoolCoils'])
+    assert st_v1[0]['spoolUncertain'] is False
+    assert st_v1[1]['spoolCoils'] == st_v1[0]['spoolCoils']
+    assert st_v1[1]['spoolUncertain'] is False  # Compatible W change preserved coils & validity
+    assert st_v1[2]['spoolCoils'] == st_v1[0]['spoolCoils']
+    assert st_v1[2]['spoolUncertain'] is True   # V1 + S change preserved coils AND marked uncertain
+    assert st_v1[3]['spoolCoils'] == [0, 0, 0, 0]
+    assert st_v1[3]['spoolUncertain'] is False

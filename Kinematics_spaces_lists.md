@@ -178,14 +178,14 @@ RRF, Klipper, and Autocal kernels at their native precision.
 
 ### Physical-State Lifecycle Contract (`physics_state.h`)
 
-History-dependent spool storage (`S5`/`S6`, shared with future B1 sheave-contact and L6/L7 creep states) follows a 6-operation firmware-independent lifecycle contract across Flex, RRF, and Klipper:
+History-dependent spool storage (`S5`/`S6`, shared with future B1 sheave-contact and L6/L7 creep states) follows a 6-operation firmware-independent lifecycle contract across Flex, RRF, and Klipper under the invariant that **software operations must never turn unknown physical history into known physical history**:
 
 1. **Speculative preview** (`hp_spool_preview_enc` / `hp_spool_preview_rest`): solver/Jacobian/IK preview queries evaluate payout corrections without mutating any state or coil stack.
 2. **Committed motion**: executed motion advances physical drum state using the actually executed trajectory and strand tension, **even when payout compensation output is disabled (`M666 F0`)**.
-3. **Compensation toggle** (`M666 F0`/`F1`): switches compensation output only and reconciles executed motor positions; toggling must never wipe tracked winding history.
-4. **Coordinate rebase** (`G92` outside homing / Klipper `SET_KINEMATIC_POSITION`): shifts coordinates via `hp_physics_state_rebase_enc` (`F0`) or `hp_physics_state_rebase_rest` (`F1`) while preserving all stored coils and material deficit (`rest_mm - enc_mm`).
-5. **Motion reconciliation & uncertainty**: homing checkpoints/overshoots, uncompensated raw motion without tracked forces (`G1 H2` when unreconstructable), or uninterpolated Klipper shutdown/cancellation rollbacks advance or rewind to known endpoints and flag `HP_PHYSICS_FLAG_UNCERTAIN` (`spoolUncertain` / `spool_history['uncertain']`) whenever unknown sub-interval winding occurred.
-6. **Physical storage init** (`G28` full homing / explicit `M666 D1` / `WINCH_RESET_SPOOL_HISTORY`): initializes uniform baseline preload stacks from `M666 T` and clears `HP_PHYSICS_FLAG_UNCERTAIN`.
+3. **Compensation toggle** (`M666 F0`/`F1`): switches compensation output only and reconciles executed motor positions; toggling must never wipe tracked winding history or clear `HP_PHYSICS_FLAG_UNCERTAIN`.
+4. **Coordinate rebase & ordinary homing** (`G92`, RRF `G28` / `homeall.g`, Klipper `home()`, `SET_KINEMATIC_POSITION`): shifts coordinates via `hp_physics_state_rebase_enc` (`F0`) or `hp_physics_state_rebase_rest` (`F1`) while preserving all stored coils, material deficit (`rest_mm - enc_mm`), and any sticky `HP_PHYSICS_FLAG_UNCERTAIN`. Ordinary homing does not physically unwind/re-preload drums to `M666 T` and therefore never initializes storage state.
+5. **Parameter updates, motion reconciliation & uncertainty**: resending identical parameters is a no-op; compatible parameter updates (`M669` geometry/swivels, `M666 W`/`I`/`X`/`Y`/`E`/`C`/`B`/`P`, or `M666 S` when `V0`) preserve coils without invalidating them; storage-law, step-scale, or axis-count changes (`M666 K`/`V`/`T`/`R`/`U`/`N`/`L`/`H`/`J`, `M666 S` when `V1`, `M669 N`, `M502`) after accumulated motion preserve coils and flag `HP_PHYSICS_FLAG_UNCERTAIN`; homing checkpoints/overshoots, unreconstructable raw moves (`G1 H2`), non-finite endpoints, or uninterpolated Klipper shutdowns keep `HP_PHYSICS_FLAG_UNCERTAIN` sticky across later reconciliations.
+6. **Explicit physical storage init** (`M666 D1` / `WINCH_RESET_SPOOL_HISTORY` **only**): initializes uniform baseline preload stacks from `M666 T` / `winch_home_tension` and clears `HP_PHYSICS_FLAG_UNCERTAIN` under the explicit physical precondition that the machine is at standstill and all drums physically hold uniform prewound material at that baseline tension.
 
 ## What's Forward, what's Inverse?
 
