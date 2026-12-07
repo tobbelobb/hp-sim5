@@ -26,8 +26,8 @@
 | S2 | Buildup and layering (Q) | gated | gated | gated | gated | gated | gated |
 | S3 | Radial flattening (K) | implemented | gated | gated | gated | gated | gated |
 | S4 | Strained storage (V) | implemented | gated | gated | gated | gated | gated |
-| S5 | Winding history (LIFO by winding tension) | implemented | missing | missing | missing | missing | implemented |
-| S6 | Initial storage tension | gated | missing | missing | missing | missing | gated |
+| S5 | Winding history (LIFO by winding tension) | implemented | gated | gated | gated | gated | implemented |
+| S6 | Initial storage tension | gated | gated | gated | gated | gated | gated |
 | S7 | Dynamic slip, unwind/rewind asymmetry | missing | missing | missing | missing | missing | missing |
 | S8 | Rope-on-drum friction ΔF_V | missing | missing | missing | missing | missing | missing |
 | S9 | Radial crushing | missing | missing | missing | missing | missing | missing |
@@ -57,7 +57,7 @@
 | Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |
 |---|---|---|---|---|---|---|---|---|---|
 | [B1 · Sheave friction](../physics/work_packages/B1.md) | gated | gated | gated | diagnostic | diagnostic | gated | partial | indirect | partial |
-| [S5-S6 · Winding history](../physics/work_packages/S5-S6.md) | mixed | missing | missing | missing | missing | mixed | partial | indirect | missing |
+| [S5-S6 · Winding history](../physics/work_packages/S5-S6.md) | mixed | gated | gated | gated | gated | mixed | verified | indirect | partial |
 | [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | mixed | missing | mixed | missing | indirect | missing |
 | [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | implemented | not-applicable | not-applicable | mixed | mixed | diagnostic | partial | indirect | missing |
 | [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | gated | missing | missing | missing | missing | mixed | missing | literature | missing |
@@ -65,7 +65,7 @@
 ## Current work
 
 - [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation
-- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Simulator · Bound the printing error of instantaneous storage
+- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Physical validation · All layers · Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history
 - [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Establish a position-mode error bound
 - [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Simulator bridge · Compare current-derived force to synchronized proximal and distal measurements
 - [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Investigation · Evidence · Identify recoverable and permanent extension on real line
@@ -76,8 +76,10 @@
 |---|---|---|---|
 | Bearing-only top-Z bias | −5.84 mm | Toward zero | [ablation](../research/output/session-2026-12-01-timeseries-compliance-sysid/report.md), [b1-live-continued](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) |
 | Compliance probe EA bias with worn wheels | +33.2% | Toward zero | [worn](../research/output/session-2026-12-03-pr149-worn-regression/report.md), [b1-live-continued](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) |
-| Sim–autocal ideal winding parity | ≤10⁻⁹ mm | Preserve | [parity](../research/output/session-2026-12-03-pr149-autocal-fixes/report.md) |
+| Sim–autocal ideal winding parity | ≤10⁻⁹ mm | Preserve | [parity](../research/output/session-2026-12-03-pr149-autocal-fixes/report.md), [s5-s6-contract](../tests/fixtures/kinematics/spool_history.json), [s5-s6-unified](../research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md) |
 | Archived HP5r winding correction error | 0.028 mm RMS | Reduce | [winding](../research/output/session-2026-12-02-s5-winding-history/report.md) |
+| Closed-loop COPacabana K=0.25 RMS tracking error | 0.931 mm RMS (instantaneous) → 0.133 mm RMS (unified S5/S6 matched G1 H2; 0.290 mm native G1) | Reduce | [s5-s6-unified](../research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md) |
+| DaRUS-5171 WC180/DP75 held-out cyclic LSV error | −2057.6 ppm (instantaneous) → −41.5 ppm (RRF float64) | Toward zero | [spool-lab](../src/wasm/cable_solver/tests/darus5171_ropes.rs), [s5-s6-unified](../research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md) |
 | Realized-force probe bias | About ±4% | Measure and reduce | [probe](../research/topics/autocal-stretch.md) |
 | COPacabana payload sag discrepancy | 50–58% | Explain before fitting | [sag](../tests/fixtures/reference_data/darus4614_planeA.csv), [sag-replay](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |
 | Position-mode motor-friction error | Unknown | Establish bound | [exceptions](../PHYSICS_implementation_map.md) |
@@ -93,3 +95,6 @@
 | COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1 · COPacabana payload sag discrepancy | [2eb5acf7](https://github.com/tobbelobb/hp-sim5/commit/2eb5acf779e9f82add6a2fffd3ecf36043f5a712) | [57.9742 %](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `a4c02c1b1de9` |
 | HP5r worn wheels, seed 1, continued loading · Bearing-only top-Z bias | [b577f3cc](https://github.com/tobbelobb/hp-sim5/commit/b577f3ccc7951520b84dd16adb7ae650a0aea274) | [-2.33397 mm](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) | failed | `91cfc1ca0e94` |
 | HP5r worn wheels, seed 1, continued loading · Compliance probe EA bias with worn wheels | [b577f3cc](https://github.com/tobbelobb/hp-sim5/commit/b577f3ccc7951520b84dd16adb7ae650a0aea274) | [2.27 %](../research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/report.md) | reported | `91cfc1ca0e94` |
+| Autocal SpoolStack vs Rust SpoolEnd (451-step oscillatory) · Sim–autocal ideal winding parity | [7230933e](https://github.com/tobbelobb/hp-sim5/commit/7230933e51a199fe5d6748967ea29a8dde529898) | [1.86162e-12 mm](../research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md) | passed | `79f8f71482b7` |
+| COPacabana K=0.25 unified S5/S6 matched G1 H2 (rrf_simulator -> hp-sim-3d) · Closed-loop COPacabana K=0.25 RMS tracking error | [7230933e](https://github.com/tobbelobb/hp-sim5/commit/7230933e51a199fe5d6748967ea29a8dde529898) | [0.132517 mm](../research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md) | reported | `4a4631b87363` |
+| DaRUS-5171 WC180/DP75 compiled spool_history.h (RRF float64) · DaRUS-5171 WC180/DP75 held-out cyclic LSV error | [7230933e](https://github.com/tobbelobb/hp-sim5/commit/7230933e51a199fe5d6748967ea29a8dde529898) | [-41.4672 ppm](../research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md) | reported | `f7c8a445673b` |

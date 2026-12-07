@@ -142,5 +142,79 @@
     },
     "fingerprint": "cd8924e3c97ed9eb29c17ad48730b9cabbf5f4fab25f801f251c21fd34d9f92a",
     "experiment_fingerprint": "91cfc1ca0e948878efa49b14fa07bfa0402f8cc3d252a3af4c1f1068467de31a"
+  },
+  {
+    "metric": "winding-parity",
+    "series": "Autocal SpoolStack vs Rust SpoolEnd (451-step oscillatory)",
+    "commit": "7230933e51a199fe5d6748967ea29a8dde529898",
+    "value": 1.8616219676914625e-12,
+    "source": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+    "revision_role": "code commit",
+    "status": "passed",
+    "protocol": {
+      "study": "study_d_parity_and_sensitivity",
+      "steps": 451,
+      "buildup_factor_m_per_rad": 2e-05,
+      "home_tension_N": 65.0,
+      "inputs_sha256": {
+        "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py": "8af59406c67f7f56964e58a0928c9499844776f037c341849aba4bafc02beb35",
+        "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/replay_rrf_in_sim.mjs": "04663ae6a25b3d91ae6f83a54ee3401bda8f993fb5030fb2a242a7eee17c687a",
+        "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h": "3b49a763aa6688462f6ca2ec4bca731d5ece6672f27efd8ee00056d540a8eb4a"
+      },
+      "initial_storage_tension_N": 20.0
+    },
+    "fingerprint": "66e5ecbc161201ae9df3e6ba0b4d877cca9556ae79e9410e7fdce1686dcad3e9",
+    "experiment_fingerprint": "79f8f71482b7cb3e30f615c3d11b30d7c890e057ff5a9dfba0f47184b4abc424"
+  },
+  {
+    "metric": "winding-closed-loop-k025",
+    "series": "COPacabana K=0.25 unified S5/S6 matched G1 H2 (rrf_simulator -> hp-sim-3d)",
+    "commit": "7230933e51a199fe5d6748967ea29a8dde529898",
+    "value": 0.13251664312984968,
+    "source": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+    "revision_role": "code commit",
+    "status": "reported",
+    "protocol": {
+      "study": "study_b_closed_loop_sim",
+      "scene": "copacabana.usda",
+      "K_mm2_per_n": 0.25,
+      "V": 1,
+      "mode": "unified_s5_s6",
+      "trajectory": "matched_segmented_g1_h2",
+      "subrepo_revisions": {
+        "rrf": "65a26db346e1026f4a3f7d90bbea10e6a854bf62",
+        "klipper": "b00ab39fd0b1c4b3a17a3c880862dd9f323fbede",
+        "flex": "5494c96355ba38679c6922a5eb5791d7afafe92c",
+        "fwd": "2dbebe03a6df280c7d6ebd67ba234f6d542ba517"
+      },
+      "inputs_sha256": {
+        "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py": "8af59406c67f7f56964e58a0928c9499844776f037c341849aba4bafc02beb35",
+        "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/replay_rrf_in_sim.mjs": "04663ae6a25b3d91ae6f83a54ee3401bda8f993fb5030fb2a242a7eee17c687a",
+        "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h": "3b49a763aa6688462f6ca2ec4bca731d5ece6672f27efd8ee00056d540a8eb4a"
+      }
+    },
+    "fingerprint": "0888dd976ae5282c941046e92eef16202119e5e2a5509287912c7e9414405fe2",
+    "experiment_fingerprint": "4a4631b87363343459fde7c30d28bc1e955b645daca03a39aea60bcec5bfadbe"
+  },
+  {
+    "metric": "winding-darus5171-lsv",
+    "series": "DaRUS-5171 WC180/DP75 compiled spool_history.h (RRF float64)",
+    "commit": "7230933e51a199fe5d6748967ea29a8dde529898",
+    "value": -41.46724648501632,
+    "source": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
+    "revision_role": "code commit",
+    "status": "reported",
+    "protocol": {
+      "study": "study_e_darus5171",
+      "dataset": "DaRUS-5171 WC180/DP75",
+      "profile": "float64_rrf (HP_SPOOL_MAX_COILS=64, float, closest_rho)",
+      "inputs_sha256": {
+        "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py": "8af59406c67f7f56964e58a0928c9499844776f037c341849aba4bafc02beb35",
+        "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/replay_rrf_in_sim.mjs": "04663ae6a25b3d91ae6f83a54ee3401bda8f993fb5030fb2a242a7eee17c687a",
+        "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h": "3b49a763aa6688462f6ca2ec4bca731d5ece6672f27efd8ee00056d540a8eb4a"
+      }
+    },
+    "fingerprint": "d8a615b6f45044d5a63aa94daf39cf56aa34ceef438ae8f38e53d09384048471",
+    "experiment_fingerprint": "f7c8a445673b7fbb67fe34a12c4fe38188fce77e931c548691445adb47c377a4"
   }
 ]

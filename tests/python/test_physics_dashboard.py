@@ -42,7 +42,9 @@ class PhysicsRegistryTests(unittest.TestCase):
         text = path.read_text().replace("◐ per path, default 0 |", "● per path |")
         path.write_text(text)
         self.assertEqual(packages()["S5-S6"]["sim"], "implemented")
-        self.assertEqual(packages()["S5-S6"]["flex"], "missing")
+        for layer in ("flex", "fwd", "rrf", "klipper"):
+            self.assertEqual(packages()["S5-S6"][layer], "gated")
+        self.assertEqual(packages()["S5-S6"]["autocal"], "mixed")
 
     def test_every_phenomenon_reaches_both_public_views(self):
         from generate_physics_dashboard import REPO, markdown, render

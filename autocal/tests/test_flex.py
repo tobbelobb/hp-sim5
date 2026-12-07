@@ -132,3 +132,155 @@ def test_trace_corrections_skip_missing_reads_and_vanish_without_spool_physics()
     np.testing.assert_allclose(corrections, [[50 * wound, 20 * wound]])
     rigid = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0]}, num_axes=2)
     assert not spool_trace_corrections(rigid, lengths, np.zeros((3, 2)), np.array([3])).any()
+
+
+def test_spool_stack_bounded_overflow_and_speculative_preview_match_reference():
+    import json
+    from pathlib import Path
+
+    payload = json.loads(
+        (Path(__file__).resolve().parents[2] / "tests/fixtures/kinematics/spool_history.json").read_text()
+    )
+    for case in payload["cases"]:
+        params = case["params"]
+        model = FlexModel.from_m666(
+            {
+                "S": params["ea_n"],
+                "U": [params["ma"]],
+                "N": [params["lines_per_axis"]],
+                "R": [params["spool_radius_mm"]],
+                "K": params["spool_flattening"],
+                "V": params["strained_storage"],
+                "Z": [params["initial_storage_tension_n"]],
+                "T": [params["initial_storage_tension_n"] + 50.0],
+            },
+            num_axes=1,
+        )
+        assert model is not None
+        rho_init = float(model.spool_rho(np.array([params["initial_storage_tension_n"]]), axis=0)[0])
+        assert 1.0 - float(model._arrays_for(1)["rho_init"][0]) == pytest.approx(case["expected_omr_init"], abs=1e-12)
+        assert 1.0 - rho_init == pytest.approx(case["expected_omr_init"], abs=1e-12)
+        stack = SpoolStack(rho_init=rho_init, max_coils=params["max_coils"])
+        for step in case["steps"]:
+            rho_now = float(model.spool_rho(np.array([step["axis_force_n"]]), axis=0)[0])
+            assert 1.0 - rho_now == pytest.approx(step["expected_omr"], abs=1e-12)
+            snap = (stack.length_mm, stack.material_mm, [list(c) for c in stack.coils])
+            if step["mode"] == "rest":
+                p_enc = stack.preview_enc(step["target_mm"], rho_now)
+                assert (stack.length_mm, stack.material_mm, stack.coils) == snap
+                if step["commit"]:
+                    c_enc = stack.commit_rest(step["target_mm"], rho_now)
+                    assert p_enc == pytest.approx(c_enc, abs=1e-14)
+                    assert stack.preview_rest(c_enc, rho_now) == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+                    assert stack.length_mm == pytest.approx(step["expected_enc_mm"], abs=1e-11)
+                    assert stack.material_mm == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+                else:
+                    assert p_enc == pytest.approx(step["expected_enc_mm"], abs=1e-11)
+            else:
+                p_rest = stack.preview_rest(step["target_mm"], rho_now)
+                assert (stack.length_mm, stack.material_mm, stack.coils) == snap
+                if step["commit"]:
+                    stack.move(step["target_mm"], rho_now)
+                    assert p_rest == pytest.approx(stack.material_mm, abs=1e-14)
+                    assert stack.length_mm == pytest.approx(step["expected_enc_mm"], abs=1e-11)
+                    assert stack.material_mm == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+                else:
+                    assert p_rest == pytest.approx(step["expected_rest_mm"], abs=1e-11)
+            assert len(stack.coils) == step["expected_coil_count"]
+
+
+def test_spool_stack_ignores_nonfinite_inputs_without_mutation():
+    init_nan = SpoolStack(rho_init=float("nan"))
+    assert init_nan.rho_init == pytest.approx(1.0)
+    stack = SpoolStack(rho_init=0.995)
+    stack.move(-50.0, 0.99)
+    snap = (stack.length_mm, stack.material_mm, [list(c) for c in stack.coils])
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert np.isnan(stack.preview_enc(bad, 0.99))
+        assert np.isnan(stack.preview_enc(-10.0, bad))
+        assert np.isnan(stack.preview_rest(bad, 0.99))
+        assert np.isnan(stack.preview_rest(-10.0, bad))
+        assert np.isnan(stack.commit_rest(bad, 0.99))
+        assert np.isnan(stack.commit_rest(-10.0, bad))
+        stack.move(bad, 0.99)
+        stack.move(-20.0, bad)
+        assert (stack.length_mm, stack.material_mm, stack.coils) == snap
+
+
+def test_spool_rho_and_trace_reject_nan_tension_when_winding():
+    from autocal.pose_fit import trace_spool_tensions_with_sources
+
+    model = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0], "N": [1.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1},
+                                num_axes=2)
+    rho_vec = model.spool_rho(np.array([10.0, np.nan]), axis=0)
+    assert np.isfinite(rho_vec[0]) and np.isnan(rho_vec[1])
+    rho_mat = model.spool_rho_matrix(np.array([[10.0, np.nan], [np.inf, 20.0]]))
+    assert np.isfinite(rho_mat[0, 0]) and np.isnan(rho_mat[0, 1])
+    assert np.isnan(rho_mat[1, 0]) and np.isfinite(rho_mat[1, 1])
+
+    # Stationary (de == 0) and pure unwind (de > 0) do not use rho_now, so NaN tension is accepted.
+    lengths_ok = np.array([[0.0, 0.0], [15.0, 10.0]])
+    tensions_ok = np.array([[np.nan, np.nan], [np.nan, 10.0]])
+    corr_ok = spool_trace_corrections(model, lengths_ok, tensions_ok, np.array([2]))
+    assert corr_ok.shape == (1, 2)
+
+    # Winding (de < 0) with NaN tension MUST raise ValueError rather than silently zero-substituting.
+    lengths_wind = np.array([[0.0, 0.0], [-25.0, 0.0]])
+    tensions_wind = np.array([[np.nan, 10.0], [np.nan, 10.0]])
+    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
+        spool_trace_corrections(model, lengths_wind, tensions_wind, np.array([2]))
+
+    # trace_spool_tensions_with_sources distinguishes commanded vs measured inputs and keeps leading NaNs as missing.
+    raw_f = np.array([[np.nan, np.nan], [5.0, np.nan], [np.nan, 8.0], [np.nan, np.nan]])
+    solved_cmd, src_cmd = trace_spool_tensions_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0)
+    assert np.isnan(solved_cmd[0, 0]) and np.isnan(solved_cmd[0, 1])
+    assert np.isnan(solved_cmd[1, 1])
+    assert list(src_cmd[:, 0]) == ["missing", "commanded", "carried", "carried"]
+    assert list(src_cmd[:, 1]) == ["missing", "missing", "commanded", "carried"]
+
+    solved_meas, src_meas = trace_spool_tensions_with_sources(
+        np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="measured",
+    )
+    assert list(src_meas[:, 0]) == ["missing", "measured", "carried", "carried"]
+    assert list(src_meas[:, 1]) == ["missing", "missing", "measured", "carried"]
+
+    mixed_src = np.array([
+        ["missing", "missing"],
+        ["measured", "missing"],
+        ["missing", "commanded"],
+        ["missing", "missing"],
+    ])
+    _, src_mixed = trace_spool_tensions_with_sources(
+        np.zeros_like(raw_f), raw_f, None, None, 0.0, input_sources=mixed_src,
+    )
+    assert list(src_mixed[:, 0]) == ["missing", "measured", "carried", "carried"]
+    assert list(src_mixed[:, 1]) == ["missing", "missing", "commanded", "carried"]
+
+
+def test_home_tension_and_initial_storage_tension_are_independent():
+    base = {"S": 20000.0, "U": [2.0, 2.0], "N": [2.0, 2.0], "R": [30.0, 30.0], "Y": [200.0, 200.0], "K": 0.05, "V": 1}
+    m_default_z = FlexModel.from_m666({**base, "T": [40.0, 20.0]}, num_axes=2)
+    assert m_default_z is not None and m_default_z.has_home_tension and not m_default_z.has_initial_storage_tension
+    # Default S6=0 -> rho_init == 1.0 despite nonzero G5 T!
+    np.testing.assert_allclose(m_default_z._arrays_for(2)["rho_init"], [1.0, 1.0], atol=1e-12)
+    assert m_default_z.home_flex_mm(2000.0, axis=0) > 0.5
+
+    # Explicit Z sets rho_init without affecting home_flex_mm, and T never leaks into spool_trace_corrections.
+    m_z = FlexModel.from_m666({**base, "T": [40.0, 20.0], "Z": [24.0, 12.0]}, num_axes=2)
+    m_z_diff_t = FlexModel.from_m666({**base, "T": [0.0, 80.0], "Z": [24.0, 12.0]}, num_axes=2)
+    assert m_z is not None and m_z.has_initial_storage_tension
+    assert m_z_diff_t is not None
+    assert m_z.home_flex_mm(2000.0, axis=0) == pytest.approx(m_default_z.home_flex_mm(2000.0, axis=0))
+    np.testing.assert_allclose(
+        m_z.with_spring_k_multiplier(0.9)._arrays_for(2)["t_initial_storage"],
+        [24.0, 12.0],
+    )
+    # Unwind (positive length) uses rho_init(Z), independent of T.
+    lengths = np.array([[0.0, 0.0], [100.0, 80.0]])
+    tensions = np.array([[10.0, 10.0], [10.0, 10.0]])
+    corr_default = spool_trace_corrections(m_default_z, lengths, tensions, np.array([2]))
+    corr_z = spool_trace_corrections(m_z, lengths, tensions, np.array([2]))
+    corr_z_diff_t = spool_trace_corrections(m_z_diff_t, lengths, tensions, np.array([2]))
+    np.testing.assert_allclose(corr_default, 0.0, atol=1e-12)
+    np.testing.assert_allclose(corr_z, corr_z_diff_t, atol=1e-12)
+    assert np.all(corr_z[0] < -1e-3)

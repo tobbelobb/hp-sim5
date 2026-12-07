@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -372,20 +372,20 @@ def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
     return np.asarray(rows, dtype=float)
 
 
-def _spool_trace(dataset: dict, points):
-    """Encoder lengths and commanded spool forces over the whole collection, and the row each
-    point was measured after.
+def _spool_trace_with_sources(dataset: dict, points):
+    """Encoder lengths, spool forces, per-cell input provenance, and the row each point follows.
 
-    `spool_trace` lists the collector sessions in order (see `spool_trace.mjs`); a None force
-    marks a position-mode axis. A point names its session and the encoder reads it had seen,
-    so replay never depends on clocks. Raises ValueError when the trace cannot place every point.
+    `spool_trace` records `M569.4` commanded motor forces in `forces_n` (None marks a
+    position-mode axis), which are labeled `"commanded"` unless a segment explicitly
+    supplies independent tension measurements (`measured_forces_n` or `force_source == "measured"`).
+    Raises ValueError when the trace cannot place every point.
     """
     num_anchors = int(dataset["num_anchors"])
     mm_per_degree = np.asarray((dataset.get("config") or {}).get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
     segments = dataset["spool_trace"]
     if not isinstance(segments, list) or not segments:
         raise ValueError("spool_trace must list the collector sessions; recollect the dataset")
-    lengths, forces, sessions, rows = [], [], {}, 0
+    lengths, forces, input_sources, sessions, rows = [], [], [], {}, 0
     for segment in segments:
         session = segment.get("session_id")
         reads = np.asarray(segment.get("read", []), dtype=float)
@@ -400,9 +400,22 @@ def _spool_trace(dataset: dict, points):
             raise ValueError(f"spool_trace session {session!r} re-zeroed its encoders mid-history")
         if not np.allclose(np.asarray(segment.get("mm_per_degree"), dtype=float), mm_per_degree):
             raise ValueError(f"spool_trace session {session!r} has another mm_per_degree than the config")
+        default_source = segment.get("force_source", "commanded")
+        if default_source not in ("commanded", "measured"):
+            raise ValueError(f"spool_trace session {session!r} has invalid force_source {default_source!r}")
+        raw_measured = segment.get("measured_forces_n")
+        if raw_measured is not None:
+            measured = np.asarray(raw_measured, dtype=float).reshape(num_anchors, reads.size)
+            has_meas = np.isfinite(measured)
+            combined = np.where(has_meas, measured, force)
+            seg_sources = np.where(has_meas, "measured", np.where(np.isfinite(force), default_source, "missing")).astype("<U12")
+        else:
+            combined = force
+            seg_sources = np.where(np.isfinite(force), default_source, "missing").astype("<U12")
         sessions[session] = (rows, reads, count)
         lengths.append(angles.T * mm_per_degree)
-        forces.append(force.T)
+        forces.append(combined.T)
+        input_sources.append(seg_sources.T)
         rows += reads.size
     ends = []
     for _, point in points:
@@ -412,39 +425,112 @@ def _spool_trace(dataset: dict, points):
                              "collections cannot be merged")
         start, reads, _ = sessions[session]
         ends.append(start + int(np.searchsorted(reads, count, side="left")))
-    return np.concatenate(lengths), np.concatenate(forces), np.asarray(ends, dtype=int)
+    return np.concatenate(lengths), np.concatenate(forces), np.concatenate(input_sources), np.asarray(ends, dtype=int)
 
 
-def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
-    """Spool-side tension of every axis on every trace row.
+def _spool_trace(dataset: dict, points):
+    """Encoder lengths and spool forces over the whole collection, and the row each point follows."""
+    lengths, forces, _, ends = _spool_trace_with_sources(dataset, points)
+    return lengths, forces, ends
 
-    Torque-mode axes carry their commanded force. Position-mode axes take static
-    equilibrium at the rigid pose of the configured anchors when the known forces and the
-    effector weight determine them; otherwise each keeps its last estimate (0 N before any,
-    as every line starts slack).
+
+def trace_spool_tensions_with_sources(
+    lengths_mm, forces_n, anchors, swivel, weight_n,
+    *,
+    input_source: str = "commanded",
+    input_sources: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Spool-side tension of every axis on every trace row plus per-cell provenance.
+
+    Returns `(tensions_n, sources)` where `sources` entries are one of:
+    `"measured"` (independent tension measurement), `"commanded"` (motor torque command),
+    `"estimated"` (solved from static equilibrium), `"carried"` (forward-carried),
+    or `"missing"` (left as `np.nan` rather than synthesizing `0 N`).
     """
+    if input_source not in ("commanded", "measured"):
+        raise ValueError(f"input_source must be 'commanded' or 'measured', got {input_source!r}")
     tensions = np.array(forces_n, dtype=float)
     unknown = ~np.isfinite(tensions)
+    if input_sources is not None:
+        src_arr = np.asarray(input_sources, dtype=str)
+        if src_arr.shape != tensions.shape:
+            raise ValueError(f"input_sources shape {src_arr.shape} must match forces_n {tensions.shape}")
+        bad = (~unknown) & ~np.isin(src_arr, ("measured", "commanded"))
+        if np.any(bad):
+            raise ValueError("Finite input_sources entries must be 'measured' or 'commanded'")
+        sources = np.where(unknown, "missing", src_arr).astype("<U12")
+    else:
+        sources = np.where(unknown, "missing", input_source).astype("<U12")
     if anchors is not None and len(tensions):
         dims = anchors.shape[1]
         rows = np.flatnonzero(unknown.any(axis=1) & (unknown.sum(axis=1) <= dims))
-        positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
-        _, directions = line_geometry(anchors, positions, swivel=swivel)
-        known = tensions[rows]
-        matrix = np.concatenate([directions.transpose(0, 2, 1),
-                                 np.eye(len(anchors))[None] * np.isfinite(known)[:, :, None]], axis=1)
-        load = np.zeros((len(rows), dims))
-        load[:, -1] = weight_n
-        rhs = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
-        transpose = matrix.transpose(0, 2, 1)
-        solution = np.linalg.solve(transpose @ matrix + 1e-9 * np.eye(len(anchors)), transpose @ rhs)[:, :, 0]
-        tensions[rows] = np.where(unknown[rows], np.maximum(solution, 0.0), known)
-    # Carry each axis's last tension through rows that equilibrium does not determine.
+        if len(rows):
+            positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
+            _, directions = line_geometry(anchors, positions, swivel=swivel)
+            known = tensions[rows]
+            matrix = np.concatenate([directions.transpose(0, 2, 1),
+                                     np.eye(len(anchors))[None] * np.isfinite(known)[:, :, None]], axis=1)
+            load = np.zeros((len(rows), dims))
+            load[:, -1] = weight_n
+            rhs = np.concatenate([load, np.nan_to_num(known)], axis=1)[:, :, None]
+            transpose = matrix.transpose(0, 2, 1)
+            solution = np.linalg.solve(transpose @ matrix + 1e-9 * np.eye(len(anchors)), transpose @ rhs)[:, :, 0]
+            tensions[rows] = np.where(unknown[rows], np.maximum(solution, 0.0), known)
+            est_mask = np.zeros_like(unknown)
+            est_mask[rows] = unknown[rows]
+            sources = np.where(est_mask, "estimated", sources)
+    # Carry each axis's last finite tension forward; leave unobserved leading entries as NaN ("missing").
     for axis in range(tensions.shape[1]):
         finite = np.isfinite(tensions[:, axis])
         last = np.maximum.accumulate(np.where(finite, np.arange(len(tensions)), -1))
-        tensions[:, axis] = np.where(last >= 0, tensions[np.maximum(last, 0), axis], 0.0)
+        carry = (~finite) & (last >= 0)
+        if np.any(carry):
+            tensions[carry, axis] = tensions[last[carry], axis]
+            sources[carry, axis] = "carried"
+    return tensions, sources
+
+
+def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
+    """Spool-side tension of every axis on every trace row."""
+    tensions, _ = trace_spool_tensions_with_sources(lengths_mm, forces_n, anchors, swivel, weight_n)
     return tensions
+
+
+def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
+    """Summarize measured, commanded, equilibrium-estimated, carried, and missing tensions on a dataset."""
+    if "spool_trace" not in dataset:
+        raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
+    num_anchors = int(dataset["num_anchors"])
+    config = dataset.get("config") or {}
+    weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
+    swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
+    anchors = _config_anchors(config, num_anchors)
+    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+    lengths, forces, in_sources, _ = _spool_trace_with_sources(dataset, points)
+    tensions, sources = trace_spool_tensions_with_sources(
+        lengths, forces, anchors, swivel, weight, input_sources=in_sources,
+    )
+    total = int(tensions.size)
+    counts = {k: int(np.sum(sources == k)) for k in ("measured", "commanded", "estimated", "carried", "missing")}
+    missing_wind = 0
+    for axis in range(lengths.shape[1]):
+        cur = 0.0
+        for row in range(lengths.shape[0]):
+            val = lengths[row, axis]
+            if np.isfinite(val):
+                de = float(val) - cur
+                if de < 0.0 and not np.isfinite(tensions[row, axis]):
+                    missing_wind += 1
+                cur = float(val)
+    return {
+        "total_entries": total,
+        "rows": int(lengths.shape[0]),
+        "num_anchors": int(num_anchors),
+        "raw_missing_entries": int(np.sum(~np.isfinite(forces))),
+        "counts": counts,
+        "fractions": {k: (counts[k] / total if total else 0.0) for k in counts},
+        "missing_winding_rows": int(missing_wind),
+    }
 
 
 UNTRACED_HISTORY_ERROR = ("was collected without spool_trace, the encoder history that drum storage (M666 K/V) "

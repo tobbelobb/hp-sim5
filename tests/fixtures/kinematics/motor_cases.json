@@ -7,6 +7,7 @@
     {"name": "loaded-home", "elastic": true, "reeved": false, "K": 0, "V": 0, "Q": 0},
     {"name": "reeved-parallel", "elastic": true, "reeved": true, "K": 0, "V": 0, "Q": 0},
     {"name": "drum-storage", "elastic": true, "reeved": true, "K": 0.15, "V": 1, "Q": 0},
+    {"name": "drum-storage-decoupled", "elastic": true, "reeved": true, "K": 0.15, "V": 1, "Q": 0, "zero_initial_storage": true},
     {"name": "drum-buildup", "elastic": true, "reeved": true, "K": 0, "V": 0, "Q": 0.35}
   ]
 }

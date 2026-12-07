@@ -1,0 +1,443 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "case": "s6_prewound_zero_tension_origin",
+      "description": "Baseline payout from origin with T_init=0 (rho_init=1) gives zero storage despite high live payout tension.",
+      "params": {
+        "ma": 2,
+        "lines_per_axis": 2,
+        "spool_radius_mm": 30.0,
+        "spool_flattening": 0.05,
+        "strained_storage": 1,
+        "ea_n": 50000.0,
+        "initial_storage_tension_n": 0.0,
+        "max_coils": 64
+      },
+      "expected_omr_init": 0.0,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": 200.0,
+          "axis_force_n": 40.0,
+          "commit": true,
+          "expected_omr": 0.0007554044746606234,
+          "expected_enc_mm": 200.0,
+          "expected_rest_mm": 200.0,
+          "expected_storage_mm": 0.0,
+          "expected_coil_count": 0
+        }
+      ]
+    },
+    {
+      "case": "s6_prewound_loaded_origin",
+      "description": "S6 prewound payout at T_init=40N (U=2, N=2 -> T_strand=10N) pays out at rho_init=(1-1/1800)/(1+1/5000) even when unloaded to 0N during motion.",
+      "params": {
+        "ma": 2,
+        "lines_per_axis": 2,
+        "spool_radius_mm": 30.0,
+        "spool_flattening": 0.05,
+        "strained_storage": 1,
+        "ea_n": 50000.0,
+        "initial_storage_tension_n": 40.0,
+        "max_coils": 64
+      },
+      "expected_omr_init": 0.0007554044746606234,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": 200.0,
+          "axis_force_n": 0.0,
+          "commit": false,
+          "expected_omr": 0.0,
+          "expected_enc_mm": 200.15119510839355,
+          "expected_rest_mm": 200.0,
+          "expected_storage_mm": 0.151195108393552,
+          "expected_coil_count": 0
+        },
+        {
+          "mode": "rest",
+          "target_mm": 200.0,
+          "axis_force_n": 0.0,
+          "commit": true,
+          "expected_omr": 0.0,
+          "expected_enc_mm": 200.15119510839355,
+          "expected_rest_mm": 200.0,
+          "expected_storage_mm": 0.151195108393552,
+          "expected_coil_count": 0
+        }
+      ]
+    },
+    {
+      "case": "multi_stage_wind_and_lifo_unwind",
+      "description": "Three winding stages at 10/50/20N, partial LIFO unwind consuming all of stage 3 and 30mm of stage 2, then full return to origin under 100N closes enc=0 exactly.",
+      "params": {
+        "ma": 1,
+        "lines_per_axis": 1,
+        "spool_radius_mm": 25.0,
+        "spool_flattening": 0.1,
+        "strained_storage": 1,
+        "ea_n": 40000.0,
+        "initial_storage_tension_n": 0.0,
+        "max_coils": 64
+      },
+      "expected_omr_init": 0.0,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": -100.0,
+          "axis_force_n": 10.0,
+          "commit": true,
+          "expected_omr": 0.001849537615596101,
+          "expected_enc_mm": -100.18529647435898,
+          "expected_rest_mm": -100.0,
+          "expected_storage_mm": -0.18529647435897437,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "rest",
+          "target_mm": -180.0,
+          "axis_force_n": 50.0,
+          "commit": true,
+          "expected_omr": 0.00923845193508115,
+          "expected_enc_mm": -180.93126421629447,
+          "expected_rest_mm": -180.0,
+          "expected_storage_mm": -0.9312642162944583,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "rest",
+          "target_mm": -240.0,
+          "axis_force_n": 20.0,
+          "commit": true,
+          "expected_omr": 0.0036981509245377314,
+          "expected_enc_mm": -241.1539768968723,
+          "expected_rest_mm": -240.0,
+          "expected_storage_mm": -1.1539768968723074,
+          "expected_coil_count": 3
+        },
+        {
+          "mode": "rest",
+          "target_mm": -150.0,
+          "axis_force_n": 80.0,
+          "commit": false,
+          "expected_omr": 0.014770459081836327,
+          "expected_enc_mm": -150.65152631306864,
+          "expected_rest_mm": -150.0,
+          "expected_storage_mm": -0.6515263130686518,
+          "expected_coil_count": 3
+        },
+        {
+          "mode": "rest",
+          "target_mm": -150.0,
+          "axis_force_n": 80.0,
+          "commit": true,
+          "expected_omr": 0.014770459081836327,
+          "expected_enc_mm": -150.65152631306864,
+          "expected_rest_mm": -150.0,
+          "expected_storage_mm": -0.6515263130686518,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "rest",
+          "target_mm": 0.0,
+          "axis_force_n": 100.0,
+          "commit": true,
+          "expected_omr": 0.018453865336658354,
+          "expected_enc_mm": 0.0,
+          "expected_rest_mm": 0.0,
+          "expected_storage_mm": 0.0,
+          "expected_coil_count": 0
+        }
+      ]
+    },
+    {
+      "case": "coil_coalescing_within_tol",
+      "description": "Coils within SPOOL_COIL_MERGE_TOL (1e-6) coalesce conserving exact material; larger tension step creates second coil.",
+      "params": {
+        "ma": 1,
+        "lines_per_axis": 1,
+        "spool_radius_mm": 50.0,
+        "spool_flattening": 0.05,
+        "strained_storage": 1,
+        "ea_n": 100000.0,
+        "initial_storage_tension_n": 0.0,
+        "max_coils": 64
+      },
+      "expected_omr_init": 0.0,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": -50.0,
+          "axis_force_n": 20.0,
+          "commit": true,
+          "expected_omr": 0.000599880023995201,
+          "expected_enc_mm": -50.03001200480192,
+          "expected_rest_mm": -50.0,
+          "expected_storage_mm": -0.030012004801920768,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "rest",
+          "target_mm": -100.0,
+          "axis_force_n": 20.01,
+          "commit": true,
+          "expected_omr": 0.0006001799040012094,
+          "expected_enc_mm": -100.06003902161405,
+          "expected_rest_mm": -100.0,
+          "expected_storage_mm": -0.06003902161404898,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "rest",
+          "target_mm": -150.0,
+          "axis_force_n": 40.0,
+          "commit": true,
+          "expected_omr": 0.0011995201919232307,
+          "expected_enc_mm": -150.1200870600448,
+          "expected_rest_mm": -150.0,
+          "expected_storage_mm": -0.12008706004479358,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "rest",
+          "target_mm": -50.0,
+          "axis_force_n": 5.0,
+          "commit": true,
+          "expected_omr": 0.00014999250037498125,
+          "expected_enc_mm": -50.03001951080702,
+          "expected_rest_mm": -50.0,
+          "expected_storage_mm": -0.03001951080702449,
+          "expected_coil_count": 1
+        }
+      ]
+    },
+    {
+      "case": "unwind_past_zero_and_rewind",
+      "description": "Wind -50mm at 5N, unwind across origin to +120mm draining coil into T_init=20N base, rewind to +20mm at 40N (pushing a coil over base), then return to +120mm.",
+      "params": {
+        "ma": 1,
+        "lines_per_axis": 1,
+        "spool_radius_mm": 30.0,
+        "spool_flattening": 0.05,
+        "strained_storage": 1,
+        "ea_n": 50000.0,
+        "initial_storage_tension_n": 20.0,
+        "max_coils": 64
+      },
+      "expected_omr_init": 0.001510506908347772,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": -50.0,
+          "axis_force_n": 5.0,
+          "commit": true,
+          "expected_omr": 0.00037774000377740005,
+          "expected_enc_mm": -50.01889413726035,
+          "expected_rest_mm": -50.0,
+          "expected_storage_mm": -0.018894137260350097,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "rest",
+          "target_mm": 120.0,
+          "axis_force_n": 60.0,
+          "commit": true,
+          "expected_omr": 0.004527899853509123,
+          "expected_enc_mm": 120.18153503893215,
+          "expected_rest_mm": 120.0,
+          "expected_storage_mm": 0.18153503893214684,
+          "expected_coil_count": 0
+        },
+        {
+          "mode": "rest",
+          "target_mm": 20.0,
+          "axis_force_n": 40.0,
+          "commit": true,
+          "expected_omr": 0.003019806377120526,
+          "expected_enc_mm": 19.878639715992282,
+          "expected_rest_mm": 20.0,
+          "expected_storage_mm": -0.12136028400771955,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "rest",
+          "target_mm": 120.0,
+          "axis_force_n": 0.0,
+          "commit": true,
+          "expected_omr": 0.0,
+          "expected_enc_mm": 120.18153503893215,
+          "expected_rest_mm": 120.0,
+          "expected_storage_mm": 0.18153503893214684,
+          "expected_coil_count": 0
+        }
+      ]
+    },
+    {
+      "case": "bounded_cap_overflow_closest_rho",
+      "description": "Cap=4 stack fills with 4 distinct-rho coils (tensions 10, 50, 52, 90N), 5th wind at 130N triggers closest-rho merge on interior pair (50N, 52N); 6th wind at 132N merges (130N, 132N) at top.",
+      "params": {
+        "ma": 1,
+        "lines_per_axis": 1,
+        "spool_radius_mm": 25.0,
+        "spool_flattening": 0.1,
+        "strained_storage": 1,
+        "ea_n": 40000.0,
+        "initial_storage_tension_n": 0.0,
+        "max_coils": 4
+      },
+      "expected_omr_init": 0.0,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": -40.0,
+          "axis_force_n": 10.0,
+          "commit": true,
+          "expected_omr": 0.001849537615596101,
+          "expected_enc_mm": -40.07411858974359,
+          "expected_rest_mm": -40.0,
+          "expected_storage_mm": -0.07411858974358974,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "rest",
+          "target_mm": -80.0,
+          "axis_force_n": 50.0,
+          "commit": true,
+          "expected_omr": 0.00923845193508115,
+          "expected_enc_mm": -80.44710246071133,
+          "expected_rest_mm": -80.0,
+          "expected_storage_mm": -0.4471024607113317,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "rest",
+          "target_mm": -120.0,
+          "axis_force_n": 52.0,
+          "commit": true,
+          "expected_omr": 0.0096075102366923,
+          "expected_enc_mm": -120.83513085696819,
+          "expected_rest_mm": -120.0,
+          "expected_storage_mm": -0.8351308569681888,
+          "expected_coil_count": 3
+        },
+        {
+          "mode": "rest",
+          "target_mm": -160.0,
+          "axis_force_n": 90.0,
+          "commit": true,
+          "expected_omr": 0.016612621601396857,
+          "expected_enc_mm": -161.5108613764487,
+          "expected_rest_mm": -160.0,
+          "expected_storage_mm": -1.5108613764487082,
+          "expected_coil_count": 4
+        },
+        {
+          "mode": "rest",
+          "target_mm": -200.0,
+          "axis_force_n": 130.0,
+          "commit": true,
+          "expected_omr": 0.023972090705208074,
+          "expected_enc_mm": -202.49329601697158,
+          "expected_rest_mm": -200.0,
+          "expected_storage_mm": -2.493296016971584,
+          "expected_coil_count": 4
+        },
+        {
+          "mode": "rest",
+          "target_mm": -240.0,
+          "axis_force_n": 132.0,
+          "commit": true,
+          "expected_omr": 0.024339679059104957,
+          "expected_enc_mm": -243.49117113956066,
+          "expected_rest_mm": -240.0,
+          "expected_storage_mm": -3.4911711395606657,
+          "expected_coil_count": 4
+        },
+        {
+          "mode": "rest",
+          "target_mm": -120.0,
+          "axis_force_n": 0.0,
+          "commit": true,
+          "expected_omr": 0.0,
+          "expected_enc_mm": -120.83513085696819,
+          "expected_rest_mm": -120.0,
+          "expected_storage_mm": -0.8351308569681888,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "rest",
+          "target_mm": 0.0,
+          "axis_force_n": 0.0,
+          "commit": true,
+          "expected_omr": 0.0,
+          "expected_enc_mm": 0.0,
+          "expected_rest_mm": 0.0,
+          "expected_storage_mm": 0.0,
+          "expected_coil_count": 0
+        }
+      ]
+    },
+    {
+      "case": "clamping_and_dual_enc_rest",
+      "description": "Sink clamp to 0.5 at 500N, negative tension clamp to 0N, and exact dual commit_enc / preview_rest round-trip.",
+      "params": {
+        "ma": 1,
+        "lines_per_axis": 1,
+        "spool_radius_mm": 20.0,
+        "spool_flattening": 0.5,
+        "strained_storage": 1,
+        "ea_n": 10000.0,
+        "initial_storage_tension_n": 0.0,
+        "max_coils": 64
+      },
+      "expected_omr_init": 0.0,
+      "steps": [
+        {
+          "mode": "rest",
+          "target_mm": -50.0,
+          "axis_force_n": 500.0,
+          "commit": true,
+          "expected_omr": 0.5238095238095238,
+          "expected_enc_mm": -105.0,
+          "expected_rest_mm": -50.0,
+          "expected_storage_mm": -55.0,
+          "expected_coil_count": 1
+        },
+        {
+          "mode": "enc",
+          "target_mm": -120.0,
+          "axis_force_n": -25.0,
+          "commit": true,
+          "expected_omr": 0.0,
+          "expected_enc_mm": -120.0,
+          "expected_rest_mm": -65.0,
+          "expected_storage_mm": -55.0,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "enc",
+          "target_mm": -10.0,
+          "axis_force_n": 100.0,
+          "commit": false,
+          "expected_omr": 0.13366336633663367,
+          "expected_enc_mm": -10.0,
+          "expected_rest_mm": -4.761904761904762,
+          "expected_storage_mm": -5.238095238095238,
+          "expected_coil_count": 2
+        },
+        {
+          "mode": "enc",
+          "target_mm": 0.0,
+          "axis_force_n": 100.0,
+          "commit": true,
+          "expected_omr": 0.13366336633663367,
+          "expected_enc_mm": 0.0,
+          "expected_rest_mm": 0.0,
+          "expected_storage_mm": 0.0,
+          "expected_coil_count": 0
+        }
+      ]
+    }
+  ]
+}
