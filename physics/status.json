@@ -64,6 +64,8 @@
         "A7"
       ],
       "tests": [
+        "autocal/tests/test_flex.py",
+        "autocal/tests/test_pose_fit.py",
         "autocal/tests/test_spool_parity.py",
         "src/wasm/cable_solver/tests/spool_physics.rs",
         "autocal/control/tests/primitives/spool_trace.test.mjs",
