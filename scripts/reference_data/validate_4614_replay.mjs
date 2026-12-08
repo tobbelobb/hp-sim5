@@ -13,6 +13,30 @@ import { playFirmwareRecording } from '../../integrations/shared/scheduleFirmwar
 import { parseRrfMotorAxisMapFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
 
 const SENSOR_FORCE_SCALE = Math.SQRT2;
+
+// Regression ceilings for the simulator replays. The settled limit bounds simulated minus
+// controller-nominal pose per axis; it says nothing about agreement with FARO.
+export const PLANE_A_LIMITS = {
+  planeATargets: { reflector_rms_mm: 27.0, cable_force_rms_N: 185.0, cable_force_rms_scaled_sqrt2_N: 270.0,
+    max_spool_tracking_error_rad: 0.05 },
+  planeAEncoders: { reflector_rms_mm: 17.0, cable_force_rms_N: 180.0, cable_force_rms_scaled_sqrt2_N: 270.0,
+    max_spool_tracking_error_rad: 1e-9 },
+};
+export const PLANE_A_SETTLED_AXIS_LIMIT_MM = 2.5;
+
+export function planeALimitFailures(result) {
+  const failures = Object.entries(PLANE_A_LIMITS[result.replay])
+    .filter(([metric, limit]) => !(result[metric] < limit))
+    .map(([metric, limit]) => `${metric} = ${result[metric]} is not below ${limit}`);
+  for (const hold of result.settled) {
+    hold.simulated_minus_nominal_mm.forEach((error, axis) => {
+      if (!(Math.abs(error) < PLANE_A_SETTLED_AXIS_LIMIT_MM)) {
+        failures.push(`${hold.pose} axis ${axis} simulated minus nominal ${error} mm`);
+      }
+    });
+  }
+  return failures;
+}
 const url = path => new URL('../../' + path, import.meta.url);
 const read = path => fs.readFileSync(url(path), 'utf8');
 

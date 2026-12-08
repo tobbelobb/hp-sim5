@@ -28,25 +28,18 @@ DIST_DIR="$REPO_DIR/dist"
 cd "$REPO_DIR"
 
 # Name the deployed source commit; the deploy branch has its own unrelated history.
-SOURCE_REVISION="$(git rev-parse HEAD)"
 SOURCE_LABEL="$(git rev-parse --short HEAD)"
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   SOURCE_LABEL="${SOURCE_LABEL}-dirty"
-fi
-if [[ -z "$(git branch -r --contains "${SOURCE_REVISION}")" ]]; then
-  echo "⚠️  ${SOURCE_LABEL} is on no fetched remote branch; dashboard source links 404 until it is pushed."
 fi
 
 echo "🔧 Building project with Vite..."
 run rm -rf dist
 run npx vite build
 
-# The committed dashboard links to repository files (../...) that Pages does not serve.
-echo "🔗 Pinning physics dashboard links to ${SOURCE_LABEL}..."
-STANDALONE_DIR="$(mktemp -d)"
-run python3 scripts/generate_physics_dashboard.py --output-dir "${STANDALONE_DIR}" --revision "${SOURCE_REVISION}"
-run cp "${STANDALONE_DIR}/dashboard.html" "${DIST_DIR}/physics/dashboard.html"
-run rm -rf "${STANDALONE_DIR}"
+# The physics dashboard has one address, /physics/. The Physics Completion workflow renders
+# it with its measured history and publishes it as physics/index.html on the deploy branch;
+# the Vite build only ships physics/dashboard.html, a redirect to it for old links.
 
 # If the worktree directory already exists, remove it first
 if [ -d "${WORKTREE_DIR}" ]; then
@@ -60,7 +53,7 @@ run git worktree add --detach "${WORKTREE_DIR}" FETCH_HEAD
 
 echo "🧹 Cleaning old files in ${DEPLOY_BRANCH}..."
 cd "${WORKTREE_DIR}"
-# The physics workflow publishes its measured history independently of the Vite build.
+# Keep the dashboard the Physics Completion workflow published.
 if [[ -f physics/index.html ]]; then
   run mkdir -p "${DIST_DIR}/physics"
   run cp physics/index.html "${DIST_DIR}/physics/index.html"

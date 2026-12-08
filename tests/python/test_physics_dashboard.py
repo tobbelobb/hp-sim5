@@ -7,6 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT))
 from generate_physics_dashboard import load_registry
 
 
@@ -133,14 +134,24 @@ class PhysicsRegistryTests(unittest.TestCase):
         generator = [sys.executable, str(ROOT / "scripts/generate_physics_dashboard.py")]
         subprocess.run([*generator, "--check"], check=True)
         reference = "physics/work_packages/B1.md"
-        self.assertIn(f'href="../{reference}"', (ROOT / "physics/dashboard.html").read_text())
+        self.assertIn(f"](../{reference})", (ROOT / "physics/dashboard.md").read_text())
         output = self.root / "standalone"
         sha = "1" * 40
         subprocess.run([*generator, "--output-dir", str(output), "--revision", sha], check=True)
         self.assertIn(f'/blob/{sha}/{reference}', (output / "dashboard.html").read_text())
+        # The repository keeps one HTML page: a redirect to the published dashboard.
+        redirect = (ROOT / "physics/dashboard.html").read_text()
+        self.assertIn('url=./', redirect)
+        self.assertNotIn("Phenomenon inventory", redirect)
+        history = subprocess.run([*generator, "--coverage-history"], capture_output=True, text=True)
+        self.assertNotEqual(history.returncode, 0)
+        self.assertIn("another --output-dir", history.stderr)
 
     def test_histories_preserve_success_threshold_failure_and_crash(self):
-        from collect_physics_sag import record
+        from collect_physics_measurements import record as record_kind
+
+        def record(*args, **kwargs):
+            return record_kind("sag", *args, date="2026-12-01T10:00:00+01:00", **kwargs)
         result = self.root / "result.json"
         history = self.root / "live.json"
         commit = "a" * 40
@@ -169,7 +180,7 @@ class PhysicsRegistryTests(unittest.TestCase):
             load_registry(self.root, additional=history)
 
     def test_fingerprints_track_changes_in_fixture_harness_and_tested_revision(self):
-        from collect_physics_sag import INPUTS, experiment_fingerprint, fingerprint, sag_protocol
+        from collect_physics_measurements import INPUTS, experiment_fingerprint, fingerprint, sag_protocol
         for path in INPUTS:
             target = self.root / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -181,3 +192,274 @@ class PhysicsRegistryTests(unittest.TestCase):
                 (self.root / path).write_bytes(b"new")
                 self.assertNotEqual(fingerprint(protocol), fingerprint(sag_protocol(self.root, "P1")))
                 (self.root / path).write_bytes(b"fixture")
+
+
+class ProgressMeasurementTests(unittest.TestCase):
+    """Progress tracks: collectors, coverage counting, autocal aggregation and charts."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.tmp = Path(directory.name)
+        self.commit = "b" * 40
+
+    def collect(self, kind, payload, attempt=None):
+        from collect_physics_measurements import record
+        attempt = attempt or kind
+        result, history = self.tmp / f"{kind}.json", self.tmp / "history.json"
+        if payload is None:
+            result.unlink(missing_ok=True)
+        else:
+            result.write_text(json.dumps(payload))
+        accepted = record(kind, result, history, exit_code=0, commit=self.commit, attempt=attempt,
+                          date="2026-12-08T10:00:00+01:00")
+        return accepted, [r for r in json.loads(history.read_text()) if r["attempt"] == attempt]
+
+    def test_iso9283_rows_cover_every_case_and_pose_even_after_a_crash(self):
+        cases = [c["id"] for c in json.loads(
+            (ROOT / "tests/fixtures/reference_data/circpath/cases.json").read_text())["cases"]]
+        run = {"reflector_rms_mm": 16.0, "nominal_rms_mm": 27.0, "accepted": True,
+               "settled": {p: 1.0 + i for i, p in enumerate(("P1", "P2", "P3", "P4", "P5"))}}
+        payload = {"wasm_source": "rebuilt", "wasm_sha256": "0" * 64,
+                   "circpath": {c: {"reflector_rms_mm": 25.0, "controller_pose_rms_mm": 30.0, "accepted": True}
+                                for c in cases},
+                   "planeA": {"planeAEncoders": run, "planeATargets": dict(run, reflector_rms_mm=25.5)}}
+        accepted, rows = self.collect("iso9283", payload)
+        self.assertTrue(accepted)
+        by_metric = {}
+        for row in rows:
+            by_metric.setdefault(row["metric"], []).append(row)
+        self.assertEqual([r["series"] for r in by_metric["iso9283-circpath"]], cases)
+        self.assertEqual([r["series"] for r in by_metric["iso9283-planea-pose"]], ["P1", "P2", "P3", "P4", "P5"])
+        trajectory = {r["series"]: r["value"] for r in by_metric["iso9283-trajectory"]}
+        self.assertEqual(trajectory["CircPath simulator, mean of 8 cases"], 25.0)
+        self.assertEqual(trajectory["PlaneA rigid controller pose"], 27.0)
+        self.assertTrue(all(r["context"]["artifact_sha256"] == "0" * 64 for r in by_metric["iso9283-circpath"]))
+        crashed, rows = self.collect("iso9283", None, attempt="crash")
+        self.assertFalse(crashed)
+        self.assertEqual(len(rows), len(cases) + 2 + 3 + 5)
+        self.assertTrue(all(r["status"] == "error" and r["value"] is None and r["detail"] for r in rows))
+
+    def test_robustness_rows_follow_thresholds(self):
+        from autocal.tools.robustness_cases import ROBUSTNESS_MACHINES, VARIANTS
+        payload = {m: {v: {"max_anchor_error_mm": 1.0, "accepted": None} for v in VARIANTS} for m in ROBUSTNESS_MACHINES}
+        payload[ROBUSTNESS_MACHINES[0]]["disturbed"] = {"max_anchor_error_mm": 3.0, "accepted": False,
+                                                        "rejected_points": 2, "missed": 13}
+        accepted, rows = self.collect("robustness", payload)
+        self.assertFalse(accepted)
+        self.assertEqual(len(rows), len(VARIANTS) * len(ROBUSTNESS_MACHINES))
+        failed = [r for r in rows if r["status"] == "failed"]
+        self.assertEqual([(r["metric"], r["series"], r["context"]["missed"]) for r in failed],
+                         [("robustness-disturbed", ROBUSTNESS_MACHINES[0], 13)])
+        self.assertEqual({r["status"] for r in rows} - {"failed"}, {"reported"})
+
+    def test_recorded_rows_validate_against_the_registry(self):
+        from collect_physics_measurements import record
+        result, history = self.tmp / "r.json", self.tmp / "history.json"
+        result.write_text("{}")
+        for kind in ("sag", "iso9283", "robustness"):
+            record(kind, result, history, exit_code=1, commit=self.commit, attempt="1", root=ROOT,
+                   date="2026-12-08T10:00:00+01:00")
+        data = load_registry(ROOT, additional=history)
+        metrics = {m["id"] for m in data["metrics"]}
+        self.assertTrue({r["metric"] for r in data["history"]} <= metrics)
+
+    def test_coverage_counts_only_implemented_or_gated_cells(self):
+        from physics_map import coverage, coverage_counts, map_rows, phenomena
+        ids = phenomena((ROOT / "PHYSICS.md").read_text())
+        rows = map_rows((ROOT / "PHYSICS_implementation_map.md").read_text())
+        marks = coverage(rows)
+        counts = coverage_counts(ids, marks)
+        self.assertEqual(counts["total"], len(ids))
+        for layer in ("sim", "rrf", "klipper", "autocal", "flex", "fwd"):
+            expected = sum(any(m in {"●", "◐"} for m in marks[i][layer]) for i in ids)
+            self.assertEqual(counts[layer], expected)
+        # B4 is missing everywhere; M8's autocal cell is diagnostic only; L6 autocal has a gated clause.
+        self.assertFalse(marks["B4"]["autocal"] & {"●", "◐"})
+        self.assertEqual(marks["M8"]["autocal"], {"◇"})
+        self.assertIn("◐", marks["L6"]["autocal"])
+
+    def test_coverage_history_replays_the_map_over_git(self):
+        import subprocess
+        repo = self.tmp / "repo"
+        repo.mkdir()
+        git = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True, text=True)
+        git("init", "-q")
+        git("config", "user.email", "t@example.com")
+        git("config", "user.name", "T")
+        (repo / "PHYSICS.md").write_text("# Physical phenomena\n- G1 Old\n")
+        (repo / "PHYSICS_implementation_map.md").write_text("no matrix yet\n")
+        git("add", ".")
+        git("commit", "-qm", "unparseable")
+        shutil.copy(ROOT / "PHYSICS.md", repo)
+        shutil.copy(ROOT / "PHYSICS_implementation_map.md", repo)
+        git("commit", "-qam", "current")
+        from physics_progress import coverage_history
+        history = coverage_history(repo)
+        self.assertEqual(history["skipped_revisions"], 1)
+        self.assertEqual(len(history["points"]), 1)
+        self.assertEqual(history["points"][0]["counts"], load_registry(ROOT)["coverage"])
+
+    def test_autocal_series_use_medians_gaps_and_utc_order(self):
+        from physics_progress import autocal_charts
+        base = dict(machine="hangprinter_3", status="ok", accuracy_mm=1.0, total_sim_s=600)
+        rows = [dict(base, commit="c1", date="2026-12-01T23:30:00+01:00", accuracy_mm=1.0),
+                dict(base, commit="c1", date="2026-12-01T23:30:00+01:00", accuracy_mm=3.0),
+                dict(base, commit="c0", date="2026-12-01T22:45:00Z", accuracy_mm=9.0,
+                     anchor_errors_mm={"A": [3.0, 4.0, 0.0]}, line_stiffness={"error_pct": -5.0}),
+                dict(base, commit="c2", date="2026-12-02T10:00:00+01:00", status="timeout")]
+        accuracy, robustness, speed = autocal_charts(rows)
+        hp3 = next(c for c in accuracy if c["id"] == "accuracy-hangprinter_3")
+        largest = next(s for s in hp3["series"] if s["name"] == "Largest coordinate error")["points"]
+        # 22:45Z is after 23:30+01:00 (22:30Z); the failed run is a gap, not a value.
+        self.assertEqual([(p["commit"], p["value"]) for p in largest], [("c1", 2.0), ("c0", 9.0), ("c2", None)])
+        anchor = next(s for s in hp3["series"] if s["name"] == "Anchor A")["points"]
+        self.assertEqual([p["value"] for p in anchor if p["value"] is not None], [5.0])
+        stiffness = next(c for c in accuracy if c["id"] == "accuracy-stiffness")
+        self.assertEqual([s["name"] for s in stiffness["series"]], ["HP3"])
+        self.assertEqual(next(c for c in speed if c["id"] == "speed-total")["series"][0]["points"][0]["value"], 10.0)
+
+    def test_chart_clips_outliers_hides_dev_layers_and_escapes_names(self):
+        from physics_dashboard_html import line_chart
+        from physics_progress import chart, point
+        points = [point(f"2026-12-{d:02d}T10:00:00+00:00", f"{d:040d}", 1.0 + d / 100) for d in range(1, 12)]
+        points.append(point("2026-12-12T10:00:00+00:00", "f" * 40, 1500.0))
+        spec = chart("x", "Title", "mm", {"<b>series</b>": points, "Flex compensation dev": points[:3]},
+                     hidden={"Flex compensation dev"})
+        html = line_chart(spec, "https://example.invalid")
+        self.assertIn("1 value above the axis", html)
+        self.assertIn('aria-pressed="false"', html)
+        self.assertIn('class="series off"', html)
+        self.assertNotIn("<b>series</b>", html)
+        self.assertIn("1500", html)
+        self.assertIn("No measurements recorded yet", line_chart(chart("y", "Empty", "mm", {}), "r"))
+
+
+class ReviewRegressionTests(unittest.TestCase):
+    """Protocol identity, explicit gaps, robustness fingerprints and viewer placement."""
+
+    def test_protocols_never_share_a_line(self):
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        rows = []
+        for i, (fp, value) in enumerate((("f1", 30.0), ("f1", 29.0), ("f2", 20.0), ("f2", 19.0))):
+            rows.append(dict(metric="iso9283-circpath", series="20_Std_Load13900", commit=f"{i:040d}", value=value,
+                             status="passed", fingerprint=fp * 32, date=f"2026-12-0{i + 1}T00:00:00+00:00"))
+        # Two protocols on one commit keep both observations.
+        rows.append(dict(rows[2], commit=rows[1]["commit"], date=rows[1]["date"], value=21.0))
+        charts = {c["id"]: c for c in measurement_charts(dict(data, history=rows), "iso9283", lambda c: None)}
+        series = charts["iso9283-circpath"]["series"]
+        self.assertEqual(len(series), 2)
+        old, new = series
+        self.assertEqual([p["value"] for p in old["points"]], [30.0, 29.0])
+        self.assertEqual([p["value"] for p in new["points"]], [21.0, 20.0, 19.0])
+        self.assertTrue(old["dashed"] and not new["dashed"])
+        self.assertEqual(old["colour"], new["colour"])
+        self.assertIn("13.9 kg, standard preload · protocol 1/2 (f1f1f1f1, from 2026-12-01)", old["name"])
+        from physics_dashboard_html import line_chart
+        html = line_chart(charts["iso9283-circpath"], "https://example.invalid")
+        self.assertIn('stroke-dasharray', html)
+        self.assertIn(f'title="Protocol {"f1" * 32}"', html)
+
+    def test_successful_runs_without_a_value_are_explained_gaps(self):
+        from physics_progress import autocal_charts
+        base = dict(machine="hangprinter_4", status="ok", accuracy_mm=1.0, total_sim_s=600, convergence_sim_s=300)
+        rows = [dict(base, commit="c1", date="2026-12-01T00:00:00+00:00"),
+                dict(base, commit="c2", date="2026-12-02T00:00:00+00:00", convergence_sim_s=None,
+                     anchor_errors_mm={"A": [0, 0, 1.0]}),
+                dict(base, commit="c3", date="2026-12-03T00:00:00+00:00", status="timeout"),
+                dict(base, commit="c4", date="2026-12-04T00:00:00+00:00", line_stiffness={"error_pct": -1.0})]
+        accuracy, _, speed = autocal_charts(rows)
+        converged = next(c for c in speed if c["id"] == "speed-converged")["series"][0]["points"]
+        self.assertEqual([(p["commit"], p["status"]) for p in converged],
+                         [("c1", "ok"), ("c2", "unavailable"), ("c3", "error"), ("c4", "ok")])
+        self.assertIn("never reached 2 mm", converged[1]["note"])
+        self.assertIn("timeout", converged[2]["note"])
+        stiffness = next(c for c in accuracy if c["id"] == "accuracy-stiffness")["series"][0]["points"]
+        self.assertEqual([p["note"] for p in stiffness[:2]], [
+            "not scored: before the per-parameter scorer and not backfilled",
+            "autocal left M666 S at its configured value"])
+
+    def test_robustness_protocol_covers_dataset_truth_and_limit(self):
+        import collect_physics_measurements as collect
+        from autocal.tools.robustness_cases import LIMIT_MM, TRUTH, dataset_path
+        rows = list(collect.robustness_observations({}, ROOT))
+        row = next(r for r in rows if r["metric"] == "robustness-disturbed" and r["series"] == "hangprinter_4")
+        protocol = row["protocol"]
+        self.assertIn(dataset_path("disturbed", "hangprinter_4"), protocol["inputs_sha256"])
+        self.assertEqual(protocol["truth_mm"], TRUTH["hangprinter_4"])
+        self.assertEqual(protocol["limit_mm"], LIMIT_MM["hangprinter_4"])
+        self.assertTrue(protocol["acceptance"])
+        other = next(r for r in rows if r["metric"] == "robustness-disturbed" and r["series"] == "hangprinter_3")
+        self.assertNotEqual(collect.fingerprint(protocol), collect.fingerprint(other["protocol"]))
+
+    def test_backfill_completeness_is_per_observation_and_protocol(self):
+        import backfill_physics_measurements as backfill
+        commit = "c" * 40
+        expected = backfill.expected("iso9283", "rebuilt")
+        rows = [dict(metric=m, series=s, fingerprint=f, commit=commit, status="passed") for m, s, f in expected]
+        self.assertFalse(backfill.missing(rows, commit, "iso9283", "rebuilt"))
+        rows[0]["status"] = "error"
+        self.assertEqual(len(backfill.missing(rows, commit, "iso9283", "rebuilt")), 1)
+        # Another protocol (committed WebAssembly) is measured separately.
+        self.assertEqual(backfill.missing(rows, commit, "iso9283", "committed"),
+                         backfill.expected("iso9283", "committed"))
+
+    def test_progress_plots_follow_package_metrics_in_one_viewer(self):
+        from generate_physics_dashboard import REPO, render
+        html = render(load_registry(ROOT), REPO, "../")
+        self.assertLess(html.index('id="benchmarks"'), html.index('id="plots"'))
+        self.assertEqual(html.count('class="plot-app"'), 1)
+        self.assertEqual(html.count('role="tab"'), 5)
+        menu = json.loads(html.split('<script type="application/json" id="plot-menu">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual([c["id"] for c in menu], ["iso9283", "coverage", "accuracy", "robustness", "speed"])
+        self.assertEqual(menu[1]["plots"][0]["label"], "Phenomena modelled per layer")
+
+
+class AttemptPrecedenceTests(unittest.TestCase):
+    def rows(self):
+        base = dict(metric="iso9283-circpath", series="20_Std_Load13900", commit="1" * 40, fingerprint="f" * 64,
+                    date="2026-12-01T00:00:00+00:00")
+        return base
+
+    def chosen(self, history):
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=history), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        (series,) = chart["series"]
+        (point,) = series["points"]
+        return series, point
+
+    def test_successful_retry_wins_regardless_of_order(self):
+        base = self.rows()
+        failed = dict(base, attempt="A", value=None, status="error", detail="crashed", recorded_at="2026-12-02T00:00:00+00:00")
+        retry = dict(base, attempt="B", value=25.0, status="passed", recorded_at="2026-12-03T00:00:00+00:00")
+        for history in ([failed, retry], [retry, failed]):
+            _, point = self.chosen(history)
+            self.assertEqual(point["value"], 25.0)
+            self.assertIn("1 other failed attempt", point["note"])
+        newer = dict(retry, attempt="C", value=24.0, recorded_at="2026-12-04T00:00:00+00:00")
+        self.assertEqual(self.chosen([newer, retry])[1]["value"], 24.0)
+
+    def test_a_protocol_that_never_measured_stays_visible(self):
+        from physics_progress import protocol_series, point
+        ok = [point("2026-12-01T00:00:00+00:00", "a" * 40, 25.0)]
+        crashed = [point("2026-12-02T00:00:00+00:00", "b" * 40, None, "error", "crash")]
+        series = protocol_series("Case", {"old": ok, "new": crashed})
+        self.assertEqual(len(series), 2)
+        self.assertIn("no successful measurement", series[1]["name"])
+        from physics_dashboard_html import line_chart
+        html = line_chart({"id": "x", "title": "T", "unit": "mm", "series": series}, "r")
+        self.assertIn("error: crash", html)
+
+    def test_records_carry_their_time(self):
+        from collect_physics_measurements import record
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        history = Path(directory.name) / "h.json"
+        record("sag", Path(directory.name) / "missing.json", history, exit_code=1, commit="2" * 40,
+               attempt="x", date="2026-12-01T00:00:00+00:00")
+        rows = json.loads(history.read_text())
+        self.assertTrue(all(row["recorded_at"] for row in rows))
+        load_registry(ROOT, additional=history)

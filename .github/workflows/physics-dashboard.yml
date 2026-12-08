@@ -1,139 +1,202 @@
 name: Physics Completion
+# Measures the progress tracks, keeps their history on physics-benchmark-history and
+# publishes the dashboard at https://tobbelobb.github.io/hp-sim5/physics/ (physics/index.html
+# on deploy_flipper). See physics/README.md#progress-and-benchmark-history.
 on:
   pull_request:
   push:
     branches: [main]
+  # Autocal accuracy, robustness and speed arrive on benchmark-history when Node.js CI
+  # finishes, often after this workflow. Re-render then, without measuring again.
+  workflow_run:
+    workflows: [Node.js CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      render_only:
+        description: Re-render and publish from saved history without measuring
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   registry:
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/generate_physics_dashboard.py --check
       - run: python3 -m unittest discover -s tests/python -p test_physics_dashboard.py
 
-      - name: Measure candidate against blind sag reference
-        if: github.event_name == 'pull_request'
-        id: measure
+  # Each measurement job leaves RESULT.json and its process exit code, even when the measurement
+  # fails, so the publisher records an error row instead of losing the attempt.
+  measure-sag:
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blind COPacabana payload sag (L1-L4 package metric)
         env:
-          PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
+          PHYSICS_SAG_RESULT: ${{ runner.temp }}/result/sag.json
         run: |
+          mkdir -p "$RUNNER_TEMP/result"
           result=0
           cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact || result=$?
-          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
-      - name: Record candidate measurement and test outcome
-        if: github.event_name == 'pull_request'
+          echo "$result" > "$RUNNER_TEMP/result/sag.exit"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: physics-result-sag
+          path: ${{ runner.temp }}/result/
+
+  measure-iso9283:
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Simulator vs COPacabana ISO 9283 runs
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          # A failed build still records error rows under the intended protocol.
+          echo '{"wasm_source": "rebuilt"}' > "$RUNNER_TEMP/result/iso9283.json"
+          result=0
+          { npm run build:wasm && node scripts/reference_data/measure_iso9283.mjs "$RUNNER_TEMP/result/iso9283.json" --wasm-source rebuilt; } || result=$?
+          echo "$result" > "$RUNNER_TEMP/result/iso9283.exit"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: physics-result-iso9283
+          path: ${{ runner.temp }}/result/
+
+  measure-robustness:
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      # The runner's Python, as in the Node.js CI lanes; newer setup-python releases can lack usd-core wheels.
+      - name: Install Python dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt -r autocal/requirements-jax-cpu.txt
+      - name: Autocal point fits on disturbed and noisy recorded sweeps
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          result=0
+          .venv/bin/python autocal/tools/robustness_benchmark.py "$RUNNER_TEMP/result/robustness.json" || result=$?
+          echo "$result" > "$RUNNER_TEMP/result/robustness.exit"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: physics-result-robustness
+          path: ${{ runner.temp }}/result/
+
+  review:
+    needs: [registry, measure-sag, measure-iso9283, measure-robustness]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.registry.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: physics-result-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/result
+      - name: Record candidate measurements after the main-branch history
         id: candidate
         run: |
-          # Exercise the publisher's full input, including prior main-branch attempts.
-          if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
-            git fetch --depth=1 origin refs/heads/physics-benchmark-history
-            git show FETCH_HEAD:measurements.json > "$RUNNER_TEMP/candidate.json"
-          else
-            test "$?" -eq 2
-          fi
-          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" "$RUNNER_TEMP/candidate.json" --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request'
-        with:
-          name: physics-candidate-measurements
-          path: ${{ runner.temp }}/candidate.json
+          scripts/physics_publish.sh candidate "$RUNNER_TEMP/result" "$RUNNER_TEMP/candidate.json" \
+            "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" "$(git rev-parse HEAD)"
       - name: Render candidate dashboard
-        if: github.event_name == 'pull_request'
         run: |
-          python3 scripts/generate_physics_dashboard.py --additional-history "$RUNNER_TEMP/candidate.json" --output-dir "$RUNNER_TEMP/review-dashboard" --revision "$GITHUB_SHA"
+          scripts/physics_publish.sh render "$RUNNER_TEMP/candidate.json" "$RUNNER_TEMP/review-dashboard" "$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request'
         with:
           name: physics-review-dashboard
           path: ${{ runner.temp }}/review-dashboard
       - name: Enforce candidate benchmark acceptance
-        if: github.event_name == 'pull_request'
         run: test "${{ steps.candidate.outputs.accepted }}" = true
 
-  benchmark:
-    needs: registry
+  # Recording measurements is not replaceable work, so it has no concurrency group (a group
+  # keeps one pending job and cancels the rest). It appends to the branch tip and retries.
+  record:
+    needs: [registry, measure-sag, measure-iso9283, measure-robustness]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.registry.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.render_only)) }}
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    outputs:
+      accepted: ${{ steps.history.outputs.accepted }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: physics-result-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/result
+      - name: Append measurements to physics-benchmark-history
+        id: history
+        run: scripts/physics_publish.sh record "$RUNNER_TEMP/result" "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+
+  # Rendering reads whatever history exists when it runs, so a newer render may replace a
+  # pending one. It runs after recording, after Node.js CI on main, or on request.
+  render:
+    needs: [record]
+    if: ${{ !cancelled() && (needs.record.result == 'success' || github.event_name == 'workflow_run' || inputs.render_only) }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       pages: write
     concurrency:
-      group: physics-benchmark-history
+      group: physics-dashboard-render
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
-      - name: Measure blind sag with existing acceptance limits
-        id: measure
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Render from the latest histories and publish on GitHub Pages
         env:
-          PHYSICS_SAG_RESULT: ${{ runner.temp }}/sag.json
+          GH_TOKEN: ${{ github.token }}
+          PHYSICS_DASHBOARD_OUT: ${{ runner.temp }}/dashboard
         run: |
-          result=0
-          cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml --test darus4614_copacabana copacabana_blind_payload_sag_quantifies_prediction_error -- --exact || result=$?
-          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
-      - name: Extend benchmark history
-        id: history
-        run: |
-          if git ls-remote --exit-code origin refs/heads/physics-benchmark-history; then
-            git fetch --depth=1 origin physics-benchmark-history
-            git worktree add -b physics-benchmark-history ../physics-results FETCH_HEAD
-          else
-            test "$?" -eq 2
-            git worktree add --orphan -b physics-benchmark-history ../physics-results
-          fi
-          python3 scripts/collect_physics_sag.py "$RUNNER_TEMP/sag.json" ../physics-results/measurements.json --exit-code "${{ steps.measure.outputs.exit_code }}" --attempt "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
-          cd ../physics-results
-          git add measurements.json
-          if ! git diff --cached --quiet; then
-            git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Physics measurements for ${GITHUB_SHA}"
-          fi
-          git push origin HEAD:physics-benchmark-history
-      - name: Render and publish the dashboard from saved history
-        run: |
-          # A rerun measures its original checkout, but publishes the current registry.
-          git fetch --depth=1 origin main
-          git switch --detach FETCH_HEAD
-          python3 scripts/generate_physics_dashboard.py --revision "$(git rev-parse HEAD)" --additional-history ../physics-results/measurements.json --output-dir ../physics-results
-          cd ../physics-results
-          git add dashboard.*
-          if ! git diff --cached --quiet; then
-            git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Render physics dashboard for ${GITHUB_SHA}"
-          fi
-          git push origin HEAD:physics-benchmark-history
+          mkdir -p "$PHYSICS_DASHBOARD_OUT"
+          scripts/physics_publish.sh publish-dashboard "$(git rev-parse HEAD)"
+      # After publication, so an artifact problem cannot block the Pages update.
       - uses: actions/upload-artifact@v4
         with:
           name: physics-dashboard
-          path: ../physics-results/dashboard.*
-      - name: Check out the existing Pages site
-        uses: actions/checkout@v4
-        with:
-          ref: deploy_flipper
-          path: pages-site
-          sparse-checkout: /physics/index.html
-          sparse-checkout-cone-mode: false
-      - name: Publish the dashboard on GitHub Pages
-        working-directory: pages-site
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          install -D "$GITHUB_WORKSPACE/../physics-results/dashboard.html" physics/index.html
-          git add physics/index.html
-          if ! git diff --cached --quiet; then
-            git -c user.name=github-actions -c user.email=github-actions@github.com commit -m "Publish physics dashboard for $GITHUB_SHA"
-            git push origin HEAD:deploy_flipper
-          fi
-          # Pushes made with GITHUB_TOKEN need an explicit branch-site rebuild.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          path: ${{ runner.temp }}/dashboard/dashboard.*
+
+  acceptance:
+    needs: [record, render]
+    if: ${{ !cancelled() && needs.record.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Enforce benchmark acceptance after publication
-        run: test "${{ steps.history.outputs.accepted }}" = true
+        run: test "${{ needs.record.outputs.accepted }}" = true
 
   sync-project:
     needs: registry
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency:
       group: physics-project-sync
