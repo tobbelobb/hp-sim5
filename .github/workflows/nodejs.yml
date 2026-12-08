@@ -67,7 +67,8 @@ jobs:
       - uses: actions/checkout@v5
         if: steps.lane.outputs.selected == 'true'
         with:
-          fetch-depth: ${{ matrix.suite == 'benchmark' && 2 || 1 }}
+          # Benchmark review walks first-parent history to select a comparable baseline.
+          fetch-depth: ${{ matrix.suite != 'benchmark' && 1 || 0 }}
       - name: Check benchmark inputs
         if: matrix.suite == 'benchmark' && steps.lane.outputs.selected == 'true'
         id: benchmark

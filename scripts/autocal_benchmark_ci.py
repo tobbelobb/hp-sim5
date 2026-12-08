@@ -66,7 +66,7 @@ def review_measurement(current, rows, *, smoke=None):
         return [*heading, 'No successful historical measurements are available.', '', *metrics_table(current)]
     # The matrix jobs use a shallow checkout. Only the commit graph is needed here.
     if git('rev-parse', '--is-shallow-repository') == 'true':
-        git('fetch', '--unshallow', '--filter=tree:0', '--no-tags', 'origin', commit)
+        git('fetch', '--unshallow', '--filter=tree:0', '--no-recurse-submodules', '--no-tags', 'origin', commit)
     ancestors = git('rev-list', '--first-parent', commit).splitlines()[1:]
     by_commit = {}
     for row in candidates:
