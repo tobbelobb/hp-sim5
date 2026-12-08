@@ -34,7 +34,12 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from autocal.compliance import estimate_compliance_scale, has_compliance_probes
+from autocal.compliance import (
+    estimate_compliance_scale,
+    has_compliance_probes,
+    physical_model_params_from_resolved_stiffness,
+    resolve_measured_stiffness,
+)
 from autocal.dataset_roles import measurement_groups
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
@@ -123,12 +128,18 @@ def sweep_jackknife_details(
         home_prior = float(physical_model.home_offset_prior_sigma_mm)
         stiffness_estimated = bool(physical_model.stiffness_estimated)
         compliance_estimator = str(physical_model.compliance_estimator)
+        structural_compliance_mm_per_n = physical_model.structural_compliance_mm_per_n
+        rope_stiffness_n = physical_model.rope_stiffness_n
+        stiffness_provenance = physical_model.stiffness_provenance
     else:
         spring_k_multiplier = 1.0
         sheave_friction_n = 0.0
         home_prior = HOME_OFFSET_PRIOR_SIGMA_MM
         stiffness_estimated = False
         compliance_estimator = "settled"
+        structural_compliance_mm_per_n = None
+        rope_stiffness_n = None
+        stiffness_provenance = None
 
     independent_geom = isinstance(reestimate_stiffness, str) and reestimate_stiffness.strip().lower() == "independent"
     want_reestimate = bool(reestimate_stiffness) and (
@@ -147,6 +158,8 @@ def sweep_jackknife_details(
     for left_out in groups:
         subset = dict(dataset, sweeps=[s for i, s in enumerate(sweeps) if i not in left_out])
         fold_k = spring_k_multiplier
+        fold_c_struct = structural_compliance_mm_per_n
+        fold_rope_ea = rope_stiffness_n
         if can_reestimate:
             est_anchors = anchors_arr
             est_offsets = offsets_seed if fit_home_offsets else None
@@ -163,21 +176,42 @@ def sweep_jackknife_details(
                         est_offsets = prelim["home_offsets_mm"] if fit_home_offsets else None
                 except (ValueError, np.linalg.LinAlgError):
                     pass
-            fold_est = estimate_compliance_scale(
-                subset,
-                est_anchors,
-                est_offsets,
-                swivel=swivel,
-                estimator=compliance_estimator,
-            )
-            if fold_est is not None and np.isfinite(fold_est.get("spring_k_multiplier", float("nan"))):
-                fold_k = float(fold_est["spring_k_multiplier"])
-                fold_stiffness_reestimated += 1
+            if (
+                structural_compliance_mm_per_n is not None
+                or rope_stiffness_n is not None
+                or stiffness_provenance == "intrinsic_known"
+            ):
+                fold_resolved = resolve_measured_stiffness(
+                    subset,
+                    est_anchors,
+                    est_offsets,
+                    swivel=swivel,
+                    estimator=compliance_estimator,
+                    stiffness_provenance=stiffness_provenance,
+                )
+                fk, fc, fea, fest = physical_model_params_from_resolved_stiffness(fold_resolved)
+                if fest:
+                    fold_k, fold_c_struct, fold_rope_ea = fk, fc, fea
+                    fold_stiffness_reestimated += 1
+                else:
+                    fold_k, fold_c_struct, fold_rope_ea = 1.0, None, None
+                    folds_missing_stiffness += 1
             else:
-                # Never leak full-dataset stiffness into a fold with no usable compliance probes:
-                # fall back to the unestimated configured stiffness (1.0), matching fit_stage.py.
-                fold_k = 1.0
-                folds_missing_stiffness += 1
+                fold_est = estimate_compliance_scale(
+                    subset,
+                    est_anchors,
+                    est_offsets,
+                    swivel=swivel,
+                    estimator=compliance_estimator,
+                )
+                if fold_est is not None and np.isfinite(fold_est.get("spring_k_multiplier", float("nan"))):
+                    fold_k, fold_c_struct, fold_rope_ea = float(fold_est["spring_k_multiplier"]), None, None
+                    fold_stiffness_reestimated += 1
+                else:
+                    # Never leak full-dataset stiffness into a fold with no usable compliance probes:
+                    # fall back to the unestimated configured model, matching fit_stage.py.
+                    fold_k, fold_c_struct, fold_rope_ea = 1.0, None, None
+                    folds_missing_stiffness += 1
         try:
             fit = fit_pose_least_squares(
                 subset, anchors_arr, fit_home_offsets=fit_home_offsets,
@@ -188,6 +222,8 @@ def sweep_jackknife_details(
                 varpro_fixed_ripple_period=varpro_fixed_ripple_period,
                 spring_k_multiplier=fold_k,
                 sheave_friction_n=sheave_friction_n,
+                structural_compliance_mm_per_n=fold_c_struct,
+                rope_stiffness_n=fold_rope_ea,
             )
         except (ValueError, np.linalg.LinAlgError):
             return {

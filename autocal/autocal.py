@@ -256,6 +256,7 @@ def _full_auto_loop(
     compliance_bootstrap_sweeps: Optional[int] = None,
     compliance_probe_schedule: str = "all",
     compliance_estimator: str = "settled",
+    stiffness_provenance: Optional[str] = None,
 ) -> int:
     max_steps = max(1, int(max_steps))
     if work_dataset is not None:
@@ -359,6 +360,7 @@ def _full_auto_loop(
                     sweep_ids.append(str(sweep["id"]))
         m669 = _m669_from_plan(best_plan)
         m666 = _m666_from_plan(best_plan)
+        m666_1 = _m666_1_from_plan(best_plan)
         measured_stiffness = best_plan.get("measured_stiffness")
         anchors = best_plan.get("anchors")
         sheave_delta = float(getattr(best_plan.get("physical_model"), "sheave_friction_n", 0.0))
@@ -381,7 +383,7 @@ def _full_auto_loop(
         uncertainty = _float_or_none(meta_for_summary.get("anchor_uncertainty_mm"))
         _log_event({
             "timestamp": datetime.now().isoformat(), "dataset": str(work_path),
-            "event": "summary", "m669": m669, "m666": m666,
+            "event": "summary", "m669": m669, "m666": m666, "m666_1": m666_1,
             "measured_stiffness": measured_stiffness if isinstance(measured_stiffness, dict) else None,
             "sheave_friction": sheave_friction,
             "compliance_diagnostics": compliance,
@@ -407,12 +409,35 @@ def _full_auto_loop(
             has_spool_params = any(tok.startswith(("R", "Q")) for tok in m666.split()[1:])
             label = "Spools (M666)" if has_spool_params else "Line model (M666)"
             _log_console(f"{label}: {m666}")
-        if isinstance(measured_stiffness, dict) and measured_stiffness.get("stiffness_n") is not None:
-            _log_console(
-                f"Stiffness (M666 S): S{float(measured_stiffness['stiffness_n']):.1f} N "
-                f"(source={measured_stiffness.get('source', 'measured')}, "
-                f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
-            )
+        if m666_1:
+            _log_console(f"Structural compliance (M666.1): {m666_1}")
+        if isinstance(measured_stiffness, dict):
+            cfg_prov = str(measured_stiffness.get("configured_stiffness_provenance", "unverified"))
+            if bool(measured_stiffness.get("export_m666_s", False)) and measured_stiffness.get("stiffness_n") is not None:
+                s_val = float(measured_stiffness.get("intrinsic_rope_stiffness_n", measured_stiffness["stiffness_n"]))
+                _log_console(
+                    f"Intrinsic rope stiffness (M666 S): S{s_val:.1f} N "
+                    f"(source={measured_stiffness.get('source', 'measured')}, "
+                    f"provenance={measured_stiffness.get('stiffness_provenance', 'joint_identified')}, "
+                    f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
+                )
+            elif bool(measured_stiffness.get("export_m666_1_c", False)):
+                c_scalar = measured_stiffness.get("structural_compliance_scalar_mm_per_n")
+                ea_known = measured_stiffness.get("configured_rope_stiffness_n")
+                if c_scalar is not None and ea_known is not None:
+                    _log_console(
+                        f"L3 structural compliance (M666.1 C): {float(c_scalar):.6f} mm/N "
+                        f"(holding independently supplied rope EA={float(ea_known):.1f} N fixed; M666 S preserved)"
+                    )
+            elif measured_stiffness.get("stiffness_n") is not None:
+                eff_s = float(measured_stiffness.get("effective_span_stiffness_n", measured_stiffness["stiffness_n"]))
+                reason = str(measured_stiffness.get("export_blocked_reason", "l1_l3_not_separated"))
+                _log_console(
+                    f"Effective span stiffness (not exported to M666 S; {reason}, "
+                    f"configured M666 S provenance={cfg_prov}): {eff_s:.1f} N "
+                    f"(source={measured_stiffness.get('source', 'measured')}, "
+                    f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
+                )
         if sheave_friction is not None:
             _log_console(f"Sheave friction (D per axis, N): D{':'.join(f'{d:.3f}' for d in sheave_friction)} "
                          f"(Delta={sheave_delta:.4f} N per wheel)")
@@ -448,21 +473,21 @@ def _full_auto_loop(
         if headless_sim is not None and not no_collect:
             applying_solution = True
             try:
-                headless_sim.apply_parameters([m669, m666])
+                headless_sim.apply_parameters([m669, m666, m666_1])
             except Exception as exc:
                 _log_console(f"; failed to apply parameters: {exc}")
                 return _finalize(1)
             return _finalize(0)
         commands_to_send = [
             (name, cmd)
-            for name, cmd in (("M669", m669), ("M666", m666))
+            for name, cmd in (("M669", m669), ("M666", m666), ("M666.1", m666_1))
             if isinstance(cmd, str) and cmd.strip()
         ]
         if commands_to_send:
             if skip_sim_send:
-                _log_console("; --sim + --no-collect set; skipping M669/M666 send.")
+                _log_console("; --sim + --no-collect set; skipping M669/M666/M666.1 send.")
             elif firmware == "klipper":
-                _log_console("; --firmware klipper set; skipping M669/M666 send.")
+                _log_console("; --firmware klipper set; skipping M669/M666/M666.1 send.")
             else:
                 applying_solution = True
                 for name, cmd in commands_to_send:
@@ -491,6 +516,7 @@ def _full_auto_loop(
                         [cmd for _, cmd in commands_to_send],
                         m669_reply=readbacks.get("M669"),
                         m666_reply=readbacks.get("M666"),
+                        m666_1_reply=readbacks.get("M666.1"),
                     )
                 except Exception as exc:
                     _log_console(f"; firmware verification failed before M500: {exc}")
@@ -1243,6 +1269,7 @@ def _full_auto_loop(
                 fit_force_ripple=bool(settings["fit_force_ripple"]),
                 fit_stretch_varpro=bool(settings.get("fit_stretch_varpro", True)),
                 compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
+                stiffness_provenance=stiffness_provenance,
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
                 equal_strain=bool(equal_strain),
                 force_contrast=bool(force_contrast),
@@ -1778,6 +1805,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Where within a sweep to run compliance probes: subsweep (default) or sweep-end (avoid sub-sweep 2 hysteresis)")
     parser.add_argument("--compliance-estimator", choices=("settled", "transient", "continued"), default="settled",
                         help="Compliance probe stiffness estimator: settled (default), transient decomposition, or continued loading after a preload (experimental bearing probe).")
+    parser.add_argument("--known-rope-ea", action="store_true",
+                        help="Declare that the machine's configured M666 S is an independently measured intrinsic rope EA "
+                             "(bench/datasheet). Preserves M666 S and identifies L3 structural compliance (M666.1 C) from probes.")
     args = parser.parse_args(argv)
     try:
         args.fit = resolve_fit(args.shape, args.fit)
@@ -1980,6 +2010,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         compliance_bootstrap_sweeps=args.compliance_bootstrap_sweeps,
         compliance_probe_schedule=str(args.compliance_probe_schedule),
         compliance_estimator=str(args.compliance_estimator),
+        stiffness_provenance="intrinsic_known" if bool(args.known_rope_ea) else None,
     )
 
 

@@ -1074,14 +1074,14 @@
     },
     {
       "id": "L1",
-      "name": "Linear line flex (constant EA)",
+      "name": "Linear line flex (intrinsic rope EA)",
       "evidence": "M, R DaRUS-5171",
       "sim": "●",
       "flex": "●",
       "fwd": "◐ flex flag",
-      "rrf": "◐ flex",
-      "klipper": "◐ flex",
-      "autocal": "● fit S (probe, else VarPro gravity split), exp",
+      "rrf": "◐ flex (`M666 S`)",
+      "klipper": "◐ flex (`winch_spring_constant`)",
+      "autocal": "● fit effective span compliance for anchors (probe or VarPro); export `M666 S` only when L1/L3 separated (`export_m666_s`); provenance tracked (`intrinsic_known`/`legacy_effective`/`unverified`); intrinsic EA governs S4",
       "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
       "links": "[A7](#a7)",
       "implementation": {
@@ -1118,21 +1118,21 @@
       "id": "L3",
       "name": "Structural compliance",
       "evidence": "—",
-      "sim": "○",
-      "flex": "○",
-      "fwd": "○",
-      "rrf": "○",
-      "klipper": "○",
-      "autocal": "≈ absorbed in effective S",
-      "tests": "—",
+      "sim": "◐ `cablePath:seriesCompliance` (default 0)",
+      "flex": "◐ `structuralCompliance` (default 0)",
+      "fwd": "◐ flex flag, `L3` snapshot",
+      "rrf": "◐ flex (`M666.1 C`, default 0)",
+      "klipper": "◐ flex (`winch_structural_compliance`, default 0)",
+      "autocal": "◐ cfg `M666.1 C`; ◇ joint L1/L3 diag (collinear on uniform workspace without independent rope EA); excluded from S4",
+      "tests": "T0, T1 [line transforms](tests/python/test_line_transforms.py), [cross-layer parity](tests/python/test_swivel_pulleys.py)",
       "links": "[A9](#a9)",
       "implementation": {
-        "sim": "missing",
-        "flex": "missing",
-        "fwd": "missing",
-        "rrf": "missing",
-        "klipper": "missing",
-        "autocal": "mitigation"
+        "sim": "gated",
+        "flex": "gated",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "mixed"
       }
     },
     {
@@ -1328,13 +1328,13 @@
       "id": "S4",
       "name": "Strained storage (V)",
       "evidence": "M, R DaRUS-3600/5171",
-      "sim": "● elastic cables",
-      "flex": "◐ `flexEnabled`, V (default off)",
+      "sim": "● elastic cables (intrinsic EA only)",
+      "flex": "◐ `flexEnabled`, V (default off, intrinsic EA only)",
       "fwd": "◐ flex flag, V",
-      "rrf": "◐ flex, V1, S > 0",
-      "klipper": "◐ flex, V, EA > 0",
-      "autocal": "◐ cfg V, S > 0, Q = 0",
-      "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv)",
+      "rrf": "◐ flex, V1, S > 0 (intrinsic EA only)",
+      "klipper": "◐ flex, V, EA > 0 (intrinsic EA only)",
+      "autocal": "◐ cfg V, S > 0, Q = 0 (intrinsic EA only; excludes L3 and `spring_k_multiplier`)",
+      "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv), [line transforms](tests/python/test_line_transforms.py)",
       "links": "[A7](#a7)",
       "implementation": {
         "sim": "implemented",
@@ -1873,12 +1873,12 @@
   ],
   "coverage": {
     "total": 45,
-    "sim": 35,
-    "flex": 16,
-    "fwd": 17,
-    "rrf": 17,
-    "klipper": 16,
-    "autocal": 19
+    "sim": 36,
+    "flex": 17,
+    "fwd": 18,
+    "rrf": 18,
+    "klipper": 17,
+    "autocal": 20
   },
   "progress": [
     {
@@ -1945,12 +1945,12 @@
       "charts": [],
       "current": {
         "total": 45,
-        "sim": 35,
-        "flex": 16,
-        "fwd": 17,
-        "rrf": 17,
-        "klipper": 16,
-        "autocal": 19
+        "sim": 36,
+        "flex": 17,
+        "fwd": 18,
+        "rrf": 18,
+        "klipper": 17,
+        "autocal": 20
       }
     },
     {

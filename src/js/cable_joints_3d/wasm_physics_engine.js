@@ -31,6 +31,9 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
       setCableSpoolParams(index, kr, strainedMode, initTension) {
         exports.engine_set_cable_spool_params?.(handle, index, kr, strainedMode, initTension);
       },
+      setCableSeriesCompliance(index, seriesCompliance) {
+        exports.engine_set_cable_series_compliance?.(handle, index, seriesCompliance);
+      },
       exportSpoolState(index) {
         if (!exports.engine_spool_state_len || !exports.engine_export_spool_state) return new Float64Array(0);
         const len = exports.engine_spool_state_len(handle, index) >>> 0;

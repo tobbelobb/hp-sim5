@@ -745,10 +745,18 @@ function resolvePath(pathPrim, pathPath, index, readWorldTransform, bodyCache, s
   });
   const tension = Number(getAttribute(pathPrim, 'cablePath:initialTension') ?? 0);
   const stiffness = Number(getAttribute(pathPrim, 'cablePath:stiffnessPerUnitLength') ?? Infinity);
-  if (!Number.isFinite(tension) || tension < 0 || (tension > 0 && !(stiffness > 0))) {
+  const seriesCompliance = Number(getAttribute(pathPrim, 'cablePath:seriesCompliance') ?? 0);
+  if (!Number.isFinite(seriesCompliance) || seriesCompliance < 0) {
+    throw new Error(`${pathPath}: invalid cablePath:seriesCompliance.`);
+  }
+  if (!Number.isFinite(tension) || tension < 0 || (tension > 0 && !(stiffness > 0) && !(seriesCompliance > 0))) {
     throw new Error(`${pathPath}: invalid cablePath:initialTension or stiffnessPerUnitLength.`);
   }
-  const initialStrain = tension > 0 ? tension / stiffness : 0;
+  const initialStrain = tension > 0 && stiffness > 0 ? tension / stiffness : 0;
+  const authoredRestLengths = jointDefs.map((jointDef) => {
+    const raw = getAttribute(jointDef.jointPrim, 'restLength');
+    return raw == null ? NaN : Number(raw);
+  });
   const jointResults = jointDefs.map((jointDef, jointIndex) => resolveJoint(
     jointDef.jointPath,
     jointDef.jointPrim,
@@ -770,6 +778,29 @@ function resolvePath(pathPrim, pathPath, index, readWorldTransform, bodyCache, s
       },
     },
   ));
+
+  if (tension > 0 && seriesCompliance > 0) {
+    // Distribute L3 series structural deflection across derived segment rest lengths so the
+    // baked path starts at the authored home tension without changing rope strain (S4).
+    const derivedIndices = [];
+    let totalGeomLength = 0;
+    jointResults.forEach((jr, jIdx) => {
+      const isDerived = initPolicy === DERIVE_ALL_POLICY || !Number.isFinite(authoredRestLengths[jIdx]);
+      if (isDerived) {
+        const d = jr.world0.distanceTo(jr.world1);
+        derivedIndices.push({ jIdx, d });
+        totalGeomLength += d;
+      }
+    });
+    if (totalGeomLength > 1e-9) {
+      const structuralDeflection = tension * seriesCompliance;
+      derivedIndices.forEach(({ jIdx, d }) => {
+        const nextRest = Math.max(1e-9, jointResults[jIdx].restLength - structuralDeflection * (d / totalGeomLength));
+        jointResults[jIdx].restLength = nextRest;
+        setDeclaration(jointDefs[jIdx].jointPrim, 'restLength', nextRest, 'double', 'custom');
+      });
+    }
+  }
 
   const pathContext = {
     pathPrim,

@@ -689,3 +689,33 @@ test.each(['hp3', 'hp5'])('%s derives tight spans with and without layering', na
     }
   }
 });
+
+test('cablePath:seriesCompliance accounts for L3 deflection in initialTension baking and rejects negative values', () => {
+  const mkScene = (seriesCompliance) => `#usda 1.0
+def Xform "World" {
+  def Xform "A" {
+    double3 xformOp:translate = (0, 0, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+  }
+  def Xform "B" {
+    double3 xformOp:translate = (2, 0, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+  }
+  def CableJoint "J0" {
+    rel physics:body0 = </World/A>
+    rel physics:body1 = </World/B>
+  }
+  def CablePath "P0" {
+    rel cablePath:joints = [</World/J0>]
+    token[] cablePath:linkTypes = ["attachment", "attachment"]
+    bool[] cablePath:clockwise = [0, 0]
+    double cablePath:stiffnessPerUnitLength = 1000000000.0
+    double cablePath:initialTension = 20.0
+    double cablePath:seriesCompliance = ${seriesCompliance}
+  }
+}`;
+  const baked = bakeCableSceneUsdaSource(mkScene(0.001));
+  // Span 2.0 m, EA = 1e9 N (rope stretch ~ 4e-8 m), seriesCompliance = 0.001 m/N at 20 N -> 0.02 m L3 deflection.
+  expect(baked.resolvedPaths[0].jointResults[0].restLength).toBeCloseTo(1.98, 6);
+  expect(() => bakeCableSceneUsdaSource(mkScene(-0.001))).toThrow(/seriesCompliance/);
+});

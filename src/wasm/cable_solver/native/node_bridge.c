@@ -21,6 +21,7 @@ extern size_t engine_path_len(PhysicsWorld *, size_t);
 extern uint32_t engine_topology_version(const PhysicsWorld *);
 extern size_t engine_options_len(void);
 extern void engine_set_cable_spool_params(PhysicsWorld *, size_t, double, double, double);
+extern void engine_set_cable_series_compliance(PhysicsWorld *, size_t, double);
 extern size_t engine_spool_state_len(const PhysicsWorld *, size_t);
 extern size_t engine_export_spool_state(const PhysicsWorld *, size_t, double *, size_t);
 extern uint32_t engine_import_spool_state(PhysicsWorld *, size_t, const double *, size_t);
@@ -168,6 +169,18 @@ static napi_value set_cable_spool_params(napi_env env, napi_callback_info info) 
     engine_set_cable_spool_params(host->world, (size_t)index, kr, strained_mode, init_f);
     CHECK(napi_get_undefined(env, &result)); return result;
 }
+static napi_value set_cable_series_compliance(napi_env env, napi_callback_info info) {
+    size_t argc = 2; napi_value args[2], result;
+    Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
+    double index, series_compliance;
+    if (argc != 2 || napi_get_value_double(env, args[0], &index) != napi_ok ||
+        !index_valid(index, host->paths) ||
+        napi_get_value_double(env, args[1], &series_compliance) != napi_ok) {
+        napi_throw_range_error(env, NULL, "Invalid native cable series compliance"); return NULL;
+    }
+    engine_set_cable_series_compliance(host->world, (size_t)index, series_compliance);
+    CHECK(napi_get_undefined(env, &result)); return result;
+}
 static napi_value export_spool_state(napi_env env, napi_callback_info info) {
     size_t argc = 1; napi_value args[1], buffer, array;
     Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
@@ -281,12 +294,13 @@ static napi_value create(napi_env env, napi_callback_info info) {
         {"step", NULL, step, NULL, NULL, NULL, napi_default, NULL},
         {"dispose", NULL, dispose, NULL, NULL, NULL, napi_default, NULL},
         {"setCableSpoolParams", NULL, set_cable_spool_params, NULL, NULL, NULL, napi_default, NULL},
+        {"setCableSeriesCompliance", NULL, set_cable_series_compliance, NULL, NULL, NULL, napi_default, NULL},
         {"exportSpoolState", NULL, export_spool_state, NULL, NULL, NULL, napi_default, NULL},
         {"importSpoolState", NULL, import_spool_state, NULL, NULL, NULL, napi_default, NULL},
         {"spoolGeomStored", NULL, spool_geom_stored, NULL, NULL, NULL, napi_default, NULL},
         {"predictSpoolStoredAfterRotation", NULL, predict_spool_stored_after_rotation, NULL, NULL, NULL, napi_default, NULL},
     };
-    CHECK(napi_define_properties(env, object, 10, properties)); return object;
+    CHECK(napi_define_properties(env, object, 11, properties)); return object;
 invalid:
     napi_throw_range_error(env, NULL, "Invalid prepared native cable path"); return NULL;
 }

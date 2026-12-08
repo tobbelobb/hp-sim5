@@ -9,6 +9,7 @@ case "${1:-}" in
                                tests/python/test_rrf_spool_history.py
                                tests/python/test_swivel_pulleys.py::test_motor_commands_and_pose
                                tests/python/test_swivel_pulleys.py::test_cross_layer_s5_s6_multi_reversal_trajectory
+                               tests/python/test_swivel_pulleys.py::test_cross_layer_l1_l3_s4_parity
                                tests/python/test_swivel_pulleys.py::test_rrf_against_plane_a_controller_targets) ;;
   *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
 esac
