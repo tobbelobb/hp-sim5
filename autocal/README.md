@@ -786,6 +786,13 @@ to the history branch. The default output directory also allows committing
 `retry.jsonl` if a legacy backfill produced it. Logs, caches, and generated
 summaries stay ignored. Reprocessing the same data keeps each observation once.
 
+Each result also scores every parameter autocal applies. `anchor_errors_mm` holds each
+anchor's signed fitted-minus-true coordinates in the frame of `accuracy_mm`.
+`line_stiffness` holds the applied `M666 S` against the scene's elastic EA when autocal
+changed it. `scripts/backfill_autocal_parameters.py` adds both to earlier CI rows from
+their artifacts. The [Physics Completion dashboard](https://tobbelobb.github.io/hp-sim5/physics/)
+plots this history under Autocal accuracy, robustness and speed.
+
 Version 1 fingerprints from existing backfills remain valid for import. New runs
 use version 2, which includes the machine catalog, referenced scenes and
 firmware configs, the legacy transform, and dependency declarations. The

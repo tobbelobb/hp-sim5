@@ -232,3 +232,57 @@ def test_impaired_benchmark_scenarios_prepare_fingerprint_and_score(tmp_path):
     ds_path.with_suffix('.full_auto_log.jsonl').write_text('')
     metrics = benchmark_metrics(ds_path, history.ROOT, truth_mm=truth)
     assert metrics['accuracy_mm'] == pytest.approx(0.75, abs=1e-3)
+
+
+M669_TRUTH = 'A:0.00, -1900.00, -280.00\nB:1900.00, 0.00, -280.00\nC:0.00, 1900.00, -280.00\nD:-1900.00, 0.00, -280.00\nI:0.00, 0.00, 1900.00'
+M669_FIT = 'A:0.00, -1899.00, -282.00\nB:1900.50, 0.00, -280.00\nC:0.00, 1900.00, -280.00\nD:-1900.00, 0.00, -280.00\nI:0.00, 0.00, 1903.00'
+
+
+def test_parameter_errors_cover_each_anchor_and_applied_stiffness():
+    from autocal.tools.autocal_benchmark import parameter_errors, scene_stiffness_n
+    result = parameter_errors(M669_TRUTH, M669_FIT, applied=['M669 A0:-1899:-282', 'M666 S18000.0'],
+                              truth_stiffness_n=20000.0)
+    assert result['anchor_errors_mm'] == {'A': [0.0, 1.0, -2.0], 'B': [0.5, 0.0, 0.0], 'C': [0.0, 0.0, 0.0],
+                                          'D': [0.0, 0.0, 0.0], 'I': [0.0, 0.0, 3.0]}
+    assert result['line_stiffness'] == dict(fitted_n=18000.0, truth_n=20000.0, error_pct=-10.0)
+    # S left at its configured value is not an estimate.
+    assert 'line_stiffness' not in parameter_errors(M669_TRUTH, M669_FIT, applied=['M669 A0:0:0'],
+                                                    truth_stiffness_n=20000.0)
+    scene = 'custom double cablePath:stiffnessPerUnitLength = 20000.0\n' * 2
+    assert scene_stiffness_n(scene) == 20000.0
+    assert scene_stiffness_n(scene + 'custom double cablePath:stiffnessPerUnitLength = 18000\n') is None
+
+
+def test_scenario_parameter_errors_use_the_accuracy_frame():
+    from autocal.tools.autocal_benchmark import parameter_errors
+    from autocal.tools.imperfect_machine import convention_frame
+    import numpy as np
+    truth = {name: anchor for name, anchor in zip('ABCDI', [[0, -1900, -270], [1900, 0, -285], [0, 1900, -280],
+                                                            [-1900, 0, -280], [20, -10, 1900]])}
+    result = parameter_errors(M669_TRUTH, M669_FIT, truth_mm=truth)
+    fitted = np.array([[0, -1899, -282], [1900.5, 0, -280], [0, 1900, -280], [-1900, 0, -280], [0, 0, 1903]])
+    expected = convention_frame(fitted)[0] - convention_frame(np.array(list(truth.values()), dtype=float))[0]
+    assert np.allclose(list(result['anchor_errors_mm'].values()), expected, atol=1e-4)
+
+
+def test_enriched_rows_merge_with_their_original():
+    row = dict(measurement_id='ci:1:1:hangprinter_3', date='2026-12-01T00:00:00+00:00', commit='a' * 40,
+               machine='hangprinter_3', accuracy_mm=1.0)
+    enriched = dict(row, anchor_errors_mm={'A': [1.0, 0.0, 0.0]})
+    assert history.merge_results([enriched], [row]) == [enriched]
+    assert history.merge_results([row], [enriched]) == [enriched]
+    with pytest.raises(ValueError, match='Conflicting rows'):
+        history.merge_results([enriched], [dict(row, accuracy_mm=2.0)])
+    stiffness = dict(row, line_stiffness={'error_pct': -5.0})
+    both = dict(enriched, line_stiffness={'error_pct': -5.0})
+    assert history.merge_results([enriched], [stiffness]) == [both]
+    with pytest.raises(ValueError, match='Conflicting line_stiffness'):
+        history.merge_results([stiffness], [dict(row, line_stiffness={'error_pct': -6.0})])
+
+
+def test_robustness_cases_match_benchmark_truth():
+    from autocal.tools import robustness_benchmark, robustness_cases
+    assert set(robustness_cases.ROBUSTNESS_MACHINES) == set(robustness_benchmark.TRUTH)
+    for variant in robustness_cases.VARIANTS:
+        for machine in robustness_cases.ROBUSTNESS_MACHINES:
+            assert (robustness_benchmark.REFERENCES / f'{robustness_benchmark.dataset_name(variant, machine)}.json').is_file()

@@ -2,6 +2,16 @@
 
 [Motion transform and spaces](../Kinematics_spaces_lists.md#the-implemented-motion-transform) · [Activation gates, tests and evidence](../PHYSICS_implementation_map.md#overview-matrix)
 
+Published dashboard with progress plots: https://tobbelobb.github.io/hp-sim5/physics/
+
+## Coverage
+
+| Defined | Sim | Flex | Fwd | RRF | Klipper | Autocal |
+|---|---|---|---|---|---|---|
+| 45 | 35 | 16 | 17 | 17 | 16 | 19 |
+
+A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).
+
 ## Phenomenon inventory
 
 | ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal |
@@ -70,7 +80,7 @@
 - [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Simulator bridge · Compare current-derived force to synchronized proximal and distal measurements
 - [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Investigation · Evidence · Identify recoverable and permanent extension on real line
 
-## Scientific baselines
+## Metrics and baselines
 
 | Metric | Reported reference | Direction | Evidence |
 |---|---|---|---|
@@ -84,8 +94,16 @@
 | COPacabana payload sag discrepancy | 50–58% | Explain before fitting | [sag](../tests/fixtures/reference_data/darus4614_planeA.csv), [sag-replay](../src/wasm/cable_solver/tests/darus4614_copacabana.rs) |
 | Position-mode motor-friction error | Unknown | Establish bound | [exceptions](../PHYSICS_implementation_map.md) |
 | Real Hangprinter hysteresis parameters | Unknown | Measure and identify | [exceptions](../PHYSICS_implementation_map.md), [nuisance](../research/output/session-2026-12-02-a1-nuisance-audit/report.md) |
+| Whole-run reflector error | CircPath 27.7 mm mean RMS; PlaneA 16.0 mm encoder-driven | Lower is closer | [circpath](../tests/fixtures/reference_data/circpath/README.md), [planea-replay](../scripts/reference_data/validate_4614_replay.mjs) |
+| CircPath path error per case | 24.0–32.0 mm RMS | Lower is closer | [circpath](../tests/fixtures/reference_data/circpath/README.md) |
+| PlaneA settled pose error, ISO 9283 P1–P5 | 1.7 mm at P1, 16–20 mm at P2–P5 | Lower is closer | [planea-replay](../scripts/reference_data/validate_4614_replay.mjs) |
+| Recorded sweeps, undisturbed | Limit minus 0.5 mm | Lower is better | [recorded-robustness](../autocal/tools/robustness_benchmark.py) |
+| Recorded sweeps with pushed lines and outliers | 1.2–1.8 mm limit | Lower is better | [recorded-robustness](../autocal/tools/robustness_benchmark.py) |
+| Recorded sweeps with 0.05 mm encoder noise | No limit | Lower is better | [recorded-robustness](../autocal/tools/robustness_benchmark.py) |
+| Recorded sweeps with 0.2 mm encoder noise | No rejected points | Lower is better | [recorded-robustness](../autocal/tools/robustness_benchmark.py) |
+| Recorded sweeps with 0.5 mm encoder noise | No limit | Lower is better | [recorded-robustness](../autocal/tools/robustness_benchmark.py) |
 
-## Benchmark history
+## Package benchmark history
 
 | Series | Revision | Measurement | Outcome | Experiment |
 |---|---|---|---|---|

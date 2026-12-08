@@ -1,0 +1,82 @@
+"""Parse PHYSICS.md and the overview matrix of PHYSICS_implementation_map.md.
+
+Shared by the dashboard generator and the progress history, which replays the same
+parser over earlier revisions of both files.
+"""
+import re
+
+LAYERS = ("sim", "flex", "fwd", "rrf", "klipper", "autocal")
+MAP_MARKS = {
+    "●": "implemented", "◐": "gated", "◇": "diagnostic", "○": "missing",
+    "≈": "mitigation", "↗": "interface", "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
+}
+CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘≈↗—])(?=\s|$)")
+# A layer counts a phenomenon as modelled when any clause of its cell is implemented or gated.
+# Mitigations, diagnostics, external interfaces, exceptions and gaps do not count.
+MODELLED_MARKS = {"●", "◐"}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def index(rows, name):
+    result = {}
+    for row in rows:
+        key = row["id"]
+        require(key and key not in result, f"duplicate or empty {name} ID {key}")
+        result[key] = row
+    return result
+
+
+def cell_marks(cell, map_id, layer):
+    # The leading mark is required. A second clause can describe a separate
+    # capability, e.g. "● cfg; ◐ fit". Keep the prose in the original map row.
+    clauses = [clause.strip() for clause in cell.split(";")]
+    first = CELL_MARK.match(clauses[0])
+    require(first, f"{map_id} {layer}: unknown map mark in {cell!r}")
+    marks = {first.group()}
+    for clause in clauses[1:]:
+        match = CELL_MARK.match(clause)
+        if match:
+            marks.add(match.group())
+        elif re.match(r"[^\w\s`]+(?:\s|$)", clause):
+            raise ValueError(f"{map_id} {layer}: unknown map mark in {clause!r}")
+    return marks
+
+
+def map_rows(document):
+    require("## Overview matrix\n" in document, "implementation map has no overview matrix")
+    overview = document.split("## Overview matrix\n", 1)[1].split("\n## ", 1)[0]
+    rows = []
+    for line in overview.splitlines():
+        if re.match(r"^\| [A-Z]+\d+ \|", line):
+            cells = [v.strip() for v in re.split(r"(?<!\\)\|", line.strip("|"))]
+            keys = ("id", "name", "evidence", *LAYERS, "tests", "links")
+            require(len(cells) == len(keys), f"invalid overview row {cells[0]}")
+            rows.append(dict(zip(keys, cells)))
+    require(rows, "implementation map overview is empty")
+    return index(rows, "map")
+
+
+def phenomena(strategy_document):
+    require("# Physical phenomena\n" in strategy_document, "PHYSICS.md has no phenomenon list")
+    strategy = strategy_document.split("# Physical phenomena\n", 1)[1].split("\n# ", 1)[0]
+    ids = re.findall(r"^- ([A-Z]+\d+) ", strategy, re.MULTILINE)
+    require(len(ids) == len(set(ids)), "duplicate phenomenon in PHYSICS.md")
+    return ids
+
+
+def coverage(matrix_rows):
+    """{layer: set of marks} per phenomenon ID."""
+    return {row["id"]: {layer: cell_marks(row[layer], row["id"], layer) for layer in LAYERS}
+            for row in matrix_rows.values()}
+
+
+def coverage_counts(phenomenon_ids, marks):
+    """Phenomena defined in PHYSICS.md, and per layer those the overview matrix marks as modelled."""
+    counts = {"total": len(phenomenon_ids)}
+    for layer in LAYERS:
+        counts[layer] = sum(bool(marks[pid][layer] & MODELLED_MARKS) for pid in phenomenon_ids if pid in marks)
+    return counts
