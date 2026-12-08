@@ -75,8 +75,12 @@ def measure(machine: str, variant: str) -> dict:
     dataset = load(dataset_name(variant, machine))
     fit = fit_recorded(dataset)
     error = max_anchor_error_mm(fit, machine)
-    rejected = {int(i) for i in fit["rejected_points"].tolist()}
     expected = disturbed_points(dataset)
+    if "rejected_points" not in fit:
+        # Early point fits returned anchors but had no explicit rejection stage.
+        return dict(max_anchor_error_mm=error, disturbed_points=len(expected), accepted=None,
+                    note="This revision's point fit did not report rejected points")
+    rejected = {int(i) for i in fit["rejected_points"].tolist()}
     result = dict(max_anchor_error_mm=error, rejected_points=len(rejected),
                   disturbed_points=len(expected), wrongly_rejected=len(rejected - expected),
                   missed=len(expected - rejected), accepted=None)

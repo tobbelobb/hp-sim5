@@ -297,6 +297,18 @@ def test_parameter_errors_cover_each_anchor_and_applied_stiffness():
     assert scene_stiffness_n(scene + 'custom double cablePath:stiffnessPerUnitLength = 18000\n') is None
 
 
+def test_legacy_point_fit_reports_anchor_error_without_a_rejection_verdict(monkeypatch):
+    from autocal.tools import robustness_benchmark
+
+    machine = 'hangprinter_3'
+    monkeypatch.setattr(robustness_benchmark, 'fit_recorded',
+                        lambda _: {'anchors': robustness_benchmark.TRUTH[machine]})
+    result = robustness_benchmark.measure(machine, 'disturbed')
+    assert result['max_anchor_error_mm'] == 0.0
+    assert result['accepted'] is None
+    assert 'did not report rejected points' in result['note']
+
+
 def test_scenario_parameter_errors_use_the_accuracy_frame():
     from autocal.tools.autocal_benchmark import parameter_errors
     from autocal.tools.imperfect_machine import convention_frame
