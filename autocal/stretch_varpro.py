@@ -110,6 +110,7 @@ def dataset_stretch_basis(
         dtype=float,
     )
     ea_cfg = float(model.effective_stiffness_n(0))
+    c_struct = np.array([model.structural_compliance(a) for a in range(n)], dtype=float)
     swivel = swivel_geometry_from_m669(config.get("m669"), n)
     spool_correction_mm = dataset_spool_corrections(dataset, model) if model.has_spool_physics else None
     return {
@@ -125,6 +126,7 @@ def dataset_stretch_basis(
         "guy": guy,
         "strands": strands,
         "ea_cfg": ea_cfg,
+        "c_struct": c_struct,
         "spool_correction_mm": spool_correction_mm,
         "swivel": swivel,
         "sheave_basis": line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
@@ -175,7 +177,8 @@ def static_tension_superposition(
     guy = np.asarray(basis["guy"], dtype=float)
     strands = np.asarray(basis["strands"], dtype=float)
     ea_cfg = float(basis["ea_cfg"])
-    g = (ma[None, :] * dist + guy[None, :]) / (ea_cfg * (ma[None, :] ** 2) * strands[None, :])
+    c_struct = np.asarray(basis.get("c_struct", np.zeros(n, dtype=float)), dtype=float)
+    g = (ma[None, :] * dist + guy[None, :]) / (ea_cfg * (ma[None, :] ** 2) * strands[None, :]) + c_struct[None, :]
     return dist, dirs_to_anchor, t_grav, t_unit, known, t_nom, g
 
 

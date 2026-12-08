@@ -74,7 +74,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual(rows["G7"]["implementation"]["sim"], "implemented")
         self.assertEqual(rows["G7"]["implementation"]["autocal"], "mitigation")
         self.assertEqual(rows["L2"]["implementation"]["autocal"], "diagnostic")
-        self.assertEqual(rows["L3"]["implementation"]["autocal"], "mitigation")
+        self.assertEqual(rows["L3"]["implementation"]["autocal"], "mixed")
         self.assertEqual(rows["M3"]["implementation"]["rrf"], "interface")
         snapshot = markdown(data, "../")
         g7 = next(line for line in snapshot.splitlines() if line.startswith("| G7 |"))

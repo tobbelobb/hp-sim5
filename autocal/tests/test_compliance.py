@@ -1220,3 +1220,135 @@ def test_continued_estimator_excludes_initial_bearing_takeup_and_requires_motion
             level.pop("sigma_deg")
         levels[1]["mu_deg"] = levels[0]["mu_deg"]
     assert estimate_compliance_scale(ds, HP3_ANCHORS, estimator="continued") is None
+
+
+def test_compliance_separates_intrinsic_rope_stiffness_from_structural_compliance():
+    """Joint L1/L3 identification across poses with varying span lengths, plus S4 decoupling."""
+    from autocal.compliance import estimate_rope_and_structural_compliance
+
+    anchors = np.asarray(HP3_ANCHORS, dtype=float)
+    n = anchors.shape[0]
+    ea_true = 80_000.0
+    ea_cfg = 100_000.0
+    c_struct_true = 0.15  # mm/N constant series structural compliance
+    ma = np.ones(n)
+    strands = np.ones(n)
+    guy = np.full(n, 200.0)
+    radius = 30.0
+    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
+    home_dist = np.linalg.norm(anchors, axis=1)
+
+    # Poses spanning diverse distances so L1 (length-proportional) and L3 (constant) separate cleanly.
+    poses = [
+        (0, np.array([700.0, -700.0, 200.0])),
+        (0, np.array([-700.0, 700.0, 600.0])),
+        (1, np.array([-600.0, -500.0, 150.0])),
+        (1, np.array([650.0, 650.0, 700.0])),
+        (2, np.array([500.0, -600.0, 250.0])),
+        (2, np.array([-550.0, 600.0, 750.0])),
+    ]
+    sweeps = []
+    for sw_idx, (sensor, pos) in enumerate(poses):
+        held = [a for a in range(n) if a != sensor]
+        dist = np.linalg.norm(anchors - pos[None, :], axis=1)
+        unit = (anchors - pos[None, :]) / dist[:, None]
+        c_true = (ma * dist + guy) / (ea_true * (ma ** 2) * strands) + c_struct_true
+        inv_c_h = 1.0 / c_true[held]
+        u_h = unit[held]
+        k_sys = (u_h.T * inv_c_h[None, :]) @ u_h
+
+        base_len = dist - home_dist
+        levels = []
+        f0 = 2.0
+        for f_val in (f0, 12.0, 22.0):
+            df = f_val - f0
+            dp = np.linalg.solve(k_sys, df * unit[sensor])
+            dm_s_rest = float(-unit[sensor] @ dp - c_true[sensor] * df)
+            # With V=1, winding onto the drum uses ONLY intrinsic rope EA_true (never c_struct_true!).
+            f_wind = 0.5 * (f0 + f_val)
+            rho_s = 1.0 / (1.0 + f_wind / ea_true)
+            dm_s_enc = dm_s_rest / rho_s if dm_s_rest < 0.0 else dm_s_rest
+            lens = base_len.copy()
+            lens[sensor] += dm_s_enc
+            levels.append({"force_n": float(f_val), "mu_deg": (lens / mm_per_deg).tolist()})
+        sweeps.append({
+            "fixed_anchors": held[:2],
+            "drive_anchor": held[2],
+            "sensor_anchor": sensor,
+            "fixed_lengths": [float(base_len[h]) for h in held[:2]],
+            "data_points": [],
+            "metadata": {
+                "compliance_probes": [{
+                    "sensor_anchor": sensor,
+                    "drive_anchor": held[2],
+                    "held_anchors": held,
+                    "levels": levels,
+                }]
+            },
+        })
+
+    ds_unconfigured_l3 = {
+        "machine_type": "hangprinter_3",
+        "num_anchors": n,
+        "dimensions": 3,
+        "config": {
+            "mm_per_degree": mm_per_deg.tolist(),
+            "m666_before_data_collection": {
+                "S": ea_cfg,
+                "U": ma.tolist(),
+                "N": strands.tolist(),
+                "Y": guy.tolist(),
+                "R": [radius] * n,
+                "K": 0.0,
+                "V": 1,
+                "Q": 0.0,
+            },
+        },
+        "sweeps": sweeps,
+    }
+    joint = estimate_rope_and_structural_compliance(ds_unconfigured_l3, anchors)
+    assert joint is not None
+    # On noise-free data, both parameters are recovered, yet on a uniform-reeving workspace
+    # L1 and L3 remain strongly collinear (|corr| > 0.99), so the diagnostic honestly flags
+    # weak joint identifiability rather than overclaiming separation from in-situ probes alone.
+    assert joint["rope_stiffness_n"] == pytest.approx(ea_true, rel=1e-2)
+    assert joint["structural_compliance_mm_per_n"] == pytest.approx(c_struct_true, abs=1e-3)
+    assert abs(joint["corr_l1_l3"]) > 0.99
+    assert joint["identifiable"] is False
+
+    # Given an independent intrinsic rope EA (M666 S = ea_true), L3 structural compliance is
+    # cleanly identified in situ (cond == 1.0, identifiable == True) without touching M666 S.
+    ds_known_ea = {
+        **ds_unconfigured_l3,
+        "config": {
+            **ds_unconfigured_l3["config"],
+            "m666_before_data_collection": {
+                **ds_unconfigured_l3["config"]["m666_before_data_collection"],
+                "S": ea_true,
+            },
+        },
+    }
+    l3_only = estimate_rope_and_structural_compliance(ds_known_ea, anchors, fixed_rope_ea=True)
+    assert l3_only is not None
+    assert l3_only["identifiable"] is True
+    assert l3_only["jacobian_cond"] == pytest.approx(1.0)
+    assert l3_only["structural_compliance_mm_per_n"] == pytest.approx(c_struct_true, abs=1e-4)
+    assert l3_only["rope_stiffness_n"] == pytest.approx(ea_true)
+
+    # When both intrinsic L1 EA and L3 structural_compliance are configured, estimate_compliance_scale
+    # confirms k_hat == 1.0 instead of misattributing L3 into M666 S.
+    ds_configured = {
+        **ds_unconfigured_l3,
+        "config": {
+            **ds_unconfigured_l3["config"],
+            "m666_before_data_collection": {
+                **ds_unconfigured_l3["config"]["m666_before_data_collection"],
+                "S": ea_true,
+                "structural_compliance": [c_struct_true] * n,
+            },
+        },
+    }
+    scale_est = estimate_compliance_scale(ds_configured, anchors)
+    assert scale_est is not None
+    assert scale_est["k_hat"] == pytest.approx(1.0, abs=1e-3)
+    assert scale_est["stiffness_n"] == pytest.approx(ea_true, rel=1e-3)

@@ -284,3 +284,84 @@ def test_home_tension_and_initial_storage_tension_are_independent():
     np.testing.assert_allclose(corr_default, 0.0, atol=1e-12)
     np.testing.assert_allclose(corr_z, corr_z_diff_t, atol=1e-12)
     assert np.all(corr_z[0] < -1e-3)
+
+
+def test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_structural_compliance():
+    """Flexible anchors + nearly inextensible rope: L3 and spring_k_multiplier never wind onto a spool."""
+    ea_rope = 1_000_000.0
+    c_struct = [0.25, 0.10]
+    m666 = {
+        "S": ea_rope,
+        "U": [2.0, 1.0],
+        "N": [2.0, 1.0],
+        "Y": [200.0, 150.0],
+        "R": [50.0, 50.0],
+        "K": 0.0,
+        "V": 1,
+        "T": [40.0, 20.0],
+        "Z": [40.0, 20.0],
+        "structural_compliance": c_struct,
+    }
+    base = FlexModel.from_m666(m666, num_axes=2)
+    assert base is not None and base.has_structural_compliance
+    # Simulate a very low fitted effective span stiffness multiplier (e.g. 0.02x -> 20 kN effective).
+    soft_effective = base.with_spring_k_multiplier(0.02)
+    assert soft_effective.rope_stiffness_n(0) == pytest.approx(ea_rope)
+    assert soft_effective.effective_stiffness_n(0) == pytest.approx(0.02 * ea_rope)
+
+    t = np.array([0.0, 40.0, 80.0])
+    # S4 spool_rho, spool_rho_matrix, and rho_init MUST depend strictly on intrinsic rope EA (1e6 N),
+    # identical whether spring_k_multiplier is 1.0 or 0.02 and whether structural_compliance is 0 or 0.25.
+    no_struct = FlexModel.from_m666({**m666, "structural_compliance": [0.0, 0.0]}, num_axes=2)
+    assert no_struct is not None
+    t_strand_0 = t / 4.0
+    expected_rho_0 = 1.0 / (1.0 + t_strand_0 / ea_rope)
+    np.testing.assert_allclose(base.spool_rho(t, axis=0), expected_rho_0, atol=1e-14)
+    np.testing.assert_allclose(soft_effective.spool_rho(t, axis=0), expected_rho_0, atol=1e-14)
+    np.testing.assert_allclose(no_struct.spool_rho(t, axis=0), expected_rho_0, atol=1e-14)
+
+    t_mat = np.column_stack([t, 0.5 * t])
+    np.testing.assert_allclose(soft_effective.spool_rho_matrix(t_mat), base.spool_rho_matrix(t_mat), atol=1e-14)
+    np.testing.assert_allclose(
+        soft_effective._arrays_for(2)["rho_init"],
+        no_struct._arrays_for(2)["rho_init"],
+        atol=1e-14,
+    )
+
+    # Winding 200 mm onto the drum at 40 N stores ~0.002 mm of rope strain (NOT 0.1 mm from 0.02*EA!).
+    lengths = np.array([[0.0, 0.0], [-200.0, -200.0]])
+    tensions = np.array([[40.0, 20.0], [40.0, 20.0]])
+    corr_base = spool_trace_corrections(base, lengths, tensions, np.array([2]))
+    corr_soft = spool_trace_corrections(soft_effective, lengths, tensions, np.array([2]))
+    np.testing.assert_allclose(corr_soft, corr_base, atol=1e-14)
+    assert abs(corr_soft[0, 0]) < 0.005
+
+    # Span transforms (home_flex_mm, corrected_distance_mm, corrected_distance_matrix) DO include L3!
+    d_home = np.array([2000.0, 1800.0])
+    d_true = np.array([[1600.0, 1500.0], [2400.0, 2200.0]])
+    f_mat = np.array([[60.0, 30.0], [10.0, 50.0]])
+    expected_hf_0 = 40.0 * ((2000.0 * 2.0 + 200.0) / (ea_rope * 4.0 * 2.0) + 0.25)
+    assert base.home_flex_mm(2000.0, axis=0) == pytest.approx(expected_hf_0, rel=1e-12)
+    # Forward l_meas = d + home_flex - F * ((U*d + Y)/(EA*U^2*N) + C_struct)
+    hf = np.array([base.home_flex_mm(float(d_home[a]), axis=a) for a in range(2)])
+    c_span = np.column_stack([
+        base.total_span_compliance_mm_per_n(d_true[:, a], axis=a) for a in range(2)
+    ])
+    l_meas = d_true + hf[None, :] - f_mat * c_span
+    np.testing.assert_allclose(
+        base.corrected_distance_matrix(l_meas, f_mat, home_distance_mm=d_home),
+        d_true,
+        atol=1e-10,
+    )
+    for a in range(2):
+        np.testing.assert_allclose(
+            base.corrected_distance_mm(l_meas[:, a], f_mat[:, a], axis=a, home_distance_mm=float(d_home[a])),
+            d_true[:, a],
+            atol=1e-10,
+        )
+
+    # Reject negative or non-finite structural compliance.
+    with pytest.raises(ValueError, match="structural_compliance"):
+        FlexModel.from_m666({**m666, "structural_compliance": [-0.01, 0.0]}, num_axes=2)
+    with pytest.raises(ValueError, match="structural_compliance"):
+        FlexModel.from_m666({**m666, "structural_compliance": [float("nan"), 0.0]}, num_axes=2)

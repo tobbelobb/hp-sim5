@@ -1,4 +1,4 @@
-import { parseEncoderReply, parseM666, parseM92, runMoveWithWait, sendHpSimSettings } from '../../primitives/encoder_utils.mjs';
+import { parseEncoderReply, parseM666, parseM666_1, parseM92, runMoveWithWait, sendHpSimSettings } from '../../primitives/encoder_utils.mjs';
 
 test('parses RRF steps per mm for every axis', () => {
   expect(parseM92('Steps/mm: X: 16.977, Y: 16.977, Z: 16.977, U: 16.977, E: 95.922'))
@@ -13,6 +13,12 @@ test('parses M666 G5 T and S6 Z arrays independently', () => {
   expect(parsed.Z).toEqual([15, 0]);
   expect(parsed.K).toBeCloseTo(0.015, 9);
   expect(parsed.V).toBe(1);
+});
+
+test('parses M666.1 L3 structural compliance vector without colliding with M666 C torque constants', () => {
+  const parsed = parseM666_1('M666.1 C0.125000:0.000000:0.250000:0.050000');
+  expect(parsed.C).toEqual([0.125, 0, 0.25, 0.05]);
+  expect(parseM666_1('Error: Unknown command')).toEqual({});
 });
 
 test('scientific encoder values near zero remain one value per motor', () => {

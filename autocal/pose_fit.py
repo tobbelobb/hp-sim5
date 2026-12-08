@@ -585,6 +585,7 @@ def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_f
     has_new_physics = (
         model.has_spool_physics
         or model.has_home_tension
+        or model.has_structural_compliance
         or has_compliance_probes(dataset)
     )
     if any(mesh_metadata(sweep) is not None for sweep in dataset.get("sweeps", [])):
@@ -775,7 +776,8 @@ def point_friction_sensitivity(
     ma = arrays["ma"]
     guy = arrays["guy"]
     s_eff = arrays["s_eff"]
-    dL_dF = dT_dF * (dist + guy[None, :] / ma[None, :]) / s_eff[None, :]
+    c_struct = arrays["c_struct"]
+    dL_dF = dT_dF * ((dist + guy[None, :] / ma[None, :]) / s_eff[None, :] + c_struct[None, :])
     return {
         "dT_dF_sensor": dT_dF,
         "dL_dF_sensor_mm_per_n": dL_dF,
