@@ -414,3 +414,52 @@ class ReviewRegressionTests(unittest.TestCase):
         menu = json.loads(html.split('<script type="application/json" id="plot-menu">', 1)[1].split("</script>", 1)[0])
         self.assertEqual([c["id"] for c in menu], ["iso9283", "coverage", "accuracy", "robustness", "speed"])
         self.assertEqual(menu[1]["plots"][0]["label"], "Phenomena modelled per layer")
+
+
+class AttemptPrecedenceTests(unittest.TestCase):
+    def rows(self):
+        base = dict(metric="iso9283-circpath", series="20_Std_Load13900", commit="1" * 40, fingerprint="f" * 64,
+                    date="2026-12-01T00:00:00+00:00")
+        return base
+
+    def chosen(self, history):
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=history), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        (series,) = chart["series"]
+        (point,) = series["points"]
+        return series, point
+
+    def test_successful_retry_wins_regardless_of_order(self):
+        base = self.rows()
+        failed = dict(base, attempt="A", value=None, status="error", detail="crashed", recorded_at="2026-12-02T00:00:00+00:00")
+        retry = dict(base, attempt="B", value=25.0, status="passed", recorded_at="2026-12-03T00:00:00+00:00")
+        for history in ([failed, retry], [retry, failed]):
+            _, point = self.chosen(history)
+            self.assertEqual(point["value"], 25.0)
+            self.assertIn("1 other failed attempt", point["note"])
+        newer = dict(retry, attempt="C", value=24.0, recorded_at="2026-12-04T00:00:00+00:00")
+        self.assertEqual(self.chosen([newer, retry])[1]["value"], 24.0)
+
+    def test_a_protocol_that_never_measured_stays_visible(self):
+        from physics_progress import protocol_series, point
+        ok = [point("2026-12-01T00:00:00+00:00", "a" * 40, 25.0)]
+        crashed = [point("2026-12-02T00:00:00+00:00", "b" * 40, None, "error", "crash")]
+        series = protocol_series("Case", {"old": ok, "new": crashed})
+        self.assertEqual(len(series), 2)
+        self.assertIn("no successful measurement", series[1]["name"])
+        from physics_dashboard_html import line_chart
+        html = line_chart({"id": "x", "title": "T", "unit": "mm", "series": series}, "r")
+        self.assertIn("error: crash", html)
+
+    def test_records_carry_their_time(self):
+        from collect_physics_measurements import record
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        history = Path(directory.name) / "h.json"
+        record("sag", Path(directory.name) / "missing.json", history, exit_code=1, commit="2" * 40,
+               attempt="x", date="2026-12-01T00:00:00+00:00")
+        rows = json.loads(history.read_text())
+        self.assertTrue(all(row["recorded_at"] for row in rows))
+        load_registry(ROOT, additional=history)

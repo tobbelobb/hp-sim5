@@ -144,8 +144,8 @@ def publish():
             if not new:
                 print("Nothing new to publish")
                 return
-            # Backfilled rows go first so CI rows of the same commits stay the latest attempts.
-            target.write_text(json.dumps(new + existing, indent=2, allow_nan=False) + "\n")
+            # Order carries no meaning: the dashboard picks attempts by value and record time.
+            target.write_text(json.dumps(existing + new, indent=2, allow_nan=False) + "\n")
             git("add", "measurements.json", cwd=tree)
             git("-c", "user.name=physics-backfill", "-c", "user.email=physics-backfill@users.noreply.github.com",
                 "commit", "-m", f"Backfill {len(new)} physics measurements", cwd=tree)

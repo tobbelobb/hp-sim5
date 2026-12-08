@@ -126,9 +126,6 @@ def protocol_series(name, by_protocol):
     observable's colour, and all but the newest are dashed."""
     order = sorted(by_protocol, key=lambda fp: min((when(p["date"]) for p in by_protocol[fp] if p["date"]),
                                                    default=0))
-    measured = [fp for fp in order if any(p["value"] is not None for p in by_protocol[fp])]
-    # A protocol that only ever crashed adds nothing to plot next to measured ones.
-    order = measured or order
     series = []
     for index, fp in enumerate(order):
         points = by_protocol[fp]
@@ -138,18 +135,35 @@ def protocol_series(name, by_protocol):
             title = f"{name} · protocol {index + 1}/{len(order)} ({fp[:8]}{since})"
         else:
             title = name
+        # A protocol that never produced a value keeps its legend entry and data-table column,
+        # so its failures stay visible next to the protocols that did measure.
+        if not any(p["value"] is not None for p in points):
+            title += " · no successful measurement"
         series.append({"name": title, "protocol": fp, "dashed": index < len(order) - 1, "points": points})
     return series
+
+
+def select_attempt(attempts):
+    """The attempt a chart shows for one commit, series and protocol: a measured value beats an
+    execution error, then the latest record time wins, then the later position in the history
+    (rows recorded before record times existed). Superseded failures are named in its note."""
+    position, chosen = max(attempts, key=lambda item: (item[1]["value"] is not None,
+                                                       item[1].get("recorded_at") or "", item[0]))
+    failed = sum(1 for _, row in attempts if row is not chosen and row["status"] in ("error", "failed"))
+    if failed:
+        note = f"{failed} other failed attempt{'s' if failed > 1 else ''} on this commit"
+        chosen = dict(chosen, detail=f"{chosen['detail']}; {note}" if chosen.get("detail") else note)
+    return chosen
 
 
 def measurement_charts(data, track, dates):
     """Charts for the metrics of one track. Package metrics (track None) keep undated points,
     which plot in recorded order; tracks plot by commit date and drop undated points."""
     metrics = [m for m in data["metrics"] if m.get("track") == track]
-    latest = {}
-    for row in data["history"]:
-        # Repeated attempts on one commit: keep the last attempt per series and protocol.
-        latest[(row["metric"], row["series"], row["commit"], row["fingerprint"])] = row
+    attempts = defaultdict(list)
+    for position, row in enumerate(data["history"]):
+        attempts[(row["metric"], row["series"], row["commit"], row["fingerprint"])].append((position, row))
+    latest = {key: select_attempt(rows) for key, rows in attempts.items()}
     charts = []
     for metric in metrics:
         grouped = defaultdict(lambda: defaultdict(list))

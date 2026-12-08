@@ -13,6 +13,7 @@ Every expected series receives a row on every attempt. A missing or invalid valu
 Rows are appended to HISTORY.json, the measurements.json on the physics-benchmark-history branch.
 """
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -174,6 +175,8 @@ def record(kind, result, history, *, exit_code, commit, attempt, root=ROOT, date
         values, detail = {}, f"Missing or invalid {kind} output ({type(error).__name__})"
     accepted = exit_code == 0
     date = date or commit_date(commit, root)
+    # Attempt precedence on the dashboard: a measured value beats an error, then the latest record.
+    recorded_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for observation in PRODUCERS[kind](values, root):
         value, verdict = observation["value"], observation.pop("accepted")
         status = "error" if value is None else ("reported" if verdict is None else
@@ -184,6 +187,7 @@ def record(kind, result, history, *, exit_code, commit, attempt, root=ROOT, date
         context = observation.pop("context", None)
         protocol = observation["protocol"]
         row = dict(observation, commit=commit, value=value, status=status, exit_code=exit_code, attempt=attempt,
+                   recorded_at=recorded_at,
                    fingerprint=fingerprint(protocol), experiment_fingerprint=experiment_fingerprint(commit, protocol))
         if date:
             row["date"] = date
@@ -193,7 +197,7 @@ def record(kind, result, history, *, exit_code, commit, attempt, root=ROOT, date
             row["detail"] = reason or detail or f"Missing or invalid {row['series']} observation"
         for previous in rows:
             if all(previous.get(k) == row[k] for k in ("metric", "series", "commit", "fingerprint", "attempt")):
-                if previous != row:
+                if {**previous, "recorded_at": None} != {**row, "recorded_at": None}:
                     raise ValueError(f"Different measurement already recorded for {row['series']} on {commit} ({attempt})")
                 break
         else:

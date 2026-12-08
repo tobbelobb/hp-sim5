@@ -133,16 +133,16 @@ jobs:
       - name: Enforce candidate benchmark acceptance
         run: test "${{ steps.candidate.outputs.accepted }}" = true
 
-  publish:
+  # Recording measurements is not replaceable work, so it has no concurrency group (a group
+  # keeps one pending job and cancels the rest). It appends to the branch tip and retries.
+  record:
     needs: [registry, measure-sag, measure-iso9283, measure-robustness]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.registry.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.registry.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.render_only)) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
-    concurrency:
-      group: physics-benchmark-history
-      cancel-in-progress: false
+    outputs:
+      accepted: ${{ steps.history.outputs.accepted }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -152,55 +152,47 @@ jobs:
           pattern: physics-result-*
           merge-multiple: true
           path: ${{ runner.temp }}/result
-      - name: Extend benchmark history
+      - name: Append measurements to physics-benchmark-history
         id: history
-        run: |
-          scripts/physics_publish.sh history-worktree "$RUNNER_TEMP/physics-results"
-          scripts/physics_publish.sh candidate "$RUNNER_TEMP/result" "$RUNNER_TEMP/physics-results/measurements.json" \
-            "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
-          scripts/physics_publish.sh push-history "$RUNNER_TEMP/physics-results" "Physics measurements for $GITHUB_SHA"
-      - name: Render the dashboard from saved history
-        run: |
-          # A rerun measures its original checkout, but publishes the current registry.
-          git fetch origin main
-          git switch --detach FETCH_HEAD
-          scripts/physics_publish.sh render "$RUNNER_TEMP/physics-results/measurements.json" "$RUNNER_TEMP/physics-results" "$(git rev-parse HEAD)"
-          scripts/physics_publish.sh push-history "$RUNNER_TEMP/physics-results" "Render physics dashboard for $GITHUB_SHA"
-      - name: Publish the dashboard on GitHub Pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/physics_publish.sh pages "$RUNNER_TEMP/physics-results/dashboard.html"
-      # After publication, so an artifact problem cannot block the Pages update.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: physics-dashboard
-          path: ${{ runner.temp }}/physics-results/dashboard.*
-      - name: Enforce benchmark acceptance after publication
-        run: test "${{ steps.history.outputs.accepted }}" = true
+        run: scripts/physics_publish.sh record "$RUNNER_TEMP/result" "$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
 
+  # Rendering reads whatever history exists when it runs, so a newer render may replace a
+  # pending one. It runs after recording, after Node.js CI on main, or on request.
   render:
-    if: ${{ github.event_name == 'workflow_run' || inputs.render_only }}
+    needs: [record]
+    if: ${{ !cancelled() && (needs.record.result == 'success' || github.event_name == 'workflow_run' || inputs.render_only) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pages: write
     concurrency:
-      group: physics-benchmark-history
+      group: physics-dashboard-render
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
-      - name: Re-render from saved physics and autocal history
-        run: |
-          scripts/physics_publish.sh history-worktree "$RUNNER_TEMP/physics-results"
-          scripts/physics_publish.sh render "$RUNNER_TEMP/physics-results/measurements.json" "$RUNNER_TEMP/physics-results" "$(git rev-parse HEAD)"
-          scripts/physics_publish.sh push-history "$RUNNER_TEMP/physics-results" "Render physics dashboard with autocal history for $(git rev-parse HEAD)"
-      - name: Publish the dashboard on GitHub Pages
+      - name: Render from the latest histories and publish on GitHub Pages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/physics_publish.sh pages "$RUNNER_TEMP/physics-results/dashboard.html"
+          PHYSICS_DASHBOARD_OUT: ${{ runner.temp }}/dashboard
+        run: |
+          mkdir -p "$PHYSICS_DASHBOARD_OUT"
+          scripts/physics_publish.sh publish-dashboard "$(git rev-parse HEAD)"
+      # After publication, so an artifact problem cannot block the Pages update.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: physics-dashboard
+          path: ${{ runner.temp }}/dashboard/dashboard.*
+
+  acceptance:
+    needs: [record, render]
+    if: ${{ !cancelled() && needs.record.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce benchmark acceptance after publication
+        run: test "${{ needs.record.outputs.accepted }}" = true
 
   sync-project:
     needs: registry
