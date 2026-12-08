@@ -27,9 +27,9 @@ Add a phenomenon here and a row in the map together.
 - G7 Unequal strand sharing: slack strands on a spool shared by several lines
 
 ## Line (cable) mechanics
-- L1 Linear axial stretch, constant `EA` (`M666 S`, `winch_spring_constant`)
+- L1 Intrinsic linear axial stretch of the rope, constant `EA` (`M666 S`, `winch_spring_constant`)
 - L2 Non-linear low-tension stiffness `EA(F)` (braid toe region)
-- L3 Structural compliance in series with the line: frame, anchors, drives
+- L3 Structural compliance in series with the line: frame, anchors, drives (`M666.1 C`, `winch_structural_compliance`, `cablePath:seriesCompliance`)
 - L4 Static tension distribution: pre-tension, min and max force, home tension (`M666 I X T`)
 - L5 Viscous line damping (Kelvin–Voigt)
 - L6 Line hysteresis: recoverable viscoelastic elongation retained after peak load

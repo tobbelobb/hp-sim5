@@ -53,6 +53,8 @@ function applyCablePath(world, prim, jointKeys, registry, machineId, iterations)
     }
     const initStorageTension = readNumericAttribute(prim, "cablePath:initialStorageTension");
     if (initStorageTension !== null && initStorageTension >= 0) pathComp.initialStorageTension = initStorageTension;
+    const seriesCompliance = readNumericAttribute(prim, "cablePath:seriesCompliance");
+    if (seriesCompliance !== null && seriesCompliance >= 0) pathComp.seriesCompliance = seriesCompliance;
     const cablePath = world.createEntity();
     world.addComponent(cablePath, pathComp);
     world.addComponent(cablePath, new MachineTagComponent(machineId));

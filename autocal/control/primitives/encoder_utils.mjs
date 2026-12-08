@@ -48,6 +48,25 @@ export function parseM666(reply) {
   return values;
 }
 
+export function parseM666_1(reply) {
+  if (typeof reply !== 'string' || !/\bM666\.1\b/i.test(reply)) {
+    return {};
+  }
+  const body = reply.replace(/^.*?\bM666\.1\b/i, '');
+  const values = {};
+  const regex = /([A-Z])\s*([-0-9.:]+)/g;
+  let match = regex.exec(body);
+  while (match) {
+    const key = match[1];
+    const rawVal = match[2];
+    values[key] = rawVal.includes(':')
+      ? parseValueList(rawVal)
+      : parseFloat(rawVal);
+    match = regex.exec(body);
+  }
+  return values;
+}
+
 // RRF reports "Steps/mm: X: 16.977, Y: 16.977, ...".
 export function parseM92(reply) {
   const values = {};

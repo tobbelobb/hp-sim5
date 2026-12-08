@@ -746,3 +746,136 @@ def test_klipper_sheave_wrappers_are_read_only(klipper_api):
     assert kin._last_forward is cached
     np.testing.assert_allclose(cached, initial, atol=1e-3, rtol=0.)
     np.testing.assert_allclose(kin.calc_position(ordinary_motors), initial, atol=1e-3, rtol=0.)
+
+
+def test_cross_layer_l1_l3_s4_parity(tmp_path, firmware_simulator, klipper_api):
+    """RRF (M666.1 C), Klipper (winch_structural_compliance), Flex, and Autocal agree on L1+L3+S4."""
+    ffi, lib, d = klipper_api
+    n = len(ANCHORS)
+    ea_stiff = 1_000_000.0
+    c_struct = np.array([0.15, 0.12, 0.18, 0.10, 0.20, 0.14, 0.16, 0.11])
+    flattening, strained = 0.015, 1
+    ma, lines = [1] * n, [1] * n
+    force = np.array([100., 110., 120., 130., 140., 150., 160., 170.])
+    storage_init = np.array([20., 25., 30., 35., 10., 15., 20., 25.])
+    radius = float(MACHINE["drum_radius_mm"])
+    steps_per_rev = float(MACHINE["motor_steps_per_revolution"])
+    rotation_dist = 2.0 * np.pi * radius
+    step_mm = rotation_dist / steps_per_rev
+    target = np.array([250.0, -180.0, 140.0])
+
+    # 1. RRF via M666 S1000000 + M666.1 C...
+    gcode = (
+        f"M666 S{ea_stiff} K{flattening} V{strained} Q0 Z{':'.join(map(str, storage_init))}\n"
+        f"M666 I{':'.join(map(str, force))} X{':'.join(map(str, force))}\n"
+        f"M666.1 C{':'.join(map(str, c_struct))}\n"
+        "G28\nM666 F1\n"
+        f"G1 X{target[0]} Y{target[1]} Z{target[2]} F2400\nM400\nM114\n"
+    )
+    rrf_out = rrf(gcode, tmp_path / "rrf_l3", firmware_simulator)
+    assert "Error:" not in rrf_out
+    rrf_rec = POSITION.findall(rrf_out)
+    assert len(rrf_rec) == 1
+    rrf_steps = np.array(list(map(int, rrf_rec[0][3].split()))[:n], dtype=float)
+
+    # 2. Klipper via winch_flex_set_structural_compliance
+    wf = ffi.gc(lib.winch_flex_alloc(), lib.winch_flex_free)
+    lib.winch_flex_configure(
+        wf, n, d(ANCHORS), d(ATTACHMENTS), 0.0, MACHINE["mover_mass_kg"], ea_stiff,
+        d(force), d(force), d([GUY] * n), 1, 0, 0,
+        ffi.new("int[]", ma), ffi.new("int[]", lines), flattening, strained)
+    lib.winch_flex_set_swivels(wf, d(RADII), d(AXES), d(HOME))
+    lib.winch_flex_set_initial_storage_tension(wf, d(storage_init))
+    assert lib.winch_flex_set_structural_compliance(wf, d(c_struct)) == 1
+    lib.winch_flex_set_anchor_mode(wf, 3)
+    lib.winch_flex_set_enabled(wf, 1)
+    for i in range(n):
+        lib.winch_flex_set_spool_params(wf, i, rotation_dist, steps_per_rev)
+    steppers = [ffi.gc(lib.winch_stepper_alloc(wf, i), lib.free) for i in range(n)]
+    klipper_motor = np.array([lib.itersolve_calc_position_from_coord(sk, *target) for sk in steppers])
+
+    # 3. Independent Autocal FlexModel + SpoolStack reference
+    home_routed = swivel_lengths(np.zeros(3))
+    target_routed = swivel_lengths(target)
+    model = FlexModel.from_m666({
+        "S": ea_stiff, "U": ma, "N": lines, "Y": [GUY] * n, "R": [radius] * n,
+        "K": flattening, "V": strained, "T": list(HOME), "Z": list(storage_init),
+        "structural_compliance": list(c_struct),
+    }, num_axes=n)
+    assert model is not None
+    home_ext = np.array([model.home_flex_mm(float(home_routed[i]), axis=i) for i in range(n)])
+    span_ext = force * np.array([float(model.total_span_compliance_mm_per_n(target_routed[i], axis=i)) for i in range(n)])
+    rest_payout = (target_routed - home_routed) + (home_ext - span_ext)
+    stacks = [SpoolStack(rho_init=float(r)) for r in model.spool_rho_matrix(storage_init[None, :])[0]]
+    rho_now = model.spool_rho_matrix(force[None, :])[0]
+    expected_motor = np.array([st.preview_enc(float(rest_payout[i]), float(rho_now[i])) for i, st in enumerate(stacks)])
+
+    # 4. Flex C++ library via FlexConfig directly so spoolRadii=49 and ea=1e6 match COPacabana exactly.
+    flex_dir = ROOT / "flex-compensation-dev/hangprinter-flex-compensation"
+    probe_src = tmp_path / "flex_l3_probe.cpp"
+    probe_src.write_text(r'''
+#include <iostream>
+#include <iomanip>
+#include <vector>
+#include "flex.hpp"
+int main() {
+    size_t n; std::cin >> n;
+    std::vector<std::array<float, 3>> a(n);
+    for (auto &row : a) for (auto &v : row) std::cin >> v;
+    FlexConfig c;
+    c.providedAnchors = n; c.flexEnabled = true; c.useTikhonov = false;
+    c.spoolBuildupFactor = 0.0F;
+    std::cin >> c.moverWeightKg >> c.springKPerUnitLength >> c.spoolFlattening >> c.strainedSpoolStorage;
+    float radius; std::cin >> radius;
+    c.spoolRadii.fill(radius); c.linesPerSpool.fill(1);
+    c.mechanicalAdvantage.fill(1); c.linesPerAxis.fill(1);
+    c.stepsPerRevolution = 200; c.spoolGearTeeth = 20; c.motorGearTeeth = 20;
+    for (size_t i = 0; i < n; ++i) std::cin >> c.guyWireLengths[i];
+    for (size_t i = 0; i < n; ++i) for (auto &v : c.attachments[i]) std::cin >> v;
+    for (size_t i = 0; i < n; ++i) std::cin >> c.pulleyRadii[i];
+    for (size_t i = 0; i < n; ++i) for (auto &v : c.swivelAxes[i]) std::cin >> v;
+    for (size_t i = 0; i < n; ++i) std::cin >> c.minPlannedForce[i];
+    for (size_t i = 0; i < n; ++i) std::cin >> c.maxPlannedForce[i];
+    for (size_t i = 0; i < n; ++i) std::cin >> c.homeTension[i];
+    for (size_t i = 0; i < n; ++i) std::cin >> c.initialStorageTension[i];
+    for (size_t i = 0; i < n; ++i) std::cin >> c.structuralCompliance[i];
+    float pos[3]; std::cin >> pos[0] >> pos[1] >> pos[2];
+    Flex f(a); f.ApplyConfig(c, n);
+    ssize_t motors[HANGPRINTER_MAX_ANCHORS]{};
+    LineTransformTraces tr{};
+    f.EvaluateMotorCommand(pos, motors, &tr);
+    std::cout << std::setprecision(10);
+    for (size_t i = 0; i < n; ++i) std::cout << tr[i].requestedPayoutMm << (i + 1 == n ? '\n' : ' ');
+    return 0;
+}
+''')
+    probe_bin = tmp_path / "flex_l3_probe"
+    subprocess.run(
+        ["c++", "-std=c++20", "-I", flex_dir, flex_dir / "flex.cpp", flex_dir / "flex_qp.cpp",
+         flex_dir / "flex_tikhonov.cpp", probe_src, "-o", probe_bin],
+        check=True,
+    )
+    inp = " ".join(map(str, [
+        n, *ANCHORS.ravel(), MACHINE["mover_mass_kg"], ea_stiff, flattening, strained, radius,
+        *([GUY] * n), *ATTACHMENTS.ravel(), *RADII, *AXES.ravel(),
+        *force, *force, *HOME, *storage_init, *c_struct, *target,
+    ])) + "\n"
+    flex_motor = np.array(list(map(float, subprocess.run([probe_bin], input=inp, text=True, capture_output=True, check=True).stdout.split())))
+
+    np.testing.assert_allclose(klipper_motor, expected_motor, atol=1e-6, rtol=0)
+    np.testing.assert_allclose(flex_motor, expected_motor, atol=1e-3, rtol=0)
+    np.testing.assert_allclose(rrf_steps, expected_motor / step_mm, atol=0.52, rtol=0)
+    # Cross-firmware reconstruction: feed Klipper's motor coordinates to RRF H2 and recover target XYZ within 0.1 mm.
+    axes_mm = " ".join(f"{ax}{mm:.8f}" for ax, mm in zip("XYZUVWAB", klipper_motor))
+    raw_gcode = (
+        f"M666 S{ea_stiff} K{flattening} V{strained} Q0 Z{':'.join(map(str, storage_init))}\n"
+        f"M666 I{':'.join(map(str, force))} X{':'.join(map(str, force))}\n"
+        f"M666.1 C{':'.join(map(str, c_struct))}\n"
+        "G28\nM666 F1\n"
+        f"G1 H2 {axes_mm} F1200\nM400\nM114\n"
+    )
+    raw_out = rrf(raw_gcode, tmp_path / "rrf_l3_raw", firmware_simulator)
+    assert "Error:" not in raw_out
+    raw_rec = POSITION.findall(raw_out)
+    assert len(raw_rec) == 1
+    np.testing.assert_allclose(np.array(raw_rec[0][:3], float), target, atol=0.1, rtol=0)

@@ -38,17 +38,20 @@ def _scalar_value(value: Any, default: float) -> float:
 @dataclass(frozen=True)
 class FlexModel:
     """
-    Linear spring-based flex and drum-storage model matching RRF HangprinterKinematics
-    and the native cable solver (`engine.rs`).
+    Linear spring-based flex (L1), series structural compliance (L3), and drum-storage
+    model (S3/S4/S5/S6) matching RRF HangprinterKinematics, Klipper winch, Flex, and
+    the native cable solver (`engine.rs`).
 
-    Span elasticity (RRF):
+    Span elasticity (L1 + L3):
       springK(springLength) = springKPerUnitLength / springLength
-      flex = -F * springLength / (springKPerUnitLength * U**2 * N) + homeFlex
+      span_ext = F * (springLength / (EA_span * U^2 * N) + C_struct)
+      flex = homeFlex - span_ext
 
     Spool storage (`M666 K`, `M666 V`):
-      rho(T_strand) = max(1 - K * T_strand / R^2, 0.5) / (1 + (T_strand / EA if V else 0))
-    where `T_strand = F_axis / (U * N)`. Each mm of nominal drum rotation winds/unwinds
-    `rho` mm of unstretched cable material.
+      rho(T_strand) = max(1 - K * T_strand / R^2, 0.5) / (1 + (T_strand / EA_rope if V else 0))
+    where `T_strand = F_axis / (U * N)` and `EA_rope = spring_k_per_unit_length` is strictly
+    the intrinsic rope axial stiffness (L1). Neither L3 structural compliance nor an effective
+    span-stiffness multiplier (`spring_k_multiplier`) ever enters spool storage (S4).
     """
 
     spring_k_per_unit_length: float
@@ -56,6 +59,7 @@ class FlexModel:
     guy_wire_lengths: Sequence[float]
     lines_per_axis: Sequence[float] = ()
     spring_k_multiplier: Union[float, Sequence[float]] = 1.0
+    structural_compliance_mm_per_n: Sequence[float] = ()
     spool_radii_mm: Sequence[float] = ()
     spool_flattening: float = 0.0
     strained_spool_storage: bool = False
@@ -72,6 +76,7 @@ class FlexModel:
         *,
         num_axes: int,
         spring_k_multiplier: Union[float, Sequence[float]] = 1.0,
+        structural_compliance_mm_per_n: Optional[Union[float, Sequence[float]]] = None,
     ) -> Optional["FlexModel"]:
         if not isinstance(m666, dict):
             return None
@@ -108,12 +113,30 @@ class FlexModel:
             if raw_z is not None
             else ()
         )
+        raw_struct = (
+            structural_compliance_mm_per_n
+            if structural_compliance_mm_per_n is not None
+            else m666.get("structural_compliance")
+        )
+        if raw_struct is not None:
+            parsed_struct: List[float] = []
+            for i in range(num_axes):
+                val = _axis_value(raw_struct, i, np.nan)
+                if not np.isfinite(val) or val < 0.0:
+                    raise ValueError(
+                        f"structural_compliance must be finite and >= 0 (got {val!r} on axis {i})"
+                    )
+                parsed_struct.append(float(val))
+            structural_compliance: Sequence[float] = parsed_struct
+        else:
+            structural_compliance = ()
         return cls(
             spring_k_per_unit_length=float(spring_k_per_unit_length),
             mechanical_advantage=mechanical_advantage,
             guy_wire_lengths=guy_wire_lengths,
             lines_per_axis=[_axis_value(m666.get("N"), i, 1.0) for i in range(num_axes)],
             spring_k_multiplier=spring_k_multiplier,
+            structural_compliance_mm_per_n=structural_compliance,
             spool_radii_mm=spool_radii,
             spool_flattening=float(spool_flattening),
             strained_spool_storage=bool(strained_spool_storage),
@@ -136,6 +159,13 @@ class FlexModel:
             and any(float(t) > 0.0 for t in self.initial_storage_tension_n)
         )
 
+    @property
+    def has_structural_compliance(self) -> bool:
+        return bool(
+            self.structural_compliance_mm_per_n
+            and any(float(c) > 0.0 for c in self.structural_compliance_mm_per_n)
+        )
+
     def with_spring_k_multiplier(self, spring_k_multiplier: Union[float, Sequence[float]]) -> "FlexModel":
         return FlexModel(
             spring_k_per_unit_length=self.spring_k_per_unit_length,
@@ -143,6 +173,7 @@ class FlexModel:
             guy_wire_lengths=self.guy_wire_lengths,
             lines_per_axis=self.lines_per_axis,
             spring_k_multiplier=spring_k_multiplier,
+            structural_compliance_mm_per_n=self.structural_compliance_mm_per_n,
             spool_radii_mm=self.spool_radii_mm,
             spool_flattening=self.spool_flattening,
             strained_spool_storage=self.strained_spool_storage,
@@ -150,12 +181,64 @@ class FlexModel:
             initial_storage_tension_n=self.initial_storage_tension_n,
         )
 
+    def with_structural_compliance(
+        self, structural_compliance_mm_per_n: Sequence[float]
+    ) -> "FlexModel":
+        return FlexModel(
+            spring_k_per_unit_length=self.spring_k_per_unit_length,
+            mechanical_advantage=self.mechanical_advantage,
+            guy_wire_lengths=self.guy_wire_lengths,
+            lines_per_axis=self.lines_per_axis,
+            spring_k_multiplier=self.spring_k_multiplier,
+            structural_compliance_mm_per_n=tuple(float(c) for c in structural_compliance_mm_per_n),
+            spool_radii_mm=self.spool_radii_mm,
+            spool_flattening=self.spool_flattening,
+            strained_spool_storage=self.strained_spool_storage,
+            home_tension_n=self.home_tension_n,
+            initial_storage_tension_n=self.initial_storage_tension_n,
+        )
+
+    def rope_stiffness_n(self, axis: int = 0) -> float:
+        """Intrinsic axial stiffness EA of the rope material in N (L1 / S4).
+
+        Independent of L3 structural compliance and span-stiffness multipliers.
+        """
+        _ = axis
+        return float(self.spring_k_per_unit_length)
+
+    def structural_compliance(self, axis: int) -> float:
+        """Series structural compliance C_struct for `axis` in mm/N (L3)."""
+        if not self.structural_compliance_mm_per_n:
+            return 0.0
+        val = float(_axis_value(self.structural_compliance_mm_per_n, axis, 0.0))
+        return val if np.isfinite(val) and val > 0.0 else 0.0
+
     def effective_stiffness_n(self, axis: int) -> float:
+        """Effective span axial stiffness in N used for span stretch transforms only.
+
+        Never use this for S4 strained spool storage; structural compliance and
+        fitted machine-span multipliers cannot be wound onto a drum.
+        """
         s_mult = float(_axis_value(self.spring_k_multiplier, axis, 1.0))
         return float(self.spring_k_per_unit_length) * max(s_mult, 1e-9)
 
+    def total_span_compliance_mm_per_n(
+        self, distance_mm: Union[float, np.ndarray], *, axis: int
+    ) -> np.ndarray:
+        """Derived total span compliance (mm/N) = L1 rope compliance + L3 structural compliance."""
+        dist = np.asarray(distance_mm, dtype=float)
+        ma = max(float(_axis_value(self.mechanical_advantage, axis, 1.0)), 1e-9)
+        guy = float(_axis_value(self.guy_wire_lengths, axis, 0.0))
+        strands = max(float(_axis_value(self.lines_per_axis, axis, 1.0)), 1e-9)
+        s_eff = self.effective_stiffness_n(axis) * ma * strands
+        return (dist * ma + guy) / (s_eff * ma) + self.structural_compliance(axis)
+
     def spool_rho(self, tension_n: np.ndarray, *, axis: int) -> np.ndarray:
-        """Material rest length stored per nominal geometric drum arc (`rho <= 1`)."""
+        """Material rest length stored per nominal geometric drum arc (`rho <= 1`).
+
+        S4 strained spool storage depends strictly on the intrinsic rope stiffness
+        `rope_stiffness_n` (L1), never on L3 structural compliance or `spring_k_multiplier`.
+        """
         tension_arr = np.asarray(tension_n, dtype=float)
         if not self.has_spool_physics:
             return np.ones_like(tension_arr, dtype=float)
@@ -173,14 +256,14 @@ class FlexModel:
             r_scale = np.ones_like(t_strand)
 
         if self.strained_spool_storage:
-            ea_eff = self.effective_stiffness_n(axis)
-            s_scale = 1.0 / (1.0 + t_strand / ea_eff)
+            ea_rope = self.rope_stiffness_n(axis)
+            s_scale = 1.0 / (1.0 + t_strand / ea_rope)
         else:
             s_scale = np.ones_like(t_strand)
         return np.where(finite, r_scale * s_scale, np.nan)
 
     def home_flex_mm(self, home_distance_mm: float, *, axis: int) -> float:
-        """Elastic extension already present in line `axis` at encoder zero (`M666 T`)."""
+        """Total elastic + structural extension already present in line `axis` at encoder zero (`M666 T`)."""
         if not self.home_tension_n:
             return 0.0
         t_home = float(_axis_value(self.home_tension_n, axis, 0.0))
@@ -190,7 +273,8 @@ class FlexModel:
         guy = float(_axis_value(self.guy_wire_lengths, axis, 0.0))
         strands = max(float(_axis_value(self.lines_per_axis, axis, 1.0)), 1e-9)
         s_eff = self.effective_stiffness_n(axis) * ma * strands
-        return float(t_home * (float(home_distance_mm) * ma + guy) / (s_eff * ma))
+        c_struct = self.structural_compliance(axis)
+        return float(t_home * ((float(home_distance_mm) * ma + guy) / (s_eff * ma) + c_struct))
 
     def corrected_distance_mm(
         self,
@@ -203,8 +287,9 @@ class FlexModel:
         """
         Convert an 'unstretched/material' absolute length (mm) into a geometric distance (mm).
 
-        Uses the same spring model as RRF and assumes the measured value corresponds
-        to RRF's `distance + flex` (i.e. distance minus extension plus optional homeFlex).
+        Uses the same spring + series structural compliance model as RRF/Klipper/Flex and
+        assumes the measured value corresponds to `distance + flex` (distance minus L1+L3
+        extension plus optional homeFlex).
         """
         unstretched_length_mm = np.asarray(unstretched_length_mm, dtype=float)
         tension_n = np.asarray(tension_n, dtype=float)
@@ -215,6 +300,7 @@ class FlexModel:
         guy = float(_axis_value(self.guy_wire_lengths, axis, 0.0))
         strands = max(float(_axis_value(self.lines_per_axis, axis, 1.0)), 1e-9)
         s_eff = self.effective_stiffness_n(axis) * ma * strands
+        c_struct = self.structural_compliance(axis)
 
         tension = np.where(np.isfinite(tension_n) & (tension_n > 0.0), tension_n, 0.0)
         home_flex = (
@@ -224,11 +310,11 @@ class FlexModel:
         )
 
         # Solve for distance in:
-        #   l_meas = d + flex(d) = d - F * (d*ma + guy) / (S_eff * ma) + home_flex
-        # => d * (1 - F/S_eff) = l_meas - home_flex + F*guy/(S_eff*ma)
+        #   l_meas = d + flex(d) = d - F * ((d*ma + guy) / (S_eff * ma) + C_struct) + home_flex
+        # => d * (1 - F/S_eff) = l_meas - home_flex + F*guy/(S_eff*ma) + F*C_struct
         denom = 1.0 - (tension / s_eff)
         denom = np.where(denom > 1e-9, denom, 1e-9)
-        return (unstretched_length_mm - home_flex + (tension * guy) / (s_eff * ma)) / denom
+        return (unstretched_length_mm - home_flex + (tension * guy) / (s_eff * ma) + tension * c_struct) / denom
 
     def _arrays_for(self, num_axes: int) -> Dict[str, np.ndarray]:
         cached = self._vec_cache.get(num_axes)
@@ -237,7 +323,9 @@ class FlexModel:
         ma = np.array([max(_axis_value(self.mechanical_advantage, a, 1.0), 1e-9) for a in range(num_axes)], dtype=float)
         strands = np.array([max(_axis_value(self.lines_per_axis, a, 1.0), 1e-9) for a in range(num_axes)], dtype=float)
         guy = np.array([_axis_value(self.guy_wire_lengths, a, 0.0) for a in range(num_axes)], dtype=float)
+        ea_rope = np.array([self.rope_stiffness_n(a) for a in range(num_axes)], dtype=float)
         ea_eff = np.array([self.effective_stiffness_n(a) for a in range(num_axes)], dtype=float)
+        c_struct = np.array([self.structural_compliance(a) for a in range(num_axes)], dtype=float)
         s_eff = ea_eff * ma * strands
         inv_ma_strands = 1.0 / (ma * strands)
         radii = np.array(
@@ -268,7 +356,9 @@ class FlexModel:
             "ma": ma,
             "strands": strands,
             "guy": guy,
+            "ea_rope": ea_rope,
             "ea_eff": ea_eff,
+            "c_struct": c_struct,
             "s_eff": s_eff,
             "s_eff_ma": s_eff * ma,
             "inv_ma_strands": inv_ma_strands,
@@ -279,7 +369,7 @@ class FlexModel:
         if self.has_spool_physics:
             t_strand_s = t_storage * inv_ma_strands
             r_s = np.maximum(1.0 - t_strand_s * flat_coeff, 0.5) if self.spool_flattening > 0.0 else 1.0
-            s_s = (1.0 / (1.0 + t_strand_s / ea_eff)) if self.strained_spool_storage else 1.0
+            s_s = (1.0 / (1.0 + t_strand_s / ea_rope)) if self.strained_spool_storage else 1.0
             vec["rho_init"] = np.asarray(r_s * s_s, dtype=float)
         else:
             vec["rho_init"] = np.ones(num_axes, dtype=float)
@@ -301,7 +391,7 @@ class FlexModel:
             else 1.0
         )
         s_scale = (
-            1.0 / (1.0 + t_strand / vec["ea_eff"][None, :])
+            1.0 / (1.0 + t_strand / vec["ea_rope"][None, :])
             if self.strained_spool_storage
             else 1.0
         )
@@ -326,12 +416,17 @@ class FlexModel:
         tension = np.where(np.isfinite(t_arr) & (t_arr > 0.0), t_arr, 0.0)
         if home_distance_mm is not None and self.has_home_tension:
             hd = np.asarray(home_distance_mm, dtype=float)
-            home_flex = (vec["t_home"] * (hd * vec["ma"] + vec["guy"]) / vec["s_eff_ma"])[None, :]
+            home_flex = (vec["t_home"] * ((hd * vec["ma"] + vec["guy"]) / vec["s_eff_ma"] + vec["c_struct"]))[None, :]
         else:
             home_flex = 0.0
         guy_tension = tension if guy_excess_n is None else np.maximum(tension + guy_excess_n, 0.0)
         denom = np.maximum(1.0 - tension / vec["s_eff"][None, :], 1e-9)
-        return (mat - home_flex + (guy_tension * vec["guy"][None, :]) / vec["s_eff_ma"][None, :]) / denom
+        return (
+            mat
+            - home_flex
+            + (guy_tension * vec["guy"][None, :]) / vec["s_eff_ma"][None, :]
+            + tension * vec["c_struct"][None, :]
+        ) / denom
 
 
 # Adjacent coils whose rho differs by at most this are merged, conserving material, as

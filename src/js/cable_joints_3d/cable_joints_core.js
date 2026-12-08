@@ -106,6 +106,8 @@ export class CablePathComponent {
     // spring constant EA / L and damping coefficient B / L.
     this.stiffnessPerUnitLength = stiffnessPerUnitLength;
     this.compliancePerUnitLength = 1.0 / stiffnessPerUnitLength;
+    // Series structural compliance along the cable path in m/N (L3; never wound onto spools S4).
+    this.seriesCompliance = 0.0;
     this.dampingPerUnitLength = Number.isFinite(dampingPerUnitLength) ? Math.max(0.0, dampingPerUnitLength) : 0.0;
     this.hysteresisFraction = 0.0;
     this.hysteresisRecoveryTime = 0.0;

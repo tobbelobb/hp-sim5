@@ -246,6 +246,7 @@ def _stretch_basis_from_stretch(stretch: dict, num_anchors: int) -> Optional[dic
         "guy": guy,
         "strands": strands,
         "ea_cfg": float(model.effective_stiffness_n(0)),
+        "c_struct": np.array([model.structural_compliance(a) for a in range(num_anchors)], dtype=float),
         "swivel": stretch.get("swivel"),
         "sheave_basis": stretch.get("sheave_basis"),
         "sheave_friction_n": float(stretch.get("sheave_friction_n", 0.0)),
