@@ -6,7 +6,10 @@ Our main strategy in hp-sim5 is explicit modeling of physics, one phenomenon or 
 We're translating lists of numbers and keep track of the physical phenomena and therefore errors thats accounted for and not accounted for, and therefore the expected
 or attributable errors in each translation.
 
-A more detailed overview of our kinematics strategy is available in Kinematics_spaces_lists.md.
+[Kinematics spaces](Kinematics_spaces_lists.md) describes the transform graph.
+The [semantic registry](physics/semantic_registry.md) defines the physical
+quantities exchanged across layers. This page owns the phenomenon inventory and
+modeling strategy.
 
 
 # Physical phenomena
@@ -23,7 +26,7 @@ Add a phenomenon here and a row in the map together.
 - G3 Guy wires: the fixed line length between anchor and spool (`M666 Y`)
 - G4 Swivel pulleys: the anchor-side line exit point turns with the line direction
 - G5 Encoder origin: line stretch from home tension (`M666 T`)
-- G6 Encoder origin: residual slack offset (autocal home offsets)
+- G6 Encoder origin: residual physical slack (a fitted Autocal range intercept can absorb it)
 - G7 Unequal strand sharing: slack strands on a spool shared by several lines
 
 ## Line (cable) mechanics

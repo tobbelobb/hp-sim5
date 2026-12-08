@@ -76,13 +76,16 @@ implementation and validation PRs to that issue. Advance its stage when the
 corresponding contract, parity result, or physical comparison is available.
 The maintainer decides acceptance, rejection and exceptions.
 
-1. State the mechanism, equations, operating range, units, signs and coordinate
-   spaces. Use Kinematics_spaces_lists.md. Assign parameter ownership, state
-   initialization and reset, and activation gates. Identify the owner of each
-   effect so parallel compensation terms cannot count it twice.
+1. State the mechanism, equations, operating range and coordinate spaces. Read
+   the applicable [semantic registry](../../../physics/semantic_registry.md)
+   entries and the corresponding section of Kinematics_spaces_lists.md.
+   Reuse the owning transform. Assign state initialization, reset and
+   activation gates. If a change alters a physical meaning, update the registry
+   and affected contract and obtain the maintainer's approval in the same PR.
 2. Before editing transforms, run `npm run test:kinematics`. Put independent
-   reference vectors in `tests/fixtures/kinematics/`. Carry the same vectors
-   through the applicable sim, transforms, controllers and autocal. Repeat the
+   reference vectors in `tests/fixtures/kinematics/`. Vary each suspect quantity
+   independently and compare intermediate outputs at its boundary. Carry the
+   same vectors through the applicable sim, transforms, controllers and autocal. Repeat the
    suite on the candidate. For RRF changes include
    `npm run test:kinematics -- --firmware`. Preserve the reference thresholds.
    Record runtime and state cost where the model runs.
@@ -97,7 +100,9 @@ The maintainer decides acceptance, rejection and exceptions.
    `physics/status.json` and `physics/evidence.json` entries. Cite tests,
    ablations and scoped evidence (hardware, imported, simulated or synthetic).
    Record the measured result, uncertainty or unresolved gap, and the next
-   milestone. Link approved exceptions to their bound. Regenerate with
+   milestone. Keep existing parity results scoped to the exercised path when
+   recording a newly discovered gap. Keep investigation outputs in the research
+   corpus. Link approved exceptions to their bound. Regenerate with
    `.venv/bin/python scripts/generate_physics_dashboard.py`, then run it
    with `--check`. Check the package's benchmark history and parent issue
    against the evidence before requesting review.

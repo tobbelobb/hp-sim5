@@ -116,6 +116,9 @@ Instead of mapping every possible physical quantity we accept that each translat
 
 ### Where phenomena enter the hierarchy
 
+The [semantic registry](physics/semantic_registry.md) defines units, physical
+stations and datum conventions for the quantities exchanged at these boundaries.
+
 Use this index with the [implementation matrix](PHYSICS_implementation_map.md#overview-matrix) to trace a command or a measurement. The numbers refer to the lists above. A row can affect several lists. The matrix gives its status in each implementation.
 
 | Spaces | Physical dependency | Phenomena to check |
@@ -123,7 +126,7 @@ Use this index with the [implementation matrix](PHYSICS_implementation_map.md#ov
 | 1–2 and 3–6 | The drive generates torque, moves the rotor and spool, and measures their position relative to an origin. | M1–M7 drive dynamics and losses, S1 gearing, X1–X2 encoder origin and noise, X4 commanded step quantisation |
 | 2, 5–8 | Effective radius converts torque to spool-side tension. Routing and losses affect tension delivered to the span. Force readback supplies an observation of this branch. | M8 force realisation, X3 readback, S1–S3 radius and buildup, S8 rope-on-drum friction, S10 fleet-angle drag, B1–B4 guide losses and inertia |
 | 5–6 and 9 | Winding converts spool travel to relative rest payout. The stored strain and effective radius can depend on previous loads. | S1–S6 storage model and initial state, S7 dynamic slip, S9 crushing, G2 reeving |
-| 9–10 | The home reference relates relative payout to absolute rest length. | G1 geometry, G5 loaded home, G6 residual slack |
+| 9–10 | The home reference relates relative payout to absolute rest length. The encoder epoch, loaded extension and any material intercept have separate meanings. | G1 geometry, X1 epoch, G5 loaded home, G6 residual slack |
 | 8 and 10–11 | Span tension and the amount of loaded line determine extension. The supports can move and a massive span can sag. | G2–G3 reeving and spring length, G7 strand sharing, L1–L3 elastic and structural compliance, L5–L9 damping, history, sag and temperature |
 | 8, 11–12 | Pose determines routed lengths and exit directions. Load and equilibrium couple the forces across anchors. | G1–G4 geometry and routing, L4 static tension distribution, E1–E3 gravity, rotation and inertia |
 
