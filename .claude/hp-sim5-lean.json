@@ -8,7 +8,7 @@
   "bashOutputMaxChars": 8000,
   "autoCompactEnabled": true,
   "alwaysThinkingEnabled": true,
-  "autoCompactWindow": 200000,
+  "autoCompactWindow": 400000,
   "autoMemoryEnabled": false,
   "env": {
     "ENABLE_TOOL_SEARCH": "true",
