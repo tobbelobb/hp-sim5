@@ -1,6 +1,8 @@
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -146,6 +148,38 @@ class PhysicsRegistryTests(unittest.TestCase):
         history = subprocess.run([*generator, "--coverage-history"], capture_output=True, text=True)
         self.assertNotEqual(history.returncode, 0)
         self.assertIn("another --output-dir", history.stderr)
+
+    def test_pages_publisher_replaces_stale_legacy_dashboard(self):
+        source = self.root / "publisher"
+        remote = self.root / "pages.git"
+
+        def git(repo, *args):
+            return subprocess.check_output(["git", "-C", repo, *args], text=True)
+
+        source.mkdir()
+        remote.mkdir()
+        git(source, "init", "--quiet")
+        git(remote, "init", "--quiet", "--bare")
+        git(source, "config", "commit.gpgsign", "false")
+        git(source, "remote", "add", "origin", remote.as_uri())
+        (source / "physics").mkdir()
+        (source / "physics/dashboard.html").write_text("Stale dashboard\n")
+        git(source, "add", "physics/dashboard.html")
+        git(source, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+            "commit", "--quiet", "-m", "Existing deployment")
+        git(source, "push", "--quiet", "origin", "HEAD:deploy_flipper")
+
+        (source / "scripts").mkdir()
+        script = shutil.copy(ROOT / "scripts/physics_publish.sh", source / "scripts")
+        redirect = ROOT / "physics/dashboard.html"
+        shutil.copy(redirect, source / "physics")
+        page = self.root / "index.html"
+        page.write_text("Current dashboard\n")
+        env = {key: value for key, value in os.environ.items() if key != "GITHUB_REPOSITORY"}
+        subprocess.run(["bash", script, "pages", page], env=env, check=True, capture_output=True)
+
+        self.assertEqual(git(remote, "show", "deploy_flipper:physics/index.html"), page.read_text())
+        self.assertEqual(git(remote, "show", "deploy_flipper:physics/dashboard.html"), redirect.read_text())
 
     def test_histories_preserve_success_threshold_failure_and_crash(self):
         from collect_physics_measurements import record as record_kind
