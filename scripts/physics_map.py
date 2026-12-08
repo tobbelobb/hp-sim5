@@ -61,10 +61,17 @@ def map_rows(document):
 
 
 def gap_references(row):
-    """Map gap and exception anchors already cited by this phenomenon."""
-    for label, anchor in re.findall(r"\[((?:A|EX)\d+)\]\(#([a-z]+\d+)\)", row["links"]):
-        if anchor == label.lower():
-            yield label, anchor
+    """Parse the overview's Links cell, including proposed exceptions."""
+    if row["links"] == "—":
+        return
+    for entry in row["links"].split(","):
+        entry = entry.strip()
+        if re.fullmatch(r"P\d+", entry):
+            continue
+        match = re.fullmatch(r"\[((?:A|EX)\d+)\]\(#([a-z]+\d+)\)\??", entry)
+        require(match and match[2] == match[1].lower(),
+                f"{row['id']} invalid map gap reference {entry!r}")
+        yield match[1], match[2]
 
 
 def phenomena(strategy_document):

@@ -107,11 +107,12 @@ Historic authorship is attributable only where recorded. Unless a model is named
 
 ## Maintainer decisions
 
-1. **Adopt the quantity registry.** Changes to physical semantics require explicit maintainer approval through the existing PR review.
+1. **Adopt the quantity registry.** Changes to physical semantics require explicit human maintainer approval recorded in the PR.
 2. **Allow command-only calibration.** Ordinary Hangprinter calibration requires no additional sensors. Effective fit parameters can be useful with limited identifiability. Preserve their provenance and distinguish them from independently identified EA, bearing loss and structural compliance.
 3. **Keep uncertain winding history advisory.** Normal machine operation remains available after restarts, torque-mode motion or collection gaps. Storage initialization is optional. Unknown and known history remain distinguishable.
 4. **Allow a shared effective structural compliance model.** Autocal may fit one scalar and apply it across axes. Per-axis configuration remains supported. A shared fit establishes neither the compliance of each axis nor a physical identification. Evaluate its usefulness before requesting a more detailed decision.
 5. **Defer hardware validation.** The [future measurement task](../../topics/cdpr-physics-gaps.md#future-hangprinter-hardware-validation) is recorded in the existing research backlog. Confirmed software defects can be corrected and verified independently.
+6. **Approve the G6 wording.** G6 refers to residual physical slack at the encoder origin. An Autocal range intercept can absorb that effect. The approval covers the definition in [PHYSICS.md](../../../PHYSICS.md#physical-phenomena). The firmware omission under EX6 remains proposed. [PR approval record](https://github.com/tobbelobb/hp-sim5/pull/177)
 
 ### Shared compliance pilot
 

@@ -64,6 +64,7 @@
       "open_gaps": [
         "A7",
         "A5",
+        "A13",
         "A14",
         "A15"
       ],
@@ -88,7 +89,7 @@
         "home-reference-audit"
       ],
       "owner": "Autocal and RRF",
-      "next_milestone": "Unify Autocal payout, then preserve visible uncertainty after untracked motion without blocking operation",
+      "next_milestone": "Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion",
       "work_package": "physics/work_packages/S5-S6.md",
       "active_prs": [],
       "parent_issue": 160
@@ -210,6 +211,45 @@
       "work_package": "physics/work_packages/L6-L7.md",
       "active_prs": [],
       "parent_issue": 163
+    },
+    {
+      "id": "L1-L3-S3-S4",
+      "name": "Independent span, radius and strain limits",
+      "maturity": "Implemented",
+      "stage": "Integration",
+      "map_ids": [
+        "L1",
+        "L3",
+        "S3",
+        "S4"
+      ],
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "partial",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A16"
+      ],
+      "tests": [
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_swivel_pulleys.py",
+        "src/wasm/cable_solver/tests/spool_physics.rs",
+        "tests/js/usd/cableSceneBaker.test.js"
+      ],
+      "evidence": [
+        "semantic-audit",
+        "semantic-counterexamples",
+        "sag",
+        "spool-lab"
+      ],
+      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal",
+      "next_milestone": "Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths",
+      "work_package": "physics/work_packages/L1-L3-S3-S4.md",
+      "active_prs": [],
+      "parent_issue": 178
     }
   ]
 }

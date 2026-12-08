@@ -21,7 +21,7 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 | G3 | Guy wires and spring length (Y) | implemented | implemented | implemented | implemented | implemented | implemented | [A11](../PHYSICS_implementation_map.md#a11) |
 | G4 | Swivel pulleys | gated | gated | gated | gated | gated | gated | — |
 | G5 | Encoder origin: home-tension stretch | implemented | implemented | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A13](../PHYSICS_implementation_map.md#a13) |
-| G6 | Encoder origin: residual slack offset | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | diagnostic | [A13](../PHYSICS_implementation_map.md#a13), [EX6](../PHYSICS_implementation_map.md#ex6) |
+| G6 | Encoder origin: residual physical slack | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | diagnostic | [A13](../PHYSICS_implementation_map.md#a13), [EX6](../PHYSICS_implementation_map.md#ex6) |
 | G7 | Unequal strand sharing, slack strands on a shared spool | implemented | missing | missing | missing | missing | mitigation | [A8](../PHYSICS_implementation_map.md#a8) |
 | L1 | Linear line flex (intrinsic rope EA) | implemented | implemented | gated | gated | gated | implemented | [A7](../PHYSICS_implementation_map.md#a7), [A9](../PHYSICS_implementation_map.md#a9), [A16](../PHYSICS_implementation_map.md#a16) |
 | L2 | Non-linear line flex (tension-dependent EA) | missing | missing | missing | missing | missing | diagnostic | [A9](../PHYSICS_implementation_map.md#a9) |
@@ -35,7 +35,7 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 | S1 | Spool radius and gearing | implemented | implemented | implemented | implemented | implemented | mixed | — |
 | S2 | Buildup and layering (Q) | gated | gated | gated | gated | gated | gated | [A5](../PHYSICS_implementation_map.md#a5) |
 | S3 | Radial flattening (K) | implemented | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A16](../PHYSICS_implementation_map.md#a16), [EX5](../PHYSICS_implementation_map.md#ex5) |
-| S4 | Strained storage (V) | implemented | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7) |
+| S4 | Strained storage (V) | implemented | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A16](../PHYSICS_implementation_map.md#a16) |
 | S5 | Winding history (LIFO by winding tension) | implemented | gated | gated | gated | gated | implemented | [A7](../PHYSICS_implementation_map.md#a7), [A14](../PHYSICS_implementation_map.md#a14), [A15](../PHYSICS_implementation_map.md#a15) |
 | S6 | Initial storage tension | gated | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A13](../PHYSICS_implementation_map.md#a13), [A14](../PHYSICS_implementation_map.md#a14), [A15](../PHYSICS_implementation_map.md#a15) |
 | S7 | Dynamic slip, unwind/rewind asymmetry | missing | missing | missing | missing | missing | missing | — |
@@ -71,14 +71,16 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 | [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | mixed | missing | mixed | missing | indirect | missing |
 | [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | implemented | not-applicable | not-applicable | mixed | mixed | diagnostic | partial | indirect | missing |
 | [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | gated | missing | missing | missing | missing | mixed | missing | literature | missing |
+| [L1-L3-S3-S4 · Independent span, radius and strain limits](../physics/work_packages/L1-L3-S3-S4.md) | mixed | mixed | gated | gated | gated | mixed | partial | indirect | missing |
 
 ## Current work
 
 - [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer
-- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Autocal and RRF · Unify Autocal payout, then preserve visible uncertainty after untracked motion without blocking operation
+- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Autocal and RRF · Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion
 - [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Bound position-mode error through servo saturation separately from torque-mode force bias
 - [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Autocal and simulator bridge · Preserve the force basis and observed mode in replay. Test effective command-only fits on held-out sweeps
 - [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Investigation · Evidence · Distinguish retained strain from creep with independent load, extension and recovery measurements. Bound the simulator proxy
+- [#178](https://github.com/tobbelobb/hp-sim5/issues/178) **L1-L3-S3-S4** · Integration · Sim, scene baker, Flex/Forward, firmware and Autocal · Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths
 
 ## Metrics and baselines
 
