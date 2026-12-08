@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 
 import physics_progress
+from physics_map import gap_references
 
 
 STYLE = """
@@ -886,14 +887,17 @@ def render(data, repo_url, source_base):
         return '<span class="layers">' + ''.join(badges) + '</span>'
 
     matrix = {row["id"]: row for row in data["map_rows"]}
+    map_url = blob('PHYSICS_implementation_map.md')
     inventory = []
     for row in matrix.values():
         cells = ''.join(f'<dt{dev(key)}>{name}</dt><dd{dev(key)}>{escape(row["implementation"][key])} · {escape(row[key])}</dd>'
                         for key, name in layer_names.items())
         metrics = [link(anchor(m), m['name']) for m in data['metrics'] if row['id'] in m['map_ids']]
+        gaps = [link(f'{map_url}#{target}', label) for label, target in gap_references(row)]
+        gap_row = f'<dt>Map gaps and exceptions</dt><dd>{" · ".join(gaps)}</dd>' if gaps else ''
         inventory.append(f'<details id="phenomenon-{escape(row["id"])}"><summary>'
                          f'{escape(row["id"])} · {escape(row["name"])}{layer_indicators(row["implementation"])}</summary><dl>{cells}'
-                         f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd></dl>'
+                         f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd>{gap_row}</dl>'
                          f'{" · ".join(metrics)}</details>')
     packages = []
     for package in data['packages']:
@@ -910,7 +914,6 @@ def render(data, repo_url, source_base):
         validations = ''.join(f'<dt>{escape(k.replace("_", " ").capitalize())}</dt><dd>{escape(v)}</dd>'
                               for k, v in val.items())
         tests = ''.join(f'<li>{link(blob(p), PurePosixPath(p).name)}</li>' for p in package['tests'])
-        map_url = blob('PHYSICS_implementation_map.md')
         gaps = [link(map_url + '#' + i.lower(), i) for i in package['open_gaps'] + package['exceptions']]
         issue = package.get('parent_issue')
         links = [link(blob(package['work_package']), 'Work package')]

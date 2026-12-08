@@ -67,6 +67,19 @@ class PhysicsRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disagree.*L1"):
             load_registry(self.root)
 
+    def test_map_gaps_are_visible_with_or_without_a_package(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        html, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        for map_id, gap in (("G5", "a13"), ("S5", "a14")):
+            row = html.split(f'<details id="phenomenon-{map_id}">', 1)[1].split("</details>", 1)[0]
+            self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
+            row = next(line for line in snapshot.splitlines() if line.startswith(f"| {map_id} |"))
+            self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
+        winding = next(p for p in data["packages"] if p["id"] == "S5-S6")
+        self.assertIn("A14", winding["open_gaps"])
+        self.assertEqual(winding["validation"]["cross_layer_parity"], "verified")
+
     def test_planning_mitigation_is_distinct_from_a_fit_model(self):
         from generate_physics_dashboard import markdown
         data = load_registry(self.root)
@@ -78,7 +91,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual(rows["M3"]["implementation"]["rrf"], "interface")
         snapshot = markdown(data, "../")
         g7 = next(line for line in snapshot.splitlines() if line.startswith("| G7 |"))
-        self.assertTrue(g7.endswith("| mitigation |"))
+        self.assertIn("| mitigation |", g7)
 
     def test_unrecognized_implementation_mark(self):
         path = self.root / "PHYSICS_implementation_map.md"

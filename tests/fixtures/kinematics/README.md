@@ -37,3 +37,25 @@ The same Rust integration target includes comparisons to measured preload force 
 | L6 line hysteresis | [Load, retain and recover test](../../../src/wasm/cable_solver/tests/cable_physics.rs), [autocal compliance tests](../../../autocal/tests/test_compliance.py) | Compare lines at the same final load after different peak loads and recovery times. A measured Hangprinter load–unload trace is still needed to set physical acceptance limits. |
 
 The [implementation map](../../../PHYSICS_implementation_map.md) records current model coverage and the provisional exceptions EX7 and EX8.
+
+## Semantic-independence regressions
+
+Promote these cases into the existing suite with their implementation fixes.
+Keep the historical probes and raw results in the
+[audit evidence](../../../research/output/session-2026-12-08-physics-semantic-integrity-audit/report.md).
+Use the analytic expected value or independently measured input. Existing
+vectors still check numerical parity at the entry points and inputs they cover.
+
+| Follow-up | Independent perturbation and expected result | Extend |
+| --- | --- | --- |
+| [A3](../../../PHYSICS_implementation_map.md#a3) Force and mode | On an ideal U=N=2 route, an 80 N direction proxy and a 20 N proximal leg reading give the same winding deficit. Vary distal loads at fixed proximal load and compare the separate span input. Change sign, sub-threshold request, firmware rejection and absent drive acknowledgement independently. A reply alone leaves actual mode unknown. | [Force fixture](force_observation.json), [force bridge tests](../../js/rrf/forceObservation.test.js), [Autocal trace tests](../../../autocal/control/tests/primitives/spool_trace.test.mjs), [Autocal replay](../../../autocal/tests/test_pose_fit.py) |
+| [A14](../../../PHYSICS_implementation_map.md#a14), [A15](../../../PHYSICS_implementation_map.md#a15) Material payout and continuity | Feed one prewound history into probe and sweep and require the same material increment. Change only S6 at fixed home extension. Then compare a stationary path with payout and rewind under different load ending at the same encoder angle. An unobserved trajectory leaves history uncertain across mode/session transitions and coordinate rebase. | [Spool fixture](spool_history.json), [Autocal parity](../../../autocal/tests/test_spool_parity.py) and [RRF lifecycle](../../python/test_rrf_spool_history.py) under the firmware runner |
+| [A13](../../../PHYSICS_implementation_map.md#a13) Home references | Use zero payout at equal nonzero home/current load. Vary EA and verify zero stiffness derivative in the exact inverse and VarPro. Independently vary additive intercept, encoder zero and S6. Exercise legacy HP3 and five-anchor point-fit gates so measurement extension is added once. | [Relative payout](relative_payout.csv), [line transforms](../../python/test_line_transforms.py), [Autocal point fit](../../../autocal/tests/test_pose_fit.py) |
+| [A16](../../../PHYSICS_implementation_map.md#a16) Span and drum limits | Vary K with V off and the rope inextensible. Vary support compliance while holding rope EA and winding tension fixed. Include U=N=2 path-to-axis compliance and a two-leg baker case where copying a derived rest length into the source leaves the other leg unchanged. | [Relative payout](relative_payout.csv), [native spool tests](../../../src/wasm/cable_solver/tests/spool_physics.rs), [scene baker](../../js/usd/cableSceneBaker.test.js), [firmware parity](../../python/test_swivel_pulleys.py) |
+| [A12](../../../PHYSICS_implementation_map.md#a12) Retained strain | Swap two authored material settings and vary L3 at the same local tension and EA. Neither material ordering nor support deflection should change the local rope's retained strain. Hold peak load and vary recovery time independently. | [Cable physics tests](../../../src/wasm/cable_solver/tests/cable_physics.rs) and their kinematics runner entry |
+| [A6](../../../PHYSICS_implementation_map.md#a6) Perturbation units | Inject a physical 5 mm range change on axes with unequal U and known gearing. Check recovered range perturbation per axis. Reuse the independent Forward range-perturbation tests if the duplicate comparison runners are retired. | [Motor settings](motor_cases.json) and [firmware coordinate tests](../../python/test_swivel_pulleys.py) |
+
+Include each applicable test in `scripts/test_kinematics.sh` when it is added.
+The DaRUS regression and varied-length compliance identifiability example
+remain research evidence. They motivate held-out measurement and export
+decisions, and set no numerical pass threshold for a physical model.

@@ -60,6 +60,13 @@ def map_rows(document):
     return index(rows, "map")
 
 
+def gap_references(row):
+    """Map gap and exception anchors already cited by this phenomenon."""
+    for label, anchor in re.findall(r"\[((?:A|EX)\d+)\]\(#([a-z]+\d+)\)", row["links"]):
+        if anchor == label.lower():
+            yield label, anchor
+
+
 def phenomena(strategy_document):
     require("# Physical phenomena\n" in strategy_document, "PHYSICS.md has no phenomenon list")
     strategy = strategy_document.split("# Physical phenomena\n", 1)[1].split("\n# ", 1)[0]
