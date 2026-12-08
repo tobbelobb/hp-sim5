@@ -1,0 +1,54 @@
+{
+  "routing": {
+    "hp3_legacy": {
+      "per_point": false,
+      "legacy_eligible_if_offsets_admitted": true,
+      "configured_home_term": false
+    },
+    "hp3_with_loaded_home": {
+      "per_point": true,
+      "legacy_eligible_if_offsets_admitted": false,
+      "configured_home_term": true
+    },
+    "hp5_profiled": {
+      "per_point": true,
+      "legacy_eligible_if_offsets_admitted": false,
+      "configured_home_term": false
+    },
+    "hp5r_profiled": {
+      "per_point": true,
+      "legacy_eligible_if_offsets_admitted": false,
+      "configured_home_term": false
+    },
+    "hp5r_unprofiled_without_other_gates": {
+      "per_point": false,
+      "legacy_eligible_if_offsets_admitted": false,
+      "configured_home_term": false
+    }
+  },
+  "independent_reference": {
+    "rest_delta_mm": 88.0,
+    "correct_home_load_mm": 1100.0,
+    "zero_home_load_assumption_mm": 1110.204081632653,
+    "separate_positive_3_mm_intercept_mm": 1103.061224489796,
+    "matched_loaded_home_mm_at_500_1000_2000_N_EA": [
+      1000.0,
+      1000.0,
+      1000.0
+    ]
+  },
+  "loaded_home_varpro": {
+    "finite_difference_mm_per_unit_k": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "projected_current_only_column_mm_per_unit_k": [
+      10.0,
+      10.0,
+      10.0,
+      10.0
+    ]
+  }
+}
