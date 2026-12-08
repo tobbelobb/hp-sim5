@@ -282,6 +282,21 @@ def test_successful_benchmark_archive_can_be_read_by_backfill(tmp_path, monkeypa
     assert result['anchor_errors_mm']['I'] == [0, 0, 3]
 
 
+def test_backfill_recovers_an_original_local_run_without_a_measurement_id(tmp_path):
+    row = dict(machine='hangprinter_5', commit='a' * 40, date='2026-11-04T00:00:00+00:00',
+               run_dir='runs/aaaaaaaaaaaa/hangprinter_5', accuracy_mm=3)
+    manifest = tmp_path / row['run_dir'] / 'sweeps.headless' / 'manifest.json'
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({'firmware_initial': {'M669': M669_TRUTH},
+                                    'firmware_final': {'M669': M669_FIT}}))
+    result, reason = backfill.enrich(row, tmp_path, None, local_runs=tmp_path)
+    assert reason is None
+    assert result['anchor_errors_mm']['I'] == [0, 0, 3]
+    enriched = dict(row, **result)
+    assert history.measurement_identity(enriched) == history.measurement_identity(row)
+    assert history.merge_results([enriched], [row]) == [enriched]
+
+
 def test_parameter_errors_cover_each_anchor_and_applied_stiffness():
     from autocal.tools.autocal_benchmark import parameter_errors, scene_stiffness_n
     result = parameter_errors(M669_TRUTH, M669_FIT, applied=['M669 A0:-1899:-282', 'M666 S18000.0'],
