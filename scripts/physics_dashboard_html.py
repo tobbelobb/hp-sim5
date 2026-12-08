@@ -159,10 +159,47 @@ padding:.3rem .5rem;min-width:16rem}
 body:not(.show-dev) .dev{display:none!important}
 .devtoggle{margin-left:auto;color:var(--muted);font-size:.85rem;display:flex;align-items:center;gap:.4rem;cursor:pointer}
 .devtoggle input{accent-color:var(--accent)}
+.tally{color:var(--muted);font-size:.9rem;margin:.2rem 0 1rem}.tally b{color:var(--ink);font-weight:600}
+.pkg-group{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;margin-bottom:.85rem;overflow:hidden}
+.pkg-group h3{font-size:1.05rem;padding:.9rem 1.1rem .5rem;display:flex;gap:.7rem;align-items:baseline}
+.pkg-group h3 a{color:var(--ink);text-decoration:none}.pkg-group h3 a:hover{text-decoration:underline}
+.pkg-group h3 .code{font-size:.8rem;font-weight:400}
+.metric-head,details.metric>summary{display:grid;grid-template-columns:minmax(12rem,1.25fr) minmax(14rem,1.5fr) minmax(9rem,1fr) 10.5rem;
+gap:1rem;padding:.6rem 1.1rem;align-items:start}
+.metric-head{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-block:.2rem .4rem}
+details.metric{border-top:1px solid var(--line)}
+details.metric>summary{list-style:none;position:relative;padding-right:2.2rem}
+details.metric>summary::-webkit-details-marker{display:none}
+details.metric>summary:after{content:"+";position:absolute;right:1.1rem;top:.6rem;color:var(--muted)}
+details.metric[open]>summary:after{content:"−"}
+details.metric>summary:hover{background:#1d2926}
+.metric .what b{display:block;font-weight:600;line-height:1.3}
+.metric .goal,.metric .src span,.metric .base small{display:block;font-size:.78rem;color:var(--muted)}
+.metric .base{font-size:.85rem;overflow-wrap:anywhere}
+.metric .src b{font-weight:550;font-size:.85rem}
+.now-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .55rem}.now-row+.now-row{margin-top:.35rem}
+.now-row .v{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.now-row .v small{font-weight:400;color:var(--muted);font-size:.8em}
+.now-row .series{flex-basis:100%;font-size:.76rem;color:var(--muted);line-height:1.3}
+.badge{font-size:.72rem;border-radius:.3rem;padding:0 .35rem;white-space:nowrap;border:1px solid}
+.badge.good{color:#8fd694;border-color:rgba(83,197,86,.4)}.badge.bad{color:#f09a9a;border-color:rgba(235,98,99,.45)}
+.metric-body{padding:.2rem 1.1rem 1rem;border-top:1px dashed var(--line);font-size:.9rem}
+.metric-body>p{color:var(--muted);max-width:52rem;margin:.6rem 0}
+.metric-body h4{margin:.8rem 0 .3rem}
+.metric-body ul{margin:.2rem 0}
+table.results{font-size:.82rem}table.results td{vertical-align:top}table.results .muted{display:block}
+table.results .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.results details summary{color:var(--accent);font-size:.78rem}
+@media (max-width:52rem){.metric-head{display:none}.metric-head,details.metric>summary{grid-template-columns:1fr 1fr}}
 .counts td,.counts th{text-align:right}.counts td:first-child,.counts th:first-child{text-align:left}
 """
 
 SCRIPT = """
+(() => {
+  const open = () => { const el = location.hash && document.getElementById(location.hash.slice(1));
+    if (el && el.matches('details.metric')) { el.open = true; el.scrollIntoView(); } };
+  window.addEventListener('hashchange', open); open();
+})();
 (() => {
   const box = document.getElementById('show-dev');
   if (!box) return;
@@ -304,30 +341,6 @@ def link(url, label):
 def anchor(metric):
     """Tracked metrics are charts in Progress; package metrics are cards in Package metrics."""
     return ('#chart-' if metric.get('track') else '#metric-') + metric['id']
-
-
-def provenance(rows, unit, repo, blob):
-    """Every recorded attempt with its commit, outcome, evidence and protocol inputs."""
-    table_rows = []
-    for row in rows:
-        revision = row['commit']
-        reading = escape(row.get('detail', 'No measurement')) if row['value'] is None else f"{row['value']:.6g}"
-        commit = link(f'{repo}/commit/{revision}', revision[:8])
-        if row.get('revision_role'):
-            commit += '<br>' + escape(row['revision_role'])
-        if row.get('attempt'):
-            commit += '<br>' + escape(row['attempt'])
-        # Sources may be retrospective reports written after the measured revision.
-        source = link(blob(row['source']), 'Evidence')
-        fingerprint = escape(row['experiment_fingerprint'])
-        inputs = escape(json.dumps(row['protocol'], ensure_ascii=False, indent=2))
-        details = f'<details><summary>{fingerprint[:12]}</summary><pre>{inputs}</pre></details>'
-        table_rows.append(f'<tr><td>{escape(row["series"])}</td><td>{commit}</td><td>{reading}</td>'
-                          f'<td>{escape(row["status"])}</td><td>{source}{details}</td></tr>')
-    failed = any(r['status'] in ('failed', 'error') for r in rows)
-    return (f'<details{" open" if failed else ""}><summary>Results ({len(rows)})</summary><div class="scroll"><table><thead><tr>'
-            f'<th>Series</th><th>Commit</th><th>Value ({escape(unit)})</th><th>Outcome</th><th>Experiment</th></tr></thead>'
-            f'<tbody>{"".join(table_rows)}</tbody></table></div></details>')
 
 
 # Development repos for flex compensation and the forward transform: reference implementations,
@@ -661,6 +674,142 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
             f'<tbody>{"".join(rows)}</tbody></table></div></details></figure>')
 
 
+def package_metrics(data, repo, blob, evidence, dates):
+    """Work-package acceptance metrics as a scorecard grouped by package: one row per metric with its
+    goal, latest result per series, baseline and where the numbers come from. A row expands to the
+    scope, evidence and every recorded result, with consecutive identical CI results merged."""
+    metrics = [m for m in data['metrics'] if not m.get('track')]
+    rows_by_metric = defaultdict(list)
+    for position, row in enumerate(data['history']):
+        if not physics_progress_tracked(data, row['metric']):
+            rows_by_metric[row['metric']].append((position, row))
+
+    def when(row, position):
+        date = row.get('date') or dates.get(row['commit'])
+        return (_timestamp(date) if date else 0, position)
+
+    def outcome(row):
+        if row['value'] is None:
+            return '<span class="badge bad">✕ failed to run</span>'
+        if row['status'] == 'failed':
+            return '<span class="badge bad">✕ over limit</span>'
+        if row['status'] == 'passed':
+            return '<span class="badge good">✓ within limit</span>'
+        return ''
+
+    def reading(row, unit):
+        if row['value'] is None:
+            return '<span class="muted">no value</span>'
+        return f'{escape(_format(row["value"]))} <small>{escape(unit)}</small>'
+
+    def day(row):
+        date = row.get('date') or dates.get(row['commit'])
+        return _day(date[:10]) if date else ''
+
+    groups = []
+    placed = set()
+    for package in data['packages']:
+        mine = [m for m in metrics if m['id'] not in placed and set(m['map_ids']) & set(package['map_ids'])]
+        placed.update(m['id'] for m in mine)
+        if mine:
+            title = f'<a href="#{escape(package["id"])}">{escape(package["name"])}</a>'
+            groups.append((title, '/'.join(package['map_ids']), mine))
+    rest = [m for m in metrics if m['id'] not in placed]
+    if rest:
+        ids = sorted({i for m in rest for i in m['map_ids']})
+        groups.append(('Outside the work packages', '/'.join(ids), rest))
+
+    counts = {'metrics': len(metrics), 'measured': 0, 'over': 0, 'ci': 0}
+    blocks = []
+    for title, ids, mine in groups:
+        items = []
+        for m in mine:
+            recorded = sorted(rows_by_metric[m['id']], key=lambda item: when(item[1], item[0]))
+            latest = {}
+            for _, row in recorded:
+                latest[row['series']] = row
+            ci = any(row.get('attempt') for _, row in recorded)
+            if latest:
+                counts['measured'] += 1
+            counts['over'] += any(r['status'] == 'failed' for r in latest.values())
+            counts['ci'] += ci
+            if latest:
+                now = ''.join(f'<div class="now-row"><span class="v">{reading(r, m["unit"])}</span>{outcome(r)}'
+                              f'<span class="series">{escape(name)}</span></div>' for name, r in latest.items())
+            else:
+                now = '<span class="muted">Not measured yet</span>'
+            commits = {row['commit'] for _, row in recorded}
+            if ci:
+                first = day(recorded[0][1])
+                source = (f'<b>CI, every commit</b><span>{len(commits)} revision{"s" if len(commits) > 1 else ""}'
+                          f'{" since " + first if first else ""}</span>')
+            elif recorded:
+                newest = recorded[-1][1]
+                report = 'report' if len({r['source'] for _, r in recorded}) == 1 else 'reports'
+                source = (f'<b>Research {report}</b><span>{len(recorded)} result{"s" if len(recorded) > 1 else ""}'
+                          f'{", latest " + day(newest) if day(newest) else ""}</span>')
+            else:
+                source = '<b>No producer yet</b><span>Baseline from evidence only</span>'
+            table = ''
+            if recorded:
+                # Consecutive results of one series that read the same share a row.
+                merged = []
+                order = list(dict.fromkeys(row['series'] for _, row in recorded))
+                for _, row in sorted(recorded, key=lambda item: order.index(item[1]['series'])):
+                    key = (row['series'], row['value'], row['status'], row['source'], row.get('revision_role'))
+                    if merged and merged[-1]['key'] == key:
+                        merged[-1]['rows'].append(row)
+                    else:
+                        merged.append({'key': key, 'rows': [row]})
+                lines = []
+                merged.sort(key=lambda g: (order.index(g['key'][0]), -when(g['rows'][-1], 0)[0]))
+                for group in merged:
+                    first, last = group['rows'][0], group['rows'][-1]
+                    count = len(group['rows'])
+                    span = day(first) if day(first) == day(last) else f'{day(first)} – {day(last)}'
+                    revs = link(f'{repo}/commit/{last["commit"]}', last['commit'][:8])
+                    if count > 1:
+                        revs = (f'{link(f"{repo}/commit/{first["commit"]}", first["commit"][:8])} … {revs}'
+                                f' <span class="muted">· {count} revisions</span>')
+                    role = f'<span class="muted">{escape(last["revision_role"])}</span>' if last.get('revision_role') else ''
+                    note = f'<span class="muted">{escape(last["detail"])}</span>' if last.get('detail') else ''
+                    inputs = escape(json.dumps(last['protocol'], ensure_ascii=False, indent=2))
+                    lines.append(
+                        f'<tr><td>{escape(last["series"])}</td><td>{span}<br>{revs}{role}</td>'
+                        f'<td class="num">{reading(last, m["unit"])}</td><td>{outcome(last) or "reported"}{note}</td>'
+                        f'<td>{link(blob(last["source"]), "Source")}<details><summary>Protocol '
+                        f'{escape(last["experiment_fingerprint"][:8])}</summary><pre>{inputs}</pre></details></td></tr>')
+                table = ('<div class="scroll"><table class="results"><thead><tr><th>Series</th><th>Revisions</th>'
+                         '<th class="num">Value</th><th>Outcome</th><th>Provenance</th></tr></thead>'
+                         f'<tbody>{"".join(lines)}</tbody></table></div>')
+            else:
+                table = '<p class="muted">No result recorded. The baseline comes from the evidence above.</p>'
+            items.append(
+                f'<details class="metric" id="metric-{escape(m["id"])}"><summary>'
+                f'<span class="what"><b>{escape(m["name"])}</b><span class="goal">{escape(m["direction"])}</span></span>'
+                f'<span class="now">{now}</span>'
+                f'<span class="base">{escape(m["baseline"])}</span>'
+                f'<span class="src">{source}</span></summary>'
+                f'<div class="metric-body"><p>{escape(m["scope"])}</p><h4>Evidence</h4>{evidence(m["evidence"])}'
+                f'<h4>Recorded results</h4>{table}</div></details>')
+        blocks.append(f'<div class="pkg-group"><h3>{title} <span class="code">{escape(ids)}</span></h3>'
+                      f'<div class="metric-head"><span>Metric and goal</span><span>Latest result</span>'
+                      f'<span>Baseline</span><span>Source</span></div>{"".join(items)}</div>')
+    summary = (f'<p class="tally"><b>{counts["metrics"]}</b> metrics · <b>{counts["measured"]}</b> measured · '
+               f'<b>{counts["metrics"] - counts["measured"]}</b> not measured yet · '
+               f'<b>{counts["over"]}</b> over their limit · <b>{counts["ci"]}</b> measured by CI on every commit</p>')
+    return ('<section id="benchmarks"><h2>Package metrics</h2>'
+            '<p class="intro">The acceptance measurements of individual work packages. Unlike the progress plots, '
+            'most are not tracked per commit: they are single results from research runs, transcribed with '
+            'their tested revision and inputs. A metric without a result shows the baseline its evidence '
+            'reports. Expand a row for its scope, evidence and every recorded result.</p>'
+            f'{summary}{"".join(blocks)}</section>')
+
+
+def physics_progress_tracked(data, metric_id):
+    return any(m['id'] == metric_id and m.get('track') for m in data['metrics'])
+
+
 def plot_browser(sections, repo, layer_names, subjects=None):
     """All progress charts in one viewer: a tab per question, a menu of plots, one chart shown.
     Without JavaScript every chart stays visible in order."""
@@ -777,24 +926,7 @@ def render(data, repo_url, source_base):
 <h4>Workflow</h4>{escape(package['stage'])} · {escape(package['owner'])}
 <div class="quick">{''.join(links)}</div></div></details>''')
 
-    history = defaultdict(list)
-    for row in data['history']:
-        history[row['metric']].append(row)
-    package_charts = {spec['id']: spec for spec in physics_progress.measurement_charts(data, None, lambda c: None)}
-    benchmarks = []
-    for m in data['metrics']:
-        if m.get('track'):
-            continue
-        rows = history[m['id']]
-        plots = line_chart(package_charts[m['id']], repo, empty='No measured values; see the baseline evidence.',
-                           compact=True)
-        if rows:
-            plots += provenance(rows, m['unit'], repo, blob)
-        benchmarks.append(f'''<article class="bench" id="metric-{escape(m['id'])}"><div class="row"><h3>{escape(m['name'])}</h3>
-<span class="value"><small class="muted">Baseline </small>{escape(m['baseline'])}</span></div><p>{escape(m['direction'])}</p>
-<p class="scope">{escape(m['scope'])}</p><details><summary>Baseline evidence</summary>
-{evidence(m['evidence'])}</details>{plots}</article>''')
-
+    package_section = package_metrics(data, repo, blob, evidence, data.get('commit_dates') or {})
     sections = data.get('progress') or physics_progress.build(data)
     plot_app = plot_browser(sections, repo, layer_names, data.get('commit_subjects'))
     return f'''<!doctype html>
@@ -811,8 +943,7 @@ def render(data, repo_url, source_base):
 <p>{link(blob("Kinematics_spaces_lists.md#the-implemented-motion-transform"), "Motion transform and spaces")} ·
 {link(blob("PHYSICS_implementation_map.md#overview-matrix"), "Activation gates, tests and evidence")}</p>
 {''.join(inventory)}</section><section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
-<section id="benchmarks"><h2>Package metrics</h2>
-<p class="intro">Scoped measurements behind individual work packages. Values from reports keep their original conditions.</p><div class="grid">{''.join(benchmarks)}</div></section>
+{package_section}
 {plot_app}</main>
 <footer>{link(blob("physics/status.json"), "Status registry")} · {link(blob("physics/evidence.json"), "Evidence registry")}</footer>
 <script>{SCRIPT}</script>

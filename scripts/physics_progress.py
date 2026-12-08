@@ -391,9 +391,18 @@ def commit_subjects(root, sections):
                       for s in spec["series"] for p in s["points"] if re.fullmatch("[0-9a-f]{40}", p["commit"])})
     if not commits:
         return {}
-    log = subprocess.run(["git", "log", "--no-walk=unsorted", "--ignore-missing", "--stdin", "--format=%H %s"],
+    return {commit: subject for commit, (_, subject) in commit_info(root, commits).items()}
+
+
+def commit_info(root, commits):
+    """Commit date and subject for each commit present in the local clone."""
+    commits = sorted(set(commits))
+    if not commits:
+        return {}
+    log = subprocess.run(["git", "log", "--no-walk=unsorted", "--ignore-missing", "--stdin", "--format=%H %cI %s"],
                          cwd=root, input="\n".join(commits) + "\n", capture_output=True, text=True).stdout
-    return dict(line.split(" ", 1) for line in log.splitlines() if " " in line)
+    return {sha: (date, subject) for sha, date, subject in
+            (line.split(" ", 2) for line in log.splitlines() if line.count(" ") >= 2)}
 
 
 def commit_dates(root=ROOT):
