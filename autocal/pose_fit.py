@@ -53,6 +53,9 @@ class PosePhysicalModel:
     varpro_fixed_ripple_period: Optional[int] = None
     stiffness_estimated: bool = False
     compliance_estimator: str = "settled"
+    structural_compliance_mm_per_n: Optional[Tuple[float, ...]] = None
+    rope_stiffness_n: Optional[float] = None
+    stiffness_provenance: Optional[str] = None
 
 
 # Bearing wheels each strand of one rope has passed, counted from the spool, where the scene
@@ -169,6 +172,8 @@ def fit_sheave_friction_from_pairs(
     *,
     spring_k_multiplier: float = 1.0,
     use_noise_mean: bool = True,
+    structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
+    rope_stiffness_n: Optional[float] = None,
 ) -> Optional[Dict[str, float]]:
     """Sheave friction `Delta` (N per wheel) from matched-pair residual gaps.
 
@@ -193,7 +198,12 @@ def fit_sheave_friction_from_pairs(
     both = np.isfinite(lengths[pairs[:, 0]]) & np.isfinite(lengths[pairs[:, 1]])
 
     def solve(k_multiplier: float):
-        stretch = dataset_stretch(dataset, spring_k_multiplier=k_multiplier)
+        stretch = dataset_stretch(
+            dataset,
+            spring_k_multiplier=k_multiplier,
+            structural_compliance_mm_per_n=structural_compliance_mm_per_n,
+            rope_stiffness_n=rope_stiffness_n,
+        )
         if stretch is None:
             return None
 
@@ -564,7 +574,14 @@ def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
     return spool_trace_corrections(model, lengths, tensions, ends)
 
 
-def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_friction_n: float = 0.0):
+def dataset_stretch(
+    dataset: dict,
+    *,
+    spring_k_multiplier: float = 1.0,
+    sheave_friction_n: float = 0.0,
+    structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
+    rope_stiffness_n: Optional[float] = None,
+):
     """Recorded sensor loads plus firmware compliance/spool model for per-pose range correction.
 
     Static equilibrium and every commanded torque determine the line loads.
@@ -582,6 +599,10 @@ def dataset_stretch(dataset: dict, *, spring_k_multiplier: float = 1.0, sheave_f
     model = FlexModel.from_m666(m666, num_axes=num_anchors, spring_k_multiplier=spring_k_multiplier)
     if model is None:
         return None
+    if rope_stiffness_n is not None and np.isfinite(rope_stiffness_n) and float(rope_stiffness_n) > 0.0:
+        model = model.with_rope_stiffness(float(rope_stiffness_n))
+    if structural_compliance_mm_per_n is not None:
+        model = model.with_structural_compliance(structural_compliance_mm_per_n)
     has_new_physics = (
         model.has_spool_physics
         or model.has_home_tension
@@ -800,6 +821,8 @@ def fit_pose_least_squares(
     varpro_fixed_ripple_period: Optional[int] = None,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
+    structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
+    rope_stiffness_n: Optional[float] = None,
 ) -> Dict[str, object]:
     """Fit anchors, and home length offsets once the data determines them.
 
@@ -809,6 +832,17 @@ def fit_pose_least_squares(
     the offset-free fit is below half the prior's, and dropped again if they land
     beyond two prior sigmas. `home_offsets_skipped` then says why.
     """
+    struct_tuple = (
+        tuple(float(c) for c in structural_compliance_mm_per_n)
+        if structural_compliance_mm_per_n is not None
+        else None
+    )
+    rope_ea_opt = (
+        float(rope_stiffness_n)
+        if rope_stiffness_n is not None and np.isfinite(rope_stiffness_n) and float(rope_stiffness_n) > 0.0
+        else None
+    )
+
     def _attach_model(result: Dict[str, object]) -> Dict[str, object]:
         varpro = result.get("varpro")
         model = PosePhysicalModel(
@@ -819,6 +853,8 @@ def fit_pose_least_squares(
             use_noise_mean=bool(use_noise_mean),
             fit_stretch_varpro=isinstance(varpro, dict),
             varpro_fixed_ripple_period=(varpro.get("ripple_period") if isinstance(varpro, dict) else varpro_fixed_ripple_period),
+            structural_compliance_mm_per_n=struct_tuple,
+            rope_stiffness_n=rope_ea_opt,
         )
         return {**result, "physical_model": model}
 
@@ -836,13 +872,17 @@ def fit_pose_least_squares(
             home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
             spring_k_multiplier=spring_k_multiplier,
             sheave_friction_n=float(attached.get("sheave_friction_n", 0.0)),
+            structural_compliance_mm_per_n=struct_tuple,
+            rope_stiffness_n=rope_ea_opt,
         )
         return attached if refined is None else _attach_model(refined)
 
     options = dict(use_noise_mean=use_noise_mean,
                    home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
                    spring_k_multiplier=spring_k_multiplier,
-                   sheave_friction_n=sheave_friction_n)
+                   sheave_friction_n=sheave_friction_n,
+                   structural_compliance_mm_per_n=struct_tuple,
+                   rope_stiffness_n=rope_ea_opt)
     rigid = _fit_points(dataset, initial_anchors, fit_home_offsets=False,
                         extra_initial_anchors=extra_initial_anchors, **options)
     if not fit_home_offsets:
@@ -850,7 +890,13 @@ def fit_pose_least_squares(
     from autocal.pose_planning import pose_information
     num_offsets = int(dataset["num_anchors"]) - int(dataset["dimensions"])
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
-    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier, sheave_friction_n=sheave_friction_n)
+    stretch = dataset_stretch(
+        dataset,
+        spring_k_multiplier=spring_k_multiplier,
+        sheave_friction_n=sheave_friction_n,
+        structural_compliance_mm_per_n=struct_tuple,
+        rope_stiffness_n=rope_ea_opt,
+    )
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(dataset["num_anchors"]))
     info = pose_information(rigid["anchors"], lengths, machine_type=str(dataset["machine_type"]), sigma_mm=rigid["robust_scale_mm"],
                             stretch=stretch, swivel=swivel)
@@ -888,6 +934,8 @@ def _fit_points(
     spool=None,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
+    structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
+    rope_stiffness_n: Optional[float] = None,
 ) -> Dict[str, object]:
     """Fit anchors, and optionally home length offsets, to all points of a sweep dataset.
 
@@ -906,7 +954,12 @@ def _fit_points(
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     if not lengths.size or not np.all(np.sum(np.isfinite(lengths), axis=1) >= dimensions + 1):
         raise ValueError("Point fit requires finite measurements on at least one point")
-    stretch = dataset_stretch(dataset, spring_k_multiplier=spring_k_multiplier)
+    stretch = dataset_stretch(
+        dataset,
+        spring_k_multiplier=spring_k_multiplier,
+        structural_compliance_mm_per_n=structural_compliance_mm_per_n,
+        rope_stiffness_n=rope_stiffness_n,
+    )
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), num_anchors)
     num_offsets = num_anchors - dimensions if fit_home_offsets else 0
     offset_lines = list(range(num_anchors - num_offsets, num_anchors))
