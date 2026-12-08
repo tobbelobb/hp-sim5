@@ -4,7 +4,7 @@
 
 The first priority is to preserve the station and provenance of each force and to invalidate drum certainty when an execution path bypasses state tracking. Autocal's winding replay can divide a true strand reading by the reeving and strand count a second time. RRF's ODrive torque path can move cable without updating its executed spool history or invalidating certainty. Both defects survive the current kinematics suite. A positive fit or parity result can therefore be consistent with a wrong force, a wrong material coordinate, or both.
 
-The [45-phenomenon origin audit](phenomena.md) starts from the maintainer's January and December definitions and follows the introduction of the IDs. The [six-layer boundary walk](layer-walk.md) locates the command and observation joins. The [proposed physical semantics registry](../../../physics/semantic_registry.md) assigns names and ownership to those joins and describes the proposed maintainer approval rule. The current implementation map, packages and tests were used as claims to check.
+The [45-phenomenon origin audit](phenomena.md) starts from the maintainer's January and December definitions and follows the introduction of the IDs. The [six-layer boundary walk](layer-walk.md) locates the command and observation joins. The [physical semantics registry](../../../physics/semantic_registry.md) assigns names and ownership to those joins and records the maintainer approval requirement. The current implementation map, packages and tests were used as claims to check.
 
 The [home-reference follow-up](home-reference.md) records the source trace and second set of probes. Start the resulting implementation work at the common material-payout boundary in [S5/S6](../../../physics/work_packages/S5-S6.md). Current work, ownership and closure criteria live in [Physics Completion](../../../physics/README.md) and the [implementation map](../../../PHYSICS_implementation_map.md#asymmetries-ossification-findings).
 
@@ -18,7 +18,7 @@ With `U=N=2`, `EA=1,000 N` and 1,000 mm winding, an ideal 80 N direction command
 
 **Origin and propagation.** The full collection replay `4e85c2f6` used an ideal direction-to-strand projection and the command trace introduced in `c1abb843`/compacted in `6469f097` (Claude Opus 5.5 trailers). `2911cebe` added typed observations and `9e32633a` retained intermediate station data. `fcb53507` added measured-force substitution and provenance reporting. Pose fit and VarPro both call the correction. The test added for measured-force provenance checks category counts. Force-observation tests check transport and projection, while the spool parity fixtures use known model forces. None asks a measured 20 N leg and an ideal projected 80 N command to agree on a reduced route. [Initial replay](https://github.com/tobbelobb/hp-sim5/commit/4e85c2f6) · [Measured override](https://github.com/tobbelobb/hp-sim5/commit/fcb53507) · [Coverage](../../../autocal/tests/test_pose_fit.py#L326) · [Observation tests](../../../tests/js/rrf/forceObservation.test.js)
 
-**Resolution.** Use one explicit projection at the API boundary. Keys for raw current, commanded direction force, inferred proximal tension, measured proximal tension, measured distal legs and an equilibrium estimate must carry their basis. Keep observed values and proxy uncertainty through the correction and fitting outputs. If the stations cannot be joined, leave the winding estimate conditional and defer any affected physical parameter export. A direct load transducer is a hardware decision.
+**Resolution.** Use one explicit projection at the API boundary. Keys for raw current, commanded direction force, inferred proximal tension, measured proximal tension, measured distal legs and an equilibrium estimate must carry their basis. Keep observed values and proxy uncertainty through the correction and fitting outputs. Command-only calibration can still produce useful effective parameters. Claims of independently identified physical properties require evidence that separates the stations.
 
 ### 2. Winding trace records requested force as applied driver mode
 
@@ -105,17 +105,31 @@ The COPacabana controller-target tests answer whether coordinates, anchor routin
 
 Historic authorship is attributable only where recorded. Unless a model is named above or in linked Git trailers, the audited introducing and propagation commits under hp-sim5 and its companion forks list Torbjørn Ludvigsen as author, with no model attribution verified for those commits. Shared headers, reusable tests, and copied benchmarks document propagation. The records do not show when contributors learned of equivalent work.
 
-## Questions raised by the audit
+## Maintainer decisions
 
-1. **Approve or revise the registry and its path-ownership rule.** Allow an explicit difference in fidelity at a layer with a stated error envelope. Require changed semantics, source and adapter compatibility to be reviewed before a coverage agreement becomes a contract.
-2. **Choose the force-observation minimum for export.** Decide whether command-only sweeps may export effective calibration parameters and whether intrinsic EA, route losses or structural compliance require independent measurements. Define one aggregator from the actual HP4/HP5r carrying legs and state which station the legacy G-code commands address.
-3. **Choose the certainty policy after external motion and restarts.** Decide which workflows may use a bounded uncertain spool model after torque mode or a collector gap. Specify the physical observation or initialization needed to restore certainty.
-4. **Choose the L3 scope.** Decide whether to retain projected axis compliance given independently known EA, and whether one shared inferred scalar may be written to every axis. Specify which machine(s), loaded lengths and routes that assumption covers. Keep effective fits separate until the planned route/deflection comparison resolves it.
-5. **Authorize one discriminating hardware session before enlarging the model.** At two span lengths, measure shaft angle, optical payout, proximal and distal forces, and support/attachment displacement. Use two known prewinding loads, both directions, controlled reversals and two rates at a fixed geometry. A separate payload/attitude observation resolves G7/E2 coupling if the initial residual still needs it. Compare with the simplest baseline on held-out profiles. Choose physical tolerances for the chosen machine envelope rather than inheriting dashboard thresholds.
+1. **Adopt the quantity registry.** Changes to physical semantics require explicit maintainer approval through the existing PR review.
+2. **Allow command-only calibration.** Ordinary Hangprinter calibration requires no additional sensors. Effective fit parameters can be useful with limited identifiability. Preserve their provenance and distinguish them from independently identified EA, bearing loss and structural compliance.
+3. **Keep uncertain winding history advisory.** Normal machine operation remains available after restarts, torque-mode motion or collection gaps. Storage initialization is optional. Unknown and known history remain distinguishable.
+4. **Allow a shared effective structural compliance model.** Autocal may fit one scalar and apply it across axes. Per-axis configuration remains supported. A shared fit establishes neither the compliance of each axis nor a physical identification. Evaluate its usefulness before requesting a more detailed decision.
+5. **Defer hardware validation.** The [future measurement task](../../topics/cdpr-physics-gaps.md#future-hangprinter-hardware-validation) is recorded in the existing research backlog. Confirmed software defects can be corrected and verified independently.
+
+### Shared compliance pilot
+
+The fixed-EA synthetic check used HP5r-style reeving, two training span lengths and a third held-out length with different loads. Each fit used only commanded loads. The table scores held-out span extension RMS in mm. Rigidity, load gain and axis compliance were injected independently. [Probe](evidence/probe_shared_compliance.py) · [Results](evidence/shared_compliance.json)
+
+| Injected case | Rope only | Shared C | Independent axis C |
+| --- | ---: | ---: | ---: |
+| All axes at 0.030 mm/N and unit force gain | 0.712 | 0.000 | 0.000 |
+| Axes at 0.026–0.042 mm/N and unit force gain | 0.861 | 0.164 | 0.000 |
+| Rigid supports, force gain 1.18 in training and 0.90 in holdout | 0.081 | 0.152 | 0.168 |
+
+A shared scalar can reduce held-out extension error with unequal supports under a stable force basis. With a changing force basis the fit can learn a spurious compliance and worsen the prediction. The exact per-axis recovery in the first two cases relies on noise-free force and fixed true EA. These results cover span prediction, leaving the full Autocal geometry and export behavior to an existing [A9](../../../PHYSICS_implementation_map.md#a9) follow-up with realistic noise, force errors and held-out sweeps.
 
 ## Reproduction and limits
 
 Use the pinned Flex and Forward checkouts. In a non-recursive checkout run `git submodule update --init flex-compensation-dev/hangprinter-flex-compensation forward-transform-dev/hangprinter-forward-transform` first. From the repository root, run `.venv/bin/python research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/probe.py`. It calls the checked-out Python correction and benchmark paths, compiles the shared scalar C primitives in a temporary directory, invokes the production JS adapters, and reuses committed optical fixture rows. [Probe source](evidence/probe.py) · [JSON evidence](evidence/results.json)
+
+Run `probe_home_reference.py` and `probe_shared_compliance.py` from the same directory with the repository Python to reproduce their respective JSON outputs.
 
 - `npm run test:kinematics -- --firmware` passed (25 Jest, 28 Rust, 56 Python).
 - Targeted Autocal `test_flex.py`, `test_compliance.py`, `test_sheave_friction.py`, `test_spool_parity.py` run together produced 70 passes and the missing-`Sequence` failure described above. Running that test body with `typing.Sequence` supplied through `runpy.run_path` passed.

@@ -91,11 +91,13 @@ The maintainer decides acceptance, rejection and exceptions.
    Record runtime and state cost where the model runs.
 3. Isolate the effect with a controlled on/off comparison. Compare predictions
    to observations on held-out data when available. Record sensor uncertainty,
-   machine, configuration, commands, revision and comparison metric. Identify
-   autocal parameters only when independently observable. Check recovery against
-   known parameters or independent measurements. Residual reduction alone
-   cannot establish accuracy. For weak identification deliver a bound, rejected
-   hypothesis or measurement procedure.
+   machine, configuration, commands, revision and comparison metric. Ordinary
+   Hangprinter calibration can use command-only data and fit effective
+   parameters when they improve prediction. Record their provenance and
+   operating envelope. Claims about intrinsic EA, bearing loss or structural
+   compliance require independent evidence. Check recovery against known
+   parameters or independent measurements. Use analytic and integration cases
+   to close confirmed software defects while hardware validation is deferred.
 4. Update PHYSICS_implementation_map.md, the package and its underlying
    `physics/status.json` and `physics/evidence.json` entries. Cite tests,
    ablations and scoped evidence (hardware, imported, simulated or synthetic).

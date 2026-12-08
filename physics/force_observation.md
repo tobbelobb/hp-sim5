@@ -28,6 +28,11 @@ separate observation. The legacy `measured_forces_n` winding trace does not
 declare a force station. Its remaining integration gap is tracked in
 [A3](../PHYSICS_implementation_map.md#a3).
 
+Command-only sweeps remain supported for ordinary calibration. They can provide
+useful effective fit parameters. A fit against a force proxy carries that
+provenance and its operating envelope. Independently identified EA, bearing
+loss and structural compliance require separately justified evidence.
+
 ## Executable reference
 
 With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
