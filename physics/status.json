@@ -153,6 +153,7 @@
       "open_gaps": [
         "A1",
         "A3",
+        "A6",
         "A9"
       ],
       "tests": [
@@ -171,7 +172,7 @@
         "shared-compliance-pilot"
       ],
       "owner": "Autocal and simulator bridge",
-      "next_milestone": "Preserve the force basis and observed mode in replay. Test effective command-only fits on held-out sweeps",
+      "next_milestone": "Preserve force basis and observed mode in replay. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162
@@ -180,7 +181,7 @@
       "id": "L6-L7",
       "name": "Line hysteresis and creep",
       "maturity": "Hypothesis",
-      "stage": "Investigation",
+      "stage": "Implementation",
       "map_ids": [
         "L6",
         "L7"
@@ -206,8 +207,8 @@
         "exceptions",
         "semantic-audit"
       ],
-      "owner": "Evidence",
-      "next_milestone": "Distinguish retained strain from creep with independent load, extension and recovery measurements. Bound the simulator proxy",
+      "owner": "Sim",
+      "next_milestone": "Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred",
       "work_package": "physics/work_packages/L6-L7.md",
       "active_prs": [],
       "parent_issue": 163

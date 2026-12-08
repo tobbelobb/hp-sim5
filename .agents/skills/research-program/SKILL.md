@@ -98,9 +98,13 @@ The maintainer decides acceptance, rejection and exceptions.
    Hangprinter calibration can use command-only data and fit effective
    parameters when they improve prediction. Record their provenance and
    operating envelope. Claims about intrinsic EA, bearing loss or structural
-   compliance require independent evidence. Check recovery against known
-   parameters or independent measurements. Use analytic and integration cases
-   to close confirmed software defects while hardware validation is deferred.
+   compliance require independent evidence. Do not export effective fitted
+   quantities into intrinsic physical parameter fields unless independent
+   evidence shows that the estimate satisfies the destination field's semantic
+   contract. Check recovery against known parameters or independent measurements.
+   Residual reduction alone cannot establish accuracy. Use analytic and
+   integration cases to close confirmed software defects while hardware
+   validation is deferred.
 4. Update PHYSICS_implementation_map.md, the package and its underlying
    `physics/status.json` and `physics/evidence.json` entries. Cite tests,
    ablations and scoped evidence (hardware, imported, simulated or synthetic).
