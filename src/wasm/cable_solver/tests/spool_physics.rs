@@ -1044,3 +1044,92 @@ fn home_span_initial_tension_and_initial_storage_tension_are_independent() {
     assert!((ratio_25 - rho_of(25.0)).abs() < 2e-4);
     assert!((ratio_0 - ratio_25).abs() > 5e-4);
 }
+
+#[test]
+fn structural_series_compliance_extends_span_without_winding_onto_spool() {
+    // Compare two setups with identical total span compliance at span = 2.0 m:
+    //  (A) Nearly inextensible rope (EA = 1e9 N) + flexible anchor/structure (series_compliance = 1e-3 m/N = 1.0 mm/N).
+    //  (B) Soft rope (EA_eff = 2000 N, so span / EA_eff = 1e-3 m/N) + rigid structure (series_compliance = 0).
+    // Both have the same total span compliance at L = 2.0 m, yet:
+    //  - Under winding at tension T = 20 N, (B) stores ~1% axial rope strain on the drum (S4),
+    //    whereas (A) stores ~0 strain on the drum because structural compliance cannot be wound onto a spool.
+    //  - Doubling the span length doubles (B)'s span compliance (L1) while keeping (A)'s structural compliance constant (L3).
+    let r = 0.05;
+    let span = 2.0;
+    let force_target = 20.0;
+
+    let run_wind = |ea: f64, series_cpl: f64| {
+        let test = wheel(0, [-span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
+        let load = wheel(1, [span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
+        let total_cpl = span / ea + series_cpl;
+        let segs = [Seg {
+            a: 0,
+            b: 1,
+            rest: span - force_target * total_cpl,
+            pa: [-span / 2.0, r, 0.0],
+            pb: [span / 2.0, r, 0.0],
+        }];
+        let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        w.options[1] = 0.0;
+        w.set_cable_spool_params(0, 0.0, true, 0.0);
+        w.set_cable_series_compliance(0, series_cpl);
+        w.step(0.001).unwrap();
+        let t_init = tension(&mut w, 0, 0);
+        let s0 = stored(&mut w, 0, 0);
+        let a0 = w.entities[0][66];
+        // Wind 0.2 m onto test drum (side 0) while holding tension near force_target with load drum (side 1).
+        for _ in 0..200 {
+            let t_now = tension(&mut w, 0, 0);
+            let v_t = 1.0;
+            let v_l = v_t - 5e-4 * (force_target - t_now);
+            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, v_t / r]);
+            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, v_l / r]);
+            w.step(0.001).unwrap();
+        }
+        let d_rest = stored(&mut w, 0, 0) - s0;
+        let d_geom = (w.entities[0][66] - a0).abs() * r;
+        (t_init, d_rest / d_geom)
+    };
+
+    let (t_struct, rho_struct) = run_wind(1e9, 1e-3);
+    let (t_rope, rho_rope) = run_wind(2000.0, 0.0);
+    // Both start at the same tension (~20 N) from identical total span compliance at L = 2.0 m.
+    assert!((t_struct - force_target).abs() < 0.05, "t_struct={t_struct}");
+    assert!((t_rope - force_target).abs() < 0.05, "t_rope={t_rope}");
+    // Soft rope winds strained material: rho ~ 1 / (1 + 20 / 2000) = 0.9901 (~1% deficit).
+    let expected_rho_rope = 1.0 / (1.0 + force_target / 2000.0);
+    assert!(
+        (rho_rope - expected_rho_rope).abs() < 5e-4,
+        "rho_rope={rho_rope} expected={expected_rho_rope}"
+    );
+    // Flexible anchor + inextensible rope winds unstrained rope: rho ~ 1.0 (zero structural strain on drum!).
+    assert!(
+        (rho_struct - 1.0).abs() < 1e-5,
+        "structural compliance leaked into spool_rho: rho_struct={rho_struct}"
+    );
+
+    // Verify length-independence of L3 vs length-dependence of L1: at span = 4.0 m with the same
+    // 20 mm rest deficit, L3-dominated cable still holds ~20 N while L1-dominated cable drops to ~10 N.
+    let measure_tension_at_span = |test_span: f64, ea: f64, series_cpl: f64, deficit: f64| {
+        let test = wheel(0, [-test_span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
+        let load = wheel(1, [test_span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
+        let segs = [Seg {
+            a: 0,
+            b: 1,
+            rest: test_span - deficit,
+            pa: [-test_span / 2.0, r, 0.0],
+            pb: [test_span / 2.0, r, 0.0],
+        }];
+        let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        w.options[1] = 0.0;
+        w.set_cable_series_compliance(0, series_cpl);
+        w.step(0.001).unwrap();
+        tension(&mut w, 0, 0)
+    };
+    let t_l3_4m = measure_tension_at_span(4.0, 1e9, 1e-3, 0.02);
+    let t_l1_4m = measure_tension_at_span(4.0, 2000.0, 0.0, 0.02);
+    assert!((t_l3_4m - 20.0).abs() < 0.05, "L3 should be length-independent: t_l3_4m={t_l3_4m}");
+    assert!((t_l1_4m - 10.0).abs() < 0.05, "L1 should scale inversely with length: t_l1_4m={t_l1_4m}");
+}

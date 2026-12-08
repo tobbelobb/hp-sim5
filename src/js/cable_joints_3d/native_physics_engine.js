@@ -62,6 +62,7 @@ export class NativePhysicsEngine extends RustPhysicsEngine {
       create(bodies, paths, count) { host = addon.create(bodies, paths, count); },
       entities: () => host.entities(), options: () => host.options(), path: index => host.path(index),
       setCableSpoolParams: (index, kr, strainedMode, initTension) => host.setCableSpoolParams(index, kr, strainedMode, initTension),
+      setCableSeriesCompliance: (index, seriesCompliance) => host.setCableSeriesCompliance(index, seriesCompliance),
       exportSpoolState: index => host.exportSpoolState(index),
       importSpoolState: (index, data) => host.importSpoolState(index, data),
       spoolGeomStored: (index, side) => host.spoolGeomStored(index, side),

@@ -463,6 +463,8 @@ struct Cable {
     radial_flattening: Option<f64>,
     strained_spool: Option<bool>,
     init_storage_tension: f64,
+    // L3 series structural compliance along the cable path in m/N (never enters S4 spool storage).
+    series_compliance: f64,
     // Geometric occupancy and LIFO coil history for the two spool ends (0 and `count`).
     spool_ends: [SpoolEnd; 2],
 }
@@ -940,6 +942,7 @@ impl PhysicsWorld {
                 radial_flattening: None,
                 strained_spool: None,
                 init_storage_tension: 0.0,
+                series_compliance: 0.0,
                 spool_ends: [SpoolEnd::default(), SpoolEnd::default()],
             })
             .collect();
@@ -1033,6 +1036,17 @@ impl PhysicsWorld {
             };
             c.init_storage_tension = if init_storage_tension.is_finite() {
                 init_storage_tension.max(0.0)
+            } else {
+                0.0
+            };
+        }
+    }
+    /// Set per-cable L3 series structural compliance in m/N (frame, anchors, drives).
+    /// Adds to span XPBD compliance without altering intrinsic rope EA (`data[3]`) or S4 spool storage.
+    pub fn set_cable_series_compliance(&mut self, index: usize, series_compliance: f64) {
+        if let Some(c) = self.cables.get_mut(index) {
+            c.series_compliance = if series_compliance.is_finite() && series_compliance > 0.0 {
+                series_compliance
             } else {
                 0.0
             };
@@ -2931,13 +2945,25 @@ impl PhysicsWorld {
                         continue;
                     }
                     // A span's spring constant is EA over its length, as in the
-                    // firmware's springKPerUnitLength / distance.
+                    // firmware's springKPerUnitLength / distance. L3 series structural
+                    // compliance adds directly in series without altering intrinsic rope cpl (S4).
                     let cpl = c.data[3];
                     let zero = cpl == f64::INFINITY;
                     let span = |i: usize| length(sub(c.point(i, 0), c.point(i, 1)));
+                    let total_spans: f64 = (0..count).map(span).sum();
                     let weighted: f64 = (start..end).map(|i| weights[i] * span(i)).sum();
                     let spans: f64 = (start..end).map(span).sum();
-                    let compliance = if zero { 0.0 } else { cpl * weighted };
+                    let series_cpl = if c.series_compliance.is_finite() && c.series_compliance > 0.0 {
+                        if total_spans > EPS {
+                            c.series_compliance * (spans / total_spans)
+                        } else {
+                            c.series_compliance / (count.max(1) as f64)
+                        }
+                    } else {
+                        0.0
+                    };
+                    let row_zero = zero && series_cpl == 0.0;
+                    let compliance = if zero { series_cpl } else { cpl * weighted + series_cpl };
                     let b = if c.data[4].is_finite() { c.data[4].max(0.0) } else { 0.0 };
                     let damping = if spans > EPS { b / spans } else { 0.0 };
                     for i in start..end {
@@ -2947,8 +2973,8 @@ impl PhysicsWorld {
                         start: first + start,
                         end: first + end,
                         iterations: c.data[5] as usize,
-                        zero,
-                        alpha: if !zero && valid_dt { compliance / (dt * dt) } else { 0.0 },
+                        zero: row_zero,
+                        alpha: if !row_zero && valid_dt { compliance / (dt * dt) } else { 0.0 },
                         gamma: if !zero && valid_dt { (cpl * b / dt).max(0.0) } else { 0.0 },
                         damping_step: if valid_dt { damping * dt } else { 0.0 },
                         inv_dt2: if valid_dt { 1.0 / (dt * dt) } else { 0.0 },

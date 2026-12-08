@@ -340,11 +340,16 @@ class HeadlessSimulation:
         self.manifest["apply_parameter_replies"] = apply_replies
         self.manifest["firmware_final"] = {command: self.request("gcode", line=command)["result"].get("reply", "")
                                            for command in ("M669", "M666")}
+        m666_1_reply = None
+        if any(command.startswith("M666.1") for command in applied):
+            m666_1_reply = self.request("gcode", line="M666.1")["result"].get("reply", "")
+            self.manifest["firmware_final"]["M666.1"] = m666_1_reply
         # Verify firmware accepted every sent parameter BEFORE persisting with M500.
         _verify_applied_firmware_parameters(
             applied,
             m669_reply=self.manifest["firmware_final"]["M669"],
             m666_reply=self.manifest["firmware_final"]["M666"],
+            m666_1_reply=m666_1_reply,
         )
         if applied:
             save_reply = self.request("gcode", line="M500")["result"].get("reply", "")

@@ -8,7 +8,7 @@ Published dashboard with progress plots: https://tobbelobb.github.io/hp-sim5/phy
 
 | Defined | Sim | Flex | Fwd | RRF | Klipper | Autocal |
 |---|---|---|---|---|---|---|
-| 45 | 35 | 16 | 17 | 17 | 16 | 19 |
+| 45 | 36 | 17 | 18 | 18 | 17 | 20 |
 
 A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).
 
@@ -23,9 +23,9 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 | G5 | Encoder origin: home-tension stretch | implemented | implemented | gated | gated | gated | implemented |
 | G6 | Encoder origin: residual slack offset | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | implemented |
 | G7 | Unequal strand sharing, slack strands on a shared spool | implemented | missing | missing | missing | missing | mitigation |
-| L1 | Linear line flex (constant EA) | implemented | implemented | gated | gated | gated | implemented |
+| L1 | Linear line flex (intrinsic rope EA) | implemented | implemented | gated | gated | gated | implemented |
 | L2 | Non-linear line flex (tension-dependent EA) | missing | missing | missing | missing | missing | diagnostic |
-| L3 | Structural compliance | missing | missing | missing | missing | missing | mitigation |
+| L3 | Structural compliance | gated | gated | gated | gated | gated | mixed |
 | L4 | Static tension distribution | implemented | implemented | gated | gated | gated | implemented |
 | L5 | Viscous line damping | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
 | L6 | Line hysteresis | gated | missing | missing | missing | missing | mixed |

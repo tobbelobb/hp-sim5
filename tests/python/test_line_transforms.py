@@ -262,3 +262,57 @@ int main(void) {
     assert abs(float(enc_s)) < 1e-4
     assert float(rest_s) == 0.0
     assert int(cnt_s) == 0
+
+
+@pytest.mark.parametrize('directory,compiler', HEADERS)
+def test_l1_l3_s4_decoupling_across_shared_headers(directory, compiler, tmp_path):
+    """L3 series structural compliance adds to span extension without entering S4 spool strain."""
+    source = tmp_path / ('l1_l3_s4.c' if compiler == 'cc' else 'l1_l3_s4.cpp')
+    source.write_text(r'''
+#include <stdio.h>
+#include "line_transforms.h"
+#include "spool_history.h"
+
+int main(void) {
+    // Case 1: Flexible anchors (C_struct = 0.25 mm/N) + nearly inextensible rope (EA = 1e9 N).
+    // At F = 40 N, L = 2000 mm, U = 2, N = 2: rope ext ~ 0.00004 mm, L3 ext = 10.0 mm.
+    // Wound onto a 50 mm drum with K = 0, V = 1: drum strain is T_strand / 1e9 = 1e-8 (NOT L3!).
+    double ea_stiff = 1e9;
+    double c_struct = 0.25;
+    double spring_rate = ea_stiff / (2.0 * 2000.0 + 200.0);
+    double ext_stiff = (double)hp_total_span_extension(
+        (hp_line_scalar)40.0, (hp_line_scalar)spring_rate,
+        (hp_line_scalar)2.0, (hp_line_scalar)2.0, (hp_line_scalar)c_struct);
+    double omr_stiff = hp_spool_axis_omr(40.0, 2.0, 2.0, 50.0, 0.0, 1, ea_stiff);
+
+    // Case 2: Strictly inextensible rope (spring_rate = 0) + L3 = 0.25 mm/N.
+    double ext_rigid_rope = (double)hp_total_span_extension(
+        (hp_line_scalar)40.0, (hp_line_scalar)0.0,
+        (hp_line_scalar)2.0, (hp_line_scalar)2.0, (hp_line_scalar)c_struct);
+
+    // Case 3: Finite rope EA = 20000 N + L3 = 0.1 mm/N, check length-dependent L1 + constant L3.
+    double ea_med = 20000.0;
+    double ext_short = (double)hp_total_span_extension(
+        (hp_line_scalar)50.0, (hp_line_scalar)(ea_med / 1000.0),
+        (hp_line_scalar)1.0, (hp_line_scalar)1.0, (hp_line_scalar)0.1);
+    double ext_long = (double)hp_total_span_extension(
+        (hp_line_scalar)50.0, (hp_line_scalar)(ea_med / 3000.0),
+        (hp_line_scalar)1.0, (hp_line_scalar)1.0, (hp_line_scalar)0.1);
+    double omr_med = hp_spool_axis_omr(50.0, 1.0, 1.0, 50.0, 0.0, 1, ea_med);
+
+    printf("%.12g %.12g %.12g %.12g %.12g %.12g\n",
+           ext_stiff, omr_stiff, ext_rigid_rope, ext_short, ext_long, omr_med);
+    return 0;
+}
+''')
+    executable = tmp_path / 'l1_l3_s4'
+    subprocess.run([compiler, '-I', ROOT / directory, source, '-lm', '-o', executable], check=True)
+    vals = list(map(float, subprocess.run([executable], text=True, capture_output=True, check=True).stdout.split()))
+    ext_stiff, omr_stiff, ext_rigid_rope, ext_short, ext_long, omr_med = vals
+    assert ext_stiff == pytest.approx(10.0 + 40.0 * 4200.0 / (1e9 * 4.0 * 2.0), abs=1e-5)
+    assert omr_stiff == pytest.approx((10.0 / 1e9) / (1.0 + 10.0 / 1e9), abs=1e-12)
+    assert omr_stiff < 1e-7  # Structural compliance NEVER winds onto the drum!
+    assert ext_rigid_rope == pytest.approx(10.0, abs=1e-6)
+    assert ext_short == pytest.approx(50.0 * (1000.0 / 20000.0 + 0.1), abs=1e-5)
+    assert ext_long == pytest.approx(50.0 * (3000.0 / 20000.0 + 0.1), abs=1e-5)
+    assert omr_med == pytest.approx((50.0 / 20000.0) / (1.0 + 50.0 / 20000.0), abs=1e-12)

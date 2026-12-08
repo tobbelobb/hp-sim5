@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   computeMmPerDegree,
   parseM666,
+  parseM666_1,
   parseM92,
   parseM669,
   runMoveWithWait,
@@ -2262,6 +2263,20 @@ export async function collectSweepData(send, context) {
 
   const m666BeforeReply = await send('M666');
   const m666Before = parseM666(m666BeforeReply?.reply);
+  if (firmware === 'rrf') {
+    try {
+      const m666_1Reply = await send('M666.1');
+      const m666_1Parsed = parseM666_1(m666_1Reply?.reply);
+      if (m666_1Parsed.C !== undefined) {
+        const cList = Array.isArray(m666_1Parsed.C) ? m666_1Parsed.C : [m666_1Parsed.C];
+        if (cList.length > 0 && cList.every((v) => Number.isFinite(v) && v >= 0)) {
+          m666Before.structural_compliance = cList;
+        }
+      }
+    } catch {
+      // Older firmware builds without M666.1 default to zero structural compliance (L3).
+    }
+  }
   const m669Reply = await send('M669');
   const m669Values = parseM669(m669Reply?.reply);
   const m92Reply = await send('M92');

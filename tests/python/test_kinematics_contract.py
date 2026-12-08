@@ -211,3 +211,52 @@ def test_spool_history_reference_contract_across_layers(tmp_path):
     b_status, *b_fields = bad_res.stdout.split()
     assert b_status == 'ok'
     assert np.linalg.norm(np.array(b_fields[:3], dtype=float) - pos) > 0.05
+
+    # Verify L3 structural compliance snapshot alongside B1 + S5 with nearly inextensible rope (EA = 1e6 N)
+    # and flexible anchors (C_struct = 0.25 mm/N): L3 enters span extension/homeFlex, NEVER S4 drum strain!
+    ea_stiff = 1_000_000.0
+    c_struct = np.array([0.25, 0.20, 0.30, 0.15])
+    omr0_stiff = (t_storage / ea_stiff + k_flat * t_storage / 900.0) / (1.0 + t_storage / ea_stiff)
+    rho0_stiff = 1.0 - omr0_stiff
+    ext_l3 = (
+        t_home * ((origin_len + 400.0) / ea_stiff + c_struct)
+        - ((10.0 * length + t_eff * 400.0) / ea_stiff + 10.0 * c_struct)
+    )
+    rest_l3 = length - origin_len + ext_l3
+    enc_l3 = np.zeros(4)
+    l3_states = []
+    for ax in range(4):
+        st_l3 = SpoolStack(rho_init=rho0_stiff, max_coils=64)
+        st_l3.move(-120.0, float((1.0 - k_flat * 40.0 / 900.0) / (1.0 + 40.0 / ea_stiff)))
+        enc_l3[ax] = st_l3.preview_enc(
+            float(rest_l3[ax]),
+            float((1.0 - k_flat * t_eff[ax] / 900.0) / (1.0 + t_eff[ax] / ea_stiff)),
+        )
+        coils_str = ' '.join(f'{c[0]:.10f} {c[0] * (1.0 - c[1]):.10f}' for c in st_l3.coils)
+        l3_states.append(
+            f'{t_home} {st_l3.length_mm:.10f} {st_l3.material_mm:.10f} {omr0_stiff:.12g} {len(st_l3.coils)} {coils_str}'.strip()
+        )
+    deg_l3 = np.rad2deg(enc_l3 / radius)
+    cfg_stiff = ' '.join(map(str, ['CFG', 4, 0, ea_stiff, 0, 1, 1, 200, 1, 0, 0, 0.001, 0.001, 100, 9.81,
+                                   *([radius]*4), *([1]*8), *([10]*8), *([400]*4)]))
+    sfx_l3 = (
+        ' B1 ' + ' '.join(f'0 1 {d} 2 1' for d in drop)
+        + f' S5 {k_flat} 1 ' + ' '.join(l3_states)
+        + ' L3 ' + ' '.join(map(str, c_struct))
+    )
+    q_l3 = ' '.join(map(str, [4, 1, *deg_l3, *anchors.ravel()]))
+    res_l3 = subprocess.run([quadratic], input=cfg_stiff + sfx_l3 + '\n' + q_l3 + '\n',
+                            text=True, capture_output=True, check=True)
+    l3_status, *l3_fields = res_l3.stdout.split()
+    assert l3_status == 'ok'
+    np.testing.assert_allclose(np.array(l3_fields[:3], dtype=float), pos, atol=0.005)
+    # Conflating C_struct into an effective lower EA (and setting L3=0) biases S4 drum strain and fails recovery!
+    ea_conflated = float(np.mean((origin_len + 400.0) / ((origin_len + 400.0) / ea_stiff + c_struct)))
+    cfg_conf = ' '.join(map(str, ['CFG', 4, 0, ea_conflated, 0, 1, 1, 200, 1, 0, 0, 0.001, 0.001, 100, 9.81,
+                                  *([radius]*4), *([1]*8), *([10]*8), *([400]*4)]))
+    sfx_conf = ' B1 ' + ' '.join(f'0 1 {d} 2 1' for d in drop) + f' S5 {k_flat} 1 ' + ' '.join(l3_states)
+    res_conf = subprocess.run([quadratic], input=cfg_conf + sfx_conf + '\n' + q_l3 + '\n',
+                              text=True, capture_output=True, check=True)
+    c_status, *c_fields = res_conf.stdout.split()
+    assert c_status == 'ok'
+    assert np.linalg.norm(np.array(c_fields[:3], dtype=float) - pos) > 0.1

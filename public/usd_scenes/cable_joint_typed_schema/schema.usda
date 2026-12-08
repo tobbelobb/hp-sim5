@@ -132,11 +132,22 @@ class "CablePathAPI" (
     )
 
     uniform double cablePath:stiffnessPerUnitLength = 1000.0 (
-        doc = """Axial stiffness EA of the cable in N.
+        doc = """Intrinsic axial stiffness EA of the cable in N (L1).
 
-        A free span of rest length L has spring constant EA / L, as in the
+        A free span of rest length L has rope spring constant EA / L, as in the
         firmware's springKPerUnitLength, so a line's stiffness depends on its
-        length and not on how many guides it passes.
+        length and not on how many guides it passes. Also governs strained spool
+        storage (S4).
+        """
+    )
+
+    uniform double cablePath:seriesCompliance = 0.0 (
+        doc = """Additional series structural compliance of the cable path in m/N (L3: frame, anchors, drives).
+
+        Acts in series with the cable's axial elasticity (delta_L = T_strand * (L / EA + seriesCompliance))
+        and is never wound onto a spool (excluded from S4 strained spool storage).
+        For an axis with mechanical advantage U and N parallel paths, corresponds to firmware
+        structural compliance C_struct (mm/N) = 1000 * seriesCompliance / (U^2 * N).
         """
     )
 

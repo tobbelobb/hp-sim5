@@ -147,6 +147,9 @@ export class RustPhysicsEngine {
       const initF = Number.isFinite(path.initialStorageTension) && path.initialStorageTension > 0
         ? path.initialStorageTension : 0;
       this.transport.setCableSpoolParams(p, kr, +strained, initF);
+      const seriesCompliance = Number.isFinite(path.seriesCompliance) && path.seriesCompliance > 0
+        ? path.seriesCompliance : 0;
+      this.transport.setCableSeriesCompliance?.(p, seriesCompliance);
     }
   }
   dispose() {

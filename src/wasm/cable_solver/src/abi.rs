@@ -97,6 +97,16 @@ pub unsafe extern "C" fn engine_set_cable_spool_params(
 /// # Safety
 /// `world` must be live; `index` is in `0..path_count`.
 #[no_mangle]
+pub unsafe extern "C" fn engine_set_cable_series_compliance(
+    world: *mut PhysicsWorld,
+    index: usize,
+    series_compliance: f64,
+) {
+    (*world).set_cable_series_compliance(index, series_compliance);
+}
+/// # Safety
+/// `world` must be live; `index` is in `0..path_count`.
+#[no_mangle]
 pub unsafe extern "C" fn engine_spool_state_len(world: *const PhysicsWorld, index: usize) -> usize {
     (*world).export_spool_state(index).len()
 }
