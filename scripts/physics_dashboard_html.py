@@ -256,7 +256,7 @@ SCRIPT = """
 document.querySelectorAll('.chart').forEach(card => {
   const svg = card.querySelector('svg');
   const source = card.querySelector('script[type="application/json"]');
-  if (!svg || !source) return;
+  if (!source) return;
   const data = JSON.parse(source.textContent);
   const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
   const day = d => d ? months[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '';
@@ -265,7 +265,8 @@ document.querySelectorAll('.chart').forEach(card => {
   card.querySelectorAll('.legend button').forEach(button => button.addEventListener('click', () => {
     const on = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', on);
-    svg.querySelector('g[data-series="' + button.dataset.series + '"]').classList.toggle('off', !on);
+    const group = svg && svg.querySelector('g[data-series="' + button.dataset.series + '"]');
+    if (group) group.classList.toggle('off', !on);
   }));
   const csv = card.querySelector('button.csv');
   if (csv) csv.addEventListener('click', () => {
@@ -278,7 +279,7 @@ document.querySelectorAll('.chart').forEach(card => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  if (!data.x.length) return;
+  if (!svg || !data.x.length) return;
   const tip = card.querySelector('.tip');
   const cross = svg.querySelector('.cross');
   const dots = svg.querySelector('.dots');
@@ -384,6 +385,8 @@ def _log_ticks(low, high):
     candidates = [round(m * 10.0 ** k, 12) for k in range(first, last + 1) for m in (1, 2, 5)]
     below = max(c for c in candidates if c <= low * (1 + 1e-9))
     above = min(c for c in candidates if c >= high * (1 - 1e-9))
+    if above == below:  # All values equal: span to the next tick so the axis has a range.
+        above = min(c for c in candidates if c > below)
     ticks = [c for c in candidates if below <= c <= above]
     if len(ticks) > 7:
         ticks = sorted({below, above, *(c for c in ticks if math.log10(c).is_integer())})
@@ -582,9 +585,11 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
     keys.append('<span>One step per main revision · hover for values · click to open the commit</span>' if use_dates
                 else '<span>In recorded order · hover for values</span>')
 
+    position = {key: i for i, key in enumerate(history)}
+
     def latest(si):
-        points = [p for p in series[si]['points'] if (p['date'], p['commit']) in index]
-        p = max(points, key=lambda p: index[(p['date'], p['commit'])])
+        # From the whole history: a series may have no point in the plotted revisions.
+        p = max(series[si]['points'], key=lambda p: position[(p['date'], p['commit'])])
         where = (f'{_day(p["date"][:10])} · ' if use_dates else '') + p['commit'][:8]
         if p['value'] is None:
             return _reading(p), f'Latest revision {where}: {p.get("note") or p["status"]}'
@@ -660,9 +665,9 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
     header = ''.join(f'<th scope="col">{swatch(si, s)}{escape(s["name"])}</th>' for si, s in enumerate(series))
     data = json.dumps(hover, separators=(',', ':')).replace('</', '<\\/')
     legend = f'<div class="legend">{"".join(chips)}</div>'
-    plot = ('' if len(order) == 1 else  # One revision is a value, not a trend: the chips carry it.
-            f'{svg}<p class="keys">{"".join(keys)}</p><div class="tip" role="status"></div>'
-            f'<script type="application/json">{data}</script>')
+    payload = f'<script type="application/json">{data}</script>'
+    plot = (payload if len(order) == 1 else  # One revision is a value, not a trend: the chips carry it.
+            f'{svg}<p class="keys">{"".join(keys)}</p><div class="tip" role="status"></div>{payload}')
     plural = 's' if len(history) > 1 else ''
     if compact:  # The card's own results table follows.
         return f'<figure class="{kind}" id="chart-{escape(spec["id"])}">{legend}{plot}</figure>'
@@ -756,7 +761,8 @@ def package_metrics(data, repo, blob, evidence, dates):
                 merged = []
                 order = list(dict.fromkeys(row['series'] for _, row in recorded))
                 for _, row in sorted(recorded, key=lambda item: order.index(item[1]['series'])):
-                    key = (row['series'], row['value'], row['status'], row['source'], row.get('revision_role'))
+                    key = (row['series'], row['value'], row['status'], row['source'], row.get('revision_role'),
+                           row['fingerprint'])
                     if merged and merged[-1]['key'] == key:
                         merged[-1]['rows'].append(row)
                     else:
