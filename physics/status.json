@@ -88,7 +88,7 @@
         "home-reference-audit"
       ],
       "owner": "Autocal and RRF",
-      "next_milestone": "Consolidate Autocal material payout across sweep and probe, then cover untracked torque motion and trace gaps",
+      "next_milestone": "Unify Autocal payout, then preserve visible uncertainty after untracked motion without blocking operation",
       "work_package": "physics/work_packages/S5-S6.md",
       "active_prs": [],
       "parent_issue": 160
@@ -151,7 +151,8 @@
       ],
       "open_gaps": [
         "A1",
-        "A3"
+        "A3",
+        "A9"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -165,10 +166,11 @@
         "exceptions",
         "force-contract",
         "semantic-audit",
-        "semantic-counterexamples"
+        "semantic-counterexamples",
+        "shared-compliance-pilot"
       ],
       "owner": "Autocal and simulator bridge",
-      "next_milestone": "Preserve force station and observed mode through collection and replay, then validate proximal and distal forces independently",
+      "next_milestone": "Preserve the force basis and observed mode in replay. Test effective command-only fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162

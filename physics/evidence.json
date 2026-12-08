@@ -149,6 +149,12 @@
       "kind": "source audit and synthetic reference",
       "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/home-reference.md",
       "scope": "HP3, HP5 and HP5r data gates, encoder epoch, home extension, range intercept, and firmware handoff at 69382615. Separate loaded-home inverse and VarPro derivative check. Hardware home datum remains open."
+    },
+    {
+      "id": "shared-compliance-pilot",
+      "kind": "synthetic held-out comparison",
+      "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/shared_compliance.json",
+      "scope": "Fixed-EA five-axis span prediction at unseen length and loads. Compares shared and per-axis compliance against rope-only under known support differences and independently varied force gain."
     }
   ],
   "metrics": [

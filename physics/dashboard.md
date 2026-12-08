@@ -75,9 +75,9 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 ## Current work
 
 - [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer
-- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Autocal and RRF · Consolidate Autocal material payout across sweep and probe, then cover untracked torque motion and trace gaps
+- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Autocal and RRF · Unify Autocal payout, then preserve visible uncertainty after untracked motion without blocking operation
 - [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Bound position-mode error through servo saturation separately from torque-mode force bias
-- [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Autocal and simulator bridge · Preserve force station and observed mode through collection and replay, then validate proximal and distal forces independently
+- [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Autocal and simulator bridge · Preserve the force basis and observed mode in replay. Test effective command-only fits on held-out sweeps
 - [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Investigation · Evidence · Distinguish retained strain from creep with independent load, extension and recovery measurements. Bound the simulator proxy
 
 ## Metrics and baselines
