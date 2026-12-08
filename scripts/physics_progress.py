@@ -39,7 +39,7 @@ LABELS = {"hangprinter_3": "HP3", "hangprinter_4": "HP4", "hangprinter_5": "HP5"
           "hangprinter_5_pulley_reduced": "HP5r",
           "hangprinter_3_hyst_stickslip": "HP3 + hysteresis, stick-slip",
           "hangprinter_5_pulley_reduced_hyst_stickslip": "HP5r + hysteresis, stick-slip, bearings"}
-# Layers in display order. The development repos are hidden until selected.
+# Layers in display order. The development repos are hidden unless the page shows them.
 COVERAGE_SERIES = (("total", "Defined in PHYSICS.md", False), ("sim", "Simulator", False),
                    ("rrf", "ReprapFirmware", False), ("klipper", "Klipper", False),
                    ("autocal", "Autocal", False), ("flex", "Flex compensation dev", True),
@@ -68,7 +68,7 @@ def point(date, commit, value, status="ok", note=None, protocol=None):
 
 
 def chart(chart_id, title, unit, points_by_series, *, note="", direction="Lower is better", hidden=(), zero=True,
-          menu=None, references=(), scale="linear", events=()):
+          menu=None, references=(), scale="linear", events=(), development=()):
     """A chart spec. Series keep a fixed colour slot in their given order; references (baselines a
     series should beat, or a ceiling such as the number of defined phenomena) draw as neutral
     dashed lines outside the categorical palette."""
@@ -76,7 +76,8 @@ def chart(chart_id, title, unit, points_by_series, *, note="", direction="Lower 
     for name, points in points_by_series.items():
         if not points:
             continue
-        entry = {"name": name, "hidden": name in hidden, "reference": name in references, "points": points}
+        entry = {"name": name, "hidden": name in hidden, "reference": name in references, "points": points,
+                 **({"dev": True} if name in development else {})}
         if not entry["reference"]:
             entry["colour"] = colour
             colour += 1
@@ -123,7 +124,8 @@ def coverage_chart(history, current):
                  "the current matrix format and are not plotted.")
     return chart("coverage", "Phenomena defined and modelled per layer", "phenomena", series, note=note,
                  menu="Phenomena modelled per layer", references={"Defined in PHYSICS.md"},
-                 direction="Higher is more coverage", hidden={n for _, n, h in COVERAGE_SERIES if h})
+                 direction="Higher is more coverage", hidden={n for _, n, h in COVERAGE_SERIES if h},
+                 development={n for _, n, h in COVERAGE_SERIES if h})
 
 
 # --- Physics measurements -----------------------------------------------------------------

@@ -37,8 +37,8 @@ summary{cursor:pointer}
 .row strong{font-size:1.2rem}
 .facts{margin:.65rem 0;font-size:.85rem;gap:.3rem 1rem}
 .facts b{font-weight:550;color:var(--accent)}
-.layers{display:grid;grid-template-columns:repeat(6,1fr);gap:.25rem;margin:.75rem 0;font:11px/1.6 ui-monospace,monospace;text-transform:uppercase}
-.layer{min-width:0;border-top:4px solid var(--line);color:var(--muted)}
+.layers{display:flex;gap:.25rem;margin:.75rem 0;font:11px/1.6 ui-monospace,monospace;text-transform:uppercase}
+.layer{flex:1;min-width:0;border-top:4px solid var(--line);color:var(--muted)}
 .layer small{display:block;font:10px/1.3 system-ui,sans-serif;text-transform:none;overflow-wrap:anywhere}
 .layer[data-status=mitigation],.layer[data-status=interface]{border-color:var(--amber)}
 .layer[data-status=implemented]{border-color:var(--accent)}
@@ -156,10 +156,33 @@ padding:.45rem .8rem;cursor:pointer}
 padding:.3rem .5rem;min-width:16rem}
 .picker .intro{margin:0;flex-basis:100%}
 .plots .plot+.plot{margin-top:.85rem}
+body:not(.show-dev) .dev{display:none!important}
+.devtoggle{margin-left:auto;color:var(--muted);font-size:.85rem;display:flex;align-items:center;gap:.4rem;cursor:pointer}
+.devtoggle input{accent-color:var(--accent)}
 .counts td,.counts th{text-align:right}.counts td:first-child,.counts th:first-child{text-align:left}
 """
 
 SCRIPT = """
+(() => {
+  const box = document.getElementById('show-dev');
+  if (!box) return;
+  const apply = on => {
+    document.body.classList.toggle('show-dev', on);
+    document.querySelectorAll('.legend button.dev').forEach(button => {
+      button.setAttribute('aria-pressed', on);
+      const group = button.closest('.chart').querySelector('svg g[data-series="' + button.dataset.series + '"]');
+      if (group) group.classList.toggle('off', !on);
+    });
+  };
+  let saved = false;
+  try { saved = localStorage.getItem('physics-show-dev') === '1'; } catch (e) {}
+  box.checked = saved;
+  apply(saved);
+  box.addEventListener('change', () => {
+    apply(box.checked);
+    try { localStorage.setItem('physics-show-dev', box.checked ? '1' : '0'); } catch (e) {}
+  });
+})();
 (() => {
   const app = document.querySelector('.plot-app');
   if (!app) return;
@@ -306,6 +329,10 @@ def provenance(rows, unit, repo, blob):
             f'<th>Series</th><th>Commit</th><th>Value ({escape(unit)})</th><th>Outcome</th><th>Experiment</th></tr></thead>'
             f'<tbody>{"".join(table_rows)}</tbody></table></div></details>')
 
+
+# Development repos for flex compensation and the forward transform: reference implementations,
+# hidden unless the reader asks for them.
+DEV_LAYERS = ('flex', 'fwd')
 
 WIDTH, HEIGHT = 900, 290
 LEFT, RIGHT, TOP, BOTTOM = 56, 886, 16, 256
@@ -559,7 +586,7 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
     chips = []
     for si, s in enumerate(series):
         now, about = latest(si)
-        chips.append(f'<button type="button" data-series="{si}" aria-pressed="{str(not s.get("hidden")).lower()}" '
+        chips.append(f'<button type="button"{" class=dev" if s.get("dev") else ""} data-series="{si}" aria-pressed="{str(not s.get("hidden")).lower()}" '
                      f'title="{escape(about, quote=True)}">{swatch(si, s)}<span class="name">{escape(s["name"])}</span>'
                      f'<span class="now">{now}</span></button>')
     hover = {'unit': unit, 'repo': repo, 'width': WIDTH,
@@ -689,6 +716,9 @@ def render(data, repo_url, source_base):
             items.append(f'<li>{link(blob(source["path"]), source["kind"])} · {escape(source["scope"])}</li>')
         return '<ul>' + ''.join(items) + '</ul>'
 
+    def dev(layer):
+        return ' class="dev"' if layer in DEV_LAYERS else ''
+
     layer_names = {'sim': 'Simulator', 'flex': 'Flex', 'fwd': 'Forward', 'rrf': 'RRF',
                    'klipper': 'Klipper', 'autocal': 'Autocal'}
     def layer_indicators(implementation):
@@ -696,14 +726,14 @@ def render(data, repo_url, source_base):
         for layer, status in implementation.items():
             label = escape(layer_names[layer])
             state = escape(status)
-            badges.append(f'<span class="layer" data-status="{state}" title="{label} · {state}">'
+            badges.append(f'<span class="layer{" dev" if layer in DEV_LAYERS else ""}" data-status="{state}" title="{label} · {state}">'
                           f'{escape(layer)}<small>{state}</small></span>')
         return '<span class="layers">' + ''.join(badges) + '</span>'
 
     matrix = {row["id"]: row for row in data["map_rows"]}
     inventory = []
     for row in matrix.values():
-        cells = ''.join(f'<dt>{name}</dt><dd>{escape(row["implementation"][key])} · {escape(row[key])}</dd>'
+        cells = ''.join(f'<dt{dev(key)}>{name}</dt><dd{dev(key)}>{escape(row["implementation"][key])} · {escape(row[key])}</dd>'
                         for key, name in layer_names.items())
         metrics = [link(anchor(m), m['name']) for m in data['metrics'] if row['id'] in m['map_ids']]
         inventory.append(f'<details id="phenomenon-{escape(row["id"])}"><summary>'
@@ -713,12 +743,12 @@ def render(data, repo_url, source_base):
     packages = []
     for package in data['packages']:
         val = package['validation']
-        impl = ''.join(f'<dt>{escape(layer_names.get(k, k))}</dt><dd>{escape(v)}</dd>'
+        impl = ''.join(f'<dt{dev(k)}>{escape(layer_names.get(k, k))}</dt><dd{dev(k)}>{escape(v)}</dd>'
                        for k, v in package['implementation'].items())
         definitions = []
         for map_id in package['map_ids']:
             row = matrix[map_id]
-            cells = ''.join(f'<dt>{name}</dt><dd>{escape(row[key])}</dd>' for key, name in layer_names.items())
+            cells = ''.join(f'<dt{dev(key)}>{name}</dt><dd{dev(key)}>{escape(row[key])}</dd>' for key, name in layer_names.items())
             definitions.append(f'<h4>{escape(map_id)} · {escape(row["name"])}</h4><dl>{cells}</dl>')
         related = [link(anchor(m), m['name']) for m in data['metrics']
                    if set(m['map_ids']).intersection(package['map_ids'])]
@@ -775,7 +805,8 @@ def render(data, repo_url, source_base):
 <pattern id="hatch-unavailable" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(176,190,182,.12)" stroke-width="1.5"/></pattern>
 </defs></svg><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
 <a href="#inventory">Phenomenon inventory</a><a href="#packages">Work packages</a><a href="#benchmarks">Package metrics</a><a href="#plots">Progress plots</a>
-{link(blob("PHYSICS_implementation_map.md"), "Implementation map")}</nav></header>
+{link(blob("PHYSICS_implementation_map.md"), "Implementation map")}
+<label class="devtoggle"><input type="checkbox" id="show-dev"> Show development repos (flex, fwd)</label></nav></header>
 <main><section id="inventory"><h2>Phenomenon inventory</h2>
 <p>{link(blob("Kinematics_spaces_lists.md#the-implemented-motion-transform"), "Motion transform and spaces")} ·
 {link(blob("PHYSICS_implementation_map.md#overview-matrix"), "Activation gates, tests and evidence")}</p>
