@@ -55,7 +55,9 @@ class PhysicsRegistryTests(unittest.TestCase):
         html, snapshot = render(data, REPO, "../"), markdown(data, "../")
         for row in data["map_rows"]:
             summary = html.split(f'<details id="phenomenon-{row["id"]}"><summary>', 1)[1].split("</summary>", 1)[0]
-            self.assertEqual(summary.count('class="layer"'), 6)
+            self.assertEqual(summary.count('class="layer"'), 4)
+            # The flex and fwd development repos stay in the page behind the show-development toggle.
+            self.assertEqual(summary.count('class="layer dev"'), 2)
             for layer, status in row["implementation"].items():
                 self.assertIn(f'>{layer}<small>{status}</small>', summary)
             self.assertIn(f'| {row["id"]} | {row["name"]} |', snapshot)
