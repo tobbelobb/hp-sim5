@@ -18,13 +18,17 @@ on:
         description: Re-render and publish from saved history without measuring
         type: boolean
         default: false
+      backfill:
+        description: Measure earlier main revisions and upload the results for review
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   registry:
-    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only && !inputs.backfill }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +38,7 @@ jobs:
   # Each measurement job leaves RESULT.json and its process exit code, even when the measurement
   # fails, so the publisher records an error row instead of losing the attempt.
   measure-sag:
-    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only && !inputs.backfill }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +57,7 @@ jobs:
           path: ${{ runner.temp }}/result/
 
   measure-iso9283:
-    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only && !inputs.backfill }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,7 +84,7 @@ jobs:
           path: ${{ runner.temp }}/result/
 
   measure-robustness:
-    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only }}
+    if: ${{ github.event_name != 'workflow_run' && !inputs.render_only && !inputs.backfill }}
     runs-on: ubuntu-latest
     env:
       OPENBLAS_NUM_THREADS: "1"
@@ -104,6 +108,60 @@ jobs:
         with:
           name: physics-result-robustness
           path: ${{ runner.temp }}/result/
+
+  backfill-plan:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.backfill }}
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.plan.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pin the history to the main revision shared with this checkout
+        id: plan
+        run: echo "revision=$(git merge-base HEAD origin/main)" >> "$GITHUB_OUTPUT"
+
+  backfill:
+    needs: backfill-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r autocal/requirements-jax-cpu.txt
+      - name: Measure historical commits
+        env:
+          REVISION: ${{ needs.backfill-plan.outputs.revision }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          .venv/bin/python scripts/backfill_physics_measurements.py --ref "$REVISION" \
+            --existing-history origin/physics-benchmark-history --shard "$SHARD" --shards 12
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: physics-backfill-${{ matrix.shard }}
+          path: output/physics-backfill/
 
   review:
     needs: [registry, measure-sag, measure-iso9283, measure-robustness]
@@ -160,7 +218,7 @@ jobs:
   # pending one. It runs after recording, after Node.js CI on main, or on request.
   render:
     needs: [record]
-    if: ${{ !cancelled() && (needs.record.result == 'success' || github.event_name == 'workflow_run' || inputs.render_only) }}
+    if: ${{ !cancelled() && !inputs.backfill && (needs.record.result == 'success' || github.event_name == 'workflow_run' || inputs.render_only) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
