@@ -307,7 +307,11 @@ def point_joint_stretch_information(
     (gravity compliance 1/EA and sensor-force compliance alpha/EA) are computed
     analytically and pose-eliminated together.
     """
-    from autocal.stretch_varpro import project_pose_orthogonal, static_tension_superposition
+    from autocal.stretch_varpro import (
+        compliance_basis_components,
+        project_pose_orthogonal,
+        static_tension_superposition,
+    )
 
     anchors = np.asarray(anchors, dtype=float)
     lengths_mm = np.asarray(lengths_mm, dtype=float)
@@ -331,9 +335,10 @@ def point_joint_stretch_information(
     offset_jac = np.broadcast_to(-np.eye(num_anchors)[:, -num_offsets:], (*lengths_mm.shape, num_offsets))
     j_anchor = np.concatenate([j_geom, offset_jac], axis=2) * measured[:, :, None]
 
-    _, _, t_grav, _, _, t_nom, g = static_tension_superposition(anchors, positions, measured, stretch_basis)
+    dist_sup, _, t_grav, _, _, t_nom, g_total = static_tension_superposition(anchors, positions, measured, stretch_basis)
+    g_rope, _, _ = compliance_basis_components(dist_sup, stretch_basis)
     t_cmd = t_nom - t_grav
-    cols = [g * t_grav, g * t_cmd]
+    cols = [g_rope * t_grav, g_total * t_cmd]
     b_psi = np.stack(cols, axis=2) * measured[:, :, None]
     j_full = np.concatenate([j_anchor, -b_psi], axis=2)
     j_proj = project_pose_orthogonal(direction, measured, j_full)

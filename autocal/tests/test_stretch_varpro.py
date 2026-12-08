@@ -611,3 +611,72 @@ def test_force_contrast_planner_passes_collector_newtons_and_evaluates_feasibili
     assert calls["n"] < 2 * len(many_cands)
 
 
+def test_varpro_and_planner_separate_rope_and_structural_compliance_bases():
+    """Finding 3: VarPro stiffness & hysteresis columns operate on g_rope only, while force-scale/ripple use g_total."""
+    from autocal.pose_planning import _stretch_basis_from_stretch, point_joint_stretch_information
+    from autocal.stretch_varpro import compliance_basis_components
+
+    anchors = HP5_ANCHORS
+    n = anchors.shape[0]
+    ea_cfg = 40_000.0
+    c_struct = np.full(n, 0.10, dtype=float)
+    base_ds = {
+        "machine_type": "hangprinter_5",
+        "num_anchors": n,
+        "dimensions": 3,
+        "config": {
+            "m666_before_data_collection": {
+                "S": ea_cfg, "W": 2.0, "U": [1.0] * n, "N": [1.0] * n, "Y": [200.0] * n,
+                "structural_compliance": c_struct.tolist(),
+            },
+            "force_tuning": {"force_low_n": 0.5},
+        },
+        "sweeps": [{
+            "fixed_anchors": [0, 1],
+            "fixed_lengths": [0.0, 0.0],
+            "drive_anchor": 2,
+            "sensor_anchor": 3,
+            "data_points": [
+                {"l_drive": float(i * 40.0), "l_sensor": float(-i * 30.0), "sensor_force_n": 10.0}
+                for i in range(6)
+            ],
+        }],
+    }
+    basis = dataset_stretch_basis(base_ds)
+    assert basis is not None
+    positions = np.array([[100.0 * i - 200.0, -50.0 * i, 100.0 + 30.0 * i] for i in range(6)], dtype=float)
+    measured = np.ones((6, n), dtype=bool)
+    dist, _, t_grav, _, _, t_nom, g_total = static_tension_superposition(anchors, positions, measured, basis)
+    g_rope, g_struct, g_sum = compliance_basis_components(dist, basis)
+    np.testing.assert_allclose(g_struct, np.broadcast_to(c_struct[None, :], g_struct.shape))
+    np.testing.assert_allclose(g_sum, g_total)
+    np.testing.assert_allclose(g_total - g_rope, g_struct)
+    assert np.all(g_struct > g_rope)
+
+    # Compare Fisher information with c_struct=0.10 vs c_struct=0:
+    # Column 0 (dk_grav = rope compliance via gravity) must depend strictly on g_rope (invariant to c_struct!),
+    # while Column 1 (dalpha_sensor = commanded force scale) increases with g_total = g_rope + c_struct!
+    base_ds_zero = {
+        **base_ds,
+        "config": {
+            **base_ds["config"],
+            "m666_before_data_collection": {
+                **base_ds["config"]["m666_before_data_collection"],
+                "structural_compliance": [0.0] * n,
+            },
+        },
+    }
+    basis_zero = dataset_stretch_basis(base_ds_zero)
+    lengths_mm = dist - np.linalg.norm(anchors, axis=1)[None, :]
+    info_l3 = point_joint_stretch_information(
+        anchors, lengths_mm, positions, machine_type="hangprinter_5", sigma_mm=0.05, stretch_basis=basis,
+    )
+    info_0 = point_joint_stretch_information(
+        anchors, lengths_mm, positions, machine_type="hangprinter_5", sigma_mm=0.05, stretch_basis=basis_zero,
+    )
+    # Gravity rope-compliance column index = -2 (invariant to c_struct), sensor force-scale column index = -1 (grows with c_struct).
+    assert info_l3[-2, -2] == pytest.approx(info_0[-2, -2], rel=1e-12)
+    assert info_l3[-1, -1] > 4.0 * info_0[-1, -1]
+    assert _stretch_basis_from_stretch(basis, n)["c_struct"] == pytest.approx(c_struct)
+
+

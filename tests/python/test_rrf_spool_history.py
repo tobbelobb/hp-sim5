@@ -431,3 +431,60 @@ def test_rrf_m666_1_structural_compliance_decoupled_from_s4_spool_storage(firmwa
     assert 'Structural compliance C must be finite and >= 0' in out_neg
     _, _, out_bad_sub = _run_gcode(binary, 'M666.2 C0.1\n', expect_error=True)
     assert 'Unsupported M666.2 subcommand' in out_bad_sub
+
+
+@pytest.mark.slow
+def test_rrf_m666_1_rebase_g92_and_g28_consistent_with_motion(firmware_simulator):
+    """G28 and G92 coordinate rebasing under nonzero M666.1 C must use the same L3 rest-payout reference as motion."""
+    binary = firmware_simulator
+    # Use homeTension=0 N and active tension ~20+ N with C_struct=0.15 mm/N so F_i*C_struct >= 3 mm per axis.
+    setup = (
+        'M666 S100000 Q0 K0.05 V1 T0:0:0:0 Z0:0:0:0 I20:20:20:20 X80:80:80:80 D1\n'
+        'M666.1 C0.15:0.15:0.15:0.15\n'
+        'M666 F1\n'
+    )
+    # 1. G28 followed by stationary move to origin must not induce fictitious material transfer.
+    pos_g28, steps_g28, out_g28 = _run_gcode(
+        binary,
+        setup
+        + 'G28\nM400\nM114\nM409 K"move.kinematics"\n'
+        + 'G1 X0 Y0 Z0 F3000\nM400\nM114\nM409 K"move.kinematics"\n',
+    )
+    st_g28 = _extract_kinematics_status(out_g28)
+    assert len(st_g28) == 2, out_g28
+    assert steps_g28[1] == steps_g28[0]
+    assert st_g28[1]['spoolCoils'] == st_g28[0]['spoolCoils']
+    assert st_g28[1]['spoolCorrection'] == pytest.approx(st_g28[0]['spoolCorrection'], abs=1e-4)
+
+    # 2. Move to an off-origin pose, rebase with identity G92, issue a stationary command, then move again;
+    #    compare against the same trajectory without G92. Any L3 omission in rebasing would inject ~3 mm of
+    #    fictitious winding/unwinding and shift spoolCoils/spoolCorrection and motor steps.
+    traj_with_g92 = (
+        setup
+        + 'G28\n'
+        + 'G1 X200 Y-150 Z120 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
+        + 'G92 X200 Y-150 Z120\nM400\nM409 K"move.kinematics"\n'
+        + 'G1 X200 Y-150 Z120 F3000\nM400\nM114\nM409 K"move.kinematics"\n'
+        + 'G1 X260 Y-100 Z170 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
+    )
+    traj_no_g92 = (
+        setup
+        + 'G28\n'
+        + 'G1 X200 Y-150 Z120 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
+        + 'G1 X260 Y-100 Z170 F6000\nM400\nM114\nM409 K"move.kinematics"\n'
+    )
+    _, steps_a, out_a = _run_gcode(binary, traj_with_g92)
+    _, steps_b, out_b = _run_gcode(binary, traj_no_g92)
+    st_a = _extract_kinematics_status(out_a)
+    st_b = _extract_kinematics_status(out_b)
+    assert len(st_a) == 4 and len(st_b) == 2
+    # Identity G92 + stationary command must not move motors or inject fictitious coils/correction.
+    assert steps_a[1] == steps_a[0]
+    assert st_a[1]['spoolCoils'] == st_a[0]['spoolCoils']
+    assert st_a[2]['spoolCoils'] == st_a[0]['spoolCoils']
+    assert st_a[1]['spoolCorrection'] == pytest.approx(st_a[0]['spoolCorrection'], abs=1e-4)
+    assert st_a[2]['spoolCorrection'] == pytest.approx(st_a[0]['spoolCorrection'], abs=1e-4)
+    # Subsequent move after G92 must match the un-rebased trajectory.
+    assert steps_a[2] == steps_b[1]
+    assert st_a[3]['spoolCoils'] == st_b[1]['spoolCoils']
+    assert st_a[3]['spoolCorrection'] == pytest.approx(st_b[1]['spoolCorrection'], abs=1e-4)

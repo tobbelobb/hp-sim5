@@ -134,6 +134,31 @@ def dataset_stretch_basis(
     }
 
 
+def compliance_basis_components(
+    dist: np.ndarray,
+    basis: dict,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return separate `(g_rope, g_struct, g_total)` span compliance matrices (P, N) in mm/N.
+
+    - `g_rope`: length-dependent rope axial compliance `(U*d + Y) / (EA_cfg * U^2 * N)`
+      (scales with 1/EA and carries rope hysteresis).
+    - `g_struct`: constant per-axis L3 series structural compliance `C_struct`
+      (independent of rope EA and rope hysteresis).
+    - `g_total = g_rope + g_struct`: total series compliance driven by force perturbations
+      (motor force scale `alpha`, force ripple, and random friction leverage).
+    """
+    dist_arr = np.asarray(dist, dtype=float)
+    n = dist_arr.shape[1]
+    ma = np.asarray(basis["ma"], dtype=float)
+    guy = np.asarray(basis["guy"], dtype=float)
+    strands = np.asarray(basis["strands"], dtype=float)
+    ea_cfg = float(basis["ea_cfg"])
+    c_struct = np.asarray(basis.get("c_struct", np.zeros(n, dtype=float)), dtype=float)
+    g_rope = (ma[None, :] * dist_arr + guy[None, :]) / (ea_cfg * (ma[None, :] ** 2) * strands[None, :])
+    g_struct = np.broadcast_to(c_struct[None, :], g_rope.shape).copy()
+    return g_rope, g_struct, g_rope + g_struct
+
+
 def static_tension_superposition(
     anchors: np.ndarray,
     positions: np.ndarray,
@@ -144,11 +169,12 @@ def static_tension_superposition(
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Exact linear static-equilibrium decomposition of cable tensions and compliance factors.
 
-    Returns (dist, dirs_to_anchor, T_grav, T_unit, known, T_nom, g) where:
+    Returns (dist, dirs_to_anchor, T_grav, T_unit, known, T_nom, g_total) where:
       - T_grav (P, N): line tensions produced by gravity mg alone
       - T_unit (P, N, N): line tensions per 1 N applied on known/sensor motor m
       - T_nom  (P, N): total nominal tension under gravity + known commanded/passive forces
-      - g      (P, N): compliance geometry factor (U*d + Y) / (EA_cfg * U^2 * N) in mm/N
+      - g_total (P, N): total series compliance `(U*d + Y) / (EA_cfg * U^2 * N) + C_struct` in mm/N.
+        Call `compliance_basis_components(dist, basis)` to separate `g_rope` from `g_struct`.
     """
     anchors = np.asarray(anchors, dtype=float)
     positions = np.asarray(positions, dtype=float)
@@ -173,13 +199,8 @@ def static_tension_superposition(
     t_cmd = np.einsum("pnm,pm->pn", t_unit, np.nan_to_num(known, nan=0.0))
     t_nom = t_grav + t_cmd
 
-    ma = np.asarray(basis["ma"], dtype=float)
-    guy = np.asarray(basis["guy"], dtype=float)
-    strands = np.asarray(basis["strands"], dtype=float)
-    ea_cfg = float(basis["ea_cfg"])
-    c_struct = np.asarray(basis.get("c_struct", np.zeros(n, dtype=float)), dtype=float)
-    g = (ma[None, :] * dist + guy[None, :]) / (ea_cfg * (ma[None, :] ** 2) * strands[None, :]) + c_struct[None, :]
-    return dist, dirs_to_anchor, t_grav, t_unit, known, t_nom, g
+    _, _, g_total = compliance_basis_components(dist, basis)
+    return dist, dirs_to_anchor, t_grav, t_unit, known, t_nom, g_total
 
 
 def project_pose_orthogonal(direction: np.ndarray, measured: np.ndarray, columns: np.ndarray) -> np.ndarray:
@@ -366,7 +387,8 @@ def stretch_identifiability_diagnostics(
         else None
     )
 
-    _, dirs_to_a, t_grav, _, _, t_nom, g = static_tension_superposition(anchors, positions, measured, basis)
+    dist, dirs_to_a, t_grav, _, _, t_nom, g_total = static_tension_superposition(anchors, positions, measured, basis)
+    g_rope, _, _ = compliance_basis_components(dist, basis)
     direction = -dirs_to_a * measured[:, :, None]
     j_geom, _ = _geometric_jacobian(
         anchors, positions, measured, machine_type, num_offsets, swivel=basis.get("swivel")
@@ -374,11 +396,12 @@ def stretch_identifiability_diagnostics(
     num_geom = j_geom.shape[2]
     num_anchor_params = num_geom - num_offsets
 
-    # Gravity-vs-sensor split matrix: column 0 = dk_grav (1/EA), column 1 = dalpha_sensor (alpha/EA).
+    # Gravity-vs-sensor split matrix: column 0 = dk_grav (rope 1/EA via gravity, strictly on g_rope),
+    # column 1 = dalpha_sensor (commanded force scale acting on total series compliance g_total).
     pos_mask = (t_nom > 0.0).astype(float)
     t_grav_eff = t_grav * pos_mask
     t_cmd_eff = (t_nom - t_grav) * pos_mask
-    b_split = np.stack([g * t_grav_eff, g * t_cmd_eff], axis=2) * measured[:, :, None]
+    b_split = np.stack([g_rope * t_grav_eff, g_total * t_cmd_eff], axis=2) * measured[:, :, None]
     a_split = project_pose_orthogonal(direction, measured, b_split)
 
     j_split = np.hstack([j_geom.reshape(-1, num_geom)[mask], -a_split.reshape(-1, 2)[mask]])
@@ -571,15 +594,16 @@ def fit_pose_varpro(
     a0 = np.asarray(baseline["anchors"], dtype=float)
     o0 = np.asarray(baseline["home_offsets_mm"], dtype=float)
     pos0, abs0 = fit_point_positions(a0, lengths, o0, stretch=stretch_nom)
-    dist0, dirs_to_a0, t_grav0, t_unit0, known0, t_nom0, g0 = static_tension_superposition(a0, pos0, measured, basis)
+    dist0, dirs_to_a0, t_grav0, t_unit0, known0, t_nom0, g_total0 = static_tension_superposition(a0, pos0, measured, basis)
+    g_rope0, _, _ = compliance_basis_components(dist0, basis)
     r0_base = np.where(measured, dist0 - abs0, 0.0)
     j_geom0, dir0 = _geometric_jacobian(a0, pos0, measured, machine_type, num_offsets, swivel=basis.get("swivel"))
     has_gravity = bool(basis["weight"] > 0.0 and np.max(np.abs(t_grav0)) > 1e-6)
     pos_mask0 = (t_nom0 > 0.0).astype(float)
     if has_gravity:
-        b_k0 = np.stack([g0 * t_nom0 * pos_mask0, g0 * (t_nom0 - t_grav0) * pos_mask0], axis=2) * measured[:, :, None]
+        b_k0 = np.stack([g_rope0 * t_nom0 * pos_mask0, g_total0 * (t_nom0 - t_grav0) * pos_mask0], axis=2) * measured[:, :, None]
     else:
-        b_k0 = (g0 * np.maximum(t_nom0, 0.0) * measured)[:, :, None]
+        b_k0 = (g_rope0 * np.maximum(t_nom0, 0.0) * measured)[:, :, None]
     a_k0 = project_pose_orthogonal(dir0, measured, b_k0)
     j_geom_k0 = np.concatenate([j_geom0, -a_k0], axis=2)
 
@@ -587,7 +611,7 @@ def fit_pose_varpro(
     ripple_cv_gain: Optional[float] = None
     if ripple_period is None and allow_ripple:
         detected = _detect_ripple_period(
-            r0_base, j_geom_k0, t_unit0, known0, g0,
+            r0_base, j_geom_k0, t_unit0, known0, g_total0,
             basis["angles"], dir0, measured, sweep_idx, kept_init, sensor_motors,
         )
         if detected is not None:
@@ -599,35 +623,36 @@ def fit_pose_varpro(
         positions, abs_corr = fit_point_positions(
             anchors, used, offsets, stretch=stretch_nom
         )
-        dist, dirs_to_a, t_grav, t_unit, known, t_nom, g = static_tension_superposition(anchors, positions, meas, basis)
+        dist, dirs_to_a, t_grav, t_unit, known, t_nom, g_total = static_tension_superposition(anchors, positions, meas, basis)
+        g_rope, _, _ = compliance_basis_components(dist, basis)
         direction = -dirs_to_a * meas[:, :, None]
         r0 = np.where(meas, dist - abs_corr, 0.0)
 
         t_sens = t_unit[np.arange(num_points), :, basis["sensors"]]
-        sens_perp = project_pose_orthogonal(direction, meas, (t_sens * g * meas)[:, :, None])[:, :, 0]
+        sens_perp = project_pose_orthogonal(direction, meas, (t_sens * g_total * meas)[:, :, None])[:, :, 0]
         leverage = np.linalg.norm(sens_perp, axis=1)
 
         cols, p_inv, names = [], [], []
         if "k" in active_blocks:
             pos_mask = (t_nom > 0.0).astype(float)
             if has_gravity and "alpha_split" in active_blocks:
-                # Hierarchical split: dk_grav scales (T_grav + T_cmd), dalpha_scale scales T_cmd only,
-                # so k_grav = 1 + dk_grav = EA_cfg/EA_true and k_sensor = 1 + dk_grav + dalpha_scale = alpha * EA_cfg/EA_true.
-                cols.append(g * t_nom * pos_mask)
+                # Hierarchical split: dk_grav scales rope compliance g_rope only (leaving L3 C_struct fixed),
+                # while dalpha_scale scales commanded motor force across total series compliance g_total.
+                cols.append(g_rope * t_nom * pos_mask)
                 p_inv.append(1.0 / PRIOR_K_SIGMA)
                 names.append("dk_grav")
-                cols.append(g * (t_nom - t_grav) * pos_mask)
+                cols.append(g_total * (t_nom - t_grav) * pos_mask)
                 p_inv.append(1.0 / PRIOR_ALPHA_SPLIT_SIGMA)
                 names.append("dalpha_scale")
             else:
-                cols.append(g * np.maximum(t_nom, 0.0))
+                cols.append(g_rope * np.maximum(t_nom, 0.0))
                 p_inv.append(1.0 / PRIOR_K_SIGMA)
                 names.append("dk_common")
         if "ripple" in active_blocks and ripple_period is not None:
             ph = (basis["angles"] % (2.0 * np.pi)) * ripple_period
             for m in sensor_motors:
                 act = np.isfinite(known[:, m]).astype(float)
-                base_col = t_unit[:, :, m] * act[:, None] * g
+                base_col = t_unit[:, :, m] * act[:, None] * g_total
                 cols.append(base_col * np.sin(ph[:, m])[:, None])
                 p_inv.append(1.0 / PRIOR_RIPPLE_N_SIGMA)
                 names.append(f"rip_s_m{m}")
@@ -635,9 +660,10 @@ def fit_pose_varpro(
                 p_inv.append(1.0 / PRIOR_RIPPLE_N_SIGMA)
                 names.append(f"rip_c_m{m}")
         if "hyst" in active_blocks:
+            # Rope hysteresis acts strictly on rope compliance g_rope, never on structural compliance C_struct.
             t_pos = np.maximum(t_nom, 0.0)
             t_peak = np.maximum.accumulate(t_pos, axis=0)
-            cols.append(g * (t_peak - t_pos))
+            cols.append(g_rope * (t_peak - t_pos))
             p_inv.append(1.0 / PRIOR_HYST_SIGMA)
             names.append("dhyst_ret")
 

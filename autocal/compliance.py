@@ -204,6 +204,93 @@ def _position_at_lengths(
     return pos[0]
 
 
+def _step_model_inputs(
+    anchors: np.ndarray,
+    position: np.ndarray,
+    sensor: int,
+    held: Sequence[int],
+    d_lengths: np.ndarray,
+    stiffness: float,
+    strands: np.ndarray,
+    advantage: np.ndarray,
+    extra: np.ndarray,
+    *,
+    swivel: Optional[dict] = None,
+    flex_model: Optional[FlexModel] = None,
+    force_high: Optional[float] = None,
+    structural_compliance: Optional[np.ndarray] = None,
+) -> Optional[Tuple[np.ndarray, List[int], np.ndarray, np.ndarray, np.ndarray]]:
+    """Build separate rope (`c_rope`) and structural (`c_struct`) compliance inputs for one probe step."""
+    dims = anchors.shape[1]
+    held_idx = list(held)
+    if len(held_idx) < dims or sensor in held_idx:
+        return None
+    dist, dir_to_anchor = line_geometry(anchors, position[None, :], swivel=swivel)
+    distance = dist[0]
+    unit = dir_to_anchor[0]  # (N, D) unit vectors from effector toward anchor/exit
+    c_rope = (advantage * distance + extra) / (stiffness * (advantage ** 2) * strands)
+    if structural_compliance is None:
+        c_struct = np.zeros_like(c_rope, dtype=float)
+    else:
+        c_struct = np.asarray(structural_compliance, dtype=float)
+        if c_struct.shape != c_rope.shape:
+            return None
+    if not (np.all(np.isfinite(c_rope) & (c_rope > 0.0)) and np.all(np.isfinite(c_struct) & (c_struct >= 0.0))):
+        return None
+
+    dm_held = np.asarray(d_lengths[held_idx], dtype=float)
+    if flex_model is not None and flex_model.has_spool_physics and force_high is not None:
+        # Scale any tiny held-line winding motion by nominal spool storage ratio (intrinsic rope EA only).
+        rho_h = np.array(
+            [float(flex_model.spool_rho(np.array([max(force_high, 0.0)]), axis=h)[0]) for h in held_idx],
+            dtype=float,
+        )
+        dm_held = np.where(dm_held < 0.0, dm_held * rho_h, dm_held)
+    return unit, held_idx, c_rope, c_struct, dm_held
+
+
+def _evaluate_step_compatibility(
+    unit: np.ndarray,
+    sensor: int,
+    held_idx: Sequence[int],
+    d_force: float,
+    dm_held: np.ndarray,
+    c_rope: np.ndarray,
+    c_struct: np.ndarray,
+    k_rope: float = 1.0,
+) -> Optional[Tuple[float, float]]:
+    """Evaluate exact elastic compatibility `(pred_dm_s, d_pred_dk_rope)` under `c_total = k_rope * c_rope + c_struct`.
+
+    `k_rope` scales ONLY rope compliance `c_rope`, leaving L3 structural compliance `c_struct`
+    strictly invariant. When `c_struct == 0`, `pred_dm_s(k_rope)` is strictly linear in `k_rope`.
+    """
+    c_total = float(k_rope) * c_rope + c_struct
+    if not np.all(np.isfinite(c_total) & (c_total > 0.0)):
+        return None
+    inv_c_held = 1.0 / c_total[list(held_idx)]
+    u_held = unit[list(held_idx)]  # (H, D)
+    k_sys = (u_held.T * inv_c_held[None, :]) @ u_held
+    eigs = np.linalg.eigvalsh(k_sys)
+    if not np.all(np.isfinite(eigs)) or eigs[0] <= 0.0 or (eigs[-1] / eigs[0]) > _MAX_STIFFNESS_COND:
+        return None
+    rhs = d_force * unit[sensor] - (u_held.T @ (inv_c_held * dm_held))
+    try:
+        dp = np.linalg.solve(k_sys, rhs)
+        # Exact derivative w.r.t. k_rope holding c_struct fixed:
+        #   d(K_sys)/dk * dp + K_sys * d(dp)/dk + d/dk(sum_h dm_h/c_h u_h) = 0
+        #   => K_sys * d(dp)/dk = sum_h (c_rope_h / c_h) * dT_h * u_h, where dT_h = (u_h.dp + dm_h) / c_h.
+        dt_held = (u_held @ dp + dm_held) * inv_c_held
+        rhs_dk = u_held.T @ ((c_rope[list(held_idx)] * inv_c_held) * dt_held)
+        d_dp_dk = np.linalg.solve(k_sys, rhs_dk)
+    except np.linalg.LinAlgError:
+        return None
+    pred = float(-unit[sensor] @ dp - c_total[sensor] * d_force)
+    b_rope = float(-unit[sensor] @ d_dp_dk - c_rope[sensor] * d_force)
+    if not (np.isfinite(pred) and np.isfinite(b_rope)):
+        return None
+    return pred, b_rope
+
+
 def _step_terms(
     anchors: np.ndarray,
     position: np.ndarray,
@@ -221,57 +308,28 @@ def _step_terms(
     force_high: Optional[float] = None,
     structural_compliance: Optional[np.ndarray] = None,
 ) -> Optional[Tuple[float, float]]:
-    """Compute `(a, b)` in `dm_s_rest = a + k * b` for one force step at one pose.
+    """Compute linearized `(a, b_rope)` at `k_rope = 1` in `dm_s_rest ~= a + k_rope * b_rope`.
 
-    Uses exact elastic compatibility across all held lines (`K_sys = sum_h (1/c_h) u_h u_h^T`),
-    including any configured L3 series structural compliance in `c_h = c_rope_h + c_struct_h`,
-    rejects poorly conditioned geometries, and accounts for spool flattening / strained storage
-    material transfer on moving lines using intrinsic rope stiffness (never L3).
+    Uses exact elastic compatibility across all held lines (`c_h = k_rope * c_rope_h + c_struct_h`),
+    keeping configured L3 series structural compliance `c_struct` fixed in `a` while `b_rope`
+    is strictly the sensitivity to rope compliance `c_rope` (never scaling `c_struct`).
     """
-    dims = anchors.shape[1]
-    held_idx = list(held)
-    if len(held_idx) < dims or sensor in held_idx:
+    inputs = _step_model_inputs(
+        anchors, position, sensor, held, d_lengths, stiffness, strands, advantage, extra,
+        swivel=swivel, flex_model=flex_model, force_high=force_high,
+        structural_compliance=structural_compliance,
+    )
+    if inputs is None:
         return None
-    dist, dir_to_anchor = line_geometry(anchors, position[None, :], swivel=swivel)
-    distance = dist[0]
-    unit = dir_to_anchor[0]  # (N, D) unit vectors from effector toward anchor/exit
-    compliance = (advantage * distance + extra) / (stiffness * (advantage ** 2) * strands)
-    if structural_compliance is not None:
-        compliance = compliance + np.asarray(structural_compliance, dtype=float)
-    if not np.all(np.isfinite(compliance) & (compliance > 0.0)):
+    unit, held_idx, c_rope, c_struct, dm_held = inputs
+    evaluated = _evaluate_step_compatibility(unit, sensor, held_idx, d_force, dm_held, c_rope, c_struct, k_rope=1.0)
+    if evaluated is None:
         return None
-
-    # Exact elastic compatibility:
-    #   K_sys @ dp = k * dF * u_s - sum_h (1 / c_h) * dm_h * u_h
-    inv_c_held = 1.0 / compliance[held_idx]
-    u_held = unit[held_idx]  # (H, D)
-    k_sys = (u_held.T * inv_c_held[None, :]) @ u_held
-    eigs = np.linalg.eigvalsh(k_sys)
-    if not np.all(np.isfinite(eigs)) or eigs[0] <= 0.0 or (eigs[-1] / eigs[0]) > _MAX_STIFFNESS_COND:
+    pred_1, b_rope = evaluated
+    a = float(pred_1 - b_rope)
+    if not (np.isfinite(a) and np.isfinite(b_rope)) or abs(b_rope) < _MIN_STEP_SENSITIVITY_MM:
         return None
-
-    dm_held = np.asarray(d_lengths[held_idx], dtype=float)
-    if flex_model is not None and flex_model.has_spool_physics and force_high is not None:
-        # Scale any tiny held-line winding motion by nominal spool storage ratio.
-        rho_h = np.array(
-            [float(flex_model.spool_rho(np.array([max(force_high, 0.0)]), axis=h)[0]) for h in held_idx],
-            dtype=float,
-        )
-        dm_held = np.where(dm_held < 0.0, dm_held * rho_h, dm_held)
-
-    rhs_p = -(u_held.T @ (inv_c_held * dm_held))
-    rhs_q = d_force * unit[sensor]
-    try:
-        p_vec = np.linalg.solve(k_sys, rhs_p)
-        q_vec = np.linalg.solve(k_sys, rhs_q)
-    except np.linalg.LinAlgError:
-        return None
-
-    a = float(-unit[sensor] @ p_vec)
-    b = float(-unit[sensor] @ q_vec - compliance[sensor] * d_force)
-    if not (np.isfinite(a) and np.isfinite(b)) or abs(b) < _MIN_STEP_SENSITIVITY_MM:
-        return None
-    return a, b
+    return a, b_rope
 
 
 def _default_level_pairs(forces: np.ndarray) -> List[Tuple[int, int]]:
@@ -538,12 +596,13 @@ def estimate_compliance_scale(
         and float(np.median(companion_rev_ratios)) < 0.85
     )
 
-    observations: List[Tuple[float, float, float, int, int]] = []
+    observations: List[Tuple[float, float, float, int, int, Tuple[dict, ...]]] = []
     # Verified antiphase pairs are combined into a single cogging-cancelled observation
     # before Cauchy IRLS so IRLS weights matched pairs jointly rather than splitting them.
     pair_buckets = {}
     unknown_winding_payout_mm = 0.0
     num_transient_steps = 0
+    has_struct_compliance = bool(np.any(structural_compliance > 0.0))
     for row, transients in zip(rows, row_transients):
         (
             sweep_idx,
@@ -589,12 +648,11 @@ def estimate_compliance_scale(
             if abs(d_force) < _MIN_FORCE_STEP_N:
                 continue
             position = _position_at_lengths(anchors_arr, lengths[i], offsets, swivel=swivel)
-            terms = _step_terms(
+            step_inputs = _step_model_inputs(
                 anchors_arr,
                 position,
                 sensor,
                 held,
-                d_force,
                 lengths[j] - lengths[i],
                 stiffness,
                 strands,
@@ -605,9 +663,27 @@ def estimate_compliance_scale(
                 force_high=max(float(forces[i]), float(forces[j])),
                 structural_compliance=structural_compliance,
             )
-            if terms is None:
+            if step_inputs is None:
                 continue
-            a, b = terms
+            unit_s, held_s, c_rope_s, c_struct_s, dm_held_s = step_inputs
+            evaluated = _evaluate_step_compatibility(
+                unit_s, sensor, held_s, d_force, dm_held_s, c_rope_s, c_struct_s, k_rope=1.0,
+            )
+            if evaluated is None:
+                continue
+            pred_1, b = evaluated
+            a = float(pred_1 - b)
+            if not (np.isfinite(a) and np.isfinite(b)) or abs(b) < _MIN_STEP_SENSITIVITY_MM:
+                continue
+            step_ctx = {
+                "unit": unit_s,
+                "sensor": sensor,
+                "held_idx": held_s,
+                "d_force": d_force,
+                "dm_held": dm_held_s,
+                "c_rope": c_rope_s,
+                "c_struct": c_struct_s,
+            }
             raw_dm_s = float(lengths[j, sensor] - lengths[i, sensor])
             if material is not None:
                 measured = material[j] - material[i]
@@ -638,7 +714,7 @@ def estimate_compliance_scale(
                 used_transient = any(bool(transients[m]["fit"]["has_trace"]) for m in range(i + 1, j + 1))
                 if used_transient:
                     num_transient_steps += 1
-            probe_steps.append((a, b, measured, d_force, i, j, start_deg, el_end_deg, used_transient))
+            probe_steps.append((a, b, measured, d_force, i, j, start_deg, el_end_deg, used_transient, step_ctx))
         if not probe_steps:
             continue
         if pair_id is not None and (antiphase_verified or phase_levels is not None):
@@ -649,7 +725,7 @@ def estimate_compliance_scale(
             if phase_levels is not None:
                 bucket["phase_levels"] = phase_levels
         else:
-            observations.extend((*step[:3], sweep_idx, sensor) for step in probe_steps)
+            observations.extend((*step[:3], sweep_idx, sensor, (step[9],)) for step in probe_steps)
 
     num_antiphase_pairs = 0
     num_elastic_antiphase_pairs = 0
@@ -660,19 +736,19 @@ def estimate_compliance_scale(
         period_deg = float(bucket["period_deg"])
         if "phase_levels" in bucket:
             if not roles.get("primary"):
-                observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in roles.get("antiphase", []))
+                observations.extend((*step[:3], b_sweep_idx, b_sensor, (step[9],)) for step in roles.get("antiphase", []))
                 continue
             verified = {row["primary_level"]: row["companion_level"]
                         for row in bucket["phase_levels"] if row.get("verified") is True}
             second_by_levels = {(step[4], step[5]): step for step in roles.get("antiphase", [])}
             for step1 in roles.get("primary", []):
-                a, b, measured, df1, i, j, start1, el_end1, tr1 = step1
+                a, b, measured, df1, i, j, start1, el_end1, tr1, ctx1 = step1
                 second = second_by_levels.get((verified.get(i), verified.get(j)))
                 elastic_matched = False
                 if second is None and use_transient:
                     cand = second_by_levels.get((i, j))
                     if cand is not None:
-                        _, _, _, df2, _, _, start2, el_end2, tr2 = cand
+                        _, _, _, df2, _, _, start2, el_end2, tr2, _ = cand
                         tol = max(0.1, 0.05 * max(abs(df1), abs(df2)))
                         if (
                             (tr1 or tr2)
@@ -683,10 +759,10 @@ def estimate_compliance_scale(
                             second = cand
                             elastic_matched = True
                 if second is None:
-                    observations.append((a, b, measured, b_sweep_idx, b_sensor))
+                    observations.append((a, b, measured, b_sweep_idx, b_sensor, (ctx1,)))
                 else:
                     avg = tuple((x + y) / 2 for x, y in zip((a, b, measured), second[:3]))
-                    observations.append((*avg, b_sweep_idx, b_sensor))
+                    observations.append((*avg, b_sweep_idx, b_sensor, (ctx1, second[9])))
                     num_antiphase_pairs += 1
                     if elastic_matched:
                         num_elastic_antiphase_pairs += 1
@@ -698,11 +774,11 @@ def estimate_compliance_scale(
             first_steps, second_steps = list(roles.values())
         else:
             for steps in roles.values():
-                observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in steps)
+                observations.extend((*step[:3], b_sweep_idx, b_sensor, (step[9],)) for step in steps)
             continue
         used_second = set()
         matched_any = False
-        for a1, b1, m1, df1, *_ in first_steps:
+        for a1, b1, m1, df1, *_, ctx1 in first_steps:
             best_idx = None
             best_diff = float("inf")
             for idx2, (_, _, _, df2, *_) in enumerate(second_steps):
@@ -715,12 +791,12 @@ def estimate_compliance_scale(
                     best_idx = idx2
             if best_idx is not None:
                 used_second.add(best_idx)
-                a2, b2, m2, *_ = second_steps[best_idx]
-                observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2), b_sweep_idx, b_sensor))
+                a2, b2, m2, *_, ctx2 = second_steps[best_idx]
+                observations.append((0.5 * (a1 + a2), 0.5 * (b1 + b2), 0.5 * (m1 + m2), b_sweep_idx, b_sensor, (ctx1, ctx2)))
                 num_antiphase_pairs += 1
                 matched_any = True
         if not matched_any:
-            observations.extend((*step[:3], b_sweep_idx, b_sensor) for step in first_steps)
+            observations.extend((*step[:3], b_sweep_idx, b_sensor, (step[9],)) for step in first_steps)
 
     if not observations:
         return None
@@ -730,8 +806,8 @@ def estimate_compliance_scale(
     m_arr = np.asarray([obs[2] for obs in observations], dtype=float)
     obs_sweeps = [obs[3] for obs in observations]
     obs_sensors = [obs[4] for obs in observations]
+    obs_contexts = [obs[5] for obs in observations]
     y_arr = m_arr - a_arr
-    step_k = (y_arr / b_arr).tolist()
 
     # Robust Cauchy IRLS initialized at the step-wise median protects the slope against
     # slipped or noisy probe steps while staying accurate on clean data.
@@ -740,25 +816,77 @@ def estimate_compliance_scale(
         return None
     if len(b_arr) == 1 and abs(float(b_arr[0])) < _MIN_SINGLE_STEP_SENSITIVITY_MM:
         return None
+
+    def _eval_obs_at_k(k_val: float) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        preds = np.empty(len(obs_contexts), dtype=float)
+        jacs = np.empty(len(obs_contexts), dtype=float)
+        for idx_o, ctxs in enumerate(obs_contexts):
+            p_sum = 0.0
+            b_sum = 0.0
+            for ctx in ctxs:
+                ev = _evaluate_step_compatibility(
+                    ctx["unit"], ctx["sensor"], ctx["held_idx"], ctx["d_force"],
+                    ctx["dm_held"], ctx["c_rope"], ctx["c_struct"], k_rope=k_val,
+                )
+                if ev is None:
+                    return None
+                p_sum += ev[0]
+                b_sum += ev[1]
+            inv_n = 1.0 / len(ctxs)
+            preds[idx_o] = p_sum * inv_n
+            jacs[idx_o] = b_sum * inv_n
+        return preds, jacs
+
     k_ols = float(np.sum(b_arr * y_arr) / denom)
     weights = np.ones_like(b_arr, dtype=float)
-    if len(b_arr) >= 4:
-        k_hat = float(np.median(y_arr / b_arr))
-        for _ in range(3):
-            resid = y_arr - k_hat * b_arr
-            mad = 1.4826 * float(np.median(np.abs(resid - np.median(resid))))
-            scale = max(mad, 0.01)
-            weights = 1.0 / (1.0 + (resid / (2.5 * scale)) ** 2)
-            w_denom = float(np.sum(weights * b_arr * b_arr))
-            if w_denom > 1e-18:
-                k_hat = float(np.sum(weights * b_arr * y_arr) / w_denom)
+    if has_struct_compliance:
+        # Exact nonlinear compatibility under c_total(k_rope) = k_rope * c_rope + c_struct:
+        # k_rope scales ONLY rope compliance while configured structural compliance stays fixed.
+        k_init = float(np.median(y_arr / b_arr)) if len(b_arr) >= 4 else k_ols
+        k_hat = float(np.clip(k_init if np.isfinite(k_init) else 1.0, _MIN_PLAUSIBLE_K, _MAX_PLAUSIBLE_K))
+        for _ in range(8):
+            ev = _eval_obs_at_k(k_hat)
+            if ev is None:
+                return None
+            preds, jacs = ev
+            resid = m_arr - preds
+            if len(b_arr) >= 4:
+                mad = 1.4826 * float(np.median(np.abs(resid - np.median(resid))))
+                scale = max(mad, 0.01)
+                weights = 1.0 / (1.0 + (resid / (2.5 * scale)) ** 2)
+            w_denom = float(np.sum(weights * jacs * jacs))
+            if w_denom <= 1e-18:
+                return None
+            step = float(np.sum(weights * jacs * resid) / w_denom)
+            k_next = float(np.clip(k_hat + step, 0.5 * _MIN_PLAUSIBLE_K, 1.5 * _MAX_PLAUSIBLE_K))
+            k_hat = k_next
+            if abs(step) <= 1e-10 * max(abs(k_hat), 1.0):
+                break
+        ev_final = _eval_obs_at_k(k_hat)
+        if ev_final is None:
+            return None
+        preds_final, b_arr = ev_final
+        resid = m_arr - preds_final
+        y_arr = resid + k_hat * b_arr
+        step_k = (k_hat + resid / np.where(np.abs(b_arr) > 1e-12, b_arr, np.nan)).tolist()
     else:
-        k_hat = k_ols
+        step_k = (y_arr / b_arr).tolist()
+        if len(b_arr) >= 4:
+            k_hat = float(np.median(y_arr / b_arr))
+            for _ in range(3):
+                resid = y_arr - k_hat * b_arr
+                mad = 1.4826 * float(np.median(np.abs(resid - np.median(resid))))
+                scale = max(mad, 0.01)
+                weights = 1.0 / (1.0 + (resid / (2.5 * scale)) ** 2)
+                w_denom = float(np.sum(weights * b_arr * b_arr))
+                if w_denom > 1e-18:
+                    k_hat = float(np.sum(weights * b_arr * y_arr) / w_denom)
+        else:
+            k_hat = k_ols
+        resid = y_arr - k_hat * b_arr
 
     if not np.isfinite(k_hat) or not (_MIN_PLAUSIBLE_K <= k_hat <= _MAX_PLAUSIBLE_K):
         return None
-
-    resid = y_arr - k_hat * b_arr
     w_denom = float(np.sum(weights * b_arr * b_arr))
     eff_n = float(np.sum(weights))
     if len(b_arr) >= 4 and eff_n < 0.6 * len(b_arr):
@@ -923,6 +1051,30 @@ def assess_compliance_probe_sufficiency(
     }
 
 
+VALID_STIFFNESS_PROVENANCES = ("intrinsic_known", "legacy_effective", "unverified")
+
+
+def configured_stiffness_provenance(dataset: dict) -> str:
+    """Return the declared provenance of the machine's configured `M666 S` value.
+
+    - `"intrinsic_known"`: independently measured/supplied intrinsic rope `EA` (e.g. bench tensile test).
+    - `"legacy_effective"`: explicitly marked as a legacy effective span stiffness from an older run.
+    - `"unverified"`: default when provenance is absent; MUST NOT be treated as a known material property.
+    """
+    config = dataset.get("config") if isinstance(dataset, dict) else None
+    if not isinstance(config, dict):
+        return "unverified"
+    m666 = config.get("m666_before_data_collection")
+    raw = config.get("stiffness_provenance")
+    if raw is None and isinstance(m666, dict):
+        raw = m666.get("stiffness_provenance")
+    if isinstance(raw, str):
+        norm = raw.strip().lower()
+        if norm in VALID_STIFFNESS_PROVENANCES:
+            return norm
+    return "unverified"
+
+
 def resolve_measured_stiffness(
     dataset: dict,
     anchors: np.ndarray,
@@ -931,18 +1083,148 @@ def resolve_measured_stiffness(
     varpro: Optional[dict] = None,
     swivel: Optional[dict] = None,
     estimator: str = "settled",
+    stiffness_provenance: Optional[str] = None,
 ) -> Optional[Dict[str, object]]:
-    """Resolve the best independently measured axial stiffness `EA` (N) for `M666 S`.
+    """Resolve effective span compliance vs intrinsic rope `EA` / L3 `C_struct` export decisions.
 
-    Prefers fixed-pose compliance probes (which isolate span compliance on every machine).
-    Falls back to VarPro gravity-separated stiffness when no compliance probes were collected
-    and VarPro confirmed gravity identifiability.
+    Separates effective span calibration results from intrinsic rope identification results:
+      - When `stiffness_provenance == "intrinsic_known"` (an independently supplied rope `EA`),
+        `M666 S` is NEVER overwritten (`export_m666_s = False`). If compliance probes are present,
+        L3 structural compliance `C_struct` is identified holding intrinsic `EA` fixed and
+        marked for export to `M666.1 C` (`export_m666_1_c = True`).
+      - Otherwise (`"unverified"` or `"legacy_effective"`), `M666 S` is exported ONLY when joint
+        L1/L3 identification confirms span-length/reeving separation (`identifiable = True`).
+        Unseparated compliance probes and VarPro gravity fits are returned as effective span
+        compliance (`interpretation = "effective_span_stiffness"`, `export_m666_s = False`)
+        so they never overwrite `M666 S` or corrupt S4 strained spool storage.
     """
-    probe = estimate_compliance_scale(
-        dataset, anchors, home_offsets_mm, swivel=swivel, estimator=estimator,
+    provenance = (
+        str(stiffness_provenance).strip().lower()
+        if isinstance(stiffness_provenance, str) and stiffness_provenance.strip().lower() in VALID_STIFFNESS_PROVENANCES
+        else configured_stiffness_provenance(dataset)
     )
-    if probe is not None:
-        return probe
+    anchors_arr = np.asarray(anchors, dtype=float)
+    num_anchors = int(anchors_arr.shape[0]) if anchors_arr.ndim == 2 else int(dataset.get("num_anchors", 0))
+
+    probe = estimate_compliance_scale(
+        dataset, anchors_arr, home_offsets_mm, swivel=swivel, estimator=estimator,
+    )
+
+    if provenance == "intrinsic_known":
+        l3_est = (
+            estimate_rope_and_structural_compliance(
+                dataset, anchors_arr, home_offsets_mm, swivel=swivel, fixed_rope_ea=True,
+            )
+            if has_compliance_probes(dataset)
+            else None
+        )
+        if l3_est is not None and l3_est.get("identifiable"):
+            c_hat = max(float(l3_est["structural_compliance_mm_per_n"]), 0.0)
+            c_vec = [c_hat] * num_anchors if num_anchors > 0 else [c_hat]
+            out: Dict[str, object] = {
+                "source": "compliance_probe_l3_fixed_ea",
+                "estimator": str(estimator or "settled"),
+                "interpretation": "structural_compliance_given_known_rope_ea",
+                "configured_stiffness_provenance": provenance,
+                "stiffness_provenance": "intrinsic_known",
+                "export_m666_s": False,
+                "export_m666_1_c": True,
+                "export_blocked_reason": "intrinsic_rope_ea_preserved",
+                "configured_rope_stiffness_n": float(l3_est["rope_stiffness_n"]),
+                "intrinsic_rope_stiffness_n": float(l3_est["rope_stiffness_n"]),
+                "structural_compliance_mm_per_n": c_vec,
+                "structural_compliance_scalar_mm_per_n": c_hat,
+                "structural_compliance_std_mm_per_n": float(l3_est["structural_compliance_std_mm_per_n"]),
+                "l3_identification": l3_est,
+                "num_steps": int(l3_est["num_steps"]),
+                "k_hat": float(probe["k_hat"]) if probe is not None else 1.0,
+                "stiffness_cfg_n": float(l3_est["rope_stiffness_n"]),
+                "stiffness_n": float(probe["stiffness_n"]) if probe is not None else float(l3_est["rope_stiffness_n"]),
+                "effective_span_stiffness_n": float(probe["stiffness_n"]) if probe is not None else None,
+            }
+            if probe is not None:
+                out["effective_probe"] = probe
+            return out
+        if probe is not None:
+            return {
+                **probe,
+                "interpretation": "effective_span_stiffness",
+                "configured_stiffness_provenance": provenance,
+                "stiffness_provenance": "intrinsic_known",
+                "export_m666_s": False,
+                "export_m666_1_c": False,
+                "export_blocked_reason": "intrinsic_rope_ea_preserved",
+                "effective_span_stiffness_n": float(probe["stiffness_n"]),
+                "intrinsic_rope_stiffness_n": float(probe["stiffness_cfg_n"]),
+            }
+
+    if has_compliance_probes(dataset):
+        joint_est = estimate_rope_and_structural_compliance(
+            dataset, anchors_arr, home_offsets_mm, swivel=swivel, fixed_rope_ea=False,
+        )
+        joint_ea = (
+            float(joint_est["rope_stiffness_n"])
+            if (joint_est is not None and isinstance(joint_est.get("rope_stiffness_n"), (int, float)))
+            else float("nan")
+        )
+        joint_k = (
+            float(joint_est["k_rope_hat"])
+            if (joint_est is not None and isinstance(joint_est.get("k_rope_hat"), (int, float)))
+            else float("nan")
+        )
+        joint_k_std = (
+            float(joint_est["k_rope_std"])
+            if (joint_est is not None and isinstance(joint_est.get("k_rope_std"), (int, float)))
+            else float("nan")
+        )
+        if (
+            joint_est is not None
+            and bool(joint_est.get("identifiable"))
+            and np.isfinite(joint_ea)
+            and joint_ea > 0.0
+            and np.isfinite(joint_k)
+            and joint_k > 0.0
+            and (not np.isfinite(joint_k_std) or (joint_k_std / joint_k) <= _MAX_RELATIVE_K_STD)
+        ):
+            c_hat = max(float(joint_est["structural_compliance_mm_per_n"]), 0.0)
+            c_vec = [c_hat] * num_anchors if num_anchors > 0 else [c_hat]
+            out_joint: Dict[str, object] = {
+                **(probe if probe is not None else {}),
+                "source": "compliance_probe_joint_l1_l3",
+                "estimator": str(estimator or "settled"),
+                "interpretation": "intrinsic_rope_ea",
+                "configured_stiffness_provenance": provenance,
+                "stiffness_provenance": "joint_identified",
+                "export_m666_s": True,
+                "export_m666_1_c": bool(c_hat > 1e-6),
+                "k_hat": joint_k,
+                "k_std": joint_k_std,
+                "stiffness_cfg_n": float(probe["stiffness_cfg_n"]) if probe is not None else float(joint_ea * joint_k),
+                "stiffness_n": joint_ea,
+                "intrinsic_rope_stiffness_n": joint_ea,
+                "effective_span_stiffness_n": float(probe["stiffness_n"]) if probe is not None else None,
+                "spring_k_multiplier": float(1.0 / joint_k),
+                "structural_compliance_mm_per_n": c_vec,
+                "structural_compliance_scalar_mm_per_n": c_hat,
+                "num_steps": int(joint_est["num_steps"]),
+                "joint_l1_l3": joint_est,
+            }
+            if probe is not None:
+                out_joint["effective_probe"] = probe
+            return out_joint
+        if probe is not None:
+            return {
+                **probe,
+                "interpretation": "effective_span_stiffness",
+                "configured_stiffness_provenance": provenance,
+                "stiffness_provenance": "effective_unseparated",
+                "export_m666_s": False,
+                "export_m666_1_c": False,
+                "export_blocked_reason": "l1_l3_not_separated",
+                "effective_span_stiffness_n": float(probe["stiffness_n"]),
+                "intrinsic_rope_stiffness_n": None,
+                "joint_l1_l3": joint_est,
+            }
 
     if isinstance(varpro, dict) and varpro.get("k_grav_identifiable"):
         ea_est = varpro.get("ea_estimated_n")
@@ -958,10 +1240,22 @@ def resolve_measured_stiffness(
             ea_cfg = float(varpro.get("ea_cfg_n", float(ea_est) * float(k_grav)))
             return {
                 "source": "varpro",
+                "interpretation": "effective_span_stiffness",
+                "configured_stiffness_provenance": provenance,
+                "stiffness_provenance": "intrinsic_known" if provenance == "intrinsic_known" else "effective_unseparated",
+                "export_m666_s": False,
+                "export_m666_1_c": False,
+                "export_blocked_reason": (
+                    "intrinsic_rope_ea_preserved"
+                    if provenance == "intrinsic_known"
+                    else "varpro_does_not_separate_l1_l3"
+                ),
                 "k_hat": float(k_grav),
                 "k_std": float(varpro.get("ea_grav_std", float("nan"))),
                 "stiffness_cfg_n": ea_cfg,
                 "stiffness_n": float(ea_est),
+                "effective_span_stiffness_n": float(ea_est),
+                "intrinsic_rope_stiffness_n": ea_cfg if provenance == "intrinsic_known" else None,
                 "spring_k_multiplier": float(1.0 / float(k_grav)),
                 "num_steps": 0,
             }
@@ -981,8 +1275,9 @@ def estimate_rope_and_structural_compliance(
     Uses multi-pose fixed-pose compliance probes where L1 scales with spring length `(U*d + Y)/(U^2*N)`
     while L3 structural compliance `C_struct` (mm/N) is length-independent.
 
-    When `fixed_rope_ea=False` (joint 2-parameter fit), reports both estimates, their uncertainties,
-    their correlation `corr_l1_l3`, and whether span-length/reeving contrast separates them cleanly.
+    When `fixed_rope_ea=False` (joint 2-parameter fit), reevaluates S4 strained spool storage
+    at each candidate rope `EA = EA_cfg / k_rope` inside the residual loop so winding material
+    transfer stays physically self-consistent with the candidate rope property.
     When `fixed_rope_ea=True`, holds intrinsic rope `EA` fixed at `M666 S` (e.g. from an independent
     bench tensile measurement) and identifies L3 `C_struct` directly without modifying `M666 S`.
     """
@@ -1017,30 +1312,42 @@ def estimate_rope_and_structural_compliance(
             unit = dir_to_anchor[0]
             c_rope_unit = (advantage * distance + extra) / (stiffness * (advantage ** 2) * strands)
             d_len = lengths[j] - lengths[i]
-            dm_held = np.asarray(d_len[held_idx], dtype=float)
-            if flex_model is not None and flex_model.has_spool_physics:
-                f_hi = max(float(forces[i]), float(forces[j]))
-                rho_h = np.array(
-                    [float(flex_model.spool_rho(np.array([max(f_hi, 0.0)]), axis=h)[0]) for h in held_idx],
-                    dtype=float,
-                )
-                dm_held = np.where(dm_held < 0.0, dm_held * rho_h, dm_held)
+            raw_dm_held = np.asarray(d_len[held_idx], dtype=float)
             raw_dm_s = float(d_len[sensor])
-            if flex_model is not None and flex_model.has_spool_physics and raw_dm_s < 0.0:
-                f_wind = 0.5 * (float(forces[i]) + float(forces[j]))
-                rho_s = float(flex_model.spool_rho(np.array([f_wind]), axis=sensor)[0])
-                measured = raw_dm_s * rho_s
-            else:
-                measured = raw_dm_s
-            samples.append((sensor, held_idx, d_force, unit, c_rope_unit, dm_held, measured))
+            f_hi = max(float(forces[i]), float(forces[j]), 0.0)
+            f_wind = max(0.5 * (float(forces[i]) + float(forces[j])), 0.0)
+            samples.append((sensor, held_idx, d_force, unit, c_rope_unit, raw_dm_held, raw_dm_s, f_hi, f_wind))
 
     min_samples = 2 if fixed_rope_ea else 3
     if len(samples) < min_samples:
         return None
 
+    has_spool = bool(flex_model is not None and flex_model.has_spool_physics)
+
     def eval_residuals(k_rope: float, c_struct: float) -> np.ndarray:
+        cand_model = None
+        if has_spool:
+            ea_cand = (float(stiffness) / float(k_rope)) if float(k_rope) > 1e-12 else float("inf")
+            cand_model = flex_model.with_rope_stiffness(ea_cand)
         out = np.empty(len(samples), dtype=float)
-        for idx, (sensor, held_idx, d_force, unit, c_rope_unit, dm_held, measured) in enumerate(samples):
+        for idx, (sensor, held_idx, d_force, unit, c_rope_unit, raw_dm_held, raw_dm_s, f_hi, f_wind) in enumerate(samples):
+            if cand_model is not None:
+                if np.any(raw_dm_held < 0.0):
+                    rho_h = np.array(
+                        [float(cand_model.spool_rho(np.array([f_hi]), axis=h)[0]) for h in held_idx],
+                        dtype=float,
+                    )
+                    dm_held = np.where(raw_dm_held < 0.0, raw_dm_held * rho_h, raw_dm_held)
+                else:
+                    dm_held = raw_dm_held
+                if raw_dm_s < 0.0:
+                    rho_s = float(cand_model.spool_rho(np.array([f_wind]), axis=sensor)[0])
+                    measured = raw_dm_s * rho_s
+                else:
+                    measured = raw_dm_s
+            else:
+                dm_held = raw_dm_held
+                measured = raw_dm_s
             c_total = np.maximum(k_rope * c_rope_unit + c_struct, 1e-12)
             inv_c = 1.0 / c_total[held_idx]
             u_h = unit[held_idx]
