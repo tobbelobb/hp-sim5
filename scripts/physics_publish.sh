@@ -14,7 +14,7 @@
 #   physics_publish.sh push-history DIR MESSAGE
 #       Commit measurements.json and dashboard.* in DIR when changed and push the branch.
 #   physics_publish.sh pages DASHBOARD.html
-#       Publish the page as physics/index.html on deploy_flipper and request a Pages build.
+#       Publish physics/index.html and the old URL's redirect, then request a Pages build.
 #   physics_publish.sh record RESULT_DIR ATTEMPT COMMIT
 #       Append measurements to physics-benchmark-history without a concurrency group:
 #       fetch the tip, append, push, and start again from the new tip if another
@@ -82,10 +82,11 @@ case "$1" in
       site=$(mktemp -d)/site
       git fetch --depth=1 origin deploy_flipper
       git worktree add --detach --no-checkout "$site" FETCH_HEAD
-      git -C "$site" sparse-checkout set --no-cone /physics/index.html
+      git -C "$site" sparse-checkout set --no-cone /physics/index.html /physics/dashboard.html
       git -C "$site" checkout -q
       install -D "$page" "$site/physics/index.html"
-      git -C "$site" add physics/index.html
+      install -Dm644 physics/dashboard.html "$site/physics/dashboard.html"
+      git -C "$site" add physics/index.html physics/dashboard.html
       pushed=true
       if ! git -C "$site" diff --cached --quiet; then
         git -C "$site" -c user.name=github-actions -c user.email=github-actions@github.com \
