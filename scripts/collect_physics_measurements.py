@@ -131,11 +131,14 @@ def iso_observations(values, root):
 def robustness_observations(values, root):
     import sys
     sys.path.insert(0, str(root))
-    from autocal.tools.robustness_cases import RECORDING, ROBUSTNESS_MACHINES, VARIANTS
+    from autocal.tools.robustness_cases import (
+        ACCEPTANCE, LIMIT_MM, RECORDING, ROBUSTNESS_MACHINES, TRUTH, VARIANTS, dataset_path,
+    )
     values = values if isinstance(values, dict) else {}
-    inputs = digests(root, ROBUSTNESS_INPUTS)
     for variant in VARIANTS:
         for machine in ROBUSTNESS_MACHINES:
+            # The exact sweeps, truth and acceptance rule define the experiment.
+            inputs = digests(root, (*ROBUSTNESS_INPUTS, dataset_path(variant, machine)))
             result = values.get(machine, {}).get(variant, {})
             result = result if isinstance(result, dict) else {}
             names = ("rejected_points", "disturbed_points", "wrongly_rejected", "missed")
@@ -144,7 +147,8 @@ def robustness_observations(values, root):
                        detail=result.get("error"), context={k: result[k] for k in names if k in result},
                        protocol={"recording": RECORDING, "variant": variant, "machine": machine,
                                  "observable": "max anchor distance error of the point fit",
-                                 "inputs_sha256": inputs})
+                                 "truth_mm": TRUTH[machine], "limit_mm": LIMIT_MM[machine],
+                                 "acceptance": ACCEPTANCE.get(variant), "inputs_sha256": inputs})
 
 
 PRODUCERS = {"sag": sag_observations, "iso9283": iso_observations, "robustness": robustness_observations}

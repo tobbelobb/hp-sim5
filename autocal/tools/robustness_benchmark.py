@@ -25,19 +25,16 @@ sys.path.insert(0, str(ROOT))
 from autocal._autocal_common import _normalize_dataset_point_roles, build_anchor_initial_guess  # noqa: E402
 from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, fit_pose_least_squares, shift_dataset_home_offsets  # noqa: E402
 from autocal.tools.disturb_dataset import PULL_PROFILE  # noqa: E402
-from autocal.tools.regress_calibration_logs import BENCHMARK_MACHINES  # noqa: E402
-from autocal.tools.robustness_cases import RECORDING, ROBUSTNESS_MACHINES, VARIANTS  # noqa: E402
+from autocal.tools.robustness_cases import (  # noqa: E402
+    LIMIT_MM, RECORDING, ROBUSTNESS_MACHINES, TRUTH, VARIANTS, dataset_path,
+)
 
 REFERENCES = ROOT / "autocal" / "data" / "references"
-TRUTH = dict(BENCHMARK_MACHINES)
 assert set(TRUTH) == set(ROBUSTNESS_MACHINES), "robustness cases and benchmark truth disagree"
-# Max anchor error of the same fit on the undisturbed benchmark sweeps, plus 0.5 mm.
-LIMIT_MM = {"hangprinter_3": 1.45, "hangprinter_4": 1.2,
-            "hangprinter_5": 1.4, "hangprinter_5_pulley_reduced": 1.8}
 
 
 def dataset_name(variant: str, machine: str) -> str:
-    return f"{VARIANTS[variant]}_{RECORDING}_{machine}"
+    return dataset_path(variant, machine).rsplit("/", 1)[1].removesuffix(".json")
 
 
 def load(name: str) -> dict:

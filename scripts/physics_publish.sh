@@ -9,6 +9,12 @@
 #   physics_publish.sh render HISTORY.json OUTPUT_DIR REVISION
 #       Render dashboard.{html,json,md} with the autocal history from benchmark-history and
 #       the coverage history of the current checkout (needs full Git history).
+#   physics_publish.sh history-worktree DIR
+#       Check out physics-benchmark-history (or start it) as a worktree in DIR.
+#   physics_publish.sh push-history DIR MESSAGE
+#       Commit measurements.json and dashboard.* in DIR when changed and push the branch.
+#   physics_publish.sh pages DASHBOARD.html
+#       Publish the page as physics/index.html on deploy_flipper and request a Pages build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,8 +52,45 @@ case "$1" in
       --additional-history "$history" --autocal-history "$autocal" --coverage-history
     rm -f "$autocal"
     ;;
+  history-worktree)
+    dir=$2
+    if git ls-remote --exit-code origin refs/heads/physics-benchmark-history >/dev/null; then
+      git fetch origin physics-benchmark-history
+      git worktree add --detach "$dir" FETCH_HEAD
+    else
+      git worktree add --orphan -b physics-benchmark-history "$dir"
+    fi
+    ;;
+  push-history)
+    dir=$2 message=$3
+    git -C "$dir" add measurements.json $(cd "$dir" && ls dashboard.* 2>/dev/null)
+    if ! git -C "$dir" diff --cached --quiet; then
+      git -C "$dir" -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "$message"
+    fi
+    git -C "$dir" push origin HEAD:refs/heads/physics-benchmark-history
+    ;;
+  pages)
+    page=$(realpath "$2")
+    site=$(mktemp -d)/site
+    git fetch --depth=1 origin deploy_flipper
+    git worktree add --detach --no-checkout "$site" FETCH_HEAD
+    git -C "$site" sparse-checkout set --no-cone /physics/index.html
+    git -C "$site" checkout -q
+    install -D "$page" "$site/physics/index.html"
+    git -C "$site" add physics/index.html
+    if ! git -C "$site" diff --cached --quiet; then
+      git -C "$site" -c user.name=github-actions -c user.email=github-actions@github.com \
+        commit -q -m "Publish physics dashboard for $(git rev-parse HEAD)"
+      git -C "$site" push origin HEAD:refs/heads/deploy_flipper
+    fi
+    git worktree remove --force "$site"
+    # Pushes made with GITHUB_TOKEN need an explicit branch-site rebuild.
+    if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
+      gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+    fi
+    ;;
   *)
-    echo "usage: $0 candidate|render ..." >&2
+    echo "usage: $0 candidate|render|history-worktree|push-history|pages ..." >&2
     exit 2
     ;;
 esac

@@ -354,8 +354,8 @@ def _without_enrichment(row):
 def merge_results(*sources):
     """Deduplicate transfers of the same observation while preserving repeated runs.
 
-    A copy that differs only by added per-parameter scores is the same observation;
-    the enriched copy wins."""
+    Copies that differ only by per-parameter scores are the same observation. Each
+    score is merged on its own; two different values for one score are a conflict."""
     rows = {}
     for source in sources:
         for row in source:
@@ -365,7 +365,13 @@ def merge_results(*sources):
                 continue
             if _without_enrichment(existing) != _without_enrichment(row):
                 raise ValueError(f'Conflicting rows for measurement {identity}')
-            rows[identity] = max((existing, row), key=lambda r: sum(key in r for key in ENRICHMENT_KEYS))
+            merged = dict(existing)
+            for key in ENRICHMENT_KEYS:
+                if key in row:
+                    if key in merged and merged[key] != row[key]:
+                        raise ValueError(f'Conflicting {key} for measurement {identity}')
+                    merged[key] = row[key]
+            rows[identity] = merged
     return sorted(rows.values(), key=lambda r: (datetime.fromisoformat(r['date']), r['commit'],
                                                r['machine'], r.get('recorded_at') or '',
                                                r.get('measurement_id') or ''))

@@ -333,3 +333,84 @@ class ProgressMeasurementTests(unittest.TestCase):
         self.assertNotIn("<b>series</b>", html)
         self.assertIn("1500", html)
         self.assertIn("No measurements recorded yet", line_chart(chart("y", "Empty", "mm", {}), "r"))
+
+
+class ReviewRegressionTests(unittest.TestCase):
+    """Protocol identity, explicit gaps, robustness fingerprints and viewer placement."""
+
+    def test_protocols_never_share_a_line(self):
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        rows = []
+        for i, (fp, value) in enumerate((("f1", 30.0), ("f1", 29.0), ("f2", 20.0), ("f2", 19.0))):
+            rows.append(dict(metric="iso9283-circpath", series="20_Std_Load13900", commit=f"{i:040d}", value=value,
+                             status="passed", fingerprint=fp * 32, date=f"2026-12-0{i + 1}T00:00:00+00:00"))
+        # Two protocols on one commit keep both observations.
+        rows.append(dict(rows[2], commit=rows[1]["commit"], date=rows[1]["date"], value=21.0))
+        charts = {c["id"]: c for c in measurement_charts(dict(data, history=rows), "iso9283", lambda c: None)}
+        series = charts["iso9283-circpath"]["series"]
+        self.assertEqual(len(series), 2)
+        old, new = series
+        self.assertEqual([p["value"] for p in old["points"]], [30.0, 29.0])
+        self.assertEqual([p["value"] for p in new["points"]], [21.0, 20.0, 19.0])
+        self.assertTrue(old["dashed"] and not new["dashed"])
+        self.assertEqual(old["colour"], new["colour"])
+        self.assertIn("13.9 kg, standard preload · protocol 1/2 (f1f1f1f1, from 2026-12-01)", old["name"])
+        from physics_dashboard_html import line_chart
+        html = line_chart(charts["iso9283-circpath"], "https://example.invalid")
+        self.assertIn('stroke-dasharray', html)
+        self.assertIn(f'title="Protocol {"f1" * 32}"', html)
+
+    def test_successful_runs_without_a_value_are_explained_gaps(self):
+        from physics_progress import autocal_charts
+        base = dict(machine="hangprinter_4", status="ok", accuracy_mm=1.0, total_sim_s=600, convergence_sim_s=300)
+        rows = [dict(base, commit="c1", date="2026-12-01T00:00:00+00:00"),
+                dict(base, commit="c2", date="2026-12-02T00:00:00+00:00", convergence_sim_s=None,
+                     anchor_errors_mm={"A": [0, 0, 1.0]}),
+                dict(base, commit="c3", date="2026-12-03T00:00:00+00:00", status="timeout"),
+                dict(base, commit="c4", date="2026-12-04T00:00:00+00:00", line_stiffness={"error_pct": -1.0})]
+        accuracy, _, speed = autocal_charts(rows)
+        converged = next(c for c in speed if c["id"] == "speed-converged")["series"][0]["points"]
+        self.assertEqual([(p["commit"], p["status"]) for p in converged],
+                         [("c1", "ok"), ("c2", "unavailable"), ("c3", "error"), ("c4", "ok")])
+        self.assertIn("never reached 2 mm", converged[1]["note"])
+        self.assertIn("timeout", converged[2]["note"])
+        stiffness = next(c for c in accuracy if c["id"] == "accuracy-stiffness")["series"][0]["points"]
+        self.assertEqual([p["note"] for p in stiffness[:2]], [
+            "not scored: before the per-parameter scorer and not backfilled",
+            "autocal left M666 S at its configured value"])
+
+    def test_robustness_protocol_covers_dataset_truth_and_limit(self):
+        import collect_physics_measurements as collect
+        from autocal.tools.robustness_cases import LIMIT_MM, TRUTH, dataset_path
+        rows = list(collect.robustness_observations({}, ROOT))
+        row = next(r for r in rows if r["metric"] == "robustness-disturbed" and r["series"] == "hangprinter_4")
+        protocol = row["protocol"]
+        self.assertIn(dataset_path("disturbed", "hangprinter_4"), protocol["inputs_sha256"])
+        self.assertEqual(protocol["truth_mm"], TRUTH["hangprinter_4"])
+        self.assertEqual(protocol["limit_mm"], LIMIT_MM["hangprinter_4"])
+        self.assertTrue(protocol["acceptance"])
+        other = next(r for r in rows if r["metric"] == "robustness-disturbed" and r["series"] == "hangprinter_3")
+        self.assertNotEqual(collect.fingerprint(protocol), collect.fingerprint(other["protocol"]))
+
+    def test_backfill_completeness_is_per_observation_and_protocol(self):
+        import backfill_physics_measurements as backfill
+        commit = "c" * 40
+        expected = backfill.expected("iso9283", "rebuilt")
+        rows = [dict(metric=m, series=s, fingerprint=f, commit=commit, status="passed") for m, s, f in expected]
+        self.assertFalse(backfill.missing(rows, commit, "iso9283", "rebuilt"))
+        rows[0]["status"] = "error"
+        self.assertEqual(len(backfill.missing(rows, commit, "iso9283", "rebuilt")), 1)
+        # Another protocol (committed WebAssembly) is measured separately.
+        self.assertEqual(backfill.missing(rows, commit, "iso9283", "committed"),
+                         backfill.expected("iso9283", "committed"))
+
+    def test_progress_plots_follow_package_metrics_in_one_viewer(self):
+        from generate_physics_dashboard import REPO, render
+        html = render(load_registry(ROOT), REPO, "../")
+        self.assertLess(html.index('id="benchmarks"'), html.index('id="plots"'))
+        self.assertEqual(html.count('class="plot-app"'), 1)
+        self.assertEqual(html.count('role="tab"'), 5)
+        menu = json.loads(html.split('<script type="application/json" id="plot-menu">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual([c["id"] for c in menu], ["iso9283", "coverage", "accuracy", "robustness", "speed"])
+        self.assertEqual(menu[1]["plots"][0]["label"], "Phenomena modelled per layer")

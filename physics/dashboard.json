@@ -554,7 +554,8 @@
         "L4",
         "E1",
         "E2"
-      ]
+      ],
+      "menu": "Whole-run position error"
     },
     {
       "id": "iso9283-circpath",
@@ -573,7 +574,8 @@
         "L4",
         "E1",
         "E2"
-      ]
+      ],
+      "menu": "Circle paths, per test case"
     },
     {
       "id": "iso9283-planea-pose",
@@ -592,7 +594,8 @@
         "L4",
         "E1",
         "E2"
-      ]
+      ],
+      "menu": "ISO 9283 test poses P1–P5"
     },
     {
       "id": "robustness-clean",
@@ -607,7 +610,8 @@
       "map_ids": [
         "G1"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Undisturbed sweeps (reference)"
     },
     {
       "id": "robustness-disturbed",
@@ -620,7 +624,8 @@
         "recorded-robustness"
       ],
       "map_ids": [],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Pushed lines and outlier points"
     },
     {
       "id": "robustness-noise-0.05mm",
@@ -635,7 +640,8 @@
       "map_ids": [
         "X2"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Encoder noise 0.05 mm"
     },
     {
       "id": "robustness-noise-0.2mm",
@@ -650,7 +656,8 @@
       "map_ids": [
         "X2"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Encoder noise 0.2 mm"
     },
     {
       "id": "robustness-noise-0.5mm",
@@ -665,7 +672,8 @@
       "map_ids": [
         "X2"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Encoder noise 0.5 mm"
     }
   ],
   "history": [
@@ -1848,11 +1856,13 @@
     {
       "id": "iso9283",
       "title": "Simulator vs COPacabana ISO 9283 runs",
-      "intro": "Reflector position predicted by hp-sim-3d against FARO laser-tracker measurements of the COPacabana cable robot (DaRUS-4614). CircPath covers path accuracy, PlaneA covers the ISO 9283 poses P1–P5. Lower is closer.",
+      "tab": "Simulator vs real robot",
+      "intro": "Does the simulator put the robot where the real COPacabana robot actually went? Each plot compares the simulated reflector with FARO laser-tracker measurements (DaRUS-4614): circle paths for path accuracy, PlaneA for the ISO 9283 test poses. Lower is closer.",
       "charts": [
         {
           "id": "iso9283-trajectory",
           "title": "Whole-run reflector error",
+          "menu": "Whole-run position error",
           "unit": "mm",
           "note": "RMS distance between simulated and FARO reflector positions over a whole run. The rigid controller pose lines show what the robot's own nominal reconstruction explains without any plant physics; the simulator should stay below them.",
           "direction": "Lower is closer",
@@ -1862,6 +1872,7 @@
         {
           "id": "iso9283-circpath",
           "title": "CircPath path error per case",
+          "menu": "Circle paths, per test case",
           "unit": "mm",
           "note": "Reflector RMS against FARO for each encoder-driven circular path. Case names give experiment, preload mode and payload (13.9 or 29.1 kg). The CI limit is 35 mm RMS and the recorded WASM baseline plus 0.5 mm.",
           "direction": "Lower is closer",
@@ -1871,6 +1882,7 @@
         {
           "id": "iso9283-planea-pose",
           "title": "PlaneA settled pose error, ISO 9283 P1–P5",
+          "menu": "ISO 9283 test poses P1–P5",
           "unit": "mm",
           "note": "Reflector RMS against FARO while the encoder-driven replay holds each ISO 9283 pose. The simulator settles within about 1 mm of the controller target while the real robot sat 16–20 mm away at P2–P5: an unmodelled static pose error.",
           "direction": "Lower is closer",
@@ -1882,7 +1894,8 @@
     {
       "id": "coverage",
       "title": "Phenomenon coverage",
-      "intro": "How many phenomena we define, and how many each implementation layer models.",
+      "tab": "Physics coverage",
+      "intro": "How many physical phenomena PHYSICS.md defines, and how many each implementation models.",
       "charts": [],
       "current": {
         "total": 45,
@@ -1897,17 +1910,20 @@
     {
       "id": "accuracy",
       "title": "Autocal accuracy",
-      "intro": "Applied firmware parameters against the simulated truth on the four benchmark machines (Node.js CI on main, benchmark-history branch). Lower is better.",
+      "tab": "Calibration accuracy",
+      "intro": "After a full simulated calibration, how far are the firmware parameters autocal applied from the simulator's true values? Four benchmark machines, measured by Node.js CI on main.",
       "charts": []
     },
     {
       "id": "robustness",
       "title": "Autocal robustness",
-      "intro": "Recorded benchmark sweeps refitted with injected disturbances and encoder noise, and full autocal on machines with injected unmodelled physics.",
+      "tab": "Calibration robustness",
+      "intro": "How much worse does calibration get when the data or the machine misbehaves? Recorded sweeps with pushed lines, outliers or encoder noise, and full calibrations on machines with physics autocal does not model.",
       "charts": [
         {
           "id": "robustness-clean",
           "title": "Recorded sweeps, undisturbed",
+          "menu": "Undisturbed sweeps (reference)",
           "unit": "mm",
           "note": "Largest anchor distance error of the production point fit on the unchanged benchmark sweeps. Reference for the disturbed and noisy variants.",
           "direction": "Lower is better",
@@ -1917,6 +1933,7 @@
         {
           "id": "robustness-disturbed",
           "title": "Recorded sweeps with pushed lines and outliers",
+          "menu": "Pushed lines and outlier points",
           "unit": "mm",
           "note": "Two lines pushed aside over six points and 3% single-point outliers. Passes when the error stays within the undisturbed error plus 0.5 mm and exactly the disturbed points are rejected.",
           "direction": "Lower is better",
@@ -1926,6 +1943,7 @@
         {
           "id": "robustness-noise-0.05mm",
           "title": "Recorded sweeps with 0.05 mm encoder noise",
+          "menu": "Encoder noise 0.05 mm",
           "unit": "mm",
           "note": "Independent Gaussian length errors on every measured line.",
           "direction": "Lower is better",
@@ -1935,6 +1953,7 @@
         {
           "id": "robustness-noise-0.2mm",
           "title": "Recorded sweeps with 0.2 mm encoder noise",
+          "menu": "Encoder noise 0.2 mm",
           "unit": "mm",
           "note": "Independent Gaussian length errors on every measured line. Passes when no point is rejected: noise is not a disturbance.",
           "direction": "Lower is better",
@@ -1944,6 +1963,7 @@
         {
           "id": "robustness-noise-0.5mm",
           "title": "Recorded sweeps with 0.5 mm encoder noise",
+          "menu": "Encoder noise 0.5 mm",
           "unit": "mm",
           "note": "Independent Gaussian length errors on every measured line.",
           "direction": "Lower is better",
@@ -1955,7 +1975,8 @@
     {
       "id": "speed",
       "title": "Autocal speed",
-      "intro": "Once accuracy is good enough, shorter is better.",
+      "tab": "Calibration speed",
+      "intro": "How long a full calibration takes on the machine, once it is accurate enough. Shorter is better.",
       "charts": []
     }
   ]
