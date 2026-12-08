@@ -130,3 +130,16 @@ Prioritizing which tests to keep and which to fix or remove can sometimes be inf
 The tests determine the scope, code ownership, and overall intention of the whole repo so they should be derived from or closely associate with what's promised implicitly or
 explicitly in user facing descriptions and documentation of hp-sim5.
 
+
+# Measuring progress
+
+Progress for hp-sim5 means three things:
+
+ 1. The simulator reproduces the ISO 9283 movements of the DaRUS COPacabana datasets closely, because it simulates correct, identifiable phenomena.
+ 2. The phenomena are modelled in Klipper, ReprapFirmware and the development repos.
+ 3. Autocal brings uncalibrated (for now simulated) machines into well-configured states by itself, talking only to the firmware's torque/force mode and encoder readings. We value, in order:
+    - accuracy of every parameter it estimates, which needs every parameter to have one definition, so that phenomena are not conflated;
+    - robustness when likely but unmodelled errors are injected, such as disturbed measurement points or phenomena modelled nowhere else;
+    - wall-clock speed, once the calibration is good enough.
+
+The [published dashboard](https://tobbelobb.github.io/hp-sim5/physics/) plots one track per criterion over the history of main. [physics/README.md](physics/README.md#progress-and-benchmark-history) explains what each plot measures, where its data comes from, and how to add or backfill a metric.

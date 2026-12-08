@@ -113,6 +113,24 @@
       "kind": "simulation",
       "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/evidence/default-clean-comparison.json",
       "scope": "Parent/head clean HP5r seed 1, default settled estimator, common firmware and native binaries."
+    },
+    {
+      "id": "circpath",
+      "kind": "hardware comparison",
+      "path": "tests/fixtures/reference_data/circpath/README.md",
+      "scope": "Eight COPacabana circular paths (13.9 and 29.1 kg, STD and APC25/50/75) replayed from measured encoder payouts; simulated reflector against registered FARO tracks at 100 Hz."
+    },
+    {
+      "id": "planea-replay",
+      "kind": "hardware comparison",
+      "path": "scripts/reference_data/validate_4614_replay.mjs",
+      "scope": "First 13.9 kg STD PlaneA cycle through ISO 9283 poses P1–P5, replayed from measured encoders and from firmware CAN commands; simulated reflector against FARO at 50 Hz, with settled-pose windows."
+    },
+    {
+      "id": "recorded-robustness",
+      "kind": "simulation",
+      "path": "autocal/tools/robustness_benchmark.py",
+      "scope": "Point fits on the 923c2baa benchmark sweeps of HP3, HP4, HP5 and HP5r, unchanged and with stored pull and outlier events or Gaussian encoder noise. Limits are enforced in autocal/tests/test_disturbed_robustness.py."
     }
   ],
   "metrics": [
@@ -273,6 +291,137 @@
         "L6",
         "L7"
       ]
+    },
+    {
+      "id": "iso9283-trajectory",
+      "name": "Whole-run reflector error",
+      "baseline": "CircPath 27.7 mm mean RMS; PlaneA 16.0 mm encoder-driven",
+      "unit": "mm",
+      "direction": "Lower is closer",
+      "scope": "RMS distance between simulated and FARO reflector positions over a whole run. The rigid controller pose lines show what the robot's own nominal reconstruction explains without any plant physics; the simulator should stay below them.",
+      "evidence": [
+        "circpath",
+        "planea-replay"
+      ],
+      "track": "iso9283",
+      "map_ids": [
+        "G4",
+        "L1",
+        "L4",
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "iso9283-circpath",
+      "name": "CircPath path error per case",
+      "baseline": "24.0–32.0 mm RMS",
+      "unit": "mm",
+      "direction": "Lower is closer",
+      "scope": "Reflector RMS against FARO for each encoder-driven circular path. Case names give experiment, preload mode and payload (13.9 or 29.1 kg). The CI limit is 35 mm RMS and the recorded WASM baseline plus 0.5 mm.",
+      "evidence": [
+        "circpath"
+      ],
+      "track": "iso9283",
+      "map_ids": [
+        "G4",
+        "L1",
+        "L4",
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "iso9283-planea-pose",
+      "name": "PlaneA settled pose error, ISO 9283 P1–P5",
+      "baseline": "1.7 mm at P1, 16–20 mm at P2–P5",
+      "unit": "mm",
+      "direction": "Lower is closer",
+      "scope": "Reflector RMS against FARO while the encoder-driven replay holds each ISO 9283 pose. The simulator settles within about 1 mm of the controller target while the real robot sat 16–20 mm away at P2–P5: an unmodelled static pose error.",
+      "evidence": [
+        "planea-replay"
+      ],
+      "track": "iso9283",
+      "map_ids": [
+        "G4",
+        "L1",
+        "L4",
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "robustness-clean",
+      "name": "Recorded sweeps, undisturbed",
+      "baseline": "Limit minus 0.5 mm",
+      "unit": "mm",
+      "direction": "Lower is better",
+      "scope": "Largest anchor distance error of the production point fit on the unchanged benchmark sweeps. Reference for the disturbed and noisy variants.",
+      "evidence": [
+        "recorded-robustness"
+      ],
+      "map_ids": [
+        "G1"
+      ],
+      "track": "robustness"
+    },
+    {
+      "id": "robustness-disturbed",
+      "name": "Recorded sweeps with pushed lines and outliers",
+      "baseline": "1.2–1.8 mm limit",
+      "unit": "mm",
+      "direction": "Lower is better",
+      "scope": "Two lines pushed aside over six points and 3% single-point outliers. Passes when the error stays within the undisturbed error plus 0.5 mm and exactly the disturbed points are rejected.",
+      "evidence": [
+        "recorded-robustness"
+      ],
+      "map_ids": [],
+      "track": "robustness"
+    },
+    {
+      "id": "robustness-noise-0.05mm",
+      "name": "Recorded sweeps with 0.05 mm encoder noise",
+      "baseline": "No limit",
+      "unit": "mm",
+      "direction": "Lower is better",
+      "scope": "Independent Gaussian length errors on every measured line.",
+      "evidence": [
+        "recorded-robustness"
+      ],
+      "map_ids": [
+        "X2"
+      ],
+      "track": "robustness"
+    },
+    {
+      "id": "robustness-noise-0.2mm",
+      "name": "Recorded sweeps with 0.2 mm encoder noise",
+      "baseline": "No rejected points",
+      "unit": "mm",
+      "direction": "Lower is better",
+      "scope": "Independent Gaussian length errors on every measured line. Passes when no point is rejected: noise is not a disturbance.",
+      "evidence": [
+        "recorded-robustness"
+      ],
+      "map_ids": [
+        "X2"
+      ],
+      "track": "robustness"
+    },
+    {
+      "id": "robustness-noise-0.5mm",
+      "name": "Recorded sweeps with 0.5 mm encoder noise",
+      "baseline": "No limit",
+      "unit": "mm",
+      "direction": "Lower is better",
+      "scope": "Independent Gaussian length errors on every measured line.",
+      "evidence": [
+        "recorded-robustness"
+      ],
+      "map_ids": [
+        "X2"
+      ],
+      "track": "robustness"
     }
   ]
 }

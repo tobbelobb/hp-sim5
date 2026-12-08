@@ -8,6 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
+from autocal._autocal_common import catalogued_machine
 from autocal.pose_fit import dataset_line_lengths, dataset_stretch
 from autocal.tools.autocal_benchmark import benchmark_metrics
 from autocal.tools.benchmark_history import (
@@ -70,7 +71,9 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         verify(dataset)
         manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
         row['artifacts'] = {key: manifest[key] for key in ('rrf_sha256', 'physics_artifact') if key in manifest}
-        metrics = benchmark_metrics(dataset, ROOT, truth_mm=truth_mm) if truth_mm is not None else benchmark_metrics(dataset, ROOT)
+        # The scene autocal ran against is the truth for the line stiffness it applies.
+        truth_scene = scene if scene is not None else ROOT / catalogued_machine(machine)['scene']
+        metrics = benchmark_metrics(dataset, ROOT, truth_mm=truth_mm, scene=truth_scene)
         row.update(metrics, status='ok')
     except Exception as error:
         status = 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'failed'

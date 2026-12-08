@@ -1,47 +1,13 @@
 """Anchor fits on benchmark sweeps with pushed lines and outliers."""
 import copy
-import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-from autocal._autocal_common import _normalize_dataset_point_roles, build_anchor_initial_guess
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, fit_pose_least_squares, shift_dataset_home_offsets
-from autocal.tools.disturb_dataset import PULL_PROFILE, apply_events, disturb_point
-from autocal.tools.regress_calibration_logs import BENCHMARK_MACHINES
-
-REFERENCES = Path(__file__).resolve().parents[1] / "data" / "references"
-TRUTH = dict(BENCHMARK_MACHINES)
-# Max anchor error of the same fit on the undisturbed benchmark sweeps, plus 0.5 mm.
-LIMIT_MM = {"hangprinter_3": 1.45, "hangprinter_4": 1.2,
-            "hangprinter_5": 1.4, "hangprinter_5_pulley_reduced": 1.8}
-
-
-def _load(name):
-    return json.loads((REFERENCES / f"{name}.json").read_text())
-
-
-def _disturbed_points(dataset):
-    """Flat indices of points the recorded events changed."""
-    starts = np.cumsum([0] + [len(sweep["data_points"]) for sweep in dataset["sweeps"]])
-    disturbed = set()
-    for event in dataset["disturbances"]:
-        profile = PULL_PROFILE if event["kind"] == "pull" else (1.0,)
-        disturbed.update(int(starts[event["sweep"]]) + event["point"] + offset
-                         for offset, fraction in enumerate(profile) if fraction > 0)
-    return disturbed
-
-
-def _fit(dataset):
-    dataset = copy.deepcopy(dataset)
-    _normalize_dataset_point_roles(dataset)
-    seed = build_anchor_initial_guess(dataset, machine_type=dataset["machine_type"])
-    offsets = fit_pose_least_squares(dataset, seed, fit_home_offsets=True,
-                                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
-    return fit_pose_least_squares(shift_dataset_home_offsets(dataset, offsets["home_offsets_mm"]),
-                                  offsets["anchors"], fit_home_offsets=False,
-                                  home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
+from autocal.tools.disturb_dataset import apply_events, disturb_point
+from autocal.tools.robustness_benchmark import (
+    LIMIT_MM, TRUTH, disturbed_points as _disturbed_points, fit_recorded as _fit, load as _load,
+)
 
 
 @pytest.mark.parametrize("machine", sorted(TRUTH))
