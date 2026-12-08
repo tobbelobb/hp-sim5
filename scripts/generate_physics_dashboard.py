@@ -9,7 +9,7 @@ from pathlib import Path
 
 from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fingerprint
 from physics_dashboard_html import render
-from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, index, map_rows, phenomena, require
+from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, gap_references, index, map_rows, phenomena, require
 import physics_progress
 from sync_physics_project import STAGES
 
@@ -130,10 +130,11 @@ def markdown(data, base):
              "| " + " | ".join(str(data["coverage"][k]) for k in ("total", *LAYERS)) + " |", "",
              "A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).", "",
              "## Phenomenon inventory", "",
-             "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal | Map gaps and exceptions |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for row in data["map_rows"]:
-        cells = [row["id"], row["name"], *(row["implementation"][k] for k in LAYERS)]
+        gaps = [f"[{label}]({base}PHYSICS_implementation_map.md#{anchor})" for label, anchor in gap_references(row)]
+        cells = [row["id"], row["name"], *(row["implementation"][k] for k in LAYERS), ", ".join(gaps) or "—"]
         lines.append("| " + " | ".join(cells) + " |")
     lines += ["", "## Work packages", "",
              "| Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |",
