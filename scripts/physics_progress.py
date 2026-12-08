@@ -22,7 +22,7 @@ from collections import defaultdict
 import re
 from datetime import datetime
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from statistics import median
 import subprocess
 import sys
@@ -39,7 +39,7 @@ LABELS = {"hangprinter_3": "HP3", "hangprinter_4": "HP4", "hangprinter_5": "HP5"
           "hangprinter_5_pulley_reduced": "HP5r",
           "hangprinter_3_hyst_stickslip": "HP3 + hysteresis, stick-slip",
           "hangprinter_5_pulley_reduced_hyst_stickslip": "HP5r + hysteresis, stick-slip, bearings"}
-# Layers in display order. The development repos are hidden until selected.
+# Layers in display order. The development repos are hidden unless the page shows them.
 COVERAGE_SERIES = (("total", "Defined in PHYSICS.md", False), ("sim", "Simulator", False),
                    ("rrf", "ReprapFirmware", False), ("klipper", "Klipper", False),
                    ("autocal", "Autocal", False), ("flex", "Flex compensation dev", True),
@@ -62,16 +62,28 @@ def label(name):
     return name
 
 
-def point(date, commit, value, status="ok", note=None):
-    return {"date": date, "commit": commit, "value": value, "status": status, **({"note": note} if note else {})}
+def point(date, commit, value, status="ok", note=None, protocol=None):
+    return {"date": date, "commit": commit, "value": value, "status": status, **({"note": note} if note else {}),
+            **({"protocol": protocol} if protocol else {})}
 
 
 def chart(chart_id, title, unit, points_by_series, *, note="", direction="Lower is better", hidden=(), zero=True,
-          menu=None):
-    series = [{"name": name, "hidden": name in hidden, "points": points}
-              for name, points in points_by_series.items() if points]
+          menu=None, references=(), scale="linear", events=(), development=()):
+    """A chart spec. Series keep a fixed colour slot in their given order; references (baselines a
+    series should beat, or a ceiling such as the number of defined phenomena) draw as neutral
+    dashed lines outside the categorical palette."""
+    series, colour = [], 0
+    for name, points in points_by_series.items():
+        if not points:
+            continue
+        entry = {"name": name, "hidden": name in hidden, "reference": name in references, "points": points,
+                 **({"dev": True} if name in development else {})}
+        if not entry["reference"]:
+            entry["colour"] = colour
+            colour += 1
+        series.append(entry)
     return {"id": chart_id, "title": title, "menu": menu or title, "unit": unit, "note": note,
-            "direction": direction, "zero": zero, "series": series}
+            "direction": direction, "zero": zero, "scale": scale, "series": series, "events": list(events)}
 
 
 # --- Coverage ------------------------------------------------------------------------------
@@ -106,87 +118,129 @@ def coverage_chart(history, current):
     skipped = history.get("skipped_revisions", 0) if history else 0
     note = ("A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐) in any "
             "clause. Mitigations (≈), diagnostics (◇), interfaces (↗), exceptions and gaps do not count. "
-            "Autocal therefore excludes disturbances it only tolerates. "
-            f"Currently {current['total']} defined: simulator {current['sim']}, RRF {current['rrf']}, "
-            f"Klipper {current['klipper']}, autocal {current['autocal']}, flex {current['flex']}, "
-            f"forward {current['fwd']}.")
+            "Autocal therefore excludes disturbances it only tolerates.")
     if skipped:
         note += (f" {skipped} earlier revision{'s' if skipped > 1 else ''} predate{'' if skipped > 1 else 's'} "
                  "the current matrix format and are not plotted.")
     return chart("coverage", "Phenomena defined and modelled per layer", "phenomena", series, note=note,
-                 menu="Phenomena modelled per layer",
-                 direction="Higher is more coverage", hidden={n for _, n, h in COVERAGE_SERIES if h})
+                 menu="Phenomena modelled per layer", references={"Defined in PHYSICS.md"},
+                 direction="Higher is more coverage", hidden={n for _, n, h in COVERAGE_SERIES if h},
+                 development={n for _, n, h in COVERAGE_SERIES if h})
 
 
 # --- Physics measurements -----------------------------------------------------------------
 
-def protocol_series(name, by_protocol):
-    """One series per protocol of a named observable, oldest first. Lines never join
-    measurements made under different protocols: each keeps its fingerprint, shares the
-    observable's colour, and all but the newest are dashed."""
-    order = sorted(by_protocol, key=lambda fp: min((when(p["date"]) for p in by_protocol[fp] if p["date"]),
-                                                   default=0))
-    series = []
-    for index, fp in enumerate(order):
-        points = by_protocol[fp]
-        if len(order) > 1:
-            start = min((p["date"] for p in points if p["date"]), default=None, key=when)
-            since = f", from {start[:10]}" if start else ""
-            title = f"{name} · protocol {index + 1}/{len(order)} ({fp[:8]}{since})"
+def protocol_change(before, after):
+    """What differs between two measurement protocols, as readable names: an edited input file
+    by its file name, any other protocol entry by its key."""
+    changed = []
+    for key in sorted(set(before) | set(after)):
+        old, new = before.get(key), after.get(key)
+        if old == new:
+            continue
+        if isinstance(old, dict) and isinstance(new, dict):
+            changed += [PurePosixPath(name).name for name in sorted(set(old) | set(new)) if old.get(name) != new.get(name)]
         else:
-            title = name
-        # A protocol that never produced a value keeps its legend entry and data-table column,
-        # so its failures stay visible next to the protocols that did measure.
-        if not any(p["value"] is not None for p in points):
-            title += " · no successful measurement"
-        series.append({"name": title, "protocol": fp, "dashed": index < len(order) - 1, "points": points})
-    return series
+            changed.append(key.replace("_", " "))
+    return changed
+
+
+def protocol_events(series, protocols):
+    """Revisions where a series' measurement protocol differs from its previous measured revision.
+    Lines break there (the renderer never joins points of different protocols) and the chart marks
+    the revision, naming what changed. Revisions where several series change together share one event."""
+    events = {}
+    for entry in series:
+        previous, seen = None, set()
+        for p in entry["points"]:
+            fp = p.get("protocol")
+            if previous is not None and fp != previous:
+                event = events.setdefault(p["commit"], {"commit": p["commit"], "date": p["date"], "series": [],
+                                                        "changed": [], "returning": True})
+                event["series"].append(entry["name"])
+                for name in protocol_change(protocols.get(previous, {}), protocols.get(fp, {})):
+                    if name not in event["changed"]:
+                        event["changed"].append(name)
+                event["returning"] &= fp in seen
+            seen.add(fp)
+            previous = fp
+    result = []
+    for event in events.values():
+        names = event["series"]
+        who = names[0] if len(names) == 1 else f"{len(names)} series"
+        what = ", ".join(event["changed"]) or "protocol inputs"
+        text = f"Measurement protocol changed for {who}: {what} differs."
+        if event["returning"]:
+            text += " Same protocol as an earlier revision."
+        result.append({"commit": event["commit"], "date": event["date"], "text": text})
+    return result
 
 
 def select_attempt(attempts):
-    """The attempt a chart shows for one commit, series and protocol: a measured value beats an
-    execution error, then the latest record time wins, then the later position in the history
-    (rows recorded before record times existed). Superseded failures are named in its note."""
+    """The attempt a chart shows for one commit and series: a measured value beats an execution
+    error, then the latest record time wins, then the later position in the history (rows recorded
+    before record times existed). Superseded failures and values measured under another protocol
+    are named in its note."""
     position, chosen = max(attempts, key=lambda item: (item[1]["value"] is not None,
                                                        item[1].get("recorded_at") or "", item[0]))
+    notes = []
     failed = sum(1 for _, row in attempts if row is not chosen and row["status"] in ("error", "failed"))
     if failed:
-        note = f"{failed} other failed attempt{'s' if failed > 1 else ''} on this commit"
+        notes.append(f"{failed} other failed attempt{'s' if failed > 1 else ''} on this commit")
+    others = sorted({row["value"] for _, row in attempts
+                     if row["fingerprint"] != chosen["fingerprint"] and row["value"] is not None})
+    if others:
+        notes.append("another protocol measured " + ", ".join(f"{v:.4g}" for v in others))
+    if notes:
+        note = "; ".join(notes)
         chosen = dict(chosen, detail=f"{chosen['detail']}; {note}" if chosen.get("detail") else note)
     return chosen
 
 
 def measurement_charts(data, track, dates):
-    """Charts for the metrics of one track. Package metrics (track None) keep undated points,
-    which plot in recorded order; tracks plot by commit date and drop undated points."""
+    """Charts for the metrics of one track: one line per observable, broken and marked where its
+    measurement protocol changes. A metric may split into several views, each naming its series and
+    the reference lines they should beat. Package metrics (track None) keep undated points, which
+    plot in recorded order; tracks plot by commit date and drop undated points."""
     metrics = [m for m in data["metrics"] if m.get("track") == track]
     attempts = defaultdict(list)
+    protocols = {}
     for position, row in enumerate(data["history"]):
-        attempts[(row["metric"], row["series"], row["commit"], row["fingerprint"])].append((position, row))
+        attempts[(row["metric"], row["series"], row["commit"])].append((position, row))
+        protocols[row["fingerprint"]] = row.get("protocol") or {}
     latest = {key: select_attempt(rows) for key, rows in attempts.items()}
     charts = []
     for metric in metrics:
-        grouped = defaultdict(lambda: defaultdict(list))
-        for (metric_id, name, commit, fp), row in latest.items():
+        by_series = defaultdict(list)
+        for (metric_id, name, commit), row in latest.items():
             if metric_id != metric["id"]:
                 continue
             date = row.get("date") or dates(commit)
             if date is None and track is not None:
                 continue
             status = {"passed": "ok", "reported": "ok"}.get(row["status"], row["status"])
-            grouped[label(name)][fp].append(point(date, commit, row["value"], status, row.get("detail")))
-        series = []
-        for colour, (name, by_protocol) in enumerate(grouped.items()):
-            for points in by_protocol.values():
-                if all(p["date"] for p in points):
-                    points.sort(key=lambda p: when(p["date"]))
-            for entry in protocol_series(name, by_protocol):
-                entry["colour"] = colour
-                entry["hidden"] = name in set(metric.get("hidden_series", ()))
-                series.append(entry)
-        charts.append({"id": metric["id"], "title": metric["name"], "menu": metric.get("menu", metric["name"]),
-                       "unit": metric["unit"], "note": metric["scope"],
-                       "direction": metric["direction"], "zero": True, "series": series})
+            by_series[name].append(point(date, commit, row["value"], status, row.get("detail"), row["fingerprint"]))
+        for points in by_series.values():
+            if all(p["date"] for p in points):
+                points.sort(key=lambda p: when(p["date"]))
+        views = metric.get("views") or [{"id": metric["id"]}]
+        assigned = {name for view in views for name in (*view.get("series", {}), *view.get("references", {}))}
+        for index, view in enumerate(views):
+            names = {**view.get("series", {}), **view.get("references", {})}
+            if not names:
+                names = {name: label(name) for name in by_series}
+            elif index == 0:
+                # Series no view names still appear, under their own names.
+                names.update({name: label(name) for name in by_series if name not in assigned})
+            ordered = {names[name]: by_series[name] for name in names if name in by_series}
+            references = {names[name] for name in view.get("references", {})}
+            hidden = {label(name) for name in metric.get("hidden_series", ())}
+            spec = chart(view["id"], view.get("title", metric["name"]), metric["unit"], ordered,
+                         note=view.get("note", metric["scope"]), direction=metric["direction"],
+                         menu=view.get("menu", metric.get("menu", metric["name"])), hidden=hidden,
+                         references=references, scale=view.get("scale", metric.get("scale", "linear")))
+            spec["events"] = protocol_events(spec["series"], protocols)
+            charts.append(spec)
     return charts
 
 
@@ -259,7 +313,7 @@ def autocal_charts(rows):
         for name in anchors:
             series[f"Anchor {name}"] = _aggregate(mine, _anchor_distance(name), ANCHORS_MISSING).get(machine, [])
         accuracy.append(chart(f"accuracy-{machine}", f"{label(machine)} anchor error", "mm", series,
-                              menu=f"{label(machine)}: anchor positions",
+                              menu=f"{label(machine)}: anchor positions", scale="log",
                               note="Largest coordinate error is the long-running accuracy_mm. Anchor lines are each "
                                    "anchor's distance from truth, available from the per-parameter scorer onward."))
     accuracy.append(chart("accuracy-stiffness", "Line stiffness M666 S error", "%", menu="All machines: line stiffness (M666 S)",
@@ -328,6 +382,27 @@ def build(data, *, autocal_rows=None, coverage=None, dates=lambda commit: None):
 
 def read_autocal_results(path):
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
+
+
+def commit_subjects(root, sections):
+    """First lines of the commit messages behind every plotted revision, for hover text. Revisions
+    missing from the local clone are left out."""
+    commits = sorted({p["commit"] for section in sections for spec in section["charts"]
+                      for s in spec["series"] for p in s["points"] if re.fullmatch("[0-9a-f]{40}", p["commit"])})
+    if not commits:
+        return {}
+    return {commit: subject for commit, (_, subject) in commit_info(root, commits).items()}
+
+
+def commit_info(root, commits):
+    """Commit date and subject for each commit present in the local clone."""
+    commits = sorted(set(commits))
+    if not commits:
+        return {}
+    log = subprocess.run(["git", "log", "--no-walk=unsorted", "--ignore-missing", "--stdin", "--format=%H %cI %s"],
+                         cwd=root, input="\n".join(commits) + "\n", capture_output=True, text=True).stdout
+    return {sha: (date, subject) for sha, date, subject in
+            (line.split(" ", 2) for line in log.splitlines() if line.count(" ") >= 2)}
 
 
 def commit_dates(root=ROOT):

@@ -311,7 +311,25 @@
         "E1",
         "E2"
       ],
-      "menu": "Whole-run position error"
+      "menu": "Whole-run position error",
+      "views": [
+        {
+          "id": "iso9283-trajectory",
+          "title": "CircPath whole-run reflector error",
+          "menu": "Circle paths: whole-run error",
+          "note": "RMS distance between simulated and FARO reflector positions over each circle-path run, averaged over the eight cases. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "series": {"CircPath simulator, mean of 8 cases": "Simulator"},
+          "references": {"CircPath rigid controller pose, mean of 8 cases": "Rigid controller pose (no physics)"}
+        },
+        {
+          "id": "iso9283-planea-trajectory",
+          "title": "PlaneA whole-run reflector error",
+          "menu": "PlaneA: whole-run error",
+          "note": "RMS distance between simulated and FARO reflector positions over the whole PlaneA run, replayed from the recorded encoders or from the firmware's commanded motion. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "series": {"PlaneA encoder-driven replay": "Encoder-driven replay", "PlaneA firmware-commanded replay": "Firmware-commanded replay"},
+          "references": {"PlaneA rigid controller pose": "Rigid controller pose (no physics)"}
+        }
+      ]
     },
     {
       "id": "iso9283-circpath",
@@ -381,7 +399,8 @@
       ],
       "map_ids": [],
       "track": "robustness",
-      "menu": "Pushed lines and outlier points"
+      "menu": "Pushed lines and outlier points",
+      "scale": "log"
     },
     {
       "id": "robustness-noise-0.05mm",
