@@ -55,7 +55,9 @@ class PhysicsRegistryTests(unittest.TestCase):
         html, snapshot = render(data, REPO, "../"), markdown(data, "../")
         for row in data["map_rows"]:
             summary = html.split(f'<details id="phenomenon-{row["id"]}"><summary>', 1)[1].split("</summary>", 1)[0]
-            self.assertEqual(summary.count('class="layer"'), 6)
+            self.assertEqual(summary.count('class="layer"'), 4)
+            # The flex and fwd development repos stay in the page behind the show-development toggle.
+            self.assertEqual(summary.count('class="layer dev"'), 2)
             for layer, status in row["implementation"].items():
                 self.assertIn(f'>{layer}<small>{status}</small>', summary)
             self.assertIn(f'| {row["id"]} | {row["name"]} |', snapshot)
@@ -374,26 +376,31 @@ class ReviewRegressionTests(unittest.TestCase):
 
     def test_protocols_never_share_a_line(self):
         from physics_progress import measurement_charts
+        from physics_dashboard_html import line_chart
         data = load_registry(ROOT)
+        protocols = {"f1": {"inputs_sha256": {"scripts/measure.mjs": "a" * 64}},
+                     "f2": {"inputs_sha256": {"scripts/measure.mjs": "b" * 64}}}
         rows = []
         for i, (fp, value) in enumerate((("f1", 30.0), ("f1", 29.0), ("f2", 20.0), ("f2", 19.0))):
             rows.append(dict(metric="iso9283-circpath", series="20_Std_Load13900", commit=f"{i:040d}", value=value,
-                             status="passed", fingerprint=fp * 32, date=f"2026-12-0{i + 1}T00:00:00+00:00"))
-        # Two protocols on one commit keep both observations.
+                             status="passed", fingerprint=fp * 32, protocol=protocols[fp],
+                             date=f"2026-12-0{i + 1}T00:00:00+00:00"))
+        # Two protocols on one commit: the chart shows one and names the other's value.
         rows.append(dict(rows[2], commit=rows[1]["commit"], date=rows[1]["date"], value=21.0))
         charts = {c["id"]: c for c in measurement_charts(dict(data, history=rows), "iso9283", lambda c: None)}
-        series = charts["iso9283-circpath"]["series"]
-        self.assertEqual(len(series), 2)
-        old, new = series
-        self.assertEqual([p["value"] for p in old["points"]], [30.0, 29.0])
-        self.assertEqual([p["value"] for p in new["points"]], [21.0, 20.0, 19.0])
-        self.assertTrue(old["dashed"] and not new["dashed"])
-        self.assertEqual(old["colour"], new["colour"])
-        self.assertIn("13.9 kg, standard preload · protocol 1/2 (f1f1f1f1, from 2026-12-01)", old["name"])
-        from physics_dashboard_html import line_chart
-        html = line_chart(charts["iso9283-circpath"], "https://example.invalid")
-        self.assertIn('stroke-dasharray', html)
-        self.assertIn(f'title="Protocol {"f1" * 32}"', html)
+        chart = charts["iso9283-circpath"]
+        (series,) = chart["series"]
+        self.assertEqual(series["name"], "13.9 kg, standard preload")
+        self.assertEqual([p["value"] for p in series["points"]], [30.0, 21.0, 20.0, 19.0])
+        self.assertIn("another protocol measured 29", series["points"][1]["note"])
+        (event,) = chart["events"]
+        self.assertEqual(event["commit"], rows[1]["commit"])
+        self.assertIn("measure.mjs differs", event["text"])
+        html = line_chart(chart, "https://example.invalid")
+        path = html.split('<path class="line" ', 1)[1].split('d="', 1)[1].split('"', 1)[0]
+        self.assertEqual(path.count("M"), 2)
+        self.assertIn('class="event"', html)
+        self.assertIn("protocol changed", html)
 
     def test_successful_runs_without_a_value_are_explained_gaps(self):
         from physics_progress import autocal_charts
@@ -439,6 +446,42 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertEqual(backfill.missing(rows, commit, "iso9283", "committed"),
                          backfill.expected("iso9283", "committed"))
 
+    def test_degenerate_charts_still_render(self):
+        from physics_dashboard_html import line_chart
+        from physics_progress import chart, point
+        day = "2026-12-0{}T00:00:00+00:00".format
+        # A log axis over identical values.
+        flat = chart("a", "A", "mm", {"S": [point(day(1), "1" * 40, 1.0), point(day(2), "2" * 40, 1.0)]}, scale="log")
+        self.assertIn("<svg", line_chart(flat, "r"))
+        from physics_dashboard_html import _log_ticks
+        tiny = _log_ticks(1e-13, 1.0)
+        self.assertTrue(all(t > 0 for t in tiny) and tiny[0] <= 1e-13 and tiny[-1] >= 1.0)
+        # A series whose only point is cropped as a leading failure.
+        cropped = chart("b", "B", "min", {"HP3": [point(day(1), "1" * 40, None, "error", "timeout")],
+                                          "HP4": [point(day(2), "2" * 40, 5.0), point(day(3), "3" * 40, 6.0)]})
+        html = line_chart(cropped, "r")
+        self.assertIn('<span class="now">failed</span>', html)
+        # One plotted revision keeps the CSV payload without a plot.
+        single = chart("c", "C", "mm", {"S": [point(day(1), "1" * 40, None, "error", "x"), point(day(2), "2" * 40, 3.0)]})
+        html = line_chart(single, "r")
+        self.assertNotIn("<svg", html)
+        self.assertIn('"all":', html)
+
+    def test_package_metrics_are_a_scorecard_by_work_package(self):
+        from physics_dashboard_html import package_metrics
+        data = load_registry(ROOT)
+        sag = [dict(metric="payload-sag", series="S", commit=f"{i:040d}", value=49.8, status="passed", attempt=str(i),
+                    source="src/wasm/cable_solver/tests/darus4614_copacabana.rs", protocol={"t": 1},
+                    fingerprint="f" * 64, experiment_fingerprint=f"{i:064d}") for i in range(3)]
+        html = package_metrics(dict(data, history=data["history"] + sag), "r", lambda p: p,
+                               lambda ids: "", {})
+        self.assertEqual(html.count('class="pkg-group"'), 6)
+        self.assertIn("Not measured yet", html)
+        self.assertIn("CI, every commit", html)
+        self.assertIn("· 3 revisions", html)
+        self.assertIn("over limit", html)
+        self.assertEqual(html.count('id="metric-'), len([m for m in data["metrics"] if not m.get("track")]))
+
     def test_progress_plots_follow_package_metrics_in_one_viewer(self):
         from generate_physics_dashboard import REPO, render
         html = render(load_registry(ROOT), REPO, "../")
@@ -477,15 +520,20 @@ class AttemptPrecedenceTests(unittest.TestCase):
         self.assertEqual(self.chosen([newer, retry])[1]["value"], 24.0)
 
     def test_a_protocol_that_never_measured_stays_visible(self):
-        from physics_progress import protocol_series, point
-        ok = [point("2026-12-01T00:00:00+00:00", "a" * 40, 25.0)]
-        crashed = [point("2026-12-02T00:00:00+00:00", "b" * 40, None, "error", "crash")]
-        series = protocol_series("Case", {"old": ok, "new": crashed})
-        self.assertEqual(len(series), 2)
-        self.assertIn("no successful measurement", series[1]["name"])
         from physics_dashboard_html import line_chart
-        html = line_chart({"id": "x", "title": "T", "unit": "mm", "series": series}, "r")
-        self.assertIn("error: crash", html)
+        base = self.rows()
+        ok = dict(base, value=25.0, status="passed")
+        crashed = [dict(base, commit=c * 40, fingerprint="e" * 64, value=None, status="error", detail="crash",
+                        date=f"2026-12-0{i + 2}T00:00:00+00:00") for i, c in enumerate("23")]
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=[ok, *crashed]), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        html = line_chart(chart, "r")
+        legend = html.split('<div class="legend">', 1)[1].split("</div>", 1)[0]
+        self.assertIn('<span class="now">failed</span>', legend)
+        self.assertIn("Runs failed", html)
+        self.assertIn('title="crash"', html)
 
     def test_records_carry_their_time(self):
         from collect_physics_measurements import record
