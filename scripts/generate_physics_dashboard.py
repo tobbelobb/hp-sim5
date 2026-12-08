@@ -109,6 +109,9 @@ def load_registry(root, additional=None):
                 (digest is None and status == "error") or re.fullmatch(r"[a-f0-9]{64}", digest or "")
                 for digest in inputs.values()
             ), f"incomplete measurement protocol {key}")
+        if "recorded_at" in point:
+            require(isinstance(point["recorded_at"], str) and re.fullmatch(
+                r"\d{4}-\d\d-\d\dT[\d:]+(Z|[+-]\d\d:\d\d)", point["recorded_at"]), f"invalid record time {key}")
         if "date" in point:
             require(isinstance(point["date"], str) and re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:]+(Z|[+-]\d\d:\d\d)", point["date"]),
                     f"invalid commit date {key}")

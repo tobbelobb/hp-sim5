@@ -347,7 +347,7 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
                 cls = ' class="hollow"' if failed else ''
                 fill = '' if failed else f' fill="{color}"'
                 marks.append(f'<circle{cls} cx="{x:.1f}" cy="{y:.1f}" r="3.5" stroke="{color}"{fill}/>')
-        hidden = ' off' if s['hidden'] else ''
+        hidden = ' off' if s.get('hidden') else ''
         parts.append(f'<g class="series{hidden}" data-series="{index}"><path class="line" stroke="{color}"{dash} '
                      f'd="{" ".join(path)}"/>{"".join(marks)}</g>')
     parts.append(f'<line class="cross" x1="0" x2="0" y1="{TOP}" y2="{BOTTOM}"/>')
@@ -357,7 +357,7 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
     svg = (f'<svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="{title}, by commit">'
            f'{"".join(parts)}</svg>')
     legend = ''.join(
-        f'<button type="button" data-series="{i}" aria-pressed="{str(not s["hidden"]).lower()}"'
+        f'<button type="button" data-series="{i}" aria-pressed="{str(not s.get("hidden")).lower()}"'
         f'{" title=" + chr(34) + "Protocol " + escape(s["protocol"]) + chr(34) if s.get("protocol") else ""}>'
         f'<span class="key{" dashed" if s.get("dashed") else ""}" style="--k:var(--c{s.get("colour", i) % 8})"></span>'
         f'{escape(s["name"])}</button>'

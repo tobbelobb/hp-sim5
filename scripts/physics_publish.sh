@@ -15,6 +15,13 @@
 #       Commit measurements.json and dashboard.* in DIR when changed and push the branch.
 #   physics_publish.sh pages DASHBOARD.html
 #       Publish the page as physics/index.html on deploy_flipper and request a Pages build.
+#   physics_publish.sh record RESULT_DIR ATTEMPT COMMIT
+#       Append measurements to physics-benchmark-history without a concurrency group:
+#       fetch the tip, append, push, and start again from the new tip if another
+#       writer pushed first. Recording is never queued behind or cancelled by a render.
+#   physics_publish.sh publish-dashboard REVISION
+#       Render from the latest histories, store the dashboard beside them (with the same
+#       retry) and publish it to Pages. Replaceable: a newer render supersedes it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -71,26 +78,68 @@ case "$1" in
     ;;
   pages)
     page=$(realpath "$2")
-    site=$(mktemp -d)/site
-    git fetch --depth=1 origin deploy_flipper
-    git worktree add --detach --no-checkout "$site" FETCH_HEAD
-    git -C "$site" sparse-checkout set --no-cone /physics/index.html
-    git -C "$site" checkout -q
-    install -D "$page" "$site/physics/index.html"
-    git -C "$site" add physics/index.html
-    if ! git -C "$site" diff --cached --quiet; then
-      git -C "$site" -c user.name=github-actions -c user.email=github-actions@github.com \
-        commit -q -m "Publish physics dashboard for $(git rev-parse HEAD)"
-      git -C "$site" push origin HEAD:refs/heads/deploy_flipper
-    fi
-    git worktree remove --force "$site"
+    for try in 1 2 3 4 5; do
+      site=$(mktemp -d)/site
+      git fetch --depth=1 origin deploy_flipper
+      git worktree add --detach --no-checkout "$site" FETCH_HEAD
+      git -C "$site" sparse-checkout set --no-cone /physics/index.html
+      git -C "$site" checkout -q
+      install -D "$page" "$site/physics/index.html"
+      git -C "$site" add physics/index.html
+      pushed=true
+      if ! git -C "$site" diff --cached --quiet; then
+        git -C "$site" -c user.name=github-actions -c user.email=github-actions@github.com \
+          commit -q -m "Publish physics dashboard for $(git rev-parse HEAD)"
+        git -C "$site" push origin HEAD:refs/heads/deploy_flipper || pushed=false
+      fi
+      git worktree remove --force "$site"
+      [[ $pushed == true ]] && break
+      [[ $try == 5 ]] && exit 1
+      echo "deploy_flipper moved; publishing again ($try/5)" >&2
+      sleep $((try * 5))
+    done
     # Pushes made with GITHUB_TOKEN need an explicit branch-site rebuild.
     if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
       gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
     fi
     ;;
+  record)
+    result_dir=$2 attempt=$3 commit=$4
+    for try in 1 2 3 4 5; do
+      dir=$(mktemp -d)/history
+      "$0" history-worktree "$dir" >/dev/null
+      # Appending to a fresh tip never duplicates rows: each attempt is recorded once per tip.
+      "$0" candidate "$result_dir" "$dir/measurements.json" "$attempt" "$commit"
+      if "$0" push-history "$dir" "Physics measurements for $commit"; then
+        git worktree remove --force "$dir"
+        exit 0
+      fi
+      git worktree remove --force "$dir"
+      echo "physics-benchmark-history moved; retrying from its new tip ($try/5)" >&2
+      sleep $((try * 5))
+    done
+    exit 1
+    ;;
+  publish-dashboard)
+    revision=$2
+    for try in 1 2 3 4 5; do
+      dir=$(mktemp -d)/history
+      "$0" history-worktree "$dir" >/dev/null
+      "$0" render "$dir/measurements.json" "$dir" "$revision"
+      if "$0" push-history "$dir" "Render physics dashboard for $revision"; then
+        cp "$dir"/dashboard.* "${PHYSICS_DASHBOARD_OUT:-$(dirname "$dir")}/" 2>/dev/null || true
+        "$0" pages "$dir/dashboard.html"
+        git worktree remove --force "$dir"
+        exit 0
+      fi
+      git worktree remove --force "$dir"
+      echo "physics-benchmark-history moved; rendering again from its new tip ($try/5)" >&2
+      sleep $((try * 5))
+    done
+    exit 1
+    ;;
   *)
-    echo "usage: $0 candidate|render|history-worktree|push-history|pages ..." >&2
+    echo "usage: $0 candidate|render|record|publish-dashboard|history-worktree|push-history|pages ..." >&2
     exit 2
     ;;
 esac
