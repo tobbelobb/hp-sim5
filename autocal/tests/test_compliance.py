@@ -2111,3 +2111,256 @@ def test_remaining3_l3_automatic_export_guards_residuals_bounds_and_antiphase_pa
     assert l3_paired["export_acceptable"] is True
     assert l3_paired["structural_compliance_mm_per_n"] == pytest.approx(0.08, abs=1e-4)
     assert l3_paired["rms_mm"] < 1e-4
+
+
+def test_edge1_failed_corrective_refit_atomically_reverts_model_and_export(tmp_path, monkeypatch):
+    """Edge case 1 (P1): a failed corrective refit must not leave mixed old geometry and new export/overrides."""
+    import json
+    import autocal.fit_stage as fit_stage
+    from autocal.active_learning import SweepConfig
+    from autocal.pose_planning import predict_sweep_positions
+
+    anchors = np.asarray(HP3_ANCHORS, dtype=float)
+    n = anchors.shape[0]
+    radius = 30.0
+    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
+    home_dist = np.linalg.norm(anchors, axis=1)
+
+    sweep_cfgs = [
+        SweepConfig((0, 3), (250.0, -150.0), 1, 2),
+        SweepConfig((1, 3), (250.0, -150.0), 2, 0),
+        SweepConfig((2, 3), (250.0, -150.0), 0, 1),
+    ]
+    sweeps = []
+    for sw_idx, cfg in enumerate(sweep_cfgs):
+        pos = predict_sweep_positions(anchors, cfg, 6, 0.35)
+        rel = np.linalg.norm(anchors[None, :, :] - pos[:, None, :], axis=2) - home_dist[None, :]
+        sweeps.append({
+            "id": f"s{sw_idx}",
+            "fixed_anchors": list(cfg.fixed_anchors),
+            "fixed_lengths": [float(d) for d in cfg.fixed_deltas_mm],
+            "drive_anchor": int(cfg.drive_anchor),
+            "sensor_anchor": int(cfg.sensor_anchor),
+            "data_points": [
+                {
+                    "l_drive": float(rel[p, cfg.drive_anchor]),
+                    "l_sensor": float(rel[p, cfg.sensor_anchor]),
+                    "raw_angles_deg": (rel[p] / mm_per_deg).tolist(),
+                    "sensor_force_n": 10.0,
+                }
+                for p in range(len(pos))
+            ],
+            "metadata": {
+                "sensor_force_profile": False,
+                "compliance_probes": [{
+                    "sensor_anchor": int(cfg.sensor_anchor),
+                    "drive_anchor": int(cfg.drive_anchor),
+                    "held_anchors": [a for a in range(n) if a != cfg.sensor_anchor],
+                    "levels": [{"force_n": 2.0, "mu_deg": [0.0] * n}, {"force_n": 12.0, "mu_deg": [0.0] * n}],
+                }],
+            },
+        })
+
+    ds_path = tmp_path / "failed_corrective_refit.json"
+    ds_path.write_text(json.dumps({
+        "version": "1.0",
+        "machine_type": "hangprinter_3",
+        "num_anchors": n,
+        "dimensions": 3,
+        "config": {
+            "mm_per_degree": mm_per_deg.tolist(),
+            "stiffness_provenance": "intrinsic_known",
+            "m666_before_data_collection": {
+                "S": 100_000.0, "W": 1.0, "U": [1.0] * n, "N": [1.0] * n, "Y": [200.0] * n,
+                "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
+            },
+            "force_tuning": {"force_low_n": 0.05, "force_mid_n": 10.0, "force_max_n": 25.0},
+        },
+        "sweeps": sweeps,
+    }))
+
+    common_kwargs = dict(
+        solve_restarts=1, solve_iterations=50, solve_optimizer="L-BFGS-B",
+        pointwise_residual_mode="sampson", pointwise_filtering=False, pointwise_global_mad=False,
+        sweep_wise_filtering=False, sweep_metric="median", use_noise_mean=False,
+        sigma_source="auto", robust_debug=False, residuals_csv=None, generate_report=False,
+        find_radii="off", find_buildup_factor="off", base_radii=None, buildup_factor=None,
+        r0_bounds=None, b_bounds=None, r0_prior_sigma_mm=None, b_prior_sigma=None,
+        spool_outer_iters=1, theta0_mode="zero", line_width=0.5, sigma_floor_mm=None,
+        fd_eps_mm=1.0, regularization=1e-6, collector_args=(),
+        fit_home_offsets=False, fit_stretch_varpro=False,
+        stiffness_provenance="intrinsic_known", initial_guess=anchors,
+    )
+
+    # Subcase A: initial fit accepts c=0.08, final resolve proposes c=0.14, corrective refit fails ->
+    # must atomically keep c=0.08 in BOTH physical_model AND exported M666.1 C!
+    accepted_08 = {
+        "source": "compliance_probe_l3_fixed_ea",
+        "interpretation": "structural_compliance_given_known_rope_ea",
+        "configured_stiffness_provenance": "intrinsic_known",
+        "stiffness_provenance": "intrinsic_known",
+        "export_m666_s": False,
+        "export_m666_1_c": True,
+        "structural_compliance_mm_per_n": [0.08] * n,
+        "structural_compliance_scalar_mm_per_n": 0.08,
+    }
+    candidate_14 = {
+        **accepted_08,
+        "structural_compliance_mm_per_n": [0.14] * n,
+        "structural_compliance_scalar_mm_per_n": 0.14,
+    }
+    resolve_calls = {"n": 0}
+
+    def fake_resolve_a(*_a, **_kw):
+        resolve_calls["n"] += 1
+        return accepted_08 if resolve_calls["n"] == 1 else candidate_14
+
+    orig_fit = fit_stage.fit_pose_least_squares
+
+    def fake_fit_fail_on_14(*args, **kwargs):
+        c_arg = kwargs.get("structural_compliance_mm_per_n")
+        if c_arg is not None and abs(float(c_arg[0]) - 0.14) < 1e-6:
+            return {"success": False, "message": "synthetic corrective refit failure"}
+        return orig_fit(*args, **kwargs)
+
+    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", fake_resolve_a)
+    monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fake_fit_fail_on_14)
+
+    res_a = fit_stage.fit_ellipse_dataset(ds_path, **common_kwargs)
+    assert "corrective_refit_failed" in res_a["warnings"]
+    assert res_a["physical_model"].structural_compliance_mm_per_n == pytest.approx((0.08,) * n)
+    assert res_a["measured_stiffness"]["export_m666_1_c"] is True
+    assert res_a["measured_stiffness"]["structural_compliance_mm_per_n"] == pytest.approx([0.08] * n)
+    assert res_a["measured_stiffness"]["corrective_refit_failed"] is True
+    assert _m666_1_from_plan(res_a) == "M666.1 C0.080000:0.080000:0.080000:0.080000"
+
+    # Subcase B: initial fit accepted no L1/L3 export, final resolve proposes joint M666 S + M666.1 C,
+    # corrective refit fails -> must keep original model (None overrides) AND block both exports!
+    candidate_joint = {
+        "source": "compliance_probe_joint_l1_l3",
+        "interpretation": "intrinsic_rope_ea",
+        "configured_stiffness_provenance": "unverified",
+        "stiffness_provenance": "joint_identified",
+        "export_m666_s": True,
+        "export_m666_1_c": True,
+        "intrinsic_rope_stiffness_n": 50_000.0,
+        "stiffness_n": 50_000.0,
+        "structural_compliance_mm_per_n": [0.11] * n,
+        "structural_compliance_scalar_mm_per_n": 0.11,
+    }
+    resolve_calls["n"] = 0
+
+    def fake_resolve_b(*_a, **_kw):
+        resolve_calls["n"] += 1
+        return None if resolve_calls["n"] == 1 else candidate_joint
+
+    def fake_fit_fail_on_joint(*args, **kwargs):
+        if kwargs.get("rope_stiffness_n") is not None:
+            return {"success": False, "message": "synthetic joint corrective refit failure"}
+        return orig_fit(*args, **kwargs)
+
+    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", fake_resolve_b)
+    monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fake_fit_fail_on_joint)
+
+    res_b = fit_stage.fit_ellipse_dataset(ds_path, **{**common_kwargs, "stiffness_provenance": "unverified"})
+    assert "corrective_refit_failed" in res_b["warnings"]
+    assert res_b["physical_model"].spring_k_multiplier == pytest.approx(1.0)
+    assert res_b["physical_model"].structural_compliance_mm_per_n is None
+    assert res_b["physical_model"].rope_stiffness_n is None
+    assert res_b["measured_stiffness"]["export_m666_s"] is False
+    assert res_b["measured_stiffness"]["export_m666_1_c"] is False
+    assert res_b["measured_stiffness"]["export_blocked_reason"] == "corrective_refit_failed"
+    assert _m666_from_plan(res_b) is None
+    assert _m666_1_from_plan(res_b) is None
+
+
+def test_edge2_spool_fitting_keeps_identified_l1_l3_diagnostic_only(tmp_path, monkeypatch):
+    """Edge case 2 (P2): spool-fitting workflows do not run the L1/L3 corrective refit,
+    so any newly identified L1/L3 parameters must remain diagnostic-only (never exported)."""
+    import json
+    import autocal.fit_stage as fit_stage
+    from autocal.active_learning import SweepConfig
+    from autocal.pose_planning import predict_sweep_positions
+
+    anchors = np.asarray(HP3_ANCHORS, dtype=float)
+    n = anchors.shape[0]
+    radius = 30.0
+    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
+    home_dist = np.linalg.norm(anchors, axis=1)
+
+    sweep_cfgs = [
+        SweepConfig((0, 3), (250.0, -150.0), 1, 2),
+        SweepConfig((1, 3), (250.0, -150.0), 2, 0),
+        SweepConfig((2, 3), (250.0, -150.0), 0, 1),
+    ]
+    sweeps = []
+    for sw_idx, cfg in enumerate(sweep_cfgs):
+        pos = predict_sweep_positions(anchors, cfg, 6, 0.35)
+        rel = np.linalg.norm(anchors[None, :, :] - pos[:, None, :], axis=2) - home_dist[None, :]
+        sweeps.append({
+            "id": f"s{sw_idx}",
+            "fixed_anchors": list(cfg.fixed_anchors),
+            "fixed_lengths": [float(d) for d in cfg.fixed_deltas_mm],
+            "drive_anchor": int(cfg.drive_anchor),
+            "sensor_anchor": int(cfg.sensor_anchor),
+            "data_points": [
+                {
+                    "l_drive": float(rel[p, cfg.drive_anchor]),
+                    "l_sensor": float(rel[p, cfg.sensor_anchor]),
+                    "raw_angles_deg": (rel[p] / mm_per_deg).tolist(),
+                    "sensor_force_n": 10.0,
+                }
+                for p in range(len(pos))
+            ],
+            "metadata": {"sensor_force_profile": False},
+        })
+
+    ds_path = tmp_path / "spool_fit_l1_l3.json"
+    ds_path.write_text(json.dumps({
+        "version": "1.0",
+        "machine_type": "hangprinter_3",
+        "num_anchors": n,
+        "dimensions": 3,
+        "config": {
+            "mm_per_degree": mm_per_deg.tolist(),
+            "m666_before_data_collection": {
+                "S": 100_000.0, "W": 1.0, "U": [1.0] * n, "N": [1.0] * n, "Y": [200.0] * n,
+                "R": [radius] * n, "O": [1] * n, "L": [20] * n, "H": [20] * n,
+                "K": 0.0, "V": 0, "Q": 0.0,
+            },
+            "force_tuning": {"force_low_n": 0.05, "force_mid_n": 10.0, "force_max_n": 25.0},
+        },
+        "sweeps": sweeps,
+    }))
+
+    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", lambda *_a, **_kw: {
+        "source": "compliance_probe_joint_l1_l3",
+        "interpretation": "intrinsic_rope_ea",
+        "configured_stiffness_provenance": "unverified",
+        "stiffness_provenance": "joint_identified",
+        "export_m666_s": True,
+        "export_m666_1_c": True,
+        "intrinsic_rope_stiffness_n": 55_000.0,
+        "stiffness_n": 55_000.0,
+        "structural_compliance_mm_per_n": [0.09] * n,
+        "structural_compliance_scalar_mm_per_n": 0.09,
+    })
+
+    fit = fit_stage.fit_ellipse_dataset(
+        ds_path,
+        solve_restarts=1, solve_iterations=50, solve_optimizer="L-BFGS-B",
+        pointwise_residual_mode="sampson", pointwise_filtering=False, pointwise_global_mad=False,
+        sweep_wise_filtering=False, sweep_metric="median", use_noise_mean=False,
+        sigma_source="auto", robust_debug=False, residuals_csv=None, generate_report=False,
+        find_radii="global", find_buildup_factor="off", base_radii=None, buildup_factor=None,
+        r0_bounds=None, b_bounds=None, r0_prior_sigma_mm=None, b_prior_sigma=None,
+        spool_outer_iters=1, theta0_mode="zero", line_width=0.5, sigma_floor_mm=None,
+        fd_eps_mm=1.0, regularization=1e-6, collector_args=(),
+        fit_home_offsets=False, fit_stretch_varpro=False, initial_guess=anchors,
+    )
+    assert fit["measured_stiffness"]["export_m666_s"] is False
+    assert fit["measured_stiffness"]["export_m666_1_c"] is False
+    assert fit["measured_stiffness"]["export_blocked_reason"] == "spool_fit_l1_l3_diagnostic_only"
+    m666_cmd = _m666_from_plan(fit)
+    assert m666_cmd is not None and "R" in m666_cmd and " S" not in m666_cmd
+    assert _m666_1_from_plan(fit) is None
