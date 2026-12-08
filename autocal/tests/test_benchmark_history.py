@@ -6,6 +6,7 @@ import pytest
 from autocal.tests import test_autocal_benchmark as benchmark
 from autocal.tools import benchmark_history as history
 from scripts import autocal_benchmark_ci as ci
+from scripts import backfill_autocal_parameters as backfill
 
 
 def test_regression_thresholds_and_median():
@@ -238,6 +239,64 @@ M669_TRUTH = 'A:0.00, -1900.00, -280.00\nB:1900.00, 0.00, -280.00\nC:0.00, 1900.
 M669_FIT = 'A:0.00, -1899.00, -282.00\nB:1900.50, 0.00, -280.00\nC:0.00, 1900.00, -280.00\nD:-1900.00, 0.00, -280.00\nI:0.00, 0.00, 1903.00'
 
 
+def test_backfill_recovers_legacy_archive_with_only_a_log(tmp_path, monkeypatch):
+    row = dict(machine='hangprinter_5', commit='a' * 40, github_run_id='42',
+               measurement_id='ci:42:1:hangprinter_5', accuracy_mm=0.83)
+    target = tmp_path / 'artifacts' / '42-1-hangprinter_5'
+    target.mkdir(parents=True)
+    (target / 'hangprinter_5-ci-42-1-hangprinter_5.log').write_text(
+        'Anchors (M669): M669 A0:-1900.83:-279.98 B1899.50:0:-279.98 '
+        'C-0.06:1899.88:-279.98 D-1900.67:-0.03:-279.98 I0.16:0.11:1900.07\n')
+    config = 'M669 A0:-1900:-280 B1900:0:-280 C0:1900:-280 D-1900:0:-280 I0:0:1900'
+    monkeypatch.setattr(backfill, 'git', lambda *args: config)
+    result, reason = backfill.enrich(row, tmp_path, None)
+    assert reason is None
+    assert result == {'anchor_errors_mm': {'A': [0, -0.83, 0.02], 'B': [-0.5, 0, 0.02],
+                                          'C': [-0.06, -0.12, 0.02], 'D': [-0.67, -0.03, 0.02],
+                                          'I': [0.16, 0.11, 0.07]}}
+    assert 'does not reproduce accuracy_mm' in backfill.enrich(dict(row, accuracy_mm=2), tmp_path, None)[1]
+
+
+def test_successful_benchmark_archive_can_be_read_by_backfill(tmp_path, monkeypatch):
+    scratch = tmp_path / 'scratch'
+    output = scratch / 'artifacts' / '42-1-hangprinter_5'
+    monkeypatch.setenv('AUTOCAL_BENCHMARK_OUTPUT', str(output))
+    row = dict(measurement_id='ci:42:1:hangprinter_5', github_run_id='42',
+               machine='hangprinter_5', commit='a' * 40)
+    monkeypatch.setattr(benchmark, 'measurement', lambda *args, **kwargs: row.copy())
+    monkeypatch.setattr(benchmark, 'dependency_environment', lambda _: {})
+    monkeypatch.setattr(benchmark, 'benchmark_metrics', lambda *args, **kwargs: {'accuracy_mm': 3})
+
+    def run_autocal(machine, dataset, repo, log, timeout_s, **kwargs):
+        manifest_path = dataset.with_suffix('.headless') / 'manifest.json'
+        manifest_path.parent.mkdir(parents=True)
+        manifest_path.write_text(json.dumps({'firmware_initial': {'M669': M669_TRUTH},
+                                             'firmware_final': {'M669': M669_FIT}}))
+        return 0
+
+    monkeypatch.setattr(benchmark, 'run_autocal', run_autocal)
+    benchmark.run_benchmark(tmp_path, row['machine'], verify=lambda _: None)
+    archived = history.read_results(output / 'hangprinter_5.jsonl')[0]
+    result, reason = backfill.enrich(archived, scratch, None)
+    assert reason is None
+    assert result['anchor_errors_mm']['I'] == [0, 0, 3]
+
+
+def test_backfill_recovers_an_original_local_run_without_a_measurement_id(tmp_path):
+    row = dict(machine='hangprinter_5', commit='a' * 40, date='2026-11-04T00:00:00+00:00',
+               run_dir='runs/aaaaaaaaaaaa/hangprinter_5', accuracy_mm=3)
+    manifest = tmp_path / row['run_dir'] / 'sweeps.headless' / 'manifest.json'
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({'firmware_initial': {'M669': M669_TRUTH},
+                                    'firmware_final': {'M669': M669_FIT}}))
+    result, reason = backfill.enrich(row, tmp_path, None, local_runs=tmp_path)
+    assert reason is None
+    assert result['anchor_errors_mm']['I'] == [0, 0, 3]
+    enriched = dict(row, **result)
+    assert history.measurement_identity(enriched) == history.measurement_identity(row)
+    assert history.merge_results([enriched], [row]) == [enriched]
+
+
 def test_parameter_errors_cover_each_anchor_and_applied_stiffness():
     from autocal.tools.autocal_benchmark import parameter_errors, scene_stiffness_n
     result = parameter_errors(M669_TRUTH, M669_FIT, applied=['M669 A0:-1899:-282', 'M666 S18000.0'],
@@ -251,6 +310,18 @@ def test_parameter_errors_cover_each_anchor_and_applied_stiffness():
     scene = 'custom double cablePath:stiffnessPerUnitLength = 20000.0\n' * 2
     assert scene_stiffness_n(scene) == 20000.0
     assert scene_stiffness_n(scene + 'custom double cablePath:stiffnessPerUnitLength = 18000\n') is None
+
+
+def test_legacy_point_fit_reports_anchor_error_without_a_rejection_verdict(monkeypatch):
+    from autocal.tools import robustness_benchmark
+
+    machine = 'hangprinter_3'
+    monkeypatch.setattr(robustness_benchmark, 'fit_recorded',
+                        lambda _: {'anchors': robustness_benchmark.TRUTH[machine]})
+    result = robustness_benchmark.measure(machine, 'disturbed')
+    assert result['max_anchor_error_mm'] == 0.0
+    assert result['accepted'] is None
+    assert 'did not report rejected points' in result['note']
 
 
 def test_scenario_parameter_errors_use_the_accuracy_frame():

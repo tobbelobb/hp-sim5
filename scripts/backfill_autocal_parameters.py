@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add per-parameter accuracy to earlier CI autocal benchmark results.
+"""Add per-parameter accuracy to earlier autocal benchmark results.
 
 Before this scorer, results.jsonl on the benchmark-history branch kept only the
 largest anchor coordinate error (accuracy_mm). The CI artifacts of each run keep
@@ -9,8 +9,8 @@ line-stiffness errors can be recomputed without rerunning autocal:
     .venv/bin/python scripts/backfill_autocal_parameters.py            # dry run
     .venv/bin/python scripts/backfill_autocal_parameters.py --publish  # push to benchmark-history
 
-Only GitHub Actions rows with status ok and unexpired artifacts (90 days) can be
-filled. Truth must be the one the run saw: the manifest records the SHA-256 of the
+Successful rows can be filled from unexpired GitHub Actions artifacts (90 days)
+or the original local benchmark runs. Truth must be the one the run saw: the manifest records the SHA-256 of the
 scene autocal ran against, and a reconstructed scene (today's code first, then the
 code of the measured revision) is used only when it reproduces that hash. Without a
 matching scene, impaired-scenario rows are skipped and ordinary rows get anchor
@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -36,7 +37,8 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from autocal._autocal_common import catalogued_machine  # noqa: E402
 from autocal.tools.autocal_benchmark import applied_stiffness_n, parameter_errors, scene_stiffness_n  # noqa: E402
 from autocal.tools.benchmark_history import (  # noqa: E402
-    BENCHMARK_SCENARIOS, ENRICHMENT_KEYS, git, prepare_benchmark_scene,
+    BACKFILL_DIR, BENCHMARK_SCENARIOS, ENRICHMENT_KEYS, git, measurement_identity, merge_results,
+    prepare_benchmark_scene,
 )
 import autocal_benchmark_ci as ci  # noqa: E402
 
@@ -108,20 +110,64 @@ def ordinary_scene(row, expected_sha):
     return None
 
 
-def enrich(row, scratch, revisions):
+def legacy_anchors(row, target):
+    """Recover nominal anchors from a pre-diagnostics CI archive and its revision."""
+    machine = row['machine']
+    if machine in BENCHMARK_SCENARIOS:
+        return None
+    identity = row['measurement_id'].replace(':', '-')
+    log = target / f'{machine}-{identity}.log'
+    if not log.is_file():
+        return None
+    fits = re.findall(r'^Anchors \(M669\): (M669 [^\n]+)$', log.read_text(errors='replace'), re.M)
+    if len(fits) != 1:
+        return None
+    config = catalogued_machine(machine)['rrf_config']
+    try:
+        commands = git('show', f"{row['commit']}:{config}")
+    except subprocess.CalledProcessError:
+        return None
+    initial = next((line.split(';', 1)[0].strip() for line in commands.splitlines()
+                    if re.match(r'^M669\s+A', line)), None)
+    return (initial, fits[0]) if initial else None
+
+
+def ci_archive(row, scratch):
     run, attempt, machine = row['github_run_id'], row.get('github_run_attempt') or '1', row['machine']
     target = scratch / 'artifacts' / f'{run}-{attempt}-{machine}'
     if not target.exists():
         download = subprocess.run(['gh', 'run', 'download', run, '-n', f'benchmark-{machine}-{attempt}', '-D', str(target)],
                                   cwd=ROOT, capture_output=True, text=True)
         if download.returncode:
-            return None, f'artifact unavailable: {download.stderr.strip()[:200]}'
-    manifests = sorted(target.glob('diagnostics/*/manifest.json'))
-    if len(manifests) != 1:
+            raise OSError(f'artifact unavailable: {download.stderr.strip()[:200]}')
+    return target
+
+
+def enrich(row, scratch, revisions, local_runs=BACKFILL_DIR):
+    if row.get('github_run_id'):
+        try:
+            target = ci_archive(row, scratch)
+        except OSError as exc:
+            return None, str(exc)
+        manifests = sorted(target.glob('diagnostics/*/manifest.json'))
+    else:
+        local_runs = local_runs.resolve()
+        manifest_path = (local_runs / row['run_dir'] / 'sweeps.headless' / 'manifest.json').resolve()
+        if not manifest_path.is_relative_to(local_runs) or not manifest_path.is_file():
+            return None, 'original local run manifest unavailable'
+        manifests = [manifest_path]
+    if len(manifests) > 1:
         return None, f'expected one manifest, found {len(manifests)}'
-    manifest = json.loads(manifests[0].read_text())
-    final = manifest.get('firmware_final', {}).get('M669')
-    initial = manifest.get('firmware_initial', {}).get('M669')
+    if manifests:
+        manifest = json.loads(manifests[0].read_text())
+        final = manifest.get('firmware_final', {}).get('M669')
+        initial = manifest.get('firmware_initial', {}).get('M669')
+    else:
+        anchors = legacy_anchors(row, target)
+        if anchors is None:
+            return None, 'archive has neither a manifest nor a recoverable legacy anchor summary'
+        initial, final = anchors
+        manifest = {}
     if not (initial and final):
         return None, 'manifest lacks firmware_initial/firmware_final M669'
     expected = manifest.get('scene_sha256')
@@ -134,8 +180,11 @@ def enrich(row, scratch, revisions):
     elif expected:
         scene = ordinary_scene(row, expected)
     stiffness = scene_stiffness_n(scene) if scene is not None else None
-    result = parameter_errors(initial, final, truth_mm=truth, applied=manifest.get('applied_parameters'),
-                              truth_stiffness_n=stiffness)
+    try:
+        result = parameter_errors(initial, final, truth_mm=truth, applied=manifest.get('applied_parameters'),
+                                  truth_stiffness_n=stiffness)
+    except ValueError as exc:
+        return None, f'invalid archived anchors: {exc}'
     if scene is None and applied_stiffness_n(manifest.get('applied_parameters')) is not None:
         result['line_stiffness'] = dict(fitted_n=applied_stiffness_n(manifest['applied_parameters']), truth_n=None,
                                         error_pct=None, note='scene of the run not reconstructable')
@@ -145,14 +194,35 @@ def enrich(row, scratch, revisions):
     return result, None
 
 
+def publish(added):
+    for _ in range(5):
+        parent, rows = ci.remote_history()
+        updates = [dict(row, **added[identity]) for row in rows
+                   if (identity := measurement_identity(row)) in added]
+        enriched = merge_results(rows, updates)
+        if enriched == rows:
+            print('Nothing new to publish')
+            return
+        commit = ci.history_commit(parent, enriched)
+        push = subprocess.run(['git', 'push', 'origin', f'{commit}:{ci.HISTORY_REF}'], cwd=ROOT)
+        if push.returncode == 0:
+            print(f'Published {commit} to {ci.HISTORY_REF}')
+            return
+        if ci.remote_history()[0] == parent:
+            push.check_returncode()
+    push.check_returncode()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--publish', action='store_true', help='push the enriched results to benchmark-history')
     parser.add_argument('--limit', type=int, help='enrich at most this many rows (for a trial)')
     parser.add_argument('--keep-downloads', type=Path, help='reuse and keep artifacts in this directory')
+    parser.add_argument('--local-runs', type=Path, default=BACKFILL_DIR,
+                        help='root of the original local benchmark backfill')
     args = parser.parse_args()
-    parent, rows = ci.remote_history()
-    candidates = [row for row in rows if row.get('github_run_id') and row['status'] == 'ok'
+    _, rows = ci.remote_history()
+    candidates = [row for row in rows if (row.get('github_run_id') or row.get('run_dir')) and row['status'] == 'ok'
                   and not any(key in row for key in ENRICHMENT_KEYS)]
     print(f'{len(candidates)} of {len(rows)} results lack per-parameter scores', flush=True)
     if args.limit:
@@ -164,11 +234,12 @@ def main():
     revisions = Revisions(scratch)
     try:
         for index, row in enumerate(candidates, 1):
-            result, reason = enrich(row, scratch, revisions)
+            result, reason = enrich(row, scratch, revisions, args.local_runs)
+            identity = measurement_identity(row)
             if result is None:
-                skipped[row['measurement_id']] = reason
+                skipped[identity] = reason
             else:
-                added[row['measurement_id']] = result
+                added[identity] = result
             print(f"[{index}/{len(candidates)}] {row['machine']} {row['commit'][:10]} "
                   f"{'ok' if result else 'skipped: ' + reason}", flush=True)
     finally:
@@ -177,13 +248,8 @@ def main():
             scratch_context.cleanup()
     (WORK / 'parameter-enrichment.json').write_text(json.dumps({'added': added, 'skipped': skipped}, indent=1) + '\n')
     print(f'Enriched {len(added)}, skipped {len(skipped)}; details in {WORK / "parameter-enrichment.json"}')
-    if not args.publish or not added:
-        return
-    enriched = [dict(row, **added[row['measurement_id']]) if row.get('measurement_id') in added else row
-                for row in rows]
-    commit = ci.history_commit(parent, enriched)
-    subprocess.run(['git', 'push', 'origin', f'{commit}:{ci.HISTORY_REF}'], cwd=ROOT, check=True)
-    print(f'Published {commit} to {ci.HISTORY_REF}')
+    if args.publish and added:
+        publish(added)
 
 
 if __name__ == '__main__':

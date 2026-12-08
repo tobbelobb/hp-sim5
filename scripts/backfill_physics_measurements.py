@@ -50,7 +50,9 @@ HISTORY = WORK / "measurements.json"
 BRANCH = "physics-benchmark-history"
 # Harness files copied into each worktree in addition to the hashed protocol inputs.
 ISO_EXTRA = ("tests/fixtures/reference_data/circpath",)
-ROBUSTNESS_EXTRA = ("autocal/tools/robustness_cases.py",)
+# These modules define the harness's machine list and truth. Keep the fit itself
+# on the historical revision, even if it predates the benchmark catalogue.
+ROBUSTNESS_EXTRA = ("autocal/tools/benchmark_history.py", "autocal/tools/regress_calibration_logs.py")
 # Code a measurement depends on. A commit that changes none of it reproduces its parent's
 # value, so it is skipped unless --all-commits is given.
 RUNTIME = {
@@ -160,22 +162,30 @@ def main():
     parser.add_argument("--since", default="2026-11-18", help="first commit date to measure (git --since)")
     parser.add_argument("--until", help="last commit date to measure (git --until)")
     parser.add_argument("--ref", default="origin/main")
+    parser.add_argument("--existing-history", help="Git ref with existing measurements.json to skip")
     parser.add_argument("--kind", action="append", choices=("iso9283", "robustness"))
     parser.add_argument("--committed-wasm", action="store_true",
                         help="use each commit's committed cable_solver.wasm instead of rebuilding it")
     parser.add_argument("--limit", type=int, help="measure at most this many commits")
+    parser.add_argument("--shard", type=int, default=0, help="zero-based shard index")
+    parser.add_argument("--shards", type=int, default=1, help="number of independent shards")
     parser.add_argument("--all-commits", action="store_true",
                         help="also measure commits that did not change the measured code")
     parser.add_argument("--dry-run", action="store_true", help="list the commits that would be measured")
     parser.add_argument("--publish", action="store_true", help="append the collected rows to physics-benchmark-history")
     args = parser.parse_args()
+    if not 0 <= args.shard < args.shards:
+        parser.error("--shard must be between zero and --shards minus one")
     if args.publish:
         publish()
         return
     WORK.mkdir(parents=True, exist_ok=True)
     rows = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+    if args.existing_history:
+        rows.extend(json.loads(git("show", f"{args.existing_history}:measurements.json")))
     kinds = args.kind or ["iso9283", "robustness"]
-    log = ["log", "--first-parent", "--reverse", "--format=%H", f"--since={args.since}", args.ref]
+    since = args.since + "T00:00:00Z" if len(args.since) == 10 else args.since
+    log = ["log", "--first-parent", "--reverse", "--format=%H", f"--since={since}", args.ref]
     if args.until:
         log.insert(-1, f"--until={args.until}")
     commits = git(*log).split()
@@ -186,10 +196,18 @@ def main():
         changed = git("diff", "--name-only", commits[index - 1], commits[index]).splitlines()
         return any(path.startswith(RUNTIME[kind]) for path in changed)
     wasm_source = "committed" if args.committed_wasm else "rebuilt"
-    todo = [(c, [k for k in kinds if relevant(i, k) and missing(rows, c, k, wasm_source)])
-            for i, c in enumerate(commits)]
+    protocols = {k: expected(k, wasm_source) for k in kinds}
+    todo = [(c, [k for k in kinds if relevant(i, k)]) for i, c in enumerate(commits)]
     todo = [(c, k) for c, k in todo if k]
-    print(f"{len(todo)} of {len(commits)} commits need measurements", flush=True)
+    # Assign shards before checking existing rows so a restart never reshuffles commits.
+    todo = todo[args.shard::args.shards]
+    done = {}
+    for row in rows:
+        if row["status"] != "error":
+            done.setdefault(row["commit"], set()).add((row["metric"], row["series"], row["fingerprint"]))
+    todo = [(c, [k for k in ks if protocols[k] - done.get(c, set())]) for c, ks in todo]
+    todo = [(c, ks) for c, ks in todo if ks]
+    print(f"{len(todo)} of {len(commits)} commits need measurements (shard {args.shard + 1}/{args.shards})", flush=True)
     todo = todo[:args.limit]
     for index, (commit, kinds_needed) in enumerate(todo, 1):
         subject = git("show", "-s", "--format=%cs %s", commit)
@@ -200,7 +218,6 @@ def main():
         attempt = f"backfill.{commit[:12]}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
         accepted = measure_commit(commit, kinds_needed, args.committed_wasm, attempt=attempt)
         print(f"    accepted={accepted}; log in {WORK / 'logs' / (commit[:12] + '.log')}", flush=True)
-        rows = json.loads(HISTORY.read_text())
 
 
 if __name__ == "__main__":

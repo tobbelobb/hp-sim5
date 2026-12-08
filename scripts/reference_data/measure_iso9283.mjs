@@ -11,8 +11,6 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { cases, readCase, score, checkLimits } from './circpath_contract.mjs';
-import { simulate } from './replay_4614_circpath.mjs';
-import { runCopacabanaReplay, planeALimitFailures } from './validate_4614_replay.mjs';
 
 const [output, ...rest] = process.argv.slice(2);
 if (!output) throw Error('usage: measure_iso9283.mjs RESULT.json [--wasm-source rebuilt|committed]');
@@ -22,10 +20,16 @@ const result = { wasm_source: rest.includes('--wasm-source') ? wasmSource : 'uns
   wasm_sha256: createHash('sha256').update(wasm).digest('hex'), circpath: {}, planeA: {} };
 const save = () => fs.writeFileSync(output, JSON.stringify(result, null, 2) + '\n');
 const reason = error => String(error?.message ?? error).split('\n')[0].slice(0, 300);
+// The two replays use different simulator APIs. Older revisions can support
+// one replay even if importing the other one fails.
+const circPath = await import('./replay_4614_circpath.mjs').catch(error => ({ error }));
+const planeA = await import('./validate_4614_replay.mjs').catch(error => ({ error }));
 
 for (const spec of cases) {
   try {
-    const scored = score(readCase(spec.id), simulate(readCase(spec.id).drive));
+    if (circPath.error) throw circPath.error;
+    const recorded = readCase(spec.id);
+    const scored = score(recorded, circPath.simulate(recorded.drive));
     let accepted = true;
     try { checkLimits(scored, 'hp-sim-3d'); } catch { accepted = false; }
     result.circpath[spec.id] = { reflector_rms_mm: scored.reflector_rms_mm, reflector_max_mm: scored.reflector_max_mm,
@@ -37,10 +41,11 @@ for (const spec of cases) {
 }
 for (const replay of ['planeAEncoders', 'planeATargets']) {
   try {
-    const run = await runCopacabanaReplay(replay);
+    if (planeA.error) throw planeA.error;
+    const run = await planeA.runCopacabanaReplay(replay);
     result.planeA[replay] = { reflector_rms_mm: run.reflector_rms_mm, reflector_max_mm: run.reflector_max_mm,
       nominal_rms_mm: run.nominal_rms_mm, cable_force_rms_N: run.cable_force_rms_N,
-      accepted: planeALimitFailures(run).length === 0,
+      accepted: planeA.planeALimitFailures(run).length === 0,
       settled: Object.fromEntries(run.settled.map(hold => [hold.pose, hold.reflector_rms_mm])) };
   } catch (error) {
     result.planeA[replay] = { error: reason(error) };
