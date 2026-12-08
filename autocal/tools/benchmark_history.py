@@ -351,6 +351,13 @@ def _without_enrichment(row):
     return {key: value for key, value in row.items() if key not in ENRICHMENT_KEYS}
 
 
+def measurement_identity(row):
+    if row.get('measurement_id'):
+        return row['measurement_id']
+    original = json.dumps(_without_enrichment(row), sort_keys=True)
+    return 'legacy:' + hashlib.sha256(original.encode()).hexdigest()
+
+
 def merge_results(*sources):
     """Deduplicate transfers of the same observation while preserving repeated runs.
 
@@ -359,7 +366,7 @@ def merge_results(*sources):
     rows = {}
     for source in sources:
         for row in source:
-            identity = row.get('measurement_id') or json.dumps(row, sort_keys=True)
+            identity = measurement_identity(row)
             existing = rows.setdefault(identity, row)
             if existing == row:
                 continue
