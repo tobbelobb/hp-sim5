@@ -310,7 +310,8 @@
         "L4",
         "E1",
         "E2"
-      ]
+      ],
+      "menu": "Whole-run position error"
     },
     {
       "id": "iso9283-circpath",
@@ -329,7 +330,8 @@
         "L4",
         "E1",
         "E2"
-      ]
+      ],
+      "menu": "Circle paths, per test case"
     },
     {
       "id": "iso9283-planea-pose",
@@ -348,7 +350,8 @@
         "L4",
         "E1",
         "E2"
-      ]
+      ],
+      "menu": "ISO 9283 test poses P1–P5"
     },
     {
       "id": "robustness-clean",
@@ -363,7 +366,8 @@
       "map_ids": [
         "G1"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Undisturbed sweeps (reference)"
     },
     {
       "id": "robustness-disturbed",
@@ -376,7 +380,8 @@
         "recorded-robustness"
       ],
       "map_ids": [],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Pushed lines and outlier points"
     },
     {
       "id": "robustness-noise-0.05mm",
@@ -391,7 +396,8 @@
       "map_ids": [
         "X2"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Encoder noise 0.05 mm"
     },
     {
       "id": "robustness-noise-0.2mm",
@@ -406,7 +412,8 @@
       "map_ids": [
         "X2"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Encoder noise 0.2 mm"
     },
     {
       "id": "robustness-noise-0.5mm",
@@ -421,7 +428,8 @@
       "map_ids": [
         "X2"
       ],
-      "track": "robustness"
+      "track": "robustness",
+      "menu": "Encoder noise 0.5 mm"
     }
   ]
 }

@@ -16,7 +16,7 @@ The dashboard has one address: https://tobbelobb.github.io/hp-sim5/physics/. The
 
 ### What progress means
 
-The **Progress** section plots the project's success criteria over the history of main:
+The **Progress plots** viewer at the bottom of the page plots the project's success criteria over the history of main. A tab per question, one track below, and a menu of its plots. A link to `#chart-ID` opens that plot.
 
 | Track | Question | Measured by | Stored in |
 |---|---|---|---|
@@ -32,18 +32,18 @@ Parameter accuracy depends on every parameter having one definition. Each truth 
 
 ### How CI records and publishes
 
-On every pull request and push to main, three jobs measure the checkout independently: payload sag (Rust test), ISO 9283 (rebuilt WebAssembly solver) and recorded-sweep robustness (Python). Each job leaves its result and exit code even when it fails. [`physics_publish.sh`](../scripts/physics_publish.sh) appends one row per expected series with [`collect_physics_measurements.py`](../scripts/collect_physics_measurements.py). A missing or invalid value becomes an `error` row with its reason. A row has a numeric value, a status (`passed` and `failed` against the test limits, `reported` where no limit exists), the tested commit and its date, and a protocol fingerprint over the harness and fixture files. A change to the protocol starts a new line segment.
+On every pull request and push to main, three jobs measure the checkout independently: payload sag (Rust test), ISO 9283 (rebuilt WebAssembly solver) and recorded-sweep robustness (Python). Each job leaves its result and exit code even when it fails. [`physics_publish.sh`](../scripts/physics_publish.sh) appends one row per expected series with [`collect_physics_measurements.py`](../scripts/collect_physics_measurements.py). A missing or invalid value becomes an `error` row with its reason. A row has a numeric value, a status (`passed` and `failed` against the test limits, `reported` where no limit exists), the tested commit and its date, and a protocol fingerprint. The fingerprint covers the harness and fixture files, and for robustness also the exact sweeps, truth anchors and acceptance rule. A line never joins two protocols. Each protocol of an observable becomes its own series in the same colour; older protocols are dashed and named with their fingerprint and first date. Autocal values that a successful run could not provide, such as a fit that never reached 2 mm or a parameter scored only later, are explicit gaps with their reason in the data table.
 
 Pull requests upload a review dashboard that shows the candidate after the main history. On main, the publisher pushes the measurements to `physics-benchmark-history` first. It then renders from the latest main registry with the autocal history and coverage history, commits the dashboard beside the measurements and publishes it to Pages. The workflow uploads the dashboard as an artifact after Pages, then enforces acceptance, so a failed limit or artifact step cannot stop publication.
 
-The autocal accuracy and speed history is produced by `.github/workflows/nodejs.yml` (see [autocal/README.md](../autocal/README.md#headless-benchmark-history)). This workflow only reads it.
+The autocal accuracy and speed history is produced by `.github/workflows/nodejs.yml` (see [autocal/README.md](../autocal/README.md#headless-benchmark-history)). This workflow only reads it. Node.js CI usually finishes after Physics Completion, so its completion on main triggers a render-only run that republishes the page from the saved histories without measuring again. A manual dispatch with `render_only` does the same.
 
 ### Filling earlier history
 
 Two scripts populate history from before the tracks existed. Both are long-running, resume where they stopped, and write locally until `--publish`:
 
-- `scripts/backfill_autocal_parameters.py` adds per-anchor and `M666 S` errors to earlier `benchmark-history` rows from their CI artifacts (kept 90 days). A row is enriched only when the recomputed errors reproduce its recorded `accuracy_mm`.
-- `scripts/backfill_physics_measurements.py` measures earlier main commits for the ISO 9283 and robustness tracks. It runs today's harness against each commit's code in a temporary worktree and skips commits that changed none of the measured code.
+- `scripts/backfill_autocal_parameters.py` adds per-anchor and `M666 S` errors to earlier `benchmark-history` rows from their CI artifacts (kept 90 days). Truth comes from a scene that reproduces the scene hash in the run's manifest, rebuilt with today's code or the measured revision's. Scenario rows without such a scene are skipped. Ordinary rows then keep anchor errors only and leave stiffness unknown. The recomputed errors must also reproduce the recorded `accuracy_mm`. Enriched fields merge one by one, and two different values for one field are a conflict.
+- `scripts/backfill_physics_measurements.py` measures earlier main commits for the ISO 9283 and robustness tracks. It runs today's harness against each commit's code in a temporary worktree and skips commits that changed none of the measured code. A commit is measured again until every expected observation of the chosen protocol has a value. Each attempt keeps its own rows.
 
 ### Adding a metric
 

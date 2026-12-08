@@ -271,8 +271,13 @@ def test_enriched_rows_merge_with_their_original():
     enriched = dict(row, anchor_errors_mm={'A': [1.0, 0.0, 0.0]})
     assert history.merge_results([enriched], [row]) == [enriched]
     assert history.merge_results([row], [enriched]) == [enriched]
-    with pytest.raises(ValueError, match='Conflicting'):
+    with pytest.raises(ValueError, match='Conflicting rows'):
         history.merge_results([enriched], [dict(row, accuracy_mm=2.0)])
+    stiffness = dict(row, line_stiffness={'error_pct': -5.0})
+    both = dict(enriched, line_stiffness={'error_pct': -5.0})
+    assert history.merge_results([enriched], [stiffness]) == [both]
+    with pytest.raises(ValueError, match='Conflicting line_stiffness'):
+        history.merge_results([stiffness], [dict(row, line_stiffness={'error_pct': -6.0})])
 
 
 def test_robustness_cases_match_benchmark_truth():

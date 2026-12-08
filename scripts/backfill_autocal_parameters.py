@@ -10,14 +10,20 @@ line-stiffness errors can be recomputed without rerunning autocal:
     .venv/bin/python scripts/backfill_autocal_parameters.py --publish  # push to benchmark-history
 
 Only GitHub Actions rows with status ok and unexpired artifacts (90 days) can be
-filled. A row is enriched only when the recomputed errors reproduce its recorded
-accuracy_mm within 0.01 mm, which also checks that the scenario truth drawn by the
-current imperfect_machine.py matches the one the run was scored against. Each
+filled. Truth must be the one the run saw: the manifest records the SHA-256 of the
+scene autocal ran against, and a reconstructed scene (today's code first, then the
+code of the measured revision) is used only when it reproduces that hash. Without a
+matching scene, impaired-scenario rows are skipped and ordinary rows get anchor
+errors only (their anchor truth is the initial firmware in the manifest), leaving the
+stiffness score unknown. A row is enriched only when the recomputed anchor errors
+also reproduce its recorded accuracy_mm within 0.01 mm. Each
 download is about 1-2 MB; the full backfill fetches a few hundred artifacts.
 Progress and skipped rows are written to output/autocal-parameter-backfill/.
 """
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -28,7 +34,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 from autocal._autocal_common import catalogued_machine  # noqa: E402
-from autocal.tools.autocal_benchmark import parameter_errors, scene_stiffness_n  # noqa: E402
+from autocal.tools.autocal_benchmark import applied_stiffness_n, parameter_errors, scene_stiffness_n  # noqa: E402
 from autocal.tools.benchmark_history import (  # noqa: E402
     BENCHMARK_SCENARIOS, ENRICHMENT_KEYS, git, prepare_benchmark_scene,
 )
@@ -38,21 +44,71 @@ WORK = ROOT / 'output' / 'autocal-parameter-backfill'
 TOLERANCE_MM = 0.01
 
 
-def truth_for(row, scratch):
-    """Truth anchors (None: initial firmware is truth) and elastic EA of the scored scene."""
+def _sha(text):
+    return hashlib.sha256(text.encode() if isinstance(text, str) else text).hexdigest()
+
+
+HISTORICAL_TRUTH = """
+import hashlib, json, sys
+from pathlib import Path
+from autocal.tools.benchmark_history import prepare_benchmark_scene
+_, scene, truth = prepare_benchmark_scene(sys.argv[1], Path(sys.argv[2]), Path.cwd())
+print(json.dumps({"truth": truth, "scene": str(scene)}))
+"""
+
+
+class Revisions:
+    """Worktrees of measured revisions, created once per commit."""
+
+    def __init__(self, scratch):
+        self.scratch, self.trees = scratch, {}
+
+    def tree(self, commit):
+        if commit not in self.trees:
+            path = self.scratch / 'revisions' / commit[:12]
+            if not path.exists():
+                git('worktree', 'add', '--detach', str(path), commit)
+            self.trees[commit] = path
+        return self.trees[commit]
+
+    def close(self):
+        for path in self.trees.values():
+            subprocess.run(['git', 'worktree', 'remove', '--force', str(path)], cwd=ROOT, capture_output=True)
+
+
+def scenario_truth(row, expected_sha, scratch, revisions):
+    """(truth anchors, scene text) whose scene hash matches the run, or None."""
     machine = row['machine']
-    if machine in BENCHMARK_SCENARIOS:
-        _, scene, truth = prepare_benchmark_scene(machine, scratch / machine, ROOT)
-        return truth, scene_stiffness_n(scene.read_text())
-    scene = catalogued_machine(machine)['scene']
-    try:
-        text = git('show', f"{row['commit']}:{scene}")
-    except subprocess.CalledProcessError:
-        return None, None
-    return None, scene_stiffness_n(text)
+    _, scene, truth = prepare_benchmark_scene(machine, scratch / 'current' / machine, ROOT)
+    if _sha(scene.read_bytes()) == expected_sha:
+        return truth, scene.read_text()
+    tree = revisions.tree(row['commit'])
+    output = scratch / 'historical' / row['commit'][:12] / machine
+    result = subprocess.run([sys.executable, '-c', HISTORICAL_TRUTH, machine, str(output)], cwd=tree,
+                            capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': str(tree)})
+    if result.returncode:
+        return None
+    reconstructed = json.loads(result.stdout.strip().splitlines()[-1])
+    text = Path(reconstructed['scene']).read_text()
+    return (reconstructed['truth'], text) if _sha(text) == expected_sha else None
 
 
-def enrich(row, scratch):
+def ordinary_scene(row, expected_sha):
+    """Scene text of an unimpaired machine whose hash matches the run, or None."""
+    scene = catalogued_machine(row['machine'])['scene']
+    for read in (lambda: git('show', f"{row['commit']}:{scene}") + '\n', lambda: (ROOT / scene).read_text()):
+        try:
+            text = read()
+        except (subprocess.CalledProcessError, OSError):
+            continue
+        # git strips the final newline; compare both spellings.
+        for candidate in (text, text.rstrip('\n'), text.rstrip('\n') + '\n'):
+            if _sha(candidate) == expected_sha:
+                return candidate
+    return None
+
+
+def enrich(row, scratch, revisions):
     run, attempt, machine = row['github_run_id'], row.get('github_run_attempt') or '1', row['machine']
     target = scratch / 'artifacts' / f'{run}-{attempt}-{machine}'
     if not target.exists():
@@ -68,9 +124,21 @@ def enrich(row, scratch):
     initial = manifest.get('firmware_initial', {}).get('M669')
     if not (initial and final):
         return None, 'manifest lacks firmware_initial/firmware_final M669'
-    truth, stiffness = truth_for(row, scratch)
+    expected = manifest.get('scene_sha256')
+    truth, scene = None, None
+    if row['machine'] in BENCHMARK_SCENARIOS:
+        verified = scenario_truth(row, expected, scratch, revisions) if expected else None
+        if verified is None:
+            return None, 'scenario truth cannot be reconstructed to the scene hash in the manifest'
+        truth, scene = verified
+    elif expected:
+        scene = ordinary_scene(row, expected)
+    stiffness = scene_stiffness_n(scene) if scene is not None else None
     result = parameter_errors(initial, final, truth_mm=truth, applied=manifest.get('applied_parameters'),
                               truth_stiffness_n=stiffness)
+    if scene is None and applied_stiffness_n(manifest.get('applied_parameters')) is not None:
+        result['line_stiffness'] = dict(fitted_n=applied_stiffness_n(manifest['applied_parameters']), truth_n=None,
+                                        error_pct=None, note='scene of the run not reconstructable')
     worst = max(abs(v) for coordinates in result['anchor_errors_mm'].values() for v in coordinates)
     if abs(worst - row['accuracy_mm']) > TOLERANCE_MM:
         return None, f'recomputed {worst:.3f} mm does not reproduce accuracy_mm {row["accuracy_mm"]:.3f}'
@@ -93,9 +161,10 @@ def main():
     scratch_context = tempfile.TemporaryDirectory() if args.keep_downloads is None else None
     scratch = Path(scratch_context.name) if scratch_context else args.keep_downloads
     added, skipped = {}, {}
+    revisions = Revisions(scratch)
     try:
         for index, row in enumerate(candidates, 1):
-            result, reason = enrich(row, scratch)
+            result, reason = enrich(row, scratch, revisions)
             if result is None:
                 skipped[row['measurement_id']] = reason
             else:
@@ -103,6 +172,7 @@ def main():
             print(f"[{index}/{len(candidates)}] {row['machine']} {row['commit'][:10]} "
                   f"{'ok' if result else 'skipped: ' + reason}", flush=True)
     finally:
+        revisions.close()
         if scratch_context:
             scratch_context.cleanup()
     (WORK / 'parameter-enrichment.json').write_text(json.dumps({'added': added, 'skipped': skipped}, indent=1) + '\n')

@@ -18,7 +18,8 @@ harness records error rows with the reason, which is itself informative.
 
 Long-running: roughly 2-3 minutes per commit for the WebAssembly build and 3-5 minutes
 for the robustness fits. Commits that change none of the measured code are skipped. Results accumulate in output/physics-backfill/measurements.json
-and the script resumes where it stopped.
+and the script resumes where it stopped: a commit is measured again until every expected
+observation of the chosen protocol has a value, and each attempt keeps its own rows.
 
     .venv/bin/python scripts/backfill_physics_measurements.py --since 2026-11-18 --dry-run
     .venv/bin/python scripts/backfill_physics_measurements.py --since 2026-11-18
@@ -29,6 +30,7 @@ the Python virtual environment, Node modules and the wasm32-unknown-unknown Rust
 installed.
 """
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import shutil
@@ -40,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 
-from collect_physics_measurements import ISO_INPUTS, ROBUSTNESS_INPUTS, record  # noqa: E402
+from collect_physics_measurements import ISO_INPUTS, PRODUCERS, ROBUSTNESS_INPUTS, fingerprint, record  # noqa: E402
 from autocal.tools.robustness_cases import RECORDING  # noqa: E402
 
 WORK = ROOT / "output" / "physics-backfill"
@@ -73,9 +75,17 @@ def copy_into(worktree, paths):
             shutil.copy2(source, target)
 
 
-def measured(rows, commit, kind):
-    prefix = {"iso9283": "iso9283-", "robustness": "robustness-"}[kind]
-    return any(r["commit"] == commit and r["metric"].startswith(prefix) and r["status"] != "error" for r in rows)
+def expected(kind, wasm_source):
+    """(metric, series, protocol fingerprint) of every observation one attempt should yield."""
+    values = {"wasm_source": wasm_source} if kind == "iso9283" else {}
+    return {(o["metric"], o["series"], fingerprint(o["protocol"])) for o in PRODUCERS[kind](values, ROOT)}
+
+
+def missing(rows, commit, kind, wasm_source):
+    """Expected observations of this commit and protocol without a measured value yet."""
+    done = {(r["metric"], r["series"], r["fingerprint"]) for r in rows
+            if r["commit"] == commit and r["status"] != "error"}
+    return expected(kind, wasm_source) - done
 
 
 def run(command, cwd, log):
@@ -86,6 +96,7 @@ def run(command, cwd, log):
 
 
 def measure_commit(commit, kinds, committed_wasm, attempt):
+    wasm_source = "committed" if committed_wasm else "rebuilt"
     log = WORK / "logs" / f"{commit[:12]}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     accepted = True
@@ -98,12 +109,14 @@ def measure_commit(commit, kinds, committed_wasm, attempt):
                 result = Path(scratch) / f"{kind}.json"
                 if kind == "iso9283":
                     copy_into(worktree, (*ISO_INPUTS, *ISO_EXTRA))
+                    # A failed build still records its rows under the intended protocol.
+                    result.write_text(json.dumps({"wasm_source": wasm_source}))
                     code = 0
                     if not committed_wasm:
                         code = run(["node", "scripts/build_cable_wasm.mjs"], worktree, log)
                     if code == 0:
                         code = run(["node", "scripts/reference_data/measure_iso9283.mjs", result,
-                                    "--wasm-source", "committed" if committed_wasm else "rebuilt"], worktree, log)
+                                    "--wasm-source", wasm_source], worktree, log)
                 else:
                     copy_into(worktree, (*ROBUSTNESS_INPUTS, *ROBUSTNESS_EXTRA))
                     references = sorted((ROOT / "autocal/data/references").glob(f"*_{RECORDING}_*.json"))
@@ -172,16 +185,20 @@ def main():
             return True
         changed = git("diff", "--name-only", commits[index - 1], commits[index]).splitlines()
         return any(path.startswith(RUNTIME[kind]) for path in changed)
-    todo = [(c, [k for k in kinds if relevant(i, k) and not measured(rows, c, k)]) for i, c in enumerate(commits)]
+    wasm_source = "committed" if args.committed_wasm else "rebuilt"
+    todo = [(c, [k for k in kinds if relevant(i, k) and missing(rows, c, k, wasm_source)])
+            for i, c in enumerate(commits)]
     todo = [(c, k) for c, k in todo if k]
     print(f"{len(todo)} of {len(commits)} commits need measurements", flush=True)
     todo = todo[:args.limit]
-    for index, (commit, missing) in enumerate(todo, 1):
+    for index, (commit, kinds_needed) in enumerate(todo, 1):
         subject = git("show", "-s", "--format=%cs %s", commit)
-        print(f"[{index}/{len(todo)}] {commit[:10]} {subject[:70]} -> {', '.join(missing)}", flush=True)
+        print(f"[{index}/{len(todo)}] {commit[:10]} {subject[:70]} -> {', '.join(kinds_needed)}", flush=True)
         if args.dry_run:
             continue
-        accepted = measure_commit(commit, missing, args.committed_wasm, attempt=f"backfill.{commit[:12]}")
+        # Every attempt keeps its own rows; a retry fills what an earlier attempt could not.
+        attempt = f"backfill.{commit[:12]}.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+        accepted = measure_commit(commit, kinds_needed, args.committed_wasm, attempt=attempt)
         print(f"    accepted={accepted}; log in {WORK / 'logs' / (commit[:12] + '.log')}", flush=True)
         rows = json.loads(HISTORY.read_text())
 
