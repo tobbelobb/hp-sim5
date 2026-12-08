@@ -42,10 +42,12 @@ The autocal accuracy and speed history is produced by `.github/workflows/nodejs.
 
 ### Filling earlier history
 
-Two scripts populate history from before the tracks existed. Both are long-running, resume where they stopped, and write locally until `--publish`:
+Two scripts populate history from before the tracks existed. They write locally until `--publish`.
 
-- `scripts/backfill_autocal_parameters.py` adds per-anchor and `M666 S` errors to earlier `benchmark-history` rows from their CI artifacts (kept 90 days). Truth comes from a scene that reproduces the scene hash in the run's manifest, rebuilt with today's code or the measured revision's. Scenario rows without such a scene are skipped. Ordinary rows then keep anchor errors only and leave stiffness unknown. The recomputed errors must also reproduce the recorded `accuracy_mm`. Enriched fields merge one by one, and two different values for one field are a conflict.
+- `scripts/backfill_autocal_parameters.py` adds per-anchor and `M666 S` errors to earlier `benchmark-history` rows from the original local benchmark runs and CI artifacts. Use `--keep-downloads` to reuse fetched artifacts. Truth for stiffness and impaired scenarios comes from a scene that reproduces the hash in the run's manifest. Early nominal CI archives with only a log can supply anchors using the final coordinates in the log and the historical firmware config. The recomputed anchors must reproduce the recorded `accuracy_mm`. Enriched fields merge individually.
 - `scripts/backfill_physics_measurements.py` measures earlier main commits for the ISO 9283 and robustness tracks. It runs today's harness against each commit's code in a temporary worktree and skips commits that changed none of the measured code. A commit is measured again until every expected observation of the chosen protocol has a value. Each attempt keeps its own rows.
+
+Dispatch Physics Completion with `backfill` to run bounded shards and collect `physics-backfill-*` artifacts for review. Each includes the measurement rows and per-commit logs. Publish the reviewed rows to `physics-benchmark-history` and dispatch `render_only` on main to update Pages.
 
 ### Adding a metric
 
