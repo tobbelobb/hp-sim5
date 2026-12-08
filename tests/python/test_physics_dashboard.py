@@ -446,6 +446,21 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertEqual(backfill.missing(rows, commit, "iso9283", "committed"),
                          backfill.expected("iso9283", "committed"))
 
+    def test_package_metrics_are_a_scorecard_by_work_package(self):
+        from physics_dashboard_html import package_metrics
+        data = load_registry(ROOT)
+        sag = [dict(metric="payload-sag", series="S", commit=f"{i:040d}", value=49.8, status="passed", attempt=str(i),
+                    source="src/wasm/cable_solver/tests/darus4614_copacabana.rs", protocol={"t": 1},
+                    fingerprint="f" * 64, experiment_fingerprint=f"{i:064d}") for i in range(3)]
+        html = package_metrics(dict(data, history=data["history"] + sag), "r", lambda p: p,
+                               lambda ids: "", {})
+        self.assertEqual(html.count('class="pkg-group"'), 6)
+        self.assertIn("Not measured yet", html)
+        self.assertIn("CI, every commit", html)
+        self.assertIn("· 3 revisions", html)
+        self.assertIn("over limit", html)
+        self.assertEqual(html.count('id="metric-'), len([m for m in data["metrics"] if not m.get("track")]))
+
     def test_progress_plots_follow_package_metrics_in_one_viewer(self):
         from generate_physics_dashboard import REPO, render
         html = render(load_registry(ROOT), REPO, "../")

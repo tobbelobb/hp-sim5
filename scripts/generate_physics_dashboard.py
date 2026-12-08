@@ -207,6 +207,8 @@ def main():
                                               dates=physics_progress.commit_dates(ROOT) if standalone else lambda c: None)
     if standalone:
         data["commit_subjects"] = physics_progress.commit_subjects(ROOT, data["progress"])
+        info = physics_progress.commit_info(ROOT, (row["commit"] for row in data["history"]))
+        data["commit_dates"] = {sha: date for sha, (date, _) in info.items()}
     outputs = {"dashboard.json": json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                "dashboard.md": markdown(data, base)}
     page = render(data, REPO, base)
