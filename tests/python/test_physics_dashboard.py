@@ -453,6 +453,9 @@ class ReviewRegressionTests(unittest.TestCase):
         # A log axis over identical values.
         flat = chart("a", "A", "mm", {"S": [point(day(1), "1" * 40, 1.0), point(day(2), "2" * 40, 1.0)]}, scale="log")
         self.assertIn("<svg", line_chart(flat, "r"))
+        from physics_dashboard_html import _log_ticks
+        tiny = _log_ticks(1e-13, 1.0)
+        self.assertTrue(all(t > 0 for t in tiny) and tiny[0] <= 1e-13 and tiny[-1] >= 1.0)
         # A series whose only point is cropped as a leading failure.
         cropped = chart("b", "B", "min", {"HP3": [point(day(1), "1" * 40, None, "error", "timeout")],
                                           "HP4": [point(day(2), "2" * 40, 5.0), point(day(3), "3" * 40, 6.0)]})
