@@ -81,7 +81,10 @@ The maintainer decides acceptance, rejection and exceptions.
    entries and the corresponding section of Kinematics_spaces_lists.md.
    Reuse the owning transform. Assign state initialization, reset and
    activation gates. If a change alters a physical meaning, update the registry
-   and affected contract and obtain the maintainer's approval in the same PR.
+   and affected contract and record explicit human maintainer approval in the
+   same PR using the [registry's approval rule](../../../physics/semantic_registry.md#maintainer-approval).
+   Apply that rule to scoped omissions as well. Keep an unapproved omission
+   visible as an open gap or a proposed exception.
 2. Before editing transforms, run `npm run test:kinematics`. Put independent
    reference vectors in `tests/fixtures/kinematics/`. Vary each suspect quantity
    independently and compare intermediate outputs at its boundary. Carry the

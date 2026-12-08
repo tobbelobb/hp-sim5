@@ -72,6 +72,7 @@
       "open_gaps": [
         "A7",
         "A5",
+        "A13",
         "A14",
         "A15"
       ],
@@ -96,7 +97,7 @@
         "home-reference-audit"
       ],
       "owner": "Autocal and RRF",
-      "next_milestone": "Unify Autocal payout, then preserve visible uncertainty after untracked motion without blocking operation",
+      "next_milestone": "Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion",
       "work_package": "physics/work_packages/S5-S6.md",
       "active_prs": [],
       "parent_issue": 160,
@@ -250,6 +251,53 @@
         "klipper": "missing",
         "autocal": "mixed"
       }
+    },
+    {
+      "id": "L1-L3-S3-S4",
+      "name": "Independent span, radius and strain limits",
+      "maturity": "Implemented",
+      "stage": "Integration",
+      "map_ids": [
+        "L1",
+        "L3",
+        "S3",
+        "S4"
+      ],
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "partial",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A16"
+      ],
+      "tests": [
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_swivel_pulleys.py",
+        "src/wasm/cable_solver/tests/spool_physics.rs",
+        "tests/js/usd/cableSceneBaker.test.js"
+      ],
+      "evidence": [
+        "semantic-audit",
+        "semantic-counterexamples",
+        "sag",
+        "spool-lab"
+      ],
+      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal",
+      "next_milestone": "Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths",
+      "work_package": "physics/work_packages/L1-L3-S3-S4.md",
+      "active_prs": [],
+      "parent_issue": 178,
+      "implementation": {
+        "sim": "mixed",
+        "flex": "mixed",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
+        "autocal": "mixed"
+      }
     }
   ],
   "sources": [
@@ -395,7 +443,7 @@
       "id": "semantic-counterexamples",
       "kind": "synthetic reference",
       "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/results.json",
-      "scope": "Adapter probes and independent perturbations of force basis, state and rest payout. The separate optical winding-load comparison reuses the imported DaRUS-5171 fixture."
+      "scope": "Adapter probes and independent perturbations of force basis, state and rest payout. A16 includes radial-only and support-only contrasts, ideal reduced reeving, and an authored/derived scene-baker rest-length contrast. The separate optical winding-load comparison reuses the imported DaRUS-5171 fixture."
     },
     {
       "id": "home-reference-audit",
@@ -1065,7 +1113,7 @@
     },
     {
       "id": "G6",
-      "name": "Encoder origin: residual slack offset",
+      "name": "Encoder origin: residual physical slack",
       "evidence": "S",
       "sim": "● emerges",
       "flex": "⊘?",
@@ -1368,7 +1416,7 @@
       "klipper": "◐ flex, V, EA > 0 (intrinsic EA only)",
       "autocal": "◐ cfg V, S > 0, Q = 0 (intrinsic EA only; excludes L3 and `spring_k_multiplier`)",
       "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv), [line transforms](tests/python/test_line_transforms.py)",
-      "links": "[A7](#a7)",
+      "links": "[A7](#a7), [A16](#a16)",
       "implementation": {
         "sim": "implemented",
         "flex": "gated",

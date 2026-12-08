@@ -71,14 +71,38 @@ class PhysicsRegistryTests(unittest.TestCase):
         from generate_physics_dashboard import REPO, markdown, render
         data = load_registry(self.root)
         html, snapshot = render(data, REPO, "../"), markdown(data, "../")
-        for map_id, gap in (("G5", "a13"), ("S5", "a14")):
+        for map_id, gap in (("G3", "a11"), ("G5", "a13"), ("G6", "ex6"), ("S5", "a14"), ("S4", "a16")):
             row = html.split(f'<details id="phenomenon-{map_id}">', 1)[1].split("</details>", 1)[0]
             self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
             row = next(line for line in snapshot.splitlines() if line.startswith(f"| {map_id} |"))
             self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
         winding = next(p for p in data["packages"] if p["id"] == "S5-S6")
+        self.assertIn("A13", winding["open_gaps"])
         self.assertIn("A14", winding["open_gaps"])
         self.assertEqual(winding["validation"]["cross_layer_parity"], "verified")
+        limits = next(p for p in data["packages"] if p["id"] == "L1-L3-S3-S4")
+        self.assertIn("A16", limits["open_gaps"])
+
+    def test_bad_phenomenon_gap_references(self):
+        path = self.root / "PHYSICS_implementation_map.md"
+        original = path.read_text()
+        first = next(line for line in original.splitlines() if line.startswith("| G3 |"))
+        for old, replacement, error in (
+            ("[A11](#a11)", "[A11](#a7)", "G3 invalid map gap reference"),
+            ("[A11](#a11)", "[A11](#ax11)", "G3 invalid map gap reference"),
+            ("[A11](#a11)", "[A11](#a11", "G3 invalid map gap reference"),
+            ("[A11](#a11)", "[A99](#a99)", "G3 unknown map gap A99"),
+            ("[A11](#a11)", "[EX99](#ex99)?", "G3 unknown map gap EX99"),
+        ):
+            with self.subTest(reference=replacement):
+                path.write_text(original.replace(first, first.replace(old, replacement)))
+                with self.assertRaisesRegex(ValueError, error):
+                    load_registry(self.root)
+
+        # A11 is linked only from the matrix, with no package to catch a broken anchor.
+        path.write_text(original.replace('<a id="a11"></a>A11', '<a id="a111"></a>A11'))
+        with self.assertRaisesRegex(ValueError, "G3 unknown map gap A11"):
+            load_registry(self.root)
 
     def test_planning_mitigation_is_distinct_from_a_fit_model(self):
         from generate_physics_dashboard import markdown
