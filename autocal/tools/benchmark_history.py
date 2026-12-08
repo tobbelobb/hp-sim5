@@ -343,14 +343,29 @@ def read_results(path):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+# Per-parameter scores added to earlier rows by scripts/backfill_autocal_parameters.py.
+ENRICHMENT_KEYS = ('anchor_errors_mm', 'line_stiffness')
+
+
+def _without_enrichment(row):
+    return {key: value for key, value in row.items() if key not in ENRICHMENT_KEYS}
+
+
 def merge_results(*sources):
-    """Deduplicate transfers of the same observation while preserving repeated runs."""
+    """Deduplicate transfers of the same observation while preserving repeated runs.
+
+    A copy that differs only by added per-parameter scores is the same observation;
+    the enriched copy wins."""
     rows = {}
     for source in sources:
         for row in source:
             identity = row.get('measurement_id') or json.dumps(row, sort_keys=True)
-            if rows.setdefault(identity, row) != row:
+            existing = rows.setdefault(identity, row)
+            if existing == row:
+                continue
+            if _without_enrichment(existing) != _without_enrichment(row):
                 raise ValueError(f'Conflicting rows for measurement {identity}')
+            rows[identity] = max((existing, row), key=lambda r: sum(key in r for key in ENRICHMENT_KEYS))
     return sorted(rows.values(), key=lambda r: (datetime.fromisoformat(r['date']), r['commit'],
                                                r['machine'], r.get('recorded_at') or '',
                                                r.get('measurement_id') or ''))

@@ -5,8 +5,16 @@ every anchor coordinate within CONVERGED_MM of truth, split-fit precision and
 applied-anchor accuracy. Truth is the simulator's firmware config and is used
 only for scoring. Tolerates outputs of older autocal revisions: a metric that
 cannot be derived is None.
+
+Per-parameter accuracy covers every firmware parameter autocal applies:
+anchor_errors_mm holds each anchor's signed fitted-minus-true coordinates (mm)
+in the same frame as accuracy_mm. line_stiffness holds the applied M666 S
+against the simulated scene's elastic cablePath:stiffnessPerUnitLength (L1
+constant EA, N). Hysteresis (L6) and other compliance are separate phenomena,
+so an S that absorbs them shows up as a stiffness error here.
 """
 import json
+from pathlib import Path
 import re
 
 import numpy as np
@@ -33,6 +41,40 @@ def split_fit_difference_mm(data, seed):
             return None
         estimates.append(fit['anchors'])
     return float(np.max(np.abs(estimates[0] - estimates[1])))
+
+
+def scene_stiffness_n(text):
+    """The single elastic EA of a scene, or None when cables differ or none is set."""
+    values = {float(v) for v in re.findall(r'cablePath:stiffnessPerUnitLength\s*=\s*([-+\d.eE]+)', text)}
+    return values.pop() if len(values) == 1 else None
+
+
+def applied_stiffness_n(applied_parameters):
+    """M666 S that autocal applied, or None when it left the configured value."""
+    for command in applied_parameters or []:
+        if command.startswith('M666'):
+            match = re.search(r'\bS([-+\d.eE]+)', command)
+            if match:
+                return float(match[1])
+    return None
+
+
+def parameter_errors(initial_m669, final_m669, *, truth_mm=None, applied=None, truth_stiffness_n=None):
+    """Signed per-parameter errors in the frame accuracy_mm uses."""
+    error = anchor_errors(initial_m669, final_m669)
+    names = error['names']
+    if truth_mm is None:
+        diff = np.asarray(error['error_mm'], dtype=float)
+    else:
+        from autocal.tools.imperfect_machine import convention_frame
+        truth = np.asarray(list(truth_mm.values()) if isinstance(truth_mm, dict) else truth_mm, dtype=float)
+        diff = convention_frame(np.asarray(error['fitted_mm'], dtype=float))[0] - convention_frame(truth)[0]
+    result = dict(anchor_errors_mm={name: [round(float(v), 4) for v in row] for name, row in zip(names, diff)})
+    fitted = applied_stiffness_n(applied)
+    if fitted is not None and truth_stiffness_n:
+        result['line_stiffness'] = dict(fitted_n=fitted, truth_n=truth_stiffness_n,
+                                        error_pct=round(100 * (fitted - truth_stiffness_n) / truth_stiffness_n, 4))
+    return result
 
 
 def _config_m669(path):
@@ -70,7 +112,7 @@ def _convergence_sim_s(data, rows, truth, *, use_convention_frame=False):
     return None
 
 
-def benchmark_metrics(dataset, repo_root, *, truth_mm=None):
+def benchmark_metrics(dataset, repo_root, *, truth_mm=None, scene=None):
     data = json.loads(dataset.read_text())
     manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
     rows = [json.loads(line) for line in
@@ -97,7 +139,10 @@ def benchmark_metrics(dataset, repo_root, *, truth_mm=None):
         precision = split_fit_difference_mm(data, fitted)
     except (KeyError, ValueError, np.linalg.LinAlgError):
         precision = None
+    stiffness = scene_stiffness_n(Path(scene).read_text()) if scene is not None else None
+    parameters = parameter_errors(initial, final, truth_mm=truth_mm,
+                                  applied=manifest.get('applied_parameters'), truth_stiffness_n=stiffness)
     return dict(total_sim_s=manifest.get('simulated_s'), convergence_sim_s=conv_s,
                 precision_mm=precision, accuracy_mm=accuracy_mm,
                 sweeps=len(measurement_groups(data)), stop_reason=manifest.get('stop_reason'),
-                wall_s=manifest.get('wall_s'))
+                wall_s=manifest.get('wall_s'), **parameters)

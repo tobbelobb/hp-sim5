@@ -7,35 +7,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-from collect_physics_sag import INPUTS, experiment_fingerprint, fingerprint
+from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fingerprint
 from physics_dashboard_html import render
+from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, index, map_rows, phenomena, require
+import physics_progress
 from sync_physics_project import STAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/tobbelobb/hp-sim5"
-LAYERS = ("sim", "flex", "fwd", "rrf", "klipper", "autocal")
+PAGES = "https://tobbelobb.github.io/hp-sim5/physics/"
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
-MAP_MARKS = {
-    "●": "implemented", "◐": "gated", "◇": "diagnostic", "○": "missing",
-    "≈": "mitigation", "↗": "interface", "⊘": "exception", "⊘?": "proposed-exception", "—": "not-applicable",
-}
-CELL_MARK = re.compile(r"(⊘\?|[●◐◇○⊘≈↗—])(?=\s|$)")
 CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
 EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
-
-
-def require(ok, message):
-    if not ok:
-        raise ValueError(message)
-
-
-def index(rows, name):
-    result = {}
-    for row in rows:
-        key = row["id"]
-        require(key and key not in result, f"duplicate or empty {name} ID {key}")
-        result[key] = row
-    return result
 
 
 def file_reference(root, path):
@@ -44,41 +27,12 @@ def file_reference(root, path):
             f"missing or invalid repository file {path}")
 
 
-def cell_marks(cell, map_id, layer):
-    # The leading mark is required. A second clause can describe a separate
-    # capability, e.g. "● cfg; ◐ fit". Keep the prose in the original map row.
-    clauses = [clause.strip() for clause in cell.split(";")]
-    first = CELL_MARK.match(clauses[0])
-    require(first, f"{map_id} {layer}: unknown map mark in {cell!r}")
-    marks = {first.group()}
-    for clause in clauses[1:]:
-        match = CELL_MARK.match(clause)
-        if match:
-            marks.add(match.group())
-        elif re.match(r"[^\w\s`]+(?:\s|$)", clause):
-            raise ValueError(f"{map_id} {layer}: unknown map mark in {clause!r}")
-    return marks
-
-
-def implementation_summary(map_ids, coverage):
+def implementation_summary(map_ids, marks_by_id):
     summary = {}
     for layer in LAYERS:
-        marks = set().union(*(coverage[map_id][layer] for map_id in map_ids))
+        marks = set().union(*(marks_by_id[map_id][layer] for map_id in map_ids))
         summary[layer] = MAP_MARKS[next(iter(marks))] if len(marks) == 1 else "mixed"
     return summary
-
-
-def map_rows(document):
-    overview = document.split("## Overview matrix\n", 1)[1].split("\n## ", 1)[0]
-    rows = []
-    for line in overview.splitlines():
-        if re.match(r"^\| [A-Z]+\d+ \|", line):
-            cells = [v.strip() for v in re.split(r"(?<!\\)\|", line.strip("|"))]
-            keys = ("id", "name", "evidence", *LAYERS, "tests", "links")
-            require(len(cells) == len(keys), f"invalid overview row {cells[0]}")
-            rows.append(dict(zip(keys, cells)))
-    require(rows, "implementation map overview is empty")
-    return index(rows, "map")
 
 
 def load_registry(root, additional=None):
@@ -87,21 +41,16 @@ def load_registry(root, additional=None):
 
     document = (root / "PHYSICS_implementation_map.md").read_text()
     matrix = map_rows(document)
-    strategy = (root / "PHYSICS.md").read_text().split("# Physical phenomena\n", 1)[1].split("\n# ", 1)[0]
-    phenomena = re.findall(r"^- ([A-Z]+\d+) ", strategy, re.MULTILINE)
-    require(len(phenomena) == len(set(phenomena)), "duplicate phenomenon in PHYSICS.md")
-    difference = set(phenomena).symmetric_difference(matrix)
+    ids = phenomena((root / "PHYSICS.md").read_text())
+    difference = set(ids).symmetric_difference(matrix)
     require(not difference, f"PHYSICS.md and overview matrix disagree: {sorted(difference)}")
-    coverage = {
-        row["id"]: {layer: cell_marks(row[layer], row["id"], layer) for layer in LAYERS}
-        for row in matrix.values()
-    }
+    marks = coverage(matrix)
     data = {**read("status.json"), **read("evidence.json"), "history": read("history.json"),
-            "map_rows": list(matrix.values())}
+            "map_rows": list(matrix.values()), "coverage": coverage_counts(ids, marks)}
     for row in matrix.values():
-        row["implementation"] = implementation_summary([row["id"]], coverage)
-    if additional:
-        data["history"].extend(json.loads(additional.read_text()))
+        row["implementation"] = implementation_summary([row["id"]], marks)
+    for path in ([additional] if isinstance(additional, Path) else additional or []):
+        data["history"].extend(json.loads(path.read_text()))
     sources = index(data["sources"], "evidence")
     metrics = index(data["metrics"], "metric")
     packages = index(data["packages"], "package")
@@ -110,13 +59,17 @@ def load_registry(root, additional=None):
         require(source["kind"] and source["scope"], f"unscoped evidence {source['id']}")
     for row in [*packages.values(), *metrics.values()]:
         for field, targets in (("evidence", sources), ("map_ids", matrix)):
-            require(row[field] and set(row[field]) <= targets.keys(),
+            # Robustness tests inject disturbances that are deliberately not phenomena.
+            optional = field == "map_ids" and row.get("track") == "robustness"
+            require((row[field] or optional) and set(row[field]) <= targets.keys(),
                     f"{row['id']} has missing or unknown {field}: {row[field]}")
+    for metric in metrics.values():
+        require(metric.get("track") in (None, *physics_progress.TRACKS), f"{metric['id']} unknown track")
     issue_ids = [p["parent_issue"] for p in packages.values()]
     require(len(set(issue_ids)) == len(issue_ids), "packages must have distinct parent issues")
     for p in packages.values():
         require("implementation" not in p, f"{p['id']} implementation is generated from the map")
-        p["implementation"] = implementation_summary(p["map_ids"], coverage)
+        p["implementation"] = implementation_summary(p["map_ids"], marks)
         require(set(p["validation"]) == set(VALIDATION), f"{p['id']} validation dimensions")
         for field, value in p["validation"].items():
             allowed = EVIDENCE_STATES if field == "physical_evidence" else CHECK_STATES
@@ -149,12 +102,16 @@ def load_registry(root, additional=None):
         require(isinstance(protocol, dict) and protocol and point["fingerprint"] == fingerprint(protocol)
                 and point["experiment_fingerprint"] == experiment_fingerprint(point["commit"], protocol),
                 f"invalid benchmark fingerprint {key}")
-        if point["metric"] == "payload-sag":
+        if "inputs_sha256" in protocol or point["metric"] == "payload-sag":
             inputs = protocol["inputs_sha256"]
-            require(set(INPUTS) <= inputs.keys() and all(
+            required = set(SAG_INPUTS) if point["metric"] == "payload-sag" else set()
+            require(inputs and required <= inputs.keys() and all(
                 (digest is None and status == "error") or re.fullmatch(r"[a-f0-9]{64}", digest or "")
                 for digest in inputs.values()
-            ), f"incomplete sag protocol {key}")
+            ), f"incomplete measurement protocol {key}")
+        if "date" in point:
+            require(isinstance(point["date"], str) and re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:]+(Z|[+-]\d\d:\d\d)", point["date"]),
+                    f"invalid commit date {key}")
         file_reference(root, point["source"])
         seen.add(key)
     return data
@@ -164,6 +121,11 @@ def markdown(data, base):
     lines = ["# Physics Completion", "",
              f"[Motion transform and spaces]({base}Kinematics_spaces_lists.md#the-implemented-motion-transform) · "
              f"[Activation gates, tests and evidence]({base}PHYSICS_implementation_map.md#overview-matrix)", "",
+             f"Published dashboard with progress plots: {PAGES}", "",
+             "## Coverage", "",
+             "| Defined | Sim | Flex | Fwd | RRF | Klipper | Autocal |", "|---|---|---|---|---|---|---|",
+             "| " + " | ".join(str(data["coverage"][k]) for k in ("total", *LAYERS)) + " |", "",
+             "A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).", "",
              "## Phenomenon inventory", "",
              "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal |",
              "|---|---|---|---|---|---|---|---|"]
@@ -182,15 +144,28 @@ def markdown(data, base):
     for p in data["packages"]:
         lines.append(f"- [#{p['parent_issue']}]({REPO}/issues/{p['parent_issue']}) "
                      f"**{p['id']}** · {p['stage']} · {p['owner']} · {p['next_milestone']}")
-    lines += ["", "## Scientific baselines", "", "| Metric | Reported reference | Direction | Evidence |",
+    lines += ["", "## Metrics and baselines", "", "| Metric | Reported reference | Direction | Evidence |",
               "|---|---|---|---|"]
     sources = index(data["sources"], "source")
     for m in data["metrics"]:
         refs = ", ".join(f"[{s}]({base}{sources[s]['path']})" for s in m["evidence"])
         lines.append(f"| {m['name']} | {m['baseline']} | {m['direction']} | {refs} |")
-    lines += ["", "## Benchmark history", "", "| Series | Revision | Measurement | Outcome | Experiment |", "|---|---|---|---|---|"]
     metrics = index(data["metrics"], "metric")
+    latest = {}
     for p in data["history"]:
+        if metrics[p["metric"]].get("track"):
+            latest[(p["metric"], p["series"])] = p
+    if latest:
+        lines += ["", "## Latest progress measurements", "", "| Metric | Series | Revision | Value | Outcome |",
+                  "|---|---|---|---|---|"]
+        for (metric, series), p in latest.items():
+            reading = "No measurement" if p["value"] is None else f"{p['value']:.4g} {metrics[metric]['unit']}"
+            lines.append(f"| {metrics[metric]['name']} | {series} | [{p['commit'][:8]}]({REPO}/commit/{p['commit']}) "
+                         f"| {reading} | {p['status']} |")
+    lines += ["", "## Package benchmark history", "", "| Series | Revision | Measurement | Outcome | Experiment |", "|---|---|---|---|---|"]
+    for p in data["history"]:
+        if metrics[p["metric"]].get("track"):
+            continue
         sha = p["commit"]
         reading = "No measurement" if p["value"] is None else f"{p['value']:g} {metrics[p['metric']]['unit']}"
         lines.append(f"| {p['series']} · {metrics[p['metric']]['name']} | "
@@ -200,21 +175,40 @@ def markdown(data, base):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "physics")
-    parser.add_argument("--additional-history", type=Path)
+    parser.add_argument("--check", action="store_true",
+                        help="verify the committed snapshot (dashboard.json and dashboard.md) is current")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "physics",
+                        help="any other directory receives a standalone dashboard.html with pinned source links")
+    parser.add_argument("--additional-history", type=Path, action="append", default=[],
+                        help="measurements.json from the physics-benchmark-history branch (repeatable)")
+    parser.add_argument("--autocal-history", type=Path,
+                        help="results.jsonl from the benchmark-history branch")
+    parser.add_argument("--coverage-history", action="store_true",
+                        help="replay the overview matrix over the first-parent Git history of HEAD")
     parser.add_argument("--revision", help="full source commit for standalone links (defaults to HEAD)")
     args = parser.parse_args()
     data = load_registry(ROOT, args.additional_history)
     base = "../"
-    if args.output_dir.resolve() != ROOT / "physics":
+    standalone = args.output_dir.resolve() != ROOT / "physics"
+    require(standalone or not (args.additional_history or args.autocal_history or args.coverage_history),
+            "history inputs depend on branches outside the commit; write them to another --output-dir")
+    if standalone:
         revision = args.revision or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         require(re.fullmatch(r"[a-f0-9]{40}", revision), "standalone source revision must be a full Git SHA")
         data["revision"] = revision
         base = f"{REPO}/blob/{revision}/"
+    autocal = physics_progress.read_autocal_results(args.autocal_history) if args.autocal_history else None
+    coverage_points = physics_progress.coverage_history(ROOT) if args.coverage_history else None
+    data["progress"] = physics_progress.build(data, autocal_rows=autocal, coverage=coverage_points,
+                                              dates=physics_progress.commit_dates(ROOT) if standalone else lambda c: None)
     outputs = {"dashboard.json": json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-               "dashboard.md": markdown(data, base), "dashboard.html": render(data, REPO, base)}
+               "dashboard.md": markdown(data, base)}
+    page = render(data, REPO, base)
+    if standalone:
+        # The published page. The repository keeps only the snapshot; physics/dashboard.html
+        # is a redirect to https://tobbelobb.github.io/hp-sim5/physics/.
+        outputs["dashboard.html"] = page
     for name, content in outputs.items():
         path = args.output_dir / name
         if args.check:
