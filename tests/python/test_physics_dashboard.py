@@ -446,6 +446,24 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertEqual(backfill.missing(rows, commit, "iso9283", "committed"),
                          backfill.expected("iso9283", "committed"))
 
+    def test_degenerate_charts_still_render(self):
+        from physics_dashboard_html import line_chart
+        from physics_progress import chart, point
+        day = "2026-12-0{}T00:00:00+00:00".format
+        # A log axis over identical values.
+        flat = chart("a", "A", "mm", {"S": [point(day(1), "1" * 40, 1.0), point(day(2), "2" * 40, 1.0)]}, scale="log")
+        self.assertIn("<svg", line_chart(flat, "r"))
+        # A series whose only point is cropped as a leading failure.
+        cropped = chart("b", "B", "min", {"HP3": [point(day(1), "1" * 40, None, "error", "timeout")],
+                                          "HP4": [point(day(2), "2" * 40, 5.0), point(day(3), "3" * 40, 6.0)]})
+        html = line_chart(cropped, "r")
+        self.assertIn('<span class="now">failed</span>', html)
+        # One plotted revision keeps the CSV payload without a plot.
+        single = chart("c", "C", "mm", {"S": [point(day(1), "1" * 40, None, "error", "x"), point(day(2), "2" * 40, 3.0)]})
+        html = line_chart(single, "r")
+        self.assertNotIn("<svg", html)
+        self.assertIn('"all":', html)
+
     def test_package_metrics_are_a_scorecard_by_work_package(self):
         from physics_dashboard_html import package_metrics
         data = load_registry(ROOT)
