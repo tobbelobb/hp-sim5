@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d12873c575 | v2 40a4adb746c1d372cebf | 2026-12-08T22:04 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | f4f39d1852 | v2 0a516321b7e7c19391b8 | 2026-12-08T14:58 | 2/2 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
 | 49f5d048c7 | v2 0a516321b7e7c19391b8 | 2026-12-08T14:17 | 1/1 | 0.31 | 0.91 | 2331 | 2985 | 6 | stable-estimate | ok | Merge pull request #172 from tobbelobb/physics/progress-dashboard |
 | db4f74258e | v2 0a516321b7e7c19391b8 | 2026-12-08T00:43 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
@@ -106,6 +107,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d12873c575 | v2 449e65633a93ee84444c | 2026-12-08T22:04 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | f4f39d1852 | v2 77bc5234ba086f9d9b43 | 2026-12-08T14:58 | 2/2 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
 | 49f5d048c7 | v2 77bc5234ba086f9d9b43 | 2026-12-08T14:17 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #172 from tobbelobb/physics/progress-dashboard |
 | db4f74258e | v2 77bc5234ba086f9d9b43 | 2026-12-08T00:43 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
@@ -204,6 +206,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d12873c575 | v2 e5bff12039791cc7f967 | 2026-12-08T22:04 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | f4f39d1852 | v2 9d22bb552da4438b8356 | 2026-12-08T14:58 | 2/2 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
 | 49f5d048c7 | v2 9d22bb552da4438b8356 | 2026-12-08T14:17 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #172 from tobbelobb/physics/progress-dashboard |
 | db4f74258e | v2 9d22bb552da4438b8356 | 2026-12-08T00:43 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
@@ -302,6 +305,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d12873c575 | v2 53f87420752731dcda0d | 2026-12-08T22:04 | 1/1 | 0.51 | 1.12 | 2211 | 2534 | 5 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | f4f39d1852 | v2 3416ead20a596381f392 | 2026-12-08T14:58 | 2/2 | 0.51 | 1.05 | 2210 | 2536 | 5 | good-fit | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
 | 49f5d048c7 | v2 3416ead20a596381f392 | 2026-12-08T14:17 | 1/1 | 0.51 | 1.05 | 2211 | 2536 | 5 | good-fit | ok | Merge pull request #172 from tobbelobb/physics/progress-dashboard |
 | db4f74258e | v2 3416ead20a596381f392 | 2026-12-08T00:43 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
@@ -400,6 +404,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d12873c575 | v2 e6c5edc5b850f2f66ded | 2026-12-08T22:04 | 1/1 | 2.00 | 1.25 | unavailable | 3980 | 9 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | f4f39d1852 | v2 81434ed29212cee744ca | 2026-12-08T14:58 | 2/2 | 5.76 | 1.47 | unavailable | 5282 | 14 | stable-estimate | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
 | 49f5d048c7 | v2 81434ed29212cee744ca | 2026-12-08T14:17 | 1/1 | 5.76 | 1.47 | unavailable | 5282 | 14 | stable-estimate | ok | Merge pull request #172 from tobbelobb/physics/progress-dashboard |
 | db4f74258e | v2 81434ed29212cee744ca | 2026-12-08T00:43 | 1/1 | 5.76 | 1.47 | unavailable | 5282 | 14 | stable-estimate | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
@@ -423,6 +428,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d12873c575 | v2 db9383f7d7a0e0b800e0 | 2026-12-08T22:04 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | f4f39d1852 | v2 ab524cba5771c8eb9fb0 | 2026-12-08T14:58 | 2/2 | 3.46 | 1.71 | unavailable | 2624 | 6 | good-fit | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
 | 49f5d048c7 | v2 ab524cba5771c8eb9fb0 | 2026-12-08T14:17 | 1/1 | 3.45 | 1.69 | unavailable | 2625 | 6 | good-fit | ok | Merge pull request #172 from tobbelobb/physics/progress-dashboard |
 | db4f74258e | v2 ab524cba5771c8eb9fb0 | 2026-12-08T00:43 | 1/1 | 3.48 | 1.72 | unavailable | 2623 | 6 | good-fit | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
