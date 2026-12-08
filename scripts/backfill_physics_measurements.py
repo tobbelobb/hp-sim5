@@ -50,7 +50,9 @@ HISTORY = WORK / "measurements.json"
 BRANCH = "physics-benchmark-history"
 # Harness files copied into each worktree in addition to the hashed protocol inputs.
 ISO_EXTRA = ("tests/fixtures/reference_data/circpath",)
-ROBUSTNESS_EXTRA = ("autocal/tools/robustness_cases.py",)
+# These modules define the harness's machine list and truth. Keep the fit itself
+# on the historical revision, even if it predates the benchmark catalogue.
+ROBUSTNESS_EXTRA = ("autocal/tools/benchmark_history.py", "autocal/tools/regress_calibration_logs.py")
 # Code a measurement depends on. A commit that changes none of it reproduces its parent's
 # value, so it is skipped unless --all-commits is given.
 RUNTIME = {
