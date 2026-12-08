@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -108,6 +109,28 @@ def ordinary_scene(row, expected_sha):
     return None
 
 
+def legacy_anchors(row, target):
+    """Recover nominal anchors from a pre-diagnostics CI archive and its revision."""
+    machine = row['machine']
+    if machine in BENCHMARK_SCENARIOS:
+        return None
+    identity = row['measurement_id'].replace(':', '-')
+    log = target / f'{machine}-{identity}.log'
+    if not log.is_file():
+        return None
+    fits = re.findall(r'^Anchors \(M669\): (M669 [^\n]+)$', log.read_text(errors='replace'), re.M)
+    if len(fits) != 1:
+        return None
+    config = catalogued_machine(machine)['rrf_config']
+    try:
+        commands = git('show', f"{row['commit']}:{config}")
+    except subprocess.CalledProcessError:
+        return None
+    initial = next((line.split(';', 1)[0].strip() for line in commands.splitlines()
+                    if re.match(r'^M669\s+A', line)), None)
+    return (initial, fits[0]) if initial else None
+
+
 def enrich(row, scratch, revisions):
     run, attempt, machine = row['github_run_id'], row.get('github_run_attempt') or '1', row['machine']
     target = scratch / 'artifacts' / f'{run}-{attempt}-{machine}'
@@ -117,11 +140,18 @@ def enrich(row, scratch, revisions):
         if download.returncode:
             return None, f'artifact unavailable: {download.stderr.strip()[:200]}'
     manifests = sorted(target.glob('diagnostics/*/manifest.json'))
-    if len(manifests) != 1:
+    if len(manifests) > 1:
         return None, f'expected one manifest, found {len(manifests)}'
-    manifest = json.loads(manifests[0].read_text())
-    final = manifest.get('firmware_final', {}).get('M669')
-    initial = manifest.get('firmware_initial', {}).get('M669')
+    if manifests:
+        manifest = json.loads(manifests[0].read_text())
+        final = manifest.get('firmware_final', {}).get('M669')
+        initial = manifest.get('firmware_initial', {}).get('M669')
+    else:
+        anchors = legacy_anchors(row, target)
+        if anchors is None:
+            return None, 'archive has neither a manifest nor a recoverable legacy anchor summary'
+        initial, final = anchors
+        manifest = {}
     if not (initial and final):
         return None, 'manifest lacks firmware_initial/firmware_final M669'
     expected = manifest.get('scene_sha256')
@@ -134,8 +164,11 @@ def enrich(row, scratch, revisions):
     elif expected:
         scene = ordinary_scene(row, expected)
     stiffness = scene_stiffness_n(scene) if scene is not None else None
-    result = parameter_errors(initial, final, truth_mm=truth, applied=manifest.get('applied_parameters'),
-                              truth_stiffness_n=stiffness)
+    try:
+        result = parameter_errors(initial, final, truth_mm=truth, applied=manifest.get('applied_parameters'),
+                                  truth_stiffness_n=stiffness)
+    except ValueError as exc:
+        return None, f'invalid archived anchors: {exc}'
     if scene is None and applied_stiffness_n(manifest.get('applied_parameters')) is not None:
         result['line_stiffness'] = dict(fitted_n=applied_stiffness_n(manifest['applied_parameters']), truth_n=None,
                                         error_pct=None, note='scene of the run not reconstructable')
