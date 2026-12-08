@@ -1,0 +1,8 @@
+{
+  "investigation_id": "session-2026-12-08-physics-semantic-integrity-audit",
+  "date": "2026-12-08",
+  "source_revision": "693826156721e50562d9a85c411b011764471a81",
+  "machine": ["hangprinter_4", "hangprinter_5_pulley_reduced", "copacabana", "darus-5171"],
+  "evidence_type": ["synthetic", "theoretical", "imported"],
+  "status": "reproduced"
+}
