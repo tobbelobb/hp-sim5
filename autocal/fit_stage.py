@@ -67,6 +67,7 @@ def fit_ellipse_dataset(
     fit_force_ripple: bool = False,
     fit_stretch_varpro: bool = True,
     compliance_estimator: str = "settled",
+    stiffness_provenance: Optional[str] = None,
     ellipse_reference_fit: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
@@ -518,7 +519,8 @@ def fit_ellipse_dataset(
     anchors = np.asarray(cal["anchors"], dtype=float)
     cost = float(cal.get("cost", float("nan")))
     measured_stiffness = resolve_measured_stiffness(
-        dataset, anchors, home_offsets_mm, varpro=stretch_varpro, swivel=swivel, estimator=compliance_estimator,
+        dataset, anchors, home_offsets_mm, varpro=stretch_varpro, swivel=swivel,
+        estimator=compliance_estimator, stiffness_provenance=stiffness_provenance,
     )
     # Beside an ellipse fit, the point fit sees the same lengths, so the two answers
     # can always be compared.

@@ -181,6 +181,21 @@ class FlexModel:
             initial_storage_tension_n=self.initial_storage_tension_n,
         )
 
+    def with_rope_stiffness(self, spring_k_per_unit_length: float) -> "FlexModel":
+        return FlexModel(
+            spring_k_per_unit_length=float(spring_k_per_unit_length),
+            mechanical_advantage=self.mechanical_advantage,
+            guy_wire_lengths=self.guy_wire_lengths,
+            lines_per_axis=self.lines_per_axis,
+            spring_k_multiplier=self.spring_k_multiplier,
+            structural_compliance_mm_per_n=self.structural_compliance_mm_per_n,
+            spool_radii_mm=self.spool_radii_mm,
+            spool_flattening=self.spool_flattening,
+            strained_spool_storage=self.strained_spool_storage,
+            home_tension_n=self.home_tension_n,
+            initial_storage_tension_n=self.initial_storage_tension_n,
+        )
+
     def with_structural_compliance(
         self, structural_compliance_mm_per_n: Sequence[float]
     ) -> "FlexModel":
@@ -257,7 +272,10 @@ class FlexModel:
 
         if self.strained_spool_storage:
             ea_rope = self.rope_stiffness_n(axis)
-            s_scale = 1.0 / (1.0 + t_strand / ea_rope)
+            if np.isfinite(ea_rope) and ea_rope > 0.0:
+                s_scale = 1.0 / (1.0 + t_strand / ea_rope)
+            else:
+                s_scale = np.ones_like(t_strand)
         else:
             s_scale = np.ones_like(t_strand)
         return np.where(finite, r_scale * s_scale, np.nan)

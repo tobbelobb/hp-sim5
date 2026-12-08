@@ -1081,7 +1081,7 @@
       "fwd": "◐ flex flag",
       "rrf": "◐ flex (`M666 S`)",
       "klipper": "◐ flex (`winch_spring_constant`)",
-      "autocal": "● fit S (probe, else VarPro gravity split), exp; intrinsic EA governs S4",
+      "autocal": "● fit effective span compliance for anchors (probe or VarPro); export `M666 S` only when L1/L3 separated (`export_m666_s`); provenance tracked (`intrinsic_known`/`legacy_effective`/`unverified`); intrinsic EA governs S4",
       "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
       "links": "[A7](#a7)",
       "implementation": {

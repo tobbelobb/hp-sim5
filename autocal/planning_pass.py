@@ -419,6 +419,7 @@ def plan_next_ellipse_sweep(
     fit_force_ripple: bool = False,
     fit_stretch_varpro: bool = True,
     compliance_estimator: str = "settled",
+    stiffness_provenance: Optional[str] = None,
     ellipse_reference_fit: bool = False,
     equal_strain: bool = True,
     force_contrast: bool = False,

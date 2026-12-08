@@ -724,8 +724,10 @@ def _format_m666_from_length_model(
                 q_spec = f"{float(buildup_vals[0]):.6g}"
 
     s_spec = None
-    if isinstance(measured_stiffness, dict):
-        s_val = _float_or_none(measured_stiffness.get("stiffness_n"))
+    if isinstance(measured_stiffness, dict) and bool(measured_stiffness.get("export_m666_s", False)):
+        s_val = _float_or_none(
+            measured_stiffness.get("intrinsic_rope_stiffness_n", measured_stiffness.get("stiffness_n"))
+        )
         if s_val is not None and s_val > 0.0:
             s_spec = f"{s_val:.1f}"
 
@@ -752,6 +754,23 @@ def _m666_from_plan(plan: Dict[str, object]) -> Optional[str]:
     )
 
 
+def _format_m666_1_from_measured_stiffness(measured_stiffness: object) -> Optional[str]:
+    if not isinstance(measured_stiffness, dict) or not bool(measured_stiffness.get("export_m666_1_c", False)):
+        return None
+    raw_c = measured_stiffness.get("structural_compliance_mm_per_n")
+    if raw_c is None:
+        return None
+    arr = np.asarray(raw_c, dtype=float).reshape(-1)
+    if arr.size == 0 or not np.all(np.isfinite(arr)) or np.any(arr < 0.0):
+        return None
+    c_spec = ":".join(f"{float(v):.6f}" for v in arr.tolist())
+    return f"M666.1 C{c_spec}"
+
+
+def _m666_1_from_plan(plan: Dict[str, object]) -> Optional[str]:
+    return _format_m666_1_from_measured_stiffness(plan.get("measured_stiffness"))
+
+
 _GCODE_ERROR_RE = re.compile(r"\b(?:error|failed|cannot|unable)\b", re.IGNORECASE)
 _M669_CMD_ANCHOR_RE = re.compile(r"\b([A-Z])([-+\d.eE]+):([-+\d.eE]+):([-+\d.eE]+)")
 _M669_REPLY_ANCHOR_RE = re.compile(
@@ -774,10 +793,12 @@ def _verify_applied_firmware_parameters(
     *,
     m669_reply: Optional[str] = None,
     m666_reply: Optional[str] = None,
+    m666_1_reply: Optional[str] = None,
 ) -> None:
-    """Verify via readback that firmware accepted every sent M669/M666 parameter."""
+    """Verify via readback that firmware accepted every sent M669/M666/M666.1 parameter."""
     m669_text = (m669_reply or "").strip()
     m666_text = (m666_reply or "").strip()
+    m666_1_text = (m666_1_reply or "").strip()
     for raw_cmd in applied_commands:
         command = str(raw_cmd or "").strip()
         if not command:
@@ -804,6 +825,21 @@ def _verify_applied_firmware_parameters(
                 got = reported.get(label)
                 if got is None or any(abs(a - b) > 0.05 for a, b in zip(coords, got)):
                     raise RuntimeError(f"Firmware did not accept {command}: {m669_text}")
+        elif command.startswith("M666.1"):
+            if _gcode_reply_error(m666_1_text):
+                raise RuntimeError(f"Firmware reported error reading M666.1 after {command}: {m666_1_text}")
+            wanted_c = re.search(r"^M666\.1\b.*\bC([-+\d.eE:]+)", command)
+            if wanted_c:
+                reported_c = re.search(r"\bC([-+\d.eE:]+)", m666_1_text)
+                if not reported_c:
+                    raise RuntimeError(f"Firmware did not accept {command}: {m666_1_text}")
+                rep_c_vals = [float(v) for v in reported_c.group(1).split(":")]
+                want_c_vals = [float(v) for v in wanted_c.group(1).split(":")]
+                ok_c = len(rep_c_vals) >= len(want_c_vals) and all(
+                    abs(rc - wc) <= max(1e-4, 1e-3 * abs(wc)) for rc, wc in zip(rep_c_vals, want_c_vals)
+                )
+                if not ok_c:
+                    raise RuntimeError(f"Firmware did not accept {command}: {m666_1_text}")
         elif command.startswith("M666"):
             if _gcode_reply_error(m666_text):
                 raise RuntimeError(f"Firmware reported error reading M666 after {command}: {m666_text}")
