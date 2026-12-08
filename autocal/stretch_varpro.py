@@ -64,6 +64,8 @@ def dataset_stretch_basis(
     use_noise_mean: bool = True,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
+    structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
+    rope_stiffness_n: Optional[float] = None,
 ) -> Optional[Dict[str, object]]:
     """Extract static-equilibrium and nuisance inputs needed by VarPro and Ds-optimal planning."""
     n = int(dataset["num_anchors"])
@@ -72,6 +74,10 @@ def dataset_stretch_basis(
     model = FlexModel.from_m666(m666, num_axes=n, spring_k_multiplier=spring_k_multiplier)
     if model is None:
         return None
+    if rope_stiffness_n is not None and np.isfinite(rope_stiffness_n) and float(rope_stiffness_n) > 0.0:
+        model = model.with_rope_stiffness(float(rope_stiffness_n))
+    if structural_compliance_mm_per_n is not None:
+        model = model.with_structural_compliance(structural_compliance_mm_per_n)
     points = [
         (s_idx, sweep, point)
         for s_idx, sweep in enumerate(dataset.get("sweeps", []))
@@ -538,6 +544,8 @@ def fit_pose_varpro(
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
+    structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
+    rope_stiffness_n: Optional[float] = None,
 ) -> Optional[Dict[str, object]]:
     """Refine a baseline point fit with guarded Golub-Pereyra VarPro over stretch & nuisances.
 
@@ -558,6 +566,8 @@ def fit_pose_varpro(
     basis = dataset_stretch_basis(
         dataset, use_noise_mean=use_noise_mean, spring_k_multiplier=spring_k_multiplier,
         sheave_friction_n=sheave_friction_n,
+        structural_compliance_mm_per_n=structural_compliance_mm_per_n,
+        rope_stiffness_n=rope_stiffness_n,
     )
     if basis is None or num_points < n + d + 2:
         return None

@@ -1684,3 +1684,430 @@ def test_finding4_joint_l1_l3_reevaluates_s4_at_candidate_ea():
     assert resolved["export_m666_1_c"] is True
     assert resolved["intrinsic_rope_stiffness_n"] == pytest.approx(ea_true, rel=1e-3)
     assert resolved["structural_compliance_scalar_mm_per_n"] == pytest.approx(c_struct_true, abs=1e-4)
+
+
+def test_remaining1_end_to_end_fit_stage_uses_exported_l1_l3_model_without_mocking(tmp_path):
+    """Remaining finding 1: real unmocked fit_ellipse_dataset / plan_next_ellipse_sweep fits, evaluates covariance,
+    jackknife, and plans using the exact same L1/L3 physical model that is exported to firmware."""
+    import json
+    from autocal.anchor_uncertainty import plan_anchor_uncertainty_details
+    from autocal.flex import FlexModel
+    from autocal.planning_pass import plan_next_ellipse_sweep
+    from autocal.pose_fit import dataset_stretch, fit_point_positions, stretch_corrected_lengths
+    from autocal.active_learning import SweepConfig
+    from autocal.pose_planning import predict_sweep_positions
+
+    anchors = np.asarray(HP3_ANCHORS, dtype=float)
+    n = anchors.shape[0]
+    ea_true = 100_000.0
+    c_struct_true = 0.08  # mm/N; ~4x larger than rope compliance at ~2000 mm spans
+    ma = np.ones(n)
+    strands = np.ones(n)
+    guy = np.full(n, 200.0)
+    radius = 30.0
+    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
+    home_dist = np.linalg.norm(anchors, axis=1)
+
+    true_model = FlexModel.from_m666({
+        "S": ea_true, "W": 1.0, "U": ma.tolist(), "N": strands.tolist(), "Y": guy.tolist(),
+        "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
+        "structural_compliance": [c_struct_true] * n,
+    }, num_axes=n)
+    assert true_model is not None
+
+    sweep_cfgs = [
+        SweepConfig((0, 3), (250.0, -150.0), 1, 2),
+        SweepConfig((1, 3), (250.0, -150.0), 2, 0),
+        SweepConfig((2, 3), (250.0, -150.0), 0, 1),
+        SweepConfig((0, 1), (-120.0, 200.0), 3, 2),
+    ]
+    sweeps = []
+    for sw_idx, cfg in enumerate(sweep_cfgs):
+        # Synthesize exact physically consistent sweep points: fixed anchors hold constant encoder
+        # lengths while tension-dependent L1+L3 compliance stretches the spans.
+        nom_positions = predict_sweep_positions(anchors, cfg, 10, 0.35)
+        f_sensor = 8.0 if sw_idx % 2 == 0 else 18.0
+        fixed_enc_rel = [float(d) for d in cfg.fixed_deltas_mm]
+        drive_nom_rel = np.linalg.norm(anchors[cfg.drive_anchor] - nom_positions, axis=1) - home_dist[cfg.drive_anchor]
+        data_points = []
+        solved_positions = []
+        for p_idx in range(len(nom_positions)):
+            pos = nom_positions[p_idx].copy()
+            # Fixed-point solve for exact effector pose under constant fixed/drive encoder lengths + L1+L3 stretch.
+            for _ in range(15):
+                dist = np.linalg.norm(anchors - pos[None, :], axis=1)
+                dirs = (anchors - pos[None, :]) / dist[:, None]
+                known = np.full(n, np.nan)
+                known[cfg.sensor_anchor] = f_sensor
+                sel = np.eye(n) * np.isfinite(known)[:, None]
+                mat = np.vstack([dirs.T, sel])
+                rhs = np.concatenate([[0.0, 0.0, 9.81], np.nan_to_num(known)])
+                tensions = np.linalg.solve(mat.T @ mat + 1e-12 * np.eye(n), mat.T @ rhs)
+                c_tot = np.array([float(true_model.total_span_compliance_mm_per_n(dist[a], axis=a)) for a in range(n)])
+                # Geometric distance targets for the 3 position-controlled lines (fixed_anchors + drive_anchor):
+                ctrl_idx = [*cfg.fixed_anchors, cfg.drive_anchor]
+                ctrl_enc_rel = [*fixed_enc_rel, float(drive_nom_rel[p_idx])]
+                target_dist = np.array([home_dist[a] + rel + tensions[a] * c_tot[a] for a, rel in zip(ctrl_idx, ctrl_enc_rel)])
+                # Gauss-Newton update on pos from the 3 controlled lines:
+                jac = -dirs[ctrl_idx]
+                step = np.linalg.solve(jac.T @ jac + 1e-9 * np.eye(3), jac.T @ (target_dist - dist[ctrl_idx]))
+                pos += step
+                if np.linalg.norm(step) < 1e-10:
+                    break
+            dist = np.linalg.norm(anchors - pos[None, :], axis=1)
+            dirs = (anchors - pos[None, :]) / dist[:, None]
+            known = np.full(n, np.nan)
+            known[cfg.sensor_anchor] = f_sensor
+            sel = np.eye(n) * np.isfinite(known)[:, None]
+            mat = np.vstack([dirs.T, sel])
+            rhs = np.concatenate([[0.0, 0.0, 9.81], np.nan_to_num(known)])
+            tensions = np.linalg.solve(mat.T @ mat + 1e-12 * np.eye(n), mat.T @ rhs)
+            c_tot = np.array([float(true_model.total_span_compliance_mm_per_n(dist[a], axis=a)) for a in range(n)])
+            rel_p = dist - tensions * c_tot - home_dist
+            solved_positions.append(pos)
+            data_points.append({
+                "l_drive": float(rel_p[cfg.drive_anchor]),
+                "l_sensor": float(rel_p[cfg.sensor_anchor]),
+                "raw_angles_deg": (rel_p / mm_per_deg).tolist(),
+                "sensor_force_n": float(f_sensor),
+            })
+        # Build a compliance probe at the sweep's midpoint using the same true L1+L3 compliance.
+        mid_pos = solved_positions[len(solved_positions) // 2]
+        mid_dist = np.linalg.norm(anchors - mid_pos[None, :], axis=1)
+        mid_unit = (anchors - mid_pos[None, :]) / mid_dist[:, None]
+        mid_held = [a for a in range(n) if a != cfg.sensor_anchor]
+        c_mid = np.array([float(true_model.total_span_compliance_mm_per_n(mid_dist[a], axis=a)) for a in range(n)])
+        k_sys = (mid_unit[mid_held].T * (1.0 / c_mid[mid_held])[None, :]) @ mid_unit[mid_held]
+        base_len = mid_dist - home_dist
+        levels = []
+        f0 = 2.0
+        for f_val in (f0, 12.0, 22.0):
+            df = f_val - f0
+            dp = np.linalg.solve(k_sys, df * mid_unit[cfg.sensor_anchor])
+            dm_s = float(-mid_unit[cfg.sensor_anchor] @ dp - c_mid[cfg.sensor_anchor] * df)
+            lens = base_len.copy()
+            lens[cfg.sensor_anchor] += dm_s
+            levels.append({"force_n": float(f_val), "mu_deg": (lens / mm_per_deg).tolist()})
+        sweeps.append({
+            "id": f"s{sw_idx}",
+            "fixed_anchors": list(cfg.fixed_anchors),
+            "fixed_lengths": fixed_enc_rel,
+            "drive_anchor": int(cfg.drive_anchor),
+            "sensor_anchor": int(cfg.sensor_anchor),
+            "data_points": data_points,
+            "metadata": {
+                "sensor_force_profile": False,
+                "compliance_probes": [{
+                    "sensor_anchor": int(cfg.sensor_anchor),
+                    "drive_anchor": int(cfg.drive_anchor),
+                    "held_anchors": mid_held,
+                    "levels": levels,
+                }],
+            },
+        })
+
+    # Dataset starts with known intrinsic rope EA = 100,000 N and unconfigured L3 = 0.
+    ds = {
+        "version": "1.0",
+        "machine_type": "hangprinter_3",
+        "num_anchors": n,
+        "dimensions": 3,
+        "config": {
+            "mm_per_degree": mm_per_deg.tolist(),
+            "stiffness_provenance": "intrinsic_known",
+            "m666_before_data_collection": {
+                "S": ea_true, "W": 1.0, "U": ma.tolist(), "N": strands.tolist(), "Y": guy.tolist(),
+                "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
+            },
+            "force_tuning": {"force_low_n": 0.05, "force_mid_n": 8.0, "force_max_n": 25.0},
+        },
+        "sweeps": sweeps,
+    }
+    ds_path = tmp_path / "l3_end_to_end.json"
+    ds_path.write_text(json.dumps(ds))
+
+    # Perturbed initial anchor guess so the optimizer actually has to fit geometry.
+    guess = anchors + np.array([[0.0, 15.0, -10.0], [-12.0, 10.0, 8.0], [10.0, -12.0, 6.0], [8.0, -8.0, 15.0]])
+    plan = plan_next_ellipse_sweep(
+        ds_path,
+        solve_restarts=1,
+        solve_iterations=100,
+        solve_optimizer="L-BFGS-B",
+        pointwise_residual_mode="sampson",
+        pointwise_filtering=False,
+        pointwise_global_mad=False,
+        sweep_wise_filtering=False,
+        sweep_metric="median",
+        use_noise_mean=False,
+        sigma_source="auto",
+        robust_debug=False,
+        residuals_csv=None,
+        generate_report=False,
+        find_radii="off",
+        find_buildup_factor="off",
+        base_radii=None,
+        buildup_factor=None,
+        r0_bounds=None,
+        b_bounds=None,
+        r0_prior_sigma_mm=None,
+        b_prior_sigma=None,
+        spool_outer_iters=1,
+        theta0_mode="zero",
+        line_width=0.5,
+        sigma_floor_mm=None,
+        candidate_count=11,
+        delta_min=-300.0,
+        delta_max=300.0,
+        regularization=1e-6,
+        min_fixed_delta_spacing_mm=50.0,
+        write_cfg=None,
+        collector_output=None,
+        collector_args=(),
+        fit_home_offsets=False,
+        fit_stretch_varpro=False,
+        stiffness_provenance="intrinsic_known",
+        initial_guess=guess,
+    )
+
+    ms = plan["measured_stiffness"]
+    pm = plan["physical_model"]
+    assert ms is not None
+    assert ms["export_m666_s"] is False
+    assert ms["export_m666_1_c"] is True
+    assert ms["structural_compliance_scalar_mm_per_n"] == pytest.approx(c_struct_true, abs=1e-3)
+    assert _m666_from_plan(plan) is None
+    m666_1_cmd = _m666_1_from_plan(plan)
+    assert m666_1_cmd is not None and m666_1_cmd.startswith("M666.1 C")
+    exported_c = [float(v) for v in m666_1_cmd.split("C", 1)[1].split(":")]
+    assert exported_c == pytest.approx([c_struct_true] * n, abs=1e-3)
+
+    # Fitted physical_model MUST match the exported model (no absorbed rope-stiffness multiplier!).
+    assert pm.spring_k_multiplier == pytest.approx(1.0)
+    assert pm.rope_stiffness_n is None
+    assert pm.structural_compliance_mm_per_n is not None
+    assert list(pm.structural_compliance_mm_per_n) == pytest.approx(ms["structural_compliance_mm_per_n"], abs=1e-6)
+    assert plan["pose_fit"]["physical_model"].spring_k_multiplier == pytest.approx(1.0)
+    assert list(plan["pose_fit"]["physical_model"].structural_compliance_mm_per_n) == pytest.approx(
+        ms["structural_compliance_mm_per_n"], abs=1e-6,
+    )
+    # Anchors and residuals must reflect the coherent L1+L3 model accurately.
+    assert plan["pose_fit"]["rms_mm"] < 0.05
+    np.testing.assert_allclose(plan["anchors"], anchors, atol=2.0)
+
+    # Jackknife uncertainty also runs cleanly on the same L1+L3 physical model.
+    jk = plan_anchor_uncertainty_details(plan, reestimate_stiffness=True)
+    assert jk["uncertainty_mm"] is not None and np.isfinite(jk["uncertainty_mm"])
+    assert jk["fold_stiffness_reestimated"] == len(sweep_cfgs)
+
+
+def test_remaining2_joint_and_fixed_ea_identification_clear_stale_structural_compliance():
+    """Remaining finding 2: when firmware has stale nonzero M666.1 C and valid identification finds C_struct == 0,
+    Autocal must explicitly export M666.1 C0:... so firmware matches the identified physical model."""
+    anchors = np.asarray(HP3_ANCHORS, dtype=float)
+    n = anchors.shape[0]
+    ea_true = 20_000.0
+    ea_cfg = 40_000.0
+    stale_c_struct = [0.12] * n
+    ma = np.array([1.0, 1.0, 4.0, 4.0])
+    strands = np.array([1.0, 1.0, 2.0, 2.0])
+    guy = np.array([4000.0, 4000.0, 50.0, 50.0])
+    radius = 30.0
+    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
+    home_dist = np.linalg.norm(anchors, axis=1)
+
+    poses = [
+        (0, np.array([400.0, -300.0, 200.0])),
+        (1, np.array([-350.0, 400.0, 300.0])),
+        (2, np.array([300.0, 350.0, 400.0])),
+        (3, np.array([-300.0, -300.0, 250.0])),
+    ]
+    sweeps = []
+    for sensor, pos in poses:
+        held = [a for a in range(n) if a != sensor]
+        dist = np.linalg.norm(anchors - pos[None, :], axis=1)
+        unit = (anchors - pos[None, :]) / dist[:, None]
+        # True plant has ZERO structural compliance (c_struct_true = 0.0)!
+        c_true = (ma * dist + guy) / (ea_true * (ma ** 2) * strands)
+        k_sys = (unit[held].T * (1.0 / c_true[held])[None, :]) @ unit[held]
+        base_len = dist - home_dist
+        levels = []
+        f0 = 2.0
+        for f_val in (f0, 12.0, 22.0):
+            df = f_val - f0
+            dp = np.linalg.solve(k_sys, df * unit[sensor])
+            dm_s = float(-unit[sensor] @ dp - c_true[sensor] * df)
+            lens = base_len.copy()
+            lens[sensor] += dm_s
+            levels.append({"force_n": float(f_val), "mu_deg": (lens / mm_per_deg).tolist()})
+        sweeps.append({
+            "fixed_anchors": held[:2],
+            "drive_anchor": held[2],
+            "sensor_anchor": sensor,
+            "fixed_lengths": [float(base_len[h]) for h in held[:2]],
+            "data_points": [],
+            "metadata": {"compliance_probes": [{
+                "sensor_anchor": sensor, "drive_anchor": held[2], "held_anchors": held, "levels": levels,
+            }]},
+        })
+
+    ds_stale = {
+        "machine_type": "hangprinter_3", "num_anchors": n, "dimensions": 3,
+        "config": {
+            "mm_per_degree": mm_per_deg.tolist(),
+            "m666_before_data_collection": {
+                "S": ea_cfg, "U": ma.tolist(), "N": strands.tolist(), "Y": guy.tolist(),
+                "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
+                "structural_compliance": stale_c_struct,
+            },
+        },
+        "sweeps": sweeps,
+    }
+    resolved_joint = resolve_measured_stiffness(ds_stale, anchors)
+    assert resolved_joint is not None
+    assert resolved_joint["export_m666_s"] is True
+    assert resolved_joint["intrinsic_rope_stiffness_n"] == pytest.approx(ea_true, rel=1e-3)
+    assert resolved_joint["export_m666_1_c"] is True
+    assert resolved_joint["structural_compliance_mm_per_n"] == [0.0] * n
+    assert _m666_1_from_plan({"measured_stiffness": resolved_joint}) == "M666.1 C0.000000:0.000000:0.000000:0.000000"
+
+    # Fixed known EA also clears stale nonzero L3 back to 0, while avoiding a redundant M666.1 when already 0.
+    ds_stale_known = {
+        **ds_stale,
+        "config": {
+            **ds_stale["config"],
+            "m666_before_data_collection": {
+                **ds_stale["config"]["m666_before_data_collection"],
+                "S": ea_true,
+            },
+        },
+    }
+    res_known_stale = resolve_measured_stiffness(ds_stale_known, anchors, stiffness_provenance="intrinsic_known")
+    assert res_known_stale is not None
+    assert res_known_stale["export_m666_s"] is False
+    assert res_known_stale["export_m666_1_c"] is True
+    assert _m666_1_from_plan({"measured_stiffness": res_known_stale}) == "M666.1 C0.000000:0.000000:0.000000:0.000000"
+
+    ds_already_zero = {
+        **ds_stale_known,
+        "config": {
+            **ds_stale_known["config"],
+            "m666_before_data_collection": {
+                **ds_stale_known["config"]["m666_before_data_collection"],
+                "structural_compliance": [0.0] * n,
+            },
+        },
+    }
+    res_known_zero = resolve_measured_stiffness(ds_already_zero, anchors, stiffness_provenance="intrinsic_known")
+    assert res_known_zero is not None
+    assert res_known_zero["export_m666_1_c"] is False
+    assert _m666_1_from_plan({"measured_stiffness": res_known_zero}) is None
+
+
+def test_remaining3_l3_automatic_export_guards_residuals_bounds_and_antiphase_pairing():
+    """Remaining finding 3: L3 auto-export rejects poor residuals, excessive uncertainty, and bound-pinned fits,
+    and reuses verified antiphase pair averaging from the production compliance pipeline."""
+    from autocal.compliance import estimate_rope_and_structural_compliance
+
+    anchors = np.asarray(HP3_ANCHORS, dtype=float)
+    n = anchors.shape[0]
+    ea_true = 100_000.0
+    ma = np.ones(n)
+    strands = np.ones(n)
+    guy = np.full(n, 200.0)
+    radius = 30.0
+    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
+    home_dist = np.linalg.norm(anchors, axis=1)
+
+    poses = [
+        (0, np.array([400.0, -350.0, 200.0])),
+        (1, np.array([-350.0, 400.0, 250.0])),
+        (2, np.array([350.0, 350.0, 350.0])),
+        (3, np.array([-300.0, -300.0, 180.0])),
+    ]
+
+    def _make_ds(c_struct_val: float, noise_mm: Sequence[float] = (), antiphase_bias_mm: float = 0.0):
+        sweeps = []
+        idx_noise = 0
+        for sw_idx, (sensor, pos) in enumerate(poses):
+            held = [a for a in range(n) if a != sensor]
+            dist = np.linalg.norm(anchors - pos[None, :], axis=1)
+            unit = (anchors - pos[None, :]) / dist[:, None]
+            c_true = (ma * dist + guy) / (ea_true * (ma ** 2) * strands) + c_struct_val
+            k_sys = (unit[held].T * (1.0 / c_true[held])[None, :]) @ unit[held]
+            base_len = dist - home_dist
+            probes = []
+            roles = [("primary", +antiphase_bias_mm), ("antiphase", -antiphase_bias_mm)] if antiphase_bias_mm != 0.0 else [("primary", 0.0)]
+            for role, bias in roles:
+                levels = []
+                f0 = 2.0
+                for lvl_i, f_val in enumerate((f0, 12.0, 22.0)):
+                    df = f_val - f0
+                    dp = np.linalg.solve(k_sys, df * unit[sensor])
+                    dm_s = float(-unit[sensor] @ dp - c_true[sensor] * df)
+                    if lvl_i > 0:
+                        dm_s += bias
+                        if idx_noise < len(noise_mm):
+                            dm_s += float(noise_mm[idx_noise])
+                            idx_noise += 1
+                    lens = base_len.copy()
+                    lens[sensor] += dm_s
+                    levels.append({"force_n": float(f_val), "mu_deg": (lens / mm_per_deg).tolist()})
+                probe_entry = {
+                    "sensor_anchor": sensor, "drive_anchor": held[2], "held_anchors": held, "levels": levels,
+                }
+                if antiphase_bias_mm != 0.0:
+                    probe_entry.update({
+                        "pair_id": f"pair_{sw_idx}",
+                        "phase_role": role,
+                        "antiphase_verified": True,
+                    })
+                probes.append(probe_entry)
+            sweeps.append({
+                "fixed_anchors": held[:2], "drive_anchor": held[2], "sensor_anchor": sensor,
+                "fixed_lengths": [float(base_len[h]) for h in held[:2]],
+                "data_points": [],
+                "metadata": {"compliance_probes": probes},
+            })
+        return {
+            "machine_type": "hangprinter_3", "num_anchors": n, "dimensions": 3,
+            "config": {
+                "mm_per_degree": mm_per_deg.tolist(),
+                "m666_before_data_collection": {
+                    "S": ea_true, "U": ma.tolist(), "N": strands.tolist(), "Y": guy.tolist(),
+                    "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
+                },
+            },
+            "sweeps": sweeps,
+        }
+
+    # 1. Poor residuals / noisy inconsistent probes -> reported diagnostically, NEVER auto-exported.
+    ds_noisy = _make_ds(0.08, noise_mm=[1.2, -1.5, -1.1, 1.8, 1.4, -1.6, -1.3, 1.7])
+    l3_noisy = estimate_rope_and_structural_compliance(ds_noisy, anchors, fixed_rope_ea=True)
+    assert l3_noisy is not None
+    assert l3_noisy["export_acceptable"] is False
+    assert l3_noisy["rejection_reason"] in ("poor_fit_residual", "high_uncertainty")
+    res_noisy = resolve_measured_stiffness(ds_noisy, anchors, stiffness_provenance="intrinsic_known")
+    assert res_noisy is not None
+    assert res_noisy["export_m666_1_c"] is False
+    assert res_noisy["export_m666_s"] is False
+    assert "l3_identification" in res_noisy
+
+    # 2. Pinned to upper bound (unphysical 80 mm/N > 50 mm/N bound) -> rejected for export.
+    ds_bound = _make_ds(80.0)
+    l3_bound = estimate_rope_and_structural_compliance(ds_bound, anchors, fixed_rope_ea=True)
+    assert l3_bound is not None
+    assert l3_bound["at_upper_bound"] is True
+    assert l3_bound["export_acceptable"] is False
+    assert l3_bound["rejection_reason"] == "at_upper_bound"
+    res_bound = resolve_measured_stiffness(ds_bound, anchors, stiffness_provenance="intrinsic_known")
+    assert res_bound is not None
+    assert res_bound["export_m666_1_c"] is False
+    assert res_bound["export_m666_s"] is False
+
+    # 3. Verified antiphase pairs cancel cogging bias and pass acceptance cleanly.
+    ds_paired = _make_ds(0.08, antiphase_bias_mm=0.6)
+    l3_paired = estimate_rope_and_structural_compliance(ds_paired, anchors, fixed_rope_ea=True)
+    assert l3_paired is not None
+    assert l3_paired["export_acceptable"] is True
+    assert l3_paired["structural_compliance_mm_per_n"] == pytest.approx(0.08, abs=1e-4)
+    assert l3_paired["rms_mm"] < 1e-4
