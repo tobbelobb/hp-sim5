@@ -145,7 +145,7 @@ def robustness_observations(values, root):
             names = ("rejected_points", "disturbed_points", "wrongly_rejected", "missed")
             yield dict(metric=f"robustness-{variant}", series=machine, source=ROBUSTNESS_SOURCE,
                        value=_number(result.get("max_anchor_error_mm")), accepted=result.get("accepted"),
-                       detail=result.get("error"), context={k: result[k] for k in names if k in result},
+                       detail=result.get("error") or result.get("note"), context={k: result[k] for k in names if k in result},
                        protocol={"recording": RECORDING, "variant": variant, "machine": machine,
                                  "observable": "max anchor distance error of the point fit",
                                  "truth_mm": TRUTH[machine], "limit_mm": LIMIT_MM[machine],
@@ -195,6 +195,8 @@ def record(kind, result, history, *, exit_code, commit, attempt, root=ROOT, date
             row["context"] = context
         if value is None:
             row["detail"] = reason or detail or f"Missing or invalid {row['series']} observation"
+        elif reason:
+            row["detail"] = reason
         for previous in rows:
             if all(previous.get(k) == row[k] for k in ("metric", "series", "commit", "fingerprint", "attempt")):
                 if {**previous, "recorded_at": None} != {**row, "recorded_at": None}:
