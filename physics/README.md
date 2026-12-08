@@ -12,7 +12,7 @@ The six workflow stages describe the current activity. A maintainer can accept t
 
 ## Progress and benchmark history
 
-The dashboard has one address: https://tobbelobb.github.io/hp-sim5/physics/. The Physics Completion workflow renders it from the registry and the benchmark branches and publishes it as `physics/index.html` on `deploy_flipper`. `deploy.sh` keeps that file across Vite deployments. The repository's `physics/dashboard.html` is only a redirect to it for old links. The committed `dashboard.md` and `dashboard.json` are the registry snapshot and carry no history from other branches, so `--check` stays reproducible.
+The dashboard lives at https://tobbelobb.github.io/hp-sim5/physics/. The Physics Completion workflow renders it from the registry and the benchmark branches and publishes it as `physics/index.html` on `deploy_flipper`. It also deploys the redirect in `physics/dashboard.html` for old links. `deploy.sh` preserves the dashboard across Vite deployments. The committed `dashboard.md` and `dashboard.json` contain the registry snapshot, so `--check` stays reproducible.
 
 ### What progress means
 
