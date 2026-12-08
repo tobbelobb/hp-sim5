@@ -205,6 +205,8 @@ def main():
     coverage_points = physics_progress.coverage_history(ROOT) if args.coverage_history else None
     data["progress"] = physics_progress.build(data, autocal_rows=autocal, coverage=coverage_points,
                                               dates=physics_progress.commit_dates(ROOT) if standalone else lambda c: None)
+    if standalone:
+        data["commit_subjects"] = physics_progress.commit_subjects(ROOT, data["progress"])
     outputs = {"dashboard.json": json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                "dashboard.md": markdown(data, base)}
     page = render(data, REPO, base)

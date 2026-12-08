@@ -555,7 +555,34 @@
         "E1",
         "E2"
       ],
-      "menu": "Whole-run position error"
+      "menu": "Whole-run position error",
+      "views": [
+        {
+          "id": "iso9283-trajectory",
+          "title": "CircPath whole-run reflector error",
+          "menu": "Circle paths: whole-run error",
+          "note": "RMS distance between simulated and FARO reflector positions over each circle-path run, averaged over the eight cases. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "series": {
+            "CircPath simulator, mean of 8 cases": "Simulator"
+          },
+          "references": {
+            "CircPath rigid controller pose, mean of 8 cases": "Rigid controller pose (no physics)"
+          }
+        },
+        {
+          "id": "iso9283-planea-trajectory",
+          "title": "PlaneA whole-run reflector error",
+          "menu": "PlaneA: whole-run error",
+          "note": "RMS distance between simulated and FARO reflector positions over the whole PlaneA run, replayed from the recorded encoders or from the firmware's commanded motion. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "series": {
+            "PlaneA encoder-driven replay": "Encoder-driven replay",
+            "PlaneA firmware-commanded replay": "Firmware-commanded replay"
+          },
+          "references": {
+            "PlaneA rigid controller pose": "Rigid controller pose (no physics)"
+          }
+        }
+      ]
     },
     {
       "id": "iso9283-circpath",
@@ -625,7 +652,8 @@
       ],
       "map_ids": [],
       "track": "robustness",
-      "menu": "Pushed lines and outlier points"
+      "menu": "Pushed lines and outlier points",
+      "scale": "log"
     },
     {
       "id": "robustness-noise-0.05mm",
@@ -1861,13 +1889,27 @@
       "charts": [
         {
           "id": "iso9283-trajectory",
-          "title": "Whole-run reflector error",
-          "menu": "Whole-run position error",
+          "title": "CircPath whole-run reflector error",
+          "menu": "Circle paths: whole-run error",
           "unit": "mm",
-          "note": "RMS distance between simulated and FARO reflector positions over a whole run. The rigid controller pose lines show what the robot's own nominal reconstruction explains without any plant physics; the simulator should stay below them.",
+          "note": "RMS distance between simulated and FARO reflector positions over each circle-path run, averaged over the eight cases. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
           "direction": "Lower is closer",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
+        },
+        {
+          "id": "iso9283-planea-trajectory",
+          "title": "PlaneA whole-run reflector error",
+          "menu": "PlaneA: whole-run error",
+          "unit": "mm",
+          "note": "RMS distance between simulated and FARO reflector positions over the whole PlaneA run, replayed from the recorded encoders or from the firmware's commanded motion. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "direction": "Lower is closer",
+          "zero": true,
+          "scale": "linear",
+          "series": [],
+          "events": []
         },
         {
           "id": "iso9283-circpath",
@@ -1877,7 +1919,9 @@
           "note": "Reflector RMS against FARO for each encoder-driven circular path. Case names give experiment, preload mode and payload (13.9 or 29.1 kg). The CI limit is 35 mm RMS and the recorded WASM baseline plus 0.5 mm.",
           "direction": "Lower is closer",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
         },
         {
           "id": "iso9283-planea-pose",
@@ -1887,7 +1931,9 @@
           "note": "Reflector RMS against FARO while the encoder-driven replay holds each ISO 9283 pose. The simulator settles within about 1 mm of the controller target while the real robot sat 16–20 mm away at P2–P5: an unmodelled static pose error.",
           "direction": "Lower is closer",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
         }
       ]
     },
@@ -1928,7 +1974,9 @@
           "note": "Largest anchor distance error of the production point fit on the unchanged benchmark sweeps. Reference for the disturbed and noisy variants.",
           "direction": "Lower is better",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
         },
         {
           "id": "robustness-disturbed",
@@ -1938,7 +1986,9 @@
           "note": "Two lines pushed aside over six points and 3% single-point outliers. Passes when the error stays within the undisturbed error plus 0.5 mm and exactly the disturbed points are rejected.",
           "direction": "Lower is better",
           "zero": true,
-          "series": []
+          "scale": "log",
+          "series": [],
+          "events": []
         },
         {
           "id": "robustness-noise-0.05mm",
@@ -1948,7 +1998,9 @@
           "note": "Independent Gaussian length errors on every measured line.",
           "direction": "Lower is better",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
         },
         {
           "id": "robustness-noise-0.2mm",
@@ -1958,7 +2010,9 @@
           "note": "Independent Gaussian length errors on every measured line. Passes when no point is rejected: noise is not a disturbance.",
           "direction": "Lower is better",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
         },
         {
           "id": "robustness-noise-0.5mm",
@@ -1968,7 +2022,9 @@
           "note": "Independent Gaussian length errors on every measured line.",
           "direction": "Lower is better",
           "zero": true,
-          "series": []
+          "scale": "linear",
+          "series": [],
+          "events": []
         }
       ]
     },

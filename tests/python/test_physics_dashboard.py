@@ -374,26 +374,31 @@ class ReviewRegressionTests(unittest.TestCase):
 
     def test_protocols_never_share_a_line(self):
         from physics_progress import measurement_charts
+        from physics_dashboard_html import line_chart
         data = load_registry(ROOT)
+        protocols = {"f1": {"inputs_sha256": {"scripts/measure.mjs": "a" * 64}},
+                     "f2": {"inputs_sha256": {"scripts/measure.mjs": "b" * 64}}}
         rows = []
         for i, (fp, value) in enumerate((("f1", 30.0), ("f1", 29.0), ("f2", 20.0), ("f2", 19.0))):
             rows.append(dict(metric="iso9283-circpath", series="20_Std_Load13900", commit=f"{i:040d}", value=value,
-                             status="passed", fingerprint=fp * 32, date=f"2026-12-0{i + 1}T00:00:00+00:00"))
-        # Two protocols on one commit keep both observations.
+                             status="passed", fingerprint=fp * 32, protocol=protocols[fp],
+                             date=f"2026-12-0{i + 1}T00:00:00+00:00"))
+        # Two protocols on one commit: the chart shows one and names the other's value.
         rows.append(dict(rows[2], commit=rows[1]["commit"], date=rows[1]["date"], value=21.0))
         charts = {c["id"]: c for c in measurement_charts(dict(data, history=rows), "iso9283", lambda c: None)}
-        series = charts["iso9283-circpath"]["series"]
-        self.assertEqual(len(series), 2)
-        old, new = series
-        self.assertEqual([p["value"] for p in old["points"]], [30.0, 29.0])
-        self.assertEqual([p["value"] for p in new["points"]], [21.0, 20.0, 19.0])
-        self.assertTrue(old["dashed"] and not new["dashed"])
-        self.assertEqual(old["colour"], new["colour"])
-        self.assertIn("13.9 kg, standard preload · protocol 1/2 (f1f1f1f1, from 2026-12-01)", old["name"])
-        from physics_dashboard_html import line_chart
-        html = line_chart(charts["iso9283-circpath"], "https://example.invalid")
-        self.assertIn('stroke-dasharray', html)
-        self.assertIn(f'title="Protocol {"f1" * 32}"', html)
+        chart = charts["iso9283-circpath"]
+        (series,) = chart["series"]
+        self.assertEqual(series["name"], "13.9 kg, standard preload")
+        self.assertEqual([p["value"] for p in series["points"]], [30.0, 21.0, 20.0, 19.0])
+        self.assertIn("another protocol measured 29", series["points"][1]["note"])
+        (event,) = chart["events"]
+        self.assertEqual(event["commit"], rows[1]["commit"])
+        self.assertIn("measure.mjs differs", event["text"])
+        html = line_chart(chart, "https://example.invalid")
+        path = html.split('<path class="line" ', 1)[1].split('d="', 1)[1].split('"', 1)[0]
+        self.assertEqual(path.count("M"), 2)
+        self.assertIn('class="event"', html)
+        self.assertIn("protocol changed", html)
 
     def test_successful_runs_without_a_value_are_explained_gaps(self):
         from physics_progress import autocal_charts
@@ -477,15 +482,20 @@ class AttemptPrecedenceTests(unittest.TestCase):
         self.assertEqual(self.chosen([newer, retry])[1]["value"], 24.0)
 
     def test_a_protocol_that_never_measured_stays_visible(self):
-        from physics_progress import protocol_series, point
-        ok = [point("2026-12-01T00:00:00+00:00", "a" * 40, 25.0)]
-        crashed = [point("2026-12-02T00:00:00+00:00", "b" * 40, None, "error", "crash")]
-        series = protocol_series("Case", {"old": ok, "new": crashed})
-        self.assertEqual(len(series), 2)
-        self.assertIn("no successful measurement", series[1]["name"])
         from physics_dashboard_html import line_chart
-        html = line_chart({"id": "x", "title": "T", "unit": "mm", "series": series}, "r")
-        self.assertIn("error: crash", html)
+        base = self.rows()
+        ok = dict(base, value=25.0, status="passed")
+        crashed = [dict(base, commit=c * 40, fingerprint="e" * 64, value=None, status="error", detail="crash",
+                        date=f"2026-12-0{i + 2}T00:00:00+00:00") for i, c in enumerate("23")]
+        from physics_progress import measurement_charts
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=[ok, *crashed]), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        html = line_chart(chart, "r")
+        legend = html.split('<div class="legend">', 1)[1].split("</div>", 1)[0]
+        self.assertIn('<span class="now">failed</span>', legend)
+        self.assertIn("Runs failed", html)
+        self.assertIn('title="crash"', html)
 
     def test_records_carry_their_time(self):
         from collect_physics_measurements import record

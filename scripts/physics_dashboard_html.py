@@ -73,30 +73,75 @@ footer{padding-block:2rem;color:var(--muted);font-size:.85rem}
 .intro{color:var(--muted);max-width:52rem;margin:-.4rem 0 1rem}
 h2.track{font-size:1.4rem;margin:2.2rem 0 .7rem}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr));gap:.85rem;align-items:start}
-.chart{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:1rem 1.1rem;position:relative;
---c0:#338ced;--c1:#e76624;--c2:#00a888;--c3:#d28e05;--c4:#e24d8b;--c5:#0aac23;--c6:#9887ef;--c7:#eb6263}
-.chart h3{font-size:1.05rem}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:1.1rem 1.2rem .9rem;position:relative;
+--c0:#338ced;--c1:#e76624;--c2:#00a888;--c3:#d28e05;--c4:#e24d8b;--c5:#0aac23;--c6:#9887ef;--c7:#eb6263;--ref:#8f9e97}
+.chart h3{font-size:1.12rem}
 .chart.compact{background:none;border:0;padding:0;margin-top:.8rem}
-.chart.compact svg text{font-size:22px}
-.chart .note{color:var(--muted);font-size:.82rem;margin:.3rem 0 .5rem}
-.chart .direction{font-size:.78rem;color:var(--muted)}
-.legend{display:flex;flex-wrap:wrap;gap:.25rem .4rem;margin:.4rem 0}
-.legend button{font:inherit;font-size:.78rem;color:var(--ink);background:none;border:1px solid var(--line);
-border-radius:1rem;padding:.1rem .55rem;cursor:pointer;display:flex;align-items:center;gap:.35rem}
-.legend button[aria-pressed=false]{color:var(--muted);border-style:dashed}
-.legend button[aria-pressed=false] .key{opacity:.25}
-.key{display:inline-block;width:14px;height:0;border-top:2px solid var(--k)}
-.key.dashed{border-top-style:dashed}
-.chart svg .grid{stroke:#2a3833}
+.chart.compact svg text{font-size:18px}
+.chart.compact .keys span:last-child{margin-left:0}
+.chart .note{color:var(--muted);font-size:.84rem;margin:.35rem 0 .7rem;max-width:58rem}
+.chart .direction{font-size:.78rem;color:var(--muted);margin-top:.1rem}
+.legend{display:flex;flex-wrap:wrap;gap:.35rem .45rem;margin:.2rem 0 .3rem}
+.legend button{font:inherit;font-size:.82rem;color:var(--ink);background:#141d1b;border:1px solid var(--line);
+border-radius:.45rem;padding:.25rem .6rem;cursor:pointer;display:flex;align-items:center;gap:.5rem;line-height:1.3;text-align:left}
+.legend button:hover{border-color:#5a6b64}
+.legend .name{color:var(--muted)}
+.legend .now{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend .now small,.tip small{font-weight:400;color:var(--muted);font-size:.85em}
+.legend button[aria-pressed=false]{background:none;border-style:dashed}
+.legend button[aria-pressed=false] .key,.legend button[aria-pressed=false] .now{opacity:.3}
+.key{display:inline-block;flex:none;width:16px;height:0;border-top:2.5px solid var(--k);border-radius:2px}
+.key.ref{border-top:2px dashed var(--k)}
+.chart svg{margin-top:.3rem;cursor:crosshair}
+.chart svg text{font:12px "Inter",system-ui,sans-serif;fill:var(--muted);font-variant-numeric:tabular-nums}
+.chart svg .grid{stroke:#26332f}
 .chart svg .axis{stroke:#475651}
 .chart svg g.off{display:none}
 .chart svg .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart svg .line.ref{stroke-width:1.5;stroke-dasharray:6 5;stroke-linecap:butt}
+.chart svg .end,.chart svg .lone{stroke:var(--panel);stroke-width:2}
 .chart svg .hollow{fill:var(--panel);stroke-width:2}
-.chart svg .cross{stroke:var(--muted);stroke-width:1;visibility:hidden}
-.tip{position:absolute;pointer-events:none;background:#0d1412;border:1px solid var(--line);border-radius:.4rem;
-padding:.4rem .55rem;font-size:.78rem;line-height:1.35;visibility:hidden;z-index:2;min-width:10rem;max-width:20rem}
-.tip b{font-weight:600}
-.tip .row{display:flex;gap:.45rem;align-items:center;justify-content:flex-start}
+.chart svg .band.error{fill:url(#hatch-error)}
+.chart svg .band.unavailable{fill:url(#hatch-unavailable)}
+.chart svg .band-label{font-size:11px;fill:#8a9a93;letter-spacing:.02em}
+.chart svg .event line{stroke:var(--amber);stroke-width:1;stroke-dasharray:2 3;opacity:.75}
+.chart svg .event path{fill:var(--amber)}
+.chart svg .cross{stroke:#6b7c75;stroke-width:1;visibility:hidden}
+.chart svg .dots circle{stroke:var(--panel);stroke-width:2}
+.keys{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;font-size:.75rem;color:var(--muted);margin:.1rem 0 .5rem}
+.keys span{display:flex;align-items:center;gap:.4rem}
+.keys span:last-child{margin-left:auto}
+.k-event{width:0;height:12px;border-left:1px dashed var(--amber)}
+.k-band{width:14px;height:10px;border-radius:2px}
+.k-band.error{background:repeating-linear-gradient(45deg,rgba(235,98,99,.45) 0 1.5px,transparent 1.5px 4px)}
+.k-band.unavailable{background:repeating-linear-gradient(45deg,rgba(176,190,182,.35) 0 1.5px,transparent 1.5px 4px)}
+.tip{position:absolute;pointer-events:none;background:#0d1412;border:1px solid var(--line);border-radius:.5rem;
+padding:.55rem .7rem;font-size:.8rem;line-height:1.4;visibility:hidden;z-index:2;min-width:13rem;max-width:24rem;
+box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.tip .head{font-weight:600}
+.tip .subject{color:var(--muted);margin:.1rem 0 .4rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tip .row{display:grid;grid-template-columns:16px auto 1fr;gap:.5rem;align-items:center}
+.tip .row b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.tip .row span:last-child{color:var(--muted)}
+.tip .why{grid-column:2/4;color:var(--muted);font-size:.74rem;margin:-.15rem 0 .2rem}
+.tip .event{color:var(--amber);margin-top:.35rem;font-size:.76rem}
+details.table{margin-top:.2rem;border-top:1px solid var(--line);padding-top:.5rem}
+details.table summary{font-size:.85rem;color:var(--muted)}
+.table-note{font-size:.76rem;color:var(--muted);margin:.4rem 0}
+.table-note button{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;
+text-underline-offset:.2em}
+table.data{font-size:.82rem;font-variant-numeric:tabular-nums}
+table.data th,table.data td{padding:.35rem .6rem;vertical-align:top}
+table.data thead th{font-weight:550;color:var(--muted);white-space:nowrap;vertical-align:bottom}
+table.data thead th .key{margin-right:.4rem;vertical-align:middle}
+table.data td{text-align:right;white-space:nowrap}
+table.data td.missing{color:#d98b8b;cursor:help}
+table.data tbody th{font-weight:400;white-space:nowrap}
+table.data .when{color:var(--ink)}
+table.data .count,table.data .range{color:var(--muted);font-size:.9em}
+table.data .range{display:block}
+table.data .tag{display:inline-block;margin-left:.4rem;font-size:.72rem;color:var(--amber);border:1px solid rgba(230,201,151,.4);
+border-radius:.3rem;padding:0 .3rem;cursor:help}
 .empty{color:var(--muted);font-size:.85rem;margin:.6rem 0}
 .scroll{overflow-x:auto}
 .plot-app{margin-top:2.6rem}
@@ -153,44 +198,77 @@ document.querySelectorAll('.chart').forEach(card => {
   const source = card.querySelector('script[type="application/json"]');
   if (!svg || !source) return;
   const data = JSON.parse(source.textContent);
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const day = d => d ? months[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '';
+  const shown = s => { const b = card.querySelector('.legend button[data-series="' + s + '"]'); return !b || b.getAttribute('aria-pressed') !== 'false'; };
+  const colour = s => data.series[s].colour < 0 ? 'var(--ref)' : 'var(--c' + data.series[s].colour + ')';
   card.querySelectorAll('.legend button').forEach(button => button.addEventListener('click', () => {
     const on = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', on);
     svg.querySelector('g[data-series="' + button.dataset.series + '"]').classList.toggle('off', !on);
   }));
+  const csv = card.querySelector('button.csv');
+  if (csv) csv.addEventListener('click', () => {
+    const q = v => /[",\\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    const lines = [['date', 'commit', 'subject', ...data.series.map(s => s.name + ' (' + data.unit + ')')].map(q).join(',')];
+    data.all.forEach(row => lines.push(row.map(v => v === null ? '' : String(v)).map(q).join(',')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\\n') + '\\n'], {type: 'text/csv'}));
+    a.download = card.id.replace(/^chart-/, '') + '.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
   if (!data.x.length) return;
   const tip = card.querySelector('.tip');
   const cross = svg.querySelector('.cross');
+  const dots = svg.querySelector('.dots');
+  const ns = 'http://www.w3.org/2000/svg';
+  let current = -1;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const show = event => {
     const box = svg.getBoundingClientRect();
     const x = (event.clientX - box.left) * data.width / box.width;
     let best = 0;
     data.x.forEach((value, i) => { if (Math.abs(value - x) < Math.abs(data.x[best] - x)) best = i; });
+    current = best;
     cross.setAttribute('x1', data.x[best]); cross.setAttribute('x2', data.x[best]);
     cross.style.visibility = 'visible';
+    dots.replaceChildren();
     tip.replaceChildren();
-    const head = document.createElement('div');
-    head.textContent = data.labels[best];
-    tip.append(head);
-    data.series.forEach((name, s) => {
-      const value = data.values[best][s];
-      const pressed = card.querySelector('.legend button[data-series="' + s + '"]');
-      if (value === null || (pressed && pressed.getAttribute('aria-pressed') === 'false')) return;
-      const row = document.createElement('div'); row.className = 'row';
-      const key = document.createElement('span'); key.className = 'key'; key.style.setProperty('--k', 'var(--c' + data.colours[s] + ')');
-      const strong = document.createElement('b'); strong.textContent = value + ' ' + data.unit;
-      const label = document.createElement('span'); label.textContent = name;
-      row.append(key, strong, label); tip.append(row);
+    tip.append(el('div', 'head', [day(data.date[best]), data.commit[best].slice(0, 8)].filter(Boolean).join(' · ')));
+    if (data.subject[best]) tip.append(el('div', 'subject', data.subject[best]));
+    const order = data.series.map((s, i) => i).sort((a, b) => (data.series[a].colour < 0) - (data.series[b].colour < 0));
+    order.forEach(s => {
+      const text = data.text[best][s];
+      if (text === null || !shown(s)) return;
+      if (data.y[best][s] !== null) {
+        const dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', data.x[best]); dot.setAttribute('cy', data.y[best][s]); dot.setAttribute('r', 4.5);
+        dot.setAttribute('fill', colour(s)); dots.append(dot);
+      }
+      const row = el('div', 'row');
+      const key = el('span', 'key' + (data.series[s].colour < 0 ? ' ref' : ''));
+      key.style.setProperty('--k', colour(s));
+      const value = el('b', '', text);
+      if (data.value[best][s] !== null) { const u = el('small', '', ' ' + data.unit); value.append(u); }
+      row.append(key, value, el('span', '', data.series[s].name));
+      tip.append(row);
+      if (data.note[best][s]) tip.append(el('div', 'why', data.note[best][s]));
     });
+    if (data.event[best]) tip.append(el('div', 'event', data.event[best]));
     const cardBox = card.getBoundingClientRect();
-    const left = event.clientX - cardBox.left + 14;
-    tip.style.left = Math.min(left, cardBox.width - tip.offsetWidth - 8) + 'px';
-    tip.style.top = (event.clientY - cardBox.top + 14) + 'px';
+    const left = event.clientX - cardBox.left + 16;
+    tip.style.left = Math.max(8, left + tip.offsetWidth > cardBox.width - 8 ? event.clientX - cardBox.left - tip.offsetWidth - 16 : left) + 'px';
+    tip.style.top = (event.clientY - cardBox.top + 16) + 'px';
     tip.style.visibility = 'visible';
   };
-  const hide = () => { tip.style.visibility = 'hidden'; cross.style.visibility = 'hidden'; };
+  const hide = () => { tip.style.visibility = 'hidden'; cross.style.visibility = 'hidden'; dots.replaceChildren(); current = -1; };
   svg.addEventListener('pointermove', show);
   svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('click', event => {
+    show(event);
+    if (current >= 0 && /^[0-9a-f]{40}$/.test(data.commit[current])) window.open(data.repo + '/commit/' + data.commit[current], '_blank', 'noopener');
+  });
 });
 """
 
@@ -229,15 +307,18 @@ def provenance(rows, unit, repo, blob):
             f'<tbody>{"".join(table_rows)}</tbody></table></div></details>')
 
 
-WIDTH, HEIGHT = 900, 300
-LEFT, RIGHT, TOP, BOTTOM = 58, 888, 14, 266
+WIDTH, HEIGHT = 900, 290
+LEFT, RIGHT, TOP, BOTTOM = 56, 886, 16, 256
+MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 
 
-def _format(value):
+def _format(value, digits=4):
     if value is None:
         return ''
-    text = f'{value:.4g}'
-    return text if 'e' not in text else f'{value:.3e}'
+    if abs(value) >= 1000:
+        return f'{value:,.0f}'
+    text = f'{value:.{digits}g}'
+    return text if 'e' not in text else f'{value:.2e}'
 
 
 def _nice_ticks(low, high, count=5):
@@ -256,144 +337,304 @@ def _nice_ticks(low, high, count=5):
     return ticks
 
 
+def _log_ticks(low, high):
+    """1-2-5 ticks from the one at or below low to the one at or above high; decades only when
+    that many ticks would crowd the axis."""
+    first, last = math.floor(math.log10(low)) - 1, math.ceil(math.log10(high)) + 1
+    candidates = [round(m * 10.0 ** k, 12) for k in range(first, last + 1) for m in (1, 2, 5)]
+    below = max(c for c in candidates if c <= low * (1 + 1e-9))
+    above = min(c for c in candidates if c >= high * (1 - 1e-9))
+    ticks = [c for c in candidates if below <= c <= above]
+    if len(ticks) > 7:
+        ticks = sorted({below, above, *(c for c in ticks if math.log10(c).is_integer())})
+    return ticks
+
+
 def _timestamp(date):
     return datetime.fromisoformat(date.replace('Z', '+00:00')).timestamp()
 
 
-def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=False):
-    """One y-axis line chart over commit date (or recorded order when a date is unknown).
-    A compact chart sits inside a card that already shows its title and scope."""
+def _day(date):
+    return f'{MONTHS[int(date[5:7]) - 1]} {int(date[8:10])}'
+
+
+def _reading(point):
+    """Cell text for one point: the value, 'failed' for an execution error, '—' for no value."""
+    if point is None:
+        return ''
+    if point['value'] is None:
+        return 'failed' if point['status'] == 'error' else '—'
+    return _format(point['value']) + (' ○' if point['status'] == 'failed' else '')
+
+
+def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=False, subjects=None):
+    """One line per series over revisions, each revision an equal slot (or recorded order when a
+    date is unknown). Lines step at the revision that changed the value and break at failed runs and
+    at measurement-protocol changes. A compact chart sits inside a card that already shows its
+    title and scope."""
+    subjects = subjects or {}
     series = spec['series']
+    unit = spec['unit']
     values = [p['value'] for s in series for p in s['points'] if p['value'] is not None]
     title = escape(spec['title'])
     head = '' if compact else (
-        f'<h3>{title}</h3><p class="direction">{escape(spec.get("direction", ""))} · {escape(spec["unit"])}</p>'
+        f'<h3>{title}</h3><p class="direction">{escape(spec.get("direction", ""))} · {escape(unit)}</p>'
         f'<p class="note">{escape(spec.get("note", ""))}</p>')
     kind = 'chart compact' if compact else 'chart'
     if not values:
         return f'<figure class="{kind}" id="chart-{escape(spec["id"])}">{head}<p class="empty">{escape(empty)}</p></figure>'
     use_dates = all(p['date'] for s in series for p in s['points'])
-    # Commits in plotting order, shared by all series so the crosshair reads one revision.
+    # Revisions in plotting order, shared by all series so the crosshair reads one revision.
     columns = {}
     for s in series:
         for p in s['points']:
-            key = (p['date'], p['commit'])
-            columns.setdefault(key, len(columns))
-    order = sorted(columns, key=lambda k: (_timestamp(k[0]), columns[k]) if use_dates else columns[k])
-    if use_dates:
-        stamps = [_timestamp(d) for d, _ in order]
-        low_x, high_x = min(stamps), max(stamps)
-        position = {key: stamp for key, stamp in zip(order, stamps)}
-    else:
-        position = {key: i for i, key in enumerate(order)}
-        low_x, high_x = 0, max(len(order) - 1, 0)
-    if low_x == high_x:
-        low_x, high_x = low_x - 1, high_x + 1
-
-    def sx(key):
-        return LEFT + (RIGHT - LEFT) * (position[key] - low_x) / (high_x - low_x)
-
-    low, high = min(values), max(values)
-    # A single wild value (a diverged run) would flatten every other point. Clip far outliers
-    # to the top of the axis; the table and tooltip keep the true value.
-    ordered = sorted(values)
-    typical = ordered[min(len(ordered) - 1, int(.9 * len(ordered)))]
-    clip = None
-    if len(ordered) >= 10 and typical > 0 and high > 4 * typical:
-        clip = high = typical * 1.5
-    if spec.get('zero', True):
-        low, high = min(low, 0), max(high, 0)
-    if low == high:
-        low, high = low - (abs(low) * .1 or 1), high + (abs(high) * .1 or 1)
-    ticks = _nice_ticks(low, high)
-    low, high = ticks[0], ticks[-1]
-
-    def sy(value):
-        return BOTTOM - (BOTTOM - TOP) * (min(value, high) - low) / (high - low)
-
-    parts = [f'<line class="grid" x1="{LEFT}" x2="{RIGHT}" y1="{sy(t):.1f}" y2="{sy(t):.1f}"/>'
-             f'<text x="{LEFT - 6}" y="{sy(t) + 4:.1f}" text-anchor="end">{_format(t)}</text>' for t in ticks]
-    parts.append(f'<line class="axis" x1="{LEFT}" x2="{RIGHT}" y1="{BOTTOM}" y2="{BOTTOM}"/>')
-    if use_dates:
-        steps = 1 if len(order) == 1 else 4
-        ticks_x = [low_x + (high_x - low_x) * i / steps for i in range(steps + 1)] if steps > 1 else [position[order[0]]]
-        labels = [(LEFT + (RIGHT - LEFT) * (t - low_x) / (high_x - low_x),
-                   datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m-%d')) for t in ticks_x]
-    else:
-        picks = dict.fromkeys(order[round(i * (len(order) - 1) / 3)] for i in range(4)) if len(order) > 1 else order
-        labels = [(sx(key), key[1][:8]) for key in picks]
-    for x, text in labels:
-        anchor = 'start' if x < LEFT + 40 else 'end' if x > RIGHT - 40 else 'middle'
-        parts.append(f'<line class="axis" x1="{x:.1f}" x2="{x:.1f}" y1="{BOTTOM}" y2="{BOTTOM + 5}"/>'
-                     f'<text x="{x:.1f}" y="{BOTTOM + 22}" text-anchor="{anchor}">{escape(text)}</text>')
-    for index, s in enumerate(series):
-        color = f'var(--c{s.get("colour", index) % 8})'
-        dash = ' stroke-dasharray="7 5"' if s.get('dashed') else ''
-        path, move, marks = [], 'M', []
-        dense = len(s['points']) > 40
-        for p in s['points']:
-            key = (p['date'], p['commit'])
-            if p['value'] is None:
-                move = 'M'
-                continue
-            x, y = sx(key), sy(p['value'])
-            path.append(f'{move}{x:.1f},{y:.1f}')
-            move = 'L'
-            failed = p['status'] == 'failed'
-            if clip is not None and p['value'] > clip:
-                marks.append(f'<path d="M{x - 5:.1f},{TOP + 7:.1f}L{x:.1f},{TOP - 1:.1f}L{x + 5:.1f},{TOP + 7:.1f}Z" '
-                             f'fill="{color}"><title>{escape(_format(p["value"]))} {escape(spec["unit"])}, above the axis</title></path>')
-            elif failed or not dense:
-                cls = ' class="hollow"' if failed else ''
-                fill = '' if failed else f' fill="{color}"'
-                marks.append(f'<circle{cls} cx="{x:.1f}" cy="{y:.1f}" r="3.5" stroke="{color}"{fill}/>')
-        hidden = ' off' if s.get('hidden') else ''
-        parts.append(f'<g class="series{hidden}" data-series="{index}"><path class="line" stroke="{color}"{dash} '
-                     f'd="{" ".join(path)}"/>{"".join(marks)}</g>')
-    parts.append(f'<line class="cross" x1="0" x2="0" y1="{TOP}" y2="{BOTTOM}"/>')
-    clipped = sum(clip is not None and v > clip for v in values)
-    if clipped:
-        head += f'<p class="note">{clipped} value{"s" if clipped > 1 else ""} above the axis, marked ▲; see the data table.</p>'
-    svg = (f'<svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="{title}, by commit">'
-           f'{"".join(parts)}</svg>')
-    legend = ''.join(
-        f'<button type="button" data-series="{i}" aria-pressed="{str(not s.get("hidden")).lower()}"'
-        f'{" title=" + chr(34) + "Protocol " + escape(s["protocol"]) + chr(34) if s.get("protocol") else ""}>'
-        f'<span class="key{" dashed" if s.get("dashed") else ""}" style="--k:var(--c{s.get("colour", i) % 8})"></span>'
-        f'{escape(s["name"])}</button>'
-        for i, s in enumerate(series))
+            columns.setdefault((p['date'], p['commit']), len(columns))
+    history = sorted(columns, key=lambda k: (_timestamp(k[0]), columns[k]) if use_dates else columns[k])
     lookup = [{(p['date'], p['commit']): p for p in s['points']} for s in series]
-    hover = {'width': WIDTH, 'unit': spec['unit'], 'series': [s['name'] for s in series],
-             'colours': [s.get('colour', i) % 8 for i, s in enumerate(series)],
-             'x': [round(sx(key), 1) for key in order],
-             'labels': [(f'{key[0][:10]} · ' if use_dates else '') + key[1][:8] for key in order],
-             'values': [[(None if (p := table.get(key)) is None or p['value'] is None else _format(p['value']))
-                         for table in lookup] for key in order]}
-    header = ''.join(f'<th>{escape(s["name"])}</th>' for s in series)
+    # Revisions before the first value of any series (the measurement did not exist or could not run
+    # yet) stay in the table but are not plotted.
+    skipped = next(i for i, key in enumerate(history)
+                   if any((p := table.get(key)) and p['value'] is not None for table in lookup))
+    order = history[skipped:]
+    index = {key: i for i, key in enumerate(order)}
+    slot = (RIGHT - LEFT) / len(order)
+
+    def sx(i):
+        return LEFT + slot * (i + .5)
+
+    log = spec.get('scale') == 'log' and min(values) > 0
+    clip = None
+    if log:
+        ticks = _log_ticks(min(values), max(values))
+        low, high = ticks[0], ticks[-1]
+
+        def sy(value):
+            value = min(max(value, low), high)
+            return BOTTOM - (BOTTOM - TOP) * math.log(value / low) / math.log(high / low)
+    else:
+        low, high = min(values), max(values)
+        # A single wild value (a diverged run) would flatten every other point. Clip far outliers
+        # to the top of the axis; the table and tooltip keep the true value.
+        ordered = sorted(values)
+        typical = ordered[min(len(ordered) - 1, int(.9 * len(ordered)))]
+        if len(ordered) >= 10 and typical > 0 and high > 4 * typical:
+            clip = high = typical * 1.5
+        if spec.get('zero', True):
+            low, high = min(low, 0), max(high, 0)
+        if low == high:
+            low, high = low - (abs(low) * .1 or 1), high + (abs(high) * .1 or 1)
+        ticks = _nice_ticks(low, high)
+        low, high = ticks[0], ticks[-1]
+
+        def sy(value):
+            return BOTTOM - (BOTTOM - TOP) * (min(value, high) - low) / (high - low)
+
+    parts = []
+    # Revisions where every shown series ran but none produced a value: a shaded band, so a stretch
+    # of failures reads as such instead of as a silent gap.
+    main = [i for i, s in enumerate(series) if not s.get('hidden') and not s.get('reference')] or \
+        [i for i, s in enumerate(series) if not s.get('hidden')]
+    bands = []
+    for i, key in enumerate(order):
+        points = [p for p in (lookup[s].get(key) for s in main) if p]
+        state = None
+        if points and all(p['value'] is None for p in points):
+            state = 'error' if all(p['status'] == 'error' for p in points) else 'unavailable'
+        if state and bands and bands[-1][2] == state and bands[-1][1] == i - 1:
+            bands[-1][1] = i
+        elif state:
+            bands.append([i, i, state])
+    for start, end, state in bands:
+        x0, width = LEFT + slot * start, slot * (end - start + 1)
+        count = end - start + 1
+        name = 'Runs failed' if state == 'error' else 'No value'
+        parts.append(f'<rect class="band {state}" x="{x0:.1f}" y="{TOP}" width="{width:.1f}" height="{BOTTOM - TOP}"/>')
+        text = f'{name} · {count} revisions' if count > 1 and width >= 190 else name if width >= 90 else ''
+        if text:
+            parts.append(f'<text class="band-label" x="{x0 + width / 2:.1f}" y="{TOP + 16}" text-anchor="middle">{text}</text>')
+    for t in ticks:
+        parts.append(f'<line class="grid" x1="{LEFT}" x2="{RIGHT}" y1="{sy(t):.1f}" y2="{sy(t):.1f}"/>'
+                     f'<text x="{LEFT - 8}" y="{sy(t) + 4:.1f}" text-anchor="end">{_format(t)}</text>')
+    parts.append(f'<line class="axis" x1="{LEFT}" x2="{RIGHT}" y1="{BOTTOM}" y2="{BOTTOM}"/>')
+    labels, last = [], -1e9
+    if use_dates:
+        for i, key in enumerate(order):
+            if (i == 0 or key[0][:10] != order[i - 1][0][:10]) and sx(i) - last >= 76:
+                labels.append((sx(i), _day(key[0][:10])))
+                last = sx(i)
+    else:
+        picks = dict.fromkeys(round(i * (len(order) - 1) / 3) for i in range(4)) if len(order) > 1 else [0]
+        labels = [(sx(i), order[i][1][:8]) for i in picks]
+    for x, text in labels:
+        anchor = 'start' if x < LEFT + 30 else 'end' if x > RIGHT - 30 else 'middle'
+        parts.append(f'<line class="axis" x1="{x:.1f}" x2="{x:.1f}" y1="{BOTTOM}" y2="{BOTTOM + 5}"/>'
+                     f'<text x="{x:.1f}" y="{BOTTOM + 21}" text-anchor="{anchor}">{escape(text)}</text>')
+    changes = {}
+    for event in spec.get('events', ()):
+        key = (event['date'], event['commit'])
+        changes[key] = f'{changes[key]} {event["text"]}' if key in changes else event['text']
+    events = {index[key]: text for key, text in changes.items() if key in index}
+    for i, text in events.items():
+        x = LEFT + slot * i
+        parts.append(f'<g class="event"><line x1="{x:.1f}" x2="{x:.1f}" y1="{TOP}" y2="{BOTTOM}"/>'
+                     f'<path d="M{x:.1f},{TOP - 6}l5,6l-5,6l-5,-6z"/><title>{escape(text)}</title></g>')
+    clipped = 0
+    over_limit = False
+    for si, s in enumerate(series):
+        colour = 'var(--ref)' if s.get('reference') else f'var(--c{s.get("colour", si) % 8})'
+        segments, current, protocol = [], [], None
+        for i, key in enumerate(order):
+            p = lookup[si].get(key)
+            if p is None:
+                continue
+            if p['value'] is None:
+                if current:
+                    segments.append(current)
+                current = []
+                continue
+            # Measurements under different protocols never share a line.
+            if current and p.get('protocol') != protocol:
+                segments.append(current)
+                current = []
+            current.append((i, p))
+            protocol = p.get('protocol')
+        if current:
+            segments.append(current)
+        path, marks = [], []
+        for segment in segments:
+            first, p0 = segment[0]
+            path.append(f'M{sx(first):.1f},{sy(p0["value"]):.1f}')
+            path += [f'H{sx(i):.1f}V{sy(p["value"]):.1f}' for i, p in segment[1:]]
+            if len(segment) == 1:
+                marks.append(f'<circle class="lone" cx="{sx(first):.1f}" cy="{sy(p0["value"]):.1f}" r="3.5" fill="{colour}"/>')
+            for i, p in segment:
+                x, y = sx(i), sy(p['value'])
+                if clip is not None and p['value'] > clip:
+                    clipped += 1
+                    marks.append(f'<path d="M{x - 5:.1f},{TOP + 7:.1f}L{x:.1f},{TOP - 1:.1f}L{x + 5:.1f},{TOP + 7:.1f}Z" '
+                                 f'fill="{colour}"><title>{escape(_format(p["value"]))} {escape(unit)}, above the axis</title></path>')
+                elif p['status'] == 'failed':
+                    over_limit = True
+                    marks.append(f'<circle class="hollow" cx="{x:.1f}" cy="{y:.1f}" r="4" stroke="{colour}"/>')
+        if segments:
+            i, p = segments[-1][-1]
+            marks.append(f'<circle class="end" cx="{sx(i):.1f}" cy="{sy(p["value"]):.1f}" r="4" fill="{colour}"/>')
+        off = ' off' if s.get('hidden') else ''
+        ref = ' ref' if s.get('reference') else ''
+        parts.append(f'<g class="series{off}" data-series="{si}"><path class="line{ref}" stroke="{colour}" '
+                     f'd="{"".join(path)}"/>{"".join(marks)}</g>')
+    parts.append(f'<line class="cross" x1="0" x2="0" y1="{TOP}" y2="{BOTTOM}"/><g class="dots"></g>')
+    svg = (f'<svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="{title}, by revision">'
+           f'{"".join(parts)}</svg>')
+    keys = []
+    if events:
+        keys.append('<span><i class="k-event"></i>Measurement protocol changed; the line breaks there</span>')
+    if any(b[2] == 'error' for b in bands):
+        keys.append('<span><i class="k-band error"></i>Every run failed</span>')
+    if any(b[2] == 'unavailable' for b in bands):
+        keys.append('<span><i class="k-band unavailable"></i>No value (not scored, or some runs failed)</span>')
+    if over_limit:
+        keys.append('<span>○ Over its acceptance limit</span>')
+    if clipped:
+        keys.append(f'<span>▲ {clipped} value{"s" if clipped > 1 else ""} above the axis</span>')
+    if skipped:
+        keys.append(f'<span>{skipped} earlier revision{"s" if skipped > 1 else ""} without a value are only in the data table</span>')
+    keys.append('<span>One step per main revision · hover for values · click to open the commit</span>' if use_dates
+                else '<span>In recorded order · hover for values</span>')
+
+    def latest(si):
+        points = [p for p in series[si]['points'] if (p['date'], p['commit']) in index]
+        p = max(points, key=lambda p: index[(p['date'], p['commit'])])
+        where = (f'{_day(p["date"][:10])} · ' if use_dates else '') + p['commit'][:8]
+        if p['value'] is None:
+            return _reading(p), f'Latest revision {where}: {p.get("note") or p["status"]}'
+        over = ' ○' if p['status'] == 'failed' else ''
+        return (f'{_format(p["value"], 3)}{over} <small>{escape(unit)}</small>',
+                f'Latest revision {where}: {_format(p["value"])} {unit}{", over its acceptance limit" if over else ""}')
+
+    def swatch(si, s):
+        colour = 'var(--ref)' if s.get('reference') else f'var(--c{s.get("colour", si) % 8})'
+        return f'<span class="key{" ref" if s.get("reference") else ""}" style="--k:{colour}"></span>'
+
+    chips = []
+    for si, s in enumerate(series):
+        now, about = latest(si)
+        chips.append(f'<button type="button" data-series="{si}" aria-pressed="{str(not s.get("hidden")).lower()}" '
+                     f'title="{escape(about, quote=True)}">{swatch(si, s)}<span class="name">{escape(s["name"])}</span>'
+                     f'<span class="now">{now}</span></button>')
+    hover = {'unit': unit, 'repo': repo, 'width': WIDTH,
+             'x': [round(sx(i), 1) for i in range(len(order))],
+             'date': [key[0][:10] if use_dates else '' for key in order],
+             'commit': [key[1] for key in order],
+             'subject': [subjects.get(key[1], '') for key in order],
+             'series': [{'name': s['name'], 'colour': -1 if s.get('reference') else s.get('colour', si) % 8}
+                        for si, s in enumerate(series)],
+             'value': [[None if (p := table.get(key)) is None else p['value'] for table in lookup] for key in order],
+             'text': [[None if (p := table.get(key)) is None else _reading(p) for table in lookup] for key in order],
+             'y': [[None if (p := table.get(key)) is None or p['value'] is None else round(sy(p['value']), 1)
+                    for table in lookup] for key in order],
+             'note': [[None if (p := table.get(key)) is None else p.get('note') for table in lookup] for key in order],
+             'event': [events.get(i) for i in range(len(order))],
+             # Every revision, including those before the first value, for the CSV download.
+             'all': [[key[0][:10] if use_dates else '', key[1], subjects.get(key[1], ''),
+                      *[None if (p := table.get(key)) is None else p['value'] if p['value'] is not None
+                        else _reading(p) for table in lookup]] for key in history]}
+    # The table merges consecutive revisions that read the same, newest first.
+    groups = []
+    for i, key in enumerate(history):
+        cells = tuple(_reading(table.get(key)) for table in lookup)
+        if groups and groups[-1]['cells'] == cells and key not in changes:
+            groups[-1]['end'] = i
+        else:
+            groups.append({'start': i, 'end': i, 'cells': cells})
+
+    def revision(i):
+        commit = history[i][1]
+        return link(f'{repo}/commit/{commit}', commit[:8]) if len(commit) == 40 else escape(commit)
+
     rows = []
-    for key in reversed(order):
+    for group in reversed(groups):
+        start, end = group['start'], group['end']
+        count = end - start + 1
+        if use_dates:
+            oldest, newest = _day(history[start][0][:10]), _day(history[end][0][:10])
+            when = oldest if oldest == newest else f'{oldest} – {newest}'
+        else:
+            when = ''
+        if count == 1:
+            label = f'<span class="when">{when}</span> {revision(end)}'
+        else:
+            label = (f'<span class="when">{when}</span> <span class="count">{count} revisions</span>'
+                     f'<span class="range">{revision(start)} … {revision(end)}</span>')
+        change = changes.get(history[start])
+        if change:
+            label += f'<span class="tag" title="{escape(change, quote=True)}">protocol changed</span>'
         cells = []
         for table in lookup:
-            p = table.get(key)
-            if p is None:
-                cells.append('<td></td>')
-            elif p['value'] is None:
-                note = f': {escape(p["note"])}' if p.get('note') else ''
-                cells.append(f'<td>{escape(p["status"])}{note}</td>')
-            else:
-                flag = ' (failed limit)' if p['status'] == 'failed' else ''
-                cells.append(f'<td>{_format(p["value"])}{flag}</td>')
-        date = escape(key[0][:10]) + ' ' if use_dates else ''
-        commit = link(f'{repo}/commit/{key[1]}', key[1][:8]) if len(key[1]) == 40 else escape(key[1])
-        rows.append(f'<tr><td>{date}{commit}</td>{"".join(cells)}</tr>')
+            p = table.get(history[end])
+            note = p.get('note') if p else None
+            missing = ' class="missing"' if p and p['value'] is None else ''
+            about = f' title="{escape(note, quote=True)}"' if note else ''
+            cells.append(f'<td{missing}{about}>{escape(_reading(p))}</td>')
+        rows.append(f'<tr{" class=event" if change else ""}><th scope="row">{label}</th>{"".join(cells)}</tr>')
+    header = ''.join(f'<th scope="col">{swatch(si, s)}{escape(s["name"])}</th>' for si, s in enumerate(series))
     data = json.dumps(hover, separators=(',', ':')).replace('</', '<\\/')
-    return (f'<figure class="{kind}" id="chart-{escape(spec["id"])}">{head}<div class="legend">{legend}</div>{svg}'
-            f'<div class="tip" role="status"></div><script type="application/json">{data}</script>'
-            f'<details><summary>Data table ({len(order)} revisions)</summary><div class="scroll"><table><thead><tr>'
-            f'<th>Revision</th>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></details></figure>')
+    legend = f'<div class="legend">{"".join(chips)}</div>'
+    plot = ('' if len(order) == 1 else  # One revision is a value, not a trend: the chips carry it.
+            f'{svg}<p class="keys">{"".join(keys)}</p><div class="tip" role="status"></div>'
+            f'<script type="application/json">{data}</script>')
+    plural = 's' if len(history) > 1 else ''
+    if compact:  # The card's own results table follows.
+        return f'<figure class="{kind}" id="chart-{escape(spec["id"])}">{legend}{plot}</figure>'
+    return (f'<figure class="{kind}" id="chart-{escape(spec["id"])}">{head}{legend}{plot}'
+            f'<details class="table"><summary>Data table · {len(history)} revision{plural}</summary>'
+            f'<p class="table-note">Consecutive revisions with identical readings share a row. Hover a cell for notes '
+            f'and failure reasons. <button type="button" class="csv">Download all revisions as CSV</button></p>'
+            f'<div class="scroll"><table class="data"><thead><tr><th scope="col">Revisions</th>{header}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div></details></figure>')
 
 
-def plot_browser(sections, repo, layer_names):
+def plot_browser(sections, repo, layer_names, subjects=None):
     """All progress charts in one viewer: a tab per question, a menu of plots, one chart shown.
     Without JavaScript every chart stays visible in order."""
     tabs, panels, menu = [], [], []
@@ -402,7 +643,7 @@ def plot_browser(sections, repo, layer_names):
         for spec in section['charts']:
             plots.append({'id': spec['id'], 'label': spec.get('menu') or spec['title']})
             panels.append(f'<div class="plot" data-category="{escape(section["id"])}" data-plot="{escape(spec["id"])}">'
-                          f'{line_chart(spec, repo)}</div>')
+                          f'{line_chart(spec, repo, subjects=subjects)}</div>')
         if section['id'] == 'coverage' and not section['charts']:
             current = section['current']
             names = [('total', 'Defined')] + list(layer_names.items())
@@ -525,11 +766,14 @@ def render(data, repo_url, source_base):
 {evidence(m['evidence'])}</details>{plots}</article>''')
 
     sections = data.get('progress') or physics_progress.build(data)
-    plot_app = plot_browser(sections, repo, layer_names)
+    plot_app = plot_browser(sections, repo, layer_names, data.get('commit_subjects'))
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Physics Completion · Hangprinter</title><style>{STYLE}</style></head>
-<body><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
+<body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<pattern id="hatch-error" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(235,98,99,.04)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(235,98,99,.22)" stroke-width="1.5"/></pattern>
+<pattern id="hatch-unavailable" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(176,190,182,.12)" stroke-width="1.5"/></pattern>
+</defs></svg><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
 <a href="#inventory">Phenomenon inventory</a><a href="#packages">Work packages</a><a href="#benchmarks">Package metrics</a><a href="#plots">Progress plots</a>
 {link(blob("PHYSICS_implementation_map.md"), "Implementation map")}</nav></header>
 <main><section id="inventory"><h2>Phenomenon inventory</h2>
