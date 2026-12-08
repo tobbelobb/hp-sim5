@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| db4f74258e | v2 0a516321b7e7c19391b8 | 2026-12-08T00:43 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
 | 092831d9d6 | v2 8636cfdddbfa629f9f3c | 2026-12-06T11:31 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #168 from tobbelobb/physics/b1-numerical-contract |
 | a691c7f12e | v2 827831dd187b7b5b70c5 | 2026-12-06T11:01 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins |
 | c71ff0b7cf | v2 7c71c84e277571ca4cd7 | 2026-12-06T01:50 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission |
@@ -112,6 +113,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| db4f74258e | v2 77bc5234ba086f9d9b43 | 2026-12-08T00:43 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
 | 092831d9d6 | v2 f9dc0d0fee6a18b84ee8 | 2026-12-06T11:31 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #168 from tobbelobb/physics/b1-numerical-contract |
 | a691c7f12e | v2 d19b8c629ddd7752355b | 2026-12-06T11:01 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins |
 | c71ff0b7cf | v2 a0c20dd1c550fa89bc54 | 2026-12-06T01:50 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission |
@@ -216,6 +218,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| db4f74258e | v2 9d22bb552da4438b8356 | 2026-12-08T00:43 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
 | 092831d9d6 | v2 aa74e1acc40be7149043 | 2026-12-06T11:31 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #168 from tobbelobb/physics/b1-numerical-contract |
 | a691c7f12e | v2 7f745e1b597cf7e6bbd9 | 2026-12-06T11:01 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins |
 | c71ff0b7cf | v2 7d76897d63a50a0cfcd3 | 2026-12-06T01:50 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission |
@@ -320,6 +323,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| db4f74258e | v2 3416ead20a596381f392 | 2026-12-08T00:43 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
 | 092831d9d6 | v2 0d19e4f4f627bfd12a14 | 2026-12-06T11:31 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #168 from tobbelobb/physics/b1-numerical-contract |
 | a691c7f12e | v2 48a5f02e92703d203cfb | 2026-12-06T11:01 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins |
 | c71ff0b7cf | v2 ecc74db7c0091063a557 | 2026-12-06T01:50 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission |
@@ -424,6 +428,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| db4f74258e | v2 81434ed29212cee744ca | 2026-12-08T00:43 | 1/1 | 5.76 | 1.47 | unavailable | 5282 | 14 | stable-estimate | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
 | 092831d9d6 | v2 022a47503b226ddba80e | 2026-12-06T11:31 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #168 from tobbelobb/physics/b1-numerical-contract |
 | a691c7f12e | v2 43dd0df08945b2e635aa | 2026-12-06T11:01 | 1/1 | 5.76 | 1.46 | unavailable | 5289 | 14 | stable-estimate | ok | Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins |
 | c71ff0b7cf | v2 e67662393bb9c9311b36 | 2026-12-06T01:50 | 1/1 | 5.75 | 1.45 | unavailable | 5290 | 14 | stable-estimate | ok | Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission |
@@ -450,6 +455,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| db4f74258e | v2 ab524cba5771c8eb9fb0 | 2026-12-08T00:43 | 1/1 | 3.48 | 1.72 | unavailable | 2623 | 6 | good-fit | ok | Merge pull request #171 from tobbelobb/physics/s5-s6-winding-history |
 | 092831d9d6 | v2 6e6fdbbb6ce6d616f729 | 2026-12-06T11:31 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #168 from tobbelobb/physics/b1-numerical-contract |
 | a691c7f12e | v2 2c4f24a1dc4abeee2385 | 2026-12-06T11:01 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #169 from tobbelobb/maintenance/rrf-upstream-pins |
 | c71ff0b7cf | v2 b485fa8aa973f55715ea | 2026-12-06T01:50 | 1/1 | 3.35 | 1.38 | unavailable | 2631 | 6 | good-fit | ok | Merge pull request #167 from tobbelobb/physics/b1-sheave-transmission |
