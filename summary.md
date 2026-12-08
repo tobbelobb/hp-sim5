@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8b01dd5667 | v2 4a2987b213352385a14f | 2026-12-08T22:05 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 40a4adb746c1d372cebf | 2026-12-08T22:04 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | 470ead23f7 | v2 0a516321b7e7c19391b8 | 2026-12-08T15:26 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #174 from tobbelobb/physics/publish-dashboard-redirect |
 | f4f39d1852 | v2 0a516321b7e7c19391b8 | 2026-12-08T14:58 | 1/1 | 0.29 | 0.91 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
@@ -117,6 +118,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8b01dd5667 | v2 58aab1ec27b6458facff | 2026-12-08T22:05 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 449e65633a93ee84444c | 2026-12-08T22:04 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | 470ead23f7 | v2 77bc5234ba086f9d9b43 | 2026-12-08T15:26 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #174 from tobbelobb/physics/publish-dashboard-redirect |
 | f4f39d1852 | v2 77bc5234ba086f9d9b43 | 2026-12-08T14:58 | 1/1 | 0.66 | 0.65 | 2630 | 3216 | 6 | stable-estimate | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
@@ -226,6 +228,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8b01dd5667 | v2 7fd1a3ce11cd53169397 | 2026-12-08T22:05 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 e5bff12039791cc7f967 | 2026-12-08T22:04 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | 470ead23f7 | v2 9d22bb552da4438b8356 | 2026-12-08T15:26 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #174 from tobbelobb/physics/publish-dashboard-redirect |
 | f4f39d1852 | v2 9d22bb552da4438b8356 | 2026-12-08T14:58 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
@@ -335,6 +338,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8b01dd5667 | v2 7c8131cdd372540d6029 | 2026-12-08T22:05 | 1/1 | 0.51 | 1.12 | 2211 | 2534 | 5 | good-fit | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 53f87420752731dcda0d | 2026-12-08T22:04 | 1/1 | 0.51 | 1.12 | 2211 | 2534 | 5 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | 470ead23f7 | v2 3416ead20a596381f392 | 2026-12-08T15:26 | 1/1 | 0.51 | 1.05 | 2210 | 2535 | 5 | good-fit | ok | Merge pull request #174 from tobbelobb/physics/publish-dashboard-redirect |
 | f4f39d1852 | v2 3416ead20a596381f392 | 2026-12-08T14:58 | 1/1 | 0.51 | 1.05 | 2211 | 2536 | 5 | good-fit | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
@@ -444,6 +448,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8b01dd5667 | v2 76d79805a2fa7564fceb | 2026-12-08T22:05 | 1/1 | **5.52 ▲** | **1.52 ▲** | 3885 | **5278 ▲** | 14 | stable-estimate | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 e6c5edc5b850f2f66ded | 2026-12-08T22:04 | 1/1 | 2.00 | 1.25 | unavailable | 3980 | 9 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | 470ead23f7 | v2 81434ed29212cee744ca | 2026-12-08T15:26 | 1/1 | 5.76 | 1.47 | unavailable | 5282 | 14 | stable-estimate | ok | Merge pull request #174 from tobbelobb/physics/publish-dashboard-redirect |
 | f4f39d1852 | v2 81434ed29212cee744ca | 2026-12-08T14:58 | 1/1 | 5.76 | 1.47 | unavailable | 5282 | 14 | stable-estimate | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
@@ -475,6 +480,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8b01dd5667 | v2 8649c9ae99583fe14ebe | 2026-12-08T22:05 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 db9383f7d7a0e0b800e0 | 2026-12-08T22:04 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
 | 470ead23f7 | v2 ab524cba5771c8eb9fb0 | 2026-12-08T15:26 | 1/1 | 3.48 | 1.72 | unavailable | 2623 | 6 | good-fit | ok | Merge pull request #174 from tobbelobb/physics/publish-dashboard-redirect |
 | f4f39d1852 | v2 ab524cba5771c8eb9fb0 | 2026-12-08T14:58 | 1/1 | 3.45 | 1.69 | unavailable | 2625 | 6 | good-fit | ok | Merge pull request #173 from tobbelobb/physics/dashboard-backfill |
