@@ -382,7 +382,7 @@ def _log_ticks(low, high):
     """1-2-5 ticks from the one at or below low to the one at or above high; decades only when
     that many ticks would crowd the axis."""
     first, last = math.floor(math.log10(low)) - 1, math.ceil(math.log10(high)) + 1
-    candidates = [round(m * 10.0 ** k, 12) for k in range(first, last + 1) for m in (1, 2, 5)]
+    candidates = [float(f'{m}e{k}') for k in range(first, last + 1) for m in (1, 2, 5)]
     below = max(c for c in candidates if c <= low * (1 + 1e-9))
     above = min(c for c in candidates if c >= high * (1 - 1e-9))
     if above == below:  # All values equal: span to the next tick so the axis has a range.
