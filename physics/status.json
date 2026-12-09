@@ -350,6 +350,7 @@
         "semantic-counterexamples",
         "shared-compliance-pilot",
         "a3-force-station",
+        "a3-simulator-readings",
         "pinned-evidence-runners"
       ],
       "work_package": "physics/work_packages/M8-X3.md",

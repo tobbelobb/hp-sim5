@@ -636,7 +636,7 @@ async function collect(argv, session) {
         throw error;
       }
       reference.emit('gcode_reply', { commandId, result: res }, bridgeCtx.simulationClock);
-      session.spoolTrace.record(line, res?.reply, bridgeCtx.simulationClock?.now?.() ?? Date.now());
+      session.spoolTrace.record(line, res?.reply, bridgeCtx.simulationClock?.now?.() ?? Date.now(), res?.forceObservation);
       if (args.stepGcode) {
         const reply = res?.reply?.trim?.() || '';
         console.log(reply.length > 0 ? `[rrf_reply] ${reply}` : '[rrf_reply] <empty>');

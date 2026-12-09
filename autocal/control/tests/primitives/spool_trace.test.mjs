@@ -1,5 +1,7 @@
 import { createSpoolTrace, forceModeOutcomes } from '../../primitives/spool_trace.mjs';
-import { command_state as commandState } from '../../../../tests/fixtures/kinematics/force_observation.json';
+import {
+  command_state as commandState, snapshot_readings as snapshotReadings,
+} from '../../../../tests/fixtures/kinematics/force_observation.json';
 
 describe('createSpoolTrace', () => {
   test('logs reads that moved or saw new forces, numbering every read', () => {
@@ -63,5 +65,51 @@ describe('createSpoolTrace', () => {
     expect(Object.keys(trace).filter(key => /mode|ack/i.test(key))).toEqual([]);
     expect(trace.clock).toBe('collector.Date.now');
     expect(createSpoolTrace([40], { clock: 'browser.researchClock' }).trace.clock).toBe('browser.researchClock');
+  });
+
+  // A3 handoff: the snapshot in each encoder reply becomes a typed proximal reading of that read.
+  test('records the reply snapshot as a proximal strand tension reading', () => {
+    const { motor_ids: motorIds, clock, records, force_reading: expected } = snapshotReadings;
+    const { trace, record } = createSpoolTrace(motorIds, { clock });
+    records.forEach(({ line, reply, time_ms: timeMs, observation }) => record(line, reply, timeMs, observation));
+    expect(trace.angles_deg).toEqual([[0, -1000]]);
+    expect(trace.force_readings).toEqual([expected]);
+  });
+
+  const snapshot = (generation, step, tensions, channels = ['A', 'B']) => ({
+    version: 1, source: 'simulator', clock: 'native.fixedStep', generation, step, time_ms: step * 2,
+    encoder_channels: channels.map((axis, i) => ({ driver: `4${i}.0`, axis })),
+    motors: Object.entries(tensions).map(([axis, values], entity) => ({ axis, entity, strands: values.map((tension_n, path) => (
+      { path, segment: 10 + path, proximal: true, distal: false, tension_n })) })),
+  });
+
+  test('keeps reads without a snapshot and later generations apart', () => {
+    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
+    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0);
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 5, { A: [4], B: [6] }));
+    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20);
+    record('M569.3 P40.0:41.0', '[-3.00, 0.00]', 30, snapshot(2, 1, { A: [7], B: [8] }));
+    const [first, second] = trace.force_readings;
+    expect(trace.force_readings).toHaveLength(2);
+    expect(first).toMatchObject({ generation: 1, values_n: [[null, 4, null, null], [null, 6, null, null]],
+      sample_time_ms: [[null, 10, null, null], [null, 10, null, null]], sample_ids: [[null, 5, null, null], [null, 5, null, null]] });
+    expect(first.inference).toBeUndefined();
+    expect(second).toMatchObject({ generation: 2, values_n: [[null, null, null, 7], [null, null, null, 8]] });
+  });
+
+  test('leaves an axis unread when its channel, motor or strands are ambiguous', () => {
+    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
+    const doubled = snapshot(1, 1, { A: [4], B: [6] });
+    doubled.motors.push({ ...doubled.motors[0], entity: 9 });
+    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, doubled);
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 2, { A: [4], B: [6, 7] }));
+    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20, snapshot(1, 3, { A: [4], B: [6] }, ['A']));
+    record('M569.3 P40.0:41.0', '[-3.00, 0.00]', 30, { ...snapshot(1, 4, { A: [4], B: [6] }), version: 2 });
+    const [stream] = trace.force_readings;
+    expect(trace.force_readings).toHaveLength(1);
+    expect(stream.locations[0]).toBeNull();
+    // Locations are fixed when the stream starts: an axis unlocated then, a changed strand set, and a
+    // channel list that does not match the read leave cells unread.
+    expect(stream.values_n).toEqual([[null, null, null, null], [6, null, null, null]]);
   });
 });

@@ -42,5 +42,46 @@
       {"name": "partial rejection", "line": "M569.4 P40.0:41.0 T6:8", "reply": "Error: M569.4: 0.012000 Nm, M569.4 driver not found in P list", "requested_forces_n": [6, 8], "command_outcomes": ["torque", "rejected"], "forces_n": [6, 5], "setpoint_outcomes": ["torque", "torque"]},
       {"name": "absent drive acknowledgement", "line": "M569.4 P40.0 T9", "reply": "", "requested_forces_n": [9, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [9, 5], "setpoint_outcomes": ["unreported", "torque"]}
     ]
+  },
+  "snapshot_readings": {
+    "motor_ids": ["40.0"],
+    "clock": "simulation",
+    "records": [
+      {"line": "M569.3 P40.0", "reply": "[0.00]", "time_ms": 0, "observation": {
+        "version": 1, "source": "simulator", "clock": "native.fixedStep", "generation": 1, "step": 0, "time_ms": 0,
+        "encoder_channels": [{"driver": "40.0", "axis": "A"}],
+        "motors": [{"axis": "A", "entity": 3, "commanded_torque_nm": null, "realized_motor_torque_nm": 0.1, "strands": [
+            {"path": 7, "segment": 11, "proximal": true, "distal": false, "tension_n": 21},
+            {"path": 6, "segment": 9, "proximal": true, "distal": false, "tension_n": 19},
+            {"path": 6, "segment": 10, "proximal": false, "distal": true, "tension_n": 18.5, "pull_unit_xyz": [0, 0, 1]},
+            {"path": 7, "segment": 12, "proximal": false, "distal": true, "tension_n": 20.5, "pull_unit_xyz": [0, 0, 1]}
+          ]}]
+      }},
+      {"line": "M569.3 P40.0", "reply": "[-1000.00]", "time_ms": 2000, "observation": {
+        "version": 1, "source": "simulator", "clock": "native.fixedStep", "generation": 1, "step": 1000, "time_ms": 2000,
+        "encoder_channels": [{"driver": "40.0", "axis": "A"}],
+        "motors": [{"axis": "A", "entity": 3, "commanded_torque_nm": null, "realized_motor_torque_nm": 0.1, "strands": [
+            {"path": 7, "segment": 11, "proximal": true, "distal": false, "tension_n": 21},
+            {"path": 6, "segment": 9, "proximal": true, "distal": false, "tension_n": 19},
+            {"path": 6, "segment": 10, "proximal": false, "distal": true, "tension_n": 18.5, "pull_unit_xyz": [0, 0, 1]},
+            {"path": 7, "segment": 12, "proximal": false, "distal": true, "tension_n": 20.5, "pull_unit_xyz": [0, 0, 1]}
+          ]}]
+      }}
+    ],
+    "force_reading": {
+      "quantity": "proximal_strand_tension", "source": "simulator",
+      "instrument": "hp-sim cable solver, forceObservation v1 proximal strands",
+      "clock": "simulation", "alignment_tolerance_ms": 0, "generation": 1,
+      "locations": [{"axis": "A", "motor_entity": 3, "strands": [{"path": 6, "segment": 9}, {"path": 7, "segment": 11}]}],
+      "inference": {
+        "raw_quantity": "proximal strand tension of each parallel path on the drum",
+        "raw_unit": "N",
+        "conversion": "arithmetic mean over locations[axis].strands; the per-strand values are in strand_values_n",
+        "assumptions": ["every parallel strand on the drum winds the same length",
+                        "drum storage density is linear in strand tension across the spread between the strands"]
+      },
+      "values_n": [[20, 20]], "sample_time_ms": [[0, 2000]], "sample_ids": [[0, 1000]],
+      "strand_values_n": [[[19, 21], [19, 21]]]
+    }
   }
 }
