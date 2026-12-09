@@ -67,6 +67,8 @@ map. Bring changes to the chosen stack to the maintainer for decision.
 
 For each machine and envelope, walk the numbered spaces in Kinematics_spaces_lists.md in both command and observation directions. Record each boundary's inputs, outputs, phenomenon IDs and configured gates, including the implemented baseline and any identity approximation. Follow shared force and geometry inputs at branch joins. For each competing or omitted mechanism, record where it would act, the evidence for its disposition, and what measurement would reopen the decision. Keep the ID in PHYSICS.md and the overview matrix through implementation, acceptance, deferral or rejection. The dashboard inventory follows those rows. Open a work package when there is a specific milestone to pursue.
 
+Work packages are the authoritative technical assignments; their parent GitHub issues coordinate work and track progress. Begin each package with a self-contained, plain-language explanation of the problem, its observable consequences, the proposed work and its success criteria. Distinguish confirmed defects, open scientific questions, proposed model changes and deferred validation. Use identifiers and references for traceability, not as substitutes for explanations. Keep parent issues concise, understandable and linked to the authoritative package.
+
 After a stack decision, record its evidence in the agenda and use
 `./hp-sim5-research-program --resume PROGRAM_ID --mode implement` to work
 on the agreed matrix. Read the
