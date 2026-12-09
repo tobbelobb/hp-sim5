@@ -2,8 +2,12 @@
 
 Milestones live in physics/status.json under each package. Each has a state that people and
 agents maintain (done, open or deferred) and a list of the milestones it needs. Everything else
-is derived here: whether an open milestone can start now or is blocked, which needs are already
-satisfied, what can run in parallel and which unfinished milestones hold up the most work.
+is derived here: whether an open milestone is ready (every need done) or blocked, which needs are
+satisfied, what each unfinished milestone holds up and which milestones it would make ready.
+
+Ready means the results a milestone needs exist. It does not mean two ready milestones can safely
+run at the same time: they may change the same code or contract. Ready milestones that address
+the same map gap are flagged for coordination; sharing no gap does not prove independence.
 """
 from html import escape
 import re
@@ -12,11 +16,13 @@ from physics_map import require
 
 STATES = ("done", "open", "deferred")
 # Derived from the state and the needs. "ready" and "blocked" refine "open".
-STATUS_LABELS = {"done": "Done", "ready": "Can start", "blocked": "Blocked", "deferred": "Deferred"}
+STATUS_LABELS = {"done": "Done", "ready": "Ready", "blocked": "Blocked", "deferred": "Deferred"}
 MILESTONE_FIELDS = {"id", "title", "state"}
 OPTIONAL_MILESTONE_FIELDS = {"gaps", "needs"}
 MILESTONE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TITLE_LENGTH = 80
+READY_NOTE = ("Every need is done, so none waits for another milestone's result. Ready is not a promise that "
+              "they can safely run at the same time: two may change the same code or contract.")
 
 
 def package_label(package):
@@ -49,6 +55,10 @@ def check(packages, map_gap_ids):
             for gap in item.get("gaps", []):
                 require(gap in map_gap_ids, f"{key} unknown map gap {gap}")
             milestones[key] = {**item, "key": key, "package": package["id"]}
+        # Every outstanding gap and exception of the package has unfinished work that addresses it.
+        for gap in [*package.get("open_gaps", []), *package.get("exceptions", [])]:
+            require(any(gap in item.get("gaps", []) and item["state"] != "done" for item in items),
+                    f"{package['id']} has no unfinished milestone for {gap}; add its gap to one or close the gap")
     for key, item in milestones.items():
         seen = set()
         for need in item.get("needs", []):
@@ -58,11 +68,8 @@ def check(packages, map_gap_ids):
             require(target in milestones and target != key, f"{key} needs unknown milestone {need['milestone']}")
             require(target not in seen, f"{key} needs {target} twice")
             seen.add(target)
-            state = milestones[target]["state"]
-            require(item["state"] != "done" or state == "done",
+            require(item["state"] != "done" or milestones[target]["state"] == "done",
                     f"{key} is done but needs unfinished {target}; reopen it or finish {target}")
-            require(item["state"] != "open" or state != "deferred",
-                    f"{key} is open but needs deferred {target}; defer it too or resume {target}")
     done, active = set(), []
 
     def visit(key):
@@ -92,11 +99,13 @@ def analyse(packages, map_gap_ids):
                           "satisfied": milestones[source]["state"] == "done",
                           "other_package": milestones[source]["package"] != item["package"]})
         if item["state"] == "open":
+            # A deferred need blocks like any other unfinished one.
             status = "blocked" if any(not n["satisfied"] for n in needs) else "ready"
         else:
             status = item["state"]
         nodes[key] = {"key": key, "package": item["package"], "id": item["id"], "title": item["title"].strip(),
                       "state": item["state"], "status": status, "gaps": item.get("gaps", []), "needs": needs}
+    order = list(nodes)
     dependents = {key: [] for key in nodes}
     for key, node in nodes.items():
         for need in node["needs"]:
@@ -109,29 +118,41 @@ def analyse(packages, map_gap_ids):
                 downstream(after, found)
         return found
 
-    # Columns: done, can start now, then one per step of unfinished prerequisites, then deferred.
+    # Graph column: 0 when done, otherwise one more than the deepest unfinished need.
     step = {}
 
     def depth(key):
         if key not in step:
             node = nodes[key]
-            unfinished = [n["milestone"] for n in node["needs"] if not n["satisfied"] and nodes[n["milestone"]]["status"] != "deferred"]
-            step[key] = 0 if node["status"] in ("done", "deferred") else 1 + max((depth(k) for k in unfinished), default=0)
+            unfinished = [n["milestone"] for n in node["needs"] if not n["satisfied"]]
+            step[key] = 0 if node["status"] == "done" else 1 + max((depth(k) for k in unfinished), default=0)
         return step[key]
 
     for key, node in nodes.items():
         node["step"] = depth(key)
-        node["unblocks"] = sorted(downstream(key, set()), key=list(nodes).index) if node["state"] != "done" else []
-    bottlenecks = [key for key, node in nodes.items()
-                   if node["status"] in ("ready", "blocked") and node["unblocks"]]
-    bottlenecks.sort(key=lambda key: (-len(nodes[key]["unblocks"]), nodes[key]["status"] != "ready", list(nodes).index(key)))
+        finished = node["state"] == "done"
+        # Everything that waits on this milestone, directly or through others.
+        node["downstream"] = [] if finished else sorted(downstream(key, set()), key=order.index)
+        # Open milestones whose only unfinished need is this one: they become ready when it is done.
+        node["unblocks"] = [] if finished else [
+            after for after in dependents[key] if nodes[after]["state"] == "open"
+            and all(n["satisfied"] or n["milestone"] == key for n in nodes[after]["needs"])]
+    def weight(key):
+        # Open work held up counts before deferred work held up.
+        held = nodes[key]["downstream"]
+        return (-sum(nodes[k]["status"] != "deferred" for k in held), -len(held))
+
+    ready = sorted((key for key, node in nodes.items() if node["status"] == "ready"), key=weight)
+    for key in ready:
+        nodes[key]["shares_gap_with"] = [other for other in ready if other != key
+                                         and set(nodes[key]["gaps"]) & set(nodes[other]["gaps"])]
+    bottlenecks = [key for key, node in nodes.items() if node["status"] != "done" and node["downstream"]]
+    bottlenecks.sort(key=lambda key: (*weight(key), -len(nodes[key]["unblocks"]), order.index(key)))
     satisfied = [{"milestone": key, "provides": need["provides"], "source": need["milestone"]}
                  for key, node in nodes.items() for need in node["needs"] if need["satisfied"]]
     return {
         "milestones": list(nodes.values()),
-        # Most held-up work first; all of them can proceed in parallel.
-        "ready": sorted((key for key, node in nodes.items() if node["status"] == "ready"),
-                        key=lambda key: -len(nodes[key]["unblocks"])),
+        "ready": ready,
         "blocked": [key for key, node in nodes.items() if node["status"] == "blocked"],
         "waiting_on_other_packages": [key for key, node in nodes.items() if node["status"] != "done" and any(
             n["other_package"] and not n["satisfied"] for n in node["needs"])],
@@ -159,12 +180,12 @@ def lane_order(packages, view):
 
 
 def card_lines(package, view, labels):
-    """Can start and Waiting on lines for a package card: (term, [(text, linked package or None)])."""
+    """Ready and Waiting on lines for a package card: (term, [(text, linked package or None)])."""
     mine = [n for n in view["milestones"] if n["package"] == package["id"]]
     lines = []
     ready = [n["title"] for n in mine if n["status"] == "ready"]
     if ready:
-        lines.append(("Can start", [(title, None) for title in ready]))
+        lines.append(("Ready", [(title, None) for title in ready]))
     waiting = {}
     nodes = {n["key"]: n for n in view["milestones"]}
     for node in mine:
@@ -174,9 +195,21 @@ def card_lines(package, view, labels):
             if need["other_package"] and not need["satisfied"]:
                 waiting.setdefault((need["provides"], need["milestone"]), None)
     if waiting:
-        lines.append(("Waiting on", [(f"{provides} from {labels[nodes[source]['package']]}", nodes[source]["package"])
-                                     for provides, source in waiting]))
+        lines.append(("Waiting on", [(f"{provides} from {labels[nodes[source]['package']]}"
+                                      + (" (deferred)" if nodes[source]["status"] == "deferred" else ""),
+                                      nodes[source]["package"]) for provides, source in waiting]))
     return lines
+
+
+def _impact(node, name, nodes):
+    """'Makes ready: …; N downstream' for an unfinished milestone."""
+    parts = []
+    if node["unblocks"]:
+        parts.append("makes ready: " + "; ".join(name(k) for k in node["unblocks"]))
+    if node["downstream"]:
+        deferred = sum(nodes[k]["status"] == "deferred" for k in node["downstream"])
+        parts.append(f"{len(node['downstream'])} downstream" + (f", {deferred} of them deferred" if deferred else ""))
+    return parts
 
 
 # --- Markdown -------------------------------------------------------------------------------
@@ -213,11 +246,15 @@ def markdown(packages, view, base):
               "  classDef blocked fill:#2b2618,stroke:#e6c997,stroke-dasharray:5 4,color:#f2f5ee",
               "  classDef deferred fill:#192321,stroke:#5a6b64,stroke-dasharray:2 3,color:#b0beb6",
               "```", ""]
-    lines += ["### Can start now", ""]
+    lines += ["### Ready", ""]
     if view["ready"]:
-        lines += ["None of these needs unfinished work, so all can proceed in parallel.", ""]
-        lines += [f"- {name(key)}" + (f" (unblocks {len(nodes[key]['unblocks'])})" if nodes[key]["unblocks"] else "")
-                  for key in view["ready"]]
+        lines += [READY_NOTE + " Milestones that address the same map gap are marked.", ""]
+        for key in view["ready"]:
+            node = nodes[key]
+            notes = _impact(node, name, nodes)
+            if node["shares_gap_with"]:
+                notes.append("coordinate with " + "; ".join(name(k) for k in node["shares_gap_with"]))
+            lines.append(f"- {name(key)}" + (f" ({'; '.join(notes)})" if notes else ""))
     else:
         lines.append("Nothing: every open milestone waits for another.")
     lines += ["", "### Waiting on other packages", ""]
@@ -227,14 +264,15 @@ def markdown(packages, view, base):
                      for n in nodes[key]["needs"] if n["other_package"] and not n["satisfied"]]
             lines.append(f"- {name(key)} waits for " + "; ".join(waits))
     else:
-        lines.append("No open milestone waits for another package.")
+        lines.append("No unfinished milestone waits for another package.")
     lines += ["", "### Blocking progress", ""]
     if view["bottlenecks"]:
         for key in view["bottlenecks"]:
             node = nodes[key]
             why = "; ".join(f"{name(after)} needs {next(n['provides'] for n in nodes[after]['needs'] if n['milestone'] == key)}"
-                            for after in node["unblocks"] if any(n["milestone"] == key for n in nodes[after]["needs"]))
-            lines.append(f"- {name(key)} ({STATUS_LABELS[node['status']].lower()}, holds up {len(node['unblocks'])}): {why}")
+                            for after in node["downstream"] if any(n["milestone"] == key for n in nodes[after]["needs"]))
+            lines.append(f"- {name(key)} ({STATUS_LABELS[node['status']].lower()}; {'; '.join(_impact(node, name, nodes))}). "
+                         f"Needed by: {why}")
     else:
         lines.append("No unfinished milestone holds up another.")
     lines += ["", "### Satisfied dependencies", ""]
@@ -244,7 +282,10 @@ def markdown(packages, view, base):
     else:
         lines.append("None yet.")
     if view["deferred"]:
-        lines += ["", "### Deferred", ""] + [f"- {name(key)}" for key in view["deferred"]]
+        lines += ["", "### Deferred", ""] + [
+            f"- {name(key)}" + (" (still needs " + "; ".join(name(n["milestone"]) for n in nodes[key]["needs"] if not n["satisfied"]) + ")"
+                                if any(not n["satisfied"] for n in nodes[key]["needs"]) else "")
+            for key in view["deferred"]]
     return lines
 
 
@@ -290,6 +331,7 @@ STYLE = """
 .dep-lists ul{margin:0;padding-left:1.1rem;font-size:.9rem}
 .dep-lists li{margin:.3rem 0}
 .dep-lists li small{display:block;color:var(--muted);font-size:.8rem;line-height:1.35}
+.dep-lists .coord{color:var(--amber)}
 .dep-lists .pkg{font:11px ui-monospace,monospace;color:var(--muted);margin-right:.35rem}
 """
 
@@ -339,19 +381,13 @@ def svg(packages, view):
     """Swimlanes per package; columns by what a milestone waits for; arrows from need to dependent."""
     labels = {pid: package_label(p) for pid, p in packages.items()}
     nodes = {n["key"]: n for n in view["milestones"]}
-    blocked_steps = max((n["step"] for n in nodes.values() if n["status"] == "blocked"), default=1)
-    columns = ["Done", "Can start now"]
-    columns += ["Blocked" if blocked_steps == 2 else f"Blocked · {s - 1} step{'s' if s > 2 else ''} away"
-                for s in range(2, blocked_steps + 1)]
-    has_deferred = any(n["status"] == "deferred" for n in nodes.values())
-    if has_deferred:
-        columns.append("Deferred")
+    # Deferred milestones sit with the open ones at the depth of their unfinished needs, so a
+    # deferred prerequisite of open work stays to its left.
+    deepest = max((n["step"] for n in nodes.values()), default=1)
+    columns = ["Done", "No unfinished needs"]
+    columns += [f"Behind {s - 1} unfinished step{'s' if s > 2 else ''}" for s in range(2, deepest + 1)]
 
     def column(node):
-        if node["status"] == "done":
-            return 0
-        if node["status"] == "deferred":
-            return len(columns) - 1
         return node["step"]
 
     def x(col):
@@ -431,7 +467,9 @@ def svg(packages, view):
         about += [f"{'Has' if n['satisfied'] else 'Needs'} {n['provides']} from {labels[nodes[n['milestone']]['package']]}"
                   f" · {nodes[n['milestone']]['title']}" for n in node["needs"]]
         if node["unblocks"]:
-            about.append(f"Holds up {len(node['unblocks'])} milestone{'s' if len(node['unblocks']) > 1 else ''}")
+            about.append("Makes ready when done: " + "; ".join(nodes[k]["title"] for k in node["unblocks"]))
+        if node["downstream"]:
+            about.append(f"Downstream: {len(node['downstream'])} unfinished milestone{'s' if len(node['downstream']) > 1 else ''}")
         parts.append(f'<a href="#{escape(node["package"], quote=True)}"><g class="node {node["status"]}" '
                      f'data-key="{escape(node["key"], quote=True)}"><title>{escape(chr(10).join(about))}</title>'
                      f'<rect x="{nx}" y="{ny}" width="{NODE_W}" height="{NODE_H}" rx="7"/>'
@@ -457,11 +495,21 @@ def html(packages, view, status_url, map_url):
     def provides_from(after, key):
         return next(n["provides"] for n in nodes[after]["needs"] if n["milestone"] == key)
 
-    ready = "".join(
-        f'<li>{name(key)}{gaps(nodes[key])}'
-        + (f'<small>Unblocks {len(nodes[key]["unblocks"])}: '
-           + "; ".join(escape(nodes[k]["title"]) for k in nodes[key]["unblocks"]) + '</small>' if nodes[key]["unblocks"] else '')
-        + '</li>' for key in view["ready"])
+    def title(key):
+        return f'{escape(nodes[key]["title"])} ({escape(labels[nodes[key]["package"]])})'
+
+    def impact(node):
+        return ". ".join(part[0].upper() + part[1:] for part in _impact(node, title, nodes))
+
+    def ready_item(key):
+        node = nodes[key]
+        notes = [impact(node)] if node["downstream"] else []
+        if node["shares_gap_with"]:
+            notes.append('<span class="coord">Same gap as ' + "; ".join(title(k) for k in node["shares_gap_with"])
+                         + ': coordinate before running together</span>')
+        return f'<li>{name(key)}{gaps(node)}' + "".join(f'<small>{n}</small>' for n in notes) + '</li>'
+
+    ready = "".join(ready_item(key) for key in view["ready"])
     waiting = "".join(
         f'<li>{name(key)}<small>Waits for '
         + "; ".join(f'{escape(n["provides"])} from <a href="#{escape(nodes[n["milestone"]]["package"], quote=True)}">'
@@ -470,37 +518,41 @@ def html(packages, view, status_url, map_url):
                     for n in nodes[key]["needs"] if n["other_package"] and not n["satisfied"])
         + '</small></li>' for key in view["waiting_on_other_packages"])
     blocking = "".join(
-        f'<li>{name(key)} <small>{STATUS_LABELS[nodes[key]["status"]]} · holds up {len(nodes[key]["unblocks"])}. '
-        + "; ".join(f'{escape(nodes[after]["title"])} ({escape(labels[nodes[after]["package"]])}) needs '
-                    f'{escape(provides_from(after, key))}'
-                    for after in nodes[key]["unblocks"] if any(n["milestone"] == key for n in nodes[after]["needs"]))
+        f'<li>{name(key)} <small>{STATUS_LABELS[nodes[key]["status"]]}. {impact(nodes[key])}.</small><small>Needed by: '
+        + "; ".join(f'{title(after)} needs {escape(provides_from(after, key))}'
+                    for after in nodes[key]["downstream"] if any(n["milestone"] == key for n in nodes[after]["needs"]))
         + '</small></li>' for key in view["bottlenecks"])
     satisfied = "".join(
         f'<li>{name(item["milestone"])}<small>{escape(item["provides"])}: done in '
         f'{escape(labels[nodes[item["source"]]["package"]])} · {escape(nodes[item["source"]]["title"])}</small></li>'
         for item in view["satisfied"])
-    deferred = "".join(f'<li>{name(key)}{gaps(nodes[key])}</li>' for key in view["deferred"])
+    deferred = "".join(
+        f'<li>{name(key)}{gaps(nodes[key])}'
+        + ('<small>Still needs ' + "; ".join(title(n["milestone"]) for n in nodes[key]["needs"] if not n["satisfied"]) + '</small>'
+           if any(not n["satisfied"] for n in nodes[key]["needs"]) else '')
+        + '</li>' for key in view["deferred"])
 
     def panel(title, note, items, empty):
         body = f'<ul>{items}</ul>' if items else f'<p>{escape(empty)}</p>'
         return f'<section><h3>{escape(title)}</h3><p>{escape(note)}</p>{body}</section>'
 
     lists = "".join([
-        panel(f"Can start now · {len(view['ready'])}",
-              "Open milestones whose needs are all done. None needs another unfinished milestone, so all can proceed in parallel.",
+        panel(f"Ready · {len(view['ready'])}", READY_NOTE + " Milestones that address the same map gap are marked; "
+              "sharing no gap does not prove they are independent.",
               ready, "Nothing: every open milestone waits for another."),
         panel(f"Waiting on other packages · {len(view['waiting_on_other_packages'])}",
               "Milestones that need unfinished work owned by another package.",
-              waiting, "No open milestone waits for another package."),
+              waiting, "No unfinished milestone waits for another package."),
         panel(f"Blocking progress · {len(view['bottlenecks'])}",
-              "Unfinished milestones that other work needs, most held-up work first, with what each dependent needs.",
+              "Unfinished milestones that other work needs, most downstream work first. Makes ready lists the open "
+              "milestones whose only unfinished need it is; downstream counts everything that waits on it.",
               blocking, "No unfinished milestone holds up another."),
         panel(f"Satisfied dependencies · {len(view['satisfied'])}",
               "Needs whose providing milestone is done.", satisfied, "None yet."),
-        *([panel(f"Deferred · {len(view['deferred'])}", "Postponed by decision; not counted as startable.", deferred, "")]
+        *([panel(f"Deferred · {len(view['deferred'])}", "Postponed by decision; not ready. Open work that needs them is blocked.", deferred, "")]
           if view["deferred"] else []),
     ])
-    keys = ('<p class="dep-keys"><span><i class="k-done"></i>Done</span><span><i class="k-ready"></i>Can start now</span>'
+    keys = ('<p class="dep-keys"><span><i class="k-done"></i>Done</span><span><i class="k-ready"></i>Ready: every need done</span>'
             '<span><i class="k-blocked"></i>Blocked by unfinished work</span><span><i class="k-deferred"></i>Deferred</span>'
             '<span><i class="k-need"></i>Unfinished need</span><span><i class="k-met"></i>Satisfied need</span>'
             '<span>Hover a milestone to trace its needs · click to open its package</span></p>')
