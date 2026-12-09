@@ -331,7 +331,8 @@
         "A1",
         "A3",
         "A6",
-        "A9"
+        "A9",
+        "A17"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -353,7 +354,8 @@
         "shared-compliance-pilot",
         "a3-force-station",
         "a3-simulator-readings",
-        "pinned-evidence-runners"
+        "pinned-evidence-runners",
+        "a17-probe-settling"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -430,6 +432,14 @@
           "state": "open",
           "gaps": [
             "A9"
+          ]
+        },
+        {
+          "id": "probe-settling",
+          "title": "Explain post-step probe relaxation and bound its EA bias",
+          "state": "open",
+          "gaps": [
+            "A17"
           ]
         },
         {

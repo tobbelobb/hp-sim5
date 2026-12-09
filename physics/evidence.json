@@ -157,6 +157,12 @@
       "scope": "HP3, HP5 and HP5r data gates, encoder epoch, home extension, range intercept, and firmware handoff at 69382615. Separate loaded-home inverse and VarPro derivative check. Hardware home datum remains open."
     },
     {
+      "id": "a17-probe-settling",
+      "kind": "headless simulator observation",
+      "path": "research/output/session-2026-12-09-a14-traced-probe-accuracy/pilot.md",
+      "scope": "One headless HP3 collection (seed 1, stock line; Drive artifact a14tp-stock-z0-p231-s1) with simulator drum storage on every probe level. Paired with the encoder at the same instant, storage agrees to 0.0028 mm RMS over 33 sensor steps. The quiet-window mean lags it by 0.010-0.024 mm after each force step because the drum relaxes for about 1 s. Using the last sample moves the settled EA from +1.49% to +1.29% of the scene's per-path EA. One seed, one machine, mechanism not identified."
+    },
+    {
       "id": "shared-compliance-pilot",
       "kind": "synthetic held-out comparison",
       "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/shared_compliance.json",
