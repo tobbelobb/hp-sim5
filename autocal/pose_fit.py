@@ -728,6 +728,24 @@ def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
                                    force_station="proximal_strand")
 
 
+def _traced_sample_places(levels: List[dict]) -> Dict[int, List[dict]]:
+    """Trace places of each level's settle-trace samples, when the collector recorded them.
+
+    `trace.reads[k]` is the read count just after sample `k`, in the level's own session. Levels
+    without them (older collections) are absent.
+    """
+    places = {}
+    for m, level in enumerate(levels):
+        trace = level.get("trace")
+        reads = trace.get("reads") if isinstance(trace, dict) else None
+        angles = trace.get("angles_deg") if isinstance(trace, dict) else None
+        if (isinstance(reads, list) and isinstance(angles, list) and len(reads) == len(angles) > 0
+                and all(isinstance(r, int) for r in reads) and all(b >= a for a, b in zip(reads, reads[1:]))):
+            places[m] = [{"spool_trace_session": level["spool_trace_session"], "spool_trace_reads": r}
+                         for r in reads]
+    return places
+
+
 def _traced_probe_levels(dataset: dict) -> Dict[Tuple[int, int], List[dict]]:
     """Compliance probes, by `(sweep, probe)` index, whose every level records its place in spool_trace."""
     if "spool_trace" not in dataset:
@@ -742,6 +760,13 @@ def _traced_probe_levels(dataset: dict) -> Dict[Tuple[int, int], List[dict]]:
     return traced
 
 
+def spool_model_key(model: FlexModel, num_axes: int) -> tuple:
+    """Everything a material replay depends on in `model`, for caching replays per candidate EA."""
+    vec = model._arrays_for(num_axes)
+    return (model.has_spool_physics, model.strained_spool_storage, model.spool_flattening,
+            *(tuple(vec[name]) for name in ("ea_rope", "rho_init", "flat_coeff", "inv_ma_strands")))
+
+
 class ProbeSpoolReplay:
     """Material coordinate at traced compliance-probe levels, from the replay the data points use.
 
@@ -754,34 +779,45 @@ class ProbeSpoolReplay:
 
     def __init__(self, dataset: dict):
         self._levels = _traced_probe_levels(dataset)
+        self._samples = {probe: _traced_sample_places(levels) for probe, levels in self._levels.items()}
         self.keys = frozenset(self._levels)
         self._context = None
         self._dataset = dataset
-        self._cache: Dict[tuple, Dict[Tuple[int, int], MaterialReplay]] = {}
+        self._cache: Dict[tuple, tuple] = {}
 
-    def replays(self, model: FlexModel) -> Dict[Tuple[int, int], MaterialReplay]:
-        """One `MaterialReplay` of all axes per traced probe, rows in level order, at `model`'s EA."""
-        if not self.keys:
-            return {}
+    def _split(self, model: FlexModel):
         if self._context is None:
             entries = [(None, level) for levels in self._levels.values() for level in levels]
+            entries += [(None, place) for samples in self._samples.values()
+                        for places in samples.values() for place in places]
             self._context = _trace_force_context(self._dataset, entries)
         traced, forces, sources = self._context
-        vec = model._arrays_for(traced.lengths_mm.shape[1])
-        key = (model.has_spool_physics, model.strained_spool_storage, model.spool_flattening,
-               *(tuple(vec[name]) for name in ("ea_rope", "rho_init", "flat_coeff", "inv_ma_strands")))
+        key = spool_model_key(model, traced.lengths_mm.shape[1])
         if key not in self._cache:
             tensions, _ = winding_tensions_with_sources(model, traced, forces, sources)
             replay = replay_spool_material(model, traced.lengths_mm, tensions, traced.row_ends,
                                            force_station="proximal_strand")
-            split, start = {}, 0
-            for probe, levels in self._levels.items():
-                rows = slice(start, start + len(levels))
-                split[probe] = MaterialReplay(replay.length_mm[rows], replay.material_mm[rows],
-                                              replay.unknown_payout_mm[rows])
-                start += len(levels)
-            self._cache[key] = split
+
+            def take(count):
+                nonlocal start
+                rows = slice(start, start + count)
+                start += count
+                return MaterialReplay(replay.length_mm[rows], replay.material_mm[rows], replay.unknown_payout_mm[rows])
+
+            start = 0
+            levels = {probe: take(len(rows)) for probe, rows in self._levels.items()}
+            samples = {probe: {m: take(len(places)) for m, places in by_level.items()}
+                       for probe, by_level in self._samples.items()}
+            self._cache[key] = (levels, samples)
         return self._cache[key]
+
+    def replays(self, model: FlexModel) -> Dict[Tuple[int, int], MaterialReplay]:
+        """One `MaterialReplay` of all axes per traced probe, rows in level order, at `model`'s EA."""
+        return self._split(model)[0] if self.keys else {}
+
+    def sample_replays(self, model: FlexModel) -> Dict[Tuple[int, int], Dict[int, MaterialReplay]]:
+        """Per traced probe and level, the replay at each settle-trace sample that records its read."""
+        return self._split(model)[1] if self.keys else {}
 
 
 def dataset_stretch(

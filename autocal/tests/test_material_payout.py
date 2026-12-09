@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from autocal.compliance import _probe_material_lengths, _traced_probe_material
+from autocal.compliance import ProbeMaterial, _probe_material_lengths, _probe_rows
 from autocal.flex import FlexModel, SpoolStack, replay_spool_material
 from autocal.pose_fit import ProbeSpoolReplay, dataset_spool_corrections
 
@@ -20,6 +20,11 @@ SENSOR = 2
 
 def _prewound_model():
     return FlexModel.from_m666(M666, num_axes=4)
+
+
+def _coordinates(dataset, model, probe=(0, 0)):
+    row = next(row for row in _probe_rows(dataset) if tuple(row[:2]) == probe)
+    return ProbeMaterial(dataset).coordinates(model, row)
 
 
 def _traced_dataset():
@@ -97,7 +102,9 @@ def test_traced_probe_and_sweep_fit_see_one_material_coordinate():
     np.testing.assert_array_equal(probe.correction_mm, sweep_correction)
     assert probe.history_known.all()
 
-    material = _traced_probe_material(dataset, model)(0, 0, rows)
+    coords = _coordinates(dataset, model)
+    assert coords.traced
+    material = coords.material_mm
     # The first payout leaves encoder zero on the known S6 base.
     assert material[1, SENSOR] - material[0, SENSOR] == pytest.approx(100.0 / 1.1)
     # Paying out past the 40 mm wound at 40 N continues into the base the first payout left.
@@ -110,10 +117,174 @@ def test_untraced_probe_keeps_the_bounded_local_fallback():
     model = _prewound_model()
     for level in dataset["sweeps"][0]["metadata"]["compliance_probes"][0]["levels"]:
         del level["spool_trace_reads"]
-    assert _traced_probe_material(dataset, model)(0, 0, rows) is None
-    material, unknown = _probe_material_lengths(rows[:, SENSOR], [20.0, 20.0, 40.0, 20.0], SENSOR, model)
+    coords = _coordinates(dataset, model)
+    assert not coords.traced
+    material, unknown = coords.material_mm[:, SENSOR], coords.unknown_payout_mm[:, SENSOR]
     assert material[1] - material[0] == pytest.approx(100.0)
     assert unknown[-1] == pytest.approx(100.0 + 20.0)
+    # The levels-only helper kept for historical runners agrees on the sensor.
+    legacy, _ = _probe_material_lengths(rows[:, SENSOR], [20.0, 20.0, 40.0, 20.0], SENSOR, model)
+    np.testing.assert_allclose(material, legacy, rtol=0, atol=1e-12)
+
+
+def _strip_trace_places(dataset):
+    for level in dataset["sweeps"][0]["metadata"]["compliance_probes"][0]["levels"]:
+        level.pop("spool_trace_reads", None)
+    return dataset
+
+
+def test_untraced_held_axis_keeps_its_winding_history_across_level_pairs():
+    """A held line winds in 11 mm at rho 10/11 and pays the same 11 mm back out (review P1).
+
+    One replay of the whole cycle pays out the coil it just wound: -10 mm, then +10 mm, net zero,
+    whichever level pair an estimator selects. Per-step replays from an unknown start paid the
+    second step out 1:1 (+11 mm) into a fictitious net of +1 mm.
+    """
+    dataset, rows = _strip_trace_places(_traced_dataset()[0]), None
+    held = 0
+    levels = dataset["sweeps"][0]["metadata"]["compliance_probes"][0]["levels"]
+    for level, length in zip(levels, (0.0, -11.0, 0.0, 0.0)):
+        level["mu_deg"][held] = length
+        level["force_n"] = 100.0  # rho(100 N) = 1 / (1 + 100 / 1000) = 10 / 11
+    coords = _coordinates(dataset, _prewound_model())
+    assert not coords.traced
+    material = coords.material_mm[:, held]
+    assert material[1] - material[0] == pytest.approx(-10.0)
+    assert material[2] - material[1] == pytest.approx(10.0)
+    assert material[2] - material[0] == pytest.approx(0.0, abs=1e-12)
+    # The payout consumed only the coil the probe wound: no storage of unknown tension was reached.
+    assert coords.unknown_payout_mm[:, held] == pytest.approx([0.0] * 4)
+
+
+def _transient_dataset():
+    """The sensor's settle trace pays 30 mm out at 20 N into the prewound base, then winds it back at 40 N.
+
+    The encoder ends where it started, but the base (1/1.1) and the 40 N coil differ in density, so
+    the rest material does not. Every sample records its read, and data points sit at those reads.
+    """
+    sensor_lengths = [0.0, 30.0, 0.0, 0.0]
+    sensor_forces = [20.0, 20.0, 40.0, 40.0]
+    rows = np.zeros((4, 4))
+    rows[:, SENSOR] = sensor_lengths
+    forces = [[None] * 4 for _ in range(4)]
+    for axis_forces, force in zip(forces, sensor_forces):
+        axis_forces[SENSOR] = force
+    trace = {
+        "session_id": "s1", "mm_per_degree": [1.0] * 4, "encoder_rezeroed": False, "read_count": 4,
+        "read": [0, 1, 2, 3], "time_ms": [0.0, 100.0, 200.0, 300.0],
+        "angles_deg": rows.T.tolist(), "forces_n": [list(axis) for axis in zip(*forces)],
+    }
+    settle = {"t_ms": [100.0, 200.0, 300.0], "angles_deg": rows[1:].tolist(), "reads": [2, 3, 4]}
+    levels = [
+        {"force_n": 20.0, "mu_deg": rows[0].tolist(), "spool_trace_session": "s1", "spool_trace_reads": 1},
+        {"force_n": 40.0, "mu_deg": rows[3].tolist(), "spool_trace_session": "s1", "spool_trace_reads": 4,
+         "trace": settle},
+    ]
+    points = [{"l_drive": 0.0, "l_sensor": float(rows[k, SENSOR]), "sensor_force_n": 20.0,
+               "spool_trace_session": "s1", "spool_trace_reads": k + 1} for k in range(4)]
+    dataset, _ = _traced_dataset()
+    sweep = dataset["sweeps"][0]
+    sweep["data_points"] = points
+    sweep["metadata"]["compliance_probes"][0]["levels"] = levels
+    dataset["spool_trace"] = [trace]
+    return dataset
+
+
+def test_transient_samples_take_material_from_the_shared_replay_across_winding_densities():
+    dataset = _transient_dataset()
+    model = _prewound_model()
+    coords = _coordinates(dataset, model)
+    assert coords.traced
+    start, samples, end = coords.transients[1]
+    rho_40 = model.spool_rho(np.array([40.0]), axis=SENSOR)[0]
+    payout, rewind = 30.0 / 1.1, 30.0 * rho_40
+    np.testing.assert_allclose(samples[:, SENSOR] - start[SENSOR], [payout, payout - rewind, payout - rewind],
+                               rtol=0, atol=1e-12)
+    assert end[SENSOR] - start[SENSOR] == pytest.approx(payout - rewind)
+    assert abs(payout - rewind) > 1.0  # zero net encoder motion, but not zero material
+    # The samples are the sweep fit's coordinates at the same reads.
+    sweep = dataset_spool_corrections(dataset, model)
+    lengths = np.array([[0.0, 0.0, point["l_sensor"], 0.0]
+                        for point in dataset["sweeps"][0]["data_points"]])
+    np.testing.assert_allclose(samples, (lengths + sweep)[1:], rtol=0, atol=1e-12)
+    # Without sample reads the probe-local replay still follows the reversal (at the interval
+    # mean force and an unknown start) rather than scaling the encoder by one density.
+    del dataset["sweeps"][0]["metadata"]["compliance_probes"][0]["levels"][1]["trace"]["reads"]
+    local = _coordinates(dataset, model)
+    start, samples, end = local.transients[1]
+    rho_30 = model.spool_rho(np.array([30.0]), axis=SENSOR)[0]
+    assert samples[-1, SENSOR] - start[SENSOR] == pytest.approx(30.0 - 30.0 * rho_30)
+
+
+def _stored_probe_dataset(ea_cfg, ea_true):
+    """Synthetic probes whose levels wind and pay out through traced drum storage at `ea_true`.
+
+    The poses equal the no-storage generator's: approaches to each probe run at 0 N (rho 1), and
+    the encoder readings are inverted from the true replay so that material equals the generator's
+    rest length at every level.
+    """
+    from autocal.tests.test_compliance import HP3_ANCHORS, _synthetic_probe_dataset
+
+    dataset = _synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_cfg, ea_true=ea_true)
+    dataset["config"]["m666_before_data_collection"]["V"] = 1
+    dataset["config"]["m669"] = {k: row.tolist() for k, row in zip("ABCD", HP3_ANCHORS)}
+    mm = np.asarray(dataset["config"]["mm_per_degree"], float)
+    rows, forces, places = [[0.0] * 4], [[0.0] * 4], []
+    for sweep in dataset["sweeps"]:
+        for probe in sweep["metadata"]["compliance_probes"]:
+            rows.append(list(probe["levels"][0]["mu_deg"]))
+            forces.append([0.0] * 4)
+            for level in probe["levels"]:
+                rows.append(list(level["mu_deg"]))
+                forces.append([level["force_n"] if a == probe["sensor_anchor"] else 2.0 for a in range(4)])
+                level.update(spool_trace_session="s1", spool_trace_reads=len(rows))
+                places.append((level, len(rows) - 1))
+    trace = {"session_id": "s1", "mm_per_degree": mm.tolist(), "encoder_rezeroed": False,
+             "read_count": len(rows), "read": list(range(len(rows))),
+             "time_ms": [1000.0 * k for k in range(len(rows))],
+             "angles_deg": [list(a) for a in zip(*rows)], "forces_n": [list(a) for a in zip(*forces)]}
+    dataset["spool_trace"] = [trace]
+    true = FlexModel.from_m666({**dataset["config"]["m666_before_data_collection"], "S": ea_true}, num_axes=4)
+    target = np.array([np.asarray(level["mu_deg"]) * mm for level, _ in places])
+    for _ in range(100):
+        replays = ProbeSpoolReplay(dataset).replays(true)
+        error = target - np.concatenate([replays[key].material_mm for key in sorted(replays)])
+        for (level, column), e in zip(places, error):
+            level["mu_deg"] = (np.asarray(level["mu_deg"]) + e / mm).tolist()
+            for axis in range(4):
+                trace["angles_deg"][axis][column] = level["mu_deg"][axis]
+        if np.abs(error).max() < 1e-11:
+            return dataset
+    raise AssertionError("storage encoding did not converge")
+
+
+@pytest.mark.parametrize("estimator", ["settled", "transient"])
+@pytest.mark.parametrize("ea_cfg", [600.0, 150.0])
+def test_settled_estimate_replays_material_at_the_candidate_ea(ea_cfg, estimator):
+    """With EA 300 N and storage in every probe, the configured EA mis-states rho by percents (review P2).
+
+    The estimate is the fixed point of replaying material at the estimated EA, so it recovers the
+    no-storage reference; the frozen configured-EA replay is visibly biased. (`continued` steps start
+    at level 1, whose encoder pose the storage encoding moves, and that estimator is biased on this
+    creep-free generator anyway, so its fixed point sits at its own estimate.)
+    """
+    from autocal.compliance import _estimate_compliance_scale_at, estimate_compliance_scale
+    from autocal.tests.test_compliance import HP3_ANCHORS, _synthetic_probe_dataset
+
+    ea_true = 300.0
+    reference = estimate_compliance_scale(_synthetic_probe_dataset(HP3_ANCHORS, ea_cfg=ea_cfg, ea_true=ea_true),
+                                          HP3_ANCHORS)["stiffness_n"]
+    assert reference == pytest.approx(ea_true, rel=1e-9)
+    dataset = _stored_probe_dataset(ea_cfg, ea_true)
+    result = estimate_compliance_scale(dataset, HP3_ANCHORS, estimator=estimator)
+    assert result["material_ea_converged"]
+    assert result["num_traced_probes"] == 3
+    assert result["stiffness_n"] == pytest.approx(ea_true, rel=1e-8)
+    assert result["material_ea_n"] == pytest.approx(result["stiffness_n"], rel=1e-8)
+    configured = FlexModel.from_m666(dataset["config"]["m666_before_data_collection"], num_axes=4)
+    frozen = _estimate_compliance_scale_at(dataset, HP3_ANCHORS, None, configured, ProbeMaterial(dataset),
+                                           estimator=estimator)
+    assert abs(frozen["stiffness_n"] / ea_true - 1) > 5e-3
 
 
 def _trace_probe_levels(dataset, prewind_n):
@@ -149,22 +320,6 @@ def test_compliance_estimators_take_traced_probes_from_the_shared_replay():
         assert result["stiffness_n"] == pytest.approx(16000.0, rel=0.005)
     joint = estimate_rope_and_structural_compliance(dataset, HP3_ANCHORS, fixed_rope_ea=True)
     assert joint["num_traced_steps"] == joint["num_steps"] > 0
-
-
-def test_untraced_held_axes_go_through_the_replay_with_the_sensor_force_standing_in():
-    from autocal.compliance import _untraced_held_material
-
-    model = FlexModel.from_m666({"S": 1000.0, "V": 1, "U": [1.0] * 4, "N": [1.0] * 4}, num_axes=4)
-    # Held axes 0, 1, 3: wind-in, payout, no motion; the sensor force 100 N stands in for theirs.
-    d_held = np.array([-11.0, 5.0, 0.0])
-    material = _untraced_held_material(d_held, 100.0, [0, 1, 3], model)
-    # Wind-in stores at rho(100 N) = 1/1.1; payout into storage of unknown history is 1:1.
-    np.testing.assert_allclose(material, [-10.0, 5.0, 0.0], rtol=0, atol=1e-12)
-    # Against the held line's own 10 N, the wind-in error is |rho(100) - rho(10)| of the motion,
-    # within max(1 - rho(100), 1 - rho(10)) of it.
-    own = -11.0 / 1.01
-    assert abs(material[0] - own) == pytest.approx(11.0 * abs(1 / 1.1 - 1 / 1.01))
-    assert abs(material[0] - own) <= max(1 - 1 / 1.1, 1 - 1 / 1.01) * 11.0
 
 
 def test_no_autocal_payout_consumer_converts_storage_outside_the_replay():

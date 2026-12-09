@@ -2037,6 +2037,9 @@ export async function probeCompliance(sendFn, {
   const settleStepWithTrace = async (commandClockMs, startAngles) => {
     const tMs = [0];
     const anglesDeg = [roundAngles(startAngles)];
+    // Each sample's place in the spool trace (the read count just after it), so autocal replays
+    // the transient's material in the one winding history (S5/S6, A14).
+    const reads = sendFn.spoolTrace ? [sendFn.spoolTrace.read_count] : null;
     const stepSettleOptions = {
       ...(settleOptions || {}),
       pollIntervalMs: Math.min(basePollMs, COMPLIANCE_TRACE_POLL_MS),
@@ -2053,14 +2056,16 @@ export async function probeCompliance(sendFn, {
         if (tMs.length < COMPLIANCE_TRACE_MAX_SAMPLES) {
           tMs.push(dt);
           anglesDeg.push(roundAngles(sampleAngles));
+          reads?.push(sendFn.spoolTrace.read_count);
         } else {
           tMs[tMs.length - 1] = dt;
           anglesDeg[anglesDeg.length - 1] = roundAngles(sampleAngles);
+          if (reads) reads[reads.length - 1] = sendFn.spoolTrace.read_count;
         }
       },
     };
     const settleResult = await waitForStableEncoders(sendFn, motorIds, speedup, stepSettleOptions);
-    return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg } };
+    return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg, ...(reads && { reads }) } };
   };
   // Each level's place in the winding history autocal replays, so the probe and the sweep fit
   // convert the same drum motion to the same rest material (S5/S6, A14).
