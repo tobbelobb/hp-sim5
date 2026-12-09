@@ -252,23 +252,3 @@ jobs:
       - name: Enforce benchmark acceptance after publication
         run: test "${{ needs.record.outputs.accepted }}" = true
 
-  sync-project:
-    needs: registry
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: physics-project-sync
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Sync work-package stages when Projects access is configured
-        env:
-          GH_TOKEN: ${{ secrets.PHYSICS_PROJECT_TOKEN }}
-        run: |
-          if [ -n "$GH_TOKEN" ]; then
-            python3 scripts/sync_physics_project.py --repo "$GITHUB_REPOSITORY"
-          else
-            echo "Projects sync is inactive. Configure PHYSICS_PROJECT_TOKEN to publish registry stages." >> "$GITHUB_STEP_SUMMARY"
-          fi

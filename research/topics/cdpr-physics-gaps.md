@@ -102,4 +102,4 @@ Check independent home pose and loaded-home strain if testing the reference
 handoff. Reserve a load history and pose for prediction. Use separate observables
 to distinguish X3 calibration, B1 contact loss, L1/L3 strain and support motion,
 and S5/S6 storage. These measurements are for testing physical attribution and
-the operating envelope. [Physics Completion parent issue #162](https://github.com/tobbelobb/hp-sim5/issues/162)
+the operating envelope. [Issue #162](https://github.com/tobbelobb/hp-sim5/issues/162)

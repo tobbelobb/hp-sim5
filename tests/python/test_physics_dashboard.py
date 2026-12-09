@@ -31,6 +31,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         for path in paths:
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
             (self.root / path).touch()
+        for p in data["packages"]:
+            shutil.copy(ROOT / p["work_package"], self.root / p["work_package"])
 
     def test_package_implementation_follows_map_cells(self):
         def packages():
@@ -147,6 +149,58 @@ class PhysicsRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "implementation is generated"):
             load_registry(self.root)
 
+    def test_retired_workflow_fields_are_rejected(self):
+        path = self.root / "physics/status.json"
+        original = path.read_text()
+        for field, value in (("stage", "Integration"), ("parent_issue", 160), ("maturity", "Implemented"),
+                             ("owner", "Autocal"), ("next_milestone", "Next"), ("active_prs", [179])):
+            with self.subTest(field=field):
+                data = json.loads(original)
+                data["packages"][0][field] = value
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, f"unknown fields.*{field}"):
+                    load_registry(self.root)
+
+    def test_overview_comes_from_work_package_and_validation(self):
+        packages = {p["id"]: p for p in load_registry(self.root)["packages"]}
+        summary = packages["S5-S6"]["summary"]
+        self.assertTrue(summary["established"] and summary["remaining"])
+        self.assertEqual(summary["evidence"], "Analytic reference and cross-layer parity verified; "
+                         "held-out validation partial; physical evidence indirect.")
+        path = self.root / packages["S5-S6"]["work_package"]
+        text = path.read_text()
+        path.write_text(text.replace("**Remaining:**", "Remaining:", 1))
+        with self.assertRaisesRegex(ValueError, "exactly one '\\*\\*Remaining:"):
+            load_registry(self.root)
+        path.write_text(text.replace("**Remaining:** ", "**Remaining:** " + "x" * 200, 1))
+        with self.assertRaisesRegex(ValueError, "Remaining line has"):
+            load_registry(self.root)
+
+    def test_prerequisites_name_packages_without_cycles(self):
+        path = self.root / "physics/status.json"
+        original = path.read_text()
+        cases = (
+            ("B1", [{"package": "X9", "provides": "Something"}], "unknown package X9"),
+            ("B1", [{"package": "B1", "provides": "Something"}], "unknown package B1"),
+            ("B1", [{"package": "M8-X3"}], "needs 'package' and 'provides'"),
+            ("M8-X3", [{"package": "B1", "provides": "Held-contact state"}], "prerequisite cycle"),
+        )
+        for package_id, prerequisites, error in cases:
+            with self.subTest(error=error):
+                data = json.loads(original)
+                next(p for p in data["packages"] if p["id"] == package_id)["prerequisites"] = prerequisites
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, error):
+                    load_registry(self.root)
+
+    def test_overview_renders_prerequisite_links(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        page = render(data, REPO, "../")
+        self.assertIn('Typed force observations from <a href="#M8-X3">M8/X3</a>', page)
+        self.assertNotIn("Workflow", page)
+        self.assertIn("- **Prerequisite:** Typed force observations from M8/X3", markdown(data, "../"))
+
     def test_bad_package_reference(self):
         path = self.root / "physics/status.json"
         original = path.read_text()
@@ -175,7 +229,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         generator = [sys.executable, str(ROOT / "scripts/generate_physics_dashboard.py")]
         subprocess.run([*generator, "--check"], check=True)
         reference = "physics/work_packages/B1.md"
-        self.assertIn(f"](../{reference})", (ROOT / "physics/dashboard.md").read_text())
+        from generate_physics_dashboard import markdown
+        self.assertIn(f"](../{reference})", markdown(load_registry(ROOT), "../"))
         output = self.root / "standalone"
         sha = "1" * 40
         subprocess.run([*generator, "--output-dir", str(output), "--revision", sha], check=True)

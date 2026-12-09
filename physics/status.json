@@ -3,8 +3,6 @@
     {
       "id": "B1",
       "name": "Sheave friction",
-      "maturity": "Implemented",
-      "stage": "Integration",
       "map_ids": [
         "B1"
       ],
@@ -39,17 +37,21 @@
         "b1-default-clean",
         "semantic-audit"
       ],
-      "owner": "Flex",
-      "next_milestone": "Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer",
       "work_package": "physics/work_packages/B1.md",
-      "active_prs": [],
-      "parent_issue": 159
+      "prerequisites": [
+        {
+          "package": "M8-X3",
+          "provides": "Typed force observations"
+        },
+        {
+          "package": "S5-S6",
+          "provides": "Shared Autocal material payout"
+        }
+      ]
     },
     {
       "id": "S5-S6",
       "name": "Winding history",
-      "maturity": "Implemented",
-      "stage": "Integration",
       "map_ids": [
         "S5",
         "S6"
@@ -88,17 +90,17 @@
         "semantic-counterexamples",
         "home-reference-audit"
       ],
-      "owner": "Autocal and RRF",
-      "next_milestone": "Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion",
       "work_package": "physics/work_packages/S5-S6.md",
-      "active_prs": [],
-      "parent_issue": 160
+      "prerequisites": [
+        {
+          "package": "M8-X3",
+          "provides": "Typed force observations"
+        }
+      ]
     },
     {
       "id": "M4-M6",
       "name": "Motor friction and cogging",
-      "maturity": "Hypothesis",
-      "stage": "Investigation",
       "map_ids": [
         "M4",
         "M6"
@@ -126,17 +128,11 @@
         "nuisance",
         "exceptions"
       ],
-      "owner": "Evidence",
-      "next_milestone": "Bound position-mode error through servo saturation separately from torque-mode force bias",
-      "work_package": "physics/work_packages/M4-M6.md",
-      "active_prs": [],
-      "parent_issue": 161
+      "work_package": "physics/work_packages/M4-M6.md"
     },
     {
       "id": "M8-X3",
       "name": "Force realization and readback",
-      "maturity": "Hypothesis",
-      "stage": "Integration",
       "map_ids": [
         "M8",
         "X3"
@@ -176,17 +172,11 @@
         "a3-force-station",
         "pinned-evidence-runners"
       ],
-      "owner": "Autocal and simulator bridge",
-      "next_milestone": "Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
-      "work_package": "physics/work_packages/M8-X3.md",
-      "active_prs": [179],
-      "parent_issue": 162
+      "work_package": "physics/work_packages/M8-X3.md"
     },
     {
       "id": "L6-L7",
       "name": "Line hysteresis and creep",
-      "maturity": "Hypothesis",
-      "stage": "Implementation",
       "map_ids": [
         "L6",
         "L7"
@@ -212,17 +202,11 @@
         "exceptions",
         "semantic-audit"
       ],
-      "owner": "Sim",
-      "next_milestone": "Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred",
-      "work_package": "physics/work_packages/L6-L7.md",
-      "active_prs": [],
-      "parent_issue": 163
+      "work_package": "physics/work_packages/L6-L7.md"
     },
     {
       "id": "L1-L3-S3-S4",
       "name": "Independent span, radius and strain limits",
-      "maturity": "Implemented",
-      "stage": "Integration",
       "map_ids": [
         "L1",
         "L3",
@@ -251,11 +235,13 @@
         "sag",
         "spool-lab"
       ],
-      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal",
-      "next_milestone": "Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths",
       "work_package": "physics/work_packages/L1-L3-S3-S4.md",
-      "active_prs": [],
-      "parent_issue": 178
+      "prerequisites": [
+        {
+          "package": "S5-S6",
+          "provides": "Shared Autocal material payout"
+        }
+      ]
     }
   ]
 }
