@@ -611,6 +611,7 @@ async function collect(argv, session) {
       clock: bridgeCtx.simulationClock?.now
         ? bridgeCtx.simulationClock.source ?? bridgeCtx.simulationClock.backend ?? 'simulation'
         : 'collector.Date.now',
+      replyStamped: bridgeCtx.simulationClock?.replyStamped === true,
     });
     send = async (line, options = {}) => {
       const source = getSourceLineFromStack(new Error().stack, { skipMatches: 1 });

@@ -496,7 +496,8 @@ rotation_distance: 246.20
   test('overrides placeholder M569.3 output with simulated encoder values', async () => {
     const encoderResolver = jest.fn(async ({ axes }) => {
       expect(axes).toEqual(['A', 'B']);
-      return { anglesDeg: [12.3456, -4.4], forceObservation: { source: 'simulator', step: 7 } };
+      return { anglesDeg: [12.3456, -4.4], forceObservation: { source: 'simulator', step: 7 },
+        simulationClock: { source: 'browser.researchClock', time_ms: 14, generation: 1, wall_time_ms: 99 } };
     });
     const tempConfig = createTempKlipperConfig(`
 [stepper_a]
@@ -524,7 +525,9 @@ rotation_distance: 246.20
       expect(encoderResolver).toHaveBeenCalledTimes(1);
       expect(result).toMatchObject({
         reply: '[12.35, -4.40, ]',
-        forceObservation: { source: 'simulator', step: 7 },
+        // The reply's clock sample, not a later poll, times the read.
+        forceObservation: { source: 'simulator', step: 7,
+          clock_sample: { source: 'browser.researchClock', time_ms: 14, generation: 1 } },
         hadMotion: false,
         printedLiveOutput: false,
       });

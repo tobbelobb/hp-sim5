@@ -75,6 +75,23 @@ function proximalStrands(observation, readAxes) {
   return byAxis.size ? { generation: observation.generation, step: observation.step, byAxis } : null;
 }
 
+// When a read happened and its snapshot was sampled. Only a clock sample taken with the reply itself
+// times the read: the reply's own `clock_sample` (or the snapshot's clock) on the trace clock, or a
+// trace clock that is stamped by each reply (`replyStamped`). Otherwise `timeMs` may come from a later
+// poll, so the snapshot keeps its own clock and Autocal treats it as unaligned.
+function readTiming(observation, traceClock, replyStamped, timeMs) {
+  const own = { source: observation?.clock, time_ms: observation?.time_ms, generation: observation?.generation };
+  const sample = [observation?.clock_sample, own].find(candidate => candidate?.source === traceClock
+    && Number.isFinite(candidate.time_ms)
+    && (candidate.generation === undefined || candidate.generation === observation.generation));
+  if (sample) return { clock: traceClock, readTime: sample.time_ms, sampleTime: sample.time_ms };
+  if (replyStamped) return { clock: traceClock, readTime: timeMs, sampleTime: timeMs };
+  if (typeof observation?.clock === 'string' && observation.clock && Number.isFinite(observation.time_ms)) {
+    return { clock: observation.clock, readTime: timeMs, sampleTime: observation.time_ms };
+  }
+  return { clock: null, readTime: timeMs, sampleTime: null };
+}
+
 // Every encoder read that moved an axis or saw a new force request, so autocal can replay each
 // drum's winding history (autocal/flex.py SpoolStack). Columns hold one array per axis.
 // `requested_forces_n` is the last M569.4 T as written. `command_outcomes` is the firmware's reply
@@ -87,12 +104,14 @@ function proximalStrands(observation, readAxes) {
 // of the session, stored or not, and data points record `read_count` at measurement as their
 // place in the history.
 // `force_readings` holds the simulator snapshot of each retained read that carried one, as typed
-// `proximal_strand_tension` streams (autocal/spool_trace_readings.py), one per scene generation.
-// The snapshot is part of the reply to that encoder read and was sampled at the physics step of its
-// angles (`sample_ids`), so its sample time on the trace clock is the read's time. Streams and
-// rows are only ever appended, and a location only goes from unknown to known, so every saved
-// snapshot of the session is a prefix of the later ones (autocal check_snapshot_extends).
-export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}) {
+// `proximal_strand_tension` streams (autocal/spool_trace_readings.py), one per scene generation and
+// timing clock. The snapshot is part of the reply to that encoder read and was sampled at the
+// physics step of its angles (`sample_ids`). When the reply's clock sample is on the trace clock,
+// it times both the read and the snapshot (see readTiming); `replyStamped` declares that `timeMs`
+// itself comes from the reply. Streams and rows are only ever appended, and a location only goes
+// from unknown to known, so every saved snapshot of the session is a prefix of the later ones
+// (autocal check_snapshot_extends).
+export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', replyStamped = false } = {}) {
   const ids = motorIds.map(Number);
   const forces = ids.map(() => null);
   const requested = ids.map(() => null);
@@ -114,23 +133,24 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}
   };
   const streams = new Map();
   const blank = () => ids.map(() => trace.read.map(() => null));
-  const streamFor = snapshot => {
-    if (!streams.has(snapshot.generation)) {
+  const streamFor = (snapshot, timing) => {
+    const key = JSON.stringify([snapshot.generation, timing.clock]);
+    if (!streams.has(key)) {
       const stream = {
         quantity: 'proximal_strand_tension', source: 'simulator', instrument: SNAPSHOT_INSTRUMENT,
-        clock: trace.clock, alignment_tolerance_ms: 0, generation: snapshot.generation,
+        clock: timing.clock, alignment_tolerance_ms: 0, generation: snapshot.generation,
         locations: ids.map(() => null), inference: STRAND_MEAN_INFERENCE,
         values_n: blank(), sample_time_ms: blank(), sample_ids: blank(), strand_values_n: blank(),
       };
-      streams.set(snapshot.generation, stream);
+      streams.set(key, stream);
       trace.force_readings.push(stream);
     }
-    return streams.get(snapshot.generation);
+    return streams.get(key);
   };
   // An axis's location is set by the first membership seen in its generation, whether or not its
   // tensions were available then. A later membership that differs is not a reading of that location.
-  const pushReadings = (snapshot, timeMs) => {
-    const current = snapshot && streamFor(snapshot);
+  const pushReadings = (snapshot, timing) => {
+    const current = snapshot && timing.clock && streamFor(snapshot, timing);
     for (const stream of trace.force_readings) {
       ids.forEach((_, axis) => {
         const reading = stream === current ? snapshot.byAxis.get(axis) : undefined;
@@ -138,7 +158,7 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}
         const located = reading && JSON.stringify(reading.location) === JSON.stringify(stream.locations[axis]);
         const tensions = located ? reading.tensions : null;
         stream.values_n[axis].push(tensions && tensions.reduce((sum, value) => sum + value, 0) / tensions.length);
-        stream.sample_time_ms[axis].push(tensions && timeMs);
+        stream.sample_time_ms[axis].push(tensions && timing.sampleTime);
         stream.sample_ids[axis].push(tensions && snapshot.step);
         stream.strand_values_n[axis].push(tensions);
       });
@@ -179,9 +199,10 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}
         && same(setpoints, last.setpoints)) return;
       last = { angles: [...angles], forces: [...forces], requested: [...requested], outcomes: [...outcomes],
         setpoints: [...setpoints] };
-      pushReadings(proximalStrands(observation, readAxes), timeMs);
+      const timing = readTiming(observation, trace.clock, replyStamped, timeMs);
+      pushReadings(proximalStrands(observation, readAxes), timing);
       trace.read.push(trace.read_count - 1);
-      trace.time_ms.push(timeMs);
+      trace.time_ms.push(timing.readTime);
       angles.forEach((angle, axis) => trace.angles_deg[axis].push(angle));
       forces.forEach((force, axis) => trace.forces_n[axis].push(force));
       requested.forEach((force, axis) => trace.requested_forces_n[axis].push(force));

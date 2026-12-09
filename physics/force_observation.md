@@ -44,10 +44,17 @@ counts of it are counts of trace cells, not of commands.
 
 In simulation the collector fills `force_readings` from the snapshot in each
 encoder reply (`autocal/control/primitives/spool_trace.mjs`). Each scene
-generation gets one `proximal_strand_tension` stream with source `simulator`.
+generation gets a `proximal_strand_tension` stream with source `simulator`.
 The snapshot is part of the reply to the read and was sampled at the physics
-step of its angles. Its sample time on the trace clock is therefore the read's
-time, with zero tolerance, and `sample_ids` holds the step.
+step of its angles; `sample_ids` holds the step. The bridges copy the reply's
+own simulation-clock sample into the snapshot as `clock_sample`. A reply sample
+on the trace clock times both the read row and the reading, with zero
+tolerance. A trace clock that each reply stamps, such as the headless
+service's `headless.collectorClock`, declares this with `replyStamped`. In both
+cases the reading lies on the trace clock. Otherwise the collector's clock may
+come from a later poll, as in the Klipper browser adapter. The reading then
+keeps the snapshot's own clock and time, and Autocal labels it `:unaligned`.
+Streams are kept per scene generation and per clock.
 
 Strand membership and sample availability are separate:
 - An axis's membership is the set of proximal strand identities, (path,

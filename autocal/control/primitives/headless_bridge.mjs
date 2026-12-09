@@ -16,8 +16,10 @@ export async function createHeadlessBridge(url) {
   }
   let simulationClock;
   await request('status');
+  // Every reply carries the service clock at the moment it answered, and the service does not
+  // step between answering an encoder read and replying, so now() after a read is that read's time.
   simulationClock = {
-    backend, source: 'headless.collectorClock', observedWallMs: Date.now(),
+    backend, source: 'headless.collectorClock', replyStamped: true, observedWallMs: Date.now(),
     now: () => timeMs,
     sleep: async ms => { await pending; await request('advance', { seconds: ms / 1000 }); },
   };
