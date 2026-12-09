@@ -1606,7 +1606,8 @@ def estimate_rope_and_structural_compliance(
         return None
 
     has_spool = bool(flex_model is not None and flex_model.has_spool_physics)
-    num_traced_steps = int(sum(step_item["traced_probe"] is not None for grp in obs_groups for step_item in grp))
+    # Observations (like `num_steps`) whose every step takes its material from the shared trace replay.
+    num_traced_steps = int(sum(all(step_item["traced_probe"] is not None for step_item in grp) for grp in obs_groups))
 
     def _step_residual_and_meas(step_item: dict, k_rope: float, c_struct: float, cand_model: Optional[FlexModel]) -> Tuple[float, float]:
         sensor = step_item["sensor"]
