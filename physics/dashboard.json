@@ -3,8 +3,6 @@
     {
       "id": "B1",
       "name": "Sheave friction",
-      "maturity": "Implemented",
-      "stage": "Integration",
       "map_ids": [
         "B1"
       ],
@@ -39,11 +37,17 @@
         "b1-default-clean",
         "semantic-audit"
       ],
-      "owner": "Flex",
-      "next_milestone": "Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer",
       "work_package": "physics/work_packages/B1.md",
-      "active_prs": [],
-      "parent_issue": 159,
+      "prerequisites": [
+        {
+          "package": "M8-X3",
+          "provides": "Typed force observations"
+        },
+        {
+          "package": "S5-S6",
+          "provides": "Shared Autocal material payout"
+        }
+      ],
       "implementation": {
         "sim": "gated",
         "flex": "gated",
@@ -51,13 +55,16 @@
         "rrf": "diagnostic",
         "klipper": "diagnostic",
         "autocal": "gated"
+      },
+      "summary": {
+        "established": "Shared passive-contact transmission law; fixed-state parity across simulator, Flex, Forward, RRF and Klipper.",
+        "remaining": "Meet the 1.15 mm worn top-Z target with matched held-contact reversals.",
+        "evidence": "Analytic reference, cross-layer parity and held-out validation partial; physical evidence indirect."
       }
     },
     {
       "id": "S5-S6",
       "name": "Winding history",
-      "maturity": "Implemented",
-      "stage": "Integration",
       "map_ids": [
         "S5",
         "S6"
@@ -96,11 +103,13 @@
         "semantic-counterexamples",
         "home-reference-audit"
       ],
-      "owner": "Autocal and RRF",
-      "next_milestone": "Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion",
       "work_package": "physics/work_packages/S5-S6.md",
-      "active_prs": [],
-      "parent_issue": 160,
+      "prerequisites": [
+        {
+          "package": "M8-X3",
+          "provides": "Typed force observations"
+        }
+      ],
       "implementation": {
         "sim": "mixed",
         "flex": "gated",
@@ -108,13 +117,16 @@
         "rrf": "gated",
         "klipper": "gated",
         "autocal": "mixed"
+      },
+      "summary": {
+        "established": "Independent storage and home tension; shared numerical winding law.",
+        "remaining": "Unify material payout across Autocal paths.",
+        "evidence": "Analytic reference and cross-layer parity verified; held-out validation partial; physical evidence indirect."
       }
     },
     {
       "id": "M4-M6",
       "name": "Motor friction and cogging",
-      "maturity": "Hypothesis",
-      "stage": "Investigation",
       "map_ids": [
         "M4",
         "M6"
@@ -142,11 +154,7 @@
         "nuisance",
         "exceptions"
       ],
-      "owner": "Evidence",
-      "next_milestone": "Bound position-mode error through servo saturation separately from torque-mode force bias",
       "work_package": "physics/work_packages/M4-M6.md",
-      "active_prs": [],
-      "parent_issue": 161,
       "implementation": {
         "sim": "implemented",
         "flex": "missing",
@@ -154,13 +162,16 @@
         "rrf": "mixed",
         "klipper": "missing",
         "autocal": "mixed"
+      },
+      "summary": {
+        "established": "Simulated friction and cogging in every mode; firmware compensation omitted under provisional EX7.",
+        "remaining": "Bound position-mode error through servo saturation, separately from torque-mode force bias.",
+        "evidence": "Analytic reference partial; physical evidence indirect; cross-layer parity and held-out validation missing."
       }
     },
     {
       "id": "M8-X3",
       "name": "Force realization and readback",
-      "maturity": "Hypothesis",
-      "stage": "Integration",
       "map_ids": [
         "M8",
         "X3"
@@ -200,13 +211,7 @@
         "a3-force-station",
         "pinned-evidence-runners"
       ],
-      "owner": "Autocal and simulator bridge",
-      "next_milestone": "Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
-      "active_prs": [
-        179
-      ],
-      "parent_issue": 162,
       "implementation": {
         "sim": "implemented",
         "flex": "not-applicable",
@@ -214,13 +219,16 @@
         "rrf": "mixed",
         "klipper": "mixed",
         "autocal": "diagnostic"
+      },
+      "summary": {
+        "established": "Typed force stations and command provenance through the Autocal winding replay.",
+        "remaining": "Populate typed readings from the simulator and M569.8, then test them on held-out sweeps.",
+        "evidence": "Analytic reference and cross-layer parity partial; physical evidence indirect; held-out validation missing."
       }
     },
     {
       "id": "L6-L7",
       "name": "Line hysteresis and creep",
-      "maturity": "Hypothesis",
-      "stage": "Implementation",
       "map_ids": [
         "L6",
         "L7"
@@ -246,11 +254,7 @@
         "exceptions",
         "semantic-audit"
       ],
-      "owner": "Sim",
-      "next_milestone": "Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred",
       "work_package": "physics/work_packages/L6-L7.md",
-      "active_prs": [],
-      "parent_issue": 163,
       "implementation": {
         "sim": "gated",
         "flex": "missing",
@@ -258,13 +262,16 @@
         "rrf": "missing",
         "klipper": "missing",
         "autocal": "mixed"
+      },
+      "summary": {
+        "established": "Simulated retained strain as a robustness case; Autocal hysteresis and transient fits stay diagnostic.",
+        "remaining": "Restore per-path hysteresis settings and base retained strain on local rope strain.",
+        "evidence": "Physical evidence from literature; analytic reference partial; cross-layer parity and held-out validation missing."
       }
     },
     {
       "id": "L1-L3-S3-S4",
       "name": "Independent span, radius and strain limits",
-      "maturity": "Implemented",
-      "stage": "Integration",
       "map_ids": [
         "L1",
         "L3",
@@ -293,11 +300,13 @@
         "sag",
         "spool-lab"
       ],
-      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal",
-      "next_milestone": "Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths",
       "work_package": "physics/work_packages/L1-L3-S3-S4.md",
-      "active_prs": [],
-      "parent_issue": 178,
+      "prerequisites": [
+        {
+          "package": "S5-S6",
+          "provides": "Shared Autocal material payout"
+        }
+      ],
       "implementation": {
         "sim": "mixed",
         "flex": "mixed",
@@ -305,6 +314,11 @@
         "rrf": "gated",
         "klipper": "gated",
         "autocal": "mixed"
+      },
+      "summary": {
+        "established": "Direct-line span, radius and strain fixtures are valid within their tested scope.",
+        "remaining": "Fix mixed rest-length startup load and admit independent span and drum limits on all applicable paths.",
+        "evidence": "Analytic reference and cross-layer parity partial; physical evidence indirect; held-out validation missing."
       }
     }
   ],

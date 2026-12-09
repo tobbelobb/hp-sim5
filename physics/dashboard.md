@@ -73,14 +73,47 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 | [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | gated | missing | missing | missing | missing | mixed | missing | literature | missing |
 | [L1-L3-S3-S4 · Independent span, radius and strain limits](../physics/work_packages/L1-L3-S3-S4.md) | mixed | mixed | gated | gated | gated | mixed | partial | indirect | missing |
 
-## Current work
+## Work package overview
 
-- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer
-- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Autocal and RRF · Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion
-- [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Bound position-mode error through servo saturation separately from torque-mode force bias
-- [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Autocal and simulator bridge · Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps
-- [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Implementation · Sim · Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred
-- [#178](https://github.com/tobbelobb/hp-sim5/issues/178) **L1-L3-S3-S4** · Integration · Sim, scene baker, Flex/Forward, firmware and Autocal · Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths
+### [Sheave friction · B1](../physics/work_packages/B1.md)
+
+- **Established:** Shared passive-contact transmission law; fixed-state parity across simulator, Flex, Forward, RRF and Klipper.
+- **Remaining:** Meet the 1.15 mm worn top-Z target with matched held-contact reversals.
+- **Prerequisite:** Typed force observations from M8/X3
+- **Prerequisite:** Shared Autocal material payout from S5/S6
+- **Evidence:** Analytic reference, cross-layer parity and held-out validation partial; physical evidence indirect.
+
+### [Winding history · S5/S6](../physics/work_packages/S5-S6.md)
+
+- **Established:** Independent storage and home tension; shared numerical winding law.
+- **Remaining:** Unify material payout across Autocal paths.
+- **Prerequisite:** Typed force observations from M8/X3
+- **Evidence:** Analytic reference and cross-layer parity verified; held-out validation partial; physical evidence indirect.
+
+### [Motor friction and cogging · M4/M6](../physics/work_packages/M4-M6.md)
+
+- **Established:** Simulated friction and cogging in every mode; firmware compensation omitted under provisional EX7.
+- **Remaining:** Bound position-mode error through servo saturation, separately from torque-mode force bias.
+- **Evidence:** Analytic reference partial; physical evidence indirect; cross-layer parity and held-out validation missing.
+
+### [Force realization and readback · M8/X3](../physics/work_packages/M8-X3.md)
+
+- **Established:** Typed force stations and command provenance through the Autocal winding replay.
+- **Remaining:** Populate typed readings from the simulator and M569.8, then test them on held-out sweeps.
+- **Evidence:** Analytic reference and cross-layer parity partial; physical evidence indirect; held-out validation missing.
+
+### [Line hysteresis and creep · L6/L7](../physics/work_packages/L6-L7.md)
+
+- **Established:** Simulated retained strain as a robustness case; Autocal hysteresis and transient fits stay diagnostic.
+- **Remaining:** Restore per-path hysteresis settings and base retained strain on local rope strain.
+- **Evidence:** Physical evidence from literature; analytic reference partial; cross-layer parity and held-out validation missing.
+
+### [Independent span, radius and strain limits · L1/L3/S3/S4](../physics/work_packages/L1-L3-S3-S4.md)
+
+- **Established:** Direct-line span, radius and strain fixtures are valid within their tested scope.
+- **Remaining:** Fix mixed rest-length startup load and admit independent span and drum limits on all applicable paths.
+- **Prerequisite:** Shared Autocal material payout from S5/S6
+- **Evidence:** Analytic reference and cross-layer parity partial; physical evidence indirect; held-out validation missing.
 
 ## Metrics and baselines
 
