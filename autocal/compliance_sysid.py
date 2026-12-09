@@ -291,6 +291,7 @@ def identify_compliance_system(
     antiphase cogging diagnostics without requiring extra physical wait cycles.
     """
     from autocal.compliance import (
+        ProbeMaterial,
         _extract_adjacent_transients,
         _line_description,
         _probe_rows,
@@ -340,22 +341,27 @@ def identify_compliance_system(
     cycle_records: Dict[Tuple[int, int, str, int], Dict[str, dict]] = {}
     primary_by_sensor: Dict[int, List[dict]] = {}
 
-    for (
-        sweep_idx,
-        probe_idx,
-        direction,
-        pair_id,
-        phase_role,
-        _antiphase_verified,
-        _phase_levels,
-        sensor,
-        held,
-        forces,
-        lengths,
-        levels,
-        mm_per_deg,
-        _period_deg,
-    ) in _probe_rows(dataset):
+    probe_material = ProbeMaterial(dataset)
+    # The transient decomposition's material, at the EA the elastic estimate found when it has one.
+    material_ea = (elastic_est or {}).get("material_ea_n")
+    material_model = flex_model.with_rope_stiffness(material_ea) if material_ea else flex_model
+    for row in _probe_rows(dataset):
+        (
+            sweep_idx,
+            probe_idx,
+            direction,
+            pair_id,
+            phase_role,
+            _antiphase_verified,
+            _phase_levels,
+            sensor,
+            held,
+            forces,
+            lengths,
+            levels,
+            mm_per_deg,
+            _period_deg,
+        ) = row
         transients = _extract_adjacent_transients(
             levels,
             forces,
@@ -369,8 +375,8 @@ def identify_compliance_system(
             strands,
             advantage,
             extra,
+            coordinates=probe_material.coordinates(material_model, row),
             swivel=swivel,
-            flex_model=flex_model,
         )
         if not transients:
             continue

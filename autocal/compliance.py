@@ -19,6 +19,7 @@ least-squares estimate of k and the measured axial stiffness EA_meas = EA_cfg / 
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -216,11 +217,13 @@ def _step_model_inputs(
     extra: np.ndarray,
     *,
     swivel: Optional[dict] = None,
-    flex_model: Optional[FlexModel] = None,
-    force_high: Optional[float] = None,
     structural_compliance: Optional[np.ndarray] = None,
 ) -> Optional[Tuple[np.ndarray, List[int], np.ndarray, np.ndarray, np.ndarray]]:
-    """Build separate rope (`c_rope`) and structural (`c_struct`) compliance inputs for one probe step."""
+    """Build separate rope (`c_rope`) and structural (`c_struct`) compliance inputs for one probe step.
+
+    `d_lengths` is the step's rest-material increment on every axis (`ProbeMaterial`), not raw
+    encoder motion: this function converts nothing.
+    """
     dims = anchors.shape[1]
     held_idx = list(held)
     if len(held_idx) < dims or sensor in held_idx:
@@ -239,31 +242,7 @@ def _step_model_inputs(
         return None
 
     dm_held = np.asarray(d_lengths[held_idx], dtype=float)
-    if flex_model is not None and flex_model.has_spool_physics and force_high is not None:
-        dm_held = _untraced_held_material(dm_held, max(force_high, 0.0), held_idx, flex_model)
     return unit, held_idx, c_rope, c_struct, dm_held
-
-
-def _untraced_held_material(d_held, force_n: float, held_idx: Sequence[int], model: FlexModel) -> np.ndarray:
-    """Held-axis rest material over one step of an untraced probe, through `replay_spool_material`.
-
-    Untraced probes record no held-line tension, so `force_n` (the step's higher sensor direction
-    force) stands in for it as the winding force. Each held axis starts unknown: wind-in converts
-    at `rho(force_n)`, and payout into older storage is converted 1:1. Against winding at the held
-    line's own direction force `F_h`, the error is `|rho(force_n) - rho(F_h)|` of the wind-in,
-    at most `max(1 - rho(force_n), 1 - rho(F_h))` of the held motion.
-    """
-    d_held = np.asarray(d_held, dtype=float)
-    held = list(held_idx)
-    if not held:
-        return d_held
-    motion = np.full((2, max(held) + 1), np.nan)
-    motion[0, held] = 0.0
-    motion[1, held] = d_held
-    winding = np.where(np.isfinite(motion), float(force_n), np.nan)
-    replay = replay_spool_material(model, motion, winding, np.array([1, 2]),
-                                   force_station="direction_force", start="unknown")
-    return replay.material_mm[1, held] - replay.material_mm[0, held]
 
 
 def _evaluate_step_compatibility(
@@ -321,8 +300,6 @@ def _step_terms(
     extra: np.ndarray,
     *,
     swivel: Optional[dict] = None,
-    flex_model: Optional[FlexModel] = None,
-    force_high: Optional[float] = None,
     structural_compliance: Optional[np.ndarray] = None,
 ) -> Optional[Tuple[float, float]]:
     """Compute linearized `(a, b_rope)` at `k_rope = 1` in `dm_s_rest ~= a + k_rope * b_rope`.
@@ -333,8 +310,7 @@ def _step_terms(
     """
     inputs = _step_model_inputs(
         anchors, position, sensor, held, d_lengths, stiffness, strands, advantage, extra,
-        swivel=swivel, flex_model=flex_model, force_high=force_high,
-        structural_compliance=structural_compliance,
+        swivel=swivel, structural_compliance=structural_compliance,
     )
     if inputs is None:
         return None
@@ -386,12 +362,10 @@ def _resolved_shortening(levels, lengths, sensor, mm_per_degree):
 
 
 def _probe_material_lengths(lengths, forces, sensor, model):
-    """Sensor rest length over one probe cycle whose earlier drum history is unknown.
+    """Sensor rest length over one probe cycle whose earlier drum history is unknown (levels only).
 
-    This is the untraced fallback of the shared replay (`replay_spool_material`, start `"unknown"`):
-    each level-to-level motion winds at the mean of its two commanded direction forces, payout
-    unwinds the newest wraps first, and payout into older storage is reported as unknown and
-    converted 1:1.
+    Kept for historical research runners; estimators use `ProbeMaterial`, which also replays the
+    held axes and the settle-trace samples.
     """
     sensor_lengths = np.asarray(lengths, dtype=float)
     levels = np.asarray(forces, dtype=float)
@@ -405,24 +379,121 @@ def _probe_material_lengths(lengths, forces, sensor, model):
     return replay.material_mm[:, sensor].tolist(), replay.unknown_payout_mm[:, sensor].tolist()
 
 
-def _traced_probe_material(dataset: dict, model: FlexModel):
-    """Return `material(sweep, probe, lengths)`: `(L, N)` rest material at each probe level, or None.
+def _trace_samples(level: dict, mm_per_deg: np.ndarray) -> Optional[np.ndarray]:
+    """`(S, N)` encoder lengths of a level's settle-trace samples, or None."""
+    trace = level.get("trace")
+    if not isinstance(trace, dict):
+        return None
+    angles = trace.get("angles_deg")
+    try:
+        ang = np.asarray(angles, dtype=float)
+    except (TypeError, ValueError):
+        return None
+    if ang.ndim != 2 or ang.shape[0] < 1 or ang.shape[1] != len(mm_per_deg) or not np.all(np.isfinite(ang)):
+        return None
+    return ang * np.asarray(mm_per_deg, dtype=float)
 
-    Traced probes (levels with `spool_trace_session`/`spool_trace_reads`) take the material
-    correction of the shared winding replay at `model`'s EA, so a probe and the sweep fit see one
-    material coordinate. Untraced probes, and models without drum storage, return None.
+
+@dataclass(frozen=True)
+class ProbeCoordinates:
+    """Rest-material coordinates of one compliance probe, every axis, at one model's EA.
+
+    Estimators take increments by subtracting coordinates at the endpoints they select, so every
+    level pair and every transient sees one history.
+
+    - `material_mm`: `(L, N)` rest material at each level (mm, positive outwards, up to a per-axis
+      constant).
+    - `unknown_payout_mm`: `(L, N)` cumulative encoder payout into storage of unknown winding
+      tension, converted 1:1 (zero when traced).
+    - `traced`: levels placed in the collection's spool trace, so the coordinates are the sweep fit's.
+    - `transients`: per level `m` with a settle trace, `(start, samples, end)` material: `(N,)` at
+      level `m - 1`, `(S, N)` at each sample, `(N,)` at level `m`, all from one replay.
     """
-    from autocal.pose_fit import ProbeSpoolReplay
 
-    replay = ProbeSpoolReplay(dataset) if model.has_spool_physics else None
+    material_mm: np.ndarray
+    unknown_payout_mm: np.ndarray
+    traced: bool
+    transients: Dict[int, Tuple[np.ndarray, np.ndarray, np.ndarray]]
 
-    def material(sweep_idx: int, probe_idx: int, lengths: np.ndarray) -> Optional[np.ndarray]:
-        if replay is None or (sweep_idx, probe_idx) not in replay.keys:
-            return None
-        return np.asarray(lengths, dtype=float) + replay.replays(model)[(sweep_idx, probe_idx)].correction_mm
 
-    material.replay = replay
-    return material
+def _probe_local_replay(forces, lengths, levels, mm_per_deg, model: FlexModel):
+    """One replay of a probe's whole cycle, all axes, from an unknown start (the untraced fallback).
+
+    Rows are the levels with each level's settle-trace samples before it, so reversals inside a
+    transient are replayed. Untraced probes record no held-line tension, so every axis winds at the
+    interval's mean commanded sensor direction force; against a held line's own force `F_h`, wind-in
+    errs by `|rho(F) - rho(F_h)|` of its travel. Payout into storage older than the probe is unknown
+    and converted 1:1. Returns `(level material, level unknown, {m: (row slice of samples)}, replay)`.
+    """
+    forces = np.asarray(forces, dtype=float)
+    rows, winding, level_rows, sample_rows = [lengths[0]], [forces[0]], [0], {}
+    for m in range(1, len(levels)):
+        interval = 0.5 * (forces[m - 1] + forces[m])
+        samples = _trace_samples(levels[m], mm_per_deg)
+        if samples is not None:
+            sample_rows[m] = slice(len(rows), len(rows) + samples.shape[0])
+            rows.extend(samples)
+            winding.extend([interval] * samples.shape[0])
+        level_rows.append(len(rows))
+        rows.append(lengths[m])
+        winding.append(interval)
+    motion = np.asarray(rows, dtype=float)
+    tensions = np.repeat(np.asarray(winding, dtype=float)[:, None], motion.shape[1], axis=1)
+    replay = replay_spool_material(model, motion, tensions, np.arange(1, motion.shape[0] + 1),
+                                   force_station="direction_force", start="unknown")
+    return level_rows, sample_rows, replay
+
+
+class ProbeMaterial:
+    """The one source of compliance-probe material coordinates (S5/S6, A14).
+
+    Traced probes take the shared spool-trace replay the sweep fit uses (`ProbeSpoolReplay`); their
+    settle samples too, when the collector recorded each sample's read. Untraced probes replay their
+    own cycle once, all axes and settle samples together, from an unknown start. Without drum
+    storage, material is the encoder length. Results are cached per probe and model EA.
+    """
+
+    def __init__(self, dataset: dict):
+        from autocal.pose_fit import ProbeSpoolReplay
+
+        self.traced = ProbeSpoolReplay(dataset)
+        self._cache: Dict[tuple, ProbeCoordinates] = {}
+
+    def coordinates(self, model: FlexModel, row) -> ProbeCoordinates:
+        from autocal.pose_fit import spool_model_key
+
+        sweep_idx, probe_idx = row[0], row[1]
+        forces, lengths, levels, mm_per_deg = row[9], row[10], row[11], row[12]
+        lengths = np.asarray(lengths, dtype=float)
+        key = (sweep_idx, probe_idx, spool_model_key(model, lengths.shape[1]))
+        if key in self._cache:
+            return self._cache[key]
+        traced = (sweep_idx, probe_idx) in self.traced.keys
+        if not model.has_spool_physics:
+            transients = {}
+            for m in range(1, len(levels)):
+                samples = _trace_samples(levels[m], mm_per_deg)
+                if samples is not None:
+                    transients[m] = (lengths[m - 1], samples, lengths[m])
+            coords = ProbeCoordinates(lengths, np.zeros_like(lengths), traced, transients)
+        else:
+            level_rows, sample_rows, local = _probe_local_replay(forces, lengths, levels, mm_per_deg, model)
+            local_transients = {m: (local.material_mm[level_rows[m - 1]], local.material_mm[rows],
+                                    local.material_mm[level_rows[m]]) for m, rows in sample_rows.items()}
+            if traced:
+                replay = self.traced.replays(model)[(sweep_idx, probe_idx)]
+                material = lengths + replay.correction_mm
+                transients = dict(local_transients)
+                for m, sample in self.traced.sample_replays(model).get((sweep_idx, probe_idx), {}).items():
+                    samples = _trace_samples(levels[m], mm_per_deg)
+                    if samples is not None and samples.shape[0] == sample.length_mm.shape[0]:
+                        transients[m] = (material[m - 1], samples + sample.correction_mm, material[m])
+                coords = ProbeCoordinates(material, np.zeros_like(lengths), True, transients)
+            else:
+                coords = ProbeCoordinates(local.material_mm[level_rows], local.unknown_payout_mm[level_rows],
+                                          False, local_transients)
+        self._cache[key] = coords
+        return coords
 
 
 def _extract_adjacent_transients(
@@ -439,30 +510,23 @@ def _extract_adjacent_transients(
     advantage: np.ndarray,
     extra: np.ndarray,
     *,
+    coordinates: ProbeCoordinates,
     swivel: Optional[dict] = None,
-    flex_model: Optional[FlexModel] = None,
     structural_compliance: Optional[np.ndarray] = None,
-    material: Optional[np.ndarray] = None,
 ) -> Dict[int, Dict[str, object]]:
     """Run SLS transient identification on each adjacent level transition with a trace.
 
-    `material` holds the `(L, N)` rest material at each level from the shared winding replay, when
-    the probe is traced; otherwise the probe's own cycle is replayed from an unknown start.
+    Every trace sample takes its rest material from `coordinates.transients` (the same replay as the
+    transition's endpoints), so reversals and crossings into storage of another winding density
+    during settling are replayed rather than scaled by one effective density.
     """
     results: Dict[int, Dict[str, object]] = {}
-    mm_sensor = float(mm_per_deg[sensor])
-    if material is not None:
-        sensor_material = np.asarray(material, dtype=float)[:, sensor]
-    elif flex_model is not None and flex_model.has_spool_physics:
-        sensor_material = np.asarray(_probe_material_lengths(lengths[:, sensor], forces, sensor, flex_model)[0])
-    else:
-        sensor_material = None
     for m in range(1, len(levels)):
-        trace = levels[m].get("trace")
-        if not isinstance(trace, dict):
+        if m not in coordinates.transients:
             continue
-        t_ms = trace.get("t_ms")
-        angles_deg = trace.get("angles_deg")
+        trace = levels[m].get("trace")
+        t_ms = trace.get("t_ms") if isinstance(trace, dict) else None
+        angles_deg = trace.get("angles_deg") if isinstance(trace, dict) else None
         if not isinstance(t_ms, list) or not isinstance(angles_deg, list) or len(t_ms) != len(angles_deg) or len(t_ms) < 2:
             continue
         d_force = float(forces[m] - forces[m - 1])
@@ -475,36 +539,20 @@ def _extract_adjacent_transients(
             continue
         if ang.ndim != 2 or ang.shape[1] != len(mm_per_deg):
             continue
+        start, samples, end = coordinates.transients[m]
         position = _position_at_lengths(anchors_arr, lengths[m - 1], offsets, swivel=swivel)
         terms = _step_terms(
-            anchors_arr,
-            position,
-            sensor,
-            held,
-            d_force,
-            (lengths if material is None else material)[m] - (lengths if material is None else material)[m - 1],
-            stiffness,
-            strands,
-            advantage,
-            extra,
-            swivel=swivel,
-            flex_model=flex_model if material is None else None,
-            force_high=max(float(forces[m - 1]), float(forces[m])),
-            structural_compliance=structural_compliance,
+            anchors_arr, position, sensor, held, d_force, end - start,
+            stiffness, strands, advantage, extra,
+            swivel=swivel, structural_compliance=structural_compliance,
         )
         if terms is None:
             continue
         a_m, b_m = terms
-        raw_dm_m = float(lengths[m, sensor] - lengths[m - 1, sensor])
-        if sensor_material is not None and raw_dm_m != 0.0:
-            # Effective storage density of this step in the replay, applied to its trace.
-            rho_s = float(sensor_material[m] - sensor_material[m - 1]) / raw_dm_m
-        else:
-            rho_s = 1.0
-        dm_set_m = raw_dm_m * rho_s
+        dm_set_m = float(end[sensor] - start[sensor])
         k_set_m = float((dm_set_m - a_m) / b_m)
         deg_delta = ang[:, sensor] - float(ang[0, sensor])
-        dm_trace_mm = deg_delta * mm_sensor * rho_s
+        dm_trace_mm = samples[:, sensor] - float(samples[0, sensor])
         k_trace = (dm_trace_mm - a_m) / b_m
         fit = fit_step_transient(
             t_s,
@@ -540,6 +588,10 @@ def _continuation_loading_pairs(forces: np.ndarray) -> List[Tuple[int, int]]:
     return pairs
 
 
+_MATERIAL_EA_RTOL = 1e-9
+_MATERIAL_EA_MAX_ITERATIONS = 20
+
+
 def estimate_compliance_scale(
     dataset: dict,
     anchors: np.ndarray,
@@ -557,10 +609,51 @@ def estimate_compliance_scale(
     (or `use_transient_elastic=True`) to opt in to the experimental step-transient
     decomposition when `level["trace"]` time-series are present.
 
+    Drum storage density depends on the rope EA being estimated (`rho = 1 / (1 + T / EA)`), so with
+    drum storage the probe material is replayed at a candidate EA and the estimate is repeated at
+    the EA it returns until the two agree to `_MATERIAL_EA_RTOL` (a fixed point). `material_ea_n` is
+    the EA the returned material was replayed at; `material_ea_converged` says whether it agrees.
+
     Returns a diagnostics dict with `k_hat`, `stiffness_n` (`EA_cfg / k_hat`), `k_std`,
     cluster-robust between-cycle / between-sensor uncertainty, `num_steps`, and
     `source = "compliance_probe"`, or None if insufficient/implausible.
     """
+    num_anchors = np.asarray(anchors).shape[0]
+    m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
+    probe_material = ProbeMaterial(dataset)
+    kwargs = dict(swivel=swivel, pairs=pairs, branch=branch, estimator=estimator,
+                  use_transient_elastic=use_transient_elastic)
+    result = _estimate_compliance_scale_at(dataset, anchors, home_offsets_mm, flex_model, probe_material, **kwargs)
+    if result is None or not flex_model.has_spool_physics:
+        return None if result is None else {**result, "material_ea_iterations": 0, "material_ea_converged": True}
+    material_ea = None
+    for iteration in range(1, _MATERIAL_EA_MAX_ITERATIONS + 1):
+        material_ea = float(result["stiffness_n"])
+        candidate = _estimate_compliance_scale_at(dataset, anchors, home_offsets_mm,
+                                                  flex_model.with_rope_stiffness(material_ea), probe_material, **kwargs)
+        if candidate is None:
+            return {**result, "material_ea_iterations": iteration, "material_ea_converged": False}
+        result = candidate
+        if abs(float(result["stiffness_n"]) - material_ea) <= _MATERIAL_EA_RTOL * material_ea:
+            return {**result, "material_ea_iterations": iteration, "material_ea_converged": True}
+    return {**result, "material_ea_iterations": _MATERIAL_EA_MAX_ITERATIONS, "material_ea_converged": False}
+
+
+def _estimate_compliance_scale_at(
+    dataset: dict,
+    anchors: np.ndarray,
+    home_offsets_mm: Optional[Sequence[float]],
+    material_model: FlexModel,
+    probe_material: "ProbeMaterial",
+    *,
+    swivel: Optional[dict] = None,
+    pairs: Optional[Sequence[Tuple[int, int]]] = None,
+    branch: Optional[str] = None,
+    estimator: str = "settled",
+    use_transient_elastic: Optional[bool] = None,
+) -> Optional[Dict[str, object]]:
+    """`estimate_compliance_scale` with probe material replayed at `material_model`'s EA."""
     est_mode = str(estimator or "settled").strip().lower()
     if est_mode not in ("settled", "transient", "continued"):
         raise ValueError(f"Unsupported compliance estimator {estimator!r}; expected 'settled', 'transient' or 'continued'")
@@ -584,17 +677,13 @@ def estimate_compliance_scale(
     if swivel is None:
         m669 = (dataset.get("config") or {}).get("m669")
         swivel = swivel_geometry_from_m669(m669, num_anchors)
-    m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
-    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
     structural_compliance = _structural_compliance_array(dataset, num_anchors)
-    traced_material = _traced_probe_material(dataset, flex_model)
 
     rows = list(_probe_rows(dataset))
     row_transients: List[Dict[int, Dict[str, object]]] = []
     companion_rev_ratios: List[float] = []
     for row in rows:
         (sweep_idx, probe_idx, _, _, phase_role, _, _, sensor, held, forces, lengths, levels, mm_per_deg, _) = row
-        material_levels = traced_material(sweep_idx, probe_idx, lengths)
         transients = (
             _extract_adjacent_transients(
                 levels,
@@ -609,10 +698,9 @@ def estimate_compliance_scale(
                 strands,
                 advantage,
                 extra,
+                coordinates=probe_material.coordinates(material_model, row),
                 swivel=swivel,
-                flex_model=flex_model,
                 structural_compliance=structural_compliance,
-                material=material_levels,
             )
             if use_transient and branch != "unloading"
             else {}
@@ -682,13 +770,9 @@ def estimate_compliance_scale(
         else:
             level_pairs = _default_level_pairs(forces)
         probe_steps = []
-        material_levels = traced_material(sweep_idx, probe_idx, lengths)
-        # Untraced probes replay their own cycle from an unknown start (the bounded fallback).
-        material, unknown_payout = (_probe_material_lengths(lengths[:, sensor], forces, sensor, flex_model)
-                                    if (material_levels is None
-                                        and flex_model is not None and flex_model.has_spool_physics)
-                                    else (None, None))
-        if material_levels is not None:
+        coords = probe_material.coordinates(material_model, row)
+        material = coords.material_mm
+        if coords.traced:
             num_traced_probes += 1
         for i, j in level_pairs:
             if i >= len(forces) or j >= len(forces):
@@ -702,15 +786,12 @@ def estimate_compliance_scale(
                 position,
                 sensor,
                 held,
-                (lengths if material_levels is None else material_levels)[j]
-                - (lengths if material_levels is None else material_levels)[i],
+                material[j] - material[i],
                 stiffness,
                 strands,
                 advantage,
                 extra,
                 swivel=swivel,
-                flex_model=flex_model if material_levels is None else None,
-                force_high=max(float(forces[i]), float(forces[j])),
                 structural_compliance=structural_compliance,
             )
             if step_inputs is None:
@@ -734,16 +815,11 @@ def estimate_compliance_scale(
                 "c_rope": c_rope_s,
                 "c_struct": c_struct_s,
             }
-            raw_dm_s = float(lengths[j, sensor] - lengths[i, sensor])
-            if material_levels is not None:
-                measured = float(material_levels[j, sensor] - material_levels[i, sensor])
-            elif material is not None:
-                measured = material[j] - material[i]
-                fallback_unknown_payout_mm += unknown_payout[j] - unknown_payout[i]
-                if branch == "unloading" and phase_role != "antiphase":
-                    unknown_winding_payout_mm += unknown_payout[j] - unknown_payout[i]
-            else:
-                measured = raw_dm_s
+            measured = float(material[j, sensor] - material[i, sensor])
+            unknown_step = float(coords.unknown_payout_mm[j, sensor] - coords.unknown_payout_mm[i, sensor])
+            fallback_unknown_payout_mm += unknown_step
+            if branch == "unloading" and phase_role != "antiphase":
+                unknown_winding_payout_mm += unknown_step
 
             start_deg = float(levels[i]["mu_deg"][sensor])
             el_end_deg = float(levels[j]["mu_deg"][sensor])
@@ -1007,6 +1083,7 @@ def estimate_compliance_scale(
         "num_elastic_antiphase_pairs": int(num_elastic_antiphase_pairs),
         "num_transient_steps": int(num_transient_steps),
         "num_traced_probes": int(num_traced_probes),
+        "material_ea_n": float(material_model.rope_stiffness_n()) if material_model.has_spool_physics else None,
         # Sensor payout of untraced probes into storage of unknown winding tension, paid out 1:1.
         "fallback_unknown_payout_mm": float(fallback_unknown_payout_mm),
         "friction_reversal_filtered": bool(friction_reversal_filtered),
@@ -1409,6 +1486,49 @@ def estimate_rope_and_structural_compliance(
 ) -> Optional[Dict[str, object]]:
     """Diagnose L1 intrinsic rope compliance (1/EA) and L3 constant series structural compliance (mm/N).
 
+    The residual replays probe material at each candidate EA. With `estimator="transient"`, the
+    creep each transient subtracts is also material, so the transients are replayed at the fitted
+    EA and the fit repeated until the two agree to `_MATERIAL_EA_RTOL` (`material_ea_converged`).
+    See `_rope_and_structural_compliance_at` for the fit itself.
+    """
+    num_anchors = np.asarray(anchors).shape[0]
+    m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
+    probe_material = ProbeMaterial(dataset)
+    kwargs = dict(swivel=swivel, fixed_rope_ea=fixed_rope_ea, estimator=estimator, probe_material=probe_material)
+    result = _rope_and_structural_compliance_at(dataset, anchors, home_offsets_mm, **kwargs)
+    iterate = (str(estimator or "").strip().lower() == "transient" and flex_model.has_spool_physics
+               and not fixed_rope_ea)
+    if result is None or not iterate:
+        return None if result is None else {**result, "material_ea_iterations": 0, "material_ea_converged": True}
+    for iteration in range(1, _MATERIAL_EA_MAX_ITERATIONS + 1):
+        material_ea = float(result["rope_stiffness_n"])
+        if not np.isfinite(material_ea) or material_ea <= 0.0:
+            return {**result, "material_ea_iterations": iteration - 1, "material_ea_converged": False}
+        candidate = _rope_and_structural_compliance_at(dataset, anchors, home_offsets_mm,
+                                                       transient_model=flex_model.with_rope_stiffness(material_ea),
+                                                       **kwargs)
+        if candidate is None:
+            return {**result, "material_ea_iterations": iteration, "material_ea_converged": False}
+        result = candidate
+        if abs(float(result["rope_stiffness_n"]) - material_ea) <= _MATERIAL_EA_RTOL * material_ea:
+            return {**result, "material_ea_iterations": iteration, "material_ea_converged": True}
+    return {**result, "material_ea_iterations": _MATERIAL_EA_MAX_ITERATIONS, "material_ea_converged": False}
+
+
+def _rope_and_structural_compliance_at(
+    dataset: dict,
+    anchors: np.ndarray,
+    home_offsets_mm: Optional[Sequence[float]] = None,
+    *,
+    swivel: Optional[dict] = None,
+    fixed_rope_ea: bool = False,
+    estimator: str = "settled",
+    probe_material: Optional["ProbeMaterial"] = None,
+    transient_model: Optional[FlexModel] = None,
+) -> Optional[Dict[str, object]]:
+    """The joint L1/L3 fit, with transients (if any) replayed at `transient_model`'s EA.
+
     Reuses the production compliance-probe observation selection (continued-loading shortening checks,
     transient creep subtraction and reversal filtering, geometry conditioning checks, and verified
     antiphase pair averaging) with robust residual loss (`soft_l1` when `>= 4` observations).
@@ -1442,9 +1562,11 @@ def estimate_rope_and_structural_compliance(
         swivel = swivel_geometry_from_m669(m669, num_anchors)
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
+    if transient_model is None:
+        transient_model = flex_model
     structural_compliance_cfg = _structural_compliance_array(dataset, num_anchors)
-    traced_material = _traced_probe_material(dataset, flex_model)
-    probe_replay = traced_material.replay
+    if probe_material is None:
+        probe_material = ProbeMaterial(dataset)
 
     rows = list(_probe_rows(dataset))
     row_transients: List[Dict[int, Dict[str, object]]] = []
@@ -1454,9 +1576,9 @@ def estimate_rope_and_structural_compliance(
         transients = (
             _extract_adjacent_transients(
                 levels, forces, lengths, mm_per_deg, sensor, held, anchors_arr, offsets,
-                stiffness, strands, advantage, extra, swivel=swivel, flex_model=flex_model,
-                structural_compliance=structural_compliance_cfg,
-                material=traced_material(sweep_idx, probe_idx, lengths),
+                stiffness, strands, advantage, extra,
+                coordinates=probe_material.coordinates(transient_model, row),
+                swivel=swivel, structural_compliance=structural_compliance_cfg,
             )
             if use_transient
             else {}
@@ -1518,7 +1640,6 @@ def estimate_rope_and_structural_compliance(
             raw_dm_s = float(d_len[sensor])
             if not (np.all(np.isfinite(raw_dm_held)) and np.isfinite(raw_dm_s)):
                 continue
-            f_hi = max(float(forces[i]), float(forces[j]), 0.0)
             creep_mm = 0.0
             creep_deg = 0.0
             used_transient = False
@@ -1539,15 +1660,11 @@ def estimate_rope_and_structural_compliance(
                 "c_rope_unit": c_rope_unit,
                 "raw_dm_held": raw_dm_held,
                 "raw_dm_s": raw_dm_s,
-                "f_hi": f_hi,
                 "creep_mm": creep_mm,
                 "i": i,
                 "j": j,
-                "d_len": d_len,
-                "sensor_lengths": lengths[:, sensor],
-                "forces": forces,
-                "traced_probe": ((sweep_idx, probe_idx)
-                                 if probe_replay is not None and (sweep_idx, probe_idx) in probe_replay.keys else None),
+                "row": row,
+                "traced_probe": (sweep_idx, probe_idx) if (sweep_idx, probe_idx) in probe_material.traced.keys else None,
                 "start_deg": float(levels[i]["mu_deg"][sensor]),
                 "el_end_deg": float(levels[j]["mu_deg"][sensor]) - creep_deg,
                 "used_transient": used_transient,
@@ -1632,23 +1749,15 @@ def estimate_rope_and_structural_compliance(
         d_force = step_item["d_force"]
         unit = step_item["unit"]
         c_rope_unit = step_item["c_rope_unit"]
-        raw_dm_held = step_item["raw_dm_held"]
-        raw_dm_s = step_item["raw_dm_s"]
-        if cand_model is not None and step_item["traced_probe"] is not None:
-            # The shared winding replay at the candidate EA: the sweep fit's material coordinate.
-            corr = probe_replay.replays(cand_model)[step_item["traced_probe"]].correction_mm
-            dm = step_item["d_len"] + corr[step_item["j"]] - corr[step_item["i"]]
+        if cand_model is not None:
+            # The probe's material coordinates at the candidate EA (`ProbeMaterial`).
+            material = probe_material.coordinates(cand_model, step_item["row"]).material_mm
+            dm = material[step_item["j"]] - material[step_item["i"]]
             dm_held = np.asarray(dm[held_idx], dtype=float)
             measured = float(dm[sensor])
-        elif cand_model is not None:
-            dm_held = (_untraced_held_material(raw_dm_held, step_item["f_hi"], held_idx, cand_model)
-                       if cand_model.has_spool_physics else raw_dm_held)
-            # Untraced probe: replay its own cycle from an unknown start at the candidate EA.
-            material, _ = _probe_material_lengths(step_item["sensor_lengths"], step_item["forces"], sensor, cand_model)
-            measured = float(material[step_item["j"]] - material[step_item["i"]])
         else:
-            dm_held = raw_dm_held
-            measured = raw_dm_s
+            dm_held = step_item["raw_dm_held"]
+            measured = step_item["raw_dm_s"]
         measured -= step_item["creep_mm"]
         c_total = np.maximum(k_rope * c_rope_unit + c_struct, 1e-12)
         inv_c = 1.0 / c_total[held_idx]
