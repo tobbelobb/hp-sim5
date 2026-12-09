@@ -325,6 +325,8 @@ STYLE = """
 .dep-keys .k-blocked{border:1.5px dashed var(--amber);background:#2b2618}.dep-keys .k-deferred{border:1.5px dotted #5a6b64}
 .dep-keys .k-need,.dep-keys .k-met{width:22px;height:0;border-radius:0;border-width:2px 0 0}
 .dep-keys .k-need{border-color:var(--amber)}.dep-keys .k-met{border-color:#4f7f6f;border-top-style:dashed}
+.dep-details>summary{margin-top:.7rem;font-size:.85rem;color:var(--muted)}
+.dep-details>summary:hover{color:var(--accent)}
 .dep-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:.85rem;margin-top:.85rem}
 .dep-lists section{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:.9rem 1.1rem}
 .dep-lists h3{font-size:1.02rem;margin-bottom:.2rem}
@@ -562,4 +564,5 @@ def html(packages, view, status_url, map_url):
             f'the milestone that needs its result. Milestones, their state and their needs are kept in '
             f'<a href="{escape(status_url, quote=True)}">status.json</a>; readiness and blocking are derived from them.</p>'
             f'<div class="deps"><div class="scroll">{svg(packages, view)}</div>{keys}</div>'
-            f'<div class="dep-lists">{lists}</div></section>')
+            f'<details class="dep-details"><summary>Show ready, waiting, blocking and deferred lists</summary>'
+            f'<div class="dep-lists">{lists}</div></details></section>')
