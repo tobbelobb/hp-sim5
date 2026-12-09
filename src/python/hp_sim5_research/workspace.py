@@ -60,7 +60,7 @@ class Sessions:
     def save(self, session):
         write_json(self.path(session['id']), session)
 
-    def open(self, *, resume=None, directory=None, topic='research', backend=None, conversation=None, mode=None, dry_run=False):
+    def open(self, *, resume=None, directory=None, topic='research', backend=None, conversation=None, dry_run=False):
         session = None
         if resume:
             if resume == 'latest':
@@ -85,7 +85,7 @@ class Sessions:
                 candidate = self.root / 'research/output' / resume
                 if not candidate.is_dir():
                     raise ValueError(f'Unknown investigation: {resume}; supply its ID or artifact directory')
-                return self.open(resume=str(candidate), backend=backend, conversation=conversation, mode=mode, dry_run=dry_run)
+                return self.open(resume=str(candidate), backend=backend, conversation=conversation, dry_run=dry_run)
         if session is None:
             identity = (Path(directory).name if directory and Path(directory).name.startswith('session-')
                         else 'session-' + session_name(topic))
@@ -104,8 +104,6 @@ class Sessions:
         session.setdefault('conversations', {})
         session.setdefault('topic', topic)
         session.setdefault('repo', str(self.root))
-        if mode is not None:
-            session['mode'] = mode
         if backend:
             session['backend'] = backend
         if conversation:
@@ -123,40 +121,26 @@ class Sessions:
         return directory
 
 
-PROGRAM_MODES = {
-    'model-stack': 'Map the supplied or candidate stack to physical observations. Record competing mechanisms, '
-                   'identifiability and the evidence for inclusion or bounded omission.',
-    'implement': 'Use the agreed stack in PHYSICS.md and PHYSICS_implementation_map.md. '
-                 'Name the work package, target matrix cells and acceptance comparison. '
-                 'Follow the physics development protocol in the research-program skill.',
-}
-
-# Intentionally stopped automatically appending mode-specific instructions here, while preserving the existing function interface.
-# The plan is to remove the mode abstraction itself, as of Dec 9 2026.
-def role(root, name, mode=None):
-    return (
-        Path(root) / 'research-program/roles' / (name + '.md')
-    ).read_text().strip()
+def role(root, name):
+    return (Path(root) / 'research-program/roles' / (name + '.md')).read_text().strip()
 
 
 def researcher_handoff(root, session):
     if not Path(session['repo']).is_dir():
         raise ValueError(f'Saved workspace is unavailable: {session["repo"]}; restore committed evidence before resuming')
     directory = session['directory']
-    mode_arg = ' --mode ' + shlex.quote(session['mode']) if 'mode' in session else ''
     relative = (str(Path(directory).relative_to(session['repo']))
                 if Path(directory).is_relative_to(session['repo']) else 'research/output/' + session['id'])
     return {'id': session['id'], 'session_dir': directory, 'repo': session['repo'],
             'artifact_relative': relative,
-            **({'mode': session['mode']} if 'mode' in session else {}),
-            'instructions': role(root, 'researcher', session.get('mode')),
+            'instructions': role(root, 'researcher'),
             'task': f"{session['topic']}\n\nInvestigation: {session['id']}\nArtifacts: {directory}\n"
                     'Continue existing evidence. In a platform-provided worktree, bind this handoff and use its returned artifact path:\n'
-                    f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --workspace{mode_arg}\n"
+                    f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --workspace\n"
                     'If the ID is absent on this host and the evidence was copied, reopen its directory:\n'
-                    f'./hp-sim5-research-agent --resume {shlex.quote(relative)}{mode_arg}\n'
+                    f'./hp-sim5-research-agent --resume {shlex.quote(relative)}\n'
                     'If the evidence directory is absent, prepare the same ID locally:\n'
-                    f'./hp-sim5-research-agent --session-dir {shlex.quote(relative)} --prompt {shlex.quote(session["topic"])}{mode_arg}\n'
+                    f'./hp-sim5-research-agent --session-dir {shlex.quote(relative)} --prompt {shlex.quote(session["topic"])}\n'
                     'Start tools only if needed:\n'
                     f"./hp-sim5-research-agent --resume {shlex.quote(session['id'])} --start-runtime\n"
                     'The returned tool connection supports shell calls without command sockets.'}
