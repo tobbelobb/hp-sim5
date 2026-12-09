@@ -68,18 +68,23 @@ def point(date, commit, value, status="ok", note=None, protocol=None):
 
 
 def chart(chart_id, title, unit, points_by_series, *, note="", direction="Lower is better", hidden=(), zero=True,
-          menu=None, references=(), scale="linear", events=(), development=()):
+          menu=None, references=(), scale="linear", events=(), development=(), details=None):
     """A chart spec. Series keep a fixed colour slot in their given order; references (baselines a
     series should beat, or a ceiling such as the number of defined phenomena) draw as neutral
-    dashed lines outside the categorical palette."""
-    series, colour = [], 0
+    dashed lines outside the categorical palette. Detail series (name -> the summary line they
+    belong to) start hidden behind a toggle and share that line's colour."""
+    details = details or {}
+    series, colour, slots = [], 0, {}
     for name, points in points_by_series.items():
         if not points:
             continue
-        entry = {"name": name, "hidden": name in hidden, "reference": name in references, "points": points,
-                 **({"dev": True} if name in development else {})}
-        if not entry["reference"]:
-            entry["colour"] = colour
+        detail = name in details
+        entry = {"name": name, "hidden": detail or name in hidden, "reference": name in references, "points": points,
+                 **({"dev": True} if name in development else {}), **({"detail": True} if detail else {})}
+        if detail and details[name] in slots:
+            entry["colour"] = slots[details[name]]
+        elif not entry["reference"]:
+            entry["colour"] = slots[name] = colour
             colour += 1
         series.append(entry)
     return {"id": chart_id, "title": title, "menu": menu or title, "unit": unit, "note": note,
@@ -176,6 +181,27 @@ def protocol_events(series, protocols):
     return result
 
 
+def mean_points(members):
+    """One summary line from several series measured on the same revisions: their mean where every
+    member has a value, otherwise a gap naming how many are missing. A revision is over its limit
+    when any member is. The first member's protocol marks protocol changes."""
+    by_commit = [{p["commit"]: p for p in points} for points in members]
+    result = []
+    for commit, first in (by_commit[0] if by_commit else {}).items():
+        points = [table.get(commit) for table in by_commit]
+        values = [p["value"] for p in points if p is not None and p["value"] is not None]
+        statuses = {p["status"] for p in points if p is not None}
+        if len(values) == len(members):
+            status = "failed" if "failed" in statuses else "ok"
+            result.append(point(first["date"], commit, sum(values) / len(values), status, protocol=first.get("protocol")))
+        else:
+            missing = len(members) - len(values)
+            status = "error" if not values and statuses <= {"error"} else "unavailable"
+            result.append(point(first["date"], commit, None, status, f"{missing} of {len(members)} runs have no value",
+                                protocol=first.get("protocol")))
+    return result
+
+
 def select_attempt(attempts):
     """The attempt a chart shows for one commit and series: a measured value beats an execution
     error, then the latest record time wins, then the later position in the history (rows recorded
@@ -224,21 +250,35 @@ def measurement_charts(data, track, dates):
             if all(p["date"] for p in points):
                 points.sort(key=lambda p: when(p["date"]))
         views = metric.get("views") or [{"id": metric["id"]}]
-        assigned = {name for view in views for name in (*view.get("series", {}), *view.get("references", {}))}
+        groups = {name: members for view in views for name, members in view.get("means", {}).items()}
+        for name, members in groups.items():
+            by_series[name] = mean_points([by_series.get(member, []) for member in members])
+        assigned = {name for view in views for name in (*view.get("series", {}), *view.get("references", {}),
+                                                         *view.get("means", {}),
+                                                         *(m for ms in view.get("means", {}).values() for m in ms))}
         for index, view in enumerate(views):
             names = {**view.get("series", {}), **view.get("references", {})}
-            if not names:
-                names = {name: label(name) for name in by_series}
+            means = view.get("means", {})
+            if means:
+                # Summary lines first; their members follow as hidden detail lines.
+                names = {name: name for name in means}
+                names.update({member: label(member) for members in means.values() for member in members})
+            elif not names:
+                names = {name: label(name) for name in by_series if name not in groups}
             elif index == 0:
                 # Series no view names still appear, under their own names.
                 names.update({name: label(name) for name in by_series if name not in assigned})
             ordered = {names[name]: by_series[name] for name in names if name in by_series}
             references = {names[name] for name in view.get("references", {})}
             hidden = {label(name) for name in metric.get("hidden_series", ())}
-            spec = chart(view["id"], view.get("title", metric["name"]), metric["unit"], ordered,
-                         note=view.get("note", metric["scope"]), direction=metric["direction"],
+            details = {label(member): name for name, members in means.items() for member in members}
+            spec = chart(view["id"], view.get("title", metric.get("title", metric["name"])), metric["unit"], ordered,
+                         note=view.get("note", metric.get("note", metric["scope"])), direction=metric["direction"],
                          menu=view.get("menu", metric.get("menu", metric["name"])), hidden=hidden,
-                         references=references, scale=view.get("scale", metric.get("scale", "linear")))
+                         references=references, scale=view.get("scale", metric.get("scale", "linear")),
+                         details=details)
+            if details:
+                spec["details_label"] = view.get("details_label", "Show each line")
             spec["events"] = protocol_events(spec["series"], protocols)
             charts.append(spec)
     return charts
@@ -314,39 +354,38 @@ def autocal_charts(rows):
             series[f"Anchor {name}"] = _aggregate(mine, _anchor_distance(name), ANCHORS_MISSING).get(machine, [])
         accuracy.append(chart(f"accuracy-{machine}", f"{label(machine)} anchor error", "mm", series,
                               menu=f"{label(machine)}: anchor positions", scale="log",
-                              note="Largest coordinate error is the long-running accuracy_mm. Anchor lines are each "
-                                   "anchor's distance from truth, available from the per-parameter scorer onward."))
+                              note="How far each anchor ends up from its true position. \"Largest coordinate error\" "
+                                   "is the older one-number summary."))
     accuracy.append(chart("accuracy-stiffness", "Line stiffness M666 S error", "%", menu="All machines: line stiffness (M666 S)",
                           points_by_series=
                           _per_machine(rows, BASE_MACHINES, _stiffness, _stiffness_missing), zero=True,
                           direction="Toward zero",
-                          note="Applied M666 S minus the scene's elastic EA (L1), relative to that EA. "
-                               "Missing where autocal left S at its configured value."))
+                          note="How far the calibrated line stiffness is from the true one. "
+                               "Gaps where autocal didn't change it."))
     robustness = [
         chart("robustness-autocal-anchors", "Full autocal with injected unmodelled physics: anchor error", "mm",
               menu="Unmodelled physics: anchor positions", points_by_series=
               _per_machine(rows, scenario_machines, lambda r: r.get("accuracy_mm")),
-              note="Seeded imperfect machines with 0.9 × EA, line hysteresis (35 %, 90 s), 4 × motor friction and "
-                   "stick-slip, plus 0.002 N·m wheel bearings on HP5r. Largest anchor coordinate error in the "
-                   "top-anchor frame."),
+              note="Largest anchor error on test machines with physics autocal doesn't model: slightly softer "
+                   "lines, line memory (hysteresis), extra motor friction and stick-slip, and bearing friction on HP5r."),
         chart("robustness-autocal-stiffness", "Full autocal with injected unmodelled physics: M666 S error", "%",
               menu="Unmodelled physics: line stiffness (M666 S)", points_by_series=
               _per_machine(rows, scenario_machines, _stiffness, _stiffness_missing), direction="Toward zero",
-              note="Applied S against the scene's elastic EA. Hysteresis absorbed into S appears here."),
+              note="Calibrated line stiffness on those machines. Hysteresis that autocal mistakes for stiffness shows up here."),
     ]
     speed = [
         chart("speed-total", "Simulated machine time for a full autocal", "min", menu="Machine time for a full calibration",
               points_by_series=
               _per_machine(rows, BASE_MACHINES, _minutes("total_sim_s")),
-              note="Time the machine spends from start to applied calibration, in simulated minutes."),
+              note="Simulated machine time from start until the calibration is applied."),
         chart("speed-converged", "Simulated time until every anchor coordinate is within 2 mm", "min",
               menu="Machine time until anchors are within 2 mm", points_by_series=
               _per_machine(rows, BASE_MACHINES, _minutes("convergence_sim_s"), CONVERGENCE_MISSING),
-              note="Gaps where the selected fit never reached 2 mm."),
+              note="Simulated time until every anchor is within 2 mm. Gaps mean it never got there."),
         chart("speed-wall", "CI wall time for a full autocal", "min", menu="Computer time in CI",
               points_by_series=
               _per_machine(rows, BASE_MACHINES, _minutes("wall_s")),
-              note="Single-threaded GitHub runner time including simulation; varies with runner load."),
+              note="Real computer time on a GitHub runner. Varies with runner load."),
     ]
     return accuracy, robustness, speed
 
@@ -357,25 +396,23 @@ def build(data, *, autocal_rows=None, coverage=None, dates=lambda commit: None):
     current = data["coverage"]
     return [
         {"id": "iso9283", "title": "Simulator vs COPacabana ISO 9283 runs", "tab": "Simulator vs real robot",
-         "intro": "Does the simulator put the robot where the real COPacabana robot actually went? Each plot "
-                  "compares the simulated reflector with FARO laser-tracker measurements (DaRUS-4614): circle "
-                  "paths for path accuracy, PlaneA for the ISO 9283 test poses. Lower is closer.",
+         "intro": "Does the simulator put the robot where the real one went? We replay real COPacabana runs in "
+                  "the simulator and compare with laser-tracker measurements of the real robot. Lower is better.",
          "charts": measurement_charts(data, "iso9283", dates)},
         {"id": "coverage", "title": "Phenomenon coverage", "tab": "Physics coverage",
-         "intro": "How many physical phenomena PHYSICS.md defines, and how many each implementation models.",
+         "intro": "How many physical effects PHYSICS.md lists, and how many each part of the software models.",
          "charts": [coverage_chart(coverage, current)] if coverage else [],
          "current": current},
         {"id": "accuracy", "title": "Autocal accuracy", "tab": "Calibration accuracy",
-         "intro": "After a full simulated calibration, how far are the firmware parameters autocal applied from "
-                  "the simulator's true values? Four benchmark machines, measured by Node.js CI on main.",
+         "intro": "After a full simulated calibration, how close are autocal's results to the true machine? "
+                  "Four test machines, measured on every merge to main.",
          "charts": accuracy},
         {"id": "robustness", "title": "Autocal robustness", "tab": "Calibration robustness",
-         "intro": "How much worse does calibration get when the data or the machine misbehaves? Recorded sweeps "
-                  "with pushed lines, outliers or encoder noise, and full calibrations on machines with physics "
-                  "autocal does not model.",
+         "intro": "How much worse does calibration get with bad data, or on a machine with physics autocal "
+                  "doesn't know about?",
          "charts": measurement_charts(data, "robustness", dates) + robustness},
         {"id": "speed", "title": "Autocal speed", "tab": "Calibration speed",
-         "intro": "How long a full calibration takes on the machine, once it is accurate enough. Shorter is better.",
+         "intro": "How long a full calibration takes. Shorter is better.",
          "charts": speed},
     ]
 

@@ -357,17 +357,17 @@
       "views": [
         {
           "id": "iso9283-trajectory",
-          "title": "CircPath whole-run reflector error",
+          "title": "Circle paths: simulator vs real robot",
           "menu": "Circle paths: whole-run error",
-          "note": "RMS distance between simulated and FARO reflector positions over each circle-path run, averaged over the eight cases. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "note": "How far the simulated tool is from the real one over a whole circle run, averaged over all 8 runs. The grey line is a guess from the robot's own geometry with no physics. The simulator should beat it.",
           "series": {"CircPath simulator, mean of 8 cases": "Simulator"},
           "references": {"CircPath rigid controller pose, mean of 8 cases": "Rigid controller pose (no physics)"}
         },
         {
           "id": "iso9283-planea-trajectory",
-          "title": "PlaneA whole-run reflector error",
+          "title": "PlaneA run: simulator vs real robot",
           "menu": "PlaneA: whole-run error",
-          "note": "RMS distance between simulated and FARO reflector positions over the whole PlaneA run, replayed from the recorded encoders or from the firmware's commanded motion. The rigid controller pose is what the robot's own nominal kinematics explains without any plant physics; the simulator should stay below it.",
+          "note": "The same comparison for the PlaneA run. One line replays the real motor readings, the other the firmware's commands. The grey line is the no-physics guess to beat.",
           "series": {"PlaneA encoder-driven replay": "Encoder-driven replay", "PlaneA firmware-commanded replay": "Firmware-commanded replay"},
           "references": {"PlaneA rigid controller pose": "Rigid controller pose (no physics)"}
         }
@@ -391,7 +391,19 @@
         "E1",
         "E2"
       ],
-      "menu": "Circle paths, per test case"
+      "menu": "Circle paths, per payload",
+      "views": [
+        {
+          "id": "iso9283-circpath",
+          "title": "Circle paths: error per payload",
+          "note": "Each line averages four real runs with that payload. The runs differ only in the real robot's cable-preload setting. Each run is simulated on its own and compared with its own laser-tracker recording. CI fails any run above 35 mm.",
+          "means": {
+            "13.9 kg payload": ["20_Std_Load13900", "40_Apc_Load13900_V25", "41_Apc_Load13900_V50", "42_Apc_Load13900_V75"],
+            "29.1 kg payload": ["10_Std_Load29100", "30_Apc_Load29100_V25", "31_Apc_Load29100_V50", "32_Apc_Load29100_V75"]
+          },
+          "details_label": "Show each run"
+        }
+      ]
     },
     {
       "id": "iso9283-planea-pose",
@@ -411,7 +423,9 @@
         "E1",
         "E2"
       ],
-      "menu": "ISO 9283 test poses P1–P5"
+      "menu": "ISO 9283 test poses P1–P5",
+      "title": "Standing still at the ISO 9283 test poses",
+      "note": "How far the simulated tool is from the real one while the robot holds each test pose. The real robot sat 16–20 mm off target at P2–P5. The simulator doesn't reproduce that yet."
     },
     {
       "id": "robustness-clean",
@@ -427,7 +441,9 @@
         "G1"
       ],
       "track": "robustness",
-      "menu": "Undisturbed sweeps (reference)"
+      "menu": "Undisturbed sweeps (reference)",
+      "title": "Calibration on clean recorded data",
+      "note": "Largest anchor error after calibrating from the recorded test sweeps as they are. The other plots in this tab compare against this."
     },
     {
       "id": "robustness-disturbed",
@@ -442,7 +458,9 @@
       "map_ids": [],
       "track": "robustness",
       "menu": "Pushed lines and outlier points",
-      "scale": "log"
+      "scale": "log",
+      "title": "Calibration with pushed lines and bad points",
+      "note": "Two lines pushed aside for a few points, plus a few bad points. Passes if the error stays within 0.5 mm of the clean result and exactly the bad points are thrown out."
     },
     {
       "id": "robustness-noise-0.05mm",
@@ -458,7 +476,9 @@
         "X2"
       ],
       "track": "robustness",
-      "menu": "Encoder noise 0.05 mm"
+      "menu": "Encoder noise 0.05 mm",
+      "title": "Calibration with 0.05 mm measurement noise",
+      "note": "Random noise added to every measured line length."
     },
     {
       "id": "robustness-noise-0.2mm",
@@ -474,7 +494,9 @@
         "X2"
       ],
       "track": "robustness",
-      "menu": "Encoder noise 0.2 mm"
+      "menu": "Encoder noise 0.2 mm",
+      "title": "Calibration with 0.2 mm measurement noise",
+      "note": "Random noise added to every measured line length. Passes if no point is thrown out: noise isn't a fault."
     },
     {
       "id": "robustness-noise-0.5mm",
@@ -490,7 +512,9 @@
         "X2"
       ],
       "track": "robustness",
-      "menu": "Encoder noise 0.5 mm"
+      "menu": "Encoder noise 0.5 mm",
+      "title": "Calibration with 0.5 mm measurement noise",
+      "note": "Random noise added to every measured line length."
     }
   ]
 }
