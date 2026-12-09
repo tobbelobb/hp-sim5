@@ -25,7 +25,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.compliance import has_compliance_probes
-from autocal.flex import FlexModel, _axis_value, spool_trace_corrections
+from autocal.flex import FlexModel, MaterialReplay, _axis_value, replay_spool_material, spool_trace_corrections
 from autocal.spool_trace_readings import parse_force_readings, reading_matrix
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
@@ -619,7 +619,8 @@ def winding_tensions_with_sources(
     return tensions, labels
 
 
-def _trace_force_context(dataset: dict):
+def _trace_force_context(dataset: dict, points=None):
+    """Trace inputs and G2 direction forces, with row ends at `points` (default: every data point)."""
     if "spool_trace" not in dataset:
         raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
     num_anchors = int(dataset["num_anchors"])
@@ -627,7 +628,8 @@ def _trace_force_context(dataset: dict):
     weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
     anchors = _config_anchors(config, num_anchors)
-    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+    if points is None:
+        points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
     traced = _spool_trace_inputs(dataset, points)
     forces, sources = trace_direction_forces_with_sources(
         traced.lengths_mm, traced.equilibrium_inputs_n, anchors, swivel, weight,
@@ -724,6 +726,62 @@ def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
     tensions, _ = winding_tensions_with_sources(model, traced, forces, sources)
     return spool_trace_corrections(model, traced.lengths_mm, tensions, traced.row_ends,
                                    force_station="proximal_strand")
+
+
+def _traced_probe_levels(dataset: dict) -> Dict[Tuple[int, int], List[dict]]:
+    """Compliance probes, by `(sweep, probe)` index, whose every level records its place in spool_trace."""
+    if "spool_trace" not in dataset:
+        return {}
+    traced = {}
+    for sweep_idx, sweep in enumerate(dataset.get("sweeps", [])):
+        for probe_idx, probe in enumerate((sweep.get("metadata") or {}).get("compliance_probes") or []):
+            levels = probe.get("levels") if isinstance(probe, dict) else None
+            if levels and all(isinstance(level, dict) and level.get("spool_trace_session")
+                              and isinstance(level.get("spool_trace_reads"), int) for level in levels):
+                traced[(sweep_idx, probe_idx)] = levels
+    return traced
+
+
+class ProbeSpoolReplay:
+    """Material coordinate at traced compliance-probe levels, from the replay the data points use.
+
+    The trace records every encoder read of the collection, probes included, so a probe level that
+    records `spool_trace_session` and `spool_trace_reads` sits at a known place in the one winding
+    history. Its material increments then equal the sweep fit's for the same motion, force basis and
+    candidate EA. Probes without these fields are absent from `keys` and use the probe-local
+    fallback with an unknown start.
+    """
+
+    def __init__(self, dataset: dict):
+        self._levels = _traced_probe_levels(dataset)
+        self.keys = frozenset(self._levels)
+        self._context = None
+        self._dataset = dataset
+        self._cache: Dict[tuple, Dict[Tuple[int, int], MaterialReplay]] = {}
+
+    def replays(self, model: FlexModel) -> Dict[Tuple[int, int], MaterialReplay]:
+        """One `MaterialReplay` of all axes per traced probe, rows in level order, at `model`'s EA."""
+        if not self.keys:
+            return {}
+        if self._context is None:
+            entries = [(None, level) for levels in self._levels.values() for level in levels]
+            self._context = _trace_force_context(self._dataset, entries)
+        traced, forces, sources = self._context
+        vec = model._arrays_for(traced.lengths_mm.shape[1])
+        key = (model.has_spool_physics, model.strained_spool_storage, model.spool_flattening,
+               *(tuple(vec[name]) for name in ("ea_rope", "rho_init", "flat_coeff", "inv_ma_strands")))
+        if key not in self._cache:
+            tensions, _ = winding_tensions_with_sources(model, traced, forces, sources)
+            replay = replay_spool_material(model, traced.lengths_mm, tensions, traced.row_ends,
+                                           force_station="proximal_strand")
+            split, start = {}, 0
+            for probe, levels in self._levels.items():
+                rows = slice(start, start + len(levels))
+                split[probe] = MaterialReplay(replay.length_mm[rows], replay.material_mm[rows],
+                                              replay.unknown_payout_mm[rows])
+                start += len(levels)
+            self._cache[key] = split
+        return self._cache[key]
 
 
 def dataset_stretch(
