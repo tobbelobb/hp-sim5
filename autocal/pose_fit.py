@@ -384,6 +384,7 @@ def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
 
 
 COMMAND_OUTCOMES = ("torque", "position", "rejected", "unreported")
+SETPOINT_OUTCOMES = ("torque", "position", "unreported")
 WINDING_INTERVAL_RULE = ("Each encoder interval winds at the force in effect at its closing read: the command after "
                          "that read, or a reading sampled with it. Changes within the interval are not resolved.")
 
@@ -395,8 +396,10 @@ class SpoolTraceInputs:
     Labels name the provenance of each cell (physics/force_observation.md):
     `observed:<source>` total direction force at the mover, `proxy:nominal:<source>` a drive-side
     nominal direction estimate such as M569.8, `proxy:command_reported` / `proxy:command_assumed`
-    an M569.4 setpoint with or without a firmware reply, and `proximal:<source>` a strand reading
-    at the drum. Untyped legacy readings are counted, not used.
+    an M569.4 setpoint whose accepting request the firmware did or did not report (`setpoint_outcomes`;
+    without it every setpoint is assumed), and `proximal:<source>` a strand reading at the drum.
+    Readings whose clock differs from the trace's carry an `:unaligned` suffix. Untyped legacy
+    readings are counted, not used.
     """
 
     lengths_mm: np.ndarray
@@ -426,7 +429,9 @@ def _spool_trace_inputs(dataset: dict, points) -> SpoolTraceInputs:
     """Encoder lengths and typed force inputs over the whole collection.
 
     `forces_n` holds the M569.4 direction-force setpoint in effect after each read (None: position
-    mode or no known command); `command_outcomes`, when present, holds the firmware reply behind it.
+    mode or no known command). `command_outcomes` holds the firmware reply to the latest request and
+    `setpoint_outcomes` the reply to the request that set the setpoint in effect; they differ after a
+    rejection.
     `force_readings` follows `autocal.spool_trace_readings`. A legacy `measured_forces_n` declares
     neither station nor source and is excluded. Raises ValueError when the trace cannot place every point.
     """
@@ -470,13 +475,25 @@ def _spool_trace_inputs(dataset: dict, points) -> SpoolTraceInputs:
                     raise ValueError(f"spool_trace session {session!r} has unknown command outcome {cell!r}")
                 if cell is not None:
                     sampled[cell] += 1
-            reported = cells == "torque"
-            assumed += int(np.sum(cells == "unreported"))
+        # The reply behind the setpoint in effect, which a later rejected request does not change.
+        setpoints = segment.get("setpoint_outcomes")
+        if setpoints is not None:
+            setpoint_cells = np.asarray(setpoints, dtype=object)
+            if setpoint_cells.shape != shape:
+                raise ValueError(f"spool_trace session {session!r} has malformed setpoint_outcomes")
+            for cell in setpoint_cells.ravel():
+                if cell is not None and cell not in SETPOINT_OUTCOMES:
+                    raise ValueError(f"spool_trace session {session!r} has unknown setpoint outcome {cell!r}")
+            reported = setpoint_cells == "torque"
+            assumed += int(np.sum(setpoint_cells == "unreported"))
         else:
             reported = np.zeros(shape, dtype=bool)
             assumed += int(np.sum(np.isfinite(force)))
         command_label = np.where(reported, "proxy:command_reported", "proxy:command_assumed")
-        readings = parse_force_readings(segment, shape, session)
+        times = np.asarray(segment.get("time_ms") or [np.nan] * reads.size, dtype=float)
+        if times.shape != reads.shape:
+            raise ValueError(f"spool_trace session {session!r} has malformed time_ms")
+        readings = parse_force_readings(segment, shape, session, times)
         described += [{"session_id": session, **reading.describe()} for reading in readings]
         nominal, nominal_label = reading_matrix(readings, "nominal_direction_force", shape)
         observed, observed_label = reading_matrix(readings, "total_direction_force", shape)
@@ -489,9 +506,6 @@ def _spool_trace_inputs(dataset: dict, points) -> SpoolTraceInputs:
         if segment.get("measured_forces_n") is not None:
             legacy = _trace_matrix(segment["measured_forces_n"], shape, session, "measured_forces_n")
             unknown_station += int(np.sum(np.isfinite(legacy)))
-        times = np.asarray(segment.get("time_ms") or [np.nan] * reads.size, dtype=float)
-        if times.shape != reads.shape:
-            raise ValueError(f"spool_trace session {session!r} has malformed time_ms")
         sessions[session] = (rows, reads, count)
         starts.append(rows)
         for key, value in (("lengths", angles.T * mm_per_degree), ("time", times), ("eq", equilibrium.T),

@@ -51,6 +51,7 @@ describe('createSpoolTrace', () => {
     expect(last('requested_forces_n')).toEqual(row.requested_forces_n);
     expect(last('command_outcomes')).toEqual(row.command_outcomes);
     expect(last('forces_n')).toEqual(row.forces_n);
+    expect(last('setpoint_outcomes')).toEqual(row.setpoint_outcomes);
   });
 
   test('a firmware reply is the only outcome evidence; the drive mode is not recorded', () => {
@@ -60,5 +61,7 @@ describe('createSpoolTrace', () => {
     expect(forceModeOutcomes('Error: M569.4 requires one T value per P', 2)).toEqual(['rejected', 'rejected']);
     const { trace } = createSpoolTrace([40]);
     expect(Object.keys(trace).filter(key => /mode|ack/i.test(key))).toEqual([]);
+    expect(trace.clock).toBe('collector.Date.now');
+    expect(createSpoolTrace([40], { clock: 'browser.researchClock' }).trace.clock).toBe('browser.researchClock');
   });
 });

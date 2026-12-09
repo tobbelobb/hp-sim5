@@ -34,5 +34,9 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   autocal/tests/test_pose_fit.py::test_nominal_estimate_stays_a_proxy_next_to_an_observed_mover_force \
   autocal/tests/test_pose_fit.py::test_force_readings_must_carry_their_provenance \
   autocal/tests/test_pose_fit.py::test_unreported_commands_stay_identifiable_as_assumptions \
+  autocal/tests/test_pose_fit.py::test_rejection_keeps_the_provenance_of_the_accepted_setpoint \
+  autocal/tests/test_pose_fit.py::test_reading_on_the_trace_clock_must_accompany_its_read \
+  autocal/tests/test_pose_fit.py::test_aligned_and_unaligned_readings_are_labelled \
+  autocal/tests/test_pose_fit.py::test_negative_force_readings_are_rejected \
   autocal/tests/test_workspace.py::test_merge_rejects_inconsistent_force_snapshots \
   "${firmware_tests[@]}"
