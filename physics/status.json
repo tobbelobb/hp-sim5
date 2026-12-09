@@ -45,24 +45,6 @@
           "state": "done"
         },
         {
-          "id": "worn-top-z",
-          "title": "Meet the 1.15 mm worn top-Z target with matched held-contact reversals",
-          "state": "open",
-          "gaps": [
-            "A2"
-          ],
-          "needs": [
-            {
-              "milestone": "M8-X3/typed-readings",
-              "provides": "Typed strand-force readings beyond the aggregated mover force"
-            },
-            {
-              "milestone": "S5-S6/material-payout",
-              "provides": "Shared Autocal material payout"
-            }
-          ]
-        },
-        {
           "id": "held-contact-state",
           "title": "Establish a reliable held-contact state or observable correction",
           "state": "open",
@@ -71,9 +53,54 @@
           ]
         },
         {
+          "id": "contact-transfer",
+          "title": "Validate per-contact force transfer at matched loads and opposite approaches",
+          "state": "open",
+          "gaps": [
+            "A2"
+          ],
+          "needs": [
+            {
+              "milestone": "S5-S6/material-payout",
+              "provides": "Shared material payout, so each contact drop is applied once"
+            }
+          ]
+        },
+        {
+          "id": "worn-top-z",
+          "title": "Recover worn top Z within 1.15 mm from observed forces, clean fit intact",
+          "state": "open",
+          "gaps": [
+            "A2"
+          ],
+          "needs": [
+            {
+              "milestone": "contact-transfer",
+              "provides": "Validated per-contact force transfer"
+            },
+            {
+              "milestone": "held-contact-state",
+              "provides": "Held-contact state or observable correction for reversals"
+            },
+            {
+              "milestone": "M8-X3/distal-legs",
+              "provides": "Observed distal-leg forces in place of simulator truth"
+            }
+          ]
+        },
+        {
           "id": "bearing-loss-hardware",
           "title": "Separate physical bearing loss with synchronized hardware force sensing",
-          "state": "deferred"
+          "state": "deferred",
+          "gaps": [
+            "A4"
+          ],
+          "needs": [
+            {
+              "milestone": "M8-X3/hardware-readback",
+              "provides": "Synchronized proximal and platform-side force measurement"
+            }
+          ]
         }
       ]
     },
@@ -90,7 +117,9 @@
         "physical_evidence": "indirect",
         "held_out_validation": "partial"
       },
-      "exceptions": [],
+      "exceptions": [
+        "EX6"
+      ],
       "open_gaps": [
         "A7",
         "A5",
@@ -135,7 +164,7 @@
           "needs": [
             {
               "milestone": "M8-X3/force-station",
-              "provides": "Typed force station for the winding replay"
+              "provides": "Typed force-station contract for the winding replay"
             }
           ]
         },
@@ -173,7 +202,31 @@
         {
           "id": "hardware-validation",
           "title": "Compare Hangprinter spool displacement and tension across reversals",
-          "state": "deferred"
+          "state": "deferred",
+          "needs": [
+            {
+              "milestone": "M8-X3/hardware-readback",
+              "provides": "Independent tension measured on the payout clock"
+            }
+          ]
+        },
+        {
+          "id": "slack-evidence",
+          "title": "Measure home load, physical slack and print datum to decide EX6",
+          "state": "deferred",
+          "gaps": [
+            "EX6"
+          ],
+          "needs": [
+            {
+              "milestone": "home-reference",
+              "provides": "One home reference, so the fitted intercept isolates slack"
+            },
+            {
+              "milestone": "M8-X3/hardware-readback",
+              "provides": "Synchronized hardware force measurement of home load"
+            }
+          ]
         }
       ]
     },
@@ -217,7 +270,10 @@
         {
           "id": "position-mode-bound",
           "title": "Bound position-mode error from disturbance torque through servo saturation",
-          "state": "open"
+          "state": "open",
+          "gaps": [
+            "EX7"
+          ]
         },
         {
           "id": "torque-mode-bias",
@@ -239,7 +295,8 @@
           "title": "Submit the measured disturbance envelope for the EX7 decision",
           "state": "open",
           "gaps": [
-            "EX7"
+            "EX7",
+            "A1"
           ],
           "needs": [
             {
@@ -250,6 +307,14 @@
               "milestone": "torque-mode-bias",
               "provides": "Torque-mode force-error comparison"
             }
+          ]
+        },
+        {
+          "id": "hardware-parameters",
+          "title": "Measure Hangprinter motor friction and cogging for catalog scenes",
+          "state": "deferred",
+          "gaps": [
+            "A4"
           ]
         }
       ]
@@ -321,6 +386,20 @@
           ]
         },
         {
+          "id": "distal-legs",
+          "title": "Carry individual distal-leg forces into Autocal, not only the mover total",
+          "state": "open",
+          "gaps": [
+            "A3"
+          ],
+          "needs": [
+            {
+              "milestone": "typed-readings",
+              "provides": "Collector readings from the simulator snapshot"
+            }
+          ]
+        },
+        {
           "id": "benchmark-conversion",
           "title": "Replace the 1:1 benchmark conversion with the per-axis motor transform",
           "state": "open",
@@ -329,11 +408,34 @@
           ]
         },
         {
+          "id": "ex8-bound",
+          "title": "Bound the alpha_split probe bias on held-out predictions for EX8",
+          "state": "open",
+          "gaps": [
+            "EX8",
+            "A1"
+          ]
+        },
+        {
+          "id": "shared-compliance",
+          "title": "Test shared C against rope-only and per-axis baselines on held-out sweeps",
+          "state": "open",
+          "gaps": [
+            "A9"
+          ]
+        },
+        {
           "id": "hardware-readback",
           "title": "Validate M569.8, proximal and distal forces and timing on hardware",
           "state": "deferred",
           "gaps": [
             "EX8"
+          ],
+          "needs": [
+            {
+              "milestone": "typed-readings",
+              "provides": "Collector that records typed M569.8 readings"
+            }
           ]
         }
       ]
@@ -386,7 +488,8 @@
           "title": "Identify hysteresis and creep in load-hold-unload cycles on hardware",
           "state": "deferred",
           "gaps": [
-            "A12"
+            "A12",
+            "A4"
           ]
         }
       ]

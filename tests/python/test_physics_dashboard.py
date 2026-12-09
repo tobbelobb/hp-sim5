@@ -205,10 +205,11 @@ class PhysicsRegistryTests(unittest.TestCase):
         cases = (
             (need("B1", "worn-top-z", "X9/anything"), "needs unknown milestone X9/anything"),
             (need("B1", "worn-top-z", "worn-top-z"), "needs unknown milestone worn-top-z"),
-            (need("B1", "worn-top-z", "S5-S6/material-payout"), "needs S5-S6/material-payout twice"),
+            (need("B1", "contact-transfer", "S5-S6/material-payout"), "needs S5-S6/material-payout twice"),
             (need("M8-X3", "typed-readings", "B1/worn-top-z"), "milestone dependency cycle"),
             (need("B1", "transmission-law", "B1/held-contact-state"), "B1/transmission-law is done but needs unfinished"),
-            (need("B1", "held-contact-state", "B1/bearing-loss-hardware"), "is open but needs deferred"),
+            (set_field("S5-S6", "slack-evidence", "gaps", []), "S5-S6 has no unfinished milestone for EX6"),
+            (set_field("M8-X3", "shared-compliance", "state", "done"), "M8-X3 has no unfinished milestone for A9"),
             (set_field("B1", "worn-top-z", "state", "in-progress"), "invalid state 'in-progress'"),
             (set_field("B1", "worn-top-z", "gaps", ["A999"]), "unknown map gap A999"),
             (set_field("B1", "worn-top-z", "title", "x" * 81), "title must be"),
@@ -223,32 +224,82 @@ class PhysicsRegistryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     load_registry(self.root)
 
-    def test_dependencies_are_derived_from_milestone_states(self):
+    def view(self):
         view = load_registry(self.root)["dependencies"]
-        status = {n["key"]: n["status"] for n in view["milestones"]}
-        self.assertEqual(status["B1/worn-top-z"], "blocked")
-        self.assertEqual(status["S5-S6/material-payout"], "ready")
-        self.assertEqual(status["M8-X3/hardware-readback"], "deferred")
-        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # holds up the most work
+        return view, {n["key"]: n for n in view["milestones"]}
+
+    def test_dependencies_are_derived_from_milestone_states(self):
+        view, nodes = self.view()
+        self.assertEqual(nodes["B1/worn-top-z"]["status"], "blocked")
+        self.assertEqual(nodes["S5-S6/material-payout"]["status"], "ready")
+        self.assertEqual(nodes["M8-X3/hardware-readback"]["status"], "deferred")
+        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # holds up the most open work
         self.assertIn("B1/worn-top-z", view["waiting_on_other_packages"])
         self.assertNotIn("S5-S6/home-reference", view["waiting_on_other_packages"])  # same package only
-        self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force station for the winding replay",
+        self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force-station contract for the winding replay",
                        "source": "M8-X3/force-station"}, view["satisfied"])
-        # No ready milestone needs another unfinished one, so they can all run in parallel.
-        nodes = {n["key"]: n for n in view["milestones"]}
         for key in view["ready"]:
             self.assertTrue(all(need["satisfied"] for need in nodes[key]["needs"]))
 
         def finish(milestones, packages):
             milestones["S5-S6"]["material-payout"]["state"] = "done"
-            milestones["M8-X3"]["typed-readings"]["state"] = "done"
+            packages["S5-S6"]["open_gaps"].remove("A14")  # finishing its only milestone closes the gap
 
         self.write_milestones(finish)
-        view = load_registry(self.root)["dependencies"]
-        status = {n["key"]: n["status"] for n in view["milestones"]}
-        for key in ("B1/worn-top-z", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
-            self.assertEqual(status[key], "ready", key)
-        self.assertNotIn("B1/worn-top-z", view["waiting_on_other_packages"])
+        view, nodes = self.view()
+        for key in ("B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
+            self.assertEqual(nodes[key]["status"], "ready", key)
+        self.assertEqual(nodes["B1/worn-top-z"]["status"], "blocked")  # still needs distal legs and held contact
+
+    def test_b1_exploration_is_independent_of_its_final_validation(self):
+        _, nodes = self.view()
+        self.assertEqual(nodes["B1/held-contact-state"]["status"], "ready")
+        self.assertEqual(nodes["B1/held-contact-state"]["needs"], [])
+        worn = {n["milestone"] for n in nodes["B1/worn-top-z"]["needs"]}
+        self.assertEqual(worn, {"B1/contact-transfer", "B1/held-contact-state", "M8-X3/distal-legs"})
+        # Neither the force transfer study nor A14 waits for populated production readings.
+        for key in ("B1/contact-transfer", "S5-S6/material-payout"):
+            self.assertFalse({"M8-X3/typed-readings", "M8-X3/distal-legs"} & {n["milestone"] for n in nodes[key]["needs"]}, key)
+
+    def test_open_milestones_can_be_blocked_by_deferred_ones(self):
+        def need_hardware(milestones, packages):
+            milestones["L6-L7"]["per-path-retention"]["needs"] = [
+                {"milestone": "hardware-identification", "provides": "Measured recovery times"}]
+
+        self.write_milestones(need_hardware)
+        view, nodes = self.view()
+        node = nodes["L6-L7/per-path-retention"]
+        self.assertEqual(node["status"], "blocked")
+        self.assertNotIn("L6-L7/per-path-retention", view["ready"])
+        self.assertIn("L6-L7/hardware-identification", view["bottlenecks"])
+        self.assertEqual(nodes["L6-L7/hardware-identification"]["unblocks"], ["L6-L7/per-path-retention"])
+        # The deferred prerequisite sits in an earlier graph column than the work it blocks.
+        self.assertLess(nodes["L6-L7/hardware-identification"]["step"], node["step"])
+        from physics_dependencies import card_lines
+        packages = {p["id"]: p for p in load_registry(self.root)["packages"]}
+        self.assertNotIn("Ready", dict(card_lines(packages["L6-L7"], view, {"L6-L7": "L6/L7"})))
+
+    def test_makes_ready_differs_from_downstream(self):
+        _, nodes = self.view()
+        payout = nodes["S5-S6/material-payout"]
+        self.assertEqual(payout["unblocks"], ["B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"])
+        self.assertIn("B1/worn-top-z", payout["downstream"])  # waits on it, but also needs other unfinished work
+        self.assertNotIn("B1/worn-top-z", payout["unblocks"])
+        self.assertIn("S5-S6/slack-evidence", payout["downstream"])  # deferred: downstream, never made ready
+        self.assertNotIn("S5-S6/slack-evidence", payout["unblocks"])
+        self.assertEqual(nodes["M8-X3/typed-readings"]["unblocks"], ["M8-X3/distal-legs"])
+
+    def test_ready_is_not_presented_as_safe_concurrency(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        page, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        _, nodes = self.view()
+        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["shares_gap_with"], ["L1-L3-S3-S4/independent-limits"])
+        self.assertEqual(nodes["S5-S6/unobserved-motion"]["shares_gap_with"], [])
+        for view in (page, snapshot):
+            self.assertNotIn("in parallel", view)
+            self.assertIn("Ready is not a promise that they can safely run at the same time", view)
+        self.assertIn("Same gap as Admit independent span", page)
 
     def test_dependency_graph_and_lists_reach_both_views(self):
         from generate_physics_dashboard import REPO, markdown, render
@@ -260,16 +311,16 @@ class PhysicsRegistryTests(unittest.TestCase):
             self.assertIn(f'<g class="node {node["status"]}" data-key="{node["key"]}">', graph)
         edges = sum(len(n["needs"]) for n in data["dependencies"]["milestones"])
         self.assertEqual(graph.count('<path class="edge '), edges)
-        self.assertIn('class="edge unsatisfied" data-from="S5-S6/material-payout" data-to="B1/worn-top-z"', graph)
+        self.assertIn('class="edge unsatisfied" data-from="M8-X3/distal-legs" data-to="B1/worn-top-z"', graph)
         self.assertIn('class="edge satisfied" data-from="M8-X3/force-station" data-to="S5-S6/material-payout"', graph)
         card = page.split('<details class="card" id="B1">', 1)[1].split("</summary>", 1)[0]
-        self.assertIn('Shared Autocal material payout from S5/S6</a>', card)
-        self.assertIn("Can start", card)
+        self.assertIn('Observed distal-leg forces in place of simulator truth from M8/X3</a>', card)
+        self.assertIn(">Ready<", card)
         self.assertNotIn("Workflow", page)
-        self.assertIn("- **Waiting on:** Typed strand-force readings beyond the aggregated mover force from M8/X3; "
-                      "Shared Autocal material payout from S5/S6", snapshot)
+        self.assertIn("- **Waiting on:** Shared material payout, so each contact drop is applied once from S5/S6; "
+                      "Observed distal-leg forces in place of simulator truth from M8/X3", snapshot)
         self.assertIn("```mermaid", snapshot)
-        self.assertIn("S5_S6_material_payout --> B1_worn_top_z", snapshot)
+        self.assertIn("S5_S6_material_payout --> B1_contact_transfer", snapshot)
         self.assertIn("M8_X3_force_station -.-> S5_S6_material_payout", snapshot)
 
     def test_bad_package_reference(self):
