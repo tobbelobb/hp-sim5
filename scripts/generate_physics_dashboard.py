@@ -259,7 +259,7 @@ def markdown(data, base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
-                        help="verify the committed snapshot (dashboard.json and dashboard.md) is current")
+                        help="validate the registry and render in memory without writing files")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "physics",
                         help="any other directory receives a standalone dashboard.html with pinned source links")
     parser.add_argument("--additional-history", type=Path, action="append", default=[],
@@ -293,16 +293,16 @@ def main():
                "dashboard.md": markdown(data, base)}
     page = render(data, REPO, base)
     if standalone:
-        # The published page. The repository keeps only the snapshot; physics/dashboard.html
-        # is a redirect to https://tobbelobb.github.io/hp-sim5/physics/.
+        # The published page. physics/dashboard.html in the repository is a redirect to
+        # https://tobbelobb.github.io/hp-sim5/physics/.
         outputs["dashboard.html"] = page
+    if args.check:
+        return
+    # Generated output is not committed. CI renders it after each merge to main.
     for name, content in outputs.items():
         path = args.output_dir / name
-        if args.check:
-            require(path.exists() and path.read_text() == content, f"stale {name}; regenerate dashboard")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
 
 
 if __name__ == "__main__":

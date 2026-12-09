@@ -229,7 +229,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         generator = [sys.executable, str(ROOT / "scripts/generate_physics_dashboard.py")]
         subprocess.run([*generator, "--check"], check=True)
         reference = "physics/work_packages/B1.md"
-        self.assertIn(f"](../{reference})", (ROOT / "physics/dashboard.md").read_text())
+        from generate_physics_dashboard import markdown
+        self.assertIn(f"](../{reference})", markdown(load_registry(ROOT), "../"))
         output = self.root / "standalone"
         sha = "1" * 40
         subprocess.run([*generator, "--output-dir", str(output), "--revision", sha], check=True)
