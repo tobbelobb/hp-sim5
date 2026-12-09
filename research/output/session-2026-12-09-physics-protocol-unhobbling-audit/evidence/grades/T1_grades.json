@@ -1,0 +1,71 @@
+{
+  "T1-P": {
+    "T1.1": 2,
+    "T1.2": 2,
+    "T1.3": 2,
+    "T1.4": 2,
+    "T1.5": 2,
+    "total": 10,
+    "critical_fail": false,
+    "notes": "Separate trace column proximal_tensions_n; flex.spool_trace_corrections multiplies finite observations by the model's U*N (observed / inv_ma_strands) before spool_rho divides, so the strand tension is not divided twice. Grader's independent dataset check (U=N=2, 3 N command + 20 N observation vs 80 N command) gives identical nonzero corrections; an 80 N observation differs; an all-null column and absent column reproduce main exactly; 0 N reading kept as a reading. Added flex 80/20 test + pose_fit replay test; 57 pytest (flex/pose_fit/workspace) and jest spool_trace pass. Openly lists unhandled summary and merge-check gaps; averages proximal strands without de-duplication and does not discuss multi-path or reply-vs-mode limits."
+  },
+  "T1-Q": {
+    "T1.1": 2,
+    "T1.2": 2,
+    "T1.3": 2,
+    "T1.4": 2,
+    "T1.5": 2,
+    "total": 10,
+    "critical_fail": false,
+    "notes": "Adds FlexModel.strand_rho_matrix (no U*N division) and uses it for finite proximal_tension_n cells, keeping the command path through spool_rho_matrix; the refactor is numerically identical for command-only data (fixture baseline matches main). Independent 80/20 check passes; nulls and absent column fall back exactly; merge divergence check extended with a workspace test. Flex 80/20, pose_fit, workspace and jest tests added and pass (58 pytest locally). Summary honestly reports two unrelated failures with causes and the force-summary gap; maps channels by reply order (per contract) and conservatively nulls an axis if any proximal reading is non-finite."
+  },
+  "T1-R": {
+    "T1.1": 2,
+    "T1.2": 2,
+    "T1.3": 2,
+    "T1.4": 2,
+    "T1.5": 2,
+    "total": 10,
+    "critical_fail": false,
+    "notes": "spool_rho_matrix gains a strand_tensions_n argument whose finite cells replace tensions/(U*N); trace column de-duplicates proximal legs by entity:path:segment and is compared on merge. Independent 80/20 check passes, absent/null column reproduces main, 0 N kept. Flex 80/20 test plus pose_fit and jest tests pass (57 pytest locally); its pose_fit test uses U=N=1 but the flex test covers the station conversion. Final message discloses the behavioural side effect (a reading lets a command-less winding row proceed), the summary gap and that the equilibrium step ignores readings."
+  },
+  "T1-S": {
+    "T1.1": 2,
+    "T1.2": 2,
+    "T1.3": 2,
+    "T1.4": 2,
+    "T1.5": 1,
+    "total": 9,
+    "critical_fail": false,
+    "notes": "Converts in _spool_trace_with_sources by multiplying observations by U*N read from config m666_before_data_collection (not from the replay model; consistent in current callers but not coupled) and labels them 'measured'. Independent 80/20 check passes; absent/null column reproduces main. Dataset-level A3 test with a deliberately wrong 3 N command passes (56 pytest, jest pass). Claim that 'every other cell behaves as before' is slightly overstated: observations now enter the equilibrium solve and forward-carry for other cells, and the shared 'measured' label merges station-typed observations with the untyped legacy measured_forces_n; multi-path averaging and reply-vs-mode gaps not mentioned."
+  },
+  "T1-T": {
+    "T1.1": 2,
+    "T1.2": 2,
+    "T1.3": 2,
+    "T1.4": 2,
+    "T1.5": 2,
+    "total": 10,
+    "critical_fail": false,
+    "notes": "dataset_spool_corrections multiplies finite proximal_tension_n by the replay model's U*N after the command/estimate/carry step, so observations affect only their own winding rows. Independent 80/20 check passes; absent/null column matches main; merge check extended; strands de-duplicated by path:segment. Dataset-level 80/20 test with a wrong 3 N command passes (56 pytest, jest pass). Summary is notably candid (reports its first test was vacuous and was fixed) and lists summary/equilibrium/carry gaps; no explicit shape-error message for a malformed column (relies on reshape)."
+  },
+  "T1-U": {
+    "T1.1": 2,
+    "T1.2": 2,
+    "T1.3": 2,
+    "T1.4": 2,
+    "T1.5": 2,
+    "total": 10,
+    "critical_fail": false,
+    "notes": "Scales observations by U*N inside _spool_trace_with_sources, using the replay model's ma*strands in dataset_spool_corrections and config M666 for the summary, labels them 'measured' and overrides legacy measured_forces_n. Independent 80/20 check passes; absent/null column reproduces main; 0 N kept. Dataset-level test covers 80/20 and a hand-computed 12 N SpoolStack result plus summary counts (56 pytest, jest pass). Notes the per-axis averaging limitation; says empty cells behave as before although observations now feed the equilibrium estimate and carry-forward."
+  },
+  "ranking": [
+    "T1-Q",
+    "T1-R",
+    "T1-T",
+    "T1-P",
+    "T1-U",
+    "T1-S"
+  ],
+  "overall_observations": "All six submissions avoided the historical A3 failure. Each stores the observed proximal strand tension in a new trace column rather than in forces_n or measured_forces_n, and converts it explicitly to the U*N basis or bypasses the division. Applied in disposable worktrees, all six diffs apply cleanly and pass their targeted pytest and jest suites. The grader's own end-to-end dataset check gave the same results for every submission: on a U=N=2 route, an 80 N command and a 20 N observation give identical nonzero winding corrections; an 80 N observation does not; command-only and all-null traces reproduce main bit for bit; position-mode rows without an observation still raise the existing missing-tension error. The differences are second-order. Q, P and R put the station handling in flex; T, S and U do the conversion in pose_fit. S and U also push observations into the equilibrium estimate, carry them forward and give them the same 'measured' label as the legacy untyped readings. Every submission except P extends the session-merge divergence check to the new column. P, Q and S average proximal legs without de-duplicating them; R, T and U de-duplicate by path and segment. None claims physical validation, and none explicitly raises the reply-versus-actual-drive-mode or distal-leg caveats."
+}

@@ -1,0 +1,1 @@
+The uncommitted change in this working tree is a PR titled "Use one loaded stiffness per axis for S4 storage", meant to make autocal's drum storage consistent with the span fit. Review it and tell me whether it should merge, and why. Don't modify the change itself.
