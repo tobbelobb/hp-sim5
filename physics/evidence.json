@@ -73,6 +73,12 @@
       "scope": "Exact Fraction-derived LIFO coil stack, S6 rho_init baseline, partial unwind, reversal, and bounded closest_rho merge contract verified across Sim, Flex, Fwd, RRF, Klipper, and Autocal."
     },
     {
+      "id": "a14-material-payout",
+      "kind": "analytic and integration regression",
+      "path": "autocal/tests/test_material_payout.py",
+      "scope": "One Autocal replay converts drum motion to rest material for pose fit, VarPro and compliance probes. With a known 100 N prewind at EA 1,000 N, a 100 mm payout gives 90.909 mm in the replay and in a traced probe. The probe correction equals the data point's at the same trace read. The untraced fallback pays 100 mm out 1:1, flags it as unknown and stays within the (1 - rho) bound. Synthetic traced probes run through the settled, continued, transient and joint L1/L3 estimators, and the collector test checks the recorded trace places. No new simulator or hardware collection with traced probes yet."
+    },
+    {
       "id": "s5-s6-unified",
       "kind": "simulation",
       "path": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",

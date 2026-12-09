@@ -124,7 +124,6 @@
         "A7",
         "A5",
         "A13",
-        "A14",
         "A15"
       ],
       "tests": [
@@ -136,7 +135,8 @@
         "tests/python/test_kinematics_contract.py",
         "tests/python/test_line_transforms.py",
         "tests/python/test_swivel_pulleys.py",
-        "tests/python/test_rrf_spool_history.py"
+        "tests/python/test_rrf_spool_history.py",
+        "autocal/tests/test_material_payout.py"
       ],
       "evidence": [
         "winding",
@@ -145,7 +145,8 @@
         "s5-s6-contract",
         "s5-s6-unified",
         "semantic-counterexamples",
-        "home-reference-audit"
+        "home-reference-audit",
+        "a14-material-payout"
       ],
       "work_package": "physics/work_packages/S5-S6.md",
       "milestones": [
@@ -157,7 +158,7 @@
         {
           "id": "material-payout",
           "title": "One Autocal material-payout boundary below sweep, probe and VarPro",
-          "state": "open",
+          "state": "done",
           "gaps": [
             "A14"
           ],
