@@ -30,12 +30,16 @@ function readLeg(joint, moverAtA, moverAtB) {
 
 // Entity IDs are local to the scene generation. Read each path once, in its
 // authored order. A drum can appear at either end or carry several paths.
+// A proximal strand also reports `drum_stored_rest_m`: the unstretched material of that path
+// stored on the drum (the path's `stored` entry at that end). It is simulator truth for
+// evaluating Autocal's S5/S6 material replay, which never consumes it.
 function appendStrands(world, motors) {
   const bodyOf = id => world.getComponent(id, RigidBodyMemberComponent)?.bodyEntity ?? id;
   const movers = moverBodies(world, bodyOf);
   const joint = id => world.getComponent(id, CableJointComponent);
   for (const path of world.query([CablePathComponent])) {
-    const segments = world.getComponent(path, CablePathComponent).jointEntities;
+    const component = world.getComponent(path, CablePathComponent);
+    const segments = component.jointEntities;
     if (!segments.length) continue;
     const start = joint(segments[0]).entityA;
     const end = joint(segments.at(-1)).entityB;
@@ -46,7 +50,9 @@ function appendStrands(world, motors) {
       const leg = readLeg(current, movers.has(bodyOf(current.entityA)), movers.has(bodyOf(current.entityB)));
       for (const drum of drums) {
         const proximal = (drum === start && segment === segments[0]) || (drum === end && segment === segments.at(-1));
-        motors.get(drum).strands.push({ path, segment, proximal, ...leg });
+        const stored = proximal ? component.stored?.[segment === segments[0] && drum === start ? 0 : segments.length] : undefined;
+        motors.get(drum).strands.push({ path, segment, proximal, ...leg,
+          ...(Number.isFinite(stored) && { drum_stored_rest_m: stored }) });
       }
     }
   }
