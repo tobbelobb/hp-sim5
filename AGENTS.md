@@ -13,3 +13,5 @@ Preserve the physical meanings defined in the [semantic registry](physics/semant
 
 Keep the `PHYSICS_implementation_map.md`, `physics/work_packages/*`, evidence and Physics dashboard truthful and current.
 The html one is used by the human to overview work and track progress.
+
+Work-package milestones and their dependencies are kept in `physics/status.json` ([format](physics/README.md#milestones-and-dependencies)). `.venv/bin/python scripts/generate_physics_dashboard.py --dependencies` lists what can start now and what blocks progress. Mark a milestone `done` when you finish it.

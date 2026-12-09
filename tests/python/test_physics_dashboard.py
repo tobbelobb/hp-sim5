@@ -153,7 +153,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         path = self.root / "physics/status.json"
         original = path.read_text()
         for field, value in (("stage", "Integration"), ("parent_issue", 160), ("maturity", "Implemented"),
-                             ("owner", "Autocal"), ("next_milestone", "Next"), ("active_prs", [179])):
+                             ("owner", "Autocal"), ("next_milestone", "Next"), ("active_prs", [179]),
+                             ("prerequisites", [])):
             with self.subTest(field=field):
                 data = json.loads(original)
                 data["packages"][0][field] = value
@@ -176,30 +177,100 @@ class PhysicsRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Remaining line has"):
             load_registry(self.root)
 
-    def test_prerequisites_name_packages_without_cycles(self):
+    def write_milestones(self, edit):
+        path = self.root / "physics/status.json"
+        data = json.loads(path.read_text())
+        packages = {p["id"]: p for p in data["packages"]}
+        edit({pid: {m["id"]: m for m in p["milestones"]} for pid, p in packages.items()}, packages)
+        path.write_text(json.dumps(data))
+
+    def test_milestones_reject_bad_references_states_and_cycles(self):
         path = self.root / "physics/status.json"
         original = path.read_text()
+
+        def need(package, milestone, target):
+            def edit(milestones, packages):
+                milestones[package][milestone].setdefault("needs", []).append(
+                    {"milestone": target, "provides": "Something"})
+            return edit
+
+        def set_field(package, milestone, field, value):
+            def edit(milestones, packages):
+                milestones[package][milestone][field] = value
+            return edit
+
+        def drop_milestones(milestones, packages):
+            del packages["B1"]["milestones"]
+
         cases = (
-            ("B1", [{"package": "X9", "provides": "Something"}], "unknown package X9"),
-            ("B1", [{"package": "B1", "provides": "Something"}], "unknown package B1"),
-            ("B1", [{"package": "M8-X3"}], "needs 'package' and 'provides'"),
-            ("M8-X3", [{"package": "B1", "provides": "Held-contact state"}], "prerequisite cycle"),
+            (need("B1", "worn-top-z", "X9/anything"), "needs unknown milestone X9/anything"),
+            (need("B1", "worn-top-z", "worn-top-z"), "needs unknown milestone worn-top-z"),
+            (need("B1", "worn-top-z", "S5-S6/material-payout"), "needs S5-S6/material-payout twice"),
+            (need("M8-X3", "typed-readings", "B1/worn-top-z"), "milestone dependency cycle"),
+            (need("B1", "transmission-law", "B1/held-contact-state"), "B1/transmission-law is done but needs unfinished"),
+            (need("B1", "held-contact-state", "B1/bearing-loss-hardware"), "is open but needs deferred"),
+            (set_field("B1", "worn-top-z", "state", "in-progress"), "invalid state 'in-progress'"),
+            (set_field("B1", "worn-top-z", "gaps", ["A999"]), "unknown map gap A999"),
+            (set_field("B1", "worn-top-z", "title", "x" * 81), "title must be"),
+            (set_field("B1", "worn-top-z", "owner", "Autocal"), "unknown milestone fields.*owner"),
+            (set_field("B1", "worn-top-z", "needs", [{"milestone": "M8-X3/typed-readings"}]), "need requires 'milestone' and 'provides'"),
+            (drop_milestones, "B1 missing fields.*milestones"),
         )
-        for package_id, prerequisites, error in cases:
+        for edit, error in cases:
             with self.subTest(error=error):
-                data = json.loads(original)
-                next(p for p in data["packages"] if p["id"] == package_id)["prerequisites"] = prerequisites
-                path.write_text(json.dumps(data))
+                path.write_text(original)
+                self.write_milestones(edit)
                 with self.assertRaisesRegex(ValueError, error):
                     load_registry(self.root)
 
-    def test_overview_renders_prerequisite_links(self):
+    def test_dependencies_are_derived_from_milestone_states(self):
+        view = load_registry(self.root)["dependencies"]
+        status = {n["key"]: n["status"] for n in view["milestones"]}
+        self.assertEqual(status["B1/worn-top-z"], "blocked")
+        self.assertEqual(status["S5-S6/material-payout"], "ready")
+        self.assertEqual(status["M8-X3/hardware-readback"], "deferred")
+        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # holds up the most work
+        self.assertIn("B1/worn-top-z", view["waiting_on_other_packages"])
+        self.assertNotIn("S5-S6/home-reference", view["waiting_on_other_packages"])  # same package only
+        self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force station for the winding replay",
+                       "source": "M8-X3/force-station"}, view["satisfied"])
+        # No ready milestone needs another unfinished one, so they can all run in parallel.
+        nodes = {n["key"]: n for n in view["milestones"]}
+        for key in view["ready"]:
+            self.assertTrue(all(need["satisfied"] for need in nodes[key]["needs"]))
+
+        def finish(milestones, packages):
+            milestones["S5-S6"]["material-payout"]["state"] = "done"
+            milestones["M8-X3"]["typed-readings"]["state"] = "done"
+
+        self.write_milestones(finish)
+        view = load_registry(self.root)["dependencies"]
+        status = {n["key"]: n["status"] for n in view["milestones"]}
+        for key in ("B1/worn-top-z", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
+            self.assertEqual(status[key], "ready", key)
+        self.assertNotIn("B1/worn-top-z", view["waiting_on_other_packages"])
+
+    def test_dependency_graph_and_lists_reach_both_views(self):
         from generate_physics_dashboard import REPO, markdown, render
         data = load_registry(self.root)
-        page = render(data, REPO, "../")
-        self.assertIn('Typed force observations from <a href="#M8-X3">M8/X3</a>', page)
+        page, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        self.assertIn('<a href="#dependencies">Dependencies</a>', page)
+        graph = page.split('<section id="dependencies">', 1)[1].split("</section>", 1)[0]
+        for node in data["dependencies"]["milestones"]:
+            self.assertIn(f'<g class="node {node["status"]}" data-key="{node["key"]}">', graph)
+        edges = sum(len(n["needs"]) for n in data["dependencies"]["milestones"])
+        self.assertEqual(graph.count('<path class="edge '), edges)
+        self.assertIn('class="edge unsatisfied" data-from="S5-S6/material-payout" data-to="B1/worn-top-z"', graph)
+        self.assertIn('class="edge satisfied" data-from="M8-X3/force-station" data-to="S5-S6/material-payout"', graph)
+        card = page.split('<details class="card" id="B1">', 1)[1].split("</summary>", 1)[0]
+        self.assertIn('Shared Autocal material payout from S5/S6</a>', card)
+        self.assertIn("Can start", card)
         self.assertNotIn("Workflow", page)
-        self.assertIn("- **Prerequisite:** Typed force observations from M8/X3", markdown(data, "../"))
+        self.assertIn("- **Waiting on:** Typed strand-force readings beyond the aggregated mover force from M8/X3; "
+                      "Shared Autocal material payout from S5/S6", snapshot)
+        self.assertIn("```mermaid", snapshot)
+        self.assertIn("S5_S6_material_payout --> B1_worn_top_z", snapshot)
+        self.assertIn("M8_X3_force_station -.-> S5_S6_material_payout", snapshot)
 
     def test_bad_package_reference(self):
         path = self.root / "physics/status.json"
