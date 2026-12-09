@@ -1,0 +1,768 @@
+diff --git a/OSSIFICATION.md b/OSSIFICATION.md
+index 91dbe271..354ac859 100644
+--- a/OSSIFICATION.md
++++ b/OSSIFICATION.md
+@@ -8,7 +8,6 @@ Keep this list in impact order. Add a row when callers compensate for a shared d
+ | [Autocal force trace](physics/work_packages/M8-X3.md) bypasses the typed observation path and reinterprets proximal readings as direction force. | The same proximal tension reaches storage exactly once through either a measured-leg input or an explicitly projected ideal direction proxy. The trace distinguishes command, firmware reply and observed mode. |
+ | [Autocal home reference](physics/work_packages/S5-S6.md#open-gaps) has separate point-fit, VarPro stiffness and probe geometry terms. | At loaded home, changing EA affects neither zero material payout nor the reconstructed range. A separate range intercept is applied once and the legacy HP3 fallback has an explicit data gate. |
+ | [Span and drum limits](physics/work_packages/L1-L3-S3-S4.md) use rope EA to gate separate physical effects. The scene baker can also charge structural home deflection twice on mixed authored and derived inputs. | Independent span and radius effects survive the rigid-rope limit. Copying a derived rest length into the source leaves the other rest lengths and startup load unchanged. |
+-| [Ellipsoid collection](autocal/ellipsoid_autocal.py) forwards aliases that can replace its planned sweep. | Every spelling of a stage-owned option yields the same effective collection plan and matching dataset metadata. |
+ | [Cable hysteresis](physics/work_packages/L6-L7.md) uses one material for the whole world and includes structural deflection in the strain proxy. | Each cable follows its authored fraction and recovery time regardless of cable order or support deflection at fixed local strain. |
+ | [Forward and Klipper noise comparison](PHYSICS_implementation_map.md#a6) duplicates a 1:1 angular conversion for range noise. | Both runners use the supported per-axis transform or are retired in favour of the independent range-perturbation tests. |
+ | [Klipper live playback](integrations/klipper/klipperPacerWorker.js) paces API streams by wall clock with its own bucketing, separately from the [MCU log player](integrations/klipper/klipperMcuCommandPlayer.js). | A Klipper API session and its MCU log produce the same per-step inputs. |
+diff --git a/autocal/_autocal_common.py b/autocal/_autocal_common.py
+index a4682979..e028237a 100644
+--- a/autocal/_autocal_common.py
++++ b/autocal/_autocal_common.py
+@@ -1875,6 +1875,59 @@ def _fixed_targets_spec(cfg: SweepConfig) -> str:
+     return ",".join(str(float(v)) for v in cfg.fixed_deltas_mm)
+ 
+ 
++_COLLECTOR_VALUE_OPTION_ALIASES: Dict[str, Tuple[str, ...]] = {
++    "machine_type": ("--machineType", "--machine-type"),
++    "sweep_config_file": ("--sweep-config-file", "--sweep-config", "--sweepFile", "--sweep-file"),
++    "output_file": ("--output-file", "--output", "--out"),
++    "observability_file": ("--observability-file", "--obs-file"),
++    "points_file": ("--points-file", "--points"),
++    "fixed_targets": ("--fixed-targets", "--fixedTargets", "--fixed-target", "--fixedTarget"),
++    "max_travel_mm": ("--max-travel-mm", "--max-travel"),
++    "sweep_points": ("--sweepPoints", "--sweep-points"),
++    "max_sweeps": ("--maxSweeps", "--max-sweeps"),
++    "sweep_method": ("--sweepMethod", "--sweep-method"),
++    "sweep_range": ("--sweepRange", "--sweep-range"),
++    "completed_sweeps": ("--completed-sweeps", "--completedSweeps"),
++}
++
++_COLLECTOR_BOOL_OPTION_ALIASES: Dict[str, Tuple[str, ...]] = {
++    "return_to_origin": ("--return-to-origin", "--returnToOrigin"),
++    "hp_sim_reset": ("--hp-sim-reset",),
++}
++
++
++def _strip_collector_options(
++    args: Sequence[str],
++    *,
++    value_options: Sequence[str] = (),
++    bool_options: Sequence[str] = (),
++) -> List[str]:
++    """Remove stage-owned collector options across all known CLI spellings (`--opt val` and `--opt=val`)."""
++    value_flags = {
++        flag
++        for key in value_options
++        for flag in _COLLECTOR_VALUE_OPTION_ALIASES[key]
++    }
++    bool_flags = {
++        flag
++        for key in bool_options
++        for flag in _COLLECTOR_BOOL_OPTION_ALIASES[key]
++    }
++    cleaned: List[str] = []
++    forwarded = iter(args)
++    for raw in forwarded:
++        token = str(raw)
++        name = token.split("=", 1)[0]
++        if name in value_flags:
++            if "=" not in token:
++                next(forwarded, None)
++            continue
++        if name in bool_flags:
++            continue
++        cleaned.append(token)
++    return cleaned
++
++
+ def _suggested_collect_command(
+     cfg_path: Path,
+     cfg: SweepConfig,
+@@ -1899,19 +1952,23 @@ def _suggested_collect_command(
+     if completed_sweeps is not None:
+         cmd.extend(["--completed-sweeps", str(int(completed_sweeps))])
+     # Planner-owned acquisition fields must not be overridden by a later alias.
+-    owned = {"--machineType", "--machine-type", "--sweep-config-file", "--sweep-config", "--sweepFile",
+-             "--fixed-targets", "--fixedTargets", "--fixed-target"}
++    owned_value = [
++        "machine_type",
++        "sweep_config_file",
++        "fixed_targets",
++        "max_travel_mm",
++    ]
+     if output_file is not None:
+-        owned.update(("--output-file", "--output", "--out"))
++        owned_value.append("output_file")
+     if completed_sweeps is not None:
+-        owned.add("--completed-sweeps")
+-    forwarded = iter(extra_args)
+-    for arg in forwarded:
+-        if str(arg).split("=", 1)[0] in owned:
+-            if "=" not in str(arg):
+-                next(forwarded, None)
+-        elif str(arg) != "--hp-sim-reset":  # reset belongs to the initial bootstrap only
+-            cmd.append(str(arg))
++        owned_value.append("completed_sweeps")
++    cmd.extend(
++        _strip_collector_options(
++            extra_args,
++            value_options=owned_value,
++            bool_options=("hp_sim_reset",),  # reset belongs to the initial bootstrap only
++        )
++    )
+     return cmd
+ 
+ 
+@@ -2849,25 +2906,28 @@ def _collector_has_force_overrides(args: Sequence[str]) -> bool:
+     force_flags = {
+         "--force-low",
+         "--forceLow",
++        "--torque-low",
+         "--force-mid",
+         "--forceMid",
++        "--force-min",
++        "--forceMin",
++        "--torque-min",
+         "--force-max",
+         "--forceMax",
++        "--torque-max",
+         "--auto-tune-force",
+         "--autoTuneForce",
++        "--auto-tune-torque",
++        "--autoTuneTorque",
+         "--no-auto-tune-force",
+         "--noAutoTuneForce",
++        "--no-auto-tune-torque",
++        "--noAutoTuneTorque",
+     }
+     for arg in args:
+         if not isinstance(arg, str):
+             continue
+-        if arg in force_flags:
+-            return True
+-        if arg.startswith("--force-low=") or arg.startswith("--forceLow="):
+-            return True
+-        if arg.startswith("--force-mid=") or arg.startswith("--forceMid="):
+-            return True
+-        if arg.startswith("--force-max=") or arg.startswith("--forceMax="):
++        if arg.split("=", 1)[0] in force_flags:
+             return True
+     return False
+ 
+diff --git a/autocal/autocal.py b/autocal/autocal.py
+index 5f7a798b..4660c3a7 100644
+--- a/autocal/autocal.py
++++ b/autocal/autocal.py
+@@ -724,12 +724,8 @@ def _full_auto_loop(
+     ellipse_reference_fit = fit == "ellipse"
+     if shape == "ellipsoid":
+         from autocal.ellipsoid_autocal import run_ellipsoid_autocal
+-        owned = {"--output-file", "--output", "--out", "--machineType", "--machine-type", "--sweep-config-file",
+-                 "--sweep-config", "--fixed-targets", "--fixedTargets", "--max-travel-mm", "--sweepPoints",
+-                 "--sweep-points", "--completed-sweeps"}
+-        mesh_args = [arg for index, arg in enumerate(collector_args_eff)
+-                     if arg not in owned and (index == 0 or collector_args_eff[index - 1] not in owned)]
+-        if reset_pending and "--hp-sim-reset" not in mesh_args:
++        mesh_args = list(collector_args_eff)
++        if reset_pending and not _arg_has_flag(mesh_args, "--hp-sim-reset"):
+             mesh_args.append("--hp-sim-reset")
+ 
+         def _collect_mesh(cmd):
+@@ -803,39 +799,19 @@ def _full_auto_loop(
+             machine_type=str(machine_type),
+         )
+ 
+-        def _strip_conflicts(argv: Sequence[str]) -> List[str]:
+-            skip_with_value = {
+-                "--output-file",
+-                "--output",
+-                "--out",
+-                "--observability-file",
+-                "--obs-file",
+-                "--machineType",
+-                "--machine-type",
+-                "--sweepMethod",
+-                "--sweep-method",
+-                "--sweep-config-file",
+-                "--sweep-config",
+-                "--sweepFile",
+-                "--fixed-targets",
+-                "--fixedTargets",
+-                "--completed-sweeps",
+-                "--fixed-target",
+-                "--max-travel-mm",
+-                "--max-travel",
+-            }
+-            out: List[str] = []
+-            i = 0
+-            while i < len(argv):
+-                arg = str(argv[i])
+-                if arg in skip_with_value:
+-                    i += 2
+-                    continue
+-                out.append(arg)
+-                i += 1
+-            return out
+-
+-        argv_eff = _strip_conflicts(list(collector_args_eff))
++        argv_eff = _strip_collector_options(
++            collector_args_eff,
++            value_options=(
++                "output_file",
++                "observability_file",
++                "machine_type",
++                "sweep_method",
++                "sweep_config_file",
++                "fixed_targets",
++                "completed_sweeps",
++                "max_travel_mm",
++            ),
++        )
+         if reset_pending and not _arg_has_flag(argv_eff, "--hp-sim-reset"):
+             argv_eff.append("--hp-sim-reset")
+         if "--return-to-origin" not in argv_eff and "--returnToOrigin" not in argv_eff:
+diff --git a/autocal/ellipsoid_autocal.py b/autocal/ellipsoid_autocal.py
+index 2dabb7f0..fa9968a4 100644
+--- a/autocal/ellipsoid_autocal.py
++++ b/autocal/ellipsoid_autocal.py
+@@ -270,6 +270,59 @@ def row_jackknife_mm(dataset: dict, anchors: np.ndarray, use_noise_mean, model="
+     return float(np.max(shifts))
+ 
+ 
++_ELLIPSOID_OWNED_VALUE_OPTIONS = (
++    "machine_type",
++    "sweep_config_file",
++    "output_file",
++    "observability_file",
++    "points_file",
++    "fixed_targets",
++    "max_travel_mm",
++    "sweep_points",
++    "max_sweeps",
++    "sweep_method",
++    "sweep_range",
++    "completed_sweeps",
++)
++
++
++def ellipsoid_collect_command(
++    cfg_path: Path,
++    output_path: Path,
++    *,
++    machine_type: str,
++    collector_args: Sequence[str] = (),
++    dataset: Optional[dict] = None,
++) -> List[str]:
++    """Build the collector command for one ellipsoid, stripping stage-owned options."""
++    from autocal._autocal_common import _inject_force_args, _strip_collector_options
++
++    bool_options = ("return_to_origin", "hp_sim_reset") if dataset else ("return_to_origin",)
++    args = _strip_collector_options(
++        collector_args,
++        value_options=_ELLIPSOID_OWNED_VALUE_OPTIONS,
++        bool_options=bool_options,
++    )
++    cmd = [
++        "node",
++        "autocal/control/cli/collect_sweep_data.mjs",
++        "--machineType",
++        str(machine_type),
++        "--sweep-config-file",
++        str(cfg_path),
++        "--output-file",
++        str(output_path),
++        "--sweepPoints",
++        str(ROW_POINTS),
++        "--return-to-origin",
++    ]
++    if dataset:
++        args, _, _ = _inject_force_args(dataset, args)
++        cmd.extend(["--completed-sweeps", str(len(dataset["sweeps"]))])
++    cmd.extend(args)
++    return cmd
++
++
+ def run_ellipsoid_autocal(
+     dataset_path: Path,
+     *,
+@@ -287,7 +340,7 @@ def run_ellipsoid_autocal(
+     fit_stretch_varpro: bool = True,
+ ) -> Optional[dict]:
+     """Collect and fit ellipsoids until the anchors are stable. Returns the accepted plan and summary."""
+-    from autocal._autocal_common import _inject_force_args, _merge_sweep_datasets
++    from autocal._autocal_common import _merge_sweep_datasets
+     if model not in FITS:
+         raise ValueError(f"The ellipsoid autocal fits with one of {FITS}, not {model!r}")
+     held = held_anchor(machine_type)
+@@ -298,13 +351,13 @@ def run_ellipsoid_autocal(
+         out = dataset_path.with_suffix(f".{name}.json")
+         levels = None if held_mm is None else level_offsets_mm(history[-1], held, held_mm)
+         cfg.write_text("\n".join(mesh_rows(machine_type, held_mm, levels)) + "\n")
+-        args = list(collector_args)
+-        if dataset:
+-            args, _, _ = _inject_force_args(dataset, [a for a in args if a != "--hp-sim-reset"])
+-            args += ["--completed-sweeps", str(len(dataset["sweeps"]))]
+-        cmd = ["node", "autocal/control/cli/collect_sweep_data.mjs", "--machineType", machine_type,
+-               "--sweep-config-file", str(cfg), "--output-file", str(out), "--sweepPoints", str(ROW_POINTS),
+-               "--return-to-origin", *args]
++        cmd = ellipsoid_collect_command(
++            cfg,
++            out,
++            machine_type=machine_type,
++            collector_args=collector_args,
++            dataset=dataset,
++        )
+         log_line(f"; ellipsoid {index + 1}: held line {'at the bootstrap targets' if held_mm is None else f'{held_mm:+.1f} mm'}")
+         log_line(";   " + " ".join(cmd))
+         run_collection(cmd)
+diff --git a/autocal/tests/test_autocal_cli.py b/autocal/tests/test_autocal_cli.py
+index 85faa274..c594fc40 100644
+--- a/autocal/tests/test_autocal_cli.py
++++ b/autocal/tests/test_autocal_cli.py
+@@ -57,7 +57,8 @@ def test_planned_collection_cannot_be_redirected_by_forwarded_aliases(tmp_path):
+         completed_sweeps=3,
+         extra_args=["--out", "training.json", "--output=training.json",
+                     "--machine-type", "hp4", "--sweepFile=wrong.txt",
+-                    "--fixedTargets", "90", "--hp-sim-reset", "--completed-sweeps", "90",
++                    "--fixedTargets", "90", "--max-travel", "250", "--max-travel-mm=300",
++                    "--hp-sim-reset", "--completed-sweeps", "90",
+                     "--server", "http://example.invalid", "--force-mode", "constant"],
+     )
+     assert command == [
+diff --git a/autocal/tests/test_ellipsoid_autocal.py b/autocal/tests/test_ellipsoid_autocal.py
+index eff40649..b33e8f09 100644
+--- a/autocal/tests/test_ellipsoid_autocal.py
++++ b/autocal/tests/test_ellipsoid_autocal.py
+@@ -1,12 +1,25 @@
+ """Ellipsoid autocal: sphere-mesh rows, planned heights, fits with home offsets, the replay loop."""
+ import json
++import subprocess
++from pathlib import Path
+ 
+ import numpy as np
+ import pytest
+ 
+ from autocal.dataset_roles import measurement_groups
+ from autocal.ellipse_fit import fit_ellipses
+-from autocal.ellipsoid_autocal import fit, highest_held_mm, level_offsets_mm, mesh_rows, next_held_mm, run_ellipsoid_autocal, tag_mesh, visits
++from autocal.ellipsoid_autocal import (
++    ROW_POINTS,
++    ellipsoid_collect_command,
++    fit,
++    highest_held_mm,
++    level_offsets_mm,
++    mesh_rows,
++    next_held_mm,
++    run_ellipsoid_autocal,
++    tag_mesh,
++    visits,
++)
+ from autocal.tests.test_disturbed_robustness import TRUTH, _load
+ from autocal.theoretical_ellipse import compute_constraint_circle_3d
+ 
+@@ -147,3 +160,409 @@ def test_replay_fits_spheres_of_a_sweep_dataset(tmp_path):
+ def test_measurement_groups_treat_a_mesh_as_one_unit():
+     dataset = {"sweeps": [{}, {"metadata": {"mesh": {"id": "m"}}}, {}, {"metadata": {"mesh": {"id": "m"}}}]}
+     assert measurement_groups(dataset) == [[0], [1, 3], [2]]
++
++
++def _parse_collector_plans_in_node(commands):
++    """Parse emitted collector argvs with Node's real parseBridgeArgs and sweep config loader."""
++    script = """
++import { parseBridgeArgs } from './autocal/control/cli/collect_sweep_data.mjs';
++import {
++  loadSweepConfigFile,
++  MACHINE_CONFIGS,
++  resolveFixedTargets,
++} from './autocal/control/behaviors/sweep_data_collection.mjs';
++
++const commands = JSON.parse(process.argv[1]);
++const plans = [];
++for (const cmd of commands) {
++  const args = parseBridgeArgs(cmd.slice(2));
++  const machineType = args.machineType || 'slideprinter';
++  const machineConfig = MACHINE_CONFIGS[machineType];
++  const sweepConfigs = args.sweepConfigFile
++    ? await loadSweepConfigFile(args.sweepConfigFile, machineConfig)
++    : [];
++  const fixedTargetsSpec = args.fixedTargets ? args.fixedTargets.split(',').map(Number) : null;
++  const maxTravelOverride = args.maxTravelMm !== null ? Math.abs(Number(args.maxTravelMm)) : null;
++  const useFixedTargets = fixedTargetsSpec !== null
++    || (sweepConfigs.length > 0 && sweepConfigs.every(cfg => cfg.fixedTargets));
++  const effectiveMaxTravel = maxTravelOverride ?? 430.0;
++  const rows = sweepConfigs.map(cfg => ({
++    fixed_anchors: cfg.fixedAnchors,
++    drive_anchor: cfg.driveAnchor,
++    sensor_anchor: cfg.sensorAnchor,
++    fixed_targets: resolveFixedTargets(
++      cfg.fixedAnchors,
++      cfg.fixedTargets ?? fixedTargetsSpec,
++      effectiveMaxTravel,
++      machineConfig,
++    ),
++  }));
++  plans.push({
++    machineType,
++    outputFile: args.outputFile,
++    sweepConfigFile: args.sweepConfigFile,
++    sweepPoints: args.sweepPoints,
++    completedSweeps: args.completedSweeps ?? null,
++    returnToOrigin: args.returnToOrigin,
++    hpSimReset: args.hpSimReset,
++    fixedTargets: args.fixedTargets,
++    maxTravelMm: args.maxTravelMm,
++    maxSweeps: args.maxSweeps,
++    sweepMethod: args.sweepMethod,
++    sweepRange: args.sweepRange,
++    observabilityFile: args.observabilityFile,
++    pointsFile: args.pointsFile,
++    useFixedTargets,
++    maxTravelMeta: useFixedTargets ? null : effectiveMaxTravel,
++    server: args.server,
++    speedup: args.speedup,
++    rows,
++  });
++}
++console.log(JSON.stringify(plans));
++"""
++    repo_root = Path(__file__).resolve().parents[2]
++    proc = subprocess.run(
++        ["node", "--input-type=module", "-e", script, json.dumps(commands)],
++        cwd=repo_root,
++        check=True,
++        capture_output=True,
++        text=True,
++    )
++    return json.loads(proc.stdout)
++
++
++def test_ellipsoid_collect_command_strips_every_owned_option_spelling(tmp_path):
++    cfg = tmp_path / "ellipsoid_001.cfg.txt"
++    out = tmp_path / "ellipsoid_001.json"
++    base_extra = ["--server", "http://example.invalid", "--speedup", "40", "--hp-sim-reset"]
++    baseline_first = ellipsoid_collect_command(
++        cfg, out, machine_type="hangprinter_4", collector_args=base_extra, dataset=None,
++    )
++    assert baseline_first == [
++        "node", "autocal/control/cli/collect_sweep_data.mjs",
++        "--machineType", "hangprinter_4",
++        "--sweep-config-file", str(cfg),
++        "--output-file", str(out),
++        "--sweepPoints", str(ROW_POINTS),
++        "--return-to-origin",
++        "--server", "http://example.invalid",
++        "--speedup", "40",
++        "--hp-sim-reset",
++    ]
++
++    dataset_after_first = {
++        "sweeps": [{}, {}, {}],
++        "config": {"force_tuning": {"force_low_n": 0.05, "force_mid_n": 0.5, "force_max_n": 3.0}},
++    }
++    baseline_next = ellipsoid_collect_command(
++        cfg, out, machine_type="hangprinter_4", collector_args=base_extra, dataset=dataset_after_first,
++    )
++    assert baseline_next == [
++        "node", "autocal/control/cli/collect_sweep_data.mjs",
++        "--machineType", "hangprinter_4",
++        "--sweep-config-file", str(cfg),
++        "--output-file", str(out),
++        "--sweepPoints", str(ROW_POINTS),
++        "--return-to-origin",
++        "--completed-sweeps", "3",
++        "--server", "http://example.invalid",
++        "--speedup", "40",
++        "--force-low", "0.05",
++        "--force-mid", "0.5",
++        "--force-max", "3.0",
++        "--no-auto-tune-force",
++    ]
++
++    value_variants = [
++        ("--machineType", "slideprinter"),
++        ("--machine-type", "slideprinter"),
++        ("--sweep-config-file", "wrong.txt"),
++        ("--sweep-config", "wrong.txt"),
++        ("--sweepFile", "wrong.txt"),
++        ("--sweep-file", "wrong.txt"),
++        ("--output-file", "wrong.json"),
++        ("--output", "wrong.json"),
++        ("--out", "wrong.json"),
++        ("--observability-file", "wrong.obs.json"),
++        ("--obs-file", "wrong.obs.json"),
++        ("--points-file", "wrong.pts"),
++        ("--points", "wrong.pts"),
++        ("--fixed-targets", "10,20"),
++        ("--fixedTargets", "10,20"),
++        ("--fixed-target", "10,20"),
++        ("--fixedTarget", "10,20"),
++        ("--max-travel-mm", "250"),
++        ("--max-travel", "250"),
++        ("--sweepPoints", "25"),
++        ("--sweep-points", "25"),
++        ("--maxSweeps", "1"),
++        ("--max-sweeps", "1"),
++        ("--sweepMethod", "legacy"),
++        ("--sweep-method", "legacy"),
++        ("--sweepRange", "500"),
++        ("--sweep-range", "500"),
++        ("--completed-sweeps", "9"),
++        ("--completedSweeps", "9"),
++    ]
++    for flag, value in value_variants:
++        for override in ([flag, value], [f"{flag}={value}"]):
++            assert ellipsoid_collect_command(
++                cfg, out, machine_type="hangprinter_4",
++                collector_args=[*override, *base_extra], dataset=None,
++            ) == baseline_first
++            assert ellipsoid_collect_command(
++                cfg, out, machine_type="hangprinter_4",
++                collector_args=[*base_extra, *override], dataset=dataset_after_first,
++            ) == baseline_next
++
++    for bool_flag in ("--return-to-origin", "--returnToOrigin"):
++        assert ellipsoid_collect_command(
++            cfg, out, machine_type="hangprinter_4",
++            collector_args=[bool_flag, *base_extra], dataset=None,
++        ) == baseline_first
++        assert ellipsoid_collect_command(
++            cfg, out, machine_type="hangprinter_4",
++            collector_args=[*base_extra, bool_flag], dataset=dataset_after_first,
++        ) == baseline_next
++
++    # Adjacent owned tokens (value coincidentally named like a flag) must not swallow the next real option.
++    assert ellipsoid_collect_command(
++        cfg, out, machine_type="hangprinter_4",
++        collector_args=["--out", "--out", *base_extra], dataset=None,
++    ) == baseline_first
++
++    # Force/torque override aliases consistently suppress force re-injection on later ellipsoids.
++    for force_override in (
++        ["--force-min", "0.4"],
++        ["--forceMin", "0.4"],
++        ["--torque-low", "0.02"],
++        ["--torque-min", "0.4"],
++        ["--torque-max", "2.5"],
++        ["--auto-tune-torque"],
++        ["--no-auto-tune-torque"],
++    ):
++        cmd = ellipsoid_collect_command(
++            cfg, out, machine_type="hangprinter_4",
++            collector_args=[*base_extra, *force_override], dataset=dataset_after_first,
++        )
++        assert "--force-low" not in cmd
++        assert cmd[-len(force_override):] == force_override
++
++
++def test_ellipsoid_collection_plan_and_metadata_match_across_collector_aliases(tmp_path, monkeypatch):
++    import autocal.ellipsoid_autocal as ea
++
++    anchors = np.asarray(TRUTH["hangprinter_4"], dtype=float)
++    offsets = np.array([0.0, 0.0, 0.0, 0.4])
++    monkeypatch.setattr(ea, "build_anchor_initial_guess", lambda *_a, **_kw: anchors.copy())
++    monkeypatch.setattr(
++        ea,
++        "fit",
++        lambda *_a, **_kw: {"anchors": anchors.copy(), "rms_mm": 0.01, "home_offsets_mm": offsets.copy()},
++    )
++    wrong_cfg = tmp_path / "wrong.cfg.txt"
++    wrong_cfg.write_text("[0,1] 2 3 fixed=10,20\n")
++
++    variants = {
++        "baseline": [],
++        "canonical": [
++            "--machineType", "slideprinter",
++            "--sweep-config-file", str(wrong_cfg),
++            "--output-file", str(tmp_path / "wrong.json"),
++            "--fixed-targets", "99,99",
++            "--max-travel-mm", "123",
++            "--sweepPoints", "17",
++            "--completed-sweeps", "9",
++            "--return-to-origin",
++        ],
++        "aliases": [
++            "--machine-type", "slideprinter",
++            "--sweepFile", str(wrong_cfg),
++            "--out", str(tmp_path / "wrong.json"),
++            "--fixed-target", "99,99",
++            "--max-travel", "123",
++            "--sweep-points", "17",
++            "--maxSweeps", "1",
++            "--sweep-method", "other",
++            "--obs-file", str(tmp_path / "wrong.obs.json"),
++            "--returnToOrigin",
++        ],
++        "equals_forms": [
++            "--machine-type=slideprinter",
++            f"--sweepFile={wrong_cfg}",
++            f"--output={tmp_path / 'wrong.json'}",
++            "--fixedTargets=99,99",
++            "--max-travel=123",
++            "--sweepPoints=17",
++            "--completed-sweeps=9",
++        ],
++    }
++
++    def run_variant(name, extra_args):
++        run_dir = tmp_path / name
++        run_dir.mkdir()
++        dataset_path = run_dir / "mesh.json"
++        stop_file = run_dir / "stop"
++        commands = []
++        parsed_plans = []
++
++        def fake_collect(cmd):
++            commands.append(list(cmd))
++            plan = _parse_collector_plans_in_node([cmd])[0]
++            parsed_plans.append(plan)
++            held = 3
++            visit = len(commands)
++            sweeps = []
++            for row in plan["rows"]:
++                fixed = row["fixed_anchors"]
++                targets = row["fixed_targets"]
++                held_len = float(targets[fixed.index(held)])
++                level_anchor = [a for a in fixed if a != held][0]
++                level_target = targets[fixed.index(level_anchor)]
++                level_len = float(level_target["natural"]) if isinstance(level_target, dict) else float(level_target)
++                # Synthetic measurement at the collector's resolved fixed lengths.
++                mesh = _blind_mesh(anchors, offsets, held_len, level_len, f"tmp_{visit}", visit)
++                matching = [s for s in mesh if s["fixed_anchors"] == fixed][0]
++                matching.pop("metadata", None)
++                sweeps.append(matching)
++            payload = {
++                "version": "2.0",
++                "machine_type": plan["machineType"],
++                "num_anchors": 4 if plan["machineType"] == "hangprinter_4" else 3,
++                "dimensions": 3 if plan["machineType"] == "hangprinter_4" else 2,
++                "config": {
++                    "force_tuning": {"force_low_n": 0.05, "force_mid_n": 0.5, "force_max_n": 3.0},
++                    **({"max_travel_mm": plan["maxTravelMeta"]} if plan["maxTravelMeta"] is not None else {}),
++                },
++                "sweeps": sweeps,
++            }
++            Path(plan["outputFile"]).write_text(json.dumps(payload, indent=2))
++            if visit >= 2:
++                stop_file.write_text("stop\n")
++
++        accepted = run_ellipsoid_autocal(
++            dataset_path,
++            machine_type="hangprinter_4",
++            collector_args=["--server", "http://example.invalid", "--hp-sim-reset", *extra_args],
++            run_collection=fake_collect,
++            log_line=lambda _: None,
++            log_console=lambda _: None,
++            append_log=lambda _: None,
++            no_collect=False,
++            use_noise_mean=True,
++            stable_step_mm=0.5,
++            stop_file=stop_file,
++        )
++        assert accepted is not None and accepted["reason"] == "stop-file"
++        saved = json.loads(dataset_path.read_text())
++        # Normalize per-variant directory prefixes in file paths before comparing plans.
++        normalized_plans = [
++            {
++                **plan,
++                "outputFile": Path(plan["outputFile"]).name,
++                "sweepConfigFile": Path(plan["sweepConfigFile"]).name,
++            }
++            for plan in parsed_plans
++        ]
++        metadata = {
++            "machine_type": saved["machine_type"],
++            "num_anchors": saved["num_anchors"],
++            "dimensions": saved["dimensions"],
++            "max_travel_mm": saved["config"].get("max_travel_mm"),
++            "sweeps": [
++                {
++                    "id": s["id"],
++                    "fixed_anchors": s["fixed_anchors"],
++                    "fixed_lengths": s["fixed_lengths"],
++                    "drive_anchor": s["drive_anchor"],
++                    "sensor_anchor": s["sensor_anchor"],
++                    "mesh": s["metadata"]["mesh"],
++                }
++                for s in saved["sweeps"]
++            ],
++        }
++        return normalized_plans, metadata
++
++    baseline_plans, baseline_meta = run_variant("baseline", variants["baseline"])
++    assert len(baseline_plans) == 2
++    assert baseline_plans[0]["hpSimReset"] is True and baseline_plans[1]["hpSimReset"] is False
++    assert baseline_plans[0]["completedSweeps"] is None and baseline_plans[1]["completedSweeps"] == "3"
++    assert baseline_meta["max_travel_mm"] == pytest.approx(430.0)
++
++    for name, extra_args in variants.items():
++        if name == "baseline":
++            continue
++        plans, meta = run_variant(name, extra_args)
++        assert plans == baseline_plans, f"{name} diverged in effective collection plan"
++        assert meta == baseline_meta, f"{name} diverged in dataset metadata"
++
++
++def test_full_auto_loop_ellipsoid_forbids_alias_and_top_level_sweep_point_overrides(tmp_path, monkeypatch):
++    import autocal.autocal as ac
++    import autocal.ellipsoid_autocal as ea
++
++    anchors = np.asarray(TRUTH["hangprinter_4"], dtype=float)
++    offsets = np.array([0.0, 0.0, 0.0, 0.4])
++    monkeypatch.setattr(ea, "build_anchor_initial_guess", lambda *_a, **_kw: anchors.copy())
++    monkeypatch.setattr(
++        ea,
++        "fit",
++        lambda *_a, **_kw: {"anchors": anchors.copy(), "rms_mm": 0.01, "home_offsets_mm": offsets.copy()},
++    )
++    dataset_path = tmp_path / "hp4_ellipsoid.json"
++    stop_file = ac._full_auto_stop_path(dataset_path)
++    captured_cmds = []
++
++    class FakePopen:
++        def __init__(self, cmd, **_kwargs):
++            captured_cmds.append(list(cmd))
++            plan = _parse_collector_plans_in_node([cmd])[0]
++            sweeps = _blind_mesh(anchors, offsets, 0.0, 400.0, "tmp", 1)
++            for sweep in sweeps:
++                sweep.pop("metadata", None)
++            payload = {
++                "version": "2.0",
++                "machine_type": plan["machineType"],
++                "num_anchors": 4,
++                "dimensions": 3,
++                "config": {"max_travel_mm": plan["maxTravelMeta"]},
++                "sweeps": sweeps,
++            }
++            Path(plan["outputFile"]).write_text(json.dumps(payload))
++            stop_file.write_text("stop\n")
++            self.stdout = iter([])
++
++        def poll(self):
++            return 0
++
++        def wait(self):
++            return 0
++
++    monkeypatch.setattr(ac.subprocess, "Popen", FakePopen)
++    monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter([]))
++
++    rc = ac.main([
++        "--machine-type", "hangprinter_4",
++        "--dataset", str(dataset_path),
++        "--ellipsoid-shape",
++        "--sweep-points", "20",
++        "--collector-args",
++        "--server", "http://127.0.0.1:8080",
++        "--sweepFile", "wrong.txt",
++        "--fixed-target", "90,90",
++        "--max-travel", "250",
++        "--out", str(tmp_path / "wrong.json"),
++        "--machine-type", "slideprinter",
++        "--returnToOrigin",
++    ])
++    assert rc == 0
++    assert len(captured_cmds) == 1
++    plan = _parse_collector_plans_in_node(captured_cmds)[0]
++    assert plan["machineType"] == "hangprinter_4"
++    assert plan["sweepPoints"] == str(ROW_POINTS)
++    assert plan["fixedTargets"] is None
++    assert plan["maxTravelMm"] is None
++    assert plan["returnToOrigin"] is True
++    assert Path(plan["outputFile"]).name == "hp4_ellipsoid.ellipsoid_001.json"
++    assert Path(plan["sweepConfigFile"]).name == "hp4_ellipsoid.ellipsoid_001.cfg.txt"

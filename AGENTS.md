@@ -1,23 +1,15 @@
 Use local Python interpreter: .venv/bin/python
 
-Treat research/output/, research/archive/, research-program/archive/ and planning/done/ as historical evidence, not current implementations or standing instructions. Exclude them from ordinary production-code searches. Access them deliberately through the research catalog and experiment lookup tools.
+Historical evidence is available in research outputs and archives directories.
+The research catalog and an experiment-lookup skill can help if you want to discover that.
 
-Before repeating a simulation experiment, use the [experiment-lookup skill](.agents/skills/experiment-lookup/SKILL.md) to check local and configured Drive artifacts.
+There's also [research tools for your current conversation](research/README.md#start-in-your-current-conversation) if you need to produce research or just run small simulator experiments, or things like that.
 
-For fresh physics trials, simulated encoder collection, or full autocal, see
-[research tools for your current conversation](research/README.md#start-in-your-current-conversation).
-Use `./hp-sim5-research-agent --resume INVESTIGATION_ID --start-runtime` to start the private
-runtime on demand, then call its MCP tools through `scripts/research_tools.py` using the
-returned `tool_connection`.
+## Physics development protocol
 
-Shared runs live in `output/experiments/`. For shared Colab runs, pass `--store gdrive://hp-sim5-artifacts`. Keep research records in `research/output/`.
+For overall physics strategy and goals, read PHYSICS.md.
 
-Store scientific findings in the version-controlled research corpus, not agent-specific persistent memory.
-When independently validating previous research, derive predictions from primary evidence before reading earlier agents' interpretations.
+Preserve the physical meanings defined in the [semantic registry](physics/semantic_registry.md) and the kinematics contracts.
 
-For overall physics strategy, read PHYSICS.md.
-
-For kinematics, use the [physics development protocol](.agents/skills/research-program/SKILL.md#physics-development-protocol)
-and the applicable package in `physics/work_packages/`. Run `npm run test:kinematics`
-before and after transform changes. Record implementation, parity and physical evidence
-separately, with links to the checks and measurements behind each change.
+Keep the `PHYSICS_implementation_map.md`, `physics/work_packages/*`, evidence and Physics dashboard truthful and current.
+The html one is used by the human to overview work and track progress.

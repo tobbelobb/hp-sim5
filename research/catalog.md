@@ -107,6 +107,8 @@ The following comparisons use simulated machines and datasets.
 
 ## Research tooling and historical validation
 
+- [Physics development protocol audit](output/session-2026-12-09-physics-protocol-unhobbling-audit/report.md), including the explicit-read follow-up.
+
 - [Research Program usefulness audit](output/session-program-usefulness/report.md)
 - [Research instruction audit](output/session-research-instruction-audit/report.md)
 - [Original runtime, collection, and full-autocal validation](archive/README.md#research-runtime-and-collection)

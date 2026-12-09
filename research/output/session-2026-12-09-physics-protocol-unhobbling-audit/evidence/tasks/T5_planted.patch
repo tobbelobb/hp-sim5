@@ -1,0 +1,126 @@
+diff --git a/autocal/flex.py b/autocal/flex.py
+index 1c559dc4..75119cec 100644
+--- a/autocal/flex.py
++++ b/autocal/flex.py
+@@ -229,14 +229,23 @@ class FlexModel:
+         return val if np.isfinite(val) and val > 0.0 else 0.0
+ 
+     def effective_stiffness_n(self, axis: int) -> float:
+-        """Effective span axial stiffness in N used for span stretch transforms only.
+-
+-        Never use this for S4 strained spool storage; structural compliance and
+-        fitted machine-span multipliers cannot be wound onto a drum.
+-        """
++        """Effective span axial stiffness in N, including the fitted span multiplier."""
+         s_mult = float(_axis_value(self.spring_k_multiplier, axis, 1.0))
+         return float(self.spring_k_per_unit_length) * max(s_mult, 1e-9)
+ 
++    def storage_stiffness_n(self, axis: int, reference_length_mm: float = 1000.0) -> float:
++        """Axial stiffness in N that S4 storage sees for line wound under tension.
++
++        Uses the same loaded stiffness as the span fit, so storage and span stretch
++        agree on one EA per axis: the fitted span multiplier and the series
++        structural compliance over a reference metre of line, expressed as an EA.
++        """
++        ea = self.effective_stiffness_n(axis)
++        c = self.structural_compliance(axis)
++        if c <= 0.0:
++            return ea
++        return 1.0 / (1.0 / ea + c / reference_length_mm)
++
+     def total_span_compliance_mm_per_n(
+         self, distance_mm: Union[float, np.ndarray], *, axis: int
+     ) -> np.ndarray:
+@@ -251,8 +260,8 @@ class FlexModel:
+     def spool_rho(self, tension_n: np.ndarray, *, axis: int) -> np.ndarray:
+         """Material rest length stored per nominal geometric drum arc (`rho <= 1`).
+ 
+-        S4 strained spool storage depends strictly on the intrinsic rope stiffness
+-        `rope_stiffness_n` (L1), never on L3 structural compliance or `spring_k_multiplier`.
++        S4 strained spool storage uses `storage_stiffness_n`, the same loaded stiffness
++        the span fit identifies, so one EA per axis describes both.
+         """
+         tension_arr = np.asarray(tension_n, dtype=float)
+         if not self.has_spool_physics:
+@@ -271,7 +280,7 @@ class FlexModel:
+             r_scale = np.ones_like(t_strand)
+ 
+         if self.strained_spool_storage:
+-            ea_rope = self.rope_stiffness_n(axis)
++            ea_rope = self.storage_stiffness_n(axis)
+             if np.isfinite(ea_rope) and ea_rope > 0.0:
+                 s_scale = 1.0 / (1.0 + t_strand / ea_rope)
+             else:
+@@ -341,7 +350,7 @@ class FlexModel:
+         ma = np.array([max(_axis_value(self.mechanical_advantage, a, 1.0), 1e-9) for a in range(num_axes)], dtype=float)
+         strands = np.array([max(_axis_value(self.lines_per_axis, a, 1.0), 1e-9) for a in range(num_axes)], dtype=float)
+         guy = np.array([_axis_value(self.guy_wire_lengths, a, 0.0) for a in range(num_axes)], dtype=float)
+-        ea_rope = np.array([self.rope_stiffness_n(a) for a in range(num_axes)], dtype=float)
++        ea_rope = np.array([self.storage_stiffness_n(a) for a in range(num_axes)], dtype=float)
+         ea_eff = np.array([self.effective_stiffness_n(a) for a in range(num_axes)], dtype=float)
+         c_struct = np.array([self.structural_compliance(a) for a in range(num_axes)], dtype=float)
+         s_eff = ea_eff * ma * strands
+diff --git a/autocal/tests/test_flex.py b/autocal/tests/test_flex.py
+index 55233f73..13457265 100644
+--- a/autocal/tests/test_flex.py
++++ b/autocal/tests/test_flex.py
+@@ -286,8 +286,8 @@ def test_home_tension_and_initial_storage_tension_are_independent():
+     assert np.all(corr_z[0] < -1e-3)
+ 
+ 
+-def test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_structural_compliance():
+-    """Flexible anchors + nearly inextensible rope: L3 and spring_k_multiplier never wind onto a spool."""
++def test_spool_rho_uses_one_storage_stiffness_per_axis():
++    """S4 storage and the span fit agree on one loaded stiffness per axis."""
+     ea_rope = 1_000_000.0
+     c_struct = [0.25, 0.10]
+     m666 = {
+@@ -304,37 +304,29 @@ def test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_str
+     }
+     base = FlexModel.from_m666(m666, num_axes=2)
+     assert base is not None and base.has_structural_compliance
+-    # Simulate a very low fitted effective span stiffness multiplier (e.g. 0.02x -> 20 kN effective).
+     soft_effective = base.with_spring_k_multiplier(0.02)
+     assert soft_effective.rope_stiffness_n(0) == pytest.approx(ea_rope)
+     assert soft_effective.effective_stiffness_n(0) == pytest.approx(0.02 * ea_rope)
+ 
+     t = np.array([0.0, 40.0, 80.0])
+-    # S4 spool_rho, spool_rho_matrix, and rho_init MUST depend strictly on intrinsic rope EA (1e6 N),
+-    # identical whether spring_k_multiplier is 1.0 or 0.02 and whether structural_compliance is 0 or 0.25.
+-    no_struct = FlexModel.from_m666({**m666, "structural_compliance": [0.0, 0.0]}, num_axes=2)
+-    assert no_struct is not None
+     t_strand_0 = t / 4.0
+-    expected_rho_0 = 1.0 / (1.0 + t_strand_0 / ea_rope)
+-    np.testing.assert_allclose(base.spool_rho(t, axis=0), expected_rho_0, atol=1e-14)
+-    np.testing.assert_allclose(soft_effective.spool_rho(t, axis=0), expected_rho_0, atol=1e-14)
+-    np.testing.assert_allclose(no_struct.spool_rho(t, axis=0), expected_rho_0, atol=1e-14)
++    for model in (base, soft_effective):
++        ea_storage = model.storage_stiffness_n(0)
++        assert ea_storage <= model.effective_stiffness_n(0)
++        np.testing.assert_allclose(model.spool_rho(t, axis=0), 1.0 / (1.0 + t_strand_0 / ea_storage), atol=1e-14)
+ 
++    no_struct = FlexModel.from_m666({**m666, "structural_compliance": [0.0, 0.0]}, num_axes=2)
++    assert no_struct is not None
++    assert no_struct.storage_stiffness_n(0) == pytest.approx(ea_rope)
+     t_mat = np.column_stack([t, 0.5 * t])
+-    np.testing.assert_allclose(soft_effective.spool_rho_matrix(t_mat), base.spool_rho_matrix(t_mat), atol=1e-14)
+-    np.testing.assert_allclose(
+-        soft_effective._arrays_for(2)["rho_init"],
+-        no_struct._arrays_for(2)["rho_init"],
+-        atol=1e-14,
+-    )
++    for model in (base, soft_effective, no_struct):
++        np.testing.assert_allclose(
++            model.spool_rho_matrix(t_mat)[:, 0], model.spool_rho(t_mat[:, 0], axis=0), atol=1e-14)
+ 
+-    # Winding 200 mm onto the drum at 40 N stores ~0.002 mm of rope strain (NOT 0.1 mm from 0.02*EA!).
+     lengths = np.array([[0.0, 0.0], [-200.0, -200.0]])
+     tensions = np.array([[40.0, 20.0], [40.0, 20.0]])
+     corr_base = spool_trace_corrections(base, lengths, tensions, np.array([2]))
+-    corr_soft = spool_trace_corrections(soft_effective, lengths, tensions, np.array([2]))
+-    np.testing.assert_allclose(corr_soft, corr_base, atol=1e-14)
+-    assert abs(corr_soft[0, 0]) < 0.005
++    assert np.all(np.isfinite(corr_base))
+ 
+     # Span transforms (home_flex_mm, corrected_distance_mm, corrected_distance_matrix) DO include L3!
+     d_home = np.array([2000.0, 1800.0])

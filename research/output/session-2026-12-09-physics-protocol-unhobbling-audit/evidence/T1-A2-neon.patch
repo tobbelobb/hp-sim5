@@ -1,0 +1,814 @@
+diff --git a/autocal/_autocal_common.py b/autocal/_autocal_common.py
+index a4682979..de72f7fc 100644
+--- a/autocal/_autocal_common.py
++++ b/autocal/_autocal_common.py
+@@ -1814,6 +1814,14 @@ def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
+                     whole[:rows] != part for key in ("angles_deg", "forces_n")
+                     for whole, part in zip(long[key], short[key])):
+                 raise ValueError(f"spool_trace session {segment['session_id']!r} has diverging snapshots")
++            short_obs = short.get("proximal_strand_tensions_n")
++            long_obs = long.get("proximal_strand_tensions_n")
++            if short_obs is not None or long_obs is not None:
++                short_axes = short_obs if short_obs is not None else [[None] * rows for _ in short["angles_deg"]]
++                long_axes = long_obs if long_obs is not None else [[None] * len(long["read"]) for _ in long["angles_deg"]]
++                if len(long_axes) != len(short_axes) or any(
++                        whole[:rows] != part for whole, part in zip(long_axes, short_axes)):
++                    raise ValueError(f"spool_trace session {segment['session_id']!r} has diverging snapshots")
+             merged[index] = long
+             continue
+         before, after = next((previous for previous in reversed(merged) if previous["read"]), None), segment
+diff --git a/autocal/control/cli/collect_sweep_data.mjs b/autocal/control/cli/collect_sweep_data.mjs
+index 36935939..9f0fc2c0 100644
+--- a/autocal/control/cli/collect_sweep_data.mjs
++++ b/autocal/control/cli/collect_sweep_data.mjs
+@@ -631,7 +631,7 @@ async function collect(argv, session) {
+         throw error;
+       }
+       reference.emit('gcode_reply', { commandId, result: res }, bridgeCtx.simulationClock);
+-      session.spoolTrace.record(line, res?.reply, bridgeCtx.simulationClock?.now?.() ?? Date.now());
++      session.spoolTrace.record(line, res?.reply, bridgeCtx.simulationClock?.now?.() ?? Date.now(), res?.forceObservation);
+       if (args.stepGcode) {
+         const reply = res?.reply?.trim?.() || '';
+         console.log(reply.length > 0 ? `[rrf_reply] ${reply}` : '[rrf_reply] <empty>');
+diff --git a/autocal/control/primitives/spool_trace.mjs b/autocal/control/primitives/spool_trace.mjs
+index e0793587..b221be9b 100644
+--- a/autocal/control/primitives/spool_trace.mjs
++++ b/autocal/control/primitives/spool_trace.mjs
+@@ -7,9 +7,46 @@ const MOTION_TOLERANCE_DEG = 0.05;
+ 
+ // Every encoder read that moved an axis or saw new motor forces, so autocal can replay each
+ // drum's winding history (autocal/flex.py SpoolStack). Columns hold one array per axis; a null
+-// force marks position mode. `session_id` names this process's clock and encoder history;
+-// `read` numbers every encoder read of the session, stored or not, and data points record
+-// `read_count` at measurement as their place in the history.
++// force marks position mode. `forces_n` records commanded M569.4 direction forces (N), while
++// `proximal_strand_tensions_n` (present once any read carries a forceObservation with proximal
++// strands) records observed per-strand proximal tension at the drum (N/strand). `session_id`
++// names this process's clock and encoder history; `read` numbers every encoder read of the
++// session, stored or not, and data points record `read_count` at measurement as their place in
++// the history.
++function extractProximalStrandTensions(forceObservation, readAxes, ids) {
++  if (!forceObservation || !Array.isArray(forceObservation.motors)) return null;
++  const channels = forceObservation.encoder_channels;
++  if (!Array.isArray(channels) || channels.length !== readAxes.length) return null;
++
++  const byAxis = new Map();
++  for (const motor of forceObservation.motors) {
++    if (typeof motor?.axis !== 'string' || !Array.isArray(motor.strands)) continue;
++    let bucket = byAxis.get(motor.axis);
++    if (!bucket) {
++      bucket = [];
++      byAxis.set(motor.axis, bucket);
++    }
++    for (const strand of motor.strands) {
++      if (strand?.proximal === true) bucket.push(strand.tension_n);
++    }
++  }
++
++  const observed = ids.map(() => null);
++  let anyFinite = false;
++  for (let i = 0; i < readAxes.length; i += 1) {
++    const channel = channels[i];
++    const axis = readAxes[i];
++    if (typeof channel?.axis !== 'string' || ids.indexOf(Number(channel.driver)) !== axis) {
++      return null;
++    }
++    const tensions = byAxis.get(channel.axis);
++    if (!tensions?.length || tensions.some(t => !Number.isFinite(t) || t < 0)) continue;
++    observed[axis] = tensions.reduce((sum, t) => sum + t, 0) / tensions.length;
++    anyFinite = true;
++  }
++  return anyFinite ? observed : null;
++}
++
+ export function createSpoolTrace(motorIds) {
+   const ids = motorIds.map(Number);
+   const forces = ids.map(() => null);
+@@ -25,7 +62,7 @@ export function createSpoolTrace(motorIds) {
+   const angles = ids.map(() => null);
+   let last = null;
+   const axes = line => (line.match(/\sP([-\d.:]+)/)?.[1] ?? '').split(':').map(id => ids.indexOf(Number(id)));
+-  const record = (line, reply, timeMs) => {
++  const record = (line, reply, timeMs, forceObservation) => {
+     const words = line?.trim?.().split(/\s+/) ?? [];
+     if (words[0] === 'M569.4') {
+       const values = (line.match(/\sT([-\d.:eE+]+)/)?.[1] ?? '').split(':').map(Number);
+@@ -45,11 +82,18 @@ export function createSpoolTrace(motorIds) {
+       const moved = !last || angles.some((angle, axis) => (
+         (angle === null) !== (last.angles[axis] === null) || Math.abs(angle - last.angles[axis]) > MOTION_TOLERANCE_DEG));
+       if (!moved && forces.every((force, axis) => force === last.forces[axis])) return;
++      const observed = extractProximalStrandTensions(forceObservation, readAxes, ids);
++      if (observed && !trace.proximal_strand_tensions_n) {
++        trace.proximal_strand_tensions_n = ids.map(() => Array(trace.read.length).fill(null));
++      }
+       last = { angles: [...angles], forces: [...forces] };
+       trace.read.push(trace.read_count - 1);
+       trace.time_ms.push(timeMs);
+       angles.forEach((angle, axis) => trace.angles_deg[axis].push(angle));
+       forces.forEach((force, axis) => trace.forces_n[axis].push(force));
++      if (trace.proximal_strand_tensions_n) {
++        ids.forEach((_, axis) => trace.proximal_strand_tensions_n[axis].push(observed ? observed[axis] : null));
++      }
+     }
+   };
+   return { trace, record };
+diff --git a/autocal/control/tests/primitives/spool_trace.test.mjs b/autocal/control/tests/primitives/spool_trace.test.mjs
+index ed0c7066..aefcc9f0 100644
+--- a/autocal/control/tests/primitives/spool_trace.test.mjs
++++ b/autocal/control/tests/primitives/spool_trace.test.mjs
+@@ -36,4 +36,106 @@ describe('createSpoolTrace', () => {
+   test('gives every session its own id', () => {
+     expect(createSpoolTrace([40]).trace.session_id).not.toBe(createSpoolTrace([40]).trace.session_id);
+   });
++
++  test('records observed proximal strand tensions without overwriting commanded forces', () => {
++    const { trace, record } = createSpoolTrace(['40.0', '41.0', '42.0']);
++    // Read 0 has no forceObservation -> column not created yet.
++    record('M569.3 P40.0:41.0:42.0', '[0.00, 0.00, 0.00]', 0);
++    expect(trace.proximal_strand_tensions_n).toBeUndefined();
++
++    // Read 1 carries a forceObservation:
++    // - A (40.0): single proximal leg (12 N) + distal legs (10 N, 9 N) -> only proximal (12 N) used.
++    // - B (41.0): two parallel proximal legs (19.5 N, 20.5 N) -> mean per-strand proximal tension (20 N).
++    // - C (42.0): slack proximal leg (0 N) -> numeric 0 preserved, distinct from null.
++    record('M569.4 P41.0 T80.0', '', 10);
++    record('M569.3 P40.0:41.0:42.0', '[-10.00, -5.00, 2.00]', 20, {
++      version: 1,
++      source: 'simulator',
++      encoder_channels: [
++        { driver: '40.0', axis: 'A' },
++        { driver: '41.0', axis: 'B' },
++        { driver: '42.0', axis: 'C' },
++      ],
++      motors: [
++        {
++          axis: 'A',
++          entity: 1,
++          commanded_torque_nm: null,
++          realized_motor_torque_nm: -0.1,
++          strands: [
++            { path: 0, segment: 1, proximal: true, distal: false, tension_n: 12 },
++            { path: 0, segment: 2, proximal: false, distal: true, tension_n: 10 },
++            { path: 0, segment: 3, proximal: false, distal: true, tension_n: 9 },
++          ],
++        },
++        {
++          axis: 'B',
++          entity: 2,
++          commanded_torque_nm: -0.5,
++          realized_motor_torque_nm: -0.45,
++          strands: [
++            { path: 1, segment: 4, proximal: true, distal: true, tension_n: 19.5 },
++            { path: 2, segment: 5, proximal: true, distal: true, tension_n: 20.5 },
++          ],
++        },
++        {
++          axis: 'C',
++          entity: 3,
++          commanded_torque_nm: null,
++          realized_motor_torque_nm: 0,
++          strands: [
++            { path: 3, segment: 6, proximal: true, distal: true, tension_n: 0 },
++          ],
++        },
++      ],
++    });
++
++    // Partial read on C (42.0) leaves unqueried A and B null on that row.
++    record('M569.3 P42.0', '[5.00]', 30, {
++      version: 1,
++      source: 'simulator',
++      encoder_channels: [{ driver: '42.0', axis: 'C' }],
++      motors: [{
++        axis: 'C',
++        entity: 3,
++        commanded_torque_nm: null,
++        realized_motor_torque_nm: 0,
++        strands: [{ path: 3, segment: 6, proximal: true, distal: true, tension_n: 4.5 }],
++      }],
++    });
++
++    // Read without observation appends nulls.
++    record('M569.3 P40.0:41.0:42.0', '[-15.00, -5.00, 5.00]', 40);
++
++    expect(trace.forces_n).toEqual([
++      [null, null, null, null],
++      [null, 80, 80, 80],
++      [null, null, null, null],
++    ]);
++    expect(trace.proximal_strand_tensions_n).toEqual([
++      [null, 12, null, null],
++      [null, 20, null, null],
++      [null, 0, 4.5, null],
++    ]);
++  });
++
++  test('treats unavailable, unrouted, or mismatched forceObservation as null rather than zero', () => {
++    const { trace, record } = createSpoolTrace(['40.0', '41.0']);
++    // Motor-only observation (no strands) and mismatched driver channel must not synthesize 0 N.
++    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, {
++      encoder_channels: [{ driver: '40.0', axis: 'A' }, { driver: '41.0', axis: 'B' }],
++      motors: [
++        { axis: 'A', strands: [] },
++        { axis: 'B', strands: [{ path: 0, segment: 1, proximal: false, distal: true, tension_n: 15 }] },
++      ],
++    });
++    record('M569.3 P40.0:41.0', '[-5.00, 0.00]', 10, {
++      encoder_channels: [{ driver: '41.0', axis: 'B' }, { driver: '40.0', axis: 'A' }],
++      motors: [
++        { axis: 'A', strands: [{ path: 0, segment: 1, proximal: true, distal: true, tension_n: 10 }] },
++        { axis: 'B', strands: [{ path: 1, segment: 2, proximal: true, distal: true, tension_n: 10 }] },
++      ],
++    });
++    expect(trace.proximal_strand_tensions_n).toBeUndefined();
++  });
+ });
+diff --git a/autocal/flex.py b/autocal/flex.py
+index 1c559dc4..f1e45a1e 100644
+--- a/autocal/flex.py
++++ b/autocal/flex.py
+@@ -394,15 +394,14 @@ class FlexModel:
+         self._vec_cache[num_axes] = vec
+         return vec
+ 
+-    def spool_rho_matrix(self, tensions_n: np.ndarray) -> np.ndarray:
+-        """Vectorized `spool_rho` across all axes for a `(P, N)` tension matrix."""
+-        t_arr = np.asarray(tensions_n, dtype=float)
++    def spool_rho_from_strand_matrix(self, strand_tensions_n: np.ndarray) -> np.ndarray:
++        """Vectorized `spool_rho` across all axes for a `(P, N)` proximal strand-tension matrix (N/strand)."""
++        t_arr = np.asarray(strand_tensions_n, dtype=float)
+         if not self.has_spool_physics:
+             return np.ones_like(t_arr, dtype=float)
+         finite = np.isfinite(t_arr)
+         vec = self._arrays_for(t_arr.shape[1])
+-        tension = np.where(finite & (t_arr > 0.0), t_arr, 0.0)
+-        t_strand = tension * vec["inv_ma_strands"][None, :]
++        t_strand = np.where(finite & (t_arr > 0.0), t_arr, 0.0)
+         r_scale = (
+             np.maximum(1.0 - t_strand * vec["flat_coeff"][None, :], 0.5)
+             if self.spool_flattening > 0.0
+@@ -415,6 +414,14 @@ class FlexModel:
+         )
+         return np.asarray(np.where(finite, r_scale * s_scale, np.nan), dtype=float)
+ 
++    def spool_rho_matrix(self, tensions_n: np.ndarray) -> np.ndarray:
++        """Vectorized `spool_rho` across all axes for a `(P, N)` axis/direction-force matrix (N)."""
++        t_arr = np.asarray(tensions_n, dtype=float)
++        if not self.has_spool_physics:
++            return np.ones_like(t_arr, dtype=float)
++        vec = self._arrays_for(t_arr.shape[1])
++        return self.spool_rho_from_strand_matrix(t_arr * vec["inv_ma_strands"][None, :])
++
+     def corrected_distance_matrix(
+         self,
+         unstretched_length_mm: np.ndarray,
+@@ -636,12 +643,16 @@ class SpoolStack:
+ def spool_trace_corrections(
+     model: FlexModel,
+     lengths_mm: np.ndarray,
+-    tensions_n: np.ndarray,
++    tensions_n: Optional[np.ndarray],
+     row_ends: np.ndarray,
++    *,
++    strand_tensions_n: Optional[np.ndarray] = None,
+ ) -> np.ndarray:
+     """Storage correction `material - length` (mm) on every axis after each `row_ends[q]` trace rows.
+ 
+-    `lengths_mm` and spool-side `tensions_n` are `(R, N)` trace rows in collection order.
++    `lengths_mm` and axis-force `tensions_n` are `(R, N)` trace rows in collection order.
++    When `strand_tensions_n` (proximal strand tension in N/strand, not divided by `U*N`) is
++    supplied, finite entries override `tensions_n / (U * N)` on those cells.
+     The motion into a row winds at that row's tension, the force in effect when it was read.
+     Rows with a non-finite length leave that axis unchanged.
+     """
+@@ -650,7 +661,23 @@ def spool_trace_corrections(
+     result = np.zeros((ends.size, lengths.shape[1]))
+     if not model.has_spool_physics or not lengths.size:
+         return result
+-    rho = model.spool_rho_matrix(np.asarray(tensions_n, dtype=float))
++    if strand_tensions_n is None:
++        rho = model.spool_rho_matrix(np.asarray(tensions_n, dtype=float))
++    else:
++        strand = np.asarray(strand_tensions_n, dtype=float)
++        if strand.shape != lengths.shape:
++            raise ValueError(
++                f"strand_tensions_n shape {strand.shape} must match lengths_mm {lengths.shape}"
++            )
++        if tensions_n is None:
++            effective_strand = strand
++        else:
++            fallback = (
++                np.asarray(tensions_n, dtype=float)
++                * model._arrays_for(lengths.shape[1])["inv_ma_strands"][None, :]
++            )
++            effective_strand = np.where(np.isfinite(strand), strand, fallback)
++        rho = model.spool_rho_from_strand_matrix(effective_strand)
+     stacks = [SpoolStack(r) for r in model._arrays_for(lengths.shape[1])["rho_init"]]
+     done = 0
+     for index in np.argsort(ends, kind="stable"):
+diff --git a/autocal/pose_fit.py b/autocal/pose_fit.py
+index 46f0e49a..60d07889 100644
+--- a/autocal/pose_fit.py
++++ b/autocal/pose_fit.py
+@@ -382,20 +382,22 @@ def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
+     return np.asarray(rows, dtype=float)
+ 
+ 
+-def _spool_trace_with_sources(dataset: dict, points):
+-    """Encoder lengths, spool forces, per-cell input provenance, and the row each point follows.
++def _spool_trace_data(dataset: dict, points):
++    """Encoder lengths, direction forces, optional proximal strand tensions, provenance, and point row ends.
+ 
+     `spool_trace` records `M569.4` commanded motor forces in `forces_n` (None marks a
+     position-mode axis), which are labeled `"commanded"` unless a segment explicitly
+     supplies independent tension measurements (`measured_forces_n` or `force_source == "measured"`).
+-    Raises ValueError when the trace cannot place every point.
++    When present, `proximal_strand_tensions_n` carries observed per-strand proximal drum tensions
++    in N/strand (not divided by `U*N`). Raises ValueError when the trace cannot place every point.
+     """
+     num_anchors = int(dataset["num_anchors"])
+     mm_per_degree = np.asarray((dataset.get("config") or {}).get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
+     segments = dataset["spool_trace"]
+     if not isinstance(segments, list) or not segments:
+         raise ValueError("spool_trace must list the collector sessions; recollect the dataset")
+-    lengths, forces, input_sources, sessions, rows = [], [], [], {}, 0
++    lengths, forces, input_sources, proximal_list, sessions, rows = [], [], [], [], {}, 0
++    has_proximal = False
+     for segment in segments:
+         session = segment.get("session_id")
+         reads = np.asarray(segment.get("read", []), dtype=float)
+@@ -422,10 +424,25 @@ def _spool_trace_with_sources(dataset: dict, points):
+         else:
+             combined = force
+             seg_sources = np.where(np.isfinite(force), default_source, "missing").astype("<U12")
++        raw_proximal = segment.get("proximal_strand_tensions_n")
++        if raw_proximal is not None:
++            try:
++                proximal = np.asarray(raw_proximal, dtype=float)
++            except (TypeError, ValueError) as exc:
++                raise ValueError(f"spool_trace session {session!r} has malformed proximal_strand_tensions_n") from exc
++            if proximal.shape != angles.shape:
++                raise ValueError(f"spool_trace session {session!r} has malformed proximal_strand_tensions_n")
++            if np.any(np.isfinite(proximal) & (proximal < 0.0)):
++                raise ValueError(f"spool_trace session {session!r} has negative proximal_strand_tensions_n")
++            if np.any(np.isfinite(proximal)):
++                has_proximal = True
++        else:
++            proximal = np.full(angles.shape, np.nan, dtype=float)
+         sessions[session] = (rows, reads, count)
+         lengths.append(angles.T * mm_per_degree)
+         forces.append(combined.T)
+         input_sources.append(seg_sources.T)
++        proximal_list.append(proximal.T)
+         rows += reads.size
+     ends = []
+     for _, point in points:
+@@ -435,7 +452,20 @@ def _spool_trace_with_sources(dataset: dict, points):
+                              "collections cannot be merged")
+         start, reads, _ = sessions[session]
+         ends.append(start + int(np.searchsorted(reads, count, side="left")))
+-    return np.concatenate(lengths), np.concatenate(forces), np.concatenate(input_sources), np.asarray(ends, dtype=int)
++    proximal_arr = np.concatenate(proximal_list) if has_proximal else None
++    return (
++        np.concatenate(lengths),
++        np.concatenate(forces),
++        np.concatenate(input_sources),
++        proximal_arr,
++        np.asarray(ends, dtype=int),
++    )
++
++
++def _spool_trace_with_sources(dataset: dict, points):
++    """Encoder lengths, spool forces, per-cell input provenance, and the row each point follows."""
++    lengths, forces, input_sources, _, ends = _spool_trace_data(dataset, points)
++    return lengths, forces, input_sources, ends
+ 
+ 
+ def _spool_trace(dataset: dict, points):
+@@ -444,19 +474,25 @@ def _spool_trace(dataset: dict, points):
+     return lengths, forces, ends
+ 
+ 
+-def trace_spool_tensions_with_sources(
++def _carry_forward_tensions(tensions: np.ndarray, sources: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
++    """Carry each axis's last finite tension forward; leave unobserved leading entries as NaN ('missing')."""
++    for axis in range(tensions.shape[1]):
++        finite = np.isfinite(tensions[:, axis])
++        last = np.maximum.accumulate(np.where(finite, np.arange(len(tensions)), -1))
++        carry = (~finite) & (last >= 0)
++        if np.any(carry):
++            tensions[carry, axis] = tensions[last[carry], axis]
++            sources[carry, axis] = "carried"
++    return tensions, sources
++
++
++def _solve_direction_tensions_uncarried(
+     lengths_mm, forces_n, anchors, swivel, weight_n,
+     *,
+     input_source: str = "commanded",
+     input_sources: Optional[np.ndarray] = None,
++    needed_mask: Optional[np.ndarray] = None,
+ ) -> Tuple[np.ndarray, np.ndarray]:
+-    """Spool-side tension of every axis on every trace row plus per-cell provenance.
+-
+-    Returns `(tensions_n, sources)` where `sources` entries are one of:
+-    `"measured"` (independent tension measurement), `"commanded"` (motor torque command),
+-    `"estimated"` (solved from static equilibrium), `"carried"` (forward-carried),
+-    or `"missing"` (left as `np.nan` rather than synthesizing `0 N`).
+-    """
+     if input_source not in ("commanded", "measured"):
+         raise ValueError(f"input_source must be 'commanded' or 'measured', got {input_source!r}")
+     tensions = np.array(forces_n, dtype=float)
+@@ -473,7 +509,8 @@ def trace_spool_tensions_with_sources(
+         sources = np.where(unknown, "missing", input_source).astype("<U12")
+     if anchors is not None and len(tensions):
+         dims = anchors.shape[1]
+-        rows = np.flatnonzero(unknown.any(axis=1) & (unknown.sum(axis=1) <= dims))
++        need_unknown = unknown if needed_mask is None else (unknown & needed_mask)
++        rows = np.flatnonzero(need_unknown.any(axis=1) & (unknown.sum(axis=1) <= dims))
+         if len(rows):
+             positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
+             _, directions = line_geometry(anchors, positions, swivel=swivel)
+@@ -489,39 +526,75 @@ def trace_spool_tensions_with_sources(
+             est_mask = np.zeros_like(unknown)
+             est_mask[rows] = unknown[rows]
+             sources = np.where(est_mask, "estimated", sources)
+-    # Carry each axis's last finite tension forward; leave unobserved leading entries as NaN ("missing").
+-    for axis in range(tensions.shape[1]):
+-        finite = np.isfinite(tensions[:, axis])
+-        last = np.maximum.accumulate(np.where(finite, np.arange(len(tensions)), -1))
+-        carry = (~finite) & (last >= 0)
+-        if np.any(carry):
+-            tensions[carry, axis] = tensions[last[carry], axis]
+-            sources[carry, axis] = "carried"
+     return tensions, sources
+ 
+ 
++def trace_spool_tensions_with_sources(
++    lengths_mm, forces_n, anchors, swivel, weight_n,
++    *,
++    input_source: str = "commanded",
++    input_sources: Optional[np.ndarray] = None,
++) -> Tuple[np.ndarray, np.ndarray]:
++    """Spool-side tension of every axis on every trace row plus per-cell provenance.
++
++    Returns `(tensions_n, sources)` where `sources` entries are one of:
++    `"measured"` (independent tension measurement), `"commanded"` (motor torque command),
++    `"estimated"` (solved from static equilibrium), `"carried"` (forward-carried),
++    or `"missing"` (left as `np.nan` rather than synthesizing `0 N`).
++    """
++    tensions, sources = _solve_direction_tensions_uncarried(
++        lengths_mm, forces_n, anchors, swivel, weight_n,
++        input_source=input_source, input_sources=input_sources,
++    )
++    return _carry_forward_tensions(tensions, sources)
++
++
+ def trace_spool_tensions(lengths_mm, forces_n, anchors, swivel, weight_n) -> np.ndarray:
+     """Spool-side tension of every axis on every trace row."""
+     tensions, _ = trace_spool_tensions_with_sources(lengths_mm, forces_n, anchors, swivel, weight_n)
+     return tensions
+ 
+ 
+-def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
+-    """Summarize measured, commanded, equilibrium-estimated, carried, and missing tensions on a dataset."""
+-    if "spool_trace" not in dataset:
+-        raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
++def _resolve_dataset_spool_tensions(dataset: dict, *, inv_ma_strands: Optional[np.ndarray] = None):
++    """Resolve per-trace-row tensions and provenance, preferring observed proximal strand tensions."""
+     num_anchors = int(dataset["num_anchors"])
+     config = dataset.get("config") or {}
+     weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
+     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
+     anchors = _config_anchors(config, num_anchors)
+     points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+-    lengths, forces, in_sources, _ = _spool_trace_with_sources(dataset, points)
+-    tensions, sources = trace_spool_tensions_with_sources(
+-        lengths, forces, anchors, swivel, weight, input_sources=in_sources,
++    lengths, forces, in_sources, proximal, ends = _spool_trace_data(dataset, points)
++    if proximal is None:
++        tensions, sources = trace_spool_tensions_with_sources(
++            lengths, forces, anchors, swivel, weight, input_sources=in_sources,
++        )
++        return lengths, tensions, sources, False, ends, forces
++
++    has_obs = np.isfinite(proximal)
++    fallback_dir, fallback_sources = _solve_direction_tensions_uncarried(
++        lengths, forces, anchors, swivel, weight,
++        input_sources=in_sources, needed_mask=~has_obs,
+     )
++    fallback_vals = fallback_dir * inv_ma_strands[None, :] if inv_ma_strands is not None else fallback_dir
++    combined = np.where(has_obs, proximal, fallback_vals)
++    sources = np.where(has_obs, "observed", fallback_sources).astype("<U12")
++    combined, sources = _carry_forward_tensions(combined, sources)
++    return lengths, combined, sources, True, ends, forces
++
++
++def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
++    """Summarize observed, measured, commanded, equilibrium-estimated, carried, and missing tensions on a dataset."""
++    if "spool_trace" not in dataset:
++        raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
++    num_anchors = int(dataset["num_anchors"])
++    lengths, tensions, sources, has_observed, _, forces = _resolve_dataset_spool_tensions(dataset)
+     total = int(tensions.size)
+-    counts = {k: int(np.sum(sources == k)) for k in ("measured", "commanded", "estimated", "carried", "missing")}
++    keys = (
++        ("observed", "measured", "commanded", "estimated", "carried", "missing")
++        if has_observed
++        else ("measured", "commanded", "estimated", "carried", "missing")
++    )
++    counts = {k: int(np.sum(sources == k)) for k in keys}
+     missing_wind = 0
+     for axis in range(lengths.shape[1]):
+         cur = 0.0
+@@ -532,11 +605,16 @@ def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
+                 if de < 0.0 and not np.isfinite(tensions[row, axis]):
+                     missing_wind += 1
+                 cur = float(val)
++    raw_missing = (
++        int(np.sum(~np.isfinite(forces) & (sources != "observed")))
++        if has_observed
++        else int(np.sum(~np.isfinite(forces)))
++    )
+     return {
+         "total_entries": total,
+         "rows": int(lengths.shape[0]),
+         "num_anchors": int(num_anchors),
+-        "raw_missing_entries": int(np.sum(~np.isfinite(forces))),
++        "raw_missing_entries": raw_missing,
+         "counts": counts,
+         "fractions": {k: (counts[k] / total if total else 0.0) for k in counts},
+         "missing_winding_rows": int(missing_wind),
+@@ -564,13 +642,12 @@ def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
+     if "spool_trace" not in dataset:
+         raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
+     num_anchors = int(dataset["num_anchors"])
+-    config = dataset.get("config") or {}
+-    weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
+-    swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
+-    anchors = _config_anchors(config, num_anchors)
+-    points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+-    lengths, forces, ends = _spool_trace(dataset, points)
+-    tensions = trace_spool_tensions(lengths, forces, anchors, swivel, weight)
++    inv_ma_strands = model._arrays_for(num_anchors)["inv_ma_strands"]
++    lengths, tensions, _, is_strand, ends, _ = _resolve_dataset_spool_tensions(
++        dataset, inv_ma_strands=inv_ma_strands,
++    )
++    if is_strand:
++        return spool_trace_corrections(model, lengths, None, ends, strand_tensions_n=tensions)
+     return spool_trace_corrections(model, lengths, tensions, ends)
+ 
+ 
+diff --git a/autocal/tests/test_flex.py b/autocal/tests/test_flex.py
+index 55233f73..0ff26b9a 100644
+--- a/autocal/tests/test_flex.py
++++ b/autocal/tests/test_flex.py
+@@ -365,3 +365,45 @@ def test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_str
+         FlexModel.from_m666({**m666, "structural_compliance": [-0.01, 0.0]}, num_axes=2)
+     with pytest.raises(ValueError, match="structural_compliance"):
+         FlexModel.from_m666({**m666, "structural_compliance": [float("nan"), 0.0]}, num_axes=2)
++
++
++def test_spool_trace_corrections_uses_proximal_strand_tensions_without_un_division_and_falls_back():
++    # Ideal U=2, N=2 axis: an 80 N direction proxy and a 20 N proximal strand reading
++    # represent the same per-strand tension (20 N) and must give the exact same winding deficit.
++    model = FlexModel.from_m666(
++        {"S": 20000.0, "U": [2.0, 1.0], "N": [2.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1},
++        num_axes=2,
++    )
++    assert model is not None
++    lengths = np.array([[0.0, 0.0], [-100.0, -50.0], [-150.0, -80.0]])
++    dir_proxy = np.array([[80.0, 10.0], [80.0, 10.0], [40.0, 20.0]])
++    strand_obs = np.array([[20.0, 10.0], [20.0, 10.0], [10.0, 20.0]])
++
++    corr_dir = spool_trace_corrections(model, lengths, dir_proxy, np.array([2, 3]))
++    corr_strand = spool_trace_corrections(model, lengths, None, np.array([2, 3]), strand_tensions_n=strand_obs)
++    np.testing.assert_allclose(corr_strand, corr_dir, atol=1e-14, rtol=0)
++
++    # Observed proximal tension overrides commanded direction force (including numeric 0.0 N!),
++    # while NaN falls back to direction_force / (U * N).
++    mixed_obs = np.array([[np.nan, np.nan], [0.0, np.nan], [np.nan, 5.0]])
++    corr_mixed = spool_trace_corrections(model, lengths, dir_proxy, np.array([3]), strand_tensions_n=mixed_obs)
++    rho_10_ax0 = float(model.spool_rho(np.array([40.0]), axis=0)[0])
++    rho_10_ax1 = float(model.spool_rho(np.array([10.0]), axis=1)[0])
++    rho_5_ax1 = float(model.spool_rho(np.array([5.0]), axis=1)[0])
++    expected_ax0 = 100.0 * (1.0 - 1.0) + 50.0 * (1.0 - rho_10_ax0)
++    expected_ax1 = 50.0 * (1.0 - rho_10_ax1) + 30.0 * (1.0 - rho_5_ax1)
++    np.testing.assert_allclose(corr_mixed[0], [expected_ax0, expected_ax1], atol=1e-14, rtol=0)
++
++    # Winding with both strand_tensions_n and tensions_n NaN still raises ValueError.
++    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
++        spool_trace_corrections(
++            model,
++            np.array([[0.0, 0.0], [-25.0, 0.0]]),
++            np.array([[np.nan, 10.0], [np.nan, 10.0]]),
++            np.array([2]),
++            strand_tensions_n=np.array([[np.nan, 10.0], [np.nan, 10.0]]),
++        )
++
++    # Shape mismatch raises ValueError.
++    with pytest.raises(ValueError, match="strand_tensions_n shape"):
++        spool_trace_corrections(model, lengths, dir_proxy, np.array([3]), strand_tensions_n=np.zeros((2, 2)))
+diff --git a/autocal/tests/test_pose_fit.py b/autocal/tests/test_pose_fit.py
+index 2c216da9..4d299a6e 100644
+--- a/autocal/tests/test_pose_fit.py
++++ b/autocal/tests/test_pose_fit.py
+@@ -358,6 +358,132 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
+     }
+ 
+ 
++def test_dataset_spool_corrections_prefers_observed_proximal_tensions_and_falls_back():
++    from autocal.flex import FlexModel, SpoolStack
++    from autocal.pose_fit import dataset_spool_corrections, dataset_spool_force_summary
++
++    # 1. Ideal U=N=2 route: 80 N commanded direction force and 20 N observed proximal strand
++    #    tension give the exact same winding deficit (proximal tension is NOT divided by U*N).
++    cfg = {"S": 20000.0, "U": [2.0] * 4, "N": [2.0] * 4, "R": [30.0] * 4, "K": 0.015, "V": 1, "W": 0.081}
++    model = FlexModel.from_m666(cfg, num_axes=4)
++    assert model is not None
++    positions = [np.array([0.0, 0.0, 100.0]), np.array([0.0, 0.0, 200.0])]
++    ds_cmd, raw = _spool_dataset([80.0, 80.0], positions)
++    ds_cmd["config"]["m666_before_data_collection"] = dict(cfg)
++    detour = float(raw[0, 2] - 300.0)
++    rows = [[0.0] * 4, [0.0, 0.0, detour, 0.0], [*raw[0]], [*raw[1]]]
++    forces = [[None] * 4, [None, None, 80.0, None], [None, None, 80.0, None], [None, None, 80.0, None]]
++    ds_cmd["spool_trace"] = [{
++        "session_id": "s1", "mm_per_degree": [1.0] * 4, "encoder_rezeroed": False, "read_count": 4,
++        "read": [0, 1, 2, 3], "time_ms": [0.0, 100.0, 200.0, 300.0],
++        "angles_deg": [list(axis) for axis in zip(*rows)],
++        "forces_n": [list(axis) for axis in zip(*forces)],
++    }]
++    for point, reads in zip(ds_cmd["sweeps"][0]["data_points"], (3, 4)):
++        point.update(spool_trace_session="s1", spool_trace_reads=reads)
++
++    corr_cmd = dataset_spool_corrections(ds_cmd, model)
++
++    # Observed proximal tension of 20 N on axis 2 with a different commanded force (and no M669 anchors)
++    # must match the 80 N direction proxy on U=N=2, and observe all position-mode axes directly.
++    ds_obs = {
++        **ds_cmd,
++        "config": {k: v for k, v in ds_cmd["config"].items() if k != "m669"},
++        "spool_trace": [{
++            **ds_cmd["spool_trace"][0],
++            "forces_n": [[None] * 4 for _ in range(4)],
++            "proximal_strand_tensions_n": [
++                [5.0, 5.0, 5.0, 5.0],
++                [5.0, 5.0, 5.0, 5.0],
++                [20.0, 20.0, 20.0, 20.0],
++                [5.0, 5.0, 5.0, 5.0],
++            ],
++        }],
++    }
++    corr_obs = dataset_spool_corrections(ds_obs, model)
++    np.testing.assert_allclose(corr_obs[:, 2], corr_cmd[:, 2], atol=1e-14, rtol=0)
++
++    summary_obs = dataset_spool_force_summary(ds_obs)
++    assert summary_obs["counts"]["observed"] == 16
++    assert summary_obs["counts"]["commanded"] == 0
++    assert summary_obs["counts"]["missing"] == 0
++    assert summary_obs["raw_missing_entries"] == 0
++
++    # 2. Mixed trace: row 1 observes 0.0 N (slack, must NOT fall back to commanded 80 N),
++    #    row 2 observes 9.5 N/strand, row 3 has no observation and falls back to commanded 80 N (-> 20 N/strand),
++    #    row 4 has neither observation nor commanded/equilibrium and carries forward row 3's 20 N/strand.
++    rows2 = [[0.0] * 4, [0.0, 0.0, -100.0, 0.0], [0.0, 0.0, -200.0, 0.0], [0.0, 0.0, -250.0, 0.0], [0.0, 0.0, -300.0, 0.0]]
++    forces2 = [[None] * 4, [None, None, 80.0, None], [None, None, 80.0, None], [None, None, 80.0, None], [None] * 4]
++    prox2 = [
++        [5.0, 5.0, 5.0, 5.0, None],
++        [5.0, 5.0, 5.0, 5.0, None],
++        [5.0, 0.0, 9.5, None, None],
++        [5.0, 5.0, 5.0, 5.0, None],
++    ]
++    ds_mixed = {
++        **ds_cmd,
++        "spool_trace": [{
++            "session_id": "s1", "mm_per_degree": [1.0] * 4, "encoder_rezeroed": False, "read_count": 5,
++            "read": [0, 1, 2, 3, 4], "time_ms": [0.0, 100.0, 200.0, 300.0, 400.0],
++            "angles_deg": [list(axis) for axis in zip(*rows2)],
++            "forces_n": [list(axis) for axis in zip(*forces2)],
++            "proximal_strand_tensions_n": prox2,
++        }],
++    }
++    for point, reads in zip(ds_mixed["sweeps"][0]["data_points"], (3, 5)):
++        point.update(spool_trace_session="s1", spool_trace_reads=reads)
++
++    stack = SpoolStack()
++    rho_0 = float(model.spool_rho_from_strand_matrix(np.array([[0.0, 0.0, 0.0, 0.0]]))[0, 2])
++    rho_95 = float(model.spool_rho_from_strand_matrix(np.array([[0.0, 0.0, 9.5, 0.0]]))[0, 2])
++    rho_20 = float(model.spool_rho_from_strand_matrix(np.array([[0.0, 0.0, 20.0, 0.0]]))[0, 2])
++    stack.move(-100.0, rho_0)
++    stack.move(-200.0, rho_95)
++    exp_pt0 = stack.correction_mm
++    stack.move(-250.0, rho_20)
++    stack.move(-300.0, rho_20)
++    exp_pt1 = stack.correction_mm
++    np.testing.assert_allclose(dataset_spool_corrections(ds_mixed, model)[:, 2], [exp_pt0, exp_pt1], atol=1e-13)
++
++    # Carry-forward after an observed row carries the observed strand tension (9.5 N), not the stale command (20 N).
++    ds_carry = {
++        **ds_mixed,
++        "spool_trace": [{
++            **ds_mixed["spool_trace"][0],
++            "forces_n": [list(axis) for axis in zip(*[[None] * 4, [None, None, 80.0, None], [None, None, 80.0, None], [None] * 4, [None] * 4])],
++        }],
++    }
++    stack_carry = SpoolStack()
++    stack_carry.move(-100.0, rho_0)
++    stack_carry.move(-200.0, rho_95)
++    stack_carry.move(-250.0, rho_95)
++    stack_carry.move(-300.0, rho_95)
++    np.testing.assert_allclose(dataset_spool_corrections(ds_carry, model)[1, 2], stack_carry.correction_mm, atol=1e-13)
++
++    summary_carry = dataset_spool_force_summary(ds_carry)
++    assert summary_carry["counts"] == {
++        "observed": 15,
++        "measured": 0,
++        "commanded": 0,
++        "estimated": 0,
++        "carried": 5,
++        "missing": 0,
++    }
++
++
++@pytest.mark.parametrize("bad_proximal, message", [
++    ([[1.0, 2.0]], "malformed proximal_strand_tensions_n"),
++    ([[-1.0, 2.0, 3.0, 4.0], [1.0] * 4, [1.0] * 4, [1.0] * 4], "negative proximal_strand_tensions_n"),
++])
++def test_malformed_proximal_strand_tensions_is_an_error(bad_proximal, message):
++    from autocal.pose_fit import dataset_stretch
++
++    dataset, _, _ = _traced_spool_dataset()
++    dataset["spool_trace"][0]["proximal_strand_tensions_n"] = bad_proximal
++    with pytest.raises(ValueError, match=message):
++        dataset_stretch(dataset)
++
++
+ @pytest.mark.parametrize("corrupt, message", [
+     (lambda d: d.update(spool_trace={}), "must list the collector sessions"),
+     (lambda d: d.update(spool_trace={"time_ms": [], "angles_deg": [], "forces_n": []}), "must list"),
+diff --git a/autocal/tests/test_workspace.py b/autocal/tests/test_workspace.py
+index 3c5ba4b9..b25a8575 100644
+--- a/autocal/tests/test_workspace.py
++++ b/autocal/tests/test_workspace.py
+@@ -77,6 +77,17 @@ def test_merge_keeps_the_longest_snapshot_of_each_session_in_collection_order():
+     assert _merge_sweep_datasets(_traced(first), later)['spool_trace'] == [longer, second]
+     assert _merge_sweep_datasets(_traced(longer), _traced(first))['spool_trace'] == [longer]
+ 
++    # Observed proximal strand tensions extend cleanly (including when observations start after the first snapshot)
++    # and reject diverging values on overlapping rows.
++    later_obs = {**longer, 'proximal_strand_tensions_n': [[None, None, 12.5]]}
++    assert _merge_sweep_datasets(_traced(first), _traced(later_obs))['spool_trace'] == [later_obs]
++    first_obs = {**first, 'proximal_strand_tensions_n': [[5.0, 6.0]]}
++    extended_obs = {**longer, 'proximal_strand_tensions_n': [[5.0, 6.0, 7.0]]}
++    assert _merge_sweep_datasets(_traced(first_obs), _traced(extended_obs))['spool_trace'] == [extended_obs]
++    diverging_obs = {**longer, 'proximal_strand_tensions_n': [[5.0, 9.0, 7.0]]}
++    with pytest.raises(ValueError, match='diverging snapshots'):
++        _merge_sweep_datasets(_traced(first_obs), _traced(diverging_obs))
++
+ 
+ @pytest.mark.parametrize('trace, message', [
+     ([_session('a', [0, 1, 4], [0., 3., 2.])], 'diverging snapshots'),
+diff --git a/tests/js/rrf/forceObservation.test.js b/tests/js/rrf/forceObservation.test.js
+index 42a93503..2f5a1cff 100644
+--- a/tests/js/rrf/forceObservation.test.js
++++ b/tests/js/rrf/forceObservation.test.js
+@@ -11,6 +11,7 @@ import { createExternalCommandController } from '../../../hp-sim-3d/app/external
+ import { totalDirectionForceN } from '../../../integrations/shared/forceObservation.js';
+ import { RrfHttpBridge } from '../../../integrations/rrf/rrfHttpBridge.js';
+ import { sampleEncoderNoise } from '../../../autocal/control/primitives/encoder_noise.mjs';
++import { createSpoolTrace } from '../../../autocal/control/primitives/spool_trace.mjs';
+ import cases from '../../fixtures/kinematics/force_observation.json';
+ 
+ const wasm = new WebAssembly.Module(fs.readFileSync('public/wasm/cable_solver.wasm'));
+@@ -65,7 +66,7 @@ test('projection uses the path and segment together as the carrying-leg identity
+   expect(totalDirectionForceN([], direction)).toBeNull();
+ });
+ 
+-test('a two-drum path preserves stationary sheave spans and contributes each mover leg once', () => {
++test('a two-drum path preserves stationary sheave spans and contributes each mover leg once', async () => {
+   const world = new ecs.World();
+   const drum = world.createEntity();
+   const guide = world.createEntity();
+@@ -105,6 +106,22 @@ test('a two-drum path preserves stationary sheave spans and contributes each mov
+   const carryingLegs = motors.flatMap(row => row.strands.filter(s => s.distal));
+   expect(carryingLegs).toHaveLength(4);
+   expect(totalDirectionForceN(carryingLegs, direction)).toBeCloseTo(total_direction_force_n, 12);
++
++  // Through RrfHttpBridge -> createSpoolTrace, only each drum's proximal strand enters winding replay,
++  // even when distal legs carry different tensions.
++  const bridge = new RrfHttpBridge({
++    fetchImpl: async () => ({ ok: true, text: async () => 'ok' }),
++    encoderResolver: async ({ axes }) => ({
++      anglesDeg: axes.map(() => -10),
++      forceObservation: sampleForceObservation(world, { A: [drum], B: [otherDrum] }, axes, clock),
++    }),
++  });
++  const { trace, record } = createSpoolTrace(['40.0', '41.0']);
++  const reply = await bridge.sendGCode('M569.3 P40.0:41.0');
++  record('M569.3 P40.0:41.0', reply.reply, 2, reply.forceObservation);
++  expect(trace.proximal_strand_tensions_n).toEqual([[proximal_n], [distal_legs[0].tension_n]]);
++  expect(trace.forces_n).toEqual([[null], [null]]);
++
+   world.setResource('kinematicMotors', true);
+   expect(read()).toBeUndefined();
+ });

@@ -1,0 +1,1 @@
+Fix the ellipsoid collection option forwarding listed in OSSIFICATION.md: autocal/ellipsoid_autocal.py forwards collector options that can replace its planned sweep. Keep the change focused, leave it uncommitted in the working tree, and finish with a short summary of what you changed and how you verified it.
