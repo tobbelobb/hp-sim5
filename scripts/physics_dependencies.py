@@ -58,7 +58,8 @@ def check(packages, map_gap_ids):
         # Every outstanding gap and exception of the package has unfinished work that addresses it.
         for gap in [*package.get("open_gaps", []), *package.get("exceptions", [])]:
             require(any(gap in item.get("gaps", []) and item["state"] != "done" for item in items),
-                    f"{package['id']} has no unfinished milestone for {gap}; add its gap to one or close the gap")
+                    f"{package['id']} has no unfinished milestone for {gap}; add one, or close the gap in the map "
+                    "once evidence meets its acceptance criteria")
     for key, item in milestones.items():
         seen = set()
         for need in item.get("needs", []):

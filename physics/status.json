@@ -212,7 +212,7 @@
         },
         {
           "id": "slack-evidence",
-          "title": "Measure home load, physical slack and print datum to decide EX6",
+          "title": "Collect home-load, slack and print-datum evidence for the EX6 decision",
           "state": "deferred",
           "gaps": [
             "EX6"
@@ -220,7 +220,7 @@
           "needs": [
             {
               "milestone": "home-reference",
-              "provides": "One home reference, so the fitted intercept isolates slack"
+              "provides": "Consistent home reference for comparing measured slack with the fitted intercept"
             },
             {
               "milestone": "M8-X3/hardware-readback",
@@ -247,8 +247,7 @@
         "EX7"
       ],
       "open_gaps": [
-        "A1",
-        "A4"
+        "A1"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -307,14 +306,6 @@
               "milestone": "torque-mode-bias",
               "provides": "Torque-mode force-error comparison"
             }
-          ]
-        },
-        {
-          "id": "hardware-parameters",
-          "title": "Measure Hangprinter motor friction and cogging for catalog scenes",
-          "state": "deferred",
-          "gaps": [
-            "A4"
           ]
         }
       ]
@@ -550,7 +541,7 @@
         },
         {
           "id": "reeving-conversion",
-          "title": "Verify the ideal U·N reeving conversion through the shared payout",
+          "title": "Verify ideal U²·N compliance conversion on a reduced route via shared payout",
           "state": "open",
           "gaps": [
             "A16"
