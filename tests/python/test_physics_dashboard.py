@@ -206,7 +206,7 @@ class PhysicsRegistryTests(unittest.TestCase):
             (need("B1", "worn-top-z", "X9/anything"), "needs unknown milestone X9/anything"),
             (need("B1", "worn-top-z", "worn-top-z"), "needs unknown milestone worn-top-z"),
             (need("B1", "contact-transfer", "S5-S6/material-payout"), "needs S5-S6/material-payout twice"),
-            (need("M8-X3", "typed-readings", "B1/worn-top-z"), "milestone dependency cycle"),
+            (need("M8-X3", "distal-legs", "B1/worn-top-z"), "milestone dependency cycle"),
             (need("B1", "transmission-law", "B1/held-contact-state"), "B1/transmission-law is done but needs unfinished"),
             (set_field("S5-S6", "slack-evidence", "gaps", []), "S5-S6 has no unfinished milestone for EX6"),
             (set_field("M8-X3", "shared-compliance", "state", "done"), "M8-X3 has no unfinished milestone for A9"),
@@ -288,7 +288,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertNotIn("B1/worn-top-z", payout["unblocks"])
         self.assertIn("S5-S6/slack-evidence", payout["downstream"])  # deferred: downstream, never made ready
         self.assertNotIn("S5-S6/slack-evidence", payout["unblocks"])
-        self.assertEqual(nodes["M8-X3/typed-readings"]["unblocks"], ["M8-X3/distal-legs"])
+        self.assertEqual(nodes["M8-X3/typed-readings"]["unblocks"], [])  # only a deferred milestone waits on it
+        self.assertIn("M8-X3/hardware-readback", nodes["M8-X3/typed-readings"]["downstream"])
 
     def test_ready_is_not_presented_as_safe_concurrency(self):
         from generate_physics_dashboard import REPO, markdown, render

@@ -365,9 +365,9 @@
           ]
         },
         {
-          "id": "typed-readings",
-          "title": "Populate typed readings from the simulator and M569.8; test held-out sweeps",
-          "state": "open",
+          "id": "simulator-readings",
+          "title": "Fill typed proximal readings from the simulator snapshot in the collector",
+          "state": "done",
           "gaps": [
             "A3"
           ],
@@ -375,6 +375,20 @@
             {
               "milestone": "force-station",
               "provides": "Typed reading contract"
+            }
+          ]
+        },
+        {
+          "id": "typed-readings",
+          "title": "Test simulator readings on held-out sweeps; populate M569.8 readings",
+          "state": "open",
+          "gaps": [
+            "A3"
+          ],
+          "needs": [
+            {
+              "milestone": "simulator-readings",
+              "provides": "Collector readings from the simulator snapshot"
             }
           ]
         },
@@ -387,7 +401,7 @@
           ],
           "needs": [
             {
-              "milestone": "typed-readings",
+              "milestone": "simulator-readings",
               "provides": "Collector readings from the simulator snapshot"
             }
           ]
