@@ -149,6 +149,7 @@ def analyse(scratch: Path) -> dict:
     n = int(ds["num_anchors"])
     axis_names = list(truth["anchors_mm"])
     m666 = ds["config"]["m666_before_data_collection"]
+    mm_per_deg = np.asarray(ds["config"]["mm_per_degree"], dtype=float)
     model = FlexModel.from_m666(m666, num_axes=n)
     anchors = np.array([truth["anchors_mm"][a] for a in axis_names])  # scene truth, for both arms
     material = _traced_probe_material(ds, model)
@@ -162,10 +163,15 @@ def analyse(scratch: Path) -> dict:
         traced = material(si, pi, lengths)
         local, unknown = _probe_material_lengths(lengths[:, sensor], forces, sensor, model)
         true_m = np.array([_truth_material_mm(level.get("force_observation"), axis_names) for level in levels])
+        # The encoder at the truth sample's instant: the level's last settle-trace sample (the
+        # baseline has no trace; its window mean stands in). `lengths` are quiet-window means.
+        instant = np.array([np.asarray(level["trace"]["angles_deg"][-1] if level.get("trace") else level["mu_deg"],
+                                       dtype=float) * mm_per_deg for level in levels])
         rho = [float(model.spool_rho(np.array([f]), axis=sensor)[0]) for f in (max(forces), 0.0)]
         rho_min = min(rho[0], float(model._arrays_for(n)["rho_init"][sensor]))
         for k in range(1, len(forces)):
             d_raw = lengths[k] - lengths[k - 1]
+            d_instant = instant[k] - instant[k - 1]
             d_true = true_m[k] - true_m[k - 1]
             d_traced = None if traced is None else traced[k] - traced[k - 1]
             d_local = local[k] - local[k - 1]
@@ -177,11 +183,13 @@ def analyse(scratch: Path) -> dict:
                 "probe": [si, pi], "step": k, "sensor": sensor, "held": list(held),
                 "force_n": [float(forces[k - 1]), float(forces[k])],
                 "raw_mm": float(d_raw[sensor]), "true_mm": float(d_true[sensor]),
+                "instant_mm": float(d_instant[sensor]), "from_baseline": not levels[k - 1].get("trace"),
                 "traced_mm": None if d_traced is None else float(d_traced[sensor]),
                 "untraced_mm": float(d_local),
                 "untraced_unknown_payout_mm": float(unknown[k] - unknown[k - 1]),
                 "bound_mm": float((1 - rho_min) * abs(d_raw[sensor])),
                 "held_raw_mm": d_raw[held].tolist(), "held_true_mm": d_true[held].tolist(),
+                "held_instant_mm": d_instant[held].tolist(),
                 "held_traced_mm": None if d_traced is None else d_traced[held].tolist(),
                 "held_untraced_mm": held_untraced.tolist(),
             })

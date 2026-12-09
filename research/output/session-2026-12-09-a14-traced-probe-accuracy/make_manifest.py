@@ -2,9 +2,10 @@
 
     .venv/bin/python research/output/session-2026-12-09-a14-traced-probe-accuracy/make_manifest.py
 
-`pilot.json` holds two cells that bracket the grid (stock line, default probe; soft line, prewound,
-high probe force). `full.json` holds the 2 x 2 x 2 grid over three seeds plus one repeat of a
-cell, which checks that a collection is reproducible. `run_cell.py` is embedded in every spec
+`pilot.json` holds the two pilot cells as they ran (stock line, default probe; soft line, prewound,
+high probe force). `full.json` holds the stock-line 2 x 2 grid (prewind x probe force) over three
+seeds plus one repeat of a cell, which checks that a collection is reproducible. The soft line was
+dropped after the pilot (pilot.md). Note: regenerating pilot.json embeds the current driver. `run_cell.py` is embedded in every spec
 because the Colab bundle does not ship research/.
 """
 import base64
@@ -14,14 +15,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DRIVER = base64.b64encode((HERE / "run_cell.py").read_bytes()).decode()
-LINES = ("stock", "soft")
+LINES = ("stock",)  # soft (EA / 10) is outside Autocal's envelope: see pilot.md
 PREWIND_STRAND_N = (0.0, 20.0)
 PROBES = ("2,3,1", "4,8,1")
 SEEDS = (1, 2, 3)
 
 
-def spec(line, prewind, probe, seed, suffix=""):
-    cell = f"a14tp-{line}-z{int(prewind)}-p{probe.replace(',', '')}-s{seed}{suffix}"
+def spec(line, prewind, probe, seed, suffix="", prefix="a14tpg"):
+    cell = f"{prefix}-{line}-z{int(prewind)}-p{probe.replace(',', '')}-s{seed}{suffix}"
     return {
         "kind": "command",
         "machine": "hangprinter_3",
@@ -36,9 +37,10 @@ def spec(line, prewind, probe, seed, suffix=""):
 
 
 def main():
-    pilot = [spec("stock", 0.0, "2,3,1", 1), spec("soft", 20.0, "4,8,1", 1)]
+    # The pilot as it ran (IDs a14tp-*); the grid uses a14tpg-* so no run ID is reused.
+    pilot = [spec("stock", 0.0, "2,3,1", 1, prefix="a14tp"), spec("soft", 20.0, "4,8,1", 1, prefix="a14tp")]
     full = [spec(*cell) for cell in itertools.product(LINES, PREWIND_STRAND_N, PROBES, SEEDS)]
-    full.append(spec("soft", 20.0, "4,8,1", 2, suffix="-repeat"))
+    full.append(spec("stock", 20.0, "4,8,1", 2, suffix="-repeat"))
     for name, specs in (("pilot.json", pilot), ("full.json", full)):
         (HERE / name).write_text(json.dumps({"experiments": specs}, indent=1) + "\n", encoding="utf-8")
         print(name, len(specs))
