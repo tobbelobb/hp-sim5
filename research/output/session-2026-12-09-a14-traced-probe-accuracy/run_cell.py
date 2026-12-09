@@ -27,6 +27,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -92,6 +93,11 @@ def build_inputs(scratch: Path, seed: int, line: str, prewind_strand_n: float) -
 
 def collect(scratch: Path, scene: Path, rrf_config: str, probe: str, sweep_points: int, max_steps: int) -> float:
     env = dict(os.environ, HP_SIM5_AUTOCAL_SCENE=str(scene), HP_SIM5_COMPLIANCE_PROBE=probe, PYTHONUNBUFFERED="1")
+    # The Colab bundle ships a prebuilt native engine but no Rust toolchain, and the headless build's
+    # freshness check runs rustc. Use the shipped engine there, as the runner's own probe does.
+    shipped = ROOT / "src/wasm/cable_solver/target/native/physics.node"
+    if not shutil.which("rustc") and shipped.is_file():
+        env.setdefault("HP_SIM5_NATIVE_ENGINE", str(shipped))
     cmd = [sys.executable, "autocal/autocal.py", "--headless-sim", "--machine-type", MACHINE,
            "--dataset", str(scratch / "sweeps.json"), "--recording-mode", "none", "--rrf-config", rrf_config,
            "--max-steps", str(max_steps), "--sweep-points", str(sweep_points)]
