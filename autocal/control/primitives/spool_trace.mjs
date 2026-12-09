@@ -132,6 +132,12 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
     force_readings: [],
   };
   const streams = new Map();
+  // One location per axis and scene generation, shared by that generation's streams on every clock.
+  const generationLocations = new Map();
+  const locationsOf = generation => {
+    if (!generationLocations.has(generation)) generationLocations.set(generation, ids.map(() => null));
+    return generationLocations.get(generation);
+  };
   const blank = () => ids.map(() => trace.read.map(() => null));
   const streamFor = (snapshot, timing) => {
     const key = JSON.stringify([snapshot.generation, timing.clock]);
@@ -139,7 +145,7 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
       const stream = {
         quantity: 'proximal_strand_tension', source: 'simulator', instrument: SNAPSHOT_INSTRUMENT,
         clock: timing.clock, alignment_tolerance_ms: 0, generation: snapshot.generation,
-        locations: ids.map(() => null), inference: STRAND_MEAN_INFERENCE,
+        locations: [...locationsOf(snapshot.generation)], inference: STRAND_MEAN_INFERENCE,
         values_n: blank(), sample_time_ms: blank(), sample_ids: blank(), strand_values_n: blank(),
       };
       streams.set(key, stream);
@@ -147,14 +153,21 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
     }
     return streams.get(key);
   };
-  // An axis's location is set by the first membership seen in its generation, whether or not its
-  // tensions were available then. A later membership that differs is not a reading of that location.
+  // An axis's location is set by the first membership seen in its generation, on any clock, whether
+  // or not its tensions were available then. A later membership that differs is not a reading of it.
   const pushReadings = (snapshot, timing) => {
     const current = snapshot && timing.clock && streamFor(snapshot, timing);
+    if (current) {
+      const locations = locationsOf(snapshot.generation);
+      snapshot.byAxis.forEach((reading, axis) => { locations[axis] ??= reading.location; });
+      for (const stream of trace.force_readings) {
+        if (stream.generation !== snapshot.generation) continue;
+        locations.forEach((location, axis) => { stream.locations[axis] ??= location; });
+      }
+    }
     for (const stream of trace.force_readings) {
       ids.forEach((_, axis) => {
         const reading = stream === current ? snapshot.byAxis.get(axis) : undefined;
-        if (reading && stream.locations[axis] === null) stream.locations[axis] = reading.location;
         const located = reading && JSON.stringify(reading.location) === JSON.stringify(stream.locations[axis]);
         const tensions = located ? reading.tensions : null;
         stream.values_n[axis].push(tensions && tensions.reduce((sum, value) => sum + value, 0) / tensions.length);

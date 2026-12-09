@@ -62,7 +62,8 @@ Strand membership and sample availability are separate:
 - An axis has no membership when the channel maps to no motor or to several, or
   when a strand identity is missing, non-integer or repeated.
 - The first membership seen in a generation becomes the axis location, with the
-  motor entity, even if its tensions were unavailable then.
+  motor entity, even if its tensions were unavailable then. All of that
+  generation's streams share it, whatever their clock.
 - An axis without a membership keeps a null location until a later read
   supplies one.
 - A cell has a value only when the read's membership equals the location and

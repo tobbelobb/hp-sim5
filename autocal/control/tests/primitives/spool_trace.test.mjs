@@ -120,6 +120,23 @@ describe('createSpoolTrace', () => {
     expect(stamped.trace.force_readings[0]).toMatchObject({ clock: 'headless.collectorClock', sample_time_ms: [[25], [25]] });
   });
 
+  test('shares one location per generation across its timing clocks', () => {
+    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
+    const sampled = (step, tensions) => ({ ...snapshot(1, step, tensions),
+      clock_sample: { source: 'browser.researchClock', time_ms: step * 2, generation: 1 } });
+    // No reply sample: the snapshot's own clock. B has no motor yet.
+    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 5, snapshot(1, 1, { A: [4] }));
+    // Reply sample on the trace clock, with a different A membership and B's first one.
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 12, sampled(5, { A: [4, 5], B: [6] }));
+    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 22, sampled(10, { A: [4], B: [6] }));
+    const [own, onTrace] = trace.force_readings;
+    expect([own.clock, onTrace.clock]).toEqual(['native.fixedStep', 'browser.researchClock']);
+    expect(onTrace.locations).toEqual(own.locations);
+    expect(own.locations[0].strands).toEqual([{ path: 0, segment: 10 }]);
+    expect(onTrace.values_n).toEqual([[null, null, 4], [null, 6, 6]]);
+    expect(own.values_n).toEqual([[4, null, null], [null, null, null]]);
+  });
+
   // Membership (which strands) is separate from availability (whether every member has a tension).
   test('fills a location once its membership is first observed, whatever tensions it had', () => {
     const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
