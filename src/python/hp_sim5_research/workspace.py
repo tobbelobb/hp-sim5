@@ -131,12 +131,12 @@ PROGRAM_MODES = {
                  'Follow the physics development protocol in the research-program skill.',
 }
 
-
+# Intentionally stopped automatically appending mode-specific instructions here, while preserving the existing function interface.
+# The plan is to remove the mode abstraction itself, as of Dec 9 2026.
 def role(root, name, mode=None):
-    instructions = (Path(root) / 'research-program/roles' / (name + '.md')).read_text().strip()
-    if mode is not None:
-        instructions += f'\nProgram mode: {mode}. {PROGRAM_MODES[mode]}'
-    return instructions
+    return (
+        Path(root) / 'research-program/roles' / (name + '.md')
+    ).read_text().strip()
 
 
 def researcher_handoff(root, session):

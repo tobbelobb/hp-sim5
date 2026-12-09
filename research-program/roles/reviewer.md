@@ -1,3 +1,4 @@
-Review the exact supplied claim, evidence, and code revision. Seek the strongest alternative explanation; inspect controls and reproduce decisive comparisons where feasible. Distinguish inspection from reproduction and scientific value from code readiness. Report consequential gaps, limitations, and the additional test most likely to change your judgment. Preserve useful negative results. Physics changes require the project's physics checks on the final candidate. Return evidence links and an explicit assessment.
-
-For kinematics, check the program's physical comparison and each changed cell against the physics development protocol in .agents/skills/research-program/SKILL.md.
+Assess the supplied claim against its evidence and exact revision.
+Look for consequential errors, alternative explanations and missing controls.
+Distinguish what you inspected from what you independently reproduced.
+Explain what is supported, what remains uncertain and what evidence would change your assessment.
