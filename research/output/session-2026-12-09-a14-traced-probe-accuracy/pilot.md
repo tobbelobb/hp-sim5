@@ -26,7 +26,7 @@ Two runs of `pilot.json` on Colab. Artifacts are in `gdrive://hp-sim5-artifacts`
   - After every probe force step, the sensor drum overshoots by 0.05–0.12 mm within 28 ms. It then relaxes at about 0.005 mm per 50 ms for about one second, within the collector's quiet threshold. The window mean therefore sits 0.010–0.024 mm short of the final reading, opposite in sign to the step.
   - On held lines, the window-mean motion is 0.01–0.03 mm, a few encoder counts. The earlier "62%" ratio was this lag plus quantization.
 
-  The same lag affects Autocal's settled compliance estimator, independently of A14: loading and unloading steps lose 2–4% of their arc, and the second loading step about 0%. This pilot does not quantify the resulting bias in EA. It is outside this study's scope and is reported separately.
+  The same lag affects Autocal's settled compliance estimator, independently of A14: loading and unloading steps lose 2–4% of their arc, and the second loading step about 0%. Replacing each traced level's window mean with its last sample moves the settled EA from 19,675.0 N to 19,635.8 N: from +1.49% to +1.29% of truth. Unloading moves from +1.42% to +1.12%, and joint L1/L3 from 37,951 N to 37,958 N. The lag explains a small part of the settled bias; most of it has another cause. Both are outside this study's scope.
 
   The traced and untraced arms differ by at most 0.00008 mm. They cannot be ranked against a 0.0028 mm floor over 33 steps.
 - **H5, estimators:** traced and untraced settled EA are 19,675.0 and 19,673.8 N, against a true per-path EA of 19,386.6 N. Joint L1/L3 gives about 37,950 N in both arms and is not export-acceptable.
