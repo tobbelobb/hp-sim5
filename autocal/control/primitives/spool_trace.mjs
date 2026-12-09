@@ -87,7 +87,8 @@ function readTiming(observation, traceClock, replyStamped, timeMs) {
     && (candidate.generation === undefined || candidate.generation === observation.generation));
   if (sample) return { clock: traceClock, readTime: sample.time_ms, sampleTime: sample.time_ms };
   if (replyStamped) return { clock: traceClock, readTime: timeMs, sampleTime: timeMs };
-  if (typeof observation?.clock === 'string' && observation.clock && Number.isFinite(observation.time_ms)) {
+  // Autocal needs a non-blank clock name (spool_trace_readings._text); a blank one is no timing.
+  if (typeof observation?.clock === 'string' && observation.clock.trim() && Number.isFinite(observation.time_ms)) {
     return { clock: observation.clock, readTime: timeMs, sampleTime: observation.time_ms };
   }
   return { clock: null, readTime: timeMs, sampleTime: null };
