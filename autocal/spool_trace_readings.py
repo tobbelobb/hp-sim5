@@ -23,6 +23,9 @@ Each entry of a trace segment's `force_readings` is one stream:
     calibration   sensor calibration reference (sensor source)
     inference     {raw_quantity, raw_unit, conversion, assumptions, raw_values?} for any value
                   converted from another quantity; required for nominal_direction_force
+    strand_values_n  optional, per axis, per trace row: the tension of each strand listed in
+                  `locations[axis]["strands"]` that a value was reduced from, e.g. the parallel
+                  proximal strands of one drum. Null where the value is null.
 
 A value applies to the trace row whose encoder read it accompanies. When the stream's clock is
 the trace's `clock`, every sample time must lie within `alignment_tolerance_ms` of its read
@@ -52,7 +55,7 @@ SOURCE_HINTS = {
 ROW_COLUMNS = ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes", "setpoint_outcomes",
                "measured_forces_n")
 NEGATIVE_VALUE_RULES = ("reject", "unavailable")
-READING_ROW_KEYS = ("values_n", "sample_time_ms", "sample_ids")
+READING_ROW_KEYS = ("values_n", "sample_time_ms", "sample_ids", "strand_values_n")
 
 
 @dataclass(frozen=True)
@@ -105,6 +108,50 @@ def _rows(values, shape, where: str, name: str) -> np.ndarray:
     return matrix
 
 
+def _check_locations(locations, present: np.ndarray, shape, where: str) -> None:
+    """One location per axis, present where there are values; listed strands are unique (path, segment) IDs."""
+    if not isinstance(locations, list) or len(locations) != shape[0]:
+        raise ValueError(f"{where} needs one locations entry per axis")
+    for axis, location in enumerate(locations):
+        if present[axis].any() and not (isinstance(location, dict) and location):
+            raise ValueError(f"{where} has values on axis {axis} without a location")
+        if not isinstance(location, dict) or "strands" not in location:
+            continue
+        strands = location["strands"]
+        if (not isinstance(strands, list) or not strands
+                or not all(isinstance(strand, dict) and all(isinstance(strand.get(key), int)
+                                                            and not isinstance(strand.get(key), bool)
+                                                            for key in ("path", "segment")) for strand in strands)):
+            raise ValueError(f"{where} location on axis {axis} needs strands with integer path and segment")
+        keys = [(strand["path"], strand["segment"]) for strand in strands]
+        if len(set(keys)) != len(keys):
+            raise ValueError(f"{where} location on axis {axis} lists a strand more than once")
+
+
+def _check_strand_values(strands, values: np.ndarray, locations: list, shape, where: str) -> np.ndarray:
+    """Cells whose per-strand tensions include a negative one.
+
+    Each value's per-strand tensions, listed in locations order, must average to the value as
+    recorded, before any negative-value processing.
+    """
+    if (not isinstance(strands, list) or len(strands) != shape[0]
+            or any(not isinstance(axis, list) or len(axis) != shape[1] for axis in strands)):
+        raise ValueError(f"{where} has malformed strand_values_n")
+    negative = np.zeros(shape, dtype=bool)
+    for axis, row in np.ndindex(*shape):
+        cell = strands[axis][row]
+        if not np.isfinite(values[axis, row]):
+            continue
+        listed = (locations[axis] or {}).get("strands")
+        if (not isinstance(cell, list) or not isinstance(listed, list) or len(cell) != len(listed)
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v) for v in cell)):
+            raise ValueError(f"{where} needs one strand_values_n entry per listed strand on axis {axis}, row {row}")
+        if not np.isclose(np.mean(cell), values[axis, row], rtol=1e-9, atol=1e-9):
+            raise ValueError(f"{where} values_n on axis {axis}, row {row} is not the mean of its strand_values_n")
+        negative[axis, row] = min(cell) < 0.0
+    return negative
+
+
 def parse_force_readings(segment: dict, shape: Tuple[int, int], session,
                          read_time_ms: Optional[np.ndarray] = None) -> List[ForceReading]:
     """Validated readings of one trace segment; `shape` is (axes, rows).
@@ -129,10 +176,17 @@ def parse_force_readings(segment: dict, shape: Tuple[int, int], session,
         rule = entry.get("negative_values", "reject")
         if rule not in NEGATIVE_VALUE_RULES:
             raise ValueError(f"{where} has unknown negative_values rule {rule!r}; expected one of {NEGATIVE_VALUE_RULES}")
-        negative = np.isfinite(values) & (values < 0.0)
+        locations = entry.get("locations")
+        _check_locations(locations, np.isfinite(values), shape, where)
+        # A reduced value inherits the sign of every strand behind it, not only of their mean.
+        strand_negative = (np.zeros(shape, dtype=bool) if entry.get("strand_values_n") is None
+                           else _check_strand_values(entry["strand_values_n"], values, locations, shape, where))
+        negative = np.isfinite(values) & ((values < 0.0) | strand_negative)
         if np.any(negative) and rule == "reject":
             axis, row = (int(i) for i in np.argwhere(negative)[0])
-            raise ValueError(f"{where} has {values[axis, row]:g} N on axis {axis}, row {row}; a {quantity} is a "
+            found = (f"{values[axis, row]:g} N" if values[axis, row] < 0.0
+                     else f"a {min(entry['strand_values_n'][axis][row]):g} N strand")
+            raise ValueError(f"{where} has {found} on axis {axis}, row {row}; a {quantity} is a "
                              "tensile magnitude. Fix the offset, polarity or conversion, or declare "
                              'negative_values: "unavailable" to drop such samples')
         values = np.where(negative, np.nan, values)
@@ -158,12 +212,6 @@ def parse_force_readings(segment: dict, shape: Tuple[int, int], session,
             timing, max_lag = "aligned", float(np.max(np.abs(lag[present])))
         elif isinstance(trace_clock, str) and clock == trace_clock:
             timing = "aligned"
-        locations = entry.get("locations")
-        if not isinstance(locations, list) or len(locations) != shape[0]:
-            raise ValueError(f"{where} needs one locations entry per axis")
-        for axis, location in enumerate(locations):
-            if present[axis].any() and not (isinstance(location, dict) and location):
-                raise ValueError(f"{where} has values on axis {axis} without a location")
         if source == "simulator":
             if not isinstance(entry.get("generation"), int):
                 raise ValueError(f"{where} needs the simulator scene generation")
@@ -207,11 +255,37 @@ def _prefix(short_rows: Sequence, long_rows: Sequence, rows: int, long_count: in
         raise ValueError(f"{where} diverges between snapshots")
 
 
+def _check_appended_reading(entry: dict, rows: int, long_count: int, axes: int, where: str) -> None:
+    """A stream that starts after the earlier snapshot holds nothing in the rows that snapshot has."""
+    columns = [(key, entry.get(key)) for key in READING_ROW_KEYS if key in entry]
+    if isinstance(entry.get("inference"), dict) and entry["inference"].get("raw_values") is not None:
+        columns.append(("raw_values", entry["inference"]["raw_values"]))
+    for key, matrix in columns:
+        if (not isinstance(matrix, list) or len(matrix) != axes
+                or any(not isinstance(axis, list) or len(axis) != long_count for axis in matrix)):
+            raise ValueError(f"{where} {key} has malformed dimensions in the later snapshot")
+        if any(cell is not None for axis in matrix for cell in axis[:rows]):
+            raise ValueError(f"{where} appears with {key} in rows the earlier snapshot already holds")
+
+
+def _check_locations_extend(before, after, where: str) -> None:
+    """Locations only go from unknown (null) to known; a known location never changes."""
+    if not isinstance(before, list) or not isinstance(after, list) or len(before) != len(after):
+        raise ValueError(f"{where} locations differ")
+    for axis, (old, new) in enumerate(zip(before, after)):
+        if old is not None and old != new:
+            raise ValueError(f"{where} location on axis {axis} differs")
+
+
 def check_snapshot_extends(short: dict, long: dict) -> None:
     """Raise ValueError unless `long` extends `short`, two snapshots of one collector session.
 
-    Every per-row column and every force reading present in either snapshot must be present in
-    both, with matching dimensions and metadata, and agree over the rows of the shorter one.
+    Every per-row column in either snapshot must be in both, with matching dimensions, and agree
+    over the rows of the shorter one. Force readings are append-only: every stream of `short` is
+    in `long` at the same position with the same metadata and agrees over the shorter rows, except
+    that an axis location unknown (null) in `short` may become known. A stream only in `long`, for
+    example a delayed first observation or a new scene generation, must be empty over the rows of
+    `short`.
     """
     session = short.get("session_id")
     rows, long_count = len(short["read"]), len(long["read"])
@@ -227,16 +301,24 @@ def check_snapshot_extends(short: dict, long: dict) -> None:
             _prefix(short[key], long[key], rows, long_count, axes,
                     f"spool_trace session {session!r} has diverging snapshots: {key}")
     short_readings, long_readings = short.get("force_readings") or [], long.get("force_readings") or []
-    if len(short_readings) != len(long_readings):
-        raise ValueError(f"spool_trace session {session!r} has diverging snapshots: force_readings appear or disappear")
+    if len(short_readings) > len(long_readings):
+        raise ValueError(f"spool_trace session {session!r} has diverging snapshots: force_readings disappear")
+    for index, after in enumerate(long_readings[len(short_readings):], start=len(short_readings)):
+        if not isinstance(after, dict):
+            raise ValueError(f"spool_trace session {session!r} has diverging snapshots: force_readings[{index}] "
+                             "is malformed")
+        _check_appended_reading(after, rows, long_count, axes,
+                                f"spool_trace session {session!r} has diverging snapshots: force_readings[{index}]")
     for index, (before, after) in enumerate(zip(short_readings, long_readings)):
         where = f"spool_trace session {session!r} has diverging snapshots: force_readings[{index}]"
         raw_before, raw_after = (dict(entry.get("inference") or {}) for entry in (before, after))
         raw_values = (raw_before.pop("raw_values", None), raw_after.pop("raw_values", None))
-        meta = [{key: value for key, value in entry.items() if key not in (*READING_ROW_KEYS, "inference")}
+        meta = [{key: value for key, value in entry.items() if key not in (*READING_ROW_KEYS, "inference", "locations")}
                 for entry in (before, after)]
-        if meta[0] != meta[1] or raw_before != raw_after:
+        if meta[0] != meta[1] or raw_before != raw_after or ("locations" in before) != ("locations" in after):
             raise ValueError(f"{where} metadata differs")
+        if "locations" in before:
+            _check_locations_extend(before["locations"], after["locations"], where)
         for key in READING_ROW_KEYS:
             if (key in before) != (key in after):
                 raise ValueError(f"{where} {key} is in only one")

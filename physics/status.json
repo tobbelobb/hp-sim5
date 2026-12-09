@@ -338,7 +338,8 @@
         "tests/js/rrf/forceObservation.test.js",
         "autocal/tests/test_pose_fit.py",
         "autocal/control/tests/primitives/spool_trace.test.mjs",
-        "autocal/tests/test_workspace.py"
+        "autocal/tests/test_workspace.py",
+        "autocal/tests/test_spool_trace_merge.py"
       ],
       "evidence": [
         "probe",
@@ -350,6 +351,7 @@
         "semantic-counterexamples",
         "shared-compliance-pilot",
         "a3-force-station",
+        "a3-simulator-readings",
         "pinned-evidence-runners"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
@@ -363,9 +365,9 @@
           ]
         },
         {
-          "id": "typed-readings",
-          "title": "Populate typed readings from the simulator and M569.8; test held-out sweeps",
-          "state": "open",
+          "id": "simulator-readings",
+          "title": "Fill typed proximal readings from the simulator snapshot in the collector",
+          "state": "done",
           "gaps": [
             "A3"
           ],
@@ -373,6 +375,20 @@
             {
               "milestone": "force-station",
               "provides": "Typed reading contract"
+            }
+          ]
+        },
+        {
+          "id": "typed-readings",
+          "title": "Test simulator readings on held-out sweeps; populate M569.8 readings",
+          "state": "open",
+          "gaps": [
+            "A3"
+          ],
+          "needs": [
+            {
+              "milestone": "simulator-readings",
+              "provides": "Collector readings from the simulator snapshot"
             }
           ]
         },
@@ -385,7 +401,7 @@
           ],
           "needs": [
             {
-              "milestone": "typed-readings",
+              "milestone": "simulator-readings",
               "provides": "Collector readings from the simulator snapshot"
             }
           ]

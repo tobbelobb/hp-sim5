@@ -21,3 +21,11 @@ export function totalDirectionForceN(distalLegs, direction) {
   }
   return total;
 }
+
+// The clock sample an encoder reply was answered at, kept with its snapshot so a
+// collector can time the read by the reply itself rather than by a later poll.
+export function replyClockSample(clock) {
+  if (!clock || typeof clock.source !== 'string' || !clock.source || !Number.isFinite(clock.time_ms)) return undefined;
+  return { source: clock.source, time_ms: clock.time_ms,
+    ...(Number.isInteger(clock.generation) && { generation: clock.generation }) };
+}
