@@ -9,6 +9,7 @@ from pathlib import Path
 
 from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fingerprint
 from physics_dashboard_html import render
+import physics_dependencies
 from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, gap_references, index, map_rows, phenomena, require
 import physics_progress
 
@@ -18,8 +19,9 @@ PAGES = "https://tobbelobb.github.io/hp-sim5/physics/"
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
 CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
 EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
-PACKAGE_FIELDS = {"id", "name", "map_ids", "validation", "exceptions", "open_gaps", "tests", "evidence", "work_package"}
-OPTIONAL_PACKAGE_FIELDS = {"prerequisites"}
+PACKAGE_FIELDS = {"id", "name", "map_ids", "validation", "exceptions", "open_gaps", "tests", "evidence", "work_package",
+                  "milestones"}
+OPTIONAL_PACKAGE_FIELDS = set()
 # The overview lines at the top of each work package file. They are rendered on the dashboard card.
 SUMMARY_FIELDS = ("Established", "Remaining")
 SUMMARY_LENGTH = 160
@@ -79,30 +81,6 @@ def evidence_summary(validation):
     return text[0].upper() + text[1:] + "."
 
 
-def check_prerequisites(packages):
-    """Prerequisites name another package and what it provides. They must not form a cycle."""
-    for p in packages.values():
-        for item in p.get("prerequisites", []):
-            require(set(item) == {"package", "provides"} and item["provides"].strip(),
-                    f"{p['id']} prerequisite needs 'package' and 'provides': {item}")
-            require(item["package"] in packages and item["package"] != p["id"],
-                    f"{p['id']} prerequisite names unknown package {item['package']}")
-    done, active = set(), []
-
-    def visit(package_id):
-        require(package_id not in active, "prerequisite cycle: " + " -> ".join([*active, package_id]))
-        if package_id in done:
-            return
-        active.append(package_id)
-        for item in packages[package_id].get("prerequisites", []):
-            visit(item["package"])
-        active.pop()
-        done.add(package_id)
-
-    for package_id in packages:
-        visit(package_id)
-
-
 def load_registry(root, additional=None):
     def read(name):
         return json.loads((root / "physics" / name).read_text())
@@ -158,7 +136,8 @@ def load_registry(root, additional=None):
         for group, prefix in (("exceptions", "EX"), ("open_gaps", "A")):
             for ref in p[group]:
                 require(ref in map_gap_ids and ref.startswith(prefix), f"{p['id']} invalid {ref}")
-    check_prerequisites(packages)
+    # Milestones, their states and needs; readiness and blocking are derived.
+    data["dependencies"] = physics_dependencies.analyse(packages, map_gap_ids)
     seen = set()
     for point in data["history"]:
         key = (point["metric"], point["series"], point["commit"], point["fingerprint"], point.get("attempt"))
@@ -224,9 +203,10 @@ def markdown(data, base):
         summary = p["summary"]
         lines += ["", f"### [{p['name']} · {labels[p['id']]}]({base}{p['work_package']})", "",
                   f"- **Established:** {summary['established']}", f"- **Remaining:** {summary['remaining']}"]
-        lines += [f"- **Prerequisite:** {item['provides']} from {labels[item['package']]}"
-                  for item in p.get("prerequisites", [])]
+        for term, items in physics_dependencies.card_lines(p, data["dependencies"], labels):
+            lines.append(f"- **{term}:** " + "; ".join(text for text, _ in items))
         lines.append(f"- **Evidence:** {summary['evidence']}")
+    lines += ["", *physics_dependencies.markdown(index(data["packages"], "package"), data["dependencies"], base)]
     lines += ["", "## Metrics and baselines", "", "| Metric | Reported reference | Direction | Evidence |",
               "|---|---|---|---|"]
     sources = index(data["sources"], "source")
@@ -269,8 +249,13 @@ def main():
     parser.add_argument("--coverage-history", action="store_true",
                         help="replay the overview matrix over the first-parent Git history of HEAD")
     parser.add_argument("--revision", help="full source commit for standalone links (defaults to HEAD)")
+    parser.add_argument("--dependencies", action="store_true",
+                        help="validate the registry and print what can start now, what is blocked and why")
     args = parser.parse_args()
     data = load_registry(ROOT, args.additional_history)
+    if args.dependencies:
+        print("\n".join(physics_dependencies.markdown(index(data["packages"], "package"), data["dependencies"], "")))
+        return
     base = "../"
     standalone = args.output_dir.resolve() != ROOT / "physics"
     require(standalone or not (args.additional_history or args.autocal_history or args.coverage_history),

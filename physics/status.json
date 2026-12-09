@@ -38,14 +38,42 @@
         "semantic-audit"
       ],
       "work_package": "physics/work_packages/B1.md",
-      "prerequisites": [
+      "milestones": [
         {
-          "package": "M8-X3",
-          "provides": "Typed force observations"
+          "id": "transmission-law",
+          "title": "Shared passive-contact law with fixed-state parity in five layers",
+          "state": "done"
         },
         {
-          "package": "S5-S6",
-          "provides": "Shared Autocal material payout"
+          "id": "worn-top-z",
+          "title": "Meet the 1.15 mm worn top-Z target with matched held-contact reversals",
+          "state": "open",
+          "gaps": [
+            "A2"
+          ],
+          "needs": [
+            {
+              "milestone": "M8-X3/typed-readings",
+              "provides": "Typed strand-force readings beyond the aggregated mover force"
+            },
+            {
+              "milestone": "S5-S6/material-payout",
+              "provides": "Shared Autocal material payout"
+            }
+          ]
+        },
+        {
+          "id": "held-contact-state",
+          "title": "Establish a reliable held-contact state or observable correction",
+          "state": "open",
+          "gaps": [
+            "A2"
+          ]
+        },
+        {
+          "id": "bearing-loss-hardware",
+          "title": "Separate physical bearing loss with synchronized hardware force sensing",
+          "state": "deferred"
         }
       ]
     },
@@ -91,10 +119,61 @@
         "home-reference-audit"
       ],
       "work_package": "physics/work_packages/S5-S6.md",
-      "prerequisites": [
+      "milestones": [
         {
-          "package": "M8-X3",
-          "provides": "Typed force observations"
+          "id": "winding-law",
+          "title": "Shared numerical winding law with independent G5/S6 inputs",
+          "state": "done"
+        },
+        {
+          "id": "material-payout",
+          "title": "One Autocal material-payout boundary below sweep, probe and VarPro",
+          "state": "open",
+          "gaps": [
+            "A14"
+          ],
+          "needs": [
+            {
+              "milestone": "M8-X3/force-station",
+              "provides": "Typed force station for the winding replay"
+            }
+          ]
+        },
+        {
+          "id": "unobserved-motion",
+          "title": "Record or flag winding across motion outside tracked commits",
+          "state": "open",
+          "gaps": [
+            "A15"
+          ]
+        },
+        {
+          "id": "home-reference",
+          "title": "Carry one home-span reference through fit, probe and VarPro",
+          "state": "open",
+          "gaps": [
+            "A13"
+          ],
+          "needs": [
+            {
+              "milestone": "material-payout",
+              "provides": "Shared material replay boundary"
+            }
+          ]
+        },
+        {
+          "id": "default-gates",
+          "title": "Resolve Q with K/V exclusion and align default opt-in gates",
+          "state": "open",
+          "gaps": [
+            "A5",
+            "A7"
+          ]
+        },
+        {
+          "id": "hardware-validation",
+          "title": "Compare Hangprinter spool displacement and tension across reversals",
+          "state": "deferred"
         }
       ]
     },
@@ -128,7 +207,52 @@
         "nuisance",
         "exceptions"
       ],
-      "work_package": "physics/work_packages/M4-M6.md"
+      "work_package": "physics/work_packages/M4-M6.md",
+      "milestones": [
+        {
+          "id": "simulated-disturbances",
+          "title": "Friction and cogging simulated in every mode",
+          "state": "done"
+        },
+        {
+          "id": "position-mode-bound",
+          "title": "Bound position-mode error from disturbance torque through servo saturation",
+          "state": "open"
+        },
+        {
+          "id": "torque-mode-bias",
+          "title": "Compare torque-mode force error over motor phases and a held-out reversal",
+          "state": "open",
+          "needs": [
+            {
+              "milestone": "M8-X3/force-station",
+              "provides": "Observation boundary separating drive torque from shaft losses"
+            },
+            {
+              "milestone": "B1/transmission-law",
+              "provides": "Contact drop kept separate from motor friction"
+            }
+          ]
+        },
+        {
+          "id": "ex7-envelope",
+          "title": "Submit the measured disturbance envelope for the EX7 decision",
+          "state": "open",
+          "gaps": [
+            "EX7"
+          ],
+          "needs": [
+            {
+              "milestone": "position-mode-bound",
+              "provides": "Position-mode saturation bound"
+            },
+            {
+              "milestone": "torque-mode-bias",
+              "provides": "Torque-mode force-error comparison"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "M8-X3",
@@ -172,7 +296,47 @@
         "a3-force-station",
         "pinned-evidence-runners"
       ],
-      "work_package": "physics/work_packages/M8-X3.md"
+      "work_package": "physics/work_packages/M8-X3.md",
+      "milestones": [
+        {
+          "id": "force-station",
+          "title": "Typed force stations and command provenance in the Autocal winding replay",
+          "state": "done",
+          "gaps": [
+            "A3"
+          ]
+        },
+        {
+          "id": "typed-readings",
+          "title": "Populate typed readings from the simulator and M569.8; test held-out sweeps",
+          "state": "open",
+          "gaps": [
+            "A3"
+          ],
+          "needs": [
+            {
+              "milestone": "force-station",
+              "provides": "Typed reading contract"
+            }
+          ]
+        },
+        {
+          "id": "benchmark-conversion",
+          "title": "Replace the 1:1 benchmark conversion with the per-axis motor transform",
+          "state": "open",
+          "gaps": [
+            "A6"
+          ]
+        },
+        {
+          "id": "hardware-readback",
+          "title": "Validate M569.8, proximal and distal forces and timing on hardware",
+          "state": "deferred",
+          "gaps": [
+            "EX8"
+          ]
+        }
+      ]
     },
     {
       "id": "L6-L7",
@@ -202,7 +366,30 @@
         "exceptions",
         "semantic-audit"
       ],
-      "work_package": "physics/work_packages/L6-L7.md"
+      "work_package": "physics/work_packages/L6-L7.md",
+      "milestones": [
+        {
+          "id": "robustness-case",
+          "title": "Retained strain simulated as a robustness case; Autocal fits diagnostic",
+          "state": "done"
+        },
+        {
+          "id": "per-path-retention",
+          "title": "Restore per-path retention settings and base memory on local rope strain",
+          "state": "open",
+          "gaps": [
+            "A12"
+          ]
+        },
+        {
+          "id": "hardware-identification",
+          "title": "Identify hysteresis and creep in load-hold-unload cycles on hardware",
+          "state": "deferred",
+          "gaps": [
+            "A12"
+          ]
+        }
+      ]
     },
     {
       "id": "L1-L3-S3-S4",
@@ -236,10 +423,41 @@
         "spool-lab"
       ],
       "work_package": "physics/work_packages/L1-L3-S3-S4.md",
-      "prerequisites": [
+      "milestones": [
         {
-          "package": "S5-S6",
-          "provides": "Shared Autocal material payout"
+          "id": "direct-line-fixtures",
+          "title": "Direct-line span, radius and strain fixtures within their tested scope",
+          "state": "done"
+        },
+        {
+          "id": "scene-initialization",
+          "title": "Fix mixed rest-length startup load in the scene baker",
+          "state": "open",
+          "gaps": [
+            "A16"
+          ]
+        },
+        {
+          "id": "independent-limits",
+          "title": "Admit independent span, radius and strain limits on all applicable paths",
+          "state": "open",
+          "gaps": [
+            "A16"
+          ]
+        },
+        {
+          "id": "reeving-conversion",
+          "title": "Verify the ideal U·N reeving conversion through the shared payout",
+          "state": "open",
+          "gaps": [
+            "A16"
+          ],
+          "needs": [
+            {
+              "milestone": "S5-S6/material-payout",
+              "provides": "Shared Autocal material payout"
+            }
+          ]
         }
       ]
     }

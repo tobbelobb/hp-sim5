@@ -12,7 +12,7 @@ Our goals and modeling strategy are defined in [PHYSICS.md](../PHYSICS.md).
 | [Semantic registry](semantic_registry.md) | Physical meanings and conventions |
 | [Implementation map](../PHYSICS_implementation_map.md) | Models, coverage, evidence and gaps |
 | [Work packages](work_packages/) | Problems to solve and success criteria |
-| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence and prerequisites |
+| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence, milestones and their dependencies |
 | [evidence.json](evidence.json) | Evidence and metric definitions |
 | [history.json](history.json) | Measurements recorded from research |
 
@@ -20,20 +20,53 @@ Keep these sources truthful. The dashboard is generated from them.
 
 ## Work package overview
 
-Each dashboard card answers four questions:
+Each dashboard card answers these questions:
 
 | Line | Source |
 |---|---|
 | Established | The `**Established:**` line under the work package title |
 | Remaining | The `**Remaining:**` line under the work package title |
-| Prerequisite | `prerequisites` in status.json: the package that provides it and what it provides |
+| Can start | Generated: the package's open milestones whose needs are all done |
+| Waiting on | Generated: unfinished milestones of other packages that this package's open milestones need |
 | Evidence | Generated from the package's `validation` states |
 
 Keep the Established and Remaining lines to one short sentence each. The work package text below them holds the details. Update them when the work changes.
 
-List a prerequisite only when the next remaining step needs another package's result. Other work in the package can proceed. The generator rejects unknown packages and cycles.
-
 Issues and PRs are optional. Link them in the work package text when they help.
+
+## Milestones and dependencies
+
+Each package in status.json lists its `milestones`. The dashboard draws them as a graph with one lane per package and an arrow from each milestone to the milestone that needs its result.
+
+```json
+{"id": "worn-top-z", "title": "Meet the 1.15 mm worn top-Z target with matched held-contact reversals",
+ "state": "open", "gaps": ["A2"],
+ "needs": [{"milestone": "S5-S6/material-payout", "provides": "Shared Autocal material payout"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Lowercase words joined by `-`, unique within the package |
+| `title` | One line of at most 80 characters. The work package text holds the details |
+| `state` | `done`, `open` or `deferred` (postponed by decision, such as hardware validation) |
+| `gaps` | Optional map gaps and exceptions the milestone addresses |
+| `needs` | Optional. `milestone` is `PACKAGE/id`, or a bare `id` in the same package. `provides` says what result is needed |
+
+Only `state` and `needs` are maintained by hand. The generator derives the rest:
+
+- **Can start now:** open milestones whose needs are all done. None of them needs another unfinished milestone, so they can proceed in parallel.
+- **Blocked:** open milestones with an unfinished need.
+- **Waiting on other packages:** milestones with an unfinished need in another package.
+- **Blocking progress:** unfinished milestones that other work needs, ordered by how much work they hold up.
+- **Satisfied dependencies:** needs whose milestone is done.
+
+Add a need only when the milestone cannot be completed without the other result. When a milestone is finished, set its state to `done` in the same change; its dependents then become ready. Keep done milestones so satisfied dependencies stay visible.
+
+The generator rejects unknown milestones and gaps, cycles, done milestones with unfinished needs and open milestones that need deferred ones.
+
+`scripts/generate_physics_dashboard.py --dependencies` prints the same lists and a Mermaid graph locally.
+
+The repository is the only source of these dependencies. Do not mirror them as GitHub issue relationships, sub-issues or project fields. Link issues from the work package text.
 
 ## Progress measurements
 
