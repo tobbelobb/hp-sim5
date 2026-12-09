@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b42c89999d | v2 62315d2a217f29b8be4f | 2026-12-09T10:37 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 4a2987b213352385a14f | 2026-12-08T22:07 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Increases Claude compaction limit from 200k to 400k |
 | 8b01dd5667 | v2 4a2987b213352385a14f | 2026-12-08T22:05 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 40a4adb746c1d372cebf | 2026-12-08T22:04 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
@@ -119,6 +120,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b42c89999d | v2 9a090b550915e582a827 | 2026-12-09T10:37 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 58aab1ec27b6458facff | 2026-12-08T22:07 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Increases Claude compaction limit from 200k to 400k |
 | 8b01dd5667 | v2 58aab1ec27b6458facff | 2026-12-08T22:05 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 449e65633a93ee84444c | 2026-12-08T22:04 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
@@ -230,6 +232,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b42c89999d | v2 d7408644c167cad6473c | 2026-12-09T10:37 | 1/1 | 0.20 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 7fd1a3ce11cd53169397 | 2026-12-08T22:07 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Increases Claude compaction limit from 200k to 400k |
 | 8b01dd5667 | v2 7fd1a3ce11cd53169397 | 2026-12-08T22:05 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 e5bff12039791cc7f967 | 2026-12-08T22:04 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
@@ -341,6 +344,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b42c89999d | v2 0cc46ad2663c10175cf1 | 2026-12-09T10:37 | 1/1 | 0.51 | 1.12 | 2210 | 2536 | 5 | good-fit | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 7c8131cdd372540d6029 | 2026-12-08T22:07 | 1/1 | 0.51 | 1.12 | 2210 | 2536 | 5 | good-fit | ok | Increases Claude compaction limit from 200k to 400k |
 | 8b01dd5667 | v2 7c8131cdd372540d6029 | 2026-12-08T22:05 | 1/1 | 0.51 | 1.12 | 2211 | 2534 | 5 | good-fit | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 53f87420752731dcda0d | 2026-12-08T22:04 | 1/1 | 0.51 | 1.12 | 2211 | 2534 | 5 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
@@ -452,6 +456,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b42c89999d | v2 e5a12216027b6918a059 | 2026-12-09T10:37 | 1/1 | 2.00 | 1.25 | unavailable | 3980 | 9 | stable-estimate | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 76d79805a2fa7564fceb | 2026-12-08T22:07 | 1/1 | 2.00 | 1.25 | **unavailable ▲** | 3980 | 9 | stable-estimate | ok | Increases Claude compaction limit from 200k to 400k |
 | 8b01dd5667 | v2 76d79805a2fa7564fceb | 2026-12-08T22:05 | 1/1 | **5.52 ▲** | **1.52 ▲** | 3885 | **5278 ▲** | 14 | stable-estimate | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 e6c5edc5b850f2f66ded | 2026-12-08T22:04 | 1/1 | 2.00 | 1.25 | unavailable | 3980 | 9 | stable-estimate | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
@@ -485,6 +490,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b42c89999d | v2 fabe085f1c164dcd1687 | 2026-12-09T10:37 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 8649c9ae99583fe14ebe | 2026-12-08T22:07 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Increases Claude compaction limit from 200k to 400k |
 | 8b01dd5667 | v2 8649c9ae99583fe14ebe | 2026-12-08T22:05 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Update RRF and klipper submodule pointers to merged L1/L3/S4 tips |
 | d12873c575 | v2 db9383f7d7a0e0b800e0 | 2026-12-08T22:04 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Merge pull request #176 from tobbelobb/physics/l1-l3-s4-decoupling |
