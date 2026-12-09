@@ -240,13 +240,30 @@ def _step_model_inputs(
 
     dm_held = np.asarray(d_lengths[held_idx], dtype=float)
     if flex_model is not None and flex_model.has_spool_physics and force_high is not None:
-        # Scale any tiny held-line winding motion by nominal spool storage ratio (intrinsic rope EA only).
-        rho_h = np.array(
-            [float(flex_model.spool_rho(np.array([max(force_high, 0.0)]), axis=h)[0]) for h in held_idx],
-            dtype=float,
-        )
-        dm_held = np.where(dm_held < 0.0, dm_held * rho_h, dm_held)
+        dm_held = _untraced_held_material(dm_held, max(force_high, 0.0), held_idx, flex_model)
     return unit, held_idx, c_rope, c_struct, dm_held
+
+
+def _untraced_held_material(d_held, force_n: float, held_idx: Sequence[int], model: FlexModel) -> np.ndarray:
+    """Held-axis rest material over one step of an untraced probe, through `replay_spool_material`.
+
+    Untraced probes record no held-line tension, so `force_n` (the step's higher sensor direction
+    force) stands in for it as the winding force. Each held axis starts unknown: wind-in converts
+    at `rho(force_n)`, and payout into older storage is converted 1:1. Against winding at the held
+    line's own direction force `F_h`, the error is `|rho(force_n) - rho(F_h)|` of the wind-in,
+    at most `max(1 - rho(force_n), 1 - rho(F_h))` of the held motion.
+    """
+    d_held = np.asarray(d_held, dtype=float)
+    held = list(held_idx)
+    if not held:
+        return d_held
+    motion = np.full((2, max(held) + 1), np.nan)
+    motion[0, held] = 0.0
+    motion[1, held] = d_held
+    winding = np.where(np.isfinite(motion), float(force_n), np.nan)
+    replay = replay_spool_material(model, motion, winding, np.array([1, 2]),
+                                   force_station="direction_force", start="unknown")
+    return replay.material_mm[1, held] - replay.material_mm[0, held]
 
 
 def _evaluate_step_compatibility(
@@ -1624,14 +1641,8 @@ def estimate_rope_and_structural_compliance(
             dm_held = np.asarray(dm[held_idx], dtype=float)
             measured = float(dm[sensor])
         elif cand_model is not None:
-            if np.any(raw_dm_held < 0.0):
-                rho_h = np.array(
-                    [float(cand_model.spool_rho(np.array([step_item["f_hi"]]), axis=h)[0]) for h in held_idx],
-                    dtype=float,
-                )
-                dm_held = np.where(raw_dm_held < 0.0, raw_dm_held * rho_h, raw_dm_held)
-            else:
-                dm_held = raw_dm_held
+            dm_held = (_untraced_held_material(raw_dm_held, step_item["f_hi"], held_idx, cand_model)
+                       if cand_model.has_spool_physics else raw_dm_held)
             # Untraced probe: replay its own cycle from an unknown start at the candidate EA.
             material, _ = _probe_material_lengths(step_item["sensor_lengths"], step_item["forces"], sensor, cand_model)
             measured = float(material[step_item["j"]] - material[step_item["i"]])

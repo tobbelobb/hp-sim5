@@ -68,8 +68,12 @@ export async function positionComplianceAntiphase(send, options, probe) {
   const target = position + (targetPhase - phase) / gain;
   if (!isAntiphase(phase, period) && (target < 0 || target > bound)) return { report, sample: null };
 
+  // Each sample keeps the trace place of its measurement, for the companion probe's baseline (A14).
+  const placeOf = level => (level.spool_trace_session != null && Number.isInteger(level.spool_trace_reads)
+    ? { spool_trace_session: level.spool_trace_session, spool_trace_reads: level.spool_trace_reads }
+    : null);
   let sample = { muByMotorDeg: restored.mu_deg, sigmaByMotorDeg: restored.sigma_deg, clockMs: restored.clock_ms,
-    forceObservation: restored.force_observation };
+    forceObservation: restored.force_observation, spoolTracePlace: placeOf(restored) };
   for (let attempt = 0; attempt < 2 && !isAntiphase(phase, period); attempt++) {
     const next = position + (targetPhase - phase) / gain;
     if (next < 0 || next > bound || Math.abs(next - position) < MIN_MOVE_MM) break;
@@ -81,6 +85,9 @@ export async function positionComplianceAntiphase(send, options, probe) {
     await waitForStableEncoders(send, motorIds, speedup, settleOptions);
     sample = await sampleEncoderNoise(send, motorIds, noiseOptions);
     sample.clockMs = send.simulationClock?.now() ?? Date.now();
+    sample.spoolTracePlace = send.spoolTrace
+      ? placeOf({ spool_trace_session: send.spoolTrace.session_id, spool_trace_reads: send.spoolTrace.read_count })
+      : null;
     const reached = distanceAt(sample.muByMotorDeg);
     const measuredPhase = phaseAt(sample.muByMotorDeg);
     report.moves.push({ drive_move_mm: move, drive_inward_mm: reached, sensor_delta_deg: measuredPhase });
