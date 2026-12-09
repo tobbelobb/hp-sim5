@@ -25,7 +25,7 @@ h2{font-size:1.85rem;margin:2.6rem 0 1rem}
 h3{font-size:1.22rem}
 a{color:var(--accent);text-underline-offset:.2em;overflow-wrap:anywhere}
 a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-nav,.quick,.facts{display:flex;flex-wrap:wrap;gap:.45rem 1.15rem}
+nav,.quick{display:flex;flex-wrap:wrap;gap:.45rem 1.15rem}
 nav{margin:1rem 0;padding:.8rem 0;border-block:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr));gap:.85rem;align-items:start}
 .card,.bench{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;overflow:hidden}
@@ -36,8 +36,6 @@ summary{cursor:pointer}
 .code,.value{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .code,.muted,dt{color:var(--muted)}
 .row strong{font-size:1.2rem}
-.facts{margin:.65rem 0;font-size:.85rem;gap:.3rem 1rem}
-.facts b{font-weight:550;color:var(--accent)}
 .layers{display:flex;gap:.25rem;margin:.75rem 0;font:11px/1.6 ui-monospace,monospace;text-transform:uppercase}
 .layer{flex:1;min-width:0;border-top:4px solid var(--line);color:var(--muted)}
 .layer small{display:block;font:10px/1.3 system-ui,sans-serif;text-transform:none;overflow-wrap:anywhere}
@@ -47,7 +45,8 @@ summary{cursor:pointer}
 .layer[data-status=mixed],.layer[data-status=diagnostic]{border-color:var(--amber);border-top-style:dashed}
 .layer[data-status=exception],.layer[data-status=proposed-exception]{border-color:var(--amber);border-top-style:dotted}
 .layer[data-status=not-applicable]{border-top-style:dotted}
-.milestone{display:block;color:var(--muted)}
+.overview{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:.4rem 0 0;font-size:.92rem}
+.overview .term{color:var(--muted);font-size:.78rem;letter-spacing:.03em;text-transform:uppercase;padding-top:.12rem}
 .expand{color:var(--accent);display:block;font-size:.82rem;margin-top:.7rem}
 .expand:after{content:"Show assessment  +"}
 .card[open] .expand:after{content:"Hide assessment  −"}
@@ -900,6 +899,7 @@ def render(data, repo_url, source_base):
                          f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd>{gap_row}</dl>'
                          f'{" · ".join(metrics)}</details>')
     packages = []
+    by_id = {package['id']: package for package in data['packages']}
     for package in data['packages']:
         val = package['validation']
         impl = ''.join(f'<dt{dev(k)}>{escape(layer_names.get(k, k))}</dt><dd{dev(k)}>{escape(v)}</dd>'
@@ -915,16 +915,16 @@ def render(data, repo_url, source_base):
                               for k, v in val.items())
         tests = ''.join(f'<li>{link(blob(p), PurePosixPath(p).name)}</li>' for p in package['tests'])
         gaps = [link(map_url + '#' + i.lower(), i) for i in package['open_gaps'] + package['exceptions']]
-        issue = package.get('parent_issue')
-        links = [link(blob(package['work_package']), 'Work package')]
-        if issue:
-            links.append(link(f'{repo}/issues/{issue}', f'Issue #{issue}'))
-        for pr in package['active_prs']:
-            links.append(link(f'{repo}/pull/{pr}', f'PR #{pr}'))
+        summary = package['summary']
+        overview = [('Established', escape(summary['established'])), ('Remaining', escape(summary['remaining']))]
+        for item in package.get('prerequisites', []):
+            source = escape('/'.join(by_id[item['package']]['map_ids']))
+            overview.append(('Prerequisite', f'{escape(item["provides"])} from <a href="#{escape(item["package"])}">{source}</a>'))
+        overview.append(('Evidence', escape(summary['evidence'])))
+        overview_rows = ''.join(f'<span class="term">{term}</span><span>{text}</span>' for term, text in overview)
         packages.append(f'''<details class="card" id="{escape(package['id'])}"><summary>
 <span class="row"><strong>{escape(package['name'])}</strong><span class="code">{escape('/'.join(package['map_ids']))}</span></span>
-{layer_indicators(package['implementation'])}<span class="facts"><b>{escape(package['maturity'])}</b><span>Parity · {escape(val['cross_layer_parity'])}</span>
-<span>Evidence · {escape(val['physical_evidence'])}</span></span><span class="milestone">{escape(package['next_milestone'])}</span>
+{layer_indicators(package['implementation'])}<span class="overview">{overview_rows}</span>
 <span class="expand" aria-hidden="true"></span></summary><div class="body">
 <h3>Implementation</h3><dl>{impl}</dl>
 <details><summary>Mechanisms and activation gates</summary>{''.join(definitions)}</details>
@@ -932,8 +932,7 @@ def render(data, repo_url, source_base):
 <h4>Benchmarks</h4>{' · '.join(related) or 'No scoped metric recorded'}
 <h4>Tests</h4><ul>{tests}</ul><h4>Evidence</h4>{evidence(package['evidence'])}
 <h4>Map gaps and exceptions</h4>{' · '.join(gaps) or 'None recorded'}
-<h4>Workflow</h4>{escape(package['stage'])} · {escape(package['owner'])}
-<div class="quick">{''.join(links)}</div></div></details>''')
+<div class="quick">{link(blob(package['work_package']), 'Work package')}</div></div></details>''')
 
     package_section = package_metrics(data, repo, blob, evidence, data.get('commit_dates') or {})
     sections = data.get('progress') or physics_progress.build(data)

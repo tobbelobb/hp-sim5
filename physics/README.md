@@ -12,11 +12,28 @@ Our goals and modeling strategy are defined in [PHYSICS.md](../PHYSICS.md).
 | [Semantic registry](semantic_registry.md) | Physical meanings and conventions |
 | [Implementation map](../PHYSICS_implementation_map.md) | Models, coverage, evidence and gaps |
 | [Work packages](work_packages/) | Problems to solve and success criteria |
-| [status.json](status.json) | Current package status |
+| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence and prerequisites |
 | [evidence.json](evidence.json) | Evidence and metric definitions |
 | [history.json](history.json) | Measurements recorded from research |
 
 Keep these sources truthful. The dashboard is generated from them.
+
+## Work package overview
+
+Each dashboard card answers four questions:
+
+| Line | Source |
+|---|---|
+| Established | The `**Established:**` line under the work package title |
+| Remaining | The `**Remaining:**` line under the work package title |
+| Prerequisite | `prerequisites` in status.json: the package that provides it and what it provides |
+| Evidence | Generated from the package's `validation` states |
+
+Keep the Established and Remaining lines to one short sentence each. The work package text below them holds the details. Update them when the work changes.
+
+List a prerequisite only when the next remaining step needs another package's result. Other work in the package can proceed. The generator rejects unknown packages and cycles.
+
+Issues and PRs are optional. Link them in the work package text when they help.
 
 ## Progress measurements
 
@@ -44,13 +61,9 @@ The publishing implementation is in [`scripts/physics_publish.sh`](../scripts/ph
 
 ## Maintenance
 
-Regenerate the local dashboard snapshot:
+Generated dashboard files are not committed. CI renders them after each merge to main and stores the [latest snapshot](https://github.com/tobbelobb/hp-sim5/blob/physics-benchmark-history/dashboard.md) beside the measurements.
 
-```sh
-python3 scripts/generate_physics_dashboard.py
-```
-
-CI uses `--check` to detect inconsistent references and stale generated output. Scientific accuracy of the source descriptions still depends on their authors.
+CI runs `scripts/generate_physics_dashboard.py --check` to reject inconsistent references. Running the script without `--check` writes a local copy to the ignored `physics/dashboard.{json,md}`. The source descriptions must still be scientifically accurate.
 
 Register new metrics in `evidence.json`. The benchmark collection scripts supply their measurements.
 

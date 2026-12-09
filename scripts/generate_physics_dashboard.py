@@ -11,7 +11,6 @@ from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fin
 from physics_dashboard_html import render
 from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, gap_references, index, map_rows, phenomena, require
 import physics_progress
-from sync_physics_project import STAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/tobbelobb/hp-sim5"
@@ -19,6 +18,15 @@ PAGES = "https://tobbelobb.github.io/hp-sim5/physics/"
 VALIDATION = ("analytic_reference", "cross_layer_parity", "physical_evidence", "held_out_validation")
 CHECK_STATES = {"missing", "partial", "verified", "not-applicable", "unknown"}
 EVIDENCE_STATES = {"missing", "indirect", "literature", "measured", "unknown"}
+PACKAGE_FIELDS = {"id", "name", "map_ids", "validation", "exceptions", "open_gaps", "tests", "evidence", "work_package"}
+OPTIONAL_PACKAGE_FIELDS = {"prerequisites"}
+# The overview lines at the top of each work package file. They are rendered on the dashboard card.
+SUMMARY_FIELDS = ("Established", "Remaining")
+SUMMARY_LENGTH = 160
+VALIDATION_LABELS = {"analytic_reference": "analytic reference", "cross_layer_parity": "cross-layer parity",
+                     "physical_evidence": "physical evidence", "held_out_validation": "held-out validation"}
+STATE_WORDS = {"verified": "verified", "partial": "partial", "missing": "missing", "unknown": "unknown",
+               "indirect": "indirect", "literature": "from literature", "measured": "measured"}
 
 
 def file_reference(root, path):
@@ -33,6 +41,66 @@ def implementation_summary(map_ids, marks_by_id):
         marks = set().union(*(marks_by_id[map_id][layer] for map_id in map_ids))
         summary[layer] = MAP_MARKS[next(iter(marks))] if len(marks) == 1 else "mixed"
     return summary
+
+
+def package_label(package):
+    return "/".join(package["map_ids"])
+
+
+def work_package_summary(root, path):
+    """Read the Established and Remaining lines that open a work package."""
+    text = (root / path).read_text()
+    summary = {}
+    for field in SUMMARY_FIELDS:
+        lines = re.findall(rf"^\*\*{field}:\*\* *(.+?) *$", text, re.MULTILINE)
+        require(len(lines) == 1, f"{path} needs exactly one '**{field}:**' line")
+        plain = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", lines[0]).replace("`", "")
+        require(len(plain) <= SUMMARY_LENGTH,
+                f"{path} {field} line has {len(plain)} characters; keep it under {SUMMARY_LENGTH}")
+        summary[field.lower()] = plain
+    return summary
+
+
+def evidence_summary(validation):
+    """One sentence from the validation states, grouped by state."""
+    groups = {}
+    for field in VALIDATION:
+        state = validation[field]
+        if state != "not-applicable":
+            groups.setdefault(STATE_WORDS[state], []).append(VALIDATION_LABELS[field])
+    order = ("verified", "measured", "from literature", "partial", "indirect", "missing", "unknown")
+    parts = []
+    for word in order:
+        names = groups.get(word)
+        if names:
+            joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+            parts.append(f"{joined} {word}")
+    text = "; ".join(parts) or "not applicable"
+    return text[0].upper() + text[1:] + "."
+
+
+def check_prerequisites(packages):
+    """Prerequisites name another package and what it provides. They must not form a cycle."""
+    for p in packages.values():
+        for item in p.get("prerequisites", []):
+            require(set(item) == {"package", "provides"} and item["provides"].strip(),
+                    f"{p['id']} prerequisite needs 'package' and 'provides': {item}")
+            require(item["package"] in packages and item["package"] != p["id"],
+                    f"{p['id']} prerequisite names unknown package {item['package']}")
+    done, active = set(), []
+
+    def visit(package_id):
+        require(package_id not in active, "prerequisite cycle: " + " -> ".join([*active, package_id]))
+        if package_id in done:
+            return
+        active.append(package_id)
+        for item in packages[package_id].get("prerequisites", []):
+            visit(item["package"])
+        active.pop()
+        done.add(package_id)
+
+    for package_id in packages:
+        visit(package_id)
 
 
 def load_registry(root, additional=None):
@@ -70,25 +138,27 @@ def load_registry(root, additional=None):
                     f"{row['id']} has missing or unknown {field}: {row[field]}")
     for metric in metrics.values():
         require(metric.get("track") in (None, *physics_progress.TRACKS), f"{metric['id']} unknown track")
-    issue_ids = [p["parent_issue"] for p in packages.values()]
-    require(len(set(issue_ids)) == len(issue_ids), "packages must have distinct parent issues")
     for p in packages.values():
-        require("implementation" not in p, f"{p['id']} implementation is generated from the map")
+        fields = set(p)
+        require(PACKAGE_FIELDS <= fields, f"{p['id']} missing fields {sorted(PACKAGE_FIELDS - fields)}")
+        for generated in ("implementation", "summary"):
+            require(generated not in fields, f"{p['id']} {generated} is generated from the map and work package")
+        unknown = fields - PACKAGE_FIELDS - OPTIONAL_PACKAGE_FIELDS
+        require(not unknown, f"{p['id']} unknown fields {sorted(unknown)}")
         p["implementation"] = implementation_summary(p["map_ids"], marks)
         require(set(p["validation"]) == set(VALIDATION), f"{p['id']} validation dimensions")
         for field, value in p["validation"].items():
             allowed = EVIDENCE_STATES if field == "physical_evidence" else CHECK_STATES
             require(value in allowed, f"{p['id']} invalid {field}: {value}")
-        require(all(type(n) is int and n > 0 for n in p["active_prs"]), f"{p['id']} PR references")
-        require(p["next_milestone"] and p["owner"] and p["maturity"], f"{p['id']} incomplete assessment")
-        require(p["stage"] in STAGES, f"{p['id']} stage")
-        require(isinstance(p["parent_issue"], int) and p["parent_issue"] > 0, f"{p['id']} issue")
         file_reference(root, p["work_package"])
+        p["summary"] = {**work_package_summary(root, p["work_package"]),
+                        "evidence": evidence_summary(p["validation"])}
         for path in p["tests"]:
             file_reference(root, path)
         for group, prefix in (("exceptions", "EX"), ("open_gaps", "A")):
             for ref in p[group]:
                 require(ref in map_gap_ids and ref.startswith(prefix), f"{p['id']} invalid {ref}")
+    check_prerequisites(packages)
     seen = set()
     for point in data["history"]:
         key = (point["metric"], point["series"], point["commit"], point["fingerprint"], point.get("attempt"))
@@ -148,10 +218,15 @@ def markdown(data, base):
                 *(p["implementation"][k] for k in LAYERS),
                 *(p["validation"][k] for k in VALIDATION[1:])]
         lines.append("| " + " | ".join(vals) + " |")
-    lines += ["", "## Current work", ""]
+    lines += ["", "## Work package overview"]
+    labels = {p["id"]: package_label(p) for p in data["packages"]}
     for p in data["packages"]:
-        lines.append(f"- [#{p['parent_issue']}]({REPO}/issues/{p['parent_issue']}) "
-                     f"**{p['id']}** · {p['stage']} · {p['owner']} · {p['next_milestone']}")
+        summary = p["summary"]
+        lines += ["", f"### [{p['name']} · {labels[p['id']]}]({base}{p['work_package']})", "",
+                  f"- **Established:** {summary['established']}", f"- **Remaining:** {summary['remaining']}"]
+        lines += [f"- **Prerequisite:** {item['provides']} from {labels[item['package']]}"
+                  for item in p.get("prerequisites", [])]
+        lines.append(f"- **Evidence:** {summary['evidence']}")
     lines += ["", "## Metrics and baselines", "", "| Metric | Reported reference | Direction | Evidence |",
               "|---|---|---|---|"]
     sources = index(data["sources"], "source")
@@ -184,7 +259,7 @@ def markdown(data, base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
-                        help="verify the committed snapshot (dashboard.json and dashboard.md) is current")
+                        help="validate the registry and render in memory without writing files")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "physics",
                         help="any other directory receives a standalone dashboard.html with pinned source links")
     parser.add_argument("--additional-history", type=Path, action="append", default=[],
@@ -218,16 +293,16 @@ def main():
                "dashboard.md": markdown(data, base)}
     page = render(data, REPO, base)
     if standalone:
-        # The published page. The repository keeps only the snapshot; physics/dashboard.html
-        # is a redirect to https://tobbelobb.github.io/hp-sim5/physics/.
+        # The published page. physics/dashboard.html in the repository is a redirect to
+        # https://tobbelobb.github.io/hp-sim5/physics/.
         outputs["dashboard.html"] = page
+    if args.check:
+        return
+    # Generated output is not committed. CI renders it after each merge to main.
     for name, content in outputs.items():
         path = args.output_dir / name
-        if args.check:
-            require(path.exists() and path.read_text() == content, f"stale {name}; regenerate dashboard")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
 
 
 if __name__ == "__main__":
