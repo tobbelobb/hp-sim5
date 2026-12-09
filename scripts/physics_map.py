@@ -60,6 +60,20 @@ def map_rows(document):
     return index(rows, "map")
 
 
+def gap_references(row):
+    """Parse the overview's Links cell, including proposed exceptions."""
+    if row["links"] == "—":
+        return
+    for entry in row["links"].split(","):
+        entry = entry.strip()
+        if re.fullmatch(r"P\d+", entry):
+            continue
+        match = re.fullmatch(r"\[((?:A|EX)\d+)\]\(#([a-z]+\d+)\)\??", entry)
+        require(match and match[2] == match[1].lower(),
+                f"{row['id']} invalid map gap reference {entry!r}")
+        yield match[1], match[2]
+
+
 def phenomena(strategy_document):
     require("# Physical phenomena\n" in strategy_document, "PHYSICS.md has no phenomenon list")
     strategy = strategy_document.split("# Physical phenomena\n", 1)[1].split("\n# ", 1)[0]

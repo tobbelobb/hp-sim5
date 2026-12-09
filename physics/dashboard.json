@@ -36,10 +36,11 @@
         "b1-numerical-contract",
         "b1-continued-probe",
         "b1-live-continued",
-        "b1-default-clean"
+        "b1-default-clean",
+        "semantic-audit"
       ],
       "owner": "Flex",
-      "next_milestone": "Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation",
+      "next_milestone": "Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer",
       "work_package": "physics/work_packages/B1.md",
       "active_prs": [],
       "parent_issue": 159,
@@ -56,7 +57,7 @@
       "id": "S5-S6",
       "name": "Winding history",
       "maturity": "Implemented",
-      "stage": "Physical validation",
+      "stage": "Integration",
       "map_ids": [
         "S5",
         "S6"
@@ -69,7 +70,11 @@
       },
       "exceptions": [],
       "open_gaps": [
-        "A7"
+        "A7",
+        "A5",
+        "A13",
+        "A14",
+        "A15"
       ],
       "tests": [
         "autocal/tests/test_flex.py",
@@ -87,14 +92,14 @@
         "parity",
         "spool-lab",
         "s5-s6-contract",
-        "s5-s6-unified"
+        "s5-s6-unified",
+        "semantic-counterexamples",
+        "home-reference-audit"
       ],
-      "owner": "All layers",
-      "next_milestone": "Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history",
+      "owner": "Autocal and RRF",
+      "next_milestone": "Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion",
       "work_package": "physics/work_packages/S5-S6.md",
-      "active_prs": [
-        171
-      ],
+      "active_prs": [],
       "parent_issue": 160,
       "implementation": {
         "sim": "mixed",
@@ -138,7 +143,7 @@
         "exceptions"
       ],
       "owner": "Evidence",
-      "next_milestone": "Establish a position-mode error bound",
+      "next_milestone": "Bound position-mode error through servo saturation separately from torque-mode force bias",
       "work_package": "physics/work_packages/M4-M6.md",
       "active_prs": [],
       "parent_issue": 161,
@@ -171,7 +176,9 @@
       ],
       "open_gaps": [
         "A1",
-        "A3"
+        "A3",
+        "A6",
+        "A9"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -183,10 +190,13 @@
         "planea",
         "worn",
         "exceptions",
-        "force-contract"
+        "force-contract",
+        "semantic-audit",
+        "semantic-counterexamples",
+        "shared-compliance-pilot"
       ],
-      "owner": "Simulator bridge",
-      "next_milestone": "Compare current-derived force to synchronized proximal and distal measurements",
+      "owner": "Autocal and simulator bridge",
+      "next_milestone": "Preserve force basis and observed mode in replay. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162,
@@ -203,7 +213,7 @@
       "id": "L6-L7",
       "name": "Line hysteresis and creep",
       "maturity": "Hypothesis",
-      "stage": "Investigation",
+      "stage": "Implementation",
       "map_ids": [
         "L6",
         "L7"
@@ -226,10 +236,11 @@
       "evidence": [
         "nuisance",
         "ablation",
-        "exceptions"
+        "exceptions",
+        "semantic-audit"
       ],
-      "owner": "Evidence",
-      "next_milestone": "Identify recoverable and permanent extension on real line",
+      "owner": "Sim",
+      "next_milestone": "Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred",
       "work_package": "physics/work_packages/L6-L7.md",
       "active_prs": [],
       "parent_issue": 163,
@@ -239,6 +250,53 @@
         "fwd": "missing",
         "rrf": "missing",
         "klipper": "missing",
+        "autocal": "mixed"
+      }
+    },
+    {
+      "id": "L1-L3-S3-S4",
+      "name": "Independent span, radius and strain limits",
+      "maturity": "Implemented",
+      "stage": "Integration",
+      "map_ids": [
+        "L1",
+        "L3",
+        "S3",
+        "S4"
+      ],
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "partial",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A16"
+      ],
+      "tests": [
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_swivel_pulleys.py",
+        "src/wasm/cable_solver/tests/spool_physics.rs",
+        "tests/js/usd/cableSceneBaker.test.js"
+      ],
+      "evidence": [
+        "semantic-audit",
+        "semantic-counterexamples",
+        "sag",
+        "spool-lab"
+      ],
+      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal",
+      "next_milestone": "Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths",
+      "work_package": "physics/work_packages/L1-L3-S3-S4.md",
+      "active_prs": [],
+      "parent_issue": 178,
+      "implementation": {
+        "sim": "mixed",
+        "flex": "mixed",
+        "fwd": "gated",
+        "rrf": "gated",
+        "klipper": "gated",
         "autocal": "mixed"
       }
     }
@@ -375,6 +433,30 @@
       "kind": "simulation",
       "path": "autocal/tools/robustness_benchmark.py",
       "scope": "Point fits on the 923c2baa benchmark sweeps of HP3, HP4, HP5 and HP5r, unchanged and with stored pull and outlier events or Gaussian encoder noise. Limits are enforced in autocal/tests/test_disturbed_robustness.py."
+    },
+    {
+      "id": "semantic-audit",
+      "kind": "source audit",
+      "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/report.md",
+      "scope": "Pinned source paths at 69382615. Reports force-station conflation, untracked ODrive motion, material replay duplication, and open span/drum limits. No change to existing parity or hardware results."
+    },
+    {
+      "id": "semantic-counterexamples",
+      "kind": "synthetic reference",
+      "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/results.json",
+      "scope": "Adapter probes and independent perturbations of force basis, state and rest payout. A16 includes radial-only and support-only contrasts, ideal reduced reeving, and an authored/derived scene-baker rest-length contrast. The separate optical winding-load comparison reuses the imported DaRUS-5171 fixture."
+    },
+    {
+      "id": "home-reference-audit",
+      "kind": "source audit and synthetic reference",
+      "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/home-reference.md",
+      "scope": "HP3, HP5 and HP5r data gates, encoder epoch, home extension, range intercept, and firmware handoff at 69382615. Separate loaded-home inverse and VarPro derivative check. Hardware home datum remains open."
+    },
+    {
+      "id": "shared-compliance-pilot",
+      "kind": "synthetic held-out comparison",
+      "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/evidence/shared_compliance.json",
+      "scope": "Fixed-EA five-axis span prediction at unseen length and loads. Compares shared and per-axis compliance against rope-only under known support differences and independently varied force gain."
     }
   ],
   "metrics": [
@@ -1018,37 +1100,37 @@
       "fwd": "◐ flex flag",
       "rrf": "◐ flex (`M666 T`, home-span only)",
       "klipper": "◐ flex (`winch_home_tension`, home-span only)",
-      "autocal": "● cfg `M666 T`; replay correction differs by machine",
+      "autocal": "◐ configured home-load correction in point fit; legacy four-anchor measurement extension on eligible data",
       "tests": "T0",
-      "links": "[A7](#a7)",
+      "links": "[A7](#a7), [A13](#a13)",
       "implementation": {
         "sim": "implemented",
         "flex": "implemented",
         "fwd": "gated",
         "rrf": "gated",
         "klipper": "gated",
-        "autocal": "implemented"
+        "autocal": "gated"
       }
     },
     {
       "id": "G6",
-      "name": "Encoder origin: residual slack offset",
+      "name": "Encoder origin: residual physical slack",
       "evidence": "S",
       "sim": "● emerges",
       "flex": "⊘?",
       "fwd": "⊘?",
       "rrf": "⊘?",
       "klipper": "⊘?",
-      "autocal": "● fit unless spool fit, diag comment",
+      "autocal": "◇ additive range intercept, fitted subset and diagnostic export",
       "tests": "T0, T3",
-      "links": "[EX6](#ex6)?",
+      "links": "[A13](#a13), [EX6](#ex6)?",
       "implementation": {
         "sim": "implemented",
         "flex": "proposed-exception",
         "fwd": "proposed-exception",
         "rrf": "proposed-exception",
         "klipper": "proposed-exception",
-        "autocal": "implemented"
+        "autocal": "diagnostic"
       }
     },
     {
@@ -1083,7 +1165,7 @@
       "klipper": "◐ flex (`winch_spring_constant`)",
       "autocal": "● fit effective span compliance for anchors (probe or VarPro); export `M666 S` only when L1/L3 separated (`export_m666_s`); provenance tracked (`intrinsic_known`/`legacy_effective`/`unverified`); intrinsic EA governs S4",
       "tests": "T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json)",
-      "links": "[A7](#a7)",
+      "links": "[A7](#a7), [A9](#a9), [A16](#a16)",
       "implementation": {
         "sim": "implemented",
         "flex": "implemented",
@@ -1125,7 +1207,7 @@
       "klipper": "◐ flex (`winch_structural_compliance`, default 0)",
       "autocal": "◐ cfg `M666.1 C`; ◇ joint L1/L3 diag (collinear on uniform workspace without independent rope EA); excluded from S4",
       "tests": "T0, T1 [line transforms](tests/python/test_line_transforms.py), [cross-layer parity](tests/python/test_swivel_pulleys.py)",
-      "links": "[A9](#a9)",
+      "links": "[A9](#a9), [A16](#a16)",
       "implementation": {
         "sim": "gated",
         "flex": "gated",
@@ -1314,7 +1396,7 @@
       "klipper": "◐ flex, K > 0, EA > 0",
       "autocal": "◐ cfg K > 0, S > 0, Q = 0, R > 0; not fit",
       "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv)",
-      "links": "[A7](#a7), [EX5](#ex5)?",
+      "links": "[A7](#a7), [A16](#a16), [EX5](#ex5)?",
       "implementation": {
         "sim": "implemented",
         "flex": "gated",
@@ -1335,7 +1417,7 @@
       "klipper": "◐ flex, V, EA > 0 (intrinsic EA only)",
       "autocal": "◐ cfg V, S > 0, Q = 0 (intrinsic EA only; excludes L3 and `spring_k_multiplier`)",
       "tests": "T0, T1 [payout cases](tests/fixtures/kinematics/relative_payout.csv), [line transforms](tests/python/test_line_transforms.py)",
-      "links": "[A7](#a7)",
+      "links": "[A7](#a7), [A16](#a16)",
       "implementation": {
         "sim": "implemented",
         "flex": "gated",
@@ -1354,9 +1436,9 @@
       "fwd": "◐ read-only spool snapshot (`spool_snapshot.hpp`, `S5`), flex + K/V",
       "rrf": "◐ dual executed/planned LIFO stack (`spool_history.h`, 64-coil `float`), flex + K/V",
       "klipper": "◐ main-thread timeline LIFO stack (`spool_history.h`, 256-coil `double`), flex + K/V",
-      "autocal": "● LIFO coil stack (`SpoolStack`, 256-coil, `closest_rho` merge) after `SpoolEnd`, replayed from `spool_trace`, with K/V; required, no untraced fallback",
+      "autocal": "● LIFO coil stack (`SpoolStack`, 256-coil, `closest_rho` merge) in the K/V pose replay from `spool_trace`; compliance probes use local approximations",
       "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json), [RRF lifecycle](tests/python/test_rrf_spool_history.py), [Klipper winch](klipper/test/klippy/test_winch.py)",
-      "links": "[A7](#a7)",
+      "links": "[A7](#a7), [A14](#a14), [A15](#a15)",
       "implementation": {
         "sim": "implemented",
         "flex": "gated",
@@ -1377,7 +1459,7 @@
       "klipper": "◐ `winch_initial_storage_tension`/(U·N) base (`rho_init`, default 0) with flex + K/V",
       "autocal": "◐ from `M666 Z` (default 0 N), with K/V",
       "tests": "T0, T1 [spool history](tests/fixtures/kinematics/spool_history.json)",
-      "links": "[A7](#a7)",
+      "links": "[A7](#a7), [A13](#a13), [A14](#a14), [A15](#a15)",
       "implementation": {
         "sim": "gated",
         "flex": "gated",
@@ -1776,7 +1858,7 @@
       "klipper": "○",
       "autocal": "◇ `alpha_split`",
       "tests": "T0, T3",
-      "links": "[EX8](#ex8)",
+      "links": "[A3](#a3), [EX8](#ex8)",
       "implementation": {
         "sim": "implemented",
         "flex": "not-applicable",
@@ -1878,7 +1960,7 @@
     "fwd": 18,
     "rrf": 18,
     "klipper": 17,
-    "autocal": 20
+    "autocal": 19
   },
   "progress": [
     {
@@ -1950,7 +2032,7 @@
         "fwd": 18,
         "rrf": 18,
         "klipper": 17,
-        "autocal": 20
+        "autocal": 19
       }
     },
     {

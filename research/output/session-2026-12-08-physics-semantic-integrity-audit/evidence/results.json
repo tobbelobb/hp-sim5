@@ -1,0 +1,201 @@
+{
+  "adapters": {
+    "trace": [
+      {
+        "requested_n": -2.5,
+        "driver_reply": "0.075000 Nm, ",
+        "recorded_n": null
+      },
+      {
+        "requested_n": 0.0005,
+        "driver_reply": "pos_mode, ",
+        "recorded_n": 0.001
+      },
+      {
+        "requested_n": 4,
+        "driver_reply": "Error: driver not available",
+        "recorded_n": 4
+      },
+      {
+        "requested_n": 4,
+        "driver_reply": "0.120000 Nm, ",
+        "recorded_n": 4
+      }
+    ],
+    "three_body_home_rest_m": {
+      "all_derived": [
+        0.9899999800000003,
+        0.9899999800000003
+      ],
+      "first_explicit_same_value": [
+        0.9899999800000003,
+        0.9799999800000003
+      ]
+    }
+  },
+  "autocal_force_station": {
+    "true_direction_n_in_ideal_geometry": 80,
+    "true_proximal_n": 20,
+    "expected_deficit_mm": 19.607843137254942,
+    "commanded_direction_proxy_mm": 19.607843137254918,
+    "same_experiment_with_proximal_readings_in_measured_field_mm": 4.975124378109285,
+    "measured_input_rows_reported": 2
+  },
+  "shared_native_limits": {
+    "shared_c_span_extension_l3_only_mm": 0.799999952316,
+    "shared_c_radial_only_rho": 0.9992,
+    "autocal_l3_only_model_absent": true
+  },
+  "two_histories": {
+    "same_shaft_positions_mm": [
+      0.0,
+      0.0
+    ],
+    "rest_positions_mm": [
+      0.0,
+      10.0
+    ],
+    "rest_increment_after_equal_50_mm_payout": [
+      50.0,
+      45.0
+    ]
+  },
+  "local_probe_baseline": {
+    "same_measured_drum_delta_mm": 100.0,
+    "probe_local_rest_delta_mm": 100.0,
+    "probe_marks_unknown_payout_mm": 100.0,
+    "rest_delta_given_known_s6_mm": 90.9090909090909
+  },
+  "force_length_identifiability": {
+    "path_compliance_mm_per_n": 0.1,
+    "equivalent_axis_compliance_U_2_N_2_mm_per_n": 0.0125,
+    "design_rank_fixed_and_varied_lengths": [
+      1,
+      2
+    ],
+    "lengths_mm": [
+      1000.0,
+      2000.0,
+      3000.0
+    ],
+    "plant_A_structural_mm_per_n": 0.02,
+    "plant_A_force_gain": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "plant_B_structural_mm_per_n": 0.0,
+    "plant_B_force_gain": [
+      1.4000000000000001,
+      1.2,
+      1.1333333333333333
+    ],
+    "same_measured_mm_per_command_n": [
+      0.07,
+      0.12000000000000001,
+      0.16999999999999998
+    ],
+    "pure_rope_ea_bias_if_gain_is_0_73": 0.36986301369863006
+  },
+  "forward_bias": {
+    "requested_each_axis_mm": 5.0,
+    "actual_motor_degrees_per_mm_at_origin": [
+      19.48056503444799,
+      19.48056503444799,
+      19.48056503444799,
+      19.48056503444799,
+      38.96113006889598
+    ],
+    "injected_each_axis_deg": [
+      3.8197186342055147,
+      3.8197186342055147,
+      3.8197186342055147,
+      3.8197186342055147,
+      3.8197186342055147
+    ],
+    "injected_approximately_mm_at_origin": [
+      0.19607843137255038,
+      0.19607843137255038,
+      0.19607843137255038,
+      0.19607843137255038,
+      0.09803921568627519
+    ]
+  },
+  "darus5171_optical_payout": {
+    "LIROS_D-Pro": {
+      "identification_rows": 25,
+      "held_rows": 18,
+      "current_load_only": {
+        "coefficients": [
+          -743.0433122330129,
+          10.50356281434217
+        ],
+        "held_rmse_ppm_by_nominal_speed": {
+          "2": 878.1415739666866,
+          "3": 891.9489242230915
+        }
+      },
+      "current_and_winding_load": {
+        "coefficients": [
+          1669.9406765031706,
+          -20.35140466808931,
+          11.931957608320875
+        ],
+        "held_rmse_ppm_by_nominal_speed": {
+          "2": 157.68067037837207,
+          "3": 158.8112636212605
+        }
+      }
+    },
+    "Trowis_PolyTropFOX": {
+      "identification_rows": 25,
+      "held_rows": 18,
+      "current_load_only": {
+        "coefficients": [
+          -4466.179410825322,
+          12.757344170604435
+        ],
+        "held_rmse_ppm_by_nominal_speed": {
+          "2": 1444.2292090294363,
+          "3": 1170.1707686762406
+        }
+      },
+      "current_and_winding_load": {
+        "coefficients": [
+          1270.1998902743653,
+          -50.41154978613562,
+          19.608175443475755
+        ],
+        "held_rmse_ppm_by_nominal_speed": {
+          "2": 1011.3233042460314,
+          "3": 1083.2852658082418
+        }
+      }
+    },
+    "Trowis_VectranHT_T190PU": {
+      "identification_rows": 25,
+      "held_rows": 18,
+      "current_load_only": {
+        "coefficients": [
+          -9054.78885280478,
+          8.832392121503096
+        ],
+        "held_rmse_ppm_by_nominal_speed": {
+          "2": 766.9212059444719,
+          "3": 752.0233049066047
+        }
+      },
+      "current_and_winding_load": {
+        "coefficients": [
+          -6828.332542793942,
+          -18.547923902448787,
+          10.160189370061552
+        ],
+        "held_rmse_ppm_by_nominal_speed": {
+          "2": 211.30970114689669,
+          "3": 351.5885186830304
+        }
+      }
+    }
+  }
+}

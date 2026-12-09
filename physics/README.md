@@ -1,14 +1,19 @@
 # Physics Completion
 
-[Published dashboard](https://tobbelobb.github.io/hp-sim5/physics/) · [Registry snapshot](dashboard.md) · [Agent JSON](dashboard.json) · [Implementation map](../PHYSICS_implementation_map.md) · [Shared kinematics fixtures](../tests/fixtures/kinematics/README.md)
+[Published dashboard](https://tobbelobb.github.io/hp-sim5/physics/) · [Dashboard snapshot](dashboard.md) · [Agent JSON](dashboard.json) · [Semantic registry](semantic_registry.md) · [Implementation map](../PHYSICS_implementation_map.md) · [Shared kinematics fixtures](../tests/fixtures/kinematics/README.md)
 
-The [phenomenon inventory](dashboard.md#phenomenon-inventory) covers every ID in PHYSICS.md, including implemented transforms, diagnostics and omissions. Use the [space-by-space index](../Kinematics_spaces_lists.md#where-phenomena-enter-the-hierarchy) to locate a mechanism on the command or measurement path. CI checks the inventory against the overview matrix even for rows without an active package.
+The [phenomenon inventory](dashboard.md#phenomenon-inventory) covers every ID in PHYSICS.md, including implemented transforms, diagnostics and omissions. Map links expose gaps even for phenomena without an active package. Use the [space-by-space index](../Kinematics_spaces_lists.md#where-phenomena-enter-the-hierarchy) to locate a mechanism on the command or measurement path. CI checks the inventory against the overview matrix even for rows without an active package.
 
 Each work package has a parent issue. Link contributing PRs with `Refs #NUMBER` and record decisions in the package. Edit layer coverage in the overview matrix of the detailed map. Record package membership, stage, parity and physical validation in `status.json`. Cite evidence by ID from `evidence.json`. Record what was measured, on which machine or fixture, with which revision and units. Keep historical values scoped to their original conditions.
 
 Run `python3 scripts/generate_physics_dashboard.py` from the checkout to regenerate `dashboard.md` and `dashboard.json`. CI runs the same command with `--check` to validate references and detect stale outputs. To preview the HTML page, write it to another directory, e.g. `--output-dir /tmp/physics`. Add `--additional-history`, `--autocal-history` and `--coverage-history` to preview it with the branch histories, as in `scripts/physics_publish.sh render`. A change to the requested scientific scope belongs in the map and contract before promotion across implementations.
 
-The six workflow stages describe the current activity. A maintainer can accept the model, reject it, or approve a scoped exception. Implementation, parity, and predictive evidence each retain their own assessment.
+The six workflow stages describe the current activity. A new integration gap can
+move a package back to integration while leaving verified parity for its existing
+reference vectors intact. A maintainer can accept the model, reject it, or
+approve a scoped exception. Follow the [physics development protocol](../.agents/skills/research-program/SKILL.md#physics-development-protocol)
+for semantic changes. The implementation map and this dashboard record evidence
+and decisions using the existing package and issue workflow.
 
 ## Progress and benchmark history
 

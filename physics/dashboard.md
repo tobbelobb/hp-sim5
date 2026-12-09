@@ -8,59 +8,59 @@ Published dashboard with progress plots: https://tobbelobb.github.io/hp-sim5/phy
 
 | Defined | Sim | Flex | Fwd | RRF | Klipper | Autocal |
 |---|---|---|---|---|---|---|
-| 45 | 36 | 17 | 18 | 18 | 17 | 20 |
+| 45 | 36 | 17 | 18 | 18 | 17 | 19 |
 
 A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).
 
 ## Phenomenon inventory
 
-| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal |
-|---|---|---|---|---|---|---|---|
-| G1 | Anchor and attachment geometry | implemented | implemented | implemented | implemented | implemented | implemented |
-| G2 | Reeving (U O N) | implemented | implemented | implemented | implemented | implemented | implemented |
-| G3 | Guy wires and spring length (Y) | implemented | implemented | implemented | implemented | implemented | implemented |
-| G4 | Swivel pulleys | gated | gated | gated | gated | gated | gated |
-| G5 | Encoder origin: home-tension stretch | implemented | implemented | gated | gated | gated | implemented |
-| G6 | Encoder origin: residual slack offset | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | implemented |
-| G7 | Unequal strand sharing, slack strands on a shared spool | implemented | missing | missing | missing | missing | mitigation |
-| L1 | Linear line flex (intrinsic rope EA) | implemented | implemented | gated | gated | gated | implemented |
-| L2 | Non-linear line flex (tension-dependent EA) | missing | missing | missing | missing | missing | diagnostic |
-| L3 | Structural compliance | gated | gated | gated | gated | gated | mixed |
-| L4 | Static tension distribution | implemented | implemented | gated | gated | gated | implemented |
-| L5 | Viscous line damping | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
-| L6 | Line hysteresis | gated | missing | missing | missing | missing | mixed |
-| L7 | Creep, permanent | gated | missing | missing | missing | missing | missing |
-| L8 | Catenary sag | exception | exception | exception | exception | exception | exception |
-| L9 | Thermal elongation | missing | missing | missing | missing | missing | missing |
-| S1 | Spool radius and gearing | implemented | implemented | implemented | implemented | implemented | mixed |
-| S2 | Buildup and layering (Q) | gated | gated | gated | gated | gated | gated |
-| S3 | Radial flattening (K) | implemented | gated | gated | gated | gated | gated |
-| S4 | Strained storage (V) | implemented | gated | gated | gated | gated | gated |
-| S5 | Winding history (LIFO by winding tension) | implemented | gated | gated | gated | gated | implemented |
-| S6 | Initial storage tension | gated | gated | gated | gated | gated | gated |
-| S7 | Dynamic slip, unwind/rewind asymmetry | missing | missing | missing | missing | missing | missing |
-| S8 | Rope-on-drum friction ΔF_V | missing | missing | missing | missing | missing | missing |
-| S9 | Radial crushing | missing | missing | missing | missing | missing | missing |
-| S10 | Fleet-angle drag | missing | missing | missing | missing | missing | missing |
-| B1 | Bearing friction ΔT_sheave | gated | gated | gated | diagnostic | diagnostic | gated |
-| B2 | Capstan friction at pinholes and rollers | gated | missing | missing | missing | missing | missing |
-| B3 | Pulley inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
-| B4 | Pre-sliding friction (LuGre) | missing | missing | missing | missing | missing | missing |
-| E1 | Gravity and mover weight | implemented | implemented | implemented | gated | gated | implemented |
-| E2 | Effector rotation | implemented | mitigation | missing | missing | missing | missing |
-| E3 | Effector inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
-| M1 | Open-loop stepper, missed steps | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | mitigation |
-| M2 | Closed-loop servo | gated | proposed-exception | proposed-exception | proposed-exception | proposed-exception | missing |
-| M3 | Torque-mode electromechanics | gated | not-applicable | not-applicable | interface | missing | diagnostic |
-| M4 | Motor Coulomb friction and stiction | implemented | missing | missing | missing | missing | mitigation |
-| M5 | Windage | implemented | missing | missing | missing | missing | missing |
-| M6 | Cogging and force ripple | implemented | missing | missing | interface | missing | mixed |
-| M7 | Rotor inertia and mounted motors | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception |
-| M8 | Force realisation, commanded vs actual tension | implemented | not-applicable | not-applicable | missing | missing | diagnostic |
-| X1 | Encoder angle, unwrap and origin | implemented | not-applicable | implemented | implemented | implemented | implemented |
-| X2 | Encoder noise and quantisation | missing | not-applicable | not-applicable | not-applicable | not-applicable | diagnostic |
-| X3 | Force readback (current → force) | implemented | not-applicable | not-applicable | gated | diagnostic | diagnostic |
-| X4 | Motor-step quantisation | gated | implemented | implemented | implemented | implemented | not-applicable |
+| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal | Map gaps and exceptions |
+|---|---|---|---|---|---|---|---|---|
+| G1 | Anchor and attachment geometry | implemented | implemented | implemented | implemented | implemented | implemented | — |
+| G2 | Reeving (U O N) | implemented | implemented | implemented | implemented | implemented | implemented | — |
+| G3 | Guy wires and spring length (Y) | implemented | implemented | implemented | implemented | implemented | implemented | [A11](../PHYSICS_implementation_map.md#a11) |
+| G4 | Swivel pulleys | gated | gated | gated | gated | gated | gated | — |
+| G5 | Encoder origin: home-tension stretch | implemented | implemented | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A13](../PHYSICS_implementation_map.md#a13) |
+| G6 | Encoder origin: residual physical slack | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | diagnostic | [A13](../PHYSICS_implementation_map.md#a13), [EX6](../PHYSICS_implementation_map.md#ex6) |
+| G7 | Unequal strand sharing, slack strands on a shared spool | implemented | missing | missing | missing | missing | mitigation | [A8](../PHYSICS_implementation_map.md#a8) |
+| L1 | Linear line flex (intrinsic rope EA) | implemented | implemented | gated | gated | gated | implemented | [A7](../PHYSICS_implementation_map.md#a7), [A9](../PHYSICS_implementation_map.md#a9), [A16](../PHYSICS_implementation_map.md#a16) |
+| L2 | Non-linear line flex (tension-dependent EA) | missing | missing | missing | missing | missing | diagnostic | [A9](../PHYSICS_implementation_map.md#a9) |
+| L3 | Structural compliance | gated | gated | gated | gated | gated | mixed | [A9](../PHYSICS_implementation_map.md#a9), [A16](../PHYSICS_implementation_map.md#a16) |
+| L4 | Static tension distribution | implemented | implemented | gated | gated | gated | implemented | [A7](../PHYSICS_implementation_map.md#a7) |
+| L5 | Viscous line damping | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception | [EX4](../PHYSICS_implementation_map.md#ex4) |
+| L6 | Line hysteresis | gated | missing | missing | missing | missing | mixed | [A12](../PHYSICS_implementation_map.md#a12), [A4](../PHYSICS_implementation_map.md#a4) |
+| L7 | Creep, permanent | gated | missing | missing | missing | missing | missing | [A12](../PHYSICS_implementation_map.md#a12), [A4](../PHYSICS_implementation_map.md#a4) |
+| L8 | Catenary sag | exception | exception | exception | exception | exception | exception | [EX1](../PHYSICS_implementation_map.md#ex1) |
+| L9 | Thermal elongation | missing | missing | missing | missing | missing | missing | [EX2](../PHYSICS_implementation_map.md#ex2) |
+| S1 | Spool radius and gearing | implemented | implemented | implemented | implemented | implemented | mixed | — |
+| S2 | Buildup and layering (Q) | gated | gated | gated | gated | gated | gated | [A5](../PHYSICS_implementation_map.md#a5) |
+| S3 | Radial flattening (K) | implemented | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A16](../PHYSICS_implementation_map.md#a16), [EX5](../PHYSICS_implementation_map.md#ex5) |
+| S4 | Strained storage (V) | implemented | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A16](../PHYSICS_implementation_map.md#a16) |
+| S5 | Winding history (LIFO by winding tension) | implemented | gated | gated | gated | gated | implemented | [A7](../PHYSICS_implementation_map.md#a7), [A14](../PHYSICS_implementation_map.md#a14), [A15](../PHYSICS_implementation_map.md#a15) |
+| S6 | Initial storage tension | gated | gated | gated | gated | gated | gated | [A7](../PHYSICS_implementation_map.md#a7), [A13](../PHYSICS_implementation_map.md#a13), [A14](../PHYSICS_implementation_map.md#a14), [A15](../PHYSICS_implementation_map.md#a15) |
+| S7 | Dynamic slip, unwind/rewind asymmetry | missing | missing | missing | missing | missing | missing | — |
+| S8 | Rope-on-drum friction ΔF_V | missing | missing | missing | missing | missing | missing | — |
+| S9 | Radial crushing | missing | missing | missing | missing | missing | missing | — |
+| S10 | Fleet-angle drag | missing | missing | missing | missing | missing | missing | — |
+| B1 | Bearing friction ΔT_sheave | gated | gated | gated | diagnostic | diagnostic | gated | [A2](../PHYSICS_implementation_map.md#a2), [A4](../PHYSICS_implementation_map.md#a4) |
+| B2 | Capstan friction at pinholes and rollers | gated | missing | missing | missing | missing | missing | [A10](../PHYSICS_implementation_map.md#a10) |
+| B3 | Pulley inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception | [EX4](../PHYSICS_implementation_map.md#ex4) |
+| B4 | Pre-sliding friction (LuGre) | missing | missing | missing | missing | missing | missing | — |
+| E1 | Gravity and mover weight | implemented | implemented | implemented | gated | gated | implemented | [A7](../PHYSICS_implementation_map.md#a7) |
+| E2 | Effector rotation | implemented | mitigation | missing | missing | missing | missing | [A8](../PHYSICS_implementation_map.md#a8) |
+| E3 | Effector inertia | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception | [EX4](../PHYSICS_implementation_map.md#ex4) |
+| M1 | Open-loop stepper, missed steps | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | mitigation | [EX3](../PHYSICS_implementation_map.md#ex3) |
+| M2 | Closed-loop servo | gated | proposed-exception | proposed-exception | proposed-exception | proposed-exception | missing | [EX3](../PHYSICS_implementation_map.md#ex3) |
+| M3 | Torque-mode electromechanics | gated | not-applicable | not-applicable | interface | missing | diagnostic | — |
+| M4 | Motor Coulomb friction and stiction | implemented | missing | missing | missing | missing | mitigation | [EX7](../PHYSICS_implementation_map.md#ex7), [A4](../PHYSICS_implementation_map.md#a4) |
+| M5 | Windage | implemented | missing | missing | missing | missing | missing | [A10](../PHYSICS_implementation_map.md#a10) |
+| M6 | Cogging and force ripple | implemented | missing | missing | interface | missing | mixed | [EX7](../PHYSICS_implementation_map.md#ex7) |
+| M7 | Rotor inertia and mounted motors | implemented | proposed-exception | proposed-exception | proposed-exception | proposed-exception | proposed-exception | [EX4](../PHYSICS_implementation_map.md#ex4) |
+| M8 | Force realisation, commanded vs actual tension | implemented | not-applicable | not-applicable | missing | missing | diagnostic | [A3](../PHYSICS_implementation_map.md#a3), [EX8](../PHYSICS_implementation_map.md#ex8) |
+| X1 | Encoder angle, unwrap and origin | implemented | not-applicable | implemented | implemented | implemented | implemented | — |
+| X2 | Encoder noise and quantisation | missing | not-applicable | not-applicable | not-applicable | not-applicable | diagnostic | [A6](../PHYSICS_implementation_map.md#a6) |
+| X3 | Force readback (current → force) | implemented | not-applicable | not-applicable | gated | diagnostic | diagnostic | [A3](../PHYSICS_implementation_map.md#a3) |
+| X4 | Motor-step quantisation | gated | implemented | implemented | implemented | implemented | not-applicable | — |
 
 ## Work packages
 
@@ -71,14 +71,16 @@ A layer counts a phenomenon when its overview-matrix cell is implemented (●) o
 | [M4-M6 · Motor friction and cogging](../physics/work_packages/M4-M6.md) | implemented | missing | missing | mixed | missing | mixed | missing | indirect | missing |
 | [M8-X3 · Force realization and readback](../physics/work_packages/M8-X3.md) | implemented | not-applicable | not-applicable | mixed | mixed | diagnostic | partial | indirect | missing |
 | [L6-L7 · Line hysteresis and creep](../physics/work_packages/L6-L7.md) | gated | missing | missing | missing | missing | mixed | missing | literature | missing |
+| [L1-L3-S3-S4 · Independent span, radius and strain limits](../physics/work_packages/L1-L3-S3-S4.md) | mixed | mixed | gated | gated | gated | mixed | partial | indirect | missing |
 
 ## Current work
 
-- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation
-- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Physical validation · All layers · Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history
-- [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Establish a position-mode error bound
-- [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Simulator bridge · Compare current-derived force to synchronized proximal and distal measurements
-- [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Investigation · Evidence · Identify recoverable and permanent extension on real line
+- [#159](https://github.com/tobbelobb/hp-sim5/issues/159) **B1** · Integration · Flex · Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer
+- [#160](https://github.com/tobbelobb/hp-sim5/issues/160) **S5-S6** · Integration · Autocal and RRF · Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion
+- [#161](https://github.com/tobbelobb/hp-sim5/issues/161) **M4-M6** · Investigation · Evidence · Bound position-mode error through servo saturation separately from torque-mode force bias
+- [#162](https://github.com/tobbelobb/hp-sim5/issues/162) **M8-X3** · Integration · Autocal and simulator bridge · Preserve force basis and observed mode in replay. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps
+- [#163](https://github.com/tobbelobb/hp-sim5/issues/163) **L6-L7** · Implementation · Sim · Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred
+- [#178](https://github.com/tobbelobb/hp-sim5/issues/178) **L1-L3-S3-S4** · Integration · Sim, scene baker, Flex/Forward, firmware and Autocal · Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths
 
 ## Metrics and baselines
 

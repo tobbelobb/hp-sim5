@@ -1,0 +1,80 @@
+{
+  "same_support_compliance": {
+    "injected_axis_mm_per_n": [
+      0.03,
+      0.03,
+      0.03,
+      0.03,
+      0.03
+    ],
+    "training_force_gain": 1.0,
+    "held_out_force_gain": 1.0,
+    "fitted_shared_mm_per_n": 0.03,
+    "held_out_extension_error_mm": {
+      "rope_only": {
+        "rms": 0.712461,
+        "max_abs": 1.14
+      },
+      "shared": {
+        "rms": 0.0,
+        "max_abs": 0.0
+      },
+      "per_axis": {
+        "rms": 0.0,
+        "max_abs": 0.0
+      }
+    }
+  },
+  "different_support_compliance": {
+    "injected_axis_mm_per_n": [
+      0.026,
+      0.03,
+      0.034,
+      0.028,
+      0.042
+    ],
+    "training_force_gain": 1.0,
+    "held_out_force_gain": 1.0,
+    "fitted_shared_mm_per_n": 0.035437,
+    "held_out_extension_error_mm": {
+      "rope_only": {
+        "rms": 0.860863,
+        "max_abs": 1.596
+      },
+      "shared": {
+        "rms": 0.163592,
+        "max_abs": 0.249404
+      },
+      "per_axis": {
+        "rms": 0.0,
+        "max_abs": 0.0
+      }
+    }
+  },
+  "rigid_supports_with_force_bias": {
+    "injected_axis_mm_per_n": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "training_force_gain": 1.18,
+    "held_out_force_gain": 0.9,
+    "fitted_shared_mm_per_n": 0.003241,
+    "held_out_extension_error_mm": {
+      "rope_only": {
+        "rms": 0.081211,
+        "max_abs": 0.114
+      },
+      "shared": {
+        "rms": 0.152166,
+        "max_abs": 0.191774
+      },
+      "per_axis": {
+        "rms": 0.168068,
+        "max_abs": 0.239117
+      }
+    }
+  }
+}

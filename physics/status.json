@@ -36,10 +36,11 @@
         "b1-numerical-contract",
         "b1-continued-probe",
         "b1-live-continued",
-        "b1-default-clean"
+        "b1-default-clean",
+        "semantic-audit"
       ],
       "owner": "Flex",
-      "next_milestone": "Reduce the remaining −2.334 mm worn top-Z bias and independently validate contact-state estimation",
+      "next_milestone": "Use typed force and shared material payout in matched reversals, then meet the 1.15 mm worn top-Z target and verify held-contact force transfer",
       "work_package": "physics/work_packages/B1.md",
       "active_prs": [],
       "parent_issue": 159
@@ -48,7 +49,7 @@
       "id": "S5-S6",
       "name": "Winding history",
       "maturity": "Implemented",
-      "stage": "Physical validation",
+      "stage": "Integration",
       "map_ids": [
         "S5",
         "S6"
@@ -61,7 +62,11 @@
       },
       "exceptions": [],
       "open_gaps": [
-        "A7"
+        "A7",
+        "A5",
+        "A13",
+        "A14",
+        "A15"
       ],
       "tests": [
         "autocal/tests/test_flex.py",
@@ -79,14 +84,14 @@
         "parity",
         "spool-lab",
         "s5-s6-contract",
-        "s5-s6-unified"
+        "s5-s6-unified",
+        "semantic-counterexamples",
+        "home-reference-audit"
       ],
-      "owner": "All layers",
-      "next_milestone": "Validate spool storage history against independent Hangprinter hardware spool displacement and tension on a held-out load history",
+      "owner": "Autocal and RRF",
+      "next_milestone": "Unify Autocal payout first. Then unify the Autocal home reference and preserve visible uncertainty after untracked motion",
       "work_package": "physics/work_packages/S5-S6.md",
-      "active_prs": [
-        171
-      ],
+      "active_prs": [],
       "parent_issue": 160
     },
     {
@@ -122,7 +127,7 @@
         "exceptions"
       ],
       "owner": "Evidence",
-      "next_milestone": "Establish a position-mode error bound",
+      "next_milestone": "Bound position-mode error through servo saturation separately from torque-mode force bias",
       "work_package": "physics/work_packages/M4-M6.md",
       "active_prs": [],
       "parent_issue": 161
@@ -147,7 +152,9 @@
       ],
       "open_gaps": [
         "A1",
-        "A3"
+        "A3",
+        "A6",
+        "A9"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -159,10 +166,13 @@
         "planea",
         "worn",
         "exceptions",
-        "force-contract"
+        "force-contract",
+        "semantic-audit",
+        "semantic-counterexamples",
+        "shared-compliance-pilot"
       ],
-      "owner": "Simulator bridge",
-      "next_milestone": "Compare current-derived force to synchronized proximal and distal measurements",
+      "owner": "Autocal and simulator bridge",
+      "next_milestone": "Preserve force basis and observed mode in replay. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162
@@ -171,7 +181,7 @@
       "id": "L6-L7",
       "name": "Line hysteresis and creep",
       "maturity": "Hypothesis",
-      "stage": "Investigation",
+      "stage": "Implementation",
       "map_ids": [
         "L6",
         "L7"
@@ -194,13 +204,53 @@
       "evidence": [
         "nuisance",
         "ablation",
-        "exceptions"
+        "exceptions",
+        "semantic-audit"
       ],
-      "owner": "Evidence",
-      "next_milestone": "Identify recoverable and permanent extension on real line",
+      "owner": "Sim",
+      "next_milestone": "Fix per-path hysteresis settings and exclude structural deflection from retained rope strain. Hardware identification is deferred",
       "work_package": "physics/work_packages/L6-L7.md",
       "active_prs": [],
       "parent_issue": 163
+    },
+    {
+      "id": "L1-L3-S3-S4",
+      "name": "Independent span, radius and strain limits",
+      "maturity": "Implemented",
+      "stage": "Integration",
+      "map_ids": [
+        "L1",
+        "L3",
+        "S3",
+        "S4"
+      ],
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "partial",
+        "physical_evidence": "indirect",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [],
+      "open_gaps": [
+        "A16"
+      ],
+      "tests": [
+        "tests/python/test_line_transforms.py",
+        "tests/python/test_swivel_pulleys.py",
+        "src/wasm/cable_solver/tests/spool_physics.rs",
+        "tests/js/usd/cableSceneBaker.test.js"
+      ],
+      "evidence": [
+        "semantic-audit",
+        "semantic-counterexamples",
+        "sag",
+        "spool-lab"
+      ],
+      "owner": "Sim, scene baker, Flex/Forward, firmware and Autocal",
+      "next_milestone": "Fix mixed rest-length initialization and cover independent span and drum limits across applicable paths",
+      "work_package": "physics/work_packages/L1-L3-S3-S4.md",
+      "active_prs": [],
+      "parent_issue": 178
     }
   ]
 }
