@@ -1,6 +1,12 @@
 # Physics semantic registry
 
-This is the shared convention for quantities exchanged between physics transforms. [PHYSICS.md](../PHYSICS.md) owns the scope and phenomenon IDs. [Kinematics_spaces_lists.md](../Kinematics_spaces_lists.md) owns the numbered spaces, transform order and branch joins. [force_observation.md](force_observation.md) owns force sample fields, station and clock metadata, and the observation adapter contract. The [implementation map](../PHYSICS_implementation_map.md) records each implementation, approximation, gate, evidence and gap. These documents apply the shared conventions below. An inconsistency calls for a maintainer decision in the [physics development protocol](../.agents/skills/research-program/SKILL.md#physics-development-protocol).
+We have shared conventions for quantities exchanged between physics transforms.
+[PHYSICS.md](../PHYSICS.md) owns human intent, Goals, philosophy, modelling strategy, phenomenon inventory.
+[Kinematics_spaces_lists.md](../Kinematics_spaces_lists.md) owns the numbered spaces, transform order and branch joins.
+[force_observation.md](force_observation.md) owns force sample fields, station and clock metadata, and the observation adapter contract.
+[PHYSICS_implementation_map.md](../PHYSICS_implementation_map.md) owns the description of what currently works, and where gaps remain.
+
+These documents apply the shared conventions below.
 
 Length is in mm, angle in rad, time in s, mass in kg, force in N and torque in N·m at these boundaries. Convert native units explicitly. Positive payout releases material. Angle and torque use the right-hand rule about the named shaft. State the device, route, frame, reference event and sample clock where applicable. Keep commands, readings, sensor inferences, configured values, fits and simulator state distinguishable. Unknown and zero are different values. An encoder-window statistic and its last force reading can have different sample times.
 
@@ -17,8 +23,18 @@ Length is in mm, angle in rad, time in s, mass in kg, force in N and torque in N
 
 ## Maintainer approval
 
-The maintainer approved this registry and requires explicit approval for changes to physical meaning, units, sign, station, frame, reference, provenance or transform ownership. Update this file and the affected contract in the same PR. State the changed meaning in one sentence and link a case that varies the affected quantity independently. Reinterpreting a saved field also requires approval. Implementation, evidence, and coverage changes within the existing contract use the normal workflow. [Decision record](../research/output/session-2026-12-08-physics-semantic-integrity-audit/report.md#maintainer-decisions)
+The maintainer approved this registry and requires explicit approval for changes to physical meaning, units, sign, station, frame, reference, provenance or transform ownership.
+Update this file and the affected contract in the same PR.
+State the changed meaning in one sentence and link a case that varies the affected quantity independently.
+Reinterpreting a saved field also requires approval.
+Implementation, evidence, and coverage changes within the existing contract use the normal workflow.
+[Decision record](../research/output/session-2026-12-08-physics-semantic-integrity-audit/report.md#maintainer-decisions)
 
-`.github/CODEOWNERS` routes changes to the four contract documents and the ownership file. The maintainer is responsible for allowing a semantic change to merge once their explicit decision on the specific change is recorded in the PR. The maintainer can state the decision in the PR or in a supervised conversation. In the latter case, quote the decision in the PR, link the conversation when available, and identify the wording or contract it covers. Agents may transcribe that decision. An agent's activity under the maintainer's account, an automated review, or a merge cannot establish human approval.
+`.github/CODEOWNERS` routes changes to the four contract documents and the ownership file.
+The maintainer is responsible for allowing a semantic change to merge once their explicit decision on the specific change is recorded in the PR.
+The maintainer can state the decision in the PR or in a supervised conversation.
+In the latter case, quote the decision in the PR, link the conversation when available, and identify the wording or contract it covers.
+Agents may transcribe that decision.
+An agent's activity under the maintainer's account, an automated review, or a merge cannot establish human approval.
 
 GitHub code-owner review can supplement this record when a separate reviewer is available. The PR author cannot approve their own PR through GitHub review. [GitHub CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) · [Required reviews](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)
