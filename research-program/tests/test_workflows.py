@@ -49,15 +49,14 @@ def test_parallel_commissions_do_not_lose_records(cli, repo, capsys):
     (repo/'src/python').mkdir(parents=True)
     (repo/'src/python/hp_sim5_research').symlink_to(ROOT/'src/python/hp_sim5_research', target_is_directory=True)
     def commission(index):
-        output = subprocess.check_output([sys.executable, str(script), '--resume', program['program_id'], '--mode', ('implement', 'model-stack')[index % 2], '--agent', f'Alternative {index}'], text=True)
+        output = subprocess.check_output([sys.executable, str(script), '--resume', program['program_id'], '--agent', f'Alternative {index}'], text=True)
         return json.loads(output)
     with ThreadPoolExecutor(max_workers=4) as pool:
         workers=list(pool.map(commission, range(8)))
     saved=read_json(Path(program['directory'])/'program.json')
     assert {w['id'] for w in workers} == {w['id'] for w in saved['agents']}
     for index, worker in enumerate(workers):
-        assert worker['mode'] == ('implement', 'model-stack')[index % 2]
-        assert next(a['mode'] for a in saved['agents'] if a['id'] == worker['id']) == worker['mode']
+        assert 'mode' not in worker
     assert len({w['session_dir'] for w in workers}) == 8
     assert all(not Path(w['session_dir']).exists() for w in workers)
 
@@ -314,36 +313,36 @@ def test_runtime_process_creates_log_directory_on_first_use(tmp_path):
             process.wait()
 
 
-@pytest.mark.parametrize('mode', ['model-stack', 'implement'])
-def test_program_mode_survives_resume_and_handoffs(cli, repo, capsys, mode):
-    program = invoke(cli, capsys, '--question', 'Scope the force contract', '--mode', mode)
+def test_handoffs_carry_role_instructions_only(cli, repo, capsys):
+    program = invoke(cli, capsys, '--question', 'Scope the force contract')
     directory = Path(program['directory'])
-    assert read_json(directory / 'program.json')['mode'] == mode
+    assert 'mode' not in read_json(directory / 'program.json')
+    assert 'mode' not in (directory / 'agenda.md').read_text().lower()
     reopened = invoke(cli, capsys, '--resume', program['program_id'])
     worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent', 'Bound force error')
     resumed_worker = invoke(cli, capsys, '--resume', program['program_id'], '--agent-id', worker['id'])
-    assert f"--resume {worker['artifact_relative']} --mode {mode}" in worker['task']
-    assert Sessions(repo).open(resume=worker['id'])['mode'] == mode
+    assert '--mode' not in worker['task']
+    assert 'mode' not in Sessions(repo).open(resume=worker['id'])
     write_json(repo / 'selection.json', {'claim': 'Scoped result', 'files': ['research/output/session-prior/report.md']})
     reviewer = invoke(cli, capsys, '--resume', program['program_id'], '--review', str(repo / 'selection.json'))
-    for handoff in [program, reopened, worker, resumed_worker, reviewer]:
-        assert handoff['mode'] == mode
-        assert f'Program mode: {mode}.' in handoff['instructions']
+    for handoff, name in [(program, 'manager'), (reopened, 'manager'), (worker, 'researcher'),
+                          (resumed_worker, 'researcher'), (reviewer, 'reviewer')]:
+        assert 'mode' not in handoff
+        assert handoff['instructions'] == (repo / 'research-program/roles' / f'{name}.md').read_text().strip()
 
 
-def test_stack_decision_changes_future_commissions(cli, repo, capsys):
+def test_recorded_modes_from_older_programs_are_ignored(cli, repo, capsys):
     program = invoke(cli, capsys, '--question', 'Legacy invocation')
     resume = ('--resume', program['program_id'])
-    assert program['mode'] == 'model-stack'
     worker = invoke(cli, capsys, *resume, '--agent', 'Study measurements')
     manifest = Path(program['directory']) / 'program.json'
     legacy = read_json(manifest)
-    del legacy['agents'][0]['mode']
+    legacy['mode'] = 'implement'
+    legacy['agents'][0]['mode'] = 'model-stack'
     write_json(manifest, legacy)
-    preview = invoke(cli, capsys, *resume, '--mode', 'implement', '--agent-id', worker['id'], '--dry-run')
-    assert preview['mode'] == 'model-stack'
-    assert read_json(manifest) == legacy
-    assert invoke(cli, capsys, *resume)['mode'] == 'model-stack'
-    invoke(cli, capsys, *resume, '--mode', 'implement')
-    assert invoke(cli, capsys, *resume, '--agent-id', worker['id'])['mode'] == 'model-stack'
-    assert invoke(cli, capsys, *resume, '--agent', 'Extend the reference suite')['mode'] == 'implement'
+    for handoff in (invoke(cli, capsys, *resume), invoke(cli, capsys, *resume, '--agent-id', worker['id']),
+                    invoke(cli, capsys, *resume, '--agent', 'Extend the reference suite')):
+        assert 'mode' not in handoff and 'Program mode' not in handoff['instructions']
+    assert read_json(manifest)['mode'] == 'implement'
+    with pytest.raises(SystemExit):
+        cli.main([*resume, '--mode', 'implement'])
