@@ -1,0 +1,16 @@
+{
+  "investigation_id": "session-2026-12-09-a14-traced-probe-accuracy",
+  "date": "2026-12-09",
+  "source_revision": "bab60c299c6d2e9bc7f675bcb1284d45e78fb69e",
+  "pilot_revision": "11b0bee1",
+  "machine": ["hangprinter_3"],
+  "evidence_type": ["synthetic"],
+  "artifact_store": "gdrive://hp-sim5-artifacts",
+  "runs": ["a14tp-stock-z0-p231-s1", "a14tp-soft-z20-p481-s1",
+           "a14tpg-stock-z0-p231-s1", "a14tpg-stock-z0-p231-s2", "a14tpg-stock-z0-p231-s3",
+           "a14tpg-stock-z0-p481-s1", "a14tpg-stock-z0-p481-s2", "a14tpg-stock-z0-p481-s3",
+           "a14tpg-stock-z20-p231-s1", "a14tpg-stock-z20-p231-s2", "a14tpg-stock-z20-p231-s3",
+           "a14tpg-stock-z20-p481-s1", "a14tpg-stock-z20-p481-s2", "a14tpg-stock-z20-p481-s3",
+           "a14tpg-stock-z20-p481-s2-repeat"],
+  "status": "reproduced"
+}
