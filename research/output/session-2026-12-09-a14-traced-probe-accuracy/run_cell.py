@@ -16,7 +16,8 @@ Run from the repository root (the Colab runner embeds this file in a `command` s
    and no conversion (raw). It also compares the probe compliance estimators on the same dataset
    with and without the probe levels' trace places.
 
-`--analyse-only` rescores an existing SCRATCH without collecting.
+`--analyse-only` rescores an existing SCRATCH without collecting, keeping the cell parameters and
+collection wall time of an `a14_analysis.json` already there.
 """
 from __future__ import annotations
 
@@ -139,10 +140,18 @@ def _estimates(dataset: dict, anchors: np.ndarray) -> dict:
     return out
 
 
+def _travel(path: np.ndarray) -> np.ndarray:
+    """Per-axis encoder distance travelled along `(R, N)` rows (mm)."""
+    return np.abs(np.diff(path, axis=0)).sum(axis=0) if len(path) > 1 else np.zeros(path.shape[1])
+
+
 def analyse(scratch: Path) -> dict:
-    from autocal.compliance import _probe_material_lengths, _probe_rows, _traced_probe_material
+    """Score both arms through the production `ProbeMaterial` (traced: shared replay; untraced: the
+    same dataset without level trace places, i.e. the whole-cycle probe-local replay)."""
+    from autocal.compliance import ProbeMaterial, _probe_rows, _trace_samples
     from autocal.flex import FlexModel
-    from autocal.pose_fit import ProbeSpoolReplay, _config_anchors, dataset_spool_corrections
+    from autocal.pose_fit import (ProbeSpoolReplay, _trace_force_context, dataset_spool_corrections,
+                                  winding_tensions_with_sources)
 
     ds = json.loads((scratch / "sweeps.json").read_text(encoding="utf-8"))
     truth = json.loads((scratch / "truth.json").read_text(encoding="utf-8"))
@@ -152,46 +161,91 @@ def analyse(scratch: Path) -> dict:
     mm_per_deg = np.asarray(ds["config"]["mm_per_degree"], dtype=float)
     model = FlexModel.from_m666(m666, num_axes=n)
     anchors = np.array([truth["anchors_mm"][a] for a in axis_names])  # scene truth, for both arms
-    material = _traced_probe_material(ds, model)
     replay = ProbeSpoolReplay(ds)
     levels_by_probe = {(si, pi): p["levels"] for si, s in enumerate(ds["sweeps"])
                        for pi, p in enumerate((s.get("metadata") or {}).get("compliance_probes") or [])}
+    untraced = copy.deepcopy(ds)
+    for s in untraced["sweeps"]:
+        for p in (s.get("metadata") or {}).get("compliance_probes") or []:
+            for level in p["levels"]:
+                level.pop("spool_trace_reads", None)
+    traced_material, untraced_material = ProbeMaterial(ds), ProbeMaterial(untraced)
+    untraced_rows = {(row[0], row[1]): row for row in _probe_rows(untraced)}
+
+    # Trace rows of every traced level and the densities the traced replay can wind at: the
+    # prewound base and the strand tension of any trace row (whole collection, so conservative).
+    entries = [(probe, level) for probe, levels in levels_by_probe.items() if probe in replay.keys
+               for level in levels]
+    inputs, direction, sources = _trace_force_context(ds, [(None, level) for _, level in entries])
+    tensions, _ = winding_tensions_with_sources(model, inputs, direction, sources)
+    level_row = {}
+    for (probe, _), end in zip(entries, inputs.row_ends):
+        level_row.setdefault(probe, []).append(int(end) - 1)
+    rho_init = np.asarray(model._arrays_for(n)["rho_init"], dtype=float)
+    rho_traced = np.fmin(rho_init, np.nanmin(model.spool_rho_strand_matrix(tensions), axis=0))
 
     steps = []
     for row in _probe_rows(ds):
         si, pi, *_, sensor, held, forces, lengths, levels, _, _ = row
-        traced = material(si, pi, lengths)
-        local, unknown = _probe_material_lengths(lengths[:, sensor], forces, sensor, model)
+        lengths = np.asarray(lengths, dtype=float)
+        coords_t = traced_material.coordinates(model, row)
+        coords_u = untraced_material.coordinates(model, untraced_rows[(si, pi)])
         true_m = np.array([_truth_material_mm(level.get("force_observation"), axis_names) for level in levels])
         # The encoder at the truth sample's instant: the level's last settle-trace sample (the
         # baseline has no trace; its window mean stands in). `lengths` are quiet-window means.
         instant = np.array([np.asarray(level["trace"]["angles_deg"][-1] if level.get("trace") else level["mu_deg"],
                                        dtype=float) * mm_per_deg for level in levels])
-        rho = [float(model.spool_rho(np.array([f]), axis=sensor)[0]) for f in (max(forces), 0.0)]
-        rho_min = min(rho[0], float(model._arrays_for(n)["rho_init"][sensor]))
+        # Untraced densities: every axis winds at the interval mean commanded sensor force.
+        rho_untraced = model.spool_rho_matrix(np.full((1, n), float(np.max(forces))))[0]
+        rho_min = np.fmin(rho_traced, np.fmin(rho_untraced, rho_init))
+        rows_t = level_row.get((si, pi))
+        axes = [sensor, *held]
         for k in range(1, len(forces)):
             d_raw = lengths[k] - lengths[k - 1]
             d_instant = instant[k] - instant[k - 1]
             d_true = true_m[k] - true_m[k - 1]
-            d_traced = None if traced is None else traced[k] - traced[k - 1]
-            d_local = local[k] - local[k - 1]
-            # Untraced held lines: the instantaneous conversion at the step's higher sensor force.
-            rho_h = np.array([float(model.spool_rho(np.array([max(forces[k - 1], forces[k], 0.0)]), axis=h)[0])
-                              for h in held])
-            held_untraced = np.where(d_raw[held] < 0, d_raw[held] * rho_h, d_raw[held])
+            d_traced = coords_t.material_mm[k] - coords_t.material_mm[k - 1] if coords_t.traced else None
+            d_untraced = coords_u.material_mm[k] - coords_u.material_mm[k - 1]
+            unknown = coords_u.unknown_payout_mm[k] - coords_u.unknown_payout_mm[k - 1]
+            # Accumulated motion. Each arm's material increment integrates densities in
+            # [rho_min, 1] along its own path, so with c = (1 + rho_min) / 2 both differ from
+            # c * d_raw by at most (1 - rho_min) / 2 per mm travelled. The traced arm walks every
+            # trace row between the levels' reads and then steps from the trace row to the window
+            # mean at 1:1; the untraced arm walks window mean, settle samples, window mean.
+            samples = _trace_samples(levels[k], mm_per_deg)
+            path_u = np.vstack([lengths[k - 1], *([] if samples is None else samples), lengths[k]])
+            travel_u = _travel(path_u)
+            if rows_t is not None:
+                path_t = inputs.lengths_mm[rows_t[k - 1]:rows_t[k] + 1]
+                travel_t = _travel(path_t)
+                window = np.abs(d_raw - (path_t[-1] - path_t[0]))
+            else:
+                travel_t = window = np.full(n, np.nan)
+            bound = (1 - rho_min) / 2 * (travel_t + travel_u + window)
             steps.append({
                 "probe": [si, pi], "step": k, "sensor": sensor, "held": list(held),
                 "force_n": [float(forces[k - 1]), float(forces[k])],
                 "raw_mm": float(d_raw[sensor]), "true_mm": float(d_true[sensor]),
                 "instant_mm": float(d_instant[sensor]), "from_baseline": not levels[k - 1].get("trace"),
                 "traced_mm": None if d_traced is None else float(d_traced[sensor]),
-                "untraced_mm": float(d_local),
-                "untraced_unknown_payout_mm": float(unknown[k] - unknown[k - 1]),
-                "bound_mm": float((1 - rho_min) * abs(d_raw[sensor])),
+                "untraced_mm": float(d_untraced[sensor]),
+                "untraced_unknown_payout_mm": float(unknown[sensor]),
+                "bound_mm": float(bound[sensor]),
                 "held_raw_mm": d_raw[held].tolist(), "held_true_mm": d_true[held].tolist(),
                 "held_instant_mm": d_instant[held].tolist(),
                 "held_traced_mm": None if d_traced is None else d_traced[held].tolist(),
-                "held_untraced_mm": held_untraced.tolist(),
+                "held_untraced_mm": d_untraced[held].tolist(),
+                "held_bound_mm": bound[held].tolist(),
+                # Components, per axis in `[sensor, *held]` order: the untraced arm's payout into
+                # storage of unknown tension, each arm's travel, and motion the untraced arm does
+                # not see (traced travel minus untraced travel).
+                "axes": axes,
+                "rho_min": rho_min[axes].tolist(),
+                "unknown_arc_mm": unknown[axes].tolist(),
+                "travel_traced_mm": travel_t[axes].tolist(),
+                "travel_untraced_mm": travel_u[axes].tolist(),
+                "window_offset_mm": window[axes].tolist(),
+                "net_raw_mm": np.abs(d_raw[axes]).tolist(),
             })
 
     # Probe and data-point corrections at shared reads.
@@ -203,11 +257,6 @@ def analyse(scratch: Path) -> dict:
               for k, level in enumerate(levels_by_probe[probe])
               if (key := (level.get("spool_trace_session"), level.get("spool_trace_reads"))) in point_reads]
 
-    untraced = copy.deepcopy(ds)
-    for s in untraced["sweeps"]:
-        for p in (s.get("metadata") or {}).get("compliance_probes") or []:
-            for level in p["levels"]:
-                level.pop("spool_trace_reads", None)
     probe_levels = [l for ls in levels_by_probe.values() for l in ls]
     return {
         "truth": truth,
@@ -245,10 +294,13 @@ def main() -> int:
             wall_s = collect(scratch, scene, rrf_config, args.probe, args.sweep_points, args.max_steps)
         finally:
             (ROOT / "RRF/run/vsd" / rrf_config).unlink(missing_ok=True)
+    previous = scratch / "a14_analysis.json"
+    previous = json.loads(previous.read_text(encoding="utf-8")) if args.analyse_only and previous.is_file() else {}
     result = analyse(scratch)
-    result["cell"] = {k: getattr(args, k) for k in ("seed", "line", "prewind_strand_n", "probe", "sweep_points",
-                                                     "max_steps")}
-    result["collection_wall_s"] = wall_s
+    # Rescoring keeps the collected cell's parameters and wall time.
+    result["cell"] = previous.get("cell") or {k: getattr(args, k) for k in (
+        "seed", "line", "prewind_strand_n", "probe", "sweep_points", "max_steps")}
+    result["collection_wall_s"] = previous.get("collection_wall_s", wall_s)
     (scratch / "a14_analysis.json").write_text(json.dumps(result, indent=1, default=float), encoding="utf-8")
     print(json.dumps({k: v for k, v in result.items() if k not in ("steps", "truth")}, default=float)[:4000])
     return 0

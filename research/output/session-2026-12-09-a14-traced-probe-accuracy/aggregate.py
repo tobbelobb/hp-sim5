@@ -69,6 +69,38 @@ def step_errors(steps, run_id=""):
     return out
 
 
+COMPONENTS = ("unknown_arc_mm", "travel_traced_mm", "travel_untraced_mm", "window_offset_mm", "net_raw_mm")
+
+
+def bound_checks(step):
+    """`(axis, untraced - traced, bound)` for the sensor and every held axis of a traced step.
+
+    The bound is `(1 - rho_min) / 2 * (travel_traced + travel_untraced + window_offset)` per axis
+    (run_cell.py), on accumulated motion rather than net displacement."""
+    if step["traced_mm"] is None:
+        return []
+    out = [(step["sensor"], step["untraced_mm"] - step["traced_mm"], step["bound_mm"])]
+    if "held_bound_mm" in step:
+        out += [(axis, u - t, b) for axis, u, t, b in zip(step["held"], step["held_untraced_mm"],
+                                                          step["held_traced_mm"], step["held_bound_mm"])]
+    return out
+
+
+def component_summary(components):
+    """Sizes of the error sources across traced steps and axes (mm): the untraced arm's payout into
+    storage of unknown tension, each arm's travel and the motion the untraced arm does not see."""
+    if not components:
+        return {}
+    c = {k: np.asarray(v, dtype=float) for k, v in components.items()}
+    unresolved = c["travel_traced_mm"] - c["travel_untraced_mm"]
+    out = {k: {"median": float(np.median(v)), "max": float(np.max(v))} for k, v in c.items()}
+    out["unresolved_travel_mm"] = {"median": float(np.median(unresolved)), "max": float(np.max(unresolved)),
+                                   "fraction_positive": float(np.mean(unresolved > 0))}
+    ratio = c["travel_traced_mm"] / np.maximum(c["net_raw_mm"], 1e-9)
+    out["traced_travel_over_net"] = {"median": float(np.median(ratio)), "max": float(np.max(ratio))}
+    return out
+
+
 def h3_verdict(errors, rng=np.random.default_rng(20261209), draws=10000):
     """Pre-registered after the pilot (pilot.md): the arms can only be ranked where they separate.
 
@@ -147,7 +179,7 @@ def main():
         runs[spec["experiment_id"]] = json.loads((directory / "a14_analysis.json").read_text())
 
     hypotheses = {"H1_parity": [], "H2_complete": [], "H4_bound_violations": []}
-    per_run = {}
+    per_run, ratios, components = {}, {}, {}
     for run_id, a in runs.items():
         complete = (a["levels"] > 0 and a["levels_traced"] == a["levels"] and a["levels_with_truth"] == a["levels"])
         hypotheses["H1_parity"].append({"run": run_id, "shared_reads": a["shared_reads"],
@@ -155,10 +187,15 @@ def main():
         hypotheses["H2_complete"].append({"run": run_id, "complete": complete, "levels": a["levels"],
                                           "traced": a["levels_traced"], "with_truth": a["levels_with_truth"]})
         for s in a["steps"]:
-            if s["traced_mm"] is not None and abs(s["untraced_mm"] - s["traced_mm"]) > s["bound_mm"] + 1e-9:
-                hypotheses["H4_bound_violations"].append({"run": run_id, "probe": s["probe"], "step": s["step"],
-                                                          "diff_mm": s["untraced_mm"] - s["traced_mm"],
-                                                          "bound_mm": s["bound_mm"]})
+            for axis, diff, bound in bound_checks(s):
+                ratios.setdefault("sensor" if axis == s["sensor"] else "held", []).append(
+                    abs(diff) / bound if bound > 0 else (0.0 if diff == 0 else np.inf))
+                if abs(diff) > bound + 1e-9:
+                    hypotheses["H4_bound_violations"].append({"run": run_id, "probe": s["probe"], "step": s["step"],
+                                                              "axis": axis, "diff_mm": diff, "bound_mm": bound})
+            if s["traced_mm"] is not None and "axes" in s:
+                for key in COMPONENTS:
+                    components.setdefault(key, []).extend(s[key])
         per_run[run_id] = {"cell": a["cell"], "complete": complete, "probes": a["probes"], "levels": a["levels"],
                            "trace_rows": a["trace_rows"], "motion_sha256": a["dataset_motion_sha256"],
                            "errors": summarize(step_errors(a["steps"], run_id)), "ea": ea_rows(a),
@@ -209,12 +246,16 @@ def main():
         "H3_verdicts": {name: c["H3"]["verdict"] for name, c in cells.items()},
         "H3_pass": all(c["H3"]["verdict"] in ("pass", "better", "unresolvable") for c in cells.values()),
         "H4_pass": not hypotheses["H4_bound_violations"],
+        "H4_bound_use": {kind: {"n": len(v), "max": float(np.max(v)), "median": float(np.median(v))}
+                         for kind, v in ratios.items()},
+        "H4_components": component_summary(components),
         "H6_repeats": repeats,
         "hypotheses": hypotheses, "cells": cells, "per_run": per_run,
     }
     args.output.write_text(json.dumps(result, indent=1, default=float) + "\n")
     print(json.dumps({k: result[k] for k in ("runs_expected", "runs_analysed", "missing", "H1_pass", "H2_pass",
-                                             "H3_verdicts", "H3_pass", "H4_pass", "H6_repeats")}, indent=1, default=float))
+                                             "H3_verdicts", "H3_pass", "H4_pass", "H4_bound_use",
+                                             "H4_components", "H6_repeats")}, indent=1, default=float))
     for name, c in cells.items():
         e, h = c["errors"], c["H3"]
         print(f"{name:20s} n={e['instant_sensor_traced']['n']:3d} instant RMS traced/untraced/raw "
