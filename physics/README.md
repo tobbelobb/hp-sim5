@@ -104,6 +104,8 @@ CI runs `scripts/generate_physics_dashboard.py --check` to reject inconsistent r
 
 Register new metrics in `evidence.json`. The benchmark collection scripts supply their measurements.
 
+A metric's `scope` is the precise technical record. Its plot shows `title` and `note` instead when given (also per entry in `views`). A view's `means` draws one averaged line per group of series and puts the individual series behind a toggle labelled `details_label`.
+
 Historical data can be recovered with `scripts/backfill_autocal_parameters.py` and `scripts/backfill_physics_measurements.py`.
 
 To republish the dashboard without collecting new measurements, use the Physics Completion workflow's `render_only` option.

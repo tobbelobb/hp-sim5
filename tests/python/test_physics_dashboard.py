@@ -605,8 +605,8 @@ class ReviewRegressionTests(unittest.TestCase):
         rows.append(dict(rows[2], commit=rows[1]["commit"], date=rows[1]["date"], value=21.0))
         charts = {c["id"]: c for c in measurement_charts(dict(data, history=rows), "iso9283", lambda c: None)}
         chart = charts["iso9283-circpath"]
-        (series,) = chart["series"]
-        self.assertEqual(series["name"], "13.9 kg, standard preload")
+        series = next(s for s in chart["series"] if s["name"] == "13.9 kg, standard preload")
+        chart = dict(chart, series=[series])
         self.assertEqual([p["value"] for p in series["points"]], [30.0, 21.0, 20.0, 19.0])
         self.assertIn("another protocol measured 29", series["points"][1]["note"])
         (event,) = chart["events"]
@@ -720,9 +720,56 @@ class AttemptPrecedenceTests(unittest.TestCase):
         data = load_registry(ROOT)
         chart = next(c for c in measurement_charts(dict(data, history=history), "iso9283", lambda c: None)
                      if c["id"] == "iso9283-circpath")
-        (series,) = chart["series"]
+        series = next(s for s in chart["series"] if s["name"] == "13.9 kg, standard preload")
         (point,) = series["points"]
         return series, point
+
+    def test_payload_lines_average_their_runs_and_hide_each_run(self):
+        from physics_progress import measurement_charts
+        from physics_dashboard_html import line_chart
+        base = self.rows()
+        runs = ["20_Std_Load13900", "40_Apc_Load13900_V25", "41_Apc_Load13900_V50", "42_Apc_Load13900_V75"]
+        history = [dict(base, series=name, value=20.0 + i, status="passed") for i, name in enumerate(runs)]
+        history.append(dict(base, series="10_Std_Load29100", value=30.0, status="passed"))
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=history), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        series = {s["name"]: s for s in chart["series"]}
+        self.assertEqual(list(series)[:2], ["13.9 kg payload", "29.1 kg payload"])
+        self.assertEqual(series["13.9 kg payload"]["points"][0]["value"], 21.5)
+        heavy = series["29.1 kg payload"]["points"][0]
+        self.assertIsNone(heavy["value"])
+        self.assertEqual(heavy["note"], "3 of 4 runs have no value")
+        run = series["13.9 kg, adaptive preload 50 %"]
+        self.assertTrue(run["hidden"] and run["detail"])
+        self.assertEqual(run["colour"], series["13.9 kg payload"]["colour"])
+        self.assertFalse(series["13.9 kg payload"]["hidden"])
+        html = line_chart(chart, "https://example.invalid")
+        legend, more = html.split('<details class="more">', 1)
+        self.assertIn("13.9 kg payload", legend)
+        self.assertNotIn("adaptive preload", legend)
+        self.assertIn("Show each run · 5", more)
+
+    def test_payload_line_breaks_when_any_run_changes_protocol(self):
+        from physics_progress import measurement_charts
+        runs = ["20_Std_Load13900", "40_Apc_Load13900_V25", "41_Apc_Load13900_V50", "42_Apc_Load13900_V75"]
+        history = []
+        for i in range(2):
+            for name in runs:
+                # Only the second run's solver input changes on the later revision.
+                digest = ("b" if i and name == runs[1] else "a") * 64
+                history.append(dict(metric="iso9283-circpath", series=name, commit=f"{i:040d}", value=25.0,
+                                    status="passed", fingerprint=f"{name}{digest}",
+                                    protocol={"inputs_sha256": {"solver.wasm": digest}},
+                                    date=f"2026-12-0{i + 1}T00:00:00+00:00"))
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=history), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        light = next(s for s in chart["series"] if s["name"] == "13.9 kg payload")
+        first, second = (p["protocol"] for p in light["points"])
+        self.assertNotEqual(first, second)
+        (event,) = chart["events"]
+        self.assertIn("solver.wasm", event["text"])
 
     def test_successful_retry_wins_regardless_of_order(self):
         base = self.rows()
