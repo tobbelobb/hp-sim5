@@ -12,7 +12,7 @@ Our goals and modeling strategy are defined in [PHYSICS.md](../PHYSICS.md).
 | [Semantic registry](semantic_registry.md) | Physical meanings and conventions |
 | [Implementation map](../PHYSICS_implementation_map.md) | Models, coverage, evidence and gaps |
 | [Work packages](work_packages/) | Problems to solve and success criteria |
-| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence and prerequisites |
+| [status.json](status.json) | Package phenomena, validation states, gaps, tests, evidence, milestones and their dependencies |
 | [evidence.json](evidence.json) | Evidence and metric definitions |
 | [history.json](history.json) | Measurements recorded from research |
 
@@ -20,20 +20,57 @@ Keep these sources truthful. The dashboard is generated from them.
 
 ## Work package overview
 
-Each dashboard card answers four questions:
+Each dashboard card answers these questions:
 
 | Line | Source |
 |---|---|
 | Established | The `**Established:**` line under the work package title |
 | Remaining | The `**Remaining:**` line under the work package title |
-| Prerequisite | `prerequisites` in status.json: the package that provides it and what it provides |
+| Ready | Generated: the package's open milestones whose needs are all done |
+| Waiting on | Generated: unfinished milestones of other packages that this package's open milestones need |
 | Evidence | Generated from the package's `validation` states |
 
 Keep the Established and Remaining lines to one short sentence each. The work package text below them holds the details. Update them when the work changes.
 
-List a prerequisite only when the next remaining step needs another package's result. Other work in the package can proceed. The generator rejects unknown packages and cycles.
-
 Issues and PRs are optional. Link them in the work package text when they help.
+
+## Milestones and dependencies
+
+Each package in status.json lists its `milestones`. The dashboard draws them as a graph with one lane per package and an arrow from each milestone to the milestone that needs its result.
+
+```json
+{"id": "contact-transfer", "title": "Validate per-contact force transfer at matched loads and opposite approaches",
+ "state": "open", "gaps": ["A2"],
+ "needs": [{"milestone": "S5-S6/material-payout", "provides": "Shared material payout, so each contact drop is applied once"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Lowercase words joined by `-`, unique within the package |
+| `title` | One line of at most 80 characters. The work package text holds the details |
+| `state` | `done`, `open` or `deferred` (postponed by decision, such as hardware validation) |
+| `gaps` | Map gaps and exceptions the milestone addresses. Every open gap and exception of the package needs an unfinished milestone that lists it |
+| `needs` | Optional. `milestone` is `PACKAGE/id`, or a bare `id` in the same package. `provides` says what result is needed |
+
+Only `state` and `needs` are maintained by hand. The generator derives the rest:
+
+- **Ready:** open milestones whose needs are all done. Ready means the results they need exist, not that they can safely run at the same time: two ready milestones may change the same code or contract. Ready milestones that address the same map gap are marked for coordination; sharing no gap does not prove independence.
+- **Blocked:** open milestones with an unfinished need. A deferred need blocks like any other.
+- **Waiting on other packages:** unfinished milestones with an unfinished need in another package.
+- **Blocking progress:** unfinished milestones, including deferred ones, that other work needs. *Makes ready* lists the open milestones whose only unfinished need it is. *Downstream* counts everything that waits on it, directly or through other milestones, including deferred work.
+- **Satisfied dependencies:** needs whose milestone is done.
+
+Add a need only when the milestone cannot be completed without the other result. Exploratory work that can use simulator truth or synthetic inputs does not need production observation. A deferred milestone keeps its genuine needs.
+
+When a milestone is finished, set its state to `done` in the same change. Keep done milestones so satisfied dependencies stay visible.
+
+Finishing milestones does not close a gap. A gap or exception closes when the evidence meets the acceptance criteria in its map row, or by a recorded maintainer decision. Until then it stays open and needs an unfinished milestone, which may mean adding one. A deferred evidence milestone, such as EX6 slack evidence, informs the decision without approving the exception.
+
+The generator rejects unknown milestones and gaps, cycles, done milestones with unfinished needs and package gaps or exceptions without an unfinished milestone.
+
+`scripts/generate_physics_dashboard.py --dependencies` prints the same lists and a Mermaid graph locally.
+
+The repository is the only source of these dependencies. Do not mirror them as GitHub issue relationships, sub-issues or project fields. Link issues from the work package text.
 
 ## Progress measurements
 

@@ -7,6 +7,7 @@ import math
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
+import physics_dependencies
 import physics_progress
 from physics_map import gap_references
 
@@ -899,7 +900,7 @@ def render(data, repo_url, source_base):
                          f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd>{gap_row}</dl>'
                          f'{" · ".join(metrics)}</details>')
     packages = []
-    by_id = {package['id']: package for package in data['packages']}
+    labels = {package['id']: physics_dependencies.package_label(package) for package in data['packages']}
     for package in data['packages']:
         val = package['validation']
         impl = ''.join(f'<dt{dev(k)}>{escape(layer_names.get(k, k))}</dt><dd{dev(k)}>{escape(v)}</dd>'
@@ -917,9 +918,10 @@ def render(data, repo_url, source_base):
         gaps = [link(map_url + '#' + i.lower(), i) for i in package['open_gaps'] + package['exceptions']]
         summary = package['summary']
         overview = [('Established', escape(summary['established'])), ('Remaining', escape(summary['remaining']))]
-        for item in package.get('prerequisites', []):
-            source = escape('/'.join(by_id[item['package']]['map_ids']))
-            overview.append(('Prerequisite', f'{escape(item["provides"])} from <a href="#{escape(item["package"])}">{source}</a>'))
+        for term, items in physics_dependencies.card_lines(package, data['dependencies'], labels):
+            texts = [f'<a href="#{escape(target, quote=True)}">{escape(text)}</a>' if target else escape(text)
+                     for text, target in items]
+            overview.append((term, ' · '.join(texts) + ' <a href="#dependencies" title="Dependency graph">↗</a>'))
         overview.append(('Evidence', escape(summary['evidence'])))
         overview_rows = ''.join(f'<span class="term">{term}</span><span>{text}</span>' for term, text in overview)
         packages.append(f'''<details class="card" id="{escape(package['id'])}"><summary>
@@ -934,26 +936,28 @@ def render(data, repo_url, source_base):
 <h4>Map gaps and exceptions</h4>{' · '.join(gaps) or 'None recorded'}
 <div class="quick">{link(blob(package['work_package']), 'Work package')}</div></div></details>''')
 
+    dependency_section = physics_dependencies.html({p['id']: p for p in data['packages']}, data['dependencies'],
+                                                   blob('physics/status.json'), map_url)
     package_section = package_metrics(data, repo, blob, evidence, data.get('commit_dates') or {})
     sections = data.get('progress') or physics_progress.build(data)
     plot_app = plot_browser(sections, repo, layer_names, data.get('commit_subjects'))
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Physics Completion · Hangprinter</title><style>{STYLE}</style></head>
+<title>Physics Completion · Hangprinter</title><style>{STYLE}{physics_dependencies.STYLE}</style></head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <pattern id="hatch-error" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(235,98,99,.04)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(235,98,99,.22)" stroke-width="1.5"/></pattern>
 <pattern id="hatch-unavailable" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(176,190,182,.12)" stroke-width="1.5"/></pattern>
 </defs></svg><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
-<a href="#inventory">Phenomenon inventory</a><a href="#packages">Work packages</a><a href="#benchmarks">Package metrics</a><a href="#plots">Progress plots</a>
+<a href="#inventory">Phenomenon inventory</a><a href="#dependencies">Dependencies</a><a href="#packages">Work packages</a><a href="#benchmarks">Package metrics</a><a href="#plots">Progress plots</a>
 {link(blob("PHYSICS_implementation_map.md"), "Implementation map")}
 <label class="devtoggle"><input type="checkbox" id="show-dev"> Show development repos (flex, fwd)</label></nav></header>
 <main><section id="inventory"><h2>Phenomenon inventory</h2>
 <p>{link(blob("Kinematics_spaces_lists.md#the-implemented-motion-transform"), "Motion transform and spaces")} ·
 {link(blob("PHYSICS_implementation_map.md#overview-matrix"), "Activation gates, tests and evidence")}</p>
-{''.join(inventory)}</section><section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
+{''.join(inventory)}</section>{dependency_section}<section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>
 {package_section}
 {plot_app}</main>
 <footer>{link(blob("physics/status.json"), "Status registry")} · {link(blob("physics/evidence.json"), "Evidence registry")}</footer>
-<script>{SCRIPT}</script>
+<script>{SCRIPT}{physics_dependencies.SCRIPT}</script>
 </body></html>
 '''
