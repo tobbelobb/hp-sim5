@@ -60,7 +60,8 @@ function proximalStrands(observation, readAxes) {
     const simAxis = observation.encoder_channels[i]?.axis;
     const motors = observation.motors.filter(motor => motor?.axis === simAxis);
     if (simAxis == null || motors.length !== 1 || !Number.isInteger(motors[0].entity)) return;
-    const strands = (motors[0].strands ?? []).filter(strand => strand?.proximal === true);
+    const strands = (Array.isArray(motors[0].strands) ? motors[0].strands : [])
+      .filter(strand => strand?.proximal === true);
     const keys = strands.map(({ path, segment }) => `${path}:${segment}`);
     if (!strands.length || strands.some(({ path, segment }) => !Number.isInteger(path) || !Number.isInteger(segment))
       || new Set(keys).size !== keys.length) return;
@@ -203,6 +204,17 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
       const read = parseEncoderReply(reply);
       const readAxes = axes(line);
       if (read.length !== readAxes.length || readAxes.includes(-1)) return;
+      // The snapshot is optional metadata: anything malformed in it is an unavailable sample and
+      // never costs the encoder row, so it is read before the trace state changes.
+      let snapshot = null;
+      let timing;
+      try {
+        snapshot = proximalStrands(observation, readAxes);
+        timing = readTiming(observation, trace.clock, replyStamped, timeMs);
+      } catch {
+        snapshot = null;
+        timing = readTiming(undefined, trace.clock, replyStamped, timeMs);
+      }
       trace.read_count += 1;
       readAxes.forEach((axis, i) => { angles[axis] = read[i]; });
       const moved = !last || angles.some((angle, axis) => (
@@ -212,8 +224,7 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
         && same(setpoints, last.setpoints)) return;
       last = { angles: [...angles], forces: [...forces], requested: [...requested], outcomes: [...outcomes],
         setpoints: [...setpoints] };
-      const timing = readTiming(observation, trace.clock, replyStamped, timeMs);
-      pushReadings(proximalStrands(observation, readAxes), timing);
+      pushReadings(snapshot, timing);
       trace.read.push(trace.read_count - 1);
       trace.time_ms.push(timing.readTime);
       angles.forEach((angle, axis) => trace.angles_deg[axis].push(angle));
