@@ -50,6 +50,7 @@
       {"line": "M569.3 P40.0", "reply": "[0.00]", "time_ms": 0, "observation": {
         "version": 1, "source": "simulator", "clock": "native.fixedStep", "generation": 1, "step": 0, "time_ms": 0,
         "encoder_channels": [{"driver": "40.0", "axis": "A"}],
+        "clock_sample": {"source": "simulation", "time_ms": 0, "generation": 1},
         "motors": [{"axis": "A", "entity": 3, "commanded_torque_nm": null, "realized_motor_torque_nm": 0.1, "strands": [
             {"path": 7, "segment": 11, "proximal": true, "distal": false, "tension_n": 21},
             {"path": 6, "segment": 9, "proximal": true, "distal": false, "tension_n": 19},
@@ -60,6 +61,7 @@
       {"line": "M569.3 P40.0", "reply": "[-1000.00]", "time_ms": 2000, "observation": {
         "version": 1, "source": "simulator", "clock": "native.fixedStep", "generation": 1, "step": 1000, "time_ms": 2000,
         "encoder_channels": [{"driver": "40.0", "axis": "A"}],
+        "clock_sample": {"source": "simulation", "time_ms": 2000, "generation": 1},
         "motors": [{"axis": "A", "entity": 3, "commanded_torque_nm": null, "realized_motor_torque_nm": 0.1, "strands": [
             {"path": 7, "segment": 11, "proximal": true, "distal": false, "tension_n": 21},
             {"path": 6, "segment": 9, "proximal": true, "distal": false, "tension_n": 19},

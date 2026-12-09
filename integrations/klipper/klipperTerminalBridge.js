@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createSimulatorTransport } from '../shared/simulatorTransport.mjs';
+import { replyClockSample } from '../shared/forceObservation.js';
 import {
   MCU_CLOCK_HZ_KLIPPER_HOST,
 } from './klipperFirmwareModel.js';
@@ -630,8 +631,10 @@ export function createKlipperTerminalBridge({
         if (resolverResult.forceObservation && !setReference && !resolverResult.sessionError
             && axesForQuery.length === tokens.length && anglesDeg.length === tokens.length
             && anglesDeg.every(Number.isFinite)) {
+          const clockSample = replyClockSample(resolverResult.simulationClock);
           session.forceObservation = { ...resolverResult.forceObservation,
-            encoder_channels: axesForQuery.map((axis, i) => ({ driver: tokens[i], axis })) };
+            encoder_channels: axesForQuery.map((axis, i) => ({ driver: tokens[i], axis })),
+            ...(clockSample && { clock_sample: clockSample }) };
         }
       }
     } catch (error) {

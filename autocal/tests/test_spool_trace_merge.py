@@ -25,7 +25,7 @@ const snapshot = (generation, step, motors) => ({
   motors: motors.map(([axis, entity, tensions]) => ({ axis, entity, strands: tensions.map((tension_n, i) => (
     { path: 10 * entity + i, segment: 100 * entity + i, proximal: true, distal: false, tension_n })) })),
 });
-const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
+const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
 const saves = [];
 const save = () => saves.push(JSON.parse(JSON.stringify(trace)));
 record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0);
