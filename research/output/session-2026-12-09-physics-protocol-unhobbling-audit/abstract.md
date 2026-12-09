@@ -1,3 +1,3 @@
 # Physics development protocol unhobbling audit
 
-An outcome-only protocol kept semantic integrity on all five tasks at lower cost; the prescriptive protocol was never read ([report](report.md)).
+No protocol access was observed in 24 ordinary sessions, while explicitly prompted sessions read it and one planted-defect reviewer surfaced a previously missed approval requirement ([report](report.md)).
