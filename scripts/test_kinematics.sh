@@ -31,4 +31,8 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   autocal/tests/test_pose_fit.py::test_winding_replays_each_force_at_its_station \
   autocal/tests/test_pose_fit.py::test_untyped_legacy_readings_are_not_replayed \
   autocal/tests/test_pose_fit.py::test_direction_and_proximal_inputs_vary_independently \
+  autocal/tests/test_pose_fit.py::test_nominal_estimate_stays_a_proxy_next_to_an_observed_mover_force \
+  autocal/tests/test_pose_fit.py::test_force_readings_must_carry_their_provenance \
+  autocal/tests/test_pose_fit.py::test_unreported_commands_stay_identifiable_as_assumptions \
+  autocal/tests/test_workspace.py::test_merge_rejects_inconsistent_force_snapshots \
   "${firmware_tests[@]}"

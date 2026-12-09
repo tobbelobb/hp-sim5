@@ -24,17 +24,60 @@ Physical measurements must identify the sensor, location, units, sign, sample cl
 A firmware torque reply reports the mode/torque it tried to command. RRF's
 ODrive CAN send path has no driver acknowledgement in that reply. A trace can
 retain the firmware outcome, while the actual drive mode is unknown without
-separate observation. The collector's spool trace keeps the M569.4 request
-as written (`requested_forces_n`), the firmware reply outcome per driver
+separate observation.
+
+## Spool trace force inputs
+
+The collector's spool trace keeps the M569.4 request as written
+(`requested_forces_n`), the firmware reply outcome per driver
 (`command_outcomes`: `torque`, `position`, `rejected` or `unreported`) and the
-direction-force command in effect (`forces_n`). Both firmwares apply |T| and
+direction-force setpoint in effect (`forces_n`). Both firmwares apply |T| and
 select position mode below 0.001 N. A rejected request leaves the previous
-setpoint. No trace field records the actual drive mode. Independent readings
-go in `force_readings`, each with a `station` of `direction_force` or
-`proximal_strand`. Autocal projects only the direction basis to the drum by
-U·N and replays a proximal reading as is. It accepts one proximal tension per
-drum. The legacy `measured_forces_n` field declares no station. Autocal
-reports it and does not replay it. The remaining gaps are tracked in
+setpoint. An `unreported` outcome means the setpoint was inferred from the
+request alone, and Autocal labels it `proxy:command_assumed`. Without
+`command_outcomes`, all setpoints are assumed. No trace field records the actual
+drive mode. Per-row command state is sampled at retained encoder reads, so
+counts of it are counts of trace cells, not of commands.
+
+Readings in the trace use the same provenance rules as the snapshot above.
+Each `force_readings` stream declares:
+- its `quantity`
+- its `source` (`simulator`, `sensor` or `firmware`) and `instrument`
+- per-axis `locations`
+- a `clock` and a `sample_time_ms` for every value
+
+Simulator streams also give the scene `generation` and the physics step of each
+value in `sample_ids`. Sensor streams give a `calibration`. Any converted value
+carries `inference` with the raw quantity and unit, the conversion and its
+assumptions, plus raw values when available. The quantities are:
+
+| Trace quantity | Meaning | Allowed sources | Replay role |
+| --- | --- | --- | --- |
+| `proximal_strand_tension` | One strand at the drum | simulator, sensor | S5 winding input, used as is |
+| `total_direction_force` | Pull on the mover along the axis, from distal legs or a mover-side sensor | simulator, sensor | G2 equilibrium input only |
+| `nominal_direction_force` | Direction-equivalent estimate inferred at the drive, such as `M569.8` | firmware, simulator, sensor, with `inference` | Drive-side proxy, like a command |
+
+A current-derived `M569.8` estimate is never a mover observation. With U=N=2 it
+can report 80 N while the drum strand carries 20 N, the distal strand 17 N after
+guide losses, and the mover 68 N. Static equilibrium takes an observed mover
+force when present, otherwise the drive-side proxy (nominal estimate before
+command). The winding replay takes, in order:
+1. a proximal reading as is
+2. the drive-side proxy projected by U·N
+3. the equilibrium force projected by U·N
+
+The last two assume ideal aligned reeving, equal parallel strands and no B1
+loss. Each winding cell keeps a label naming its quantity and source, for example
+`proximal:sensor`, `projected:proxy:nominal:firmware` or
+`projected:observed:simulator`. A reading is never inverse-projected.
+
+Each encoder interval winds at the force in effect at its closing read: the
+command after that read, or a reading sampled with it. Changes within the
+interval are not resolved. Autocal accepts one proximal tension per drum. The
+legacy `measured_forces_n` field declares neither quantity nor source; Autocal
+reports it and does not replay it. When snapshots of one session are merged,
+every per-row column and reading must be present in both and agree over the
+shorter one. The remaining gaps are tracked in
 [A3](../PHYSICS_implementation_map.md#a3).
 
 Command-only sweeps remain supported for ordinary calibration. They can provide
@@ -44,6 +87,6 @@ loss and structural compliance require separately justified evidence.
 
 ## Executable reference
 
-With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
+With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The `winding_station` vectors carry the U=N=2 audit case and the 80/20/17/68 N case above through the Autocal replay, and `command_state` carries sign, sub-threshold, rejection and missing-reply cases through the collector trace. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
 
-[Reference vectors](../tests/fixtures/kinematics/force_observation.json) · [Executable checks](../tests/js/rrf/forceObservation.test.js) · [M8/X3 milestones](work_packages/M8-X3.md)
+[Reference vectors](../tests/fixtures/kinematics/force_observation.json) · [Executable checks](../tests/js/rrf/forceObservation.test.js) · [Replay checks](../autocal/tests/test_pose_fit.py) · [Trace checks](../autocal/control/tests/primitives/spool_trace.test.mjs) · [M8/X3 milestones](work_packages/M8-X3.md)

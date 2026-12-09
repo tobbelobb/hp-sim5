@@ -230,31 +230,32 @@ def test_spool_rho_and_trace_reject_nan_tension_when_winding():
     with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
         spool_trace_corrections(model, lengths_wind, tensions_wind, np.array([2]), force_station="direction_force")
 
-    # trace_direction_forces_with_sources distinguishes commanded vs measured inputs and keeps leading NaNs as missing.
+    # trace_direction_forces_with_sources keeps proxy and observation labels and leading NaNs as missing.
     raw_f = np.array([[np.nan, np.nan], [5.0, np.nan], [np.nan, 8.0], [np.nan, np.nan]])
     solved_cmd, src_cmd = trace_direction_forces_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0)
     assert np.isnan(solved_cmd[0, 0]) and np.isnan(solved_cmd[0, 1])
     assert np.isnan(solved_cmd[1, 1])
-    assert list(src_cmd[:, 0]) == ["missing", "commanded", "carried", "carried"]
-    assert list(src_cmd[:, 1]) == ["missing", "missing", "commanded", "carried"]
+    assert list(src_cmd[:, 0]) == ["missing", "proxy:command_assumed", "carried", "carried"]
+    assert list(src_cmd[:, 1]) == ["missing", "missing", "proxy:command_assumed", "carried"]
 
-    solved_meas, src_meas = trace_direction_forces_with_sources(
-        np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="measured",
+    _, src_obs = trace_direction_forces_with_sources(
+        np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="observed:sensor",
     )
-    assert list(src_meas[:, 0]) == ["missing", "measured", "carried", "carried"]
-    assert list(src_meas[:, 1]) == ["missing", "missing", "measured", "carried"]
+    assert list(src_obs[:, 0]) == ["missing", "observed:sensor", "carried", "carried"]
 
     mixed_src = np.array([
         ["missing", "missing"],
-        ["measured", "missing"],
-        ["missing", "commanded"],
+        ["proxy:nominal:firmware", "missing"],
+        ["missing", "proxy:command_reported"],
         ["missing", "missing"],
     ])
     _, src_mixed = trace_direction_forces_with_sources(
         np.zeros_like(raw_f), raw_f, None, None, 0.0, input_sources=mixed_src,
     )
-    assert list(src_mixed[:, 0]) == ["missing", "measured", "carried", "carried"]
-    assert list(src_mixed[:, 1]) == ["missing", "missing", "commanded", "carried"]
+    assert list(src_mixed[:, 0]) == ["missing", "proxy:nominal:firmware", "carried", "carried"]
+    assert list(src_mixed[:, 1]) == ["missing", "missing", "proxy:command_reported", "carried"]
+    with pytest.raises(ValueError, match="observed: or proxy:"):
+        trace_direction_forces_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="measured")
 
 
 def test_home_tension_and_initial_storage_tension_are_independent():

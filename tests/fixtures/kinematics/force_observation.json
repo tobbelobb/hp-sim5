@@ -24,7 +24,12 @@
     "lossy_proximal_strand_n": 15,
     "expected_deficit_mm": 19.607843137254942,
     "expected_lossy_deficit_mm": 14.77832512315258,
-    "conflated_deficit_mm": 4.975124378109319
+    "conflated_deficit_mm": 4.975124378109319,
+    "nominal_direction_force_n": 80,
+    "distal_strand_n": 17,
+    "total_direction_force_n": 68,
+    "b1_conflated_deficit_mm": 16.71583087512285,
+    "m569_8_inference": {"raw_quantity": "motor current", "raw_unit": "A", "conversion": "signed current x M666 C x spool/motor gear teeth x U / spool radius", "assumptions": ["perfect current data from the drive", "perfect transmission between motor and spool gears", "line buildup as at the origin", "no losses in bearings or eyelets"]}
   },
   "command_state": {
     "motor_ids": ["40.0", "41.0"],

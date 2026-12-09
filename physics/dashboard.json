@@ -185,7 +185,8 @@
         "autocal/tests/test_compliance.py",
         "tests/js/rrf/forceObservation.test.js",
         "autocal/tests/test_pose_fit.py",
-        "autocal/control/tests/primitives/spool_trace.test.mjs"
+        "autocal/control/tests/primitives/spool_trace.test.mjs",
+        "autocal/tests/test_workspace.py"
       ],
       "evidence": [
         "probe",
@@ -196,7 +197,8 @@
         "semantic-audit",
         "semantic-counterexamples",
         "shared-compliance-pilot",
-        "a3-force-station"
+        "a3-force-station",
+        "pinned-evidence-runners"
       ],
       "owner": "Autocal and simulator bridge",
       "next_milestone": "Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
@@ -467,7 +469,13 @@
       "id": "a3-force-station",
       "kind": "analytic and integration regression",
       "path": "autocal/tests/test_pose_fit.py",
-      "scope": "Autocal winding replay on the audit's ideal U=N=2, EA=1,000 N, 1,000 mm case. An 80 N direction command, a 20 N proximal reading and an 80 N direction reading each give 19.608 mm, and a 15 N proximal reading gives 14.778 mm. The defect gave 4.975 mm. Direction and proximal inputs are varied independently. Untyped legacy readings are reported and not replayed. Collector trace cases vary sign, sub-threshold request, firmware rejection and missing reply. Synthetic inputs; no sensor or hardware evidence."
+      "scope": "Autocal winding replay on the audit's ideal U=N=2, EA=1,000 N, 1,000 mm case. An 80 N command, a 20 N proximal reading and an 80 N M569.8-style nominal estimate each give 19.608 mm; the defect gave 4.975 mm. In the review case (nominal 80 N, proximal 20 N, distal 17 N, mover 68 N), equilibrium takes the observed 68 N and the winding stays at 20 N per strand. Readings without source, instrument, location, sample identity, calibration or inference assumptions are rejected, as are conflicting or vanishing observations in session merges. Unreported setpoints stay labelled as assumptions. Synthetic inputs; no sensor or hardware evidence."
+    },
+    {
+      "id": "pinned-evidence-runners",
+      "kind": "reproduction manifest",
+      "path": "research/pinned_runners.json",
+      "scope": "Research runners that call Autocal APIs changed by A3, with pinned revisions. Dec 5 B1 held-span reproduces byte-identically, Dec 3 read sampling matches its report table, and Dec 7 study d matches to 1e-9 on parity with fits within 7.3e-5 mm. Dec 2 payloads are unavailable."
     }
   ],
   "metrics": [

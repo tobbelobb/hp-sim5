@@ -1,0 +1,59 @@
+{
+  "description": "Historical evidence runners that call Autocal APIs changed after they ran. Reproduce them against their pinned implementation with scripts/run_pinned_runner.py; do not edit the runners or give the current API a default force station for them.",
+  "runners": [
+    {
+      "id": "dec3-read-sampling",
+      "runner": "research/output/session-2026-12-03-pr149-autocal-fixes/scripts/read_sampling.py",
+      "revision": "5380dc95",
+      "revision_source": "Commit that added the runner on physics/pr149-autocal-fixes; report.md names the branch.",
+      "native_physics": true,
+      "check": {"kind": "report", "path": "research/output/session-2026-12-03-pr149-autocal-fixes/report.md", "section": "Read sampling"},
+      "verified": {"date": "2026-12-09", "result": "Printed errors match the report table: 0.363/0.651/1.37 mm and 0.678/1.22/2.56 mm at every 5/15/30 steps."}
+    },
+    {
+      "id": "dec5-b1-held-span",
+      "runner": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/analyze.py",
+      "revision": "b577f3ccc7951520b84dd16adb7ae650a0aea274",
+      "revision_source": "provenance.json source_revision.",
+      "check": {"kind": "stdout", "path": "research/output/program-2026-12-05-close-b1-sheave-force-transmission-and-worn-wheel-calibration-ga-746da770/session-2026-12-05-determine-an-observable-correction-for-the-held-span-and-anchor-fbf8e7fa/evidence/scores.txt"},
+      "verified": {"date": "2026-12-09", "result": "Output byte-identical to evidence/scores.txt."}
+    },
+    {
+      "id": "dec7-s5-s6-study-d",
+      "runner": "research/output/session-2026-12-07-s5-s6-unified-spool-history/scripts/run_s5_s6_validation.py",
+      "revision": "7230933e51a199fe5d6748967ea29a8dde529898",
+      "revision_source": "provenance.json source_revision; report.md lists the submodule commits.",
+      "submodules": {
+        "klipper": "b00ab39fd0b1c4b3a17a3c880862dd9f323fbede",
+        "flex-compensation-dev/hangprinter-flex-compensation": "5494c96355ba38679c6922a5eb5791d7afafe92c"
+      },
+      "native_physics": true,
+      "experiments": ["b1-default-clean-head-9252c6bf", "b1-cap-clean-seed1-20261205-continued"],
+      "call": "study_d_parity_and_sensitivity",
+      "check": {"kind": "json", "path": "research/output/session-2026-12-07-s5-s6-unified-spool-history/evidence/validation_summary.json", "key": "study_d_parity_and_sensitivity", "rel_tol": 1e-9, "abs_tol": 1e-4},
+      "verified": {"date": "2026-12-09", "result": "Parity and sensitivity values match to 1e-9. The 40 realistic-collector fit outputs differ by at most 7.3e-5 mm (least-squares numerics). Experiments fetched from gdrive://hp-sim5-artifacts. Studies a-c, e and f, which do not call the changed API, were not rerun."}
+    },
+    {
+      "id": "dec2-compact-check",
+      "runner": "research/output/session-2026-12-02-s5-review-fixes/scripts/compact_check.py",
+      "revision": "4e909231",
+      "revision_source": "Commit that added the runner on physics/review-autocal-fixes.",
+      "args": ["output/experiments/s5wh-worn-seed1/sweeps.json"],
+      "verified": {"date": "2026-12-09", "result": "Not reproduced: s5wh-worn-seed1 is neither local nor in gdrive://hp-sim5-artifacts. The runner already used a spool_trace_corrections signature that main no longer had before A3."}
+    },
+    {
+      "id": "dec2-base-arc-truth",
+      "runner": "research/output/session-2026-12-02-s5-review-fixes/scripts/base_arc_truth.py",
+      "revision": "4e909231",
+      "revision_source": "Commit that added the runner on physics/review-autocal-fixes.",
+      "verified": {"date": "2026-12-09", "result": "Not reproduced: the rvfix-* runs and captures are neither local nor in gdrive://hp-sim5-artifacts. The runner passes base_arc_mm, which main no longer accepted before A3."}
+    },
+    {
+      "id": "dec2-tension-truth",
+      "runner": "research/output/session-2026-12-02-s5-winding-history/scripts/tension_truth.py",
+      "revision": "ffafceef",
+      "revision_source": "Commit that added the runner; the report's change commit is c1abb843.",
+      "verified": {"date": "2026-12-09", "result": "Not reproduced: s5wh-worn-seed1 is neither local nor in gdrive://hp-sim5-artifacts. The runner used the time-indexed spool_trace_corrections signature that main no longer had before A3."}
+    }
+  ]
+}
