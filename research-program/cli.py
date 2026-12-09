@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src/python'))
 from hp_sim5_research.archive import session_name
-from hp_sim5_research.workspace import PROGRAM_MODES, Sessions, lock, read_json, researcher_handoff, role, write_json
+from hp_sim5_research.workspace import Sessions, lock, read_json, researcher_handoff, role, write_json
 from hp_sim5_research import coding_client
 
 
@@ -36,17 +36,15 @@ def read_program(directory):
         previous = program['program']
         program = dict(program, version=1, id=previous['id'], question=previous['goal'], agents=program.get('agents', []))
     program.setdefault('agents', [])
-    if program.setdefault('mode', 'model-stack') not in PROGRAM_MODES:
-        raise ValueError(f'Unsupported research program mode: {program["mode"]}')
     if not program.get('id') or not program.get('question'):
         raise ValueError('Invalid program.json: expected id and question')
     return program
 
 
 def handoff(program, directory):
-    return {'program_id': program['id'], 'mode': program['mode'], 'directory': str(directory),
+    return {'program_id': program['id'], 'directory': str(directory),
             'agenda': str(directory / 'agenda.md'), 'agents': program['agents'],
-            'instructions': role(ROOT, 'manager', program['mode']),
+            'instructions': role(ROOT, 'manager'),
             'task': f"{program['question']}\n\nProgram directory: {directory}\n"
                     'Read agenda.md and the research-program skill. Prepare independent researchers with '
                     '`./hp-sim5-research-program --resume DIRECTORY --agent QUESTION`, then delegate '
@@ -58,7 +56,6 @@ def main(argv=None):
     entry = parser.add_mutually_exclusive_group(required=True)
     entry.add_argument('--question', help='Start a program with this research question')
     entry.add_argument('--resume', '--program', nargs='?', const='latest', help='Reopen ID or directory; omit value for latest')
-    parser.add_argument('--mode', choices=PROGRAM_MODES, help='Set the objective for new work (defaults to model-stack for new programs)')
     parser.add_argument('--agent', help='Prepare a researcher for this question; the platform starts it')
     parser.add_argument('--agent-id', help='Reopen a previously commissioned researcher on this host')
     parser.add_argument('--review', type=Path, help='Seal a JSON selection for a fresh reviewer; see README')
@@ -89,13 +86,11 @@ def main(argv=None):
                 raise ValueError('Research question must not be empty')
             identity = 'program-' + session_name(args.question)
             directory = ROOT / 'research/output' / identity
-            program = {'version': 1, 'id': identity, 'question': args.question,
-                       'mode': args.mode or 'model-stack', 'agents': []}
+            program = {'version': 1, 'id': identity, 'question': args.question, 'agents': []}
             if not args.dry_run:
                 directory.mkdir(parents=True)
                 write_json(directory / 'program.json', program)
                 (directory / 'agenda.md').write_text(f'# {args.question}\n\n'
-                    f"**Starting mode:** {program['mode']}. {PROGRAM_MODES[program['mode']]}\n\n"
                     '## Current understanding\n\nNo findings yet.\n\n'
                     '## Open questions and alternatives\n\n'
                     'Choose consequential, tractable questions; explore before committing.\n\n'
@@ -105,23 +100,15 @@ def main(argv=None):
             program = read_program(directory)
         if args.agent is not None and not args.agent.strip():
             raise ValueError('Researcher question must not be empty')
-        if args.mode or args.agent:
+        if args.agent:
             guard = nullcontext() if args.dry_run else lock(sessions.state / 'program-locks' / (program['id'] + '.lock'))
             with guard:
                 if not args.dry_run:
                     program = read_program(directory)
-                changed = args.mode is not None and args.mode != program['mode']
-                if changed:
-                    for member in program['agents']:
-                        member.setdefault('mode', program['mode'])
-                    program['mode'] = args.mode
-                if args.agent:
-                    identity = 'session-' + session_name(args.agent)
-                    session = sessions.open(directory=directory / identity, topic=args.agent,
-                                            dry_run=args.dry_run, mode=program['mode'])
-                    program['agents'].append({'id': session['id'], 'question': args.agent,
-                                              'directory': identity, 'mode': session['mode']})
-                if not args.dry_run and (changed or args.agent):
+                identity = 'session-' + session_name(args.agent)
+                session = sessions.open(directory=directory / identity, topic=args.agent, dry_run=args.dry_run)
+                program['agents'].append({'id': session['id'], 'question': args.agent, 'directory': identity})
+                if not args.dry_run:
                     write_json(directory / 'program.json', program)
         if not args.dry_run:
             if not (directory / 'agenda.md').exists():
@@ -132,23 +119,21 @@ def main(argv=None):
             member = next((a for a in program['agents'] if a['id'] == args.agent_id), None)
             if member is None:
                 raise ValueError('Unknown researcher for this program')
-            mode = member.get('mode', program['mode'])
             try:
-                session = sessions.open(resume=member['id'], dry_run=args.dry_run, mode=mode)
+                session = sessions.open(resume=member['id'], dry_run=args.dry_run)
             except ValueError:
                 target = directory / member['directory']
                 if target.is_dir():
-                    session = sessions.open(resume=str(target), dry_run=args.dry_run, mode=mode)
+                    session = sessions.open(resume=str(target), dry_run=args.dry_run)
                 else:
-                    session = sessions.open(directory=target, topic=member['question'], dry_run=args.dry_run, mode=mode)
+                    session = sessions.open(directory=target, topic=member['question'], dry_run=args.dry_run)
         if args.agent or args.agent_id:
             result = researcher_handoff(ROOT, session)
         elif args.review or args.verify:
             from evidence import seal, verify
             result = seal(ROOT, directory, args.review, dry_run=args.dry_run) if args.review else verify(args.verify)
             if args.review:
-                result['mode'] = program['mode']
-                result['instructions'] = role(ROOT, 'reviewer', program['mode'])
+                result['instructions'] = role(ROOT, 'reviewer')
         else:
             result = handoff(program, directory)
         if not args.backend:
