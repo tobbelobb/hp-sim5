@@ -22,6 +22,8 @@ Each returns a handoff containing `instructions`, `task`, `id` and `session_dir`
 
 Use the explicit ID when working concurrently: bare `--resume` follows the most recently opened program or investigation on this host.
 
+The current CLI still supports `--mode model-stack` (the default) and `--mode implement`. They are legacy categories, not prerequisites for research; the question determines the work. Existing records retain their mode until the CLI is simplified.
+
 ## Storage
 
 ```text
