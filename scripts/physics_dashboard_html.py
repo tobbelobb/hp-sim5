@@ -91,6 +91,8 @@ border-radius:.45rem;padding:.25rem .6rem;cursor:pointer;display:flex;align-item
 .legend .now small,.tip small{font-weight:400;color:var(--muted);font-size:.85em}
 .legend button[aria-pressed=false]{background:none;border-style:dashed}
 .legend button[aria-pressed=false] .key,.legend button[aria-pressed=false] .now{opacity:.3}
+.legend details.more{flex-basis:100%}
+.legend details.more>summary{font-size:.8rem;color:var(--muted);margin:.1rem 0 .3rem}
 .key{display:inline-block;flex:none;width:16px;height:0;border-top:2.5px solid var(--k);border-radius:2px}
 .key.ref{border-top:2px dashed var(--k)}
 .chart svg{margin-top:.3rem;cursor:crosshair}
@@ -602,10 +604,10 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
         colour = 'var(--ref)' if s.get('reference') else f'var(--c{s.get("colour", si) % 8})'
         return f'<span class="key{" ref" if s.get("reference") else ""}" style="--k:{colour}"></span>'
 
-    chips = []
+    chips, detail_chips = [], []
     for si, s in enumerate(series):
         now, about = latest(si)
-        chips.append(f'<button type="button"{" class=dev" if s.get("dev") else ""} data-series="{si}" aria-pressed="{str(not s.get("hidden")).lower()}" '
+        (detail_chips if s.get('detail') else chips).append(f'<button type="button"{" class=dev" if s.get("dev") else ""} data-series="{si}" aria-pressed="{str(not s.get("hidden")).lower()}" '
                      f'title="{escape(about, quote=True)}">{swatch(si, s)}<span class="name">{escape(s["name"])}</span>'
                      f'<span class="now">{now}</span></button>')
     hover = {'unit': unit, 'repo': repo, 'width': WIDTH,
@@ -665,7 +667,10 @@ def line_chart(spec, repo, *, empty='No measurements recorded yet.', compact=Fal
         rows.append(f'<tr{" class=event" if change else ""}><th scope="row">{label}</th>{"".join(cells)}</tr>')
     header = ''.join(f'<th scope="col">{swatch(si, s)}{escape(s["name"])}</th>' for si, s in enumerate(series))
     data = json.dumps(hover, separators=(',', ':')).replace('</', '<\\/')
-    legend = f'<div class="legend">{"".join(chips)}</div>'
+    more = (f'<details class="more"><summary>{escape(spec.get("details_label", "Show each line"))} · '
+            f'{len(detail_chips)}</summary><div class="legend">{"".join(detail_chips)}</div></details>'
+            if detail_chips else '')
+    legend = f'<div class="legend">{"".join(chips)}{more}</div>'
     payload = f'<script type="application/json">{data}</script>'
     plot = (payload if len(order) == 1 else  # One revision is a value, not a trend: the chips carry it.
             f'{svg}<p class="keys">{"".join(keys)}</p><div class="tip" role="status"></div>{payload}')
