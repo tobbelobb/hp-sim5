@@ -201,7 +201,9 @@
       "owner": "Autocal and simulator bridge",
       "next_milestone": "Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
-      "active_prs": [],
+      "active_prs": [
+        179
+      ],
       "parent_issue": 162,
       "implementation": {
         "sim": "implemented",
