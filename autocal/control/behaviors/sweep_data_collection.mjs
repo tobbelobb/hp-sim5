@@ -2062,9 +2062,15 @@ export async function probeCompliance(sendFn, {
     const settleResult = await waitForStableEncoders(sendFn, motorIds, speedup, stepSettleOptions);
     return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg } };
   };
+  // Each level's place in the winding history autocal replays, so the probe and the sweep fit
+  // convert the same drum motion to the same rest material (S5/S6, A14).
+  const tracePlace = () => (sendFn.spoolTrace
+    ? { spool_trace_session: sendFn.spoolTrace.session_id, spool_trace_reads: sendFn.spoolTrace.read_count }
+    : {});
   const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
     ...(lastPoint.force_observation && { force_observation: lastPoint.force_observation }),
-    clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline' }];
+    clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline',
+    ...tracePlace() }];
   const captureLevel = async (force, previousForce, commandClockMs, stepCapture) => {
     const quiet = stepCapture?.settleResult?.quietSamples;
     let sample;
@@ -2092,6 +2098,7 @@ export async function probeCompliance(sendFn, {
       force_command_clock_ms: commandClockMs,
       direction: force > previousForce ? 'loading' : 'unloading',
       ...(stepCapture?.trace && stepCapture.trace.t_ms.length >= 2 ? { trace: stepCapture.trace } : {}),
+      ...tracePlace(),
     });
     return true;
   };

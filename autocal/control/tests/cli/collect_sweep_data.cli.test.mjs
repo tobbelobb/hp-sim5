@@ -674,6 +674,7 @@ m569_address: 43.0
       }
       if (cmd.startsWith('M569.3')) {
         stepCalls += 1;
+        sendWithCreep.spoolTrace.read_count += 1;
         const dtS = (simClockTrace.now() - forceStepStartMs) / 1000;
         const sensorDeg = highForce
           ? -(2.0 + 0.7 * (1 - Math.exp(-dtS / 0.25)))
@@ -683,6 +684,7 @@ m569_address: 43.0
       return { reply: 'ok' };
     };
     sendWithCreep.simulationClock = simClockTrace;
+    sendWithCreep.spoolTrace = { session_id: 'trace-1', read_count: 0 };
     const traced = await probeCompliance(sendWithCreep, {
       ...baseOpts,
       multiples: [2, 1],
@@ -695,6 +697,13 @@ m569_address: 43.0
     expect(traced.levels[1].trace.t_ms[0]).toBe(0);
     expect(traced.levels[1].trace.t_ms.length).toBeGreaterThanOrEqual(20);
     expect(traced.levels[1].trace.angles_deg).toHaveLength(traced.levels[1].trace.t_ms.length);
+    // Every level records its place in the winding history autocal replays (S5/S6, A14).
+    const places = traced.levels.map(level => level.spool_trace_reads);
+    expect(traced.levels.every(level => level.spool_trace_session === 'trace-1')).toBe(true);
+    expect(places[0]).toBe(0);
+    expect(places[1]).toBeGreaterThan(places[0]);
+    expect(places[2]).toBeGreaterThan(places[1]);
+    expect(places[2]).toBeLessThanOrEqual(sendWithCreep.spoolTrace.read_count);
     // Quiet tail (>= 16 samples in 1000ms window at 50ms poll) avoids extra 16-sample noise burst.
     expect(stepCalls).toBeLessThan(95);
   });
