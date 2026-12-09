@@ -138,19 +138,22 @@ describe('createSpoolTrace', () => {
   });
 
   test('keeps the encoder row when the optional snapshot is malformed', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
     const malformed = [
       { ...snapshot(1, 1, { A: [4], B: [6] }), motors: [{ axis: 'A', entity: 0, strands: 'x' }, null] },
       { ...snapshot(1, 2, { A: [4], B: [6] }), encoder_channels: [null, null], clock_sample: 5 },
       { ...snapshot(1, 3, { A: [4], B: [6] }), motors: [{ axis: 'A', entity: 0, strands: [null, 7] }] },
       'not an observation',
+      // Valid membership and tensions, but no usable clock: no stream, so replay can fall back.
+      { ...snapshot(1, 5, { A: [4], B: [6] }), clock: '   ' },
     ];
     malformed.forEach((observation, i) => {
       expect(() => record('M569.3 P40.0:41.0', `[-${i + 1}.00, 0.00]`, 10 * (i + 1), observation)).not.toThrow();
     });
-    expect(trace.read).toEqual([0, 1, 2, 3]);
-    expect(trace.angles_deg[0]).toEqual([-1, -2, -3, -4]);
+    expect(trace.read).toEqual([0, 1, 2, 3, 4]);
+    expect(trace.angles_deg[0]).toEqual([-1, -2, -3, -4, -5]);
     expect(trace.force_readings.flatMap(stream => stream.values_n.flat()).every(value => value === null)).toBe(true);
+    expect(trace.force_readings.every(stream => stream.clock.trim())).toBe(true);
   });
 
   // Membership (which strands) is separate from availability (whether every member has a tension).
