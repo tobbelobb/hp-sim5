@@ -338,7 +338,8 @@
         "tests/js/rrf/forceObservation.test.js",
         "autocal/tests/test_pose_fit.py",
         "autocal/control/tests/primitives/spool_trace.test.mjs",
-        "autocal/tests/test_workspace.py"
+        "autocal/tests/test_workspace.py",
+        "autocal/tests/test_spool_trace_merge.py"
       ],
       "evidence": [
         "probe",

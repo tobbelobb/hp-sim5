@@ -45,18 +45,30 @@ counts of it are counts of trace cells, not of commands.
 In simulation the collector fills `force_readings` from the snapshot in each
 encoder reply (`autocal/control/primitives/spool_trace.mjs`). Each scene
 generation gets one `proximal_strand_tension` stream with source `simulator`.
-Each retained read that carries a snapshot gets a cell per axis whose encoder
-channel maps to exactly one motor. The snapshot is part of the reply to that
-read and was sampled at the physics step of its angles. Its sample time on the
-trace clock is therefore the read's time, with zero tolerance, and `sample_ids`
-holds the step. Locations name the motor entity and the (path, segment) of
-each proximal strand on the drum. They are fixed when the stream starts, so a
-changed strand set leaves the cell empty. A drum with parallel paths has
-one proximal strand per path. Its value is their mean, declared in `inference`,
-and each strand's tension is kept in `strand_values_n`. Autocal checks that
-these per-strand values average to the reading. Reads without a snapshot,
-including hardware reads, leave cells empty. The collector does not yet record
-total direction force or `M569.8`.
+The snapshot is part of the reply to the read and was sampled at the physics
+step of its angles. Its sample time on the trace clock is therefore the read's
+time, with zero tolerance, and `sample_ids` holds the step.
+
+Strand membership and sample availability are separate:
+- An axis's membership is the set of proximal strand identities, (path,
+  segment), on the one motor its encoder channel maps to.
+- An axis has no membership when the channel maps to no motor or to several, or
+  when a strand identity is missing, non-integer or repeated.
+- The first membership seen in a generation becomes the axis location, with the
+  motor entity, even if its tensions were unavailable then.
+- An axis without a membership keeps a null location until a later read
+  supplies one.
+- A cell has a value only when the read's membership equals the location and
+  every member has a finite tension.
+- A changed strand set, an unavailable tension, and reads without a snapshot,
+  including hardware reads, leave cells empty.
+
+A drum with parallel paths has one proximal strand per path. Its value is their
+mean, and every simulator stream declares this reduction in `inference`. Each
+strand's tension is kept in `strand_values_n`. Autocal checks that these
+per-strand values average to the reading. The negative-value rule applies to
+each strand, so a negative strand under a positive mean is rejected or dropped.
+The collector does not yet record total direction force or `M569.8`.
 
 Readings in the trace use the same provenance rules as the snapshot above.
 Each `force_readings` stream declares:
@@ -71,7 +83,8 @@ value in `sample_ids`. Sensor streams give a `calibration`. Any converted value
 carries `inference` with the raw quantity and unit, the conversion and its
 assumptions, plus raw values when available. A value reduced from several
 strands can list each strand's tension in `strand_values_n`, in the order of
-`locations[axis].strands`.
+`locations[axis].strands`. Those strands must be unique integer (path, segment)
+identities.
 
 When a stream's clock is the trace's `clock`, every sample time must lie
 within `alignment_tolerance_ms` of its encoder read, and Autocal rejects the
@@ -79,8 +92,8 @@ stream otherwise. A stream on another clock, or in a trace that names none, is
 kept with unknown alignment: its labels end in `:unaligned` and the summary
 reports it. Asynchronous readings are never treated as synchronized.
 
-Readings are tensile magnitudes, so a negative value is rejected as an offset,
-polarity or conversion error. A stream can instead declare
+Readings are tensile magnitudes, so a negative value, or a negative strand in
+`strand_values_n`, is rejected as an offset, polarity or conversion error. A stream can instead declare
 `negative_values: "unavailable"` to drop such samples as a stated processing
 step; the summary counts them. Readings are never clipped to zero.
 
@@ -110,9 +123,18 @@ Each encoder interval winds at the force in effect at its closing read: the
 command after that read, or a reading sampled with it. Changes within the
 interval are not resolved. Autocal accepts one proximal tension per drum. The
 legacy `measured_forces_n` field declares neither quantity nor source; Autocal
-reports it and does not replay it. When snapshots of one session are merged,
-every per-row column and reading must be present in both and agree over the
-shorter one. The remaining gaps are tracked in
+reports it and does not replay it.
+
+When snapshots of one session are merged:
+- Every per-row column must be in both and agree over the shorter one.
+- Readings are append-only. Every stream of the earlier snapshot must sit at the
+  same position in the later one, with the same metadata, and agree over the
+  earlier rows.
+- An axis location may go from null to known but never changes once known.
+- A stream only in the later snapshot, such as a delayed first observation or a
+  new scene generation, must be empty over the earlier rows.
+
+The remaining gaps are tracked in
 [A3](../PHYSICS_implementation_map.md#a3).
 
 Command-only sweeps remain supported for ordinary calibration. They can provide

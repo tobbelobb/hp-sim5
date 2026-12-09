@@ -557,12 +557,29 @@ def test_collector_snapshot_winds_at_the_mean_of_the_drum_strands():
     ({"strand_values_n": [[[19, 21], [19, 22]]]}, "not the mean"),
     ({"strand_values_n": [[[19, 21], [40]]]}, "one strand_values_n entry per listed strand"),
     ({"strand_values_n": [[[19, 21]]]}, "malformed strand_values_n"),
-], ids=["not-the-mean", "strand-count", "row-count"])
+    # A positive 20 N mean hides a compressive strand; the policy applies to each strand.
+    ({"strand_values_n": [[[19, 21], [-1, 41]]]}, "a -1 N strand on axis 0, row 1"),
+    ({"locations": [{"axis": "A", "motor_entity": 3, "strands": [{"path": 6, "segment": 9}, {"path": 6, "segment": 9}]}]},
+     "lists a strand more than once"),
+    ({"locations": [{"axis": "A", "motor_entity": 3, "strands": [{"path": 6, "segment": 9}, {"path": 7}]}]},
+     "integer path and segment"),
+], ids=["not-the-mean", "strand-count", "row-count", "negative-strand", "duplicate-strand", "strand-without-segment"])
 def test_strand_values_must_reduce_to_the_reading(changes, message):
     from autocal.pose_fit import dataset_spool_corrections
 
     with pytest.raises(ValueError, match=message):
         dataset_spool_corrections(*_snapshot_dataset(**changes))
+
+
+def test_declared_negative_processing_drops_a_cell_with_a_negative_strand():
+    from autocal.pose_fit import dataset_spool_force_summary
+
+    dataset, _ = _snapshot_dataset(strand_values_n=[[[19, 21], [-1, 41]]], negative_values="unavailable")
+    summary = dataset_spool_force_summary(dataset)
+    [reading] = summary["readings"]
+    assert reading["dropped_negative"] == 1 and reading["cells"] == 1
+    # The dropped 20 N mean is not wound; with no other force the winding row stays unresolved.
+    assert summary["winding_counts"].get("proximal:simulator") == 1 and summary["missing_winding_rows"] == 1
 
 
 def test_merged_snapshots_must_agree_on_strand_values():

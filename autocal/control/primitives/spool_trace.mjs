@@ -33,11 +33,12 @@ export function forceModeOutcomes(reply, count) {
 
 export const SNAPSHOT_INSTRUMENT = 'hp-sim cable solver, forceObservation v1 proximal strands';
 
-// A drum with parallel paths has one proximal strand per path; Autocal winds one tension per drum.
+// Autocal winds one tension per drum. A drum with parallel paths has one proximal strand per path.
 const STRAND_MEAN_INFERENCE = {
   raw_quantity: 'proximal strand tension of each parallel path on the drum',
   raw_unit: 'N',
-  conversion: 'arithmetic mean over locations[axis].strands; the per-strand values are in strand_values_n',
+  conversion: 'arithmetic mean over locations[axis].strands (the value itself for one strand); '
+    + 'the per-strand values are in strand_values_n',
   assumptions: [
     'every parallel strand on the drum winds the same length',
     'drum storage density is linear in strand tension across the spread between the strands',
@@ -46,7 +47,10 @@ const STRAND_MEAN_INFERENCE = {
 
 // The proximal strands of every trace axis in a simulator snapshot (physics/force_observation.md).
 // `encoder_channels` lists the read's drivers in reply order, which is the P order of `readAxes`.
-// An axis whose channel maps to no motor, or to several, has no reading.
+// Membership is the set of proximal strand identities on the axis's one motor, whatever their
+// tensions; an axis whose channel maps to no motor or to several, or whose strand identities are
+// missing, non-integer or repeated, has no membership. `tensions` follow membership order and are
+// available only when every member has a finite tension.
 function proximalStrands(observation, readAxes) {
   if (observation?.version !== 1 || observation.source !== 'simulator' || !Number.isInteger(observation.generation)
     || !Number.isFinite(observation.step) || !Array.isArray(observation.motors)
@@ -54,15 +58,18 @@ function proximalStrands(observation, readAxes) {
   const byAxis = new Map();
   readAxes.forEach((traceAxis, i) => {
     const simAxis = observation.encoder_channels[i]?.axis;
-    const motors = observation.motors.filter(motor => motor.axis === simAxis);
-    if (motors.length !== 1) return;
-    const strands = (motors[0].strands ?? []).filter(strand => strand.proximal && Number.isFinite(strand.tension_n))
-      .sort((a, b) => a.path - b.path || a.segment - b.segment);
-    if (!strands.length) return;
+    const motors = observation.motors.filter(motor => motor?.axis === simAxis);
+    if (simAxis == null || motors.length !== 1 || !Number.isInteger(motors[0].entity)) return;
+    const strands = (motors[0].strands ?? []).filter(strand => strand?.proximal === true);
+    const keys = strands.map(({ path, segment }) => `${path}:${segment}`);
+    if (!strands.length || strands.some(({ path, segment }) => !Number.isInteger(path) || !Number.isInteger(segment))
+      || new Set(keys).size !== keys.length) return;
+    strands.sort((a, b) => a.path - b.path || a.segment - b.segment);
+    const tensions = strands.map(strand => strand.tension_n);
     byAxis.set(traceAxis, {
       location: { axis: simAxis, motor_entity: motors[0].entity,
         strands: strands.map(({ path, segment }) => ({ path, segment })) },
-      tensions: strands.map(strand => strand.tension_n),
+      tensions: tensions.every(Number.isFinite) ? tensions : null,
     });
   });
   return byAxis.size ? { generation: observation.generation, step: observation.step, byAxis } : null;
@@ -82,7 +89,9 @@ function proximalStrands(observation, readAxes) {
 // `force_readings` holds the simulator snapshot of each retained read that carried one, as typed
 // `proximal_strand_tension` streams (autocal/spool_trace_readings.py), one per scene generation.
 // The snapshot is part of the reply to that encoder read and was sampled at the physics step of its
-// angles (`sample_ids`), so its sample time on the trace clock is the read's time.
+// angles (`sample_ids`), so its sample time on the trace clock is the read's time. Streams and
+// rows are only ever appended, and a location only goes from unknown to known, so every saved
+// snapshot of the session is a prefix of the later ones (autocal check_snapshot_extends).
 export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}) {
   const ids = motorIds.map(Number);
   const forces = ids.map(() => null);
@@ -107,11 +116,10 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}
   const blank = () => ids.map(() => trace.read.map(() => null));
   const streamFor = snapshot => {
     if (!streams.has(snapshot.generation)) {
-      const locations = ids.map((_, axis) => snapshot.byAxis.get(axis)?.location ?? null);
       const stream = {
         quantity: 'proximal_strand_tension', source: 'simulator', instrument: SNAPSHOT_INSTRUMENT,
-        clock: trace.clock, alignment_tolerance_ms: 0, generation: snapshot.generation, locations,
-        ...(locations.some(location => location?.strands.length > 1) && { inference: STRAND_MEAN_INFERENCE }),
+        clock: trace.clock, alignment_tolerance_ms: 0, generation: snapshot.generation,
+        locations: ids.map(() => null), inference: STRAND_MEAN_INFERENCE,
         values_n: blank(), sample_time_ms: blank(), sample_ids: blank(), strand_values_n: blank(),
       };
       streams.set(snapshot.generation, stream);
@@ -119,18 +127,20 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now' } = {}
     }
     return streams.get(snapshot.generation);
   };
-  // Locations are fixed when a stream starts; a later strand set that differs is not a reading.
+  // An axis's location is set by the first membership seen in its generation, whether or not its
+  // tensions were available then. A later membership that differs is not a reading of that location.
   const pushReadings = (snapshot, timeMs) => {
     const current = snapshot && streamFor(snapshot);
     for (const stream of trace.force_readings) {
       ids.forEach((_, axis) => {
         const reading = stream === current ? snapshot.byAxis.get(axis) : undefined;
+        if (reading && stream.locations[axis] === null) stream.locations[axis] = reading.location;
         const located = reading && JSON.stringify(reading.location) === JSON.stringify(stream.locations[axis]);
-        const mean = located ? reading.tensions.reduce((sum, value) => sum + value, 0) / reading.tensions.length : null;
-        stream.values_n[axis].push(mean);
-        stream.sample_time_ms[axis].push(located ? timeMs : null);
-        stream.sample_ids[axis].push(located ? snapshot.step : null);
-        stream.strand_values_n[axis].push(located ? reading.tensions : null);
+        const tensions = located ? reading.tensions : null;
+        stream.values_n[axis].push(tensions && tensions.reduce((sum, value) => sum + value, 0) / tensions.length);
+        stream.sample_time_ms[axis].push(tensions && timeMs);
+        stream.sample_ids[axis].push(tensions && snapshot.step);
+        stream.strand_values_n[axis].push(tensions);
       });
     }
   };
