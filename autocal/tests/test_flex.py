@@ -118,7 +118,7 @@ def test_held_axis_keeps_its_coils_while_tension_changes():
     model = FlexModel.from_m666({"S": 20000.0, "U": [1.0], "N": [1.0], "R": [30.0], "K": 0.015, "V": 1}, num_axes=1)
     lengths = np.array([[0.0], [-100.0], [-100.0], [-100.0], [-90.0]])
     tensions = np.array([[0.0], [5.0], [20.0], [1.0], [1.0]])
-    corrections = spool_trace_corrections(model, lengths, tensions, np.array([4, 2, 5, 0]))
+    corrections = spool_trace_corrections(model, lengths, tensions, np.array([4, 2, 5, 0]), force_station="direction_force")
     wound = 1.0 - model.spool_rho(np.array([5.0]), axis=0)[0]
     np.testing.assert_allclose(corrections[:, 0], [100 * wound, 100 * wound, 90 * wound, 0.0])
 
@@ -127,11 +127,11 @@ def test_trace_corrections_skip_missing_reads_and_vanish_without_spool_physics()
     model = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0], "N": [1.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1},
                                 num_axes=2)
     lengths = np.array([[-50.0, np.nan], [np.nan, -20.0], [-50.0, -20.0]])
-    corrections = spool_trace_corrections(model, lengths, np.full((3, 2), 10.0), np.array([3]))
+    corrections = spool_trace_corrections(model, lengths, np.full((3, 2), 10.0), np.array([3]), force_station="direction_force")
     wound = 1.0 - model.spool_rho(np.array([10.0]), axis=0)[0]
     np.testing.assert_allclose(corrections, [[50 * wound, 20 * wound]])
     rigid = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0]}, num_axes=2)
-    assert not spool_trace_corrections(rigid, lengths, np.zeros((3, 2)), np.array([3])).any()
+    assert not spool_trace_corrections(rigid, lengths, np.zeros((3, 2)), np.array([3]), force_station="direction_force").any()
 
 
 def test_spool_stack_bounded_overflow_and_speculative_preview_match_reference():
@@ -208,7 +208,7 @@ def test_spool_stack_ignores_nonfinite_inputs_without_mutation():
 
 
 def test_spool_rho_and_trace_reject_nan_tension_when_winding():
-    from autocal.pose_fit import trace_spool_tensions_with_sources
+    from autocal.pose_fit import trace_direction_forces_with_sources
 
     model = FlexModel.from_m666({"S": 20000.0, "U": [1.0, 1.0], "N": [1.0, 1.0], "R": [30.0, 30.0], "K": 0.015, "V": 1},
                                 num_axes=2)
@@ -221,40 +221,41 @@ def test_spool_rho_and_trace_reject_nan_tension_when_winding():
     # Stationary (de == 0) and pure unwind (de > 0) do not use rho_now, so NaN tension is accepted.
     lengths_ok = np.array([[0.0, 0.0], [15.0, 10.0]])
     tensions_ok = np.array([[np.nan, np.nan], [np.nan, 10.0]])
-    corr_ok = spool_trace_corrections(model, lengths_ok, tensions_ok, np.array([2]))
+    corr_ok = spool_trace_corrections(model, lengths_ok, tensions_ok, np.array([2]), force_station="direction_force")
     assert corr_ok.shape == (1, 2)
 
     # Winding (de < 0) with NaN tension MUST raise ValueError rather than silently zero-substituting.
     lengths_wind = np.array([[0.0, 0.0], [-25.0, 0.0]])
     tensions_wind = np.array([[np.nan, 10.0], [np.nan, 10.0]])
     with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
-        spool_trace_corrections(model, lengths_wind, tensions_wind, np.array([2]))
+        spool_trace_corrections(model, lengths_wind, tensions_wind, np.array([2]), force_station="direction_force")
 
-    # trace_spool_tensions_with_sources distinguishes commanded vs measured inputs and keeps leading NaNs as missing.
+    # trace_direction_forces_with_sources keeps proxy and observation labels and leading NaNs as missing.
     raw_f = np.array([[np.nan, np.nan], [5.0, np.nan], [np.nan, 8.0], [np.nan, np.nan]])
-    solved_cmd, src_cmd = trace_spool_tensions_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0)
+    solved_cmd, src_cmd = trace_direction_forces_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0)
     assert np.isnan(solved_cmd[0, 0]) and np.isnan(solved_cmd[0, 1])
     assert np.isnan(solved_cmd[1, 1])
-    assert list(src_cmd[:, 0]) == ["missing", "commanded", "carried", "carried"]
-    assert list(src_cmd[:, 1]) == ["missing", "missing", "commanded", "carried"]
+    assert list(src_cmd[:, 0]) == ["missing", "proxy:command_assumed", "carried", "carried"]
+    assert list(src_cmd[:, 1]) == ["missing", "missing", "proxy:command_assumed", "carried"]
 
-    solved_meas, src_meas = trace_spool_tensions_with_sources(
-        np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="measured",
+    _, src_obs = trace_direction_forces_with_sources(
+        np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="observed:sensor",
     )
-    assert list(src_meas[:, 0]) == ["missing", "measured", "carried", "carried"]
-    assert list(src_meas[:, 1]) == ["missing", "missing", "measured", "carried"]
+    assert list(src_obs[:, 0]) == ["missing", "observed:sensor", "carried", "carried"]
 
     mixed_src = np.array([
         ["missing", "missing"],
-        ["measured", "missing"],
-        ["missing", "commanded"],
+        ["proxy:nominal:firmware", "missing"],
+        ["missing", "proxy:command_reported"],
         ["missing", "missing"],
     ])
-    _, src_mixed = trace_spool_tensions_with_sources(
+    _, src_mixed = trace_direction_forces_with_sources(
         np.zeros_like(raw_f), raw_f, None, None, 0.0, input_sources=mixed_src,
     )
-    assert list(src_mixed[:, 0]) == ["missing", "measured", "carried", "carried"]
-    assert list(src_mixed[:, 1]) == ["missing", "missing", "commanded", "carried"]
+    assert list(src_mixed[:, 0]) == ["missing", "proxy:nominal:firmware", "carried", "carried"]
+    assert list(src_mixed[:, 1]) == ["missing", "missing", "proxy:command_reported", "carried"]
+    with pytest.raises(ValueError, match="observed: or proxy:"):
+        trace_direction_forces_with_sources(np.zeros_like(raw_f), raw_f, None, None, 0.0, input_source="measured")
 
 
 def test_home_tension_and_initial_storage_tension_are_independent():
@@ -278,9 +279,9 @@ def test_home_tension_and_initial_storage_tension_are_independent():
     # Unwind (positive length) uses rho_init(Z), independent of T.
     lengths = np.array([[0.0, 0.0], [100.0, 80.0]])
     tensions = np.array([[10.0, 10.0], [10.0, 10.0]])
-    corr_default = spool_trace_corrections(m_default_z, lengths, tensions, np.array([2]))
-    corr_z = spool_trace_corrections(m_z, lengths, tensions, np.array([2]))
-    corr_z_diff_t = spool_trace_corrections(m_z_diff_t, lengths, tensions, np.array([2]))
+    corr_default = spool_trace_corrections(m_default_z, lengths, tensions, np.array([2]), force_station="direction_force")
+    corr_z = spool_trace_corrections(m_z, lengths, tensions, np.array([2]), force_station="direction_force")
+    corr_z_diff_t = spool_trace_corrections(m_z_diff_t, lengths, tensions, np.array([2]), force_station="direction_force")
     np.testing.assert_allclose(corr_default, 0.0, atol=1e-12)
     np.testing.assert_allclose(corr_z, corr_z_diff_t, atol=1e-12)
     assert np.all(corr_z[0] < -1e-3)
@@ -331,8 +332,8 @@ def test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_str
     # Winding 200 mm onto the drum at 40 N stores ~0.002 mm of rope strain (NOT 0.1 mm from 0.02*EA!).
     lengths = np.array([[0.0, 0.0], [-200.0, -200.0]])
     tensions = np.array([[40.0, 20.0], [40.0, 20.0]])
-    corr_base = spool_trace_corrections(base, lengths, tensions, np.array([2]))
-    corr_soft = spool_trace_corrections(soft_effective, lengths, tensions, np.array([2]))
+    corr_base = spool_trace_corrections(base, lengths, tensions, np.array([2]), force_station="direction_force")
+    corr_soft = spool_trace_corrections(soft_effective, lengths, tensions, np.array([2]), force_station="direction_force")
     np.testing.assert_allclose(corr_soft, corr_base, atol=1e-14)
     assert abs(corr_soft[0, 0]) < 0.005
 
@@ -365,3 +366,18 @@ def test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_str
         FlexModel.from_m666({**m666, "structural_compliance": [-0.01, 0.0]}, num_axes=2)
     with pytest.raises(ValueError, match="structural_compliance"):
         FlexModel.from_m666({**m666, "structural_compliance": [float("nan"), 0.0]}, num_axes=2)
+
+
+def test_spool_trace_corrections_require_a_force_station():
+    """A3: a proximal strand tension winds as is; a direction force passes the ideal F/(U*N) projection."""
+    model = FlexModel.from_m666({"S": 1000.0, "U": [2.0], "N": [2.0], "R": [50.0], "V": 1}, num_axes=1)
+    lengths, ends = np.array([[0.0], [-1000.0]]), np.array([2])
+    direction = spool_trace_corrections(model, lengths, np.full((2, 1), 80.0), ends, force_station="direction_force")
+    proximal = spool_trace_corrections(model, lengths, np.full((2, 1), 20.0), ends, force_station="proximal_strand")
+    np.testing.assert_allclose(direction, proximal, rtol=1e-12)
+    np.testing.assert_allclose(proximal, [[1000.0 * (1.0 - 1.0 / 1.02)]], rtol=1e-12)
+    np.testing.assert_allclose(model.proximal_strand_tension_matrix(np.array([[80.0]])), [[20.0]])
+    with pytest.raises(TypeError):
+        spool_trace_corrections(model, lengths, np.full((2, 1), 20.0), ends)
+    with pytest.raises(ValueError, match="force_station"):
+        spool_trace_corrections(model, lengths, np.full((2, 1), 20.0), ends, force_station="spool_side")

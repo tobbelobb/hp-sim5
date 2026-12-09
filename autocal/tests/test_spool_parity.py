@@ -39,7 +39,8 @@ def test_spool_stack_replays_the_simulators_spool_end(flattening_m_per_n, initia
     material = (stored[0] - stored) * 1000.0
     # A physics step winds at the tension the previous step ended with.
     tensions = np.r_[np.nan, tension[:-1]]
-    corrections = spool_trace_corrections(model, lengths[:, None], tensions[:, None], np.arange(1, len(lengths) + 1))
+    corrections = spool_trace_corrections(model, lengths[:, None], tensions[:, None], np.arange(1, len(lengths) + 1),
+                                          force_station="direction_force")
 
     # The trajectory exercises what matters: changing tension, reversals and payout past encoder zero.
     assert np.ptp(tension) > 20.0 and lengths.max() > 15.0 and np.abs(material - lengths).max() > 1.0

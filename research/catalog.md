@@ -13,6 +13,9 @@ Generate a local index of saved session abstracts with
 Use [experiment lookup](../.agents/skills/experiment-lookup/SKILL.md) for run
 payloads in `output/experiments/` and on Drive. For running new experiments,
 see the [research tools guide](README.md).
+Runners whose Autocal APIs changed after they ran are listed in
+[pinned_runners.json](pinned_runners.json); reproduce them at their revision with
+`.venv/bin/python scripts/run_pinned_runner.py ID`.
 
 ## Hardware and firmware
 
