@@ -88,7 +88,7 @@ The arms differ by about one standard error, and the two cells lean opposite way
 - **Three seeds per cell, two in one cell.** The high-force, prewound cell lost seed 1 to the envelope failure, and the high-force cells keep fewer probes. Their pooled steps (96 and 78) are fewer than the default cells' (153 and 162).
 - **Truth pairing.** The last trace sample stands in for the instant of the truth sample. The baseline level has no trace, so its window mean is used; these are the 11–20 `from_baseline` steps per run. The pilot's per-step comparison agrees to a maximum of 0.0068 mm.
 - **Baseline trace place.** The grid predates the collector fix in which a probe baseline takes the trace place of the measurement it reuses. In the grid, the baseline carried a read 16–145 reads later.
-  - On the pilot dataset, that moves baseline corrections by at most 0.0002 mm (re-scored in `aggregate`-style replay).
+  - On the pilot dataset, that moves baseline corrections by at most 0.0002 mm (`ProbeSpoolReplay` baselines against `dataset_spool_corrections` at the reused data points).
   - This is below the 0.0025 mm floor. It does not change any verdict, but H1's shared-read count would be higher with the fix.
 - **Post-hoc revisions.** H3's pairing and power rule were changed after the pilot, using one run's data. Pre-registration therefore covers only the grid; [pilot.md](pilot.md) records the revisions.
 
