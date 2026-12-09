@@ -166,7 +166,7 @@
       "id": "a3-simulator-readings",
       "kind": "integration regression and simulator smoke run",
       "path": "autocal/control/tests/primitives/spool_trace.test.mjs",
-      "scope": "The collector records the simulator snapshot of each encoder reply as a typed proximal_strand_tension reading. A drum with parallel paths reports the declared mean, with per-strand values kept. A shared reference case carries 19 and 21 N parallel strands through collector and replay, giving the audit's 19.608 mm at 20 N. One headless HP3 bootstrap (one seed, three sweeps, not archived) wound all 4,348 cells from aligned simulator readings. Readings were within -1.13 to +1.52 N of the projected command, and drum storage changed by at most 0.040 mm. In-sample only; no held-out comparison yet."
+      "scope": "The collector records the simulator snapshot of each encoder reply as a typed proximal_strand_tension reading. A drum with parallel paths reports the declared mean, with per-strand values kept and each strand held to the negative-value rule. Strand membership is separate from tension availability, and repeated identities are rejected. Session merges are append-only: delayed observations and new scene generations extend earlier snapshots without rewriting their rows, as tested through the real collector. A shared reference case carries 19 and 21 N parallel strands through collector and replay, giving the audit's 19.608 mm at 20 N. One headless HP3 bootstrap (one seed, three sweeps, not archived) wound all 4,348 cells from aligned simulator readings. Readings were within -1.13 to +1.52 N of the projected command, and drum storage changed by at most 0.040 mm. In-sample only; no held-out comparison yet."
     },
     {
       "id": "pinned-evidence-runners",

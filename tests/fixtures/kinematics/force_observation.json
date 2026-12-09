@@ -76,7 +76,7 @@
       "inference": {
         "raw_quantity": "proximal strand tension of each parallel path on the drum",
         "raw_unit": "N",
-        "conversion": "arithmetic mean over locations[axis].strands; the per-strand values are in strand_values_n",
+        "conversion": "arithmetic mean over locations[axis].strands (the value itself for one strand); the per-strand values are in strand_values_n",
         "assumptions": ["every parallel strand on the drum winds the same length",
                         "drum storage density is linear in strand tension across the spread between the strands"]
       },

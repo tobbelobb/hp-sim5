@@ -93,23 +93,58 @@ describe('createSpoolTrace', () => {
     expect(trace.force_readings).toHaveLength(2);
     expect(first).toMatchObject({ generation: 1, values_n: [[null, 4, null, null], [null, 6, null, null]],
       sample_time_ms: [[null, 10, null, null], [null, 10, null, null]], sample_ids: [[null, 5, null, null], [null, 5, null, null]] });
-    expect(first.inference).toBeUndefined();
+    expect(first.inference).toEqual(second.inference);
     expect(second).toMatchObject({ generation: 2, values_n: [[null, null, null, 7], [null, null, null, 8]] });
   });
 
-  test('leaves an axis unread when its channel, motor or strands are ambiguous', () => {
+  // Membership (which strands) is separate from availability (whether every member has a tension).
+  test('fills a location once its membership is first observed, whatever tensions it had', () => {
     const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
-    const doubled = snapshot(1, 1, { A: [4], B: [6] });
-    doubled.motors.push({ ...doubled.motors[0], entity: 9 });
-    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, doubled);
-    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 2, { A: [4], B: [6, 7] }));
-    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20, snapshot(1, 3, { A: [4], B: [6] }, ['A']));
-    record('M569.3 P40.0:41.0', '[-3.00, 0.00]', 30, { ...snapshot(1, 4, { A: [4], B: [6] }), version: 2 });
+    const incomplete = snapshot(1, 1, { A: [4], B: [6, NaN] });
+    incomplete.motors.push({ ...incomplete.motors[0], entity: 9 });
+    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, incomplete);
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 2, { A: [4], B: [6, 8] }));
     const [stream] = trace.force_readings;
-    expect(trace.force_readings).toHaveLength(1);
-    expect(stream.locations[0]).toBeNull();
-    // Locations are fixed when the stream starts: an axis unlocated then, a changed strand set, and a
-    // channel list that does not match the read leave cells unread.
-    expect(stream.values_n).toEqual([[null, null, null, null], [6, null, null, null]]);
+    expect(stream.locations).toEqual([
+      { axis: 'A', motor_entity: 0, strands: [{ path: 0, segment: 10 }] },
+      { axis: 'B', motor_entity: 1, strands: [{ path: 0, segment: 10 }, { path: 1, segment: 11 }] },
+    ]);
+    expect(stream.values_n).toEqual([[null, 4], [null, 7]]);
+    expect(stream.strand_values_n).toEqual([[null, [4]], [null, [6, 8]]]);
+    expect(stream.sample_time_ms).toEqual([[null, 10], [null, 10]]);
+  });
+
+  test('never takes a location from repeated strand identities', () => {
+    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
+    const repeated = snapshot(1, 1, { A: [4], B: [6, 6] });
+    repeated.motors[1].strands[1].path = 0;
+    repeated.motors[1].strands[1].segment = 10;
+    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, repeated);
+    const [stream] = trace.force_readings;
+    expect(stream.locations[1]).toBeNull();
+    expect(stream.values_n).toEqual([[4], [null]]);
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 2, { A: [4], B: [6, 8] }));
+    expect(stream.values_n).toEqual([[4, 4], [null, 7]]);
+  });
+
+  test('leaves an axis unread when its channels, strand identities or membership are ambiguous', () => {
+    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
+    const strandsOfB = (step, edit) => {
+      const value = snapshot(1, step, { A: [4], B: [6, 8] });
+      edit(value.motors[1].strands);
+      return value;
+    };
+    record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, snapshot(1, 1, { A: [4], B: [6, 8] }));
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, strandsOfB(2, strands => { strands[1].path = 0; strands[1].segment = 10; }));
+    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20, strandsOfB(3, strands => { strands[1].path = 0.5; }));
+    record('M569.3 P40.0:41.0', '[-3.00, 0.00]', 30, strandsOfB(4, strands => { strands[1].segment = 12; }));
+    record('M569.3 P40.0:41.0', '[-4.00, 0.00]', 40, snapshot(1, 5, { A: [4], B: [6, 8] }, ['A']));
+    record('M569.3 P40.0:41.0', '[-5.00, 0.00]', 50, { ...snapshot(1, 6, { A: [4], B: [6, 8] }), version: 2 });
+    record('M569.3 P40.0:41.0', '[-6.00, 0.00]', 60, snapshot(1, 7, { A: [4], B: [6, 8] }));
+    const [stream] = trace.force_readings;
+    expect(stream.locations[1].strands).toEqual([{ path: 0, segment: 10 }, { path: 1, segment: 11 }]);
+    // A repeated or non-integer strand identity, a changed strand set, a channel list that does not
+    // match the read, and an unknown snapshot version leave cells unread; the located axis reads again.
+    expect(stream.values_n).toEqual([[4, 4, 4, 4, null, null, 4], [7, null, null, null, null, null, 7]]);
   });
 });

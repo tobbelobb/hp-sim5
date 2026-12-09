@@ -104,13 +104,36 @@ def test_merge_keeps_a_consistent_force_reading():
     assert _merge_sweep_datasets(_traced(short), _traced(long))['spool_trace'] == [long]
 
 
+def test_merge_accepts_streams_and_locations_that_start_later():
+    """Force readings are append-only: a delayed first observation, a new scene generation or a
+    location first known later extends the earlier snapshot without rewriting its rows."""
+    short = _with_reading(_session('a', [0, 1], [0., 1.]), [None, None], locations=[None])
+    later = _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, None, 12.])
+    generation = {**later, 'force_readings': [*later['force_readings'], {
+        **later['force_readings'][0], 'instrument': 'second cell', 'values_n': [[None, None, None]],
+        'sample_time_ms': [[None, None, None]]}]}
+    assert _merge_sweep_datasets(_traced(_session('a', [0, 1], [0., 1.])), _traced(later))['spool_trace'] == [later]
+    assert _merge_sweep_datasets(_traced(short), _traced(later))['spool_trace'] == [later]
+    assert _merge_sweep_datasets(_traced(later), _traced(generation))['spool_trace'] == [generation]
+    assert _merge_sweep_datasets(_traced(generation), _traced(short))['spool_trace'] == [generation]
+
+
 @pytest.mark.parametrize('short, long, message', [
     (_with_reading(_session('a', [0, 1], [0., 1.]), [None, 20.]),
      _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, 10., 12.]), r'force_readings\[0\] values_n diverges'),
     (_with_reading(_session('a', [0, 1], [0., 1.]), [None, 20.]),
-     _session('a', [0, 1, 4], [0., 1., 2.]), 'appear or disappear'),
+     _session('a', [0, 1, 4], [0., 1., 2.]), 'force_readings disappear'),
     (_session('a', [0, 1], [0., 1.]),
-     _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, None, 12.]), 'appear or disappear'),
+     _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, 20., 12.]),
+     r'force_readings\[0\] appears with values_n in rows the earlier snapshot already holds'),
+    (_session('a', [0, 1], [0., 1.]),
+     {**_with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, None, 12.]),
+      'force_readings': [{**_with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, None, 12.])['force_readings'][0],
+                          'sample_time_ms': [[None, 10, 40]]}]},
+     'appears with sample_time_ms'),
+    (_with_reading(_session('a', [0, 1], [0., 1.]), [None, 20.]),
+     _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, 20., 12.], locations=[{'mount': 'drum B'}]),
+     'location on axis 0 differs'),
     (_with_reading(_session('a', [0, 1], [0., 1.]), [None, 20.]),
      _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, 20., 12.], instrument='other cell'), 'metadata differs'),
     ({**_session('a', [0, 1], [0., 1.]), 'requested_forces_n': [[None, 5.]]},
@@ -124,7 +147,7 @@ def test_merge_keeps_a_consistent_force_reading():
      'setpoint_outcomes diverges'),
     ({**_session('a', [0, 1], [0., 1.]), 'clock': 'browser.researchClock'},
      {**_session('a', [0, 1, 4], [0., 1., 2.]), 'clock': 'collector.Date.now'}, 'clock differs'),
-], ids=['conflicting', 'disappearing', 'appearing', 'metadata', 'column-absent', 'dimensions', 'outcome-conflict',
+], ids=['conflicting', 'disappearing', 'appearing-with-history', 'appearing-with-sample-times', 'relocated', 'metadata', 'column-absent', 'dimensions', 'outcome-conflict',
         'setpoint-conflict', 'clock'])
 def test_merge_rejects_inconsistent_force_snapshots(short, long, message):
     with pytest.raises(ValueError, match=message):
