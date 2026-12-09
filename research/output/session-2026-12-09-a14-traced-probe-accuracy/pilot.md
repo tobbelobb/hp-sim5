@@ -33,7 +33,7 @@ Two runs of `pilot.json` on Colab. Artifacts are in `gdrive://hp-sim5-artifacts`
 
 ## Runner
 
-Colab VMs have no Rust toolchain. `scripts/build_test_artifacts.build_headless_physics` runs `build_native_physics.mjs --ensure`, which calls `rustc` before checking freshness, unless `HP_SIM5_NATIVE_ENGINE` is set. The runner ships a prebuilt engine and probes it, but does not set that variable. `run_cell.py` now sets it when `rustc` is absent. The runner itself is unchanged.
+Colab VMs have no Rust toolchain. `scripts/build_test_artifacts.build_headless_physics` runs `build_native_physics.mjs --ensure`, which calls `rustc` before checking freshness, unless `HP_SIM5_NATIVE_ENGINE` is set. The runner ships a prebuilt engine and probes it, but does not set that variable. `run_cell.py` sets it when `rustc` is absent, so the grid was unaffected. The runner now sets it on Colab itself, and passes it to experiments (`src/python/hp_sim5_sim/colab.py`, `runner.py`). Before that fix, every native headless run on Colab since 2026-12-03 (`722d96cb`) would have failed at the same step.
 
 ## Revisions before the grid
 
