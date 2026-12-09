@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -336,9 +339,9 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
         "carried": 0,
         "missing": 4,
     }
+    assert cmd_only["proximal_counts"] == {"measured": 0, "projected": 12, "missing": 4}
 
-    # Adding an explicit measured_forces_n reading distinguishes independent measurements
-    # from M569.4 commanded torques in summary counts, and an all-None trailing row is "carried".
+    # One reading on axis 2 of a new trailing row, whose all-None commands are then "carried".
     tr = dataset["spool_trace"][0]
     tr["read"].append(6)
     tr["read_count"] = 7
@@ -346,16 +349,105 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
     for ax in range(4):
         tr["angles_deg"][ax].append(tr["angles_deg"][ax][-1])
         tr["forces_n"][ax].append(None)
-    meas = [[None] * 4, [None] * 4, [None, None, 6.2, None], [None] * 4, [None] * 4]
-    tr["measured_forces_n"] = [list(axis) for axis in zip(*meas)]
-    with_meas = dataset_spool_force_summary(dataset)
-    assert with_meas["counts"] == {
-        "measured": 1,
-        "commanded": 2,
-        "estimated": 9,
-        "carried": 4,
-        "missing": 4,
-    }
+    meas = [list(axis) for axis in zip(*[[None] * 4, [None] * 4, [None, None, 6.2, None], [None] * 4, [None] * 4])]
+    base = {"measured": 0, "commanded": 3, "estimated": 9, "carried": 4, "missing": 4}
+
+    # A3: an untyped legacy reading has an unknown station. It is reported and never replayed.
+    tr["measured_forces_n"] = meas
+    legacy = dataset_spool_force_summary(dataset)
+    assert legacy["counts"] == base and legacy["unknown_station_readings"] == 1
+    del tr["measured_forces_n"]
+
+    # A direction-force reading (e.g. M569.8) replaces the command in the direction basis.
+    tr["force_readings"] = [{"station": "direction_force", "values_n": meas}]
+    direction = dataset_spool_force_summary(dataset)
+    assert direction["counts"] == {**base, "measured": 1, "commanded": 2}
+    assert direction["proximal_counts"]["measured"] == 0
+
+    # A proximal strand reading enters at the drum and leaves the direction basis untouched.
+    tr["force_readings"] = [{"station": "proximal_strand", "values_n": meas}]
+    proximal = dataset_spool_force_summary(dataset)
+    assert proximal["counts"] == base
+    assert proximal["proximal_counts"] == {"measured": 1, "projected": 15, "missing": 4}
+    assert proximal["unknown_station_readings"] == 0
+
+
+FORCE_CASES = json.loads((Path(__file__).resolve().parents[2]
+                          / "tests/fixtures/kinematics/force_observation.json").read_text())
+WINDING = FORCE_CASES["winding_station"]
+
+
+def _winding_dataset(forces, readings=(), legacy=None):
+    """The audit's U=N=2 drum winding 1000 mm at one trace row (physics/force_observation.md)."""
+    from autocal.flex import FlexModel
+
+    trace = {"session_id": "a3", "read_count": 2, "read": [0, 1], "mm_per_degree": [1.0],
+             "angles_deg": [WINDING["payout_mm"]], "forces_n": [forces]}
+    if readings:
+        trace["force_readings"] = [{"station": station, "values_n": [values]} for station, values in readings]
+    if legacy is not None:
+        trace["measured_forces_n"] = [legacy]
+    dataset = {"num_anchors": 1, "config": {"mm_per_degree": [1.0], "m666_before_data_collection": WINDING["m666"]},
+               "sweeps": [{"data_points": [{"spool_trace_session": "a3", "spool_trace_reads": 2}]}],
+               "spool_trace": [trace]}
+    return dataset, FlexModel.from_m666(WINDING["m666"], num_axes=1)
+
+
+_F, _P, _LOSSY = (WINDING[k] for k in ("requested_direction_force_n", "proximal_strand_n", "lossy_proximal_strand_n"))
+
+
+@pytest.mark.parametrize("forces, readings, expected", [
+    ([_F, _F], (), "expected_deficit_mm"),
+    ([_F, _F], [("proximal_strand", [_P, _P])], "expected_deficit_mm"),
+    ([None, None], [("proximal_strand", [_P, _P])], "expected_deficit_mm"),
+    ([None, None], [("direction_force", [_F, _F])], "expected_deficit_mm"),
+    ([_F, _F], [("proximal_strand", [_LOSSY, _LOSSY])], "expected_lossy_deficit_mm"),
+], ids=["command-proxy", "proximal-reading", "proximal-only", "direction-reading", "proximal-below-command"])
+def test_winding_replays_each_force_at_its_station(forces, readings, expected):
+    """A3: an 80 N direction command and a 20 N proximal reading describe the same U=N=2 loading."""
+    from autocal.pose_fit import dataset_spool_corrections
+
+    dataset, model = _winding_dataset(forces, readings)
+    deficit = dataset_spool_corrections(dataset, model).item()
+    assert deficit == pytest.approx(WINDING[expected], rel=1e-12)
+    assert deficit != pytest.approx(WINDING["conflated_deficit_mm"], rel=1e-3)
+
+
+def test_untyped_legacy_readings_are_not_replayed():
+    from autocal.pose_fit import dataset_spool_corrections, dataset_spool_force_summary
+
+    dataset, model = _winding_dataset([_F, _F], legacy=[_P, _P])
+    assert dataset_spool_corrections(dataset, model).item() == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
+    summary = dataset_spool_force_summary(dataset)
+    assert summary["unknown_station_readings"] == 2 and summary["counts"]["measured"] == 0
+
+
+def test_direction_and_proximal_inputs_vary_independently():
+    """The direction basis (equilibrium and span input) and the drum's strand tension are separate inputs."""
+    from autocal.pose_fit import _trace_force_context, dataset_spool_corrections
+
+    deficits, directions = [], []
+    for direction in (60.0, 100.0):
+        dataset, model = _winding_dataset([_F, _F], [("proximal_strand", [_P, _P]),
+                                                     ("direction_force", [direction, direction])])
+        deficits.append(dataset_spool_corrections(dataset, model).item())
+        directions.append(_trace_force_context(dataset)[1][:, 0].tolist())
+    assert deficits == pytest.approx([WINDING["expected_deficit_mm"]] * 2, rel=1e-12)
+    assert directions == [[60.0, 60.0], [100.0, 100.0]]
+
+    dataset, model = _winding_dataset([_F, _F], [("proximal_strand", [_LOSSY, _LOSSY])])
+    lossy = dataset_spool_corrections(dataset, model).item()
+    assert lossy == pytest.approx(WINDING["expected_lossy_deficit_mm"], rel=1e-12)
+    np.testing.assert_array_equal(_trace_force_context(dataset)[1][:, 0], [_F, _F])
+
+
+def test_spool_force_summary_counts_firmware_outcomes():
+    from autocal.pose_fit import dataset_spool_force_summary
+
+    dataset, _ = _winding_dataset([_F, _F])
+    dataset["spool_trace"][0]["command_outcomes"] = [["unreported", "rejected"]]
+    outcomes = dataset_spool_force_summary(dataset)["command_outcomes"]
+    assert outcomes == {"torque": 0, "position": 0, "rejected": 1, "unreported": 1}
 
 
 @pytest.mark.parametrize("corrupt, message", [
@@ -368,6 +460,12 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
     (lambda d: d["spool_trace"][0].update(mm_per_degree=[2.0] * 4), "mm_per_degree"),
     (lambda d: d["sweeps"][0]["data_points"][1].pop("spool_trace_session"), "cannot be merged"),
     (lambda d: d["sweeps"][0]["data_points"][1].update(spool_trace_reads=7), "cannot be merged"),
+    (lambda d: d["spool_trace"][0].update(force_source="measured"), "force_source"),
+    (lambda d: d["spool_trace"][0].update(force_readings=[
+        {"station": "distal_leg", "values_n": d["spool_trace"][0]["forces_n"]}]), "unsupported station"),
+    (lambda d: d["spool_trace"][0].update(force_readings=[
+        {"station": "proximal_strand", "values_n": [[1.0]] * 4}]), "malformed proximal_strand"),
+    (lambda d: d["spool_trace"][0].update(command_outcomes=[["acknowledged"] * 4] * 4), "command outcome"),
 ])
 def test_inconsistent_spool_trace_is_an_error(corrupt, message):
     from autocal.pose_fit import dataset_stretch

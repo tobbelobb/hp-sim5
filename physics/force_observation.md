@@ -24,8 +24,17 @@ Physical measurements must identify the sensor, location, units, sign, sample cl
 A firmware torque reply reports the mode/torque it tried to command. RRF's
 ODrive CAN send path has no driver acknowledgement in that reply. A trace can
 retain the firmware outcome, while the actual drive mode is unknown without
-separate observation. The legacy `measured_forces_n` winding trace does not
-declare a force station. Its remaining integration gap is tracked in
+separate observation. The collector's spool trace keeps the M569.4 request
+as written (`requested_forces_n`), the firmware reply outcome per driver
+(`command_outcomes`: `torque`, `position`, `rejected` or `unreported`) and the
+direction-force command in effect (`forces_n`). Both firmwares apply |T| and
+select position mode below 0.001 N. A rejected request leaves the previous
+setpoint. No trace field records the actual drive mode. Independent readings
+go in `force_readings`, each with a `station` of `direction_force` or
+`proximal_strand`. Autocal projects only the direction basis to the drum by
+U·N and replays a proximal reading as is. It accepts one proximal tension per
+drum. The legacy `measured_forces_n` field declares no station. Autocal
+reports it and does not replay it. The remaining gaps are tracked in
 [A3](../PHYSICS_implementation_map.md#a3).
 
 Command-only sweeps remain supported for ordinary calibration. They can provide

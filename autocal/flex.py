@@ -394,15 +394,31 @@ class FlexModel:
         self._vec_cache[num_axes] = vec
         return vec
 
+    def proximal_strand_tension_matrix(self, direction_forces_n: np.ndarray) -> np.ndarray:
+        """Ideal G2-to-S5 projection of `(P, N)` direction forces onto each drum's proximal strands.
+
+        `T_strand = F_direction / (U * N)`: aligned equal reeving, equal parallel strands and no
+        guide loss (B1). This is the declared proxy for command-basis inputs. A proximal strand
+        reading is already at this station and must not pass through it.
+        """
+        f_arr = np.asarray(direction_forces_n, dtype=float)
+        return f_arr * self._arrays_for(f_arr.shape[1])["inv_ma_strands"][None, :]
+
     def spool_rho_matrix(self, tensions_n: np.ndarray) -> np.ndarray:
-        """Vectorized `spool_rho` across all axes for a `(P, N)` tension matrix."""
+        """Vectorized `spool_rho` across all axes for a `(P, N)` direction-force matrix."""
         t_arr = np.asarray(tensions_n, dtype=float)
+        if not self.has_spool_physics:
+            return np.ones_like(t_arr, dtype=float)
+        return self.spool_rho_strand_matrix(self.proximal_strand_tension_matrix(t_arr))
+
+    def spool_rho_strand_matrix(self, strand_tensions_n: np.ndarray) -> np.ndarray:
+        """Drum storage `rho` from `(P, N)` proximal strand tensions, without projection."""
+        t_arr = np.asarray(strand_tensions_n, dtype=float)
         if not self.has_spool_physics:
             return np.ones_like(t_arr, dtype=float)
         finite = np.isfinite(t_arr)
         vec = self._arrays_for(t_arr.shape[1])
-        tension = np.where(finite & (t_arr > 0.0), t_arr, 0.0)
-        t_strand = tension * vec["inv_ma_strands"][None, :]
+        t_strand = np.where(finite & (t_arr > 0.0), t_arr, 0.0)
         r_scale = (
             np.maximum(1.0 - t_strand * vec["flat_coeff"][None, :], 0.5)
             if self.spool_flattening > 0.0
@@ -633,24 +649,35 @@ class SpoolStack:
         return self.material_mm - self.length_mm
 
 
+SPOOL_FORCE_STATIONS = ("direction_force", "proximal_strand")
+
+
 def spool_trace_corrections(
     model: FlexModel,
     lengths_mm: np.ndarray,
     tensions_n: np.ndarray,
     row_ends: np.ndarray,
+    *,
+    force_station: str,
 ) -> np.ndarray:
     """Storage correction `material - length` (mm) on every axis after each `row_ends[q]` trace rows.
 
-    `lengths_mm` and spool-side `tensions_n` are `(R, N)` trace rows in collection order.
-    The motion into a row winds at that row's tension, the force in effect when it was read.
-    Rows with a non-finite length leave that axis unchanged.
+    `lengths_mm` and `tensions_n` are `(R, N)` trace rows in collection order. `force_station`
+    names what `tensions_n` holds: `"direction_force"` (G2 basis, e.g. an `M569.4` command, ideally
+    projected by `FlexModel.proximal_strand_tension_matrix`) or `"proximal_strand"` (tension on one
+    strand at the drum, used as is). The motion into a row winds at that row's tension, the force
+    in effect when it was read. Rows with a non-finite length leave that axis unchanged.
     """
+    if force_station not in SPOOL_FORCE_STATIONS:
+        raise ValueError(f"force_station must be one of {SPOOL_FORCE_STATIONS}, got {force_station!r}")
     lengths = np.asarray(lengths_mm, dtype=float)
     ends = np.asarray(row_ends, dtype=int)
     result = np.zeros((ends.size, lengths.shape[1]))
     if not model.has_spool_physics or not lengths.size:
         return result
-    rho = model.spool_rho_matrix(np.asarray(tensions_n, dtype=float))
+    tensions = np.asarray(tensions_n, dtype=float)
+    rho = (model.spool_rho_strand_matrix(tensions) if force_station == "proximal_strand"
+           else model.spool_rho_matrix(tensions))
     stacks = [SpoolStack(r) for r in model._arrays_for(lengths.shape[1])["rho_init"]]
     done = 0
     for index in np.argsort(ends, kind="stable"):

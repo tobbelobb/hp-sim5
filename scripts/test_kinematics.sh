@@ -14,7 +14,8 @@ case "${1:-}" in
   *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
 esac
 
-node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js
+node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js \
+  autocal/control/tests/primitives/spool_trace.test.mjs
 cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   --test darus4614_copacabana --test sheave_friction --test spool_physics -- --test-threads=1
 .venv/bin/python -m pytest -q -o addopts= tests/python/test_line_transforms.py \
@@ -26,4 +27,8 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   tests/python/test_swivel_pulleys.py::test_reference_payouts_against_independent_wrap_solver \
   tests/python/test_swivel_pulleys.py::test_klipper_against_plane_a_controller_targets \
   tests/python/test_swivel_pulleys.py::test_autocal_drum_storage_replays_prewound_and_new_material \
+  autocal/tests/test_flex.py::test_spool_trace_corrections_require_a_force_station \
+  autocal/tests/test_pose_fit.py::test_winding_replays_each_force_at_its_station \
+  autocal/tests/test_pose_fit.py::test_untyped_legacy_readings_are_not_replayed \
+  autocal/tests/test_pose_fit.py::test_direction_and_proximal_inputs_vary_independently \
   "${firmware_tests[@]}"
