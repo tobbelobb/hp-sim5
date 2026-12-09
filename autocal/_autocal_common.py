@@ -1798,9 +1798,13 @@ def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
     """Collector sessions of both traces, in collection order (see `spool_trace.mjs`).
 
     Each snapshot of a session holds its whole trace so far, so the longer of two snapshots
-    replaces the other when it extends it. A new session must continue the encoder history
-    where the previous one stopped, at the same angle scale.
+    replaces the other when it extends it: every per-row column and force reading of either
+    snapshot must be in both and agree over the shorter one (`check_snapshot_extends`).
+    A new session must continue the encoder history where the previous one stopped, at the
+    same angle scale.
     """
+    from autocal.spool_trace_readings import check_snapshot_extends
+
     if not all(isinstance(trace, list) for trace in (base or [], new or [])):
         raise ValueError("spool_trace predates collector sessions; delete it to merge")
     merged = list(base or [])
@@ -1809,13 +1813,7 @@ def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
         if segment.get("session_id") in sessions:
             index = sessions.index(segment["session_id"])
             short, long = sorted((merged[index], segment), key=lambda trace: trace["read_count"])
-            rows = len(short["read"])
-            if any(long[key][:rows] != short[key] for key in ("read", "time_ms")) or any(
-                    whole[:rows] != part
-                    for key in ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes")
-                    if key in long or key in short
-                    for whole, part in zip(long.get(key, []), short.get(key, []))):
-                raise ValueError(f"spool_trace session {segment['session_id']!r} has diverging snapshots")
+            check_snapshot_extends(short, long)
             merged[index] = long
             continue
         before, after = next((previous for previous in reversed(merged) if previous["read"]), None), segment

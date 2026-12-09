@@ -161,7 +161,8 @@
         "autocal/tests/test_compliance.py",
         "tests/js/rrf/forceObservation.test.js",
         "autocal/tests/test_pose_fit.py",
-        "autocal/control/tests/primitives/spool_trace.test.mjs"
+        "autocal/control/tests/primitives/spool_trace.test.mjs",
+        "autocal/tests/test_workspace.py"
       ],
       "evidence": [
         "probe",
@@ -172,7 +173,8 @@
         "semantic-audit",
         "semantic-counterexamples",
         "shared-compliance-pilot",
-        "a3-force-station"
+        "a3-force-station",
+        "pinned-evidence-runners"
       ],
       "owner": "Autocal and simulator bridge",
       "next_milestone": "Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
