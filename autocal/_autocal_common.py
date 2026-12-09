@@ -1811,8 +1811,10 @@ def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
             short, long = sorted((merged[index], segment), key=lambda trace: trace["read_count"])
             rows = len(short["read"])
             if any(long[key][:rows] != short[key] for key in ("read", "time_ms")) or any(
-                    whole[:rows] != part for key in ("angles_deg", "forces_n")
-                    for whole, part in zip(long[key], short[key])):
+                    whole[:rows] != part
+                    for key in ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes")
+                    if key in long or key in short
+                    for whole, part in zip(long.get(key, []), short.get(key, []))):
                 raise ValueError(f"spool_trace session {segment['session_id']!r} has diverging snapshots")
             merged[index] = long
             continue

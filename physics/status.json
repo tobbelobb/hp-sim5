@@ -159,7 +159,9 @@
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
         "autocal/tests/test_compliance.py",
-        "tests/js/rrf/forceObservation.test.js"
+        "tests/js/rrf/forceObservation.test.js",
+        "autocal/tests/test_pose_fit.py",
+        "autocal/control/tests/primitives/spool_trace.test.mjs"
       ],
       "evidence": [
         "probe",
@@ -169,10 +171,11 @@
         "force-contract",
         "semantic-audit",
         "semantic-counterexamples",
-        "shared-compliance-pilot"
+        "shared-compliance-pilot",
+        "a3-force-station"
       ],
       "owner": "Autocal and simulator bridge",
-      "next_milestone": "Preserve force basis and observed mode in replay. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
+      "next_milestone": "Populate station-typed trace readings from the simulator snapshot and M569.8 and test their effect on held-out sweeps. Correct or retire the Forward and Klipper benchmark range conversion. Test effective fits on held-out sweeps",
       "work_package": "physics/work_packages/M8-X3.md",
       "active_prs": [],
       "parent_issue": 162

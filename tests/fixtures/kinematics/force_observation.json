@@ -15,5 +15,27 @@
     ],
     "direction": [0, 1, 0],
     "total_direction_force_n": 15.2
+  },
+  "winding_station": {
+    "m666": {"S": 1000.0, "U": [2], "N": [2], "R": [50], "V": 1},
+    "payout_mm": [0, -1000.0],
+    "requested_direction_force_n": 80,
+    "proximal_strand_n": 20,
+    "lossy_proximal_strand_n": 15,
+    "expected_deficit_mm": 19.607843137254942,
+    "expected_lossy_deficit_mm": 14.77832512315258,
+    "conflated_deficit_mm": 4.975124378109319
+  },
+  "command_state": {
+    "motor_ids": ["40.0", "41.0"],
+    "setup": {"line": "M569.4 P40.0:41.0 T5:5", "reply": "0.010000 Nm, 0.010000 Nm, "},
+    "cases": [
+      {"name": "sign", "line": "M569.4 P40.0 T-7", "reply": "0.014000 Nm, ", "requested_forces_n": [-7, 5], "command_outcomes": ["torque", "torque"], "forces_n": [7, 5]},
+      {"name": "sub-threshold request", "line": "M569.4 P40.0 T0.0004", "reply": "pos_mode, ", "requested_forces_n": [0.0004, 5], "command_outcomes": ["position", "torque"], "forces_n": [null, 5]},
+      {"name": "sub-threshold request, unreported", "line": "M569.4 P40.0 T0.0004", "reply": "ok", "requested_forces_n": [0.0004, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [null, 5]},
+      {"name": "firmware rejection", "line": "M569.4 P40.0 T9", "reply": "Error: M569.4: Board address not between 40 and 43: 44", "requested_forces_n": [9, 5], "command_outcomes": ["rejected", "torque"], "forces_n": [5, 5]},
+      {"name": "partial rejection", "line": "M569.4 P40.0:41.0 T6:8", "reply": "Error: M569.4: 0.012000 Nm, M569.4 driver not found in P list", "requested_forces_n": [6, 8], "command_outcomes": ["torque", "rejected"], "forces_n": [6, 5]},
+      {"name": "absent drive acknowledgement", "line": "M569.4 P40.0 T9", "reply": "", "requested_forces_n": [9, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [9, 5]}
+    ]
   }
 }
