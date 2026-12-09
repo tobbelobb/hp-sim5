@@ -530,6 +530,56 @@ def test_force_readings_must_carry_their_provenance(entry, message):
         dataset_spool_corrections(dataset, model)
 
 
+SNAPSHOT = FORCE_CASES["snapshot_readings"]
+
+
+def _snapshot_dataset(**changes):
+    """The collector's reading of two parallel 19/21 N drum strands (spool_trace.test.mjs) on the audit drum."""
+    dataset, model = _winding_dataset([None, None], clock=SNAPSHOT["clock"])
+    dataset["spool_trace"][0]["force_readings"] = [{**json.loads(json.dumps(SNAPSHOT["force_reading"])), **changes}]
+    return dataset, model
+
+
+def test_collector_snapshot_winds_at_the_mean_of_the_drum_strands():
+    """A3 handoff: the collector's simulator reading is replayed as is, with its strand reduction declared."""
+    from autocal.pose_fit import dataset_spool_force_summary
+
+    dataset, model = _snapshot_dataset()
+    deficit, _, _, label = _replay(dataset, model)
+    assert deficit == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
+    assert label == "proximal:simulator"
+    [reading] = dataset_spool_force_summary(dataset)["readings"]
+    assert reading["timing"] == "aligned" and reading["max_abs_lag_ms"] == 0.0
+    assert reading["assumptions"] == SNAPSHOT["force_reading"]["inference"]["assumptions"]
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"strand_values_n": [[[19, 21], [19, 22]]]}, "not the mean"),
+    ({"strand_values_n": [[[19, 21], [40]]]}, "one strand_values_n entry per listed strand"),
+    ({"strand_values_n": [[[19, 21]]]}, "malformed strand_values_n"),
+], ids=["not-the-mean", "strand-count", "row-count"])
+def test_strand_values_must_reduce_to_the_reading(changes, message):
+    from autocal.pose_fit import dataset_spool_corrections
+
+    with pytest.raises(ValueError, match=message):
+        dataset_spool_corrections(*_snapshot_dataset(**changes))
+
+
+def test_merged_snapshots_must_agree_on_strand_values():
+    from autocal.spool_trace_readings import check_snapshot_extends
+
+    long = _snapshot_dataset()[0]["spool_trace"][0]
+    short = json.loads(json.dumps(long))
+    short.update(read=[0], read_count=1, time_ms=[0.0], angles_deg=[[0]], forces_n=[[None]])
+    reading = short["force_readings"][0]
+    for key in ("values_n", "sample_time_ms", "sample_ids", "strand_values_n"):
+        reading[key] = [axis[:1] for axis in reading[key]]
+    check_snapshot_extends(short, long)
+    reading["strand_values_n"] = [[[18, 22]]]
+    with pytest.raises(ValueError, match="strand_values_n"):
+        check_snapshot_extends(short, long)
+
+
 def test_overlapping_readings_of_one_quantity_are_rejected():
     from autocal.pose_fit import dataset_spool_corrections
 

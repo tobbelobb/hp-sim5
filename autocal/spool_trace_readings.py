@@ -23,6 +23,9 @@ Each entry of a trace segment's `force_readings` is one stream:
     calibration   sensor calibration reference (sensor source)
     inference     {raw_quantity, raw_unit, conversion, assumptions, raw_values?} for any value
                   converted from another quantity; required for nominal_direction_force
+    strand_values_n  optional, per axis, per trace row: the tension of each strand listed in
+                  `locations[axis]["strands"]` that a value was reduced from, e.g. the parallel
+                  proximal strands of one drum. Null where the value is null.
 
 A value applies to the trace row whose encoder read it accompanies. When the stream's clock is
 the trace's `clock`, every sample time must lie within `alignment_tolerance_ms` of its read
@@ -52,7 +55,7 @@ SOURCE_HINTS = {
 ROW_COLUMNS = ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes", "setpoint_outcomes",
                "measured_forces_n")
 NEGATIVE_VALUE_RULES = ("reject", "unavailable")
-READING_ROW_KEYS = ("values_n", "sample_time_ms", "sample_ids")
+READING_ROW_KEYS = ("values_n", "sample_time_ms", "sample_ids", "strand_values_n")
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,23 @@ def _rows(values, shape, where: str, name: str) -> np.ndarray:
     if matrix.shape != shape:
         raise ValueError(f"{where} has malformed {name}")
     return matrix
+
+
+def _check_strand_values(strands, values: np.ndarray, locations: list, shape, where: str) -> None:
+    """Each value's per-strand tensions, listed in locations order, average to the value."""
+    if (not isinstance(strands, list) or len(strands) != shape[0]
+            or any(not isinstance(axis, list) or len(axis) != shape[1] for axis in strands)):
+        raise ValueError(f"{where} has malformed strand_values_n")
+    for axis, row in np.ndindex(*shape):
+        cell = strands[axis][row]
+        if not np.isfinite(values[axis, row]):
+            continue
+        listed = (locations[axis] or {}).get("strands")
+        if (not isinstance(cell, list) or not isinstance(listed, list) or len(cell) != len(listed)
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v) for v in cell)):
+            raise ValueError(f"{where} needs one strand_values_n entry per listed strand on axis {axis}, row {row}")
+        if not np.isclose(np.mean(cell), values[axis, row], rtol=1e-9, atol=1e-9):
+            raise ValueError(f"{where} values_n on axis {axis}, row {row} is not the mean of its strand_values_n")
 
 
 def parse_force_readings(segment: dict, shape: Tuple[int, int], session,
@@ -170,6 +190,8 @@ def parse_force_readings(segment: dict, shape: Tuple[int, int], session,
             steps = _rows(entry.get("sample_ids"), shape, where, "sample_ids")
             if np.any(present & ~np.isfinite(steps)):
                 raise ValueError(f"{where} has a simulator value without its physics step in sample_ids")
+        if entry.get("strand_values_n") is not None:
+            _check_strand_values(entry["strand_values_n"], values, locations, shape, where)
         if source == "sensor":
             _text(entry, "calibration", where)
         inference = entry.get("inference")

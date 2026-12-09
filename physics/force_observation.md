@@ -42,6 +42,22 @@ trace's `time_ms`. No trace field records the actual
 drive mode. Per-row command state is sampled at retained encoder reads, so
 counts of it are counts of trace cells, not of commands.
 
+In simulation the collector fills `force_readings` from the snapshot in each
+encoder reply (`autocal/control/primitives/spool_trace.mjs`). Each scene
+generation gets one `proximal_strand_tension` stream with source `simulator`.
+Each retained read that carries a snapshot gets a cell per axis whose encoder
+channel maps to exactly one motor. The snapshot is part of the reply to that
+read and was sampled at the physics step of its angles. Its sample time on the
+trace clock is therefore the read's time, with zero tolerance, and `sample_ids`
+holds the step. Locations name the motor entity and the (path, segment) of
+each proximal strand on the drum. They are fixed when the stream starts, so a
+changed strand set leaves the cell empty. A drum with parallel paths has
+one proximal strand per path. Its value is their mean, declared in `inference`,
+and each strand's tension is kept in `strand_values_n`. Autocal checks that
+these per-strand values average to the reading. Reads without a snapshot,
+including hardware reads, leave cells empty. The collector does not yet record
+total direction force or `M569.8`.
+
 Readings in the trace use the same provenance rules as the snapshot above.
 Each `force_readings` stream declares:
 - its `quantity`
@@ -53,7 +69,9 @@ Each `force_readings` stream declares:
 Simulator streams also give the scene `generation` and the physics step of each
 value in `sample_ids`. Sensor streams give a `calibration`. Any converted value
 carries `inference` with the raw quantity and unit, the conversion and its
-assumptions, plus raw values when available.
+assumptions, plus raw values when available. A value reduced from several
+strands can list each strand's tension in `strand_values_n`, in the order of
+`locations[axis].strands`.
 
 When a stream's clock is the trace's `clock`, every sample time must lie
 within `alignment_tolerance_ms` of its encoder read, and Autocal rejects the
@@ -104,6 +122,6 @@ loss and structural compliance require separately justified evidence.
 
 ## Executable reference
 
-With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The `winding_station` vectors carry the U=N=2 audit case and the 80/20/17/68 N case above through the Autocal replay, and `command_state` carries sign, sub-threshold, rejection and missing-reply cases through the collector trace. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
+With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The `winding_station` vectors carry the U=N=2 audit case and the 80/20/17/68 N case above through the Autocal replay, and `command_state` carries sign, sub-threshold, rejection and missing-reply cases through the collector trace. `snapshot_readings` carries two parallel 19 and 21 N drum strands from simulator encoder replies through the collector to the replay, which winds at their 20 N mean and gives the audit's 19.608 mm. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
 
 [Reference vectors](../tests/fixtures/kinematics/force_observation.json) · [Executable checks](../tests/js/rrf/forceObservation.test.js) · [Replay checks](../autocal/tests/test_pose_fit.py) · [Trace checks](../autocal/control/tests/primitives/spool_trace.test.mjs) · [M8/X3 milestones](work_packages/M8-X3.md)
