@@ -61,13 +61,9 @@ The publishing implementation is in [`scripts/physics_publish.sh`](../scripts/ph
 
 ## Maintenance
 
-Regenerate the local dashboard snapshot:
+Generated dashboard files are not committed. CI renders them after each merge to main and stores the [latest snapshot](https://github.com/tobbelobb/hp-sim5/blob/physics-benchmark-history/dashboard.md) beside the measurements.
 
-```sh
-python3 scripts/generate_physics_dashboard.py
-```
-
-CI uses `--check` to detect inconsistent references and stale generated output. Scientific accuracy of the source descriptions still depends on their authors.
+CI runs `scripts/generate_physics_dashboard.py --check` to reject inconsistent references. Running the script without `--check` writes a local copy to the ignored `physics/dashboard.{json,md}`. The source descriptions must still be scientifically accurate.
 
 Register new metrics in `evidence.json`. The benchmark collection scripts supply their measurements.
 
