@@ -750,6 +750,27 @@ class AttemptPrecedenceTests(unittest.TestCase):
         self.assertNotIn("adaptive preload", legend)
         self.assertIn("Show each run · 5", more)
 
+    def test_payload_line_breaks_when_any_run_changes_protocol(self):
+        from physics_progress import measurement_charts
+        runs = ["20_Std_Load13900", "40_Apc_Load13900_V25", "41_Apc_Load13900_V50", "42_Apc_Load13900_V75"]
+        history = []
+        for i in range(2):
+            for name in runs:
+                # Only the second run's solver input changes on the later revision.
+                digest = ("b" if i and name == runs[1] else "a") * 64
+                history.append(dict(metric="iso9283-circpath", series=name, commit=f"{i:040d}", value=25.0,
+                                    status="passed", fingerprint=f"{name}{digest}",
+                                    protocol={"inputs_sha256": {"solver.wasm": digest}},
+                                    date=f"2026-12-0{i + 1}T00:00:00+00:00"))
+        data = load_registry(ROOT)
+        chart = next(c for c in measurement_charts(dict(data, history=history), "iso9283", lambda c: None)
+                     if c["id"] == "iso9283-circpath")
+        light = next(s for s in chart["series"] if s["name"] == "13.9 kg payload")
+        first, second = (p["protocol"] for p in light["points"])
+        self.assertNotEqual(first, second)
+        (event,) = chart["events"]
+        self.assertIn("solver.wasm", event["text"])
+
     def test_successful_retry_wins_regardless_of_order(self):
         base = self.rows()
         failed = dict(base, attempt="A", value=None, status="error", detail="crashed", recorded_at="2026-12-02T00:00:00+00:00")

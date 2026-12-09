@@ -21,6 +21,7 @@ scripts/collect_physics_measurements.py and autocal/tools/benchmark_history.py.
 from collections import defaultdict
 import re
 from datetime import datetime
+import hashlib
 import json
 from pathlib import Path, PurePosixPath
 from statistics import median
@@ -181,24 +182,52 @@ def protocol_events(series, protocols):
     return result
 
 
-def mean_points(members):
+def merged_protocol(names, protocols):
+    """One protocol for a summary line, built from its members' protocols. Entries all members share
+    stay as they are, input files are pooled, and anything else that differs is kept per member, so a
+    change in any member shows as a change of the summary line."""
+    merged = {}
+    for key in sorted({key for protocol in protocols for key in protocol}):
+        values = [protocol.get(key) for protocol in protocols]
+        if all(isinstance(value, dict) for value in values):
+            pooled = {}
+            for name, value in zip(names, values):
+                for item, digest in value.items():
+                    pooled[item if pooled.get(item, digest) == digest else f"{item} ({name})"] = digest
+            merged[key] = pooled
+        elif all(value == values[0] for value in values):
+            merged[key] = values[0]
+        else:
+            merged[key] = dict(zip(names, values))
+    return merged
+
+
+def mean_points(members, names, protocols):
     """One summary line from several series measured on the same revisions: their mean where every
     member has a value, otherwise a gap naming how many are missing. A revision is over its limit
-    when any member is. The first member's protocol marks protocol changes."""
+    when any member is. Its protocol combines the members' protocols and is registered in
+    `protocols`, so the line breaks wherever any member's protocol changes."""
     by_commit = [{p["commit"]: p for p in points} for points in members]
     result = []
     for commit, first in (by_commit[0] if by_commit else {}).items():
         points = [table.get(commit) for table in by_commit]
-        values = [p["value"] for p in points if p is not None and p["value"] is not None]
-        statuses = {p["status"] for p in points if p is not None}
+        present = [(name, p) for name, p in zip(names, points) if p is not None]
+        prints = [p.get("protocol") for _, p in present]
+        protocol = None
+        if any(prints):
+            protocol = hashlib.sha256("\n".join(f"{name} {fp}" for (name, _), fp in zip(present, prints)).encode()).hexdigest()
+            protocols.setdefault(protocol, merged_protocol([name for name, _ in present],
+                                                           [protocols.get(fp) or {} for fp in prints]))
+        values = [p["value"] for _, p in present if p["value"] is not None]
+        statuses = {p["status"] for _, p in present}
         if len(values) == len(members):
             status = "failed" if "failed" in statuses else "ok"
-            result.append(point(first["date"], commit, sum(values) / len(values), status, protocol=first.get("protocol")))
+            result.append(point(first["date"], commit, sum(values) / len(values), status, protocol=protocol))
         else:
             missing = len(members) - len(values)
             status = "error" if not values and statuses <= {"error"} else "unavailable"
             result.append(point(first["date"], commit, None, status, f"{missing} of {len(members)} runs have no value",
-                                protocol=first.get("protocol")))
+                                protocol=protocol))
     return result
 
 
@@ -252,7 +281,7 @@ def measurement_charts(data, track, dates):
         views = metric.get("views") or [{"id": metric["id"]}]
         groups = {name: members for view in views for name, members in view.get("means", {}).items()}
         for name, members in groups.items():
-            by_series[name] = mean_points([by_series.get(member, []) for member in members])
+            by_series[name] = mean_points([by_series.get(member, []) for member in members], members, protocols)
         assigned = {name for view in views for name in (*view.get("series", {}), *view.get("references", {}),
                                                          *view.get("means", {}),
                                                          *(m for ms in view.get("means", {}).values() for m in ms))}
@@ -366,7 +395,7 @@ def autocal_charts(rows):
         chart("robustness-autocal-anchors", "Full autocal with injected unmodelled physics: anchor error", "mm",
               menu="Unmodelled physics: anchor positions", points_by_series=
               _per_machine(rows, scenario_machines, lambda r: r.get("accuracy_mm")),
-              note="Largest anchor error on test machines with physics autocal doesn't model: slightly softer "
+              note="Largest anchor coordinate error on test machines with physics autocal doesn't model: slightly softer "
                    "lines, line memory (hysteresis), extra motor friction and stick-slip, and bearing friction on HP5r."),
         chart("robustness-autocal-stiffness", "Full autocal with injected unmodelled physics: M666 S error", "%",
               menu="Unmodelled physics: line stiffness (M666 S)", points_by_series=
@@ -381,7 +410,8 @@ def autocal_charts(rows):
         chart("speed-converged", "Simulated time until every anchor coordinate is within 2 mm", "min",
               menu="Machine time until anchors are within 2 mm", points_by_series=
               _per_machine(rows, BASE_MACHINES, _minutes("convergence_sim_s"), CONVERGENCE_MISSING),
-              note="Simulated time until every anchor is within 2 mm. Gaps mean it never got there."),
+              note="Simulated time until every anchor coordinate is within 2 mm. Gaps mean it never got there, "
+                   "or the run's timing wasn't recorded."),
         chart("speed-wall", "CI wall time for a full autocal", "min", menu="Computer time in CI",
               points_by_series=
               _per_machine(rows, BASE_MACHINES, _minutes("wall_s")),
