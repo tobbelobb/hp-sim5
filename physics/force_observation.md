@@ -33,9 +33,12 @@ The collector's spool trace keeps the M569.4 request as written
 (`command_outcomes`: `torque`, `position`, `rejected` or `unreported`) and the
 direction-force setpoint in effect (`forces_n`). Both firmwares apply |T| and
 select position mode below 0.001 N. A rejected request leaves the previous
-setpoint. An `unreported` outcome means the setpoint was inferred from the
-request alone, and Autocal labels it `proxy:command_assumed`. Without
-`command_outcomes`, all setpoints are assumed. No trace field records the actual
+setpoint. `setpoint_outcomes` records the reply to the request that set the
+setpoint in effect, so a rejection changes `command_outcomes` but not
+`setpoint_outcomes`. An `unreported` setpoint was inferred from the request
+alone, and Autocal labels it `proxy:command_assumed`. Without
+`setpoint_outcomes`, all setpoints are assumed. `clock` names the clock of the
+trace's `time_ms`. No trace field records the actual
 drive mode. Per-row command state is sampled at retained encoder reads, so
 counts of it are counts of trace cells, not of commands.
 
@@ -45,11 +48,25 @@ Each `force_readings` stream declares:
 - its `source` (`simulator`, `sensor` or `firmware`) and `instrument`
 - per-axis `locations`
 - a `clock` and a `sample_time_ms` for every value
+- an `alignment_tolerance_ms`
 
 Simulator streams also give the scene `generation` and the physics step of each
 value in `sample_ids`. Sensor streams give a `calibration`. Any converted value
 carries `inference` with the raw quantity and unit, the conversion and its
-assumptions, plus raw values when available. The quantities are:
+assumptions, plus raw values when available.
+
+When a stream's clock is the trace's `clock`, every sample time must lie
+within `alignment_tolerance_ms` of its encoder read, and Autocal rejects the
+stream otherwise. A stream on another clock, or in a trace that names none, is
+kept with unknown alignment: its labels end in `:unaligned` and the summary
+reports it. Asynchronous readings are never treated as synchronized.
+
+Readings are tensile magnitudes, so a negative value is rejected as an offset,
+polarity or conversion error. A stream can instead declare
+`negative_values: "unavailable"` to drop such samples as a stated processing
+step; the summary counts them. Readings are never clipped to zero.
+
+The quantities are:
 
 | Trace quantity | Meaning | Allowed sources | Replay role |
 | --- | --- | --- | --- |

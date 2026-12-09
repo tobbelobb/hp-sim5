@@ -99,10 +99,16 @@ def run(entry: dict, tree: Path, args) -> int:
         print("stdout identical to archive" if same else "stdout differs from archive")
         return 0 if same else 1
     if check.get("kind") == "json":
-        reference = json.loads((ROOT / check["path"]).read_text())[check["key"]]
+        reference = json.loads((ROOT / check["path"]).read_text())
+        key = check.get("key")
+        if key is not None:
+            reference = reference[key]
+        try:
+            produced = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            produced = json.loads(result.stdout.splitlines()[-1])
         mismatches = []
-        _compare(json.loads(result.stdout.splitlines()[-1]), reference, check["key"],
-                 check.get("rel_tol", 0.0), check.get("abs_tol", 0.0), mismatches)
+        _compare(produced, reference, key or "output", check.get("rel_tol", 0.0), check.get("abs_tol", 0.0), mismatches)
         for mismatch in mismatches:
             print("mismatch", *mismatch)
         print(f"{len(mismatches)} values outside rel {check.get('rel_tol')} / abs {check.get('abs_tol')}")

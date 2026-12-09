@@ -35,12 +35,12 @@
     "motor_ids": ["40.0", "41.0"],
     "setup": {"line": "M569.4 P40.0:41.0 T5:5", "reply": "0.010000 Nm, 0.010000 Nm, "},
     "cases": [
-      {"name": "sign", "line": "M569.4 P40.0 T-7", "reply": "0.014000 Nm, ", "requested_forces_n": [-7, 5], "command_outcomes": ["torque", "torque"], "forces_n": [7, 5]},
-      {"name": "sub-threshold request", "line": "M569.4 P40.0 T0.0004", "reply": "pos_mode, ", "requested_forces_n": [0.0004, 5], "command_outcomes": ["position", "torque"], "forces_n": [null, 5]},
-      {"name": "sub-threshold request, unreported", "line": "M569.4 P40.0 T0.0004", "reply": "ok", "requested_forces_n": [0.0004, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [null, 5]},
-      {"name": "firmware rejection", "line": "M569.4 P40.0 T9", "reply": "Error: M569.4: Board address not between 40 and 43: 44", "requested_forces_n": [9, 5], "command_outcomes": ["rejected", "torque"], "forces_n": [5, 5]},
-      {"name": "partial rejection", "line": "M569.4 P40.0:41.0 T6:8", "reply": "Error: M569.4: 0.012000 Nm, M569.4 driver not found in P list", "requested_forces_n": [6, 8], "command_outcomes": ["torque", "rejected"], "forces_n": [6, 5]},
-      {"name": "absent drive acknowledgement", "line": "M569.4 P40.0 T9", "reply": "", "requested_forces_n": [9, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [9, 5]}
+      {"name": "sign", "line": "M569.4 P40.0 T-7", "reply": "0.014000 Nm, ", "requested_forces_n": [-7, 5], "command_outcomes": ["torque", "torque"], "forces_n": [7, 5], "setpoint_outcomes": ["torque", "torque"]},
+      {"name": "sub-threshold request", "line": "M569.4 P40.0 T0.0004", "reply": "pos_mode, ", "requested_forces_n": [0.0004, 5], "command_outcomes": ["position", "torque"], "forces_n": [null, 5], "setpoint_outcomes": ["position", "torque"]},
+      {"name": "sub-threshold request, unreported", "line": "M569.4 P40.0 T0.0004", "reply": "ok", "requested_forces_n": [0.0004, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [null, 5], "setpoint_outcomes": ["unreported", "torque"]},
+      {"name": "firmware rejection", "line": "M569.4 P40.0 T9", "reply": "Error: M569.4: Board address not between 40 and 43: 44", "requested_forces_n": [9, 5], "command_outcomes": ["rejected", "torque"], "forces_n": [5, 5], "setpoint_outcomes": ["torque", "torque"]},
+      {"name": "partial rejection", "line": "M569.4 P40.0:41.0 T6:8", "reply": "Error: M569.4: 0.012000 Nm, M569.4 driver not found in P list", "requested_forces_n": [6, 8], "command_outcomes": ["torque", "rejected"], "forces_n": [6, 5], "setpoint_outcomes": ["torque", "torque"]},
+      {"name": "absent drive acknowledgement", "line": "M569.4 P40.0 T9", "reply": "", "requested_forces_n": [9, 5], "command_outcomes": ["unreported", "torque"], "forces_n": [9, 5], "setpoint_outcomes": ["unreported", "torque"]}
     ]
   }
 }

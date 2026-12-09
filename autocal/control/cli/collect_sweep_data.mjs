@@ -606,7 +606,12 @@ async function collect(argv, session) {
     if (args.sweepConfigFile) await reference.artifact(args.sweepConfigFile);
     if (args.config) await reference.artifact(args.config);
     // One trace per process: the autocal session's collections share it.
-    session.spoolTrace ||= createSpoolTrace(motorIds);
+    // Name the clock the trace stamps with, so readings on the same clock can be aligned to reads.
+    session.spoolTrace ||= createSpoolTrace(motorIds, {
+      clock: bridgeCtx.simulationClock?.now
+        ? bridgeCtx.simulationClock.source ?? bridgeCtx.simulationClock.backend ?? 'simulation'
+        : 'collector.Date.now',
+    });
     send = async (line, options = {}) => {
       const source = getSourceLineFromStack(new Error().stack, { skipMatches: 1 });
       const trimmed = line?.trim?.();

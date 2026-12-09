@@ -339,6 +339,7 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
 
     # One reading on axis 2 of a new trailing row, whose all-None commands are then "carried".
     tr = dataset["spool_trace"][0]
+    tr["clock"] = "simulation"
     tr["read"].append(6)
     tr["read_count"] = 7
     tr["time_ms"].append(2100.0)
@@ -356,14 +357,14 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
     del tr["measured_forces_n"]
 
     # An M569.8-style estimate is a drive-side proxy, never an observation at the mover.
-    tr["force_readings"] = [_reading("nominal_direction_force", "firmware", meas, times=tr["read"])]
+    tr["force_readings"] = [_reading("nominal_direction_force", "firmware", meas, times=tr["time_ms"])]
     nominal = dataset_spool_force_summary(dataset)
     assert nominal["direction_counts"] == {**base, "proxy:command_assumed": 2, "proxy:nominal:firmware": 1}
     assert not any(label.startswith("observed:") for label in nominal["direction_counts"])
     assert nominal["readings"][0]["assumptions"] == WINDING["m569_8_inference"]["assumptions"]
 
     # A proximal strand reading enters at the drum and leaves the direction basis untouched.
-    tr["force_readings"] = [_reading("proximal_strand_tension", "sensor", meas, times=tr["read"])]
+    tr["force_readings"] = [_reading("proximal_strand_tension", "sensor", meas, times=tr["time_ms"])]
     proximal = dataset_spool_force_summary(dataset)
     assert proximal["direction_counts"] == base
     assert proximal["winding_counts"]["proximal:sensor"] == 1
@@ -376,16 +377,20 @@ WINDING = FORCE_CASES["winding_station"]
 _INSTRUMENTS = {"simulator": "native cable solver", "sensor": "synthetic load cell", "firmware": "RRF M569.8"}
 
 
-def _reading(quantity, source, values, *, times=None, **extra):
-    """A force_readings stream with the provenance the contract requires (one row list per axis)."""
+def _reading(quantity, source, values, *, times=(0.0, 2000.0), **extra):
+    """A force_readings stream with the provenance the contract requires (one row list per axis).
+
+    `times` are the sample times of the rows on the "simulation" clock; by default those of
+    `_winding_dataset`'s two encoder reads, so the stream is aligned with zero tolerance.
+    """
     values = [list(axis) for axis in values]
-    times = times or list(range(len(values[0])))
-    stamp = lambda scale: [[None if v is None else scale * t for v, t in zip(axis, times)] for axis in values]
+    stamp = lambda per_row: [[None if v is None else t for v, t in zip(axis, per_row)] for axis in values]
     entry = {"quantity": quantity, "source": source, "instrument": _INSTRUMENTS[source], "clock": "simulation",
+             "alignment_tolerance_ms": 0.0,
              "locations": [{"strand": f"axis {axis} drum leg"} for axis in range(len(values))],
-             "values_n": values, "sample_time_ms": stamp(10.0)}
+             "values_n": values, "sample_time_ms": stamp(list(times))}
     if source == "simulator":
-        entry.update(generation=1, sample_ids=stamp(1))
+        entry.update(generation=1, sample_ids=stamp(list(range(len(values[0])))))
     if source == "sensor":
         entry["calibration"] = "synthetic, unit gain"
     if quantity == "nominal_direction_force" or source == "firmware":
@@ -394,18 +399,24 @@ def _reading(quantity, source, values, *, times=None, **extra):
     return entry
 
 
-def _winding_dataset(forces, readings=(), legacy=None, outcomes=None):
+def _winding_dataset(forces, readings=(), legacy=None, outcomes=None, setpoints=None, clock="simulation"):
     """The audit's U=N=2 drum winding 1000 mm at one trace row (physics/force_observation.md)."""
     from autocal.flex import FlexModel
 
     trace = {"session_id": "a3", "read_count": 2, "read": [0, 1], "time_ms": [0.0, 2000.0], "mm_per_degree": [1.0],
              "angles_deg": [WINDING["payout_mm"]], "forces_n": [forces]}
+    if clock is not None:
+        trace["clock"] = clock
     if readings:
-        trace["force_readings"] = [_reading(quantity, source, [values]) for quantity, source, values in readings]
+        # Each reading is (quantity, source, per-row values) with optional extra stream fields.
+        trace["force_readings"] = [_reading(quantity, source, [values], **(extra[0] if extra else {}))
+                                   for quantity, source, values, *extra in readings]
     if legacy is not None:
         trace["measured_forces_n"] = [legacy]
     if outcomes is not None:
         trace["command_outcomes"] = [outcomes]
+    if setpoints is not None:
+        trace["setpoint_outcomes"] = [setpoints]
     dataset = {"num_anchors": 1, "config": {"mm_per_degree": [1.0], "m666_before_data_collection": WINDING["m666"]},
                "sweeps": [{"data_points": [{"spool_trace_session": "a3", "spool_trace_reads": 2}]}],
                "spool_trace": [trace]}
@@ -504,9 +515,12 @@ def test_direction_and_proximal_inputs_vary_independently():
     ({**_reading("proximal_strand_tension", "sensor", [[_P, _P]]), "calibration": ""}, "calibration"),
     (_reading("proximal_strand_tension", "sensor", [[_P, _P]], locations=[None]), "without a location"),
     (_reading("proximal_strand_tension", "sensor", [[_P, _P]], instrument=""), "instrument"),
+    ({**_reading("proximal_strand_tension", "sensor", [[_P, _P]]), "alignment_tolerance_ms": None}, "alignment_tolerance_ms"),
+    (_reading("proximal_strand_tension", "sensor", [[_P, _P]], alignment_tolerance_ms=-1.0), "alignment_tolerance_ms"),
     ({**_reading("proximal_strand_tension", "sensor", [[_P, _P]]), "quantity": "distal_leg_tension"}, "unsupported quantity"),
 ], ids=["firmware-mover-force", "firmware-proximal", "no-inference", "no-assumptions", "no-sample-time",
-        "no-physics-step", "no-calibration", "no-location", "no-instrument", "distal-leg"])
+        "no-physics-step", "no-calibration", "no-location", "no-instrument", "no-tolerance", "negative-tolerance",
+        "distal-leg"])
 def test_force_readings_must_carry_their_provenance(entry, message):
     from autocal.pose_fit import dataset_spool_corrections
 
@@ -529,16 +543,97 @@ def test_unreported_commands_stay_identifiable_as_assumptions():
     from autocal.pose_fit import dataset_spool_force_summary
 
     labels = {}
-    for outcomes in (["torque", "torque"], ["torque", "unreported"], ["torque", "rejected"]):
-        _, _, source, label = _replay(*_winding_dataset([_F, _F], outcomes=outcomes))
-        labels[outcomes[1]] = (source, label)
+    for setpoint in ("torque", "unreported"):
+        _, _, source, label = _replay(*_winding_dataset([_F, _F], outcomes=["torque", setpoint],
+                                                        setpoints=["torque", setpoint]))
+        labels[setpoint] = (source, label)
     assert labels == {"torque": ("proxy:command_reported", "projected:proxy:command_reported"),
-                      "unreported": ("proxy:command_assumed", "projected:proxy:command_assumed"),
-                      "rejected": ("proxy:command_assumed", "projected:proxy:command_assumed")}
+                      "unreported": ("proxy:command_assumed", "projected:proxy:command_assumed")}
 
-    summary = dataset_spool_force_summary(_winding_dataset([_F, _F], outcomes=["unreported", "rejected"])[0])
+    # A trace without setpoint_outcomes cannot show which reply set its setpoints: all are assumed.
+    _, _, source, _ = _replay(*_winding_dataset([_F, _F], outcomes=["torque", "torque"]))
+    assert source == "proxy:command_assumed"
+
+    summary = dataset_spool_force_summary(_winding_dataset(
+        [_F, _F], outcomes=["unreported", "rejected"], setpoints=["unreported", "unreported"])[0])
     assert summary["sampled_command_state"] == {"torque": 0, "position": 0, "rejected": 1, "unreported": 1}
-    assert summary["assumed_command_cells"] == 1
+    assert summary["assumed_command_cells"] == 2
+
+
+def test_rejection_keeps_the_provenance_of_the_accepted_setpoint():
+    """Review case: the firmware accepts 80 N, then rejects 60 N. 80 N stays in effect and stays reported."""
+    dataset, model = _winding_dataset([_F, _F], outcomes=["torque", "rejected"], setpoints=["torque", "torque"])
+    dataset["spool_trace"][0]["requested_forces_n"] = [[_F, 60.0]]
+    _, direction, source, label = _replay(dataset, model)
+    assert (direction, source, label) == (_F, "proxy:command_reported", "projected:proxy:command_reported")
+
+    from autocal.pose_fit import dataset_spool_force_summary
+    summary = dataset_spool_force_summary(dataset)
+    assert summary["sampled_command_state"]["rejected"] == 1 and summary["assumed_command_cells"] == 0
+
+    dataset["spool_trace"][0]["setpoint_outcomes"] = [["torque", "rejected"]]
+    with pytest.raises(ValueError, match="unknown setpoint outcome 'rejected'"):
+        _replay(dataset, model)
+
+
+@pytest.mark.parametrize("sample_ms, tolerance_ms", [(1000.0, 50.0), (2060.0, 50.0)], ids=["early", "late"])
+def test_reading_on_the_trace_clock_must_accompany_its_read(sample_ms, tolerance_ms):
+    """Review case: a 20 N reading sampled 1,000 ms before its read is not a sample of that read."""
+    from autocal.pose_fit import dataset_spool_corrections
+
+    dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P], {
+        "sample_time_ms": [[0.0, sample_ms]], "alignment_tolerance_ms": tolerance_ms})])
+    with pytest.raises(ValueError, match="from its encoder read; alignment_tolerance_ms is 50"):
+        dataset_spool_corrections(dataset, model)
+
+
+def test_aligned_and_unaligned_readings_are_labelled():
+    from autocal.pose_fit import dataset_spool_force_summary
+
+    dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P], {
+        "sample_time_ms": [[5.0, 1990.0]], "alignment_tolerance_ms": 20.0})])
+    deficit, _, _, label = _replay(dataset, model)
+    assert label == "proximal:sensor" and deficit == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
+    reading = dataset_spool_force_summary(dataset)["readings"][0]
+    assert (reading["timing"], reading["max_abs_lag_ms"]) == ("aligned", 10.0)
+
+    # Another clock, or a trace that names none: the values are kept, with their alignment unknown.
+    for clock_fields, trace_clock in (({"clock": "load-cell DAQ"}, "simulation"), ({}, None)):
+        dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P], {
+            "sample_time_ms": [[123.0, 456.0]], **clock_fields})], clock=trace_clock)
+        _, _, _, label = _replay(dataset, model)
+        summary = dataset_spool_force_summary(dataset)
+        assert label == "proximal:sensor:unaligned"
+        assert summary["readings"][0]["timing"] == "unaligned"
+        assert summary["readings"][0]["max_abs_lag_ms"] is None
+        assert "proximal:sensor:unaligned" in summary["winding_counts"]
+
+
+@pytest.mark.parametrize("quantity", ["proximal_strand_tension", "total_direction_force"])
+def test_negative_force_readings_are_rejected(quantity):
+    from autocal.pose_fit import dataset_spool_corrections
+
+    dataset, model = _winding_dataset([_F, _F], [(quantity, "sensor", [_P, -3.0])])
+    with pytest.raises(ValueError, match="-3 N on axis 0, row 1; a .* is a tensile magnitude"):
+        dataset_spool_corrections(dataset, model)
+
+
+def test_declared_negative_processing_drops_samples_instead_of_clipping():
+    """A dropped sample leaves the cell to the next input in order, never a 0 N reading."""
+    from autocal.pose_fit import dataset_spool_force_summary
+
+    dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, -3.0],
+                                                  {"negative_values": "unavailable"})])
+    deficit, _, _, label = _replay(dataset, model)
+    assert label == "projected:proxy:command_assumed"
+    assert deficit == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
+    reading = dataset_spool_force_summary(dataset)["readings"][0]
+    assert (reading["negative_values"], reading["dropped_negative"], reading["cells"]) == ("unavailable", 1, 1)
+
+    dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, -3.0],
+                                                  {"negative_values": "clip"})])
+    with pytest.raises(ValueError, match="unknown negative_values rule 'clip'"):
+        _replay(dataset, model)
 
 
 def test_sampled_command_state_counts_retained_reads_not_commands():

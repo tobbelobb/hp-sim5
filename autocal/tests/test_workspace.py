@@ -93,6 +93,7 @@ def _with_reading(session, values, **extra):
     """A proximal sensor reading aligned with the session's rows (autocal.spool_trace_readings)."""
     return {**session, 'force_readings': [{
         'quantity': 'proximal_strand_tension', 'source': 'sensor', 'instrument': 'drum load cell', 'clock': 'sim',
+        'alignment_tolerance_ms': 0.0,
         'calibration': 'unit gain', 'locations': [{'mount': 'drum A'}], 'values_n': [values],
         'sample_time_ms': [[None if v is None else 10 * r for r, v in zip(session['read'], values)]], **extra}]}
 
@@ -118,7 +119,13 @@ def test_merge_keeps_a_consistent_force_reading():
      {**_session('a', [0, 1, 4], [0., 1., 2.]), 'command_outcomes': [[None, 'torque']]}, 'malformed dimensions'),
     ({**_session('a', [0, 1], [0., 1.]), 'command_outcomes': [[None, 'torque']]},
      {**_session('a', [0, 1, 4], [0., 1., 2.]), 'command_outcomes': [[None, 'rejected', 'torque']]}, 'command_outcomes diverges'),
-], ids=['conflicting', 'disappearing', 'appearing', 'metadata', 'column-absent', 'dimensions', 'outcome-conflict'])
+    ({**_session('a', [0, 1], [0., 1.]), 'setpoint_outcomes': [[None, 'torque']]},
+     {**_session('a', [0, 1, 4], [0., 1., 2.]), 'setpoint_outcomes': [[None, 'unreported', 'torque']]},
+     'setpoint_outcomes diverges'),
+    ({**_session('a', [0, 1], [0., 1.]), 'clock': 'browser.researchClock'},
+     {**_session('a', [0, 1, 4], [0., 1., 2.]), 'clock': 'collector.Date.now'}, 'clock differs'),
+], ids=['conflicting', 'disappearing', 'appearing', 'metadata', 'column-absent', 'dimensions', 'outcome-conflict',
+        'setpoint-conflict', 'clock'])
 def test_merge_rejects_inconsistent_force_snapshots(short, long, message):
     with pytest.raises(ValueError, match=message):
         _merge_sweep_datasets(_traced(short), _traced(long))
