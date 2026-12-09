@@ -163,6 +163,12 @@
       "scope": "Autocal winding replay on the audit's ideal U=N=2, EA=1,000 N, 1,000 mm case. An 80 N command, a 20 N proximal reading and an 80 N M569.8-style nominal estimate each give 19.608 mm; the defect gave 4.975 mm. In the review case (nominal 80 N, proximal 20 N, distal 17 N, mover 68 N), equilibrium takes the observed 68 N and the winding stays at 20 N per strand. Readings without source, instrument, location, sample identity, alignment tolerance, calibration or inference assumptions are rejected. So are samples outside their tolerance on the trace clock, negative tensions, and conflicting or vanishing observations in session merges. Readings on other clocks are labelled unaligned. A rejected request keeps the provenance of the accepted setpoint, and unreported setpoints stay labelled as assumptions. Synthetic inputs; no sensor or hardware evidence."
     },
     {
+      "id": "a3-simulator-readings",
+      "kind": "integration regression and simulator smoke run",
+      "path": "autocal/control/tests/primitives/spool_trace.test.mjs",
+      "scope": "The collector records the simulator snapshot of each encoder reply as a typed proximal_strand_tension reading. A drum with parallel paths reports the declared mean, with per-strand values kept and each strand held to the negative-value rule. Strand membership is separate from tension availability, and repeated identities are rejected. Session merges are append-only: delayed observations and new scene generations extend earlier snapshots without rewriting their rows, as tested through the real collector. A shared reference case carries 19 and 21 N parallel strands through collector and replay, giving the audit's 19.608 mm at 20 N. One headless HP3 bootstrap (one seed, three sweeps, not archived) wound all 4,348 cells from aligned simulator readings. Readings were within -1.13 to +1.52 N of the projected command, and drum storage changed by at most 0.040 mm. In-sample only; no held-out comparison yet."
+    },
+    {
       "id": "pinned-evidence-runners",
       "kind": "reproduction manifest",
       "path": "research/pinned_runners.json",

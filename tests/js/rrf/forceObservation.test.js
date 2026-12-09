@@ -47,7 +47,9 @@ test.each(cases.motor_cases)('shaft readback at $speed_rad_s rad/s reaches colle
     const sample = await sampleEncoderNoise(line => bridge.sendGCode(line), ['40.0'],
       { sampleCount: 1, sleepFn: async () => {} });
     expect(sample.forceObservation).toMatchObject({ time_ms: 2, generation: 1, source: 'simulator',
-      encoder_channels: [{ axis: 'A', driver: '40.0' }] });
+      encoder_channels: [{ axis: 'A', driver: '40.0' }],
+      // The reply's own clock sample travels with the snapshot, so the collector times the read by it.
+      clock_sample: { source: 'fixture', time_ms: 2 } });
     const [reading] = sample.forceObservation.motors;
     expect(reading.commanded_torque_nm).toBe(cases.command_nm);
     expect(reading.realized_motor_torque_nm).toBeCloseTo(row.realized_nm, 12);

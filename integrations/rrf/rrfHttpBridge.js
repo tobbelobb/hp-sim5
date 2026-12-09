@@ -3,6 +3,7 @@ import {
   parseRrfDriveSpecifier,
   rrfMotorId,
 } from './rrfFirmwareModel.js';
+import { replyClockSample } from '../shared/forceObservation.js';
 import { parseCanMotionRow } from './rrfCanCsv.js';
 import { RrfCanPlayer } from './rrfCanPlayer.js';
 
@@ -268,8 +269,10 @@ export class RrfHttpBridge {
                 if (resolverResult.forceObservation && !setReference && !resolverResult.sessionError
                     && axesForQuery.length === descriptors.length
                     && anglesDeg.length === descriptors.length && anglesDeg.every(Number.isFinite)) {
+                    const clockSample = replyClockSample(resolverResult.simulationClock);
                     forceObservation = { ...resolverResult.forceObservation,
-                        encoder_channels: descriptorEntries.map(({ key, axis }) => ({ driver: key, axis })) };
+                        encoder_channels: descriptorEntries.map(({ key, axis }) => ({ driver: key, axis })),
+                        ...(clockSample && { clock_sample: clockSample }) };
                 }
             }
         } catch (err) {

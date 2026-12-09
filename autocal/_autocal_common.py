@@ -1798,8 +1798,8 @@ def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
     """Collector sessions of both traces, in collection order (see `spool_trace.mjs`).
 
     Each snapshot of a session holds its whole trace so far, so the longer of two snapshots
-    replaces the other when it extends it: every per-row column and force reading of either
-    snapshot must be in both and agree over the shorter one (`check_snapshot_extends`).
+    replaces the other when it extends it: every per-row column must be in both and agree over
+    the shorter one, and force readings may only be appended (`check_snapshot_extends`).
     A new session must continue the encoder history where the previous one stopped, at the
     same angle scale.
     """

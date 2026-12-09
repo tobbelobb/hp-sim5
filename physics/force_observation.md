@@ -42,6 +42,42 @@ trace's `time_ms`. No trace field records the actual
 drive mode. Per-row command state is sampled at retained encoder reads, so
 counts of it are counts of trace cells, not of commands.
 
+In simulation the collector fills `force_readings` from the snapshot in each
+encoder reply (`autocal/control/primitives/spool_trace.mjs`). Each scene
+generation gets a `proximal_strand_tension` stream with source `simulator`.
+The snapshot is part of the reply to the read and was sampled at the physics
+step of its angles; `sample_ids` holds the step. The bridges copy the reply's
+own simulation-clock sample into the snapshot as `clock_sample`. A reply sample
+on the trace clock times both the read row and the reading, with zero
+tolerance. A trace clock that each reply stamps, such as the headless
+service's `headless.collectorClock`, declares this with `replyStamped`. In both
+cases the reading lies on the trace clock. Otherwise the collector's clock may
+come from a later poll, as in the Klipper browser adapter. The reading then
+keeps the snapshot's own clock and time, and Autocal labels it `:unaligned`.
+Streams are kept per scene generation and per clock.
+
+Strand membership and sample availability are separate:
+- An axis's membership is the set of proximal strand identities, (path,
+  segment), on the one motor its encoder channel maps to.
+- An axis has no membership when the channel maps to no motor or to several, or
+  when a strand identity is missing, non-integer or repeated.
+- The first membership seen in a generation becomes the axis location, with the
+  motor entity, even if its tensions were unavailable then. All of that
+  generation's streams share it, whatever their clock.
+- An axis without a membership keeps a null location until a later read
+  supplies one.
+- A cell has a value only when the read's membership equals the location and
+  every member has a finite tension.
+- A changed strand set, an unavailable tension, and reads without a snapshot,
+  including hardware reads, leave cells empty.
+
+A drum with parallel paths has one proximal strand per path. Its value is their
+mean, and every simulator stream declares this reduction in `inference`. Each
+strand's tension is kept in `strand_values_n`. Autocal checks that these
+per-strand values average to the reading. The negative-value rule applies to
+each strand, so a negative strand under a positive mean is rejected or dropped.
+The collector does not yet record total direction force or `M569.8`.
+
 Readings in the trace use the same provenance rules as the snapshot above.
 Each `force_readings` stream declares:
 - its `quantity`
@@ -53,7 +89,10 @@ Each `force_readings` stream declares:
 Simulator streams also give the scene `generation` and the physics step of each
 value in `sample_ids`. Sensor streams give a `calibration`. Any converted value
 carries `inference` with the raw quantity and unit, the conversion and its
-assumptions, plus raw values when available.
+assumptions, plus raw values when available. A value reduced from several
+strands can list each strand's tension in `strand_values_n`, in the order of
+`locations[axis].strands`. Those strands must be unique integer (path, segment)
+identities.
 
 When a stream's clock is the trace's `clock`, every sample time must lie
 within `alignment_tolerance_ms` of its encoder read, and Autocal rejects the
@@ -61,8 +100,8 @@ stream otherwise. A stream on another clock, or in a trace that names none, is
 kept with unknown alignment: its labels end in `:unaligned` and the summary
 reports it. Asynchronous readings are never treated as synchronized.
 
-Readings are tensile magnitudes, so a negative value is rejected as an offset,
-polarity or conversion error. A stream can instead declare
+Readings are tensile magnitudes, so a negative value, or a negative strand in
+`strand_values_n`, is rejected as an offset, polarity or conversion error. A stream can instead declare
 `negative_values: "unavailable"` to drop such samples as a stated processing
 step; the summary counts them. Readings are never clipped to zero.
 
@@ -92,9 +131,18 @@ Each encoder interval winds at the force in effect at its closing read: the
 command after that read, or a reading sampled with it. Changes within the
 interval are not resolved. Autocal accepts one proximal tension per drum. The
 legacy `measured_forces_n` field declares neither quantity nor source; Autocal
-reports it and does not replay it. When snapshots of one session are merged,
-every per-row column and reading must be present in both and agree over the
-shorter one. The remaining gaps are tracked in
+reports it and does not replay it.
+
+When snapshots of one session are merged:
+- Every per-row column must be in both and agree over the shorter one.
+- Readings are append-only. Every stream of the earlier snapshot must sit at the
+  same position in the later one, with the same metadata, and agree over the
+  earlier rows.
+- An axis location may go from null to known but never changes once known.
+- A stream only in the later snapshot, such as a delayed first observation or a
+  new scene generation, must be empty over the earlier rows.
+
+The remaining gaps are tracked in
 [A3](../PHYSICS_implementation_map.md#a3).
 
 Command-only sweeps remain supported for ordinary calibration. They can provide
@@ -104,6 +152,6 @@ loss and structural compliance require separately justified evidence.
 
 ## Executable reference
 
-With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The `winding_station` vectors carry the U=N=2 audit case and the 80/20/17/68 N case above through the Autocal replay, and `command_state` carries sign, sub-threshold, rejection and missing-reply cases through the collector trace. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
+With holding torque 0.5 N·m, speed limit 100 rad/s and command −0.2 N·m, the drive model gives −0.2 at rest, −0.06 at −20 rad/s and −0.5 at the positive speed limit. These constants follow from command × max(0, 1 − |speed|/limit) − holding × speed/limit. A separate two-leg example has proximal tension 12 N, distal tensions 10 and 9 N and direction cosines 0.8, giving 15.2 N in the specified direction. The `winding_station` vectors carry the U=N=2 audit case and the 80/20/17/68 N case above through the Autocal replay, and `command_state` carries sign, sub-threshold, rejection and missing-reply cases through the collector trace. `snapshot_readings` carries two parallel 19 and 21 N drum strands from simulator encoder replies through the collector to the replay, which winds at their 20 N mean and gives the audit's 19.608 mm. The fixtures exercise signal semantics on synthetic inputs. Physical accuracy and sensor uncertainty require independent measurements.
 
 [Reference vectors](../tests/fixtures/kinematics/force_observation.json) · [Executable checks](../tests/js/rrf/forceObservation.test.js) · [Replay checks](../autocal/tests/test_pose_fit.py) · [Trace checks](../autocal/control/tests/primitives/spool_trace.test.mjs) · [M8/X3 milestones](work_packages/M8-X3.md)
