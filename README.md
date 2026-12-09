@@ -24,7 +24,7 @@ Find prior results in the [research catalog](research/catalog.md).
 When changing a subsystem, check the [architectural ossification tracker](OSSIFICATION.md) for workarounds to remove.
 
 For a manager that delegates research and arranges review, see
-[Research Programs](human_docs/research-programs.md). The implementation and short role prompts live in [`research-program/`](research-program/).
+[Research Programs](research-program/README.md). The implementation and short role prompts live in [`research-program/`](research-program/).
 
 For portable local and Google Colab experiment execution (including parallel CPU batches) and persistent Google Drive artifact storage, see [Simulation Infrastructure](human_docs/simulation-infrastructure.md) and [`scripts/hp_sim5_run.py`](scripts/hp_sim5_run.py).
 
