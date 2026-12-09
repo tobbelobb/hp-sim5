@@ -62,7 +62,9 @@ Only `state` and `needs` are maintained by hand. The generator derives the rest:
 
 Add a need only when the milestone cannot be completed without the other result. Exploratory work that can use simulator truth or synthetic inputs does not need production observation. A deferred milestone keeps its genuine needs.
 
-When a milestone is finished, set its state to `done` in the same change, and close its gaps in the map when no other unfinished milestone addresses them. Keep done milestones so satisfied dependencies stay visible.
+When a milestone is finished, set its state to `done` in the same change. Keep done milestones so satisfied dependencies stay visible.
+
+Finishing milestones does not close a gap. A gap or exception closes when the evidence meets the acceptance criteria in its map row, or by a recorded maintainer decision. Until then it stays open and needs an unfinished milestone, which may mean adding one. A deferred evidence milestone, such as EX6 slack evidence, informs the decision without approving the exception.
 
 The generator rejects unknown milestones and gaps, cycles, done milestones with unfinished needs and package gaps or exceptions without an unfinished milestone.
 

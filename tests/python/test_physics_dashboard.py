@@ -243,7 +243,8 @@ class PhysicsRegistryTests(unittest.TestCase):
 
         def finish(milestones, packages):
             milestones["S5-S6"]["material-payout"]["state"] = "done"
-            packages["S5-S6"]["open_gaps"].remove("A14")  # finishing its only milestone closes the gap
+            # Done milestones do not close a gap; this models A14's evidence meeting its acceptance criteria.
+            packages["S5-S6"]["open_gaps"].remove("A14")
 
         self.write_milestones(finish)
         view, nodes = self.view()
