@@ -12,5 +12,8 @@
            "a14tpg-stock-z20-p231-s1", "a14tpg-stock-z20-p231-s2", "a14tpg-stock-z20-p231-s3",
            "a14tpg-stock-z20-p481-s1", "a14tpg-stock-z20-p481-s2", "a14tpg-stock-z20-p481-s3",
            "a14tpg-stock-z20-p481-s2-repeat"],
-  "status": "reproduced"
+  "status": "reproduced",
+  "rescore": {"date": "2026-12-09", "reason": "PR #187 review: score both arms through the production ProbeMaterial with a bound on accumulated motion",
+              "inputs": "sweeps.json and truth.json of each run from the artifact store", "runner": "run_cell.py --analyse-only",
+              "aggregate": "evidence/aggregate.json"}
 }

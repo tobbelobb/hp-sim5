@@ -36,6 +36,8 @@ Every arm scores the same dataset, so collection noise cancels in the comparison
 - **untraced**: the probe-local replay from an unknown start (`_probe_material_lengths`). Held lines use the instantaneous conversion at the step's higher sensor force, as the untraced estimators do.
 - **raw**: the encoder increment, with no storage conversion.
 
+*Revised after the PR #187 review:* both arms are now scored through the production `ProbeMaterial`. Traced uses the shared replay. Untraced uses the dataset without level trace places, which replays the whole probe cycle, all axes and settle samples, once. See [report.md](report.md#rescore-after-review).
+
 ## Metrics
 
 Per adjacent probe step: the sensor-axis error of each arm against truth (mm), and the same for held axes. Per cell: RMS and maximum absolute error, and the paired difference `|e_untraced| − |e_traced|`. For each estimator (settled, continued, loading, unloading, joint), traced and untraced EA against the scene's true per-path EA.
@@ -50,6 +52,7 @@ Per adjacent probe step: the sensor-axis error of each arm against truth (mm), a
 
   Failing H3 in any cell counts against the PR's claim and gets investigated before merge.
 - **H4, bound.** For every step, `|untraced − traced| ≤ (1 − rho_min)·|raw|`, where `rho_min` is the lower of `rho` at the probe's highest force and the prewound base `rho_init`. Pass: no violation.
+  - *Revised after the PR #187 review:* net displacement `|raw|` is not a bound when a line reverses within a step. H4 now uses accumulated motion on every axis; see [report.md](report.md#rescore-after-review).
 - **H5, estimators.** Traced and untraced EA differ by less than the run-to-run spread across seeds in stock cells. In soft cells the difference is reported with its sign relative to the true EA. No pass/fail threshold is pre-set, because other phenomena (friction, cogging, the uncalibrated anchors) bias both arms equally.
 - **H6, reproducibility.** The repeated cell gives an identical trace motion hash. If it does not, the spread between the two runs becomes the noise floor for H5.
 
