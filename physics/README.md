@@ -8,12 +8,10 @@ Each work package has a parent issue. Link contributing PRs with `Refs #NUMBER` 
 
 Run `python3 scripts/generate_physics_dashboard.py` from the checkout to regenerate `dashboard.md` and `dashboard.json`. CI runs the same command with `--check` to validate references and detect stale outputs. To preview the HTML page, write it to another directory, e.g. `--output-dir /tmp/physics`. Add `--additional-history`, `--autocal-history` and `--coverage-history` to preview it with the branch histories, as in `scripts/physics_publish.sh render`. A change to the requested scientific scope belongs in the map and contract before promotion across implementations.
 
-The six workflow stages describe the current activity. A new integration gap can
-move a package back to integration while leaving verified parity for its existing
-reference vectors intact. A maintainer can accept the model, reject it, or
-approve a scoped exception. Follow the [physics development protocol](../.agents/skills/research-program/SKILL.md#physics-development-protocol)
-for semantic changes. The implementation map and this dashboard record evidence
-and decisions using the existing package and issue workflow.
+The six workflow stages describe the current activity.
+A new integration gap can move a package back to integration while leaving verified parity for its existing reference vectors intact.
+A maintainer can accept the model, reject it, or approve a scoped exception.
+The implementation map and this dashboard record evidence and decisions using the existing package and issue workflow.
 
 ## Progress and benchmark history
 
