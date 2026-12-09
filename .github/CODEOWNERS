@@ -1,0 +1,6 @@
+# Physics contract documents. See physics/semantic_registry.md.
+/.github/CODEOWNERS @tobbelobb
+/PHYSICS.md @tobbelobb
+/Kinematics_spaces_lists.md @tobbelobb
+/physics/force_observation.md @tobbelobb
+/physics/semantic_registry.md @tobbelobb

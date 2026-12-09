@@ -33,7 +33,8 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 - **CircPath sensitivity (simulation, `344e3123`):** On Colab CPU, replaying the eight cases with the committed WASM gave 24.00–31.96 mm RMS. Repeating each replay with only cable EA changed from 118.5 kN to 1.185 MN raised RMS by 1.24–2.63 mm. Setting only scene gravity to zero changed peak error by +1.15 to +1.59 mm at 29.1 kg and +0.38 to +0.50 mm at 13.9 kg. The per-case gate detects all eight stiffness changes and the four loaded gravity changes. The fixed-orientation controller trajectory exceeds the per-case RMS bound in all eight cases. These interventions measure sensitivity at two deliberately large perturbations. They leave the identifiability of individual parameters open. [Reference runs and acceptance margins](../../tests/fixtures/reference_data/circpath/contract.json)
 - **Experimental benchmark:** At APC75 the reported circular-path accuracy error fell by 52% unloaded and 58% loaded relative to STD, and repeatability error by up to 30% and 55%. Settled position accuracy improved 15% on average at APC75, with no clear static trend across preload levels. Higher preload also raised signed net shaft power (Eq. 13) and computed geometric stiffness (Eq. 14). These observables can check a replay before fitting extra physics. [Reichenbach et al. (2025), §§3–4](https://doi.org/10.1007/978-3-031-94608-0_17) · [Replication data](https://doi.org/10.18419/darus-4614)
 - **Scope:** Evaluate a minimal tension-dependent compliance law $EA(F)$ (e.g., asymptotic toe model) vs lumped anchor/frame/drive series compliance on COPacabana blind sag without breaking DaRUS-3600/5171 constant-speed validation.
-- **Done criteria:** After accounting for initial preload and geometry, require a held-out prediction that distinguishes the two compliance laws before implementing either. If both fit within measurement uncertainty, retain effective EA and seek independent line-extension or frame-deflection measurements. Require that DaRUS-3600/5171 regression error stays within existing bounds (`<300 ppm`).
+- **Physical attribution:** Account for initial preload and geometry, then require a held-out comparison that distinguishes the two compliance laws. If both fit within measurement uncertainty, retain an effective model and seek independent line-extension or frame-deflection measurements. Preserve the existing DaRUS-3600/5171 regression bounds (`<300 ppm`).
+- **Hangprinter calibration:** The maintainer approved command-only calibration and a common effective structural compliance model. Retain independently configurable axes. Compare the shared model with rope-only and per-axis baselines on held-out sweeps, including realistic force errors. The synthetic pilot shows why force transfer between training and prediction matters. [Shared-C pilot](../output/session-2026-12-08-physics-semantic-integrity-audit/report.md#shared-compliance-pilot)
 
 ---
 
@@ -86,3 +87,19 @@ Tasks are recorded separately so they can be investigated, validated, and merged
 - **Note on intentionally omitted effects:**
   - **Thermal drift:** Explicitly tested by Reichenbach (2026 Ch. 4.3.4, Hypothesis 5): continuous `5 m/s, 180 N` operation produces `≤ 9 K` heating with negligible slip impact; low priority for Hangprinter loads/speeds.
   - **Cable catenary sag:** For ~1 mm Dyneema at `2 N`, transverse sag is roughly 2 mm over 2 m and 7.5 mm over 4 m. The resulting line-length (payout) error stays below 0.1 mm (`8s²/3L` ≈ 0.005–0.04 mm). The payout error grows as `w²L³/(24H²)` and reaches 0.1 mm at about 5.6 m span at `2 N`, or at about `1.2 N` on a 4 m span. It is low priority inside that envelope ([EX1](../../PHYSICS_implementation_map.md#ex1)).
+
+## Future Hangprinter hardware validation
+
+Deferred by the maintainer. Proceed with confirmed software fixes using the
+existing kinematics regressions and integration checks. Keep ordinary
+calibration available with command-only data.
+
+When a machine and suitable sensors are available, record shaft angle, optical
+material payout, proximal and distal forces, and support and attachment
+displacement on the same clock. Take two loaded span lengths and two known
+prewinding loads, with controlled reversals in both directions and two rates.
+Check independent home pose and loaded-home strain if testing the reference
+handoff. Reserve a load history and pose for prediction. Use separate observables
+to distinguish X3 calibration, B1 contact loss, L1/L3 strain and support motion,
+and S5/S6 storage. These measurements are for testing physical attribution and
+the operating envelope. [Physics Completion parent issue #162](https://github.com/tobbelobb/hp-sim5/issues/162)

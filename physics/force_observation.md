@@ -1,11 +1,11 @@
 # Force observations at the kinematics boundaries
 
-A sweep can contain both a requested pull and a snapshot of the drive and strands at the encoder read. Use the quantity at the physical boundary where a model acts. The table follows the motor-to-mover branch in [Kinematics spaces](../Kinematics_spaces_lists.md).
+A sweep can contain both a requested pull and a snapshot of the drive and strands at the encoder read. This document defines observation fields, stations and time support for the force quantities in the [semantic registry](semantic_registry.md). The table follows the motor-to-mover branch in [Kinematics spaces](../Kinematics_spaces_lists.md).
 
 | Quantity | Coordinate, units and provenance | Model owner or consumer |
 | --- | --- | --- |
 | Requested direction force | RRF Hangprinter `M569.4 T` in N. The controller converts this setpoint to a signed torque using configured radius, gearing, reeving and driver polarity. Zero selects position mode. Sweep `sensor_force_n`, compliance `force_n` and spool trace `forces_n` describe commands. | Controller |
-| Commanded motor torque | `commanded_torque_nm`, signed N·m about the motor's positive local rotation axis. Null in position mode. Sampled after the command reaches the motor. | Motor input, M3/M8 |
+| Commanded motor torque | `commanded_torque_nm`, signed N·m about the motor's positive local rotation axis. The simulator samples the active command at the encoder read. Null in position mode. | Motor input, M3/M8 |
 | Realized motor torque | `realized_motor_torque_nm`, signed electromagnetic drive torque on the same axis. In the simulator this is solver state. With a physical current sensor, measured signed current in A and the calibrated motor constant in N·m/A give an **inferred** torque. | Drive output before passive rotor torque, M3–M6 |
 | Proximal strand tension | `strands[].tension_n` with `proximal` true, tensile magnitude in N on one free leg adjacent to the drum. Multiple paths on one spool retain separate IDs. Winding and payout have opposite velocities while tensile force remains positive. | Drum contact and winding history, S3–S6. Input to B1 in the payout traversal |
 | Distal strand tension | Same field with `distal` true, on a leg crossing the mover boundary. Both ends of a direct leg can qualify it for both roles. A moving pulley can have two distinct distal legs. | B1 transmission and L1/L2/L5–L7 span constitutive laws |
@@ -20,6 +20,18 @@ The v1 simulator snapshot is carried in the structured encoder response as `forc
 `source: "simulator"` identifies modeled drive and cable state. The snapshot represents the last accepted encoder read used in the angle statistic. The independent sample time matters when the statistic averages a window. Older recordings, unsupported readers, clock polls, kinematic playback and a newly reset simulator can lack the snapshot. An absent observation is unavailable. A numeric zero is a reading. Collection retains at most one snapshot per point or level, uses the existing encoder request, and adds no integrator state.
 
 Physical measurements must identify the sensor, location, units, sign, sample clock and calibration. Retain the raw sensor quantity alongside any inferred quantity, including conversion scale and assumptions. For example, RRF hardware `M569.8` reports a direction-force estimate from signed current × `M666 C` × spool/motor gear ratio × mechanical advantage / configured radius in metres, with driver polarity applied. Its assumptions include an ideal transmission and nominal radius. A carriage load cell measures force along its own sensing axis. COPacabana's √2 conversion to proximal tension belongs to that mounting geometry. Neither readout independently measures the distal leg.
+
+A firmware torque reply reports the mode/torque it tried to command. RRF's
+ODrive CAN send path has no driver acknowledgement in that reply. A trace can
+retain the firmware outcome, while the actual drive mode is unknown without
+separate observation. The legacy `measured_forces_n` winding trace does not
+declare a force station. Its remaining integration gap is tracked in
+[A3](../PHYSICS_implementation_map.md#a3).
+
+Command-only sweeps remain supported for ordinary calibration. They can provide
+useful effective fit parameters. A fit against a force proxy carries that
+provenance and its operating envelope. Independently identified EA, bearing
+loss and structural compliance require separately justified evidence.
 
 ## Executable reference
 

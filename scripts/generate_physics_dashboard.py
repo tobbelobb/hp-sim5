@@ -9,7 +9,7 @@ from pathlib import Path
 
 from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fingerprint
 from physics_dashboard_html import render
-from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, index, map_rows, phenomena, require
+from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, gap_references, index, map_rows, phenomena, require
 import physics_progress
 from sync_physics_project import STAGES
 
@@ -45,9 +45,14 @@ def load_registry(root, additional=None):
     difference = set(ids).symmetric_difference(matrix)
     require(not difference, f"PHYSICS.md and overview matrix disagree: {sorted(difference)}")
     marks = coverage(matrix)
+    map_gap_ids = {label for anchor, label in re.findall(
+        r'^\| <a id="([a-z]+\d+)"></a>((?:A|EX)\d+) \|', document, re.MULTILINE)
+        if anchor == label.lower()}
     data = {**read("status.json"), **read("evidence.json"), "history": read("history.json"),
             "map_rows": list(matrix.values()), "coverage": coverage_counts(ids, marks)}
     for row in matrix.values():
+        for ref, _ in gap_references(row):
+            require(ref in map_gap_ids, f"{row['id']} unknown map gap {ref}")
         row["implementation"] = implementation_summary([row["id"]], marks)
     for path in ([additional] if isinstance(additional, Path) else additional or []):
         data["history"].extend(json.loads(path.read_text()))
@@ -83,8 +88,7 @@ def load_registry(root, additional=None):
             file_reference(root, path)
         for group, prefix in (("exceptions", "EX"), ("open_gaps", "A")):
             for ref in p[group]:
-                require(re.fullmatch(prefix + r"\d+", ref) and
-                        f'<a id="{ref.lower()}"></a>{ref} |' in document, f"{p['id']} invalid {ref}")
+                require(ref in map_gap_ids and ref.startswith(prefix), f"{p['id']} invalid {ref}")
     seen = set()
     for point in data["history"]:
         key = (point["metric"], point["series"], point["commit"], point["fingerprint"], point.get("attempt"))
@@ -130,10 +134,11 @@ def markdown(data, base):
              "| " + " | ".join(str(data["coverage"][k]) for k in ("total", *LAYERS)) + " |", "",
              "A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).", "",
              "## Phenomenon inventory", "",
-             "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal | Map gaps and exceptions |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for row in data["map_rows"]:
-        cells = [row["id"], row["name"], *(row["implementation"][k] for k in LAYERS)]
+        gaps = [f"[{label}]({base}PHYSICS_implementation_map.md#{anchor})" for label, anchor in gap_references(row)]
+        cells = [row["id"], row["name"], *(row["implementation"][k] for k in LAYERS), ", ".join(gaps) or "—"]
         lines.append("| " + " | ".join(cells) + " |")
     lines += ["", "## Work packages", "",
              "| Package | Sim | Flex | Fwd | RRF | Klipper | Autocal | Parity | Physical evidence | Held-out |",
