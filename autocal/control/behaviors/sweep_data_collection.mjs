@@ -2067,10 +2067,17 @@ export async function probeCompliance(sendFn, {
   const tracePlace = () => (sendFn.spoolTrace
     ? { spool_trace_session: sendFn.spoolTrace.session_id, spool_trace_reads: sendFn.spoolTrace.read_count }
     : {});
+  // The baseline reuses lastPoint's measurement, so it also takes lastPoint's place: the trace
+  // has advanced since (noise sampling, mode restores), and a later read would give the probe
+  // and the sweep fit different material for the same retained measurement.
+  const baselinePlace = sendFn.spoolTrace && lastPoint.spool_trace_session != null
+    && Number.isInteger(lastPoint.spool_trace_reads)
+    ? { spool_trace_session: lastPoint.spool_trace_session, spool_trace_reads: lastPoint.spool_trace_reads }
+    : tracePlace();
   const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
     ...(lastPoint.force_observation && { force_observation: lastPoint.force_observation }),
     clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline',
-    ...tracePlace() }];
+    ...baselinePlace }];
   const captureLevel = async (force, previousForce, commandClockMs, stepCapture) => {
     const quiet = stepCapture?.settleResult?.quietSamples;
     let sample;
@@ -2180,6 +2187,7 @@ export async function probeComplianceWithAntiphase(sendFn, options) {
     sigma: sample.sigmaByMotorDeg,
     clock_time_ms: sample.clockMs,
     ...(sample.forceObservation && { force_observation: sample.forceObservation }),
+    ...(sample.spoolTracePlace ?? {}),
   };
   const second = await probeCompliance(sendFn, { ...options, lastPoint });
   if (!second) {

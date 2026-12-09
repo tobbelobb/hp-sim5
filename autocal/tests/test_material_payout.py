@@ -149,3 +149,33 @@ def test_compliance_estimators_take_traced_probes_from_the_shared_replay():
         assert result["stiffness_n"] == pytest.approx(16000.0, rel=0.005)
     joint = estimate_rope_and_structural_compliance(dataset, HP3_ANCHORS, fixed_rope_ea=True)
     assert joint["num_traced_steps"] == joint["num_steps"] > 0
+
+
+def test_untraced_held_axes_go_through_the_replay_with_the_sensor_force_standing_in():
+    from autocal.compliance import _untraced_held_material
+
+    model = FlexModel.from_m666({"S": 1000.0, "V": 1, "U": [1.0] * 4, "N": [1.0] * 4}, num_axes=4)
+    # Held axes 0, 1, 3: wind-in, payout, no motion; the sensor force 100 N stands in for theirs.
+    d_held = np.array([-11.0, 5.0, 0.0])
+    material = _untraced_held_material(d_held, 100.0, [0, 1, 3], model)
+    # Wind-in stores at rho(100 N) = 1/1.1; payout into storage of unknown history is 1:1.
+    np.testing.assert_allclose(material, [-10.0, 5.0, 0.0], rtol=0, atol=1e-12)
+    # Against the held line's own 10 N, the wind-in error is |rho(100) - rho(10)| of the motion,
+    # within max(1 - rho(100), 1 - rho(10)) of it.
+    own = -11.0 / 1.01
+    assert abs(material[0] - own) == pytest.approx(11.0 * abs(1 / 1.1 - 1 / 1.01))
+    assert abs(material[0] - own) <= max(1 - 1 / 1.1, 1 - 1 / 1.01) * 11.0
+
+
+def test_no_autocal_payout_consumer_converts_storage_outside_the_replay():
+    """A14 reopens if a consumer bypasses `replay_spool_material`: only flex.py may call rho directly."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    call = re.compile(r"\.spool_rho(_matrix|_strand_matrix)?\(")
+    offenders = [f"{path.relative_to(root)}:{n}" for path in sorted(root.rglob("*.py"))
+                 if "tests" not in path.parts and path.name != "flex.py"
+                 for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+                 if call.search(line)]
+    assert offenders == []
