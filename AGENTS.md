@@ -17,7 +17,6 @@ When independently validating previous research, derive predictions from primary
 
 For overall physics strategy, read PHYSICS.md.
 
-For kinematics, use the [physics development protocol](.agents/skills/research-program/SKILL.md#physics-development-protocol)
-and the applicable package in `physics/work_packages/`. Run `npm run test:kinematics`
-before and after transform changes. Record implementation, parity and physical evidence
-separately, with links to the checks and measurements behind each change.
+For physics and kinematics changes, run `npm run test:kinematics` before and after transform
+changes. The [physics development protocol](.agents/skills/research-program/SKILL.md#physics-development-protocol)
+holds the physical contracts and the maintainer approval rule.
