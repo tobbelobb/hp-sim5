@@ -332,7 +332,7 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 
 **S3 Radial flattening.** A full-chain example.
 - Evidence: the DaRUS-5171 radial slope k_r = 0.299 µm/N at a 50.18 mm reference radius gives `DEFAULT_SPOOL_RADIAL_COMPLIANCE` (0.015 mm²/N).
-- Simulator: `spool_rho()`, on by default for elastic cables and overridable (`spool_config()`). Explicit radial flattening uses solved drum-side tension when available, including for inextensible rope. Before the first solve it estimates the local reaction from rope and support compliance. [Drum tests](src/wasm/cable_solver/tests/spool_physics.rs)
+- Simulator: `spool_rho()`, on by default for elastic cables and overridable (`spool_config()`). Explicit radial flattening uses solved drum-side tension when available, including for inextensible rope. Before the first solve it estimates the reaction from rope and support compliance across spans that freely share material. [Drum tests](src/wasm/cable_solver/tests/spool_physics.rs)
 - Flex: `spoolFlattening`, default 0.
 - Firmware: `M666 K`, flex only, default 0. RRF rejects K or V without a positive, finite `M666 S`; Klipper `winch_spool_flattening` (default 0) likewise needs a positive `winch_spring_constant`. Flex skips both corrections when `flexEnabled` is false (`PayoutCorrections`). The HP3/HP5/HP5r configs ship `K0.015`.
 - The simulator flattens by default while every transform defaults off. ⚠ [A7](#a7).
