@@ -32,6 +32,10 @@ Runners whose Autocal APIs changed after they ran are listed in
 
 The following comparisons use simulated machines and datasets.
 
+- **Pulley force transfer on reversal.** Matched native loads retain opposite
+  drops after opposite approaches. Reading the individual strand loads reduces
+  the archived worn top-Z error to +0.104 mm at fixed stiffness.
+  [Native and archived HP5r comparisons](output/session-2026-12-10-b1-matched-contact/report.md)
 - **Compliance estimation, scheduling, and friction.** In the December live
   ablations, the experimental transient and friction arms took longer on
   impaired HP5r than the earlier settled baseline. Sheave friction gave an
