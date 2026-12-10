@@ -166,10 +166,11 @@ async function main() {
     compare: { type: 'string' }, 'absolute-tolerance': { type: 'string', default: '0.000001' },
     'relative-tolerance': { type: 'string', default: '0.000001' },
     'allow-numerical-drift': { type: 'boolean', default: false },
+    'solver-iterations': { type: 'string' }, 'coupled-solve': { type: 'string' },
   } });
-  if (!args.output || Boolean(args.commands) === Boolean(args.events) || !['hp3', 'hp4'].includes(args.machine)
+  if (!args.output || Boolean(args.commands) === Boolean(args.events) || !findMachine(args.machine)
     || !['on', 'off'].includes(args.layering)) {
-    throw new Error('Usage: node [--cpu-prof] scripts/profile_headless.mjs --solver native|wasm --machine hp3|hp4 --commands ARRAY.json|--events TRACE.jsonl --layering on|off --output NEW.json [--native-addon PATH] [--systems] [--heap-sampling] [--compare BASELINE.json]');
+    throw new Error('Usage: node [--cpu-prof] scripts/profile_headless.mjs --solver native|wasm --machine hp3|hp4|hp5|<catalog name> --commands ARRAY.json|--events TRACE.jsonl --layering on|off --output NEW.json [--native-addon PATH] [--systems] [--heap-sampling] [--compare BASELINE.json]');
   }
   const numeric = (key, fallback, minimum = 1) => {
     const value = Number(args[key] ?? fallback);
@@ -192,10 +193,18 @@ async function main() {
   const wasmModule = wasmBytes ? await compileCableSolverWasm(wasmBytes) : null;
   const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'],
     profiling: { enabled: args.systems, logEverySteps: 0, slowStepMs: Infinity } };
-  const createInstance = (profiling = options.profiling) => createHeadlessWorld(scene, {
-    ...options, profiling, cableSolverBackend: nativeArtifact ? new NativePhysicsEngine({ addonPath: nativeArtifact })
-      : wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined,
-  });
+  const solverIterations = args['solver-iterations'] === undefined ? undefined : numeric('solver-iterations', 1);
+  // Numerical-method options, recorded in the contract: they are not physical parameters.
+  const coupledSolve = args['coupled-solve'] === undefined ? 0 : Number(args['coupled-solve']);
+  if (!Number.isFinite(coupledSolve) || coupledSolve < 0) throw new Error('--coupled-solve must be a tolerance in metres, or 0');
+  const createInstance = (profiling = options.profiling) => {
+    const instance = createHeadlessWorld(scene, {
+      ...options, profiling, solverIterations, cableSolverBackend: nativeArtifact ? new NativePhysicsEngine({ addonPath: nativeArtifact })
+        : wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined,
+    });
+    instance.world.setResource('coupledSolveTolerance', coupledSolve);
+    return instance;
+  };
   if (fs.existsSync(args.output)) throw new Error('Output already exists; preserve earlier measurements');
   fs.mkdirSync(path.dirname(args.output), { recursive: true });
   const baseline = args.compare ? JSON.parse(fs.readFileSync(args.compare)) : null;
@@ -226,6 +235,7 @@ async function main() {
     cpu: os.cpus()[0]?.model, execArgv: process.execArgv, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sourceSha256: sourceHash.digest('hex'), solver: args.solver, wasmSha256: wasmBytes ? sha(wasmBytes) : null,
     physicsEngine: args.solver === 'native' ? 'rust-native' : 'rust-wasm',
+    numerics: { solverIterations: solverIterations ?? 'machine default', coupledSolveToleranceM: coupledSolve },
     nativeArtifact, nativeSha256: native?.info.sha256 ?? null,
     nativeBuild: native?.info.build ?? null,
     runs: [] };

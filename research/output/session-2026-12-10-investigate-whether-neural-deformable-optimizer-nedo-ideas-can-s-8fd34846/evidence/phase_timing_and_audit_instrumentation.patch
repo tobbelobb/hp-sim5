@@ -1,0 +1,332 @@
+diff -ruN cur/Cargo.toml instr/Cargo.toml
+--- cur/Cargo.toml	2026-12-10 14:07:13.519568160 +0100
++++ instr/Cargo.toml	2026-12-10 14:06:32.192914705 +0100
+@@ -18,3 +18,8 @@
+ inherits = "release"
+ debug = 2
+ strip = false
++
++[features]
++phase-timing = []
++# Debug: HP_AUDIT=1 prints per-row KKT residuals after every constraint solve.
++audit = []
+diff -ruN cur/examples/replay_bench.rs instr/examples/replay_bench.rs
+--- cur/examples/replay_bench.rs	2026-12-10 14:07:13.519535300 +0100
++++ instr/examples/replay_bench.rs	2026-12-10 14:06:32.192880739 +0100
+@@ -182,11 +182,11 @@
+             for (vi, v) in variants.iter().enumerate() {
+                 let mut w = main.fork();
+                 parse_variant(&mut w, v);
+-                let y0 = 0u64;
++                let y0 = hp_sim5_cable_solver::prof::peek(7) + hp_sim5_cable_solver::prof::peek(8);
+                 let t = Instant::now();
+                 w.step(rec.steps[k].0).unwrap();
+                 time[vi] += t.elapsed().as_secs_f64();
+-                yields_seen.push(0u64 - y0);
++                yields_seen.push(hp_sim5_cable_solver::prof::peek(7) + hp_sim5_cable_solver::prof::peek(8) - y0);
+                 let mut o = Vec::new();
+                 observe(&mut w, &mut o);
+                 obs.push(o);
+@@ -268,6 +268,14 @@
+     if let Some(path) = std::env::var_os("HP_SHADOW_JSON") {
+         std::fs::write(path, json).unwrap();
+     }
++    #[cfg(feature = "phase-timing")]
++    {
++        let (_, ct) = hp_sim5_cable_solver::prof::take();
++        let steps = (samples * nv) as f64;
++        for (i, name) in hp_sim5_cable_solver::prof::COUNTERS.iter().enumerate() {
++            println!("   counter {name}: {} ({:.3} per stepped variant)", ct[i], ct[i] as f64 / steps);
++        }
++    }
+ }
+ /// Passive-settle energy test: replay `f` recorded steps, then freeze the host
+ /// (no further writes, last commands persist) and watch mechanical energy
+@@ -410,6 +418,19 @@
+             }
+         }
+     }
++    #[cfg(feature = "phase-timing")]
++    {
++        let (ns, ct) = hp_sim5_cable_solver::prof::take();
++        let steps = (n * repeats) as f64;
++        let sum: u64 = ns.iter().sum();
++        println!("  phase timers (ns/step, includes ~25 ns clock overhead per lap; steps incl. warmup={warmup} not counted):");
++        for (i, name) in hp_sim5_cable_solver::prof::PHASES.iter().enumerate() {
++            println!("   {:5.1}%  {:9.0}  {name}", ns[i] as f64 / sum as f64 * 100.0, ns[i] as f64 / steps);
++        }
++        for (i, name) in hp_sim5_cable_solver::prof::COUNTERS.iter().enumerate() {
++            println!("   {:9.3}/step  {name}", ct[i] as f64 / steps);
++        }
++    }
+     times.sort_by(f64::total_cmp);
+     let med = times[times.len() / 2];
+     println!(
+diff -ruN cur/src/engine.rs instr/src/engine.rs
+--- cur/src/engine.rs	2026-12-10 14:07:13.519392446 +0100
++++ instr/src/engine.rs	2026-12-10 14:06:32.192717938 +0100
+@@ -1397,11 +1397,14 @@
+         Ok(())
+     }
+     fn advance(&mut self, dt: f64) {
++        let mut lap = crate::prof::start();
++        crate::prof::count(0, 1);
+         self.sync_shared(None);
+         self.previous();
+         self.motors(dt, false);
+         self.integrate(dt);
+         self.sync_bodies(false);
++        crate::prof::lap(&mut lap, 0);
+         let layering = self.options[3] != 0.0;
+         for c in &self.cables {
+             swivel(c, &mut self.entities, layering);
+@@ -1440,23 +1443,31 @@
+         {
+             self.topology_version += 1;
+         }
++        crate::prof::lap(&mut lap, 1);
+         let solver_dt = if self.options[15].is_nan() {
+             dt
+         } else {
+             self.options[15]
+         };
+         self.cache();
++        crate::prof::lap(&mut lap, 2);
+         self.friction(solver_dt);
++        crate::prof::lap(&mut lap, 3);
+         self.constraints(solver_dt);
+         // constraints() records its own sub-phases and re-arms nothing: restart the lap.
++        lap = crate::prof::start();
+         self.elongation_hysteresis(solver_dt);
++        crate::prof::lap(&mut lap, 10);
+         self.overcorrections(solver_dt);
++        crate::prof::lap(&mut lap, 11);
+         self.sync_bodies(true);
+         self.velocities(dt);
++        crate::prof::lap(&mut lap, 12);
+         self.motors(dt, true);
+         self.readback(dt);
+         self.encoders();
+         self.diagnostics();
++        crate::prof::lap(&mut lap, 13);
+     }
+     fn sync_shared(&mut self, source: Option<usize>) {
+         for owners in &self.shared {
+@@ -2988,6 +2999,7 @@
+         }
+     }
+     fn constraints(&mut self, dt: f64) {
++        let mut lap = crate::prof::start();
+         let valid_dt = dt.is_finite() && dt > EPS;
+         for id in 0..self.entities.len() {
+             let es = &self.entities;
+@@ -3035,9 +3047,11 @@
+         if frictional {
+             self.snapshot.clone_from(&self.entities);
+         }
++        crate::prof::lap(&mut lap, 4);
+         let mut firsts = Vec::with_capacity(self.cables.len());
+         let (mut solves, mut refines) = (0, 0);
+         loop {
++            crate::prof::count(1, 1);
+             self.joints.clear();
+             self.rows.clear();
+             firsts.clear();
+@@ -3169,6 +3183,8 @@
+                 }
+             }
+             let members = rotor_members(&self.entities, &kinematic);
++            crate::prof::count(4, self.rows.len() as u64);
++            crate::prof::lap(&mut lap, 5);
+             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
+             let mut multipliers = vec![0.0; self.rows.len()];
+             // Some(true): the coupled solve converged; Some(false): continue with sweeps
+@@ -3195,6 +3211,7 @@
+                 )
+             });
+             if newton == Some(false) {
++                crate::prof::count(6, 1);
+             }
+             // After a coupled attempt the one-time bookkeeping of pass 0 is done.
+             let offset = usize::from(newton == Some(false));
+@@ -3240,6 +3257,12 @@
+             if self.tuning.warm > 0.0 {
+                 self.warm_lambda.clone_from(&multipliers);
+             }
++            #[cfg(feature = "audit")]
++            if std::env::var_os("HP_AUDIT").is_some() {
++                let tag = if self.tuning.newton.is_some() { "newton" } else { "gs" };
++                audit_rows(&self.entities, &mut self.joints, &self.rows, &multipliers, tag);
++            }
++            crate::prof::lap(&mut lap, 6);
+             finalize_force_transfers(&mut self.joints);
+             for (p, c) in self.cables.iter_mut().enumerate() {
+                 c.reaction_valid.resize(c.count(), true);
+@@ -3254,13 +3277,16 @@
+                     put_v(&mut c.data, jo + 13, v(j, 32));
+                 }
+             }
++            crate::prof::lap(&mut lap, 7);
+             let verdict = self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES);
++            crate::prof::lap(&mut lap, 8);
+             match verdict {
+                 Repeat::Done => break,
+                 Repeat::States => solves += 1,
+                 Repeat::Ratios => refines += 1,
+             }
+             self.entities.clone_from(&self.snapshot);
++            crate::prof::lap(&mut lap, 9);
+         }
+         for owners in &self.shared {
+             let mut result = [0.0; 6];
+diff -ruN cur/src/lib.rs instr/src/lib.rs
+--- cur/src/lib.rs	2026-12-10 14:07:13.519351707 +0100
++++ instr/src/lib.rs	2026-12-10 14:06:32.192673554 +0100
+@@ -29,6 +29,7 @@
+ }
+ mod abi;
+ pub mod engine;
++pub mod prof;
+ fn length(v: V) -> f64 {
+     // Scaled, compensated three-term sum, matching V8's three-argument hypot.
+     // See https://github.com/v8/v8/blob/13.6.233/src/builtins/math.tq#L406-L426.
+@@ -1016,7 +1017,9 @@
+ ) -> f64 {
+     let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags, .. } = scratch;
+     let error = gather(es, js, row, bodies, spins, directions, joint_flags);
++    prof::count(2, 1);
+     if error <= EPS && *accumulated == 0.0 {
++        prof::count(3, 1);
+         return 0.0;
+     }
+     // XPBD damping acts on the row's lengthening this step at the current
+@@ -1055,6 +1058,7 @@
+         }
+     }
+     if released {
++        prof::count(7, 1);
+         angular_response(es, members, bodies, spins, groups, rotors, response);
+         denominator = mechanical(es, bodies, spins, response);
+         let Some(new_l) = lambda(row, error, disp, denominator, *accumulated, forced) else {
+@@ -1330,6 +1334,7 @@
+     };
+     let mut applies = 0;
+     loop {
++        prof::count(5, 1);
+         let worst = gather_all(es, js, states, live, mult);
+         let converged = worst <= cfg.tol;
+         let m = live.len();
+@@ -1481,6 +1486,7 @@
+                         sp.inv = sp.free;
+                         sp.yielded = true;
+                         dirty = true;
++                        prof::count(8, 1);
+                     }
+                 }
+                 if dirty {
+@@ -1524,3 +1530,23 @@
+         }
+     }
+ }
++/// Diagnostic: prints each row's multiplier and complementarity residual.
++#[cfg(feature = "audit")]
++pub(crate) fn audit_rows(es: &[Entity], js: &mut [Joint], rows: &[Row], mult: &[f64], tag: &str) {
++    let mut line = String::new();
++    for (r, row) in rows.iter().enumerate() {
++        let (mut b, mut sp, mut d, mut f) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
++        let error = gather(es, js, row, &mut b, &mut sp, &mut d, &mut f);
++        let mut disp = sp.iter().map(|x| x.disp).sum::<f64>();
++        for body in b.iter() {
++            let e = &es[body.id];
++            if e[53] != 0.0 {
++                disp += dot(body.gc, sub(v(e, 0), v(e, 7)));
++            }
++            disp += dot(body.arm, rotation_vector(e));
++        }
++        let res = -error - row.alpha * mult[r] + row.gamma * disp;
++        line += &format!(" [{r}: lam={:.3e} C={:.3e} r={:.3e}]", mult[r], error, res);
++    }
++    eprintln!("AUDIT {tag}:{line}");
++}
+diff -ruN cur/src/prof.rs instr/src/prof.rs
+--- cur/src/prof.rs	1970-01-01 01:00:00.000000000 +0100
++++ instr/src/prof.rs	2026-12-10 14:06:32.192790918 +0100
+@@ -0,0 +1,78 @@
++//! Optional phase timers and counters (`--features phase-timing`). Without the
++//! feature every item compiles to nothing, so shipping builds are unaffected.
++#[cfg(feature = "phase-timing")]
++mod on {
++    use std::cell::RefCell;
++    use std::time::Instant;
++    pub const N: usize = 32;
++    thread_local! {
++        pub static NS: RefCell<[u64; N]> = const { RefCell::new([0; N]) };
++        pub static CT: RefCell<[u64; N]> = const { RefCell::new([0; N]) };
++    }
++    pub struct Lap(Instant);
++    pub fn start() -> Lap {
++        Lap(Instant::now())
++    }
++    pub fn lap(l: &mut Lap, id: usize) {
++        let now = Instant::now();
++        NS.with(|n| n.borrow_mut()[id] += now.duration_since(l.0).as_nanos() as u64);
++        l.0 = now;
++    }
++    pub fn count(id: usize, by: u64) {
++        CT.with(|c| c.borrow_mut()[id] += by);
++    }
++    pub fn peek(id: usize) -> u64 {
++        CT.with(|c| c.borrow()[id])
++    }
++    pub fn take() -> ([u64; N], [u64; N]) {
++        (NS.with(|n| std::mem::replace(&mut *n.borrow_mut(), [0; N])), CT.with(|c| std::mem::replace(&mut *c.borrow_mut(), [0; N])))
++    }
++}
++#[cfg(feature = "phase-timing")]
++pub use on::*;
++#[cfg(not(feature = "phase-timing"))]
++mod off {
++    pub struct Lap;
++    #[inline(always)]
++    pub fn start() -> Lap {
++        Lap
++    }
++    #[inline(always)]
++    pub fn lap(_: &mut Lap, _: usize) {}
++    #[inline(always)]
++    pub fn count(_: usize, _: u64) {}
++    #[inline(always)]
++    pub fn peek(_: usize) -> u64 {
++        0
++    }
++}
++#[cfg(not(feature = "phase-timing"))]
++pub use off::*;
++pub const PHASES: &[&str] = &[
++    "pre: sync/previous/motors/integrate/sync_bodies", // 0
++    "swivel+update_attachments+hybrid", // 1
++    "cache", // 2
++    "friction", // 3
++    "constraints: entity prep", // 4
++    "constraints: rows+joints build", // 5
++    "constraints: GS iterations", // 6
++    "constraints: finalize+writeback", // 7
++    "constraints: transport", // 8
++    "constraints: snapshot restore", // 9
++    "elongation_hysteresis", // 10
++    "overcorrections", // 11
++    "post: sync_bodies+velocities", // 12
++    "motors(torque)+readback+encoders+diag", // 13
++    "servo rerun restore", // 14
++];
++pub const COUNTERS: &[&str] = &[
++    "advance calls", // 0
++    "constraint solve passes", // 1
++    "solve_row calls", // 2
++    "solve_row skipped (no error)", // 3
++    "rows (sum over passes)", // 4
++    "newton passes", // 5
++    "newton fallbacks to sweeps", // 6
++    "yield events (sweeps)", // 7
++    "yield events (newton)", // 8
++];

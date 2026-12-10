@@ -914,8 +914,34 @@ pub struct InvalidPosition {
     pub row: usize,
 }
 
+/// Numerical-method choices of the cable solve (never physical parameters).
+/// The defaults reproduce the production solver exactly; experiments override them.
+#[derive(Clone, Copy, Debug)]
+pub struct Tuning {
+    /// Replaces every cable's Gauss-Seidel iteration count when set.
+    pub iterations: Option<usize>,
+    /// Solve all rows together with Newton steps before any Gauss-Seidel sweeps.
+    pub newton: Option<NewtonCfg>,
+    /// Diagnostic: forced Gauss-Seidel sweeps after a converged coupled solve.
+    pub polish: usize,
+    /// Diagnostic: sweep the rows backward first (the converged solution is order dependent
+    /// when a slack cable's damping would pull it taut).
+    pub reverse: bool,
+    /// Over-relaxation factor of the sweeps (1 = production).
+    pub omega: f64,
+    /// Stop sweeping once every row's complementarity violation is below this (m).
+    pub sweep_tol: Option<f64>,
+    /// Warm start: apply this fraction of the previous step's multipliers before sweeping.
+    pub warm: f64,
+}
+impl Default for Tuning {
+    fn default() -> Self {
+        Self { iterations: None, newton: None, polish: 0, reverse: false, omega: 1.0, sweep_tol: None, warm: 0.0 }
+    }
+}
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
+    pub tuning: Tuning,
     pub entities: Vec<Entity>,
     pub options: [f64; OPTIONS],
     cables: Vec<Cable>,
@@ -929,6 +955,8 @@ pub struct PhysicsWorld {
     snapshot: Vec<Entity>,
     // Closed-loop motors whose step is re-run at this signed current limit.
     saturated: Vec<(usize, f64)>,
+    // Previous step's row multipliers (warm start), by row order.
+    warm_lambda: Vec<f64>,
 }
 impl PhysicsWorld {
     /// Entity records and path records are prepared once by the scene adapter.
@@ -979,6 +1007,7 @@ impl PhysicsWorld {
         let mut options = [0.0; OPTIONS];
         options[15] = f64::NAN;
         Self {
+            tuning: Tuning::default(),
             entities,
             options,
             cables,
@@ -990,6 +1019,25 @@ impl PhysicsWorld {
             scratch: Scratch::default(),
             snapshot: Vec::new(),
             saturated: Vec::new(),
+            warm_lambda: Vec::new(),
+        }
+    }
+    /// Deep copy of all persistent state (for shadow evaluation of solver variants).
+    pub fn fork(&self) -> Self {
+        Self {
+            tuning: self.tuning,
+            entities: self.entities.clone(),
+            options: self.options,
+            cables: self.cables.clone(),
+            children: self.children.clone(),
+            joints: self.joints.clone(),
+            rows: self.rows.clone(),
+            shared: self.shared.clone(),
+            topology_version: self.topology_version,
+            scratch: Scratch::default(),
+            snapshot: self.snapshot.clone(),
+            saturated: self.saturated.clone(),
+            warm_lambda: self.warm_lambda.clone(),
         }
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
@@ -1400,6 +1448,7 @@ impl PhysicsWorld {
         self.cache();
         self.friction(solver_dt);
         self.constraints(solver_dt);
+        // constraints() records its own sub-phases and re-arms nothing: restart the lap.
         self.elongation_hysteresis(solver_dt);
         self.overcorrections(solver_dt);
         self.sync_bodies(true);
@@ -3031,7 +3080,7 @@ impl PhysicsWorld {
                     self.rows.push(Row {
                         start: first + start,
                         end: first + end,
-                        iterations: c.data[5] as usize,
+                        iterations: self.tuning.iterations.unwrap_or(c.data[5] as usize),
                         zero: row_zero,
                         alpha: if !row_zero && valid_dt { compliance / (dt * dt) } else { 0.0 },
                         gamma: if !zero && valid_dt { (cpl * b / dt).max(0.0) } else { 0.0 },
@@ -3039,6 +3088,7 @@ impl PhysicsWorld {
                         inv_dt2: if valid_dt { 1.0 / (dt * dt) } else { 0.0 },
                         spring: if compliance > EPS && compliance.is_finite() { 1.0 / compliance } else { 0.0 },
                         damping,
+                        omega: self.tuning.omega,
                     });
                     start = end;
                 }
@@ -3121,15 +3171,55 @@ impl PhysicsWorld {
             let members = rotor_members(&self.entities, &kinematic);
             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
             let mut multipliers = vec![0.0; self.rows.len()];
-            for iter in 0..max {
-                let forward = iter % 2 == 0;
+            // Some(true): the coupled solve converged; Some(false): continue with sweeps
+            // from its (improved) iterate; None: production sweeps only.
+            // `options[19]` > 0 selects the coupled solve at that tolerance (m); 0 keeps the
+            // production Gauss-Seidel sweeps. A numerical-method choice, not a physical one.
+            let coupled = self.tuning.newton.or_else(|| {
+                (self.options[19] > 0.0).then(|| NewtonCfg {
+                    max_iter: 3,
+                    tol: self.options[19],
+                    check: true,
+                    fallback: true,
+                })
+            });
+            let newton = coupled.map(|cfg| {
+                solve_newton(
+                    &mut self.entities,
+                    &mut self.joints,
+                    &members,
+                    &self.rows,
+                    &mut multipliers,
+                    &mut self.scratch,
+                    cfg,
+                )
+            });
+            if newton == Some(false) {
+            }
+            // After a coupled attempt the one-time bookkeeping of pass 0 is done.
+            let offset = usize::from(newton == Some(false));
+            let sweeps = if newton == Some(true) { self.tuning.polish } else { max };
+            if newton.is_none() && self.tuning.warm > 0.0 && self.warm_lambda.len() == self.rows.len() {
+                for r in 0..self.rows.len() {
+                    let row = self.rows[r];
+                    let l0 = self.tuning.warm * self.warm_lambda[r];
+                    if l0 < 0.0 {
+                        solve_row(&mut self.entities, &mut self.joints, &members, &row, 1, &mut multipliers[r], &mut self.scratch, Some(l0));
+                    }
+                }
+            }
+            let warm_offset = usize::from(newton.is_none() && self.tuning.warm > 0.0);
+            'sweeps: for sweep in 0..sweeps {
+                let iter = sweep + offset + warm_offset;
+                let forward = (iter % 2 == 0) != self.tuning.reverse;
+                let mut worst: f64 = 0.0;
                 for k in 0..self.rows.len() {
                     let r = if forward { k } else { self.rows.len() - 1 - k };
                     let row = self.rows[r];
-                    if iter >= row.iterations {
+                    if sweep >= row.iterations && newton != Some(true) {
                         continue;
                     }
-                    solve_row(
+                    let v = solve_row(
                         &mut self.entities,
                         &mut self.joints,
                         &members,
@@ -3137,8 +3227,18 @@ impl PhysicsWorld {
                         iter,
                         &mut multipliers[r],
                         &mut self.scratch,
+                        None,
                     );
+                    worst = worst.max(v);
                 }
+                if let Some(tol) = self.tuning.sweep_tol {
+                    if worst <= tol {
+                        break 'sweeps;
+                    }
+                }
+            }
+            if self.tuning.warm > 0.0 {
+                self.warm_lambda.clone_from(&multipliers);
             }
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
@@ -3154,7 +3254,8 @@ impl PhysicsWorld {
                     put_v(&mut c.data, jo + 13, v(j, 32));
                 }
             }
-            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES) {
+            let verdict = self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES);
+            match verdict {
                 Repeat::Done => break,
                 Repeat::States => solves += 1,
                 Repeat::Ratios => refines += 1,
