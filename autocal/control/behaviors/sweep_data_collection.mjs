@@ -2034,9 +2034,17 @@ export async function probeCompliance(sendFn, {
       ? noiseOptions.sampleCount
       : ENCODER_NOISE_DEFAULTS.DEFAULT_NOISE_SAMPLE_COUNT),
   );
-  const settleStepWithTrace = async (commandClockMs, startAngles) => {
+  const settleStepWithTrace = async (commandClockMs, previousLevel) => {
     const tMs = [0];
-    const anglesDeg = [roundAngles(startAngles)];
+    const anglesDeg = [roundAngles(previousLevel.mu_deg)];
+    // Each sample's place in the spool trace (the read count just after it), so autocal replays
+    // the transient's material in the one winding history (S5/S6, A14). The first sample is the
+    // previous level's measurement, so it takes that level's place, not the read count now: the
+    // trace has advanced since (mode changes, noise sampling). Without that place, no sample has one.
+    const startRead = sendFn.spoolTrace && previousLevel.spool_trace_session === sendFn.spoolTrace.session_id
+      ? previousLevel.spool_trace_reads
+      : null;
+    const reads = Number.isInteger(startRead) ? [startRead] : null;
     const stepSettleOptions = {
       ...(settleOptions || {}),
       pollIntervalMs: Math.min(basePollMs, COMPLIANCE_TRACE_POLL_MS),
@@ -2053,18 +2061,33 @@ export async function probeCompliance(sendFn, {
         if (tMs.length < COMPLIANCE_TRACE_MAX_SAMPLES) {
           tMs.push(dt);
           anglesDeg.push(roundAngles(sampleAngles));
+          reads?.push(sendFn.spoolTrace.read_count);
         } else {
           tMs[tMs.length - 1] = dt;
           anglesDeg[anglesDeg.length - 1] = roundAngles(sampleAngles);
+          if (reads) reads[reads.length - 1] = sendFn.spoolTrace.read_count;
         }
       },
     };
     const settleResult = await waitForStableEncoders(sendFn, motorIds, speedup, stepSettleOptions);
-    return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg } };
+    return { settleResult, trace: { t_ms: tMs, angles_deg: anglesDeg, ...(reads && { reads }) } };
   };
+  // Each level's place in the winding history autocal replays, so the probe and the sweep fit
+  // convert the same drum motion to the same rest material (S5/S6, A14).
+  const tracePlace = () => (sendFn.spoolTrace
+    ? { spool_trace_session: sendFn.spoolTrace.session_id, spool_trace_reads: sendFn.spoolTrace.read_count }
+    : {});
+  // The baseline reuses lastPoint's measurement, so it also takes lastPoint's place: the trace
+  // has advanced since (noise sampling, mode restores), and a later read would give the probe
+  // and the sweep fit different material for the same retained measurement.
+  const baselinePlace = sendFn.spoolTrace && lastPoint.spool_trace_session != null
+    && Number.isInteger(lastPoint.spool_trace_reads)
+    ? { spool_trace_session: lastPoint.spool_trace_session, spool_trace_reads: lastPoint.spool_trace_reads }
+    : tracePlace();
   const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
     ...(lastPoint.force_observation && { force_observation: lastPoint.force_observation }),
-    clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline' }];
+    clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline',
+    ...baselinePlace }];
   const captureLevel = async (force, previousForce, commandClockMs, stepCapture) => {
     const quiet = stepCapture?.settleResult?.quietSamples;
     let sample;
@@ -2092,6 +2115,7 @@ export async function probeCompliance(sendFn, {
       force_command_clock_ms: commandClockMs,
       direction: force > previousForce ? 'loading' : 'unloading',
       ...(stepCapture?.trace && stepCapture.trace.t_ms.length >= 2 ? { trace: stepCapture.trace } : {}),
+      ...tracePlace(),
     });
     return true;
   };
@@ -2113,7 +2137,7 @@ export async function probeCompliance(sendFn, {
       currentForce = force;
       const commandClockMs = now();
       await applyForceModeState(sendFn, { motorIds, modes: probeModesFor(force) });
-      const stepCapture = await settleStepWithTrace(commandClockMs, prevLevel.mu_deg);
+      const stepCapture = await settleStepWithTrace(commandClockMs, prevLevel);
       if (!await captureLevel(force, prevForce, commandClockMs, stepCapture)) {
         aborted = true;
         break;
@@ -2129,7 +2153,7 @@ export async function probeCompliance(sendFn, {
       let stepCapture = null;
       try {
         await applyForceModeState(sendFn, { motorIds, modes: probeModesFor(base) });
-        stepCapture = await settleStepWithTrace(commandClockMs, prevLevel.mu_deg);
+        stepCapture = await settleStepWithTrace(commandClockMs, prevLevel);
       } catch (restoreErr) {
         const restoreMsg = `Failed to restore compliance probe base force (${base.toFixed(2)} N) on sensor ${sensorAnchor}: ${restoreErr?.message ?? restoreErr}`;
         if (probeError) {
@@ -2173,6 +2197,7 @@ export async function probeComplianceWithAntiphase(sendFn, options) {
     sigma: sample.sigmaByMotorDeg,
     clock_time_ms: sample.clockMs,
     ...(sample.forceObservation && { force_observation: sample.forceObservation }),
+    ...(sample.spoolTracePlace ?? {}),
   };
   const second = await probeCompliance(sendFn, { ...options, lastPoint });
   if (!second) {

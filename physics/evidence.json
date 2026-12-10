@@ -73,6 +73,12 @@
       "scope": "Exact Fraction-derived LIFO coil stack, S6 rho_init baseline, partial unwind, reversal, and bounded closest_rho merge contract verified across Sim, Flex, Fwd, RRF, Klipper, and Autocal."
     },
     {
+      "id": "a14-material-payout",
+      "kind": "analytic and integration regression",
+      "path": "autocal/tests/test_material_payout.py",
+      "scope": "One Autocal replay converts drum motion to rest material for pose fit, VarPro and compliance probes. With a known 100 N prewind at EA 1,000 N, a 100 mm payout gives 90.909 mm in the replay and in a traced probe. The probe correction equals the data point's at the same trace read. The untraced fallback pays 100 mm out 1:1, flags it as unknown and stays within the (1 - rho) bound; it replays the whole probe cycle once, so a held line winding in and paying the same 11 mm out nets zero. A transient that pays out into the prewound base and winds back at another force takes each sample from the shared replay. With EA 300 N configured as 600 or 150 N, the settled and transient estimators replay material at their fitted EA and recover the no-storage reference to 1e-8, where the frozen configured EA errs by 0.8-1.6%. An estimate whose material-EA fixed point exhausts its iterations or fails a candidate evaluation is kept but sets no stiffness, does not end adaptive probing and is not exported. Synthetic traced probes run through the settled, continued, transient and joint L1/L3 estimators, and the collector test checks the recorded trace places, per settle sample included. One headless HP3 smoke collection (one seed, 8 probes, 32 levels; Drive artifact a14-hp3-traced-probe-smoke-2026-12-09) traced every level; corrections at shared reads were identical and traced EA estimates matched untraced within 0.015%, as expected at 3-10 N against EA 20 kN. A 12-run Colab study (research/output/session-2026-12-09-a14-traced-probe-accuracy/report.md; revision bab60c29; HP3 seeds 1-3, prewind 0/20 N, probe multiples 2,3,1/4,8,1) found exact parity at 46 shared reads. All 692 levels were traced and collections were reproducible. Rescored through the production ProbeMaterial after the PR review, the fallback used at most 24% (sensor) and 46% (held axes) of its accumulated-motion bound. The arms differed by at most 0.0013 mm, below a 0.0025 mm same-instant truth floor, so their accuracy is unresolvable; settled EA moved 0.003-0.021%. No hardware collection."
+    },
+    {
       "id": "s5-s6-unified",
       "kind": "simulation",
       "path": "research/output/session-2026-12-07-s5-s6-unified-spool-history/report.md",
@@ -149,6 +155,12 @@
       "kind": "source audit and synthetic reference",
       "path": "research/output/session-2026-12-08-physics-semantic-integrity-audit/home-reference.md",
       "scope": "HP3, HP5 and HP5r data gates, encoder epoch, home extension, range intercept, and firmware handoff at 69382615. Separate loaded-home inverse and VarPro derivative check. Hardware home datum remains open."
+    },
+    {
+      "id": "a17-probe-settling",
+      "kind": "headless simulator observation",
+      "path": "research/output/session-2026-12-09-a14-traced-probe-accuracy/pilot.md",
+      "scope": "One headless HP3 collection (seed 1, stock line; Drive artifact a14tp-stock-z0-p231-s1) with simulator drum storage on every probe level. Paired with the encoder at the same instant, storage agrees to 0.0028 mm RMS over 33 sensor steps. The quiet-window mean lags it by 0.010-0.024 mm after each force step because the drum relaxes for about 1 s. Using the last sample moves the settled EA from +1.49% to +1.29% of the scene's per-path EA. Present in every cell of the 12-run grid (research/output/session-2026-12-09-a14-traced-probe-accuracy/report.md): window-mean error about 0.024 mm RMS. Settled EA errs -0.96% to +1.49% across seeds. HP3 only, mechanism not identified."
     },
     {
       "id": "shared-compliance-pilot",

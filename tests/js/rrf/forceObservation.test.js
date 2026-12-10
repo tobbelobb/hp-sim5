@@ -92,6 +92,7 @@ test('a two-drum path preserves stationary sheave spans and contributes each mov
   });
   const path = new CablePathComponent(world);
   path.jointEntities = segments;
+  path.stored = [0.25, 0, 0, 0, 1.5];  // otherDrum at the start, drum at the end
   world.addComponent(world.createEntity(), path);
   const clock = { generation: 1, step: 1, time: .002 };
   const read = () => sampleForceObservation(world, { A: [drum], B: [otherDrum] }, ['A', 'B'], clock);
@@ -100,6 +101,10 @@ test('a two-drum path preserves stationary sheave spans and contributes each mov
   expect(motor.commanded_torque_nm).toBeNull();
   expect(motor.strands.filter(s => s.proximal)).toMatchObject([{ segment: segments[3], tension_n: proximal_n }]);
   expect(otherMotor.strands.filter(s => s.proximal)).toMatchObject([{ segment: segments[0], distal: true }]);
+  // Simulator truth for the S5/S6 replay: the stored material at each drum's own end.
+  expect(motor.strands.find(s => s.proximal).drum_stored_rest_m).toBe(1.5);
+  expect(otherMotor.strands.find(s => s.proximal).drum_stored_rest_m).toBe(0.25);
+  expect(motors.flatMap(row => row.strands.filter(s => !s.proximal)).some(s => 'drum_stored_rest_m' in s)).toBe(false);
   for (const row of motors) {
     expect(row.strands.map(s => s.segment)).toEqual(segments);
     expect(row.strands[2]).toMatchObject({ proximal: false, distal: false, tension_n: 11 });

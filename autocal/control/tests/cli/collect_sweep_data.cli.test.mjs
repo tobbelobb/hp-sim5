@@ -559,13 +559,31 @@ m569_address: 43.0
     const sendAntiphaseOk = async (cmd) => {
       if (cmd.startsWith('G1 ')) nudged = true;
       if (cmd.startsWith('M569.3')) {
+        sendAntiphaseOk.spoolTrace.read_count += 1;
         return { reply: nudged ? '0.0 -7.2 -3.6 0.0' : '0.0 0.0 -0.2 0.0',
           forceObservation: { time_ms: sendAntiphaseOk.simulationClock.now() } };
       }
       return { reply: 'ok' };
     };
     sendAntiphaseOk.simulationClock = makeSimClock();
-    const paired = await probeComplianceWithAntiphase(sendAntiphaseOk, { ...baseOpts, multiples: [2, 1] });
+    sendAntiphaseOk.spoolTrace = { session_id: 'trace-a', read_count: 5 };
+    let readsAtNudge = null;
+    const sendAntiphaseTraced = async (cmd) => {
+      if (cmd.startsWith('G1 ')) readsAtNudge = sendAntiphaseOk.spoolTrace.read_count;
+      return sendAntiphaseOk(cmd);
+    };
+    sendAntiphaseTraced.simulationClock = sendAntiphaseOk.simulationClock;
+    sendAntiphaseTraced.spoolTrace = sendAntiphaseOk.spoolTrace;
+    const paired = await probeComplianceWithAntiphase(sendAntiphaseTraced, {
+      ...baseOpts, multiples: [2, 1],
+      lastPoint: { ...baseOpts.lastPoint, spool_trace_session: 'trace-a', spool_trace_reads: 2 },
+    });
+    // Each baseline keeps the place of the measurement it reuses: the data point's, then the
+    // antiphase sample's, taken after the nudge and before the companion's first step (A14).
+    expect(paired[0].levels[0]).toMatchObject({ spool_trace_session: 'trace-a', spool_trace_reads: 2 });
+    expect(paired[1].levels[0].spool_trace_session).toBe('trace-a');
+    expect(paired[1].levels[0].spool_trace_reads).toBeGreaterThan(readsAtNudge);
+    expect(paired[1].levels[0].spool_trace_reads).toBeLessThan(paired[1].levels[1].spool_trace_reads);
     expect(paired).toHaveLength(2);
     expect(paired[0].pair_id).toBe(paired[1].pair_id);
     expect(paired[0].levels[0].force_observation).toBeUndefined();
@@ -670,10 +688,13 @@ m569_address: 43.0
       if (cmd.startsWith('M569.4')) {
         highForce = cmd.includes('T0.0:0.0:10:0.0');
         forceStepStartMs = simClockTrace.now();
+        // The trace advances between a level's measurement and the next force step.
+        sendWithCreep.spoolTrace.read_count += 2;
         return { reply: 'ok' };
       }
       if (cmd.startsWith('M569.3')) {
         stepCalls += 1;
+        sendWithCreep.spoolTrace.read_count += 1;
         const dtS = (simClockTrace.now() - forceStepStartMs) / 1000;
         const sensorDeg = highForce
           ? -(2.0 + 0.7 * (1 - Math.exp(-dtS / 0.25)))
@@ -683,8 +704,11 @@ m569_address: 43.0
       return { reply: 'ok' };
     };
     sendWithCreep.simulationClock = simClockTrace;
+    // The trace has advanced since the data point was recorded (its noise sampling and restores).
+    sendWithCreep.spoolTrace = { session_id: 'trace-1', read_count: 7 };
     const traced = await probeCompliance(sendWithCreep, {
       ...baseOpts,
+      lastPoint: { ...baseOpts.lastPoint, spool_trace_session: 'trace-1', spool_trace_reads: 3 },
       multiples: [2, 1],
       settleOptions: { stableWindowMs: 1000, pollIntervalMs: 500, timeoutMs: 10000 },
       noiseOptions: { sampleCount: 16, sampleIntervalMs: 25, speedup: 1000 },
@@ -695,6 +719,25 @@ m569_address: 43.0
     expect(traced.levels[1].trace.t_ms[0]).toBe(0);
     expect(traced.levels[1].trace.t_ms.length).toBeGreaterThanOrEqual(20);
     expect(traced.levels[1].trace.angles_deg).toHaveLength(traced.levels[1].trace.t_ms.length);
+    // Every level records its place in the winding history autocal replays (S5/S6, A14).
+    const places = traced.levels.map(level => level.spool_trace_reads);
+    expect(traced.levels.every(level => level.spool_trace_session === 'trace-1')).toBe(true);
+    // The baseline reuses the data point's measurement, so it keeps the data point's place.
+    expect(places[0]).toBe(3);
+    expect(places[1]).toBeGreaterThan(places[0]);
+    expect(places[2]).toBeGreaterThan(places[1]);
+    expect(places[2]).toBeLessThanOrEqual(sendWithCreep.spoolTrace.read_count);
+    // Every settle sample records its read too, ending at the level's own place.
+    for (const level of traced.levels.slice(1)) {
+      expect(level.trace.reads).toHaveLength(level.trace.t_ms.length);
+      expect(level.trace.reads.every((read, k, all) => k === 0 || read >= all[k - 1])).toBe(true);
+      expect(level.trace.reads.at(-1)).toBeLessThanOrEqual(level.spool_trace_reads);
+    }
+    // A transient's first sample is the previous level's measurement, so it takes that level's
+    // place, although the trace advanced before the force step.
+    expect(traced.levels.slice(1).map(level => level.trace.reads[0])).toEqual(places.slice(0, -1));
+    expect(traced.levels[1].trace.reads[1]).toBeGreaterThan(places[0] + 2);
+    expect(traced.levels[2].trace.reads[1]).toBeGreaterThan(places[1] + 2);
     // Quiet tail (>= 16 samples in 1000ms window at 50ms poll) avoids extra 16-sample noise burst.
     expect(stepCalls).toBeLessThan(95);
   });
