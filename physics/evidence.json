@@ -160,7 +160,7 @@
       "id": "a16-scene-initialization",
       "kind": "analytic and integration regression",
       "path": "physics/work_packages/L1-L3-S3-S4.md",
-      "scope": "Two fixed 1 m spans share 1 mm/N path compliance at a 20 N home reference. In native and WebAssembly, copying one derived rest length into the source preserves both lengths and first-step forces exactly. Both legs solve at 20 N with rigid rope and 19.801980198 N at EA 2,000 N under the solver's geometric-span approximation. Fixed unequal spans isolate 20 N proximal and 60 N distal loads, and 5 or 25 N prewind. Previews and first-step transfers match the independent static and prewind references. Across a frictionless pinhole, a slack row winds 5 mm and a loaded row winds 4.7 mm for the same 0.1 rad turn. First-step torque checks the radius at the post-transfer load."
+      "scope": "Two fixed 1 m spans share 1 mm/N path compliance at a 20 N home reference. In native and WebAssembly, copying one derived rest length into the source preserves both lengths and first-step forces exactly. Both legs solve at 20 N with rigid rope and 19.801980198 N at EA 2,000 N under the solver's geometric-span approximation. Fixed unequal spans isolate 20 N proximal and 60 N distal loads, and 5 or 25 N prewind. Previews and first-step transfers match the static and prewind references. Across a frictionless guide, a slack row winds 5 mm and a loaded row winds 4.7 mm for the same 0.1 rad turn. Loaded winding survives a history-only handoff. Split and merge tests check torque on the first solve of each replacement geometry."
     },
     {
       "id": "home-reference-audit",

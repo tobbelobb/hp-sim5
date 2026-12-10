@@ -1272,8 +1272,9 @@ impl PhysicsWorld {
             .map(|w| (w[0] != 0.0).then(|| Wheel { travel: w[1], speed: w[2], ..Wheel::default() }))
             .collect();
         c.slip = slip;
-        // A saved strain vector comes from a completed step.
-        c.has_solved = !strain.is_empty();
+        // Full checkpoints can supply reactions in the path buffer. Winding
+        // and strain history alone (for example after ECS re-prepare) cannot.
+        c.has_solved = (0..c.count()).any(|i| c.data[c.jo(i) + 11] > 0.0);
         c.strain = strain;
         c.hyst_strain = hyst_strain;
         c.wheels = wheels;
@@ -1619,15 +1620,12 @@ fn segment_tension(c: &Cable, i: usize, es: &[Entity], layering: bool) -> f64 {
     let solved = c.data[c.jo(i) + 11];
     // The local constraint reaction includes structural compliance and hard
     // constraints. It does not depend on the availability of rope strain.
-    if (c.has_solved && i < c.strain.len()) || solved > 0.0 {
+    if c.has_solved {
         return solved.max(0.0);
     }
-    // Use the static row supported by freely passing guides. A worn
-    // bearing can hold a force difference even on a passive wheel.
-    let free = |link| {
-        capstan(c, link, es, layering).is_some_and(|ratio| ratio <= 1.0 + 1e-12)
-            && !(passive_wheel(c, link, es) && has(&es[c.entity(link - 1, 1)], BEARING))
-    };
+    // A guide with unity capstan ratio cannot transmit a tension difference,
+    // even if its bearing resists rotation.
+    let free = |link| capstan(c, link, es, layering).is_some_and(|ratio| ratio <= 1.0 + 1e-12);
     let mut start = i;
     let mut end = i + 1;
     while start > 0 && free(start) {
@@ -2179,6 +2177,7 @@ fn path_radius(
     r
 }
 fn rebuild(c: &mut Cable, links: Vec<[f64; LINK]>, segments: Vec<[f64; SEGMENT]>) {
+    c.has_solved = false;
     c.data.truncate(HEADER);
     c.data[0] = segments.len() as f64;
     for link in links {
@@ -2254,6 +2253,7 @@ fn merge(c: &mut Cable, es: &[Entity], layering: bool, version: &mut u32) {
             rerun = links[i][2] < 0.0 || links[i + 2][2] < 0.0;
             put_v(&mut joints[i], 4, ta);
             put_v(&mut joints[i], 7, tb);
+            joints[i][10..16].fill(0.0);
             joints.remove(i + 1);
             links.remove(i + 1);
             rebuild(c, links, joints);
@@ -2364,6 +2364,7 @@ fn split(c: &mut Cable, es: &[Entity], layering: bool, next_id: &mut f64, versio
             };
             put_v(&mut joints[i], 4, ta);
             put_v(&mut joints[i], 7, ts);
+            joints[i][10..16].fill(0.0);
             links[i][2] += sa;
             links[i + 1][2] -= sb;
             links.insert(i + 1, [1.0, f64::from(cw), s, f64::NAN, 0.0]);
