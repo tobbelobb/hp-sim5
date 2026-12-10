@@ -16,6 +16,7 @@ from typing import Dict, List, Sequence
 
 import numpy as np
 
+from autocal.dataset_roles import is_equal_strain
 from autocal.active_learning import SweepConfig, dataset_sweep_configs
 from autocal.pose_planning import predict_sweep_positions
 from autocal.projection_mode import resolve_projection_mode
@@ -344,13 +345,6 @@ def write_sensor_force_profile(
             profile["extra_sensor_force_n"] = extra_force
     Path(path).write_text(json.dumps(profiles), encoding="utf-8")
     return True
-
-
-def is_equal_strain(dataset: dict) -> bool:
-    """Whether every tensioned sweep commanded a sensor force profile."""
-    sweeps = dataset.get("sweeps", [])
-    return (resolve_projection_mode(dataset) is not True and bool(sweeps)
-            and all((sweep.get("metadata") or {}).get("sensor_force_profile") for sweep in sweeps))
 
 
 def profile_policy_error(dataset: dict, *, allow_force_contrast: bool = False):

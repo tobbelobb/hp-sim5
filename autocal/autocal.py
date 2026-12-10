@@ -37,7 +37,8 @@ from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
 from autocal.dataset_roles import measurement_groups
-from autocal.pose_fit import sheave_friction_per_line, untraced_history_error
+from autocal.pose_observations import sheave_friction_per_line
+from autocal.spool_replay import untraced_history_error
 
 
 class BrowserCollector:

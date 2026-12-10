@@ -25,7 +25,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from autocal.compliance_sysid import fit_step_transient, is_antiphase_delta
+from autocal.dataset_roles import has_compliance_probes
 from autocal.flex import FlexModel, replay_spool_material
+from autocal.spool_replay import ProbeSpoolReplay, spool_model_key
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
 _MIN_PLAUSIBLE_K = 0.2
@@ -43,18 +45,6 @@ ADAPTIVE_TARGET_SENSORS = 3
 ADAPTIVE_MAX_RELATIVE_K_STD = 0.05
 ADAPTIVE_MAX_MEDIAN_GAP = 0.10
 _INLIER_WEIGHT_THRESHOLD = 0.5
-
-
-def has_compliance_probes(dataset: dict) -> bool:
-    """Whether any sweep in `dataset` recorded fixed-pose compliance probes."""
-    for sweep in dataset.get("sweeps", []):
-        probes = (sweep.get("metadata") or {}).get("compliance_probes")
-        if isinstance(probes, list) and any(
-            isinstance(probe, dict) and len(probe.get("levels") or []) >= 2
-            for probe in probes
-        ):
-            return True
-    return False
 
 
 def _line_description(dataset: dict) -> Optional[Tuple[float, np.ndarray, np.ndarray, np.ndarray]]:
@@ -454,14 +444,10 @@ class ProbeMaterial:
     """
 
     def __init__(self, dataset: dict):
-        from autocal.pose_fit import ProbeSpoolReplay
-
         self.traced = ProbeSpoolReplay(dataset)
         self._cache: Dict[tuple, ProbeCoordinates] = {}
 
     def coordinates(self, model: FlexModel, row) -> ProbeCoordinates:
-        from autocal.pose_fit import spool_model_key
-
         sweep_idx, probe_idx = row[0], row[1]
         forces, lengths, levels, mm_per_deg = row[9], row[10], row[11], row[12]
         lengths = np.asarray(lengths, dtype=float)

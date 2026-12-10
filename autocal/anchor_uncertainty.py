@@ -46,7 +46,6 @@ from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
     PosePhysicalModel,
     dataset_line_lengths,
-    dataset_stretch,
     fit_point_positions,
     fit_pose_least_squares,
 )
@@ -346,7 +345,7 @@ def fold_information_ratios(
     actual home-offset inclusion and priors) when provided;
     gauge-fixed coordinates get ratio 1.
     """
-    from autocal.pose_planning import point_informations
+    from autocal.range_information import point_informations
     from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
     anchors = np.asarray(anchors, dtype=float)
     machine, (num_anchors, dimensions) = str(dataset["machine_type"]), anchors.shape
@@ -355,8 +354,7 @@ def fold_information_ratios(
     if physical_model is not None:
         include_home_offsets = bool(physical_model.fit_home_offsets)
         home_prior = max(float(physical_model.home_offset_prior_sigma_mm), 1e-6)
-        stretch = dataset_stretch(dataset, spring_k_multiplier=float(physical_model.spring_k_multiplier),
-                                  sheave_friction_n=float(physical_model.sheave_friction_n))
+        stretch = physical_model.stretch_inputs(dataset)
     else:
         include_home_offsets = True
         home_prior = HOME_OFFSET_PRIOR_SIGMA_MM

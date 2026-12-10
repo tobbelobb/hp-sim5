@@ -132,6 +132,19 @@ bounded loss limits each point's pull, and points whose misfit exceeds
 `REJECT_SCALES` robust scales are dropped and the fit repeated. Each point has
 n - d spare ranges, so a line pushed aside or a glitch shows in that point alone.
 
+### Changing a range or load model
+
+The point fit and sweep planner use the same physical parameters. Start at the boundary that owns the quantity.
+
+| Change | Implementation |
+| --- | --- |
+| A recorded range, setpoint or encoder reference | [pose_observations.py](pose_observations.py) maps sweeps to point rows, including missing ranges and reversed sensor roles. [spool_replay.py](spool_replay.py) resolves winding forces and the order of reads across collection sessions. |
+| A force transmission or material law | [range_model.py](range_model.py) solves static equilibrium at each trial pose. [flex.py](flex.py) owns the material-to-loaded-distance law and its rope and support compliances. |
+| An estimated parameter or its prior | [pose_fit.py](pose_fit.py) fits anchors, offsets and optional spool parameters. [stretch_varpro.py](stretch_varpro.py) fits the linear stretch and force terms using the same observations. |
+| The information a sweep would add | [range_information.py](range_information.py) eliminates the unknown point positions from the derivatives. [pose_planning.py](pose_planning.py) supplies candidate geometry and commands and ranks the sweeps. |
+
+One fit prepares its winding correction at the current intrinsic rope stiffness. Offset trials and radius searches reuse it. A new stiffness estimate requires a new material replay. Geometry, force balance and span extension are evaluated together at each trial pose. The choice to apply a fitted parameter to firmware belongs to the fit stage and its export checks.
+
 `--ellipse-fit` fits the anchors with `ellipse_fit.py` instead: each
 point's distance in mm to its sweep's predicted drive/sensor ellipse and, on HP5,
 to one drive/extra-range ellipse per accepted extra range, after the same stretch
