@@ -1,4 +1,4 @@
-# Effects some layers leave out
+# Model omissions and their bounds
 
 **Established:** The simulator models every effect here except thermal stretch. None of the open items has a bound yet.
 
@@ -14,4 +14,10 @@ This package covers effects that some layers leave out, mostly ones only the sim
 
 **Ambient thermal drift** ([EX2](../../PHYSICS_implementation_map.md#ex2), L9). The cited evidence bounds heating during printing (≤ 9 K, negligible slip). It does not bound room temperature drift. A literature value of about −10 ppm/K for HMPE gives roughly −0.15 mm on 3 m per 5 K; it is not verified in the repository. Find a measured or literature bound and compare it with the Hangprinter error budget before EX2 is decided.
 
-**Exception decisions** ([EX3](../../PHYSICS_implementation_map.md#ex3), [EX4](../../PHYSICS_implementation_map.md#ex4), [EX5](../../PHYSICS_implementation_map.md#ex5)). These proposed exceptions state their reasons and need only a maintainer decision: firmware drives steppers and servos rather than modelling them (M1, M2); the transforms are quasi-static (L5, B3, E3, M7), which does not cover calibration collection settling; calibration uses the lab value of drum flattening K instead of fitting it (S3). Record the decision in the map.
+**Exception decisions** ([EX3](../../PHYSICS_implementation_map.md#ex3), [EX4](../../PHYSICS_implementation_map.md#ex4), [EX5](../../PHYSICS_implementation_map.md#ex5)). Three independent maintainer decisions, one milestone each, since they may have different outcomes. Agents can prepare evidence and a recommendation but do not approve exceptions.
+
+- EX3: firmware drives steppers and servos rather than modelling them (M1, M2).
+- EX4: the transforms are quasi-static (L5, B3, E3, M7). This does not cover calibration collection settling.
+- EX5: calibration uses the lab value of drum flattening K instead of fitting it (S3).
+
+Record each decision in the map.

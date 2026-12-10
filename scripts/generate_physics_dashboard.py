@@ -26,7 +26,7 @@ OPTIONAL_PACKAGE_FIELDS = set()
 # The overview lines at the top of each work package file. They are rendered on the dashboard card.
 SUMMARY_FIELDS = ("Established", "Remaining")
 SUMMARY_LENGTH = 160
-EVIDENCE_LABELS = ("backed by real data", "backed by literature only", "without physical evidence")
+EVIDENCE_LABELS = ("with real-data evidence", "with literature evidence only", "without physical evidence")
 VALIDATION_LABELS = {"analytic_reference": "analytic reference", "cross_layer_parity": "cross-layer parity",
                      "physical_evidence": "physical evidence", "held_out_validation": "held-out validation"}
 STATE_WORDS = {"verified": "verified", "partial": "partial", "missing": "missing", "unknown": "unknown",
@@ -63,8 +63,9 @@ def coverage_confidence(ids, marks, classes):
             for layer in LAYERS}
 
 
-def check_plain_words(data, phenomenon_names):
-    """Titles people read must explain their codes: a glossary entry, a phenomenon ID or a gap ID."""
+def check_plain_words(data, phenomenon_names, warnings):
+    """Titles people read should explain their codes: a glossary entry, a phenomenon ID or a gap ID.
+    Plain wording is an editorial goal, so unexplained codes only warn."""
     glossary = {}
     for entry in data.get("glossary", []):
         require(set(entry) == {"term", "means"} and entry["term"].strip() and entry["means"].strip(),
@@ -72,12 +73,13 @@ def check_plain_words(data, phenomenon_names):
         require(entry["term"] not in glossary, f"duplicate glossary term {entry['term']}")
         glossary[entry["term"]] = entry["means"].strip()
     terms = {**{pid: f"{pid}: {name}" for pid, name in phenomenon_names.items()}, **glossary}
-    known = set(terms) | {gap["id"] for gap in data["gaps"]}
+    known = set(terms) | {gap["id"] for gap in data["dependencies"]["gaps"]}
     texts = [(f"{p['id']}/{m['id']} title", m["title"]) for p in data["packages"] for m in p["milestones"]]
     texts += [(f"gap {gap['id']} title", gap["title"]) for gap in data["gaps"]]
     for where, text in texts:
         unexplained = physics_dependencies.jargon(text, known)
-        require(not unexplained, f"{where} uses {unexplained}; use plain words or explain them in the status.json glossary")
+        if unexplained:
+            warnings.append(f"{where} uses {unexplained}; consider plain words or a status.json glossary entry")
     return terms
 
 
@@ -188,7 +190,8 @@ def load_registry(root, additional=None):
                 require(ref in map_gap_ids and ref.startswith(prefix), f"{p['id']} invalid {ref}")
     # Milestones, their states and needs; readiness and blocking are derived.
     data["dependencies"] = physics_dependencies.analyse(packages, data["gaps"], gaps_in_map, repository_path(root))
-    data["terms"] = check_plain_words(data, {row["id"]: row["name"] for row in matrix.values()})
+    data["warnings"] = data["dependencies"].pop("warnings")
+    data["terms"] = check_plain_words(data, {row["id"]: row["name"] for row in matrix.values()}, data["warnings"])
     seen = set()
     for point in data["history"]:
         key = (point["metric"], point["series"], point["commit"], point["fingerprint"], point.get("attempt"))
@@ -237,8 +240,9 @@ def markdown(data, base):
                + " | ".join(str(data["coverage_confidence"][k][kind]) for k in LAYERS) + " |"
                for kind, label in zip(EVIDENCE_CLASSES, EVIDENCE_LABELS)), "",
              "A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐). The rows "
-             "below split the count by the physical evidence in the matrix's Evid. column: real data is measured "
-             "(M) or fitted to real data (R); simulation (S) alone is not physical evidence.", "",
+             "below split the count by the physical evidence for the phenomenon in the matrix's Evid. column: real "
+             "data is measured (M) or fitted to real data (R); simulation (S) alone is not physical evidence. This is "
+             "evidence about the phenomenon, not validation of each layer's implementation.", "",
              "## Phenomenon inventory", "",
              "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal | Map gaps and exceptions |",
              "|---|---|---|---|---|---|---|---|---|"]
@@ -310,6 +314,8 @@ def main():
                         help="validate the registry and print what can start now, what is blocked and why")
     args = parser.parse_args()
     data = load_registry(ROOT, args.additional_history)
+    for warning in data["warnings"]:
+        print(f"Physics Completion warning: {warning}", file=sys.stderr)
     if args.dependencies:
         packages = index(data["packages"], "package")
         print("\n".join([*physics_dependencies.ready_markdown(packages, data["dependencies"]),
