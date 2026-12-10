@@ -1,232 +1,7 @@
-//! The coupled solve is a numerical alternative to the Gauss-Seidel sweeps for the same discrete
-//! problem. These tests pin its contract: it accepts only converged, admissible solutions that
-//! agree with converged sweeps; every other attempt is declined with a stated reason and leaves
-//! the world bit-identical to a production-only run; and `SolveReport` lets a test tell the two
-//! apart so that a passing comparison cannot silently have exercised only the sweeps.
+//! Active-set solver algebra and unilateral cable dynamics.
 mod common;
 use common::*;
-use hp_sim5_cable_solver::{active_set_step, ActiveSetWork, CoupledConfig, Fallback, Outcome};
-
-const R: f64 = 0.03;
-const HYBRID: f64 = 3.0;
-
-/// Everything a step can change, as bits, so equality means bit-identical.
-fn bits(w: &mut PhysicsWorld) -> Vec<u64> {
-    let mut out: Vec<u64> = w.entities.iter().flat_map(|e| e.iter().map(|x| x.to_bits())).collect();
-    for p in 0..w.path_count() {
-        out.extend(w.path_data(p).iter().map(|x| x.to_bits()));
-    }
-    out
-}
-
-fn config(tolerance: f64) -> CoupledConfig {
-    CoupledConfig::new(tolerance)
-}
-
-/// Worn-wheel Atwood machine: frictional wrap, wheel inertia, bearing drag.
-fn atwood(mu: f64, rim: f64, bearing: f64) -> PhysicsWorld {
-    let (m1, m2, r) = (2.0, 1.0, 0.05);
-    let es = vec![
-        wheel(0, [0.0; 3], r, mu, rim * r * r, Some(bearing)),
-        mass(1, [-r, -1.0, 0.0], m1),
-        mass(2, [r, -1.0, 0.0], m2),
-    ];
-    let segs = [
-        Seg { a: 1, b: 0, rest: 1.0, pa: [-r, -1.0, 0.0], pb: [-r, 0.0, 0.0] },
-        Seg { a: 0, b: 2, rest: 1.0, pa: [r, 0.0, 0.0], pb: [r, -1.0, 0.0] },
-    ];
-    let links = [(ATTACHMENT, true, 0.0), (ROLLING, true, PI * r), (ATTACHMENT, true, 0.0)];
-    world(es, vec![path(&links, &segs, 1e6, 1e3, 10.0)])
-}
-
-/// A motor spool at the origin whose line leaves its top towards an anchor 1 m away, pretensioned
-/// to 10 N: the motor's cable torque, stiffness and damping observations are in slots 58–60, 68.
-fn spool_on_line(torque_mode: bool, damping: f64) -> PhysicsWorld {
-    let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-3, None);
-    s[75] += 16.0;
-    s[109] = 1.0;
-    s[110] = 50.0;
-    s[111] = 0.0;
-    s[112] = 1e12;
-    s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
-    if torque_mode {
-        s[57] = 1.0;
-        s[114] = 10.0 * R;
-    }
-    let anchor = fixed(1, [1.0, R, 0.0], 0.0);
-    let segs = [Seg { a: 0, b: 1, rest: 0.999, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
-    let links = [(HYBRID, false, 0.0), (ATTACHMENT, false, 0.0)];
-    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 1e4, damping, 4.0)]);
-    w.options[1] = 0.0;
-    w
-}
-
-/// A closed-loop motor spool (torque limit 0.05 N·m) holding a hanging mass.
-fn hanging(load_nm: f64, stiffness: f64) -> PhysicsWorld {
-    let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-4, None);
-    s[75] += 16.0;
-    s[109] = 0.05;
-    s[110] = 50.0;
-    s[111] = 0.0;
-    s[112] = 1e12;
-    s[113] = 1.0;
-    s[115..121].copy_from_slice(&[1e-4, 0.01, 0.02, 0.5, 0.0, 1.0]);
-    let m = mass(1, [R, -1.0, 0.0], load_nm / (R * G));
-    let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [R, 0.0, 0.0], pb: [R, -1.0, 0.0] }];
-    let links = [(HYBRID, false, 2.0), (ATTACHMENT, false, 0.0)];
-    world(vec![s, m], vec![path(&links, &segs, stiffness, 10.0, 4.0)])
-}
-
-/// Two identical inextensible ropes to one mass: the coupled system is singular.
-fn redundant_ropes() -> PhysicsWorld {
-    let es = vec![mass(0, [0.0, -1.0, 0.0], 1.0), fixed(1, [0.0, 0.0, 0.0], 0.0)];
-    let segs = || [Seg { a: 1, b: 0, rest: 1.0 - 1e-4, pa: [0.0; 3], pb: [0.0; 3] }];
-    let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
-    world(es, vec![path(&links, &segs(), f64::INFINITY, 0.0, 4.0), path(&links, &segs(), f64::INFINITY, 0.0, 4.0)])
-}
-
-/// Steps a production world; before every step forks it, gives the fork the coupled solve, and
-/// steps both. Whenever every attempt of the fork's step was declined the two must be
-/// bit-identical, whatever the history: a decline restores everything the attempt touched.
-/// Returns the reference world, declined counts by reason and the number of accepted attempts.
-fn lockstep(make: &dyn Fn() -> PhysicsWorld, cfg: CoupledConfig, steps: usize, dt: f64) -> (PhysicsWorld, [u64; 9], u64) {
-    let mut reference = make();
-    let mut totals = [0u64; 9];
-    let mut accepted = 0;
-    for step in 0..steps {
-        let mut fork = reference.fork();
-        fork.reset_solve_report();
-        fork.settings.coupled = Some(cfg);
-        reference.step(dt).unwrap();
-        fork.step(dt).unwrap();
-        let report = fork.solve_report().clone();
-        accepted += report.accepted;
-        for (t, d) in totals.iter_mut().zip(report.declined) {
-            *t += d;
-        }
-        if report.accepted == 0 && report.declined_total() > 0 {
-            assert_eq!(bits(&mut reference), bits(&mut fork), "step {step}: a declined attempt changed the result");
-        } else {
-            for (a, b) in reference.entities.iter().zip(&fork.entities) {
-                for k in 0..3 {
-                    assert!((a[k] - b[k]).abs() < 1e-6, "step {step}: an accepted step moved a body by {}", (a[k] - b[k]).abs());
-                }
-            }
-        }
-    }
-    (reference, totals, accepted)
-}
-
-fn assert_declined_identically(name: &str, make: &dyn Fn() -> PhysicsWorld, cfg: CoupledConfig, reason: Fallback, dt: f64) {
-    let (_, totals, _) = lockstep(make, cfg, 60, dt);
-    let total: u64 = totals.iter().sum();
-    assert!(totals[reason.index()] > 0, "{name}: expected {reason:?}, got {totals:?}");
-    assert_eq!(total, totals[reason.index()], "{name}: other reasons {totals:?}");
-}
-
-#[test]
-fn every_decline_reason_is_transactional() {
-    // Pass budget: no correction allowed, the first gather is not converged.
-    assert_declined_identically("pass budget", &|| atwood(0.5, 1e-4, 0.1), CoupledConfig { max_passes: 0, ..config(1e-7) }, Fallback::PassBudget, 0.0005);
-    // The same on a torque-mode spool, whose stiffness/damping observations (slots 58, 60, 68) are recorded
-    // only by the first correction: a declined attempt must neither record nor lose them.
-    assert_declined_identically("pass budget, torque-mode spool", &|| spool_on_line(true, 50.0), CoupledConfig { max_passes: 0, ..config(1e-9) }, Fallback::PassBudget, 0.0005);
-    // Torque margin: the drive carries more than 0% of its limit.
-    assert_declined_identically("torque margin", &|| hanging(0.035, 1e4), CoupledConfig { torque_margin: 0.0, ..config(1e-7) }, Fallback::TorqueMargin, 0.002);
-    // The default margin (50% of the limit) declines a motor held at 70% of its limit: production decides
-    // torque-limit yield on intermediate iterates, so the coupled solve must not decide it at all there.
-    assert_declined_identically("default torque margin", &|| hanging(0.035, 1e4), config(1e-7), Fallback::TorqueMargin, 0.002);
-    // Nonlinearity: any residual after the first correction exceeds a zero limit.
-    assert_declined_identically("nonlinear", &|| atwood(0.5, 1e-4, 0.1), CoupledConfig { linearization_limit: 0.0, tolerance: 1e-13, ..config(1e-7) }, Fallback::Nonlinear, 0.0005);
-    // Zero-stiffness (damping-only) cable.
-    assert_declined_identically("zero stiffness", &|| hanging(0.035, 0.0), config(1e-7), Fallback::ZeroStiffnessRow, 0.002);
-    // Singular system: two redundant inextensible ropes.
-    assert_declined_identically("singular", &redundant_ropes, config(1e-9), Fallback::SingularSystem, 0.002);
-}
-
-#[test]
-fn accepted_solve_matches_converged_sweeps_and_is_reported_as_accepted() {
-    for (name, make, dt) in [
-        ("frictional wheel", Box::new(|| atwood(0.5, 1e-4, 0.1)) as Box<dyn Fn() -> PhysicsWorld>, 0.0005),
-        ("torque-mode spool, damped line", Box::new(|| spool_on_line(true, 50.0)), 0.0005),
-        ("position-mode spool, damped line", Box::new(|| spool_on_line(false, 50.0)), 0.0005),
-    ] {
-        let mut truth = make();
-        truth.settings.iterations = Some(400);
-        let mut coupled = make();
-        coupled.settings.coupled = Some(config(1e-9));
-        let mut worst = [0.0f64; 4];
-        for step in 0..400 {
-            if name.starts_with("torque-mode") && step == 0 {
-                truth.entities[0][74] = 0.5;
-                coupled.entities[0][74] = 0.5;
-            }
-            truth.step(dt).unwrap();
-            coupled.step(dt).unwrap();
-            for (e, (a, b)) in truth.entities.iter().zip(&coupled.entities).enumerate() {
-                for k in 0..3 {
-                    worst[0] = worst[0].max((a[k] - b[k]).abs());
-                }
-                if e == 0 {
-                    // Spool angle, cable torque, and the stiffness/damping observations of slots 58, 60, 68.
-                    worst[1] = worst[1].max((a[66] - b[66]).abs());
-                    worst[2] = worst[2].max((a[59] - b[59]).abs());
-                    for slot in [58, 60, 68] {
-                        worst[3] = worst[3].max((a[slot] - b[slot]).abs() / (1.0 + a[slot].abs()));
-                    }
-                }
-            }
-        }
-        let report = coupled.solve_report();
-        eprintln!("{name}: {report:?} worst {worst:?}");
-        // The sweeps must not have done the work.
-        assert_eq!(report.accepted, report.attempts, "{name}: {report:?}");
-        assert!(report.passes > 0, "{name}: no correction was ever applied: {report:?}");
-        assert!(matches!(report.last, Some(Outcome::Accepted { .. })));
-        if name.starts_with("torque-mode") {
-            // The comparison is only meaningful if the observations are non-trivial.
-            let e = &coupled.entities[0];
-            assert!(e[60] > 0.0 && e[58] > 0.0 && e[68] as u32 & 7 == 7, "{name}: slots 58/60/68 = {} {} {}", e[58], e[60], e[68]);
-        }
-        assert!(worst[0] < 1e-8 && worst[1] < 1e-6 && worst[2] < 1e-5 && worst[3] < 1e-6, "{name}: {worst:?}");
-    }
-}
-
-#[test]
-fn row_audit_shows_both_solvers_satisfy_the_discrete_equations() {
-    let mut sweeps = atwood(0.5, 1e-4, 0.1);
-    sweeps.settings.audit = true;
-    sweeps.settings.iterations = Some(200);
-    let mut coupled = atwood(0.5, 1e-4, 0.1);
-    coupled.settings.audit = true;
-    coupled.settings.coupled = Some(config(1e-9));
-    for _ in 0..100 {
-        sweeps.step(0.0005).unwrap();
-        coupled.step(0.0005).unwrap();
-    }
-    assert!(coupled.solve_report().accepted > 0);
-    for (name, w) in [("sweeps", &sweeps), ("coupled", &coupled)] {
-        assert!(!w.row_audit().is_empty());
-        for a in w.row_audit() {
-            assert!(a.violation() < 1e-8, "{name}: {a:?}");
-            assert!(a.lambda <= 0.0 && a.lambda.is_finite(), "{name}: {a:?}");
-        }
-    }
-}
-
-#[test]
-fn default_world_never_attempts_the_coupled_solve() {
-    let mut w = atwood(0.5, 1e-4, 0.1);
-    for _ in 0..20 {
-        w.step(0.0005).unwrap();
-    }
-    assert_eq!(w.solve_report().attempts, 0);
-    w.options[19] = 1e-7;
-    for _ in 0..20 {
-        w.step(0.0005).unwrap();
-    }
-    assert!(w.solve_report().attempts > 0, "options[19] must select the coupled solve");
-}
+use hp_sim5_cable_solver::{active_set_step, ActiveSetWork, LinearError};
 
 #[test]
 fn active_set_step_refuses_invalid_input_instead_of_returning_a_step() {
@@ -238,17 +13,36 @@ fn active_set_step_refuses_invalid_input_instead_of_returning_a_step() {
         ([1.0, f64::INFINITY, 0.0, 1.0], [0.0, 0.0], [0.0, 0.0]),
         ([1.0, 0.0, 0.0, 1.0], [0.0, 0.0], [f64::NAN, 0.0]),
     ] {
-        assert_eq!(active_set_step(&m, 2, &r, &l, 1e-9, &mut work, &mut delta), Err(Fallback::InvalidStep));
+        assert_eq!(
+            active_set_step(&m, 2, &r, &l, 1e-9, &mut work, &mut delta),
+            Err(LinearError::InvalidStep)
+        );
     }
     // Singular active system.
     assert_eq!(
-        active_set_step(&[1.0, 1.0, 1.0, 1.0], 2, &[-1.0, -1.0], &[0.0, 0.0], 1e-9, &mut work, &mut delta),
-        Err(Fallback::SingularSystem)
+        active_set_step(
+            &[1.0, 1.0, 1.0, 1.0],
+            2,
+            &[-1.0, -1.0],
+            &[0.0, 0.0],
+            1e-9,
+            &mut work,
+            &mut delta
+        ),
+        Err(LinearError::SingularSystem)
     );
     // Ill-conditioned, not exactly singular: the pivot is below 1e-12 of the largest entry.
     assert_eq!(
-        active_set_step(&[1.0, 1.0, 1.0, 1.0 + 1e-14], 2, &[-1.0, -1.0], &[0.0, 0.0], 1e-9, &mut work, &mut delta),
-        Err(Fallback::SingularSystem)
+        active_set_step(
+            &[1.0, 1.0, 1.0, 1.0 + 1e-14],
+            2,
+            &[-1.0, -1.0],
+            &[0.0, 0.0],
+            1e-9,
+            &mut work,
+            &mut delta
+        ),
+        Err(LinearError::SingularSystem)
     );
 }
 
@@ -259,7 +53,9 @@ fn active_set_step_returns_only_unilateral_solutions() {
     // Deterministic pseudo-random symmetric positive systems with mixed-sign residuals.
     let mut seed = 7u64;
     let mut next = || {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((seed >> 33) as f64 / (1u64 << 31) as f64) - 0.5
     };
     let (mut solved, mut refused) = (0, 0);
@@ -268,11 +64,14 @@ fn active_set_step_returns_only_unilateral_solutions() {
         let mut m = vec![0.0; 9];
         for i in 0..3 {
             for j in 0..3 {
-                m[i * 3 + j] = (0..3).map(|k| a[i * 3 + k] * a[j * 3 + k]).sum::<f64>() + if i == j { 0.5 } else { 0.0 };
+                m[i * 3 + j] = (0..3).map(|k| a[i * 3 + k] * a[j * 3 + k]).sum::<f64>()
+                    + if i == j { 0.5 } else { 0.0 };
             }
         }
         let r: Vec<f64> = (0..3).map(|_| next()).collect();
-        let l: Vec<f64> = (0..3).map(|_| if next() > 0.0 { -next().abs() } else { 0.0 }).collect();
+        let l: Vec<f64> = (0..3)
+            .map(|_| if next() > 0.0 { -next().abs() } else { 0.0 })
+            .collect();
         match active_set_step(&m, 3, &r, &l, 1e-9, &mut work, &mut delta) {
             Ok(()) => {
                 solved += 1;
@@ -294,103 +93,42 @@ fn active_set_step_returns_only_unilateral_solutions() {
     assert!(solved > 1500, "solved {solved}, refused {refused}");
 }
 
-/// A mass falls on a damped rope that is slack by 1 cm. In the steps just before it tightens, damping
-/// alone would pull the still-slack rope taut (residual < 0 while the rope is geometrically slack).
-/// Whether the sweeps wake such a rope depends on their transient geometry, so the attempt declines.
-fn falling_on_damped_rope(damping: f64) -> PhysicsWorld {
-    let es = vec![mass(0, [0.0, -1.0, 0.0], 1.0), fixed(1, [0.0, 0.0, 0.0], 0.0)];
-    let segs = [Seg { a: 1, b: 0, rest: 1.01, pa: [0.0; 3], pb: [0.0; 3] }];
-    let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
-    world(es, vec![path(&links, &segs, 1e4, damping, 10.0)])
-}
-
-#[test]
-fn damping_that_would_hold_a_slack_rope_is_declined_and_identical_to_production() {
-    let make = || falling_on_damped_rope(200.0);
-    let (_, totals, _) = lockstep(&make, config(1e-7), 80, 0.002);
-    assert!(totals[Fallback::SlackDamping.index()] > 0, "{totals:?}");
-    // With the decline switched off the attempt is accepted (analysis mode), which is how the
-    // decline is shown to be about this situation and not about something else.
-    let mut lenient = make();
-    lenient.settings.coupled = Some(CoupledConfig { decline_slack_held: false, ..config(1e-7) });
-    for _ in 0..80 {
-        lenient.step(0.002).unwrap();
-    }
-    assert_eq!(lenient.solve_report().declined_for(Fallback::SlackDamping), 0);
-}
-
-/// An indefinite system (never produced by cables, whose matrix is positive definite, but possible
-/// if the linearisation is wrong) can make the release/admit loop cycle. The routine must give up
-/// with `ActiveSetUnsettled` rather than return whatever iterate it stopped on.
 #[test]
 fn active_set_step_gives_up_instead_of_cycling() {
     let mut work = ActiveSetWork::default();
     let mut delta = vec![0.0; 2];
-    let result = active_set_step(&[-1.0, 1.0, 1.0, -2.0], 2, &[-2.0, -1.0], &[-2.0, 0.0], 1e-9, &mut work, &mut delta);
-    assert_eq!(result, Err(Fallback::ActiveSetUnsettled));
+    let result = active_set_step(
+        &[-1.0, 1.0, 1.0, -2.0],
+        2,
+        &[-2.0, -1.0],
+        &[-2.0, 0.0],
+        1e-9,
+        &mut work,
+        &mut delta,
+    );
+    assert_eq!(result, Err(LinearError::ActiveSetUnsettled));
     // A singular system is reported as such.
-    let result = active_set_step(&[1.0, 1.0, 1.0, 1.0], 2, &[-1.0, -1.0], &[-1.0, -1.0], 1e-9, &mut work, &mut delta);
-    assert_eq!(result, Err(Fallback::SingularSystem));
+    let result = active_set_step(
+        &[1.0, 1.0, 1.0, 1.0],
+        2,
+        &[-1.0, -1.0],
+        &[-1.0, -1.0],
+        1e-9,
+        &mut work,
+        &mut delta,
+    );
+    assert_eq!(result, Err(LinearError::SingularSystem));
 }
 
 /// Thresholds that are NaN, infinite or non-positive would make comparisons in the solve pass silently
 /// (`x > NaN` is false): the whole attempt is refused and the production sweeps run.
-#[test]
-fn invalid_configuration_is_refused_not_interpreted() {
-    let bad = [
-        ("NaN tolerance", CoupledConfig { tolerance: f64::NAN, ..config(1e-7) }),
-        ("infinite tolerance", CoupledConfig { tolerance: f64::INFINITY, ..config(1e-7) }),
-        ("zero tolerance", CoupledConfig { tolerance: 0.0, ..config(1e-7) }),
-        ("negative tolerance", CoupledConfig { tolerance: -1e-7, ..config(1e-7) }),
-        ("NaN torque margin", CoupledConfig { torque_margin: f64::NAN, ..config(1e-7) }),
-        ("negative torque margin", CoupledConfig { torque_margin: -0.1, ..config(1e-7) }),
-        ("NaN linearization limit", CoupledConfig { linearization_limit: f64::NAN, ..config(1e-7) }),
-        ("infinite linearization limit", CoupledConfig { linearization_limit: f64::INFINITY, ..config(1e-7) }),
-    ];
-    for (name, cfg) in bad {
-        assert!(!cfg.is_valid(), "{name}");
-        assert_declined_identically(name, &|| atwood(0.5, 1e-4, 0.1), cfg, Fallback::InvalidConfig, 0.0005);
-    }
-    assert!(config(1e-7).is_valid());
-    // Through the production switch: an infinite `options[19]` must not mean "accept anything".
-    let mut w = atwood(0.5, 1e-4, 0.1);
-    w.options[19] = f64::INFINITY;
-    w.step(0.0005).unwrap();
-    assert_eq!(w.solve_report().declined_for(Fallback::InvalidConfig), 1);
-    assert_eq!(w.solve_report().accepted, 0);
-}
-
-/// `f64::max(x, NaN)` is `x`: a running maximum of row violations skips a poisoned row and reports
-/// convergence. A non-finite error, residual or multiplier must be reported as such.
-#[test]
-fn non_finite_row_residual_is_never_accepted() {
-    let mut w = atwood(0.5, 1e-4, 0.1);
-    for _ in 0..3 {
-        w.step(0.0005).unwrap();
-    }
-    // A NaN orientation of the wheel makes the geometry of both rows, hence their errors, NaN.
-    w.entities[0][3] = f64::NAN;
-    w.settings.coupled = Some(config(1e-7));
-    w.settings.audit = true;
-    let _ = w.step(0.0005);
-    let report = w.solve_report();
-    assert_eq!(report.accepted, 0, "{report:?}");
-    assert_eq!(report.declined_for(Fallback::InvalidStep), 1, "{report:?}");
-    assert!(w.row_audit().iter().any(|a| a.violation().is_nan()), "audit must not report a NaN row as satisfied");
-}
-
-// ---- Nonsymmetric systems -------------------------------------------------------------------
-//
-// The coupled matrix is `J·U + γ·Jd·U + α` with J (constraint gradient), Jd (damping-displacement
-// gradient) and U (weighted force response) different objects, so it is not symmetric in general and
-// positive definiteness of the symmetric part is not guaranteed. The active-set routine must then
-// either return *a* solution of the one-sided problem or refuse; never a step that violates it.
-
-/// Small deterministic generator.
 struct Lcg(u64);
 impl Lcg {
     fn next(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((self.0 >> 33) as f64 / (1u64 << 31) as f64) - 0.5
     }
 }
@@ -429,18 +167,26 @@ fn all_solutions(m: &[f64], n: usize, r: &[f64], mult: &[f64], tol: f64) -> Vec<
     let mut found = Vec::new();
     for mask in 0u32..1 << n {
         let active: Vec<usize> = (0..n).filter(|k| mask >> k & 1 == 1).collect();
-        let mut delta: Vec<f64> = (0..n).map(|k| if mask >> k & 1 == 1 { 0.0 } else { -mult[k] }).collect();
+        let mut delta: Vec<f64> = (0..n)
+            .map(|k| if mask >> k & 1 == 1 { 0.0 } else { -mult[k] })
+            .collect();
         if !active.is_empty() {
             let a = active.len();
             let mut sub = vec![0.0; a * a];
             let mut rhs = vec![0.0; a];
             for (i, &k) in active.iter().enumerate() {
-                rhs[i] = r[k] - (0..n).filter(|j| mask >> j & 1 == 0).map(|j| m[k * n + j] * delta[j]).sum::<f64>();
+                rhs[i] = r[k]
+                    - (0..n)
+                        .filter(|j| mask >> j & 1 == 0)
+                        .map(|j| m[k * n + j] * delta[j])
+                        .sum::<f64>();
                 for (j, &k2) in active.iter().enumerate() {
                     sub[i * a + j] = m[k * n + k2];
                 }
             }
-            let Some(x) = solve_dense(sub, rhs) else { continue };
+            let Some(x) = solve_dense(sub, rhs) else {
+                continue;
+            };
             for (i, &k) in active.iter().enumerate() {
                 delta[k] = x[i];
             }
@@ -448,7 +194,12 @@ fn all_solutions(m: &[f64], n: usize, r: &[f64], mult: &[f64], tol: f64) -> Vec<
         let ok = (0..n).all(|k| {
             let lam = mult[k] + delta[k];
             let pred = r[k] - (0..n).map(|j| m[k * n + j] * delta[j]).sum::<f64>();
-            lam <= tol && if mask >> k & 1 == 1 { pred.abs() <= tol } else { pred >= -tol }
+            lam <= tol
+                && if mask >> k & 1 == 1 {
+                    pred.abs() <= tol
+                } else {
+                    pred >= -tol
+                }
         });
         if ok {
             found.push(delta);
@@ -462,7 +213,8 @@ fn symmetric_positive(rng: &mut Lcg, n: usize) -> Vec<f64> {
     let mut s = vec![0.0; n * n];
     for i in 0..n {
         for j in 0..n {
-            s[i * n + j] = (0..n).map(|k| a[i * n + k] * a[j * n + k]).sum::<f64>() + if i == j { 0.3 } else { 0.0 };
+            s[i * n + j] = (0..n).map(|k| a[i * n + k] * a[j * n + k]).sum::<f64>()
+                + if i == j { 0.3 } else { 0.0 };
         }
     }
     s
@@ -474,8 +226,14 @@ fn active_set_step_is_exact_on_nonsymmetric_p_matrices_and_safe_on_general_ones(
     let mut work = ActiveSetWork::default();
     let tol = 1e-9;
     // (name, solved, refused) for the P-matrix families, where the one-sided problem has exactly one solution.
-    let tally = |name: &str, solved: usize, refused: usize| println!("{name}: solved {solved}, refused {refused}");
-    for family in ["row/column weighted SPD (D1·S·D2, weights spanning 1e-3..1e3)", "SPD plus skew part", "general nonsymmetric (not necessarily P)"] {
+    let tally = |name: &str, solved: usize, refused: usize| {
+        println!("{name}: solved {solved}, refused {refused}")
+    };
+    for family in [
+        "row/column weighted SPD (D1·S·D2, weights spanning 1e-3..1e3)",
+        "SPD plus skew part",
+        "general nonsymmetric (not necessarily P)",
+    ] {
         let (mut solved, mut refused, mut multi) = (0, 0, 0);
         for case in 0..1500 {
             let n = 2 + case % 4;
@@ -507,7 +265,15 @@ fn active_set_step_is_exact_on_nonsymmetric_p_matrices_and_safe_on_general_ones(
                 }
             }
             let r: Vec<f64> = (0..n).map(|_| rng.next()).collect();
-            let mult: Vec<f64> = (0..n).map(|_| if rng.next() > 0.0 { -rng.next().abs() } else { 0.0 }).collect();
+            let mult: Vec<f64> = (0..n)
+                .map(|_| {
+                    if rng.next() > 0.0 {
+                        -rng.next().abs()
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
             let solutions = all_solutions(&m, n, &r, &mult, tol * 10.0);
             let mut delta = vec![0.0; n];
             match active_set_step(&m, n, &r, &mult, tol, &mut work, &mut delta) {
@@ -525,16 +291,250 @@ fn active_set_step_is_exact_on_nonsymmetric_p_matrices_and_safe_on_general_ones(
             }
             multi += usize::from(solutions.len() > 1);
             if !family.starts_with("general") {
-                assert_eq!(solutions.len(), 1, "{family} must have a unique solution, got {}", solutions.len());
+                assert_eq!(
+                    solutions.len(),
+                    1,
+                    "{family} must have a unique solution, got {}",
+                    solutions.len()
+                );
             }
         }
         tally(family, solved, refused);
         if !family.starts_with("general") {
             // Refusal is safe but would defeat the purpose: it must be rare on P matrices.
-            assert!(refused * 50 <= solved + refused, "{family}: refused {refused} of {}", solved + refused);
+            assert!(
+                refused * 50 <= solved + refused,
+                "{family}: refused {refused} of {}",
+                solved + refused
+            );
         } else {
             assert!(solved > 500, "general family solved only {solved}");
             println!("general family: {multi} of 1500 systems have several solutions");
         }
+    }
+}
+
+fn segment(
+    a: usize,
+    b: usize,
+    rest: f64,
+    pa: [f64; 3],
+    pb: [f64; 3],
+    ea: f64,
+    damping: f64,
+    id: usize,
+) -> Vec<f64> {
+    let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
+    let mut data = path(&links, &[Seg { a, b, rest, pa, pb }], ea, damping, 20.0);
+    data[HEADER + 2 * LINK] = id as f64;
+    data
+}
+
+#[test]
+fn damper_engages_only_for_the_stretched_part_of_a_step() {
+    // At 2 m/s this mass travels 4 mm per step. The first step
+    // remains slack, the second crosses the 6 mm initial gap.
+    let dt = 0.002;
+    for ea in [0.0, 1000.0] {
+        let start = [0.994, 0.0, 0.0];
+        let mut w = world(
+            vec![fixed(0, [0.0; 3], 0.0), mass(1, start, 1.0)],
+            vec![segment(0, 1, 1.0, [0.0; 3], start, ea, 10.0, 1)],
+        );
+        w.options[1] = 0.0;
+        w.entities[1][69] = 2.0;
+        w.step(dt).unwrap();
+        assert_eq!(tension(&mut w, 0, 0), 0.0);
+        w.step(dt).unwrap();
+        let x = w.entities[1][0];
+        let stretch = x - 1.0;
+        // EA and B are per strand length, sampled at the 1.002 m prediction.
+        assert!(stretch > 0.0 && stretch < 0.002);
+        let expected = (ea + 10.0 / dt) * stretch / 1.002;
+        assert!((tension(&mut w, 0, 0) - expected).abs() < 1e-8);
+        w.entities[1][69] = -4.0;
+        w.step(dt).unwrap();
+        assert!(w.entities[1][0] < 1.0);
+        assert_eq!(tension(&mut w, 0, 0), 0.0);
+    }
+}
+
+#[test]
+fn passive_series_chain_cannot_gain_energy_and_settles_at_weight() {
+    let dt = 0.002;
+    for (masses, ea, unrelated_masses) in [
+        ([0.2, 1.0], [2e4, 2e4], 0),
+        ([0.01, 5.0], [2e7, 2e4], 0),
+        ([0.01, 5.0], [2e7, 2e4], 65),
+        ([5.0, 0.01], [2e4, 2e7], 0),
+    ] {
+        let p = [[0.0; 3], [0.0, -1.0, 0.0], [0.0, -2.0, 0.0]];
+        let mut paths: Vec<_> = (0..2)
+            .map(|i| segment(i, i + 1, 1.0, p[i], p[i + 1], ea[i], 0.0, i))
+            .collect();
+        let mut entities = vec![
+            fixed(0, p[0], 0.0),
+            mass(1, p[1], masses[0]),
+            mass(2, p[2], masses[1]),
+        ];
+        for id in 3..3 + unrelated_masses {
+            entities.push(mass(id, p[1], 0.1));
+            paths.push(segment(0, id, 1.0, p[0], p[1], 2e4, 10.0, id));
+        }
+        let mut w = world(entities, paths);
+        let mut previous_energy = -G * (masses[0] + 2.0 * masses[1]);
+        for _ in 0..4500 {
+            w.step(dt).unwrap();
+            let mut energy = 0.0;
+            for i in 0..2 {
+                let stretch = (y(&w, i) - y(&w, i + 1) - 1.0).max(0.0);
+                // Integral of T = EA * (length-rest)/length for unit rest length.
+                let elastic = ea[i] * (stretch - stretch.ln_1p());
+                energy += masses[i] * (G * y(&w, i + 1) + 0.5 * vy(&w, i + 1).powi(2)) + elastic;
+            }
+            assert!(
+                energy <= previous_energy + 1e-8,
+                "gain {} J",
+                energy - previous_energy
+            );
+            previous_energy = energy;
+        }
+        for (i, expected) in [G * (masses[0] + masses[1]), G * masses[1]]
+            .into_iter()
+            .enumerate()
+        {
+            assert!((tension(&mut w, i, 0) - expected).abs() < 0.002);
+        }
+    }
+}
+
+#[test]
+fn opposing_loads_on_one_drum_use_the_net_rotor_impulse() {
+    let radius = 0.03;
+    let inertia = 1e-5;
+    let dt = 0.002;
+    for closed in [false, true] {
+        for reverse in [false, true] {
+            let mut drum = wheel(0, [0.0; 3], radius, 0.0, inertia, None);
+            drum[75] += 16.0;
+            drum[109] = 0.05;
+            drum[110] = 50.0;
+            drum[112] = 1e12;
+            drum[113] = f64::from(closed);
+            drum[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
+            let mut entities = vec![drum];
+            let mut paths = Vec::new();
+            for (i, sign) in [1.0, -1.0].into_iter().enumerate() {
+                let a = [0.0, sign * radius, 0.0];
+                let b = [1.0, sign * radius, 0.0];
+                entities.push(fixed(i + 1, b, 0.0));
+                let mut rope = segment(0, i + 1, 0.999, a, b, 1e4, 0.0, i);
+                rope[HEADER] = ROLLING;
+                rope[HEADER + 1] = f64::from(i != 0);
+                paths.push(rope);
+            }
+            if reverse {
+                paths.reverse();
+            }
+            let mut w = world(entities, paths);
+            w.options[1] = 0.0;
+            for _ in 0..10 {
+                w.step(dt).unwrap();
+                // Each line exceeds holding torque sixfold. The two
+                // physical moments cancel, so the shaft cannot accelerate.
+                for i in 0..2 {
+                    assert!((radius * tension(&mut w, i, 0) - 0.3).abs() < 1e-9);
+                }
+                assert!(w.entities[0][66].abs() < 1e-10);
+                assert!(w.entities[0][134].abs() < 1e-9);
+            }
+        }
+    }
+}
+
+#[path = "../examples/support/recording.rs"]
+mod recording;
+
+// Single predicted inputs from the published HP3 (100x mover mass) and HP4
+// logo counterexamples. Restored material and friction history stay with
+// each path when the registration order changes.
+#[test]
+fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
+    for (name, bytes) in [
+        (
+            "heavy-14910",
+            include_bytes!("fixtures/heavy-14910.hpr").as_slice(),
+        ),
+        (
+            "heavy-260",
+            include_bytes!("fixtures/heavy-260.hpr").as_slice(),
+        ),
+        (
+            "heavy-2400",
+            include_bytes!("fixtures/heavy-2400.hpr").as_slice(),
+        ),
+        (
+            "hp4-2440",
+            include_bytes!("fixtures/hp4-2440.hpr").as_slice(),
+        ),
+    ] {
+        let mut rec = recording::load(bytes);
+        let mut a = recording::build(&rec, None);
+        rec.reverse_paths();
+        let mut b = recording::build(&rec, None);
+        let (dt, inputs) = &rec.steps[0];
+        let angle_before = a.entities[0][66];
+        for w in [&mut a, &mut b] {
+            recording::apply(w, inputs);
+            w.step(*dt).unwrap();
+        }
+        let mut max_angle = 0.0_f64;
+        let mut max_tension = 0.0_f64;
+        for (x, y) in a.entities.iter().zip(&b.entities) {
+            if x[67] != 0.0 {
+                let difference = (x[66] - y[66]).abs();
+                assert!(difference.is_finite());
+                max_angle = max_angle.max(difference);
+            }
+        }
+        for i in 0..a.path_count() {
+            let other = b.path_count() - 1 - i;
+            for k in 0..seg_count(&mut a, i) {
+                let difference = (tension(&mut a, i, k) - tension(&mut b, other, k)).abs();
+                assert!(difference.is_finite());
+                max_tension = max_tension.max(difference);
+            }
+        }
+        eprintln!("{name} order spread {max_angle:e} rad, {max_tension:e} N; spool 0 drive {} Nm rotation {} rad",a.entities[0][134],a.entities[0][66]-angle_before);
+        if name == "heavy-14910" {
+            // The converged drive is inside the 1 N m limit. This step
+            // stays in its detent (pole pitch 2π/50), without the historical
+            // spurious 0.069 rad jump during a cable-row iteration.
+            assert!(a.entities[0][134].abs() < 0.99);
+            assert!((a.entities[0][66] - angle_before).abs() < 0.02);
+        }
+        assert!(max_angle < 1e-9 && max_tension < 1e-6);
+        assert!(a.entities[0][134].abs() <= a.entities[0][109]);
+    }
+}
+
+#[test]
+fn many_independent_hanging_masses_recover_their_weights() {
+    // Above the dense-block budget the same projected equations still
+    // converge in one sweep for uncoupled masses.
+    let mut entities = vec![fixed(0, [0.0; 3], 0.0)];
+    let mut paths = Vec::new();
+    for i in 1..=80 {
+        let p = [0.0, -1.0, 0.0];
+        let m = 0.001 * i as f64;
+        entities.push(mass(i, p, m));
+        paths.push(segment(0, i, 1.0, [0.0; 3], p, 1e5, 100.0, i));
+    }
+    let mut w = world(entities, paths);
+    for _ in 0..100 {
+        w.step(0.002).unwrap();
+    }
+    for i in 0..80 {
+        assert!((tension(&mut w, i, 0) - 0.001 * (i + 1) as f64 * G).abs() < 1e-7);
     }
 }

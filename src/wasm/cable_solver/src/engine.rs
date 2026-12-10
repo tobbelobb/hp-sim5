@@ -82,10 +82,12 @@ fn orientation_angle(a: Q, axis: V, epsilon: f64) -> f64 {
     atan2(dot(p, b.v), dot(p, b.u))
 }
 fn plane(es: &[Entity], id: usize) -> V {
-    let e = &es[id];
+    plane_with_orientation(&es[id], || world_quat(es, id))
+}
+fn plane_with_orientation(e: &Entity, orientation: impl FnOnce() -> Option<Q>) -> V {
     if has(e, LOCAL_AXIS) {
         let local = v(e, 44);
-        if let Some(q) = world_quat(es, id) {
+        if let Some(q) = orientation() {
             let n = rotate(q, local);
             if dot(n, n) > EPS {
                 return norm(n);
@@ -185,6 +187,14 @@ struct SpoolEnd {
 }
 
 impl SpoolEnd {
+    fn copy_from(&mut self, src: &Self) {
+        self.coils.clone_from(&src.coils);
+        *self = Self {
+            coils: std::mem::take(&mut self.coils),
+            ..*src
+        };
+    }
+
     fn reset_from_stored(&mut self, stored_rest: f64, rho_init: f64) {
         let rho = if rho_init.is_finite() && rho_init > EPS {
             rho_init
@@ -454,7 +464,6 @@ struct Cable {
     ratio: Vec<f64>,
     slip: Vec<f64>,
     tried: Vec<u8>,
-    merged: Vec<bool>,
     strain: Vec<f64>,
     // Per span. Friction can seed strains before a reaction is available,
     // and a topology edit only invalidates the reactions it replaces.
@@ -471,6 +480,42 @@ struct Cable {
     series_compliance: f64,
     // Geometric occupancy and LIFO coil history for the two spool ends (0 and `count`).
     spool_ends: [SpoolEnd; 2],
+}
+// Save only the persistent state touched by a trial step. ratio and tried
+// are rebuilt by friction() before constraints use them on a retry.
+#[derive(Default)]
+struct CableCheckpoint {
+    data: Vec<f64>,
+    slip: Vec<f64>,
+    strain: Vec<f64>,
+    reactions: Vec<bool>,
+    wheels: Vec<Option<Wheel>>,
+    hyst_strain: f64,
+    ends: [SpoolEnd; 2],
+}
+impl CableCheckpoint {
+    fn save(&mut self, cable: &Cable) {
+        self.data.clone_from(&cable.data);
+        self.slip.clone_from(&cable.slip);
+        self.strain.clone_from(&cable.strain);
+        self.reactions.clone_from(&cable.reaction_valid);
+        self.wheels.clone_from(&cable.wheels);
+        self.hyst_strain = cable.hyst_strain;
+        for (saved, end) in self.ends.iter_mut().zip(&cable.spool_ends) {
+            saved.copy_from(end);
+        }
+    }
+    fn restore(&self, cable: &mut Cable) {
+        cable.data.clone_from(&self.data);
+        cable.slip.clone_from(&self.slip);
+        cable.strain.clone_from(&self.strain);
+        cable.reaction_valid.clone_from(&self.reactions);
+        cable.wheels.clone_from(&self.wheels);
+        cable.hyst_strain = self.hyst_strain;
+        for (end, saved) in cable.spool_ends.iter_mut().zip(&self.ends) {
+            end.copy_from(saved);
+        }
+    }
 }
 /// A wheel whose bearing resists turning. The line turns it through capstan
 /// friction, against the bearing's friction torque and the wheel's inertia.
@@ -778,7 +823,8 @@ fn internal(es: &[Entity], a: usize, b: usize) -> bool {
 }
 fn endpoint(es: &[Entity], id: usize, other: usize) -> Endpoint {
     let e = &es[id];
-    let quat = world_quat(es, id).unwrap_or(IDENTITY);
+    let orientation = world_quat(es, id);
+    let quat = orientation.unwrap_or(IDENTITY);
     let prev_quat = q(e, 93);
     let frame = if internal(es, id, other) {
         q(e, 17)
@@ -790,8 +836,8 @@ fn endpoint(es: &[Entity], id: usize, other: usize) -> Endpoint {
     } else {
         prev_quat
     };
-    let normal = plane(es, id);
-    let delta = if !has(e, CABLE_LINK) || e[52] == 0.0 {
+    let normal = plane_with_orientation(e, || orientation);
+    let delta = if !has(e, CABLE_LINK) || e[52] == 0.0 || frame == prev_frame {
         0.0
     } else if has(e, LOCAL_AXIS) {
         twist(qnorm(mul(qnorm(conj(prev_frame)), frame)), v(e, 44), EPS)
@@ -914,29 +960,11 @@ pub struct InvalidPosition {
     pub row: usize,
 }
 
-/// Numerical-method choices of the cable solve. They are never physical parameters, and the
-/// defaults are the production Gauss-Seidel sweeps.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct SolverSettings {
-    /// Replaces every cable's sweep count (benchmarks and shadow evaluation).
-    pub iterations: Option<usize>,
-    /// Coupled solve of all rows (see `coupled`). Overrides `options[19]` when set.
-    pub coupled: Option<CoupledConfig>,
-    /// Diagnostic: sweep backwards on even iterations. A converged solution that depends on the
-    /// sweep order is one the equations alone do not determine.
-    pub reverse_sweeps: bool,
-    /// Record every row's discrete equation at the end of each solve (`PhysicsWorld::row_audit`).
-    pub audit: bool,
-}
-
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
-    pub settings: SolverSettings,
-    coupled: coupled::Workspace,
-    report: SolveReport,
-    audit: Vec<RowAudit>,
-    entity_backup: Vec<Entity>,
-    joint_backup: Vec<Joint>,
+    solver: coupled::Workspace,
+    motor_entities: Vec<Entity>,
+    motor_cables: Vec<CableCheckpoint>,
     pub entities: Vec<Entity>,
     pub options: [f64; OPTIONS],
     cables: Vec<Cable>,
@@ -945,7 +973,6 @@ pub struct PhysicsWorld {
     rows: Vec<Row>,
     shared: Vec<Vec<(usize, usize)>>,
     pub topology_version: u32,
-    scratch: Scratch,
     // Entities before the cable solve, restored when it is repeated.
     snapshot: Vec<Entity>,
     // Closed-loop motors whose step is re-run at this signed current limit.
@@ -972,7 +999,6 @@ impl PhysicsWorld {
                 ratio: Vec::new(),
                 slip: Vec::new(),
                 tried: Vec::new(),
-                merged: Vec::new(),
                 strain: Vec::new(),
                 reaction_valid: Vec::new(),
                 wheels: Vec::new(),
@@ -1000,12 +1026,9 @@ impl PhysicsWorld {
         let mut options = [0.0; OPTIONS];
         options[15] = f64::NAN;
         Self {
-            settings: SolverSettings::default(),
-            coupled: coupled::Workspace::default(),
-            report: SolveReport::default(),
-            audit: Vec::new(),
-            entity_backup: Vec::new(),
-            joint_backup: Vec::new(),
+            solver: coupled::Workspace::default(),
+            motor_entities: Vec::new(),
+            motor_cables: Vec::new(),
             entities,
             options,
             cables,
@@ -1014,7 +1037,6 @@ impl PhysicsWorld {
             rows: Vec::new(),
             shared,
             topology_version: 0,
-            scratch: Scratch::default(),
             snapshot: Vec::new(),
             saturated: Vec::new(),
         }
@@ -1022,12 +1044,9 @@ impl PhysicsWorld {
     /// Deep copy of all persistent state, for comparing solver variants from identical states.
     pub fn fork(&self) -> Self {
         Self {
-            settings: self.settings,
-            coupled: coupled::Workspace::default(),
-            report: self.report.clone(),
-            audit: Vec::new(),
-            entity_backup: Vec::new(),
-            joint_backup: Vec::new(),
+            solver: coupled::Workspace::default(),
+            motor_entities: Vec::new(),
+            motor_cables: Vec::new(),
             entities: self.entities.clone(),
             options: self.options,
             cables: self.cables.clone(),
@@ -1036,21 +1055,9 @@ impl PhysicsWorld {
             rows: self.rows.clone(),
             shared: self.shared.clone(),
             topology_version: self.topology_version,
-            scratch: Scratch::default(),
             snapshot: self.snapshot.clone(),
             saturated: self.saturated.clone(),
         }
-    }
-    /// Counters of the coupled solve: attempts, acceptances and why attempts were declined.
-    pub fn solve_report(&self) -> &SolveReport {
-        &self.report
-    }
-    /// Rows of the last cable solve checked against their discrete equations (needs `settings.audit`).
-    pub fn row_audit(&self) -> &[RowAudit] {
-        &self.audit
-    }
-    pub fn reset_solve_report(&mut self) {
-        self.report = SolveReport::default();
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
         &mut self.cables[index].data
@@ -1358,50 +1365,63 @@ impl PhysicsWorld {
     }
     /// Rejects a non-finite current position before modifying the world.
     pub fn step(&mut self, dt: f64) -> Result<(), InvalidPosition> {
-        if let Some(row) = self.entities.iter().position(|e| {
-            e[51] != 0.0 && !(e[0].is_finite() && e[1].is_finite() && e[2].is_finite())
-        }) {
+        if let Some(row) = self
+            .entities
+            .iter()
+            .position(|e| e[51] != 0.0 && !(e[0].is_finite() && e[1].is_finite() && e[2].is_finite()))
+        {
             return Err(InvalidPosition { row });
         }
-        // A closed-loop motor tests its current limit before the solve, with
+        // A servo predicts its current limit before the solve, with
         // last step's cable torque. When the load changes, the drive the solve
         // ends with can exceed it: the step is then re-run with that motor on
         // its saturated branch. The motors are coupled through the cables (one
         // that yields loads the others), so each re-run tests every motor
         // again and adds those over their limit. A saturated motor stays
         // saturated for the rest of the step, so the set only grows and the
-        // step takes at most one solve more than it has closed-loop motors.
-        let all = self.options[14] != 0.0;
-        let servo = |e: &Entity| has(e, MOTOR) && e[57] == 0.0 && (all || e[113] != 0.0);
-        if !self.entities.iter().any(servo) {
+        // step takes at most one retry per position motor. The same final-state
+        // check bounds the linearized open-loop detent at its holding torque.
+        let all_closed = self.options[14] != 0.0;
+        let open_scale = self.options[13].max(0.0);
+        let position_motor = |e: &Entity| has(e, MOTOR) && e[57] == 0.0;
+        if !self.entities.iter().any(position_motor) {
             self.advance(dt);
             return Ok(());
         }
-        let (entities, cables, topology_version, options) =
-            (self.entities.clone(), self.cables.clone(), self.topology_version, self.options);
+        let (topology_version, options) = (self.topology_version, self.options);
+        self.motor_entities.clone_from(&self.entities);
+        self.motor_cables
+            .resize_with(self.cables.len(), CableCheckpoint::default);
+        for (saved, cable) in self.motor_cables.iter_mut().zip(&self.cables) {
+            saved.save(cable);
+        }
         loop {
             self.advance(dt);
             // Unsaturated, the drive keeps its stiffness (slot 146).
-            let over: Vec<_> = (0..self.entities.len())
-                .map(|id| (id, self.entities[id]))
-                .filter(|(id, e)| {
-                    servo(e)
-                        && e[146] != 0.0
-                        && e[134].abs() > e[109].max(0.0)
-                        && !self.saturated.iter().any(|s| s.0 == *id)
-                })
-                .map(|(id, e)| (id, e[134]))
-                .collect();
-            if over.is_empty() {
+            let previous_count = self.saturated.len();
+            for (id, e) in self.entities.iter().enumerate() {
+                if !position_motor(e) || e[146] == 0.0 {
+                    continue;
+                }
+                let closed = all_closed || e[113] != 0.0;
+                // The detent's holding torque bounds the electromagnetic
+                // contribution. The open-loop speed damper is separate.
+                let (torque, limit) = if closed {
+                    (e[134], e[109].max(0.0))
+                } else {
+                    (e[134] + e[111] * e[147], e[109].max(0.0) * open_scale)
+                };
+                if torque.abs() > limit && !self.saturated.iter().any(|s| s.0 == id) {
+                    self.saturated.push((id, limit.copysign(torque)));
+                }
+            }
+            if self.saturated.len() == previous_count {
                 break;
             }
-            self.saturated.extend(over);
             // The host views the entity and path buffers: restore them in place.
-            self.entities.clone_from(&entities);
-            for (cable, saved) in self.cables.iter_mut().zip(&cables) {
-                let mut data = std::mem::take(&mut cable.data);
-                data.clone_from(&saved.data);
-                *cable = Cable { data, ..saved.clone() };
+            self.entities.clone_from(&self.motor_entities);
+            for (saved, cable) in self.motor_cables.iter().zip(&mut self.cables) {
+                saved.restore(cable);
             }
             (self.topology_version, self.options) = (topology_version, options);
         }
@@ -1461,7 +1481,6 @@ impl PhysicsWorld {
         self.friction(solver_dt);
         self.constraints(solver_dt);
         self.elongation_hysteresis(solver_dt);
-        self.overcorrections(solver_dt);
         self.sync_bodies(true);
         self.velocities(dt);
         self.motors(dt, true);
@@ -1678,8 +1697,21 @@ impl PhysicsWorld {
     }
 }
 fn project_spool(e: &mut Entity) {
-    let angle = spool_angle(q(e, 79), q(e, 3), v(e, 76));
-    let orient = spool_compose(q(e, 79), v(e, 76), angle);
+    // Project the relative quaternion onto the shaft's twist directly.
+    let reference = qnorm(q(e, 79));
+    let relative = qnorm(mul(conj(reference), q(e, 3)));
+    let axis = norm(v(e, 76));
+    let parallel = scale(axis, dot(v(&relative, 0), axis));
+    let twist = [parallel[0], parallel[1], parallel[2], relative[3]];
+    let orient = if twist.iter().map(|x| x * x).sum::<f64>() <= 1e-12 {
+        reference
+    } else {
+        let mut unit = qnorm(twist);
+        if unit[3] < 0.0 {
+            unit = unit.map(|x| -x);
+        }
+        qnorm(mul(reference, unit))
+    };
     put_q(e, 3, orient);
     if has(e, OMEGA) {
         let axis = spool_axis(e, orient);
@@ -2471,8 +2503,8 @@ pub(super) fn inverse_tensor(m: [f64; 9]) -> [f64; 9] {
             break;
         }
         let tau = (a[q * 3 + q] - a[p * 3 + p]) / (2.0 * a[p * 3 + q]);
-        let t = (if tau >= 0.0 { 1.0 } else { -1.0 }) / (tau.abs() + length2([1.0, tau]));
-        let c = 1.0 / length2([1.0, t]);
+        let t = (if tau >= 0.0 { 1.0 } else { -1.0 }) / (tau.abs() + tau.hypot(1.0));
+        let c = 1.0 / t.hypot(1.0);
         let s = t * c;
         let off = a[p * 3 + q];
         a[p * 3 + p] -= t * off;
@@ -2665,8 +2697,11 @@ impl PhysicsWorld {
                 // rotor sweeps this step: sampled once per step, a slipping
                 // rotor would alias the field into a net drive and spin away.
                 let sweep = if valid_dt { omega * dt } else { 0.0 };
-                let (detent, slope) = swept(e[109], e[110], wrap(angle - target), sweep);
-                (detent - e[111] * omega, slope)
+                let (detent, slope) = swept(e[109] * self.options[13].max(0.0), e[110], wrap(angle - target), sweep);
+                match self.saturated.iter().find(|s| s.0 == id) {
+                    Some(&(_, bounded)) => (bounded - e[111] * omega, 0.0),
+                    None => (detent - e[111] * omega, slope),
+                }
             };
             let (delta, drive) = if torque_mode {
                 self.entities[id][134] = drive;
@@ -2739,7 +2774,7 @@ impl PhysicsWorld {
                 let stiffness = if valid_dt { stiffness + passive } else { 0.0 };
                 let e = &mut self.entities[id];
                 e[47] = stiffness;
-                // A rotor that yields in the solve sheds only the drive's stiffness.
+                // Passive angular damping persists when the drive saturates.
                 e[145] = passive * dt * dt;
                 // The drive's torque at the end of the step is read back after
                 // the solve (slot 134, `readback`).
@@ -2832,8 +2867,7 @@ impl PhysicsWorld {
         (command, if valid_dt { kp + kd / dt } else { 0.0 })
     }
     /// A position motor's drive torque at the end of the step (slot 134):
-    /// its linear law at the angle the rotor ended at, but for the rotation
-    /// the solve made while the drive yielded (slot 148).
+    /// evaluate its linear law at the accepted end angle.
     fn readback(&mut self, dt: f64) {
         for id in 0..self.entities.len() {
             let e = &self.entities[id];
@@ -2842,9 +2876,9 @@ impl PhysicsWorld {
             }
             let (orientation, _, _) = spool_frame(&self.entities, id);
             let omega = dot(v(e, 72), spool_axis(e, orientation));
-            let yielded = e[148] * dot(norm(v(e, 44)), norm(v(e, 76)));
+
             let e = &mut self.entities[id];
-            e[134] -= e[146] * ((omega - e[147]) * dt - yielded);
+            e[134] -= e[146] * (omega - e[147]) * dt;
         }
     }
     fn encoders(&mut self) {
@@ -2950,7 +2984,8 @@ impl PhysicsWorld {
                     })
                     .collect();
             }
-            c.ratio = vec![f64::INFINITY; n + 1];
+            c.ratio.clear();
+            c.ratio.resize(n+1, f64::INFINITY);
             for li in 1..n {
                 let Some(ratio) = capstan(c, li, &self.entities, layering) else {
                     c.slip[li] = STICK;
@@ -2995,7 +3030,8 @@ impl PhysicsWorld {
                     c.slip[li] = STICK;
                 }
             }
-            c.tried = c.slip.iter().map(|&state| tried(state)).collect();
+            c.tried.clear();
+            c.tried.extend(c.slip.iter().map(|&state| tried(state)));
         }
     }
     fn constraints(&mut self, dt: f64) {
@@ -3016,8 +3052,7 @@ impl PhysicsWorld {
             // The motor's linearization from motors(), which scales its torque
             // by the same effective inertia.
             let stiffness = if motor { e[47] } else { 0.0 };
-            // Beyond its torque a motor yields: an open-loop rotor skips
-            // detents, a closed-loop one is overpowered until the load drops.
+            // Expose the drive limit in the packed record.
             let limit = if !motor {
                 f64::INFINITY
             } else if closed {
@@ -3066,7 +3101,6 @@ impl PhysicsWorld {
                         _ => 1.0,
                     };
                 }
-                c.merged = vec![false; count];
                 let total_spans: f64 = (0..count).map(|i| c.span(i)).sum();
                 let mut start = 0;
                 for end in 1..=count {
@@ -3085,13 +3119,10 @@ impl PhysicsWorld {
                     let compliance = if zero { series_cpl } else { cpl * weighted + series_cpl };
                     let b = if c.data[4].is_finite() { c.data[4].max(0.0) } else { 0.0 };
                     let damping = if spans > EPS { b / spans } else { 0.0 };
-                    for i in start..end {
-                        c.merged[i] = end - start > 1;
-                    }
                     self.rows.push(Row {
                         start: first + start,
                         end: first + end,
-                        iterations: self.settings.iterations.unwrap_or(c.data[5] as usize),
+                        iterations: c.data[5] as usize,
                         zero: row_zero,
                         alpha: if !row_zero && valid_dt { compliance / (dt * dt) } else { 0.0 },
                         gamma: if !zero && valid_dt { (cpl * b / dt).max(0.0) } else { 0.0 },
@@ -3179,61 +3210,7 @@ impl PhysicsWorld {
                 }
             }
             let members = rotor_members(&self.entities, &kinematic);
-            let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
-            let mut multipliers = vec![0.0; self.rows.len()];
-            // `options[19]` > 0 selects the coupled solve at that tolerance (m); 0 keeps the
-            // production sweeps. The attempt is transactional: when it declines, every entity and
-            // joint is restored and the sweeps run from scratch, so a decline leaves no trace.
-            let coupled = self.settings.coupled.or_else(|| {
-                (self.options[19] > 0.0).then(|| CoupledConfig::new(self.options[19]))
-            });
-            let mut solved = false;
-            if let Some(cfg) = coupled {
-                self.entity_backup.clone_from(&self.entities);
-                self.joint_backup.clone_from(&self.joints);
-                match coupled::solve(
-                    &mut self.entities,
-                    &mut self.joints,
-                    &members,
-                    &self.rows,
-                    &mut multipliers,
-                    &mut self.coupled,
-                    &cfg,
-                ) {
-                    Ok((passes, violation, nonlinearity)) => {
-                        self.report.record(Outcome::Accepted { passes, violation, nonlinearity });
-                        solved = true;
-                    }
-                    Err(reason) => {
-                        self.report.record(Outcome::Declined(reason));
-                        self.entities.clone_from(&self.entity_backup);
-                        self.joints.clone_from(&self.joint_backup);
-                        multipliers.fill(0.0);
-                    }
-                }
-            }
-            for iter in 0..if solved { 0 } else { max } {
-                let forward = (iter % 2 == 0) != self.settings.reverse_sweeps;
-                for k in 0..self.rows.len() {
-                    let r = if forward { k } else { self.rows.len() - 1 - k };
-                    let row = self.rows[r];
-                    if iter >= row.iterations {
-                        continue;
-                    }
-                    solve_row(
-                        &mut self.entities,
-                        &mut self.joints,
-                        &members,
-                        &row,
-                        iter,
-                        &mut multipliers[r],
-                        &mut self.scratch,
-                    );
-                }
-            }
-            if self.settings.audit {
-                coupled::audit(&self.entities, &mut self.joints, &self.rows, &mut self.coupled, &multipliers, &mut self.audit);
-            }
+            coupled::solve(&mut self.entities, &mut self.joints, &members, &self.rows, &mut self.solver);
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
                 c.reaction_valid.resize(c.count(), true);
@@ -3779,225 +3756,5 @@ fn mapped_id(es: &[Entity], id: usize, other: usize) -> usize {
         es[id][50] as usize
     } else {
         id
-    }
-}
-fn member_angular(
-    c: &Cable,
-    i: usize,
-    side: usize,
-    es: &[Entity],
-    point: V,
-    grad: V,
-) -> Option<(usize, V, V)> {
-    let id = c.entity(i, side);
-    let other = c.entity(i, 1 - side);
-    if internal(es, id, other) || mapped_id(es, id, other) == id {
-        return None;
-    }
-    if candidate(&es[id]) {
-        return Some((id, point, grad));
-    }
-    let li = i + side;
-    if c.kind(li) != 2 {
-        return None;
-    }
-    let ni = if side == 0 {
-        i as isize - 1
-    } else {
-        i as isize + 1
-    };
-    let nl = if side == 0 {
-        li as isize - 1
-    } else {
-        li as isize + 1
-    };
-    if ni < 0
-        || ni >= c.count() as isize
-        || nl < 0
-        || nl > c.count() as isize
-        || !hybrid(c.kind(nl as usize))
-    {
-        return None;
-    }
-    let id = c.entity(ni as usize, side);
-    let p = c.point(ni as usize, side);
-    let g = sub(point, p);
-    if !candidate(&es[id]) || dot(g, g) <= EPS {
-        None
-    } else {
-        Some((id, p, norm(g)))
-    }
-}
-impl PhysicsWorld {
-    fn overcorrections(&mut self, dt: f64) {
-        let mut over = Vec::new();
-        let mut candidates = Vec::new();
-        let mut unique = std::collections::BTreeMap::new();
-        for (p, c) in self.cables.iter().enumerate() {
-            for i in 0..c.count() {
-                // A shared row already balances its segments' material.
-                if c.merged.get(i) == Some(&true) {
-                    continue;
-                }
-                let id = c.data[c.jo(i)] as u64;
-                if let Some(&index) = unique.get(&id) {
-                    candidates[index] = (p, i);
-                } else {
-                    unique.insert(id, candidates.len());
-                    candidates.push((p, i));
-                }
-            }
-        }
-        for (p, i) in candidates {
-            let c = &self.cables[p];
-            // Mounted assemblies use XPBD's unilateral multiplier release;
-            // the legacy averaging heuristic lacks their coupled mass matrix.
-            if [c.entity(i, 0), c.entity(i, 1)].iter().any(|&id| {
-                let body = if self.entities[id][50] >= 0.0 {
-                    self.entities[id][50] as usize
-                } else {
-                    id
-                };
-                self.children[body]
-                    .iter()
-                    .any(|&child| has(&self.entities[child], SPOOL))
-            }) {
-                continue;
-            }
-            if length(sub(c.point(i, 0), c.point(i, 1))) < c.rest(i) {
-                continue;
-            }
-            let (points, _, _) = geometry(c, i, &self.entities, self.options[3] != 0.0);
-            let (Some(a), Some(b)) = (points[0], points[1]) else {
-                continue;
-            };
-            let post = length(sub(a, b));
-            if post < c.rest(i) {
-                over.push((p, i, a, b, post));
-            }
-        }
-        if over.len() < 2 {
-            return;
-        }
-        let mut pos = vec![([0.0; 3], 0usize); self.entities.len()];
-        let mut ang = pos.clone();
-        for (p, i, a, b, post) in over {
-            let c = &self.cables[p];
-            let error = post - c.rest(i);
-            if error >= -EPS {
-                continue;
-            }
-            let diff = sub(b, a);
-            let len = length(diff);
-            if len <= EPS {
-                continue;
-            }
-            let dir = scale(diff, 1.0 / len);
-            let mut denom = 0.0;
-            let mut corrections = Vec::new();
-            for side in 0..2 {
-                let id = c.entity(i, side);
-                let other = c.entity(i, 1 - side);
-                let mapped = mapped_id(&self.entities, id, other);
-                let e = &self.entities[mapped];
-                if e[51] == 0.0 {
-                    continue;
-                }
-                let point = if side == 0 { a } else { b };
-                let grad = if side == 0 { scale(dir, -1.0) } else { dir };
-                let solver_point = attachment(
-                    &self.entities,
-                    mapped,
-                    local_point(&self.entities, mapped, point),
-                );
-                let angular = cross(sub(solver_point, v(e, 0)), scale(grad, -1.0));
-                let angular_denom = if e[55] != 0.0 {
-                    positive_inertia(dot(angular, world_inverse(e, angular)))
-                } else {
-                    0.0
-                };
-                let reaction = self.entities[id][50];
-                let reaction_denom = if reaction >= 0.0 {
-                    let body = &self.entities[reaction as usize];
-                    if has(body, INERTIA) && body[52] != 0.0 {
-                        positive_inertia(dot(angular, world_inverse(body, angular)))
-                    } else {
-                        0.0
-                    }
-                } else {
-                    0.0
-                };
-                let member = member_angular(c, i, side, &self.entities, point, grad);
-                let member_grad = member.map(|(id, p, g)| {
-                    cross(sub(p, world_pos(&self.entities, id).unwrap_or([0.0; 3])), g)
-                });
-                let member_denom = if let (Some((id, _, _)), Some(g)) = (member, member_grad) {
-                    positive_inertia(dot(g, world_inverse(&self.entities[id], g)))
-                } else {
-                    0.0
-                };
-                denom += e[43] * dot(grad, grad);
-                denom += angular_denom;
-                denom += reaction_denom;
-                denom += member_denom;
-                if e[43] > 0.0 {
-                    corrections.push((false, mapped, scale(grad, e[43])));
-                }
-                if angular_denom > 0.0 {
-                    corrections.push((true, mapped, scale(world_inverse(e, angular), -1.0)));
-                }
-                if member_denom > 0.0 {
-                    let id = member.unwrap().0;
-                    corrections.push((
-                        true,
-                        id,
-                        scale(
-                            world_inverse(&self.entities[id], member_grad.unwrap()),
-                            -1.0,
-                        ),
-                    ));
-                }
-                if reaction_denom > 0.0 {
-                    corrections.push((
-                        true,
-                        reaction as usize,
-                        world_inverse(&self.entities[reaction as usize], angular),
-                    ));
-                }
-            }
-            if dt > 0.0 {
-                denom += c.data[3] / (dt * dt);
-            }
-            if denom <= EPS {
-                continue;
-            }
-            let lambda = -error / denom;
-            for (is_ang, id, delta) in corrections {
-                let list = if is_ang { &mut ang } else { &mut pos };
-                list[id].0 = add(list[id].0, scale(delta, lambda));
-                list[id].1 += 1;
-            }
-        }
-        for (id, (sum, n)) in pos.into_iter().enumerate() {
-            if n >= 2 && self.entities[id][51] != 0.0 {
-                let p = add(v(&self.entities[id], 0), scale(sum, 1.0 / n as f64));
-                put_v(&mut self.entities[id], 0, p);
-            }
-        }
-        for (id, (sum, n)) in ang.into_iter().enumerate() {
-            if n < 2 || self.entities[id][52] == 0.0 {
-                continue;
-            }
-            let delta = scale(sum, 1.0 / n as f64);
-            let angle = length(delta);
-            if angle > EPS {
-                let orient = qnorm(mul(
-                    axis_angle(scale(delta, 1.0 / angle), angle),
-                    q(&self.entities[id], 3),
-                ));
-                put_q(&mut self.entities[id], 3, orient);
-            }
-            update_local(&mut self.entities, id);
-        }
     }
 }

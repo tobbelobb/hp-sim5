@@ -106,7 +106,7 @@ fn yielding_motor_keeps_its_friction() {
         }
         let e = w.entities[0];
         let excess = R * tension(&mut w, 0, 0) - 0.05;
-        assert!(e[148] != 0.0 && e[134] == 0.05, "{substeps}: {} {}", e[148], e[134]);
+        assert!(e[74].abs() > 0.1 && e[134] == 0.05, "{substeps}: {} {}", e[148], e[134]);
         assert!((kinetic(e[74].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[74].abs()), e[74]);
     }
 }
@@ -200,5 +200,21 @@ fn coupled_servos_all_stay_within_their_current_limits() {
             }
             assert!(buffers == (w.entities.as_ptr(), w.path_data(0).as_ptr()), "step {i}: buffers moved");
         }
+    }
+}
+
+#[test]
+fn overloaded_open_loop_motor_leaves_its_detent() {
+    // At 0.1 N m the hanging load exceeds both 0.05 N m holding torque
+    // and breakaway friction. The rotor must pay out past an electrical
+    // period under a bounded electromagnetic torque, at either timestep.
+    for dt in [0.002, 0.001] {
+        let mut w = hanging(0.1);
+        w.entities[0][113] = 0.0;
+        for _ in 0..(0.4 / dt) as usize {
+            w.step(dt).unwrap();
+            assert!(w.entities[0][134].abs() <= 0.05 + 1e-12);
+        }
+        assert!(w.entities[0][66].abs() > 2.0 * PI / 50.0);
     }
 }

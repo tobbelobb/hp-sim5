@@ -1,185 +1,15 @@
-//! Coupled solve of the cable rows: an alternative numerical method for the discrete
-//! problem `solve_row` iterates on, not a different physical model. **Experimental and off by
-//! default** (`options[19]` = 0).
-//!
-//! The Gauss-Seidel sweeps visit one row at a time. This module gathers every row,
-//! linearises them together (sparse gradients over entity translation and rotation
-//! slots, plus a separate gradient for the damping displacement), solves the small dense
-//! system `(Kc + γ·Kd + α) Δλ = r` with a one-sided active set (cables cannot push, λ ≤ 0),
-//! and applies all corrections at once. The matrix is not symmetric in general and its symmetric part
-//! need not be positive definite (J, Jd and the weighted response U differ), so the active-set routine
-//! is written and tested for general matrices. The residual `r = −C − αλ + γ·d` is evaluated
-//! exactly by `gather` at every pass, so the matrix only shapes the step.
-//!
-//! # Contract
-//!
-//! `solve` either **accepts** or **declines**; it never returns a partial iterate.
-//! * It accepts only when, at the final state, every row's complementarity violation is at
-//!   most `tolerance` (λ < 0 ⇒ r = 0, λ = 0 ⇒ r ≥ 0), all residuals and multipliers are finite
-//!   (a NaN is never skipped by a running maximum), multipliers are unilateral (λ ≤ 0), and none of
-//!   the situations below is present.
-//! * It declines (see [`Fallback`]) on an invalid configuration, zero-stiffness rows, singular or
-//!   unsettled active-set systems, non-finite or inadmissible steps, motors loaded beyond
-//!   `torque_margin` of their torque limit, an exhausted pass budget, corrections too large for a
-//!   first-order step (`linearization_limit`), and cables that damping holds taut while they are
-//!   geometrically slack.
-//! * The caller restores the entities and joints from before the attempt when `solve` declines and
-//!   runs the production sweeps from scratch (`PhysicsWorld::constraints`). Tests compare the world
-//!   bit for bit with a never-attempted run after declined steps.
-//!
-//! # What this does not establish
-//!
-//! Acceptance means the row equations hold at the final state and no known ambiguity gate fired. It
-//! does not mean the result equals the production sweeps' result: the one-sided row problem can have
-//! several solutions and the end state of a step depends on the path of corrections (see the
-//! research topic note `coupled-cable-solve-gaps`). The gates below are empirical heuristics tuned on
-//! recorded HP3/HP4 workloads, not derived conditions. One accepted step in a heavy-effector
-//! start-up transient differs from the sweeps in spool angle by 0.1° while tensions agree to 0.004%;
-//! that is unexplained.
-//!
-//! Motor torque limits are the reason for the margin. Production yields a motor from the
-//! multiplier of an intermediate sweep, which permanently displaces the spool even when the
-//! converged no-slip solution respects the limit. Declining when a limited motor carries more than
-//! `torque_margin` of its limit avoids the cases of that kind that were found, not all of them.
-//!
-//! # Why large corrections are declined
-//!
-//! Each correction moves bodies and spools along gradients frozen when the row was gathered.
-//! The final state is therefore `x⁰ − Σ U(xₖ) Δλₖ`, a path integral, not a function of the final
-//! multipliers alone. When the corrections are small (a µm of effector motion, a milliradian
-//! of spool rotation) every consistent method lands on the same state to within the
-//! linearisation error. When a light spool turns by a large angle per correction, the end state
-//! depends on how the corrections are chunked: a Newton step of 100% of the correction, one of
-//! 3%, and Gauss-Seidel sweeps give three different states (a 0.5 N spread on a 31 N cable in
-//! the heavy-effector replay), each satisfying the row equations to 1e-10 m. The first
-//! correction's residual measures that effect, so a large one declines the attempt.
+//! Linearly implicit unilateral cable constraints. All rows use one prediction
+//! of the routed geometry. Solve in multiplier space before committing any
+//! translation, shaft rotation or torque to the world.
 use super::*;
 
-/// Numerical settings of the coupled solve. None of them is a physical parameter.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CoupledConfig {
-    /// Largest accepted complementarity violation of any row (m).
-    pub tolerance: f64,
-    /// Most linearised corrections applied before the attempt is declined.
-    pub max_passes: usize,
-    /// Fraction of a motor's torque limit above which the attempt is declined.
-    pub torque_margin: f64,
-    /// Largest violation (m) allowed after the first correction. A larger one means the
-    /// correction moved the geometry enough that the end state depends on how the corrections
-    /// are chunked (see the module notes), so the attempt is declined.
-    pub linearization_limit: f64,
-    /// Decline when the converged solution has a row held taut by damping while geometrically
-    /// slack (the sweeps' answer there depends on visiting order). Analysis can turn it off.
-    pub decline_slack_held: bool,
-}
-impl CoupledConfig {
-    pub fn new(tolerance: f64) -> Self {
-        Self { tolerance, max_passes: 3, torque_margin: 0.5, linearization_limit: 1e-6, decline_slack_held: true }
-    }
-    /// True when every threshold is a usable number. A NaN or infinite threshold would make a
-    /// comparison in `solve` silently pass (`x > NaN` is false), so a bad configuration is refused
-    /// as a whole instead of being interpreted.
-    pub fn is_valid(&self) -> bool {
-        self.tolerance.is_finite()
-            && self.tolerance > 0.0
-            && self.torque_margin.is_finite()
-            && self.torque_margin >= 0.0
-            && self.linearization_limit.is_finite()
-            && self.linearization_limit >= 0.0
-    }
-}
-
-/// Why an attempt was declined.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fallback {
-    /// A damping-only row (no stiffness) is present.
-    ZeroStiffnessRow,
-    /// The active-set system is singular or too ill-conditioned to trust.
+pub enum LinearError {
     SingularSystem,
-    /// The active set did not settle within its iteration budget.
     ActiveSetUnsettled,
-    /// A non-finite quantity, or a multiplier that is not unilateral.
     InvalidStep,
-    /// A torque-limited motor is loaded beyond `torque_margin` of its limit.
-    TorqueMargin,
-    /// Not converged within `max_passes` corrections.
-    PassBudget,
-    /// Damping holds, or would hold, a geometrically slack cable taut.
-    SlackDamping,
-    /// The first correction moved the geometry too much for a first-order step.
-    Nonlinear,
-    /// The configuration holds a non-finite or non-positive threshold.
-    InvalidConfig,
-}
-pub const FALLBACKS: [Fallback; 9] = [
-    Fallback::ZeroStiffnessRow,
-    Fallback::SingularSystem,
-    Fallback::ActiveSetUnsettled,
-    Fallback::InvalidStep,
-    Fallback::TorqueMargin,
-    Fallback::PassBudget,
-    Fallback::SlackDamping,
-    Fallback::Nonlinear,
-    Fallback::InvalidConfig,
-];
-impl Fallback {
-    pub fn index(self) -> usize {
-        FALLBACKS.iter().position(|f| *f == self).unwrap_or(0)
-    }
-    pub fn name(self) -> &'static str {
-        [
-            "zero-stiffness row",
-            "singular system",
-            "active set unsettled",
-            "invalid step",
-            "torque margin",
-            "pass budget",
-            "slack cable held by damping",
-            "geometry too nonlinear",
-            "invalid configuration",
-        ][self.index()]
-    }
 }
 
-/// Result of one attempt.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Outcome {
-    /// `nonlinearity` is the violation left after the first correction (0 when none was needed).
-    Accepted { passes: usize, violation: f64, nonlinearity: f64 },
-    Declined(Fallback),
-}
-
-/// Cumulative counters, so a test or benchmark can tell the coupled solve from the sweeps.
-#[derive(Clone, Debug, Default)]
-pub struct SolveReport {
-    pub attempts: u64,
-    pub accepted: u64,
-    /// Linearised corrections applied by accepted attempts.
-    pub passes: u64,
-    pub declined: [u64; FALLBACKS.len()],
-    pub last: Option<Outcome>,
-}
-impl SolveReport {
-    pub fn declined_total(&self) -> u64 {
-        self.declined.iter().sum()
-    }
-    pub fn declined_for(&self, reason: Fallback) -> u64 {
-        self.declined[reason.index()]
-    }
-    pub(crate) fn record(&mut self, outcome: Outcome) {
-        self.attempts += 1;
-        match outcome {
-            Outcome::Accepted { passes, .. } => {
-                self.accepted += 1;
-                self.passes += passes as u64;
-            }
-            Outcome::Declined(reason) => self.declined[reason.index()] += 1,
-        }
-        self.last = Some(outcome);
-    }
-}
-
-/// One row's gathered geometry, retained while all rows are solved together.
 #[derive(Default)]
 struct RowState {
     bodies: Vec<Body>,
@@ -189,34 +19,68 @@ struct RowState {
     response: AngularResponse,
     directions: Vec<V>,
     joint_flags: Vec<u32>,
-    error: f64,
-    denom: f64,
-    residual: f64,
-    // Sparse geometric gradient J and displacement response U (dx = −U λ) over
-    // slots 6·entity + {0..3 translation, 3..6 rotation vector}.
+    // Shortening per coordinate, and inverse-mass response per impulse.
+    compliance: f64,
+    diagonal: f64,
     jv: Vec<(usize, f64)>,
     uv: Vec<(usize, f64)>,
-    // Gradient of the damping displacement ∇C·(x − xⁿ), which differs from J because
-    // rotation of spools is counted through the arm as well.
-    dv: Vec<(usize, f64)>,
 }
 
-/// Buffers reused by every attempt.
 #[derive(Default)]
-pub struct Workspace {
+pub(crate) struct Workspace {
     states: Vec<RowState>,
-    dense: Vec<f64>,
-    touched: Vec<usize>,
+    motion: Vec<f64>,
+    rhs: Vec<f64>,
+    lambda: Vec<f64>,
+    block: BlockWorkspace,
+}
+
+#[derive(Default)]
+struct BlockWorkspace {
     matrix: Vec<f64>,
-    live: Vec<usize>,
+    column: Vec<f64>,
+    lambda: Vec<f64>,
     delta: Vec<f64>,
+    step: Vec<f64>,
     work: ActiveSetWork,
+}
+
+const MAX_DENSE_ROWS: usize = 64;
+
+// Only shared mobile coordinates can transmit an impulse between rows.
+// Partition large systems so unrelated cables cannot change the method
+// used for a small, stiff subsystem.
+fn connected_rows(states: &[RowState], coordinates: usize) -> Vec<Vec<usize>> {
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let mut parent: Vec<_> = (0..states.len()).collect();
+    let mut owner = vec![usize::MAX; coordinates];
+    for (r, row) in states.iter().enumerate() {
+        for &(i, _) in row.jv.iter().chain(&row.uv) {
+            if owner[i] == usize::MAX {
+                owner[i] = r;
+            } else {
+                let a = root(&mut parent, owner[i]);
+                let b = root(&mut parent, r);
+                parent[b] = a;
+            }
+        }
+    }
+    let mut groups = vec![Vec::new(); states.len()];
+    for r in 0..states.len() {
+        groups[root(&mut parent, r)].push(r);
+    }
+    groups
 }
 
 fn linearize(es: &[Entity], st: &mut RowState) {
     st.jv.clear();
     st.uv.clear();
-    st.dv.clear();
     for b in &st.bodies {
         let e = &es[b.id];
         let o = b.id * 6;
@@ -224,14 +88,6 @@ fn linearize(es: &[Entity], st: &mut RowState) {
             if e[43] > 0.0 {
                 st.jv.push((o + a, b.gc[a]));
                 st.uv.push((o + a, b.gf[a] * e[43]));
-            }
-            if e[53] != 0.0 {
-                st.dv.push((o + a, b.gc[a]));
-            }
-        }
-        if e[54] != 0.0 && e[52] != 0.0 {
-            for a in 0..3 {
-                st.dv.push((o + 3 + a, b.arm[a]));
             }
         }
         if !b.coupled && e[55] != 0.0 && e[52] != 0.0 {
@@ -245,7 +101,6 @@ fn linearize(es: &[Entity], st: &mut RowState) {
     for &(carrier, gc, _) in &st.groups {
         for (a, &g) in gc.iter().enumerate() {
             st.jv.push((carrier * 6 + 3 + a, g));
-            st.dv.push((carrier * 6 + 3 + a, g));
         }
     }
     for &(carrier, angular) in &st.response.bodies {
@@ -264,14 +119,16 @@ fn linearize(es: &[Entity], st: &mut RowState) {
         }
         for a in 0..3 {
             st.jv.push((sp.id * 6 + 3 + a, sp.grad * sp.axis[a]));
-            st.dv.push((sp.id * 6 + 3 + a, sp.grad * sp.axis[a]));
         }
         if !st.response.owns(sp.id) && sp.inv > 0.0 && sp.grad.abs() > EPS {
             for a in 0..3 {
-                st.uv.push((sp.id * 6 + 3 + a, sp.inv * sp.grad_f * sp.axis[a]));
+                st.uv
+                    .push((sp.id * 6 + 3 + a, sp.inv * sp.grad_f * sp.axis[a]));
             }
         }
     }
+    st.uv.retain(|&(_, v)| v != 0.0);
+    st.jv.retain(|&(_, v)| v != 0.0);
 }
 
 /// Solves `m x = b` in place (dense, partial pivoting, n×n row-major). False when the
@@ -340,11 +197,20 @@ pub fn active_set_step(
     tol: f64,
     work: &mut ActiveSetWork,
     delta: &mut [f64],
-) -> Result<(), Fallback> {
-    if matrix[..m * m].iter().chain(&residual[..m]).chain(&mult[..m]).any(|x| !x.is_finite()) {
-        return Err(Fallback::InvalidStep);
+) -> Result<(), LinearError> {
+    if matrix[..m * m]
+        .iter()
+        .chain(&residual[..m])
+        .chain(&mult[..m])
+        .any(|x| !x.is_finite())
+    {
+        return Err(LinearError::InvalidStep);
     }
-    let ActiveSetWork { active, sub_m, sub_b } = work;
+    let ActiveSetWork {
+        active,
+        sub_m,
+        sub_b,
+    } = work;
     active.clear();
     active.extend((0..m).map(|k| mult[k] < 0.0 || residual[k] < 0.0));
     for _ in 0..4 * m + 8 {
@@ -380,7 +246,7 @@ pub fn active_set_step(
                 ii += 1;
             }
             if !dense_solve(sub_m, sub_b, a) {
-                return Err(Fallback::SingularSystem);
+                return Err(LinearError::SingularSystem);
             }
             let mut ii = 0;
             for k in 0..m {
@@ -414,253 +280,348 @@ pub fn active_set_step(
         }
         if !changed {
             let ok = (0..m).all(|k| (mult[k] + delta[k]).is_finite() && mult[k] + delta[k] <= 0.0);
-            return if ok { Ok(()) } else { Err(Fallback::InvalidStep) };
+            return if ok {
+                Ok(())
+            } else {
+                Err(LinearError::InvalidStep)
+            };
         }
     }
-    Err(Fallback::ActiveSetUnsettled)
+    Err(LinearError::ActiveSetUnsettled)
 }
 
-/// Gathers every row and evaluates its discrete equation at the current iterate.
-///
-/// Returns `(worst complementarity violation, largest slack pull)`. Both are NaN when any row's
-/// error or residual is not finite: `f64::max` and `f64::min` return the other operand when one is
-/// NaN, so a plain running maximum would silently skip a poisoned row and report convergence.
-fn gather_all(es: &[Entity], js: &mut [Joint], rows: &[Row], ws: &mut Workspace, mult: &[f64]) -> (f64, f64) {
-    let Workspace { states, live, .. } = ws;
-    live.clear();
-    let (mut worst, mut slack_pull): (f64, f64) = (0.0, 0.0);
-    let mut finite = true;
-    for (r, row) in rows.iter().enumerate() {
-        let st = &mut states[r];
-        let error = gather(es, js, row, &mut st.bodies, &mut st.spins, &mut st.directions, &mut st.joint_flags);
-        st.error = error;
-        // XPBD damping acts on the row's lengthening this step at the current iterate.
-        let mut disp = st.spins.iter().map(|s| s.disp).sum::<f64>();
-        for b in st.bodies.iter() {
-            let e = &es[b.id];
-            if e[53] != 0.0 {
-                disp += dot(b.gc, sub(v(e, 0), v(e, 7)));
+// Backward Euler for a Kelvin–Voigt rope in tension. With extension C,
+// T = max(0, k*C + b*(C - max(0, C_previous))/dt). This is zero
+// whenever C < 0 and charges damping only for the stretched part of onset.
+// Divide each row by its dynamic stiffness to keep the residual in metres.
+fn equation(row: &Row, error: f64, displacement: f64) -> (f64, f64) {
+    let previous_stretch = (error + displacement).max(0.0);
+    if row.zero {
+        if row.damping_step > 0.0 {
+            (previous_stretch - error, 1.0 / row.damping_step)
+        } else {
+            (0.0, f64::INFINITY)
+        }
+    } else {
+        let scale = 1.0 / (1.0 + row.gamma);
+        (
+            row.gamma * scale * previous_stretch - error,
+            row.alpha * scale,
+        )
+    }
+}
+
+fn shortening(row: &RowState, motion: &[f64]) -> f64 {
+    row.jv.iter().map(|&(i, g)| motion[i] * g).sum()
+}
+
+fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) {
+    let n = ws.states.len();
+    ws.motion.fill(0.0);
+    for row in &mut ws.states {
+        for &(i, u) in &row.uv {
+            ws.motion[i] += u;
+        }
+        row.diagonal = row.compliance + shortening(row, &ws.motion);
+        for &(i, _) in &row.uv {
+            ws.motion[i] = 0.0;
+        }
+    }
+    let limit = rows
+        .iter()
+        .map(|r| r.iterations)
+        .max()
+        .unwrap_or(1)
+        .clamp(32, 256);
+    if n <= MAX_DENSE_ROWS {
+        solve_block(
+            &ws.states,
+            &ws.rhs,
+            0..n,
+            limit,
+            &mut ws.motion,
+            &mut ws.block,
+        );
+        std::mem::swap(&mut ws.lambda, &mut ws.block.lambda);
+    } else {
+        ws.lambda.resize(n, 0.0);
+        for group in connected_rows(&ws.states, ws.motion.len()) {
+            if group.is_empty() {
+                continue;
             }
-            disp += dot(b.arm, rotation_vector(e));
-        }
-        st.residual = -error - row.alpha * mult[r] + row.gamma * disp;
-        if !error.is_finite() || !st.residual.is_finite() || !mult[r].is_finite() {
-            finite = false;
-            continue;
-        }
-        if error <= EPS && mult[r] == 0.0 {
-            // Dormant, as in `solve_row`: a geometrically slack cable carries no force. If damping
-            // alone would pull it taut (r < 0), whether the sweeps wake it depends on transient
-            // geometry of their own path, which a simultaneous solve does not reproduce.
-            slack_pull = slack_pull.max(-st.residual);
-            continue;
-        }
-        live.push(r);
-        // Complementarity: λ < 0 needs r = 0; λ = 0 needs r ≥ 0.
-        let violation = if mult[r] < 0.0 { st.residual.abs() } else { (-st.residual).max(0.0) };
-        worst = worst.max(violation);
-        // An active row that is geometrically slack is held only by damping.
-        if mult[r] < 0.0 && error < -EPS {
-            slack_pull = slack_pull.max(-error);
+            solve_block(
+                &ws.states,
+                &ws.rhs,
+                group.iter().copied(),
+                limit,
+                &mut ws.motion,
+                &mut ws.block,
+            );
+            for (r, &lambda) in group.into_iter().zip(&ws.block.lambda) {
+                ws.lambda[r] = lambda;
+            }
         }
     }
-    if finite { (worst, slack_pull) } else { (f64::NAN, f64::NAN) }
+    ws.motion.fill(0.0);
 }
 
-/// True when any torque-limited motor of a row would carry more than `margin` of its limit.
-fn loads_limit(rows: &[Row], states: &[RowState], live: &[usize], total: impl Fn(usize, usize) -> f64, margin: f64) -> bool {
-    live.iter().enumerate().any(|(k, &r)| {
-        let row = &rows[r];
-        states[r].spins.iter().any(|s| {
-            s.active
-                && s.limit.is_finite()
-                && s.limit >= 0.0
-                && row.inv_dt2 > 0.0
-                && s.grad_f.abs() > EPS
-                && total(k, r).abs() * row.inv_dt2 * s.grad_f.abs() > margin * s.limit + EPS
-        })
-    })
+fn solve_block(
+    states: &[RowState],
+    rhs: &[f64],
+    indices: impl ExactSizeIterator<Item = usize> + Clone,
+    limit: usize,
+    motion: &mut [f64],
+    ws: &mut BlockWorkspace,
+) {
+    const LENGTH_TOLERANCE: f64 = 1e-12;
+    let n = indices.len();
+    ws.lambda.clear();
+    ws.lambda.resize(n, 0.0);
+    ws.delta.resize(n, 0.0);
+    for pass in 0..limit {
+        // Store U*lambda in the shared coordinate vector. A sweep costs
+        // linear work in the number of row entries, even for large scenes.
+        for (r, id) in indices.clone().enumerate() {
+            let st = &states[id];
+            if st.diagonal <= 0.0 {
+                continue;
+            }
+            let residual = rhs[id] - shortening(st, motion) - st.compliance * ws.lambda[r];
+            let next = (ws.lambda[r] + residual / st.diagonal).min(0.0);
+            let delta = next - ws.lambda[r];
+            ws.lambda[r] = next;
+            for &(i, u) in &st.uv {
+                motion[i] += u * delta;
+            }
+        }
+        let mut settled = true;
+        for (r, id) in indices.clone().enumerate() {
+            let st = &states[id];
+            let residual = rhs[id] - shortening(st, motion) - st.compliance * ws.lambda[r];
+            ws.delta[r] = residual;
+            let violation = if ws.lambda[r] < 0.0 {
+                residual.abs()
+            } else {
+                (-residual).max(0.0)
+            };
+            settled &= residual.is_finite() && violation <= LENGTH_TOLERANCE;
+        }
+        if settled {
+            break;
+        }
+        if pass == 0 && n <= MAX_DENSE_ROWS {
+            // Assemble the small coupled system only when a sweep leaves
+            // other rows out of balance. Singular active blocks continue
+            // refining the same multipliers in the coordinate vector.
+            ws.matrix.resize(n * n, 0.0);
+            ws.step.resize(n, 0.0);
+            let column = &mut ws.column;
+            column.resize(motion.len(), 0.0);
+            for (j, id) in indices.clone().enumerate() {
+                let st = &states[id];
+                for &(i, u) in &st.uv {
+                    column[i] += u;
+                }
+                for (i, other) in indices.clone().enumerate() {
+                    let row = &states[other];
+                    ws.matrix[i * n + j] = shortening(row, column);
+                }
+                ws.matrix[j * n + j] = st.diagonal;
+                for &(i, _) in &st.uv {
+                    column[i] = 0.0;
+                }
+            }
+            if active_set_step(
+                &ws.matrix,
+                n,
+                &ws.delta,
+                &ws.lambda,
+                LENGTH_TOLERANCE,
+                &mut ws.work,
+                &mut ws.step,
+            )
+            .is_ok()
+            {
+                for (l, d) in ws.lambda.iter_mut().zip(&ws.step) {
+                    *l += d;
+                }
+                break;
+            }
+        }
+    }
 }
 
-/// Writes the per-joint outputs of the current multipliers and loads the spools with `dl`.
-fn write_outputs(es: &mut [Entity], js: &mut [Joint], rows: &[Row], ws: &Workspace, mult: &[f64], dl: &[f64], first: bool) {
-    for (k, &r) in ws.live.iter().enumerate() {
-        let row = &rows[r];
-        let st = &ws.states[r];
-        for sp in st.spins.iter() {
-            load(es, *sp, row, dl[k], first);
-        }
-        for (i, j) in js[row.start..row.end].iter_mut().enumerate() {
-            let share = j[38] * mult[r];
-            j[37] = st.joint_flags[i] as f64;
-            j[31] = share;
-            put_v(j, 32, scale(st.directions[i], share * row.inv_dt2));
-            j[35] = share.abs() * row.inv_dt2;
-        }
-    }
-}
-
-/// One row's state at the end of a solve, for checking the discrete equations directly.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct RowAudit {
-    /// Multiplier (λ ≤ 0 is tension).
-    pub lambda: f64,
-    /// Constraint value C = Σd − Σr of the final state (m); positive is stretched.
-    pub error: f64,
-    /// Residual r = −C − αλ + γ·d of the final state. KKT: λ < 0 ⇒ r = 0, λ = 0 ⇒ r ≥ 0.
-    pub residual: f64,
-    /// Skipped by the production rule for geometrically slack rows (C ≤ ε and λ = 0).
-    pub dormant: bool,
-}
-impl RowAudit {
-    /// Complementarity violation (m) in the sense the solvers use.
-    pub fn violation(&self) -> f64 {
-        if !self.residual.is_finite() || !self.lambda.is_finite() {
-            // `f64::max` would turn a NaN residual into 0, i.e. report a poisoned row as satisfied.
-            return f64::NAN;
-        }
-        if self.lambda < 0.0 { self.residual.abs() } else { (-self.residual).max(0.0) }
-    }
-}
-/// Evaluates every row's discrete equation at the current state and multipliers, whichever
-/// solver produced them.
-pub(crate) fn audit(es: &[Entity], js: &mut [Joint], rows: &[Row], ws: &mut Workspace, mult: &[f64], out: &mut Vec<RowAudit>) {
-    if ws.states.len() < rows.len() {
-        ws.states.resize_with(rows.len(), RowState::default);
-    }
-    gather_all(es, js, rows, ws, mult);
-    out.clear();
-    for (r, row) in rows.iter().enumerate() {
-        let st = &ws.states[r];
-        let _ = row;
-        out.push(RowAudit {
-            lambda: mult[r],
-            error: st.error,
-            residual: st.residual,
-            dormant: st.error <= EPS && mult[r] == 0.0,
-        });
-    }
-}
-
-/// Attempts the coupled solve. On `Err` the entities, joints and multipliers hold a
-/// half-finished iterate: the caller must restore them (see the module contract).
 pub(crate) fn solve(
     es: &mut [Entity],
     js: &mut [Joint],
     members: &[Vec<usize>],
     rows: &[Row],
-    mult: &mut [f64],
     ws: &mut Workspace,
-    cfg: &CoupledConfig,
-) -> Result<(usize, f64, f64), Fallback> {
-    if !cfg.is_valid() {
-        return Err(Fallback::InvalidConfig);
-    }
+) {
     let n = rows.len();
-    if rows.iter().any(|r| r.zero) {
-        return Err(Fallback::ZeroStiffnessRow);
+    ws.states.resize_with(n, RowState::default);
+    ws.motion.resize(es.len() * 6, 0.0);
+    ws.rhs.resize(n, 0.0);
+    for (i, (row, st)) in rows.iter().zip(&mut ws.states).enumerate() {
+        let error = gather(
+            es,
+            js,
+            row,
+            &mut st.bodies,
+            &mut st.spins,
+            &mut st.directions,
+            &mut st.joint_flags,
+        );
+        let mut disp = 0.0;
+        if row.gamma > 0.0 || row.zero {
+            for b in &st.bodies {
+                let e = &es[b.id];
+                if e[53] != 0.0 {
+                    disp += dot(b.gc, sub(v(e, 0), v(e, 7)));
+                }
+                // A shaft's rotation is already counted by its spin coordinate.
+                if !st.spins.iter().any(|sp| sp.id == b.id) {
+                    disp += dot(b.arm, rotation_vector(e));
+                }
+            }
+            disp += st.spins.iter().map(|sp| sp.disp).sum::<f64>();
+        }
+        let (rhs, compliance) = equation(row, error, disp);
+        ws.rhs[i] = rhs;
+        angular_response(
+            es,
+            members,
+            &mut st.bodies,
+            &st.spins,
+            &mut st.groups,
+            &mut st.rotors,
+            &mut st.response,
+        );
+        linearize(es, st);
+        if compliance.is_infinite() {
+            st.uv.clear();
+            st.jv.clear();
+            ws.rhs[i] = 0.0;
+            st.compliance = 1.0;
+        } else {
+            st.compliance = compliance;
+        }
     }
-    if ws.states.len() < n {
-        ws.states.resize_with(n, RowState::default);
-    }
-    if ws.dense.len() < es.len() * 6 {
-        ws.dense.resize(es.len() * 6, 0.0);
-    }
-    let mut passes = 0;
-    let mut nonlinearity = 0.0;
+    solve_multipliers(ws, rows);
+    // At a guide, |x| has a corner. An independent point mass drawn
+    // radially to a fixed guide can stop at its centre. Extending the
+    // initial tangent past the centre gives a negative segment length.
+    // Once a segment collapses its shortening is fixed at its initial
+    // length; the remaining spans and the rope compliance carry the load.
+    let mut bounds = Vec::new();
     loop {
-        let (worst, slack_pull) = gather_all(es, js, rows, ws, mult);
-        if !worst.is_finite() || mult.iter().any(|m| !m.is_finite() || *m > 0.0) {
-            return Err(Fallback::InvalidStep);
-        }
-        if loads_limit(rows, &ws.states, &ws.live, |_, r| mult[r], cfg.torque_margin) {
-            return Err(Fallback::TorqueMargin);
-        }
-        if passes == 1 {
-            nonlinearity = worst;
-        }
-        if passes == 1 && worst > cfg.linearization_limit {
-            return Err(Fallback::Nonlinear);
-        }
-        if worst <= cfg.tolerance {
-            if cfg.decline_slack_held && slack_pull > cfg.tolerance {
-                return Err(Fallback::SlackDamping);
-            }
-            ws.delta.clear();
-            ws.delta.resize(ws.live.len(), 0.0);
-            write_outputs(es, js, rows, ws, mult, &ws.delta, false);
-            return Ok((passes, worst, nonlinearity));
-        }
-        if passes >= cfg.max_passes {
-            return Err(Fallback::PassBudget);
-        }
-        let Workspace { states, dense, touched, matrix, live, delta, work } = ws;
-        for &r in live.iter() {
-            let row = &rows[r];
-            let st = &mut states[r];
-            angular_response(es, members, &mut st.bodies, &st.spins, &mut st.groups, &mut st.rotors, &mut st.response);
-            st.denom = mechanical(es, &st.bodies, &st.spins, &st.response);
-            // Rows that cannot respond are skipped by the sweeps; one carrying force cannot be.
-            if (1.0 + row.gamma) * st.denom + row.alpha <= EPS && mult[r] != 0.0 {
-                return Err(Fallback::SingularSystem);
-            }
-        }
-        live.retain(|&r| (1.0 + rows[r].gamma) * states[r].denom + rows[r].alpha > EPS);
-        let m = live.len();
-        for &r in live.iter() {
-            linearize(es, &mut states[r]);
-        }
-        // matrix[k][j] = Σ J_k·U_j + γ_k Σ Jd_k·U_j + α_k δ_kj
-        matrix.clear();
-        matrix.resize(m * m, 0.0);
-        for (jj, &rj) in live.iter().enumerate() {
-            touched.clear();
-            for &(slot, u) in &states[rj].uv {
-                dense[slot] += u;
-                touched.push(slot);
-            }
-            for (kk, &rk) in live.iter().enumerate() {
-                let (mut kc, mut kd) = (0.0, 0.0);
-                for &(slot, jv) in &states[rk].jv {
-                    kc += jv * dense[slot];
-                }
-                for &(slot, dv) in &states[rk].dv {
-                    kd += dv * dense[slot];
-                }
-                matrix[kk * m + jj] = kc + rows[rk].gamma * kd + if kk == jj { rows[rk].alpha } else { 0.0 };
-            }
-            for &slot in touched.iter() {
-                dense[slot] = 0.0;
-            }
-        }
-        let residual: Vec<f64> = live.iter().map(|&r| states[r].residual).collect();
-        let current: Vec<f64> = live.iter().map(|&r| mult[r]).collect();
-        delta.clear();
-        delta.resize(m, 0.0);
-        active_set_step(matrix, m, &residual, &current, cfg.tolerance, work, delta)?;
-        if loads_limit(rows, states, live, |k, r| mult[r] + delta[k], cfg.torque_margin) {
-            return Err(Fallback::TorqueMargin);
-        }
-        for (k, &r) in live.iter().enumerate() {
-            mult[r] += delta[k];
-        }
-        write_outputs(es, js, rows, ws, mult, &ws.delta, passes == 0);
-        for (k, &r) in ws.live.iter().enumerate() {
-            let l = ws.delta[k];
-            let st = &ws.states[r];
-            if l == 0.0 || st.denom <= EPS {
+        let old_size = ws.rhs.len();
+        for (r, row) in rows.iter().enumerate() {
+            if row.end - row.start < 2 || ws.lambda[r] == 0.0 {
                 continue;
             }
-            st.response.apply(es, l);
-            for b in st.bodies.iter() {
-                correct(es, b, l);
-            }
-            for sp in st.spins.iter() {
-                if !st.response.owns(sp.id) {
-                    correct_spin(es, sp, l);
+            for (k, j) in js[row.start..row.end].iter().enumerate() {
+                for side in 0..2 {
+                    let id = j[side] as usize;
+                    let guide = j[1 - side] as usize;
+                    let e = &es[id];
+                    let inv_mass = e[43];
+                    if inv_mass <= 0.0
+                        || e[50] >= 0.0
+                        || e[52] != 0.0
+                        || es[guide][50] >= 0.0
+                        || es[guide][43] > 0.0
+                        || es[guide][52] != 0.0
+                    {
+                        continue;
+                    }
+                    let joint = row.start + k;
+                    if bounds.iter().any(|&(index, _)| index == joint) {
+                        continue;
+                    }
+                    let guide_point = attachment(es, guide, v(j, if side == 0 { 7 } else { 4 }));
+                    let mass_point = attachment(es, id, v(j, if side == 0 { 4 } else { 7 }));
+                    let arm = sub(guide_point, mass_point);
+                    let distance = length(arm);
+                    if distance <= EPS
+                        || -ws.lambda[r] * inv_mass * j[38] <= distance
+                        || js
+                            .iter()
+                            .filter(|j| j[2] == id as f64 || j[3] == id as f64)
+                            .count()
+                            != 1
+                    {
+                        continue;
+                    }
+                    // Add length >= 0 to the same complementarity problem.
+                    // This mass has just one radial force. Its added row
+                    // couples only to that rope and can also become inactive.
+                    let mut bound = RowState::default();
+                    for (axis, g) in scale(arm, -1.0 / distance).into_iter().enumerate() {
+                        bound.jv.push((id * 6 + axis, g));
+                        bound.uv.push((id * 6 + axis, inv_mass * g));
+                    }
+                    ws.states.push(bound);
+                    ws.rhs.push(distance);
+                    bounds.push((joint, r));
                 }
             }
         }
-        passes += 1;
+        if old_size == ws.rhs.len() {
+            break;
+        }
+        solve_multipliers(ws, rows);
     }
+    for (st, &l) in ws.states.iter().zip(&ws.lambda) {
+        for &(slot, u) in &st.uv {
+            ws.motion[slot] -= u * l;
+        }
+    }
+    for ((row, st), &l) in rows.iter().zip(&ws.states).zip(&ws.lambda) {
+        for &s in &st.spins {
+            load(es, s, row, l, true);
+        }
+        for (i, j) in js[row.start..row.end].iter_mut().enumerate() {
+            let share = j[38] * l;
+            j[31] = share;
+            put_v(j, 32, scale(st.directions[i], share * row.inv_dt2));
+            j[35] = share.abs() * row.inv_dt2;
+            j[37] = st.joint_flags[i] as f64;
+        }
+    }
+    for (k, (j, r)) in bounds.into_iter().enumerate() {
+        let reaction = ws.lambda[n + k];
+        let share = js[j][31] - reaction;
+        let direction = ws.states[r].directions[j - rows[r].start];
+        js[j][31] = share;
+        js[j][35] = share.abs() * rows[r].inv_dt2;
+        put_v(&mut js[j], 32, scale(direction, share * rows[r].inv_dt2));
+    }
+    // Relative rotor rotations use the predicted carrier frame. Apply them
+    // before rotating carriers, then body synchronization composes the two.
+    for mounted in [true, false] {
+        for (id, d) in ws.motion.chunks_exact(6).enumerate() {
+            if (es[id][50] >= 0.0) != mounted {
+                continue;
+            }
+            let translation = v(d, 0);
+            if translation != [0.0; 3] {
+                let pos = add(v(&es[id], 0), translation);
+                put_v(&mut es[id], 0, pos);
+                es[id][63] = 1.0;
+            }
+            let rotation = v(d, 3);
+            let angle = length(rotation);
+            if angle > 0.0 {
+                let orient = qnorm(mul(
+                    axis_angle(scale(rotation, 1.0 / angle), angle),
+                    q(&es[id], 3),
+                ));
+                put_q(&mut es[id], 3, orient);
+                es[id][64] = 1.0;
+                update_local(es, id);
+            }
+        }
+    }
+    ws.motion.fill(0.0);
 }
