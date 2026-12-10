@@ -1,0 +1,8 @@
+{
+  "investigation_id": "2026-12-10-native-solver-speed",
+  "date": "2026-12-10",
+  "source_revision": "fceed731f94fbe94e0b9c334f8b51f5923eae87e",
+  "machine": ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"],
+  "evidence_type": ["simulation", "synthetic", "theoretical"],
+  "status": "exploratory"
+}

@@ -1,0 +1,54 @@
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -3664,7 +3664,9 @@
+     for _ in 0..8 {
+         let fall = if stribeck > 0.0 { stiction / stribeck * decay(w) } else { 0.0 };
+         let slope = 1.0 + mobility * (viscous - fall);
+-        w -= (w + mobility * law(w) - free.abs()) / slope;
++        let next = w - (w + mobility * law(w) - free.abs()) / slope;
++        if next == w { break; }
++        w = next;
+     }
+     law(w) / w.max(STICK_CREEP)
+ }
+--- a/src/wasm/cable_solver/src/lib.rs
++++ b/src/wasm/cable_solver/src/lib.rs
+@@ -660,6 +660,29 @@
+     directions: Vec<V>,
+     joint_flags: Vec<u32>,
+ }
++// Scale before Cholesky. A Gershgorin bound screens out rank-deficient or
++// poorly conditioned blocks that need the baseline spectral pseudoinverse.
++fn solve_angular(t: [f64; 9], rhs: V) -> V {
++    let high = t[0].max(t[4]).max(t[8]);
++    let low = (t[0] - t[1].abs() - t[2].abs())
++        .min(t[4] - t[3].abs() - t[5].abs())
++        .min(t[8] - t[6].abs() - t[7].abs());
++    let asym = (t[1]-t[3]).abs().max((t[2]-t[6]).abs()).max((t[5]-t[7]).abs());
++    if high.is_finite() && low > 1e-6 * high && asym <= 8.0 * f64::EPSILON * high {
++        let d0 = t[0] / high;
++        let l10 = (t[1] / high) / d0;
++        let l20 = (t[2] / high) / d0;
++        let d1 = t[4] / high - l10 * l10 * d0;
++        let l21 = (t[5] / high - l20 * l10 * d0) / d1;
++        let d2 = t[8] / high - l20*l20*d0 - l21*l21*d1;
++        let y0 = rhs[0] / high;
++        let y1 = rhs[1] / high - l10*y0;
++        let z = (rhs[2] / high - l20*y0 - l21*y1) / d2;
++        let y = y1/d1 - l21*z;
++        return [y0/d0 - l10*y - l20*z, y, z];
++    }
++    matrix_vec(&engine::inverse_tensor(t), 0, rhs)
++}
+ fn angular_response(
+     es: &[Entity],
+     members: &[Vec<usize>],
+@@ -729,7 +752,7 @@
+             rhs = add(rhs, scale(coupling, -inverse * grad_f));
+             rotors.push((id, axis, coupling, inverse, grad, grad_f));
+         }
+-        let angular = matrix_vec(&engine::inverse_tensor(tensor), 0, rhs);
++        let angular = solve_angular(tensor, rhs);
+         result.denominator += dot(gc, angular);
+         result.bodies.push((carrier, angular));
+         for &(id, axis, coupling, inverse, grad, grad_f) in rotors.iter() {

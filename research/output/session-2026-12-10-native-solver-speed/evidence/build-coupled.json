@@ -1,0 +1,74 @@
+{
+  "profile": "release",
+  "platform": "linux",
+  "arch": "x64",
+  "nodeApi": 8,
+  "nodeApiHeaders": {
+    "directory": "/content/sim/src/wasm/cable_solver/native/node-api",
+    "sha256": {
+      "node_api.h": "d14db85d16f182045c42745a6e44b96e932dfe6e3bfcaac7a1096fae8412c579",
+      "node_api_types.h": "8d5d854088d5725fec9775510e0aeeeb790a41ad083c49bb721d950b86e6bd61",
+      "js_native_api.h": "048b4efdcd823f30afd323d61c8aba5be285077f9d790feb52a6fa6382df2541",
+      "js_native_api_types.h": "0410c31e227f81e2981363c4d543f4832ac3df785343ec64cee621742ff8a034"
+    }
+  },
+  "sources": {
+    "Cargo.toml": "5a9e09ecfdfd56431ef44fa6fa1a357521c842077bdff7cd710a57d0ce12cdef",
+    "Cargo.lock": "a0a9caf169eefd7a27d9d65eb3fb0d9a2a8aba62b58697edab8b479b643e92c9",
+    "native/node_bridge.c": "7b2a54d05c108a895436f7bd52cc8188b85fb005514056f56564fa30fffe39e4",
+    "native/node-api/node_api.h": "d14db85d16f182045c42745a6e44b96e932dfe6e3bfcaac7a1096fae8412c579",
+    "native/node-api/node_api_types.h": "8d5d854088d5725fec9775510e0aeeeb790a41ad083c49bb721d950b86e6bd61",
+    "native/node-api/js_native_api.h": "048b4efdcd823f30afd323d61c8aba5be285077f9d790feb52a6fa6382df2541",
+    "native/node-api/js_native_api_types.h": "0410c31e227f81e2981363c4d543f4832ac3df785343ec64cee621742ff8a034",
+    "src/abi.rs": "b290ad634dd816c13ce489829e42cc36d38fee5c1f612c1f0c2482f693aa0a88",
+    "src/engine.rs": "700f7b201746b08d13be0c3fee327484af66d2f4351fff8e74992d81be410f7f",
+    "src/lib.rs": "a58a2b50a3c7f240a2f3b68ea47b51a4c826e6834ce3fd4389b02351f5460e30"
+  },
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1",
+  "target": "x86_64-unknown-linux-gnu",
+  "rustflags": "-C\u001ftarget-cpu=native\u001f-C\u001fprofile-use=/content/sim/src/wasm/cable_solver/target/native/pgo-MK45Fh/merged.profdata",
+  "compiler": "cc",
+  "buildScriptSha256": "dd643d1ba5502411ac102ed179c2a05c6cb80734258b2aa7f9425fb07174f409",
+  "librarySha256": "080ec740a200ecdbf11200d0b968b5500607057c9b60c642866dc70b438afb73",
+  "artifactSha256": "426611d3f07dfeee4bfe08babd5da6d56170205623f6cdecf3e37a918730aab9",
+  "pgo": {
+    "profile": "/content/sim/src/wasm/cable_solver/target/native/pgo-MK45Fh/merged.profdata",
+    "sha256": "b5b7d27deba36d338a0e3f06972022f1111bb8f5a9d4749fc2174ca6c4c33138",
+    "training": {
+      "worlds": [
+        {
+          "machine": "hp3",
+          "layering": true,
+          "dt": 0.002,
+          "steps": 10000,
+          "bakedSceneSha256": "a4636249c375117f7dd2f0847751c03be9bed268930981ec51ac3b1df171b0e4"
+        },
+        {
+          "machine": "hp3",
+          "layering": false,
+          "dt": 0.002,
+          "steps": 10000,
+          "bakedSceneSha256": "7c9d154148ee80abddac0bcd73c93a74b54dc719613cf1b9ec7c2c8c951278f1"
+        },
+        {
+          "machine": "hp4",
+          "layering": true,
+          "dt": 0.002,
+          "steps": 10000,
+          "bakedSceneSha256": "0a7619f5d348e7115be98e05d32bf846772fa4209352380396e3bf09cf4632fc"
+        },
+        {
+          "machine": "hp4",
+          "layering": false,
+          "dt": 0.002,
+          "steps": 10000,
+          "bakedSceneSha256": "5aa56c97f93d328639dba370f12b1ba52aed59780165017f72237cdc822344d0"
+        }
+      ],
+      "steps": 40000,
+      "trainer": "/content/sim/scripts/train_native_physics.mjs"
+    },
+    "trainerSha256": "3a2c1684dc4fe6e850017532b4249b2ea6f7a7ea6bbf144ab8357bb5abb7c5fd",
+    "baseRustflags": null
+  }
+}

@@ -1,0 +1,70 @@
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -916,6 +916,8 @@
+ 
+ /// One continuing world, usable directly from native Rust as well as the C ABI.
+ pub struct PhysicsWorld {
++    quiet_force_n: f64,
++    sweep_counts: [u64; 2],
+     pub entities: Vec<Entity>,
+     pub options: [f64; OPTIONS],
+     cables: Vec<Cable>,
+@@ -929,6 +931,12 @@
+     snapshot: Vec<Entity>,
+     // Closed-loop motors whose step is re-run at this signed current limit.
+     saturated: Vec<(usize, f64)>,
++}
++impl Drop for PhysicsWorld {
++    fn drop(&mut self) {
++        let [solves, sweeps] = self.sweep_counts;
++        eprintln!("BLOCK {:?}", [solves, 0, sweeps]);
++    }
+ }
+ impl PhysicsWorld {
+     /// Entity records and path records are prepared once by the scene adapter.
+@@ -987,6 +995,8 @@
+             rows: Vec::new(),
+             shared,
+             topology_version: 0,
++            sweep_counts: [0; 2],
++            quiet_force_n: std::env::var("NEDO_QUIET_FORCE_N").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-6),
+             scratch: Scratch::default(),
+             snapshot: Vec::new(),
+             saturated: Vec::new(),
+@@ -3121,7 +3131,11 @@
+             let members = rotor_members(&self.entities, &kinematic);
+             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
+             let mut multipliers = vec![0.0; self.rows.len()];
++            self.sweep_counts[0] += 1;
++            let mut quiet_sweeps = 0;
+             for iter in 0..max {
++                self.sweep_counts[1] += 1;
++                let mut largest_change_n: f64 = 0.0;
+                 let forward = iter % 2 == 0;
+                 for k in 0..self.rows.len() {
+                     let r = if forward { k } else { self.rows.len() - 1 - k };
+@@ -3129,6 +3143,7 @@
+                     if iter >= row.iterations {
+                         continue;
+                     }
++                    let previous = multipliers[r];
+                     solve_row(
+                         &mut self.entities,
+                         &mut self.joints,
+@@ -3138,7 +3153,15 @@
+                         &mut multipliers[r],
+                         &mut self.scratch,
+                     );
+-                }
++                    // Weights can differ across a slipping guide. Bound the observed
++                    // change at the highest-tension leg, not only the row's first.
++                    let change = (multipliers[r] - previous).abs() * row.inv_dt2;
++                    for joint in &self.joints[row.start..row.end] {
++                        largest_change_n = largest_change_n.max(change * joint[38]);
++                    }
++                }
++                quiet_sweeps = if largest_change_n <= self.quiet_force_n { quiet_sweeps + 1 } else { 0 };
++                if quiet_sweeps >= 2 { break; }
+             }
+             finalize_force_transfers(&mut self.joints);
+             for (p, c) in self.cables.iter_mut().enumerate() {

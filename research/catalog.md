@@ -17,6 +17,13 @@ Runners whose Autocal APIs changed after they ran are listed in
 [pinned_runners.json](pinned_runners.json); reproduce them at their revision with
 `.venv/bin/python scripts/run_pinned_runner.py ID`.
 
+## Native engine performance
+
+- **Cable solver convergence and throughput.** Native HP3 and HP5 logo replays
+  already use one sweep per tick. Repeated cable solves dominate the higher
+  budget torque probes and account for about half of native HP4 logo time.
+  [Profile, numerical experiments, and physical comparisons](output/session-2026-12-10-native-solver-speed/report.md)
+
 ## Hardware and firmware
 
 - **COPacabana PlaneA and cable characterization.** FARO and force measurements

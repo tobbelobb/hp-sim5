@@ -1,0 +1,38 @@
+--- a/src/wasm/cable_solver/src/lib.rs
++++ b/src/wasm/cable_solver/src/lib.rs
+@@ -997,6 +997,7 @@
+     iter: usize,
+     accumulated: &mut f64,
+     scratch: &mut Scratch,
++    omega: f64,
+ ) {
+     let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags } = scratch;
+     let error = gather(es, js, row, bodies, spins, directions, joint_flags);
+@@ -1041,6 +1042,17 @@
+         };
+         l = new_l;
+     }
++    if omega != 1.0 && !released {
++        let projected = (*accumulated + omega * l).min(0.0);
++        let over_limit = spins.iter().any(|s| {
++            s.active && s.limit.is_finite() && s.limit >= 0.0 && row.inv_dt2 > 0.0
++                && s.grad_f.abs() > EPS
++                && projected.abs() * row.inv_dt2 * s.grad_f.abs() > s.limit + EPS
++        });
++        if !over_limit {
++            l = projected - *accumulated;
++        }
++    }
+     *accumulated += l;
+     // Sum signed corrections into torque, counting K/D only once.
+     for s in spins.iter() {
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -3137,6 +3137,7 @@
+                         iter,
+                         &mut multipliers[r],
+                         &mut self.scratch,
++                        if !frictional && iter > 0 && max >= 6 { 1.35 } else { 1.0 },
+                     );
+                 }
+             }

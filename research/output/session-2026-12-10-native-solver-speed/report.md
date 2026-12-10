@@ -1,0 +1,90 @@
+# Can NeDO ideas accelerate the native cable solver?
+
+## Baseline
+
+The starting point is native Rust at `fceed731f94fbe94e0b9c334f8b51f5923eae87e` with the repository’s release PGO build and trainer. Each machine ran 4,500 ticks at 2 ms with one substep. The motion workload uses the first nine seconds of the checked-in unlayered RRF logo schedule, with the catalogue's open-loop settings. The torque probe uses the catalogue’s 20-sweep Autocal budget, closed-loop position control on the position axes, a synthetic sinusoidal reversal on A and C, and torque control on B. The probe uses a synthetic command schedule for this calibration operating mode. Build and timing runs were sequential on the same two-thread Colab CPU VM. The headless world timer includes the command adapter and the complete native physics tick. The native timer spans the addon call. Both exclude scene loading, parsing, sampling, and recording. [Reproduction](reproduce.md)
+
+Earlier corpus results measured PGO, the native path against Wasm, and the cost of recording. Those are different comparisons. The earlier HP4 convergence study also found 0.0103 mm XY bias with eight sweeps and 0.0038 mm with ten at one substep. Its 0.01 mm pretension gate gives an existing physical check on lower iteration counts. An archived native HP5 Autocal run, `merged-hp5-s6`, has 2,157,642 ticks in 562 seconds inclusive of its service workflow and comes from a different revision. [Native performance history](../session-2026-10-15-native-optimization/report.md) · [HP4 convergence](../../../tests/benchmark/hp4_substeps.md) · [HP5 manifest](../program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-rough-bootstrap-robustness-on-imperfect-machines-hp5-pulley-redu-20f0ffb5/evidence/runs/merged-hp5-s6/manifest.json)
+
+| Workload | Sweeps per branch | Rows per branch | Native time in row sweeps | Native limit after removing every later sweep |
+|---|---:|---:|---:|---:|
+| HP3 logo | 1 | 9 | 18.2% | 1.00× |
+| HP3 torque probe | 20 | 9 | 79.8% | 4.10× |
+| HP4 logo | 10 | 9 | 50.7% | 1.83× |
+| HP4 torque probe | 20 | 9 | 66.3% | 2.70× |
+| HP5 logo | 1 | 12 | 18.5% | 1.00× |
+| HP5 torque probe | 20 | 12 | 79.5% | 4.07× |
+
+The last column is an Amdahl bound using the instrumented run, with the first sweep and the rest of the tick held at their measured cost. It is an upper bound for eliminating sweeps under that assumption. At one sweep, the pre-constraint phase alone takes over half of native HP3 and HP5 time. It includes motor prediction, integration, routing, geometry caches and friction state preparation. Removing even the first sweep could only make either about 1.23× faster in native time. HP4 spends more time on repeated sweeps across its 51 segments. On the synthetic probes the inner solve dominates native time, but the adapter and other tick work also limit headless speed. The headless-world estimates from the same phase runs range from 1.57× for the HP4 logo to 2.58× for the HP5 torque probe. The six baseline profiles exercised one inner branch per tick. The separate worn HP5r fixture exercised friction retries. [Phase data and counts](summary.json)
+
+## What transfers from NeDO
+
+NeDO's cloth results report reductions in residual at equal GPU wall time. The paper’s ablations find behavior resembling local curvature scaling, history or momentum, and a pooled step near the minimum along the proposed direction. The public Newton draft adds an experimental rigid-body path, with GPU-oriented force evaluation and PyTorch inference. Neither result determines the cost or accuracy of hp-sim5’s CPU solver. [NeDO project](https://zhoujingyu.com/nedo/) · [Paper](https://zhoujingyu.com/nedo.pdf) · [Reference code](https://github.com/zhojyu/nedo) · [Newton draft](https://github.com/newton-physics/newton-neural/pull/8)
+
+hp-sim5 already combines massless spans that can share material. Sticking contacts divide them into rows and a capstan or sheave can weight the force gradient differently from the length gradient. The existing sweeps already scale each row using its mass, angular inertia, motor impedance, damping and compliance. They update geometry after each correction and solve the angular carrier and attached-rotor response together within a row. Cross-row coupling remains the main mathematical opportunity. The prototype forms a frozen cross-row matrix using the existing generalized force response, solves the unilateral problem with up to 32 rows, and uses the existing nonlinear sweeps to polish the prediction. It currently seeds friction-free solve branches with equal-sense force weights, requires at least six allowed sweeps per row, falls back on invalid or singular blocks, and declines a prediction that would exceed a motor torque limit. The current friction and motor branches still make their own decisions. The prototype's stop criterion uses two sweeps with small observed weighted multiplier changes. This is a practical proxy for convergence. [Methods](methods.md) · [Coupled patch](coupled.patch)
+
+The frozen HP3 experiment isolates why solving the coupled equations helps. The nine-row active-set solve recovered manufactured tensions within 1.3 × 10⁻¹³ N across nominal, 1,000:1 EA, and 1,000:1 EA with a 100× lighter mover and changed taut set. Twenty alternating projected sweeps missed by 5.51 N in the last case. A nearby previous solution reduced the error to 2.06 N and exact-spectrum diagonal scaling with momentum left 6.82 N. Even the stiffness-only case, which missed the correct tensions by 0.0021 N after twenty cold sweeps, disagreed with the force law reconstructed from geometry by 0.913 N. These are frozen, fixed-spool equations at the same clock. [Frozen experiment and results](methods.md#reproducible-tangent-check)
+
+A separate experiment trained a nine-by-nine linear update from energy alone and applied the projected update with a line search. With 64 manufactured load cases per parameter set and 20 steps, nominal-only learning lowered the nominal median tension error from 3.03 × 10⁻⁷ N to 3.24 × 10⁻⁸ N but raised the worst error from 6.15 × 10⁻⁶ N to 0.60 N. At 1,000:1 EA, learned proposals trained on nominal or mixed parameters produced worst errors of 1.76 and 1.63 N, against 0.0081 N for alternating projected sweeps. On the lightest regime both learned variants reduced the maximum sweep error modestly and still missed by 9.8–10.3 N. The direct solve stayed within 3.4 × 10⁻¹³ N of the manufactured tensions. This tests a fixed learned linear preconditioner on the restricted system. A trained NeDO graph optimizer in the native engine remains unevaluated. [Training script](learned_tangent.py) · [Held-out results](learned_tangent.json)
+
+## Native candidates and physical comparisons
+
+The variants are separate builds of the same model. The direct angular kernel uses a scaled LDLᵀ solve where a conservative definiteness check permits it and otherwise uses the existing spectral pseudoinverse. That patch also exits the scalar motor damper Newton loop when rounding gives an exact fixed point. The direct kernel preserved the packed checkpoint digest for all six timing workloads and all 160,999 observed values in the independent fidelity fixtures. Its timing was within a few percent of baseline on most workloads and slower on the HP4 probe. The warmed repeat below puts the stock HP3 control in context.
+
+The strict adaptive variant stopped after two sweeps whose largest per-leg multiplier change was at most 1 µN. Its peak stock-logo force change was 1.7 × 10⁻¹⁰ N. On the probes it changed peak span force by at most 0.000066 N. It offered little speed benefit at that threshold. The warm variant reapplied the previous reaction in the current geometry before polishing. The overrelaxed variant used a factor of 1.35 after the first sweep on friction-free branches, with the original motor limit test and projection. The existing HP4 pretension gate gives an independent check on these variants.
+
+| HP4 pretension | XY bias (mm) | Largest fractional error from expected cable force | Gate |
+|---|---:|---:|---|
+| Baseline, 10 sweeps | 0.00448 | 0.79% | Pass |
+| Baseline, 5 sweeps | 0.04773 | 7.23% | Fail |
+| Baseline, 64 sweeps | 0.00060 | 1.37% | Pass |
+| 3×3 direct kernel | 0.00448 | 0.79% | Pass |
+| Adaptive, 1 µN | 0.00448 | 0.79% | Pass |
+| Coupled, 1 µN | <0.00001 | 1.36% | Pass |
+| Warm start | <0.00001 | 1.36% | Pass |
+| Overrelaxation | 0.02257 | 0.68% | Fail |
+
+The three-repeat matrix exposed host timing variation. On stock HP3, both the direct kernel and the coupled build appeared about 1.8× faster in the separate-process medians despite identical packed observations and zero coupled activations. On stock HP5 the same coupled fallback appeared 43% slower. The follow-up alternates baseline and candidate order for five paired runs in each warmed Node process. [All timings and checkpoint comparisons](summary.json)
+
+The coupled predictor accepted all 4,500 branch solves on stock HP4 motion and all three torque probes. It accepted none on stock one-sweep HP3 or HP5. At the 1 µN threshold, it reduced the average sweeps per tick from 20 to 12.15 on the HP3 probe and 12.25 on the HP5 probe. The HP4 probe still needed 18.41, and motion needed 9.99 of the original ten. The overhead of forming the matrix and solving the unilateral active set must be paid even on easy steps.
+
+The 64-sweep, same-clock comparison puts motion differences in context. On HP4’s 0.78 m by 0.66 m logo prefix, the ten-sweep baseline differed from the refinement by up to 0.0074 mm in position components and 0.093 N in sampled line force. The coupled predictor reduced those differences to 0.00012 mm and 0.0017 N. The earlier five-sweep run was 0.067 mm and 0.426 N away from stock on the same prefix. On the HP5 torque probe, however, the predictor differed from the near-converged baseline by up to 0.0060 mm, 0.019 N, 0.00047 N·m of cable torque and 0.00039 N·m of drive torque. The original 20-sweep baseline agreed with the 64-sweep run to within 0.000014 N on that probe. This is a material numerical regression relative to the reference, even though its absolute force difference is small. [Matched motion samples](summary.json)
+
+Five two-mass fixtures span mass ratios up to 1,000,000:1, slack up to 0.3 m and EA up to 1 GN. Two 180° capstan cases straddle the sticking threshold and check acceleration and the tension ratio independently. The worn HP5r case tests dynamic rise, hold, and descent. It compares motion, drive and cable-load torque, per-leg force, drum material, and the encoder samples paired with production Autocal force observations. The adaptive and direct variants passed the physics checks. The coupled prototype used its baseline fallback in these fixtures and matched the sampled values. The test makes no claim about coupled acceleration across friction transitions. [Fidelity protocol and units](fidelity.md)
+
+### Tuning and paired timing
+
+Increasing the stopping tolerance from 1 µN to 1 mN removed more work. For the plain adaptive rule, the three 20-sweep torque probes averaged 9.92, 15.73 and 12.86 sweeps for HP3, HP4 and HP5. The tuned coupled predictor averaged 4.09, 3.87 and 4.63 sweeps. On the HP4 logo it still needed 9.93 of ten sweeps, so matrix setup cost more than it saved. The thresholds were selected and measured on the same scenes. The table gives five-pair medians for the 1 mN tuning. A speed below 1× means the candidate took longer.
+
+| Workload | Coupled, 1 µN (headless) | Coupled, 1 mN (headless / native) | Adaptive, 1 mN (headless / native) |
+|---|---:|---:|---:|
+| HP3 torque probe | 1.41× | 1.93× / 2.27× | 1.79× / 1.81× |
+| HP4 logo | 0.95× | 0.78× / 0.81× | — |
+| HP4 torque probe | 1.09× | 1.87× / 1.99× | 1.23× / 1.20× |
+| HP5 torque probe | 1.36× | 1.85× / 2.08× | 1.36× / 1.44× |
+
+The plain adaptive candidate changed peak sampled tension by 0.00014 N on HP3, 0.0052 N on HP4 and 0.00026 N on HP5. The corresponding position component changes were 0.000033, 0.00115 and 0.00011 mm. The largest differences over the three probes were 0.00031 N·m cable torque, 0.00033 N·m drive torque and 0.00013 rad encoder angle. The tuned coupled candidate was faster but changed probe tension by up to 0.052 N and cable torque by up to 0.0031 N·m. Its HP3 tension difference is hundreds of times larger than the plain adaptive version's, despite the identical stopping threshold. A small correction near the end of one tick does not bound the subsequent path error. [Timing pairs, sample errors and refinement comparisons](summary.json)
+
+The separately timed warm start showed 1.34×, 1.10× and 1.18× headless median ratios on the three probes, with the largest force difference 0.019 N on HP5. In that case the starting guess changed the trajectory more than ordinary adaptive stopping. The same warm build ran the HP4 logo slightly slower than the baseline. Overrelaxation spent the same number of sweeps as stock, did not improve timing consistently and failed the HP4 pretension gate.
+
+### High ratios and energy
+
+For the dynamic HP4 stress case, one path has 1,000× the nominal rope rigidity and three mover corner masses are divided by 100. Every run uses that same modified scene and the same commands. Moving from 20 to 64 baseline sweeps changed sampled force by 0.081 N and position by 0.0076 mm. Relative to 64 sweeps, the strict coupled predictor reduced peak force difference from 0.081 to 0.020 N and position difference from 0.0076 to 0.00068 mm. The previous-tick warm start reduced those differences to 0.0048 N and 0.00023 mm. The single headless runs took 2.26 s at 20 baseline sweeps, 2.36 s with the strict coupled predictor, 3.23 s with warm starting and 5.03 s at 64 baseline sweeps. The same-clock comparison from 40 to 64 sweeps still changed the response, so 64 is a refinement and carries residual numerical error. [Dynamic stress traces and differences](summary.json)
+
+The passive two-cable chain exercises cross-row coupling through one point mass with neither motor work nor damping. The hard orientation puts the 20 MN rope above a 5 kg payload attached to a 10 g mass, with a 20 kN lower rope. The 20-sweep baseline showed a 0.108 J maximum rise above initial total mechanical energy, using kinetic, gravitational and tensile spring energy. With 64 baseline sweeps and with both coupled variants at a cap of 20, the measured positive rise fell to zero. Warm starting also avoided the positive rise. Overrelaxation increased it to 0.325 J. These runs differ strongly in transient tension, so absence of energy gain alone does not establish equivalence. The other two chain cases showed no positive gain in any variant. The spring energy diagnostic uses the small-extension axial energy from each authored rest length. [Passive chain setup and results](passive.json)
+
+### Independent fidelity check on the tuned thresholds
+
+The plain adaptive version at 0.1 mN passed every two-mass, capstan and worn-sheave check and kept the largest worn HP5r difference to 0.000038 N in strand force, 0.0000019 N·m in cable reaction torque, 3.0 × 10⁻⁸ rad in shaft angle and 0.0000012 mm in position components. On the HP3 and HP5 torque probes, five-pair headless medians were 1.30× and 1.28×. The pair ranges were 0.98–1.46× and 1.11–1.62×, respectively. These speed ranges reflect timing variability, independent of the physical comparison.
+
+The faster 1 mN adaptive setting also passed the existing friction and motion checks but shifted worn HP5r samples by up to 0.0252 N strand tension, 0.00255 N·m cable load torque, 0.000045 rad encoder angle and 0.00135 mm in position components. Both settings retained the hard passive-chain baseline energy gain. Both coupled thresholds removed it on that chain and used the original solver on the capstan and worn-sheave fixtures. Together these results favor a tighter stop for observation-sensitive workloads and a separate treatment for poorly conditioned cable coupling. [0.1 mN adaptive fidelity](evidence/fidelity-adaptive-tuned-0.0001.json) · [1 mN adaptive fidelity](evidence/fidelity-adaptive-tuned-0.001.json) · [Tuned passive comparisons](evidence/passive-tuned-0.001.json)
+
+## What the evidence supports
+
+The fastest observed headless median was 1.93× on a higher-budget torque probe. The evidence falls short of a 3× engine speedup at equivalent accuracy. At the standard one-sweep budget, stock HP3 and HP5 already spend most native time outside the row solver. Faster convergence can buy more on HP4 and during higher-budget Autocal workloads. The measured savings there range from modest to substantial, depending on how much numerical drift the application can tolerate.
+
+Plain adaptive stopping is the most promising economical candidate for the higher-budget probes. It is simpler and produces smaller force and torque differences than the coupled predictor at the tested thresholds. The small direct solve is the more robust numerical method in the frozen stiff problem and the passive two-cable case. In the native engine, a future coupled method would need a cheaper assembly and a convergence check tied to actual force, stick/slip and torque balance. The analytic shared-body contribution is low rank, so the matrix assembly can use the mover's degrees of freedom directly instead of rebuilding each interacting row pair. GPU learning did not enter the native build.
+
+The benchmark checks simulated physical signals and the Autocal observation adapter on bounded inputs. Complete calibration fits, hardware agreement and sensor timing are outside this evidence. Production uses the existing solver. The research folder retains the source patches and the commands that built and measured them. [Reproduction and measurement boundaries](reproduce.md)
+
+The raw timing and motion-sample archive is available in this workspace. The checksum is recorded alongside the build metadata. [Raw archive manifest](evidence/raw_archive.json)

@@ -1,0 +1,163 @@
+--- a/src/wasm/cable_solver/src/lib.rs
++++ b/src/wasm/cable_solver/src/lib.rs
+@@ -5,7 +5,7 @@
+ const EPS: f64 = 1e-9;
+ const INERTIA_EPS: f64 = 1e-12;
+ pub const E: usize = 160;
+-const J: usize = 39;
++const J: usize = 40;
+ type V = [f64; 3];
+ type Q = [f64; 4];
+ pub type Entity = [f64; E];
+@@ -1067,6 +1067,68 @@
+         }
+     }
+ }
++// Research warm start. Reapply the previous tick’s force in the current geometry.
++const BLOCK: usize = 32;
++#[derive(Default)]
++struct LinearRow {
++    // All buffers below represent this row's unmodified predicted pose.
++    scratch: Scratch,
++}
++
++#[allow(clippy::too_many_arguments)]
++fn warm_predict(
++    es: &mut [Entity],
++    js: &mut [Joint],
++    members: &[Vec<usize>],
++    rows: &[Row],
++    multipliers: &mut [f64],
++    linear_rows: &mut Vec<LinearRow>,
++) -> bool {
++    let n = rows.len();
++    if !(2..=BLOCK).contains(&n) || rows.iter().any(|r| r.zero || r.iterations < 6 || r.alpha <= EPS || r.inv_dt2 <= 0.) {
++        return false;
++    }
++    linear_rows.resize_with(n, LinearRow::default);
++    for (row, linear) in rows.iter().zip(linear_rows.iter_mut()) {
++        let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags } = &mut linear.scratch;
++        gather(es, js, row, bodies, spins, directions, joint_flags);
++        angular_response(es, members, bodies, spins, groups, rotors, response);
++    }
++    let mut tensions = [0.0; BLOCK];
++    for (i, row) in rows.iter().enumerate() {
++        // With no frictional links every row has uniform tension. Its first
++        // segment carries the previous multiplier in slot 31. Ignore zeros
++        // or invalid snapshots (startup or new/split joint).
++        tensions[i] = -js[row.start][39].min(0.0);
++    }
++    for (i, (row, linear)) in rows.iter().zip(linear_rows.iter()).enumerate() {
++        if linear.scratch.spins.iter().any(|s| s.limit.is_finite() && s.limit >= 0.0 &&
++                tensions[i] * row.inv_dt2 * s.grad_f.abs() > s.limit + EPS) {
++            return false;
++        }
++    }
++    for (i, (row, linear)) in rows.iter().zip(linear_rows.iter()).enumerate() {
++        let l = -tensions[i];
++        if l == 0.0 { continue; }
++        let s = &linear.scratch;
++        multipliers[i] = l;
++        for &spin in &s.spins { load(es, spin, row, l, true); }
++        for (k, j) in js[row.start..row.end].iter_mut().enumerate() {
++            let share = j[38] * l;
++            j[37] = s.joint_flags[k] as f64;
++            j[31] = share;
++            put_v(j, 32, scale(s.directions[k], share * row.inv_dt2));
++            j[35] = share.abs()*row.inv_dt2;
++        }
++        s.response.apply(es, l);
++        for body in &s.bodies { correct(es, body, l); }
++        for spin in &s.spins {
++            if !s.response.owns(spin.id) { correct_spin(es, spin, l); }
++        }
++    }
++    true
++}
++
+ #[no_mangle]
+ pub extern "C" fn abi_version() -> u32 {
+     4
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -916,6 +916,8 @@
+ 
+ /// One continuing world, usable directly from native Rust as well as the C ABI.
+ pub struct PhysicsWorld {
++    block_rows: Vec<LinearRow>,
++    block_counts: [u64; 3],
+     pub entities: Vec<Entity>,
+     pub options: [f64; OPTIONS],
+     cables: Vec<Cable>,
+@@ -929,6 +931,11 @@
+     snapshot: Vec<Entity>,
+     // Closed-loop motors whose step is re-run at this signed current limit.
+     saturated: Vec<(usize, f64)>,
++}
++impl Drop for PhysicsWorld {
++    fn drop(&mut self) {
++        eprintln!("BLOCK {:?}", self.block_counts);
++    }
+ }
+ impl PhysicsWorld {
+     /// Entity records and path records are prepared once by the scene adapter.
+@@ -987,6 +994,8 @@
+             rows: Vec::new(),
+             shared,
+             topology_version: 0,
++            block_rows: Vec::new(),
++            block_counts: [0; 3],
+             scratch: Scratch::default(),
+             snapshot: Vec::new(),
+             saturated: Vec::new(),
+@@ -3055,6 +3064,7 @@
+                     put_v(&mut j, 7, local_point(&self.entities, b, c.point(i, 1)));
+                     j[10] = c.rest(i);
+                     j[38] = weight;
++                    j[39] = c.data[c.jo(i) + 10];
+                     for slot in [13, 18, 29, 30] {
+                         j[slot] = -1.0;
+                     }
+@@ -3121,7 +3131,14 @@
+             let members = rotor_members(&self.entities, &kinematic);
+             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
+             let mut multipliers = vec![0.0; self.rows.len()];
++            let seeded = !frictional &&
++                warm_predict(&mut self.entities, &mut self.joints, &members, &self.rows, &mut multipliers, &mut self.block_rows);
++            self.block_counts[0] += 1;
++            self.block_counts[1] += u64::from(seeded);
++            let mut quiet_sweeps = 0;
+             for iter in 0..max {
++                self.block_counts[2] += 1;
++                let mut largest_change_n: f64 = 0.0;
+                 let forward = iter % 2 == 0;
+                 for k in 0..self.rows.len() {
+                     let r = if forward { k } else { self.rows.len() - 1 - k };
+@@ -3129,16 +3146,25 @@
+                     if iter >= row.iterations {
+                         continue;
+                     }
++                    let previous = multipliers[r];
+                     solve_row(
+                         &mut self.entities,
+                         &mut self.joints,
+                         &members,
+                         &row,
+-                        iter,
++                        iter + usize::from(seeded && previous != 0.0),
+                         &mut multipliers[r],
+                         &mut self.scratch,
+                     );
+-                }
++                    if seeded {
++                        let change = (multipliers[r] - previous).abs() * row.inv_dt2;
++                        for joint in &self.joints[row.start..row.end] {
++                            largest_change_n = largest_change_n.max(change * joint[38]);
++                        }
++                    }
++                }
++                quiet_sweeps = if largest_change_n <= 1e-6 { quiet_sweeps + 1 } else { 0 };
++                if seeded && quiet_sweeps >= 2 { break; }
+             }
+             finalize_force_transfers(&mut self.joints);
+             for (p, c) in self.cables.iter_mut().enumerate() {

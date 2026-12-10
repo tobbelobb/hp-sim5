@@ -1,0 +1,248 @@
+--- a/src/wasm/cable_solver/src/lib.rs
++++ b/src/wasm/cable_solver/src/lib.rs
+@@ -1067,6 +1067,168 @@
+         }
+     }
+ }
++// Research predictor. Freeze geometry at the start of this branch solve.
++// Build J_c M^-1 J_f^T using the same body and rotor response as solve_row.
++const BLOCK: usize = 32;
++#[derive(Default)]
++struct LinearRow {
++    // All buffers below represent this row's unmodified predicted pose.
++    scratch: Scratch,
++    rhs: f64,
++}
++
++fn coupling(es: &[Entity], a: &Scratch, b: &Scratch) -> f64 {
++    let mut cross = 0.0;
++    for body in &a.bodies {
++        let id = body.id;
++        let e = &es[id];
++        if let Some(other) = b.bodies.iter().find(|other| other.id == id) {
++            cross += e[43] * dot(body.gc, other.gf);
++            if !other.coupled && e[55] != 0.0 {
++                cross += dot(body.ac, world_inverse(e, other.af));
++            }
++        }
++        if let Some((_, angular)) = b.response.bodies.iter().find(|(i, _)| *i == id) {
++            cross += dot(body.ac, *angular);
++        }
++    }
++    for spin in &a.spins {
++        if let Some((_, _, angle, _)) = b.response.rotors.iter().find(|(id, ..)| *id == spin.id) {
++            cross += spin.grad * angle;
++        } else if let Some(other) = b.spins.iter().find(|other| other.id == spin.id) {
++            cross += spin.grad * other.inv * other.grad_f;
++        }
++    }
++    cross
++}
++
++fn block_tensions(
++    matrix: &[[f64; BLOCK]; BLOCK],
++    rows: &[LinearRow],
++) -> Option<[f64; BLOCK]> {
++    let n = rows.len();
++    let mut active = [false; BLOCK];
++    // These are -lambda, i.e. nonnegative.
++    let mut tensions = [0.0; BLOCK];
++    for i in 0..n {
++        active[i] = rows[i].rhs > 0.0;
++    }
++    for _ in 0..2*n {
++        let mut map = [0; BLOCK];
++        let mut k = 0;
++        for i in 0..n {
++            if active[i] {
++                map[k] = i;
++                k += 1;
++            }
++        }
++        let mut system = [[0.0; BLOCK]; BLOCK];
++        let mut rhs = [0.0; BLOCK];
++        for i in 0..k {
++            let scale = matrix[map[i]][map[i]];
++            rhs[i] = rows[map[i]].rhs / scale;
++            for j in 0..k { system[i][j] = matrix[map[i]][map[j]] / scale; }
++        }
++        for i in 0..k {
++            let pivot = (i..k).max_by(|&a,&b| system[a][i].abs().total_cmp(&system[b][i].abs()))?;
++            if system[pivot][i].abs() < 1e-10 { return None; }
++            system.swap(i,pivot);
++            rhs.swap(i,pivot);
++            for j in i+1..k {
++                let ratio = system[j][i] / system[i][i];
++                for c in i+1..k { system[j][c] -= ratio * system[i][c]; }
++                rhs[j] -= ratio * rhs[i];
++            }
++        }
++        tensions.fill(0.0);
++        for i in (0..k).rev() {
++            let tail: f64 = (i+1..k).map(|j| system[i][j]*tensions[map[j]]).sum();
++            tensions[map[i]] = (rhs[i] - tail) / system[i][i];
++        }
++        if let Some(i) = (0..n).filter(|&i| tensions[i] < 0.).min_by(|&i,&j| tensions[i].total_cmp(&tensions[j])) {
++            active[i] = false;
++            continue;
++        }
++        let missing = (0..n).filter(|&i| !active[i]).map(|i| {
++            let correction = (0..n).map(|j| matrix[i][j] * tensions[j]).sum::<f64>();
++            (i, (rows[i].rhs - correction) / matrix[i][i])
++        }).filter(|&(_, r)| r > 1e-12).max_by(|a,b| a.1.total_cmp(&b.1));
++        if let Some((i,_)) = missing {
++            active[i] = true;
++        } else {
++            return tensions.iter().all(|v| v.is_finite()).then_some(tensions);
++        }
++    }
++    None
++}
++
++#[allow(clippy::too_many_arguments)]
++fn coupled_predict(
++    es: &mut [Entity],
++    js: &mut [Joint],
++    members: &[Vec<usize>],
++    rows: &[Row],
++    multipliers: &mut [f64],
++    linear_rows: &mut Vec<LinearRow>,
++) -> bool {
++    let n = rows.len();
++    if !(2..=BLOCK).contains(&n) || rows.iter().any(|r| r.zero || r.iterations < 6 || r.alpha <= EPS || r.inv_dt2 <= 0.) {
++        return false;
++    }
++    linear_rows.resize_with(n, LinearRow::default);
++    for (row, linear) in rows.iter().zip(linear_rows.iter_mut()) {
++        let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags } = &mut linear.scratch;
++        let error = gather(es, js, row, bodies, spins, directions, joint_flags);
++        let mut disp = spins.iter().map(|s| s.disp).sum::<f64>();
++        for b in bodies.iter() {
++            let e = &es[b.id];
++            if e[53] != 0.0 { disp += dot(b.gc, sub(v(e, 0), v(e, 7))); }
++            disp += dot(b.arm, rotation_vector(e));
++        }
++        linear.rhs = error - row.gamma * disp;
++        angular_response(es, members, bodies, spins, groups, rotors, response);
++    }
++    let mut matrix = [[0.0; BLOCK]; BLOCK];
++    for (i, (row, a)) in rows.iter().zip(linear_rows.iter()).enumerate() {
++        for (j,b) in linear_rows.iter().enumerate() {
++            let mechanical = if i == j {
++                mechanical(es, &a.scratch.bodies, &a.scratch.spins, &a.scratch.response)
++            } else {
++                coupling(es, &a.scratch, &b.scratch)
++            };
++            matrix[i][j] = (1.0 + row.gamma)*mechanical + if i == j { row.alpha } else { 0.0 };
++        }
++        if !linear_rows[i].rhs.is_finite() || !(matrix[i][i] > EPS) { return false; }
++    }
++    let Some(tensions) = block_tensions(&matrix, linear_rows) else { return false; };
++    for (i, (row, linear)) in rows.iter().zip(linear_rows.iter()).enumerate() {
++        if linear.scratch.spins.iter().any(|s| s.limit.is_finite() && s.limit >= 0.0 &&
++                tensions[i] * row.inv_dt2 * s.grad_f.abs() > s.limit + EPS) {
++            return false;
++        }
++    }
++    for (i, (row, linear)) in rows.iter().zip(linear_rows.iter()).enumerate() {
++        let l = -tensions[i];
++        if l == 0.0 { continue; }
++        let s = &linear.scratch;
++        multipliers[i] = l;
++        for &spin in &s.spins { load(es, spin, row, l, true); }
++        for (k, j) in js[row.start..row.end].iter_mut().enumerate() {
++            let share = j[38] * l;
++            j[37] = s.joint_flags[k] as f64;
++            j[31] = share;
++            put_v(j, 32, scale(s.directions[k], share * row.inv_dt2));
++            j[35] = share.abs()*row.inv_dt2;
++        }
++        s.response.apply(es, l);
++        for body in &s.bodies { correct(es, body, l); }
++        for spin in &s.spins {
++            if !s.response.owns(spin.id) { correct_spin(es, spin, l); }
++        }
++    }
++    true
++}
++
+ #[no_mangle]
+ pub extern "C" fn abi_version() -> u32 {
+     4
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -916,6 +916,9 @@
+ 
+ /// One continuing world, usable directly from native Rust as well as the C ABI.
+ pub struct PhysicsWorld {
++    block_rows: Vec<LinearRow>,
++    block_counts: [u64; 3],
++    quiet_force_n: f64,
+     pub entities: Vec<Entity>,
+     pub options: [f64; OPTIONS],
+     cables: Vec<Cable>,
+@@ -929,6 +932,11 @@
+     snapshot: Vec<Entity>,
+     // Closed-loop motors whose step is re-run at this signed current limit.
+     saturated: Vec<(usize, f64)>,
++}
++impl Drop for PhysicsWorld {
++    fn drop(&mut self) {
++        eprintln!("BLOCK {:?}", self.block_counts);
++    }
+ }
+ impl PhysicsWorld {
+     /// Entity records and path records are prepared once by the scene adapter.
+@@ -987,6 +995,9 @@
+             rows: Vec::new(),
+             shared,
+             topology_version: 0,
++            block_rows: Vec::new(),
++            block_counts: [0; 3],
++            quiet_force_n: std::env::var("NEDO_QUIET_FORCE_N").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-6),
+             scratch: Scratch::default(),
+             snapshot: Vec::new(),
+             saturated: Vec::new(),
+@@ -3121,7 +3132,14 @@
+             let members = rotor_members(&self.entities, &kinematic);
+             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
+             let mut multipliers = vec![0.0; self.rows.len()];
++            let seeded = !frictional &&
++                coupled_predict(&mut self.entities, &mut self.joints, &members, &self.rows, &mut multipliers, &mut self.block_rows);
++            self.block_counts[0] += 1;
++            self.block_counts[1] += u64::from(seeded);
++            let mut quiet_sweeps = 0;
+             for iter in 0..max {
++                self.block_counts[2] += 1;
++                let mut largest_change_n: f64 = 0.0;
+                 let forward = iter % 2 == 0;
+                 for k in 0..self.rows.len() {
+                     let r = if forward { k } else { self.rows.len() - 1 - k };
+@@ -3129,16 +3147,25 @@
+                     if iter >= row.iterations {
+                         continue;
+                     }
++                    let previous = multipliers[r];
+                     solve_row(
+                         &mut self.entities,
+                         &mut self.joints,
+                         &members,
+                         &row,
+-                        iter,
++                        iter + usize::from(seeded && previous != 0.0),
+                         &mut multipliers[r],
+                         &mut self.scratch,
+                     );
+-                }
++                    if seeded {
++                        let change = (multipliers[r] - previous).abs() * row.inv_dt2;
++                        for joint in &self.joints[row.start..row.end] {
++                            largest_change_n = largest_change_n.max(change * joint[38]);
++                        }
++                    }
++                }
++                quiet_sweeps = if largest_change_n <= self.quiet_force_n { quiet_sweeps + 1 } else { 0 };
++                if seeded && quiet_sweeps >= 2 { break; }
+             }
+             finalize_force_transfers(&mut self.joints);
+             for (p, c) in self.cables.iter_mut().enumerate() {

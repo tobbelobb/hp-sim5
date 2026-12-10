@@ -1,0 +1,649 @@
+{
+  "steps": 4500,
+  "dt": 0.002,
+  "probeCases": [
+    {
+      "name": "nominal",
+      "mass": [
+        0.2,
+        1
+      ],
+      "ea": [
+        20000,
+        20000
+      ]
+    },
+    {
+      "name": "stiff-top-heavy-bottom",
+      "mass": [
+        0.01,
+        5
+      ],
+      "ea": [
+        20000000,
+        20000
+      ]
+    },
+    {
+      "name": "stiff-bottom-heavy-top",
+      "mass": [
+        5,
+        0.01
+      ],
+      "ea": [
+        20000,
+        20000000
+      ]
+    }
+  ],
+  "baseline": {
+    "artifact": "/content/.physics-YoIb7x/base.node",
+    "sha256": "11509e7e0c76c739cbaeb04067492c194bbfacc7419ecb17987d02c80bba457d",
+    "iterations": 20,
+    "traces": {
+      "nominal": {
+        "initialEnergyJ": -21.582,
+        "maxGainJ": 0,
+        "maxLossJ": 0.005870401984410023,
+        "peakDifferences": {
+          "energy_J": 0,
+          "upperPosition_m": 0,
+          "lowerPosition_m": 0,
+          "upperVelocity_m_s": 0,
+          "lowerVelocity_m_s": 0,
+          "upperTension_N": 0,
+          "lowerTension_N": 0
+        },
+        "terminal": [
+          -21.587870400153342,
+          -1.000588969764278,
+          -2.0010797104726126,
+          0,
+          0,
+          11.77200000021706,
+          9.810000000240189
+        ]
+      },
+      "stiff-top-heavy-bottom": {
+        "initialEnergyJ": -98.19810000000001,
+        "maxGainJ": 0.10783933697354087,
+        "maxLossJ": 0.060004337740792835,
+        "peakDifferences": {
+          "energy_J": 0,
+          "upperPosition_m": 0,
+          "lowerPosition_m": 0,
+          "upperVelocity_m_s": 0,
+          "lowerVelocity_m_s": 0,
+          "upperTension_N": 0,
+          "lowerTension_N": 0
+        },
+        "terminal": [
+          -98.24650821860533,
+          -1.0000024575074677,
+          -2.00354122323407,
+          0,
+          -3.3306690738754696e-12,
+          49.14810000075511,
+          49.05000000075409
+        ]
+      },
+      "stiff-bottom-heavy-top": {
+        "initialEnergyJ": -49.2462,
+        "maxGainJ": 0,
+        "maxLossJ": 0.06038839100594373,
+        "peakDifferences": {
+          "energy_J": 0,
+          "upperPosition_m": 0,
+          "lowerPosition_m": 0,
+          "upperVelocity_m_s": 0,
+          "lowerVelocity_m_s": 0,
+          "upperTension_N": 0,
+          "lowerTension_N": 0
+        },
+        "terminal": [
+          -49.30658801530887,
+          -1.0024635553818824,
+          -2.0024635602868823,
+          0,
+          0,
+          49.14809999993916,
+          0.09809999999657003
+        ]
+      }
+    }
+  },
+  "variants": [
+    {
+      "artifact": "/content/.physics-YoIb7x/base.node",
+      "sha256": "11509e7e0c76c739cbaeb04067492c194bbfacc7419ecb17987d02c80bba457d",
+      "iterations": 64,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.005870401984413576,
+          "peakDifferences": {
+            "energy_J": 6.039613253960852e-14,
+            "upperPosition_m": 1.2434497875801753e-14,
+            "lowerPosition_m": 2.7977620220553945e-14,
+            "upperVelocity_m_s": 8.881784197001252e-13,
+            "lowerVelocity_m_s": 1.7763568394002505e-12,
+            "upperTension_N": 2.4700952394596243e-10,
+            "lowerTension_N": 2.1303314667875384e-10
+          },
+          "terminal": [
+            -21.587870400153342,
+            -1.0005889697642758,
+            -2.001079710472603,
+            0,
+            0,
+            11.772000000170918,
+            9.81000000019117
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06020676695358418,
+          "peakDifferences": {
+            "energy_J": 0.12567669565584083,
+            "upperPosition_m": 0.0000019308648040450294,
+            "lowerPosition_m": 0.0034012575965087777,
+            "upperVelocity_m_s": 0.00011856172710267288,
+            "lowerVelocity_m_s": 0.14717591946666886,
+            "upperTension_N": 38.6156133092838,
+            "lowerTension_N": 38.615552370949274
+          },
+          "terminal": [
+            -98.2582705535133,
+            -1.0000024575074675,
+            -2.0025161109047125,
+            0,
+            0,
+            49.14809999851302,
+            49.04999999851179
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 0,
+            "upperPosition_m": 0,
+            "lowerPosition_m": 0,
+            "upperVelocity_m_s": 0,
+            "lowerVelocity_m_s": 0,
+            "upperTension_N": 0,
+            "lowerTension_N": 2.398634069145089e-11
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553818824,
+            -2.0024635602868823,
+            0,
+            0,
+            49.14809999993916,
+            0.09809999998976791
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "/content/.physics-tG5Sp8/adaptive.node",
+      "sha256": "a26db6e8976ab7513afc7061d91908b0dbc2c8cb7927f759a5d0dd288985ca6c",
+      "iterations": 20,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.0058704019844171285,
+          "peakDifferences": {
+            "energy_J": 4.0540015788792516e-11,
+            "upperPosition_m": 6.080691505871982e-12,
+            "lowerPosition_m": 7.360778653264788e-12,
+            "upperVelocity_m_s": 9.853229343548264e-10,
+            "lowerVelocity_m_s": 3.6548541970660153e-10,
+            "upperTension_N": 3.631077660770643e-8,
+            "lowerTension_N": 6.306253652610394e-8
+          },
+          "terminal": [
+            -21.587870400153317,
+            -1.000588969767223,
+            -2.0010797104755467,
+            0,
+            0,
+            11.772000000114126,
+            9.810000000127364
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0.10783933697354087,
+          "maxLossJ": 0.060004337740792835,
+          "peakDifferences": {
+            "energy_J": 0,
+            "upperPosition_m": 0,
+            "lowerPosition_m": 0,
+            "upperVelocity_m_s": 0,
+            "lowerVelocity_m_s": 0,
+            "upperTension_N": 0,
+            "lowerTension_N": 0
+          },
+          "terminal": [
+            -98.24650821860533,
+            -1.0000024575074677,
+            -2.00354122323407,
+            0,
+            -3.3306690738754696e-12,
+            49.14810000075511,
+            49.05000000075409
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 3.552713678800501e-14,
+            "upperPosition_m": 1.0880185641326534e-14,
+            "lowerPosition_m": 1.0658141036401503e-14,
+            "upperVelocity_m_s": 6.661338147750939e-13,
+            "lowerVelocity_m_s": 8.881784197001252e-13,
+            "upperTension_N": 2.1650947701346013e-10,
+            "lowerTension_N": 1.0641307279790624e-11
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553818824,
+            -2.0024635602868823,
+            0,
+            0,
+            49.14809999993916,
+            0.09809999999889749
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "/content/.physics-URmX94/direct.node",
+      "sha256": "0b3136249ca65a732801910dfee77b160b7502d75ade031e6620b9d4968845ea",
+      "iterations": 20,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.005870401984410023,
+          "peakDifferences": {
+            "energy_J": 0,
+            "upperPosition_m": 0,
+            "lowerPosition_m": 0,
+            "upperVelocity_m_s": 0,
+            "lowerVelocity_m_s": 0,
+            "upperTension_N": 0,
+            "lowerTension_N": 0
+          },
+          "terminal": [
+            -21.587870400153342,
+            -1.000588969764278,
+            -2.0010797104726126,
+            0,
+            0,
+            11.77200000021706,
+            9.810000000240189
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0.10783933697354087,
+          "maxLossJ": 0.060004337740792835,
+          "peakDifferences": {
+            "energy_J": 0,
+            "upperPosition_m": 0,
+            "lowerPosition_m": 0,
+            "upperVelocity_m_s": 0,
+            "lowerVelocity_m_s": 0,
+            "upperTension_N": 0,
+            "lowerTension_N": 0
+          },
+          "terminal": [
+            -98.24650821860533,
+            -1.0000024575074677,
+            -2.00354122323407,
+            0,
+            -3.3306690738754696e-12,
+            49.14810000075511,
+            49.05000000075409
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 0,
+            "upperPosition_m": 0,
+            "lowerPosition_m": 0,
+            "upperVelocity_m_s": 0,
+            "lowerVelocity_m_s": 0,
+            "upperTension_N": 0,
+            "lowerTension_N": 0
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553818824,
+            -2.0024635602868823,
+            0,
+            0,
+            49.14809999993916,
+            0.09809999999657003
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "/content/.physics-SIUPw0/coupled.node",
+      "sha256": "426611d3f07dfeee4bfe08babd5da6d56170205623f6cdecf3e37a918730aab9",
+      "iterations": 20,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.005870401984413576,
+          "peakDifferences": {
+            "energy_J": 1.2434497875801753e-13,
+            "upperPosition_m": 1.3322676295501878e-14,
+            "lowerPosition_m": 3.3306690738754696e-14,
+            "upperVelocity_m_s": 1.2212453270876722e-12,
+            "lowerVelocity_m_s": 2.220446049250313e-12,
+            "upperTension_N": 2.679616528666884e-10,
+            "lowerTension_N": 2.9697133641093387e-10
+          },
+          "terminal": [
+            -21.587870400153342,
+            -1.0005889697642647,
+            -2.0010797104725793,
+            0,
+            0,
+            11.771999999949099,
+            9.809999999943217
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0,
+          "maxLossJ": 0.060207947131814876,
+          "peakDifferences": {
+            "energy_J": 0.12942248486770325,
+            "upperPosition_m": 0.000002020904704913562,
+            "lowerPosition_m": 0.0035923725989910338,
+            "upperVelocity_m_s": 0.00012197045451411981,
+            "lowerVelocity_m_s": 0.15096378571355373,
+            "upperTension_N": 40.41632913507489,
+            "lowerTension_N": 40.416264064933756
+          },
+          "terminal": [
+            -98.25830758733927,
+            -1.0000024575074677,
+            -2.002460987051187,
+            0,
+            0,
+            49.14810000026587,
+            49.05000000026492
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 4.547473508864641e-13,
+            "upperPosition_m": 3.752553823233029e-14,
+            "lowerPosition_m": 3.774758283725532e-14,
+            "upperVelocity_m_s": 2.55351295663786e-12,
+            "lowerVelocity_m_s": 2.4424906541753444e-12,
+            "upperTension_N": 7.467662044291501e-10,
+            "lowerTension_N": 1.0023787355706304e-11
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553818957,
+            -2.0024635602868956,
+            0,
+            0,
+            49.14810000020429,
+            0.09809999999993482
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "/content/.physics-7VIlSq/warm.node",
+      "sha256": "fad08d094e21f7696c44f7fe0707f0cb8afb5b42dba88743528ea860993e738d",
+      "iterations": 20,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.005870401984385154,
+          "peakDifferences": {
+            "energy_J": 6.87911949626141e-11,
+            "upperPosition_m": 1.2467582521935583e-11,
+            "lowerPosition_m": 2.2462920412635867e-11,
+            "upperVelocity_m_s": 1.804889571133117e-9,
+            "lowerVelocity_m_s": 2.05746530923534e-9,
+            "upperTension_N": 3.0971994569028993e-7,
+            "lowerTension_N": 2.581649773958361e-7
+          },
+          "terminal": [
+            -21.587870400153342,
+            -1.0005889697642618,
+            -2.0010797104725735,
+            1.4432899320127035e-12,
+            2.886579864025407e-12,
+            11.77199999988968,
+            9.809999999892332
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06020795036158688,
+          "peakDifferences": {
+            "energy_J": 0.12198569459600606,
+            "upperPosition_m": 0.0000024005969714302466,
+            "lowerPosition_m": 0.003897308729753579,
+            "upperVelocity_m_s": 0.00014877644827215875,
+            "lowerVelocity_m_s": 0.1782490500690237,
+            "upperTension_N": 48.009824375488094,
+            "lowerTension_N": 48.00974630223175
+          },
+          "terminal": [
+            -98.25830758689825,
+            -1.0000024575107156,
+            -2.0024609907104347,
+            -2.4424906541753444e-11,
+            -3.944000681599391e-8,
+            49.148164956537386,
+            49.05006495627543
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 5.542233338928781e-13,
+            "upperPosition_m": 6.23945339839338e-14,
+            "lowerPosition_m": 6.261657858885883e-14,
+            "upperVelocity_m_s": 3.4416913763379853e-12,
+            "lowerVelocity_m_s": 3.552713678800501e-12,
+            "upperTension_N": 1.241673430740775e-9,
+            "lowerTension_N": 1.0640072156675728e-11
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553818564,
+            -2.0024635602868566,
+            -2.6645352591003757e-12,
+            -2.6645352591003757e-12,
+            49.14809999942216,
+            0.09809999999949957
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "/content/.physics-XGGQgp/sor.node",
+      "sha256": "8dae1ad580c65afc94eb683c9ff6fcfdba3ab950331e8405a314215feabd2810",
+      "iterations": 20,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.0058704019848505595,
+          "peakDifferences": {
+            "energy_J": 9.825242841543513e-10,
+            "upperPosition_m": 1.9603874079621164e-10,
+            "lowerPosition_m": 2.466409299017869e-10,
+            "upperVelocity_m_s": 1.0762502000716268e-8,
+            "lowerVelocity_m_s": 1.5076828674409626e-8,
+            "upperTension_N": 0.0000016608292447983786,
+            "lowerTension_N": 0.0000015271645441572446
+          },
+          "terminal": [
+            -21.587870400153164,
+            -1.000588969641896,
+            -2.0010797105744125,
+            0,
+            0,
+            11.772000000090125,
+            9.810000000080077
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0.3254424933027309,
+          "maxLossJ": 0.04789406325113532,
+          "peakDifferences": {
+            "energy_J": 0.21635893305712273,
+            "upperPosition_m": 0.0008716307148205482,
+            "lowerPosition_m": 0.0020182565314992296,
+            "upperVelocity_m_s": 0.019379447181000486,
+            "lowerVelocity_m_s": 0.07604492054613665,
+            "upperTension_N": 20.202872758025613,
+            "lowerTension_N": 20.205301336511027
+          },
+          "terminal": [
+            -98.19437518255096,
+            -0.9995295906147958,
+            -2.0040008192355896,
+            -5.551115123125783e-12,
+            4.6629367034256575e-11,
+            49.14810000874991,
+            49.050000008752384
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 5.897504706808832e-13,
+            "upperPosition_m": 8.393286066166183e-14,
+            "lowerPosition_m": 8.393286066166183e-14,
+            "upperVelocity_m_s": 5.10702591327572e-12,
+            "lowerVelocity_m_s": 4.884981308350689e-12,
+            "upperTension_N": 1.6731078744669503e-9,
+            "lowerTension_N": 1.2338269295142368e-11
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553819248,
+            -2.002463560286925,
+            0,
+            0,
+            49.14810000078599,
+            0.09809999999922966
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "/content/.physics-VSlWRm/tuned.node",
+      "sha256": "b1c15bdcc33e61f729226dc7cb9811ae3874b38ae4629215b9b4eaf6ccfbbea9",
+      "iterations": 20,
+      "traces": {
+        "nominal": {
+          "initialEnergyJ": -21.582,
+          "maxGainJ": 0,
+          "maxLossJ": 0.005870401984413576,
+          "peakDifferences": {
+            "energy_J": 1.2434497875801753e-13,
+            "upperPosition_m": 1.3322676295501878e-14,
+            "lowerPosition_m": 3.3306690738754696e-14,
+            "upperVelocity_m_s": 1.2212453270876722e-12,
+            "lowerVelocity_m_s": 2.220446049250313e-12,
+            "upperTension_N": 2.679616528666884e-10,
+            "lowerTension_N": 2.9697133641093387e-10
+          },
+          "terminal": [
+            -21.587870400153342,
+            -1.0005889697642647,
+            -2.0010797104725793,
+            0,
+            0,
+            11.771999999949099,
+            9.809999999943217
+          ]
+        },
+        "stiff-top-heavy-bottom": {
+          "initialEnergyJ": -98.19810000000001,
+          "maxGainJ": 0,
+          "maxLossJ": 0.060207947131814876,
+          "peakDifferences": {
+            "energy_J": 0.12942248486770325,
+            "upperPosition_m": 0.000002020904704913562,
+            "lowerPosition_m": 0.0035923725989910338,
+            "upperVelocity_m_s": 0.00012197045451411981,
+            "lowerVelocity_m_s": 0.15096378571355373,
+            "upperTension_N": 40.41632913507489,
+            "lowerTension_N": 40.416264064933756
+          },
+          "terminal": [
+            -98.25830758733927,
+            -1.0000024575074677,
+            -2.002460987051187,
+            0,
+            0,
+            49.14810000026587,
+            49.05000000026492
+          ]
+        },
+        "stiff-bottom-heavy-top": {
+          "initialEnergyJ": -49.2462,
+          "maxGainJ": 0,
+          "maxLossJ": 0.06038839100594373,
+          "peakDifferences": {
+            "energy_J": 4.547473508864641e-13,
+            "upperPosition_m": 3.752553823233029e-14,
+            "lowerPosition_m": 3.774758283725532e-14,
+            "upperVelocity_m_s": 2.55351295663786e-12,
+            "lowerVelocity_m_s": 2.4424906541753444e-12,
+            "upperTension_N": 7.467662044291501e-10,
+            "lowerTension_N": 1.0023787355706304e-11
+          },
+          "terminal": [
+            -49.30658801530887,
+            -1.0024635553818957,
+            -2.0024635602868956,
+            0,
+            0,
+            49.14810000020429,
+            0.09809999999993482
+          ]
+        }
+      }
+    }
+  ]
+}

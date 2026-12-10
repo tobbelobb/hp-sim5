@@ -1,0 +1,6 @@
+{
+  "local_path": "output/native-solver-speed/colab-results.tgz",
+  "bytes": 2388822,
+  "sha256": "ba476b8b0556dd634e83153a994b29227346bb270cfbacc8d3f5c941dfcdf899",
+  "contents": "Individual benchmark timings, sampled motion trajectories, build metadata, phase and sweep counts, and summarized fidelity, energy and pretension results"
+}

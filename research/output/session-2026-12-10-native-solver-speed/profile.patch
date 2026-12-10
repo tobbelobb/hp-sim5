@@ -1,0 +1,117 @@
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -916,6 +916,7 @@
+ 
+ /// One continuing world, usable directly from native Rust as well as the C ABI.
+ pub struct PhysicsWorld {
++    stats: [u64; 13],
+     pub entities: Vec<Entity>,
+     pub options: [f64; OPTIONS],
+     cables: Vec<Cable>,
+@@ -929,6 +930,11 @@
+     snapshot: Vec<Entity>,
+     // Closed-loop motors whose step is re-run at this signed current limit.
+     saturated: Vec<(usize, f64)>,
++}
++impl Drop for PhysicsWorld {
++    fn drop(&mut self) {
++        eprintln!("PHASE {:?}", self.stats);
++    }
+ }
+ impl PhysicsWorld {
+     /// Entity records and path records are prepared once by the scene adapter.
+@@ -987,6 +993,7 @@
+             rows: Vec::new(),
+             shared,
+             topology_version: 0,
++            stats: [0; 13],
+             scratch: Scratch::default(),
+             snapshot: Vec::new(),
+             saturated: Vec::new(),
+@@ -1298,6 +1305,8 @@
+     }
+     /// Rejects a non-finite current position before modifying the world.
+     pub fn step(&mut self, dt: f64) -> Result<(), InvalidPosition> {
++        let t = std::time::Instant::now();
++        self.stats[0] += 1;
+         if let Some(row) = self.entities.iter().position(|e| {
+             e[51] != 0.0 && !(e[0].is_finite() && e[1].is_finite() && e[2].is_finite())
+         }) {
+@@ -1315,6 +1324,7 @@
+         let servo = |e: &Entity| has(e, MOTOR) && e[57] == 0.0 && (all || e[113] != 0.0);
+         if !self.entities.iter().any(servo) {
+             self.advance(dt);
++            self.stats[1] += t.elapsed().as_nanos() as u64;
+             return Ok(());
+         }
+         let (entities, cables, topology_version, options) =
+@@ -1346,9 +1356,12 @@
+             (self.topology_version, self.options) = (topology_version, options);
+         }
+         self.saturated.clear();
++        self.stats[1] += t.elapsed().as_nanos() as u64;
+         Ok(())
+     }
+     fn advance(&mut self, dt: f64) {
++        self.stats[2] += 1;
++        let t = std::time::Instant::now();
+         self.sync_shared(None);
+         self.previous();
+         self.motors(dt, false);
+@@ -1399,7 +1412,11 @@
+         };
+         self.cache();
+         self.friction(solver_dt);
++        self.stats[3] += t.elapsed().as_nanos() as u64;
++        let t = std::time::Instant::now();
+         self.constraints(solver_dt);
++        self.stats[4] += t.elapsed().as_nanos() as u64;
++        let t = std::time::Instant::now();
+         self.elongation_hysteresis(solver_dt);
+         self.overcorrections(solver_dt);
+         self.sync_bodies(true);
+@@ -1408,6 +1425,7 @@
+         self.readback(dt);
+         self.encoders();
+         self.diagnostics();
++        self.stats[5] += t.elapsed().as_nanos() as u64;
+     }
+     fn sync_shared(&mut self, source: Option<usize>) {
+         for owners in &self.shared {
+@@ -3121,6 +3139,10 @@
+             let members = rotor_members(&self.entities, &kinematic);
+             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
+             let mut multipliers = vec![0.0; self.rows.len()];
++            self.stats[6] += 1;
++            self.stats[7] += self.rows.len() as u64;
++            self.stats[8] += self.joints.len() as u64;
++            let t = std::time::Instant::now();
+             for iter in 0..max {
+                 let forward = iter % 2 == 0;
+                 for k in 0..self.rows.len() {
+@@ -3138,8 +3160,11 @@
+                         &mut multipliers[r],
+                         &mut self.scratch,
+                     );
+-                }
+-            }
++                    self.stats[9] += 1;
++                }
++                if iter == 0 { self.stats[10] += t.elapsed().as_nanos() as u64; }
++            }
++            self.stats[11] += t.elapsed().as_nanos() as u64;
+             finalize_force_transfers(&mut self.joints);
+             for (p, c) in self.cables.iter_mut().enumerate() {
+                 c.reaction_valid.resize(c.count(), true);
+@@ -3154,7 +3179,10 @@
+                     put_v(&mut c.data, jo + 13, v(j, 32));
+                 }
+             }
+-            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES) {
++            let t = std::time::Instant::now();
++            let repeat = self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES);
++            self.stats[12] += t.elapsed().as_nanos() as u64;
++            match repeat {
+                 Repeat::Done => break,
+                 Repeat::States => solves += 1,
+                 Repeat::Ratios => refines += 1,

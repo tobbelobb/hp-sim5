@@ -1,0 +1,207 @@
+{
+  "scene": "public/usd_scenes/hp3.usda",
+  "scene_sha256": "8f7eb4d718083f16fb6272758cea4eafd18abce4b9aba060bf569b2f28572940",
+  "numpy": "2.5.4",
+  "dt_s": 0.002,
+  "sweeps": 20,
+  "spans": [
+    "AL",
+    "AR",
+    "BL",
+    "BR",
+    "CL",
+    "CR",
+    "D0",
+    "D1",
+    "D2"
+  ],
+  "nominal": {
+    "mover_mass_scale": 1.0,
+    "span_EA_multipliers": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "target_tensions_N": [
+      8.0,
+      11.0,
+      9.0,
+      7.0,
+      8.0,
+      10.0,
+      4.0,
+      0.0,
+      0.0
+    ],
+    "previous_tensions_N": [
+      7.84,
+      10.78,
+      8.82,
+      6.859999999999999,
+      7.84,
+      9.8,
+      3.92,
+      0.0,
+      0.0
+    ],
+    "kappa": 2.783009121535667,
+    "scaled_kappa": 2.821996437493183,
+    "active_set_factorizations": 7,
+    "active_set": {
+      "max_tension_error_N": 1.7763568394002505e-15,
+      "max_constitutive_error_N": 5.329070518200751e-15
+    },
+    "pgs_cold": {
+      "max_tension_error_N": 4.078060449330678e-07,
+      "max_constitutive_error_N": 5.974299028821406e-07
+    },
+    "pgs_warm": {
+      "max_tension_error_N": 8.156121111824177e-09,
+      "max_constitutive_error_N": 1.1948602107736406e-08
+    },
+    "pg": {
+      "max_tension_error_N": 2.483019676091658e-06,
+      "max_constitutive_error_N": 2.7484725872994886e-06
+    },
+    "pg_diagonal": {
+      "max_tension_error_N": 2.9954016387279125e-06,
+      "max_constitutive_error_N": 3.2934018676655796e-06
+    },
+    "pg_diagonal_momentum": {
+      "max_tension_error_N": 1.1787594376144739e-06,
+      "max_constitutive_error_N": 1.1616140813686116e-06
+    }
+  },
+  "stiffness_contrast": {
+    "mover_mass_scale": 1.0,
+    "span_EA_multipliers": [
+      1.0,
+      1000.0,
+      1.0,
+      1000.0,
+      1.0,
+      1000.0,
+      1.0,
+      1000.0,
+      1.0
+    ],
+    "target_tensions_N": [
+      8.0,
+      11.0,
+      9.0,
+      7.0,
+      8.0,
+      10.0,
+      4.0,
+      0.0,
+      0.0
+    ],
+    "previous_tensions_N": [
+      7.84,
+      10.78,
+      8.82,
+      6.859999999999999,
+      7.84,
+      9.8,
+      3.92,
+      0.0,
+      0.0
+    ],
+    "kappa": 7.792578403344106,
+    "scaled_kappa": 6.060691814280013,
+    "active_set_factorizations": 7,
+    "active_set": {
+      "max_tension_error_N": 1.7763568394002505e-15,
+      "max_constitutive_error_N": 3.1228353236656403e-12
+    },
+    "pgs_cold": {
+      "max_tension_error_N": 0.0020976594639314783,
+      "max_constitutive_error_N": 0.9134365163430598
+    },
+    "pgs_warm": {
+      "max_tension_error_N": 4.195318927990854e-05,
+      "max_constitutive_error_N": 0.018268730325129212
+    },
+    "pg": {
+      "max_tension_error_N": 0.01855264076969121,
+      "max_constitutive_error_N": 10.165524482322637
+    },
+    "pg_diagonal": {
+      "max_tension_error_N": 0.004003481977866485,
+      "max_constitutive_error_N": 2.0714718412096644
+    },
+    "pg_diagonal_momentum": {
+      "max_tension_error_N": 0.0006617650638087724,
+      "max_constitutive_error_N": 0.18741589577559026
+    }
+  },
+  "light_mover_reversal": {
+    "mover_mass_scale": 0.01,
+    "span_EA_multipliers": [
+      1.0,
+      1000.0,
+      1.0,
+      1000.0,
+      1.0,
+      1000.0,
+      1.0,
+      1000.0,
+      1.0
+    ],
+    "target_tensions_N": [
+      8.0,
+      11.0,
+      9.0,
+      7.0,
+      8.0,
+      10.0,
+      4.0,
+      0.0,
+      0.0
+    ],
+    "previous_tensions_N": [
+      0.0,
+      0.0,
+      8.82,
+      6.859999999999999,
+      7.84,
+      9.8,
+      3.92,
+      7.84,
+      10.78
+    ],
+    "kappa": 369.69479218525055,
+    "scaled_kappa": 378.363236678041,
+    "active_set_factorizations": 9,
+    "active_set": {
+      "max_tension_error_N": 1.2434497875801753e-13,
+      "max_constitutive_error_N": 3.403188841843985e-10
+    },
+    "pgs_cold": {
+      "max_tension_error_N": 5.513016147001212,
+      "max_constitutive_error_N": 6545.285142390463
+    },
+    "pgs_warm": {
+      "max_tension_error_N": 2.0605199363145417,
+      "max_constitutive_error_N": 281.2454761858605
+    },
+    "pg": {
+      "max_tension_error_N": 6.999519503323079,
+      "max_constitutive_error_N": 40247.38639417474
+    },
+    "pg_diagonal": {
+      "max_tension_error_N": 7.147669686268609,
+      "max_constitutive_error_N": 40702.16040761746
+    },
+    "pg_diagonal_momentum": {
+      "max_tension_error_N": 6.824351846192311,
+      "max_constitutive_error_N": 1379.461247137431
+    }
+  }
+}

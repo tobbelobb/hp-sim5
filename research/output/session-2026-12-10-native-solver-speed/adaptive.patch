@@ -1,0 +1,37 @@
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -3121,7 +3121,9 @@
+             let members = rotor_members(&self.entities, &kinematic);
+             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
+             let mut multipliers = vec![0.0; self.rows.len()];
++            let mut quiet_sweeps = 0;
+             for iter in 0..max {
++                let mut largest_change_n: f64 = 0.0;
+                 let forward = iter % 2 == 0;
+                 for k in 0..self.rows.len() {
+                     let r = if forward { k } else { self.rows.len() - 1 - k };
+@@ -3129,6 +3131,7 @@
+                     if iter >= row.iterations {
+                         continue;
+                     }
++                    let previous = multipliers[r];
+                     solve_row(
+                         &mut self.entities,
+                         &mut self.joints,
+@@ -3138,7 +3141,15 @@
+                         &mut multipliers[r],
+                         &mut self.scratch,
+                     );
+-                }
++                    // Weights can differ across a slipping guide. Bound the observed
++                    // change at the highest-tension leg, not only the row's first.
++                    let change = (multipliers[r] - previous).abs() * row.inv_dt2;
++                    for joint in &self.joints[row.start..row.end] {
++                        largest_change_n = largest_change_n.max(change * joint[38]);
++                    }
++                }
++                quiet_sweeps = if largest_change_n <= 1e-6 { quiet_sweeps + 1 } else { 0 };
++                if quiet_sweeps >= 2 { break; }
+             }
+             finalize_force_transfers(&mut self.joints);
+             for (p, c) in self.cables.iter_mut().enumerate() {

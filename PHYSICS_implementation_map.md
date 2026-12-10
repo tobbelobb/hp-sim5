@@ -61,6 +61,11 @@ firmware then recovers the [reference poses](tests/fixtures/kinematics/rigid_pos
 0.1 mm per axis. The cases cover rigid geometry, loaded home, reeved parallel
 lines, drum storage and nonlinear buildup on COPacabana geometry.
 
+The [native solver throughput study](research/output/session-2026-12-10-native-solver-speed/report.md)
+measures how much time HP3, HP4 and HP5 spend converging cable forces. It
+compares numerical methods at the same timestep and checks forces, torques,
+motion and calibration observations.
+
 ## Levels and legend
 
 | Level | Where |
