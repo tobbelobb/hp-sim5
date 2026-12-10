@@ -146,6 +146,7 @@ def check(packages, gaps, path_ok=lambda path: True, warnings=None):
             require(item["state"] in STATES, f"{key} invalid state {item['state']!r}; use one of {', '.join(STATES)}")
             for gap in item.get("gaps", []):
                 require(gap in gaps, f"{key} unknown map gap {gap}")
+            require(len(set(item.get("gaps", []))) == len(item.get("gaps", [])), f"{key} lists a gap twice")
             require(item.get("decision", False) in (True, False), f"{key} decision must be true or false")
             # Missing: scope not yet known. []: no existing file expected to change. Paths: possible conflicts.
             touches = item.get("touches")
