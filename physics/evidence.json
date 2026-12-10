@@ -191,6 +191,12 @@
       "kind": "reproduction manifest",
       "path": "research/pinned_runners.json",
       "scope": "Research runners that call Autocal APIs changed by A3, with pinned revisions. The Dec 8 audit probe reproduces the 4.975 mm defect exactly and all its results to 1e-9. Dec 5 B1 held-span reproduces byte-identically, Dec 3 read sampling matches its report table, and Dec 7 study d matches to 1e-9 on parity with fits within 7.3e-5 mm. Dec 2 payloads are unavailable."
+    },
+    {
+      "id": "hp4-slack-strands",
+      "kind": "simulation",
+      "path": "research/output/session-2026-11-18-hp4-autocal-dz-bias/report.md",
+      "scope": "HP4 before 8aa519dc: effector roll and slack parallel strands in about half of the poses reproduced a -7.02 mm D.z fit error. Not re-measured on current scenes."
     }
   ],
   "metrics": [
