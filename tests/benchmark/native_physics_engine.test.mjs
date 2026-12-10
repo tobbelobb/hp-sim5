@@ -7,7 +7,7 @@ import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../../src/js/cable_joints_3d/native_physics_engine.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { CableJointComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
-import { PositionComponent } from '../../src/js/cable_joints_3d/ecs.js';
+import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText, getAttribute } from '../../src/js/usd/stage.js';
 import { runTrajectory } from '../../scripts/profile_headless.mjs';
 import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
@@ -146,6 +146,54 @@ for (const [name, createBackend] of [
     assert.deepEqual(measured.lengths, [0.985, 0.99]);
     assert.ok(Math.abs(measured.tensions[0] - 30) < 1e-9);
     assert.ok(Math.abs(measured.tensions[1] - 20) < 1e-9);
+  });
+
+  test(`${name} keeps an HP3 routed path's preload when either span length is supplied by hand`, () => {
+    const source = fs.readFileSync(new URL('../../public/usd_scenes/hp3.usda', import.meta.url), 'utf8')
+      .replace('custom double cablePath:stiffnessPerUnitLength = 20000.0',
+        `custom double cablePath:stiffnessPerUnitLength = 20000.0
+         custom double cablePath:seriesCompliance = 0.0005
+         custom double cablePath:initialTension = 12.0`);
+    const jointNames = ['JointAL_0', 'JointAL_1'];
+    const observe = input => {
+      const backend = createBackend();
+      try {
+        const { world, dt, bakedScene } = createHeadlessWorld(input, { cableSolverBackend: backend });
+        const stage = OpenText(bakedScene);
+        const lengths = jointNames.map(joint =>
+          getAttribute(stage.GetPrimAtPath(`/World/HangprinterScene/${joint}`), 'restLength'));
+        const joints = new Map(world.query([CableJointComponent, SceneEntityInfoComponent]).map(id =>
+          [world.getComponent(id, SceneEntityInfoComponent).name, world.getComponent(id, CableJointComponent)]));
+        const routedJoints = jointNames.map(joint => joints.get(joint));
+        const spans = routedJoints.map(joint =>
+          joint.attachmentPointA_world.distanceTo(joint.attachmentPointB_world));
+        const forceTrace = [];
+        for (let step = 0; step < 100; step++) {
+          world.update(dt);
+          forceTrace.push(routedJoints.map(joint => joint.constraintForceMagnitude));
+        }
+        return { spans, lengths, forceTrace };
+      } finally {
+        backend.dispose();
+      }
+    };
+
+    const derived = observe(source);
+    const [feed, outgoing] = derived.spans;
+    assert.ok(Math.abs(feed - outgoing) > 0.1, 'exercise unequal spans');
+    assert.ok(derived.forceTrace[0].every(tension => tension > 5), 'exercise loaded spans');
+    // Independent length closure. The total support extension is 6 mm.
+    // Uniform rope and support fractions make both rest/geometry ratios equal.
+    const pathRest = (feed + outgoing - 0.006) / 1.0006;
+    assert.ok(Math.abs(derived.lengths[0] + derived.lengths[1] - pathRest) < 1e-12);
+    assert.ok(Math.abs(derived.lengths[0] / feed - derived.lengths[1] / outgoing) < 1e-12);
+
+    jointNames.forEach((joint, i) => {
+      const header = `def CableJoint "${joint}"\n        {`;
+      const mixed = source.replace(header, `${header}\n            double restLength = ${derived.lengths[i]}`);
+      assert.notEqual(mixed, source);
+      assert.deepEqual(observe(mixed), derived);
+    });
   });
 
   test(`${name} rejects non-finite positions without advancing physics`, () => {

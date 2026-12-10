@@ -291,6 +291,21 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     w.step(0.001).unwrap();
     let torque_radius = w.entities[0][59].abs() / tension(&mut w, 0, 0);
     assert!((torque_radius - expected_radius).abs() < 1e-9, "torque radius {torque_radius}");
+
+    // Rotate the shaft and measure actual material committed to the coil.
+    // The attachment update uses the tension solved before this motion.
+    let before_tension = tension(&mut w, 0, 0);
+    let before_geom = w.spool_geom_stored(0, 0);
+    let before_rest = stored(&mut w, 0, 0);
+    let before_material = material(&mut w, 0);
+    w.entities[0][74] = turn / 0.001;
+    w.step(0.001).unwrap();
+    let geom_wound = w.spool_geom_stored(0, 0) - before_geom;
+    let rest_wound = stored(&mut w, 0, 0) - before_rest;
+    assert!((geom_wound - r * turn).abs() < 1e-9, "nominal winding arc {geom_wound}");
+    let expected_rest = geom_wound * (1.0 - k_r * before_tension / r);
+    assert!((rest_wound - expected_rest).abs() < 1e-10, "committed winding {rest_wound}");
+    assert!((material(&mut w, 0) - before_material).abs() < 1e-10);
 }
 
 /// Review Item 3: Unwinding a pre-wound spool with empty LIFO stack must obey the explicit
