@@ -7,11 +7,52 @@ import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../../src/js/cable_joints_3d/native_physics_engine.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { CableJointComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
-import { PositionComponent } from '../../src/js/cable_joints_3d/ecs.js';
+import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
+import { OpenText, getAttribute } from '../../src/js/usd/stage.js';
 import { runTrajectory } from '../../scripts/profile_headless.mjs';
 import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
 
 preparePhysicsArtifacts('native', 'wasm');
+
+// Two immobile 1 m legs. Isolate preload from gravity, motion and guide slip.
+function structuralHomeScene(ea, firstRestLength) {
+  const anchors = ['Left', 'Middle', 'Right'].map((name, x) => `
+    def Xform "${name}" {
+      token[] ecs:tags = ["Anchor"]
+      double3 xformOp:translate = (${x}, 0, 0)
+      uniform token[] xformOpOrder = ["xformOp:translate"]
+    }`).join('\n');
+  return `#usda 1.0
+(
+  timeCodesPerSecond = 500
+)
+def Xform "World" {
+  def PhysicsScene "PhysicsScene" {
+    vector3d physics:gravityDirection = (0, 0, -1)
+    double physics:gravityMagnitude = 0
+  }
+  def Xform "Scene" {
+    ${anchors}
+    def CableJoint "J0" {
+      rel physics:body0 = </World/Scene/Left>
+      rel physics:body1 = </World/Scene/Middle>
+      ${firstRestLength === undefined ? '' : `double restLength = ${firstRestLength}`}
+    }
+    def CableJoint "J1" {
+      rel physics:body0 = </World/Scene/Middle>
+      rel physics:body1 = </World/Scene/Right>
+    }
+    def Xform "Path" (apiSchemas = ["CablePathAPI"]) {
+      rel cablePath:joints = [</World/Scene/J0>, </World/Scene/J1>]
+      token[] cablePath:linkTypes = ["attachment", "attachment", "attachment"]
+      bool[] cablePath:clockwise = [0, 0, 0]
+      double cablePath:stiffnessPerUnitLength = ${ea}
+      double cablePath:seriesCompliance = 0.001
+      double cablePath:initialTension = 20.0
+    }
+  }
+}`;
+}
 
 const fixtures = new URL('../fixtures/engine_parity/', import.meta.url);
 test('local defaults are native, isolated, editable and safe to clear', () => {
@@ -59,6 +100,102 @@ for (const [name, createBackend] of [
   ['Wasm', () => new WasmPhysicsEngine(new WebAssembly.Module(
     fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url))))],
 ]) {
+  test(`${name} preserves structural preload when a derived rest length is supplied by hand`, () => {
+    const solveFirstStep = source => {
+      const backend = createBackend();
+      try {
+        const { world, dt, bakedScene } = createHeadlessWorld(source, {
+          cableSolverBackend: backend, scenePrimPath: '/World/Scene',
+        });
+        const stage = OpenText(bakedScene);
+        const prims = ['J0', 'J1'].map(joint => stage.GetPrimAtPath(`/World/Scene/${joint}`));
+        const lengths = prims.map(prim => getAttribute(prim, 'restLength'));
+        const provenance = prims.map(prim => getAttribute(prim, 'restLengthSource'));
+        world.update(dt);
+        const tensions = world.query([CableJointComponent])
+          .map(id => world.getComponent(id, CableJointComponent).constraintForceMagnitude);
+        return { lengths, tensions, provenance, bakedScene };
+      } finally {
+        backend.dispose();
+      }
+    };
+
+    for (const ea of [0, 2000]) {
+      const derived = solveFirstStep(structuralHomeScene(ea));
+      const mixed = solveFirstStep(structuralHomeScene(ea, derived.lengths[0]));
+      assert.deepEqual(derived.provenance, ['derived', 'derived']);
+      assert.deepEqual(mixed.provenance, ['authored', 'derived']);
+      assert.deepEqual(mixed.lengths, derived.lengths);
+      assert.deepEqual(mixed.tensions, derived.tensions);
+      const rebaked = solveFirstStep(mixed.bakedScene);
+      assert.deepEqual(rebaked.lengths, mixed.lengths);
+      assert.deepEqual(rebaked.provenance, mixed.provenance);
+      assert.deepEqual(rebaked.tensions, mixed.tensions);
+
+      // Each leg takes 10 mm of support deflection. At EA=2000 N the remaining
+      // 990 mm is stretched by 1%. XPBD uses the geometric metre for rope
+      // compliance, so its first-step force is 19.801980198 N in that case.
+      const expectedRest = ea === 0 ? 0.99 : 0.99 / 1.01;
+      const expectedTension = ea === 0 ? 20 : 19.8019801980198;
+      assert.equal(mixed.tensions.length, 2);
+      mixed.lengths.forEach(length => assert.ok(Math.abs(length - expectedRest) < 1e-12, `rest length: ${length}`));
+      mixed.tensions.forEach(tension => assert.ok(Math.abs(tension - expectedTension) < 1e-9, `startup tension: ${tension}`));
+    }
+
+    const measured = solveFirstStep(structuralHomeScene(0, 0.985));
+    assert.deepEqual(measured.lengths, [0.985, 0.99]);
+    assert.ok(Math.abs(measured.tensions[0] - 30) < 1e-9);
+    assert.ok(Math.abs(measured.tensions[1] - 20) < 1e-9);
+  });
+
+  test(`${name} keeps an HP3 routed path's preload when either span length is supplied by hand`, () => {
+    const source = fs.readFileSync(new URL('../../public/usd_scenes/hp3.usda', import.meta.url), 'utf8')
+      .replace('custom double cablePath:stiffnessPerUnitLength = 20000.0',
+        `custom double cablePath:stiffnessPerUnitLength = 20000.0
+         custom double cablePath:seriesCompliance = 0.0005
+         custom double cablePath:initialTension = 12.0`);
+    const jointNames = ['JointAL_0', 'JointAL_1'];
+    const observe = input => {
+      const backend = createBackend();
+      try {
+        const { world, dt, bakedScene } = createHeadlessWorld(input, { cableSolverBackend: backend });
+        const stage = OpenText(bakedScene);
+        const lengths = jointNames.map(joint =>
+          getAttribute(stage.GetPrimAtPath(`/World/HangprinterScene/${joint}`), 'restLength'));
+        const joints = new Map(world.query([CableJointComponent, SceneEntityInfoComponent]).map(id =>
+          [world.getComponent(id, SceneEntityInfoComponent).name, world.getComponent(id, CableJointComponent)]));
+        const routedJoints = jointNames.map(joint => joints.get(joint));
+        const spans = routedJoints.map(joint =>
+          joint.attachmentPointA_world.distanceTo(joint.attachmentPointB_world));
+        const forceTrace = [];
+        for (let step = 0; step < 100; step++) {
+          world.update(dt);
+          forceTrace.push(routedJoints.map(joint => joint.constraintForceMagnitude));
+        }
+        return { spans, lengths, forceTrace };
+      } finally {
+        backend.dispose();
+      }
+    };
+
+    const derived = observe(source);
+    const [feed, outgoing] = derived.spans;
+    assert.ok(Math.abs(feed - outgoing) > 0.1, 'exercise unequal spans');
+    assert.ok(derived.forceTrace[0].every(tension => tension > 5), 'exercise loaded spans');
+    // Independent length closure. The total support extension is 6 mm.
+    // Uniform rope and support fractions make both rest/geometry ratios equal.
+    const pathRest = (feed + outgoing - 0.006) / 1.0006;
+    assert.ok(Math.abs(derived.lengths[0] + derived.lengths[1] - pathRest) < 1e-12);
+    assert.ok(Math.abs(derived.lengths[0] / feed - derived.lengths[1] / outgoing) < 1e-12);
+
+    jointNames.forEach((joint, i) => {
+      const header = `def CableJoint "${joint}"\n        {`;
+      const mixed = source.replace(header, `${header}\n            double restLength = ${derived.lengths[i]}`);
+      assert.notEqual(mixed, source);
+      assert.deepEqual(observe(mixed), derived);
+    });
+  });
+
   test(`${name} rejects non-finite positions without advancing physics`, () => {
     const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp3.usda', import.meta.url), 'utf8');
     const backend = createBackend(), control = createBackend();
@@ -109,8 +246,9 @@ test('native and Wasm compile the same unconditional Rust physics sources', () =
   const crate = new URL('../../src/wasm/cable_solver/', import.meta.url);
   const profile = build.profile === 'dev' ? 'debug' : build.profile;
   // Cargo's dep-info lists the files actually compiled, rather than a parallel
-  // hand-maintained source list. CI rebuilds both artifacts before this check.
-  const dependencies = file => fs.readFileSync(new URL(file, crate), 'utf8').split('\n')[0].split(': ').slice(1).join(': ');
+  // hand-maintained source list. A trained native build also records its PGO profile.
+  const dependencies = file => fs.readFileSync(new URL(file, crate), 'utf8')
+    .split('\n')[0].split(': ')[1].split(' ').filter(input => input !== build.pgo?.profile).join(' ');
   const native = dependencies(`target/${build.target}/${profile}/libhp_sim5_cable_solver.d`);
   const wasm = dependencies('target/wasm32-unknown-unknown/release/hp_sim5_cable_solver.d');
   assert(native.length > 0);
@@ -372,6 +510,13 @@ test('exportCheckpoint/importCheckpoint round-trip across a fresh Node process m
 
     // Export full resumable checkpoint while running (no disposal).
     const ckpt = backend.exportCheckpoint();
+    assert.equal(ckpt.formatVersion, 4);
+    const legacy = { ...ckpt, formatVersion: 3, spoolStates: ckpt.spoolStates.map(state => [2, ...state.slice(1, -1)]) };
+    backend.importCheckpoint(legacy);
+    assert.deepEqual(backend.exportCheckpoint(), ckpt);
+    assert.throws(() => backend.importCheckpoint({ ...ckpt, formatVersion: 5, regions: [] }),
+      /Invalid physics checkpoint format/);
+    assert.deepEqual(backend.exportCheckpoint(), ckpt);
     fs.writeFileSync(ckptPath, JSON.stringify(ckpt), 'utf8');
 
     // Verify corrupt spool state fails loudly rather than silently resetting.

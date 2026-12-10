@@ -64,7 +64,7 @@ export class NativePhysicsEngine extends RustPhysicsEngine {
       setCableSpoolParams: (index, kr, strainedMode, initTension) => host.setCableSpoolParams(index, kr, strainedMode, initTension),
       setCableSeriesCompliance: (index, seriesCompliance) => host.setCableSeriesCompliance(index, seriesCompliance),
       exportSpoolState: index => host.exportSpoolState(index),
-      importSpoolState: (index, data) => host.importSpoolState(index, data),
+      importSpoolState: (index, data, restored = false) => host.importSpoolState(index, data, restored),
       spoolGeomStored: (index, side) => host.spoolGeomStored(index, side),
       predictSpoolStoredAfterRotation: (index, side, deltaAngle, layering) =>
         host.predictSpoolStoredAfterRotation(index, side, deltaAngle, Boolean(layering)),

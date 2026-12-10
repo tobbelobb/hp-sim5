@@ -134,12 +134,13 @@ pub unsafe extern "C" fn engine_import_spool_state(
     index: usize,
     data: *const f64,
     len: usize,
+    reactions_restored: u32,
 ) -> u32 {
     if len == 0 || data.is_null() {
         return 0;
     }
     let slice = std::slice::from_raw_parts(data, len);
-    u32::from((*world).import_spool_state(index, slice))
+    u32::from((*world).import_spool_state(index, slice, reactions_restored != 0))
 }
 /// # Safety
 /// `world` must be live; `index` is in `0..path_count`, `side` is `0` or `1`.
