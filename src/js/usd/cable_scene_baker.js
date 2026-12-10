@@ -575,22 +575,13 @@ function resolveJoint(jointPath, jointPrim, context) {
 
   const resolvedWorld0 = computeWorldPoint(body0.transform, resolvedLocal0);
   const resolvedWorld1 = computeWorldPoint(body1.transform, resolvedLocal1);
-  const derivedRestLength = resolvedWorld0.distanceTo(resolvedWorld1) / (1 + pathContext.initialStrain);
-
-  let resolvedRestLength = null;
-  if (initPolicy === DERIVE_ALL_POLICY) {
-    resolvedRestLength = derivedRestLength;
-  } else if (Number.isFinite(authoredRestLength)) {
-    resolvedRestLength = authoredRestLength;
-  } else if (initPolicy === MANUAL_MODE) {
+  const deriveRestLength = initPolicy === DERIVE_ALL_POLICY || !Number.isFinite(authoredRestLength);
+  if (deriveRestLength && initPolicy === MANUAL_MODE) {
     throw new Error(`${jointPath}: restLength is required when cablePath:initPolicy is "manual".`);
-  } else {
-    resolvedRestLength = derivedRestLength;
   }
 
   setDeclaration(jointPrim, 'localPos0', fromVector3(resolvedLocal0), 'point3d', 'custom');
   setDeclaration(jointPrim, 'localPos1', fromVector3(resolvedLocal1), 'point3d', 'custom');
-  setDeclaration(jointPrim, 'restLength', resolvedRestLength, 'double', 'custom');
 
   return {
     jointPath,
@@ -600,7 +591,10 @@ function resolveJoint(jointPath, jointPrim, context) {
     world1: resolvedWorld1,
     local0: resolvedLocal0,
     local1: resolvedLocal1,
-    restLength: resolvedRestLength,
+    restLength: deriveRestLength ? null : authoredRestLength,
+    restLengthSource: deriveRestLength || getAttribute(jointPrim, 'restLengthSource') === 'derived'
+      ? 'derived'
+      : 'authored',
   };
 }
 
@@ -753,10 +747,6 @@ function resolvePath(pathPrim, pathPath, index, readWorldTransform, bodyCache, s
     throw new Error(`${pathPath}: invalid cablePath:initialTension or stiffnessPerUnitLength.`);
   }
   const initialStrain = tension > 0 && stiffness > 0 ? tension / stiffness : 0;
-  const authoredRestLengths = jointDefs.map((jointDef) => {
-    const raw = getAttribute(jointDef.jointPrim, 'restLength');
-    return raw == null ? NaN : Number(raw);
-  });
   const jointResults = jointDefs.map((jointDef, jointIndex) => resolveJoint(
     jointDef.jointPath,
     jointDef.jointPrim,
@@ -769,7 +759,6 @@ function resolvePath(pathPrim, pathPath, index, readWorldTransform, bodyCache, s
       clockwise0: effectiveCW(clockwise, jointIndex, true),
       clockwise1: effectiveCW(clockwise, jointIndex + 1, false),
       pathContext: {
-        initialStrain,
         linkTypes,
         storedValues,
         halfWidth,
@@ -779,28 +768,25 @@ function resolvePath(pathPrim, pathPath, index, readWorldTransform, bodyCache, s
     },
   ));
 
-  if (tension > 0 && seriesCompliance > 0) {
-    // Distribute L3 series structural deflection across derived segment rest lengths so the
-    // baked path starts at the authored home tension without changing rope strain (S4).
-    const derivedIndices = [];
-    let totalGeomLength = 0;
-    jointResults.forEach((jr, jIdx) => {
-      const isDerived = initPolicy === DERIVE_ALL_POLICY || !Number.isFinite(authoredRestLengths[jIdx]);
-      if (isDerived) {
-        const d = jr.world0.distanceTo(jr.world1);
-        derivedIndices.push({ jIdx, d });
-        totalGeomLength += d;
+  const spanLengths = jointResults.map(joint => joint.world0.distanceTo(joint.world1));
+  const totalSpanLength = spanLengths.reduce((total, span) => total + span, 0);
+  const structuralDeflection = tension * seriesCompliance;
+  jointResults.forEach((joint, i) => {
+    if (joint.restLength === null) {
+      const span = spanLengths[i];
+      // d = L_rest * (1 + T / EA) + T * C_i. Allocate C_i across all
+      // free spans so authoring a rest length does not reassign its share.
+      if (structuralDeflection > 0 && totalSpanLength > 1e-9) {
+        const loadedRopeLength = span - structuralDeflection * (span / totalSpanLength);
+        joint.restLength = Math.max(1e-9, loadedRopeLength / (1 + initialStrain));
+      } else {
+        joint.restLength = span / (1 + initialStrain);
       }
-    });
-    if (totalGeomLength > 1e-9) {
-      const structuralDeflection = tension * seriesCompliance;
-      derivedIndices.forEach(({ jIdx, d }) => {
-        const nextRest = Math.max(1e-9, jointResults[jIdx].restLength - structuralDeflection * (d / totalGeomLength));
-        jointResults[jIdx].restLength = nextRest;
-        setDeclaration(jointDefs[jIdx].jointPrim, 'restLength', nextRest, 'double', 'custom');
-      });
     }
-  }
+    const { jointPrim } = jointDefs[i];
+    setDeclaration(jointPrim, 'restLength', joint.restLength, 'double', 'custom');
+    setDeclaration(jointPrim, 'restLengthSource', joint.restLengthSource, 'token', 'custom');
+  });
 
   const pathContext = {
     pathPrim,

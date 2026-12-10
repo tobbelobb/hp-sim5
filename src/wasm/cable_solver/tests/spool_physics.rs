@@ -255,6 +255,44 @@ fn radial_flattening_scales_motor_reaction_torque_and_jacobian() {
     assert!(arm1 < arm0 - 1.5e-3, "effective lever arm did not shrink under k_r");
 }
 
+#[test]
+fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
+    let r = 0.05;
+    let mut spool = wheel(0, [0.0, 0.0, 0.0], r, 0.01, 1e6, None);
+    spool[75] += 16.0; // MOTOR
+    spool[57] = 1.0; // torque mode
+    let middle = fixed(1, [1.0, r, 0.0], 0.0);
+    let end = fixed(2, [2.0, r, 0.0], 0.0);
+    let segs = [
+        Seg { a: 0, b: 1, rest: 0.99, pa: [0.0, r, 0.0], pb: [1.0, r, 0.0] },
+        Seg { a: 1, b: 2, rest: 0.97, pa: [1.0, r, 0.0], pb: [2.0, r, 0.0] },
+    ];
+    let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
+    let k_r = 1e-4; // m/N
+    let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+    w.options[1] = 0.0;
+    w.set_cable_series_compliance(0, 0.001);
+    w.set_cable_spool_params(0, k_r, false, 5.0);
+    w.step(0.001).unwrap();
+    // Both spans have 0.5 mm/N structural compliance. Their distinct rest
+    // deficits load the drum side at 20 N and the other side at 60 N.
+    let drum_tension = tension(&mut w, 0, 0);
+    assert!((drum_tension - 20.0).abs() < 1e-6, "drum tension {drum_tension}");
+    let distal_tension = tension(&mut w, 0, 1);
+    assert!((distal_tension - 60.0).abs() < 1e-6, "distal tension {distal_tension}");
+
+    // Observe the radius independently through the shaft torque and newly wound
+    // rest material. Neither observable should use the distal or prewind load.
+    let expected_radius = r - k_r * drum_tension;
+    let turn = 0.1;
+    let new_stored = w.predict_spool_stored_after_rotation(0, 0, turn, false);
+    let payout_radius = (new_stored - stored(&mut w, 0, 0)) / turn;
+    assert!((payout_radius - expected_radius).abs() < 1e-9, "winding radius {payout_radius}");
+    w.step(0.001).unwrap();
+    let torque_radius = w.entities[0][59].abs() / tension(&mut w, 0, 0);
+    assert!((torque_radius - expected_radius).abs() < 1e-9, "torque radius {torque_radius}");
+}
+
 /// Review Item 3: Unwinding a pre-wound spool with empty LIFO stack must obey the explicit
 /// `init_storage_tension` policy (default 0 N = unstretched), NOT silently assume current tension.
 #[test]
