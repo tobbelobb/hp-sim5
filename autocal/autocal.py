@@ -36,6 +36,7 @@ from autocal.anchor_uncertainty import (
 from autocal import extended_reference
 from autocal.fit_recovery import attempt_underconstrained_recovery, warm_start_seeds_from_plan
 from autocal.stopping import STABLE_STEP_MM, StoppingPolicy, resolve_precision_mm
+from autocal.stiffness_acceptance import CORRECTIVE_REFIT_FAILED
 from autocal.dataset_roles import measurement_groups
 from autocal.pose_observations import sheave_friction_per_line
 from autocal.spool_replay import untraced_history_error
@@ -431,11 +432,13 @@ def _full_auto_loop(
                         f"(holding independently supplied rope EA={float(ea_known):.1f} N fixed; M666 S preserved)"
                     )
             elif measured_stiffness.get("stiffness_n") is not None:
-                eff_s = float(measured_stiffness.get("effective_span_stiffness_n", measured_stiffness["stiffness_n"]))
+                eff_s = _float_or_none(measured_stiffness.get("effective_span_stiffness_n"))
+                label = "Effective span stiffness" if eff_s is not None else "Stiffness diagnostic"
+                value = eff_s if eff_s is not None else float(measured_stiffness["stiffness_n"])
                 reason = str(measured_stiffness.get("export_blocked_reason", "l1_l3_not_separated"))
                 _log_console(
-                    f"Effective span stiffness (not exported to M666 S; {reason}, "
-                    f"configured M666 S provenance={cfg_prov}): {eff_s:.1f} N "
+                    f"{label} (not exported to M666 S; {reason}, "
+                    f"configured M666 S provenance={cfg_prov}): {value:.1f} N "
                     f"(source={measured_stiffness.get('source', 'measured')}, "
                     f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
                 )
@@ -1559,9 +1562,11 @@ def _full_auto_loop(
                         "settings": dict(selected["settings"]),
                     }
                 )
+            stiffness = plan.get("measured_stiffness")
             stop = stopping.update(
                 history_candidates, iteration=step, admissible=bool(history_admissible),
                 underconstrained=selected_underconstrained, log_line=_log_line,
+                refit_failed=isinstance(stiffness, dict) and bool(stiffness.get(CORRECTIVE_REFIT_FAILED)),
             )
 
             summary_flags = f" flags='{selected_flags}'" if selected_flags else ""

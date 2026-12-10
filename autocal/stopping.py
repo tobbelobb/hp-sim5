@@ -144,7 +144,8 @@ class StoppingPolicy:
         return float(np.max(np.abs(anchors - previous)))
 
     def update(self, history, *, iteration: int, admissible: bool,
-               underconstrained: bool, log_line: Callable[[str], None]) -> StopDecision:
+               underconstrained: bool, log_line: Callable[[str], None],
+               refit_failed: bool = False) -> StopDecision:
         rank = history_rank_position(history, iteration=iteration) if admissible else None
         improved = admissible and rank == 1
         step_mm = None
@@ -163,13 +164,19 @@ class StoppingPolicy:
         hp5_good_step = max(HP5_GOOD_STEP_MM, 2.0 * self.stable_step_mm)
         hp5_good_std = max(HP5_GOOD_STD_MM, self.stable_step_mm)
         hp5_stable_unc = max(HP5_STABLE_UNCERTAINTY_MM, 2.0 * self.stable_step_mm)
-        qualified = (hp5 and admissible and not underconstrained and self.stable_step_mm > 0
+        qualified = (hp5 and admissible and not underconstrained and not refit_failed and self.stable_step_mm > 0
                      and groups >= 4 and extra_coverage >= 0.5
                      and not plan.get("info_rank_deficient", True)
                      and (plan.get("pose_fit") or {}).get("stretch_corrected", False)
                      and std is not None and std <= hp5_good_std and rms is not None)
         if admissible:
             self.no_improve = 0 if improved else self.no_improve + 1
+        # A rolled-back fit can still be selected on patience or a manual stop.
+        # It provides no evidence that the newly proposed model settled.
+        if refit_failed:
+            self.previous_anchors = None
+            self.stable_streak = 0
+        elif admissible:
             step_mm = self._step(history, iteration)
             stable = step_mm is not None and step_mm <= self.stable_step_mm
             if hp5:

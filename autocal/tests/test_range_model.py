@@ -44,10 +44,14 @@ def test_rope_and_support_sensitivities_follow_reeving_on_each_axis():
     anchors = np.array([[0., 100.], [200., 0.], [-300., 0.]])
     positions = np.zeros((1, 2))
     model = FlexModel(1000., [1., 2., 3.], [10., 20., 30.], lines_per_axis=[1., 2., 1.],
-                      structural_compliance_mm_per_n=[.1, .2, .3])
+                      structural_compliance_mm_per_n=[.1, .2, .3], spring_k_multiplier=[1., 2., 3.])
     stretch = dict(model=model, sensors=[1], forces=[5.], known=np.full((1, 3), np.nan), weight=7., passive=0.)
     response = load_response(anchors, positions, np.ones((1, 3), dtype=bool), stretch)
     expected = [[110./1000., 420./8000., 930./9000.]]
+    # The joint estimator has one stiffness column. A direct load sensitivity
+    # instead uses the effective stiffness of the specific span.
+    per_axis, _ = model.span_compliance_components(response.distances_mm)
+    np.testing.assert_allclose(per_axis, np.divide(expected, [1., 2., 3.]))
     np.testing.assert_allclose(response.rope_mm_per_n, expected)
     np.testing.assert_allclose(response.total_mm_per_n, np.add(expected, [.1, .2, .3]))
     np.testing.assert_allclose(response.nominal_n, [[7., 5., 5.]], atol=1e-10)
