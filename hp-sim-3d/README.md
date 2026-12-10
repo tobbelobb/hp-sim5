@@ -41,17 +41,16 @@ one substep and ten solver iterations per 2 ms firmware tick; HP3 uses one
 substep and one iteration. Authored roots identify their catalogue entry with
 `machine:catalog`. **Solver Iterations** selects an override for all loaded
 machines; **Machine default** restores each machine's own count. Counts from
-1 to 64 are accepted. Overrides survive resets, layering changes and machine
+1 to 64 are accepted. The Rust solver stops when the rows balance. The count
+affects the fallback sweep budget, which has a minimum of 32. Overrides survive resets, layering changes and machine
 changes. Uploaded scenes without a catalogue identity retain authored
 `cablePath:solverIterations` values, or one when omitted.
 
-**Physics Substeps** selects 1, 2, 4, 8 or 16 integrations per tick. More steps
-and iterations cost more CPU; command and recorder cadence stay unchanged.
+**Physics Substeps** selects 1, 2, 4, 8 or 16 integrations per tick. More substeps cost more CPU; command and recorder cadence stay unchanged.
 Autocal accepts `--solver-iterations 8` and `--physics-substeps 4`, for both
 browser `--sim` and `--headless-sim` collection. Without `--solver-iterations`,
 simulated autocal uses the scene's `autocal_solver_iterations` from
-`machines/catalog.json` (20 for every catalogued autocal machine), so line
-softness stays the same in every pose. Without `--physics-substeps`, collection
+`machines/catalog.json` (20 for every catalogued autocal machine). Rope stiffness comes from the scene material. Without `--physics-substeps`, collection
 preserves the simulator's setting.
 
 Remote `simulation_settings` messages accept `solverIterations` (1–64, or

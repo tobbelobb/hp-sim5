@@ -129,8 +129,7 @@ clamping; 6 merging; 7 splitting; 8 hybrid transitions; 9 reserved;
 10 next public ID; 11 reserved; 12 open-loop
 constraint stiffness scale; 13 holding torque scale; 14 global closed-loop mode;
 15 constraint timestep (NaN selects the `step` argument); 16–18 default encoder
-axis; 19 coupled-solve tolerance in metres (0, the default, keeps the Gauss-Seidel
-sweeps; see Numerical methods). Merge/split remain disabled by default, matching the shared JS pipeline.
+axis. Slot 19 is reserved and ignored. Merge and split remain disabled by default.
 
 ## Cable model
 
@@ -156,43 +155,29 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 
 ## Numerical methods
 
-The cable constraints are solved by Gauss-Seidel sweeps (`solve_row` over every row,
-`iterations` times). That is the only production behaviour; every default reproduces it bit
-for bit.
+Native and Wasm use the same Rust step. The engine gathers the predicted route geometry
+once and solves for nonpositive cable multipliers. Each row uses the change in *positive*
+stretch for damping. A slack row carries zero tension, and a row that straightens during
+the step damps only the newly stretched length.
 
-An **experimental, optional coupled solve** (`src/coupled.rs`; `options[19]` > 0 or
-`SolverSettings::coupled`; JS resource `coupledSolveTolerance`, off by default) is an
-alternative *numerical method* meant for the same discrete problem (same compliance, damping,
-torque limits, friction decisions and timestep). It linearises all rows together, solves the
-small dense system with a one-sided active set and applies the corrections at once. It is
-accept-or-decline and transactional: it either reaches a state where every row satisfies
-its complementarity condition to `tolerance` with finite, unilateral multipliers, or the
-engine restores the pre-solve state of all entities and joints and runs the production
-sweeps from scratch. It also declines wherever the production sweeps' own answer is
-iteration- or order-dependent (motors near their torque limit, geometrically slack cables
-that damping would hold taut, large first corrections). See the module documentation for
-the contract and `research/topics/coupled-cable-solve-gaps.md` for those cases. Passing
-the acceptance test shows that the row equations hold and that no known ambiguity gate fired.
-The gates are empirical heuristics; it does not show equivalence with the sweeps (the one-sided row
-problem can have several solutions) and says nothing about physical correctness.
+A matrix-free projected sweep resolves independent rows directly. If a length residual
+exceeds 1e-12 m, independent groups of up to 64 connected rows get a dense active-set correction.
+Larger connected groups and singular active blocks continue with projected sweeps, up to the largest
+authored iteration count clamped to 32–256. All strategies share the same rows,
+compliances and unilateral bounds. The sequential limit bounds runtime and can leave
+an error in an ill-conditioned system.
 
-`PhysicsWorld::solve_report()` counts attempts, accepted solves and each decline reason,
-so a test or benchmark can tell the coupled solve from the sweeps;
-`SolverSettings { iterations, coupled, reverse_sweeps, audit }` (`PhysicsWorld::settings`)
-exposes the experiment knobs and `row_audit()` the per-row complementarity residuals of the
-final state (`SolverSettings::audit`). `PhysicsWorld::fork()` clones a world for shadow
-evaluation. `tests/coupled_solve.rs` covers every decline reason (bit-identical to
-production), accepted solves against 400 converged sweeps, the active-set routine (including
-nonsymmetric matrices checked against brute-force enumeration), NaN residuals and invalid
-configurations, and the default-off guarantee.
+The engine sums the resulting translations and angular impulses before moving each body
+or shaft. Position motors that exceed their final drive limit are saturated and the step
+is retried from its initial state, retaining passive losses. Fixed-guide radial spans
+with an independent point mass are limited by the distance to the guide.
 
-`examples/replay_bench.rs` replays a recorded host-write stream
-(`scripts/record_engine_replay.mjs`) without Node: plain timing, `--trace`, a `--shadow`
-mode that steps solver variants (`it:N`, `rev:N`, `cp:TOL[:PASSES[:MARGIN[:LIMIT[:lenient]]]]`)
-from identical states against a converged truth, reporting accepted-only errors and decline
-reasons, and a `--settle` energy test. `scripts/bench_coupled_solve.sh` runs the end-to-end Node
-comparison and `scripts/compare_autocal_solvers.py` closed-loop autocalibration. Findings:
-`research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md`.
+`tests/coupled_solve.rs` checks analytic stretch and damping, passive energy, net torque
+on a shared drum, and the original HP3/HP4 order-sensitive steps. To time a recorded
+trajectory in Rust, use `examples/replay_bench.rs` with a host-write recording from
+`scripts/record_engine_replay.mjs`. For Node and firmware-driven calibration, use
+`scripts/bench_coupled_solve.sh` and `scripts/compare_autocal_solvers.py` with the two
+build artifacts being compared. See the [physical checks and timings](../../../research/output/session-2026-12-10-unified-cable-solver/report.md).
 
 ## Measurements
 

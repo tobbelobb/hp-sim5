@@ -43,7 +43,6 @@ function buildWorld() {
   }));
   if (wasmArtifact) world.setResource('physicsArtifact', wasmArtifact);
   // Numerical-method option (research): coupled cable solve at this tolerance in metres; unset or 0 keeps the sweeps.
-  if (process.env.HP_SIM5_COUPLED_SOLVE_TOLERANCE) world.setResource('coupledSolveTolerance', Number(process.env.HP_SIM5_COUPLED_SOLVE_TOLERANCE));
   bakedSceneFile = `baked-scene${epoch ? `-${epoch}` : ''}.usda`;
   fs.writeFileSync(`${directory}/${bakedSceneFile}`, bakedScene);
   bakedSceneHash = createHash('sha256').update(bakedScene).digest('hex');

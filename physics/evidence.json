@@ -203,6 +203,12 @@
       "kind": "simulation",
       "path": "research/output/session-2026-11-18-hp4-autocal-dz-bias/report.md",
       "scope": "HP4 before 8aa519dc: effector roll and slack parallel strands in about half of the poses reproduced a -7.02 mm D.z fit error. Not re-measured on current scenes."
+    },
+    {
+      "id": "unified-cable-solver",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-10-unified-cable-solver/report.md",
+      "scope": "Analytic slack engagement, passive chain energy, aggregate drive limits and recorded path reversal. Includes DaRUS replay comparisons, Node timings and full firmware-driven calibration."
     }
   ],
   "metrics": [

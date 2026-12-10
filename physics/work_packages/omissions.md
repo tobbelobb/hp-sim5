@@ -24,11 +24,4 @@ Record each decision in the map.
 
 ## Damped slack rope
 
-[A19](../../PHYSICS_implementation_map.md#a19), found with a coupled-solve comparison ([topic note](../../research/topics/coupled-cable-solve-gaps.md)); no physics changed. It is a different question from the slack-rope item above (A8), which is about calibration assuming equal load sharing.
-
-The sweeps skip a row whose constraint error is at most 1e-9 m with no accumulated multiplier. The damped residual of that row, r = −C − αλ + γ·d, can still be negative, and an already loaded row can stay loaded while its span is slack because damping holds it. Whether such a row is woken then depends on whether a neighbour's correction wakes it first.
-
-Counterexample on the unmodified HP4 logo job, step 2440 (20 sweeps): 500 forward and 500 reverse sweeps both leave every row's complementarity violation at or below 2e-20 m. The forward solution loads rows 0, 3 and 5 (row 0 slack by 5.9e-5 m); the reverse one leaves them at zero. Tensions differ by up to 212 mN. Both are solutions of the row equations, so the equations alone do not choose. Forward against reverse converged sweeps differ in about 2–5% of HP3/HP4 logo steps. Reproduce with [`reproduce_counterexamples.sh`](../../research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/evidence/reproduce_counterexamples.sh) (`--shadow it:500,rev:500`).
-
-The physical question is whether a rope may carry a rate-dependent force before it is straight. The milestone `damped-slack-rope` asks for that decision and a solve whose answer does not depend on row order.
-
+A slack span transmits zero tension. A span that becomes taut within a step damps the increase in stretched length. The regression moves a mass through slack, engagement and release and compares tension with the spring and damper law. Reversing the paths on the recorded HP4 logo step 2440 also gives the same rope tensions to within 1 µN. This closes A19 for the cable solver. A8 still tracks the separate calibration assumption about load sharing. [solver verification](../../research/output/session-2026-12-10-unified-cable-solver/report.md).

@@ -410,7 +410,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         data = load_registry(self.root)
         nodes = {n["key"]: n for n in data["dependencies"]["milestones"]}
         decisions = [k for k in data["dependencies"]["ready"] if nodes[k]["decision"]]
-        self.assertEqual(set(decisions), {"S5-S6/default-decision", "omissions/ex3-decision",
+        self.assertEqual(set(decisions), {"M4-M6/yield-decision", "S5-S6/default-decision", "omissions/ex3-decision",
                                           "omissions/ex4-decision", "omissions/ex5-decision"})
         self.assertEqual(nodes["S5-S6/default-gates"]["status"], "blocked")  # its tests follow the decision
         page, snapshot = render(data, REPO, "../"), markdown(data, "../")
