@@ -194,6 +194,22 @@ table.results{font-size:.82rem}table.results td{vertical-align:top}table.results
 table.results .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.results details summary{color:var(--accent);font-size:.78rem}
 @media (max-width:52rem){.metric-head{display:none}.metric-head,details.metric>summary{grid-template-columns:1fr 1fr}}
+.ev{font-size:.72rem;color:var(--muted);border:1px solid var(--line);border-radius:.3rem;padding:0 .35rem;margin-left:.5rem;
+white-space:nowrap;vertical-align:.1em}
+.ev.ev-real{color:var(--accent);border-color:rgba(139,227,197,.45)}.ev.ev-literature{color:#a9d6c6}
+.confidence{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:1rem 1.1rem .8rem;margin-bottom:1rem}
+.confidence h3{font-size:1.1rem}
+.confidence>p{color:var(--muted);font-size:.88rem;margin:.2rem 0 .7rem;max-width:52rem}
+.confidence>div{display:grid;grid-template-columns:7.5rem 1fr 13.5rem;gap:.8rem;align-items:center;margin:.3rem 0;font-size:.88rem}
+.cbar{display:flex;height:.8rem;border-radius:.25rem;background:#26332f;overflow:hidden}
+.cbar i,.ckeys i{display:block;height:100%}
+.cb-real{background:var(--accent)}.cb-literature{background:rgba(139,227,197,.5)}
+.cb-none{background:repeating-linear-gradient(45deg,rgba(176,190,182,.45) 0 2px,rgba(176,190,182,.12) 2px 5px)}
+.cb-gap{background:#26332f}
+.cnum{color:var(--muted);font-variant-numeric:tabular-nums}.cnum b{color:var(--ink);font-weight:600}
+.ckeys{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;font-size:.78rem;color:var(--muted);margin:.6rem 0 0}
+.ckeys>span{display:flex;align-items:center;gap:.4rem}.ckeys i{width:16px;height:10px;border-radius:2px}
+@media (max-width:40rem){.confidence>div{grid-template-columns:5.5rem 1fr}.cnum{grid-column:2}}
 .counts td,.counts th{text-align:right}.counts td:first-child,.counts th:first-child{text-align:left}
 """
 
@@ -818,6 +834,38 @@ def package_metrics(data, repo, blob, evidence, dates):
             f'{summary}{"".join(blocks)}</section>')
 
 
+EVIDENCE_WORDS = {'real': ('Real data', 'The effect was measured, or fitted to data from a real machine. '
+                                         'That does not validate each layer\'s model of it.'),
+                  'literature': ('Literature', 'Backed by published values or analysis, not by our own measurements.'),
+                  'none': ('No physical evidence', 'Only simulation results or nothing yet. Simulation is not physical evidence.')}
+
+
+def evidence_badge(kind):
+    word, tip = EVIDENCE_WORDS[kind]
+    return f'<span class="ev ev-{kind}" title="{escape(tip, quote=True)}">{word}</span>'
+
+
+def coverage_confidence(data, layer_names):
+    """Coverage and confidence together: per layer, the modelled phenomena split by how strong their
+    physical evidence is, against everything PHYSICS.md defines."""
+    total = data['coverage']['total']
+    counts = data['coverage_confidence']
+    rows = []
+    for layer, name in layer_names.items():
+        parts = counts[layer]
+        modelled = sum(parts.values())
+        bars = ''.join(f'<i class="cb-{kind}" style="width:{100 * parts[kind] / total:.2f}%" '
+                       f'title="{parts[kind]} {EVIDENCE_WORDS[kind][0].lower()}"></i>' for kind in parts)
+        dev = ' class="dev"' if layer in DEV_LAYERS else ''
+        rows.append(f'<div{dev}><span class="cname">{escape(name)}</span><span class="cbar">{bars}</span>'
+                    f'<span class="cnum"><b>{modelled}</b> modelled · <b>{parts["real"]}</b> with real data</span></div>')
+    keys = ''.join(f'<span><i class="cb-{kind}"></i><span class="term" tabindex="0" data-tip="{escape(tip, quote=True)}">'
+                   f'{word}</span></span>' for kind, (word, tip) in EVIDENCE_WORDS.items())
+    return (f'<div class="confidence"><h3>Coverage by physical evidence</h3><p>How many of the {total} physical effects '
+            f'each part of the software models, coloured by the evidence that the effect is real. This is evidence about '
+            f'the effect, not a check that each part models it correctly.</p>{"".join(rows)}<p class="ckeys">{keys}<span><i class="cb-gap"></i>Not modelled</span></p></div>')
+
+
 def physics_progress_tracked(data, metric_id):
     return any(m['id'] == metric_id and m.get('track') for m in data['metrics'])
 
@@ -901,7 +949,8 @@ def render(data, repo_url, source_base):
         gaps = [link(f'{map_url}#{target}', label) for label, target in gap_references(row)]
         gap_row = f'<dt>Map gaps and exceptions</dt><dd>{" · ".join(gaps)}</dd>' if gaps else ''
         inventory.append(f'<details id="phenomenon-{escape(row["id"])}"><summary>'
-                         f'{escape(row["id"])} · {escape(row["name"])}{layer_indicators(row["implementation"])}</summary><dl>{cells}'
+                         f'{escape(row["id"])} · {escape(row["name"])}{evidence_badge(row["evidence_class"])}'
+                         f'{layer_indicators(row["implementation"])}</summary><dl>{cells}'
                          f'<dt>Evidence</dt><dd>{escape(row["evidence"])}</dd>{gap_row}</dl>'
                          f'{" · ".join(metrics)}</details>')
     packages = []
@@ -941,8 +990,12 @@ def render(data, repo_url, source_base):
 <h4>Map gaps and exceptions</h4>{' · '.join(gaps) or 'None recorded'}
 <div class="quick">{link(blob(package['work_package']), 'Work package')}</div></div></details>''')
 
-    dependency_section = physics_dependencies.html({p['id']: p for p in data['packages']}, data['dependencies'],
-                                                   blob('physics/status.json'), map_url)
+    by_id = {p['id']: p for p in data['packages']}
+    names = {row['id']: row['name'] for row in data['map_rows']}
+    dependency_section = physics_dependencies.html(by_id, data['dependencies'], blob('physics/status.json'), map_url, names)
+    ready_section = physics_dependencies.ready_html(by_id, data['dependencies'], data.get('terms', {}),
+                                                    physics_dependencies.IMPORTANCE_NOTE)
+    confidence = coverage_confidence(data, layer_names)
     package_section = package_metrics(data, repo, blob, evidence, data.get('commit_dates') or {})
     sections = data.get('progress') or physics_progress.build(data)
     plot_app = plot_browser(sections, repo, layer_names, data.get('commit_subjects'))
@@ -953,10 +1006,11 @@ def render(data, repo_url, source_base):
 <pattern id="hatch-error" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(235,98,99,.04)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(235,98,99,.22)" stroke-width="1.5"/></pattern>
 <pattern id="hatch-unavailable" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(176,190,182,.12)" stroke-width="1.5"/></pattern>
 </defs></svg><header><h1>Physics Completion</h1><nav aria-label="Dashboard">
-<a href="#inventory">Phenomenon inventory</a><a href="#dependencies">Dependencies</a><a href="#packages">Work packages</a><a href="#benchmarks">Package metrics</a><a href="#plots">Progress plots</a>
+<a href="#ready">Ready to work on</a><a href="#inventory">Phenomenon inventory</a><a href="#dependencies">Dependencies</a><a href="#packages">Work packages</a><a href="#benchmarks">Package metrics</a><a href="#plots">Progress plots</a>
 {link(blob("PHYSICS_implementation_map.md"), "Implementation map")}
 <label class="devtoggle"><input type="checkbox" id="show-dev"> Show development repos (flex, fwd)</label></nav></header>
-<main><section id="inventory"><h2>Phenomenon inventory</h2>
+<main>{ready_section}<section id="inventory"><h2>Phenomenon inventory</h2>
+{confidence}
 <p>{link(blob("Kinematics_spaces_lists.md#the-implemented-motion-transform"), "Motion transform and spaces")} ·
 {link(blob("PHYSICS_implementation_map.md#overview-matrix"), "Activation gates, tests and evidence")}</p>
 {''.join(inventory)}</section>{dependency_section}<section id="packages"><h2>Work packages</h2><div class="grid">{''.join(packages)}</div></section>

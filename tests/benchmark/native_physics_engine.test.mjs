@@ -510,6 +510,13 @@ test('exportCheckpoint/importCheckpoint round-trip across a fresh Node process m
 
     // Export full resumable checkpoint while running (no disposal).
     const ckpt = backend.exportCheckpoint();
+    assert.equal(ckpt.formatVersion, 4);
+    const legacy = { ...ckpt, formatVersion: 3, spoolStates: ckpt.spoolStates.map(state => [2, ...state.slice(1, -1)]) };
+    backend.importCheckpoint(legacy);
+    assert.deepEqual(backend.exportCheckpoint(), ckpt);
+    assert.throws(() => backend.importCheckpoint({ ...ckpt, formatVersion: 5, regions: [] }),
+      /Invalid physics checkpoint format/);
+    assert.deepEqual(backend.exportCheckpoint(), ckpt);
     fs.writeFileSync(ckptPath, JSON.stringify(ckpt), 'utf8');
 
     // Verify corrupt spool state fails loudly rather than silently resetting.

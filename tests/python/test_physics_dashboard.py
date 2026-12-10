@@ -33,6 +33,15 @@ class PhysicsRegistryTests(unittest.TestCase):
             (self.root / path).touch()
         for p in data["packages"]:
             shutil.copy(ROOT / p["work_package"], self.root / p["work_package"])
+        # Files and directories that open milestones expect to change.
+        for path in sorted({t for p in data["packages"] for m in p["milestones"] for t in m.get("touches", [])},
+                           key=lambda path: -path.count("/")):
+            target = self.root / path
+            if (ROOT / path).is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
 
     def test_package_implementation_follows_map_cells(self):
         def packages():
@@ -216,6 +225,10 @@ class PhysicsRegistryTests(unittest.TestCase):
             (set_field("B1", "worn-top-z", "owner", "Autocal"), "unknown milestone fields.*owner"),
             (set_field("B1", "worn-top-z", "needs", [{"milestone": "M8-X3/typed-readings"}]), "need requires 'milestone' and 'provides'"),
             (drop_milestones, "B1 missing fields.*milestones"),
+            (set_field("B1", "held-contact-state", "touches", ["../outside.py"]), "touches invalid repository path"),
+            (set_field("B1", "held-contact-state", "touches", "autocal/pose_fit.py"), "touches must be a list"),
+            (set_field("B1", "held-contact-state", "decision", "yes"), "decision must be true or false"),
+            (set_field("B1", "held-contact-state", "gaps", ["A2", "A2"]), "B1/held-contact-state lists a gap twice"),
         )
         for edit, error in cases:
             with self.subTest(error=error):
@@ -231,9 +244,8 @@ class PhysicsRegistryTests(unittest.TestCase):
     @staticmethod
     def reopen_payout(milestones, packages):
         """Restore the states before shared material replay and contact transfer were completed."""
-        milestones["S5-S6"]["material-payout"]["state"] = "open"
-        milestones["B1"]["contact-transfer"]["state"] = "open"
-        packages["S5-S6"]["open_gaps"].append("A14")
+        for package, milestone in (("S5-S6", "material-payout"), ("B1", "contact-transfer")):
+            milestones[package][milestone].update(state="open", touches=[])
 
     def test_dependencies_are_derived_from_milestone_states(self):
         view, nodes = self.view()
@@ -252,7 +264,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.write_milestones(self.reopen_payout)
         view, nodes = self.view()
         self.assertEqual(nodes["S5-S6/material-payout"]["status"], "ready")
-        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # holds up the most open work
+        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # its closed gap adds nothing; the waiting work does
         self.assertNotIn("S5-S6/home-reference", view["waiting_on_other_packages"])  # same package only
         for key in ("B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
             self.assertEqual(nodes[key]["status"], "blocked", key)
@@ -310,13 +322,200 @@ class PhysicsRegistryTests(unittest.TestCase):
         data = load_registry(self.root)
         page, snapshot = render(data, REPO, "../"), markdown(data, "../")
         _, nodes = self.view()
-        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["shares_gap_with"],
-                         ["L1-L3-S3-S4/independent-limits", "L1-L3-S3-S4/reeving-conversion"])
-        self.assertEqual(nodes["S5-S6/unobserved-motion"]["shares_gap_with"], [])
+        clashes = {c["milestone"]: c["paths"] for c in nodes["B1/held-contact-state"]["clashes"]}
+        self.assertEqual(clashes["M8-X3/distal-legs"], ["autocal/contact_observation.py", "autocal/pose_fit.py"])
+        self.assertNotIn("L1-L3-S3-S4/scene-initialization", clashes)
+        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["clashes"], [])
+        # A directory overlaps every file inside it.
+        benchmark = {c["milestone"]: c["paths"] for c in nodes["M8-X3/benchmark-conversion"]["clashes"]}
+        self.assertEqual(benchmark["L1-L3-S3-S4/spring-length"], ["klipper/klippy/kinematics/winch.py"])
         for view in (page, snapshot):
             self.assertNotIn("in parallel", view)
-            self.assertIn("Ready is not a promise that they can safely run at the same time", view)
-        self.assertIn("Same gap as Admit independent span", page)
+        self.assertIn("It does not mean two ready milestones can safely run at the same time", snapshot)
+        self.assertIn("Milestones that share files may conflict if worked on at the same time", page)
+        self.assertIn('<span class="clash">Shares files with', page)
+
+    def test_planning_and_wording_only_warn(self):
+        def edit(milestones, packages):
+            milestones["B1"]["held-contact-state"]["touches"] = ["autocal/no_such_file.py"]
+            milestones["B1"]["held-contact-state"]["title"] = "Refit EA with VarPro"
+            milestones["L6-L7"]["per-path-retention"]["gaps"] = []
+            del milestones["B1"]["worn-top-z"]["touches"]
+
+        self.write_milestones(edit)
+        data = load_registry(self.root)
+        warnings = "\n".join(data["warnings"])
+        self.assertIn("B1/held-contact-state touches autocal/no_such_file.py, which does not exist", warnings)
+        self.assertIn("B1/held-contact-state title uses ['EA', 'VarPro']", warnings)
+        self.assertIn("L6-L7/per-path-retention helps close no open gap", warnings)
+        nodes = {n["key"]: n for n in data["dependencies"]["milestones"]}
+        self.assertIsNone(nodes["B1/worn-top-z"]["touches"])  # scope not yet known
+        self.assertEqual(load_registry(ROOT)["warnings"], [])
+
+    def test_touches_compare_canonical_paths(self):
+        def edit(milestones, packages):
+            scene = milestones["L1-L3-S3-S4"]["scene-initialization"]
+            scene["state"] = "open"
+            scene["touches"] = ["autocal/./pose_fit.py/"]
+
+        self.write_milestones(edit)
+        _, nodes = self.view()
+        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["touches"], ["autocal/pose_fit.py"])
+        clashes = {c["milestone"]: c["paths"] for c in nodes["L1-L3-S3-S4/scene-initialization"]["clashes"]}
+        self.assertEqual(clashes["B1/held-contact-state"], ["autocal/pose_fit.py"])
+
+    def test_importance_counts_each_gap_once(self):
+        view, nodes = self.view()
+        held = nodes["B1/held-contact-state"]
+        self.assertEqual(held["own_gaps"], ["A2"])
+        self.assertEqual(held["later_gaps"], [])  # worn-top-z serves the same gap
+        self.assertEqual(held["importance"], 4)
+        distal = nodes["M8-X3/distal-legs"]
+        self.assertEqual((distal["own_gaps"], distal["later_gaps"]), (["A3"], ["A2"]))
+        self.assertEqual(distal["importance"], 7)
+        typed = nodes["M8-X3/typed-readings"]
+        self.assertEqual(typed["importance"], typed["own_importance"])  # only deferred work waits on it
+        self.assertEqual(nodes["M4-M6/torque-mode-bias"]["own_importance"], 0)
+        self.assertEqual(nodes["M4-M6/torque-mode-bias"]["importance"], 4)  # EX7 and A1 through the envelope
+        importance = [nodes[k]["importance"] for k in view["ready"]]
+        self.assertEqual(importance, sorted(importance, reverse=True))
+
+        # Splitting the same gap into more milestones changes nothing but the tie-break count.
+        def split(milestones, packages):
+            packages["B1"]["milestones"].append({"id": "worn-top-z-check", "title": "Check the worn result again",
+                                                 "state": "open", "gaps": ["A2"],
+                                                 "needs": [{"milestone": "worn-top-z", "provides": "A result"}]})
+
+        self.write_milestones(split)
+        _, nodes = self.view()
+        self.assertEqual(nodes["B1/held-contact-state"]["importance"], 4)
+        self.assertEqual(nodes["B1/held-contact-state"]["waiting"], 2)
+
+        # A serious gap with nothing waiting on it goes to the top.
+        path = self.root / "physics/status.json"
+        status = json.loads(path.read_text())
+        next(g for g in status["gaps"] if g["id"] == "A10")["importance"] = 5
+        status["gaps"].append({"id": "A2", "title": "Duplicate"})
+        path.write_text(json.dumps(status))
+        with self.assertRaisesRegex(ValueError, "duplicate gap A2"):
+            load_registry(self.root)
+        status["gaps"].pop()
+        path.write_text(json.dumps(status))
+        view, nodes = self.view()
+        self.assertEqual(nodes["omissions/guide-friction-windage"]["unblocks"], [])
+        self.assertLess(view["ready"].index("omissions/guide-friction-windage"), view["ready"].index("B1/held-contact-state"))
+
+    def test_maintainer_decisions_are_listed_apart(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        nodes = {n["key"]: n for n in data["dependencies"]["milestones"]}
+        decisions = [k for k in data["dependencies"]["ready"] if nodes[k]["decision"]]
+        self.assertEqual(set(decisions), {"S5-S6/default-decision", "omissions/ex3-decision",
+                                          "omissions/ex4-decision", "omissions/ex5-decision"})
+        self.assertEqual(nodes["S5-S6/default-gates"]["status"], "blocked")  # its tests follow the decision
+        page, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        ready = page.split('<section id="ready"', 1)[1].split("</section>", 1)[0]
+        decided, agents = ready.split("Ready for an agent", 1)
+        self.assertIn("Needs your decision", decided)
+        for key in decisions:
+            self.assertIn(f'data-id="{key}"', decided)
+            self.assertNotIn(f'data-id="{key}"', agents)
+        self.assertIn("Ready · your decision", page)
+        self.assertIn("### Needs your decision", snapshot)
+
+    def test_every_open_gap_has_a_registered_importance_and_a_package(self):
+        data = load_registry(self.root)
+        gaps = {g["id"]: g for g in data["dependencies"]["gaps"]}
+        self.assertTrue(gaps["A14"]["closed"] and gaps["EX1"]["closed"])  # closed finding and approved exception
+        self.assertFalse(gaps["EX7"]["closed"])  # provisionally approved stays open
+        for gap in gaps.values():
+            if not gap["closed"]:
+                self.assertTrue(gap["milestones"] and gap["done"] < len(gap["milestones"]), gap["id"])
+        path = self.root / "physics/status.json"
+        original = path.read_text()
+
+        def edit(change):
+            status = json.loads(original)
+            change(status)
+            path.write_text(json.dumps(status))
+
+        packages = lambda s: {p["id"]: p for p in s["packages"]}
+        cases = (
+            (lambda s: s["gaps"].pop(0), r"open map gaps \['A1'\] need an entry"),
+            (lambda s: s["gaps"].append({"id": "A99", "title": "x"}), "names A99"),
+            (lambda s: s["gaps"][1].pop("importance"), "open gap A2 needs an importance"),
+            (lambda s: s["gaps"][1].update(importance=9), "open gap A2 needs an importance"),
+            (lambda s: packages(s)["S5-S6"]["open_gaps"].append("A14"), "lists A14, which the map records as closed"),
+            (lambda s: packages(s)["omissions"]["open_gaps"].remove("A8"), r"open map gaps \['A8'\] belong to no work package"),
+            (lambda s: s.update(extra=[]), "unknown top-level fields"),
+        )
+        for change, error in cases:
+            with self.subTest(error=error):
+                edit(change)
+                with self.assertRaisesRegex(ValueError, error):
+                    load_registry(self.root)
+        # Closing a gap in the map needs no registry edit, and a closed gap needs no entry at all.
+        edit(lambda s: s["gaps"].remove(next(g for g in s["gaps"] if g["id"] == "A14")))
+        gaps = {g["id"]: g for g in load_registry(self.root)["dependencies"]["gaps"]}
+        self.assertEqual(gaps["A14"]["title"], "One Autocal material-payout boundary")
+        edit(lambda s: next(g for g in s["gaps"] if g["id"] == "EX1").update(importance=3))
+        gaps = {g["id"]: g for g in load_registry(self.root)["dependencies"]["gaps"]}
+        self.assertEqual(gaps["EX1"]["importance"], 0)
+
+    def test_glossary_explains_codes_in_titles(self):
+        from generate_physics_dashboard import REPO, render
+        path = self.root / "physics/status.json"
+        status = json.loads(path.read_text())
+        packages = {p["id"]: p for p in status["packages"]}
+        next(m for m in packages["B1"]["milestones"] if m["id"] == "held-contact-state")["title"] = "Refit EA near G5"
+        status["glossary"].append({"term": "EA", "means": "Rope stiffness: elastic modulus times area."})
+        path.write_text(json.dumps(status))
+        data = load_registry(self.root)
+        self.assertEqual(data["warnings"], [])
+        page = render(data, REPO, "../")
+        ready = page.split('<section id="ready"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('data-tip="Rope stiffness: elastic modulus times area.">EA</span>', ready)
+        self.assertIn('data-tip="G5: Encoder origin: home-tension stretch">G5</span>', ready)
+
+    def test_ready_list_comes_first_with_full_ids(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        page, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        main = page.split("<main>", 1)[1]
+        self.assertTrue(main.startswith('<section id="ready"'))
+        self.assertLess(main.index('id="ready"'), main.index('id="inventory"'))
+        first = data["dependencies"]["ready"][0]
+        self.assertIn(f'data-id="{first}"', page)
+        self.assertIn(f"| 1 | ", snapshot.split("## Ready to work on", 1)[1])
+        self.assertIn(f"`{first}`", snapshot)
+        self.assertLess(snapshot.index("## Ready to work on"), snapshot.index("## Coverage"))
+        graph = page.split('<section id="dependencies">', 1)[1].split("</section>", 1)[0]
+        self.assertIn("Each lane is a work package, each box a milestone, and each arrow a dependency.", graph)
+        self.assertIn('<a class="gap" href="#gap-a16">', graph)
+        self.assertIn('<a class="gap closed" href="#gap-a14">', graph)
+        self.assertIn('<tr id="gap-a16">', graph)
+        self.assertIn(">Work package</text>", graph)
+        self.assertIn("Phenomena: L1 · L3 · S3 · S4", graph)
+
+    def test_coverage_is_shown_with_evidence_strength(self):
+        from generate_physics_dashboard import REPO, markdown, render
+        data = load_registry(self.root)
+        rows = {row["id"]: row for row in data["map_rows"]}
+        self.assertEqual(rows["L1"]["evidence_class"], "real")  # M, R DaRUS-5171
+        self.assertEqual(rows["B1"]["evidence_class"], "real")  # R COPacabana; S HP5r
+        self.assertEqual(rows["L6"]["evidence_class"], "literature")
+        self.assertEqual(rows["M6"]["evidence_class"], "none")  # simulation is not physical evidence
+        self.assertEqual(rows["L3"]["evidence_class"], "none")
+        for layer, parts in data["coverage_confidence"].items():
+            self.assertEqual(sum(parts.values()), data["coverage"][layer], layer)
+        page, snapshot = render(data, REPO, "../"), markdown(data, "../")
+        self.assertIn("<h3>Coverage by physical evidence</h3>", page)
+        self.assertIn("not a check that each part models it correctly", page)
+        self.assertIn("| … with real-data evidence |", snapshot)
+        path = self.root / "PHYSICS_implementation_map.md"
+        path.write_text(path.read_text().replace("| L6 | Line hysteresis | L |", "| L6 | Line hysteresis | X |"))
+        with self.assertRaisesRegex(ValueError, "L6: unknown evidence label"):
+            load_registry(self.root)
 
     def test_dependency_graph_and_lists_reach_both_views(self):
         from generate_physics_dashboard import REPO, markdown, render
