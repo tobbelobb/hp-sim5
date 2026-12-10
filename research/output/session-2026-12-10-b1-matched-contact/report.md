@@ -34,10 +34,12 @@ The main filter retains 177 of 616 candidate bearing pairs on the lower torque-c
 
 Both refits start from nominal anchors and use the same 18,000 N rigidity, home-offset prior, length inputs and material replay. They use the actual worn or clean bearing setting supplied from the scene. The command baseline uses the existing direction correction and static equilibrium. The instrumented fit reads full ordered routes, then uses the sum of distal-leg magnitudes for aligned free-span strain and the reeving-scaled proximal load for guy strain. This is the existing aligned-span approximation. It does not infer a world-space resultant from the sum. The two strains consume their own loads after the shared payout calculation. The archival spool trace lacks typed force streams, so both versions wind from the same command proxy. The point force sample is the last encoder read in its window. The encoder statistic can have a longer time support.
 
-| Archived run | Top Z, command | Top Z, recorded spans | Worst anchor, command | Worst anchor, recorded spans | Range RMS, command → recorded |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Worn | −1.743 mm | +0.104 mm | 1.743 mm | 0.423 mm | 0.0411 → 0.0089 mm |
-| Clean | +0.610 mm | +0.553 mm | 0.610 mm | 0.553 mm | 0.0309 → 0.0033 mm |
+| Archived run | Top Z, command → recorded | Worst anchor, command → recorded | All-point RMS, command → recorded | Common retained RMS, command → recorded |
+| --- | ---: | ---: | ---: | ---: |
+| Worn | −1.743 → +0.104 mm | 1.743 → 0.423 mm | 0.0411 → 0.0089 mm | 0.0411 → 0.0089 mm |
+| Clean | +0.610 → +0.553 mm | 0.610 → 0.553 mm | 0.0309 → 0.0033 mm | 0.0309 → 0.0033 mm |
+
+For each point, square and sum the residuals of its measured ranges. Average those sums over the selected points and take the square root. This is the RMS of per-point residual norms, in mm. The common retained set contains points retained by both fits. All four fits converged and rejected zero points, so each comparison uses the same 200 points for both RMS scores. The result files record the optimizer status and termination message along with rejection counts and identities (zero-based dataset row and point index within the named sweep). [Worn results](evidence/worn.json) · [Clean results](evidence/clean.json)
 
 Truth anchors enter scoring only. The refits isolate the effect of replacing the command and equilibrium span estimates together. The clean run also benefits, consistent with correcting force estimation error even with zero bearing drop. These are fixed-parameter, in-sample refits of archived simulation. The result meets the numeric 1.15 mm target in that diagnostic. Automatic held-state inference, a new held-out calibration and synchronized force sensing on hardware remain open. The whole-machine refit can test a deployable method once it has independent distal-leg inputs. [Replay](replay.py) · [Point correction](../../../autocal/pose_fit.py) · [Station regression](../../../autocal/tests/test_contact_observation.py)
 
