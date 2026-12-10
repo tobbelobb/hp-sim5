@@ -142760,6 +142760,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.39000000000010004,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.39000000000010004,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -143472,6 +143478,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 0.4295346318982906,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 0.4295346318982906,
                   "status": "ok"
                 }
@@ -144188,6 +144200,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.3433656942677879,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.3433656942677879,
+                  "status": "ok"
                 }
               ],
               "colour": 2
@@ -144900,6 +144918,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 0.14352700094407325,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 0.14352700094407325,
                   "status": "ok"
                 }
@@ -145615,6 +145639,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.37,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.36,
                   "status": "ok"
                 }
               ],
@@ -146350,6 +146380,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 1.3399999999999181,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 1.3399999999999181,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -147069,6 +147105,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 0.45343136195018535,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 0.45343136195018535,
                   "status": "ok"
                 }
@@ -147792,6 +147834,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.22360679774997896,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.22360679774997896,
+                  "status": "ok"
                 }
               ],
               "colour": 2
@@ -148513,6 +148561,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.22226110770892868,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.22226110770892868,
+                  "status": "ok"
                 }
               ],
               "colour": 3
@@ -149232,6 +149286,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 1.34,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 1.34,
                   "status": "ok"
                 }
@@ -149996,6 +150056,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.41000000000008185,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.6400000000001,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -150744,6 +150810,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.12206555615733704,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.17691806012954134,
                   "status": "ok"
                 }
               ],
@@ -151494,6 +151566,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.07874007874011811,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.18027756377319948,
+                  "status": "ok"
                 }
               ],
               "colour": 2
@@ -152242,6 +152320,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.10295630140987,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.19723082923316018,
                   "status": "ok"
                 }
               ],
@@ -152992,6 +153076,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.10816653826391967,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.07280109889280519,
+                  "status": "ok"
                 }
               ],
               "colour": 4
@@ -153740,6 +153830,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.41,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.64,
                   "status": "ok"
                 }
               ],
@@ -154504,6 +154600,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.599999999999909,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.599999999999909,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -155252,6 +155354,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 0.04123105625617661,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 0.04123105625617661,
                   "status": "ok"
                 }
@@ -156004,6 +156112,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.05916079783099616,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.05916079783099616,
+                  "status": "ok"
                 }
               ],
               "colour": 2
@@ -156752,6 +156866,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 0.15684387141358122,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 0.15684387141358122,
                   "status": "ok"
                 }
@@ -157504,6 +157624,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 0.04123105625617661,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 0.04123105625617661,
+                  "status": "ok"
                 }
               ],
               "colour": 4
@@ -158252,6 +158378,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 0.6,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 0.6,
                   "status": "ok"
                 }
@@ -159055,6 +159187,13 @@
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value"
                 }
               ],
               "colour": 0
@@ -159840,6 +159979,13 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value"
@@ -160631,6 +160777,13 @@
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value"
                 }
               ],
               "colour": 2
@@ -161416,6 +161569,13 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value"
@@ -171235,6 +171395,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 5.738029219652162,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 5.738029219652162,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -171463,6 +171629,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 3.3599695462714863,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 3.3599695462714863,
                   "status": "ok"
                 }
@@ -171720,6 +171892,13 @@
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value"
                 }
               ],
               "colour": 0
@@ -171959,6 +172138,13 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value"
@@ -172697,6 +172883,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 49.75016666666667,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 49.758500000000005,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -173416,6 +173608,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 59.643800000000006,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 59.643800000000006,
                   "status": "ok"
                 }
@@ -174167,6 +174365,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 49.7854,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 41.3163,
+                  "status": "ok"
                 }
               ],
               "colour": 2
@@ -174915,6 +175119,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 43.12903333333334,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 43.12903333333334,
                   "status": "ok"
                 }
@@ -175672,6 +175882,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 38.75476666598063,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 38.75476666598063,
                   "status": "ok"
                 }
@@ -176444,6 +176660,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 43.50756666586825,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 43.50756666586825,
+                  "status": "ok"
                 }
               ],
               "colour": 1
@@ -177193,6 +177415,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 44.73046666583933,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 36.370833332703675,
                   "status": "ok"
                 }
               ],
@@ -177944,6 +178172,12 @@
                 {
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
+                  "value": 37.59006666600818,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
                   "value": 37.59006666600818,
                   "status": "ok"
                 }
@@ -178722,6 +178956,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 3.1881846974833334,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 4.0030504571,
+                  "status": "ok"
                 }
               ],
               "colour": 0
@@ -179484,6 +179724,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 8.025134805866667,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 6.257561566366666,
                   "status": "ok"
                 }
               ],
@@ -180248,6 +180494,12 @@
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 4.098207582316666,
                   "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 4.150302956383333,
+                  "status": "ok"
                 }
               ],
               "colour": 2
@@ -181010,6 +181262,12 @@
                   "date": "2026-12-10T23:10:25+01:00",
                   "commit": "a6d10e8324dd165562c26411a3f70634ae6c63f2",
                   "value": 5.16866241765,
+                  "status": "ok"
+                },
+                {
+                  "date": "2026-12-10T23:18:26+01:00",
+                  "commit": "d60e4cdb6156aead05dad9fffcd2e54844ae2140",
+                  "value": 4.954885450933332,
                   "status": "ok"
                 }
               ],
