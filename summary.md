@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 36dd731c5c | v2 7fdfbf050a81398fe3f6 | 2026-12-10T08:47 | 1/1 | 0.39 | 1.02 | 2330 | 2983 | 6 | stable-estimate | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 713533364a94b93e7246 | 2026-12-09T16:24 | 1/1 | 0.39 | 1.02 | 2330 | 2983 | 6 | stable-estimate | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
 | b42c89999d | v2 62315d2a217f29b8be4f | 2026-12-09T10:37 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 4a2987b213352385a14f | 2026-12-08T22:07 | 1/1 | 0.30 | 0.93 | 2331 | 2990 | 6 | stable-estimate | ok | Increases Claude compaction limit from 200k to 400k |
@@ -121,6 +122,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 36dd731c5c | v2 0601f8f787e57f4d6dde | 2026-12-10T08:47 | 1/1 | 0.82 | 0.64 | 2629 | 3556 | 7 | stable-estimate | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 7a74a2ab668c3c8101ce | 2026-12-09T16:24 | 1/1 | 0.82 | 0.64 | 2629 | 3556 | 7 | stable-estimate | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
 | b42c89999d | v2 9a090b550915e582a827 | 2026-12-09T10:37 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 58aab1ec27b6458facff | 2026-12-08T22:07 | 1/1 | 0.58 | 0.62 | 2630 | 3556 | 7 | stable-estimate | ok | Increases Claude compaction limit from 200k to 400k |
@@ -234,6 +236,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 36dd731c5c | v2 861e002e7a25dcea7065 | 2026-12-10T08:47 | 1/1 | 0.51 | 2.19 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 ed5533608c6be4052c8c | 2026-12-09T16:24 | 1/1 | 0.51 | 2.19 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
 | b42c89999d | v2 d7408644c167cad6473c | 2026-12-09T10:37 | 1/1 | 0.20 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 7fd1a3ce11cd53169397 | 2026-12-08T22:07 | 1/1 | 0.21 | 2.14 | 2110 | 2402 | 5 | good-fit | ok | Increases Claude compaction limit from 200k to 400k |
@@ -347,6 +350,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 36dd731c5c | v2 ddec298496df2346a688 | 2026-12-10T08:47 | 1/1 | 0.64 | 0.81 | 2210 | 2538 | 5 | good-fit | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 7435322fc4c8dc73c13c | 2026-12-09T16:24 | 1/1 | 0.64 | 0.81 | 2210 | 2538 | 5 | good-fit | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
 | b42c89999d | v2 0cc46ad2663c10175cf1 | 2026-12-09T10:37 | 1/1 | 0.51 | 1.12 | 2210 | 2536 | 5 | good-fit | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 7c8131cdd372540d6029 | 2026-12-08T22:07 | 1/1 | 0.51 | 1.12 | 2210 | 2536 | 5 | good-fit | ok | Increases Claude compaction limit from 200k to 400k |
@@ -460,6 +464,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 36dd731c5c | v2 352e766b43bde7747e3a | 2026-12-10T08:47 | 1/1 | 3.43 | 0.25 | unavailable | 2991 | 6 | stable-estimate | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 3b545e17b9c95f68ccba | 2026-12-09T16:24 | 1/1 | 3.19 | 0.40 | unavailable | 2984 | 6 | stable-estimate | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
 | b42c89999d | v2 e5a12216027b6918a059 | 2026-12-09T10:37 | 1/1 | 2.00 | 1.25 | unavailable | 3980 | 9 | stable-estimate | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 76d79805a2fa7564fceb | 2026-12-08T22:07 | 1/1 | 2.00 | 1.25 | **unavailable ▲** | 3980 | 9 | stable-estimate | ok | Increases Claude compaction limit from 200k to 400k |
@@ -495,6 +500,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 36dd731c5c | v2 d0e477316408e606215a | 2026-12-10T08:47 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 2cba5028ca6fa3aef31c | 2026-12-09T16:24 | 1/1 | 4.64 | 1.39 | unavailable | 2381 | 5 | good-fit | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
 | b42c89999d | v2 fabe085f1c164dcd1687 | 2026-12-09T10:37 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Merge pull request #179 from tobbelobb/physics/a3-force-station |
 | 6938261567 | v2 8649c9ae99583fe14ebe | 2026-12-08T22:07 | 1/1 | 3.39 | 1.21 | unavailable | 2633 | 6 | good-fit | ok | Increases Claude compaction limit from 200k to 400k |
