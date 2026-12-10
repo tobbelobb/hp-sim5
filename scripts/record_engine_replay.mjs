@@ -9,6 +9,8 @@
 //
 // Usage: node scripts/record_engine_replay.mjs --machine hp4 --commands cmds.json \
 //          --layering on --start 0 --steps 30000 --output out.hpr [--native-addon PATH]
+//   or  --events trace.jsonl (a frozen autocalibration event trace, e.g. from profile_headless --events)
+//        instead of --commands, with --closed-loop --layering off --iterations 20 as autocalibration runs
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -16,22 +18,28 @@ import { fileURLToPath } from 'node:url';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { NativePhysicsEngine } from '../src/js/cable_joints_3d/native_physics_engine.js';
 import { findMachine } from '../machines/catalog.js';
+import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
+import { loadWorkload } from './profile_headless.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values: a } = parseArgs({ options: {
   machine: { type: 'string' }, scene: { type: 'string' }, commands: { type: 'string' }, output: { type: 'string' },
   layering: { type: 'string', default: 'on' }, 'closed-loop': { type: 'boolean', default: false },
   start: { type: 'string', default: '0' }, steps: { type: 'string' }, 'native-addon': { type: 'string' },
-  iterations: { type: 'string' },
+  iterations: { type: 'string' }, events: { type: 'string' },
 } });
-if (!a.machine || !a.commands || !a.output || !a.steps) throw new Error('--machine --commands --steps --output are required');
+if (!a.machine || (!a.commands && !a.events) || !a.output || !a.steps) throw new Error('--machine --commands --steps --output are required');
 const start = Number(a.start), steps = Number(a.steps);
 const scene = fs.readFileSync(a.scene ?? path.join(root, findMachine(a.machine).scene), 'utf8');
 const backend = new NativePhysicsEngine({ addonPath: a['native-addon'] });
 const inst = createHeadlessWorld(scene, { lineLayeringEnabled: a.layering === 'on',
   closedLoopMotorsEnabled: a['closed-loop'], solverIterations: a.iterations === undefined ? undefined : Number(a.iterations),
   cableSolverBackend: backend });
-for (const c of JSON.parse(fs.readFileSync(a.commands, 'utf8'))) inst.remote.addCommand(c);
+// --commands: a scheduled command list handed over at step 0. --events: a frozen autocal trace,
+// whose command and closed-loop boundaries are applied at their recorded steps (as profile_headless does).
+const workload = a.events ? loadWorkload(fs.readFileSync(a.events, 'utf8'), true) : null;
+if (!workload) for (const c of JSON.parse(fs.readFileSync(a.commands, 'utf8'))) inst.remote.addCommand(c);
+let boundaryIndex = 0;
 
 const params = new Map();           // path index -> [kr, strained, initF, series]
 const origParams = backend.transport.setCableSpoolParams;
@@ -78,7 +86,14 @@ backend.transport.step = dt => {
   return out;
 };
 
-for (let i = 0; i < start + steps; i++) inst.world.update(inst.dt);
+for (let i = 0; i < start + steps; i++) {
+  while (workload && boundaryIndex < workload.boundaries.length && workload.boundaries[boundaryIndex].step === i) {
+    const boundary = workload.boundaries[boundaryIndex++];
+    for (const command of boundary.commands ?? []) inst.remote.addCommand(command);
+    if (boundary.closedLoop !== undefined) setClosedLoopMotorFeatureFlags(inst.world, boundary.closedLoop);
+  }
+  inst.world.update(inst.dt);
+}
 if (!initial) throw new Error('Never reached the recording start');
 
 const parts = [];

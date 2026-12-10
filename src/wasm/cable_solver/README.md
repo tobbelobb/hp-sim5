@@ -156,32 +156,40 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 
 ## Numerical methods
 
-The cable constraints can be solved two ways. Both solve the same discrete XPBD
-problem (same compliance, damping, torque limits, friction decisions and timestep);
-only the numerical method differs.
+The cable constraints are solved by Gauss-Seidel sweeps (`solve_row` over every row,
+`iterations` times). That is the only production behaviour; every default reproduces it bit
+for bit.
 
-- **Gauss-Seidel sweeps** (default): `solve_row` over every row, `iterations` times.
-- **Coupled solve** (`options[19]` > 0, `Tuning::newton`; JS resource
-  `coupledSolveTolerance`): all rows are linearised together (sparse per-row
-  gradients over entity translation/rotation slots, separate damping-displacement
-  gradient), the small dense system `Kc + γ·Kd + α` is solved by pivoted LU with a
-  one-sided (λ ≤ 0) active set, and the exact residual decides convergence.
-  Typically 2–3 passes per step. If it does not converge, the step falls back to
-  the production sweeps from the improved iterate. The solver `iterations` setting
-  is not used when it converges.
+An **optional coupled solve** (`src/coupled.rs`; `options[19]` > 0 or
+`SolverSettings::coupled`; JS resource `coupledSolveTolerance`, off by default) is an
+alternative *numerical method* for the same discrete problem (same compliance, damping,
+torque limits, friction decisions and timestep). It linearises all rows together, solves the
+small dense system with a one-sided active set and applies the corrections at once. It is
+accept-or-decline and transactional: it either reaches a state where every row satisfies
+its complementarity condition to `tolerance` with finite, unilateral multipliers, or the
+engine restores the pre-solve state of all entities and joints and runs the production
+sweeps from scratch. It also declines wherever the production sweeps' own answer is
+iteration- or order-dependent (motors near their torque limit, geometrically slack cables
+that damping would hold taut, large first corrections). See the module documentation for
+the contract and `research/topics/coupled-cable-solve-gaps.md` for those cases. Passing
+the acceptance test establishes agreement with the converged sweeps, not physical
+correctness.
 
-`engine::Tuning` (`PhysicsWorld::tuning`) exposes experiment knobs (iteration
-override, reverse sweep order, over-relaxation, early-exit tolerance, warm start,
-coupled-solve config). Defaults reproduce production bit for bit.
-`PhysicsWorld::fork()` clones a world for shadow evaluation.
+`PhysicsWorld::solve_report()` counts attempts, accepted solves and each decline reason,
+so a test or benchmark can tell the coupled solve from the sweeps;
+`SolverSettings { iterations, coupled, reverse_sweeps, audit }` (`PhysicsWorld::settings`)
+exposes the experiment knobs and `row_audit()` the per-row complementarity residuals of the
+final state (`SolverSettings::audit`). `PhysicsWorld::fork()` clones a world for shadow
+evaluation. `tests/coupled_solve.rs` covers every decline reason (bit-identical to
+production), accepted solves against 400 converged sweeps, the active-set routine and the
+default-off guarantee.
 
 `examples/replay_bench.rs` replays a recorded host-write stream
-(`scripts/record_engine_replay.mjs`) without Node: plain timing, `--trace`, a
-`--shadow` mode that steps solver variants from identical states against a
-converged truth, and `--settle` energy test. Phase timers and a per-row audit dump
-exist as a patch in the research evidence (physics sources must not contain
-conditional compilation).
-`scripts/bench_coupled_solve.sh` runs the end-to-end Node comparison. Findings:
+(`scripts/record_engine_replay.mjs`) without Node: plain timing, `--trace`, a `--shadow`
+mode that steps solver variants (`it:N`, `rev:N`, `cp:TOL[:PASSES[:MARGIN[:LIMIT[:lenient]]]]`)
+from identical states against a converged truth, reporting accepted-only errors and decline
+reasons, and a `--settle` energy test. `scripts/bench_coupled_solve.sh` runs the end-to-end Node
+comparison and `scripts/compare_autocal_solvers.py` closed-loop autocalibration. Findings:
 `research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md`.
 
 ## Measurements

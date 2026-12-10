@@ -6,6 +6,7 @@ for measured results, conditions, and limitations.
 - [Physical phenomena and implementation map](../PHYSICS_implementation_map.md)
 - [Open physics research questions](topics/cdpr-physics-gaps.md)
 - [Autocal stretch and identifiability](topics/autocal-stretch.md)
+- [Cable-row solve: where the discrete problem is ambiguous](topics/coupled-cable-solve-gaps.md)
 - [Historical tooling, physics, and autocal reports](archive/README.md)
 
 Generate a local index of saved session abstracts with
@@ -19,11 +20,15 @@ Runners whose Autocal APIs changed after they ran are listed in
 
 ## Numerical methods
 
-- **Coupled cable solve (NeDO-inspired).** A direct Newton/Schur solve of all cable
-  rows cut native physics time 2.2–2.8× on 20-iteration autocalibration runs and 1.6× on
-  interactive HP4, with higher accuracy; not faster at HP3/HP5 defaults (1 sweep). A learned
-  optimizer is not competitive at this size. Open issue: ambiguous taut/slack transitions with
-  very heavy effectors. [Report](output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)
+- **Coupled cable solve (NeDO-inspired), second pass.** An optional transactional Newton/Schur
+  solve of all cable rows, accepted only where it matches converged Gauss-Seidel sweeps and
+  declined (bit-identical to production) elsewhere: 1.1–1.5× per physics step on HP3/HP4 and
+  3–3.6× on HP5 at 20 sweeps, about 1.3–1.4× per simulated second in real autocalibration, none at
+  default sweep counts. Autocal outcomes sit within the spread from perturbing the baseline's
+  numerics, except one non-converged hysteresis/stick-slip run. The first pass's 2.2–2.8× is
+  withdrawn. Physical correctness is not established; existing-model ambiguities it exposed are in
+  [the gaps note](topics/coupled-cable-solve-gaps.md).
+  [Report](output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)
 
 ## Hardware and firmware
 

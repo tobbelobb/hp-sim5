@@ -3,9 +3,12 @@
 //! optional observable trace for fidelity comparison between solver variants.
 //!
 //! cargo run --release --example replay_bench -- FILE.hpr [--repeats N] [--warmup STEPS]
-//!     [--trace OUT.bin --every K] [--steps N]
+//!     [--trace OUT.bin --every K] [--steps N]      (HP_VARIANT=prod|it:N|rev:N|cp:TOL[:PASSES[:MARGIN[:LIMIT]]])
+//! cargo run --release --example replay_bench -- FILE.hpr --shadow VARIANT,VARIANT,... [--every K] [--skip S] [--steps N]
+//!     steps forks of one pre-step state with each variant; the first variant is the reference
+//! cargo run --release --example replay_bench -- FILE.hpr --settle FRAMES:K --variants V,V,...
 use hp_sim5_cable_solver::engine::PhysicsWorld;
-use hp_sim5_cable_solver::Entity;
+use hp_sim5_cable_solver::{CoupledConfig, Entity};
 use std::io::Write;
 use std::time::Instant;
 
@@ -125,27 +128,31 @@ impl Acc {
         (self.sq / self.n.max(1) as f64).sqrt()
     }
 }
+/// Variants: `prod`; `it:N` (N sweeps); `rev:N` (N sweeps, reversed order first);
+/// `cp:TOL[:PASSES[:MARGIN[:LINEARIZATION_LIMIT]]]` (coupled solve at TOL metres, declined steps run the production sweeps).
 fn parse_variant(w: &mut PhysicsWorld, v: &str) {
     if let Some(n) = v.strip_prefix("it:") {
-        w.tuning.iterations = Some(n.parse().unwrap());
+        w.settings.iterations = Some(n.parse().unwrap());
     } else if let Some(n) = v.strip_prefix("rev:") {
-        w.tuning.iterations = Some(n.parse().unwrap());
-        w.tuning.reverse = true;
-    } else if let Some(r) = v.strip_prefix("gs:") {
-        // gs:MAXIT[:TOL[:OMEGA[:WARM]]]
+        w.settings.iterations = Some(n.parse().unwrap());
+        w.settings.reverse_sweeps = true;
+    } else if let Some(r) = v.strip_prefix("cp:") {
         let mut it = r.split(':');
-        w.tuning.iterations = Some(it.next().unwrap().parse().unwrap());
-        w.tuning.sweep_tol = it.next().and_then(|t| if t == "-" { None } else { Some(t.parse().unwrap()) });
-        w.tuning.omega = it.next().map_or(1.0, |t| t.parse().unwrap());
-        w.tuning.warm = it.next().map_or(0.0, |t| t.parse().unwrap());
-    } else if let Some(r) = v.strip_prefix("nt:") {
-        let mut it = r.split(':');
-        // nt:MAXAPPLY[:TOL[:FLAGS]] where FLAGS may contain c (check) and f (fallback), p<N> polish
-        let max_iter = it.next().unwrap().parse().unwrap();
-        let tol = it.next().map_or(1e-10, |t| t.parse().unwrap());
-        let flags = it.next().unwrap_or("");
-        w.tuning.newton = Some(hp_sim5_cable_solver::NewtonCfg { max_iter, tol, check: flags.contains('c'), fallback: flags.contains('f') });
-        w.tuning.polish = flags.split('p').nth(1).and_then(|x| x.parse().ok()).unwrap_or(0);
+        let mut cfg = CoupledConfig::new(it.next().unwrap().parse().unwrap());
+        if let Some(p) = it.next() {
+            cfg.max_passes = p.parse().unwrap();
+        }
+        if let Some(m) = it.next() {
+            cfg.torque_margin = m.parse().unwrap();
+        }
+        if let Some(l) = it.next() {
+            cfg.linearization_limit = l.parse().unwrap();
+        }
+        // `...:lenient` accepts slack-held rows too (analysis only).
+        if it.next() == Some("lenient") {
+            cfg.decline_slack_held = false;
+        }
+        w.settings.coupled = Some(cfg);
     } else if v != "prod" {
         panic!("unknown variant {v}");
     }
@@ -169,37 +176,65 @@ fn shadow(rec: &Recording, variants: &[String], every: usize, n: usize, skip: us
     let mut agree_steps = vec![0usize; nv];
     let mut time = vec![0.0f64; nv];
     let mut samples = 0usize;
+    let csv_path = std::env::var_os("HP_SHADOW_CSV");
+    // Coupled-solve outcomes per variant, and the same error metrics on accepted steps only.
+    let mut declines = vec![[0usize; hp_sim5_cable_solver::FALLBACKS.len()]; nv];
+    let mut accepted_steps = vec![0usize; nv];
+    let mut acc_accepted = vec![vec![Acc::default(); names.len()]; nv];
+    let mut slip_mismatch = vec![0usize; nv];
     for k in 0..n {
         apply(&mut main, &rec.steps[k].1);
         if k % every == 0 && k >= skip {
             samples += 1;
             let mut obs = Vec::new();
-            let mut yields_seen: Vec<u64> = Vec::new();
-            let audit_here = std::env::var("HP_AUDIT_STEP").ok().and_then(|v| v.parse::<usize>().ok()) == Some(k);
-            if audit_here {
-                std::env::set_var("HP_AUDIT", "1");
-            }
+            let mut accepted: Vec<bool> = Vec::new();
+            let mut slip: Vec<f64> = Vec::new();
+            let mut reasons: Vec<i32> = Vec::new();
+            let mut pulls: Vec<(f64, f64)> = Vec::new();
+            let mut nonlin: Vec<f64> = Vec::new();
             for (vi, v) in variants.iter().enumerate() {
                 let mut w = main.fork();
                 parse_variant(&mut w, v);
-                let y0 = 0u64;
+                w.settings.audit = std::env::var_os("HP_SHADOW_DUMP").is_some() || csv_path.is_some();
                 let t = Instant::now();
                 w.step(rec.steps[k].0).unwrap();
                 time[vi] += t.elapsed().as_secs_f64();
-                yields_seen.push(0u64 - y0);
+                if std::env::var("HP_SHADOW_DUMP").ok().and_then(|x| x.parse::<usize>().ok()) == Some(k) {
+                    for (ri, a) in w.row_audit().iter().enumerate().filter(|(_, a)| !a.dormant) {
+                        println!("   {v} audit row {ri}: lambda {:.6e} C {:.6e} r {:.3e} violation {:.3e}", a.lambda, a.error, a.residual, a.violation());
+                    }
+                    let r = w.solve_report();
+                    println!("   {v} solve report: attempts {} accepted {} declined {:?}", r.attempts, r.accepted, r.declined);
+                    for (id, e) in w.entities.iter().enumerate().filter(|(_, e)| (e[75] as u32) & 24 == 24) {
+                        println!("   {v} spool {id}: angle {:.9} torque {:.6} drive {:.6} slip {:.3e} limit {:.3}", e[66], e[59], e[134], e[148], e[61]);
+                    }
+                }
+                {
+                    // Dormant rows that damping alone would pull taut, and active rows that are slack.
+                    let pull = w.row_audit().iter().filter(|a| a.dormant).map(|a| (-a.residual).max(0.0)).fold(0.0, f64::max);
+                    let held = w.row_audit().iter().filter(|a| !a.dormant && a.lambda < 0.0 && a.error < -1e-9).map(|a| -a.error).fold(0.0, f64::max);
+                    pulls.push((pull, held));
+                    nonlin.push(match w.solve_report().last { Some(hp_sim5_cable_solver::Outcome::Accepted { nonlinearity, .. }) => nonlinearity, _ => -1.0 });
+                }
+                accepted.push(matches!(w.solve_report().last, Some(hp_sim5_cable_solver::Outcome::Accepted { .. })));
+                slip.push(w.entities.iter().map(|e| e[148]).sum());
+                match w.solve_report().last {
+                    Some(hp_sim5_cable_solver::Outcome::Declined(r)) => {
+                        declines[vi][r.index()] += 1;
+                        reasons.push(r.index() as i32);
+                    }
+                    _ => reasons.push(-1),
+                }
                 let mut o = Vec::new();
                 observe(&mut w, &mut o);
                 obs.push(o);
-            }
-            if audit_here {
-                std::env::remove_var("HP_AUDIT");
             }
             // layout from observe(): 18 per entity, then 7 per joint
             let jn = (obs[0].len() - ne * 18) / 7;
             if std::env::var("HP_SHADOW_DUMP").ok().and_then(|v| v.parse::<usize>().ok()) == Some(k) {
                 for (vi, o) in obs.iter().enumerate() {
                     let t: Vec<String> = (0..jn).map(|j| format!("{:.4}", o[ne * 18 + j * 7 + 1])).collect();
-                    println!("  dump step {k} {}: eff pos {:?} tensions {:?}", variants[vi], &o[eff * 18..eff * 18 + 3], t);
+                    println!("  dump step {k} {}: eff pos {:?} tensions {:?} slip {:.4e} coupled accepted {}", variants[vi], &o[eff * 18..eff * 18 + 3], t, slip[vi], accepted[vi]);
                 }
             }
             for vi in 1..nv {
@@ -212,13 +247,20 @@ fn shadow(rec: &Recording, variants: &[String], every: usize, n: usize, skip: us
                 if same_set {
                     agree_steps[vi] += 1;
                 }
-                if std::env::var_os("HP_SHADOW_WORST").is_some() && d3(eff * 18) * 1e6 > 3.0 {
-                    println!("  step {k}: variant {} pos err {:.2} um; yield events truth={} variant={}", variants[vi], d3(eff * 18) * 1e6, yields_seen[0], yields_seen[vi]);
+                if accepted[vi] {
+                    accepted_steps[vi] += 1;
+                }
+                // A spool slip (motor torque-limit yield) in only one of the two solutions.
+                if (slip[vi] - slip[0]).abs() > 1e-12 {
+                    slip_mismatch[vi] += 1;
+                    if std::env::var_os("HP_SHADOW_WORST").is_some() {
+                        println!("  step {k}: {} slip {:.3e} vs truth {:.3e}, coupled accepted: {}", variants[vi], slip[vi], slip[0], accepted[vi]);
+                    }
                 }
                 if let Some(th) = std::env::var("HP_SHADOW_TENSION_MN").ok().and_then(|v| v.parse::<f64>().ok()) {
                     let worst = (0..jn).map(|j| ((c[ne * 18 + j * 7 + 1] - t[ne * 18 + j * 7 + 1]) * 1e3).abs()).fold(0.0, f64::max);
                     if worst > th {
-                        println!("  step {k}: {} max tension err {worst:.1} mN, same_set={same_set}", variants[vi]);
+                        println!("  step {k}: {} max tension err {worst:.1} mN, same_set={same_set}, coupled accepted={}, slip {:.3e} vs {:.3e}", variants[vi], accepted[vi], slip[vi], slip[0]);
                     }
                 }
                 let mut vals: Vec<(usize, f64)> = vec![(0, d3(eff * 18) * 1e6)];
@@ -235,8 +277,22 @@ fn shadow(rec: &Recording, variants: &[String], every: usize, n: usize, skip: us
                     vals.push((6, (c[sp * 18 + 17] - t[sp * 18 + 17]) * 1e3));
                     vals.push((7, (c[sp * 18 + 16] - t[sp * 18 + 16]).to_degrees() * 1e6));
                 }
+                if let Some(th) = std::env::var("HP_SHADOW_ENC_UDEG").ok().and_then(|v| v.parse::<f64>().ok()) {
+                    let worst = vals.iter().filter(|(c, _)| *c == 7).map(|(_, x)| x.abs()).fold(0.0, f64::max);
+                    if worst > th {
+                        println!("  step {k}: {} encoder error {worst:.0} udeg, coupled accepted={}, slip {:.3e} vs {:.3e}", variants[vi], accepted[vi], slip[vi], slip[0]);
+                    }
+                }
+                if let Some(path) = &csv_path {
+                    let tmax = (0..jn).map(|j| ((c[ne * 18 + j * 7 + 1] - t[ne * 18 + j * 7 + 1]) * 1e3).abs()).fold(0.0, f64::max);
+                    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+                    writeln!(f, "{k},{},{},{},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e},{:.6e}", variants[vi], accepted[vi] as u8, reasons[vi], vals[0].1, tmax, pulls[vi].0, pulls[vi].1, pulls[0].0.max(pulls[0].1), nonlin[vi]).unwrap();
+                }
                 for &(cat, x) in &vals {
                     acc[vi][cat].add(x);
+                    if accepted[vi] {
+                        acc_accepted[vi][cat].add(x);
+                    }
                     if same_set {
                         acc_agree[vi][cat].add(x);
                     }
@@ -267,6 +323,20 @@ fn shadow(rec: &Recording, variants: &[String], every: usize, n: usize, skip: us
     json += "]";
     if let Some(path) = std::env::var_os("HP_SHADOW_JSON") {
         std::fs::write(path, json).unwrap();
+    }
+    for vi in 1..nv {
+        if !variants[vi].starts_with("cp:") {
+            println!("{:<14} slip mismatches vs truth: {}", variants[vi], slip_mismatch[vi]);
+            continue;
+        }
+        let f = |a: &Acc| format!("{:>8.3}/{:<9.3}", a.rms(), a.max);
+        println!(
+            "{:<14} coupled solve accepted {:.1}% ({} of {} steps); accepted-only pos um {} tension mN {} enc udeg {}; slip mismatches vs truth {}",
+            variants[vi], accepted_steps[vi] as f64 / samples as f64 * 100.0, accepted_steps[vi], samples,
+            f(&acc_accepted[vi][0]), f(&acc_accepted[vi][3]), f(&acc_accepted[vi][7]), slip_mismatch[vi]
+        );
+        let why: Vec<String> = hp_sim5_cable_solver::FALLBACKS.iter().zip(declines[vi]).filter(|(_, c)| *c > 0).map(|(r, c)| format!("{}: {c}", r.name())).collect();
+        println!("{:<14} declined: {}", "", if why.is_empty() { "none".into() } else { why.join(", ") });
     }
 }
 /// Passive-settle energy test: replay `f` recorded steps, then freeze the host
@@ -400,6 +470,11 @@ fn main() {
             eprintln!("trace: {} values, {} entities", trace.len(), w.entities.len());
         }
         if rep == 0 {
+            let r = w.solve_report();
+            if r.attempts > 0 {
+                let why: Vec<String> = hp_sim5_cable_solver::FALLBACKS.iter().zip(r.declined).filter(|(_, c)| *c > 0).map(|(f, c)| format!("{}: {c}", f.name())).collect();
+                println!("coupled solve accepted {:.1}% ({} of {} attempts); declined: {}", r.accepted as f64 / r.attempts as f64 * 100.0, r.accepted, r.attempts, why.join(", "));
+            }
             if let Some(p) = opt("--final") {
                 let mut f = std::fs::File::create(p).unwrap();
                 for e in &w.entities {
