@@ -2274,6 +2274,25 @@ def test_edge1_failed_corrective_refit_atomically_reverts_model_and_export(tmp_p
     assert _m666_from_plan(res_b) is None
     assert _m666_1_from_plan(res_b) is None
 
+    # A proposal inside the refit tolerance must export the applied value.
+    # This difference is small enough to skip the refit, but visible in M666.1.
+    resolve_calls["n"] = 0
+    near_08 = {
+        **accepted_08,
+        "structural_compliance_mm_per_n": [0.080009] * n,
+        "structural_compliance_scalar_mm_per_n": 0.080009,
+    }
+
+    def fake_resolve_near(*_a, **_kw):
+        resolve_calls["n"] += 1
+        return accepted_08 if resolve_calls["n"] == 1 else near_08
+
+    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", fake_resolve_near)
+    res_near = fit_stage.fit_ellipse_dataset(ds_path, **common_kwargs)
+    assert res_near["physical_model"].structural_compliance_mm_per_n == (0.08,) * n
+    assert _m666_1_from_plan(res_near) == _m666_1_from_plan(res_a)
+    assert "corrective_refit_failed" not in res_near["measured_stiffness"]
+
 
 def test_edge2_spool_fitting_keeps_identified_l1_l3_diagnostic_only(tmp_path, monkeypatch):
     """Edge case 2 (P2): spool-fitting workflows do not run the L1/L3 corrective refit,
