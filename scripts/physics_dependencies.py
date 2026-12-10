@@ -1,20 +1,26 @@
 """Work-package milestones, the dependencies between them and how important each one is.
 
 Milestones live in physics/status.json under each package. Each has a state that people and
-agents maintain (done, open or deferred), the map gaps it helps close, the milestones it needs and,
-while open, the files it is likely to change. The gap registry in status.json gives every map gap
-and exception a plain title and, while open, an importance from 1 (minor) to 5 (critical).
-Everything else is derived here: whether an open milestone is ready (every need done) or blocked,
-which needs are satisfied, what each unfinished milestone holds up, its importance, and which
-ready milestones may clash because they change the same files.
+agents maintain (done, open or deferred), the map gaps it helps close and the milestones it needs.
+Optionally it lists the files it will likely change, and whether it is a maintainer decision. The
+gap registry in status.json gives every open map gap and exception a plain title and an importance
+from 1 (minor) to 5 (critical). Everything else is derived here: whether an open milestone is ready
+(every need done) or blocked, which needs are satisfied, what each unfinished milestone holds up,
+its importance, and which ready milestones may clash because they change the same files.
 
-Importance is a milestone's own open gaps plus the own importance of every open milestone that
-waits on it, directly or through others. Deferred work does not lend importance until it resumes.
+Importance sums the distinct open gaps a milestone helps close, directly or through open work that
+waits on it. Each gap counts once, so splitting work into more milestones does not raise it. Ties go
+to the milestone with more open work waiting on it. Deferred work lends nothing until it resumes.
+
+Scientific consistency is enforced: unknown IDs, cycles, done work with unfinished needs, open gaps
+without a package and a milestone. Planning and editorial quality only warns: unexplained codes in
+titles, missing files, and open milestones that serve no open gap.
 
 Ready means the results a milestone needs exist. It does not mean two ready milestones can safely
 run at the same time: ready milestones that list overlapping files are flagged. Listing no shared
 file does not prove independence.
 """
+import posixpath
 from html import escape
 import re
 
@@ -24,7 +30,7 @@ STATES = ("done", "open", "deferred")
 # Derived from the state and the needs. "ready" and "blocked" refine "open".
 STATUS_LABELS = {"done": "Done", "ready": "Ready", "blocked": "Blocked", "deferred": "Deferred"}
 MILESTONE_FIELDS = {"id", "title", "state"}
-OPTIONAL_MILESTONE_FIELDS = {"gaps", "needs", "touches"}
+OPTIONAL_MILESTONE_FIELDS = {"gaps", "needs", "touches", "decision"}
 GAP_FIELDS = {"id", "title"}
 OPTIONAL_GAP_FIELDS = {"importance", "why"}
 MILESTONE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -35,8 +41,10 @@ IMPORTANCE = {5: ("Critical", "Can make a normal setup give wrong results today.
               3: ("Medium", "A real error or blind spot in some setups."),
               2: ("Low", "A small, bounded or unknown effect that mainly needs evidence."),
               1: ("Minor", "Needs only a recorded decision or a tidy-up.")}
-IMPORTANCE_NOTE = ("Each gap has an importance from 1 (minor) to 5 (critical). A milestone scores the gaps it helps "
-                   "close, plus the score of open work that waits on it. Deferred work adds nothing until it resumes.")
+IMPORTANCE_NOTE = ("Each gap has an importance from 1 (minor) to 5 (critical). A milestone scores every open gap it "
+                   "helps close, directly or through open work that waits on it, counting each gap once. Ties go to "
+                   "the milestone that more open work waits on. Deferred work adds nothing until it resumes.")
+DECISION_NOTE = ("A maintainer decision. An agent can gather evidence and recommend, but only the maintainer decides.")
 READY_NOTE = ("Ready means every input is done. It does not mean two ready milestones can safely run at the same "
               "time: they may change the same files.")
 # Words that need an explanation: two capitals (EA, HP5r), a capital and a digit (M569), or an underscore.
@@ -71,12 +79,18 @@ def overlap(a, b):
     shared = []
     for x in a:
         for y in b:
-            x0, y0 = x.rstrip("/"), y.rstrip("/")
+            x0, y0 = canonical(x), canonical(y)
             if x0 == y0 or y0.startswith(x0 + "/"):
                 shared.append(y0)
             elif x0.startswith(y0 + "/"):
                 shared.append(x0)
     return sorted(set(shared))
+
+
+def canonical(path):
+    """One spelling per repository path: 'autocal/./pose_fit.py' and 'autocal/pose_fit.py/' are the same file."""
+    path = posixpath.normpath(path.strip()) if path.strip() else ""
+    return "" if path == "." else path
 
 
 def jargon(text, known):
@@ -85,7 +99,8 @@ def jargon(text, known):
 
 
 def check_gaps(registry, map_gaps):
-    """The gap registry: one entry per map gap or exception, with importance while it is open."""
+    """The gap registry: an entry with a plain title and an importance for every open map gap or
+    exception. Closed gaps need no entry; their map heading names them."""
     gaps = {}
     for entry in registry:
         fields = set(entry)
@@ -96,20 +111,22 @@ def check_gaps(registry, map_gaps):
         require(gid not in gaps, f"duplicate gap {gid}")
         title = entry["title"].strip()
         require(title and len(title) <= GAP_TITLE_LENGTH, f"gap {gid} title must be 1-{GAP_TITLE_LENGTH} characters")
-        if map_gaps[gid]["closed"]:
-            require("importance" not in entry, f"gap {gid} is closed in the map; remove its importance")
-        else:
-            require(entry.get("importance") in IMPORTANCE and str(entry.get("why", "")).strip(),
-                    f"open gap {gid} needs an importance from 1 to 5 and a one-sentence why")
-        gaps[gid] = {"id": gid, "title": title, "importance": entry.get("importance", 0),
+        closed = map_gaps[gid]["closed"]
+        # A gap closed in the map keeps its entry as it was; its importance no longer counts.
+        require(closed or entry.get("importance") in IMPORTANCE, f"open gap {gid} needs an importance from 1 to 5")
+        gaps[gid] = {"id": gid, "title": title, "importance": 0 if closed else entry["importance"],
                      "why": entry.get("why", "").strip(), **map_gaps[gid]}
-    missing = sorted(set(map_gaps) - set(gaps), key=lambda g: (g.startswith("EX"), int(re.sub(r"\D", "", g))))
-    require(not missing, f"gap registry in status.json is missing map gaps {missing}")
+    missing = [gid for gid, gap in map_gaps.items() if gid not in gaps and not gap["closed"]]
+    missing.sort(key=lambda g: (g.startswith("EX"), int(re.sub(r"\D", "", g))))
+    require(not missing, f"open map gaps {missing} need an entry with a title and importance in the status.json gaps list")
+    for gid, gap in map_gaps.items():
+        gaps.setdefault(gid, {"id": gid, "title": gap["heading"], "importance": 0, "why": "", **gap})
     return gaps
 
 
-def check(packages, gaps, path_ok=lambda path: True):
+def check(packages, gaps, path_ok=lambda path: True, warnings=None):
     """Validate milestones and their needs. Return milestones by 'PKG/id' in registry order."""
+    warnings = [] if warnings is None else warnings
     milestones = {}
     listed = set()
     for package in packages.values():
@@ -129,13 +146,20 @@ def check(packages, gaps, path_ok=lambda path: True):
             require(item["state"] in STATES, f"{key} invalid state {item['state']!r}; use one of {', '.join(STATES)}")
             for gap in item.get("gaps", []):
                 require(gap in gaps, f"{key} unknown map gap {gap}")
+            require(item.get("decision", False) in (True, False), f"{key} decision must be true or false")
+            # Missing: scope not yet known. []: no existing file expected to change. Paths: possible conflicts.
             touches = item.get("touches")
-            require(touches is not None or item["state"] != "open",
-                    f"{key} is open and needs 'touches': the files it will likely change ([] if only new files)")
+            require(touches is None or isinstance(touches, list), f"{key} touches must be a list of repository paths")
+            paths = []
             for path in touches or []:
-                require(isinstance(path, str) and path and not path.startswith(("/", "..")) and path_ok(path),
-                        f"{key} touches missing or invalid repository path {path!r}")
-            milestones[key] = {**item, "key": key, "package": package["id"]}
+                require(isinstance(path, str) and canonical(path) and not posixpath.isabs(path)
+                        and canonical(path) != ".." and not canonical(path).startswith("../"),
+                        f"{key} touches invalid repository path {path!r}")
+                paths.append(canonical(path))
+                if item["state"] == "open" and not path_ok(canonical(path)):
+                    warnings.append(f"{key} touches {path}, which does not exist; update or remove it")
+            milestones[key] = {**item, "key": key, "package": package["id"],
+                               "touches": None if touches is None else paths}
         # Every outstanding gap and exception of the package has unfinished work that addresses it.
         for gap in [*package.get("open_gaps", []), *package.get("exceptions", [])]:
             require(not gaps[gap]["closed"], f"{package['id']} lists {gap}, which the map records as closed")
@@ -177,8 +201,9 @@ def check(packages, gaps, path_ok=lambda path: True):
 
 def analyse(packages, gap_registry, map_gaps, path_ok=lambda path: True):
     """The dependency view shared by the HTML page, the Markdown snapshot and dashboard.json."""
+    warnings = []
     gaps = check_gaps(gap_registry, map_gaps)
-    milestones = check(packages, gaps, path_ok)
+    milestones = check(packages, gaps, path_ok, warnings)
     nodes = {}
     for key, item in milestones.items():
         needs = []
@@ -194,7 +219,7 @@ def analyse(packages, gap_registry, map_gaps, path_ok=lambda path: True):
             status = item["state"]
         nodes[key] = {"key": key, "package": item["package"], "id": item["id"], "title": item["title"].strip(),
                       "state": item["state"], "status": status, "gaps": item.get("gaps", []), "needs": needs,
-                      "touches": item.get("touches", [])}
+                      "touches": item["touches"], "decision": item.get("decision", False)}
     order = list(nodes)
     dependents = {key: [] for key in nodes}
     for key, node in nodes.items():
@@ -227,24 +252,27 @@ def analyse(packages, gap_registry, map_gaps, path_ok=lambda path: True):
         node["unblocks"] = [] if finished else [
             after for after in dependents[key] if nodes[after]["state"] == "open"
             and all(n["satisfied"] or n["milestone"] == key for n in nodes[after]["needs"])]
-        node["own_importance"] = 0 if finished else sum(gaps[g]["importance"] for g in node["gaps"])
+        node["own_gaps"] = [] if finished else [g for g in node["gaps"] if gaps[g]["importance"]]
+        node["own_importance"] = sum(gaps[g]["importance"] for g in node["own_gaps"])
     for key, node in nodes.items():
-        lenders = [k for k in node["downstream"] if nodes[k]["state"] == "open" and nodes[k]["own_importance"]]
-        node["importance_from"] = lenders
-        node["importance"] = node["own_importance"] + sum(nodes[k]["own_importance"] for k in lenders)
-        # Unfinished work must serve an open gap, directly or through work that waits on it.
-        require(node["state"] != "open" or node["own_importance"] or any(
-            nodes[k]["own_importance"] for k in node["downstream"]),
-            f"{key} helps close no open gap; list the gap it serves, or remove it")
+        # Open work waiting on it, and the open gaps that work adds. Each gap counts once.
+        waiting = [k for k in node["downstream"] if nodes[k]["state"] == "open"]
+        node["waiting"] = len(waiting)
+        later = dict.fromkeys(g for k in waiting for g in nodes[k]["own_gaps"] if g not in node["own_gaps"])
+        node["later_gaps"] = list(later)
+        node["importance_from"] = [k for k in waiting if set(nodes[k]["own_gaps"]) & later.keys()]
+        node["importance"] = node["own_importance"] + sum(gaps[g]["importance"] for g in later)
+        if node["state"] == "open" and not node["importance"]:
+            warnings.append(f"{key} helps close no open gap; list the gap it serves, or remove it")
 
     def rank(key):
         node = nodes[key]
-        return (-node["importance"], -len(node["unblocks"]), order.index(key))
+        return (-node["importance"], -node["waiting"], -len(node["unblocks"]), order.index(key))
 
     ready = sorted((key for key, node in nodes.items() if node["status"] == "ready"), key=rank)
     for key in ready:
         nodes[key]["clashes"] = [{"milestone": other, "paths": shared} for other in ready if other != key
-                                 and (shared := overlap(nodes[key]["touches"], nodes[other]["touches"]))]
+                                 and (shared := overlap(nodes[key]["touches"] or [], nodes[other]["touches"] or []))]
     bottlenecks = sorted((key for key, node in nodes.items() if node["status"] != "done" and node["downstream"]), key=rank)
     satisfied = [{"milestone": key, "provides": need["provides"], "source": need["milestone"]}
                  for key, node in nodes.items() for need in node["needs"] if need["satisfied"]]
@@ -265,6 +293,7 @@ def analyse(packages, gap_registry, map_gaps, path_ok=lambda path: True):
         "bottlenecks": bottlenecks,
         "satisfied": satisfied,
         "gaps": gap_view,
+        "warnings": warnings,
     }
 
 
@@ -325,15 +354,15 @@ def importance_text(node, nodes, gaps):
     if node["state"] == "done":
         return "Done"
     lines = [f"Importance {node['importance']}"]
-    own = [g for g in node["gaps"] if gaps[g]["importance"]]
-    if own:
-        lines.append("Own: " + ", ".join(f"{gap_word(g).lower()} {g} adds {gaps[g]['importance']}" for g in own))
+    if node["own_gaps"]:
+        lines.append("Its own gaps: " + ", ".join(f"{g} adds {gaps[g]['importance']}" for g in node["own_gaps"]))
     else:
-        lines.append("Own: no open gap of its own")
-    if node["importance_from"]:
-        total = sum(nodes[k]["own_importance"] for k in node["importance_from"])
-        count = len(node["importance_from"])
-        lines.append(f"Waiting on it: {count} open milestone{'s' if count > 1 else ''} add {total}")
+        lines.append("No open gap of its own")
+    if node["later_gaps"]:
+        lines.append("Gaps of work waiting on it: " + ", ".join(f"{g} adds {gaps[g]['importance']}" for g in node["later_gaps"]))
+    if node["waiting"]:
+        lines.append(f"{node['waiting']} open milestone{'s' if node['waiting'] > 1 else ''} wait on it")
+    lines.append("Each gap counts once.")
     return "\n".join(lines)
 
 
@@ -343,19 +372,33 @@ def _mermaid_id(key):
     return re.sub(r"[^A-Za-z0-9]", "_", key)
 
 
+def ready_split(view):
+    """Ready work an agent can take, and ready maintainer decisions, both most important first."""
+    nodes = {n["key"]: n for n in view["milestones"]}
+    return ([k for k in view["ready"] if not nodes[k]["decision"]], [k for k in view["ready"] if nodes[k]["decision"]])
+
+
 def ready_markdown(packages, view):
     """The ready list for the top of the snapshot and the --dependencies printout."""
     nodes = {n["key"]: n for n in view["milestones"]}
+    work, decisions = ready_split(view)
     lines = ["## Ready to work on", "", "Most important first. " + IMPORTANCE_NOTE, "", READY_NOTE, ""]
-    if not view["ready"]:
-        return lines + ["Nothing: every open milestone waits for another.", ""]
+    if decisions:
+        lines += ["### Needs your decision", "", DECISION_NOTE, ""]
+        lines += [f"- {nodes[k]['importance']} · {nodes[k]['title']} ({gap_label(nodes[k]['gaps'])}) `{k}`" for k in decisions]
+        lines.append("")
+    if not work:
+        return lines + ["Nothing else: every other open milestone waits for another.", ""]
     lines += ["| # | Importance | Milestone | Addresses | Full ID | Shares files with |", "|---|---|---|---|---|---|"]
-    rank = {key: i + 1 for i, key in enumerate(view["ready"])}
-    for key in view["ready"]:
+    rank = {key: i + 1 for i, key in enumerate(work)}
+    for key in work:
         node = nodes[key]
-        clashes = "; ".join(f"#{rank[c['milestone']]} ({', '.join(c['paths'])})" for c in node["clashes"]) or "—"
+        clashes = "; ".join(f"#{rank[c['milestone']]} ({', '.join(c['paths'])})" for c in node["clashes"]
+                            if c["milestone"] in rank)
+        if node["touches"] is None:
+            clashes = (clashes + "; " if clashes else "") + "files not yet known"
         lines.append(f"| {rank[key]} | {node['importance']} | {node['title']} | {gap_label(node['gaps']) or '—'} "
-                     f"| `{key}` | {clashes} |")
+                     f"| `{key}` | {clashes or '—'} |")
     return lines + [""]
 
 
@@ -441,6 +484,9 @@ text-transform:none;letter-spacing:0;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .ready-list li{display:grid;grid-template-columns:2.2rem 3rem 1fr auto;gap:.2rem .8rem;align-items:start;padding:.6rem 1rem}
 .ready-list li+li{border-top:1px solid var(--line)}
 .ready-list li:target{background:#1d2926}
+.ready-sub{font-size:.95rem;font-weight:600;margin:.9rem 0 .4rem;color:var(--muted)}
+.ready-sub .term{font-size:.8rem}
+.ready-list.decisions{border-color:rgba(230,201,151,.45)}
 .ready-list .rank{color:var(--muted);font-size:.8rem;padding-top:.2rem;font-variant-numeric:tabular-nums}
 .imp{display:inline-block;min-width:2.3rem;text-align:center;font-weight:650;font-variant-numeric:tabular-nums;
 border-radius:.4rem;padding:.05rem .4rem;color:var(--ink);border:1px solid rgba(240,144,108,calc(.3 + .7 * var(--heat,0)));
@@ -686,6 +732,8 @@ def svg(packages, view, phenomena=None):
         tag = STATUS_LABELS[node["status"]]
         if node["status"] == "done":
             tag = "✓ " + tag
+        elif node["decision"]:
+            tag += " · your decision"
         title_lines = _wrap(node["title"], CHARS_PER_LINE, 3)
         spans = "".join(f'<tspan x="{nx + 12}" y="{ny + 32 + i * 14}">{escape(line)}</tspan>' for i, line in enumerate(title_lines))
         about = [node["key"], node["title"], f"Status: {STATUS_LABELS[node['status']].lower()}"]
@@ -726,49 +774,60 @@ READY_SHOWN = 8
 
 
 def ready_html(packages, view, terms, full_note):
-    """The 'Ready to work on' list at the top of the page: the most important few, the rest folded."""
+    """The 'Ready to work on' list at the top of the page: maintainer decisions, then the most
+    important work, with the rest folded."""
     nodes = {n["key"]: n for n in view["milestones"]}
     gaps = {g["id"]: g for g in view["gaps"]}
     top = max((n["importance"] for n in nodes.values()), default=0)
-    rank = {key: i + 1 for i, key in enumerate(view["ready"])}
+    work, decisions = ready_split(view)
+    rank = {key: i + 1 for i, key in enumerate(work)}
 
     def gap_links(ids):
         return " · ".join(f'<a href="#gap-{g.lower()}" title="{escape(gaps[g]["title"], quote=True)}">{gap_word(g)} {g}</a>'
                           for g in ids)
 
-    items = []
-    for key in view["ready"]:
+    def item(key):
         node = nodes[key]
         meta = []
         if node["gaps"]:
             meta.append(gap_links(node["gaps"]))
-        else:  # Work that serves gaps only through what waits on it.
-            later = list(dict.fromkeys(g for k in node["importance_from"] for g in nodes[k]["gaps"] if gaps[g]["importance"]))
-            meta.append("Prepares " + gap_links(later))
+        elif node["later_gaps"]:  # Work that serves gaps only through what waits on it.
+            meta.append("Prepares " + gap_links(node["later_gaps"]))
         meta.append(f'<a href="#{escape(node["package"], quote=True)}" title="Work package">{escape(packages[node["package"]]["name"])}</a>')
         if node["unblocks"]:
             count = len(node["unblocks"])
             tip = "Finishing it makes these ready:\n" + "\n".join(nodes[k]["title"] for k in node["unblocks"])
             meta.append(f'<span class="term" tabindex="0" data-tip="{escape(tip, quote=True)}">Unlocks {count} more</span>')
+        if node["touches"] is None and not node["decision"]:
+            meta.append('<span title="No files listed yet, so possible conflicts with other work are unknown.">Files not yet known</span>')
         clash = ""
-        if node["clashes"]:
-            others = sorted(node["clashes"], key=lambda c: rank[c["milestone"]])
+        others = sorted((c for c in node["clashes"] if c["milestone"] in rank), key=lambda c: rank[c["milestone"]])
+        if others and not node["decision"]:
             files = sorted({p for c in others for p in c["paths"]})
             clash = ('<span class="clash">Shares files with '
                      + ", ".join(f'<a href="#ready-{rank[c["milestone"]]}" title="{escape(nodes[c["milestone"]]["title"], quote=True)}">'
                                  f'#{rank[c["milestone"]]}</a>' for c in others)
                      + ": " + ", ".join(f'<code title="{escape(p, quote=True)}">{escape(p.rsplit("/", 1)[-1])}</code>' for p in files)
                      + "</span>")
-        items.append(
-            f'<li id="ready-{rank[key]}" style="--heat:{_heat(node, top)}"><span class="rank">#{rank[key]}</span>'
-            f'<span class="imp term" tabindex="0" data-tip="{escape(importance_text(node, nodes, gaps), quote=True)}">{node["importance"]}</span>'
-            f'<span><span class="title">{explain(node["title"], terms)}</span>'
-            f'<span class="meta">{" · ".join(meta)}</span>{clash}</span>'
-            f'<button type="button" class="copy" data-id="{escape(key, quote=True)}" title="Copy the full ID: {escape(key, quote=True)}">Copy ID</button></li>')
+        anchor = f'ready-{rank[key]}' if key in rank else f'decision-{key.replace("/", "-")}'
+        label = f'#{rank[key]}' if key in rank else ''
+        return (f'<li id="{anchor}" style="--heat:{_heat(node, top)}"><span class="rank">{label}</span>'
+                f'<span class="imp term" tabindex="0" data-tip="{escape(importance_text(node, nodes, gaps), quote=True)}">{node["importance"]}</span>'
+                f'<span><span class="title">{explain(node["title"], terms)}</span>'
+                f'<span class="meta">{" · ".join(meta)}</span>{clash}</span>'
+                f'<button type="button" class="copy" data-id="{escape(key, quote=True)}" title="Copy the full ID: {escape(key, quote=True)}">Copy ID</button></li>')
+
+    body = ""
+    if decisions:
+        body += (f'<h3 class="ready-sub">Needs your decision <span class="term" tabindex="0" '
+                 f'data-tip="{escape(DECISION_NOTE, quote=True)}">?</span></h3>'
+                 f'<ol class="ready-list decisions">{"".join(item(k) for k in decisions)}</ol>'
+                 f'<h3 class="ready-sub">Ready for an agent</h3>')
+    items = [item(k) for k in work]
     if not items:
-        body = '<p>Nothing: every open milestone waits for another.</p>'
+        body += '<p>Nothing: every open milestone waits for another.</p>'
     else:
-        body = f'<ol class="ready-list">{"".join(items[:READY_SHOWN])}</ol>'
+        body += f'<ol class="ready-list">{"".join(items[:READY_SHOWN])}</ol>'
         if len(items) > READY_SHOWN:
             body += (f'<details class="ready-more"><summary>Show all {len(items)} ready milestones</summary>'
                      f'<ol class="ready-list">{"".join(items[READY_SHOWN:])}</ol></details>')

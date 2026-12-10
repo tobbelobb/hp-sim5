@@ -125,7 +125,7 @@ def coverage_chart(history, current):
     note = ("A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐) in any "
             "clause. Mitigations (≈), diagnostics (◇), interfaces (↗), exceptions and gaps do not count. "
             "Autocal therefore excludes disturbances it only tolerates. Coverage is not confidence: the "
-            "Coverage and confidence panel above the phenomenon inventory shows how much of it real data backs.")
+            "panel above the phenomenon inventory shows which effects have real-data evidence.")
     if skipped:
         note += (f" {skipped} earlier revision{'s' if skipped > 1 else ''} predate{'' if skipped > 1 else 's'} "
                  "the current matrix format and are not plotted.")

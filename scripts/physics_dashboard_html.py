@@ -834,7 +834,8 @@ def package_metrics(data, repo, blob, evidence, dates):
             f'{summary}{"".join(blocks)}</section>')
 
 
-EVIDENCE_WORDS = {'real': ('Real data', 'Measured, or fitted to data from a real machine.'),
+EVIDENCE_WORDS = {'real': ('Real data', 'The effect was measured, or fitted to data from a real machine. '
+                                         'That does not validate each layer\'s model of it.'),
                   'literature': ('Literature', 'Backed by published values or analysis, not by our own measurements.'),
                   'none': ('No physical evidence', 'Only simulation results or nothing yet. Simulation is not physical evidence.')}
 
@@ -860,9 +861,9 @@ def coverage_confidence(data, layer_names):
                     f'<span class="cnum"><b>{modelled}</b> modelled · <b>{parts["real"]}</b> with real data</span></div>')
     keys = ''.join(f'<span><i class="cb-{kind}"></i><span class="term" tabindex="0" data-tip="{escape(tip, quote=True)}">'
                    f'{word}</span></span>' for kind, (word, tip) in EVIDENCE_WORDS.items())
-    return (f'<div class="confidence"><h3>Coverage and confidence</h3><p>How many of the {total} physical effects each part '
-            f'of the software models, coloured by how well real evidence backs them. A long bar of weak evidence is '
-            f'not progress yet.</p>{"".join(rows)}<p class="ckeys">{keys}<span><i class="cb-gap"></i>Not modelled</span></p></div>')
+    return (f'<div class="confidence"><h3>Coverage by physical evidence</h3><p>How many of the {total} physical effects '
+            f'each part of the software models, coloured by the evidence that the effect is real. This is evidence about '
+            f'the effect, not a check that each part models it correctly.</p>{"".join(rows)}<p class="ckeys">{keys}<span><i class="cb-gap"></i>Not modelled</span></p></div>')
 
 
 def physics_progress_tracked(data, metric_id):

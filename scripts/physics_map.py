@@ -121,7 +121,13 @@ def map_gaps(document):
         cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", rest.strip().strip("|"))]
         if label.startswith("EX"):
             closed = cells[-1].startswith("Approved")
+            heading = cells[0]
         else:
             closed = cells[0].startswith("**Closed")
-        gaps[label] = {"anchor": anchor, "closed": closed}
+            bold = re.match(r"\*\*(.+?)\*\*", cells[0])
+            heading = bold[1] if bold else cells[0]
+            heading = re.sub(r"^Closed [\d-]+: *", "", heading)
+        # The map's own heading names a closed gap that has no plain title in the registry.
+        heading = heading.strip().rstrip(".").replace("`", "")
+        gaps[label] = {"anchor": anchor, "closed": closed, "heading": heading[:1].upper() + heading[1:]}
     return gaps

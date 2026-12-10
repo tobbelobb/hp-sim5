@@ -213,8 +213,17 @@
           ]
         },
         {
+          "id": "default-decision",
+          "title": "Decide which default settings every layer should ship with",
+          "state": "open",
+          "decision": true,
+          "gaps": [
+            "A7"
+          ]
+        },
+        {
           "id": "default-gates",
-          "title": "Agree on default settings and drum buildup units across all layers",
+          "title": "Document drum buildup units and test every layer's defaults",
           "state": "open",
           "gaps": [
             "A5",
@@ -225,6 +234,12 @@
             "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/kinematics/winch.py"
+          ],
+          "needs": [
+            {
+              "milestone": "default-decision",
+              "provides": "Recorded default settings for every layer"
+            }
           ]
         },
         {
@@ -492,7 +507,7 @@
         },
         {
           "id": "probe-settling",
-          "title": "Explain why the drum creeps after each probe step, and bound the effect",
+          "title": "Explain drum motion after force steps and bound its effect on fitted stiffness",
           "state": "open",
           "gaps": [
             "A17"
@@ -674,7 +689,7 @@
     },
     {
       "id": "omissions",
-      "name": "Effects some layers leave out",
+      "name": "Model omissions and their bounds",
       "map_ids": [
         "E2",
         "G7",
@@ -741,16 +756,30 @@
           "touches": []
         },
         {
-          "id": "exception-decisions",
-          "title": "Decide whether to approve three proposed exceptions",
+          "id": "ex3-decision",
+          "title": "Decide whether firmware may leave stepper and servo behaviour unmodelled",
           "state": "open",
+          "decision": true,
           "gaps": [
-            "EX3",
-            "EX4",
+            "EX3"
+          ]
+        },
+        {
+          "id": "ex4-decision",
+          "title": "Decide whether the transforms may treat the machine as still",
+          "state": "open",
+          "decision": true,
+          "gaps": [
+            "EX4"
+          ]
+        },
+        {
+          "id": "ex5-decision",
+          "title": "Decide whether calibration may use the lab value for drum flattening",
+          "state": "open",
+          "decision": true,
+          "gaps": [
             "EX5"
-          ],
-          "touches": [
-            "PHYSICS_implementation_map.md"
           ]
         }
       ]
@@ -802,7 +831,7 @@
     {
       "id": "A8",
       "title": "Effector rotation and slack ropes exist only in the simulator",
-      "importance": 3,
+      "importance": 4,
       "why": "Calibration assumes ropes on one drum share the load equally. A slack rope breaks that and can shift anchors."
     },
     {
@@ -826,14 +855,14 @@
     {
       "id": "A12",
       "title": "Simulator rope memory has known bugs",
-      "importance": 2,
+      "importance": 3,
       "why": "The simulator shares one rope-memory setting across ropes and counts frame flex as rope strain, which distorts robustness tests."
     },
     {
       "id": "A13",
       "title": "Calibration steps don't share one home reference",
       "importance": 4,
-      "why": "One step leaves out the home rope term and another uses a geometric stand-in, which can bias fitted rope lengths."
+      "why": "One step leaves out the home rope term and another uses a geometric stand-in, so the steps may disagree about rope lengths."
     },
     {
       "id": "A14",
@@ -842,20 +871,20 @@
     {
       "id": "A15",
       "title": "Winding history is lost across untracked motion",
-      "importance": 3,
+      "importance": 4,
       "why": "Motion the firmware doesn't track changes how rope lies on the drum, so stored rope length can drift unnoticed."
     },
     {
       "id": "A16",
       "title": "Rope, frame and drum stiffness limits get mixed up",
       "importance": 4,
-      "why": "Switching off one stiffness also switches off another on some paths. Scenes that mix given and computed rope lengths start with the wrong load."
+      "why": "Switching off one stiffness also switches off another on some paths. Scenes that mix given and computed rope lengths can start with the wrong load."
     },
     {
       "id": "A17",
-      "title": "The stiffness probe reads the drum before it settles",
+      "title": "The drum keeps moving after each probe force step",
       "importance": 3,
-      "why": "The drum keeps creeping after each probe step, which biases fitted rope stiffness by up to about 1.5%."
+      "why": "The drum keeps moving for about a second after each force step, for a reason not yet explained. In one pilot, reading the last sample instead of the window average changed the stiffness error from +1.49% to +1.29%."
     },
     {
       "id": "EX1",
@@ -877,7 +906,7 @@
       "id": "EX4",
       "title": "Damping and inertia left out of the transforms",
       "importance": 2,
-      "why": "The transforms treat the machine as still. Calibration collects data while moving, so the limits need a decision."
+      "why": "The transforms treat the machine as still. This exception does not cover the settling during calibration data collection."
     },
     {
       "id": "EX5",

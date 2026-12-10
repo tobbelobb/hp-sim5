@@ -47,17 +47,18 @@ Each package in status.json lists its `milestones`. The dashboard opens with the
 | Field | Meaning |
 |---|---|
 | `id` | Lowercase words joined by `-`, unique within the package. The full ID `PACKAGE/id`, such as `L1-L3-S3-S4/scene-initialization`, is unique in the repository. Use it when you refer to a milestone |
-| `title` | One plain line of at most 80 characters. Codes and abbreviations must be phenomenon IDs, gap IDs or `glossary` terms. The work package text holds the details |
+| `title` | One plain line of at most 80 characters. Prefer plain words; plain must not mean less exact. The generator warns about codes that are not phenomenon IDs, gap IDs or `glossary` terms. The work package text holds the details |
 | `state` | `done`, `open` or `deferred` (postponed by decision, such as hardware validation) |
 | `gaps` | Map gaps and exceptions the milestone helps close. Every open gap and exception of the package needs an unfinished milestone that lists it |
-| `touches` | Required while open. Repository files or directories the milestone will likely change; `[]` if it only adds new files. Ready milestones that touch the same paths are flagged as possible conflicts |
+| `touches` | Optional. Repository files or directories the milestone will likely change. Leave it out while the scope is unknown; use `[]` when no existing file should change. Ready milestones that list the same paths are flagged as possible conflicts. The flag is advisory |
+| `decision` | Optional, `true` for a maintainer decision, such as approving an exception. Agents can gather evidence and recommend, but do not decide. The dashboard lists these apart from agent work |
 | `needs` | Optional. `milestone` is `PACKAGE/id`, or a bare `id` in the same package. `provides` says what result is needed |
 
 One milestone may serve several gaps, and a gap may need several milestones. Do not split a simple gap into several milestones when one would do.
 
 ### Gaps and importance
 
-The `gaps` list in status.json names every asymmetry finding (A) and explicit exception (EX) in the [implementation map](../PHYSICS_implementation_map.md), so the graph is exhaustive.
+The `gaps` list in status.json has an entry for every open asymmetry finding (A) and explicit exception (EX) in the [implementation map](../PHYSICS_implementation_map.md), so the graph is exhaustive. Closed gaps need no entry; the map's heading names them.
 
 ```json
 {"id": "A16", "title": "Rope, frame and drum stiffness limits get mixed up", "importance": 4,
@@ -67,8 +68,8 @@ The `gaps` list in status.json names every asymmetry finding (A) and explicit ex
 | Field | Meaning |
 |---|---|
 | `title` | A plain name for the problem, at most 70 characters |
-| `importance` | Open gaps only. How much the problem matters if left as it is (see below) |
-| `why` | Open gaps only. One or two plain sentences saying why it matters |
+| `importance` | Required while the gap is open. How much the problem matters if left as it is (see below) |
+| `why` | Optional. One or two plain sentences saying why it matters. Keep the scientific meaning of the map text; do not add causes it does not establish |
 
 | Importance | Meaning |
 |---|---|
@@ -78,17 +79,17 @@ The `gaps` list in status.json names every asymmetry finding (A) and explicit ex
 | 2 Low | A small, bounded or unknown effect that mainly needs evidence |
 | 1 Minor | Needs only a recorded decision or a tidy-up |
 
-Whether a gap is open comes from the map: a finding whose text starts with **Closed**, or an exception whose status starts with *Approved*, is closed. A closed gap keeps its title and has no importance.
+Importance values are engineering judgements, not measured quantities. Whether a gap is open comes from the map: a finding whose text starts with **Closed**, or an exception whose status starts with *Approved*, is closed. Closing a gap in the map needs no change to its entry; its importance stops counting.
 
-A milestone's importance is the sum of its own open gaps' importance, plus the own importance of every open milestone that waits on it, directly or through others. Deferred work adds nothing until it resumes. A prerequisite of important work therefore ranks high even if its own gap is minor, and a serious gap with no dependencies still ranks by its own importance.
+A milestone's importance is the sum of the distinct open gaps it helps close, directly or through open milestones that wait on it. Each gap counts once, so splitting work into more milestones does not raise the score. Ties go to the milestone with more open work waiting on it. Deferred work adds nothing until it resumes. A prerequisite of important work therefore ranks high even if its own gap is minor, and a serious gap with no dependencies still ranks by its own importance.
 
 The `glossary` list explains terms that titles cannot avoid: `{"term": "HP5r", "means": "..."}`. The page shows the explanation on hover or click.
 
 ### Derived views
 
-Only `state`, `gaps`, `touches`, `needs` and the gap importance are maintained by hand. The generator derives the rest:
+Only the milestone fields above and the gap entries are maintained by hand. The generator derives the rest:
 
-- **Ready:** open milestones whose needs are all done, ordered by importance. Ready means the results they need exist, not that they can safely run at the same time. Ready milestones whose `touches` overlap are marked; touching no shared path does not prove independence.
+- **Ready:** open milestones whose needs are all done, ordered by importance, with maintainer decisions listed apart. Ready means the results they need exist, not that they can safely run at the same time. Ready milestones whose `touches` overlap are marked; touching no shared path does not prove independence.
 - **Blocked:** open milestones with an unfinished need. A deferred need blocks like any other.
 - **Waiting on another package:** unfinished milestones with an unfinished need in another package.
 - **Holding up other work:** unfinished milestones, including deferred ones, that other work needs. *Makes ready* lists the open milestones whose only unfinished need it is.
@@ -100,15 +101,15 @@ When a milestone is finished, set its state to `done` in the same change. Keep d
 
 Finishing milestones does not close a gap. A gap or exception closes when the evidence meets the acceptance criteria in its map row, or by a recorded maintainer decision. Until then it stays open and needs an unfinished milestone, which may mean adding one. A deferred evidence milestone, such as EX6 slack evidence, informs the decision without approving the exception.
 
-The generator rejects unknown milestones and gaps, cycles, done milestones with unfinished needs, open gaps without a package or an unfinished milestone, open milestones that serve no open gap, open milestones without `touches`, and titles with unexplained codes.
+The generator enforces scientific consistency. It rejects unknown milestones and gaps, cycles, done milestones with unfinished needs, packages that list closed gaps, and open gaps without a package, an importance or an unfinished milestone. Planning and editorial quality only warns: unexplained codes in titles, `touches` paths that no longer exist, and open milestones that serve no open gap.
 
 `scripts/generate_physics_dashboard.py --dependencies` prints the ready list, a Mermaid graph and the other lists locally.
 
 The repository is the only source of these dependencies. Do not mirror them as GitHub issue relationships, sub-issues or project fields. Link issues from the work package text.
 
-### Coverage and confidence
+### Coverage by physical evidence
 
-Coverage counts the phenomena each layer models. The dashboard splits every count by the physical evidence in the overview matrix's Evid. column: real data (M or R), literature (L), or no physical evidence (S or none). Simulation alone is not physical evidence. Aim for coverage backed by real data, not coverage alone.
+Coverage counts the phenomena each layer models. The dashboard splits every count by the physical evidence for the phenomenon in the overview matrix's Evid. column: real data (M or R), literature (L), or no physical evidence (S or none). Simulation alone is not physical evidence. This is evidence that the effect exists and matters, not validation of each layer's implementation; the package validation states record that. Aim for modelled effects with real-data evidence, not coverage alone.
 
 ## Progress measurements
 
