@@ -293,7 +293,8 @@
         "EX7"
       ],
       "open_gaps": [
-        "A1"
+        "A1",
+        "A18"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -359,6 +360,32 @@
           ],
           "touches": [
             "PHYSICS_implementation_map.md"
+          ]
+        },
+        {
+          "id": "torque-limit-yield",
+          "title": "Turn the heavy-effector slip case into a fixture for the intended motor limit",
+          "state": "open",
+          "gaps": [
+            "A18"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/tests"
+          ]
+        },
+        {
+          "id": "yield-decision",
+          "title": "Decide which torque the in-solve motor limit tests",
+          "state": "open",
+          "decision": true,
+          "gaps": [
+            "A18"
+          ],
+          "needs": [
+            {
+              "milestone": "torque-limit-yield",
+              "provides": "Counterexample fixture with both candidate rules applied"
+            }
           ]
         }
       ]
@@ -612,7 +639,8 @@
       "exceptions": [],
       "open_gaps": [
         "A16",
-        "A11"
+        "A11",
+        "A20"
       ],
       "tests": [
         "tests/python/test_line_transforms.py",
@@ -691,6 +719,17 @@
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
             "klipper/klippy/kinematics/winch.py"
           ]
+        },
+        {
+          "id": "step-path-dependence",
+          "title": "Bound or remove the dependence of a solve step on how its corrections are split",
+          "state": "open",
+          "gaps": [
+            "A20"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs"
+          ]
         }
       ]
     },
@@ -724,7 +763,8 @@
       ],
       "open_gaps": [
         "A8",
-        "A10"
+        "A10",
+        "A19"
       ],
       "tests": [],
       "evidence": [
@@ -787,6 +827,17 @@
           "decision": true,
           "gaps": [
             "EX5"
+          ]
+        },
+        {
+          "id": "damped-slack-rope",
+          "title": "Decide if damping may act on slack ropes; make row solves order independent",
+          "state": "open",
+          "gaps": [
+            "A19"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/lib.rs"
           ]
         }
       ]
@@ -938,6 +989,24 @@
       "title": "A fit term absorbs the commanded-to-actual force error",
       "importance": 2,
       "why": "Calibration absorbs this error with an extra fit term. Its bias on new data is not yet bounded."
+    },
+    {
+      "id": "A18",
+      "title": "Motor torque-limit slip depends on solver path",
+      "importance": 3,
+      "why": "One sweep iterate can make a motor slip although a no-slip state within the limit exists. The test also looks at one rope at a time, not the whole spool. A stress scene shows a 3.8 N rope tension difference."
+    },
+    {
+      "id": "A19",
+      "title": "Damping on slack ropes gives more than one answer",
+      "importance": 3,
+      "why": "Two converged solutions of the same step, from forward and reverse sweeps, disagree on which ropes are taut by up to hundreds of mN in a few percent of logo steps."
+    },
+    {
+      "id": "A20",
+      "title": "A cable-solve step's result depends on how it is split",
+      "importance": 2,
+      "why": "Different valid ways to reach zero residual leave one rope 0.3 N apart in a stress scene, and one start-up spool angle difference is unexplained."
     }
   ],
   "glossary": [

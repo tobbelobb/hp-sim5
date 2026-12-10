@@ -89,9 +89,9 @@ fn redundant_ropes() -> PhysicsWorld {
 /// steps both. Whenever every attempt of the fork's step was declined the two must be
 /// bit-identical, whatever the history: a decline restores everything the attempt touched.
 /// Returns the reference world, declined counts by reason and the number of accepted attempts.
-fn lockstep(make: &dyn Fn() -> PhysicsWorld, cfg: CoupledConfig, steps: usize, dt: f64) -> (PhysicsWorld, [u64; 8], u64) {
+fn lockstep(make: &dyn Fn() -> PhysicsWorld, cfg: CoupledConfig, steps: usize, dt: f64) -> (PhysicsWorld, [u64; 9], u64) {
     let mut reference = make();
-    let mut totals = [0u64; 8];
+    let mut totals = [0u64; 9];
     let mut accepted = 0;
     for step in 0..steps {
         let mut fork = reference.fork();
@@ -331,4 +331,210 @@ fn active_set_step_gives_up_instead_of_cycling() {
     // A singular system is reported as such.
     let result = active_set_step(&[1.0, 1.0, 1.0, 1.0], 2, &[-1.0, -1.0], &[-1.0, -1.0], 1e-9, &mut work, &mut delta);
     assert_eq!(result, Err(Fallback::SingularSystem));
+}
+
+/// Thresholds that are NaN, infinite or non-positive would make comparisons in the solve pass silently
+/// (`x > NaN` is false): the whole attempt is refused and the production sweeps run.
+#[test]
+fn invalid_configuration_is_refused_not_interpreted() {
+    let bad = [
+        ("NaN tolerance", CoupledConfig { tolerance: f64::NAN, ..config(1e-7) }),
+        ("infinite tolerance", CoupledConfig { tolerance: f64::INFINITY, ..config(1e-7) }),
+        ("zero tolerance", CoupledConfig { tolerance: 0.0, ..config(1e-7) }),
+        ("negative tolerance", CoupledConfig { tolerance: -1e-7, ..config(1e-7) }),
+        ("NaN torque margin", CoupledConfig { torque_margin: f64::NAN, ..config(1e-7) }),
+        ("negative torque margin", CoupledConfig { torque_margin: -0.1, ..config(1e-7) }),
+        ("NaN linearization limit", CoupledConfig { linearization_limit: f64::NAN, ..config(1e-7) }),
+        ("infinite linearization limit", CoupledConfig { linearization_limit: f64::INFINITY, ..config(1e-7) }),
+    ];
+    for (name, cfg) in bad {
+        assert!(!cfg.is_valid(), "{name}");
+        assert_declined_identically(name, &|| atwood(0.5, 1e-4, 0.1), cfg, Fallback::InvalidConfig, 0.0005);
+    }
+    assert!(config(1e-7).is_valid());
+    // Through the production switch: an infinite `options[19]` must not mean "accept anything".
+    let mut w = atwood(0.5, 1e-4, 0.1);
+    w.options[19] = f64::INFINITY;
+    w.step(0.0005).unwrap();
+    assert_eq!(w.solve_report().declined_for(Fallback::InvalidConfig), 1);
+    assert_eq!(w.solve_report().accepted, 0);
+}
+
+/// `f64::max(x, NaN)` is `x`: a running maximum of row violations skips a poisoned row and reports
+/// convergence. A non-finite error, residual or multiplier must be reported as such.
+#[test]
+fn non_finite_row_residual_is_never_accepted() {
+    let mut w = atwood(0.5, 1e-4, 0.1);
+    for _ in 0..3 {
+        w.step(0.0005).unwrap();
+    }
+    // A NaN orientation of the wheel makes the geometry of both rows, hence their errors, NaN.
+    w.entities[0][3] = f64::NAN;
+    w.settings.coupled = Some(config(1e-7));
+    w.settings.audit = true;
+    let _ = w.step(0.0005);
+    let report = w.solve_report();
+    assert_eq!(report.accepted, 0, "{report:?}");
+    assert_eq!(report.declined_for(Fallback::InvalidStep), 1, "{report:?}");
+    assert!(w.row_audit().iter().any(|a| a.violation().is_nan()), "audit must not report a NaN row as satisfied");
+}
+
+// ---- Nonsymmetric systems -------------------------------------------------------------------
+//
+// The coupled matrix is `J·U + γ·Jd·U + α` with J (constraint gradient), Jd (damping-displacement
+// gradient) and U (weighted force response) different objects, so it is not symmetric in general and
+// positive definiteness of the symmetric part is not guaranteed. The active-set routine must then
+// either return *a* solution of the one-sided problem or refuse; never a step that violates it.
+
+/// Small deterministic generator.
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as f64 / (1u64 << 31) as f64) - 0.5
+    }
+}
+
+fn solve_dense(mut a: Vec<f64>, mut b: Vec<f64>) -> Option<Vec<f64>> {
+    let n = b.len();
+    for c in 0..n {
+        let piv = (c..n).max_by(|&i, &j| a[i * n + c].abs().total_cmp(&a[j * n + c].abs()))?;
+        if a[piv * n + c].abs() < 1e-12 {
+            return None;
+        }
+        for k in 0..n {
+            a.swap(c * n + k, piv * n + k);
+        }
+        b.swap(c, piv);
+        for r in c + 1..n {
+            let f = a[r * n + c] / a[c * n + c];
+            for k in c..n {
+                a[r * n + k] -= f * a[c * n + k];
+            }
+            b[r] -= f * b[c];
+        }
+    }
+    for c in (0..n).rev() {
+        for k in c + 1..n {
+            b[c] -= a[c * n + k] * b[k];
+        }
+        b[c] /= a[c * n + c];
+    }
+    Some(b)
+}
+
+/// Every solution δ of the one-sided problem (λ = mult + δ ≤ 0; λ < 0 ⇒ predicted residual 0;
+/// λ = 0 ⇒ predicted residual ≥ 0), found by trying every active set.
+fn all_solutions(m: &[f64], n: usize, r: &[f64], mult: &[f64], tol: f64) -> Vec<Vec<f64>> {
+    let mut found = Vec::new();
+    for mask in 0u32..1 << n {
+        let active: Vec<usize> = (0..n).filter(|k| mask >> k & 1 == 1).collect();
+        let mut delta: Vec<f64> = (0..n).map(|k| if mask >> k & 1 == 1 { 0.0 } else { -mult[k] }).collect();
+        if !active.is_empty() {
+            let a = active.len();
+            let mut sub = vec![0.0; a * a];
+            let mut rhs = vec![0.0; a];
+            for (i, &k) in active.iter().enumerate() {
+                rhs[i] = r[k] - (0..n).filter(|j| mask >> j & 1 == 0).map(|j| m[k * n + j] * delta[j]).sum::<f64>();
+                for (j, &k2) in active.iter().enumerate() {
+                    sub[i * a + j] = m[k * n + k2];
+                }
+            }
+            let Some(x) = solve_dense(sub, rhs) else { continue };
+            for (i, &k) in active.iter().enumerate() {
+                delta[k] = x[i];
+            }
+        }
+        let ok = (0..n).all(|k| {
+            let lam = mult[k] + delta[k];
+            let pred = r[k] - (0..n).map(|j| m[k * n + j] * delta[j]).sum::<f64>();
+            lam <= tol && if mask >> k & 1 == 1 { pred.abs() <= tol } else { pred >= -tol }
+        });
+        if ok {
+            found.push(delta);
+        }
+    }
+    found
+}
+
+fn symmetric_positive(rng: &mut Lcg, n: usize) -> Vec<f64> {
+    let a: Vec<f64> = (0..n * n).map(|_| rng.next()).collect();
+    let mut s = vec![0.0; n * n];
+    for i in 0..n {
+        for j in 0..n {
+            s[i * n + j] = (0..n).map(|k| a[i * n + k] * a[j * n + k]).sum::<f64>() + if i == j { 0.3 } else { 0.0 };
+        }
+    }
+    s
+}
+
+#[test]
+fn active_set_step_is_exact_on_nonsymmetric_p_matrices_and_safe_on_general_ones() {
+    let mut rng = Lcg(2024);
+    let mut work = ActiveSetWork::default();
+    let tol = 1e-9;
+    // (name, solved, refused) for the P-matrix families, where the one-sided problem has exactly one solution.
+    let tally = |name: &str, solved: usize, refused: usize| println!("{name}: solved {solved}, refused {refused}");
+    for family in ["row/column weighted SPD (D1·S·D2, weights spanning 1e-3..1e3)", "SPD plus skew part", "general nonsymmetric (not necessarily P)"] {
+        let (mut solved, mut refused, mut multi) = (0, 0, 0);
+        for case in 0..1500 {
+            let n = 2 + case % 4;
+            let s = symmetric_positive(&mut rng, n);
+            let mut m = s.clone();
+            match family.chars().next().unwrap() {
+                'r' => {
+                    let d1: Vec<f64> = (0..n).map(|_| 10f64.powf(3.0 * rng.next() * 2.0)).collect();
+                    let d2: Vec<f64> = (0..n).map(|_| 10f64.powf(3.0 * rng.next() * 2.0)).collect();
+                    for i in 0..n {
+                        for j in 0..n {
+                            m[i * n + j] = d1[i] * s[i * n + j] * d2[j];
+                        }
+                    }
+                }
+                'S' => {
+                    for i in 0..n {
+                        for j in 0..i {
+                            let k = rng.next() * 1.5;
+                            m[i * n + j] += k;
+                            m[j * n + i] -= k;
+                        }
+                    }
+                }
+                _ => {
+                    for x in m.iter_mut() {
+                        *x += rng.next() * 0.8;
+                    }
+                }
+            }
+            let r: Vec<f64> = (0..n).map(|_| rng.next()).collect();
+            let mult: Vec<f64> = (0..n).map(|_| if rng.next() > 0.0 { -rng.next().abs() } else { 0.0 }).collect();
+            let solutions = all_solutions(&m, n, &r, &mult, tol * 10.0);
+            let mut delta = vec![0.0; n];
+            match active_set_step(&m, n, &r, &mult, tol, &mut work, &mut delta) {
+                Ok(()) => {
+                    solved += 1;
+                    // Whatever it returns must be a solution of the one-sided problem.
+                    assert!(
+                        solutions.iter().any(|d| d.iter().zip(&delta).all(|(a, b)| (a - b).abs() <= 1e-7 * (1.0 + a.abs()))),
+                        "{family}: returned a step that is not a solution; m={m:?} r={r:?} mult={mult:?} delta={delta:?} solutions={solutions:?}"
+                    );
+                }
+                Err(_) => {
+                    refused += 1;
+                }
+            }
+            multi += usize::from(solutions.len() > 1);
+            if !family.starts_with("general") {
+                assert_eq!(solutions.len(), 1, "{family} must have a unique solution, got {}", solutions.len());
+            }
+        }
+        tally(family, solved, refused);
+        if !family.starts_with("general") {
+            // Refusal is safe but would defeat the purpose: it must be rare on P matrices.
+            assert!(refused * 50 <= solved + refused, "{family}: refused {refused} of {}", solved + refused);
+        } else {
+            assert!(solved > 500, "general family solved only {solved}");
+            println!("general family: {multi} of 1500 systems have several solutions");
+        }
+    }
 }

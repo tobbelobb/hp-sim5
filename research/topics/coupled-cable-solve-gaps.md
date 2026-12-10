@@ -3,13 +3,34 @@
 Found while checking a coupled (Newton/Schur) solve against the production Gauss-Seidel
 sweeps (see the [investigation report](../output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)).
 They are properties of the **existing** discrete model, not of the coupled solve, and nothing
-here was changed in production physics. Each entry says what was observed, which physical
+here was changed in production physics. They are registered in the physics development protocol as
+[A18](../../PHYSICS_implementation_map.md#a18), [A19](../../PHYSICS_implementation_map.md#a19) and
+[A20](../../PHYSICS_implementation_map.md#a20) (work packages
+[M4/M6](../../physics/work_packages/M4-M6.md#torque-limit-yield),
+[omissions](../../physics/work_packages/omissions.md#damped-slack-rope),
+[L1/L3/S3/S4](../../physics/work_packages/L1-L3-S3-S4.md#step-path-dependence)); this note keeps the
+numbers and commands, the work packages keep the decisions and milestones. Each entry says what was observed, which physical
 phenomenon is involved, and what is unverified. The coupled solve declines these situations
 (`src/wasm/cable_solver/src/coupled.rs`), so it never has to pick an answer for them.
 
 All numbers are from the HP3 logo job replayed natively (20 sweeps, open-loop motors, layering
 on) with the effector mass ×100 ("heavy"); reproduce with
-`research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/evidence/reproduce_heavy_effector.sh`.
+`research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/evidence/reproduce_counterexamples.sh`.
+
+## Index
+
+| # | Question | Protocol entry | Counterexample (all from `reproduce_counterexamples.sh`) |
+|---|---|---|---|
+| 1 | Yield decided on an intermediate sweep | A18 (M4/M6) | HP3, masses ×100, step 14910 |
+| 2 | In-solve yield test versus documented drive-torque limit | A18 (M4/M6) | same step, spool 12 |
+| 3 | Damping holds or wakes a slack cable; several solutions | A19 (omissions) | **unmodified** HP4 logo, step 2440 (forward vs reverse sweeps) |
+| 4 | End state depends on the path of corrections | A20 (L1/L3/S3/S4) | HP3, masses ×100, step 2400 |
+| 5 | Unexplained spool angle on an accepted step | A20 (L1/L3/S3/S4) | HP3, masses ×100, step 260 |
+
+Related independent work: [PR #195](https://github.com/tobbelobb/hp-sim5/pull/195) (open) reaches the same
+areas from the speed side (adaptive stopping, manufactured tangent systems, passive energy chains); see
+section "Related independent investigation" of the
+[report](../output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md).
 
 ## 1. Motor torque-limit yield is decided on intermediate iterates
 
@@ -46,6 +67,19 @@ sweeps in forward and reverse row order disagree in 2–5% of HP3/HP4 logo steps
 of mN. *Phenomenon:* slack-to-taut transition of a rope with rate-dependent force (rope
 snap, impact); a physical rope has no damping force before it is straight.
 
+**Counterexample on the unmodified HP4 logo job, step 2440** (20 sweeps; `--shadow it:500,rev:500`):
+
+| | row 0 | row 3 | row 5 | max tension difference |
+|---|---|---|---|---|
+| 500 forward sweeps | λ = −8.5e-7, C = −5.9e-5 m (slack, held by damping), r = 0 | λ = −2.2e-7, r = 0 | λ = −3.1e-7, r = 0 | |
+| 500 reverse sweeps | λ = 0 (dormant) | λ = 0, r = +7.0e-6 | λ = 0, r = +1.1e-5 | 212 mN |
+
+Every row of both solutions has complementarity violation ≤ 2e-20 m, so both solve the discrete row
+equations and they disagree on the taut set. The one-sided problem has more than one solution
+there, and the production result is whichever one the sweep order reaches. (Other steps with
+50–270 mN disagreement: 1410, 2050, 2140, 2870, 3230, 3400, 4260, 4650.) This is independent of
+the coupled solve: it uses only `it:500` and `rev:500`.
+
 ## 4. The end state of a step depends on how the corrections are chunked
 
 Each correction moves bodies and spools along gradients frozen when the row was gathered, so the
@@ -81,4 +115,6 @@ is stationary rather than converged toward the coupled one. I did not find the c
 The sweeps and the coupled solve both satisfy the row complementarity equations to ≤ 1e-9 m
 whenever the coupled solve accepts, which is the sense in which they are "the same discrete
 problem". That does not make either result physically correct, and items 1 to 4 show the
-discrete problem has more than one admissible end state in those situations.
+discrete problem has more than one admissible end state in those situations. The coupled solve's
+gates (torque margin, slack check, first-correction size) are empirical heuristics that decline
+the cases found here; they do not prove that no other such case exists.

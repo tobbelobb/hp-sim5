@@ -3,8 +3,8 @@
 **Short answer (second, adversarial pass).** An optional coupled solve of all cable rows
 (direct Newton/Schur step with a one-sided active set, no neural network) is **1.1–1.5× faster
 per physics step on HP3/HP4 and 3–3.6× on HP5 at the 20 sweeps autocalibration uses**, when it is
-restricted to the steps where it provably agrees with the converged production sweeps and
-everything else is handed back, unchanged, to the sweeps. In real closed-loop autocalibration
+restricted to the steps that pass a set of empirical acceptance checks (agreement with converged
+production sweeps was measured, not proven) and everything else is handed back to the sweeps. In real closed-loop autocalibration
 this became **about 1.3–1.4× less wall-clock per simulated second** (whole pipeline) with calibration outcomes that stay within the spread produced by perturbing the baseline's own numerics on HP3, HP4 and HP5, but not in a hysteresis/stick-slip scene, where one coupled run failed to converge. The first version of this report claimed 2.2–2.8×.
 It is off by default and the default path is bit-identical to `main`. The reduction in scope is
 the result: the larger gains reported earlier were measured with a looser, non-transactional design
@@ -36,19 +36,34 @@ re-reading the solver architecture rather than patching symptoms:
 `src/wasm/cable_solver/src/coupled.rs` (new module; `lib.rs` is unchanged apart from
 `pub mod coupled` and re-exports, so `solve_row` and every default are bit-for-bit those of `main`).
 
-* **Same discrete problem.** Same XPBD compliance α, damping γ, λ ≤ 0 clamp, torque limits,
-  friction and timestep. Only the numerical method differs.
+* **Intended to solve the same discrete problem.** Same XPBD compliance α, damping γ, λ ≤ 0 clamp,
+  torque limits, friction and timestep; only the numerical method is meant to differ. That the two
+  methods always address *one* problem is exactly what the counterexamples below put in doubt:
+  the one-sided row equations can have several solutions (HP4 logo step 2440), and the end state
+  of a step depends on the path of corrections (heavy-effector step 2400).
 * **Accept or decline, nothing in between.** `solve` returns *accepted* only if, at the final
   state, every row's complementarity violation is ≤ the tolerance (λ < 0 ⇒ r = 0, λ = 0 ⇒ r ≥ 0
   with r = −C − αλ + γ·d evaluated exactly by `gather`), all multipliers are finite and ≤ 0, and
   no gate below fires. Otherwise it is *declined* with a reason.
 * **Transactional.** The engine backs up all entities and joints before an attempt. A decline
-  restores them, zeroes the multipliers and runs the production sweeps from scratch, so a decline is
-  indistinguishable from never having tried (tested bit for bit, every step, see Tests).
+  restores them, zeroes the multipliers and runs the production sweeps from scratch. Tests compare
+  entities and cable data bit for bit in the test scenarios after every declined step; no other persistent
+  state is known to be touched, but that is a reading of the code plus those tests, not a proof.
 * **Safe active set.** `active_set_step` validates finiteness, uses a relative pivot threshold,
   caps release/admit passes at 4m + 8 and returns an error instead of a step when it does not
-  settle, is singular or produces a non-finite or positive multiplier.
-* **Gates where the sweeps themselves are ambiguous** (each is a decline reason, counted in
+  settle, is singular or produces a non-finite or positive multiplier. The matrix is
+  `J·U + γ·Jd·U + α` and is **not symmetric in general**, nor is its symmetric part guaranteed
+  positive definite, so the routine is tested on nonsymmetric families against brute-force enumeration
+  of all active sets (see Tests). Convergence is judged on the exactly re-evaluated residual, not on the
+  linear solve.
+* **NaN-safe residuals.** `f64::max` returns the other operand when one is NaN, so a running maximum
+  of row violations skips a poisoned row and reports convergence (the earlier code accepted a step with a
+  NaN wheel orientation this way; the regression test fails on that code). `gather_all` now tracks finiteness
+  explicitly and `RowAudit::violation` reports NaN. Configuration thresholds (tolerance, torque margin,
+  linearisation limit) must be finite and positive/non-negative, otherwise the attempt is declined
+  (`InvalidConfig`) and the sweeps run.
+* **Gates where the sweeps themselves are ambiguous. These are empirical heuristics**, chosen on
+  the recordings used to evaluate them, not derived conditions (each is a decline reason, counted in
   `SolveReport` and shown by `replay_bench`): a limited motor carrying more than half of its torque
   limit (`TorqueMargin`), a geometrically slack cable that damping holds taut or would pull taut
   (`SlackDamping`), a first correction large enough that the end state depends on how corrections
@@ -62,6 +77,16 @@ re-reading the solver architecture rather than patching symptoms:
   experiments and cargo features are not in production code; they were negative or marginal
   results and remain described here only. The negative learned-optimizer cost model stays as the
   example `examples/mlp_cost.rs` (not part of the library).
+
+## Status: experimental
+
+The coupled solve is experimental and disabled by default (`options[19]` = 0). Its acceptance gates
+(50% torque margin, 1e-6 m nonlinearity, slack check, 3 passes) are empirical heuristics. They were
+tuned on HP3/HP4 logo and stress recordings and flag every known disagreement on those recordings; they
+are not a theorem about when the two methods agree. The accepted heavy-effector spool-angle difference
+(0.1° at step 260 with tensions agreeing to 0.004%) remains unexplained, so agreement of *accepted* steps is
+an observation, not a guarantee. Nothing here establishes that the coupled solve is closer to physical
+truth than the sweeps, or the reverse.
 
 ## Evidence levels
 
@@ -106,7 +131,7 @@ Production sweeps converge linearly at ≈ 0.55–0.7 per sweep and at 1 sweep H
 
 ## Heavy-effector anomaly
 
-Reproduce with `evidence/reproduce_heavy_effector.sh` (generates the scene from `hp3.usda`, records
+Reproduce with `evidence/reproduce_counterexamples.sh` (generates the scene from `hp3.usda`, records
 the logo job natively, replays shadow evaluations; output kept in `output/experiments/nedo/repro/`).
 The scene multiplies the three attachment masses by 100 (0.081 → 8.1 kg); nothing else changes.
 
@@ -142,9 +167,14 @@ geometric error is ≤ 1e-9 with no accumulated λ ("dormant"). The damped resid
 r = −C − αλ + γ·d can still be negative for such a row when |C| < (1+γ)·|lengthening|, and an
 already-active row can be held taut by damping while it is geometrically slack. Whether the sweeps
 then pull a dormant row taut depends on whether a neighbour's correction wakes it, so converged
-sweeps in forward and reverse row order differ in 2–5% of HP3/HP4 logo steps by up to hundreds of mN;
-e.g. HP4 step 9750 keeps row 2 active at C = −4.9e-5 m in the reference while the coupled solve
-leaves it dormant. Flagging every step with a dormant row that damping would pull or an active
+sweeps in forward and reverse row order differ in 2–5% of HP3/HP4 logo steps by up to hundreds of mN.
+Reproducible counterexample on the **unmodified** HP4 logo job (`evidence/reproduce_counterexamples.sh`),
+step 2440: 500 forward sweeps and 500 reverse sweeps both leave every row's complementarity violation at
+≤ 2e-20 m, yet the forward solution carries tension on row 0 (λ = −8.5e-7 at C = −5.9e-5 m, i.e. slack and held
+by damping) and rows 3 and 5, while the reverse solution leaves rows 0, 3 and 5 at λ = 0 with r > 0; tensions
+differ by up to 212 mN. The one-sided row problem therefore has more than one solution there, and
+"converged production sweeps" is not a unique reference. The same script lists the other steps (1410, 2050,
+2140, 2870, 3230, …) where the two orders differ by 50–270 mN. Flagging every step with a dormant row that damping would pull or an active
 row that is slack catches 121/121 (HP3) and 149/149 (HP4) steps whose tension error exceeds 5 mN,
 at the price of flagging 43% / 57% of steps. Unflagged steps had tension errors ≤ 0.11 mN (HP3),
 ≤ 0.06 mN (HP4). The `SlackDamping` gate implements that flag. Whether production should let damping
@@ -279,6 +309,37 @@ What this shows:
   table carries anchor accuracy and precision only.
 
 
+## Related independent investigation (PR #195)
+
+[PR #195](https://github.com/tobbelobb/hp-sim5/pull/195) (open, branch `research/native-solver-speed`, report
+`research/output/session-2026-12-10-native-solver-speed/report.md` on that branch) studied the same question
+independently, on different workloads (synthetic closed-loop torque probes, high-ratio stress scenes, a passive
+energy chain) and with research patches rather than library code. I did not copy its infrastructure; the
+findings that complement this report are:
+
+* **Adaptive stopping.** Stopping the sweeps when the largest multiplier change is small gave 1.28–1.30×
+  headless on the HP3/HP5 torque probes at 0.1 mN with very small force and torque differences, and it
+  found that 1 mN shifts worn HP5r samples by up to 0.025 N. That is the lower-risk way to buy back sweep time at
+  20 sweeps. This report's own first-pass measurement (about 1.2× on HP4) agrees in size; it was not repeated
+  here and adaptive stopping is **not** part of this PR. It does not need any of the acceptance gates, and
+  it keeps the production fixed point.
+* **Manufactured tangent systems.** On the frozen, fixed-spool HP3 system with manufactured tensions its nine-row
+  active-set solve recovers them within 1.3e-13 N where 20 sweeps miss by up to 5.5 N (1000:1 EA, light mover).
+  That supports the algebra of a direct solve. The counterexamples here are a different thing: they appear
+  after geometry and spool angles are updated between corrections (path dependence) and in the one-sided
+  complementarity (several solutions), which a frozen fixed-spool system cannot show.
+  The nonsymmetric active-set tests added here test the routine's algebra only.
+* **Passive energy injection.** A hard passive two-cable chain (20 MN rope over 5 kg over 10 g, no motor,
+  no damping) gains up to 0.108 J of mechanical energy at 20 sweeps, which the coupled variants and a
+  warm start remove and over-relaxation increases to 0.325 J; its authors note that absence of energy
+  gain alone does not establish equivalence. The energy test of this report's first pass ran on the
+  superseded design and is **not** carried over; the strict contract here has not been run on that chain.
+  A decline-heavy gate set may simply hand such chains back to the sweeps (the prototype in #195 also falls
+  back on capstan and worn-sheave fixtures), so the passive energy result should be rechecked on any
+  design that is later enabled by default.
+* **Both agree** that 3× at equal accuracy is not reached, that at one sweep HP3/HP5 spend most native
+  time outside the row solver, and that torque limits and ill-conditioned coupling need their own treatment.
+
 ## Learned optimizer (NeDO) cost model — negative
 
 NeDO's gains are for large GPU problems (thousands of vertices, f32). Ours has 9–12 rows, f64, on
@@ -290,7 +351,7 @@ classical fallback, and NeDO has no residual-based fallback. A learned per-sweep
 is excluded by the over-relaxation result. No network was trained: this is an arithmetic cost
 argument, not a measured accuracy result.
 
-## Tests (`cargo test --release`, `tests/coupled_solve.rs`, 8 tests)
+## Tests (`cargo test --release`, `tests/coupled_solve.rs`, 11 tests)
 
 * `every_decline_reason_is_transactional`: pass budget (also on a torque-mode spool, where K/D
   observations must neither be recorded nor lost), torque margin (margin 0 and the default 50%
@@ -306,19 +367,32 @@ argument, not a measured accuracy result.
 * `default_world_never_attempts_the_coupled_solve` (including `options[19]` enabling it).
 * `active_set_step_*`: refuses non-finite input, never returns a positive or non-finite multiplier
   (2000 random SPD systems), gives up instead of cycling (indefinite matrix) and reports singular systems.
+* `active_set_step_is_exact_on_nonsymmetric_p_matrices_and_safe_on_general_ones`: 4 500 systems of
+  2–5 rows, compared with a brute-force enumeration of every active set. Row/column-weighted SPD
+  (D1·S·D2, weights spanning 10⁻³..10³) and SPD-plus-skew matrices are P-matrices with a unique solution:
+  all 3 000 are solved and equal it. For 1 500 general nonsymmetric matrices (95 have several solutions) any
+  returned step is one of the solutions, and 116 are refused. This tests the algebra of the routine, not that real
+  cable matrices fall in these families.
+* `invalid_configuration_is_refused_not_interpreted` (NaN, infinite, zero and negative thresholds,
+  and an infinite `options[19]`) and `non_finite_row_residual_is_never_accepted` (NaN orientation; fails on the
+  previous `f64::max` code, which accepted the step with violation 0).
 
 Also run: full `cargo test --release`, `node --test` for native engine / profile / build-header tests,
 `npm run test:physics`, default-path bit-identity of recorded HP3/HP4/HP5 logo replays against the
-Node recordings (`cmp`). Clippy still reports a few style warnings in `coupled.rs`
-(range loops over 0..3, negated comparison on f64).
+Node recordings (`cmp`).
 
 ## Limitations and open issues
 
 * No hardware data. Agreement is with converged production sweeps in the same model.
 * Acceptance rates are workload-dependent and mostly low (33–55%) on HP3/HP4; the
   strict contract is why. Only HP5 reaches ~100%.
-* The sweeps themselves are order- and path-dependent in the situations the gates decline; the
-  topic note lists them as existing-model questions: [coupled-cable-solve-gaps](../../topics/coupled-cable-solve-gaps.md).
+* The acceptance gates are empirical heuristics (see Status), and the accepted-step spool-angle
+  discrepancy at the heavy start-up transient is unexplained.
+* The sweeps themselves are order- and path-dependent in the situations the gates decline. They are
+  registered in the physics protocol as gaps [A18](../../../PHYSICS_implementation_map.md#a18),
+  [A19](../../../PHYSICS_implementation_map.md#a19) and [A20](../../../PHYSICS_implementation_map.md#a20)
+  (milestones in the M4/M6, omissions and L1/L3/S3/S4 work packages), with the numbers in
+  [coupled-cable-solve-gaps](../../topics/coupled-cable-solve-gaps.md). No physics was changed here.
 * The wasm build contains the code and reads slot 19 but was not benchmarked.
 * The acceptance gates (50% torque margin, 1e-6 m nonlinearity, slack check) were tuned on the same
   recorded workloads used to evaluate them (HP3/HP4 logo and stress scenes); acceptance rates and
@@ -326,8 +400,9 @@ Node recordings (`cmp`). Clippy still reports a few style warnings in `coupled.r
 
 ## Reproduce
 
-* `research/output/<this session>/evidence/reproduce_heavy_effector.sh` — heavy-effector scene,
-  recording, shadow evaluation, step dumps (14910, 2400).
+* `research/output/<this session>/evidence/reproduce_counterexamples.sh` — heavy-effector scene,
+  recording, shadow evaluation, step dumps (14910, 2400) and the HP4 forward/reverse counterexample
+  (step 2440).
 * `scripts/record_engine_replay.mjs` (`--commands` or `--events`), `examples/replay_bench.rs`
   (`--shadow`, `HP_SHADOW_DUMP`, `HP_SHADOW_CSV`, `HP_SHADOW_ENC_UDEG`, `HP_VARIANT`).
 * `scripts/bench_coupled_solve.sh OUT BASE.node CAND.node [REPEATS]` — Node end-to-end table.

@@ -160,9 +160,9 @@ The cable constraints are solved by Gauss-Seidel sweeps (`solve_row` over every 
 `iterations` times). That is the only production behaviour; every default reproduces it bit
 for bit.
 
-An **optional coupled solve** (`src/coupled.rs`; `options[19]` > 0 or
+An **experimental, optional coupled solve** (`src/coupled.rs`; `options[19]` > 0 or
 `SolverSettings::coupled`; JS resource `coupledSolveTolerance`, off by default) is an
-alternative *numerical method* for the same discrete problem (same compliance, damping,
+alternative *numerical method* meant for the same discrete problem (same compliance, damping,
 torque limits, friction decisions and timestep). It linearises all rows together, solves the
 small dense system with a one-sided active set and applies the corrections at once. It is
 accept-or-decline and transactional: it either reaches a state where every row satisfies
@@ -172,8 +172,9 @@ sweeps from scratch. It also declines wherever the production sweeps' own answer
 iteration- or order-dependent (motors near their torque limit, geometrically slack cables
 that damping would hold taut, large first corrections). See the module documentation for
 the contract and `research/topics/coupled-cable-solve-gaps.md` for those cases. Passing
-the acceptance test establishes agreement with the converged sweeps, not physical
-correctness.
+the acceptance test shows that the row equations hold and that no known ambiguity gate fired.
+The gates are empirical heuristics; it does not show equivalence with the sweeps (the one-sided row
+problem can have several solutions) and says nothing about physical correctness.
 
 `PhysicsWorld::solve_report()` counts attempts, accepted solves and each decline reason,
 so a test or benchmark can tell the coupled solve from the sweeps;
@@ -181,8 +182,9 @@ so a test or benchmark can tell the coupled solve from the sweeps;
 exposes the experiment knobs and `row_audit()` the per-row complementarity residuals of the
 final state (`SolverSettings::audit`). `PhysicsWorld::fork()` clones a world for shadow
 evaluation. `tests/coupled_solve.rs` covers every decline reason (bit-identical to
-production), accepted solves against 400 converged sweeps, the active-set routine and the
-default-off guarantee.
+production), accepted solves against 400 converged sweeps, the active-set routine (including
+nonsymmetric matrices checked against brute-force enumeration), NaN residuals and invalid
+configurations, and the default-off guarantee.
 
 `examples/replay_bench.rs` replays a recorded host-write stream
 (`scripts/record_engine_replay.mjs`) without Node: plain timing, `--trace`, a `--shadow`

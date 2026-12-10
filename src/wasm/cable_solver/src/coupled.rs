@@ -1,33 +1,46 @@
 //! Coupled solve of the cable rows: an alternative numerical method for the discrete
-//! problem `solve_row` iterates on, not a different physical model.
+//! problem `solve_row` iterates on, not a different physical model. **Experimental and off by
+//! default** (`options[19]` = 0).
 //!
 //! The Gauss-Seidel sweeps visit one row at a time. This module gathers every row,
 //! linearises them together (sparse gradients over entity translation and rotation
 //! slots, plus a separate gradient for the damping displacement), solves the small dense
 //! system `(Kc + γ·Kd + α) Δλ = r` with a one-sided active set (cables cannot push, λ ≤ 0),
-//! and applies all corrections at once. The residual `r = −C − αλ + γ·d` is evaluated
+//! and applies all corrections at once. The matrix is not symmetric in general and its symmetric part
+//! need not be positive definite (J, Jd and the weighted response U differ), so the active-set routine
+//! is written and tested for general matrices. The residual `r = −C − αλ + γ·d` is evaluated
 //! exactly by `gather` at every pass, so the matrix only shapes the step.
 //!
 //! # Contract
 //!
 //! `solve` either **accepts** or **declines**; it never returns a partial iterate.
 //! * It accepts only when, at the final state, every row's complementarity violation is at
-//!   most `tolerance` (λ < 0 ⇒ r = 0, λ = 0 ⇒ r ≥ 0), all multipliers are finite and
-//!   unilateral (λ ≤ 0), and none of the situations below, in which the production sweeps
-//!   are order- or iteration-dependent, is present.
-//! * It declines (see [`Fallback`]) on zero-stiffness rows, singular or unsettled active-set
-//!   systems, non-finite or inadmissible steps, motors loaded beyond `torque_margin` of
-//!   their torque limit, an exhausted pass budget, corrections too large for a first-order
-//!   step (`linearization_limit`), and cables that damping holds taut while they are
+//!   most `tolerance` (λ < 0 ⇒ r = 0, λ = 0 ⇒ r ≥ 0), all residuals and multipliers are finite
+//!   (a NaN is never skipped by a running maximum), multipliers are unilateral (λ ≤ 0), and none of
+//!   the situations below is present.
+//! * It declines (see [`Fallback`]) on an invalid configuration, zero-stiffness rows, singular or
+//!   unsettled active-set systems, non-finite or inadmissible steps, motors loaded beyond
+//!   `torque_margin` of their torque limit, an exhausted pass budget, corrections too large for a
+//!   first-order step (`linearization_limit`), and cables that damping holds taut while they are
 //!   geometrically slack.
-//! * The caller restores the pre-solve state when `solve` declines and runs the production
-//!   sweeps from scratch (`PhysicsWorld::constraints`), so a decline is indistinguishable
-//!   from never having tried.
+//! * The caller restores the entities and joints from before the attempt when `solve` declines and
+//!   runs the production sweeps from scratch (`PhysicsWorld::constraints`). Tests compare the world
+//!   bit for bit with a never-attempted run after declined steps.
+//!
+//! # What this does not establish
+//!
+//! Acceptance means the row equations hold at the final state and no known ambiguity gate fired. It
+//! does not mean the result equals the production sweeps' result: the one-sided row problem can have
+//! several solutions and the end state of a step depends on the path of corrections (see the
+//! research topic note `coupled-cable-solve-gaps`). The gates below are empirical heuristics tuned on
+//! recorded HP3/HP4 workloads, not derived conditions. One accepted step in a heavy-effector
+//! start-up transient differs from the sweeps in spool angle by 0.1° while tensions agree to 0.004%;
+//! that is unexplained.
 //!
 //! Motor torque limits are the reason for the margin. Production yields a motor from the
 //! multiplier of an intermediate sweep, which permanently displaces the spool even when the
-//! converged no-slip solution respects the limit. A solve that never loads a limited motor
-//! beyond `torque_margin` of its limit cannot observe that difference.
+//! converged no-slip solution respects the limit. Declining when a limited motor carries more than
+//! `torque_margin` of its limit avoids the cases of that kind that were found, not all of them.
 //!
 //! # Why large corrections are declined
 //!
@@ -63,6 +76,17 @@ impl CoupledConfig {
     pub fn new(tolerance: f64) -> Self {
         Self { tolerance, max_passes: 3, torque_margin: 0.5, linearization_limit: 1e-6, decline_slack_held: true }
     }
+    /// True when every threshold is a usable number. A NaN or infinite threshold would make a
+    /// comparison in `solve` silently pass (`x > NaN` is false), so a bad configuration is refused
+    /// as a whole instead of being interpreted.
+    pub fn is_valid(&self) -> bool {
+        self.tolerance.is_finite()
+            && self.tolerance > 0.0
+            && self.torque_margin.is_finite()
+            && self.torque_margin >= 0.0
+            && self.linearization_limit.is_finite()
+            && self.linearization_limit >= 0.0
+    }
 }
 
 /// Why an attempt was declined.
@@ -84,8 +108,10 @@ pub enum Fallback {
     SlackDamping,
     /// The first correction moved the geometry too much for a first-order step.
     Nonlinear,
+    /// The configuration holds a non-finite or non-positive threshold.
+    InvalidConfig,
 }
-pub const FALLBACKS: [Fallback; 8] = [
+pub const FALLBACKS: [Fallback; 9] = [
     Fallback::ZeroStiffnessRow,
     Fallback::SingularSystem,
     Fallback::ActiveSetUnsettled,
@@ -94,6 +120,7 @@ pub const FALLBACKS: [Fallback; 8] = [
     Fallback::PassBudget,
     Fallback::SlackDamping,
     Fallback::Nonlinear,
+    Fallback::InvalidConfig,
 ];
 impl Fallback {
     pub fn index(self) -> usize {
@@ -109,6 +136,7 @@ impl Fallback {
             "pass budget",
             "slack cable held by damping",
             "geometry too nonlinear",
+            "invalid configuration",
         ][self.index()]
     }
 }
@@ -392,10 +420,16 @@ pub fn active_set_step(
     Err(Fallback::ActiveSetUnsettled)
 }
 
+/// Gathers every row and evaluates its discrete equation at the current iterate.
+///
+/// Returns `(worst complementarity violation, largest slack pull)`. Both are NaN when any row's
+/// error or residual is not finite: `f64::max` and `f64::min` return the other operand when one is
+/// NaN, so a plain running maximum would silently skip a poisoned row and report convergence.
 fn gather_all(es: &[Entity], js: &mut [Joint], rows: &[Row], ws: &mut Workspace, mult: &[f64]) -> (f64, f64) {
     let Workspace { states, live, .. } = ws;
     live.clear();
     let (mut worst, mut slack_pull): (f64, f64) = (0.0, 0.0);
+    let mut finite = true;
     for (r, row) in rows.iter().enumerate() {
         let st = &mut states[r];
         let error = gather(es, js, row, &mut st.bodies, &mut st.spins, &mut st.directions, &mut st.joint_flags);
@@ -410,6 +444,10 @@ fn gather_all(es: &[Entity], js: &mut [Joint], rows: &[Row], ws: &mut Workspace,
             disp += dot(b.arm, rotation_vector(e));
         }
         st.residual = -error - row.alpha * mult[r] + row.gamma * disp;
+        if !error.is_finite() || !st.residual.is_finite() || !mult[r].is_finite() {
+            finite = false;
+            continue;
+        }
         if error <= EPS && mult[r] == 0.0 {
             // Dormant, as in `solve_row`: a geometrically slack cable carries no force. If damping
             // alone would pull it taut (r < 0), whether the sweeps wake it depends on transient
@@ -426,7 +464,7 @@ fn gather_all(es: &[Entity], js: &mut [Joint], rows: &[Row], ws: &mut Workspace,
             slack_pull = slack_pull.max(-error);
         }
     }
-    (worst, slack_pull)
+    if finite { (worst, slack_pull) } else { (f64::NAN, f64::NAN) }
 }
 
 /// True when any torque-limited motor of a row would carry more than `margin` of its limit.
@@ -477,6 +515,10 @@ pub struct RowAudit {
 impl RowAudit {
     /// Complementarity violation (m) in the sense the solvers use.
     pub fn violation(&self) -> f64 {
+        if !self.residual.is_finite() || !self.lambda.is_finite() {
+            // `f64::max` would turn a NaN residual into 0, i.e. report a poisoned row as satisfied.
+            return f64::NAN;
+        }
         if self.lambda < 0.0 { self.residual.abs() } else { (-self.residual).max(0.0) }
     }
 }
@@ -511,6 +553,9 @@ pub(crate) fn solve(
     ws: &mut Workspace,
     cfg: &CoupledConfig,
 ) -> Result<(usize, f64, f64), Fallback> {
+    if !cfg.is_valid() {
+        return Err(Fallback::InvalidConfig);
+    }
     let n = rows.len();
     if rows.iter().any(|r| r.zero) {
         return Err(Fallback::ZeroStiffnessRow);
