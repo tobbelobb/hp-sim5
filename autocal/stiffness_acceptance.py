@@ -45,8 +45,12 @@ class StiffnessAcceptance:
     def reject(self, proposal: StiffnessAcceptance, reason: str) -> StiffnessAcceptance:
         return StiffnessAcceptance(self.applied, proposal.applied, reason)
 
+    @property
+    def refit_failed(self) -> bool:
+        return self.blocked_reason == CORRECTIVE_REFIT_FAILED
+
     def report(self) -> dict | None:
-        failed = self.blocked_reason == CORRECTIVE_REFIT_FAILED
+        failed = self.refit_failed
         if failed and self.applied is not None:
             return {
                 **self.applied,

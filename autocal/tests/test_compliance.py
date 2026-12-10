@@ -2114,10 +2114,9 @@ def test_remaining3_l3_automatic_export_guards_residuals_bounds_and_antiphase_pa
     assert l3_paired["rms_mm"] < 1e-4
 
 
-def test_edge1_failed_corrective_refit_atomically_reverts_model_and_export(tmp_path, monkeypatch):
-    """Edge case 1 (P1): a failed corrective refit must not leave mixed old geometry and new export/overrides."""
+@pytest.fixture
+def corrective_refit_case(tmp_path):
     import json
-    import autocal.fit_stage as fit_stage
     from autocal.active_learning import SweepConfig
     from autocal.pose_planning import predict_sweep_positions
 
@@ -2192,6 +2191,60 @@ def test_edge1_failed_corrective_refit_atomically_reverts_model_and_export(tmp_p
         fit_home_offsets=False, fit_stretch_varpro=False,
         stiffness_provenance="intrinsic_known", initial_guess=anchors,
     )
+    return ds_path, common_kwargs
+
+
+@pytest.mark.parametrize("fit_home_offsets", [False, True])
+def test_initial_probe_refit_failure_keeps_geometry_and_friction(corrective_refit_case, monkeypatch, fit_home_offsets):
+    import autocal.fit_stage as fit_stage
+
+    ds_path, options = corrective_refit_case
+    c = (0.08,) * len(options["initial_guess"])
+    proposal = {
+        "source": "compliance_probe_joint_l1_l3",
+        "intrinsic_rope_stiffness_n": 50_000.0,
+        "structural_compliance_mm_per_n": c,
+        "export_m666_s": True,
+        "export_m666_1_c": True,
+    }
+    original_fit = fit_stage.fit_pose_least_squares
+    baseline = []
+    attempts = []
+
+    def fit(*args, **kwargs):
+        attempts.append(kwargs["fit_home_offsets"])
+        if kwargs.get("structural_compliance_mm_per_n") == c:
+            assert kwargs["sheave_friction_n"] == 0.4
+            return {"success": False, "message": "synthetic initial corrective refit failure"}
+        result = original_fit(*args, **kwargs)
+        baseline.append(result)
+        return result
+
+    monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fit)
+    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", lambda *a, **kw: proposal)
+    monkeypatch.setattr(fit_stage, "fit_sheave_friction_from_pairs", lambda *a, **kw: {"sheave_friction_n": 0.4})
+    result = fit_stage.fit_ellipse_dataset(ds_path, **{**options, "fit_home_offsets": fit_home_offsets})
+
+    assert attempts == [fit_home_offsets, fit_home_offsets]
+    np.testing.assert_array_equal(result["anchors"], baseline[0]["anchors"])
+    np.testing.assert_array_equal(result["home_offsets_mm"], baseline[0]["home_offsets_mm"])
+    assert result["physical_model"].spring_k_multiplier == 1.0
+    assert result["physical_model"].structural_compliance_mm_per_n is None
+    assert result["physical_model"].rope_stiffness_n is None
+    assert result["physical_model"].sheave_friction_n == 0.0
+    assert result["sheave_friction"] is None
+    assert result["measured_stiffness"]["corrective_refit_failed"]
+    assert "corrective_refit_failed" in result["warnings"]
+    assert _m666_from_plan(result) is None
+    assert _m666_1_from_plan(result) is None
+
+
+def test_edge1_failed_corrective_refit_atomically_reverts_model_and_export(corrective_refit_case, monkeypatch):
+    """Keep earlier applied values after the final corrective refit fails."""
+    import autocal.fit_stage as fit_stage
+
+    ds_path, common_kwargs = corrective_refit_case
+    n = len(common_kwargs["initial_guess"])
 
     # Subcase A: initial fit accepts c=0.08, final resolve proposes c=0.14, corrective refit fails ->
     # must atomically keep c=0.08 in BOTH physical_model AND exported M666.1 C!
