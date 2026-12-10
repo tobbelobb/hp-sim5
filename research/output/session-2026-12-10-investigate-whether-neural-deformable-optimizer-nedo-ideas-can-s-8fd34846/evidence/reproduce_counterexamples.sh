@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Reproduces the "heavy effector" anomaly of the coupled-solve investigation from a clean checkout.
+# Reproduces, from a clean checkout, the existing-model counterexamples found by the coupled-solve
+# investigation: the heavy-effector yield and path-dependence cases (HP3, effector mass x100) and the
+# forward/reverse sweep disagreement on the unmodified HP4 logo job.
 #
 # What it does
 #   1. derives hp3_heavy.usda from public/usd_scenes/hp3.usda by multiplying the three attachment
@@ -14,7 +16,7 @@
 #      linearization and slack gates disabled, i.e. the first design of this investigation), printing motor torque/slip, per-row discrete-equation
 #      violations and the solver report.
 #
-# Usage: research/output/<session>/evidence/reproduce_heavy_effector.sh [OUTDIR]   (needs: npm ci,
+# Usage: research/output/<session>/evidence/reproduce_counterexamples.sh [OUTDIR]   (needs: npm ci,
 #        npm run build:native, cargo; ~5 min on one core). Everything is derived from tracked files.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -55,3 +57,14 @@ echo "== step 14910, heavy: reference slips the spool (motor torque-limit yield)
 HP_SHADOW_DUMP=14910 bench "$rec" --shadow it:500,it:20,cp:1e-7,cp:1e-7:3:1e9:1e9:lenient --every 10 --skip 14900 --steps 14920 | grep -E "dump step|spool|solve report"
 echo "== step 2400, heavy: same taut set, both satisfy the row equations, final states differ by ~0.3 N =="
 HP_SHADOW_DUMP=2400 bench "$rec" --shadow it:500,it:20,cp:1e-7,cp:1e-7:3:1e9:1e9:lenient --every 10 --skip 2390 --steps 2410 | grep -E "dump step|spool|solve report|audit row"
+
+# --- Existing-model counterexample without any change to the scene: forward and reverse converged
+# sweeps are both solutions of the row equations but disagree on which cables are taut (HP4 logo job).
+[ -f "$out/hp4_logo.json" ] || node scripts/headless_commands.mjs public/RRF_CAN_commands/Hangprinter_logo6_hp4_w_line_layers.can \
+  "$out/hp4_logo.json" .002 RRF/run/vsd/sys/config_hp4_w_line_layers.g
+[ -f "$out/hp4_logo_it20.hpr" ] || node scripts/record_engine_replay.mjs --machine hp4 --layering on --commands "$out/hp4_logo.json" \
+  --steps 30000 --iterations 20 --native-addon "$addon" --output "$out/hp4_logo_it20.hpr" | tail -1
+echo "== HP4 logo step 2440: it:500 (forward) and rev:500 (reverse) both satisfy every row's complementarity (violation ~1e-20) with different taut sets =="
+HP_SHADOW_DUMP=2440 bench "$(realpath "$out")/hp4_logo_it20.hpr" --shadow it:500,rev:500 --every 10 --skip 2430 --steps 2450 | grep -E "audit row|dump step" | cut -c1-260
+echo "== steps where forward and reverse converged sweeps differ by more than 50 mN (first 10) =="
+HP_SHADOW_TENSION_MN=50 bench "$(realpath "$out")/hp4_logo_it20.hpr" --shadow it:500,rev:500 --every 10 --steps 30000 | grep -E "^  step" | awk 'NR <= 10'
