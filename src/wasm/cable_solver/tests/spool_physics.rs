@@ -307,7 +307,7 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     let mut rebuilt = world(w.entities.clone(), vec![rebuilt_path]);
     rebuilt.options = w.options;
     rebuilt.set_cable_series_compliance(0, 0.001);
-    assert!(rebuilt.import_spool_state(0, &w.export_spool_state(0)));
+    assert!(rebuilt.import_spool_state(0, &w.export_spool_state(0), false));
     let expected_rest = r * turn * (1.0 - k_r * before_tension / r);
     let rebuilt_preview = rebuilt.predict_spool_stored_after_rotation(0, 0, turn, false);
     assert!((rebuilt_preview - before_rest - expected_rest).abs() < 1e-10);
@@ -479,6 +479,71 @@ fn drum_reaction_refreshes_on_split_and_merge() {
     assert!((w.entities[0][59].abs() / after_merge - (radius - k * after_merge).max(radius / 2.0)).abs() < 1e-9);
 }
 
+#[test]
+fn distal_split_preserves_the_solved_drum_reaction() {
+    let r = 0.05;
+    let k = 1e-4;
+    let mut spool = wheel(0, [0.0; 3], r, 0.0, 1e6, None);
+    spool[75] += 16.0;
+    spool[57] = 1.0;
+    let mid = fixed(1, [1.0, r, 0.0], 0.0);
+    let end = fixed(2, [3.0, r, 0.0], 0.0);
+    let guide = pulley(3, [2.0, r + 0.08, 0.0], 0.15, 0.0, 0.0);
+    let segs = [
+        Seg { a: 0, b: 1, rest: 0.98, pa: [0.0, r, 0.0], pb: [1.0, r, 0.0] },
+        Seg { a: 1, b: 2, rest: 1.99, pa: [1.0, r, 0.0], pb: [3.0, r, 0.0] },
+    ];
+    let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
+    let mut w = world(vec![spool, mid, end, guide], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+    w.options[9] = 100.0;
+    w.set_cable_series_compliance(0, 0.003);
+    w.set_cable_spool_params(0, k, false, 0.0);
+    w.step(0.001).unwrap();
+    let before = tension(&mut w, 0, 0);
+    assert!((before - 20.0).abs() < 1e-6);
+    w.options[7] = 1.0;
+    w.step(0.001).unwrap();
+    assert_eq!(seg_count(&mut w, 0), 3);
+    let after = tension(&mut w, 0, 0);
+    assert!((after - before).abs() > 0.01, "support allocation changed after the split");
+    let arm = w.entities[0][59].abs() / after;
+    assert!((arm - (r - k * before)).abs() < 1e-9, "arm {arm}");
+}
+
+#[test]
+fn full_checkpoint_preserves_a_solved_zero_drum_reaction() {
+    let r = 0.05;
+    let mut end = mass(1, [1.02, r, 0.0], 1e6);
+    end[69] = -20.0;
+    let segs = [Seg { a: 0, b: 1, rest: 0.99, pa: [0.0, r, 0.0], pb: [1.02, r, 0.0] }];
+    let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0)];
+    let spool = wheel(0, [0.0; 3], r, 0.0, 1e6, None);
+    let mut original = world(vec![spool, end], vec![path(&links, &segs, 1000.0, 1.0, 4.0)]);
+    original.options[1] = 0.0;
+    original.set_cable_spool_params(0, 1e-4, false, 0.0);
+    original.step(0.001).unwrap();
+    assert_eq!(tension(&mut original, 0, 0), 0.0);
+    assert!(original.entities[1][0] > rest(&mut original, 0, 0));
+    let data = original.path_data(0).to_vec();
+    let checkpoint = original.export_spool_state(0);
+    let mut restored = world(original.entities.clone(), vec![data.clone()]);
+    let mut history_only = world(original.entities.clone(), vec![data]);
+    assert!(restored.import_spool_state(0, &checkpoint, true));
+    assert!(history_only.import_spool_state(0, &checkpoint, false));
+    let expected = 1.0 + r * 0.1;
+    assert!((restored.predict_spool_stored_after_rotation(0, 0, 0.1, false) - expected).abs() < 1e-10);
+    assert!(history_only.predict_spool_stored_after_rotation(0, 0, 0.1, false) < expected - 1e-5);
+    let mut legacy = checkpoint;
+    legacy[0] = 2.0;
+    legacy.pop();
+    assert!(restored.import_spool_state(0, &legacy, true));
+    assert!((restored.predict_spool_stored_after_rotation(0, 0, 0.1, false) - expected).abs() < 1e-10);
+    restored.options = original.options;
+    restored.entities[0][74] = 100.0;
+    restored.step(0.001).unwrap();
+    assert!((stored(&mut restored, 0, 0) - expected).abs() < 1e-10);
+}
+
 /// Review Item 3: Unwinding a pre-wound spool with empty LIFO stack must obey the explicit
 /// `init_storage_tension` policy (default 0 N = unstretched), NOT silently assume current tension.
 #[test]
@@ -596,7 +661,7 @@ fn checkpoint_restore_and_external_stored_edit_preserve_invariants() {
     let spool_state = w_cont.export_spool_state(0);
     let mut w_restored = PhysicsWorld::new(w_cont.entities.clone(), vec![w_cont.path_data(0).to_vec()]);
     w_restored.options = w_cont.options;
-    assert!(w_restored.import_spool_state(0, &spool_state));
+    assert!(w_restored.import_spool_state(0, &spool_state, true));
 
     // Unwind both worlds through all 3 coils at 140 N and assert exact parity.
     for _ in 0..420 {

@@ -44,11 +44,11 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
         exports.free_buffer(ptr, len);
         return copy;
       },
-      importSpoolState(index, data) {
+      importSpoolState(index, data, restored = false) {
         if (!exports.engine_import_spool_state || !data?.length) return false;
         const ptr = exports.alloc_buffer(data.length);
         new Float64Array(exports.memory.buffer, ptr, data.length).set(data);
-        const ok = (exports.engine_import_spool_state(handle, index, ptr, data.length) >>> 0) !== 0;
+        const ok = (exports.engine_import_spool_state(handle, index, ptr, data.length, +restored) >>> 0) !== 0;
         exports.free_buffer(ptr, data.length);
         return ok;
       },
