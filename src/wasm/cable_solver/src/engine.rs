@@ -455,6 +455,8 @@ struct Cable {
     tried: Vec<u8>,
     merged: Vec<bool>,
     strain: Vec<f64>,
+    // Friction can seed strains before any constraint reaction is available.
+    has_solved: bool,
     // Per link on a wheel with a worn bearing.
     wheels: Vec<Option<Wheel>>,
     // Accumulated hysteretic elongation strain (active when options[11] > 0).
@@ -593,6 +595,18 @@ impl Cable {
     }
     fn rest(&self, i: usize) -> f64 {
         self.data[self.jo(i) + 3]
+    }
+    fn span(&self, i: usize) -> f64 {
+        length(sub(self.point(i, 0), self.point(i, 1)))
+    }
+    fn support_compliance(&self, span: f64, total_span: f64) -> f64 {
+        if self.series_compliance == 0.0 {
+            0.0
+        } else if total_span > EPS {
+            self.series_compliance * (span / total_span)
+        } else {
+            self.series_compliance / self.count().max(1) as f64
+        }
     }
     fn radius(&self, es: &[Entity], i: usize, id: usize, layering: bool) -> (f64, f64) {
         let e = &es[id];
@@ -937,6 +951,7 @@ impl PhysicsWorld {
                 tried: Vec::new(),
                 merged: Vec::new(),
                 strain: Vec::new(),
+                has_solved: false,
                 wheels: Vec::new(),
                 hyst_strain: 0.0,
                 radial_flattening: None,
@@ -1257,6 +1272,8 @@ impl PhysicsWorld {
             .map(|w| (w[0] != 0.0).then(|| Wheel { travel: w[1], speed: w[2], ..Wheel::default() }))
             .collect();
         c.slip = slip;
+        // A saved strain vector comes from a completed step.
+        c.has_solved = !strain.is_empty();
         c.strain = strain;
         c.hyst_strain = hyst_strain;
         c.wheels = wheels;
@@ -1602,21 +1619,31 @@ fn segment_tension(c: &Cable, i: usize) -> f64 {
     let solved = c.data[c.jo(i) + 11];
     // The local constraint reaction includes structural compliance and hard
     // constraints. It does not depend on the availability of rope strain.
-    if i < c.strain.len() || solved > 0.0 {
+    if (c.has_solved && i < c.strain.len()) || solved > 0.0 {
         return solved.max(0.0);
     }
-    // Before the first solve, retain the elastic estimate for the winding step.
-    let cpl = c.data[3];
-    if !(cpl.is_finite() && cpl > EPS) {
+    // Estimate a static local reaction before the first solve. Use the same
+    // geometric-span compliance as a solver row with one free span.
+    let span = c.span(i);
+    let extension = span - c.rest(i);
+    if !extension.is_finite() || extension <= 0.0 {
         return 0.0;
     }
-    let d = length(sub(c.point(i, 0), c.point(i, 1)));
-    let rest = c.rest(i);
-    if rest > EPS {
-        (d - rest).max(0.0) / (rest * cpl)
+    let intrinsic = c.data[3];
+    let rope_compliance = if intrinsic == f64::INFINITY { 0.0 } else { intrinsic * span };
+    let support_compliance = if c.series_compliance > 0.0 {
+        c.support_compliance(span, (0..c.count()).map(|j| c.span(j)).sum())
     } else {
         0.0
+    };
+    let compliance = rope_compliance + support_compliance;
+    if compliance.is_finite() && compliance > 0.0 {
+        let estimate = extension / compliance;
+        if estimate.is_finite() {
+            return estimate;
+        }
     }
+    0.0
 }
 
 fn sync_cable_spools(c: &mut Cable, es: &[Entity], layering: bool) {
@@ -2942,6 +2969,7 @@ impl PhysicsWorld {
                     };
                 }
                 c.merged = vec![false; count];
+                let total_spans: f64 = (0..count).map(|i| c.span(i)).sum();
                 let mut start = 0;
                 for end in 1..=count {
                     if end < count && (c.slip[end] == FREE || c.slip[end] == LEFT || c.slip[end] == RIGHT) {
@@ -2952,19 +2980,9 @@ impl PhysicsWorld {
                     // compliance adds directly in series without altering intrinsic rope cpl (S4).
                     let cpl = c.data[3];
                     let zero = cpl == f64::INFINITY;
-                    let span = |i: usize| length(sub(c.point(i, 0), c.point(i, 1)));
-                    let total_spans: f64 = (0..count).map(span).sum();
-                    let weighted: f64 = (start..end).map(|i| weights[i] * span(i)).sum();
-                    let spans: f64 = (start..end).map(span).sum();
-                    let series_cpl = if c.series_compliance.is_finite() && c.series_compliance > 0.0 {
-                        if total_spans > EPS {
-                            c.series_compliance * (spans / total_spans)
-                        } else {
-                            c.series_compliance / (count.max(1) as f64)
-                        }
-                    } else {
-                        0.0
-                    };
+                    let weighted: f64 = (start..end).map(|i| weights[i] * c.span(i)).sum();
+                    let spans: f64 = (start..end).map(|i| c.span(i)).sum();
+                    let series_cpl = c.support_compliance(spans, total_spans);
                     let row_zero = zero && series_cpl == 0.0;
                     let compliance = if zero { series_cpl } else { cpl * weighted + series_cpl };
                     let b = if c.data[4].is_finite() { c.data[4].max(0.0) } else { 0.0 };
@@ -3086,6 +3104,7 @@ impl PhysicsWorld {
             }
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
+                c.has_solved = true;
                 let first = firsts[p];
                 for i in 0..c.count() {
                     let jo = c.jo(i);

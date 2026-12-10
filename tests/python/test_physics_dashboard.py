@@ -299,6 +299,14 @@ class PhysicsRegistryTests(unittest.TestCase):
 
     def test_ready_is_not_presented_as_safe_concurrency(self):
         from generate_physics_dashboard import REPO, markdown, render
+
+        def ready_milestones(milestones, _packages):
+            for key in ("scene-initialization", "independent-limits", "reeving-conversion"):
+                node = milestones["L1-L3-S3-S4"][key]
+                node["state"] = "open"
+                node.pop("needs", None)
+
+        self.write_milestones(ready_milestones)
         data = load_registry(self.root)
         page, snapshot = render(data, REPO, "../"), markdown(data, "../")
         _, nodes = self.view()
