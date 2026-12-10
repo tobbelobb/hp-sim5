@@ -308,6 +308,73 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     assert!((material(&mut w, 0) - before_material).abs() < 1e-10);
 }
 
+#[test]
+fn first_drum_step_uses_static_rope_and_support_compliance() {
+    let radius = 0.05;
+    let drum_load = 20.0;
+    let far_load = 60.0;
+    let dt = 0.001;
+    for (ea, support, k, strained, prewind) in [
+        (0.0, 0.0015, 1e-4, false, 5.0),
+        (0.0, 0.0015, 1e-4, true, 5.0),
+        (f64::INFINITY, 0.0015, 1e-4, true, 5.0),
+        (0.0, 0.0015, 0.0, false, 5.0),
+        (4000.0, 0.0, 1e-4, true, 5.0),
+        (4000.0, 0.0015, 1e-4, true, 5.0),
+        (4000.0, 0.003, 1e-4, true, 5.0),
+        (4000.0, 0.0015, 1e-4, true, 25.0),
+    ] {
+        // A fixed attachment separates 1 m and 2 m spans. The local reaction
+        // is the deficit divided by local rope plus apportioned path compliance.
+        let inv_ea = if ea > 0.0 { 1.0 / ea } else { 0.0 };
+        let compliance = inv_ea + support / 3.0;
+        let rho = |force| {
+            let strain = if strained { force * inv_ea } else { 0.0 };
+            (1.0 - k * force / radius) / (1.0 + strain)
+        };
+        for turn in [-0.1, 0.0, 0.1] {
+            let mut spool = wheel(0, [0.0; 3], radius, 0.01, 1e6, None);
+            spool[75] += 16.0; // MOTOR
+            spool[57] = 1.0; // torque mode
+            let middle = fixed(1, [1.0, radius, 0.0], 0.0);
+            let end = fixed(2, [3.0, radius, 0.0], 0.0);
+            let segs = [
+                Seg { a: 0, b: 1, rest: 1.0 - drum_load * compliance,
+                    pa: [0.0, radius, 0.0], pb: [1.0, radius, 0.0] },
+                Seg { a: 1, b: 2, rest: 2.0 - far_load * 2.0 * compliance,
+                    pa: [1.0, radius, 0.0], pb: [3.0, radius, 0.0] },
+            ];
+            let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
+            let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+            w.options[1] = 0.0;
+            w.set_cable_series_compliance(0, support);
+            w.set_cable_spool_params(0, k, strained, prewind);
+
+            let before = material(&mut w, 0);
+            let force_for_material = if turn < 0.0 { prewind } else { drum_load };
+            let delta = turn * radius * rho(force_for_material);
+            let predicted = w.predict_spool_stored_after_rotation(0, 0, turn, false);
+            let case = (ea, support, k, strained, prewind, turn);
+            assert!((predicted - (1.0 + delta)).abs() < 1e-10, "preview {predicted}, case {case:?}");
+            assert_eq!(material(&mut w, 0), before);
+
+            w.entities[0][74] = turn / dt;
+            w.step(dt).unwrap();
+            let after = stored(&mut w, 0, 0);
+            assert!((after - (1.0 + delta)).abs() < 1e-10, "stored {after}, case {case:?}");
+            assert!((material(&mut w, 0) - before).abs() < 1e-10);
+
+            // The first row sees the rest-length transfer already applied.
+            let expected_load = drum_load + delta / compliance;
+            let load = tension(&mut w, 0, 0);
+            assert!((load - expected_load).abs() < 1e-6, "proximal {load}, case {case:?}");
+            assert!((tension(&mut w, 0, 1) - far_load).abs() < 1e-6);
+            let arm = w.entities[0][59].abs() / load;
+            assert!((arm - (radius - k * expected_load)).abs() < 1e-9, "arm {arm}, case {case:?}");
+        }
+    }
+}
+
 /// Review Item 3: Unwinding a pre-wound spool with empty LIFO stack must obey the explicit
 /// `init_storage_tension` policy (default 0 N = unstretched), NOT silently assume current tension.
 #[test]
