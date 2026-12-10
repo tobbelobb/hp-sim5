@@ -72,28 +72,34 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
 
         # Position-hold A/B/I and hold C at constant torque while D loads,
         # continues loading, and returns to its starting torque.
-        levels = []
-        for torque_nm in (0.25, 0.35, 0.40, 0.25):
+        windows = []
+        for torque_nm in (0.25, 0.35, 0.45, 0.25):
             send(f'M569.4 P40.0:41.0:42.0:43.0:44.0 T0:0:0.125:{torque_nm}:0')
-            service.request('advance', seconds=1.5)
-            levels.append(encoders())
+            # With stick-slip the shaft keeps moving at constant torque. Allow
+            # the initial transient, then sample the last second of each hold.
+            service.request('advance', seconds=0.5)
+            samples = []
+            for _ in range(20):
+                service.request('advance', seconds=0.05)
+                samples.append(encoders())
+            windows.append(samples)
         reply = send('M569.4 P40.0:41.0:42.0:43.0:44.0 T0')
         assert reply.count('pos_mode') == 5
         (service.directory / 'encoder-samples.json').write_text(json.dumps({
-            'initial_deg': initial, 'after_move_deg': moved, 'force_cycle_deg': levels,
+            'initial_deg': initial, 'after_move_deg': moved,
+            'force_cycle_samples_deg': windows, 'sample_interval_s': 0.05,
         }))
 
     assert service.manifest['rrf_binary'] == str(archived_rrf)
     assert service.manifest['rrf_sha256'] == hashlib.sha256(archived_rrf.read_bytes()).hexdigest()
     assert -25 < moved[3] - initial[3] < -15
-    angles = np.asarray(levels)
-    assert angles.shape == (4, 5) and np.isfinite(angles).all()
-    base, first, continued, restored = angles[:, 3]
-    # The encoder reports hundredths of a degree. Check a resolved additional
-    # displacement and recovery, allowing the two solvers' different settling.
-    assert continued < min(base, first) - 0.04, angles
-    assert abs(restored - base) < 0.30, angles
-    assert np.ptp(angles[:, [0, 1, 4]], axis=0).max() < 1.0, angles
+    angles = np.asarray(windows)
+    assert angles.shape == (4, 20, 5) and np.isfinite(angles).all()
+    base, first, continued, restored = angles[:, :, 3].mean(axis=1)
+    # Each increase must move D by at least four encoder counts on average.
+    assert first < base - 0.04 and continued < first - 0.04, angles[:, :, 3]
+    assert restored > continued + 0.04 and abs(restored - base) < 0.30, angles[:, :, 3]
+    assert np.ptp(angles[:, :, [0, 1, 4]], axis=(0, 1)).max() < 1.0, angles
     for process in service.manifest['owned_services']:
         with pytest.raises(ProcessLookupError):
             os.kill(process['pid'], 0)
