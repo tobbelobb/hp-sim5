@@ -16,3 +16,5 @@ The html one is used by the human to overview work and track progress.
 Write all dashboard text the human reads (plot titles and notes, section intros, legends) as short, plain sentences: one or two per item, everyday words, no unexplained jargon or internal IDs. Put precise technical detail in `scope`, the data table or the linked evidence.
 
 Work-package milestones and their dependencies are kept in `physics/status.json` ([format](physics/README.md#milestones-and-dependencies)). `.venv/bin/python scripts/generate_physics_dashboard.py --dependencies` lists what can start now and what blocks progress. Mark a milestone `done` when you finish it.
+
+The repo contains powerful Colab, Google Drive, and Rerun tools for simulation work. Use them when appropriate.
