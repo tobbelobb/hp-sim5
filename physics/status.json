@@ -44,15 +44,19 @@
       "milestones": [
         {
           "id": "transmission-law",
-          "title": "Shared passive-contact law with fixed-state parity in five layers",
+          "title": "Same pulley-friction law, with matching results in five layers",
           "state": "done"
         },
         {
           "id": "held-contact-state",
-          "title": "Recover rope forces while the drum is held",
+          "title": "Estimate rope forces while a drum is held still",
           "state": "open",
           "gaps": [
             "A2"
+          ],
+          "touches": [
+            "autocal/contact_observation.py",
+            "autocal/pose_fit.py"
           ]
         },
         {
@@ -71,7 +75,7 @@
         },
         {
           "id": "worn-top-z",
-          "title": "Recover worn top Z within 1.15 mm from observed forces, clean fit intact",
+          "title": "Worn pulleys: find the top anchor height within 1.15 mm from measured forces",
           "state": "open",
           "gaps": [
             "A2"
@@ -89,11 +93,15 @@
               "milestone": "M8-X3/distal-legs",
               "provides": "Observed distal-leg forces in place of simulator truth"
             }
+          ],
+          "touches": [
+            "autocal/pose_fit.py",
+            "autocal/contact_observation.py"
           ]
         },
         {
           "id": "bearing-loss-hardware",
-          "title": "Separate physical bearing loss with synchronized hardware force sensing",
+          "title": "Measure real pulley bearing loss with synchronized force sensors",
           "state": "deferred",
           "gaps": [
             "A4"
@@ -155,12 +163,12 @@
       "milestones": [
         {
           "id": "winding-law",
-          "title": "Shared numerical winding law with independent G5/S6 inputs",
+          "title": "One shared rope-winding law with separate home and storage tension",
           "state": "done"
         },
         {
           "id": "material-payout",
-          "title": "One Autocal material-payout boundary below sweep, probe and VarPro",
+          "title": "One rope-payout calculation shared by every calibration step",
           "state": "done",
           "gaps": [
             "A14"
@@ -174,15 +182,20 @@
         },
         {
           "id": "unobserved-motion",
-          "title": "Record or flag winding across motion outside tracked commits",
+          "title": "Record or flag rope winding during motion the firmware doesn't track",
           "state": "open",
           "gaps": [
             "A15"
+          ],
+          "touches": [
+            "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "autocal/control/primitives/spool_trace.mjs"
           ]
         },
         {
           "id": "home-reference",
-          "title": "Carry one home-span reference through fit, probe and VarPro",
+          "title": "Use one home reference in every calibration step",
           "state": "open",
           "gaps": [
             "A13"
@@ -192,20 +205,46 @@
               "milestone": "material-payout",
               "provides": "Shared material replay boundary"
             }
+          ],
+          "touches": [
+            "autocal/pose_fit.py",
+            "autocal/stretch_varpro.py",
+            "autocal/compliance.py"
           ]
         },
         {
-          "id": "default-gates",
-          "title": "Resolve Q with K/V exclusion and align default opt-in gates",
+          "id": "default-decision",
+          "title": "Decide which default settings every layer should ship with",
           "state": "open",
+          "decision": true,
           "gaps": [
-            "A5",
             "A7"
           ]
         },
         {
+          "id": "default-gates",
+          "title": "Document drum buildup units and test every layer's defaults",
+          "state": "open",
+          "gaps": [
+            "A5",
+            "A7"
+          ],
+          "touches": [
+            "autocal/flex.py",
+            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "klipper/klippy/kinematics/winch.py"
+          ],
+          "needs": [
+            {
+              "milestone": "default-decision",
+              "provides": "Recorded default settings for every layer"
+            }
+          ]
+        },
+        {
           "id": "hardware-validation",
-          "title": "Compare Hangprinter spool displacement and tension across reversals",
+          "title": "Compare real drum payout and rope tension across direction changes",
           "state": "deferred",
           "needs": [
             {
@@ -216,7 +255,7 @@
         },
         {
           "id": "slack-evidence",
-          "title": "Collect home-load, slack and print-datum evidence for the EX6 decision",
+          "title": "Measure home load and leftover slack on hardware to decide the exception",
           "state": "deferred",
           "gaps": [
             "EX6"
@@ -267,20 +306,21 @@
       "milestones": [
         {
           "id": "simulated-disturbances",
-          "title": "Friction and cogging simulated in every mode",
+          "title": "Motor friction and cogging simulated in every drive mode",
           "state": "done"
         },
         {
           "id": "position-mode-bound",
-          "title": "Bound position-mode error from disturbance torque through servo saturation",
+          "title": "Measure the worst position error from motor friction in position mode",
           "state": "open",
           "gaps": [
             "EX7"
-          ]
+          ],
+          "touches": []
         },
         {
           "id": "torque-mode-bias",
-          "title": "Compare torque-mode force error over motor phases and a held-out reversal",
+          "title": "Measure torque-mode force error across motor angles and direction changes",
           "state": "open",
           "needs": [
             {
@@ -291,11 +331,14 @@
               "milestone": "B1/transmission-law",
               "provides": "Contact drop kept separate from motor friction"
             }
+          ],
+          "touches": [
+            "autocal/force_ripple.py"
           ]
         },
         {
           "id": "ex7-envelope",
-          "title": "Submit the measured disturbance envelope for the EX7 decision",
+          "title": "Submit the measured motor-friction limits for the exception decision",
           "state": "open",
           "gaps": [
             "EX7",
@@ -310,6 +353,9 @@
               "milestone": "torque-mode-bias",
               "provides": "Torque-mode force-error comparison"
             }
+          ],
+          "touches": [
+            "PHYSICS_implementation_map.md"
           ]
         }
       ]
@@ -364,7 +410,7 @@
       "milestones": [
         {
           "id": "force-station",
-          "title": "Typed force stations and command provenance in the Autocal winding replay",
+          "title": "Labelled force readings and command history in the calibration replay",
           "state": "done",
           "gaps": [
             "A3"
@@ -372,7 +418,7 @@
         },
         {
           "id": "simulator-readings",
-          "title": "Fill typed proximal readings from the simulator snapshot in the collector",
+          "title": "The data collector reads drum-side rope forces from the simulator",
           "state": "done",
           "gaps": [
             "A3"
@@ -386,7 +432,7 @@
         },
         {
           "id": "typed-readings",
-          "title": "Test simulator readings on held-out sweeps; populate M569.8 readings",
+          "title": "Test simulator force readings on new sweeps, then record firmware estimates",
           "state": "open",
           "gaps": [
             "A3"
@@ -396,11 +442,16 @@
               "milestone": "simulator-readings",
               "provides": "Collector readings from the simulator snapshot"
             }
+          ],
+          "touches": [
+            "autocal/spool_trace_readings.py",
+            "autocal/control/primitives/spool_trace.mjs",
+            "autocal/pose_fit.py"
           ]
         },
         {
           "id": "distal-legs",
-          "title": "Carry individual distal-leg forces into Autocal, not only the mover total",
+          "title": "Give calibration each effector-side rope force, not just the total",
           "state": "open",
           "gaps": [
             "A3"
@@ -410,44 +461,65 @@
               "milestone": "simulator-readings",
               "provides": "Collector readings from the simulator snapshot"
             }
+          ],
+          "touches": [
+            "autocal/pose_fit.py",
+            "autocal/contact_observation.py",
+            "physics/force_observation.md",
+            "integrations/shared/forceObservation.js"
           ]
         },
         {
           "id": "benchmark-conversion",
-          "title": "Replace the 1:1 benchmark conversion with the per-axis motor transform",
+          "title": "Use the real per-axis motor conversion in encoder comparison tests",
           "state": "open",
           "gaps": [
             "A6"
+          ],
+          "touches": [
+            "forward-transform-dev/hangprinter-forward-transform",
+            "klipper"
           ]
         },
         {
           "id": "ex8-bound",
-          "title": "Bound the alpha_split probe bias on held-out predictions for EX8",
+          "title": "Bound the error of the commanded-to-actual force fit term on new data",
           "state": "open",
           "gaps": [
             "EX8",
             "A1"
+          ],
+          "touches": [
+            "autocal/stretch_varpro.py"
           ]
         },
         {
           "id": "shared-compliance",
-          "title": "Test shared C against rope-only and per-axis baselines on held-out sweeps",
+          "title": "Test one shared frame stiffness against rope-only and per-axis fits",
           "state": "open",
           "gaps": [
             "A9"
+          ],
+          "touches": [
+            "autocal/compliance.py",
+            "autocal/stretch_varpro.py"
           ]
         },
         {
           "id": "probe-settling",
-          "title": "Explain post-step probe relaxation and bound its EA bias",
+          "title": "Explain drum motion after force steps and bound its effect on fitted stiffness",
           "state": "open",
           "gaps": [
             "A17"
+          ],
+          "touches": [
+            "autocal/compliance.py",
+            "autocal/control/behaviors/sweep_data_collection.mjs"
           ]
         },
         {
           "id": "hardware-readback",
-          "title": "Validate M569.8, proximal and distal forces and timing on hardware",
+          "title": "Check firmware, drum-side and effector-side force readings on hardware",
           "state": "deferred",
           "gaps": [
             "EX8"
@@ -493,20 +565,23 @@
       "milestones": [
         {
           "id": "robustness-case",
-          "title": "Retained strain simulated as a robustness case; Autocal fits diagnostic",
+          "title": "Rope memory simulated as a stress test; calibration fits it only to diagnose",
           "state": "done"
         },
         {
           "id": "per-path-retention",
-          "title": "Restore per-path retention settings and base memory on local rope strain",
+          "title": "Fix simulator rope memory: keep each rope's settings, use rope strain only",
           "state": "open",
           "gaps": [
             "A12"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs"
           ]
         },
         {
           "id": "hardware-identification",
-          "title": "Identify hysteresis and creep in load-hold-unload cycles on hardware",
+          "title": "Measure rope hysteresis and creep in load-hold-unload cycles",
           "state": "deferred",
           "gaps": [
             "A12",
@@ -532,7 +607,8 @@
       },
       "exceptions": [],
       "open_gaps": [
-        "A16"
+        "A16",
+        "A11"
       ],
       "tests": [
         "tests/python/test_line_transforms.py",
@@ -552,28 +628,38 @@
       "milestones": [
         {
           "id": "direct-line-fixtures",
-          "title": "Direct-line span, radius and strain fixtures within their tested scope",
+          "title": "Reference tests for rope, frame and drum stiffness on straight ropes",
           "state": "done"
         },
         {
           "id": "scene-initialization",
-          "title": "Fix mixed rest-length startup load in the scene baker",
+          "title": "Fix the wrong startup load when scenes mix given and computed rope lengths",
           "state": "done",
           "gaps": [
             "A16"
+          ],
+          "touches": [
+            "src/js/usd/cable_scene_baker.js"
           ]
         },
         {
           "id": "independent-limits",
-          "title": "Admit independent span, radius and strain limits on all applicable paths",
+          "title": "Let rope, frame and drum stiffness be switched off independently everywhere",
           "state": "open",
           "gaps": [
             "A16"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs",
+            "autocal/flex.py",
+            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "klipper/klippy/kinematics/winch.py"
           ]
         },
         {
           "id": "reeving-conversion",
-          "title": "Verify ideal U²·N compliance conversion on a reduced route via shared payout",
+          "title": "Check the pulley-ratio stiffness conversion on a reduced rope route",
           "state": "open",
           "gaps": [
             "A16"
@@ -583,9 +669,276 @@
               "milestone": "S5-S6/material-payout",
               "provides": "Shared Autocal material payout"
             }
+          ],
+          "touches": [
+            "autocal/flex.py"
+          ]
+        },
+        {
+          "id": "spring-length",
+          "title": "Include effector-side rope in the firmware's stretch length",
+          "state": "open",
+          "gaps": [
+            "A11"
+          ],
+          "touches": [
+            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "klipper/klippy/kinematics/winch.py"
           ]
         }
       ]
+    },
+    {
+      "id": "omissions",
+      "name": "Model omissions and their bounds",
+      "map_ids": [
+        "E2",
+        "G7",
+        "B2",
+        "M5",
+        "L9",
+        "M1",
+        "M2",
+        "L5",
+        "B3",
+        "E3",
+        "M7"
+      ],
+      "validation": {
+        "analytic_reference": "partial",
+        "cross_layer_parity": "not-applicable",
+        "physical_evidence": "literature",
+        "held_out_validation": "missing"
+      },
+      "exceptions": [
+        "EX2",
+        "EX3",
+        "EX4",
+        "EX5"
+      ],
+      "open_gaps": [
+        "A8",
+        "A10"
+      ],
+      "tests": [],
+      "evidence": [
+        "hp4-slack-strands",
+        "exceptions"
+      ],
+      "work_package": "physics/work_packages/omissions.md",
+      "milestones": [
+        {
+          "id": "slack-strands",
+          "title": "Bound slack-rope and effector-rotation errors in a current scene",
+          "state": "open",
+          "gaps": [
+            "A8"
+          ],
+          "touches": []
+        },
+        {
+          "id": "guide-friction-windage",
+          "title": "Bound guide friction and air drag, or remove them from the simulator",
+          "state": "open",
+          "gaps": [
+            "A10"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs"
+          ]
+        },
+        {
+          "id": "thermal-drift",
+          "title": "Bound rope length drift from room temperature changes",
+          "state": "open",
+          "gaps": [
+            "EX2"
+          ],
+          "touches": []
+        },
+        {
+          "id": "ex3-decision",
+          "title": "Decide whether firmware may leave stepper and servo behaviour unmodelled",
+          "state": "open",
+          "decision": true,
+          "gaps": [
+            "EX3"
+          ]
+        },
+        {
+          "id": "ex4-decision",
+          "title": "Decide whether the transforms may treat the machine as still",
+          "state": "open",
+          "decision": true,
+          "gaps": [
+            "EX4"
+          ]
+        },
+        {
+          "id": "ex5-decision",
+          "title": "Decide whether calibration may use the lab value for drum flattening",
+          "state": "open",
+          "decision": true,
+          "gaps": [
+            "EX5"
+          ]
+        }
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "A1",
+      "title": "Calibration-only fit terms need bounds and approval",
+      "importance": 2,
+      "why": "Extra fit terms that only calibration uses can hide real physics. They need measured limits before final approval."
+    },
+    {
+      "id": "A2",
+      "title": "Worn pulleys distort the top anchor height",
+      "importance": 4,
+      "why": "With worn pulleys, the top anchor height was off by more than 2 mm in the last live trial."
+    },
+    {
+      "id": "A3",
+      "title": "Force readings are not yet fully used or recorded",
+      "importance": 3,
+      "why": "Calibration must know which force it uses. Simulator readings are not yet tested on new data, and firmware estimates are not recorded."
+    },
+    {
+      "id": "A4",
+      "title": "HP5r hysteresis and pulley friction lack evidence-based settings",
+      "importance": 2,
+      "why": "HP5r tests inject these effects with values not taken from measurements, so they say little about a real machine. Of the catalog scenes, only hp4_worn_bearings sets bearing friction itself."
+    },
+    {
+      "id": "A5",
+      "title": "Drum buildup settings mean different things in different layers",
+      "importance": 3,
+      "why": "The units of the buildup setting differ between layers, so a configuration can't safely move between them."
+    },
+    {
+      "id": "A6",
+      "title": "Encoder comparison tests use the wrong motor conversion",
+      "importance": 3,
+      "why": "The comparison tests convert encoder angles 1:1, which is wrong on geared, reeved machines. Their results can mislead."
+    },
+    {
+      "id": "A7",
+      "title": "Default settings differ between layers",
+      "importance": 5,
+      "why": "Firmware ships with stretch compensation off, while calibration exports settings that only work with it on. A normal setup can silently ignore them."
+    },
+    {
+      "id": "A8",
+      "title": "Effector rotation and slack ropes exist only in the simulator",
+      "importance": 4,
+      "why": "Calibration assumes ropes on one drum share the load equally. A slack rope breaks that and can shift anchors."
+    },
+    {
+      "id": "A9",
+      "title": "Rope and frame stiffness can't yet be told apart reliably",
+      "importance": 3,
+      "why": "Rope stretch and frame flex can trade off in the fit, so the values can be wrong even when the fit looks good."
+    },
+    {
+      "id": "A10",
+      "title": "Guide friction and air drag exist only in the simulator",
+      "importance": 2,
+      "why": "Their size is unknown, so we don't know whether leaving them out elsewhere matters."
+    },
+    {
+      "id": "A11",
+      "title": "Firmware stretch uses a rope length that is too short",
+      "importance": 3,
+      "why": "Firmware leaves out the effector-side rope, about 85 mm per rope on HP5r. That is a 2% stretch error."
+    },
+    {
+      "id": "A12",
+      "title": "Simulator rope memory has known bugs",
+      "importance": 3,
+      "why": "The simulator shares one rope-memory setting across ropes and counts frame flex as rope strain, which distorts robustness tests."
+    },
+    {
+      "id": "A13",
+      "title": "Calibration steps don't share one home reference",
+      "importance": 4,
+      "why": "One step leaves out the home rope term and another uses a geometric stand-in, so the steps may disagree about rope lengths."
+    },
+    {
+      "id": "A14",
+      "title": "Shared rope payout across calibration steps"
+    },
+    {
+      "id": "A15",
+      "title": "Winding history is lost across untracked motion",
+      "importance": 4,
+      "why": "Motion the firmware doesn't track changes how rope lies on the drum, so stored rope length can drift unnoticed."
+    },
+    {
+      "id": "A16",
+      "title": "Rope, frame and drum stiffness limits get mixed up",
+      "importance": 4,
+      "why": "Switching off one stiffness also switches off another on some paths. Scenes that mix given and computed rope lengths can start with the wrong load."
+    },
+    {
+      "id": "A17",
+      "title": "The drum keeps moving after each probe force step",
+      "importance": 3,
+      "why": "The drum keeps moving for about a second after each force step, for a reason not yet explained. In one pilot, reading the last sample instead of the window average changed the stiffness error from +1.49% to +1.29%."
+    },
+    {
+      "id": "EX1",
+      "title": "Rope sag left out within a measured bound"
+    },
+    {
+      "id": "EX2",
+      "title": "Thermal rope stretch left out",
+      "importance": 2,
+      "why": "Heating during printing is small, but room temperature drift is not yet bounded."
+    },
+    {
+      "id": "EX3",
+      "title": "Stepper and servo behaviour left out of the transforms",
+      "importance": 1,
+      "why": "Firmware drives the motors rather than modelling them. This only needs a recorded decision."
+    },
+    {
+      "id": "EX4",
+      "title": "Damping and inertia left out of the transforms",
+      "importance": 2,
+      "why": "The transforms treat the machine as still. This exception does not cover the settling during calibration data collection."
+    },
+    {
+      "id": "EX5",
+      "title": "Calibration uses a lab value for drum flattening",
+      "importance": 1,
+      "why": "Calibration takes drum flattening from lab data instead of fitting it. This needs a recorded decision."
+    },
+    {
+      "id": "EX6",
+      "title": "Leftover rope slack at home is not corrected",
+      "importance": 2,
+      "why": "We don't know how much real slack remains at home, or whether firmware must correct it."
+    },
+    {
+      "id": "EX7",
+      "title": "Motor friction and cogging are not compensated",
+      "importance": 2,
+      "why": "Firmware doesn't compensate them. The position error this causes is not yet measured."
+    },
+    {
+      "id": "EX8",
+      "title": "A fit term absorbs the commanded-to-actual force error",
+      "importance": 2,
+      "why": "Calibration absorbs this error with an extra fit term. Its bias on new data is not yet bounded."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "HP5r",
+      "means": "A Hangprinter version 5 test machine with reeved ropes, used in archived simulator runs."
     }
   ]
 }

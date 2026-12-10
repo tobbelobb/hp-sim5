@@ -160,7 +160,8 @@ const MAX_SPOOL_COILS: usize = 256;
 const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
 /// Version tag for serialized per-cable spool state. Version 2 adds the
 /// state the cable carries between steps: link slip states, segment strains,
-/// hysteretic strain and worn wheels' rim travel and speed.
+/// hysteretic strain and worn wheels' rim travel and speed. Version 3
+/// records whether a completed solve supplied the checkpoint's reactions.
 const SPOOL_STATE_VERSION: f64 = 3.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
