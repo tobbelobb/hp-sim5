@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2f337256aa | v2 a0c452010be591dfbf83 | 2026-12-10T18:45 | 1/1 | 0.39 | 1.00 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 b36c32812b7278b8d042 | 2026-12-10T13:07 | 1/1 | 0.39 | 1.02 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 347f72cc19817ff805c8 | 2026-12-10T12:26 | 1/1 | 0.39 | 1.02 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
 | 42bd07f7ab | v2 50cf05f52f936f9a6d70 | 2026-12-10T11:40 | 1/1 | 0.39 | 1.02 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
@@ -126,6 +127,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2f337256aa | v2 850186c85297fb5d0c91 | 2026-12-10T18:45 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 fcb6260a83c9244d3b02 | 2026-12-10T13:07 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 e30c4a94f88fb9e2fd04 | 2026-12-10T12:26 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
 | 42bd07f7ab | v2 130488d8f7ece1dbc66f | 2026-12-10T11:40 | 1/1 | 0.44 | **1.04 ▲** | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
@@ -244,6 +246,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2f337256aa | v2 65f333044347d59152a7 | 2026-12-10T18:45 | 1/1 | 0.52 | 2.18 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 d4bba836b2ea56afab22 | 2026-12-10T13:07 | 1/1 | 0.56 | 2.17 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 06b7310a860ccd9c5f0d | 2026-12-10T12:26 | 1/1 | 0.56 | 2.17 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
 | 42bd07f7ab | v2 fb067e20d63a295ab1cc | 2026-12-10T11:40 | 1/1 | 0.52 | 2.18 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
@@ -362,6 +365,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2f337256aa | v2 f01e039a2c4994076dc5 | 2026-12-10T18:45 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 1680839d0217f7ad9e29 | 2026-12-10T13:07 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 d7207dcbf6adca5c30c1 | 2026-12-10T12:26 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
 | 42bd07f7ab | v2 13dffbd6883707f04feb | 2026-12-10T11:40 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
@@ -480,6 +484,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2f337256aa | v2 32a972396d05abd64381 | 2026-12-10T18:45 | 1/1 | 3.19 | 0.39 | unavailable | 2985 | 6 | stable-estimate | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 dab982c5a0caf1e7bd10 | 2026-12-10T13:07 | 1/1 | 3.43 | 0.25 | unavailable | 2991 | 6 | stable-estimate | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 5b14b82c8ba1c757a171 | 2026-12-10T12:26 | 1/1 | 3.43 | 0.25 | unavailable | 2991 | 6 | stable-estimate | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
 | 42bd07f7ab | v2 7d9ebff6eee2730e7d97 | 2026-12-10T11:40 | 1/1 | 3.19 | 0.39 | unavailable | 2985 | 6 | stable-estimate | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
@@ -520,6 +525,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2f337256aa | v2 9ae3e957ab0b7e7156b7 | 2026-12-10T18:45 | 1/1 | 3.61 | **1.61 ▲** | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 d567c48f1073b22a0b6b | 2026-12-10T13:07 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 336ff1fd4510bf21d778 | 2026-12-10T12:26 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
 | 42bd07f7ab | v2 7801f35cf3914051a771 | 2026-12-10T11:40 | 1/1 | **4.65 ▲** | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
