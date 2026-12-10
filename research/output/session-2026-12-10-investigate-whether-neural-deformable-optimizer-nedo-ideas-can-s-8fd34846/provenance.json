@@ -5,5 +5,5 @@
   "machine": ["hp3", "hp4", "hp5"],
   "evidence_type": ["simulation", "synthetic"],
   "status": "exploratory",
-  "notes": "Working-tree changes on top of the revision (see evidence/tracked_source.patch plus new files listed in report.md). Benchmarks on i7-12700K, Node v24.14.1, PGO native addons."
+  "notes": "Run on the working tree on top of this revision; committed in the PR that adds this report. Benchmarks on i7-12700K, Node v24.14.1, PGO native addons."
 }
