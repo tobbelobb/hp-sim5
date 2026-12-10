@@ -2,6 +2,7 @@
 //! of the routed geometry. Solve in multiplier space before committing any
 //! translation, shaft rotation or torque to the world.
 use super::*;
+use crate::engine::StepError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinearError {
@@ -45,6 +46,7 @@ struct BlockWorkspace {
     work: ActiveSetWork,
 }
 
+const LENGTH_TOLERANCE: f64 = 1e-12;
 const MAX_DENSE_ROWS: usize = 64;
 
 // Only shared mobile coordinates can transmit an impulse between rows.
@@ -198,11 +200,13 @@ pub fn active_set_step(
     work: &mut ActiveSetWork,
     delta: &mut [f64],
 ) -> Result<(), LinearError> {
-    if matrix[..m * m]
-        .iter()
-        .chain(&residual[..m])
-        .chain(&mult[..m])
-        .any(|x| !x.is_finite())
+    if !tol.is_finite()
+        || tol <= 0.0
+        || matrix[..m * m]
+            .iter()
+            .chain(&residual[..m])
+            .chain(&mult[..m])
+            .any(|x| !x.is_finite())
     {
         return Err(LinearError::InvalidStep);
     }
@@ -266,15 +270,18 @@ pub fn active_set_step(
         }
         if !changed {
             for k in 0..m {
-                if !active[k] {
-                    let mut pred = residual[k];
-                    for k2 in 0..m {
-                        pred -= matrix[k * m + k2] * delta[k2];
-                    }
-                    if pred < -tol {
-                        active[k] = true;
-                        changed = true;
-                    }
+                let mut pred = residual[k];
+                for k2 in 0..m {
+                    pred -= matrix[k * m + k2] * delta[k2];
+                }
+                if !pred.is_finite() {
+                    return Err(LinearError::InvalidStep);
+                }
+                if !active[k] && pred < -tol {
+                    active[k] = true;
+                    changed = true;
+                } else if active[k] && pred.abs() > tol {
+                    return Err(LinearError::ActiveSetUnsettled);
                 }
             }
         }
@@ -315,7 +322,7 @@ fn shortening(row: &RowState, motion: &[f64]) -> f64 {
     row.jv.iter().map(|&(i, g)| motion[i] * g).sum()
 }
 
-fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) {
+fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) -> Result<(), StepError> {
     let n = ws.states.len();
     ws.motion.fill(0.0);
     for row in &mut ws.states {
@@ -323,6 +330,9 @@ fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) {
             ws.motion[i] += u;
         }
         row.diagonal = row.compliance + shortening(row, &ws.motion);
+        if !row.diagonal.is_finite() {
+            return Err(StepError::NonFinite);
+        }
         for &(i, _) in &row.uv {
             ws.motion[i] = 0.0;
         }
@@ -341,7 +351,7 @@ fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) {
             limit,
             &mut ws.motion,
             &mut ws.block,
-        );
+        )?;
         std::mem::swap(&mut ws.lambda, &mut ws.block.lambda);
     } else {
         ws.lambda.resize(n, 0.0);
@@ -356,13 +366,13 @@ fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) {
                 limit,
                 &mut ws.motion,
                 &mut ws.block,
-            );
+            )?;
             for (r, &lambda) in group.into_iter().zip(&ws.block.lambda) {
                 ws.lambda[r] = lambda;
             }
         }
     }
-    ws.motion.fill(0.0);
+    Ok(())
 }
 
 fn solve_block(
@@ -372,8 +382,7 @@ fn solve_block(
     limit: usize,
     motion: &mut [f64],
     ws: &mut BlockWorkspace,
-) {
-    const LENGTH_TOLERANCE: f64 = 1e-12;
+) -> Result<(), StepError> {
     let n = indices.len();
     ws.lambda.clear();
     ws.lambda.resize(n, 0.0);
@@ -387,27 +396,24 @@ fn solve_block(
                 continue;
             }
             let residual = rhs[id] - shortening(st, motion) - st.compliance * ws.lambda[r];
-            let next = (ws.lambda[r] + residual / st.diagonal).min(0.0);
+            let trial = ws.lambda[r] + residual / st.diagonal;
+            if !trial.is_finite() {
+                return Err(StepError::NonFinite);
+            }
+            let next = trial.min(0.0);
             let delta = next - ws.lambda[r];
             ws.lambda[r] = next;
             for &(i, u) in &st.uv {
                 motion[i] += u * delta;
             }
         }
-        let mut settled = true;
-        for (r, id) in indices.clone().enumerate() {
-            let st = &states[id];
-            let residual = rhs[id] - shortening(st, motion) - st.compliance * ws.lambda[r];
-            ws.delta[r] = residual;
-            let violation = if ws.lambda[r] < 0.0 {
-                residual.abs()
-            } else {
-                (-residual).max(0.0)
-            };
-            settled &= residual.is_finite() && violation <= LENGTH_TOLERANCE;
+        // A later sweep accumulates rounded differences. Check the actual
+        // motion that these final multipliers would apply to the bodies.
+        if pass > 0 {
+            rebuild_motion(states, indices.clone(), &ws.lambda, motion);
         }
-        if settled {
-            break;
+        if balanced(states, rhs, indices.clone(), motion, ws)? {
+            return Ok(());
         }
         if pass == 0 && n <= MAX_DENSE_ROWS {
             // Assemble the small coupled system only when a sweep leaves
@@ -445,10 +451,53 @@ fn solve_block(
                 for (l, d) in ws.lambda.iter_mut().zip(&ws.step) {
                     *l += d;
                 }
-                break;
+                rebuild_motion(states, indices.clone(), &ws.lambda, motion);
+                if balanced(states, rhs, indices.clone(), motion, ws)? {
+                    return Ok(());
+                }
             }
         }
     }
+    Err(StepError::Unconverged)
+}
+
+fn rebuild_motion(
+    states: &[RowState],
+    indices: impl Iterator<Item = usize> + Clone,
+    lambda: &[f64],
+    motion: &mut [f64],
+) {
+    for id in indices.clone() {
+        for &(i, _) in &states[id].uv {
+            motion[i] = 0.0;
+        }
+    }
+    for (id, l) in indices.zip(lambda) {
+        for &(i, u) in &states[id].uv {
+            motion[i] += u * l;
+        }
+    }
+}
+
+fn balanced(
+    states: &[RowState],
+    rhs: &[f64],
+    indices: impl Iterator<Item = usize>,
+    motion: &[f64],
+    ws: &mut BlockWorkspace,
+) -> Result<bool, StepError> {
+    let mut settled = true;
+    for (r, id) in indices.enumerate() {
+        let st = &states[id];
+        let residual = rhs[id] - shortening(st, motion) - st.compliance * ws.lambda[r];
+        if !residual.is_finite() {
+            return Err(StepError::NonFinite);
+        }
+        ws.delta[r] = residual;
+        settled &=
+            residual >= -LENGTH_TOLERANCE && (ws.lambda[r] == 0.0 || residual <= LENGTH_TOLERANCE);
+    }
+    Ok(settled)
 }
 
 pub(crate) fn solve(
@@ -457,7 +506,7 @@ pub(crate) fn solve(
     members: &[Vec<usize>],
     rows: &[Row],
     ws: &mut Workspace,
-) {
+) -> Result<(), StepError> {
     let n = rows.len();
     ws.states.resize_with(n, RowState::default);
     ws.motion.resize(es.len() * 6, 0.0);
@@ -486,6 +535,13 @@ pub(crate) fn solve(
             }
             disp += st.spins.iter().map(|sp| sp.disp).sum::<f64>();
         }
+        if !(error + disp).is_finite()
+            || !row.alpha.is_finite()
+            || !row.gamma.is_finite()
+            || !row.damping_step.is_finite()
+        {
+            return Err(StepError::NonFinite);
+        }
         let (rhs, compliance) = equation(row, error, disp);
         ws.rhs[i] = rhs;
         angular_response(
@@ -498,7 +554,7 @@ pub(crate) fn solve(
             &mut st.response,
         );
         linearize(es, st);
-        if compliance.is_infinite() {
+        if row.zero && row.damping_step == 0.0 {
             st.uv.clear();
             st.jv.clear();
             ws.rhs[i] = 0.0;
@@ -507,7 +563,7 @@ pub(crate) fn solve(
             st.compliance = compliance;
         }
     }
-    solve_multipliers(ws, rows);
+    solve_multipliers(ws, rows)?;
     // At a guide, |x| has a corner. An independent point mass drawn
     // radially to a fixed guide can stop at its centre. Extending the
     // initial tangent past the centre gives a negative segment length.
@@ -570,12 +626,7 @@ pub(crate) fn solve(
         if old_size == ws.rhs.len() {
             break;
         }
-        solve_multipliers(ws, rows);
-    }
-    for (st, &l) in ws.states.iter().zip(&ws.lambda) {
-        for &(slot, u) in &st.uv {
-            ws.motion[slot] -= u * l;
-        }
+        solve_multipliers(ws, rows)?;
     }
     for ((row, st), &l) in rows.iter().zip(&ws.states).zip(&ws.lambda) {
         for &s in &st.spins {
@@ -586,6 +637,9 @@ pub(crate) fn solve(
             j[31] = share;
             put_v(j, 32, scale(st.directions[i], share * row.inv_dt2));
             j[35] = share.abs() * row.inv_dt2;
+            if !j[35].is_finite() {
+                return Err(StepError::NonFinite);
+            }
             j[37] = st.joint_flags[i] as f64;
         }
     }
@@ -595,6 +649,9 @@ pub(crate) fn solve(
         let direction = ws.states[r].directions[j - rows[r].start];
         js[j][31] = share;
         js[j][35] = share.abs() * rows[r].inv_dt2;
+        if !js[j][35].is_finite() {
+            return Err(StepError::NonFinite);
+        }
         put_v(&mut js[j], 32, scale(direction, share * rows[r].inv_dt2));
     }
     // Relative rotor rotations use the predicted carrier frame. Apply them
@@ -604,14 +661,17 @@ pub(crate) fn solve(
             if (es[id][50] >= 0.0) != mounted {
                 continue;
             }
-            let translation = v(d, 0);
+            let translation = scale(v(d, 0), -1.0);
             if translation != [0.0; 3] {
                 let pos = add(v(&es[id], 0), translation);
                 put_v(&mut es[id], 0, pos);
                 es[id][63] = 1.0;
             }
-            let rotation = v(d, 3);
+            let rotation = scale(v(d, 3), -1.0);
             let angle = length(rotation);
+            if !angle.is_finite() {
+                return Err(StepError::NonFinite);
+            }
             if angle > 0.0 {
                 let orient = qnorm(mul(
                     axis_angle(scale(rotation, 1.0 / angle), angle),
@@ -623,5 +683,5 @@ pub(crate) fn solve(
             }
         }
     }
-    ws.motion.fill(0.0);
+    Ok(())
 }

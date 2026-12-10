@@ -208,7 +208,7 @@
       "id": "unified-cable-solver",
       "kind": "simulation",
       "path": "research/output/session-2026-12-10-unified-cable-solver/report.md",
-      "scope": "Analytic slack engagement, passive chain energy, aggregate drive limits and recorded path reversal. Includes DaRUS replay comparisons, Node timings and full firmware-driven calibration."
+      "scope": "Analytic slack engagement, passive chain energy, aggregate drive limits and recorded path reversal. Includes failed-step rollback, timestep refinement against a circular orbit and a turning arm, DaRUS replays, Node timings and firmware-driven calibration."
     }
   ],
   "metrics": [

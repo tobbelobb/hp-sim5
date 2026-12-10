@@ -120,8 +120,6 @@ fn active_set_step_gives_up_instead_of_cycling() {
     assert_eq!(result, Err(LinearError::SingularSystem));
 }
 
-/// Thresholds that are NaN, infinite or non-positive would make comparisons in the solve pass silently
-/// (`x > NaN` is false): the whole attempt is refused and the production sweeps run.
 struct Lcg(u64);
 impl Lcg {
     fn next(&mut self) -> f64 {
@@ -537,4 +535,230 @@ fn many_independent_hanging_masses_recover_their_weights() {
     for i in 0..80 {
         assert!((tension(&mut w, i, 0) - 0.001 * (i + 1) as f64 * G).abs() < 1e-7);
     }
+}
+
+#[test]
+fn cable_on_a_turning_arm_converges_to_its_torque_equation() {
+    // A rope pulls on the tip of a 100 mm arm with a fixed, frictionless
+    // pivot. Both the line of pull and the moment arm change as it turns.
+    const ARM: f64 = 0.1;
+    const REST: f64 = 0.24;
+    const EA: f64 = 1000.0;
+    const INERTIA: f64 = 0.001;
+    let anchor = [0.25, 0.20, 0.0];
+    let load = |theta: f64| {
+        let (s, c) = theta.sin_cos();
+        let dx = anchor[0] - ARM * c;
+        let dy = anchor[1] - ARM * s;
+        let length = dx.hypot(dy);
+        let tension = EA * (1.0 - REST / length).max(0.0);
+        let torque = ARM * (c * dy - s * dx) / length * tension;
+        (tension, torque / INERTIA)
+    };
+    // Integrate I theta'' = r x F independently on the actual curved path.
+    let mut reference = vec![(0.0, 4.0)];
+    let h = 0.00001;
+    for _ in 0..2000 {
+        let &(angle, speed) = reference.last().unwrap();
+        let a = load(angle).1;
+        let b = load(angle + h * speed / 2.0).1;
+        let c = load(angle + h * (speed + h * a / 2.0) / 2.0).1;
+        let d = load(angle + h * (speed + h * b / 2.0)).1;
+        reference.push((
+            angle + h * (speed + h * (a + b + c) / 6.0),
+            speed + h * (a + 2.0 * b + 2.0 * c + d) / 6.0,
+        ));
+    }
+    let mut previous = (f64::INFINITY, f64::INFINITY);
+    for stride in [400, 200, 100, 50] {
+        let mut arm = pulley(0, [0.0; 3], ARM, 0.0, INERTIA);
+        arm[75] = (2 | 32 | 64) as f64;
+        arm[55] = 1.0; // Body inverse inertia acts on the offset attachment.
+        arm[56] = 0.0;
+        arm[74] = 4.0;
+        let mut tip = fixed(2, [ARM, 0.0, 0.0], 0.0);
+        tip[49] = 1.0;
+        tip[14] = ARM;
+        tip[50] = 0.0;
+        let rope = segment(2, 1, REST, [ARM, 0.0, 0.0], anchor, EA, 0.0, 1);
+        let mut w = world(vec![arm, fixed(1, anchor, 0.0), tip], vec![rope]);
+        let mut tip_error = 0.0_f64;
+        let mut force_error = 0.0_f64;
+        let mut rotation = 0.0_f64;
+        let mut length_error = 0.0_f64;
+        for i in (stride..reference.len()).step_by(stride) {
+            let dt = h * stride as f64;
+            let predicted = 2.0 * w.entities[0][5].atan2(w.entities[0][6]) + dt * w.entities[0][74];
+            w.step(dt).unwrap();
+            let angle = 2.0 * w.entities[0][5].atan2(w.entities[0][6]);
+            let (sp, cp) = predicted.sin_cos();
+            let length =
+                |theta: f64| (anchor[0] - ARM * theta.cos()).hypot(anchor[1] - ARM * theta.sin());
+            let slope = ARM * (anchor[0] * sp - anchor[1] * cp) / length(predicted);
+            let correction = angle - predicted;
+            let defect = (length(angle) - (length(predicted) + slope * correction)).abs();
+            let min_span = anchor[0].hypot(anchor[1]) - ARM;
+            let curvature_bound = ARM + ARM * ARM / min_span;
+            assert!(defect <= 0.5 * curvature_bound * correction.powi(2) + 1e-14);
+            length_error = length_error.max(defect);
+            let (exact, _) = reference[i];
+            tip_error = tip_error.max(ARM * (angle - exact).abs());
+            force_error = force_error.max((tension(&mut w, 0, 0) - load(angle).0).abs());
+            rotation = rotation.max(w.entities[0][74].abs() * h * stride as f64);
+        }
+        eprintln!("turning arm {stride}: tip {tip_error} m, force {force_error} N, turn {rotation} rad, linearization {length_error} m");
+        if stride <= 200 {
+            assert!(tip_error < 0.005 && force_error < 0.15 && length_error < 5e-6);
+        }
+        assert!(tip_error < 0.60 * previous.0 && force_error < 0.40 * previous.1);
+        previous = (tip_error, force_error);
+    }
+}
+
+#[test]
+fn transversely_moving_load_tracks_a_circular_orbit() {
+    // With no gravity, a stretched rope supplies exactly m v²/r to a
+    // point mass in a circular orbit. Compare at the same physical time.
+    let radius = 0.5;
+    let speed = 4.0;
+    let ea = 3200.0;
+    let expected_tension = speed * speed / radius;
+    let rest = radius * (1.0 - expected_tension / ea);
+    let initial = [radius, 0.0, 0.0];
+    let mut prev = f64::INFINITY;
+    for steps in [25, 50, 100, 200] {
+        let dt = 0.1 / steps as f64;
+        let rope = segment(0, 1, rest, [0.0; 3], initial, ea, 0.0, 1);
+        let mut w = world(
+            vec![fixed(0, [0.0; 3], 0.0), mass(1, initial, 1.0)],
+            vec![rope],
+        );
+        w.options[1] = 0.0;
+        w.entities[1][70] = speed;
+        let mut max_error = 0.0_f64;
+        let mut force_error = 0.0_f64;
+        for k in 1..=steps {
+            w.step(dt).unwrap();
+            let (s, c) = (speed * dt * k as f64 / radius).sin_cos();
+            let e = &w.entities[1];
+            max_error = max_error.max((e[0] - radius * c).hypot(e[1] - radius * s));
+            force_error = force_error.max((tension(&mut w, 0, 0) - expected_tension).abs());
+        }
+        eprintln!("orbit {dt}: position {max_error} m, force {force_error} N");
+        assert!(max_error < 0.55 * prev);
+        if dt <= 0.002 {
+            assert!(max_error < 0.0025 && force_error < 2.4);
+        }
+        prev = max_error;
+    }
+}
+
+#[test]
+fn failed_cable_steps_restore_the_world_and_can_be_retried() {
+    use hp_sim5_cable_solver::engine::StepError;
+    // Two immovable ends, separated farther than the length of an
+    // inextensible cable: no constraint impulse can close the gap.
+    let end = [1.01, 0.0, 0.0];
+    let mut w = world(
+        vec![
+            fixed(0, [0.0; 3], 0.0),
+            fixed(1, end, 0.0),
+            mass(2, end, 1.0),
+            pulley(3, [0.5, 0.0, 0.0], 0.05, 0.0, 0.0),
+        ],
+        vec![segment(0, 1, 1.0, [0.0; 3], end, f64::INFINITY, 0.0, 1)],
+    );
+    let control = w.fork();
+    let original_path = w.path_data(0).as_ptr();
+    for split in [0.0, 1.0] {
+        w.options[7] = split;
+        assert_eq!(w.step(0.002), Err(StepError::Unconverged));
+        assert_eq!(w.entities[2][1], end[1]);
+        assert_eq!(w.path_data(0).as_ptr(), original_path);
+        assert_eq!(seg_count(&mut w, 0), 1);
+        assert_eq!(w.topology_version, 0);
+    }
+    w.options[7] = 0.0;
+    // A very small finite compliance on a slack row overflows the trial
+    // impulse before projection. Clamping +infinity to zero would hide it.
+    w.path_data(0)[HEADER + 2 * LINK + 3] = 2.0;
+    w.path_data(0)[3] = 1e-320;
+    assert_eq!(w.step(0.5), Err(StepError::NonFinite));
+    w.path_data(0)[HEADER + 2 * LINK + 3] = 1.0;
+    let mut reference = control;
+    for world in [&mut w, &mut reference] {
+        world.path_data(0)[3] = 1e-4;
+    }
+    w.entities[2][69] = f64::MAX;
+    assert_eq!(w.step(2.0), Err(StepError::NonFinite));
+    w.entities[2][69] = 0.0;
+    for world in [&mut w, &mut reference] {
+        world.step(0.002).unwrap();
+    }
+    for (a, b) in w
+        .entities
+        .iter()
+        .flatten()
+        .zip(reference.entities.iter().flatten())
+    {
+        assert_eq!(a.to_bits(), b.to_bits());
+    }
+    assert_eq!(tension(&mut w, 0, 0), tension(&mut reference, 0, 0));
+    // With a feasible rope the same trial inserts a real guide.
+    w.options[7] = 1.0;
+    w.step(0.002).unwrap();
+    assert_eq!(seg_count(&mut w, 0), 2);
+}
+
+#[test]
+fn exhausted_sweeps_on_a_connected_chain_report_failure() {
+    // All 65 masses accelerate together before the first rope takes up
+    // gravity. A finite sweep budget cannot propagate a balanced tension
+    // through this stiff chain at the requested accuracy.
+    let mut entities = vec![fixed(0, [0.0; 3], 0.0)];
+    let mut paths = Vec::new();
+    for i in 1..=65 {
+        let p = [0.0, -(i as f64), 0.0];
+        let q = [0.0, p[1] + 1.0, 0.0];
+        entities.push(mass(i, p, 1.0));
+        paths.push(segment(i - 1, i, 1.0, q, p, 1e10, 0.0, i));
+    }
+    let mut w = world(entities, paths);
+    assert_eq!(
+        w.step(0.002),
+        Err(hp_sim5_cable_solver::engine::StepError::Unconverged)
+    );
+    assert_eq!(w.entities[65][1], -65.0);
+    assert_eq!(tension(&mut w, 0, 0), 0.0);
+}
+
+#[test]
+fn dense_corrections_must_satisfy_every_row_in_finite_arithmetic() {
+    let mut work = ActiveSetWork::default();
+    let mut delta = [0.0; 2];
+    // Rounded division leaves a 1.49e-8 residual on this active row.
+    assert!(active_set_step(
+        &[1.1],
+        1,
+        &[-100000000.2],
+        &[0.0],
+        1e-12,
+        &mut work,
+        &mut delta
+    )
+    .is_err());
+    // The slack row's predicted residual overflows even though the
+    // loaded row has a finite impulse and every input is finite.
+    assert_eq!(
+        active_set_step(
+            &[1.0, 0.0, 1.0, 1.0],
+            2,
+            &[-1.4e308, 1.4e308],
+            &[0.0; 2],
+            1e-12,
+            &mut work,
+            &mut delta
+        ),
+        Err(LinearError::InvalidStep)
+    );
 }

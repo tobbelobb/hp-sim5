@@ -562,10 +562,10 @@ const RIGHT: f64 = 1.0;
 const LEFT: f64 = -1.0;
 const FREE: f64 = 2.0;
 /// Solves per step while link states still contradict their solution.
-const SOLVES: usize = 4;
+const SOLVES: usize = 16;
 /// Further solves per step, with the link states kept, while a slipping worn
 /// wheel's drop misses its band at the solved tensions by over `BAND_TOLERANCE`.
-const REFINES: usize = 4;
+const REFINES: usize = 32;
 const BAND_TOLERANCE: f64 = 1e-2;
 /// What `transport` asks of the step's solve.
 enum Repeat {
@@ -956,15 +956,17 @@ fn rotate_entity(es: &mut [Entity], id: usize, axis: V, angle: f64) {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct InvalidPosition {
-    pub row: usize,
+pub enum StepError {
+    InvalidPosition { row: usize },
+    NonFinite,
+    Unconverged,
 }
 
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
     solver: coupled::Workspace,
-    motor_entities: Vec<Entity>,
-    motor_cables: Vec<CableCheckpoint>,
+    saved_entities: Vec<Entity>,
+    saved_cables: Vec<CableCheckpoint>,
     pub entities: Vec<Entity>,
     pub options: [f64; OPTIONS],
     cables: Vec<Cable>,
@@ -1027,8 +1029,8 @@ impl PhysicsWorld {
         options[15] = f64::NAN;
         Self {
             solver: coupled::Workspace::default(),
-            motor_entities: Vec::new(),
-            motor_cables: Vec::new(),
+            saved_entities: Vec::new(),
+            saved_cables: Vec::new(),
             entities,
             options,
             cables,
@@ -1045,8 +1047,8 @@ impl PhysicsWorld {
     pub fn fork(&self) -> Self {
         Self {
             solver: coupled::Workspace::default(),
-            motor_entities: Vec::new(),
-            motor_cables: Vec::new(),
+            saved_entities: Vec::new(),
+            saved_cables: Vec::new(),
             entities: self.entities.clone(),
             options: self.options,
             cables: self.cables.clone(),
@@ -1363,14 +1365,14 @@ impl PhysicsWorld {
         c.spool_ends = ends;
         true
     }
-    /// Rejects a non-finite current position before modifying the world.
-    pub fn step(&mut self, dt: f64) -> Result<(), InvalidPosition> {
+    /// Advances one full step or restores its starting state on numerical failure.
+    pub fn step(&mut self, dt: f64) -> Result<(), StepError> {
         if let Some(row) = self
             .entities
             .iter()
             .position(|e| e[51] != 0.0 && !(e[0].is_finite() && e[1].is_finite() && e[2].is_finite()))
         {
-            return Err(InvalidPosition { row });
+            return Err(StepError::InvalidPosition { row });
         }
         // A servo predicts its current limit before the solve, with
         // last step's cable torque. When the load changes, the drive the solve
@@ -1384,51 +1386,68 @@ impl PhysicsWorld {
         let all_closed = self.options[14] != 0.0;
         let open_scale = self.options[13].max(0.0);
         let position_motor = |e: &Entity| has(e, MOTOR) && e[57] == 0.0;
-        if !self.entities.iter().any(position_motor) {
-            self.advance(dt);
-            return Ok(());
+        if !(dt * dt).is_finite() || (!self.options[15].is_nan() && !self.options[15].powi(2).is_finite()) {
+            return Err(StepError::NonFinite);
         }
+        let can_resize = self.options[6] != 0.0 || self.options[7] != 0.0;
         let (topology_version, options) = (self.topology_version, self.options);
-        self.motor_entities.clone_from(&self.entities);
-        self.motor_cables
+        self.saved_entities.clone_from(&self.entities);
+        self.saved_cables
             .resize_with(self.cables.len(), CableCheckpoint::default);
-        for (saved, cable) in self.motor_cables.iter_mut().zip(&self.cables) {
+        for (saved, cable) in self.saved_cables.iter_mut().zip(&mut self.cables) {
             saved.save(cable);
+            if can_resize {
+                // Keep the host allocation alive while a trial can split a span.
+                std::mem::swap(&mut cable.data, &mut saved.data);
+            }
         }
-        loop {
-            self.advance(dt);
+        let result = loop {
+            let result = self.advance(dt);
             // Unsaturated, the drive keeps its stiffness (slot 146).
             let previous_count = self.saturated.len();
-            for (id, e) in self.entities.iter().enumerate() {
-                if !position_motor(e) || e[146] == 0.0 {
-                    continue;
+            if result.is_ok() {
+                for (id, e) in self.entities.iter().enumerate() {
+                    if !position_motor(e) || e[146] == 0.0 {
+                        continue;
+                    }
+                    let closed = all_closed || e[113] != 0.0;
+                    // The detent's holding torque bounds the electromagnetic
+                    // contribution. The open-loop speed damper is separate.
+                    let (torque, limit) = if closed {
+                        (e[134], e[109].max(0.0))
+                    } else {
+                        (e[134] + e[111] * e[147], e[109].max(0.0) * open_scale)
+                    };
+                    if torque.abs() > limit && !self.saturated.iter().any(|s| s.0 == id) {
+                        self.saturated.push((id, limit.copysign(torque)));
+                    }
                 }
-                let closed = all_closed || e[113] != 0.0;
-                // The detent's holding torque bounds the electromagnetic
-                // contribution. The open-loop speed damper is separate.
-                let (torque, limit) = if closed {
-                    (e[134], e[109].max(0.0))
-                } else {
-                    (e[134] + e[111] * e[147], e[109].max(0.0) * open_scale)
-                };
-                if torque.abs() > limit && !self.saturated.iter().any(|s| s.0 == id) {
-                    self.saturated.push((id, limit.copysign(torque)));
+                if self.saturated.len() == previous_count {
+                    break Ok(());
                 }
-            }
-            if self.saturated.len() == previous_count {
-                break;
             }
             // The host views the entity and path buffers: restore them in place.
-            self.entities.clone_from(&self.motor_entities);
-            for (saved, cable) in self.motor_cables.iter().zip(&mut self.cables) {
+            self.entities.clone_from(&self.saved_entities);
+            for (saved, cable) in self.saved_cables.iter().zip(&mut self.cables) {
                 saved.restore(cable);
             }
             (self.topology_version, self.options) = (topology_version, options);
+            if result.is_err() {
+                break result;
+            }
+        };
+        if can_resize {
+            for (saved, cable) in self.saved_cables.iter_mut().zip(&mut self.cables) {
+                if cable.data.len() == saved.data.len() {
+                    saved.data.copy_from_slice(&cable.data);
+                    std::mem::swap(&mut saved.data, &mut cable.data);
+                }
+            }
         }
         self.saturated.clear();
-        Ok(())
+        result
     }
-    fn advance(&mut self, dt: f64) {
+    fn advance(&mut self, dt: f64) -> Result<(), StepError> {
         self.sync_shared(None);
         self.previous();
         self.motors(dt, false);
@@ -1479,7 +1498,7 @@ impl PhysicsWorld {
         };
         self.cache();
         self.friction(solver_dt);
-        self.constraints(solver_dt);
+        self.constraints(solver_dt)?;
         self.elongation_hysteresis(solver_dt);
         self.sync_bodies(true);
         self.velocities(dt);
@@ -1487,6 +1506,18 @@ impl PhysicsWorld {
         self.readback(dt);
         self.encoders();
         self.diagnostics();
+        for e in &self.entities {
+            if (e[51] != 0.0 && !e[..3].iter().all(|v| v.is_finite()))
+                || (e[52] != 0.0 && !e[3..7].iter().all(|v| v.is_finite()))
+                || !e[58..61].iter().all(|v| v.is_finite())
+                || (has(e, VEL | OMEGA) && !e[69..75].iter().all(|v| v.is_finite()))
+                || (e[67] != 0.0 && !e[66].is_finite())
+                || (has(e, MOTOR) && !e[134].is_finite())
+            {
+                return Err(StepError::NonFinite);
+            }
+        }
+        Ok(())
     }
     fn sync_shared(&mut self, source: Option<usize>) {
         for owners in &self.shared {
@@ -3034,7 +3065,7 @@ impl PhysicsWorld {
             c.tried.extend(c.slip.iter().map(|&state| tried(state)));
         }
     }
-    fn constraints(&mut self, dt: f64) {
+    fn constraints(&mut self, dt: f64) -> Result<(), StepError> {
         let valid_dt = dt.is_finite() && dt > EPS;
         for id in 0..self.entities.len() {
             let es = &self.entities;
@@ -3117,7 +3148,10 @@ impl PhysicsWorld {
                     let series_cpl = c.support_compliance(spans, total_spans);
                     let row_zero = zero && series_cpl == 0.0;
                     let compliance = if zero { series_cpl } else { cpl * weighted + series_cpl };
-                    let b = if c.data[4].is_finite() { c.data[4].max(0.0) } else { 0.0 };
+                    if !c.data[4].is_finite() || !weighted.is_finite() || !spans.is_finite() || cpl.is_nan() {
+                        return Err(StepError::NonFinite);
+                    }
+                    let b = c.data[4].max(0.0);
                     let damping = if spans > EPS { b / spans } else { 0.0 };
                     self.rows.push(Row {
                         start: first + start,
@@ -3210,7 +3244,7 @@ impl PhysicsWorld {
                 }
             }
             let members = rotor_members(&self.entities, &kinematic);
-            coupled::solve(&mut self.entities, &mut self.joints, &members, &self.rows, &mut self.solver);
+            coupled::solve(&mut self.entities, &mut self.joints, &members, &self.rows, &mut self.solver)?;
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
                 c.reaction_valid.resize(c.count(), true);
@@ -3225,7 +3259,7 @@ impl PhysicsWorld {
                     put_v(&mut c.data, jo + 13, v(j, 32));
                 }
             }
-            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES) {
+            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES)? {
                 Repeat::Done => break,
                 Repeat::States => solves += 1,
                 Repeat::Ratios => refines += 1,
@@ -3248,6 +3282,7 @@ impl PhysicsWorld {
                 self.cables[p].data[o + 10..o + 16].copy_from_slice(&result);
             }
         }
+        Ok(())
     }
     /// Viscoelastic / retained elongation hysteresis when `options[11] > 0`.
     /// Active spans develop additional hysteretic strain toward `h * eps_el` on loading
@@ -3329,7 +3364,7 @@ impl PhysicsWorld {
     /// slipping worn wheels' ratios corrected. A link whose sticking solve calls for the slip
     /// that its slipping solve refused keeps the slipping solve, holding its
     /// material: few solver iterations leave sticking rows the less accurate.
-    fn transport(&mut self, firsts: &[usize], last: bool, refine: bool) -> Repeat {
+    fn transport(&mut self, firsts: &[usize], last: bool, refine: bool) -> Result<Repeat, StepError> {
         let layering = self.options[3] != 0.0;
         // Per joint: span length (where needed) and rest length.
         let mut spans = vec![f64::NAN; self.joints.len()];
@@ -3358,6 +3393,9 @@ impl PhysicsWorld {
                 let b = attachment(&self.entities, j[1] as usize, v(j, 7));
                 lengths[k] = length(sub(b, a));
                 weights[k] = lengths[k] * j[38];
+                if !weights[k].is_finite() {
+                    return Err(StepError::NonFinite);
+                }
             }
             if count < 2 {
                 continue;
@@ -3517,12 +3555,40 @@ impl PhysicsWorld {
                 }
                 (sum, dsum)
             };
-            let x = reported(row.start);
+            let mut x = reported(row.start);
             let kept = ratios.len();
-            let (sum, slope) = walk(x, &mut ratios);
-            ratios.truncate(kept);
             let target: f64 = (row.start..row.end).map(|joint| reported(joint) * spans[joint]).sum();
-            walk(if slope > EPS { (x + (target - sum) / slope).max(0.0) } else { x }, &mut ratios);
+            // The bearing and traction limits give different slopes. Crossing
+            // that corner can require another Newton update to preserve load.
+            let (mut lower, mut upper) = (0.0, f64::INFINITY);
+            for attempt in 0..64 {
+                ratios.truncate(kept);
+                let (sum, slope) = walk(x, &mut ratios);
+                if !sum.is_finite() || !slope.is_finite() || !target.is_finite() {
+                    return Err(StepError::NonFinite);
+                }
+                let residual = target - sum;
+                if residual.abs() <= 1e-12 * (1.0 + target.abs()) {
+                    break;
+                }
+                if attempt == 63 {
+                    return Err(StepError::Unconverged);
+                }
+                // The sum grows with x. Keep the root bracket when Newton
+                // crosses a corner and would jump back to a visited tension.
+                if residual > 0.0 { lower = x; } else { upper = x; }
+                let next = if slope > 0.0 { x + residual / slope } else { lower };
+                x = if next > lower && next < upper {
+                    next
+                } else if upper.is_finite() {
+                    lower + (upper - lower) * 0.5
+                } else {
+                    2.0 * lower + 1.0
+                };
+                if !x.is_finite() {
+                    return Err(StepError::NonFinite);
+                }
+            }
         }
         for row in &self.rows {
             let p = firsts.iter().rposition(|&f| f <= row.start).unwrap();
@@ -3552,7 +3618,10 @@ impl PhysicsWorld {
             };
             states.push((p, li, state, c.tried[li] & SETTLED == 0));
         }
-        let repeat = !last && states.iter().any(|state| state.3);
+        let repeat = states.iter().any(|state| state.3);
+        if (last && repeat) || (!repeat && missed && !refine) {
+            return Err(StepError::Unconverged);
+        }
         for (p, li, ratio, grip) in ratios {
             let c = &mut self.cables[p];
             c.ratio[li] = ratio;
@@ -3560,8 +3629,8 @@ impl PhysicsWorld {
                 wheel.grip = grip;
             }
         }
-        if !repeat && missed && refine {
-            return Repeat::Ratios;
+        if !repeat && missed {
+            return Ok(Repeat::Ratios);
         }
         for (p, li, state, solve) in states {
             let c = &mut self.cables[p];
@@ -3576,7 +3645,7 @@ impl PhysicsWorld {
             }
         }
         if repeat {
-            return Repeat::States;
+            return Ok(Repeat::States);
         }
         for (p, c) in self.cables.iter_mut().enumerate() {
             for i in 0..c.count() {
@@ -3585,6 +3654,9 @@ impl PhysicsWorld {
                     continue;
                 }
                 let jo = c.jo(i);
+                if !rests[joint].is_finite() {
+                    return Err(StepError::NonFinite);
+                }
                 c.data[jo + 3] = rests[joint];
                 c.strain[i] = strain(joint);
             }
@@ -3602,7 +3674,7 @@ impl PhysicsWorld {
                 self.turn_wheel(id, angle);
             }
         }
-        Repeat::Done
+        Ok(Repeat::Done)
     }
     /// Set a free wheel's rotation this step to `angle` about its own axis,
     /// relative to its carrier, replacing any predicted spin.

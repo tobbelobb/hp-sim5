@@ -61,8 +61,10 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
           : NaN;
       },
       step(dt) {
-        const invalidRow = exports.engine_step(handle, dt) >>> 0;
-        if (invalidRow) throw new RangeError(`Non-finite physics position at entity row ${invalidRow - 1}`);
+        const status = exports.engine_step(handle, dt);
+        if (status === -1) throw new RangeError('Non-finite physics step');
+        if (status === -2) throw new RangeError('Cable constraints did not converge');
+        if (status > 0) throw new RangeError(`Non-finite physics position at entity row ${status - 1}`);
         return exports.engine_topology_version(handle);
       },
       destroy() { if (handle) exports.engine_destroy(handle); handle = 0; },

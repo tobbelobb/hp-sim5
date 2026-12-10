@@ -715,7 +715,7 @@ fn load(es: &mut [Entity], s: Spin, row: &Row, lambda: f64, record_coefficients:
         return;
     }
     let torque = -lambda * row.inv_dt2 * s.load_grad;
-    if !torque.is_finite() || torque == 0.0 {
+    if torque == 0.0 {
         return;
     }
     let e = &mut es[s.id];
