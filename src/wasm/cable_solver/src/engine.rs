@@ -160,8 +160,9 @@ const MAX_SPOOL_COILS: usize = 256;
 const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
 /// Version tag for serialized per-cable spool state. Version 2 adds the
 /// state the cable carries between steps: link slip states, segment strains,
-/// hysteretic strain and worn wheels' rim travel and speed.
-const SPOOL_STATE_VERSION: f64 = 2.0;
+/// hysteretic strain and worn wheels' rim travel and speed. Version 3
+/// records whether a completed solve supplied the checkpoint's reactions.
+const SPOOL_STATE_VERSION: f64 = 3.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
 ///
@@ -455,6 +456,9 @@ struct Cable {
     tried: Vec<u8>,
     merged: Vec<bool>,
     strain: Vec<f64>,
+    // Per span. Friction can seed strains before a reaction is available,
+    // and a topology edit only invalidates the reactions it replaces.
+    reaction_valid: Vec<bool>,
     // Per link on a wheel with a worn bearing.
     wheels: Vec<Option<Wheel>>,
     // Accumulated hysteretic elongation strain (active when options[11] > 0).
@@ -593,6 +597,18 @@ impl Cable {
     }
     fn rest(&self, i: usize) -> f64 {
         self.data[self.jo(i) + 3]
+    }
+    fn span(&self, i: usize) -> f64 {
+        length(sub(self.point(i, 0), self.point(i, 1)))
+    }
+    fn support_compliance(&self, span: f64, total_span: f64) -> f64 {
+        if self.series_compliance == 0.0 {
+            0.0
+        } else if total_span > EPS {
+            self.series_compliance * (span / total_span)
+        } else {
+            self.series_compliance / self.count().max(1) as f64
+        }
     }
     fn radius(&self, es: &[Entity], i: usize, id: usize, layering: bool) -> (f64, f64) {
         let e = &es[id];
@@ -937,6 +953,7 @@ impl PhysicsWorld {
                 tried: Vec::new(),
                 merged: Vec::new(),
                 strain: Vec::new(),
+                reaction_valid: Vec::new(),
                 wheels: Vec::new(),
                 hyst_strain: 0.0,
                 radial_flattening: None,
@@ -1128,7 +1145,7 @@ impl PhysicsWorld {
         } else {
             base + half
         };
-        let force = segment_tension(c, seg_i);
+        let force = segment_tension(c, seg_i, &self.entities, layering);
         let rho_now = spool_rho(r_now, k_r, c.data[3], strained, force);
         let rho_init = spool_rho(r_now, k_r, c.data[3], strained, init_f);
         let d_rest = if c.spool_ends[side].initialized {
@@ -1182,14 +1199,16 @@ impl PhysicsWorld {
             let (worn, travel, speed) = wheel.map_or((0.0, 0.0, 0.0), |w| (1.0, w.travel, w.speed));
             out.extend([worn, travel, speed]);
         }
+        out.push(f64::from(c.reaction_valid.len() == c.count() && c.reaction_valid.iter().all(|&valid| valid)));
         out
     }
-    /// Import per-cable spool parameters and winding histories produced by `export_spool_state`.
-    pub fn import_spool_state(&mut self, index: usize, data: &[f64]) -> bool {
+    /// Import winding history. Only set `reactions_restored` when the caller
+    /// also restored the matching path buffer from a full checkpoint.
+    pub fn import_spool_state(&mut self, index: usize, data: &[f64], reactions_restored: bool) -> bool {
         let Some(c) = self.cables.get_mut(index) else {
             return false;
         };
-        if data.len() < 4 || data[0] != SPOOL_STATE_VERSION {
+        if data.len() < 4 || (data[0] != 2.0 && data[0] != SPOOL_STATE_VERSION) {
             return false;
         }
         if !data.iter().all(|v| v.is_finite()) {
@@ -1248,15 +1267,26 @@ impl PhysicsWorld {
         let (Some(slip), Some(strain)) = (run(&mut cursor), run(&mut cursor)) else {
             return false;
         };
-        if cursor + 1 + 3 * slip.len() != data.len() {
+        let wheels_end = cursor + 1 + 3 * slip.len();
+        let solved = if data[0] == 2.0 && data.len() == wheels_end {
+            !strain.is_empty()
+        } else if data[0] == SPOOL_STATE_VERSION && data.len() == wheels_end + 1
+            && matches!(data[wheels_end], 0.0 | 1.0)
+        {
+            data[wheels_end] == 1.0
+        } else {
             return false;
-        }
+        };
         let hyst_strain = data[cursor];
-        let wheels = data[cursor + 1..]
+        let wheels = data[cursor + 1..wheels_end]
             .chunks(3)
             .map(|w| (w[0] != 0.0).then(|| Wheel { travel: w[1], speed: w[2], ..Wheel::default() }))
             .collect();
         c.slip = slip;
+        // Full checkpoints can supply reactions in the path buffer. Winding
+        // and strain history alone (for example after ECS re-prepare) cannot.
+        c.reaction_valid.clear();
+        c.reaction_valid.resize(c.count(), reactions_restored && solved);
         c.strain = strain;
         c.hyst_strain = hyst_strain;
         c.wheels = wheels;
@@ -1598,22 +1628,45 @@ fn project_spool(e: &mut Entity) {
     }
 }
 
-fn segment_tension(c: &Cable, i: usize) -> f64 {
-    let cpl = c.data[3];
-    if !(cpl.is_finite() && cpl > EPS) {
+fn segment_tension(c: &Cable, i: usize, es: &[Entity], layering: bool) -> f64 {
+    let solved = c.data[c.jo(i) + 11];
+    // The local constraint reaction includes structural compliance and hard
+    // constraints. It does not depend on the availability of rope strain.
+    if c.reaction_valid.get(i) == Some(&true) {
+        return solved.max(0.0);
+    }
+    // A guide with unity capstan ratio cannot transmit a tension difference,
+    // even if its bearing resists rotation.
+    let free = |link| capstan(c, link, es, layering).is_some_and(|ratio| ratio <= 1.0 + 1e-12);
+    let mut start = i;
+    let mut end = i + 1;
+    while start > 0 && free(start) {
+        start -= 1;
+    }
+    while end < c.count() && free(end) {
+        end += 1;
+    }
+    let span: f64 = (start..end).map(|j| c.span(j)).sum();
+    let rest: f64 = (start..end).map(|j| c.rest(j)).sum();
+    let extension = span - rest;
+    if !extension.is_finite() || extension <= 0.0 {
         return 0.0;
     }
-    if i < c.strain.len() || c.data[c.jo(i) + 11] > 0.0 {
-        c.data[c.jo(i) + 11].max(0.0)
+    let intrinsic = c.data[3];
+    let rope_compliance = if intrinsic == f64::INFINITY { 0.0 } else { intrinsic * span };
+    let support_compliance = if c.series_compliance > 0.0 {
+        c.support_compliance(span, (0..c.count()).map(|j| c.span(j)).sum())
     } else {
-        let d = length(sub(c.point(i, 0), c.point(i, 1)));
-        let rest = c.rest(i);
-        if rest > EPS {
-            (d - rest).max(0.0) / (rest * cpl)
-        } else {
-            0.0
+        0.0
+    };
+    let compliance = rope_compliance + support_compliance;
+    if compliance.is_finite() && compliance > 0.0 {
+        let estimate = extension / compliance;
+        if estimate.is_finite() {
+            return estimate;
         }
     }
+    0.0
 }
 
 fn sync_cable_spools(c: &mut Cable, es: &[Entity], layering: bool) {
@@ -1697,6 +1750,14 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
     let spool_physics = k_r != 0.0 || strained;
     let cpl = c.data[3];
     let n_segs = c.count();
+    // Sample both stations before moving any material between spans or coils.
+    let end_forces = [0, n_segs].map(|link| {
+        if spool_physics && n_segs > 0 && hybrid(c.kind(link)) {
+            segment_tension(c, link.min(n_segs - 1), es, layering)
+        } else {
+            0.0
+        }
+    });
     for i in 0..n_segs {
         let ids = [c.entity(i, 0), c.entity(i, 1)];
         let (points, mut ends, radii) = geometry(c, i, es, layering);
@@ -1793,14 +1854,13 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
         // Compute per-side spool constitutive conversion factors and preview rest transfers
         // BEFORE clamping so clamping enforces the minimum segment rest length in true material units
         // and never mutates the spool coil stack on rolled-back moves.
-        let force = if spool_physics { segment_tension(c, i) } else { 0.0 };
         let is_end_spool = [
             spool_physics && i == 0 && hybrid(c.kind(i)),
             spool_physics && i + 1 == n_segs && hybrid(c.kind(i + 1)),
         ];
         let rho_now = [
-            if is_end_spool[0] { spool_rho(radii[0].0, k_r, cpl, strained, force) } else { 1.0 },
-            if is_end_spool[1] { spool_rho(radii[1].0, k_r, cpl, strained, force) } else { 1.0 },
+            if is_end_spool[0] { spool_rho(radii[0].0, k_r, cpl, strained, end_forces[0]) } else { 1.0 },
+            if is_end_spool[1] { spool_rho(radii[1].0, k_r, cpl, strained, end_forces[1]) } else { 1.0 },
         ];
         let rho_init = [
             if is_end_spool[0] { spool_rho(radii[0].0, k_r, cpl, strained, init_f) } else { 1.0 },
@@ -2044,7 +2104,7 @@ fn hybrid_states(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) 
                     continue;
                 }
                 if spool_physics {
-                    let force = segment_tension(c, i);
+                    let force = segment_tension(c, i, es, layering);
                     let rho_now = spool_rho(r, k_r, cpl, strained, force);
                     let rho_init = spool_rho(r, k_r, cpl, strained, init_f);
                     c.spool_ends[side].sync_with_stored(c.stored(li), rho_init);
@@ -2204,6 +2264,10 @@ fn merge(c: &mut Cable, es: &[Entity], layering: bool, version: &mut u32) {
             rerun = links[i][2] < 0.0 || links[i + 2][2] < 0.0;
             put_v(&mut joints[i], 4, ta);
             put_v(&mut joints[i], 7, tb);
+            joints[i][10..16].fill(0.0);
+            c.reaction_valid.resize(c.count(), false);
+            c.reaction_valid[i] = false;
+            c.reaction_valid.remove(i + 1);
             joints.remove(i + 1);
             links.remove(i + 1);
             rebuild(c, links, joints);
@@ -2314,9 +2378,13 @@ fn split(c: &mut Cable, es: &[Entity], layering: bool, next_id: &mut f64, versio
             };
             put_v(&mut joints[i], 4, ta);
             put_v(&mut joints[i], 7, ts);
+            joints[i][10..16].fill(0.0);
             links[i][2] += sa;
             links[i + 1][2] -= sb;
             links.insert(i + 1, [1.0, f64::from(cw), s, f64::NAN, 0.0]);
+            c.reaction_valid.resize(c.count(), false);
+            c.reaction_valid[i] = false;
+            c.reaction_valid.insert(i + 1, false);
             joints.insert(i + 1, new);
             rebuild(c, links, joints);
             *version += 1;
@@ -2939,6 +3007,7 @@ impl PhysicsWorld {
                     };
                 }
                 c.merged = vec![false; count];
+                let total_spans: f64 = (0..count).map(|i| c.span(i)).sum();
                 let mut start = 0;
                 for end in 1..=count {
                     if end < count && (c.slip[end] == FREE || c.slip[end] == LEFT || c.slip[end] == RIGHT) {
@@ -2949,19 +3018,9 @@ impl PhysicsWorld {
                     // compliance adds directly in series without altering intrinsic rope cpl (S4).
                     let cpl = c.data[3];
                     let zero = cpl == f64::INFINITY;
-                    let span = |i: usize| length(sub(c.point(i, 0), c.point(i, 1)));
-                    let total_spans: f64 = (0..count).map(span).sum();
-                    let weighted: f64 = (start..end).map(|i| weights[i] * span(i)).sum();
-                    let spans: f64 = (start..end).map(span).sum();
-                    let series_cpl = if c.series_compliance.is_finite() && c.series_compliance > 0.0 {
-                        if total_spans > EPS {
-                            c.series_compliance * (spans / total_spans)
-                        } else {
-                            c.series_compliance / (count.max(1) as f64)
-                        }
-                    } else {
-                        0.0
-                    };
+                    let weighted: f64 = (start..end).map(|i| weights[i] * c.span(i)).sum();
+                    let spans: f64 = (start..end).map(|i| c.span(i)).sum();
+                    let series_cpl = c.support_compliance(spans, total_spans);
                     let row_zero = zero && series_cpl == 0.0;
                     let compliance = if zero { series_cpl } else { cpl * weighted + series_cpl };
                     let b = if c.data[4].is_finite() { c.data[4].max(0.0) } else { 0.0 };
@@ -3026,7 +3085,7 @@ impl PhysicsWorld {
                                         // Small-strain approximation to dC/dtheta during historical
                                         // coil unwinding: error is O(F/EA + k_r*|F_L - F_S|/R) (<0.3%
                                         // for braided Dyneema/Vectran in the linear-elastic regime).
-                                        let force = segment_tension(c, i);
+                                        let force = segment_tension(c, i, &self.entities, self.options[3] != 0.0);
                                         r_eff = (r - flattening_at(k_r, r) * force).max(0.5 * r);
                                     }
                                 }
@@ -3083,6 +3142,8 @@ impl PhysicsWorld {
             }
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
+                c.reaction_valid.resize(c.count(), true);
+                c.reaction_valid.fill(true);
                 let first = firsts[p];
                 for i in 0..c.count() {
                     let jo = c.jo(i);

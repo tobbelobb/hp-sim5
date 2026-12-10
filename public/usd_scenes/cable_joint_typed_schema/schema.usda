@@ -41,6 +41,14 @@ class CableJoint "CableJoint" (
         """
     )
 
+    uniform token restLengthSource = "authored" (
+        doc = """Provenance of restLength. The scene baker sets this to 'derived'
+        when it computes a value and preserves that label on rebake. A supplied
+        length, including a measurement, is 'authored' by default. When replacing
+        a derived length by hand, remove this token or set it to 'authored'.
+        """
+    )
+
     point3d localPos0 = (0, 0, 0) (
         doc = """Local attachment point on body0 (first connected body).
 
@@ -152,7 +160,13 @@ class "CablePathAPI" (
     )
 
     uniform double cablePath:initialTension = 0.0 (
-        doc = "Tension in N used to derive initial free span rest lengths as length / (1 + tension / EA) (G5)."
+        doc = """Reference tension in N for deriving free span rest lengths (G5).
+        Each free span receives a share of the support deflection in proportion
+        to its geometric length, including spans whose rest lengths were supplied
+        by hand. For a derived span, the baker subtracts that deflection from
+        the geometric span and divides by (1 + tension / EA). Supplied rest
+        lengths kept by the initialization policy can affect the solved load.
+        """
     )
 
     uniform double cablePath:initialStorageTension = 0.0 (

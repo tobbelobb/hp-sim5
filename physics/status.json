@@ -614,11 +614,13 @@
         "tests/python/test_line_transforms.py",
         "tests/python/test_swivel_pulleys.py",
         "src/wasm/cable_solver/tests/spool_physics.rs",
-        "tests/js/usd/cableSceneBaker.test.js"
+        "tests/js/usd/cableSceneBaker.test.js",
+        "tests/benchmark/native_physics_engine.test.mjs"
       ],
       "evidence": [
         "semantic-audit",
         "semantic-counterexamples",
+        "a16-scene-initialization",
         "sag",
         "spool-lab"
       ],
@@ -632,7 +634,7 @@
         {
           "id": "scene-initialization",
           "title": "Fix the wrong startup load when scenes mix given and computed rope lengths",
-          "state": "open",
+          "state": "done",
           "gaps": [
             "A16"
           ],

@@ -261,14 +261,14 @@ fn slipping_worn_wheels_resume_from_a_checkpoint() {
     restored.options = w.options;
     let data = w.path_data(0).to_vec();
     restored.path_data(0).copy_from_slice(&data);
-    assert!(restored.import_spool_state(0, &w.export_spool_state(0)));
+    assert!(restored.import_spool_state(0, &w.export_spool_state(0), true));
     // A corrupt count anywhere is rejected, never a panic.
     let state = w.export_spool_state(0);
     let mut scratch = chain(true, 1e-4, 0.0);
     for i in 0..state.len() {
         let mut bad = state.clone();
         bad[i] = 1e100;
-        let _ = scratch.import_spool_state(0, &bad);
+        let _ = scratch.import_spool_state(0, &bad, true);
     }
     creep(&mut w, 50);
     creep(&mut restored, 50);
@@ -434,7 +434,7 @@ fn matched_proximal_loads_keep_distinct_held_branches() {
                     resumed.entities.clone_from(&rig.entities);
                     resumed.options = rig.options;
                     resumed.path_data(0).copy_from_slice(rig.path_data(0));
-                    assert!(resumed.import_spool_state(0, &rig.export_spool_state(0)));
+                    assert!(resumed.import_spool_state(0, &rig.export_spool_state(0), true));
                     let held_length = first_length - delta_length;
                     let next_load = load - retreat / 2.0;
                     let next_y = rig.entities[0][1] + held_length * (load - next_load) / (EA - next_load);

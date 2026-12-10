@@ -24,7 +24,7 @@ extern void engine_set_cable_spool_params(PhysicsWorld *, size_t, double, double
 extern void engine_set_cable_series_compliance(PhysicsWorld *, size_t, double);
 extern size_t engine_spool_state_len(const PhysicsWorld *, size_t);
 extern size_t engine_export_spool_state(const PhysicsWorld *, size_t, double *, size_t);
-extern uint32_t engine_import_spool_state(PhysicsWorld *, size_t, const double *, size_t);
+extern uint32_t engine_import_spool_state(PhysicsWorld *, size_t, const double *, size_t, uint32_t);
 extern double engine_spool_geom_stored(const PhysicsWorld *, size_t, size_t);
 extern double engine_predict_spool_stored_after_rotation(const PhysicsWorld *, size_t, size_t, double, uint32_t);
 
@@ -197,15 +197,16 @@ static napi_value export_spool_state(napi_env env, napi_callback_info info) {
     return array;
 }
 static napi_value import_spool_state(napi_env env, napi_callback_info info) {
-    size_t argc = 2, len = 0; napi_value args[2], result;
+    size_t argc = 3, len = 0; napi_value args[3], result;
     Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
     double index, *data = NULL;
-    if (argc != 2 || napi_get_value_double(env, args[0], &index) != napi_ok ||
+    bool restored = false;
+    if (argc < 2 || (argc == 3 && napi_get_value_bool(env, args[2], &restored) != napi_ok) || napi_get_value_double(env, args[0], &index) != napi_ok ||
         !index_valid(index, host->paths) || !doubles(env, args[1], &data, &len)) {
         napi_throw_range_error(env, NULL, "Invalid native spool state import"); return NULL;
     }
     static const double empty = 0;
-    uint32_t ok = engine_import_spool_state(host->world, (size_t)index, data ? data : &empty, len);
+    uint32_t ok = engine_import_spool_state(host->world, (size_t)index, data ? data : &empty, len, restored);
     CHECK(napi_get_boolean(env, ok != 0, &result)); return result;
 }
 static napi_value spool_geom_stored(napi_env env, napi_callback_info info) {

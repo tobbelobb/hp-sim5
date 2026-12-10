@@ -96,13 +96,13 @@ export class RustPhysicsEngine {
     const encode = arr => Array.from(arr, v => Number.isFinite(v) ? v : String(v));
     const regions = this.regions.map(region => encode(region.data));
     const spoolStates = this.pathIds.map((_, p) => encode(this.transport.exportSpoolState?.(p) ?? []));
-    return { formatVersion: 3, regions, spoolStates };
+    return { formatVersion: 4, regions, spoolStates };
   }
   // Restore a checkpoint produced by `exportCheckpoint()`. Throws on mismatched shapes or corrupt spool state.
   importCheckpoint(checkpoint) {
     if (!this.world) throw new Error('Prepare physics engine before importing checkpoint');
-    if (!checkpoint || checkpoint.formatVersion !== 3 || !Array.isArray(checkpoint.regions)) {
-      throw new Error('Invalid physics checkpoint format (expected formatVersion 3)');
+    if (!checkpoint || ![3, 4].includes(checkpoint.formatVersion) || !Array.isArray(checkpoint.regions)) {
+      throw new Error('Invalid physics checkpoint format (expected formatVersion 3 or 4)');
     }
     this.refreshMemory();
     if (checkpoint.regions.length !== this.regions.length) {
@@ -123,7 +123,7 @@ export class RustPhysicsEngine {
         const raw = checkpoint.spoolStates[p];
         if (!raw?.length) continue;
         const buf = raw instanceof Float64Array ? raw : decode(raw);
-        if (!this.transport.importSpoolState?.(p, buf)) {
+        if (!this.transport.importSpoolState?.(p, buf, true)) {
           throw new Error(`Failed to import spool state for path entity ${id}`);
         }
         const path = this.world.getComponent(id, CablePathComponent);
