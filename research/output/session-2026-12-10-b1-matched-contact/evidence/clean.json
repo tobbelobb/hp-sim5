@@ -68,16 +68,34 @@
       }
     ]
   },
+  "rms_definition": "Square root of the mean across points of the sum of squared measured range residuals at each point, in mm.",
+  "common_retained_point_count": 200,
   "command_model": {
+    "optimizer": {
+      "success": true,
+      "status": 2,
+      "message": "`ftol` termination condition is satisfied."
+    },
     "top_z_error_mm": 0.6096090206888221,
     "worst_anchor_mm": 0.6096090206888221,
-    "rms_residual_mm": 0.030896929477218213,
-    "home_offsets_skipped": null
+    "home_offsets_skipped": null,
+    "rejected_point_count": 0,
+    "rejected_points": [],
+    "rms_point_norm_all_mm": 0.030896929477218213,
+    "rms_point_norm_common_mm": 0.030896929477218213
   },
   "snapshot_span_model": {
+    "optimizer": {
+      "success": true,
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied."
+    },
     "top_z_error_mm": 0.552925629310721,
     "worst_anchor_mm": 0.552925629310721,
-    "rms_residual_mm": 0.003256078024118327,
-    "home_offsets_skipped": null
+    "home_offsets_skipped": null,
+    "rejected_point_count": 0,
+    "rejected_points": [],
+    "rms_point_norm_all_mm": 0.003256078024118327,
+    "rms_point_norm_common_mm": 0.003256078024118327
   }
 }

@@ -230,8 +230,9 @@ class PhysicsRegistryTests(unittest.TestCase):
 
     @staticmethod
     def reopen_payout(milestones, packages):
-        """The registry before A14 closed: the shared material replay was the next result to finish."""
+        """Restore the states before shared material replay and contact transfer were completed."""
         milestones["S5-S6"]["material-payout"]["state"] = "open"
+        milestones["B1"]["contact-transfer"]["state"] = "open"
         packages["S5-S6"]["open_gaps"].append("A14")
 
     def test_dependencies_are_derived_from_milestone_states(self):
@@ -239,7 +240,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertEqual(nodes["B1/worn-top-z"]["status"], "blocked")  # still needs distal legs and held contact
         self.assertEqual(nodes["S5-S6/material-payout"]["status"], "done")
         self.assertEqual(nodes["M8-X3/hardware-readback"]["status"], "deferred")
-        for key in ("B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
+        self.assertEqual(nodes["B1/contact-transfer"]["status"], "done")
+        for key in ("S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
             self.assertEqual(nodes[key]["status"], "ready", key)
         self.assertIn("B1/worn-top-z", view["waiting_on_other_packages"])
         self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force-station contract for the winding replay",

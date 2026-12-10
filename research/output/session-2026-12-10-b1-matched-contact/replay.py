@@ -117,12 +117,45 @@ def refit(dataset, truth, ea, band, use_snapshot):
             spring_k_multiplier=ea / dataset["config"]["m666_before_data_collection"]["S"],
             sheave_friction_n=band,
         )
+    optimizer = {key: fit[key] for key in ("success", "status", "message")}
+    if not optimizer["success"]:
+        model = "snapshot_span_model" if use_snapshot else "command_model"
+        raise RuntimeError(f"{model} failed to converge ({optimizer['status']}): {optimizer['message']}")
     fitted, _ = convention_frame(fit["anchors"])
     expected, _ = convention_frame([truth["truth_anchors_mm"][axis] for axis in AXES])
     error = fitted - expected
-    return {"top_z_error_mm": float(error[-1, 2]),
-            "worst_anchor_mm": float(np.max(np.linalg.norm(error, axis=1))),
-            "rms_residual_mm": fit["rms_mm"], "home_offsets_skipped": fit["home_offsets_skipped"]}
+    score = {"optimizer": optimizer, "top_z_error_mm": float(error[-1, 2]),
+             "worst_anchor_mm": float(np.max(np.linalg.norm(error, axis=1))),
+             "home_offsets_skipped": fit["home_offsets_skipped"]}
+    return score, fit["point_residuals_mm"], fit["rejected_points"]
+
+
+def paired_scores(dataset, fits):
+    identities = [
+        {"sweep_id": sweep["id"], "point_index": index}
+        for sweep in dataset["sweeps"]
+        for index, _ in enumerate(sweep["data_points"])
+    ]
+    common = np.ones(len(identities), dtype=bool)
+    for _, _, rejected in fits.values():
+        common[rejected] = False
+    if not common.any():
+        raise ValueError("The two fits have no common retained points")
+
+    scores = {}
+    for name, (fit, point_norms, rejected) in fits.items():
+        scores[name] = {
+            **fit,
+            "rejected_point_count": len(rejected),
+            "rejected_points": [{"row": int(row), **identities[row]} for row in rejected],
+            "rms_point_norm_all_mm": float(np.sqrt(np.mean(point_norms**2))),
+            "rms_point_norm_common_mm": float(np.sqrt(np.mean(point_norms[common]**2))),
+        }
+    return {
+        "rms_definition": "Square root of the mean across points of the sum of squared measured range residuals at each point, in mm.",
+        "common_retained_point_count": int(common.sum()),
+        **scores,
+    }
 
 
 def main():
@@ -151,9 +184,12 @@ def main():
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
 
     save()
-    for name in ("command_model", "snapshot_span_model"):
-        result[name] = refit(dataset, truth, args.ea, band, name == "snapshot_span_model")
-        save()
+    fits = {
+        name: refit(dataset, truth, args.ea, band, use_snapshot)
+        for name, use_snapshot in (("command_model", False), ("snapshot_span_model", True))
+    }
+    result.update(paired_scores(dataset, fits))
+    save()
 
 
 if __name__ == "__main__":
