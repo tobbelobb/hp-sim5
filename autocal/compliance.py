@@ -590,6 +590,25 @@ def _continuation_loading_pairs(forces: np.ndarray) -> List[Tuple[int, int]]:
 
 _MATERIAL_EA_RTOL = 1e-9
 _MATERIAL_EA_MAX_ITERATIONS = 20
+MATERIAL_EA_NOT_CONVERGED = "material_ea_not_converged"
+
+
+def material_ea_converged(result: Optional[Dict[str, object]]) -> bool:
+    """Whether a probe estimate's material was replayed at the EA it returns (part of acceptance).
+
+    A result whose fixed point did not converge is internally inconsistent: it is kept for
+    diagnostics but must not drive parameter updates, firmware export or adaptive-probing stops.
+    """
+    return isinstance(result, dict) and result.get("material_ea_converged", True) is True
+
+
+def _material_ea_unconverged(result: Dict[str, object], iterations: int) -> Dict[str, object]:
+    """Keep a non-converged estimate for debugging, but reject it for export."""
+    out = {**result, "material_ea_iterations": iterations, "material_ea_converged": False}
+    if "export_acceptable" in result:
+        out.update(export_acceptable=False, identifiable=False, rejection_reason=MATERIAL_EA_NOT_CONVERGED,
+                   fit_rejection_reason=result.get("rejection_reason"))
+    return out
 
 
 def estimate_compliance_scale(
@@ -613,6 +632,8 @@ def estimate_compliance_scale(
     drum storage the probe material is replayed at a candidate EA and the estimate is repeated at
     the EA it returns until the two agree to `_MATERIAL_EA_RTOL` (a fixed point). `material_ea_n` is
     the EA the returned material was replayed at; `material_ea_converged` says whether it agrees.
+    A non-converged estimate is returned for diagnostics only (`material_ea_converged()`): it must
+    not set the anchor fit's stiffness or end adaptive probing.
 
     Returns a diagnostics dict with `k_hat`, `stiffness_n` (`EA_cfg / k_hat`), `k_std`,
     cluster-robust between-cycle / between-sensor uncertainty, `num_steps`, and
@@ -633,11 +654,11 @@ def estimate_compliance_scale(
         candidate = _estimate_compliance_scale_at(dataset, anchors, home_offsets_mm,
                                                   flex_model.with_rope_stiffness(material_ea), probe_material, **kwargs)
         if candidate is None:
-            return {**result, "material_ea_iterations": iteration, "material_ea_converged": False}
+            return _material_ea_unconverged(result, iteration)
         result = candidate
         if abs(float(result["stiffness_n"]) - material_ea) <= _MATERIAL_EA_RTOL * material_ea:
             return {**result, "material_ea_iterations": iteration, "material_ea_converged": True}
-    return {**result, "material_ea_iterations": _MATERIAL_EA_MAX_ITERATIONS, "material_ea_converged": False}
+    return _material_ea_unconverged(result, _MATERIAL_EA_MAX_ITERATIONS)
 
 
 def _estimate_compliance_scale_at(
@@ -1151,6 +1172,8 @@ def assess_compliance_probe_sufficiency(
     )
 
     unmet: List[str] = []
+    if not material_ea_converged(est):
+        unmet.append(MATERIAL_EA_NOT_CONVERGED)
     if num_probed_sweeps < min_probed_sweeps:
         unmet.append(f"probed_sweeps={num_probed_sweeps}<{min_probed_sweeps}")
     if num_steps < min_steps:
@@ -1271,6 +1294,9 @@ def resolve_measured_stiffness(
       - Unseparated compliance probes and VarPro gravity fits are returned as effective span
         compliance (`interpretation = "effective_span_stiffness"`, `export_m666_s = False`)
         so they never overwrite `M666 S` or corrupt S4 strained spool storage.
+      - A probe estimate whose material EA did not converge (`material_ea_converged`) sets no
+        model parameter: it is attached as `unconverged_probe` (alone, a `diagnostic_only` result).
+        The joint fit rejects its own non-convergence through `export_acceptable`.
     """
     provenance = (
         str(stiffness_provenance).strip().lower()
@@ -1279,12 +1305,37 @@ def resolve_measured_stiffness(
     )
     anchors_arr = np.asarray(anchors, dtype=float)
     num_anchors = int(anchors_arr.shape[0]) if anchors_arr.ndim == 2 else int(dataset.get("num_anchors", 0))
-    configured_c_struct = _structural_compliance_array(dataset, num_anchors) if num_anchors > 0 else np.zeros(0, dtype=float)
-    has_configured_l3 = bool(np.any(configured_c_struct > 1e-6))
-
     probe = estimate_compliance_scale(
         dataset, anchors_arr, home_offsets_mm, swivel=swivel, estimator=estimator,
     )
+    # A probe whose material EA did not converge is diagnostics only (`material_ea_converged`).
+    unconverged_probe = None
+    if probe is not None and not material_ea_converged(probe):
+        unconverged_probe, probe = probe, None
+    out = _resolve_measured_stiffness(dataset, anchors_arr, home_offsets_mm, varpro, probe, provenance,
+                                      num_anchors=num_anchors, swivel=swivel, estimator=estimator)
+    if unconverged_probe is None:
+        return out
+    if out is None:
+        return {
+            "source": "compliance_probe_unconverged",
+            "estimator": str(estimator or "settled"),
+            "interpretation": "diagnostic_only",
+            "configured_stiffness_provenance": provenance,
+            "export_m666_s": False,
+            "export_m666_1_c": False,
+            "export_blocked_reason": MATERIAL_EA_NOT_CONVERGED,
+            "stiffness_n": None,
+            "unconverged_probe": unconverged_probe,
+        }
+    return {**out, "unconverged_probe": unconverged_probe}
+
+
+def _resolve_measured_stiffness(dataset, anchors_arr, home_offsets_mm, varpro, probe, provenance, *,
+                                num_anchors, swivel, estimator):
+    """`resolve_measured_stiffness` given the (converged) probe estimate, or None."""
+    configured_c_struct = _structural_compliance_array(dataset, num_anchors) if num_anchors > 0 else np.zeros(0, dtype=float)
+    has_configured_l3 = bool(np.any(configured_c_struct > 1e-6))
 
     if provenance == "intrinsic_known":
         l3_est = (
@@ -1489,7 +1540,9 @@ def estimate_rope_and_structural_compliance(
     The residual replays probe material at each candidate EA. With `estimator="transient"`, the
     creep each transient subtracts is also material, so the transients are replayed at the fitted
     EA and the fit repeated until the two agree to `_MATERIAL_EA_RTOL` (`material_ea_converged`).
-    See `_rope_and_structural_compliance_at` for the fit itself.
+    Convergence is part of acceptance: a non-converged fit is returned for diagnostics with
+    `export_acceptable = False` and `rejection_reason = "material_ea_not_converged"` (the fit's own
+    reason, if any, in `fit_rejection_reason`). See `_rope_and_structural_compliance_at`.
     """
     num_anchors = np.asarray(anchors).shape[0]
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
@@ -1504,16 +1557,16 @@ def estimate_rope_and_structural_compliance(
     for iteration in range(1, _MATERIAL_EA_MAX_ITERATIONS + 1):
         material_ea = float(result["rope_stiffness_n"])
         if not np.isfinite(material_ea) or material_ea <= 0.0:
-            return {**result, "material_ea_iterations": iteration - 1, "material_ea_converged": False}
+            return _material_ea_unconverged(result, iteration - 1)
         candidate = _rope_and_structural_compliance_at(dataset, anchors, home_offsets_mm,
                                                        transient_model=flex_model.with_rope_stiffness(material_ea),
                                                        **kwargs)
         if candidate is None:
-            return {**result, "material_ea_iterations": iteration, "material_ea_converged": False}
+            return _material_ea_unconverged(result, iteration)
         result = candidate
         if abs(float(result["rope_stiffness_n"]) - material_ea) <= _MATERIAL_EA_RTOL * material_ea:
             return {**result, "material_ea_iterations": iteration, "material_ea_converged": True}
-    return {**result, "material_ea_iterations": _MATERIAL_EA_MAX_ITERATIONS, "material_ea_converged": False}
+    return _material_ea_unconverged(result, _MATERIAL_EA_MAX_ITERATIONS)
 
 
 def _rope_and_structural_compliance_at(

@@ -688,6 +688,8 @@ m569_address: 43.0
       if (cmd.startsWith('M569.4')) {
         highForce = cmd.includes('T0.0:0.0:10:0.0');
         forceStepStartMs = simClockTrace.now();
+        // The trace advances between a level's measurement and the next force step.
+        sendWithCreep.spoolTrace.read_count += 2;
         return { reply: 'ok' };
       }
       if (cmd.startsWith('M569.3')) {
@@ -731,7 +733,11 @@ m569_address: 43.0
       expect(level.trace.reads.every((read, k, all) => k === 0 || read >= all[k - 1])).toBe(true);
       expect(level.trace.reads.at(-1)).toBeLessThanOrEqual(level.spool_trace_reads);
     }
-    expect(traced.levels[1].trace.reads[0]).toBeGreaterThanOrEqual(places[0]);
+    // A transient's first sample is the previous level's measurement, so it takes that level's
+    // place, although the trace advanced before the force step.
+    expect(traced.levels.slice(1).map(level => level.trace.reads[0])).toEqual(places.slice(0, -1));
+    expect(traced.levels[1].trace.reads[1]).toBeGreaterThan(places[0] + 2);
+    expect(traced.levels[2].trace.reads[1]).toBeGreaterThan(places[1] + 2);
     // Quiet tail (>= 16 samples in 1000ms window at 50ms poll) avoids extra 16-sample noise burst.
     expect(stepCalls).toBeLessThan(95);
   });
