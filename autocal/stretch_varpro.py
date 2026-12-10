@@ -100,7 +100,7 @@ def compliance_basis_components(dist, basis):
     """Rope, structural and total axis compliances for an explicit linear analysis basis."""
     if "ma" not in basis:
         model = basis["model"]
-        rope, total = model.span_compliance_components(dist)
+        rope, total = model.span_compliance_components(dist, reference_ea_n=model.effective_stiffness_n(0))
         return rope, np.broadcast_to(model._arrays_for(dist.shape[1])["c_struct"], rope.shape).copy(), total
     ma = np.asarray(basis["ma"], dtype=float)
     stiffness = float(basis["ea_cfg"]) * ma**2 * np.asarray(basis["strands"], dtype=float)
