@@ -38,6 +38,7 @@ from autocal.compliance import (
     estimate_compliance_scale,
     has_compliance_probes,
     physical_model_params_from_resolved_stiffness,
+    material_ea_converged,
     resolve_measured_stiffness,
 )
 from autocal.dataset_roles import measurement_groups
@@ -204,7 +205,8 @@ def sweep_jackknife_details(
                     swivel=swivel,
                     estimator=compliance_estimator,
                 )
-                if fold_est is not None and np.isfinite(fold_est.get("spring_k_multiplier", float("nan"))):
+                if (material_ea_converged(fold_est)
+                        and np.isfinite(fold_est.get("spring_k_multiplier", float("nan")))):
                     fold_k, fold_c_struct, fold_rope_ea = float(fold_est["spring_k_multiplier"]), None, None
                     fold_stiffness_reestimated += 1
                 else:

@@ -287,6 +287,83 @@ def test_settled_estimate_replays_material_at_the_candidate_ea(ea_cfg, estimator
     assert abs(frozen["stiffness_n"] / ea_true - 1) > 5e-3
 
 
+def _fail_material_ea(monkeypatch, name, failure):
+    """Make the material-EA fixed point of `compliance.<name>` exhaust its iterations or fail."""
+    from autocal import compliance
+
+    if failure == "exhausted":
+        monkeypatch.setattr(compliance, "_MATERIAL_EA_MAX_ITERATIONS", 1)
+    elif failure == "candidate_failed":
+        real = getattr(compliance, name)
+
+        def configured_only(dataset, anchors, offsets, material_model, *args, **kwargs):
+            configured = dataset["config"]["m666_before_data_collection"]["S"]
+            if material_model.rope_stiffness_n() != pytest.approx(configured, rel=1e-12):
+                return None  # every candidate EA evaluation fails
+            return real(dataset, anchors, offsets, material_model, *args, **kwargs)
+
+        monkeypatch.setattr(compliance, name, configured_only)
+
+
+@pytest.mark.parametrize("failure", ["converged", "exhausted", "candidate_failed"])
+def test_unconverged_probe_estimate_neither_sets_stiffness_nor_stops_probing(monkeypatch, failure):
+    """Review P1: material-EA convergence is part of the probe estimate's acceptance contract."""
+    from autocal import compliance
+    from autocal.tests.test_compliance import HP3_ANCHORS
+
+    dataset = _stored_probe_dataset(600.0, 300.0)
+    _fail_material_ea(monkeypatch, "_estimate_compliance_scale_at", failure)
+    converged = failure == "converged"
+    estimate = compliance.estimate_compliance_scale(dataset, HP3_ANCHORS)
+    assert estimate["material_ea_converged"] is converged
+    assert compliance.material_ea_converged(estimate) is converged
+    decision = compliance.assess_compliance_probe_sufficiency(dataset, HP3_ANCHORS)
+    assert (compliance.MATERIAL_EA_NOT_CONVERGED in decision["reason"]) is not converged
+    assert converged or not decision["sufficient"]
+    resolved = compliance.resolve_measured_stiffness(dataset, HP3_ANCHORS)
+    k_mult, _, _, estimated = compliance.physical_model_params_from_resolved_stiffness(resolved)
+    assert not resolved["export_m666_s"] and not resolved["export_m666_1_c"]
+    if converged:  # the effective span probe sets the anchor fit's stiffness
+        assert estimated and k_mult == pytest.approx(estimate["spring_k_multiplier"])
+        assert "unconverged_probe" not in resolved
+    else:  # kept for debugging only
+        assert not estimated and k_mult == 1.0
+        assert resolved["unconverged_probe"]["material_ea_converged"] is False
+
+
+@pytest.mark.parametrize("failure", ["converged", "exhausted", "candidate_failed"])
+def test_unconverged_joint_fit_is_not_exported(monkeypatch, failure):
+    """Review P1: a joint L1/L3 fit whose transients' material EA did not converge never reaches firmware."""
+    from autocal import compliance
+    from autocal.tests.test_compliance import HP3_ANCHORS
+
+    dataset = _stored_probe_dataset(600.0, 300.0)
+    calls = []
+
+    def accepted_fit(*args, transient_model=None, **kwargs):
+        calls.append(transient_model)
+        if failure == "candidate_failed" and transient_model is not None:
+            return None  # the fit at the configured EA succeeds; every candidate EA evaluation fails
+        drift = 0.0 if failure == "converged" else float(len(calls))  # never agrees with its material EA
+        return {"rope_stiffness_n": 300.0 + drift, "k_rope_hat": 2.0, "k_rope_std": 0.01,
+                "structural_compliance_mm_per_n": 0.0, "num_steps": 9, "export_acceptable": True,
+                "identifiable": True, "rejection_reason": None}
+
+    monkeypatch.setattr(compliance, "_rope_and_structural_compliance_at", accepted_fit)
+    joint = compliance.estimate_rope_and_structural_compliance(dataset, HP3_ANCHORS, estimator="transient")
+    converged = failure == "converged"
+    assert joint["material_ea_converged"] is converged
+    assert joint["export_acceptable"] is converged
+    if not converged:
+        assert joint["rejection_reason"] == compliance.MATERIAL_EA_NOT_CONVERGED
+        assert joint["fit_rejection_reason"] is None
+        assert joint["rope_stiffness_n"] > 300.0  # the fit itself is kept for debugging
+    resolved = compliance.resolve_measured_stiffness(dataset, HP3_ANCHORS, estimator="transient")
+    assert resolved["export_m666_s"] is converged
+    if not converged:
+        assert resolved["export_blocked_reason"] == compliance.MATERIAL_EA_NOT_CONVERGED
+
+
 def _trace_probe_levels(dataset, prewind_n):
     """Give a synthetic probe dataset known S6 storage and a collector trace through its levels."""
     from autocal.tests.test_compliance import HP3_ANCHORS
