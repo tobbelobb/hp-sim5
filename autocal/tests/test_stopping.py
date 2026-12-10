@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 import autocal.stopping as stopping
 
@@ -145,6 +146,32 @@ def test_hp5_two_good_fits_stop_without_waiting_for_three_half_mm_steps(tmp_path
         result=policy.update(history,iteration=iteration,admissible=True,underconstrained=False,log_line=lambda _:None)
     assert result.decision=='accept' and result.reason=='good-fit'
     assert np.isclose(result.step_mm,1.2) and not result.stable_hit
+
+
+@pytest.mark.parametrize("failed_fit_admissible", [True, False])
+@pytest.mark.parametrize(("make_fit", "failed_iteration", "steps_to_stop", "reason"), [
+    (_fit, 3, 6, "stable-estimate"),
+    (_hp5_fit, 2, 4, "good-fit"),
+])
+def test_failed_stiffness_refit_breaks_convergence_streak(
+    tmp_path, make_fit, failed_iteration, steps_to_stop, reason, failed_fit_admissible,
+):
+    policy = stopping.StoppingPolicy(patience=20, stop_file=tmp_path / "stop")
+    history = []
+    for iteration in range(1, steps_to_stop + 1):
+        refit_failed = iteration == failed_iteration
+        admissible = not refit_failed or failed_fit_admissible
+        if admissible:
+            history.append(make_fit(iteration, 0.1 * iteration))
+        result = policy.update(history, iteration=iteration, admissible=admissible,
+                               underconstrained=not admissible, log_line=lambda _: None,
+                               refit_failed=refit_failed)
+        if refit_failed:
+            assert policy.previous_anchors is None
+            assert policy.stable_streak == policy.good_fit_streak == 0
+        if iteration < steps_to_stop:
+            assert result.decision == "collect"
+    assert result.reason == reason
 
 
 def test_hp5_quality_checks_reset_and_repeated_data_do_not_count(tmp_path):

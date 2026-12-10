@@ -7,7 +7,6 @@ from autocal._autocal_common import *  # noqa: F401,F403
 from autocal.compliance import (
     configured_stiffness_provenance,
     has_compliance_probes,
-    physical_model_params_from_resolved_stiffness,
     resolve_measured_stiffness,
 )
 from autocal.slideprinter_2d.filter_pass import estimate_effective_radii_with_spool_model
@@ -26,6 +25,7 @@ from autocal.projection_mode import resolve_projection_mode
 from autocal.ellipse_fit import fit_ellipses
 from autocal.spool_fit import fit_spools
 from autocal.range_information import pose_jacobian, sheave_friction_jacobian, with_fixed_estimate_uncertainty
+from autocal.stiffness_acceptance import CORRECTIVE_REFIT_FAILED, StiffnessAcceptance
 from autocal.swivel_pulley import swivel_geometry_from_m669
 
 
@@ -170,12 +170,7 @@ def fit_ellipse_dataset(
     home_offsets_mm = np.zeros(int(num_anchors))
     force_ripple = None
     stretch_varpro = None
-    measured_stiffness: Optional[Dict[str, object]] = None
-    accepted_resolved_stiffness: Optional[Dict[str, object]] = None
-    spring_k_multiplier = 1.0
-    structural_compliance_override: Optional[Tuple[float, ...]] = None
-    rope_stiffness_override: Optional[float] = None
-    stiffness_estimated = False
+    stiffness = StiffnessAcceptance()
     resolved_provenance = (
         str(stiffness_provenance).strip().lower()
         if isinstance(stiffness_provenance, str) and stiffness_provenance.strip()
@@ -185,6 +180,7 @@ def fit_ellipse_dataset(
     sheave_friction_n = 0.0
     offset_fit: Optional[Dict[str, object]] = None
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(num_anchors))
+    range_dataset = dataset
     dataset_for_estimation = dataset
     sweep_configs_for_info = dataset_sweep_configs(dataset)
     _annotate_dataset_noise_model(
@@ -416,40 +412,23 @@ def fit_ellipse_dataset(
             )
             if not offset_fit["success"]:
                 raise ValueError("Home-offset fit did not converge: " + str(offset_fit["message"]))
-            if has_probes:
-                probe_resolved = resolve_measured_stiffness(
+            probe = StiffnessAcceptance(
+                resolve_measured_stiffness(
                     dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
                     swivel=swivel, estimator=compliance_estimator,
                     stiffness_provenance=resolved_provenance,
                 )
-                (
-                    spring_k_multiplier,
-                    structural_compliance_override,
-                    rope_stiffness_override,
-                    stiffness_estimated,
-                ) = physical_model_params_from_resolved_stiffness(probe_resolved)
-                accepted_resolved_stiffness = probe_resolved
+                if has_probes else None
+            )
             # Matched pairs (--matched-pairs) identify sheave friction; without them it stays 0.
             # Without home offsets, the point-fit branch below fits it instead.
-            sheave_friction = fit_sheave_friction_from_pairs(
+            candidate_friction = fit_sheave_friction_from_pairs(
                 dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
-                spring_k_multiplier=spring_k_multiplier,
                 use_noise_mean=bool(use_noise_mean),
-                structural_compliance_mm_per_n=structural_compliance_override,
-                rope_stiffness_n=rope_stiffness_override,
+                **probe.fit_options,
             )
-            if sheave_friction is not None:
-                sheave_friction_n = sheave_friction["sheave_friction_n"]
-            needs_offset_refit = bool(
-                (has_probes and (
-                    want_varpro
-                    or abs(spring_k_multiplier - 1.0) > 1e-4
-                    or structural_compliance_override is not None
-                    or rope_stiffness_override is not None
-                ))
-                or sheave_friction_n
-            )
-            if needs_offset_refit:
+            candidate_friction_n = candidate_friction["sheave_friction_n"] if candidate_friction is not None else 0.0
+            if (has_probes and (want_varpro or probe.estimated)) or candidate_friction_n:
                 refit = fit_pose_least_squares(
                     dataset,
                     offset_fit["anchors"],
@@ -457,20 +436,22 @@ def fit_ellipse_dataset(
                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                     use_noise_mean=bool(use_noise_mean),
                     fit_stretch_varpro=want_varpro,
-                    spring_k_multiplier=spring_k_multiplier,
-                    sheave_friction_n=sheave_friction_n,
-                    structural_compliance_mm_per_n=structural_compliance_override,
-                    rope_stiffness_n=rope_stiffness_override,
+                    sheave_friction_n=candidate_friction_n,
+                    **probe.fit_options,
                 )
-                if not refit["success"]:
-                    raise ValueError("Corrected home-offset refit did not converge: " + str(refit["message"]))
-                offset_fit = refit
+                if refit["success"]:
+                    offset_fit = refit
+                else:
+                    stiffness = stiffness.reject(probe, CORRECTIVE_REFIT_FAILED)
+            if not stiffness.refit_failed:
+                stiffness = probe
+                sheave_friction, sheave_friction_n = candidate_friction, candidate_friction_n
             home_offsets_mm = offset_fit["home_offsets_mm"]
             stretch_varpro = offset_fit.get("varpro")
             dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
         sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
         if point_model:
-            if fit_home_offsets and stretch_varpro is not None:
+            if fit_home_offsets and (stretch_varpro is not None or stiffness.refit_failed):
                 primary_pose_fit = offset_fit
             else:
                 primary_pose_fit = fit_pose_least_squares(
@@ -480,15 +461,13 @@ def fit_ellipse_dataset(
                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                     use_noise_mean=bool(use_noise_mean),
                     fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                    spring_k_multiplier=spring_k_multiplier,
                     sheave_friction_n=sheave_friction_n,
-                    structural_compliance_mm_per_n=structural_compliance_override,
-                    rope_stiffness_n=rope_stiffness_override,
+                    **stiffness.fit_options,
                 )
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
                 if not fit_home_offsets:
-                    probe_resolved = (
+                    probe = StiffnessAcceptance(
                         resolve_measured_stiffness(
                             dataset, primary_pose_fit["anchors"], home_offsets_mm,
                             swivel=swivel, estimator=compliance_estimator,
@@ -497,29 +476,15 @@ def fit_ellipse_dataset(
                         if has_compliance_probes(dataset)
                         else None
                     )
-                    (
-                        spring_k_multiplier,
-                        structural_compliance_override,
-                        rope_stiffness_override,
-                        stiffness_estimated,
-                    ) = physical_model_params_from_resolved_stiffness(probe_resolved)
-                    accepted_resolved_stiffness = probe_resolved
-                    sheave_friction = fit_sheave_friction_from_pairs(
+                    candidate_friction = fit_sheave_friction_from_pairs(
                         dataset_for_estimation, primary_pose_fit["anchors"], home_offsets_mm,
-                        spring_k_multiplier=spring_k_multiplier,
                         use_noise_mean=bool(use_noise_mean),
-                        structural_compliance_mm_per_n=structural_compliance_override,
-                        rope_stiffness_n=rope_stiffness_override,
+                        **probe.fit_options,
                     )
-                    if sheave_friction is not None:
-                        sheave_friction_n = sheave_friction["sheave_friction_n"]
-                    needs_point_refit = bool(
-                        abs(spring_k_multiplier - 1.0) > 1e-4
-                        or structural_compliance_override is not None
-                        or rope_stiffness_override is not None
-                        or sheave_friction_n
+                    candidate_friction_n = (
+                        candidate_friction["sheave_friction_n"] if candidate_friction is not None else 0.0
                     )
-                    if needs_point_refit:
+                    if probe.estimated or candidate_friction_n:
                         refit = fit_pose_least_squares(
                             dataset_for_estimation,
                             primary_pose_fit["anchors"],
@@ -527,21 +492,28 @@ def fit_ellipse_dataset(
                             home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                             use_noise_mean=bool(use_noise_mean),
                             fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                            spring_k_multiplier=spring_k_multiplier,
-                            sheave_friction_n=sheave_friction_n,
-                            structural_compliance_mm_per_n=structural_compliance_override,
-                            rope_stiffness_n=rope_stiffness_override,
+                            sheave_friction_n=candidate_friction_n,
+                            **probe.fit_options,
                         )
-                        if not refit["success"]:
-                            raise ValueError("Corrected point refit did not converge: " + str(refit["message"]))
-                        primary_pose_fit = refit
+                        if refit["success"]:
+                            primary_pose_fit = refit
+                        else:
+                            stiffness = stiffness.reject(probe, CORRECTIVE_REFIT_FAILED)
+                    if not stiffness.refit_failed:
+                        stiffness = probe
+                        sheave_friction, sheave_friction_n = candidate_friction, candidate_friction_n
                 if primary_pose_fit.get("varpro") is not None:
                     stretch_varpro = primary_pose_fit["varpro"]
-            if (fit_force_ripple and fit_home_offsets and not ellipse_reference_fit
+            if (fit_force_ripple and fit_home_offsets and not ellipse_reference_fit and not stiffness.refit_failed
                     and not offset_fit.get("home_offsets_skipped")):
-                correction = _refit_force_ripple(dataset, primary_pose_fit, home_offsets_mm, bool(use_noise_mean))
+                correction = _refit_force_ripple(
+                    dataset, primary_pose_fit, home_offsets_mm, bool(use_noise_mean),
+                    sheave_friction_n=sheave_friction_n, **stiffness.fit_options,
+                )
                 if correction is not None:
-                    primary_pose_fit, dataset_for_estimation, home_offsets_mm, force_ripple = correction
+                    primary_pose_fit, offset_fit, range_dataset, dataset_for_estimation, force_ripple = correction
+                    home_offsets_mm = offset_fit["home_offsets_mm"]
+                    stretch_varpro = primary_pose_fit.get("varpro")
                     sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
             primary_fit = primary_pose_fit
             if ellipse_reference_fit:
@@ -571,44 +543,18 @@ def fit_ellipse_dataset(
 
     anchors = np.asarray(cal["anchors"], dtype=float)
     cost = float(cal.get("cost", float("nan")))
-    measured_stiffness = resolve_measured_stiffness(
+    # Keep the initial rollback for this iteration. A later sweep supplies new evidence.
+    proposal = None if stiffness.refit_failed else StiffnessAcceptance(resolve_measured_stiffness(
         dataset, anchors, home_offsets_mm, varpro=stretch_varpro, swivel=swivel,
         estimator=compliance_estimator, stiffness_provenance=resolved_provenance,
-    )
-
-    def _model_params_differ(
-        k1: float, c1: Optional[Tuple[float, ...]], ea1: Optional[float],
-        k2: float, c2: Optional[Tuple[float, ...]], ea2: Optional[float],
-    ) -> bool:
-        if abs(float(k1) - float(k2)) > 1e-4:
-            return True
-        if (c1 is None) != (c2 is None):
-            return True
-        if c1 is not None and c2 is not None:
-            if len(c1) != len(c2) or any(abs(a - b) > 1e-5 for a, b in zip(c1, c2)):
-                return True
-        if (ea1 is None) != (ea2 is None):
-            return True
-        if ea1 is not None and ea2 is not None:
-            if abs(float(ea1) - float(ea2)) > max(1.0, 1e-3 * abs(float(ea2))):
-                return True
-        return False
-
-    # Corrective refit whenever the final resolved L1/L3 model differs from the model used
-    # during anchor fitting, ensuring fitted geometry, covariance, planning, and export agree.
-    if point_model and not (search_radii or search_buildup):
-        final_k, final_c, final_ea, final_est = physical_model_params_from_resolved_stiffness(measured_stiffness)
-        if _model_params_differ(
-            spring_k_multiplier, structural_compliance_override, rope_stiffness_override,
-            final_k, final_c, final_ea,
-        ):
-            refit_dataset = dataset if fit_home_offsets else dataset_for_estimation
+    ))
+    if proposal is not None and point_model and not (search_radii or search_buildup):
+        if stiffness.needs_refit(proposal):
+            refit_dataset = range_dataset if fit_home_offsets else dataset_for_estimation
             cand_sheave_friction = fit_sheave_friction_from_pairs(
                 refit_dataset, anchors, home_offsets_mm,
-                spring_k_multiplier=final_k,
                 use_noise_mean=bool(use_noise_mean),
-                structural_compliance_mm_per_n=final_c,
-                rope_stiffness_n=final_ea,
+                **proposal.fit_options,
             )
             cand_sheave_friction_n = cand_sheave_friction["sheave_friction_n"] if cand_sheave_friction is not None else 0.0
             final_refit = fit_pose_least_squares(
@@ -618,22 +564,17 @@ def fit_ellipse_dataset(
                 home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                 use_noise_mean=bool(use_noise_mean),
                 fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                spring_k_multiplier=final_k,
                 sheave_friction_n=cand_sheave_friction_n,
-                structural_compliance_mm_per_n=final_c,
-                rope_stiffness_n=final_ea,
+                **proposal.fit_options,
             )
             if final_refit["success"]:
-                spring_k_multiplier = final_k
-                structural_compliance_override = final_c
-                rope_stiffness_override = final_ea
-                stiffness_estimated = final_est
+                stiffness = proposal
                 sheave_friction = cand_sheave_friction
                 sheave_friction_n = cand_sheave_friction_n
                 if fit_home_offsets:
                     offset_fit = final_refit
                     home_offsets_mm = final_refit["home_offsets_mm"]
-                    dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
+                    dataset_for_estimation = shift_dataset_home_offsets(refit_dataset, home_offsets_mm)
                     sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
                 primary_pose_fit = final_refit
                 stretch_varpro = final_refit.get("varpro")
@@ -645,46 +586,21 @@ def fit_ellipse_dataset(
                 cal = {"anchors": primary_fit["anchors"], "cost": 0.0, "details": {}}
                 anchors = np.asarray(cal["anchors"], dtype=float)
             else:
-                # Atomically preserve the previously accepted geometry and physical model;
-                # never export newly identified L1/L3 parameters that failed refitting.
-                warnings.append("corrective_refit_failed")
-                prev_k, prev_c, prev_ea, _ = physical_model_params_from_resolved_stiffness(accepted_resolved_stiffness)
-                if (
-                    isinstance(accepted_resolved_stiffness, dict)
-                    and not _model_params_differ(
-                        spring_k_multiplier, structural_compliance_override, rope_stiffness_override,
-                        prev_k, prev_c, prev_ea,
-                    )
-                ):
-                    measured_stiffness = {
-                        **accepted_resolved_stiffness,
-                        "corrective_refit_failed": True,
-                        "rejected_candidate_stiffness": measured_stiffness,
-                    }
-                elif isinstance(measured_stiffness, dict):
-                    measured_stiffness = {
-                        **measured_stiffness,
-                        "export_m666_s": False,
-                        "export_m666_1_c": False,
-                        "export_blocked_reason": "corrective_refit_failed",
-                        "corrective_refit_failed": True,
-                    }
-    elif isinstance(measured_stiffness, dict) and (
-        bool(measured_stiffness.get("export_m666_s")) or bool(measured_stiffness.get("export_m666_1_c"))
-    ):
-        # Spool-fitting and non-point-model workflows do not refit geometry with newly identified
-        # L1/L3 parameters, so keep those parameters diagnostic-only until jointly supported.
-        block_reason = (
-            "spool_fit_l1_l3_diagnostic_only"
-            if (search_radii or search_buildup)
-            else "non_point_model_l1_l3_diagnostic_only"
-        )
-        measured_stiffness = {
-            **measured_stiffness,
-            "export_m666_s": False,
-            "export_m666_1_c": False,
-            "export_blocked_reason": block_reason,
-        }
+                stiffness = stiffness.reject(proposal, CORRECTIVE_REFIT_FAILED)
+        elif not stiffness.estimated:
+            stiffness = stiffness.reject(proposal, None) if proposal.estimated else proposal
+        # Within refit tolerance, keep the exact parameters used by the geometry.
+    elif proposal is not None and proposal.applied is not None:
+        if proposal.applied.get("export_m666_s") or proposal.applied.get("export_m666_1_c"):
+            reason = (
+                "spool_fit_l1_l3_diagnostic_only" if search_radii or search_buildup
+                else "non_point_model_l1_l3_diagnostic_only"
+            )
+            stiffness = stiffness.reject(proposal, reason)
+        else:
+            stiffness = stiffness.reject(proposal, proposal.applied.get("export_blocked_reason"))
+    if stiffness.refit_failed:
+        warnings.append(CORRECTIVE_REFIT_FAILED)
 
     # Beside an ellipse fit, the point fit sees the same lengths, so the two answers
     # can always be compared.
@@ -698,9 +614,7 @@ def fit_ellipse_dataset(
             home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
             use_noise_mean=bool(use_noise_mean),
             extra_initial_anchors=[anchors],
-            spring_k_multiplier=spring_k_multiplier,
-            structural_compliance_mm_per_n=structural_compliance_override,
-            rope_stiffness_n=rope_stiffness_override,
+            **stiffness.fit_options,
         )
     raw_model = pose_fit.get("physical_model")
     offset_model = offset_fit.get("physical_model") if isinstance(offset_fit, dict) else None
@@ -720,25 +634,22 @@ def fit_ellipse_dataset(
         physical_model = replace(
             raw_model,
             fit_home_offsets=effective_home_offsets,
-            stiffness_estimated=bool(stiffness_estimated),
+            stiffness_estimated=stiffness.estimated,
             compliance_estimator=str(compliance_estimator),
-            structural_compliance_mm_per_n=structural_compliance_override,
-            rope_stiffness_n=rope_stiffness_override,
+            **stiffness.fit_options,
             stiffness_provenance=resolved_provenance,
         )
     else:
         physical_model = PosePhysicalModel(
-            spring_k_multiplier=float(spring_k_multiplier),
             fit_home_offsets=home_offsets_fitted_actual,
             use_noise_mean=bool(use_noise_mean),
             fit_stretch_varpro=isinstance(stretch_varpro, dict),
             varpro_fixed_ripple_period=(
                 stretch_varpro.get("ripple_period") if isinstance(stretch_varpro, dict) else None
             ),
-            stiffness_estimated=bool(stiffness_estimated),
+            stiffness_estimated=stiffness.estimated,
             compliance_estimator=str(compliance_estimator),
-            structural_compliance_mm_per_n=structural_compliance_override,
-            rope_stiffness_n=rope_stiffness_override,
+            **stiffness.fit_options,
             stiffness_provenance=resolved_provenance,
         )
     if point_model:
@@ -893,9 +804,9 @@ def fit_ellipse_dataset(
         "home_offsets_mm": home_offsets_mm,
         "force_ripple": force_ripple,
         "stretch_varpro": stretch_varpro,
-        "measured_stiffness": measured_stiffness,
+        "measured_stiffness": stiffness.report(),
         "compliance_estimator": str(compliance_estimator),
-        "spring_k_multiplier": float(spring_k_multiplier),
+        "spring_k_multiplier": physical_model.spring_k_multiplier,
         "sheave_friction": sheave_friction,
         "physical_model": physical_model,
         "home_offsets_fitted": bool(physical_model.fit_home_offsets),
@@ -903,7 +814,7 @@ def fit_ellipse_dataset(
     }
 
 
-def _refit_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean):
+def _refit_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean, **model_options):
     if dataset["machine_type"] != "hangprinter_3" or _at_far_bound(baseline["anchors"], dataset):
         return None
     try:
@@ -911,7 +822,8 @@ def _refit_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean):
         if correction is None:
             return None
         corrected, diagnostics = correction
-        options = dict(home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, use_noise_mean=use_noise_mean)
+        options = dict(home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
+                       use_noise_mean=use_noise_mean, **model_options)
         offsets = fit_pose_least_squares(corrected, baseline["anchors"], fit_home_offsets=True, **options)
         if not offsets["success"] or offsets.get("home_offsets_skipped"):
             return None
@@ -928,4 +840,4 @@ def _refit_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean):
             or np.any(kept[trial["rejected_points"]])
             or not current < 0.5 * previous):
         return None
-    return trial, shifted, home, diagnostics
+    return trial, offsets, corrected, shifted, diagnostics

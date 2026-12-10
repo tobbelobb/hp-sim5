@@ -242,5 +242,7 @@ def load_response(anchors, positions, measured, basis: StretchInputs, *, force_s
     dist, dirs_to_anchor = line_geometry(anchors, positions, swivel=basis.get("swivel"))
 
     t_grav, t_unit, known, t_nom = force_superposition(dirs_to_anchor, measured, basis, force_scale=force_scale)
-    rope, total = basis["model"].span_compliance_components(dist)
+    model = basis["model"]
+    # VarPro and its design criterion estimate one EA relative to the first axis.
+    rope, total = model.span_compliance_components(dist, reference_ea_n=model.effective_stiffness_n(0))
     return LoadResponse(dist, dirs_to_anchor, t_grav, t_unit, known, t_nom, rope, total)
