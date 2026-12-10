@@ -1143,7 +1143,7 @@ impl PhysicsWorld {
         } else {
             base + half
         };
-        let force = segment_tension(c, seg_i);
+        let force = segment_tension(c, seg_i, &self.entities, layering);
         let rho_now = spool_rho(r_now, k_r, c.data[3], strained, force);
         let rho_init = spool_rho(r_now, k_r, c.data[3], strained, init_f);
         let d_rest = if c.spool_ends[side].initialized {
@@ -1615,17 +1615,30 @@ fn project_spool(e: &mut Entity) {
     }
 }
 
-fn segment_tension(c: &Cable, i: usize) -> f64 {
+fn segment_tension(c: &Cable, i: usize, es: &[Entity], layering: bool) -> f64 {
     let solved = c.data[c.jo(i) + 11];
     // The local constraint reaction includes structural compliance and hard
     // constraints. It does not depend on the availability of rope strain.
     if (c.has_solved && i < c.strain.len()) || solved > 0.0 {
         return solved.max(0.0);
     }
-    // Estimate a static local reaction before the first solve. Use the same
-    // geometric-span compliance as a solver row with one free span.
-    let span = c.span(i);
-    let extension = span - c.rest(i);
+    // Use the static row supported by freely passing guides. A worn
+    // bearing can hold a force difference even on a passive wheel.
+    let free = |link| {
+        capstan(c, link, es, layering).is_some_and(|ratio| ratio <= 1.0 + 1e-12)
+            && !(passive_wheel(c, link, es) && has(&es[c.entity(link - 1, 1)], BEARING))
+    };
+    let mut start = i;
+    let mut end = i + 1;
+    while start > 0 && free(start) {
+        start -= 1;
+    }
+    while end < c.count() && free(end) {
+        end += 1;
+    }
+    let span: f64 = (start..end).map(|j| c.span(j)).sum();
+    let rest: f64 = (start..end).map(|j| c.rest(j)).sum();
+    let extension = span - rest;
     if !extension.is_finite() || extension <= 0.0 {
         return 0.0;
     }
@@ -1727,6 +1740,14 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
     let spool_physics = k_r != 0.0 || strained;
     let cpl = c.data[3];
     let n_segs = c.count();
+    // Sample both stations before moving any material between spans or coils.
+    let end_forces = [0, n_segs].map(|link| {
+        if spool_physics && n_segs > 0 && hybrid(c.kind(link)) {
+            segment_tension(c, link.min(n_segs - 1), es, layering)
+        } else {
+            0.0
+        }
+    });
     for i in 0..n_segs {
         let ids = [c.entity(i, 0), c.entity(i, 1)];
         let (points, mut ends, radii) = geometry(c, i, es, layering);
@@ -1823,14 +1844,13 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
         // Compute per-side spool constitutive conversion factors and preview rest transfers
         // BEFORE clamping so clamping enforces the minimum segment rest length in true material units
         // and never mutates the spool coil stack on rolled-back moves.
-        let force = if spool_physics { segment_tension(c, i) } else { 0.0 };
         let is_end_spool = [
             spool_physics && i == 0 && hybrid(c.kind(i)),
             spool_physics && i + 1 == n_segs && hybrid(c.kind(i + 1)),
         ];
         let rho_now = [
-            if is_end_spool[0] { spool_rho(radii[0].0, k_r, cpl, strained, force) } else { 1.0 },
-            if is_end_spool[1] { spool_rho(radii[1].0, k_r, cpl, strained, force) } else { 1.0 },
+            if is_end_spool[0] { spool_rho(radii[0].0, k_r, cpl, strained, end_forces[0]) } else { 1.0 },
+            if is_end_spool[1] { spool_rho(radii[1].0, k_r, cpl, strained, end_forces[1]) } else { 1.0 },
         ];
         let rho_init = [
             if is_end_spool[0] { spool_rho(radii[0].0, k_r, cpl, strained, init_f) } else { 1.0 },
@@ -2074,7 +2094,7 @@ fn hybrid_states(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) 
                     continue;
                 }
                 if spool_physics {
-                    let force = segment_tension(c, i);
+                    let force = segment_tension(c, i, es, layering);
                     let rho_now = spool_rho(r, k_r, cpl, strained, force);
                     let rho_init = spool_rho(r, k_r, cpl, strained, init_f);
                     c.spool_ends[side].sync_with_stored(c.stored(li), rho_init);
@@ -3047,7 +3067,7 @@ impl PhysicsWorld {
                                         // Small-strain approximation to dC/dtheta during historical
                                         // coil unwinding: error is O(F/EA + k_r*|F_L - F_S|/R) (<0.3%
                                         // for braided Dyneema/Vectran in the linear-elastic regime).
-                                        let force = segment_tension(c, i);
+                                        let force = segment_tension(c, i, &self.entities, self.options[3] != 0.0);
                                         r_eff = (r - flattening_at(k_r, r) * force).max(0.5 * r);
                                     }
                                 }

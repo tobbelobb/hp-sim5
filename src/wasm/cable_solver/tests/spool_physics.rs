@@ -375,6 +375,44 @@ fn first_drum_step_uses_static_rope_and_support_compliance() {
     }
 }
 
+#[test]
+fn startup_winding_uses_the_whole_frictionless_row() {
+    let radius = 0.05;
+    let k = 1e-4;
+    let turn = 0.1;
+    let dt = 0.001;
+    for (far_rest, preload) in [(1.02, 0.0), (0.98, 30.0)] {
+        let mut spool = wheel(0, [0.0; 3], radius, 0.01, 1e6, None);
+        spool[75] += 16.0;
+        spool[57] = 1.0;
+        let mid = fixed(1, [1.0, radius, 0.0], 0.0);
+        let end = fixed(2, [2.0, radius, 0.0], 0.0);
+        let segs = [
+            Seg { a: 0, b: 1, rest: 0.99, pa: [0.0, radius, 0.0], pb: [1.0, radius, 0.0] },
+            Seg { a: 1, b: 2, rest: far_rest, pa: [1.0, radius, 0.0], pb: [2.0, radius, 0.0] },
+        ];
+        let links = [(SPOOL_END, false, 1.0), (PINHOLE, false, 0.0), (ATTACHMENT, false, 0.0)];
+        let mut w = world(vec![spool, mid, end], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+        w.options[1] = 0.0;
+        w.set_cable_series_compliance(0, 0.001);
+        w.set_cable_spool_params(0, k, false, 5.0);
+
+        let wound = turn * (radius - k * preload);
+        let material_before = material(&mut w, 0);
+        let preview = w.predict_spool_stored_after_rotation(0, 0, turn, false);
+        assert!((preview - 1.0 - wound).abs() < 1e-10);
+        w.entities[0][74] = turn / dt;
+        w.step(dt).unwrap();
+        assert!((stored(&mut w, 0, 0) - 1.0 - wound).abs() < 1e-10);
+        assert!((material(&mut w, 0) - material_before).abs() < 1e-10);
+        let load = ((2.0 - 0.99 - far_rest + wound) / 0.001).max(0.0);
+        for i in 0..2 {
+            assert!((tension(&mut w, 0, i) - load).abs() < 1e-6);
+        }
+        assert!((w.entities[0][59].abs() - load * (radius - k * load)).abs() < 1e-8);
+    }
+}
+
 /// Review Item 3: Unwinding a pre-wound spool with empty LIFO stack must obey the explicit
 /// `init_storage_tension` policy (default 0 N = unstretched), NOT silently assume current tension.
 #[test]

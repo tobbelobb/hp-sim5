@@ -14,6 +14,8 @@ case "${1:-}" in
   *) echo "Usage: npm run test:kinematics -- [--firmware]" >&2; exit 2 ;;
 esac
 
+CARGO_BUILD_JOBS=2 node --test --test-name-pattern='preserves structural preload|keeps an HP3 routed' \
+  tests/benchmark/native_physics_engine.test.mjs
 node_modules/.bin/jest --runInBand tests/js/usd/cableSceneBaker.test.js tests/js/rrf/forceObservation.test.js \
   autocal/control/tests/primitives/spool_trace.test.mjs
 cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
