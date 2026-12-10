@@ -123,7 +123,7 @@ export class RustPhysicsEngine {
         const raw = checkpoint.spoolStates[p];
         if (!raw?.length) continue;
         const buf = raw instanceof Float64Array ? raw : decode(raw);
-        if (!this.transport.importSpoolState?.(p, buf)) {
+        if (!this.transport.importSpoolState?.(p, buf, true)) {
           throw new Error(`Failed to import spool state for path entity ${id}`);
         }
         const path = this.world.getComponent(id, CablePathComponent);

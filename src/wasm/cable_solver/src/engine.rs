@@ -161,7 +161,7 @@ const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
 /// Version tag for serialized per-cable spool state. Version 2 adds the
 /// state the cable carries between steps: link slip states, segment strains,
 /// hysteretic strain and worn wheels' rim travel and speed.
-const SPOOL_STATE_VERSION: f64 = 2.0;
+const SPOOL_STATE_VERSION: f64 = 3.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
 ///
@@ -455,8 +455,9 @@ struct Cable {
     tried: Vec<u8>,
     merged: Vec<bool>,
     strain: Vec<f64>,
-    // Friction can seed strains before any constraint reaction is available.
-    has_solved: bool,
+    // Per span. Friction can seed strains before a reaction is available,
+    // and a topology edit only invalidates the reactions it replaces.
+    reaction_valid: Vec<bool>,
     // Per link on a wheel with a worn bearing.
     wheels: Vec<Option<Wheel>>,
     // Accumulated hysteretic elongation strain (active when options[11] > 0).
@@ -951,7 +952,7 @@ impl PhysicsWorld {
                 tried: Vec::new(),
                 merged: Vec::new(),
                 strain: Vec::new(),
-                has_solved: false,
+                reaction_valid: Vec::new(),
                 wheels: Vec::new(),
                 hyst_strain: 0.0,
                 radial_flattening: None,
@@ -1197,14 +1198,16 @@ impl PhysicsWorld {
             let (worn, travel, speed) = wheel.map_or((0.0, 0.0, 0.0), |w| (1.0, w.travel, w.speed));
             out.extend([worn, travel, speed]);
         }
+        out.push(f64::from(c.reaction_valid.len() == c.count() && c.reaction_valid.iter().all(|&valid| valid)));
         out
     }
-    /// Import per-cable spool parameters and winding histories produced by `export_spool_state`.
-    pub fn import_spool_state(&mut self, index: usize, data: &[f64]) -> bool {
+    /// Import winding history. Only set `reactions_restored` when the caller
+    /// also restored the matching path buffer from a full checkpoint.
+    pub fn import_spool_state(&mut self, index: usize, data: &[f64], reactions_restored: bool) -> bool {
         let Some(c) = self.cables.get_mut(index) else {
             return false;
         };
-        if data.len() < 4 || data[0] != SPOOL_STATE_VERSION {
+        if data.len() < 4 || (data[0] != 2.0 && data[0] != SPOOL_STATE_VERSION) {
             return false;
         }
         if !data.iter().all(|v| v.is_finite()) {
@@ -1263,18 +1266,26 @@ impl PhysicsWorld {
         let (Some(slip), Some(strain)) = (run(&mut cursor), run(&mut cursor)) else {
             return false;
         };
-        if cursor + 1 + 3 * slip.len() != data.len() {
+        let wheels_end = cursor + 1 + 3 * slip.len();
+        let solved = if data[0] == 2.0 && data.len() == wheels_end {
+            !strain.is_empty()
+        } else if data[0] == SPOOL_STATE_VERSION && data.len() == wheels_end + 1
+            && matches!(data[wheels_end], 0.0 | 1.0)
+        {
+            data[wheels_end] == 1.0
+        } else {
             return false;
-        }
+        };
         let hyst_strain = data[cursor];
-        let wheels = data[cursor + 1..]
+        let wheels = data[cursor + 1..wheels_end]
             .chunks(3)
             .map(|w| (w[0] != 0.0).then(|| Wheel { travel: w[1], speed: w[2], ..Wheel::default() }))
             .collect();
         c.slip = slip;
         // Full checkpoints can supply reactions in the path buffer. Winding
         // and strain history alone (for example after ECS re-prepare) cannot.
-        c.has_solved = (0..c.count()).any(|i| c.data[c.jo(i) + 11] > 0.0);
+        c.reaction_valid.clear();
+        c.reaction_valid.resize(c.count(), reactions_restored && solved);
         c.strain = strain;
         c.hyst_strain = hyst_strain;
         c.wheels = wheels;
@@ -1620,7 +1631,7 @@ fn segment_tension(c: &Cable, i: usize, es: &[Entity], layering: bool) -> f64 {
     let solved = c.data[c.jo(i) + 11];
     // The local constraint reaction includes structural compliance and hard
     // constraints. It does not depend on the availability of rope strain.
-    if c.has_solved {
+    if c.reaction_valid.get(i) == Some(&true) {
         return solved.max(0.0);
     }
     // A guide with unity capstan ratio cannot transmit a tension difference,
@@ -2177,7 +2188,6 @@ fn path_radius(
     r
 }
 fn rebuild(c: &mut Cable, links: Vec<[f64; LINK]>, segments: Vec<[f64; SEGMENT]>) {
-    c.has_solved = false;
     c.data.truncate(HEADER);
     c.data[0] = segments.len() as f64;
     for link in links {
@@ -2254,6 +2264,9 @@ fn merge(c: &mut Cable, es: &[Entity], layering: bool, version: &mut u32) {
             put_v(&mut joints[i], 4, ta);
             put_v(&mut joints[i], 7, tb);
             joints[i][10..16].fill(0.0);
+            c.reaction_valid.resize(c.count(), false);
+            c.reaction_valid[i] = false;
+            c.reaction_valid.remove(i + 1);
             joints.remove(i + 1);
             links.remove(i + 1);
             rebuild(c, links, joints);
@@ -2368,6 +2381,9 @@ fn split(c: &mut Cable, es: &[Entity], layering: bool, next_id: &mut f64, versio
             links[i][2] += sa;
             links[i + 1][2] -= sb;
             links.insert(i + 1, [1.0, f64::from(cw), s, f64::NAN, 0.0]);
+            c.reaction_valid.resize(c.count(), false);
+            c.reaction_valid[i] = false;
+            c.reaction_valid.insert(i + 1, false);
             joints.insert(i + 1, new);
             rebuild(c, links, joints);
             *version += 1;
@@ -3125,7 +3141,8 @@ impl PhysicsWorld {
             }
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
-                c.has_solved = true;
+                c.reaction_valid.resize(c.count(), true);
+                c.reaction_valid.fill(true);
                 let first = firsts[p];
                 for i in 0..c.count() {
                     let jo = c.jo(i);
