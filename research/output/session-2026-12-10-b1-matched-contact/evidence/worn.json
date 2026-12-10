@@ -1,0 +1,83 @@
+{
+  "dataset_sha256": "a8de00d8436a966cdeb679800bf87fe1d583c6a3133884bbc7aca03fc76195bb",
+  "truth_sha256": "68d8daee386d1ad4de9450e2044c12ab4dff3916377ad29d476d19f00c9c165f",
+  "sweeps": 5,
+  "points": 200,
+  "ea_n": 18000.0,
+  "bearing_torque_nm": 0.002,
+  "radius_mm": 6.5,
+  "band_n": 0.30769230769230765,
+  "transfer": {
+    "encoder_reversals": 77,
+    "bearing_candidate_pairs": 616,
+    "load_matched_bearing_pairs": 177,
+    "top_path_reads": 616,
+    "mixed_sign_path_reads": 585,
+    "load_match_n": 0.1,
+    "mixed_sign_floor_n": 0.01,
+    "errors": {
+      "ideal_guides": {
+        "count": 1848,
+        "mean_abs_n": 0.0,
+        "p95_abs_n": 0.0,
+        "max_abs_n": 0.0
+      },
+      "reversal_zero_model": {
+        "count": 177,
+        "mean_abs_n": 0.28403871955228643,
+        "p95_abs_n": 0.3081030529385742,
+        "max_abs_n": 0.3090543833817946
+      },
+      "reversal_saturated_model": {
+        "count": 177,
+        "mean_abs_n": 0.02375541511184587,
+        "p95_abs_n": 0.06812503071454327,
+        "max_abs_n": 0.101262529368842
+      },
+      "per_read_saturated_model": {
+        "count": 354,
+        "mean_abs_n": 0.023879337396169688,
+        "p95_abs_n": 0.08656710713783801,
+        "max_abs_n": 0.14477422698552028
+      },
+      "band_overshoot": {
+        "count": 354,
+        "mean_abs_n": 0.00011287462807423898,
+        "p95_abs_n": 0.0010900509250119867,
+        "max_abs_n": 0.0016248604780129683
+      }
+    },
+    "load_match_sensitivity": [
+      {
+        "threshold_n": 0.05,
+        "count": 80,
+        "zero_mean_abs_n": 0.2840393710127026,
+        "saturated_mean_abs_n": 0.023818725026842583
+      },
+      {
+        "threshold_n": 0.1,
+        "count": 177,
+        "zero_mean_abs_n": 0.2840387195522863,
+        "saturated_mean_abs_n": 0.02375541511184586
+      },
+      {
+        "threshold_n": 0.2,
+        "count": 286,
+        "zero_mean_abs_n": 0.2846149606577884,
+        "saturated_mean_abs_n": 0.02315439698551478
+      }
+    ]
+  },
+  "command_model": {
+    "top_z_error_mm": -1.7427986863365277,
+    "worst_anchor_mm": 1.7427986863365277,
+    "rms_residual_mm": 0.04110763702111067,
+    "home_offsets_skipped": null
+  },
+  "snapshot_span_model": {
+    "top_z_error_mm": 0.1044011313692863,
+    "worst_anchor_mm": 0.4230634678423658,
+    "rms_residual_mm": 0.008910653832620451,
+    "home_offsets_skipped": null
+  }
+}

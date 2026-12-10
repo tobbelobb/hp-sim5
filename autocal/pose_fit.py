@@ -890,7 +890,38 @@ def dataset_stretch(
     )
 
 
+def with_simulator_span_forces(dataset: dict, stretch: dict) -> dict:
+    """Instrument the aligned HP5r point residuals with the last encoder read's loads.
+
+    A complete simulator snapshot supplies local span and guy loads directly.
+    This diagnostic keeps the existing material payout, including its inputs and
+    clock. In particular neither a recorded contact drop nor a distal load
+    becomes a winding force. The encoder statistic can cover a longer window
+    than its last force sample.
+    """
+    from autocal.contact_observation import aligned_span_forces, simulator_contact_routes
+
+    if stretch is None or dataset.get("machine_type") != "hangprinter_5_pulley_reduced":
+        raise ValueError("Simulator span correction requires the HP5r Flex model")
+    model = stretch["model"]
+    loads = []
+    for sweep in dataset["sweeps"]:
+        for point in sweep["data_points"]:
+            routes = simulator_contact_routes(point.get("force_observation"), "ABCDI")
+            loads.append([
+                aligned_span_forces(routes[axis], model.mechanical_advantage[i], model.lines_per_axis[i])
+                for i, axis in enumerate("ABCDI")
+            ])
+    if len(loads) != len(stretch["forces"]) or not loads:
+        raise ValueError("Simulator span correction requires one snapshot per point")
+    return {**stretch, "simulator_span_forces": np.asarray(loads, dtype=float)}
+
+
 def _prepare_stretch_precomp(anchors_shape, measured, stretch):
+    observed = stretch.get("simulator_span_forces")
+    if observed is not None:
+        proximal, distal = observed[..., 0], observed[..., 1]
+        return {"tensions": distal, "guy_excess": proximal - distal}
     num_points = len(measured)
     num_anchors, dims = anchors_shape
     known = _known_forces(stretch, measured)
@@ -909,15 +940,17 @@ def _prepare_stretch_precomp(anchors_shape, measured, stretch):
 
 def stretch_corrected_lengths(anchors, positions, absolute, measured, stretch, *, _precomp=None):
     swivel = stretch.get("swivel")
-    _, directions = line_geometry(anchors, positions, swivel=swivel)
     precomp = _precomp or _prepare_stretch_precomp(anchors.shape, measured, stretch)
-    matrix = np.concatenate([directions.transpose(0, 2, 1), precomp["selectors"]], axis=1)
-    # Trial geometries can make the static system singular during fitting.
-    # A tiny ridge keeps their residual finite without changing reachable loads.
-    transpose = matrix.transpose(0, 2, 1)
-    normal = transpose @ matrix + precomp["ridge"]
-    rhs = transpose @ precomp["rhs_known"]
-    tensions = np.linalg.solve(normal, rhs)[:, :, 0]
+    tensions = precomp.get("tensions")
+    if tensions is None:
+        _, directions = line_geometry(anchors, positions, swivel=swivel)
+        matrix = np.concatenate([directions.transpose(0, 2, 1), precomp["selectors"]], axis=1)
+        # Trial geometries can make the static system singular during fitting.
+        # A tiny ridge keeps their residual finite without changing reachable loads.
+        transpose = matrix.transpose(0, 2, 1)
+        normal = transpose @ matrix + precomp["ridge"]
+        rhs = transpose @ precomp["rhs_known"]
+        tensions = np.linalg.solve(normal, rhs)[:, :, 0]
     model = stretch["model"]
     spool = stretch.get("spool_correction_mm")
     # Drum storage depends on the winding history only, not on the trial geometry.

@@ -19,6 +19,7 @@ Tasks are recorded separately so they can be investigated, validated, and merged
   - Preserved `hp5r-ts-20261201-abl-bearing-only` dataset + traces (`output/experiments/hp5r-ts-20261201-abl-bearing-only/`).
 - **Scope:** Model per-sheave directional tension transmission in autocal's static tension / compliance models (separately from motor friction and cable hysteresis) and validate offline against `abl-bearing-only` and `abl-full-subsweep` before live testing.
 - **Done criteria:** Eliminates the `-5.8 mm` top-Z bias on `abl-bearing-only` without regressing clean machines, and distinguishes sheave-friction transients from cable viscoelasticity.
+- **Later matched-load evidence:** Controlled native reversals verify the per-contact law, including a grip-limited middle wheel. A separate seed-1 archived HP5r refit reaches +0.104 mm worn top-Z error with simulator strand loads and fixed EA. The earlier ablation target and independent held-state inference remain open. [Matched-load report](../output/session-2026-12-10-b1-matched-contact/report.md)
 
 ---
 

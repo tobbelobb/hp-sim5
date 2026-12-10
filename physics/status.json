@@ -19,6 +19,8 @@
       ],
       "tests": [
         "autocal/tests/test_sheave_friction.py",
+        "autocal/tests/test_contact_observation.py",
+        "src/wasm/cable_solver/tests/sheave_friction.rs",
         "tests/benchmark/hp4_worn_bearings.test.mjs",
         "tests/python/test_line_transforms.py",
         "tests/python/test_rrf_sheave_numeric.py",
@@ -35,6 +37,7 @@
         "b1-continued-probe",
         "b1-live-continued",
         "b1-default-clean",
+        "b1-matched-contact",
         "semantic-audit"
       ],
       "work_package": "physics/work_packages/B1.md",
@@ -46,7 +49,7 @@
         },
         {
           "id": "held-contact-state",
-          "title": "Establish a reliable held-contact state or observable correction",
+          "title": "Recover rope forces while the drum is held",
           "state": "open",
           "gaps": [
             "A2"
@@ -54,8 +57,8 @@
         },
         {
           "id": "contact-transfer",
-          "title": "Validate per-contact force transfer at matched loads and opposite approaches",
-          "state": "open",
+          "title": "Check each pulley's force transfer at matched loads in both directions",
+          "state": "done",
           "gaps": [
             "A2"
           ],
