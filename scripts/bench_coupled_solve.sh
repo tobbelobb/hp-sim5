@@ -31,3 +31,14 @@ for round in 1 2; do
     done
   done
 done
+
+# Summary: mean physics µs/step over rounds; "gs" is the candidate addon with the coupled solve off
+# (checks the new code costs nothing by default), "coupled" has it on at 1e-7 m (strict contract).
+node -e '
+const fs=require("fs"),out=process.argv[1];const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+console.log("| workload | baseline | candidate, solve off | coupled | speed-up vs baseline |\n|---|---:|---:|---:|---:|");
+for (const m of ["hp3","hp4","hp5"]) for (const kind of ["interactive","autocal"]) {
+  const get=v=>mean([1,2].map(r=>JSON.parse(fs.readFileSync(`${out}/${m}_${kind}_${v}_r${r}.json`)).medianPhysicsMs/30000*1000));
+  const [b,g,c]=["baseline","gs","coupled"].map(get);
+  console.log(`| ${m} ${kind} | ${b.toFixed(1)} | ${g.toFixed(1)} | ${c.toFixed(1)} | ${(b/c).toFixed(2)}x |`);
+}' "$out" | tee "$out/summary.md"

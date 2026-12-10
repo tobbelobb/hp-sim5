@@ -1,13 +1,30 @@
-//! The coupled (Newton/Schur) cable solve is a numerical alternative to the
-//! Gauss-Seidel sweeps: it must reach the same physical answer (the solution of
-//! the same discrete problem), not a different model.
+//! The coupled solve is a numerical alternative to the Gauss-Seidel sweeps for the same discrete
+//! problem. These tests pin its contract: it accepts only converged, admissible solutions that
+//! agree with converged sweeps; every other attempt is declined with a stated reason and leaves
+//! the world bit-identical to a production-only run; and `SolveReport` lets a test tell the two
+//! apart so that a passing comparison cannot silently have exercised only the sweeps.
 mod common;
 use common::*;
-use hp_sim5_cable_solver::NewtonCfg;
+use hp_sim5_cable_solver::{active_set_step, ActiveSetWork, CoupledConfig, Fallback, Outcome};
 
-/// Worn-wheel Atwood machine (frictional wrap, wheel inertia, bearing drag, rim
-/// slip) stepped with the given solver. Returns acceleration and rim/line travel.
-fn atwood(mu: f64, rim: f64, bearing: f64, iterations: f64, newton: Option<NewtonCfg>) -> (f64, f64) {
+const R: f64 = 0.03;
+const HYBRID: f64 = 3.0;
+
+/// Everything a step can change, as bits, so equality means bit-identical.
+fn bits(w: &mut PhysicsWorld) -> Vec<u64> {
+    let mut out: Vec<u64> = w.entities.iter().flat_map(|e| e.iter().map(|x| x.to_bits())).collect();
+    for p in 0..w.path_count() {
+        out.extend(w.path_data(p).iter().map(|x| x.to_bits()));
+    }
+    out
+}
+
+fn config(tolerance: f64) -> CoupledConfig {
+    CoupledConfig::new(tolerance)
+}
+
+/// Worn-wheel Atwood machine: frictional wrap, wheel inertia, bearing drag.
+fn atwood(mu: f64, rim: f64, bearing: f64) -> PhysicsWorld {
     let (m1, m2, r) = (2.0, 1.0, 0.05);
     let es = vec![
         wheel(0, [0.0; 3], r, mu, rim * r * r, Some(bearing)),
@@ -19,30 +36,299 @@ fn atwood(mu: f64, rim: f64, bearing: f64, iterations: f64, newton: Option<Newto
         Seg { a: 0, b: 2, rest: 1.0, pa: [r, 0.0, 0.0], pb: [r, -1.0, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (ROLLING, true, PI * r), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3, iterations)]);
-    w.tuning.newton = newton;
-    let dt = 0.0005;
-    for _ in 0..400 {
-        w.step(dt).unwrap();
+    world(es, vec![path(&links, &segs, 1e6, 1e3, 10.0)])
+}
+
+/// A motor spool at the origin whose line leaves its top towards an anchor 1 m away, pretensioned
+/// to 10 N: the motor's cable torque, stiffness and damping observations are in slots 58–60, 68.
+fn spool_on_line(torque_mode: bool, damping: f64) -> PhysicsWorld {
+    let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-3, None);
+    s[75] += 16.0;
+    s[109] = 1.0;
+    s[110] = 50.0;
+    s[111] = 0.0;
+    s[112] = 1e12;
+    s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
+    if torque_mode {
+        s[57] = 1.0;
+        s[114] = 10.0 * R;
     }
-    let (v0, y0, angle0) = (vy(&w, 1), y(&w, 1), w.entities[0][66]);
-    for _ in 0..400 {
-        w.step(dt).unwrap();
+    let anchor = fixed(1, [1.0, R, 0.0], 0.0);
+    let segs = [Seg { a: 0, b: 1, rest: 0.999, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
+    let links = [(HYBRID, false, 0.0), (ATTACHMENT, false, 0.0)];
+    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 1e4, damping, 4.0)]);
+    w.options[1] = 0.0;
+    w
+}
+
+/// A closed-loop motor spool (torque limit 0.05 N·m) holding a hanging mass.
+fn hanging(load_nm: f64, stiffness: f64) -> PhysicsWorld {
+    let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-4, None);
+    s[75] += 16.0;
+    s[109] = 0.05;
+    s[110] = 50.0;
+    s[111] = 0.0;
+    s[112] = 1e12;
+    s[113] = 1.0;
+    s[115..121].copy_from_slice(&[1e-4, 0.01, 0.02, 0.5, 0.0, 1.0]);
+    let m = mass(1, [R, -1.0, 0.0], load_nm / (R * G));
+    let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [R, 0.0, 0.0], pb: [R, -1.0, 0.0] }];
+    let links = [(HYBRID, false, 2.0), (ATTACHMENT, false, 0.0)];
+    world(vec![s, m], vec![path(&links, &segs, stiffness, 10.0, 4.0)])
+}
+
+/// Two identical inextensible ropes to one mass: the coupled system is singular.
+fn redundant_ropes() -> PhysicsWorld {
+    let es = vec![mass(0, [0.0, -1.0, 0.0], 1.0), fixed(1, [0.0, 0.0, 0.0], 0.0)];
+    let segs = || [Seg { a: 1, b: 0, rest: 1.0 - 1e-4, pa: [0.0; 3], pb: [0.0; 3] }];
+    let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
+    world(es, vec![path(&links, &segs(), f64::INFINITY, 0.0, 4.0), path(&links, &segs(), f64::INFINITY, 0.0, 4.0)])
+}
+
+/// Steps a production world; before every step forks it, gives the fork the coupled solve, and
+/// steps both. Whenever every attempt of the fork's step was declined the two must be
+/// bit-identical, whatever the history: a decline restores everything the attempt touched.
+/// Returns the reference world, declined counts by reason and the number of accepted attempts.
+fn lockstep(make: &dyn Fn() -> PhysicsWorld, cfg: CoupledConfig, steps: usize, dt: f64) -> (PhysicsWorld, [u64; 8], u64) {
+    let mut reference = make();
+    let mut totals = [0u64; 8];
+    let mut accepted = 0;
+    for step in 0..steps {
+        let mut fork = reference.fork();
+        fork.reset_solve_report();
+        fork.settings.coupled = Some(cfg);
+        reference.step(dt).unwrap();
+        fork.step(dt).unwrap();
+        let report = fork.solve_report().clone();
+        accepted += report.accepted;
+        for (t, d) in totals.iter_mut().zip(report.declined) {
+            *t += d;
+        }
+        if report.accepted == 0 && report.declined_total() > 0 {
+            assert_eq!(bits(&mut reference), bits(&mut fork), "step {step}: a declined attempt changed the result");
+        } else {
+            for (a, b) in reference.entities.iter().zip(&fork.entities) {
+                for k in 0..3 {
+                    assert!((a[k] - b[k]).abs() < 1e-6, "step {step}: an accepted step moved a body by {}", (a[k] - b[k]).abs());
+                }
+            }
+        }
     }
-    let travel = y0 - y(&w, 1);
-    let turned = (w.entities[0][66] - angle0).abs() * r;
-    (-(vy(&w, 1) - v0) / (400.0 * dt), if travel.abs() > 1e-6 { turned / travel } else { turned })
+    (reference, totals, accepted)
+}
+
+fn assert_declined_identically(name: &str, make: &dyn Fn() -> PhysicsWorld, cfg: CoupledConfig, reason: Fallback, dt: f64) {
+    let (_, totals, _) = lockstep(make, cfg, 60, dt);
+    let total: u64 = totals.iter().sum();
+    assert!(totals[reason.index()] > 0, "{name}: expected {reason:?}, got {totals:?}");
+    assert_eq!(total, totals[reason.index()], "{name}: other reasons {totals:?}");
 }
 
 #[test]
-fn newton_matches_converged_gauss_seidel_on_frictional_wheel() {
-    let cfg = NewtonCfg { max_iter: 4, tol: 1e-10, check: true, fallback: true };
-    for (mu, rim, bearing) in [(0.5, 1e-4, 0.1), (0.5, 1e-4, 1.0), (0.1, 1e-4, 1.0), (0.5, 0.5, 0.0), (0.0, 0.5, 0.1)] {
-        let truth = atwood(mu, rim, bearing, 400.0, None);
-        let coupled = atwood(mu, rim, bearing, 1.0, Some(cfg));
-        let sweep = atwood(mu, rim, bearing, 1.0, None);
-        eprintln!("mu {mu} rim {rim} bearing {bearing}: truth {truth:.6?} newton {coupled:.6?} one sweep {sweep:.6?}");
-        assert!((truth.0 - coupled.0).abs() < 1e-4, "acceleration {truth:?} vs {coupled:?}");
-        assert!((truth.1 - coupled.1).abs() < 1e-4, "rim travel {truth:?} vs {coupled:?}");
+fn every_decline_reason_is_transactional() {
+    // Pass budget: no correction allowed, the first gather is not converged.
+    assert_declined_identically("pass budget", &|| atwood(0.5, 1e-4, 0.1), CoupledConfig { max_passes: 0, ..config(1e-7) }, Fallback::PassBudget, 0.0005);
+    // The same on a torque-mode spool, whose stiffness/damping observations (slots 58, 60, 68) are recorded
+    // only by the first correction: a declined attempt must neither record nor lose them.
+    assert_declined_identically("pass budget, torque-mode spool", &|| spool_on_line(true, 50.0), CoupledConfig { max_passes: 0, ..config(1e-9) }, Fallback::PassBudget, 0.0005);
+    // Torque margin: the drive carries more than 0% of its limit.
+    assert_declined_identically("torque margin", &|| hanging(0.035, 1e4), CoupledConfig { torque_margin: 0.0, ..config(1e-7) }, Fallback::TorqueMargin, 0.002);
+    // The default margin (50% of the limit) declines a motor held at 70% of its limit: production decides
+    // torque-limit yield on intermediate iterates, so the coupled solve must not decide it at all there.
+    assert_declined_identically("default torque margin", &|| hanging(0.035, 1e4), config(1e-7), Fallback::TorqueMargin, 0.002);
+    // Nonlinearity: any residual after the first correction exceeds a zero limit.
+    assert_declined_identically("nonlinear", &|| atwood(0.5, 1e-4, 0.1), CoupledConfig { linearization_limit: 0.0, tolerance: 1e-13, ..config(1e-7) }, Fallback::Nonlinear, 0.0005);
+    // Zero-stiffness (damping-only) cable.
+    assert_declined_identically("zero stiffness", &|| hanging(0.035, 0.0), config(1e-7), Fallback::ZeroStiffnessRow, 0.002);
+    // Singular system: two redundant inextensible ropes.
+    assert_declined_identically("singular", &redundant_ropes, config(1e-9), Fallback::SingularSystem, 0.002);
+}
+
+#[test]
+fn accepted_solve_matches_converged_sweeps_and_is_reported_as_accepted() {
+    for (name, make, dt) in [
+        ("frictional wheel", Box::new(|| atwood(0.5, 1e-4, 0.1)) as Box<dyn Fn() -> PhysicsWorld>, 0.0005),
+        ("torque-mode spool, damped line", Box::new(|| spool_on_line(true, 50.0)), 0.0005),
+        ("position-mode spool, damped line", Box::new(|| spool_on_line(false, 50.0)), 0.0005),
+    ] {
+        let mut truth = make();
+        truth.settings.iterations = Some(400);
+        let mut coupled = make();
+        coupled.settings.coupled = Some(config(1e-9));
+        let mut worst = [0.0f64; 4];
+        for step in 0..400 {
+            if name.starts_with("torque-mode") && step == 0 {
+                truth.entities[0][74] = 0.5;
+                coupled.entities[0][74] = 0.5;
+            }
+            truth.step(dt).unwrap();
+            coupled.step(dt).unwrap();
+            for (e, (a, b)) in truth.entities.iter().zip(&coupled.entities).enumerate() {
+                for k in 0..3 {
+                    worst[0] = worst[0].max((a[k] - b[k]).abs());
+                }
+                if e == 0 {
+                    // Spool angle, cable torque, and the stiffness/damping observations of slots 58, 60, 68.
+                    worst[1] = worst[1].max((a[66] - b[66]).abs());
+                    worst[2] = worst[2].max((a[59] - b[59]).abs());
+                    for slot in [58, 60, 68] {
+                        worst[3] = worst[3].max((a[slot] - b[slot]).abs() / (1.0 + a[slot].abs()));
+                    }
+                }
+            }
+        }
+        let report = coupled.solve_report();
+        eprintln!("{name}: {report:?} worst {worst:?}");
+        // The sweeps must not have done the work.
+        assert_eq!(report.accepted, report.attempts, "{name}: {report:?}");
+        assert!(report.passes > 0, "{name}: no correction was ever applied: {report:?}");
+        assert!(matches!(report.last, Some(Outcome::Accepted { .. })));
+        if name.starts_with("torque-mode") {
+            // The comparison is only meaningful if the observations are non-trivial.
+            let e = &coupled.entities[0];
+            assert!(e[60] > 0.0 && e[58] > 0.0 && e[68] as u32 & 7 == 7, "{name}: slots 58/60/68 = {} {} {}", e[58], e[60], e[68]);
+        }
+        assert!(worst[0] < 1e-8 && worst[1] < 1e-6 && worst[2] < 1e-5 && worst[3] < 1e-6, "{name}: {worst:?}");
     }
+}
+
+#[test]
+fn row_audit_shows_both_solvers_satisfy_the_discrete_equations() {
+    let mut sweeps = atwood(0.5, 1e-4, 0.1);
+    sweeps.settings.audit = true;
+    sweeps.settings.iterations = Some(200);
+    let mut coupled = atwood(0.5, 1e-4, 0.1);
+    coupled.settings.audit = true;
+    coupled.settings.coupled = Some(config(1e-9));
+    for _ in 0..100 {
+        sweeps.step(0.0005).unwrap();
+        coupled.step(0.0005).unwrap();
+    }
+    assert!(coupled.solve_report().accepted > 0);
+    for (name, w) in [("sweeps", &sweeps), ("coupled", &coupled)] {
+        assert!(!w.row_audit().is_empty());
+        for a in w.row_audit() {
+            assert!(a.violation() < 1e-8, "{name}: {a:?}");
+            assert!(a.lambda <= 0.0 && a.lambda.is_finite(), "{name}: {a:?}");
+        }
+    }
+}
+
+#[test]
+fn default_world_never_attempts_the_coupled_solve() {
+    let mut w = atwood(0.5, 1e-4, 0.1);
+    for _ in 0..20 {
+        w.step(0.0005).unwrap();
+    }
+    assert_eq!(w.solve_report().attempts, 0);
+    w.options[19] = 1e-7;
+    for _ in 0..20 {
+        w.step(0.0005).unwrap();
+    }
+    assert!(w.solve_report().attempts > 0, "options[19] must select the coupled solve");
+}
+
+#[test]
+fn active_set_step_refuses_invalid_input_instead_of_returning_a_step() {
+    let mut work = ActiveSetWork::default();
+    let mut delta = vec![0.0; 2];
+    // Non-finite residual, matrix or multiplier.
+    for (m, r, l) in [
+        ([1.0, 0.0, 0.0, 1.0], [f64::NAN, 0.0], [0.0, 0.0]),
+        ([1.0, f64::INFINITY, 0.0, 1.0], [0.0, 0.0], [0.0, 0.0]),
+        ([1.0, 0.0, 0.0, 1.0], [0.0, 0.0], [f64::NAN, 0.0]),
+    ] {
+        assert_eq!(active_set_step(&m, 2, &r, &l, 1e-9, &mut work, &mut delta), Err(Fallback::InvalidStep));
+    }
+    // Singular active system.
+    assert_eq!(
+        active_set_step(&[1.0, 1.0, 1.0, 1.0], 2, &[-1.0, -1.0], &[0.0, 0.0], 1e-9, &mut work, &mut delta),
+        Err(Fallback::SingularSystem)
+    );
+    // Ill-conditioned, not exactly singular: the pivot is below 1e-12 of the largest entry.
+    assert_eq!(
+        active_set_step(&[1.0, 1.0, 1.0, 1.0 + 1e-14], 2, &[-1.0, -1.0], &[0.0, 0.0], 1e-9, &mut work, &mut delta),
+        Err(Fallback::SingularSystem)
+    );
+}
+
+#[test]
+fn active_set_step_returns_only_unilateral_solutions() {
+    let mut work = ActiveSetWork::default();
+    let mut delta = vec![0.0; 3];
+    // Deterministic pseudo-random symmetric positive systems with mixed-sign residuals.
+    let mut seed = 7u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 33) as f64 / (1u64 << 31) as f64) - 0.5
+    };
+    let (mut solved, mut refused) = (0, 0);
+    for _ in 0..2000 {
+        let a: Vec<f64> = (0..9).map(|_| next()).collect();
+        let mut m = vec![0.0; 9];
+        for i in 0..3 {
+            for j in 0..3 {
+                m[i * 3 + j] = (0..3).map(|k| a[i * 3 + k] * a[j * 3 + k]).sum::<f64>() + if i == j { 0.5 } else { 0.0 };
+            }
+        }
+        let r: Vec<f64> = (0..3).map(|_| next()).collect();
+        let l: Vec<f64> = (0..3).map(|_| if next() > 0.0 { -next().abs() } else { 0.0 }).collect();
+        match active_set_step(&m, 3, &r, &l, 1e-9, &mut work, &mut delta) {
+            Ok(()) => {
+                solved += 1;
+                for k in 0..3 {
+                    let lam = l[k] + delta[k];
+                    assert!(lam.is_finite() && lam <= 0.0, "{lam}");
+                    // Complementarity at the predicted state: λ < 0 needs r = 0, λ = 0 needs r ≥ 0.
+                    let pred = r[k] - (0..3).map(|j| m[k * 3 + j] * delta[j]).sum::<f64>();
+                    if lam < 0.0 {
+                        assert!(pred.abs() < 1e-9, "{pred}");
+                    } else {
+                        assert!(pred >= -1e-9, "{pred}");
+                    }
+                }
+            }
+            Err(_) => refused += 1,
+        }
+    }
+    assert!(solved > 1500, "solved {solved}, refused {refused}");
+}
+
+/// A mass falls on a damped rope that is slack by 1 cm. In the steps just before it tightens, damping
+/// alone would pull the still-slack rope taut (residual < 0 while the rope is geometrically slack).
+/// Whether the sweeps wake such a rope depends on their transient geometry, so the attempt declines.
+fn falling_on_damped_rope(damping: f64) -> PhysicsWorld {
+    let es = vec![mass(0, [0.0, -1.0, 0.0], 1.0), fixed(1, [0.0, 0.0, 0.0], 0.0)];
+    let segs = [Seg { a: 1, b: 0, rest: 1.01, pa: [0.0; 3], pb: [0.0; 3] }];
+    let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
+    world(es, vec![path(&links, &segs, 1e4, damping, 10.0)])
+}
+
+#[test]
+fn damping_that_would_hold_a_slack_rope_is_declined_and_identical_to_production() {
+    let make = || falling_on_damped_rope(200.0);
+    let (_, totals, _) = lockstep(&make, config(1e-7), 80, 0.002);
+    assert!(totals[Fallback::SlackDamping.index()] > 0, "{totals:?}");
+    // With the decline switched off the attempt is accepted (analysis mode), which is how the
+    // decline is shown to be about this situation and not about something else.
+    let mut lenient = make();
+    lenient.settings.coupled = Some(CoupledConfig { decline_slack_held: false, ..config(1e-7) });
+    for _ in 0..80 {
+        lenient.step(0.002).unwrap();
+    }
+    assert_eq!(lenient.solve_report().declined_for(Fallback::SlackDamping), 0);
+}
+
+/// An indefinite system (never produced by cables, whose matrix is positive definite, but possible
+/// if the linearisation is wrong) can make the release/admit loop cycle. The routine must give up
+/// with `ActiveSetUnsettled` rather than return whatever iterate it stopped on.
+#[test]
+fn active_set_step_gives_up_instead_of_cycling() {
+    let mut work = ActiveSetWork::default();
+    let mut delta = vec![0.0; 2];
+    let result = active_set_step(&[-1.0, 1.0, 1.0, -2.0], 2, &[-2.0, -1.0], &[-2.0, 0.0], 1e-9, &mut work, &mut delta);
+    assert_eq!(result, Err(Fallback::ActiveSetUnsettled));
+    // A singular system is reported as such.
+    let result = active_set_step(&[1.0, 1.0, 1.0, 1.0], 2, &[-1.0, -1.0], &[-1.0, -1.0], 1e-9, &mut work, &mut delta);
+    assert_eq!(result, Err(Fallback::SingularSystem));
 }

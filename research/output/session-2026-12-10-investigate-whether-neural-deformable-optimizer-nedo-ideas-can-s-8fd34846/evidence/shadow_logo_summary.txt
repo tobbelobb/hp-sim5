@@ -1,0 +1,28 @@
+-- hp3_logo_it20.hpr
+it:500          1540.78  (truth)
+it:20             81.14  100.0 |    0.000/0.000     |    0.000/0.000     |    0.000/0.002     |    0.000/0.002     |    0.000/0.000    
+cp:1e-7           56.10  100.0 |    0.001/0.004     |    0.001/0.004     |    0.010/0.081     |    0.010/0.081     |    0.227/1.768    
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 55.3% (830 of 1500 steps); accepted-only pos um    0.001/0.004     tension mN    0.013/0.081     enc udeg    0.305/1.768    ; slip mismatches vs truth 0
+               declined: slack cable held by damping: 431, geometry too nonlinear: 239
+-- hp4_logo_it20.hpr
+it:500          2785.58  (truth)
+it:20            174.98  100.0 |    0.002/0.019     |    0.002/0.019     |    0.057/0.633     |    0.057/0.633     |    1.232/13.241   
+cp:1e-7          148.03  100.0 |    0.001/0.012     |    0.001/0.012     |    0.020/0.481     |    0.020/0.481     |    0.466/8.966    
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 41.4% (621 of 1500 steps); accepted-only pos um    0.001/0.003     tension mN    0.011/0.058     enc udeg    0.336/2.069    ; slip mismatches vs truth 0
+               declined: slack cable held by damping: 507, geometry too nonlinear: 372
+-- hp5_logo_it20.hpr
+it:500          2374.58  (truth)
+it:20            124.39  100.0 |    0.000/0.001     |    0.000/0.001     |    0.003/0.027     |    0.003/0.027     |    0.060/0.424    
+cp:1e-7           40.21  100.0 |    0.002/0.005     |    0.002/0.005     |    0.032/0.101     |    0.032/0.101     |    0.477/1.893    
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 100.0% (1500 of 1500 steps); accepted-only pos um    0.002/0.005     tension mN    0.032/0.101     enc udeg    0.477/1.893    ; slip mismatches vs truth 0
+               declined: none
+-- hp4_worn_bearings.hpr
+it:500          7078.43  (truth)
+it:20            383.69  100.0 |    0.012/0.202     |    0.012/0.202     |    0.297/33.797    |    0.297/33.797    |    6.634/496.018  
+cp:1e-7          219.38   99.9 |    0.102/1.323     |    0.102/1.323     |    0.795/22.993    |    0.795/22.993    |   39.251/631.618  
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 42.0% (630 of 1500 steps); accepted-only pos um    0.001/0.003     tension mN    0.011/0.478     enc udeg    0.335/2.216    ; slip mismatches vs truth 0
+               declined: slack cable held by damping: 498, geometry too nonlinear: 372

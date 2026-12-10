@@ -28,7 +28,9 @@ fn atan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
 mod abi;
+pub mod coupled;
 pub mod engine;
+pub use coupled::{active_set_step, ActiveSetWork, CoupledConfig, Fallback, Outcome, RowAudit, SolveReport, FALLBACKS};
 fn length(v: V) -> f64 {
     // Scaled, compensated three-term sum, matching V8's three-argument hypot.
     // See https://github.com/v8/v8/blob/13.6.233/src/builtins/math.tq#L406-L426.
@@ -659,16 +661,6 @@ pub(crate) struct Scratch {
     // Per segment of the row: direction and spin flags.
     directions: Vec<V>,
     joint_flags: Vec<u32>,
-    // Coupled (Newton) solve: one retained linearization per row.
-    states: Vec<RowState>,
-    dense: Vec<f64>,
-    touched: Vec<usize>,
-    matrix: Vec<f64>,
-    live: Vec<usize>,
-    delta: Vec<f64>,
-    active: Vec<bool>,
-    sub_m: Vec<f64>,
-    sub_b: Vec<f64>,
 }
 fn angular_response(
     es: &[Entity],
@@ -820,13 +812,8 @@ pub(crate) struct Row {
     /// Row stiffness and damping seen by motors.
     pub spring: f64,
     pub damping: f64,
-    /// Over-relaxation of the multiplier update (1 = the production Gauss-Seidel).
-    pub omega: f64,
 }
-fn lambda(row: &Row, error: f64, disp: f64, denom: f64, previous: f64, forced: Option<f64>) -> Option<f64> {
-    if let Some(l) = forced {
-        return Some((previous + l).min(0.0) - previous);
-    }
+fn lambda(row: &Row, error: f64, disp: f64, denom: f64, previous: f64) -> Option<f64> {
     // Cable damping may cancel tension while shortening, but cannot push.
     if row.zero {
         let delta = (row.damping_step * disp - previous) / (1.0 + row.damping_step * denom);
@@ -837,7 +824,7 @@ fn lambda(row: &Row, error: f64, disp: f64, denom: f64, previous: f64, forced: O
         None
     } else {
         let delta = (-error - row.alpha * previous + row.gamma * disp) / d;
-        Some((previous + row.omega * delta).min(0.0) - previous)
+        Some((previous + delta).min(0.0) - previous)
     }
 }
 /// Cable torque on a spool, about its axis (tension −λ/dt² times the
@@ -1012,12 +999,11 @@ pub(crate) fn solve_row(
     iter: usize,
     accumulated: &mut f64,
     scratch: &mut Scratch,
-    forced: Option<f64>,
-) -> f64 {
-    let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags, .. } = scratch;
+) {
+    let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags } = scratch;
     let error = gather(es, js, row, bodies, spins, directions, joint_flags);
     if error <= EPS && *accumulated == 0.0 {
-        return 0.0;
+        return;
     }
     // XPBD damping acts on the row's lengthening this step at the current
     // iterate: ∇C·(x − xⁿ) over every body and spool it touches.
@@ -1032,13 +1018,8 @@ pub(crate) fn solve_row(
 
     angular_response(es, members, bodies, spins, groups, rotors, response);
     let mut denominator = mechanical(es, bodies, spins, response);
-    let Some(mut l) = lambda(row, error, disp, denominator, *accumulated, forced) else {
-        return 0.0;
-    };
-    // Complementarity violation of this row before the update (m).
-    let violation = {
-        let r = -error - row.alpha * *accumulated + row.gamma * disp;
-        if *accumulated < 0.0 { r.abs() } else { (-r).max(0.0) }
+    let Some(mut l) = lambda(row, error, disp, denominator, *accumulated) else {
+        return;
     };
     let mut released = false;
     for s in spins.iter_mut() {
@@ -1057,8 +1038,8 @@ pub(crate) fn solve_row(
     if released {
         angular_response(es, members, bodies, spins, groups, rotors, response);
         denominator = mechanical(es, bodies, spins, response);
-        let Some(new_l) = lambda(row, error, disp, denominator, *accumulated, forced) else {
-            return 0.0;
+        let Some(new_l) = lambda(row, error, disp, denominator, *accumulated) else {
+            return;
         };
         l = new_l;
     }
@@ -1076,7 +1057,7 @@ pub(crate) fn solve_row(
         j[35] = share.abs() * row.inv_dt2;
     }
     if denominator <= EPS {
-        return violation;
+        return;
     }
     response.apply(es, l);
     for b in bodies.iter() {
@@ -1087,7 +1068,6 @@ pub(crate) fn solve_row(
             correct_spin(es, s, l);
         }
     }
-    violation
 }
 #[no_mangle]
 pub extern "C" fn abi_version() -> u32 {
@@ -1104,423 +1084,4 @@ pub extern "C" fn alloc_buffer(len: usize) -> *mut f64 {
 #[no_mangle]
 pub unsafe extern "C" fn free_buffer(ptr: *mut f64, len: usize) {
     drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)));
-}
-
-/// Numerical settings of the coupled solve. Not physical parameters.
-#[derive(Clone, Copy, Debug)]
-pub struct NewtonCfg {
-    /// Most Newton corrections applied per solve.
-    pub max_iter: usize,
-    /// Largest accepted constraint-complementarity violation (m).
-    pub tol: f64,
-    /// Verify the last correction with one more gather. Without it, the solve stops
-    /// after `max_iter` corrections (or earlier, when the first gather already meets `tol`).
-    pub check: bool,
-    /// When not converged, hand the iterate to the production sweeps instead of accepting it.
-    pub fallback: bool,
-}
-/// One row's gathered geometry, retained while all rows are solved together.
-#[derive(Default)]
-pub(crate) struct RowState {
-    bodies: Vec<Body>,
-    spins: Vec<Spin>,
-    groups: Vec<(usize, V, V)>,
-    rotors: Vec<(usize, V, V, f64, f64, f64)>,
-    response: AngularResponse,
-    directions: Vec<V>,
-    joint_flags: Vec<u32>,
-    error: f64,
-    disp: f64,
-    denom: f64,
-    live: bool,
-    skipped: bool,
-    residual: f64,
-    // Sparse geometric gradient J and displacement response U (dx = -U l) over
-    // degree-of-freedom slots 7*entity + {0..3 translation, 3..6 rotation, 6 spin}.
-    jv: Vec<(usize, f64)>,
-    uv: Vec<(usize, f64)>,
-    // Gradient of the damping displacement ∇C·(x − xⁿ) (differs from J: see `gather`'s consumers).
-    dv: Vec<(usize, f64)>,
-}
-fn linearize(es: &[Entity], st: &mut RowState) {
-    // DOF slots: 6 per entity (3 translation, 3 rotation vector).
-    st.jv.clear();
-    st.uv.clear();
-    st.dv.clear();
-    for b in &st.bodies {
-        let e = &es[b.id];
-        let o = b.id * 6;
-        for a in 0..3 {
-            if e[43] > 0.0 {
-                st.jv.push((o + a, b.gc[a]));
-                st.uv.push((o + a, b.gf[a] * e[43]));
-            }
-            if e[53] != 0.0 {
-                st.dv.push((o + a, b.gc[a]));
-            }
-        }
-        if e[54] != 0.0 && e[52] != 0.0 {
-            for a in 0..3 {
-                st.dv.push((o + 3 + a, b.arm[a]));
-            }
-        }
-        if !b.coupled && e[55] != 0.0 && e[52] != 0.0 {
-            let u = world_inverse(e, b.af);
-            for a in 0..3 {
-                st.jv.push((o + 3 + a, b.ac[a]));
-                st.uv.push((o + 3 + a, u[a]));
-            }
-        }
-    }
-    for &(carrier, gc, _) in &st.groups {
-        for a in 0..3 {
-            st.jv.push((carrier * 6 + 3 + a, gc[a]));
-            st.dv.push((carrier * 6 + 3 + a, gc[a]));
-        }
-    }
-    for &(carrier, angular) in &st.response.bodies {
-        for a in 0..3 {
-            st.uv.push((carrier * 6 + 3 + a, angular[a]));
-        }
-    }
-    for &(id, axis, coefficient, _) in &st.response.rotors {
-        for a in 0..3 {
-            st.uv.push((id * 6 + 3 + a, coefficient * axis[a]));
-        }
-    }
-    for sp in &st.spins {
-        if !sp.active {
-            continue;
-        }
-        for a in 0..3 {
-            st.jv.push((sp.id * 6 + 3 + a, sp.grad * sp.axis[a]));
-            st.dv.push((sp.id * 6 + 3 + a, sp.grad * sp.axis[a]));
-        }
-        if !st.response.owns(sp.id) && sp.inv > 0.0 && sp.grad.abs() > EPS {
-            for a in 0..3 {
-                st.uv.push((sp.id * 6 + 3 + a, sp.inv * sp.grad_f * sp.axis[a]));
-            }
-        }
-    }
-}
-fn yields(sp: &Spin, row: &Row, total: f64) -> bool {
-    sp.limit.is_finite()
-        && sp.limit >= 0.0
-        && row.inv_dt2 > 0.0
-        && sp.grad_f.abs() > EPS
-        && total.abs() * row.inv_dt2 * sp.grad_f.abs() > sp.limit + EPS
-}
-/// Solves `m x = b` in place (dense, partial pivoting, n x n row-major). False if singular.
-fn dense_solve(m: &mut [f64], b: &mut [f64], n: usize) -> bool {
-    for c in 0..n {
-        let mut piv = c;
-        for r in c + 1..n {
-            if m[r * n + c].abs() > m[piv * n + c].abs() {
-                piv = r;
-            }
-        }
-        let p = m[piv * n + c];
-        if !(p.abs() > 1e-300) {
-            return false;
-        }
-        if piv != c {
-            for k in 0..n {
-                m.swap(c * n + k, piv * n + k);
-            }
-            b.swap(c, piv);
-        }
-        let inv = 1.0 / m[c * n + c];
-        for r in c + 1..n {
-            let f = m[r * n + c] * inv;
-            if f != 0.0 {
-                for k in c..n {
-                    m[r * n + k] -= f * m[c * n + k];
-                }
-                b[r] -= f * b[c];
-            }
-        }
-    }
-    for r in (0..n).rev() {
-        let mut acc = b[r];
-        for k in r + 1..n {
-            acc -= m[r * n + k] * b[k];
-        }
-        b[r] = acc / m[r * n + r];
-    }
-    true
-}
-/// Coupled (all rows at once) Newton solve of the same XPBD row equations that
-/// `solve_row` sweeps through with Gauss-Seidel. Each pass gathers every row, solves
-/// the small dense system (Kc + γ·Kd + α) Δλ = r with an active set for λ ≤ 0
-/// (Kc = J M⁻¹ Fᵀ, Kd the damping-displacement gradient against the same response),
-/// and applies all corrections. The exact `gather` residual r = −C − αλ + γ·d decides
-/// convergence; the matrix only shapes the step, so the fixed point is the sweeps' one.
-/// Returns false, leaving a valid (partially solved) iterate, when it hits a case it
-/// does not handle (singular matrix, unstable yield pattern, or no convergence with
-/// `fallback`): the caller then continues with Gauss-Seidel sweeps.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn solve_newton(
-    es: &mut [Entity],
-    js: &mut [Joint],
-    members: &[Vec<usize>],
-    rows: &[Row],
-    mult: &mut [f64],
-    scratch: &mut Scratch,
-    cfg: NewtonCfg,
-) -> bool {
-    let n = rows.len();
-    if rows.iter().any(|r| r.zero) {
-        return false;
-    }
-    let Scratch { states, dense, touched, matrix, live, delta, active, sub_m, sub_b, .. } = scratch;
-    if states.len() < n {
-        states.resize_with(n, RowState::default);
-    }
-    if dense.len() < es.len() * 6 {
-        dense.resize(es.len() * 6, 0.0);
-    }
-    let gather_all = |es: &[Entity], js: &mut [Joint], states: &mut [RowState], live: &mut Vec<usize>, mult: &[f64]| -> f64 {
-        live.clear();
-        let mut worst: f64 = 0.0;
-        for r in 0..n {
-            let row = &rows[r];
-            let st = &mut states[r];
-            st.live = false;
-            st.skipped = false;
-            let error = gather(es, js, row, &mut st.bodies, &mut st.spins, &mut st.directions, &mut st.joint_flags);
-            st.error = error;
-            if error <= EPS && mult[r] == 0.0 {
-                st.skipped = true;
-                continue;
-            }
-            let mut disp = st.spins.iter().map(|s| s.disp).sum::<f64>();
-            for b in st.bodies.iter() {
-                let e = &es[b.id];
-                if e[53] != 0.0 {
-                    disp += dot(b.gc, sub(v(e, 0), v(e, 7)));
-                }
-                disp += dot(b.arm, rotation_vector(e));
-            }
-            st.disp = disp;
-            st.residual = -error - row.alpha * mult[r] + row.gamma * disp;
-            st.live = true;
-            live.push(r);
-            // Complementarity violation: λ<0 must have r=0; λ=0 must have r≥0.
-            let viol = if mult[r] < 0.0 { st.residual.abs() } else { (-st.residual).max(0.0) };
-            worst = worst.max(viol);
-        }
-        worst
-    };
-    // Writes the per-joint outputs and torque loads of the current multipliers.
-    let write_outputs = |es: &mut [Entity], js: &mut [Joint], states: &[RowState], live: &[usize], mult: &[f64], dl: &[f64], first: bool| {
-        for (k, &r) in live.iter().enumerate() {
-            let row = &rows[r];
-            let st = &states[r];
-            for sp in st.spins.iter() {
-                load(es, *sp, row, dl[k], first);
-            }
-            for (i, j) in js[row.start..row.end].iter_mut().enumerate() {
-                let share = j[38] * mult[r];
-                j[37] = st.joint_flags[i] as f64;
-                j[31] = share;
-                put_v(j, 32, scale(st.directions[i], share * row.inv_dt2));
-                j[35] = share.abs() * row.inv_dt2;
-            }
-        }
-    };
-    let mut applies = 0;
-    loop {
-        let worst = gather_all(es, js, states, live, mult);
-        let converged = worst <= cfg.tol;
-        let m = live.len();
-        if converged || applies >= cfg.max_iter {
-            // Final bookkeeping pass: no further correction.
-            delta.clear();
-            delta.resize(m, 0.0);
-            write_outputs(es, js, states, live, mult, delta, applies == 0);
-            return converged || !cfg.fallback;
-        }
-        // Responses, now that the iterate is not accepted.
-        for &r in live.iter() {
-            let row = &rows[r];
-            let st = &mut states[r];
-            for sp in st.spins.iter_mut() {
-                if sp.active && yields(sp, row, mult[r]) {
-                    sp.inv = sp.free;
-                    sp.yielded = true;
-                }
-            }
-            angular_response(es, members, &mut st.bodies, &st.spins, &mut st.groups, &mut st.rotors, &mut st.response);
-            st.denom = mechanical(es, &st.bodies, &st.spins, &st.response);
-        }
-        // Rows that cannot respond (zero effective mass and no compliance) stay out.
-        live.retain(|&r| {
-            let ok = (1.0 + rows[r].gamma) * states[r].denom + rows[r].alpha > EPS;
-            if !ok {
-                states[r].live = false;
-            }
-            ok
-        });
-        let m = live.len();
-        delta.clear();
-        delta.resize(m, 0.0);
-        let mut attempt = 0;
-        loop {
-            for &r in live.iter() {
-                linearize(es, &mut states[r]);
-            }
-            // matrix[k][j] = (Σ J_k·U_j) + γ_k Σ Jd_k·U_j + α_k δ_kj
-            matrix.clear();
-            matrix.resize(m * m, 0.0);
-            for (jj, &rj) in live.iter().enumerate() {
-                touched.clear();
-                for &(slot, u) in &states[rj].uv {
-                    dense[slot] += u;
-                    touched.push(slot);
-                }
-                for (kk, &rk) in live.iter().enumerate() {
-                    let (mut kc, mut kd) = (0.0, 0.0);
-                    for &(slot, jv) in &states[rk].jv {
-                        kc += jv * dense[slot];
-                    }
-                    for &(slot, dv) in &states[rk].dv {
-                        kd += dv * dense[slot];
-                    }
-                    matrix[kk * m + jj] = kc + rows[rk].gamma * kd + if kk == jj { rows[rk].alpha } else { 0.0 };
-                }
-                for &slot in touched.iter() {
-                    dense[slot] = 0.0;
-                }
-            }
-            // Active set for λ ≤ 0.
-            active.clear();
-            active.extend(live.iter().map(|&r| mult[r] < 0.0 || states[r].residual < 0.0));
-            let mut ok = true;
-            for _ in 0..(m + 3) {
-                let mut a = 0;
-                for k in 0..m {
-                    delta[k] = if active[k] { 0.0 } else { -mult[live[k]] };
-                    a += usize::from(active[k]);
-                }
-                if a > 0 {
-                    sub_m.clear();
-                    sub_m.resize(a * a, 0.0);
-                    sub_b.clear();
-                    sub_b.resize(a, 0.0);
-                    let mut ii = 0;
-                    for k in 0..m {
-                        if !active[k] {
-                            continue;
-                        }
-                        let mut b = states[live[k]].residual;
-                        for k2 in 0..m {
-                            if !active[k2] {
-                                b -= matrix[k * m + k2] * delta[k2];
-                            }
-                        }
-                        sub_b[ii] = b;
-                        let mut jj = 0;
-                        for k2 in 0..m {
-                            if active[k2] {
-                                sub_m[ii * a + jj] = matrix[k * m + k2];
-                                jj += 1;
-                            }
-                        }
-                        ii += 1;
-                    }
-                    if !dense_solve(sub_m, sub_b, a) {
-                        ok = false;
-                        break;
-                    }
-                    let mut ii = 0;
-                    for k in 0..m {
-                        if active[k] {
-                            delta[k] = sub_b[ii];
-                            ii += 1;
-                        }
-                    }
-                }
-                // Release rows pushed past λ = 0; admit slack rows now wanting tension.
-                let mut changed = false;
-                for k in 0..m {
-                    if active[k] && mult[live[k]] + delta[k] > 0.0 {
-                        active[k] = false;
-                        changed = true;
-                    }
-                }
-                if !changed {
-                    for k in 0..m {
-                        if !active[k] && mult[live[k]] == 0.0 {
-                            let mut pred = states[live[k]].residual;
-                            for k2 in 0..m {
-                                pred -= matrix[k * m + k2] * delta[k2];
-                            }
-                            if pred < -cfg.tol {
-                                active[k] = true;
-                                changed = true;
-                            }
-                        }
-                    }
-                }
-                if !changed {
-                    break;
-                }
-            }
-            if !ok {
-                return false;
-            }
-            // Motors that would exceed their torque limit at the proposed multipliers yield
-            // (drive stiffness shed), as in the sweeps: re-solve those rows.
-            let mut marked = false;
-            for (k, &r) in live.iter().enumerate() {
-                let row = &rows[r];
-                let st = &mut states[r];
-                let mut dirty = false;
-                for sp in st.spins.iter_mut() {
-                    if sp.active && !sp.yielded && yields(sp, row, mult[r] + delta[k]) {
-                        sp.inv = sp.free;
-                        sp.yielded = true;
-                        dirty = true;
-                    }
-                }
-                if dirty {
-                    angular_response(es, members, &mut st.bodies, &st.spins, &mut st.groups, &mut st.rotors, &mut st.response);
-                    st.denom = mechanical(es, &st.bodies, &st.spins, &st.response);
-                    marked = true;
-                }
-            }
-            if !marked {
-                break;
-            }
-            attempt += 1;
-            if attempt == 6 {
-                return false;
-            }
-        }
-        // Outputs and corrections, as solve_row does after its multiplier update.
-        for (k, &r) in live.iter().enumerate() {
-            mult[r] += delta[k];
-        }
-        write_outputs(es, js, states, live, mult, delta, applies == 0);
-        for (k, &r) in live.iter().enumerate() {
-            let l = delta[k];
-            let st = &states[r];
-            if l == 0.0 || st.denom <= EPS {
-                continue;
-            }
-            st.response.apply(es, l);
-            for b in st.bodies.iter() {
-                correct(es, b, l);
-            }
-            for sp in st.spins.iter() {
-                if !st.response.owns(sp.id) {
-                    correct_spin(es, sp, l);
-                }
-            }
-        }
-        applies += 1;
-        if applies >= cfg.max_iter && !cfg.check {
-            return true;
-        }
-    }
 }
