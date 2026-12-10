@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a6d10e8324 | v2 5efd0269d92f55a0ac06 | 2026-12-10T23:10 | 1/1 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
 | 2f337256aa | v2 a0c452010be591dfbf83 | 2026-12-10T18:45 | 1/1 | 0.39 | 1.00 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 b36c32812b7278b8d042 | 2026-12-10T13:07 | 1/1 | 0.39 | 1.02 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 347f72cc19817ff805c8 | 2026-12-10T12:26 | 1/1 | 0.39 | 1.02 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
@@ -116,6 +117,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a6d10e8324 | v2 0301578ffdc5c3b60b10 | 2026-12-10T23:10 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
 | 2f337256aa | v2 850186c85297fb5d0c91 | 2026-12-10T18:45 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 fcb6260a83c9244d3b02 | 2026-12-10T13:07 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 e30c4a94f88fb9e2fd04 | 2026-12-10T12:26 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
@@ -224,6 +226,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a6d10e8324 | v2 eb24589027fb806f3f2d | 2026-12-10T23:10 | 1/1 | 0.41 | 2.77 | 2684 | 2987 | 6 | good-fit | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
 | 2f337256aa | v2 65f333044347d59152a7 | 2026-12-10T18:45 | 1/1 | 0.52 | 2.18 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 d4bba836b2ea56afab22 | 2026-12-10T13:07 | 1/1 | 0.56 | 2.17 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 06b7310a860ccd9c5f0d | 2026-12-10T12:26 | 1/1 | 0.56 | 2.17 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
@@ -332,6 +335,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a6d10e8324 | v2 039069ca6db15e2307f1 | 2026-12-10T23:10 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
 | 2f337256aa | v2 f01e039a2c4994076dc5 | 2026-12-10T18:45 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 1680839d0217f7ad9e29 | 2026-12-10T13:07 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 d7207dcbf6adca5c30c1 | 2026-12-10T12:26 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
@@ -440,6 +444,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a6d10e8324 | v2 16711bc41c0286ad5882 | 2026-12-10T23:10 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
 | 2f337256aa | v2 32a972396d05abd64381 | 2026-12-10T18:45 | 1/1 | 3.19 | 0.39 | unavailable | 2985 | 6 | stable-estimate | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 dab982c5a0caf1e7bd10 | 2026-12-10T13:07 | 1/1 | 3.43 | 0.25 | unavailable | 2991 | 6 | stable-estimate | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 5b14b82c8ba1c757a171 | 2026-12-10T12:26 | 1/1 | 3.43 | 0.25 | unavailable | 2991 | 6 | stable-estimate | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
@@ -473,6 +478,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a6d10e8324 | v2 8a08eb4bbdde7160cabb | 2026-12-10T23:10 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
 | 2f337256aa | v2 9ae3e957ab0b7e7156b7 | 2026-12-10T18:45 | 1/1 | 3.61 | 1.61 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #194 from tobbelobb/physics/coupled-cable-solve |
 | fceed731f9 | v2 d567c48f1073b22a0b6b | 2026-12-10T13:07 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #193 from tobbelobb/autocal/stiffness-acceptance |
 | 805c7c760f | v2 336ff1fd4510bf21d778 | 2026-12-10T12:26 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #192 from tobbelobb/autocal/shared-range-physics |
