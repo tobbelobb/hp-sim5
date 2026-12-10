@@ -6,7 +6,7 @@ import { runFixture } from '../parity3d/oracle.mjs';
 import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../../src/js/cable_joints_3d/native_physics_engine.js';
 import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_engine.js';
-import { CableJointComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
+import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText, getAttribute } from '../../src/js/usd/stage.js';
 import { runTrajectory } from '../../scripts/profile_headless.mjs';
@@ -15,7 +15,7 @@ import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
 preparePhysicsArtifacts('native', 'wasm');
 
 // Two immobile 1 m legs. Isolate preload from gravity, motion and guide slip.
-function structuralHomeScene(ea, firstRestLength) {
+function structuralHomeScene(ea, firstRestLength, seriesCompliance = 0.001) {
   const anchors = ['Left', 'Middle', 'Right'].map((name, x) => `
     def Xform "${name}" {
       token[] ecs:tags = ["Anchor"]
@@ -47,7 +47,7 @@ def Xform "World" {
       token[] cablePath:linkTypes = ["attachment", "attachment", "attachment"]
       bool[] cablePath:clockwise = [0, 0, 0]
       double cablePath:stiffnessPerUnitLength = ${ea}
-      double cablePath:seriesCompliance = 0.001
+      double cablePath:seriesCompliance = ${seriesCompliance}
       double cablePath:initialTension = 20.0
     }
   }
@@ -194,6 +194,30 @@ for (const [name, createBackend] of [
       assert.notEqual(mixed, source);
       assert.deepEqual(observe(mixed), derived);
     });
+  });
+
+  test(`${name} reports failed cable steps and preserves the last completed state`, () => {
+    const backend = createBackend();
+    try {
+      const { world, dt } = createHeadlessWorld(structuralHomeScene(1000, 0.5, 0), {
+        cableSolverBackend: backend, scenePrimPath: '/World/Scene',
+      });
+      world.update(dt);
+      const path = world.getComponent(world.query([CablePathComponent])[0], CablePathComponent);
+      const valid = path.compliancePerUnitLength;
+      for (const [compliance, message] of [
+        [0, 'Cable constraints did not converge'], // Fixed anchors cannot shorten.
+        [Number.MAX_VALUE, 'Non-finite physics step'], // Finite input overflows at 2 ms.
+      ]) {
+        path.compliancePerUnitLength = compliance;
+        const before = backend.regions.map(region => region.data.slice());
+        assert.throws(() => world.update(dt), { name: 'RangeError', message });
+        backend.refreshMemory();
+        assert.deepEqual(backend.regions.map(region => region.data.slice()), before);
+      }
+      path.compliancePerUnitLength = valid;
+      world.update(dt);
+    } finally { backend.dispose(); }
   });
 
   test(`${name} rejects non-finite positions without advancing physics`, () => {

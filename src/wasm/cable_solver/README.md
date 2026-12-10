@@ -82,12 +82,13 @@ use a native profiler to inspect Rust frames. Record plain timings separately.
 
 Native callers use `hp_sim5_cable_solver::engine::PhysicsWorld::new(entities,
 paths)`, set `options`, then call `step(dt)`. The core retains state and exposes
-entity records and `path_data(index)` for observations or edits. A non-finite
-current position returns `InvalidPosition` with the zero-based entity row
-before physics changes any state. The JavaScript hosts throw a `RangeError`
-with that row. Repair the position and call `step` again. There are no
-browser callbacks, JS transcendental imports, scene parsers, sockets or logging
-dependencies in this API. The C ABI in `abi.rs` only allocates/accesses that world.
+entity records and `path_data(index)` for observations or edits. A failed step restores the
+starting entity, cable and spool state. Rust distinguishes a non-finite starting
+position (with its entity row), non-finite arithmetic, and failure to converge.
+Native and Wasm JavaScript callers receive a `RangeError` and can correct the input
+or retry from the same state. The signed C ABI status in `abi.rs` is zero on
+success, a positive one-based entity row for an invalid starting position, −1
+for non-finite arithmetic, and −2 for nonconvergence.
 The Node-API adapter in `native/node_bridge.c` supplies the same prepared scene
 and motor records through this ABI, and owns only validation, views and lifetime.
 Native Rust tests and native/Wasm fixture tests exercise continuing integration,
@@ -164,8 +165,9 @@ A matrix-free projected sweep resolves independent rows directly. If a length re
 exceeds 1e-12 m, independent groups of up to 64 connected rows get a dense active-set correction.
 Larger connected groups and singular active blocks continue with projected sweeps, up to the largest
 authored iteration count clamped to 32–256. All strategies share the same rows,
-compliances and unilateral bounds. The sequential limit bounds runtime and can leave
-an error in an ill-conditioned system.
+compliances and unilateral bounds. The step checks the final multipliers against the motion they actually apply.
+A row carrying load must balance to 1e-12 m. An unloaded row may remain slack.
+Exhausting the iteration budget with a violated row rejects the step.
 
 The engine sums the resulting translations and angular impulses before moving each body
 or shaft. Position motors that exceed their final drive limit are saturated and the step
