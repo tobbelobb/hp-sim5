@@ -148,26 +148,27 @@ def test_hp5_two_good_fits_stop_without_waiting_for_three_half_mm_steps(tmp_path
     assert np.isclose(result.step_mm,1.2) and not result.stable_hit
 
 
-@pytest.mark.parametrize(("make_fit", "steps_to_stop", "reason"), [
-    (_fit, 5, "stable-estimate"),
-    (_hp5_fit, 4, "good-fit"),
+@pytest.mark.parametrize("failed_fit_admissible", [True, False])
+@pytest.mark.parametrize(("make_fit", "failed_iteration", "steps_to_stop", "reason"), [
+    (_fit, 3, 6, "stable-estimate"),
+    (_hp5_fit, 2, 4, "good-fit"),
 ])
-def test_failed_stiffness_refit_breaks_convergence_streak(tmp_path, make_fit, steps_to_stop, reason):
-    from autocal.stiffness_acceptance import CORRECTIVE_REFIT_FAILED, StiffnessAcceptance
-
+def test_failed_stiffness_refit_breaks_convergence_streak(
+    tmp_path, make_fit, failed_iteration, steps_to_stop, reason, failed_fit_admissible,
+):
     policy = stopping.StoppingPolicy(patience=20, stop_file=tmp_path / "stop")
     history = []
     for iteration in range(1, steps_to_stop + 1):
-        candidate = make_fit(iteration, 0.1 * iteration)
-        if iteration == 2:
-            # Even a failed refit back to configured stiffness has an outcome.
-            selection = StiffnessAcceptance({"source": "compliance_probe", "spring_k_multiplier": 1.1})
-            candidate["plan"]["measured_stiffness"] = selection.reject(
-                StiffnessAcceptance(), CORRECTIVE_REFIT_FAILED,
-            ).report()
-        history.append(candidate)
-        result = policy.update(history, iteration=iteration, admissible=True,
-                               underconstrained=False, log_line=lambda _: None)
+        refit_failed = iteration == failed_iteration
+        admissible = not refit_failed or failed_fit_admissible
+        if admissible:
+            history.append(make_fit(iteration, 0.1 * iteration))
+        result = policy.update(history, iteration=iteration, admissible=admissible,
+                               underconstrained=not admissible, log_line=lambda _: None,
+                               refit_failed=refit_failed)
+        if refit_failed:
+            assert policy.previous_anchors is None
+            assert policy.stable_streak == policy.good_fit_streak == 0
         if iteration < steps_to_stop:
             assert result.decision == "collect"
     assert result.reason == reason

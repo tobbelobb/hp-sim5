@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from autocal.dataset_roles import measurement_groups
-from autocal.stiffness_acceptance import CORRECTIVE_REFIT_FAILED
 
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -145,14 +144,13 @@ class StoppingPolicy:
         return float(np.max(np.abs(anchors - previous)))
 
     def update(self, history, *, iteration: int, admissible: bool,
-               underconstrained: bool, log_line: Callable[[str], None]) -> StopDecision:
+               underconstrained: bool, log_line: Callable[[str], None],
+               refit_failed: bool = False) -> StopDecision:
         rank = history_rank_position(history, iteration=iteration) if admissible else None
         improved = admissible and rank == 1
         step_mm = None
         current = next((c for c in reversed(history) if int(c.get("iteration", -1)) == int(iteration)), {})
         plan = current.get("plan") or {}
-        stiffness = plan.get("measured_stiffness")
-        refit_failed = isinstance(stiffness, dict) and bool(stiffness.get(CORRECTIVE_REFIT_FAILED))
         dataset = plan.get("dataset") or {}
         points = [point for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
         extra_coverage = (sum(any(extra.get("accepted") for extra in point.get("extra_sensor_ranges", []))
@@ -173,12 +171,13 @@ class StoppingPolicy:
                      and std is not None and std <= hp5_good_std and rms is not None)
         if admissible:
             self.no_improve = 0 if improved else self.no_improve + 1
-            # A rolled-back fit can still be selected on patience or a manual stop.
-            # It provides no evidence that the newly proposed model settled.
-            if refit_failed:
-                self.previous_anchors = None
-            else:
-                step_mm = self._step(history, iteration)
+        # A rolled-back fit can still be selected on patience or a manual stop.
+        # It provides no evidence that the newly proposed model settled.
+        if refit_failed:
+            self.previous_anchors = None
+            self.stable_streak = 0
+        elif admissible:
+            step_mm = self._step(history, iteration)
             stable = step_mm is not None and step_mm <= self.stable_step_mm
             if hp5:
                 uncertainty = _float_or_none(current.get("anchor_uncertainty_mm"))
