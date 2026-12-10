@@ -1,0 +1,3 @@
+# NeDO-inspired acceleration of the native cable solver
+
+An experimental, off-by-default coupled solve of all cable rows (no neural network) is 1.1–1.5× faster per physics step on HP3/HP4 and 3–3.6× on HP5 at 20 sweeps and about 1.3–1.4× faster per simulated second in real autocalibration, applied only to steps that pass empirical acceptance checks (33–100% of steps); equivalence with the production sweeps and physical correctness are not established, the research exposed three existing-model ambiguities (physics gaps A18–A20), and one hysteresis/stick-slip autocal run failed to converge. [Report](report.md).

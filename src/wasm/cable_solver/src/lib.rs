@@ -28,7 +28,9 @@ fn atan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
 mod abi;
+pub mod coupled;
 pub mod engine;
+pub use coupled::{active_set_step, ActiveSetWork, CoupledConfig, Fallback, Outcome, RowAudit, SolveReport, FALLBACKS};
 fn length(v: V) -> f64 {
     // Scaled, compensated three-term sum, matching V8's three-argument hypot.
     // See https://github.com/v8/v8/blob/13.6.233/src/builtins/math.tq#L406-L426.

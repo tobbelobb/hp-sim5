@@ -1,0 +1,40 @@
+-- hp3_heavy
+shadow: 1500 sampled steps (every 20, skip 0); truth = it:500
+errors are rms/max vs truth; 'same' = only steps where variant and truth agree on which cables are taut
+variant         us/step  same% |    pos um (all)     |    pos um (same)    |  tension mN (all)   |  tension mN (same)  |   enc udeg (same)  
+it:500          1309.12  (truth)
+it:20             68.40  100.0 |    0.000/0.004     |    0.000/0.004     |    0.163/14.164    |    0.163/14.164    |   20.983/1484.854 
+cp:1e-7           51.83  100.0 |    0.002/0.024     |    0.002/0.024     |    0.849/16.276    |    0.849/16.276    | 1833.157/99685.248
+it:20          slip mismatches vs truth: 1
+cp:1e-7        coupled solve accepted 52.5% (787 of 1500 steps); accepted-only pos um    0.003/0.024     tension mN    1.153/16.276    enc udeg 2530.651/99685.248; slip mismatches vs truth 1
+               declined: torque margin: 72, slack cable held by damping: 5, geometry too nonlinear: 636
+-- hp3_light
+shadow: 1500 sampled steps (every 20, skip 0); truth = it:500
+errors are rms/max vs truth; 'same' = only steps where variant and truth agree on which cables are taut
+variant         us/step  same% |    pos um (all)     |    pos um (same)    |  tension mN (all)   |  tension mN (same)  |   enc udeg (same)  
+it:500          1522.75  (truth)
+it:20             78.85  100.0 |    3.287/16.256    |    3.287/16.256    |   16.049/129.294   |   16.049/129.294   | 1069.365/6742.303 
+cp:1e-7           57.65   99.9 |    0.472/4.396     |    0.472/4.396     |    2.462/47.562    |    2.463/47.562    |  155.292/1979.909 
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 51.3% (770 of 1500 steps); accepted-only pos um    0.003/0.019     tension mN    0.042/0.395     enc udeg    0.909/6.571    ; slip mismatches vs truth 0
+               declined: slack cable held by damping: 512, geometry too nonlinear: 218
+-- hp3_soft
+shadow: 1500 sampled steps (every 20, skip 0); truth = it:500
+errors are rms/max vs truth; 'same' = only steps where variant and truth agree on which cables are taut
+variant         us/step  same% |    pos um (all)     |    pos um (same)    |  tension mN (all)   |  tension mN (same)  |   enc udeg (same)  
+it:500          1493.76  (truth)
+it:20             77.98  100.0 |    0.000/0.000     |    0.000/0.000     |    0.000/0.000     |    0.000/0.000     |    0.000/0.000    
+cp:1e-7           75.14  100.0 |    0.000/0.001     |    0.000/0.001     |    0.001/0.008     |    0.001/0.008     |    0.045/0.751    
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 21.5% (323 of 1500 steps); accepted-only pos um    0.000/0.001     tension mN    0.001/0.008     enc udeg    0.097/0.751    ; slip mismatches vs truth 0
+               declined: slack cable held by damping: 1015, geometry too nonlinear: 162
+-- hp3_stiff
+shadow: 1500 sampled steps (every 20, skip 0); truth = it:500
+errors are rms/max vs truth; 'same' = only steps where variant and truth agree on which cables are taut
+variant         us/step  same% |    pos um (all)     |    pos um (same)    |  tension mN (all)   |  tension mN (same)  |   enc udeg (same)  
+it:500          1586.95  (truth)
+it:20             80.74   92.9 |    0.075/0.617     |    0.055/0.613     |  111.018/849.820   |  113.573/849.820   |   78.396/3656.329 
+cp:1e-7           50.20   93.8 |    0.056/0.617     |    0.025/0.613     |   32.265/391.813   |   28.716/391.813   |   70.154/3656.329 
+it:20          slip mismatches vs truth: 0
+cp:1e-7        coupled solve accepted 64.2% (963 of 1500 steps); accepted-only pos um    0.002/0.036     tension mN    1.182/6.667     enc udeg    1.627/26.538   ; slip mismatches vs truth 0
+               declined: slack cable held by damping: 185, geometry too nonlinear: 352

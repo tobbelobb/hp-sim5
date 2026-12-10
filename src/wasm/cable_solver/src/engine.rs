@@ -914,8 +914,29 @@ pub struct InvalidPosition {
     pub row: usize,
 }
 
+/// Numerical-method choices of the cable solve. They are never physical parameters, and the
+/// defaults are the production Gauss-Seidel sweeps.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SolverSettings {
+    /// Replaces every cable's sweep count (benchmarks and shadow evaluation).
+    pub iterations: Option<usize>,
+    /// Coupled solve of all rows (see `coupled`). Overrides `options[19]` when set.
+    pub coupled: Option<CoupledConfig>,
+    /// Diagnostic: sweep backwards on even iterations. A converged solution that depends on the
+    /// sweep order is one the equations alone do not determine.
+    pub reverse_sweeps: bool,
+    /// Record every row's discrete equation at the end of each solve (`PhysicsWorld::row_audit`).
+    pub audit: bool,
+}
+
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
+    pub settings: SolverSettings,
+    coupled: coupled::Workspace,
+    report: SolveReport,
+    audit: Vec<RowAudit>,
+    entity_backup: Vec<Entity>,
+    joint_backup: Vec<Joint>,
     pub entities: Vec<Entity>,
     pub options: [f64; OPTIONS],
     cables: Vec<Cable>,
@@ -979,6 +1000,12 @@ impl PhysicsWorld {
         let mut options = [0.0; OPTIONS];
         options[15] = f64::NAN;
         Self {
+            settings: SolverSettings::default(),
+            coupled: coupled::Workspace::default(),
+            report: SolveReport::default(),
+            audit: Vec::new(),
+            entity_backup: Vec::new(),
+            joint_backup: Vec::new(),
             entities,
             options,
             cables,
@@ -991,6 +1018,39 @@ impl PhysicsWorld {
             snapshot: Vec::new(),
             saturated: Vec::new(),
         }
+    }
+    /// Deep copy of all persistent state, for comparing solver variants from identical states.
+    pub fn fork(&self) -> Self {
+        Self {
+            settings: self.settings,
+            coupled: coupled::Workspace::default(),
+            report: self.report.clone(),
+            audit: Vec::new(),
+            entity_backup: Vec::new(),
+            joint_backup: Vec::new(),
+            entities: self.entities.clone(),
+            options: self.options,
+            cables: self.cables.clone(),
+            children: self.children.clone(),
+            joints: self.joints.clone(),
+            rows: self.rows.clone(),
+            shared: self.shared.clone(),
+            topology_version: self.topology_version,
+            scratch: Scratch::default(),
+            snapshot: self.snapshot.clone(),
+            saturated: self.saturated.clone(),
+        }
+    }
+    /// Counters of the coupled solve: attempts, acceptances and why attempts were declined.
+    pub fn solve_report(&self) -> &SolveReport {
+        &self.report
+    }
+    /// Rows of the last cable solve checked against their discrete equations (needs `settings.audit`).
+    pub fn row_audit(&self) -> &[RowAudit] {
+        &self.audit
+    }
+    pub fn reset_solve_report(&mut self) {
+        self.report = SolveReport::default();
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
         &mut self.cables[index].data
@@ -3031,7 +3091,7 @@ impl PhysicsWorld {
                     self.rows.push(Row {
                         start: first + start,
                         end: first + end,
-                        iterations: c.data[5] as usize,
+                        iterations: self.settings.iterations.unwrap_or(c.data[5] as usize),
                         zero: row_zero,
                         alpha: if !row_zero && valid_dt { compliance / (dt * dt) } else { 0.0 },
                         gamma: if !zero && valid_dt { (cpl * b / dt).max(0.0) } else { 0.0 },
@@ -3121,8 +3181,39 @@ impl PhysicsWorld {
             let members = rotor_members(&self.entities, &kinematic);
             let max = self.rows.iter().map(|r| r.iterations).max().unwrap_or(1);
             let mut multipliers = vec![0.0; self.rows.len()];
-            for iter in 0..max {
-                let forward = iter % 2 == 0;
+            // `options[19]` > 0 selects the coupled solve at that tolerance (m); 0 keeps the
+            // production sweeps. The attempt is transactional: when it declines, every entity and
+            // joint is restored and the sweeps run from scratch, so a decline leaves no trace.
+            let coupled = self.settings.coupled.or_else(|| {
+                (self.options[19] > 0.0).then(|| CoupledConfig::new(self.options[19]))
+            });
+            let mut solved = false;
+            if let Some(cfg) = coupled {
+                self.entity_backup.clone_from(&self.entities);
+                self.joint_backup.clone_from(&self.joints);
+                match coupled::solve(
+                    &mut self.entities,
+                    &mut self.joints,
+                    &members,
+                    &self.rows,
+                    &mut multipliers,
+                    &mut self.coupled,
+                    &cfg,
+                ) {
+                    Ok((passes, violation, nonlinearity)) => {
+                        self.report.record(Outcome::Accepted { passes, violation, nonlinearity });
+                        solved = true;
+                    }
+                    Err(reason) => {
+                        self.report.record(Outcome::Declined(reason));
+                        self.entities.clone_from(&self.entity_backup);
+                        self.joints.clone_from(&self.joint_backup);
+                        multipliers.fill(0.0);
+                    }
+                }
+            }
+            for iter in 0..if solved { 0 } else { max } {
+                let forward = (iter % 2 == 0) != self.settings.reverse_sweeps;
                 for k in 0..self.rows.len() {
                     let r = if forward { k } else { self.rows.len() - 1 - k };
                     let row = self.rows[r];
@@ -3139,6 +3230,9 @@ impl PhysicsWorld {
                         &mut self.scratch,
                     );
                 }
+            }
+            if self.settings.audit {
+                coupled::audit(&self.entities, &mut self.joints, &self.rows, &mut self.coupled, &multipliers, &mut self.audit);
             }
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {

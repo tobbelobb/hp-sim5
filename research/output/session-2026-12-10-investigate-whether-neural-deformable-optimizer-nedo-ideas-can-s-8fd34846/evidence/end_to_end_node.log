@@ -1,0 +1,44 @@
+hp3_interactive_baseline_r1 28.8 us/step
+hp3_interactive_gs_r1 27.1 us/step
+hp3_interactive_coupled_r1 33.5 us/step
+hp3_autocal_baseline_r1 86.6 us/step
+hp3_autocal_gs_r1 86.5 us/step
+hp3_autocal_coupled_r1 59.0 us/step
+hp4_interactive_baseline_r1 119.2 us/step
+hp4_interactive_gs_r1 112.6 us/step
+hp4_interactive_coupled_r1 105.6 us/step
+hp4_autocal_baseline_r1 158.4 us/step
+hp4_autocal_gs_r1 152.8 us/step
+hp4_autocal_coupled_r1 139.8 us/step
+hp5_interactive_baseline_r1 36.0 us/step
+hp5_interactive_gs_r1 33.4 us/step
+hp5_interactive_coupled_r1 41.4 us/step
+hp5_autocal_baseline_r1 114.0 us/step
+hp5_autocal_gs_r1 113.2 us/step
+hp5_autocal_coupled_r1 38.3 us/step
+hp3_interactive_baseline_r2 28.8 us/step
+hp3_interactive_gs_r2 26.8 us/step
+hp3_interactive_coupled_r2 33.6 us/step
+hp3_autocal_baseline_r2 86.2 us/step
+hp3_autocal_gs_r2 86.3 us/step
+hp3_autocal_coupled_r2 59.0 us/step
+hp4_interactive_baseline_r2 120.7 us/step
+hp4_interactive_gs_r2 112.4 us/step
+hp4_interactive_coupled_r2 103.3 us/step
+hp4_autocal_baseline_r2 155.8 us/step
+hp4_autocal_gs_r2 151.8 us/step
+hp4_autocal_coupled_r2 138.3 us/step
+hp5_interactive_baseline_r2 35.4 us/step
+hp5_interactive_gs_r2 32.6 us/step
+hp5_interactive_coupled_r2 41.1 us/step
+hp5_autocal_baseline_r2 112.6 us/step
+hp5_autocal_gs_r2 112.3 us/step
+hp5_autocal_coupled_r2 38.1 us/step
+| workload | baseline | candidate, solve off | coupled | speed-up vs baseline |
+|---|---:|---:|---:|---:|
+| hp3 interactive | 28.8 | 26.9 | 33.6 | 0.86x |
+| hp3 autocal | 86.4 | 86.4 | 59.0 | 1.47x |
+| hp4 interactive | 120.0 | 112.5 | 104.4 | 1.15x |
+| hp4 autocal | 157.1 | 152.3 | 139.0 | 1.13x |
+| hp5 interactive | 35.7 | 33.0 | 41.3 | 0.86x |
+| hp5 autocal | 113.3 | 112.8 | 38.2 | 2.97x |
