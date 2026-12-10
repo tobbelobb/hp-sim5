@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 42bd07f7ab | v2 50cf05f52f936f9a6d70 | 2026-12-10T11:40 | 1/1 | 0.39 | 1.02 | 2328 | 2992 | 6 | stable-estimate | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
 | ce2e08d486 | v2 c552a34234a4b802965b | 2026-12-10T09:42 | 1/1 | 0.39 | 1.02 | 2330 | 2983 | 6 | stable-estimate | ok | Merge pull request #189 from tobbelobb/physics/b1-matched-contact |
 | 36dd731c5c | v2 7fdfbf050a81398fe3f6 | 2026-12-10T08:47 | 1/1 | 0.39 | 1.02 | 2330 | 2983 | 6 | stable-estimate | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 713533364a94b93e7246 | 2026-12-09T16:24 | 1/1 | 0.39 | 1.02 | 2330 | 2983 | 6 | stable-estimate | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
@@ -112,6 +113,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 42bd07f7ab | v2 130488d8f7ece1dbc66f | 2026-12-10T11:40 | 1/1 | 0.44 | 1.04 | 2560 | 3156 | 6 | stable-estimate | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
 | ce2e08d486 | v2 6fe7354849d3bc083626 | 2026-12-10T09:42 | 1/1 | 0.82 | 0.64 | 2629 | 3556 | 7 | stable-estimate | ok | Merge pull request #189 from tobbelobb/physics/b1-matched-contact |
 | 36dd731c5c | v2 0601f8f787e57f4d6dde | 2026-12-10T08:47 | 1/1 | 0.82 | 0.64 | 2629 | 3556 | 7 | stable-estimate | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 7a74a2ab668c3c8101ce | 2026-12-09T16:24 | 1/1 | 0.82 | 0.64 | 2629 | 3556 | 7 | stable-estimate | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
@@ -216,6 +218,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 42bd07f7ab | v2 fb067e20d63a295ab1cc | 2026-12-10T11:40 | 1/1 | 0.52 | 2.18 | 2111 | 2403 | 5 | good-fit | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
 | ce2e08d486 | v2 824f2698e2b7793efcd4 | 2026-12-10T09:42 | 1/1 | 0.51 | 2.19 | 2110 | 2403 | 5 | good-fit | ok | Merge pull request #189 from tobbelobb/physics/b1-matched-contact |
 | 36dd731c5c | v2 861e002e7a25dcea7065 | 2026-12-10T08:47 | 1/1 | 0.51 | 2.19 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 ed5533608c6be4052c8c | 2026-12-09T16:24 | 1/1 | 0.51 | 2.19 | 2110 | 2402 | 5 | good-fit | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
@@ -320,6 +323,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 42bd07f7ab | v2 13dffbd6883707f04feb | 2026-12-10T11:40 | 1/1 | 0.32 | 0.55 | 2276 | 2585 | 5 | good-fit | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
 | ce2e08d486 | v2 1191167c63165a33975e | 2026-12-10T09:42 | 1/1 | 0.64 | 0.81 | 2210 | 2538 | 5 | good-fit | ok | Merge pull request #189 from tobbelobb/physics/b1-matched-contact |
 | 36dd731c5c | v2 ddec298496df2346a688 | 2026-12-10T08:47 | 1/1 | 0.64 | 0.81 | 2210 | 2538 | 5 | good-fit | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 7435322fc4c8dc73c13c | 2026-12-09T16:24 | 1/1 | 0.64 | 0.81 | 2210 | 2538 | 5 | good-fit | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
@@ -424,6 +428,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 42bd07f7ab | v2 7d9ebff6eee2730e7d97 | 2026-12-10T11:40 | 1/1 | 3.19 | 0.39 | unavailable | 2985 | 6 | stable-estimate | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
 | ce2e08d486 | v2 5d789e2b9f6ee0a0f78f | 2026-12-10T09:42 | 1/1 | 3.19 | 0.39 | unavailable | 2985 | 6 | stable-estimate | ok | Merge pull request #189 from tobbelobb/physics/b1-matched-contact |
 | 36dd731c5c | v2 352e766b43bde7747e3a | 2026-12-10T08:47 | 1/1 | 3.43 | 0.25 | unavailable | 2991 | 6 | stable-estimate | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 3b545e17b9c95f68ccba | 2026-12-09T16:24 | 1/1 | 3.19 | 0.40 | unavailable | 2984 | 6 | stable-estimate | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
@@ -453,6 +458,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 42bd07f7ab | v2 7801f35cf3914051a771 | 2026-12-10T11:40 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #190 from tobbelobb/physics/a16-scene-initialization |
 | ce2e08d486 | v2 471ccc7bc30ea3a715e0 | 2026-12-10T09:42 | 1/1 | 3.61 | 1.61 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #189 from tobbelobb/physics/b1-matched-contact |
 | 36dd731c5c | v2 d0e477316408e606215a | 2026-12-10T08:47 | 1/1 | 4.65 | 1.38 | unavailable | 2382 | 5 | good-fit | ok | Merge pull request #187 from tobbelobb/physics/s5s6-material-payout |
 | 3230f66195 | v2 2cba5028ca6fa3aef31c | 2026-12-09T16:24 | 1/1 | 4.64 | 1.39 | unavailable | 2381 | 5 | good-fit | ok | Merge pull request #185 from tobbelobb/physics/m8x3-simulator-proximal-readings |
