@@ -1,0 +1,101 @@
+{
+  "dataset_sha256": "60dbe7f66f47c59c0808f6f8fce3cbb54453a37064807d5d6e9ad5f56387f924",
+  "truth_sha256": "3e3ee68bd4c6754ac62bcc1207ef29e659bccc21cafa24490200d047c2a20123",
+  "sweeps": 5,
+  "points": 200,
+  "ea_n": 18000.0,
+  "bearing_torque_nm": 0.0,
+  "radius_mm": 6.5,
+  "band_n": 0.0,
+  "transfer": {
+    "encoder_reversals": 82,
+    "bearing_candidate_pairs": 656,
+    "load_matched_bearing_pairs": 656,
+    "top_path_reads": 656,
+    "mixed_sign_path_reads": 0,
+    "load_match_n": 0.1,
+    "mixed_sign_floor_n": 0.01,
+    "errors": {
+      "ideal_guides": {
+        "count": 1968,
+        "mean_abs_n": 0.0,
+        "p95_abs_n": 0.0,
+        "max_abs_n": 0.0
+      },
+      "reversal_zero_model": {
+        "count": 656,
+        "mean_abs_n": 0.0,
+        "p95_abs_n": 0.0,
+        "max_abs_n": 0.0
+      },
+      "reversal_saturated_model": {
+        "count": 656,
+        "mean_abs_n": 0.0,
+        "p95_abs_n": 0.0,
+        "max_abs_n": 0.0
+      },
+      "per_read_saturated_model": {
+        "count": 1312,
+        "mean_abs_n": 0.0,
+        "p95_abs_n": 0.0,
+        "max_abs_n": 0.0
+      },
+      "band_overshoot": {
+        "count": 1312,
+        "mean_abs_n": 0.0,
+        "p95_abs_n": 0.0,
+        "max_abs_n": 0.0
+      }
+    },
+    "load_match_sensitivity": [
+      {
+        "threshold_n": 0.05,
+        "count": 652,
+        "zero_mean_abs_n": 0.0,
+        "saturated_mean_abs_n": 0.0
+      },
+      {
+        "threshold_n": 0.1,
+        "count": 656,
+        "zero_mean_abs_n": 0.0,
+        "saturated_mean_abs_n": 0.0
+      },
+      {
+        "threshold_n": 0.2,
+        "count": 656,
+        "zero_mean_abs_n": 0.0,
+        "saturated_mean_abs_n": 0.0
+      }
+    ]
+  },
+  "rms_definition": "Square root of the mean across points of the sum of squared measured range residuals at each point, in mm.",
+  "common_retained_point_count": 200,
+  "command_model": {
+    "optimizer": {
+      "success": true,
+      "status": 2,
+      "message": "`ftol` termination condition is satisfied."
+    },
+    "top_z_error_mm": 0.6096090206888221,
+    "worst_anchor_mm": 0.6096090206888221,
+    "home_offsets_skipped": null,
+    "rejected_point_count": 0,
+    "rejected_points": [],
+    "rms_point_norm_all_mm": 0.030896929477218213,
+    "rms_point_norm_common_mm": 0.030896929477218213
+  },
+  "snapshot_span_model": {
+    "optimizer": {
+      "success": true,
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied."
+    },
+    "top_z_error_mm": 0.552925629310721,
+    "worst_anchor_mm": 0.552925629310721,
+    "home_offsets_skipped": null,
+    "rejected_point_count": 0,
+    "rejected_points": [],
+    "rms_point_norm_all_mm": 0.003256078024118327,
+    "rms_point_norm_common_mm": 0.003256078024118327
+  }
+}

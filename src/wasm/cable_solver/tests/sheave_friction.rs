@@ -372,3 +372,79 @@ fn shared_contact_vectors_reproduce_all_native_strand_tensions() {
         assert!((pull - number(f[10])).abs() < 0.002 * carrying.iter().sum::<f64>());
     }
 }
+
+/// Compare independently reached branches with one common proximal load, then
+/// back off into the holding band. The far endpoint never moves. No target is
+/// assigned to any segment force in the solver.
+#[test]
+fn matched_proximal_loads_keep_distinct_held_branches() {
+    // At 2 N the middle wheel is traction limited. At 15 N it is bearing limited.
+    let middle_grip = 1.08_f64;
+    let build = |torque: f64, preload: f64| {
+        let mut rig = chain_at_radius(true, 1e-4, preload, R, HALF, torque, true);
+        rig.entities[2][105] = middle_grip.ln() / PI;
+        rig
+    };
+    for torque in [0.0, TAU] {
+        let band = torque / (R + HALF);
+        for load in [2.0, 15.0] {
+            for sign in [1.0, -1.0] {
+                let initial = if sign > 0.0 { 0.0 } else { 2.0 * load + 3.0 };
+                let mut rig = build(torque, initial);
+                let initial_material = material(&mut rig, 0);
+                let initial_y = rig.entities[0][1];
+                // The desired hold starts with a sliding branch slightly past
+                // the test load. Moving back changes only the proximal length
+                // until the first contact reaches its opposite slip edge.
+                let retreat = sign * band * 0.5;
+                let start_load = load + retreat;
+                let mut expected = vec![start_load];
+                for grip in [(0.5 * PI).exp(), middle_grip, (0.5 * PI).exp()] {
+                    let upstream = *expected.last().unwrap();
+                    expected.push((upstream - sign * band).clamp(upstream / grip, upstream * grip));
+                }
+                // Compatibility at rest, using epsilon = (L - L0) / L.
+                let remote_rest: f64 = expected[1..].iter().map(|t| 1.0 - t / EA).sum();
+                let first_length = (4.0 * (1.0 - initial / EA) - remote_rest)
+                    / (1.0 - start_load / EA);
+                let before = drive(&mut rig, initial_y - (first_length - 1.0), 1800);
+                let remote_before: Vec<_> = (1..4).map(|i| rest(&mut rig, 0, i)).collect();
+                let delta_length = first_length * retreat / (EA - load);
+                let held = drive(&mut rig, initial_y - (first_length - 1.0) + delta_length, 200);
+                eprintln!(
+                    "torque={torque} load={load} approach={sign:+}: sliding-edge drops {:?}; held drops {:?}",
+                    drops(&before), drops(&held)
+                );
+                for (i, (&actual, &target)) in before.iter().zip(&expected).enumerate() {
+                    assert!((actual - target).abs() < 5e-4, "span {i}: {actual} vs {target}");
+                }
+                expected[0] = load;
+                for (i, (&actual, &target)) in held.iter().zip(&expected).enumerate() {
+                    assert!((actual - target).abs() < 5e-4, "held span {i}: {actual} vs {target}");
+                }
+                for (i, &prior) in remote_before.iter().enumerate() {
+                    assert!((rest(&mut rig, 0, i + 1) - prior).abs() < 1e-10);
+                }
+                assert!((material(&mut rig, 0) - initial_material).abs() < 1e-10);
+
+                if torque > 0.0 {
+                    // A fresh world resumes the interior hold across another
+                    // small load perturbation, preserving the distinct branches.
+                    let mut resumed = build(torque, initial);
+                    resumed.entities.clone_from(&rig.entities);
+                    resumed.options = rig.options;
+                    resumed.path_data(0).copy_from_slice(rig.path_data(0));
+                    assert!(resumed.import_spool_state(0, &rig.export_spool_state(0)));
+                    let held_length = first_length - delta_length;
+                    let next_load = load - retreat / 2.0;
+                    let next_y = rig.entities[0][1] + held_length * (load - next_load) / (EA - next_load);
+                    let uninterrupted = drive(&mut rig, next_y, 200);
+                    assert_eq!(uninterrupted, drive(&mut resumed, next_y, 200));
+                    assert_eq!(resumed.export_spool_state(0), rig.export_spool_state(0));
+                    assert!((uninterrupted[0] - next_load).abs() < 5e-4);
+                    assert_eq!(uninterrupted[1..], held[1..]);
+                }
+            }
+        }
+    }
+}

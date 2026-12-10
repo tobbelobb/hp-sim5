@@ -1,0 +1,9 @@
+torque=0 load=2 approach=+1: sliding-edge drops [0.0, 0.0, 0.0]; held drops [0.0, 0.0, 0.0]
+torque=0 load=2 approach=-1: sliding-edge drops [0.0, 0.0, 0.0]; held drops [0.0, 0.0, 0.0]
+torque=0 load=15 approach=+1: sliding-edge drops [0.0, 0.0, 0.0]; held drops [0.0, 0.0, 0.0]
+torque=0 load=15 approach=-1: sliding-edge drops [0.0, 0.0, 0.0]; held drops [0.0, 0.0, 0.0]
+torque=0.01 load=2 approach=+1: sliding-edge drops [0.19801980198019775, 0.14081408139891538, 0.19801980198019797]; held drops [0.09900990097835805, 0.14081408140631502, 0.19801980197797797]
+torque=0.01 load=2 approach=-1: sliding-edge drops [-0.19775218299860287, -0.16792030943513225, -0.197777331167881]; held drops [-0.0987422822620152, -0.16792030943513225, -0.197777331167881]
+torque=0.01 load=15 approach=+1: sliding-edge drops [0.19801980198019642, 0.1980198019801982, 0.19801980198019642]; held drops [0.09900990099449913, 0.19801980197797775, 0.19801980197797597]
+torque=0.01 load=15 approach=-1: sliding-edge drops [-0.19788844080120604, -0.1978901601473737, -0.1978918350853398]; held drops [-0.09887854000961838, -0.1978901601473737, -0.1978918350853398]
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.31s
