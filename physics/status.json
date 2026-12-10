@@ -806,9 +806,9 @@
     },
     {
       "id": "A4",
-      "title": "Hysteresis and pulley friction exist only as injected faults",
+      "title": "HP5r hysteresis and pulley friction lack evidence-based settings",
       "importance": 2,
-      "why": "Robustness tests use made-up values for these effects, so they say little about a real machine."
+      "why": "HP5r tests inject these effects with values not taken from measurements, so they say little about a real machine. Of the catalog scenes, only hp4_worn_bearings sets bearing friction itself."
     },
     {
       "id": "A5",

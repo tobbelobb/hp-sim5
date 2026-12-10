@@ -228,6 +228,7 @@ class PhysicsRegistryTests(unittest.TestCase):
             (set_field("B1", "held-contact-state", "touches", ["../outside.py"]), "touches invalid repository path"),
             (set_field("B1", "held-contact-state", "touches", "autocal/pose_fit.py"), "touches must be a list"),
             (set_field("B1", "held-contact-state", "decision", "yes"), "decision must be true or false"),
+            (set_field("B1", "held-contact-state", "gaps", ["A2", "A2"]), "B1/held-contact-state lists a gap twice"),
         )
         for edit, error in cases:
             with self.subTest(error=error):
