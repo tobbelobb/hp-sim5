@@ -48,6 +48,8 @@ The earlier default solver recorded 0.39, 0.44 and 0.52 mm on nominal HP3, HP4 a
 
 The maintainer independently reported a browser HP5r calibration with 18 kN line stiffness, 35% hysteresis and stick-slip. It accepted after five retained sweeps, with 0.0363 mm range RMS and 2.465 mm estimated anchor uncertainty. This run supplies a browser result. Its uncertainty estimate is a different quantity from the errors against known simulated anchors in the table.
 
+The HP5r firmware round-trip test exposed a sampling problem. At a fixed torque, the shaft encoder varied by 0.45–0.54° over a second in the native run. One reading at the end of each hold could reverse the observed direction of a small load change. The test now compares the mean of 20 readings over the final second at each of 0.25, 0.35, 0.45 and 0.25 N·m. The measured native angles were −0.466, −0.717, −0.803 and −0.411°. The Wasm angles were −0.463, −0.590, −0.852 and −0.468°. Both showed a resolved response to each increase and recovery on unloading. The source of the within-hold motion remains open.
+
 ## When a step can be accepted
 
 A 1 m inextensible cable cannot span two fixed anchors 1.01 m apart. Revision `b010f57b` advanced this case and reported zero force. It also accepted a manufactured finite matrix correction with 1.49 × 10⁻⁸ m of residual at a requested tolerance of 10⁻¹² m, and another where arithmetic overflowed on an unloaded row. These are reproduced defects.
