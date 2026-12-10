@@ -2,7 +2,7 @@
 
 `scripts/hp_sim5_run.py` runs experiments locally or on Google Colab and preserves reusable artifacts. It uses portable experiment specifications, isolated RRF services and headless physics worlds, with local or remote execution and durable artifact storage. Implementation: [`src/python/hp_sim5_sim/`](../src/python/hp_sim5_sim/). For live conversational experiments, see [research tools](../research/README.md).
 
-The native solver is the default; `HP_SIM5_PHYSICS_SOLVER=native|wasm` selects it explicitly without silent fallback. Colab runs the full experiment inside the VM, not over a per-command internet connection.
+The native solver is the default; `HP_SIM5_PHYSICS_SOLVER=native|wasm` selects it explicitly without silent fallback. Colab runs the full experiment inside the VM, not over a per-command internet connection. Colab VMs have no Rust toolchain: the runner ships a portable `physics.node`, probes it on the VM and sets `HP_SIM5_NATIVE_ENGINE` to it, so headless runs load it instead of rebuilding. Experiments inherit `HP_SIM5_NATIVE_ENGINE` and `HP_SIM5_WASM_PATH` from the scheduler, and a spec's `env` overrides them.
 
 ## Run experiments
 

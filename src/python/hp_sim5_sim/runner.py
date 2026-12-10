@@ -50,7 +50,10 @@ def _default_python(repo_root: Path) -> str:
 
 
 def _build_env(spec: ExperimentSpec, scratch: Path) -> dict[str, str]:
-    keep = ("PATH", "HOME", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "TMPDIR", "NODE_PATH")
+    # The physics artifact overrides select which prebuilt engine a headless run loads; the
+    # Colab batch sets HP_SIM5_NATIVE_ENGINE to the shipped addon (no Rust toolchain there).
+    keep = ("PATH", "HOME", "LANG", "LC_ALL", "LD_LIBRARY_PATH", "TMPDIR", "NODE_PATH",
+            "HP_SIM5_NATIVE_ENGINE", "HP_SIM5_WASM_PATH")
     env = {k: os.environ[k] for k in keep if k in os.environ}
     threads = str(max(1, int(spec.threads)))
     env.update(

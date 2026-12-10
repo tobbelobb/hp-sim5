@@ -124,7 +124,6 @@
         "A7",
         "A5",
         "A13",
-        "A14",
         "A15"
       ],
       "tests": [
@@ -136,7 +135,8 @@
         "tests/python/test_kinematics_contract.py",
         "tests/python/test_line_transforms.py",
         "tests/python/test_swivel_pulleys.py",
-        "tests/python/test_rrf_spool_history.py"
+        "tests/python/test_rrf_spool_history.py",
+        "autocal/tests/test_material_payout.py"
       ],
       "evidence": [
         "winding",
@@ -145,7 +145,8 @@
         "s5-s6-contract",
         "s5-s6-unified",
         "semantic-counterexamples",
-        "home-reference-audit"
+        "home-reference-audit",
+        "a14-material-payout"
       ],
       "work_package": "physics/work_packages/S5-S6.md",
       "milestones": [
@@ -157,7 +158,7 @@
         {
           "id": "material-payout",
           "title": "One Autocal material-payout boundary below sweep, probe and VarPro",
-          "state": "open",
+          "state": "done",
           "gaps": [
             "A14"
           ],
@@ -330,7 +331,8 @@
         "A1",
         "A3",
         "A6",
-        "A9"
+        "A9",
+        "A17"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -352,7 +354,8 @@
         "shared-compliance-pilot",
         "a3-force-station",
         "a3-simulator-readings",
-        "pinned-evidence-runners"
+        "pinned-evidence-runners",
+        "a17-probe-settling"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -429,6 +432,14 @@
           "state": "open",
           "gaps": [
             "A9"
+          ]
+        },
+        {
+          "id": "probe-settling",
+          "title": "Explain post-step probe relaxation and bound its EA bias",
+          "state": "open",
+          "gaps": [
+            "A17"
           ]
         },
         {

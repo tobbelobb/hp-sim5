@@ -73,14 +73,14 @@ class PhysicsRegistryTests(unittest.TestCase):
         from generate_physics_dashboard import REPO, markdown, render
         data = load_registry(self.root)
         html, snapshot = render(data, REPO, "../"), markdown(data, "../")
-        for map_id, gap in (("G3", "a11"), ("G5", "a13"), ("G6", "ex6"), ("S5", "a14"), ("S4", "a16")):
+        for map_id, gap in (("G3", "a11"), ("G5", "a13"), ("G6", "ex6"), ("S5", "a15"), ("S4", "a16")):
             row = html.split(f'<details id="phenomenon-{map_id}">', 1)[1].split("</details>", 1)[0]
             self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
             row = next(line for line in snapshot.splitlines() if line.startswith(f"| {map_id} |"))
             self.assertIn(f"PHYSICS_implementation_map.md#{gap}", row)
         winding = next(p for p in data["packages"] if p["id"] == "S5-S6")
         self.assertIn("A13", winding["open_gaps"])
-        self.assertIn("A14", winding["open_gaps"])
+        self.assertNotIn("A14", winding["open_gaps"])  # closed by the shared material replay
         self.assertEqual(winding["validation"]["cross_layer_parity"], "verified")
         limits = next(p for p in data["packages"] if p["id"] == "L1-L3-S3-S4")
         self.assertIn("A16", limits["open_gaps"])
@@ -228,29 +228,32 @@ class PhysicsRegistryTests(unittest.TestCase):
         view = load_registry(self.root)["dependencies"]
         return view, {n["key"]: n for n in view["milestones"]}
 
+    @staticmethod
+    def reopen_payout(milestones, packages):
+        """The registry before A14 closed: the shared material replay was the next result to finish."""
+        milestones["S5-S6"]["material-payout"]["state"] = "open"
+        packages["S5-S6"]["open_gaps"].append("A14")
+
     def test_dependencies_are_derived_from_milestone_states(self):
         view, nodes = self.view()
-        self.assertEqual(nodes["B1/worn-top-z"]["status"], "blocked")
-        self.assertEqual(nodes["S5-S6/material-payout"]["status"], "ready")
+        self.assertEqual(nodes["B1/worn-top-z"]["status"], "blocked")  # still needs distal legs and held contact
+        self.assertEqual(nodes["S5-S6/material-payout"]["status"], "done")
         self.assertEqual(nodes["M8-X3/hardware-readback"]["status"], "deferred")
-        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # holds up the most open work
+        for key in ("B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
+            self.assertEqual(nodes[key]["status"], "ready", key)
         self.assertIn("B1/worn-top-z", view["waiting_on_other_packages"])
-        self.assertNotIn("S5-S6/home-reference", view["waiting_on_other_packages"])  # same package only
         self.assertIn({"milestone": "S5-S6/material-payout", "provides": "Typed force-station contract for the winding replay",
                        "source": "M8-X3/force-station"}, view["satisfied"])
         for key in view["ready"]:
             self.assertTrue(all(need["satisfied"] for need in nodes[key]["needs"]))
 
-        def finish(milestones, packages):
-            milestones["S5-S6"]["material-payout"]["state"] = "done"
-            # Done milestones do not close a gap; this models A14's evidence meeting its acceptance criteria.
-            packages["S5-S6"]["open_gaps"].remove("A14")
-
-        self.write_milestones(finish)
+        self.write_milestones(self.reopen_payout)
         view, nodes = self.view()
+        self.assertEqual(nodes["S5-S6/material-payout"]["status"], "ready")
+        self.assertEqual(view["ready"][0], "S5-S6/material-payout")  # holds up the most open work
+        self.assertNotIn("S5-S6/home-reference", view["waiting_on_other_packages"])  # same package only
         for key in ("B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"):
-            self.assertEqual(nodes[key]["status"], "ready", key)
-        self.assertEqual(nodes["B1/worn-top-z"]["status"], "blocked")  # still needs distal legs and held contact
+            self.assertEqual(nodes[key]["status"], "blocked", key)
 
     def test_b1_exploration_is_independent_of_its_final_validation(self):
         _, nodes = self.view()
@@ -281,6 +284,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertNotIn("Ready", dict(card_lines(packages["L6-L7"], view, {"L6-L7": "L6/L7"})))
 
     def test_makes_ready_differs_from_downstream(self):
+        self.write_milestones(self.reopen_payout)
         _, nodes = self.view()
         payout = nodes["S5-S6/material-payout"]
         self.assertEqual(payout["unblocks"], ["B1/contact-transfer", "S5-S6/home-reference", "L1-L3-S3-S4/reeving-conversion"])
@@ -296,7 +300,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         data = load_registry(self.root)
         page, snapshot = render(data, REPO, "../"), markdown(data, "../")
         _, nodes = self.view()
-        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["shares_gap_with"], ["L1-L3-S3-S4/independent-limits"])
+        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["shares_gap_with"],
+                         ["L1-L3-S3-S4/independent-limits", "L1-L3-S3-S4/reeving-conversion"])
         self.assertEqual(nodes["S5-S6/unobserved-motion"]["shares_gap_with"], [])
         for view in (page, snapshot):
             self.assertNotIn("in parallel", view)
@@ -319,10 +324,10 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertIn('Observed distal-leg forces in place of simulator truth from M8/X3</a>', card)
         self.assertIn(">Ready<", card)
         self.assertNotIn("Workflow", page)
-        self.assertIn("- **Waiting on:** Shared material payout, so each contact drop is applied once from S5/S6; "
-                      "Observed distal-leg forces in place of simulator truth from M8/X3", snapshot)
+        self.assertIn("- **Waiting on:** Observed distal-leg forces in place of simulator truth from M8/X3", snapshot)
         self.assertIn("```mermaid", snapshot)
-        self.assertIn("S5_S6_material_payout --> B1_contact_transfer", snapshot)
+        self.assertIn("S5_S6_material_payout -.-> B1_contact_transfer", snapshot)
+        self.assertIn("M8_X3_distal_legs --> B1_worn_top_z", snapshot)
         self.assertIn("M8_X3_force_station -.-> S5_S6_material_payout", snapshot)
 
     def test_bad_package_reference(self):

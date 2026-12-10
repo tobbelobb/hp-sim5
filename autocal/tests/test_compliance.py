@@ -11,6 +11,7 @@ from autocal.compliance import (
     resolve_measured_stiffness,
 )
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
+from autocal.flex import FlexModel
 from autocal.headless_sim import HeadlessSimulation
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
@@ -565,12 +566,10 @@ def test_branch_diagnostics_report_the_conditional_material_model(ea, fraction):
 
 
 def test_probe_winding_rewinds_newest_wraps_before_old_material():
-    class Model:
-        def spool_rho(self, force, *, axis):
-            return 1 - force / 100
-
-    lengths, unknown = _probe_material_lengths([0, -2, -3, 1], [10, 20, 30, 10], 0, Model())
-    assert lengths == pytest.approx([0, -1.7, -2.45, 1.0])
+    model = FlexModel.from_m666({"S": 100, "V": 1}, num_axes=2)
+    rho = [model.spool_rho(np.array([force]), axis=1)[0] for force in (15, 25)]
+    lengths, unknown = _probe_material_lengths([0, -2, -3, 1], [10, 20, 30, 10], 1, model)
+    assert lengths == pytest.approx([0, -2 * rho[0], -2 * rho[0] - rho[1], 1.0])
     assert unknown == pytest.approx([0, 0, 0, 1.0])
 
 

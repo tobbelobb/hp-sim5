@@ -1683,3 +1683,39 @@ def test_rrf_firmware_service_lifecycle(tmp_path):
         assert pid is not None
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
+
+
+def test_scheduler_env_forwards_physics_engine_overrides(tmp_path, monkeypatch):
+    from hp_sim5_sim.runner import _build_env
+
+    monkeypatch.setenv("HP_SIM5_NATIVE_ENGINE", "/opt/physics.node")
+    monkeypatch.setenv("HP_SIM5_WASM_PATH", "/opt/physics.wasm")
+    monkeypatch.setenv("HP_SIM5_UNRELATED", "dropped")
+    spec = ExperimentSpec(kind="autocal", machine="hangprinter_3", experiment_id="env-001")
+    env = _build_env(spec, tmp_path)
+    assert env["HP_SIM5_NATIVE_ENGINE"] == "/opt/physics.node"
+    assert env["HP_SIM5_WASM_PATH"] == "/opt/physics.wasm"
+    assert "HP_SIM5_UNRELATED" not in env
+    spec = ExperimentSpec(kind="autocal", machine="hangprinter_3", experiment_id="env-002",
+                          env={"HP_SIM5_NATIVE_ENGINE": "/spec/physics.node"})
+    assert _build_env(spec, tmp_path)["HP_SIM5_NATIVE_ENGINE"] == "/spec/physics.node"
+
+
+@pytest.mark.parametrize("native_ok", [True, False])
+def test_colab_batch_runs_the_probed_shipped_native_engine(native_ok):
+    """Colab VMs have no rustc: the batch must point headless runs at the shipped addon."""
+    from hp_sim5_sim.colab import _render_remote_batch_script
+
+    script = _render_remote_batch_script(max_workers=2, remote_store_uri=None)
+    compile(script, "remote_batch.py", "exec")
+    start = script.index('if BOOTSTRAP.get("native_physics_ok"):')
+    block = script[start:script.index("remote_store_uri =", start)]
+    environ = {}
+    exec(block, {"BOOTSTRAP": {"native_physics_ok": native_ok}, "WORK": Path("/content/hp_sim5_work"),
+                 "os": SimpleNamespace(environ=environ), "str": str})
+    expected = {"HP_SIM5_NATIVE_ENGINE": "/content/hp_sim5_work/src/wasm/cable_solver/target/native/physics.node"}
+    assert environ == (expected if native_ok else {})
+    environ["HP_SIM5_NATIVE_ENGINE"] = "/explicit.node"
+    exec(block, {"BOOTSTRAP": {"native_physics_ok": native_ok}, "WORK": Path("/content/hp_sim5_work"),
+                 "os": SimpleNamespace(environ=environ), "str": str})
+    assert environ["HP_SIM5_NATIVE_ENGINE"] == "/explicit.node"

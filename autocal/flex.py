@@ -650,6 +650,115 @@ class SpoolStack:
 
 
 SPOOL_FORCE_STATIONS = ("direction_force", "proximal_strand")
+SPOOL_REPLAY_STARTS = ("prewound", "unknown")
+
+
+@dataclass(frozen=True)
+class MaterialReplay:
+    """Drum material coordinate after replayed encoder motion (S5/S6), the one Autocal payout law.
+
+    All arrays are `(Q, N)`: one row per requested row end, one column per axis. `length_mm` is the
+    encoder line-length change and `material_mm` the unstretched rest material paid out, both positive
+    outwards and measured from the replay's start reference. `unknown_payout_mm` is the cumulative
+    encoder payout that unwound storage whose winding tension the replay never saw; it is converted
+    1:1 (the legacy fallback). Its rest increment errs by at most `(1 - rho)` times that arc, `rho`
+    being the drum's true storage density there.
+    """
+
+    length_mm: np.ndarray
+    material_mm: np.ndarray
+    unknown_payout_mm: np.ndarray
+
+    @property
+    def correction_mm(self) -> np.ndarray:
+        """Unstretched material paid out minus encoder length change."""
+        return self.material_mm - self.length_mm
+
+    @property
+    def history_known(self) -> np.ndarray:
+        return self.unknown_payout_mm == 0.0
+
+
+def replay_spool_material(
+    model: FlexModel,
+    lengths_mm: np.ndarray,
+    tensions_n: np.ndarray,
+    row_ends: np.ndarray,
+    *,
+    force_station: str,
+    start: str = "prewound",
+) -> MaterialReplay:
+    """Replay `(R, N)` encoder rows through one `SpoolStack` per axis and report material at `row_ends`.
+
+    Every Autocal consumer of drum storage goes through here, so equal motion, force and start state
+    give an equal rest increment. Inputs are explicit:
+
+    - motion: `lengths_mm`, encoder line-length rows in collection order. A non-finite length leaves
+      that axis unchanged.
+    - force basis: `tensions_n[r]` is the force the motion into row `r` winds at. `force_station` names
+      it: `"direction_force"` (G2 basis, projected ideally by `FlexModel.proximal_strand_tension_matrix`)
+      or `"proximal_strand"` (tension on one strand at the drum, used as is).
+    - intrinsic EA (L1) and every other storage parameter: `model`; pass
+      `model.with_rope_stiffness(ea)` to replay at a candidate EA.
+    - start state: `"prewound"` starts at encoder zero on the S6 base `rho(M666 Z)`, the state the
+      collector's trace starts in, so all history is known. `"unknown"` starts at each axis's first
+      finite row on a drum of unknown history: payout past what the replay wound is counted in
+      `unknown_payout_mm` and paid out 1:1.
+    """
+    if force_station not in SPOOL_FORCE_STATIONS:
+        raise ValueError(f"force_station must be one of {SPOOL_FORCE_STATIONS}, got {force_station!r}")
+    if start not in SPOOL_REPLAY_STARTS:
+        raise ValueError(f"start must be one of {SPOOL_REPLAY_STARTS}, got {start!r}")
+    lengths = np.asarray(lengths_mm, dtype=float)
+    ends = np.asarray(row_ends, dtype=int)
+    num_axes = lengths.shape[1] if lengths.ndim == 2 else 0
+    shape = (ends.size, num_axes)
+    out_length, out_material, out_unknown = np.zeros(shape), np.zeros(shape), np.zeros(shape)
+    if not lengths.size:
+        return MaterialReplay(out_length, out_material, out_unknown)
+    unknown_start = start == "unknown"
+    if model.has_spool_physics:
+        tensions = np.asarray(tensions_n, dtype=float)
+        rho = (model.spool_rho_strand_matrix(tensions) if force_station == "proximal_strand"
+               else model.spool_rho_matrix(tensions))
+        rho_init = np.ones(num_axes) if unknown_start else model._arrays_for(num_axes)["rho_init"]
+    else:
+        rho = np.ones_like(lengths)
+        rho_init = np.ones(num_axes)
+    stacks = [SpoolStack(r) for r in rho_init]
+    started = [not unknown_start] * num_axes
+    unknown = np.zeros(num_axes)
+    done = 0
+    for index in np.argsort(ends, kind="stable"):
+        for row in range(done, ends[index]):
+            for axis, stack in enumerate(stacks):
+                if not np.isfinite(lengths[row, axis]):
+                    continue
+                target = float(lengths[row, axis])
+                if not started[axis]:
+                    stack.length_mm = stack.material_mm = target
+                    started[axis] = True
+                    continue
+                if not model.has_spool_physics:
+                    stack.length_mm = stack.material_mm = target
+                    continue
+                de = target - stack.length_mm
+                rho_val = float(rho[row, axis])
+                if not np.isfinite(rho_val):
+                    if de < 0.0:
+                        raise ValueError(
+                            f"Missing/non-finite spool tension on winding row {row}, "
+                            f"axis {axis} (d_enc={de:.6f} mm); cannot synthesize 0 N drum storage."
+                        )
+                    rho_val = stack.rho_init
+                if unknown_start and de > 0.0:
+                    unknown[axis] += max(de - sum(arc for arc, _ in stack.coils), 0.0)
+                stack.move(target, rho_val)
+        done = max(done, ends[index])
+        out_length[index] = [stack.length_mm for stack in stacks]
+        out_material[index] = [stack.material_mm for stack in stacks]
+        out_unknown[index] = unknown
+    return MaterialReplay(out_length, out_material, out_unknown)
 
 
 def spool_trace_corrections(
@@ -662,39 +771,8 @@ def spool_trace_corrections(
 ) -> np.ndarray:
     """Storage correction `material - length` (mm) on every axis after each `row_ends[q]` trace rows.
 
-    `lengths_mm` and `tensions_n` are `(R, N)` trace rows in collection order. `force_station`
-    names what `tensions_n` holds: `"direction_force"` (G2 basis, e.g. an `M569.4` command, ideally
-    projected by `FlexModel.proximal_strand_tension_matrix`) or `"proximal_strand"` (tension on one
-    strand at the drum, used as is). The motion into a row winds at that row's tension, the force
-    in effect when it was read. Rows with a non-finite length leave that axis unchanged.
+    The collector trace starts prewound at encoder zero; see `replay_spool_material` for the inputs.
+    The motion into a row winds at that row's tension, the force in effect when it was read.
     """
-    if force_station not in SPOOL_FORCE_STATIONS:
-        raise ValueError(f"force_station must be one of {SPOOL_FORCE_STATIONS}, got {force_station!r}")
-    lengths = np.asarray(lengths_mm, dtype=float)
-    ends = np.asarray(row_ends, dtype=int)
-    result = np.zeros((ends.size, lengths.shape[1]))
-    if not model.has_spool_physics or not lengths.size:
-        return result
-    tensions = np.asarray(tensions_n, dtype=float)
-    rho = (model.spool_rho_strand_matrix(tensions) if force_station == "proximal_strand"
-           else model.spool_rho_matrix(tensions))
-    stacks = [SpoolStack(r) for r in model._arrays_for(lengths.shape[1])["rho_init"]]
-    done = 0
-    for index in np.argsort(ends, kind="stable"):
-        for row in range(done, ends[index]):
-            for axis, stack in enumerate(stacks):
-                if np.isfinite(lengths[row, axis]):
-                    target = float(lengths[row, axis])
-                    de = target - stack.length_mm
-                    rho_val = float(rho[row, axis])
-                    if not np.isfinite(rho_val):
-                        if de < 0.0:
-                            raise ValueError(
-                                f"Missing/non-finite spool tension on winding row {row}, "
-                                f"axis {axis} (d_enc={de:.6f} mm); cannot synthesize 0 N drum storage."
-                            )
-                        rho_val = stack.rho_init
-                    stack.move(target, rho_val)
-        done = max(done, ends[index])
-        result[index] = [stack.correction_mm for stack in stacks]
-    return result
+    return replay_spool_material(model, lengths_mm, tensions_n, row_ends, force_station=force_station,
+                                 start="prewound").correction_mm

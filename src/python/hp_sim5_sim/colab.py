@@ -575,6 +575,11 @@ def _render_remote_batch_script(
                     f"({{BOOTSTRAP.get('native_physics_error')}}). "
                     "Pass solver='wasm' or rebuild portable native physics."
                 )
+        if BOOTSTRAP.get("native_physics_ok"):
+            # Run the shipped portable addon that the bootstrap probed. Colab VMs have no Rust
+            # toolchain, and without this the headless build tries to rebuild it with rustc.
+            os.environ.setdefault(
+                "HP_SIM5_NATIVE_ENGINE", str(WORK / "src/wasm/cable_solver/target/native/physics.node"))
 
         remote_store_uri = {remote_store_uri!r}
         direct_drive_cfg = {direct_drive_config!r}

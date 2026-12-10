@@ -54,6 +54,11 @@ The following comparisons use simulated machines and datasets.
   height most strongly on HP5r sweeps and the ellipsoid fits. Probes reduce
   that error, with remaining force and reeving biases. [HP3 observability](output/program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-20-compliance-observability-for-the-top-anchor-height-with-todays-c-4f2510fd/report.md) ·
   [HP5r and ellipsoid probe results](output/program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-20-compliance-probe-where-stiffness-really-trades-against-the-top-a-62081729/report.md)
+- **Traced probe material (A14).** In 12 reproducible headless HP3 runs, traced
+  probes matched the sweep fit's material correction exactly. At feasible probe
+  forces, they differed from the untraced fallback by at most 0.0013 mm, below
+  the truth floor, so neither is shown more accurate. The probe settling lag (A17)
+  was found along the way. [Simulated accuracy study](output/session-2026-12-09-a14-traced-probe-accuracy/report.md)
 - **Home stretch.** The correction reduced the print-frame error on all ten
   paired HP3 seeds. HP5 and HP5r already use a different reference in the
   per-point flex model. [Paired study](output/program-2026-11-20-autocal-on-imperfect-machines-pr-121-follow-up-1-a-wrong-configu-4b12cdf0/session-2026-11-21-make-the-home-stretch-correction-the-default-autocal-fit-the-com-01a484d6/report.md) ·
