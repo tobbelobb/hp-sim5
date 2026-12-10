@@ -21,20 +21,12 @@ from typing import Dict, Optional, Sequence, Tuple
 import numpy as np
 from scipy.optimize import least_squares
 
-from autocal.flex import FlexModel
-from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
-from autocal.pose_fit import (
-    HOME_OFFSET_PRIOR_SIGMA_MM,
-    REJECT_SCALES,
-    _at_far_bound,
-    _known_forces,
-    dataset_line_lengths,
-    dataset_spool_corrections,
-    fit_point_positions,
-    line_motion_directions,
-    robust_loss,
-    sheave_loss_counts,
-)
+from autocal.flex import _rope_compliance
+from autocal.swivel_pulley import line_geometry
+from autocal.pose_observations import PoseObservations, dataset_stretch
+from autocal.range_model import fit_point_positions, force_superposition, load_response
+from autocal.range_information import geometric_jacobian, project_pose_orthogonal
+from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, REJECT_SCALES, _at_far_bound, robust_loss
 from autocal.theoretical_ellipse import (
     anchor_opt_vec_to_matrix,
     anchors_matrix_to_opt_vec,
@@ -67,197 +59,54 @@ def dataset_stretch_basis(
     structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
     rope_stiffness_n: Optional[float] = None,
 ) -> Optional[Dict[str, object]]:
-    """Extract static-equilibrium and nuisance inputs needed by VarPro and Ds-optimal planning."""
-    n = int(dataset["num_anchors"])
-    config = dataset.get("config") or {}
-    m666 = config.get("m666_before_data_collection") or {}
-    model = FlexModel.from_m666(m666, num_axes=n, spring_k_multiplier=spring_k_multiplier)
-    if model is None:
-        return None
-    if rope_stiffness_n is not None and np.isfinite(rope_stiffness_n) and float(rope_stiffness_n) > 0.0:
-        model = model.with_rope_stiffness(float(rope_stiffness_n))
-    if structural_compliance_mm_per_n is not None:
-        model = model.with_structural_compliance(structural_compliance_mm_per_n)
-    points = [
-        (s_idx, sweep, point)
-        for s_idx, sweep in enumerate(dataset.get("sweeps", []))
-        for point in sweep.get("data_points", [])
-    ]
-    if not points or not all(
-        isinstance(point.get("sensor_force_n"), (int, float)) and np.isfinite(point["sensor_force_n"])
-        for _, _, point in points
-    ):
-        return None
-
-    num_points = len(points)
-    sensors = np.array([int(point.get("source_sensor_anchor", sweep["sensor_anchor"])) for _, sweep, point in points], dtype=int)
-    known = np.full((num_points, n), np.nan)
-    for idx, (_, _, point) in enumerate(points):
-        for extra in point.get("extra_sensor_ranges", []):
-            force = float(extra["force_n"])
-            if not np.isfinite(force) or force <= 0.0:
-                raise ValueError("Extra sensor requires a positive finite recorded force")
-            known[idx, int(extra["anchor"])] = force
-    forces = np.array([float(point["sensor_force_n"]) for _, _, point in points], dtype=float)
-    weight = float(m666.get("W", 0.0)) * 9.81
-    passive = float((config.get("force_tuning") or {}).get("force_low_n", 0.0))
-    sweep_idx = np.array([s_idx for s_idx, _, _ in points], dtype=int)
-
-    angles = np.full((num_points, n), np.nan)
-    for idx, (_, _, point) in enumerate(points):
-        raw_ang = point.get("mu") if (use_noise_mean and point.get("mu") is not None) else point.get("raw_angles_deg")
-        if raw_ang is not None and len(raw_ang) == n:
-            angles[idx] = np.deg2rad(np.asarray(raw_ang, dtype=float))
-
-    ma = np.array([float(model.mechanical_advantage[a]) for a in range(n)], dtype=float)
-    guy = np.array([float(model.guy_wire_lengths[a]) for a in range(n)], dtype=float)
-    strands = np.array(
-        [float(model.lines_per_axis[a]) if a < len(model.lines_per_axis) else 1.0 for a in range(n)],
-        dtype=float,
+    """Observed stretch plus the encoder phases and sweep groups used by VarPro."""
+    stretch = dataset_stretch(
+        dataset, require_pose_evidence=False, spring_k_multiplier=spring_k_multiplier,
+        sheave_friction_n=sheave_friction_n, structural_compliance_mm_per_n=structural_compliance_mm_per_n,
+        rope_stiffness_n=rope_stiffness_n,
     )
-    ea_cfg = float(model.effective_stiffness_n(0))
-    c_struct = np.array([model.structural_compliance(a) for a in range(n)], dtype=float)
-    swivel = swivel_geometry_from_m669(config.get("m669"), n)
-    spool_correction_mm = dataset_spool_corrections(dataset, model) if model.has_spool_physics else None
-    return {
-        "model": model,
-        "sensors": sensors,
-        "known": known,
-        "forces": forces,
-        "weight": weight,
-        "passive": passive,
-        "angles": angles,
-        "sweep_idx": sweep_idx,
-        "ma": ma,
-        "guy": guy,
-        "strands": strands,
-        "ea_cfg": ea_cfg,
-        "c_struct": c_struct,
-        "spool_correction_mm": spool_correction_mm,
-        "swivel": swivel,
-        "sheave_basis": line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
-        "sheave_friction_n": float(sheave_friction_n),
-    }
+    if stretch is None:
+        return None
+    angles, sweeps = _encoder_phases(dataset, use_noise_mean)
+    # Older analysis scripts inspect the linear basis directly.
+    vec = stretch["model"]._arrays_for(int(dataset["num_anchors"]))
+    return {**stretch, "angles": angles, "sweep_idx": sweeps, "ea_cfg": stretch["model"].effective_stiffness_n(0),
+            **{name: vec[name].copy() for name in ("ma", "guy", "strands", "c_struct")}}
 
 
-def compliance_basis_components(
-    dist: np.ndarray,
-    basis: dict,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return separate `(g_rope, g_struct, g_total)` span compliance matrices (P, N) in mm/N.
-
-    - `g_rope`: length-dependent rope axial compliance `(U*d + Y) / (EA_cfg * U^2 * N)`
-      (scales with 1/EA and carries rope hysteresis).
-    - `g_struct`: constant per-axis L3 series structural compliance `C_struct`
-      (independent of rope EA and rope hysteresis).
-    - `g_total = g_rope + g_struct`: total series compliance driven by force perturbations
-      (motor force scale `alpha`, force ripple, and random friction leverage).
-    """
-    dist_arr = np.asarray(dist, dtype=float)
-    n = dist_arr.shape[1]
-    ma = np.asarray(basis["ma"], dtype=float)
-    guy = np.asarray(basis["guy"], dtype=float)
-    strands = np.asarray(basis["strands"], dtype=float)
-    ea_cfg = float(basis["ea_cfg"])
-    c_struct = np.asarray(basis.get("c_struct", np.zeros(n, dtype=float)), dtype=float)
-    g_rope = (ma[None, :] * dist_arr + guy[None, :]) / (ea_cfg * (ma[None, :] ** 2) * strands[None, :])
-    g_struct = np.broadcast_to(c_struct[None, :], g_rope.shape).copy()
-    return g_rope, g_struct, g_rope + g_struct
+def _encoder_phases(dataset, use_noise_mean):
+    n = int(dataset["num_anchors"])
+    rows = [(i, point) for i, sweep in enumerate(dataset.get("sweeps", [])) for point in sweep.get("data_points", [])]
+    angles = np.full((len(rows), n), np.nan)
+    for row, (_, point) in enumerate(rows):
+        raw = point.get("mu") if use_noise_mean else None
+        if raw is None:
+            raw = point.get("raw_angles_deg")
+        if raw is not None and len(raw) == n:
+            angles[row] = np.deg2rad(np.asarray(raw, dtype=float))
+    return angles, np.array([i for i, _ in rows], dtype=int)
 
 
-def static_tension_superposition(
-    anchors: np.ndarray,
-    positions: np.ndarray,
-    measured: np.ndarray,
-    basis: dict,
-    *,
-    force_scale: float = 1.0,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Exact linear static-equilibrium decomposition of cable tensions and compliance factors.
-
-    Returns (dist, dirs_to_anchor, T_grav, T_unit, known, T_nom, g_total) where:
-      - T_grav (P, N): line tensions produced by gravity mg alone
-      - T_unit (P, N, N): line tensions per 1 N applied on known/sensor motor m
-      - T_nom  (P, N): total nominal tension under gravity + known commanded/passive forces
-      - g_total (P, N): total series compliance `(U*d + Y) / (EA_cfg * U^2 * N) + C_struct` in mm/N.
-        Call `compliance_basis_components(dist, basis)` to separate `g_rope` from `g_struct`.
-    """
-    anchors = np.asarray(anchors, dtype=float)
-    positions = np.asarray(positions, dtype=float)
+def static_tension_superposition(anchors, positions, measured, basis, *, force_scale=1.0):
+    """Gravity, command and total tension components in the historical tuple order."""
     measured = np.asarray(measured, dtype=bool)
-    num_points, n = measured.shape
-    d = anchors.shape[1]
-
-    dist, dirs_to_anchor = line_geometry(anchors, positions, swivel=basis.get("swivel"))
-
-    known = _known_forces({**basis, "known": basis["known"] * force_scale, "forces": basis["forces"] * force_scale},
-                          measured)
-    is_known = np.isfinite(known)
-
-    selectors = np.eye(n)[None, :, :] * is_known[:, :, None]
-    matrix = np.concatenate([dirs_to_anchor.transpose(0, 2, 1), selectors], axis=1)
-    transpose = matrix.transpose(0, 2, 1)
-    normal = transpose @ matrix + 1e-12 * np.eye(n)
-    pinv = np.linalg.solve(normal, transpose)
-
-    t_grav = pinv[:, :, d - 1] * float(basis["weight"])
-    t_unit = pinv[:, :, d:] * is_known[:, None, :]
-    t_cmd = np.einsum("pnm,pm->pn", t_unit, np.nan_to_num(known, nan=0.0))
-    t_nom = t_grav + t_cmd
-
-    _, _, g_total = compliance_basis_components(dist, basis)
-    return dist, dirs_to_anchor, t_grav, t_unit, known, t_nom, g_total
+    dist, directions = line_geometry(anchors, positions, swivel=basis.get("swivel"))
+    gravity, unit, known, nominal = force_superposition(directions, measured, basis, force_scale=force_scale)
+    _, _, total = compliance_basis_components(dist, basis)
+    return dist, directions, gravity, unit, known, nominal, total
 
 
-def project_pose_orthogonal(direction: np.ndarray, measured: np.ndarray, columns: np.ndarray) -> np.ndarray:
-    """Eliminate each point's d effector coordinates analytically from nuisance/geometric columns."""
-    d = direction.shape[2]
-    normal = np.einsum("pni,pnj->pij", direction, direction) + 1e-9 * np.eye(d)
-    step = np.linalg.solve(normal, np.einsum("pni,pnq->piq", direction, columns))
-    return (columns - np.einsum("pni,piq->pnq", direction, step)) * measured[:, :, None]
-
-
-def _geometric_jacobian(
-    anchors: np.ndarray,
-    positions: np.ndarray,
-    measured: np.ndarray,
-    machine_type: str,
-    num_offsets: int,
-    *,
-    swivel: Optional[dict] = None,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Analytic pose-eliminated Jacobian of range residuals w.r.t. reduced anchors and home offsets."""
-    n, d = anchors.shape
-    anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-    _, dir_to_anchor = line_geometry(anchors, positions, swivel=swivel)
-    direction = -dir_to_anchor * measured[:, :, None]
-    if swivel is None:
-        mapping = np.empty((n, d, anchor_vec.size))
-        for k in range(anchor_vec.size):
-            step = np.zeros(anchor_vec.size)
-            step[k] = 0.5
-            mapping[:, :, k] = (
-                anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, n, d)
-                - anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, n, d)
-            )
-        home_dir = anchors / np.maximum(np.linalg.norm(anchors, axis=1), 1e-9)[:, None]
-        j_anchor = np.einsum("pnd,ndk->pnk", -direction - home_dir[None, :, :] * measured[:, :, None], mapping)
-    else:
-        j_anchor = np.empty((len(positions), n, anchor_vec.size))
-        for k in range(anchor_vec.size):
-            step = np.zeros(anchor_vec.size)
-            step[k] = 0.5
-            ap = anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, n, d)
-            am = anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, n, d)
-            dp = line_geometry(ap, positions, swivel=swivel)[0] - home_line_lengths(ap, swivel=swivel)[None, :]
-            dm = line_geometry(am, positions, swivel=swivel)[0] - home_line_lengths(am, swivel=swivel)[None, :]
-            j_anchor[:, :, k] = (dp - dm) * measured
-    if num_offsets:
-        j_off = np.broadcast_to(-np.eye(n)[:, -num_offsets:], (len(positions), n, num_offsets)) * measured[:, :, None]
-        j_geom = np.concatenate([j_anchor, j_off], axis=2)
-    else:
-        j_geom = j_anchor
-    return project_pose_orthogonal(direction, measured, j_geom), direction
+def compliance_basis_components(dist, basis):
+    """Rope, structural and total axis compliances for an explicit linear analysis basis."""
+    if "ma" not in basis:
+        model = basis["model"]
+        rope, total = model.span_compliance_components(dist)
+        return rope, np.broadcast_to(model._arrays_for(dist.shape[1])["c_struct"], rope.shape).copy(), total
+    ma = np.asarray(basis["ma"], dtype=float)
+    stiffness = float(basis["ea_cfg"]) * ma**2 * np.asarray(basis["strands"], dtype=float)
+    rope = _rope_compliance(np.asarray(dist, dtype=float), ma, np.asarray(basis["guy"], dtype=float), stiffness)
+    structural = np.broadcast_to(np.asarray(basis.get("c_struct", 0.0), dtype=float), rope.shape).copy()
+    return rope, structural, rope + structural
 
 
 def _detect_ripple_period(
@@ -393,10 +242,12 @@ def stretch_identifiability_diagnostics(
         else None
     )
 
-    dist, dirs_to_a, t_grav, _, _, t_nom, g_total = static_tension_superposition(anchors, positions, measured, basis)
-    g_rope, _, _ = compliance_basis_components(dist, basis)
+    loads = load_response(anchors, positions, measured, basis)
+    t_grav, t_nom = loads.gravity_n, loads.nominal_n
+    g_rope, g_total = loads.rope_mm_per_n, loads.total_mm_per_n
+    dirs_to_a = loads.directions
     direction = -dirs_to_a * measured[:, :, None]
-    j_geom, _ = _geometric_jacobian(
+    j_geom, _ = geometric_jacobian(
         anchors, positions, measured, machine_type, num_offsets, swivel=basis.get("swivel")
     )
     num_geom = j_geom.shape[2]
@@ -460,7 +311,7 @@ def stretch_identifiability_diagnostics(
     # shrinks the 1/EA posterior std well below both the prior and the 10% transfer threshold.
     ea_separated = bool(split_alpha and has_gravity and ea_grav_std < min(0.5 * PRIOR_K_SIGMA, 0.10))
     k_grav_out = float(k_grav_hat) if (split_alpha and has_gravity and k_grav_hat is not None) else None
-    ea_estimated_n = float(basis["ea_cfg"] / k_grav_out) if (k_grav_out is not None and k_grav_out > 0.0) else None
+    ea_estimated_n = float(basis["model"].effective_stiffness_n(0) / k_grav_out) if (k_grav_out is not None and k_grav_out > 0.0) else None
     alpha_hat = float(k_sensor_eff / k_grav_out) if (k_grav_out is not None and k_grav_out > 0.0) else None
     return {
         "k_hat": k_sensor_eff,
@@ -552,28 +403,40 @@ def fit_pose_varpro(
     Returns an upgraded fit dict (same keys as fit_pose_least_squares plus `varpro` diagnostics),
     or None if the baseline is already exact or VarPro is not supported / fails safety guards.
     """
-    if not baseline.get("success") or not baseline.get("stretch_corrected"):
+    if not _can_refine(baseline):
         return None
-    rms_base = float(baseline.get("rms_mm", np.nan))
-    if not np.isfinite(rms_base) or rms_base < _EXACT_BASELINE_RMS_MM:
-        return None
-
-    machine_type = str(dataset["machine_type"])
-    n, d = int(dataset["num_anchors"]), int(dataset["dimensions"])
-    lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
-    measured = np.isfinite(lengths)
-    num_points = len(lengths)
-    basis = dataset_stretch_basis(
-        dataset, use_noise_mean=use_noise_mean, spring_k_multiplier=spring_k_multiplier,
-        sheave_friction_n=sheave_friction_n,
-        structural_compliance_mm_per_n=structural_compliance_mm_per_n,
-        rope_stiffness_n=rope_stiffness_n,
+    stretch = dataset_stretch(
+        dataset, spring_k_multiplier=spring_k_multiplier,
+        sheave_friction_n=sheave_friction_n, structural_compliance_mm_per_n=structural_compliance_mm_per_n,
+        rope_stiffness_n=rope_stiffness_n, require_pose_evidence=False,
     )
-    if basis is None or num_points < n + d + 2:
-        return None
+    observations = PoseObservations.from_dataset(dataset, stretch, use_noise_mean=use_noise_mean)
+    return refine_pose_varpro(
+        dataset, baseline, observations, use_noise_mean=use_noise_mean, allow_ripple=allow_ripple,
+        fixed_ripple_period=fixed_ripple_period, allow_real_world_nuisance=allow_real_world_nuisance,
+        home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
+    )
 
+
+def _can_refine(baseline):
+    rms = float(baseline.get("rms_mm", np.nan))
+    return (baseline.get("success") and baseline.get("stretch_corrected")
+            and np.isfinite(rms) and rms >= _EXACT_BASELINE_RMS_MM)
+
+
+def refine_pose_varpro(dataset, baseline, observations: PoseObservations, *, use_noise_mean, allow_ripple,
+                       fixed_ripple_period, home_offset_prior_sigma_mm, allow_real_world_nuisance=True):
+    """Refine the same material and range observations used by the baseline fit."""
+    machine_type, d = observations.machine_type, observations.dimensions
+    lengths, basis = observations.lengths_mm, observations.stretch
+    num_points, n = lengths.shape
+    if not _can_refine(baseline) or basis is None or num_points < n + d + 2:
+        return None
+    rms_base = float(baseline["rms_mm"])
+    measured = np.isfinite(lengths)
     num_sweeps = len(dataset.get("sweeps", []))
-    sweep_idx = basis["sweep_idx"]
+    sweep_idx = observations.sweep_index
+    angles, _ = _encoder_phases(dataset, use_noise_mean)
     cmd_mat = basis["known"].copy()
     cmd_mat[np.arange(num_points), basis["sensors"]] = basis["forces"]
     sensor_motors = np.flatnonzero(np.isfinite(cmd_mat).any(axis=0))
@@ -589,25 +452,14 @@ def fit_pose_varpro(
     if rejected_base is not None and len(rejected_base):
         kept_init[np.asarray(rejected_base, dtype=int)] = False
 
-    stretch_nom = {
-        "model": basis["model"],
-        "sensors": basis["sensors"],
-        "known": basis["known"],
-        "forces": basis["forces"],
-        "weight": basis["weight"],
-        "passive": basis["passive"],
-        "spool_correction_mm": basis.get("spool_correction_mm"),
-        "swivel": basis.get("swivel"),
-        "sheave_basis": basis["sheave_basis"],
-        "sheave_friction_n": basis["sheave_friction_n"],
-    }
     a0 = np.asarray(baseline["anchors"], dtype=float)
     o0 = np.asarray(baseline["home_offsets_mm"], dtype=float)
-    pos0, abs0 = fit_point_positions(a0, lengths, o0, stretch=stretch_nom)
-    dist0, dirs_to_a0, t_grav0, t_unit0, known0, t_nom0, g_total0 = static_tension_superposition(a0, pos0, measured, basis)
-    g_rope0, _, _ = compliance_basis_components(dist0, basis)
-    r0_base = np.where(measured, dist0 - abs0, 0.0)
-    j_geom0, dir0 = _geometric_jacobian(a0, pos0, measured, machine_type, num_offsets, swivel=basis.get("swivel"))
+    pos0, abs0 = fit_point_positions(a0, lengths, o0, stretch=basis)
+    loads0 = load_response(a0, pos0, measured, basis)
+    t_grav0, t_nom0 = loads0.gravity_n, loads0.nominal_n
+    g_rope0, g_total0 = loads0.rope_mm_per_n, loads0.total_mm_per_n
+    r0_base = np.where(measured, loads0.distances_mm - abs0, 0.0)
+    j_geom0, dir0 = geometric_jacobian(a0, pos0, measured, machine_type, num_offsets, swivel=basis.get("swivel"))
     has_gravity = bool(basis["weight"] > 0.0 and np.max(np.abs(t_grav0)) > 1e-6)
     pos_mask0 = (t_nom0 > 0.0).astype(float)
     if has_gravity:
@@ -621,8 +473,8 @@ def fit_pose_varpro(
     ripple_cv_gain: Optional[float] = None
     if ripple_period is None and allow_ripple:
         detected = _detect_ripple_period(
-            r0_base, j_geom_k0, t_unit0, known0, g_total0,
-            basis["angles"], dir0, measured, sweep_idx, kept_init, sensor_motors,
+            r0_base, j_geom_k0, loads0.per_command, loads0.known_n, g_total0,
+            angles, dir0, measured, sweep_idx, kept_init, sensor_motors,
         )
         if detected is not None:
             ripple_period, ripple_cv_gain = detected
@@ -631,12 +483,14 @@ def fit_pose_varpro(
         used = lengths if kept_mask is None else np.where(kept_mask[:, None], lengths, np.nan)
         meas = np.isfinite(used)
         positions, abs_corr = fit_point_positions(
-            anchors, used, offsets, stretch=stretch_nom
+            anchors, used, offsets, stretch=basis
         )
-        dist, dirs_to_a, t_grav, t_unit, known, t_nom, g_total = static_tension_superposition(anchors, positions, meas, basis)
-        g_rope, _, _ = compliance_basis_components(dist, basis)
-        direction = -dirs_to_a * meas[:, :, None]
-        r0 = np.where(meas, dist - abs_corr, 0.0)
+        loads = load_response(anchors, positions, meas, basis)
+        t_grav, t_nom = loads.gravity_n, loads.nominal_n
+        g_rope, g_total = loads.rope_mm_per_n, loads.total_mm_per_n
+        t_unit, known = loads.per_command, loads.known_n
+        direction = -loads.directions * meas[:, :, None]
+        r0 = np.where(meas, loads.distances_mm - abs_corr, 0.0)
 
         t_sens = t_unit[np.arange(num_points), :, basis["sensors"]]
         sens_perp = project_pose_orthogonal(direction, meas, (t_sens * g_total * meas)[:, :, None])[:, :, 0]
@@ -659,7 +513,7 @@ def fit_pose_varpro(
                 p_inv.append(1.0 / PRIOR_K_SIGMA)
                 names.append("dk_common")
         if "ripple" in active_blocks and ripple_period is not None:
-            ph = (basis["angles"] % (2.0 * np.pi)) * ripple_period
+            ph = (angles % (2.0 * np.pi)) * ripple_period
             for m in sensor_motors:
                 act = np.isfinite(known[:, m]).astype(float)
                 base_col = t_unit[:, :, m] * act[:, None] * g_total

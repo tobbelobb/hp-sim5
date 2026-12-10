@@ -13,8 +13,11 @@ from typing import Callable, List, Optional, Sequence, Tuple
 import numpy as np
 
 from autocal.active_learning import SweepConfig
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, consistency_residuals, with_sheave_friction
-from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
+from autocal.range_information import (
+    HOME_OFFSET_PRIOR_SIGMA_MM, point_informations, pose_information, pose_jacobian, project_pose_orthogonal, range_columns,
+    sheave_friction_jacobian, with_fixed_estimate_uncertainty,
+)
+from autocal.range_model import StretchInputs, fit_point_positions, load_response
 
 _CIRCLE_SAMPLES = 360
 # A position counts as reachable while each of the sweep's lines carries at least
@@ -22,7 +25,6 @@ _CIRCLE_SAMPLES = 360
 SWEEP_PRETENSION_SHARE = 0.25
 # A position is planned only this share of each anchor's home distance away from it, or further.
 ANCHOR_CLEARANCE_SHARE = 0.10
-_FD_STEP_MM = 0.5
 
 
 def _fixed_length_circle(anchors: np.ndarray, cfg: SweepConfig) -> np.ndarray:
@@ -84,125 +86,6 @@ def predict_sweep_positions(
     return curve[stretch[np.round(np.linspace(0, stretch.size - 1, points)).astype(int)]]
 
 
-def point_informations(
-    anchors: np.ndarray,
-    lengths_mm: np.ndarray,
-    positions: np.ndarray,
-    *,
-    machine_type: str,
-    sigma_mm: float,
-    swivel=None,
-    include_home_offsets: bool = True,
-) -> np.ndarray:
-    """Information of each point, at known positions, about anchors and optional home offsets.
-
-    Each point's d pose coordinates are eliminated analytically. NaN lengths are
-    unmeasured lines. When `swivel` is provided, line directions match the
-    fitted physical model.
-    """
-    from autocal.swivel_pulley import line_geometry
-
-    anchors = np.asarray(anchors, dtype=float)
-    num_anchors, dimensions = anchors.shape
-    num_offsets = (num_anchors - dimensions) if include_home_offsets else 0
-    anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-    # Candidate poses are already known exactly. Eliminate their d nuisance
-    # coordinates analytically rather than re-solving them from home for
-    # every parameter perturbation (which can select another sphere branch).
-    mapping = np.empty((num_anchors, dimensions, anchor_vec.size))
-    for index in range(anchor_vec.size):
-        step = np.zeros(anchor_vec.size)
-        step[index] = _FD_STEP_MM
-        plus = anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, num_anchors, dimensions)
-        minus = anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, num_anchors, dimensions)
-        mapping[:, :, index] = (plus - minus) / (2 * _FD_STEP_MM)
-    _, dir_to_anchor = line_geometry(anchors, np.asarray(positions, dtype=float), swivel=swivel)
-    direction = -dir_to_anchor
-    _, home_dir_to_anchor = line_geometry(anchors, np.zeros((1, dimensions), dtype=float), swivel=swivel)
-    home_direction = home_dir_to_anchor[0]
-    jacobian = np.einsum('pnd,ndk->pnk', -direction - home_direction[None, :, :], mapping)
-    parts = [jacobian]
-    if num_offsets > 0:
-        offset_jacobian = -np.eye(num_anchors)[:, -num_offsets:]
-        parts.append(np.broadcast_to(offset_jacobian, (*lengths_mm.shape, num_offsets)))
-    jacobian = np.concatenate(parts, axis=2) if len(parts) > 1 else parts[0]
-    measured = np.isfinite(lengths_mm)[:, :, None]
-    direction = direction * measured
-    jacobian *= measured
-    normal = np.einsum('pni,pnj->pij', direction, direction) + 1e-9 * np.eye(dimensions)
-    pose_step = np.linalg.solve(normal, np.einsum('pni,pnk->pik', direction, jacobian))
-    jacobian -= np.einsum('pni,pik->pnk', direction, pose_step)
-    return np.einsum('pnk,pnl->pkl', jacobian, jacobian) / sigma_mm**2
-
-
-def pose_information(
-    anchors: np.ndarray,
-    lengths_mm: np.ndarray,
-    *,
-    machine_type: str,
-    sigma_mm: float,
-    positions: Optional[np.ndarray] = None,
-    stretch=None,
-    swivel=None,
-) -> np.ndarray:
-    """Information the given length changes carry about anchors and home offsets."""
-    if positions is not None:
-        return np.sum(point_informations(anchors, lengths_mm, positions, machine_type=machine_type, sigma_mm=sigma_mm), axis=0)
-    jacobian = pose_jacobian(anchors, lengths_mm, machine_type=machine_type, stretch=stretch, swivel=swivel)
-    return jacobian.T @ jacobian / sigma_mm ** 2
-
-
-def pose_jacobian(anchors: np.ndarray, lengths_mm: np.ndarray, *, machine_type: str, stretch=None,
-                  swivel=None) -> np.ndarray:
-    """Consistency residuals (mm) per unit step of the anchor parameters and home offsets."""
-    anchors = np.asarray(anchors, dtype=float)
-    num_anchors, dimensions = anchors.shape
-    num_offsets = num_anchors - dimensions
-    anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-
-    def residuals(step: np.ndarray) -> np.ndarray:
-        moved = anchor_opt_vec_to_matrix(anchor_vec + step[:anchor_vec.size], machine_type, num_anchors,
-                                         dimensions)
-        offsets = np.zeros(num_anchors)
-        offsets[num_anchors - num_offsets:] = step[anchor_vec.size:anchor_vec.size + num_offsets]
-        return consistency_residuals(moved, lengths_mm, offsets, stretch=stretch, swivel=swivel).ravel()
-
-    size = anchor_vec.size + num_offsets
-    jacobian = np.zeros((lengths_mm.size, size))
-    for index in range(size):
-        step = np.zeros(size)
-        step[index] = _FD_STEP_MM
-        jacobian[:, index] = (residuals(step) - residuals(-step)) / (2.0 * _FD_STEP_MM)
-    return jacobian
-
-
-def sheave_friction_jacobian(anchors: np.ndarray, lengths_mm: np.ndarray, *, stretch: dict, swivel=None,
-                             step_n: float = 0.05) -> np.ndarray:
-    """Consistency residuals (mm) per N of sheave friction `Delta`, as `pose_jacobian` columns."""
-    delta = float(stretch.get("sheave_friction_n", 0.0))
-    offsets = np.zeros(len(anchors))
-
-    def residuals(value: float) -> np.ndarray:
-        return consistency_residuals(anchors, lengths_mm, offsets, stretch=with_sheave_friction(stretch, value),
-                                     swivel=swivel).ravel()
-
-    return (residuals(delta + step_n) - residuals(delta - step_n)) / (2.0 * step_n)
-
-
-def with_fixed_estimate_uncertainty(info: np.ndarray, coupling: np.ndarray, variance: float) -> np.ndarray:
-    """Information about parameters fitted with one more parameter held at a separate estimate.
-
-    `coupling` is that parameter's cross-information with the fitted ones and `variance` the
-    variance of its estimate. Holding it there shifts the fit by `G = -info^-1 coupling` per
-    unit error, so the covariance gains `G variance G^T`; by Woodbury, the information loses
-    `coupling coupling^T / (1 / variance + coupling^T info^-1 coupling)`.
-    """
-    if not variance > 0.0:
-        return info
-    spread = float(coupling @ np.linalg.pinv(info) @ coupling)
-    return info - np.outer(coupling, coupling) / (1.0 / variance + spread)
-
-
 def schur_anchor_information(
     joint_info: np.ndarray,
     num_anchor_params: int,
@@ -224,37 +107,8 @@ def schur_anchor_information(
     return i_aa - i_ap @ np.linalg.solve(i_pp, i_ap.T)
 
 
-def _stretch_basis_from_stretch(stretch: dict, num_anchors: int) -> Optional[dict]:
-    """Adapt a pose_fit.dataset_stretch dict into the format expected by static_tension_superposition."""
-    if not isinstance(stretch, dict) or stretch.get("model") is None:
-        return None
-    model = stretch["model"]
-    ma = np.array([float(model.mechanical_advantage[a]) for a in range(num_anchors)], dtype=float)
-    guy = np.array([float(model.guy_wire_lengths[a]) for a in range(num_anchors)], dtype=float)
-    strands = np.array(
-        [float(model.lines_per_axis[a]) if a < len(model.lines_per_axis) else 1.0 for a in range(num_anchors)],
-        dtype=float,
-    )
-    return {
-        "model": model,
-        "sensors": np.asarray(stretch["sensors"], dtype=int),
-        "known": np.asarray(stretch["known"], dtype=float),
-        "forces": np.asarray(stretch["forces"], dtype=float),
-        "weight": float(stretch.get("weight", 0.0)),
-        "passive": float(stretch.get("passive", 0.0)),
-        "ma": ma,
-        "guy": guy,
-        "strands": strands,
-        "ea_cfg": float(model.effective_stiffness_n(0)),
-        "c_struct": np.array([model.structural_compliance(a) for a in range(num_anchors)], dtype=float),
-        "swivel": stretch.get("swivel"),
-        "sheave_basis": stretch.get("sheave_basis"),
-        "sheave_friction_n": float(stretch.get("sheave_friction_n", 0.0)),
-    }
-
-
 def _candidate_stretch_basis(
-    stretch_basis: dict,
+    stretch_basis: StretchInputs,
     cfg: SweepConfig,
     num_points: int,
     num_anchors: int,
@@ -283,7 +137,10 @@ def _candidate_stretch_basis(
             if axis not in active:
                 known[:, axis] = ext_f
     return {
-        **stretch_basis,
+        "model": stretch_basis["model"],
+        "weight": stretch_basis.get("weight", 0.0),
+        "passive": stretch_basis.get("passive", 0.0),
+        "swivel": stretch_basis.get("swivel"),
         "sensors": sensors,
         "known": known,
         "forces": forces,
@@ -299,7 +156,7 @@ def point_joint_stretch_information(
     *,
     machine_type: str,
     sigma_mm: float,
-    stretch_basis: dict,
+    stretch_basis: StretchInputs,
 ) -> np.ndarray:
     """Analytic joint Fisher information over (anchors, home_offsets, dk_grav, dalpha_sensor).
 
@@ -307,38 +164,14 @@ def point_joint_stretch_information(
     (gravity compliance 1/EA and sensor-force compliance alpha/EA) are computed
     analytically and pose-eliminated together.
     """
-    from autocal.stretch_varpro import (
-        compliance_basis_components,
-        project_pose_orthogonal,
-        static_tension_superposition,
-    )
-
     anchors = np.asarray(anchors, dtype=float)
-    lengths_mm = np.asarray(lengths_mm, dtype=float)
-    positions = np.asarray(positions, dtype=float)
-    num_anchors, dimensions = anchors.shape
-    num_offsets = num_anchors - dimensions
     measured = np.isfinite(lengths_mm)
-    anchor_vec = anchors_matrix_to_opt_vec(anchors, machine_type)
-    mapping = np.empty((num_anchors, dimensions, anchor_vec.size))
-    for index in range(anchor_vec.size):
-        step = np.zeros(anchor_vec.size)
-        step[index] = _FD_STEP_MM
-        plus = anchor_opt_vec_to_matrix(anchor_vec + step, machine_type, num_anchors, dimensions)
-        minus = anchor_opt_vec_to_matrix(anchor_vec - step, machine_type, num_anchors, dimensions)
-        mapping[:, :, index] = (plus - minus) / (2.0 * _FD_STEP_MM)
-    vector = positions[:, None, :] - anchors[None, :, :]
-    dist = np.maximum(np.linalg.norm(vector, axis=2), 1e-9)
-    direction = (vector / dist[:, :, None]) * measured[:, :, None]
-    home_direction = anchors / np.maximum(np.linalg.norm(anchors, axis=1), 1e-9)[:, None]
-    j_geom = np.einsum("pnd,ndk->pnk", -direction - home_direction[None, :, :] * measured[:, :, None], mapping)
-    offset_jac = np.broadcast_to(-np.eye(num_anchors)[:, -num_offsets:], (*lengths_mm.shape, num_offsets))
-    j_anchor = np.concatenate([j_geom, offset_jac], axis=2) * measured[:, :, None]
-
-    dist_sup, _, t_grav, _, _, t_nom, g_total = static_tension_superposition(anchors, positions, measured, stretch_basis)
-    g_rope, _, _ = compliance_basis_components(dist_sup, stretch_basis)
-    t_cmd = t_nom - t_grav
-    cols = [g_rope * t_grav, g_total * t_cmd]
+    num_anchors, dimensions = anchors.shape
+    # Candidate positions and their range derivatives use the straight-line planning geometry.
+    j_anchor, direction = range_columns(anchors, positions, measured, machine_type, num_anchors - dimensions)
+    loads = load_response(anchors, positions, measured, stretch_basis)
+    t_cmd = loads.nominal_n - loads.gravity_n
+    cols = [loads.rope_mm_per_n * loads.gravity_n, loads.total_mm_per_n * t_cmd]
     b_psi = np.stack(cols, axis=2) * measured[:, :, None]
     j_full = np.concatenate([j_anchor, -b_psi], axis=2)
     j_proj = project_pose_orthogonal(direction, measured, j_full)
@@ -374,14 +207,12 @@ def rank_candidates_force_aware(
     When `effective_scale_fn` is provided, candidates are pre-ranked analytically and feasibility
     / force capping is evaluated lazily in ranked order with branch-and-bound early stopping.
     """
-    from autocal.pose_fit import fit_point_positions
-
     anchors = np.asarray(anchors, dtype=float)
     num_anchors, dimensions = anchors.shape
     num_offsets = num_anchors - dimensions
     home_lengths = np.linalg.norm(anchors, axis=1)
     options = dict(machine_type=machine_type, sigma_mm=sigma_mm)
-    basis = _stretch_basis_from_stretch(observed_stretch, num_anchors)
+    basis = observed_stretch
     force_scales = tuple(float(s) for s in candidate_force_scales) or (1.0,)
 
     def _resolve_lazy(
@@ -416,7 +247,7 @@ def rank_candidates_force_aware(
         verified.sort(key=lambda item: (round(item[0], 6), -item[2]), reverse=True)
         return verified[:top_k]
 
-    if basis is None:
+    if not isinstance(basis, dict) or basis.get("model") is None:
         base = pose_information(anchors, observed_lengths_mm, stretch=observed_stretch, **options)
         prior = np.full(base.shape[0], float(regularization))
         prior[base.shape[0] - num_offsets:] += 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2
@@ -457,7 +288,8 @@ def rank_candidates_force_aware(
     base_eff = schur_anchor_information(base_joint, num_geom, nuis_prior)
     base_logdet = float(np.linalg.slogdet(base_eff)[1])
 
-    extra_known = basis["known"][np.isfinite(basis["known"])]
+    recorded_extra = np.asarray(basis["known"], dtype=float)
+    extra_known = recorded_extra[np.isfinite(recorded_extra)]
     if base_extra_force_n is not None:
         extra_force = float(base_extra_force_n) if measure_extra_ranges else None
     else:
@@ -465,7 +297,7 @@ def rank_candidates_force_aware(
     if base_sensor_force_n is not None:
         base_sensor_force: float | np.ndarray = base_sensor_force_n
     else:
-        base_sensor_force = float(np.min(basis["forces"])) if basis["forces"].size else 2.0
+        base_sensor_force = float(np.min(basis["forces"])) if len(basis["forces"]) else 2.0
 
     geom_cache: dict[int, Tuple[np.ndarray, np.ndarray]] = {}
 

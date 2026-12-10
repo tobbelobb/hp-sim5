@@ -13,7 +13,8 @@ from typing import Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, _fit_points, dataset_line_lengths
+from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, _fit_points
+from autocal.pose_observations import PoseObservations, dataset_stretch
 from autocal.spool_model import build_spool_model_params, dataset_with_modeled_lengths
 
 _RADIUS_GRID_POINTS = 13
@@ -82,7 +83,8 @@ def fit_spools(
     base_b = np.asarray(buildup_factor, dtype=float)
     gearing, advantage, lines = (np.asarray(v, dtype=float) for v in (gearing, mechanical_advantage, lines_per_spool))
     theta = _motor_angles(dataset, use_noise_mean)
-    measured = np.isfinite(dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"])
+    observations = PoseObservations.from_dataset(dataset, dataset_stretch(dataset), use_noise_mean=use_noise_mean)
+    measured = np.isfinite(observations.lengths_mm)
     num_r = {"off": 0, "global": 1}.get(fit_radii, num_anchors)
     num_b = {"off": 0, "global": 1}.get(fit_buildup, num_anchors)
     r_lower, r_upper = (np.asarray(v, dtype=float).reshape(-1)[:num_r] for v in radius_bounds)
@@ -116,20 +118,20 @@ def fit_spools(
             lengths=lengths, prior=lambda x: np.concatenate([p(x) for p in priors]) if priors else np.zeros(0),
             num_prior=(num_r if free_r and radius_prior_sigma_mm else 0) + (num_b if num_b and buildup_prior_sigma else 0))
 
-    options = dict(fit_home_offsets=False, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, use_noise_mean=use_noise_mean, extra_initial_anchors=())
+    options = dict(fit_home_offsets=False, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, extra_initial_anchors=())
     start = np.asarray(initial_anchors, dtype=float)
     if num_r == 1:
         # Anchors scale with the radius; profile it before refining everything jointly.
         reference = float(np.max(r_start))
-        base_fit = _fit_points(dataset, start, spool=terms(reference), **options)
+        base_fit = _fit_points(observations, start, spool=terms(reference), **options)
         profile = []
         for radius in np.linspace(r_lower[0], r_upper[0], _RADIUS_GRID_POINTS):
-            fit = _fit_points(dataset, base_fit["anchors"] * radius / reference, spool=terms(float(radius)), **options)
+            fit = _fit_points(observations, base_fit["anchors"] * radius / reference, spool=terms(float(radius)), **options)
             # The median point misfit needs no common scale and ignores disturbed points.
             profile.append((float(np.median(fit["point_residuals_mm"])), float(radius), fit["anchors"]))
         _, best_radius, start = min(profile, key=lambda item: item[0])
         r_start = np.full(num_anchors, best_radius)
-    fit = _fit_points(dataset, start, spool=terms(), **options)
+    fit = _fit_points(observations, start, spool=terms(), **options)
     radii, buildup = spool_values(fit["spool_x"])
     params = build_spool_model_params(
         dataset, base_radii_mm=base_r, modeled_radii_mm=radii, modeled_buildup_factor=buildup,

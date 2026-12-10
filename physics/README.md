@@ -40,7 +40,7 @@ Each package in status.json lists its `milestones`. The dashboard opens with the
 
 ```json
 {"id": "worn-top-z", "title": "Worn pulleys: find the top anchor height within 1.15 mm from measured forces",
- "state": "open", "gaps": ["A2"], "touches": ["autocal/pose_fit.py", "autocal/contact_observation.py"],
+ "state": "open", "gaps": ["A2"], "touches": ["autocal/range_model.py", "autocal/contact_observation.py"],
  "needs": [{"milestone": "M8-X3/distal-legs", "provides": "Observed distal-leg forces in place of simulator truth"}]}
 ```
 
