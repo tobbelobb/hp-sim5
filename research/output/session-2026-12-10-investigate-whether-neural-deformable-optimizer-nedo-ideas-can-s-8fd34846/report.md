@@ -145,9 +145,8 @@ not a measured accuracy result.
 - Inputs (command streams, autocal event traces, stress scenes with EA÷100/×100 and mass
   ×0.1/×100) were generated under gitignored `output/experiments/nedo/`; the stress scenes are
   test inputs only, not changes to any machine.
-- Source: revision fceed731 plus working-tree changes (`evidence/tracked_source.patch` and the new
-  files: record_engine_replay.mjs, engine_trace_compare.py, bench_coupled_solve.sh,
-  examples/replay_bench.rs, examples/mlp_cost.rs, src/prof.rs, tests/coupled_solve.rs).
+- Source: revision fceed731 plus this PR's commit (benchmarks were run on the same code with the
+  instrumentation patch, and the PGO trainer extended as in the PR).
 
 ## What would change the conclusion
 
