@@ -20,7 +20,8 @@ Runners whose Autocal APIs changed after they ran are listed in
 
 ## Numerical methods
 
-- **Coupled cable solve (NeDO-inspired), second pass.** An experimental, off-by-default
+- **Unified cable solver.** Passive energy, motor overload and slack engagement tests, DaRUS replays and end-to-end calibration on the shared native and Wasm implementation. [Verification and timings](output/session-2026-12-10-unified-cable-solver/report.md)
+- **Coupled cable solve (NeDO-inspired), second pass (historical).** An experimental, off-by-default
   transactional Newton/Schur solve of all cable rows. It is applied only to steps that pass empirical
   acceptance checks and handed back (bit-identical to production in the tests) otherwise:
   1.1–1.5× per physics step on HP3/HP4 and 3–3.6× on HP5 at 20 sweeps, about 1.3–1.4× per simulated

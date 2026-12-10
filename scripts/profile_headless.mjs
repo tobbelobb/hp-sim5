@@ -166,7 +166,7 @@ async function main() {
     compare: { type: 'string' }, 'absolute-tolerance': { type: 'string', default: '0.000001' },
     'relative-tolerance': { type: 'string', default: '0.000001' },
     'allow-numerical-drift': { type: 'boolean', default: false },
-    'solver-iterations': { type: 'string' }, 'coupled-solve': { type: 'string' },
+    'solver-iterations': { type: 'string' },
   } });
   if (!args.output || Boolean(args.commands) === Boolean(args.events) || !findMachine(args.machine)
     || !['on', 'off'].includes(args.layering)) {
@@ -194,15 +194,11 @@ async function main() {
   const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'],
     profiling: { enabled: args.systems, logEverySteps: 0, slowStepMs: Infinity } };
   const solverIterations = args['solver-iterations'] === undefined ? undefined : numeric('solver-iterations', 1);
-  // Numerical-method options, recorded in the contract: they are not physical parameters.
-  const coupledSolve = args['coupled-solve'] === undefined ? 0 : Number(args['coupled-solve']);
-  if (!Number.isFinite(coupledSolve) || coupledSolve < 0) throw new Error('--coupled-solve must be a tolerance in metres, or 0');
   const createInstance = (profiling = options.profiling) => {
     const instance = createHeadlessWorld(scene, {
       ...options, profiling, solverIterations, cableSolverBackend: nativeArtifact ? new NativePhysicsEngine({ addonPath: nativeArtifact })
         : wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined,
     });
-    instance.world.setResource('coupledSolveTolerance', coupledSolve);
     return instance;
   };
   if (fs.existsSync(args.output)) throw new Error('Output already exists; preserve earlier measurements');
@@ -226,7 +222,7 @@ async function main() {
   sourceFiles.add('scripts/profile_headless.mjs');
   for (const file of ['src/js/cable_joints_3d/wasm_cable_solver.js', 'src/js/cable_joints_3d/wasm_physics_engine.js',
     'src/js/cable_joints_3d/rust_physics_engine.js', 'src/js/cable_joints_3d/native_physics_engine.js',
-    'src/wasm/cable_solver/src/lib.rs', 'src/wasm/cable_solver/src/engine.rs', 'src/wasm/cable_solver/src/abi.rs',
+    'src/wasm/cable_solver/src/lib.rs', 'src/wasm/cable_solver/src/engine.rs', 'src/wasm/cable_solver/src/abi.rs', 'src/wasm/cable_solver/src/coupled.rs',
     'src/wasm/cable_solver/Cargo.toml', 'scripts/build_cable_wasm.mjs']) sourceFiles.add(file);
   for (const file of ['src/wasm/cable_solver/native/node_bridge.c', 'scripts/build_native_physics.mjs', 'scripts/train_native_physics.mjs']) sourceFiles.add(file);
   const sourceHash = createHash('sha256');
@@ -235,7 +231,7 @@ async function main() {
     cpu: os.cpus()[0]?.model, execArgv: process.execArgv, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sourceSha256: sourceHash.digest('hex'), solver: args.solver, wasmSha256: wasmBytes ? sha(wasmBytes) : null,
     physicsEngine: args.solver === 'native' ? 'rust-native' : 'rust-wasm',
-    numerics: { solverIterations: solverIterations ?? 'machine default', coupledSolveToleranceM: coupledSolve },
+    numerics: { solverIterations: solverIterations ?? 'machine default' },
     nativeArtifact, nativeSha256: native?.info.sha256 ?? null,
     nativeBuild: native?.info.build ?? null,
     runs: [] };

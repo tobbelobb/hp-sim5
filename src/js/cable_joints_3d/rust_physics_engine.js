@@ -397,8 +397,6 @@ export class RustPhysicsEngine {
       hystFrac, hystRec,
       finite('openLoopStepperHoldingTorqueScale', 1), +flag('closedLoopMotorsEnabled', false)], o + 3);
     putV(data, o + 16, world.getResource('defaultPlaneNormal') ?? { x: 0, y: 0, z: 1 });
-    // Numerical method, not physics: tolerance (m) of the coupled all-rows solve; 0 keeps Gauss-Seidel sweeps.
-    data[o + 19] = finite('coupledSolveTolerance', 0);
     data[o + 15] = world.getResource('dt') ?? -1;
     this.applyCableSpoolParams(world);
     const topology = this.transport.step(dt);

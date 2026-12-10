@@ -299,12 +299,14 @@
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
         "tests/benchmark/open_loop_torque_balance.test.mjs",
-        "autocal/tests/test_force_ripple.py"
+        "autocal/tests/test_force_ripple.py",
+        "src/wasm/cable_solver/tests/coupled_solve.rs"
       ],
       "evidence": [
         "planea",
         "nuisance",
-        "exceptions"
+        "exceptions",
+        "unified-cable-solver"
       ],
       "work_package": "physics/work_packages/M4-M6.md",
       "milestones": [
@@ -364,8 +366,8 @@
         },
         {
           "id": "torque-limit-yield",
-          "title": "Turn the heavy-effector slip case into a fixture for the intended motor limit",
-          "state": "open",
+          "title": "The heavy effector stays within the motor limit without slipping a step",
+          "state": "done",
           "gaps": [
             "A18"
           ],
@@ -375,7 +377,7 @@
         },
         {
           "id": "yield-decision",
-          "title": "Decide which torque the in-solve motor limit tests",
+          "title": "Confirm which part of open-loop motor torque the holding limit covers",
           "state": "open",
           "decision": true,
           "gaps": [
@@ -384,7 +386,7 @@
           "needs": [
             {
               "milestone": "torque-limit-yield",
-              "provides": "Counterexample fixture with both candidate rules applied"
+              "provides": "Recorded heavy load and tests for opposing loads and overload"
             }
           ]
         }
@@ -639,8 +641,7 @@
       "exceptions": [],
       "open_gaps": [
         "A16",
-        "A11",
-        "A20"
+        "A11"
       ],
       "tests": [
         "tests/python/test_line_transforms.py",
@@ -648,14 +649,16 @@
         "src/wasm/cable_solver/tests/spool_physics.rs",
         "tests/js/usd/cableSceneBaker.test.js",
         "tests/benchmark/native_physics_engine.test.mjs",
-        "autocal/tests/test_range_model.py"
+        "autocal/tests/test_range_model.py",
+        "src/wasm/cable_solver/tests/coupled_solve.rs"
       ],
       "evidence": [
         "semantic-audit",
         "semantic-counterexamples",
         "a16-scene-initialization",
         "sag",
-        "spool-lab"
+        "spool-lab",
+        "unified-cable-solver"
       ],
       "work_package": "physics/work_packages/L1-L3-S3-S4.md",
       "milestones": [
@@ -722,8 +725,8 @@
         },
         {
           "id": "step-path-dependence",
-          "title": "Bound or remove the dependence of a solve step on how its corrections are split",
-          "state": "open",
+          "title": "Each shaft turns once from the sum of its cable loads",
+          "state": "done",
           "gaps": [
             "A20"
           ],
@@ -763,13 +766,15 @@
       ],
       "open_gaps": [
         "A8",
-        "A10",
-        "A19"
+        "A10"
       ],
-      "tests": [],
+      "tests": [
+        "src/wasm/cable_solver/tests/coupled_solve.rs"
+      ],
       "evidence": [
         "hp4-slack-strands",
-        "exceptions"
+        "exceptions",
+        "unified-cable-solver"
       ],
       "work_package": "physics/work_packages/omissions.md",
       "milestones": [
@@ -831,8 +836,8 @@
         },
         {
           "id": "damped-slack-rope",
-          "title": "Decide if damping may act on slack ropes; make row solves order independent",
-          "state": "open",
+          "title": "A slack rope carries no force until it stretches",
+          "state": "done",
           "gaps": [
             "A19"
           ],
@@ -992,21 +997,21 @@
     },
     {
       "id": "A18",
-      "title": "Motor torque-limit slip depends on solver path",
+      "title": "Review the holding limit on an open-loop motor",
       "importance": 3,
-      "why": "One sweep iterate can make a motor slip although a no-slip state within the limit exists. The test also looks at one rope at a time, not the whole spool. A stress scene shows a 3.8 N rope tension difference."
+      "why": "The shaft now responds to all its rope loads together. The simulator limits the magnetic torque and treats speed damping separately. This choice awaits maintainer review."
     },
     {
       "id": "A19",
-      "title": "Damping on slack ropes gives more than one answer",
+      "title": "A slack rope carries no damping force",
       "importance": 3,
-      "why": "Two converged solutions of the same step, from forward and reverse sweeps, disagree on which ropes are taut by up to hundreds of mN in a few percent of logo steps."
+      "why": "The solver now damps only stretched rope. Tests cover engagement, release and a recorded slack transition."
     },
     {
       "id": "A20",
-      "title": "A cable-solve step's result depends on how it is split",
+      "title": "Each shaft turns from the combined cable loads",
       "importance": 2,
-      "why": "Different valid ways to reach zero residual leave one rope 0.3 N apart in a stress scene, and one start-up spool angle difference is unexplained."
+      "why": "Applying each shaft rotation once removed the dependence on intermediate corrections in the recorded stress cases."
     }
   ],
   "glossary": [

@@ -1,6 +1,6 @@
 //! Thin ABI only. Native consumers use engine::PhysicsWorld directly.
 use crate::{
-    engine::{PhysicsWorld, OPTIONS},
+    engine::{PhysicsWorld, StepError, OPTIONS},
     Entity,
 };
 
@@ -32,14 +32,17 @@ pub unsafe extern "C" fn engine_create(
 pub unsafe extern "C" fn engine_destroy(world: *mut PhysicsWorld) {
     drop(Box::from_raw(world));
 }
-/// Returns zero on success or the one-based row of a non-finite position.
+/// Zero on success, a positive one-based invalid position, -1 for non-finite
+/// arithmetic or -2 for a cable solve that did not converge.
 /// # Safety
 /// `world` must be live and exclusively owned. Views must not be used during step.
 #[no_mangle]
-pub unsafe extern "C" fn engine_step(world: *mut PhysicsWorld, dt: f64) -> usize {
+pub unsafe extern "C" fn engine_step(world: *mut PhysicsWorld, dt: f64) -> isize {
     match (*world).step(dt) {
         Ok(()) => 0,
-        Err(error) => error.row + 1,
+        Err(StepError::InvalidPosition { row }) => row as isize + 1,
+        Err(StepError::NonFinite) => -1,
+        Err(StepError::Unconverged) => -2,
     }
 }
 /// # Safety

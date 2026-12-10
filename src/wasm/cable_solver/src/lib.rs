@@ -21,54 +21,20 @@ fn cos(x: f64) -> f64 {
 fn acos(x: f64) -> f64 {
     x.acos()
 }
-fn asin(x: f64) -> f64 {
-    x.asin()
-}
 fn atan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
 mod abi;
 pub mod coupled;
 pub mod engine;
-pub use coupled::{active_set_step, ActiveSetWork, CoupledConfig, Fallback, Outcome, RowAudit, SolveReport, FALLBACKS};
+pub use coupled::{active_set_step, ActiveSetWork, LinearError};
 fn length(v: V) -> f64 {
-    // Scaled, compensated three-term sum, matching V8's three-argument hypot.
-    // See https://github.com/v8/v8/blob/13.6.233/src/builtins/math.tq#L406-L426.
-    let [a, b, c] = v.map(f64::abs);
-    if a.is_infinite() || b.is_infinite() || c.is_infinite() {
-        return f64::INFINITY;
+    let squared = dot(v, v);
+    if squared.is_normal() || v == [0.0; 3] {
+        squared.sqrt()
+    } else {
+        v[0].hypot(v[1]).hypot(v[2])
     }
-    if a.is_nan() || b.is_nan() || c.is_nan() {
-        return f64::NAN;
-    }
-    let max = a.max(b).max(c);
-    if max == 0.0 {
-        return 0.0;
-    }
-    let x = a / max;
-    let y = b / max;
-    let z = c / max;
-    let aa = x * x;
-    let bb = y * y;
-    let compensation = (aa + bb) - aa - bb;
-    (aa + bb + (z * z - compensation)).sqrt() * max
-}
-fn length2(a: [f64; 2]) -> f64 {
-    let x = a[0].abs();
-    let y = a[1].abs();
-    let max = x.max(y);
-    if max.is_infinite() {
-        return max;
-    }
-    if x.is_nan() || y.is_nan() {
-        return f64::NAN;
-    }
-    if max == 0.0 {
-        return 0.0;
-    }
-    let x = x / max;
-    let y = y / max;
-    (x * x + y * y).sqrt() * max
 }
 fn add(a: V, b: V) -> V {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -111,6 +77,9 @@ fn put_q(a: &mut [f64], i: usize, b: Q) {
 }
 fn qnorm(a: Q) -> Q {
     let l = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2] + a[3] * a[3]).sqrt();
+    if l == 1.0 {
+        return a;
+    }
     if l == 0.0 {
         [0.0, 0.0, 0.0, 1.0]
     } else {
@@ -132,6 +101,9 @@ fn mul(a: Q, b: Q) -> Q {
     ]
 }
 fn rotate(a: Q, b: V) -> V {
+    if a == [0.0, 0.0, 0.0, 1.0] {
+        return b;
+    }
     let [qx, qy, qz, qw] = a;
     let [x, y, z] = b;
     let ix = qw * x + qy * z - qz * y;
@@ -319,26 +291,30 @@ fn project(point: V, origin: V, b: Basis) -> [f64; 2] {
 fn lift(point: [f64; 2], origin: V, b: Basis) -> V {
     add(add(origin, scale(b.u, point[0])), scale(b.v, point[1]))
 }
+// A unit tangent normal has a known projection along the line of centres.
+// Choose the winding side with the sign of its perpendicular component.
+fn tangent_normal(delta: [f64; 2], distance: f64, projection: f64, left: bool) -> [f64; 2] {
+    let c = projection.clamp(-1.0, 1.0);
+    let s = ((1.0 - c) * (1.0 + c)).sqrt() * if left { 1.0 } else { -1.0 };
+    [
+        (c * delta[0] - s * delta[1]) / distance,
+        (c * delta[1] + s * delta[0]) / distance,
+    ]
+}
 fn circle_point(point: [f64; 2], center: [f64; 2], r: f64, cw: bool, first: bool) -> [f64; 2] {
-    let d = [center[0] - point[0], center[1] - point[1]];
-    let d_sq = d[0] * d[0] + d[1] * d[1];
-    if d_sq <= r * r + EPS {
-        let dir = if d_sq > EPS {
-            let s = 1.0 / length2(d);
-            [d[0] * s, d[1] * s]
+    let delta = [point[0] - center[0], point[1] - center[1]];
+    let d_sq = delta[0] * delta[0] + delta[1] * delta[1];
+    let d = d_sq.sqrt();
+    let normal = if d_sq <= r * r + EPS {
+        if d_sq > EPS {
+            [delta[0] / d, delta[1] / d]
         } else {
-            [1.0, 0.0]
-        };
-        return [center[0] - dir[0] * r, center[1] - dir[1] * r];
-    }
-    let alpha = atan2(d[1], d[0]);
-    let phi = asin(r / d_sq.sqrt());
-    let angle = if cw == first {
-        alpha + phi + PI / 2.0
+            [-1.0, 0.0]
+        }
     } else {
-        alpha - phi - PI / 2.0
+        tangent_normal(delta, d, r / d, cw != first)
     };
-    [center[0] + r * cos(angle), center[1] + r * sin(angle)]
+    [center[0] + r * normal[0], center[1] + r * normal[1]]
 }
 fn circle_circle(
     a: [f64; 2],
@@ -349,27 +325,15 @@ fn circle_circle(
     cwb: bool,
 ) -> ([f64; 2], [f64; 2]) {
     let delta = [b[0] - a[0], b[1] - a[1]];
-    let d = length2(delta);
+    let d = delta[0].hypot(delta[1]);
     if d < EPS {
         return ([a[0] + ra, a[1]], [b[0] + rb, b[1]]);
     }
-    let r = if cwa == cwb { rb - ra } else { ra + rb };
-    let alpha = atan2(delta[1], delta[0]);
-    let phi = asin((r / d).clamp(-1.0, 1.0));
-    let (aa, ab) = if cwa != cwb {
-        if !cwa {
-            (alpha - PI / 2.0 + phi, alpha + PI / 2.0 + phi)
-        } else {
-            (alpha + PI / 2.0 - phi, alpha - PI / 2.0 - phi)
-        }
-    } else if !cwa {
-        (alpha - PI / 2.0 - phi, alpha - PI / 2.0 - phi)
-    } else {
-        (alpha + PI / 2.0 + phi, alpha + PI / 2.0 + phi)
-    };
+    let signed_rb = if cwa == cwb { rb } else { -rb };
+    let normal = tangent_normal(delta, d, (ra - signed_rb) / d, cwa);
     (
-        [a[0] + ra * cos(aa), a[1] + ra * sin(aa)],
-        [b[0] + rb * cos(ab), b[1] + rb * sin(ab)],
+        [a[0] + ra * normal[0], a[1] + ra * normal[1]],
+        [b[0] + signed_rb * normal[0], b[1] + signed_rb * normal[1]],
     )
 }
 fn rolling_attachment(
@@ -396,7 +360,7 @@ fn rolling_attachment(
     // A rolling endpoint uses sphere-to-point (first=false); B uses the reverse.
     let tangent = circle_point(
         project(other, center, b),
-        project(center, center, b),
+        [0.0; 2],
         r,
         cw,
         !first,
@@ -443,7 +407,7 @@ fn attachment_data(data: &mut [f64]) {
                 let basis = basis(na);
                 let offset = dot(sub(pb, pa), basis.n);
                 let (ta, tb) = circle_circle(
-                    project(pa, pa, basis),
+                    [0.0; 2],
                     a[14],
                     a[15] != 0.0,
                     project(pb, pa, basis),
@@ -511,7 +475,6 @@ struct Spin {
     id: usize,
     active: bool,
     axis: V,
-    free: f64,
     inv: f64,
     // Torque per unit tension about the spool axis (the row's shortening
     // per radian), and the same scaled by the segment's share of the row
@@ -521,9 +484,6 @@ struct Spin {
     load_grad: f64,
     disp: f64,
     flags: u32,
-    limit: f64,
-    /// The motor yields this row: the drive's stiffness is shed.
-    yielded: bool,
 }
 fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Frame) -> Spin {
     let offset = if side == 0 { 13 } else { 18 };
@@ -586,15 +546,12 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
         id,
         active: true,
         axis,
-        free,
         inv,
         grad: solve_grad,
         grad_f: weight * solve_grad,
         load_grad: weight * if flags & 2 != 0 { stored } else { solve_grad },
         disp: solve_grad * spin_angle(e),
         flags,
-        limit: e[61],
-        yielded: false,
     }
 }
 /// Rotor members (spools/rollers mounted on a body) of each body. They
@@ -645,22 +602,11 @@ struct Body {
 // they counter-spin when a cable turns their carrier.
 #[derive(Default)]
 struct AngularResponse {
-    denominator: f64,
     bodies: Vec<(usize, V)>,
     rotors: Vec<(usize, V, f64, Q)>,
 }
-/// Buffers reused by every row solve, so the iteration loop does not allocate.
-#[derive(Default)]
-pub(crate) struct Scratch {
-    bodies: Vec<Body>,
-    spins: Vec<Spin>,
-    // (carrier, geometric gradient, force gradient)
-    groups: Vec<(usize, V, V)>,
-    rotors: Vec<(usize, V, V, f64, f64, f64)>,
-    response: AngularResponse,
-    // Per segment of the row: direction and spin flags.
-    directions: Vec<V>,
-    joint_flags: Vec<u32>,
+impl AngularResponse {
+    fn owns(&self, id: usize) -> bool { self.rotors.iter().any(|r| r.0 == id) }
 }
 fn angular_response(
     es: &[Entity],
@@ -671,7 +617,6 @@ fn angular_response(
     rotors: &mut Vec<(usize, V, V, f64, f64, f64)>,
     result: &mut AngularResponse,
 ) {
-    result.denominator = 0.0;
     result.bodies.clear();
     result.rotors.clear();
     groups.clear();
@@ -691,7 +636,7 @@ fn angular_response(
             groups[index].2 = add(groups[index].2, b.af);
         }
     }
-    for &(carrier, gc, gf) in groups.iter() {
+    for &(carrier, _, gf) in groups.iter() {
         let orient = qnorm(q(&es[carrier], 3));
         let axes = [
             rotate(orient, [1.0, 0.0, 0.0]),
@@ -732,64 +677,12 @@ fn angular_response(
             rotors.push((id, axis, coupling, inverse, grad, grad_f));
         }
         let angular = matrix_vec(&engine::inverse_tensor(tensor), 0, rhs);
-        result.denominator += dot(gc, angular);
         result.bodies.push((carrier, angular));
-        for &(id, axis, coupling, inverse, grad, grad_f) in rotors.iter() {
+        for &(id, axis, coupling, inverse, _, grad_f) in rotors.iter() {
             let angle = inverse * (grad_f - dot(coupling, angular));
-            result.denominator += grad * angle;
             result.rotors.push((id, axis, angle, orient));
         }
     }
-}
-impl AngularResponse {
-    fn owns(&self, id: usize) -> bool {
-        self.rotors.iter().any(|r| r.0 == id)
-    }
-    fn apply(&self, es: &mut [Entity], l: f64) {
-        for &(body, angular) in &self.bodies {
-            let delta = scale(angular, -l);
-            let angle = length(delta);
-            if angle > 1e-12 {
-                let orient = qnorm(mul(
-                    axis_angle(scale(delta, 1.0 / angle), angle),
-                    q(&es[body], 3),
-                ));
-                put_q(&mut es[body], 3, orient);
-                es[body][64] = 1.0;
-            }
-        }
-        for &(id, axis, coefficient, body_q) in &self.rotors {
-            let angle = -l * coefficient;
-            if angle.abs() <= 1e-12 {
-                continue;
-            }
-            let old_local = q(&es[id], 17);
-            let local_axis = rotate(qnorm(conj(body_q)), axis);
-            let local = qnorm(mul(axis_angle(local_axis, angle), old_local));
-            let raw = qnorm(mul(mul(q(&es[id], 3), qnorm(conj(old_local))), local));
-            put_q(&mut es[id], 17, local);
-            put_q(&mut es[id], 3, raw);
-            es[id][64] = 1.0;
-            es[id][65] = 1.0;
-        }
-    }
-}
-/// Generalized inverse mass of a row: J_c M⁻¹ J_fᵀ.
-fn mechanical(es: &[Entity], bodies: &[Body], spins: &[Spin], response: &AngularResponse) -> f64 {
-    let mut d = 0.0;
-    for b in bodies {
-        let e = &es[b.id];
-        d += e[43] * dot(b.gc, b.gf);
-        if !b.coupled && e[55] != 0.0 {
-            d += positive_inertia(dot(b.ac, world_inverse(e, b.af)));
-        }
-    }
-    for s in spins {
-        if s.active && !response.owns(s.id) && s.inv > 0.0 && s.grad.abs() > EPS {
-            d += s.inv * s.grad * s.grad_f;
-        }
-    }
-    d + response.denominator
 }
 /// One XPBD row. A single cable segment, or several segments that share one
 /// tension because the guides between them slip (frictionless, or at the
@@ -813,20 +706,6 @@ pub(crate) struct Row {
     pub spring: f64,
     pub damping: f64,
 }
-fn lambda(row: &Row, error: f64, disp: f64, denom: f64, previous: f64) -> Option<f64> {
-    // Cable damping may cancel tension while shortening, but cannot push.
-    if row.zero {
-        let delta = (row.damping_step * disp - previous) / (1.0 + row.damping_step * denom);
-        return Some((previous + delta).min(0.0) - previous);
-    }
-    let d = (1.0 + row.gamma) * denom + row.alpha;
-    if d <= EPS {
-        None
-    } else {
-        let delta = (-error - row.alpha * previous + row.gamma * disp) / d;
-        Some((previous + delta).min(0.0) - previous)
-    }
-}
 /// Cable torque on a spool, about its axis (tension −λ/dt² times the
 /// gradient). Position motors keep it for the next step's
 /// servo current limit; only torque mode also records its observation flags
@@ -836,7 +715,7 @@ fn load(es: &mut [Entity], s: Spin, row: &Row, lambda: f64, record_coefficients:
         return;
     }
     let torque = -lambda * row.inv_dt2 * s.load_grad;
-    if !torque.is_finite() || torque == 0.0 {
+    if torque == 0.0 {
         return;
     }
     let e = &mut es[s.id];
@@ -873,43 +752,6 @@ pub(crate) fn finalize_force_transfers(js: &mut [Joint]) {
         }
         transfer(js, j[29], j[35]);
         transfer(js, j[30], j[35]);
-    }
-}
-fn correct(es: &mut [Entity], b: &Body, l: f64) {
-    let id = b.id;
-    if es[id][43] > 0.0 {
-        let delta = scale(b.gf, -es[id][43] * l);
-        let pos = add(v(&es[id], 0), delta);
-        put_v(&mut es[id], 0, pos);
-        es[id][63] = 1.0;
-    }
-    if !b.coupled && es[id][55] != 0.0 && es[id][52] != 0.0 {
-        let delta = scale(world_inverse(&es[id], b.af), -l);
-        let angle = length(delta);
-        if angle > EPS {
-            let dq = axis_angle(scale(delta, 1.0 / angle), angle);
-            let result = qnorm(mul(dq, q(&es[id], 3)));
-            put_q(&mut es[id], 3, result);
-            es[id][64] = 1.0;
-            update_local(es, id);
-        }
-    }
-}
-fn correct_spin(es: &mut [Entity], s: &Spin, l: f64) {
-    if !s.active || s.inv <= 0.0 || s.grad.abs() <= EPS {
-        return;
-    }
-    let angle = -s.inv * l * s.grad_f;
-    if s.yielded {
-        // Rotation about the cable plane normal the drive does not resist
-        // (see `readback`).
-        es[s.id][148] += angle;
-    }
-    if es[s.id][52] != 0.0 && angle.abs() > EPS {
-        let result = qnorm(mul(axis_angle(s.axis, angle), q(&es[s.id], 3)));
-        put_q(&mut es[s.id], 3, result);
-        es[s.id][64] = 1.0;
-        update_local(es, s.id);
     }
 }
 /// A row's current geometry: returns its total error and writes each
@@ -989,85 +831,6 @@ fn gather(
         }
     }
     error
-}
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn solve_row(
-    es: &mut [Entity],
-    js: &mut [Joint],
-    members: &[Vec<usize>],
-    row: &Row,
-    iter: usize,
-    accumulated: &mut f64,
-    scratch: &mut Scratch,
-) {
-    let Scratch { bodies, spins, groups, rotors, response, directions, joint_flags } = scratch;
-    let error = gather(es, js, row, bodies, spins, directions, joint_flags);
-    if error <= EPS && *accumulated == 0.0 {
-        return;
-    }
-    // XPBD damping acts on the row's lengthening this step at the current
-    // iterate: ∇C·(x − xⁿ) over every body and spool it touches.
-    let mut disp = spins.iter().map(|s| s.disp).sum::<f64>();
-    for b in bodies.iter() {
-        let e = &es[b.id];
-        if e[53] != 0.0 {
-            disp += dot(b.gc, sub(v(e, 0), v(e, 7)));
-        }
-        disp += dot(b.arm, rotation_vector(e));
-    }
-
-    angular_response(es, members, bodies, spins, groups, rotors, response);
-    let mut denominator = mechanical(es, bodies, spins, response);
-    let Some(mut l) = lambda(row, error, disp, denominator, *accumulated) else {
-        return;
-    };
-    let mut released = false;
-    for s in spins.iter_mut() {
-        if s.active
-            && s.limit.is_finite()
-            && s.limit >= 0.0
-            && row.inv_dt2 > 0.0
-            && s.grad_f.abs() > EPS
-            && (l + *accumulated).abs() * row.inv_dt2 * s.grad_f.abs() > s.limit + EPS
-        {
-            s.inv = s.free;
-            s.yielded = true;
-            released = true;
-        }
-    }
-    if released {
-        angular_response(es, members, bodies, spins, groups, rotors, response);
-        denominator = mechanical(es, bodies, spins, response);
-        let Some(new_l) = lambda(row, error, disp, denominator, *accumulated) else {
-            return;
-        };
-        l = new_l;
-    }
-    *accumulated += l;
-    // Sum signed corrections into torque, counting K/D only once.
-    for s in spins.iter() {
-        load(es, *s, row, l, iter == 0);
-    }
-    // Force uses the total multiplier, including immobile compliant spans.
-    for (k, j) in js[row.start..row.end].iter_mut().enumerate() {
-        let share = j[38] * *accumulated;
-        j[37] = joint_flags[k] as f64;
-        j[31] = share;
-        put_v(j, 32, scale(directions[k], share * row.inv_dt2));
-        j[35] = share.abs() * row.inv_dt2;
-    }
-    if denominator <= EPS {
-        return;
-    }
-    response.apply(es, l);
-    for b in bodies.iter() {
-        correct(es, b, l);
-    }
-    for s in spins.iter() {
-        if !response.owns(s.id) {
-            correct_spin(es, s, l);
-        }
-    }
 }
 #[no_mangle]
 pub extern "C" fn abi_version() -> u32 {

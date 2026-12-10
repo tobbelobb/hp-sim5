@@ -1,5 +1,7 @@
 # Cable-row solve: where the discrete problem is ambiguous
 
+Historical record at `f54188f`. The [unified solver report](../output/session-2026-12-10-unified-cable-solver/report.md) gives the current implementation and verification. Use that historical revision to reproduce the shadow-solver commands below.
+
 Found while checking a coupled (Newton/Schur) solve against the production Gauss-Seidel
 sweeps (see the [investigation report](../output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)).
 They are properties of the **existing** discrete model, not of the coupled solve, and nothing
