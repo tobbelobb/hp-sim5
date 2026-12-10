@@ -10,7 +10,8 @@ from pathlib import Path
 from collect_physics_measurements import SAG_INPUTS, experiment_fingerprint, fingerprint
 from physics_dashboard_html import render
 import physics_dependencies
-from physics_map import LAYERS, MAP_MARKS, coverage, coverage_counts, gap_references, index, map_rows, phenomena, require
+from physics_map import (EVIDENCE_CLASSES, LAYERS, MAP_MARKS, MODELLED_MARKS, coverage, coverage_counts, evidence_class,
+                         gap_references, index, map_gaps, map_rows, phenomena, require)
 import physics_progress
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,7 @@ OPTIONAL_PACKAGE_FIELDS = set()
 # The overview lines at the top of each work package file. They are rendered on the dashboard card.
 SUMMARY_FIELDS = ("Established", "Remaining")
 SUMMARY_LENGTH = 160
+EVIDENCE_LABELS = ("backed by real data", "backed by literature only", "without physical evidence")
 VALIDATION_LABELS = {"analytic_reference": "analytic reference", "cross_layer_parity": "cross-layer parity",
                      "physical_evidence": "physical evidence", "held_out_validation": "held-out validation"}
 STATE_WORDS = {"verified": "verified", "partial": "partial", "missing": "missing", "unknown": "unknown",
@@ -35,6 +37,48 @@ def file_reference(root, path):
     resolved = (root / path).resolve()
     require(not Path(path).is_absolute() and resolved.is_relative_to(root) and resolved.is_file(),
             f"missing or invalid repository file {path}")
+
+
+def repository_path(root):
+    """Paths a milestone may touch: anything in the checkout, or inside a submodule that is not checked out."""
+    modules = [line.split("=", 1)[1].strip() for line in (root / ".gitmodules").read_text().splitlines()
+               if line.strip().startswith("path")] if (root / ".gitmodules").is_file() else []
+
+    def ok(path):
+        target = root / path
+        if not target.resolve().is_relative_to(root.resolve()):
+            return False
+        if target.exists():
+            return True
+        # A submodule that is not checked out (as in CI) cannot be inspected.
+        module = next((m for m in modules if path == m or path.startswith(m + "/")), None)
+        return module is not None and not any((root / module).glob("*"))
+    return ok
+
+
+def coverage_confidence(ids, marks, classes):
+    """Per layer, the modelled phenomena split by the strength of their physical evidence."""
+    return {layer: {kind: sum(1 for pid in ids if pid in marks and marks[pid][layer] & MODELLED_MARKS
+                              and classes[pid] == kind) for kind in EVIDENCE_CLASSES}
+            for layer in LAYERS}
+
+
+def check_plain_words(data, phenomenon_names):
+    """Titles people read must explain their codes: a glossary entry, a phenomenon ID or a gap ID."""
+    glossary = {}
+    for entry in data.get("glossary", []):
+        require(set(entry) == {"term", "means"} and entry["term"].strip() and entry["means"].strip(),
+                f"glossary entry needs term and means: {entry}")
+        require(entry["term"] not in glossary, f"duplicate glossary term {entry['term']}")
+        glossary[entry["term"]] = entry["means"].strip()
+    terms = {**{pid: f"{pid}: {name}" for pid, name in phenomenon_names.items()}, **glossary}
+    known = set(terms) | {gap["id"] for gap in data["gaps"]}
+    texts = [(f"{p['id']}/{m['id']} title", m["title"]) for p in data["packages"] for m in p["milestones"]]
+    texts += [(f"gap {gap['id']} title", gap["title"]) for gap in data["gaps"]]
+    for where, text in texts:
+        unexplained = physics_dependencies.jargon(text, known)
+        require(not unexplained, f"{where} uses {unexplained}; use plain words or explain them in the status.json glossary")
+    return terms
 
 
 def implementation_summary(map_ids, marks_by_id):
@@ -91,15 +135,21 @@ def load_registry(root, additional=None):
     difference = set(ids).symmetric_difference(matrix)
     require(not difference, f"PHYSICS.md and overview matrix disagree: {sorted(difference)}")
     marks = coverage(matrix)
-    map_gap_ids = {label for anchor, label in re.findall(
-        r'^\| <a id="([a-z]+\d+)"></a>((?:A|EX)\d+) \|', document, re.MULTILINE)
-        if anchor == label.lower()}
-    data = {**read("status.json"), **read("evidence.json"), "history": read("history.json"),
-            "map_rows": list(matrix.values()), "coverage": coverage_counts(ids, marks)}
+    gaps_in_map = map_gaps(document)
+    map_gap_ids = set(gaps_in_map)
+    status = read("status.json")
+    unknown = set(status) - {"packages", "gaps", "glossary"}
+    require(not unknown, f"status.json has unknown top-level fields {sorted(unknown)}")
+    require(isinstance(status.get("gaps"), list), "status.json needs a 'gaps' list naming every map gap and exception")
+    classes = {row["id"]: evidence_class(row["evidence"], row["id"]) for row in matrix.values()}
+    data = {**status, **read("evidence.json"), "history": read("history.json"),
+            "map_rows": list(matrix.values()), "coverage": coverage_counts(ids, marks),
+            "coverage_confidence": coverage_confidence(ids, marks, classes)}
     for row in matrix.values():
         for ref, _ in gap_references(row):
             require(ref in map_gap_ids, f"{row['id']} unknown map gap {ref}")
         row["implementation"] = implementation_summary([row["id"]], marks)
+        row["evidence_class"] = classes[row["id"]]
     for path in ([additional] if isinstance(additional, Path) else additional or []):
         data["history"].extend(json.loads(path.read_text()))
     sources = index(data["sources"], "evidence")
@@ -137,7 +187,8 @@ def load_registry(root, additional=None):
             for ref in p[group]:
                 require(ref in map_gap_ids and ref.startswith(prefix), f"{p['id']} invalid {ref}")
     # Milestones, their states and needs; readiness and blocking are derived.
-    data["dependencies"] = physics_dependencies.analyse(packages, map_gap_ids)
+    data["dependencies"] = physics_dependencies.analyse(packages, data["gaps"], gaps_in_map, repository_path(root))
+    data["terms"] = check_plain_words(data, {row["id"]: row["name"] for row in matrix.values()})
     seen = set()
     for point in data["history"]:
         key = (point["metric"], point["series"], point["commit"], point["fingerprint"], point.get("attempt"))
@@ -178,10 +229,16 @@ def markdown(data, base):
              f"[Motion transform and spaces]({base}Kinematics_spaces_lists.md#the-implemented-motion-transform) · "
              f"[Activation gates, tests and evidence]({base}PHYSICS_implementation_map.md#overview-matrix)", "",
              f"Published dashboard with progress plots: {PAGES}", "",
+             *physics_dependencies.ready_markdown(index(data["packages"], "package"), data["dependencies"]),
              "## Coverage", "",
-             "| Defined | Sim | Flex | Fwd | RRF | Klipper | Autocal |", "|---|---|---|---|---|---|---|",
-             "| " + " | ".join(str(data["coverage"][k]) for k in ("total", *LAYERS)) + " |", "",
-             "A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐).", "",
+             "| Phenomena | Defined | Sim | Flex | Fwd | RRF | Klipper | Autocal |", "|---|---|---|---|---|---|---|---|",
+             "| Total | " + " | ".join(str(data["coverage"][k]) for k in ("total", *LAYERS)) + " |",
+             *(f"| … {label} | {sum(row['evidence_class'] == kind for row in data['map_rows'])} | "
+               + " | ".join(str(data["coverage_confidence"][k][kind]) for k in LAYERS) + " |"
+               for kind, label in zip(EVIDENCE_CLASSES, EVIDENCE_LABELS)), "",
+             "A layer counts a phenomenon when its overview-matrix cell is implemented (●) or gated (◐). The rows "
+             "below split the count by the physical evidence in the matrix's Evid. column: real data is measured "
+             "(M) or fitted to real data (R); simulation (S) alone is not physical evidence.", "",
              "## Phenomenon inventory", "",
              "| ID | Phenomenon | Sim | Flex | Fwd | RRF | Klipper | Autocal | Map gaps and exceptions |",
              "|---|---|---|---|---|---|---|---|---|"]
@@ -254,7 +311,9 @@ def main():
     args = parser.parse_args()
     data = load_registry(ROOT, args.additional_history)
     if args.dependencies:
-        print("\n".join(physics_dependencies.markdown(index(data["packages"], "package"), data["dependencies"], "")))
+        packages = index(data["packages"], "package")
+        print("\n".join([*physics_dependencies.ready_markdown(packages, data["dependencies"]),
+                         *physics_dependencies.markdown(packages, data["dependencies"], "")]))
         return
     base = "../"
     standalone = args.output_dir.resolve() != ROOT / "physics"

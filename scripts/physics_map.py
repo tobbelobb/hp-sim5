@@ -94,3 +94,34 @@ def coverage_counts(phenomenon_ids, marks):
     for layer in LAYERS:
         counts[layer] = sum(bool(marks[pid][layer] & MODELLED_MARKS) for pid in phenomenon_ids if pid in marks)
     return counts
+
+
+# Physical evidence behind a phenomenon, from the overview matrix's Evid. column. M (measured)
+# and R (fitted to real data) count as real data; L is literature or analysis; S (simulation)
+# is not physical evidence.
+EVIDENCE_CLASSES = ("real", "literature", "none")
+
+
+def evidence_class(cell, map_id):
+    letters = {clause.strip()[:1] for clause in re.split(r"[;,]", cell)} & set("MRSL—")
+    require(letters, f"{map_id}: unknown evidence label in {cell!r}")
+    if letters & {"M", "R"}:
+        return "real"
+    return "literature" if "L" in letters else "none"
+
+
+def map_gaps(document):
+    """Asymmetry findings (A) and explicit exceptions (EX) of the implementation map, with whether
+    the map records them as closed: a finding whose text starts with **Closed, or an approved
+    exception (not proposed or provisionally approved)."""
+    gaps = {}
+    for anchor, label, rest in re.findall(r'^\| <a id="([a-z]+\d+)"></a>((?:A|EX)\d+) \|(.*)$', document, re.MULTILINE):
+        if anchor != label.lower():
+            continue
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", rest.strip().strip("|"))]
+        if label.startswith("EX"):
+            closed = cells[-1].startswith("Approved")
+        else:
+            closed = cells[0].startswith("**Closed")
+        gaps[label] = {"anchor": anchor, "closed": closed}
+    return gaps
