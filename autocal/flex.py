@@ -234,10 +234,13 @@ class FlexModel:
         rope = _rope_compliance(dist, vec["ma"][axis], vec["guy"][axis], vec["s_eff_ma"][axis])
         return rope + vec["c_struct"][axis]
 
-    def span_compliance_components(self, distances_mm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Rope-only and total axis compliance in mm/N for a (points, axes) range matrix."""
+    def span_compliance_components(
+        self, distances_mm: np.ndarray, *, reference_ea_n: float | None = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Rope and total axis compliance in mm/N. A shared EA is used for a scalar fit basis."""
         vec = self._arrays_for(distances_mm.shape[1])
-        rope = _rope_compliance(distances_mm, vec["ma"], vec["guy"], vec["s_eff_ma"])
+        denominator = vec["s_eff_ma"] if reference_ea_n is None else reference_ea_n * vec["ma"]**2 * vec["strands"]
+        rope = _rope_compliance(distances_mm, vec["ma"], vec["guy"], denominator)
         return rope, rope + vec["c_struct"]
 
     def spool_rho(self, tension_n: np.ndarray, *, axis: int) -> np.ndarray:
