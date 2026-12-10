@@ -12,3 +12,5 @@ Use the coding platform's native agent capabilities. Researchers may use simulat
 Preserve reproducible evidence and useful findings in the research corpus.
 
 The research-program CLI provides persistent agendas and investigation identities. Independent simulation runtimes and other research tools are available when needed. See `research-program/README.md` for usage.
+
+When spawning agents for independent research, experiments, or adversarial review, prefer fresh context (`fork_turns="none"` where supported). Supply a self-contained task, relevant work package and evidence paths. Inherit conversation history only when the task benefits from it.
