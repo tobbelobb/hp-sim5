@@ -1599,20 +1599,23 @@ fn project_spool(e: &mut Entity) {
 }
 
 fn segment_tension(c: &Cable, i: usize) -> f64 {
+    let solved = c.data[c.jo(i) + 11];
+    // The local constraint reaction includes structural compliance and hard
+    // constraints. It does not depend on the availability of rope strain.
+    if i < c.strain.len() || solved > 0.0 {
+        return solved.max(0.0);
+    }
+    // Before the first solve, retain the elastic estimate for the winding step.
     let cpl = c.data[3];
     if !(cpl.is_finite() && cpl > EPS) {
         return 0.0;
     }
-    if i < c.strain.len() || c.data[c.jo(i) + 11] > 0.0 {
-        c.data[c.jo(i) + 11].max(0.0)
+    let d = length(sub(c.point(i, 0), c.point(i, 1)));
+    let rest = c.rest(i);
+    if rest > EPS {
+        (d - rest).max(0.0) / (rest * cpl)
     } else {
-        let d = length(sub(c.point(i, 0), c.point(i, 1)));
-        let rest = c.rest(i);
-        if rest > EPS {
-            (d - rest).max(0.0) / (rest * cpl)
-        } else {
-            0.0
-        }
+        0.0
     }
 }
 
