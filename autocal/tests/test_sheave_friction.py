@@ -190,11 +190,11 @@ def test_pair_gaps_identify_sheave_friction_despite_leg_force_bias():
 
 
 def test_pair_fit_needs_a_verified_topology_and_a_sensitivity(monkeypatch):
-    import autocal.pose_fit as pose_fit
+    from autocal import pose_observations
 
     dataset = _dataset(.3, pairs=True)
     with pytest.warns(UserWarning, match='do not depend on sheave friction'):
-        monkeypatch.setattr(pose_fit, 'sheave_loss_counts', lambda data: np.zeros(5))
+        monkeypatch.setattr(pose_observations, 'sheave_loss_counts', lambda data: np.zeros(5))
         assert fit_sheave_friction_from_pairs(dataset, ANCHORS, np.zeros(5)) is None
     dataset['machine_type'] = 'hangprinter_5'
     with pytest.warns(UserWarning, match='not verified'):
@@ -213,8 +213,8 @@ def test_varpro_carries_sheave_friction(monkeypatch):
     positions = np.zeros((len(lengths), 3))
     plain = static_tension_superposition(ANCHORS, positions, measured, dataset_stretch_basis(dataset))[4]
     worn = static_tension_superposition(ANCHORS, positions, measured, dataset_stretch_basis(dataset, sheave_friction_n=.3))[4]
-    from autocal.pose_fit import _known_forces
-    assert np.array_equal(worn, _known_forces(dataset_stretch(dataset, sheave_friction_n=.3), measured), equal_nan=True)
+    from autocal.range_model import span_forces
+    assert np.array_equal(worn, span_forces(dataset_stretch(dataset, sheave_friction_n=.3), measured)[0], equal_nan=True)
     assert np.nanmax(np.abs(worn - plain)) == pytest.approx(.3 * 4, rel=1e-9)
     # Planning candidates have unknown line directions and plan without friction.
     candidate = _candidate_stretch_basis(dataset_stretch_basis(dataset, sheave_friction_n=.3),

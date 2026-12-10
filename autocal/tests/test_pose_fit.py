@@ -972,3 +972,25 @@ def test_fit_stage_preserves_skipped_home_offsets_and_uncertainty_scope(tmp_path
     assert det_cond_geom["stiffness_conditioned_on_full_geometry"] is True
     assert det_indep["uncertainty_scope"] == "full_independent_fold_stiffness"
     assert det_indep["stiffness_conditioned_on_full_geometry"] is False
+
+
+def test_fold_information_uses_fitted_rope_and_support_properties():
+    from autocal.anchor_uncertainty import fold_information_ratios
+    from autocal.pose_fit import PosePhysicalModel
+
+    ds = _dataset()
+    ds["config"]["m666_before_data_collection"] = {"S": 50_000., "W": 1.5, "T": 2.}
+    for sweep in ds["sweeps"]:
+        sweep["data_points"][0]["sensor_force_n"] = 12.
+    groups = [range(i, i + 9) for i in range(0, 81, 9)]
+    configured = PosePhysicalModel()
+    fitted = PosePhysicalModel(rope_stiffness_n=10_000., structural_compliance_mm_per_n=(.15, .12, .09, .04))
+    def ratios(model):
+        return fold_information_ratios(ds, ANCHORS, groups, physical_model=model)
+
+    old = ratios(configured)
+    actual = ratios(fitted)
+    ds["config"]["m666_before_data_collection"].update(S=10_000., structural_compliance=[.15, .12, .09, .04])
+    expected = ratios(configured)
+    assert np.max(np.abs(old - expected)) > 1e-4
+    np.testing.assert_allclose(actual, expected, rtol=1e-12)

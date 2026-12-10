@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 import numpy as np
+from autocal.projection_mode import resolve_projection_mode
 from autocal.sweep_types import MachineConfig, MachineType
 
 
@@ -156,3 +157,22 @@ def measurement_groups(dataset: dict) -> List[List[int]]:
             by_mesh[str(mesh["id"])] = [index]
             groups.append(by_mesh[str(mesh["id"])])
     return groups
+
+
+def has_compliance_probes(dataset: dict) -> bool:
+    """Whether any sweep in `dataset` recorded fixed-pose compliance probes."""
+    for sweep in dataset.get("sweeps", []):
+        probes = (sweep.get("metadata") or {}).get("compliance_probes")
+        if isinstance(probes, list) and any(
+            isinstance(probe, dict) and len(probe.get("levels") or []) >= 2
+            for probe in probes
+        ):
+            return True
+    return False
+
+
+def is_equal_strain(dataset: dict) -> bool:
+    """Whether every tensioned sweep commanded a sensor force profile."""
+    sweeps = dataset.get("sweeps", [])
+    return (resolve_projection_mode(dataset) is not True and bool(sweeps)
+            and all((sweep.get("metadata") or {}).get("sensor_force_profile") for sweep in sweeps))

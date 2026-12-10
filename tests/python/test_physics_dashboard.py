@@ -323,7 +323,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         page, snapshot = render(data, REPO, "../"), markdown(data, "../")
         _, nodes = self.view()
         clashes = {c["milestone"]: c["paths"] for c in nodes["B1/held-contact-state"]["clashes"]}
-        self.assertEqual(clashes["M8-X3/distal-legs"], ["autocal/contact_observation.py", "autocal/pose_fit.py"])
+        self.assertEqual(clashes["M8-X3/distal-legs"], ["autocal/contact_observation.py", "autocal/pose_observations.py", "autocal/range_model.py"])
         self.assertNotIn("L1-L3-S3-S4/scene-initialization", clashes)
         self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["clashes"], [])
         # A directory overlaps every file inside it.
@@ -356,13 +356,13 @@ class PhysicsRegistryTests(unittest.TestCase):
         def edit(milestones, packages):
             scene = milestones["L1-L3-S3-S4"]["scene-initialization"]
             scene["state"] = "open"
-            scene["touches"] = ["autocal/./pose_fit.py/"]
+            scene["touches"] = ["autocal/./range_model.py/"]
 
         self.write_milestones(edit)
         _, nodes = self.view()
-        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["touches"], ["autocal/pose_fit.py"])
+        self.assertEqual(nodes["L1-L3-S3-S4/scene-initialization"]["touches"], ["autocal/range_model.py"])
         clashes = {c["milestone"]: c["paths"] for c in nodes["L1-L3-S3-S4/scene-initialization"]["clashes"]}
-        self.assertEqual(clashes["B1/held-contact-state"], ["autocal/pose_fit.py"])
+        self.assertEqual(clashes["B1/held-contact-state"], ["autocal/range_model.py"])
 
     def test_importance_counts_each_gap_once(self):
         view, nodes = self.view()
