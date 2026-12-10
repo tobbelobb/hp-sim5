@@ -129,7 +129,8 @@ clamping; 6 merging; 7 splitting; 8 hybrid transitions; 9 reserved;
 10 next public ID; 11 reserved; 12 open-loop
 constraint stiffness scale; 13 holding torque scale; 14 global closed-loop mode;
 15 constraint timestep (NaN selects the `step` argument); 16–18 default encoder
-axis. Merge/split remain disabled by default, matching the shared JS pipeline.
+axis; 19 coupled-solve tolerance in metres (0, the default, keeps the Gauss-Seidel
+sweeps; see Numerical methods). Merge/split remain disabled by default, matching the shared JS pipeline.
 
 ## Cable model
 
@@ -152,6 +153,46 @@ stiffness independent of guide count, Atwood capstan friction over pinholes and
 rollers, energy behaviour, slack sliding and vanishing spans. Its ignored `replay_prepared_world` test replays records
 dumped from a production world (`HP_SIM5_REPLAY`, `HP_SIM5_STEPS`) for
 profiling, for example under callgrind with the `profiling` cargo profile.
+
+## Numerical methods
+
+The cable constraints are solved by Gauss-Seidel sweeps (`solve_row` over every row,
+`iterations` times). That is the only production behaviour; every default reproduces it bit
+for bit.
+
+An **experimental, optional coupled solve** (`src/coupled.rs`; `options[19]` > 0 or
+`SolverSettings::coupled`; JS resource `coupledSolveTolerance`, off by default) is an
+alternative *numerical method* meant for the same discrete problem (same compliance, damping,
+torque limits, friction decisions and timestep). It linearises all rows together, solves the
+small dense system with a one-sided active set and applies the corrections at once. It is
+accept-or-decline and transactional: it either reaches a state where every row satisfies
+its complementarity condition to `tolerance` with finite, unilateral multipliers, or the
+engine restores the pre-solve state of all entities and joints and runs the production
+sweeps from scratch. It also declines wherever the production sweeps' own answer is
+iteration- or order-dependent (motors near their torque limit, geometrically slack cables
+that damping would hold taut, large first corrections). See the module documentation for
+the contract and `research/topics/coupled-cable-solve-gaps.md` for those cases. Passing
+the acceptance test shows that the row equations hold and that no known ambiguity gate fired.
+The gates are empirical heuristics; it does not show equivalence with the sweeps (the one-sided row
+problem can have several solutions) and says nothing about physical correctness.
+
+`PhysicsWorld::solve_report()` counts attempts, accepted solves and each decline reason,
+so a test or benchmark can tell the coupled solve from the sweeps;
+`SolverSettings { iterations, coupled, reverse_sweeps, audit }` (`PhysicsWorld::settings`)
+exposes the experiment knobs and `row_audit()` the per-row complementarity residuals of the
+final state (`SolverSettings::audit`). `PhysicsWorld::fork()` clones a world for shadow
+evaluation. `tests/coupled_solve.rs` covers every decline reason (bit-identical to
+production), accepted solves against 400 converged sweeps, the active-set routine (including
+nonsymmetric matrices checked against brute-force enumeration), NaN residuals and invalid
+configurations, and the default-off guarantee.
+
+`examples/replay_bench.rs` replays a recorded host-write stream
+(`scripts/record_engine_replay.mjs`) without Node: plain timing, `--trace`, a `--shadow`
+mode that steps solver variants (`it:N`, `rev:N`, `cp:TOL[:PASSES[:MARGIN[:LIMIT[:lenient]]]]`)
+from identical states against a converged truth, reporting accepted-only errors and decline
+reasons, and a `--settle` energy test. `scripts/bench_coupled_solve.sh` runs the end-to-end Node
+comparison and `scripts/compare_autocal_solvers.py` closed-loop autocalibration. Findings:
+`research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md`.
 
 ## Measurements
 

@@ -1,0 +1,9 @@
+{
+  "investigation_id": "session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846",
+  "date": "2026-12-10",
+  "source_revision": "fceed731f94fbe94e0b9c334f8b51f5923eae87e",
+  "machine": ["hp3", "hp4", "hp5"],
+  "evidence_type": ["simulation", "synthetic"],
+  "status": "exploratory",
+  "notes": "Second, adversarial pass on PR #194; supersedes the first version of this report (2.2-2.8x claim withdrawn). Source: the revision above plus the PR branch (src/wasm/cable_solver/src/coupled.rs and engine.rs changes). Autocal runs used PGO addons built from main (baseline, output/native-baseline) and from the branch before a behaviour-preserving lint refactor of coupled.rs (verified bit-identical on a replay). Benchmarks on i7-12700K, Node v24.14.1, other jobs running concurrently (up to 4 autocal runs), single run per autocal variant."
+}

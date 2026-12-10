@@ -1,0 +1,30 @@
+| machine | variant | status | wall s | sim s | wall/sim | sweeps | points | accuracy mm | precision mm | stop | worst anchor err mm | stiffness err % |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| hangprinter_3 | baseline | ok | 257 | 2992 | 0.0860 | 6 | 120 | 0.39 | 1.02 | stable-estimate | 0.39 |  |
+| hangprinter_3 | baseline-it40 | ok | 348 | 2983 | 0.1168 | 6 | 120 | 0.39 | 1.01 | stable-estimate | 0.39 |  |
+| hangprinter_3 | candidate-default | ok | 256 | 2992 | 0.0854 | 6 | 120 | 0.39 | 1.02 | stable-estimate | 0.39 |  |
+| hangprinter_3 | coupled | ok | 221 | 3324 | 0.0666 | 7 | 140 | 0.30 | 0.64 | stable-estimate | 0.30 |  |
+| hangprinter_3 | coupled-tol1e-6 | ok | 219 | 3322 | 0.0658 | 7 | 140 | 0.28 | 0.65 | stable-estimate | 0.28 |  |
+| hangprinter_3_hyst_stickslip | baseline | ok | 257 | 2991 | 0.0860 | 6 | 117 | 3.43 | 0.25 | stable-estimate | 3.43 |  |
+| hangprinter_3_hyst_stickslip | baseline-it30 | ok | 312 | 2993 | 0.1042 | 6 | 118 | 3.33 | 0.79 | stable-estimate | 3.33 |  |
+| hangprinter_3_hyst_stickslip | baseline-it40 | ok | 462 | 3663 | 0.1261 | 8 | 159 | 2.21 | 0.57 | stable-estimate | 2.21 |  |
+| hangprinter_3_hyst_stickslip | baseline-it60 | ok | 456 | 2997 | 0.1523 | 6 | 117 | 3.06 | 0.49 | stable-estimate | 3.06 |  |
+| hangprinter_3_hyst_stickslip | candidate-default | ok | 254 | 2991 | 0.0848 | 6 | 117 | 3.43 | 0.25 | stable-estimate | 3.43 |  |
+| hangprinter_3_hyst_stickslip | coupled | ok | 593 | 5258 | 0.1128 | 14 | 270 | 7.01 | 1.31 | patience | 7.01 |  |
+| hangprinter_3_hyst_stickslip | coupled-tol1e-6 | ok | 300 | 3940 | 0.0761 | 9 | 173 | 2.48 | 0.77 | stable-estimate | 2.48 |  |
+| hangprinter_3_hyst_stickslip | coupled-tol3e-7 | ok | 185 | 2958 | 0.0624 | 6 | 117 | 2.78 | 2.15 | stable-estimate | 2.78 |  |
+| hangprinter_3_hyst_stickslip | coupled-tol3e-8 | ok | 317 | 3921 | 0.0807 | 9 | 176 | 0.77 | 0.92 | stable-estimate | 0.77 |  |
+| hangprinter_4 | baseline | ok | 423 | 3155 | 0.1340 | 6 | 120 | 0.44 | 1.0 | stable-estimate | 0.44 |  |
+| hangprinter_4 | baseline-it30 | ok | 502 | 3151 | 0.1594 | 6 | 120 | 0.43 | 1.01 | stable-estimate | 0.43 |  |
+| hangprinter_4 | baseline-it40 | ok | 666 | 3492 | 0.1908 | 7 | 140 | 1.19 | 0.95 | stable-estimate | 1.19 |  |
+| hangprinter_4 | baseline-it60 | ok | 852 | 3558 | 0.2395 | 7 | 140 | 0.80 | 0.61 | stable-estimate | 0.80 |  |
+| hangprinter_4 | candidate-default | ok | 416 | 3155 | 0.1317 | 6 | 120 | 0.44 | 1.0 | stable-estimate | 0.44 |  |
+| hangprinter_4 | coupled | ok | 358 | 3612 | 0.0991 | 7 | 140 | 0.84 | 0.4 | stable-estimate | 0.84 |  |
+| hangprinter_4 | coupled-tol1e-6 | ok | 348 | 3542 | 0.0983 | 7 | 140 | 1.36 | 0.92 | stable-estimate | 1.36 |  |
+| hangprinter_4 | coupled-tol3e-7 | ok | 349 | 3603 | 0.0970 | 7 | 140 | 0.82 | 0.7 | stable-estimate | 0.82 |  |
+| hangprinter_4 | coupled-tol3e-8 | ok | 290 | 3191 | 0.0910 | 6 | 120 | 0.45 | 1.01 | stable-estimate | 0.45 |  |
+| hangprinter_5 | baseline | ok | 241 | 2403 | 0.1005 | 5 | 100 | 0.52 | 2.19 | good-fit | 0.52 |  |
+| hangprinter_5 | baseline-it40 | ok | 335 | 2405 | 0.1391 | 5 | 100 | 0.53 | 2.18 | good-fit | 0.53 |  |
+| hangprinter_5 | candidate-default | ok | 246 | 2403 | 0.1022 | 5 | 100 | 0.52 | 2.19 | good-fit | 0.52 |  |
+| hangprinter_5 | coupled | ok | 177 | 2399 | 0.0736 | 5 | 100 | 0.57 | 2.18 | good-fit | 0.57 |  |
+| hangprinter_5 | coupled-tol1e-6 | ok | 149 | 2404 | 0.0619 | 5 | 100 | 0.55 | 2.2 | good-fit | 0.55 |  |
