@@ -613,7 +613,7 @@ def test_force_contrast_planner_passes_collector_newtons_and_evaluates_feasibili
 
 def test_varpro_and_planner_separate_rope_and_structural_compliance_bases():
     """Finding 3: VarPro stiffness & hysteresis columns operate on g_rope only, while force-scale/ripple use g_total."""
-    from autocal.pose_planning import _stretch_basis_from_stretch, point_joint_stretch_information
+    from autocal.pose_planning import point_joint_stretch_information
     from autocal.stretch_varpro import compliance_basis_components
 
     anchors = HP5_ANCHORS
@@ -677,6 +677,3 @@ def test_varpro_and_planner_separate_rope_and_structural_compliance_bases():
     # Gravity rope-compliance column index = -2 (invariant to c_struct), sensor force-scale column index = -1 (grows with c_struct).
     assert info_l3[-2, -2] == pytest.approx(info_0[-2, -2], rel=1e-12)
     assert info_l3[-1, -1] > 4.0 * info_0[-1, -1]
-    assert _stretch_basis_from_stretch(basis, n)["c_struct"] == pytest.approx(c_struct)
-
-

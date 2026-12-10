@@ -18,7 +18,6 @@ from autocal.pose_fit import (
     PosePhysicalModel,
     _at_far_bound,
     dataset_line_lengths,
-    dataset_stretch,
     fit_pose_least_squares,
     fit_sheave_friction_from_pairs,
     shift_dataset_home_offsets,
@@ -26,7 +25,7 @@ from autocal.pose_fit import (
 from autocal.projection_mode import resolve_projection_mode
 from autocal.ellipse_fit import fit_ellipses
 from autocal.spool_fit import fit_spools
-from autocal.pose_planning import pose_jacobian, sheave_friction_jacobian, with_fixed_estimate_uncertainty
+from autocal.range_information import pose_jacobian, sheave_friction_jacobian, with_fixed_estimate_uncertainty
 from autocal.swivel_pulley import swivel_geometry_from_m669
 
 
@@ -745,13 +744,7 @@ def fit_ellipse_dataset(
     if point_model:
         lengths = dataset_line_lengths(dataset_for_estimation, use_noise_mean=bool(use_noise_mean))["lengths_mm"]
         sigma = float(primary_fit["robust_scale_mm"])
-        base_stretch = dataset_stretch(
-            dataset_for_estimation,
-            spring_k_multiplier=physical_model.spring_k_multiplier,
-            sheave_friction_n=physical_model.sheave_friction_n,
-            structural_compliance_mm_per_n=physical_model.structural_compliance_mm_per_n,
-            rope_stiffness_n=physical_model.rope_stiffness_n,
-        )
+        base_stretch = physical_model.stretch_inputs(dataset_for_estimation)
         home_offsets_active = bool(physical_model.fit_home_offsets)
         jacobian = pose_jacobian(anchors, lengths, machine_type=machine_type, stretch=base_stretch, swivel=swivel)
         offsets = num_anchors - dimensions
