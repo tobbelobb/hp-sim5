@@ -9,16 +9,12 @@ import { findMachine } from '../machines/catalog.js';
 
 const root = new URL('../', import.meta.url);
 const worlds = [];
-// The coupled-solve option (coupledSolveTolerance) is trained too so its code is not
-// treated as cold by the profile; the default Gauss-Seidel path stays the default.
-for (const [machine, layering, coupled] of [['hp3', true, 0], ['hp3', false, 0], ['hp4', true, 0], ['hp4', false, 0],
-  ['hp3', false, 1e-7], ['hp4', false, 1e-7], ['hp5', false, 1e-7]]) {
+for (const [machine, layering] of [['hp3', true], ['hp3', false], ['hp4', true], ['hp4', false], ['hp5', false]]) {
   const source = fs.readFileSync(new URL(findMachine(machine).scene, root), 'utf8');
   const { world, remote, dt, bakedScene } = createHeadlessWorld(source, {
     lineLayeringEnabled: layering, cableSolverBackend: new NativePhysicsEngine({ addonPath: process.argv[2] }),
   });
   try {
-    if (coupled) world.setResource('coupledSolveTolerance', coupled);
     for (let step = 0; step < 10000; step++) {
       if (step === 2500 || step === 4000) world.setResource('closedLoopMotorsEnabled', step === 2500);
       remote.addCommand(step < 5000 ? { type: 'Move', A: -.002 * step }
@@ -32,7 +28,7 @@ for (const [machine, layering, coupled] of [['hp3', true, 0], ['hp3', false, 0],
     if (world.getResource('errorState')?.hasError || world.getResource('pauseState')?.paused) {
       throw new Error('PGO training stopped before completing its fixed steps');
     }
-    worlds.push({ machine, layering, coupled, dt, steps: 10000,
+    worlds.push({ machine, layering, dt, steps: 10000,
       bakedSceneSha256: createHash('sha256').update(bakedScene).digest('hex') });
   } finally { world.getResource('cableSolverBackend').dispose(); }
 }
