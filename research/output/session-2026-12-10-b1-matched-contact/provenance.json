@@ -1,0 +1,13 @@
+{
+  "investigation_id": "2026-12-10-b1-matched-contact",
+  "date": "2026-12-10",
+  "source_revision": "36dd731c5c4eea41cc418c11ffef63f91414d184",
+  "machine": ["native three-wheel rig", "hangprinter_5_pulley_reduced"],
+  "evidence_type": ["simulation", "synthetic"],
+  "status": "reproduced",
+  "recorded_runs": [
+    "gdrive://hp-sim5-artifacts/experiments/b1-cap-worn-seed1-20261205-continued",
+    "gdrive://hp-sim5-artifacts/experiments/b1-cap-clean-seed1-20261205-continued"
+  ],
+  "seed": 1
+}

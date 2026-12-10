@@ -121,6 +121,12 @@
       "scope": "Parent/head clean HP5r seed 1, default settled estimator, common firmware and native binaries."
     },
     {
+      "id": "b1-matched-contact",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-10-b1-matched-contact/report.md",
+      "scope": "Native controlled load matches at 2 and 15 N, zero bearing loss control, low grip and interior held-state checkpoint. Archived HP5r seed-1 clean and worn per-contact reversals and fixed-EA diagnostic point refits."
+    },
+    {
       "id": "circpath",
       "kind": "hardware comparison",
       "path": "tests/fixtures/reference_data/circpath/README.md",
