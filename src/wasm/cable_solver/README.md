@@ -129,7 +129,8 @@ clamping; 6 merging; 7 splitting; 8 hybrid transitions; 9 reserved;
 10 next public ID; 11 reserved; 12 open-loop
 constraint stiffness scale; 13 holding torque scale; 14 global closed-loop mode;
 15 constraint timestep (NaN selects the `step` argument); 16–18 default encoder
-axis. Merge/split remain disabled by default, matching the shared JS pipeline.
+axis; 19 coupled-solve tolerance in metres (0, the default, keeps the Gauss-Seidel
+sweeps; see Numerical methods). Merge/split remain disabled by default, matching the shared JS pipeline.
 
 ## Cable model
 
@@ -152,6 +153,36 @@ stiffness independent of guide count, Atwood capstan friction over pinholes and
 rollers, energy behaviour, slack sliding and vanishing spans. Its ignored `replay_prepared_world` test replays records
 dumped from a production world (`HP_SIM5_REPLAY`, `HP_SIM5_STEPS`) for
 profiling, for example under callgrind with the `profiling` cargo profile.
+
+## Numerical methods
+
+The cable constraints can be solved two ways. Both solve the same discrete XPBD
+problem (same compliance, damping, torque limits, friction decisions and timestep);
+only the numerical method differs.
+
+- **Gauss-Seidel sweeps** (default): `solve_row` over every row, `iterations` times.
+- **Coupled solve** (`options[19]` > 0, `Tuning::newton`; JS resource
+  `coupledSolveTolerance`): all rows are linearised together (sparse per-row
+  gradients over entity translation/rotation slots, separate damping-displacement
+  gradient), the small dense system `Kc + γ·Kd + α` is solved by pivoted LU with a
+  one-sided (λ ≤ 0) active set, and the exact residual decides convergence.
+  Typically 2–3 passes per step. If it does not converge, the step falls back to
+  the production sweeps from the improved iterate. The solver `iterations` setting
+  is not used when it converges.
+
+`engine::Tuning` (`PhysicsWorld::tuning`) exposes experiment knobs (iteration
+override, reverse sweep order, over-relaxation, early-exit tolerance, warm start,
+coupled-solve config). Defaults reproduce production bit for bit.
+`PhysicsWorld::fork()` clones a world for shadow evaluation.
+
+`examples/replay_bench.rs` replays a recorded host-write stream
+(`scripts/record_engine_replay.mjs`) without Node: plain timing, `--trace`, a
+`--shadow` mode that steps solver variants from identical states against a
+converged truth, and `--settle` energy test. Phase timers and a per-row audit dump
+exist as a patch in the research evidence (physics sources must not contain
+conditional compilation).
+`scripts/bench_coupled_solve.sh` runs the end-to-end Node comparison. Findings:
+`research/output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md`.
 
 ## Measurements
 

@@ -1,0 +1,9 @@
+{
+  "investigation_id": "session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846",
+  "date": "2026-12-10",
+  "source_revision": "fceed731f94fbe94e0b9c334f8b51f5923eae87e",
+  "machine": ["hp3", "hp4", "hp5"],
+  "evidence_type": ["simulation", "synthetic"],
+  "status": "exploratory",
+  "notes": "Working-tree changes on top of the revision (see evidence/tracked_source.patch plus new files listed in report.md). Benchmarks on i7-12700K, Node v24.14.1, PGO native addons."
+}

@@ -17,6 +17,14 @@ Runners whose Autocal APIs changed after they ran are listed in
 [pinned_runners.json](pinned_runners.json); reproduce them at their revision with
 `.venv/bin/python scripts/run_pinned_runner.py ID`.
 
+## Numerical methods
+
+- **Coupled cable solve (NeDO-inspired).** A direct Newton/Schur solve of all cable
+  rows cut native physics time 2.2–2.8× on 20-iteration autocalibration runs and 1.6× on
+  interactive HP4, with higher accuracy; not faster at HP3/HP5 defaults (1 sweep). A learned
+  optimizer is not competitive at this size. Open issue: ambiguous taut/slack transitions with
+  very heavy effectors. [Report](output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)
+
 ## Hardware and firmware
 
 - **COPacabana PlaneA and cable characterization.** FARO and force measurements
