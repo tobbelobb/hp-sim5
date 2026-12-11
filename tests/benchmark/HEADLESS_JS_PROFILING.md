@@ -139,7 +139,9 @@ read a solver iteration count from each cable path record, which the current
 host leaves at zero. To time such a binary, add `--legacy-solver-iterations N`
 with the count its revision used (HP4 logo 10, HP3 and HP5 logo 1, autocal 20).
 `scripts/bench_solver.sh` does this for an old baseline when
-`LEGACY_BASELINE=1`. Current binaries ignore the value.
+`LEGACY_BASELINE=1`. The count is written once, when the paths are created, as
+the old host did, so the timed steps carry no extra work. Current binaries
+ignore the value.
 
 Release and profiling builds default to PGO and host CPU tuning. Install the
 matching tools with `rustup component add llvm-tools-preview`. Training happens

@@ -10,13 +10,17 @@ export function parseLegacySolverIterations(value) {
   return count;
 }
 
+// Old hosts packed the count into each path record once, when the paths were
+// created, and the engine read it from its own copy from then on. Doing the
+// same here keeps the timed step loop identical for old and new artifacts:
+// the count is set while packing, never per step.
 export function applyLegacySolverIterations(backend, count) {
   if (count === undefined) return backend;
-  const step = backend.transport.step;
-  backend.transport.step = dt => {
-    backend.refreshMemory();
-    for (let p = 0; p < backend.pathIds.length; p++) backend.transport.path(p)[5] = count;
-    return step(dt);
+  const create = backend.transport.create;
+  backend.transport.create = (bodies, paths, pathCount) => {
+    // Packed layout: [record length, ...record] for each path.
+    for (let p = 0, offset = 0; p < pathCount; p++, offset += 1 + paths[offset]) paths[offset + 1 + 5] = count;
+    return create(bodies, paths, pathCount);
   };
   return backend;
 }

@@ -225,6 +225,7 @@ async function main() {
   observer.observe({ entryTypes: ['gc'] });
   const sourceFiles = new Set(execFileSync('git', ['ls-files', '-z', 'src/js', 'hp-sim-3d'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean));
   sourceFiles.add('scripts/profile_headless.mjs');
+  sourceFiles.add('scripts/legacy_solver_iterations.mjs');
   for (const file of ['src/js/cable_joints_3d/wasm_physics_engine.js',
     'src/js/cable_joints_3d/rust_physics_engine.js', 'src/js/cable_joints_3d/native_physics_engine.js',
     'src/wasm/cable_solver/src/lib.rs', 'src/wasm/cable_solver/src/engine.rs', 'src/wasm/cable_solver/src/abi.rs', 'src/wasm/cable_solver/src/solver.rs',

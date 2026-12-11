@@ -28,12 +28,38 @@ export function validateMachineSceneSpec(spec) {
             warnings: [`setupScene: Unable to find scene root at ${spec.scenePrimPath}.`],
         };
     }
+    const unsupported = spec.remote ? [] : unsupportedJointPaths(spec.sceneRoot, sceneRootPath);
+    if (unsupported.length > 0) {
+        return {
+            ...spec,
+            sceneRootPath,
+            valid: false,
+            warnings: unsupported.map(path => `setupScene: ${path} is a physics joint the simulator does not support. Only CableJoint prims are simulated; remove this joint or model it with cables.`),
+        };
+    }
     return {
         ...spec,
         sceneRootPath,
         valid: true,
         warnings: [],
     };
+}
+
+// Any prim under the scene root that is typed as a joint, or that binds two
+// bodies through physics:body0/body1, must be a CableJoint. Other joints would
+// otherwise be read and silently left out of the simulation.
+const SUPPORTED_JOINT_TYPES = new Set(['CableJoint']);
+
+function unsupportedJointPaths(prim, path, out = []) {
+    for (const child of prim?.statements ?? []) {
+        if (child.type !== 'definition') continue;
+        const childPath = `${path}/${child.name}`;
+        const typedAsJoint = /Joint$/.test(child.defType ?? '');
+        const bindsBodies = (child.statements ?? []).some(s => s.type === 'declaration' && /^physics:body[01]$/.test(s.reference ?? ''));
+        if ((typedAsJoint || bindsBodies) && !SUPPORTED_JOINT_TYPES.has(child.defType)) out.push(childPath);
+        unsupportedJointPaths(child, childPath, out);
+    }
+    return out;
 }
 
 export function createSceneReadContext(checkedSpec, options = {}) {
