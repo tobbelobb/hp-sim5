@@ -140,6 +140,13 @@ The following comparisons use simulated machines and datasets.
 
 ## Research tooling and historical validation
 
+- **Failure hunt after PR #203.** Six investigations found 21 reproducible
+  defects, none fixed. Serious ones: Klipper's live path drives the extruder
+  instead of anchor 5, RRF partly applies rejected M666 arrays, Autocal can't
+  apply cube-corner anchors, and the simulator ignores RRF's motor direction
+  setting except in force mode. Each finding has a small failing reproducer.
+  [Agenda with every finding and reproducer](output/program-2026-12-11-discover-new-reproducible-cases-where-hp-sim5-behaves-incorrectl-f4d1f219/agenda.md)
+
 - [Physics development protocol audit](output/session-2026-12-09-physics-protocol-unhobbling-audit/report.md), including the explicit-read follow-up.
 
 - [Research Program usefulness audit](output/session-program-usefulness/report.md)
