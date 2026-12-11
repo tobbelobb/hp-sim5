@@ -1,4 +1,4 @@
-"""Load actual collector output through autocal's measurement and residual pipeline."""
+"""Validate collector measurements against separately recorded research references."""
 from pathlib import Path
 
 import numpy as np
@@ -45,10 +45,13 @@ def validate_collection(path, anchors=None):
         raise ValueError('Collection did not produce a measurable drive movement (0.01 mm minimum)')
     if not sensor_spans or min(sensor_spans) < .01:
         raise ValueError('A physical sub-sweep sensor did not respond (0.01 mm minimum); increase sensorCollectionForce')
-    config = dataset['config']['m669']
-    anchors = np.asarray([config[axis] for axis in 'ABCDIJKLO' if axis in config] if anchors is None else anchors, dtype=float)
+    if anchors is None:
+        # Older research recordings carried the firmware readback in the dataset.
+        config = dataset['config'].get('m669') or {}
+        anchors = [config[axis] for axis in 'ABCDIJKLO' if axis in config]
+    anchors = np.asarray(anchors, dtype=float)
     if anchors.shape != (axis_count, 3) or not np.isfinite(anchors).all():
-        raise ValueError('Collection must preserve all three firmware coordinates for each anchor')
+        raise ValueError('Research validation needs all three firmware coordinates for each anchor')
     normalize_dataset_point_roles(dataset)
     lengths = dataset_line_lengths(dataset)['lengths_mm']
     misfit = consistency_residuals(anchors, lengths, np.zeros(axis_count))

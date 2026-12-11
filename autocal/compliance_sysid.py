@@ -283,6 +283,7 @@ def identify_compliance_system(
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
     swivel: Optional[dict] = None,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
 ) -> Optional[Dict[str, object]]:
     """Aggregate time-series step identifications across all probes in `dataset`.
 
@@ -313,13 +314,13 @@ def identify_compliance_system(
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
 
     elastic_est = estimate_compliance_scale(
-        dataset, anchors_arr, offsets, swivel=swivel, branch="loading", use_transient_elastic=True,
+        dataset, anchors_arr, offsets, swivel=swivel, winding_anchors=winding_anchors, branch="loading", use_transient_elastic=True,
     )
     settled_loading_est = estimate_compliance_scale(
-        dataset, anchors_arr, offsets, swivel=swivel, branch="loading", use_transient_elastic=False,
+        dataset, anchors_arr, offsets, swivel=swivel, winding_anchors=winding_anchors, branch="loading", use_transient_elastic=False,
     )
     unloading_est = estimate_compliance_scale(
-        dataset, anchors_arr, offsets, swivel=swivel, branch="unloading", use_transient_elastic=False,
+        dataset, anchors_arr, offsets, swivel=swivel, winding_anchors=winding_anchors, branch="unloading", use_transient_elastic=False,
     )
 
     primary_h_values: List[float] = []
@@ -341,7 +342,7 @@ def identify_compliance_system(
     cycle_records: Dict[Tuple[int, int, str, int], Dict[str, dict]] = {}
     primary_by_sensor: Dict[int, List[dict]] = {}
 
-    probe_material = ProbeMaterial(dataset)
+    probe_material = ProbeMaterial(dataset, anchors=winding_anchors)
     # The transient decomposition's material, at the EA the elastic estimate found when it has one.
     material_ea = (elastic_est or {}).get("material_ea_n")
     material_model = flex_model.with_rope_stiffness(material_ea) if material_ea else flex_model

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from autocal.tools.anchor_errors import parse_anchor_coordinates
 from hp_sim5_research.mirror import EncoderComponent, StepperMotorComponent, capture_snapshot as capture_machine_snapshot
 from hp_sim5_research.configuration import world_configuration
 from hp_sim5_research.session import NativeSession
@@ -281,7 +282,8 @@ def test_real_rrf_native_collection_autocal_and_process_cleanup(tmp_path):
         assert result['backend'] == 'headless-js' and result['partial_point_count'] == 6
         points = [json.loads(line) for line in Path(result['artifacts']['partial_points']).read_text().splitlines()]
         assert all('raw_angles_deg' in point['point'] for point in points)
-        validation = validate_collection(result['artifacts']['dataset'])
+        anchors = parse_anchor_coordinates(result['firmware_m669_before_collection'])
+        validation = validate_collection(result['artifacts']['dataset'], anchors=list(anchors.values()))
         assert validation['autocal_residual_count'] == 6
         after = service.call('status')
         assert after['step'] == result['end_step'] > before['step']
@@ -503,7 +505,7 @@ async def test_attachment_reconnect_isolation_reset_and_dead_supervisor(tmp_path
     assert service.token not in stale.stdout + stale.stderr
 
 @pytest.mark.parametrize('machine', ['hp5', 'hp5_pulley_reduced'])
-def test_hp5_world_collection_preserves_all_five_firmware_anchors(tmp_path, machine):
+def test_hp5_world_preserves_five_firmware_anchors_in_research_manifest(tmp_path, machine):
     service = RuntimeService(ROOT, tmp_path, record=False).start()
     try:
         world = service.call('configure', machine=machine)
@@ -513,7 +515,10 @@ def test_hp5_world_collection_preserves_all_five_firmware_anchors(tmp_path, mach
         data = json.loads(Path(collected['artifacts']['dataset']).read_text())
         assert data['num_anchors'] == 5
         assert len(data['config']['mm_per_degree']) == 5
-        assert data['config']['m669']['I'] == [0., 0., 1900.]
+        assert not set('ABCDI').intersection(data['config'].get('m669', {}))
+        anchors = parse_anchor_coordinates(collected['firmware_m669_before_collection'])
+        assert list(anchors) == list('ABCDI')
+        assert anchors['I'] == [0., 0., 1900.]
         assert collected['validation']['autocal_residual_count'] == collected['point_count']
     finally:
         service.close()

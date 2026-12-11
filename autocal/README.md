@@ -275,6 +275,11 @@ For replay without new measurements:
   --dataset PATH_TO_SAVED_SWEEPS.json --no-collect
 ```
 
+Use `--research-replay` for a report-only fit of a historical archive. It
+accepts stale legacy bootstrap hashes, uses the hardware observation allowlist,
+and issues no firmware commands. Live restart verifies the original legacy
+hashes before updating the bootstrap marker.
+
 Recovery orchestration lives in `fit_recovery.py`: restore filtered sweeps/points,
 then optionally seed from an endpoint-preserving sparse subset and refine on the
 full data. `stopping.py` owns stable-estimate stopping, uncertainty patience and the

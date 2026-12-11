@@ -1024,7 +1024,7 @@ def test_no_collect_does_not_bootstrap_if_the_dataset_disappears_after_the_early
     dataset = tmp_path / "vanishing_dataset.json"
     _write_dataset(dataset, sweeps=5)
 
-    def move_dataset_away(_path):
+    def move_dataset_away(_path, **_kwargs):
         dataset.unlink()
         return None
 

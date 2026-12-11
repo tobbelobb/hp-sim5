@@ -284,11 +284,14 @@ class Runtime:
             from autocal.json_schema import load_json_file
             from autocal.spool_model import validate_dataset_has_raw_angles
             from autocal.dataset_roles import _validate_sweep_roles
+            from autocal.tools.anchor_errors import parse_anchor_coordinates
             data = load_json_file(Path(artifacts['dataset']), schema='sweep_dataset')
             validate_dataset_has_raw_angles(data)
             _validate_sweep_roles(data)
             from hp_sim5_research.validation import validate_collection
-            manifest['validation'] = validate_collection(artifacts['dataset'])
+            manifest['firmware_m669_before_collection'] = collected['firmwareM669BeforeCollection']
+            anchors = parse_anchor_coordinates(manifest['firmware_m669_before_collection'])
+            manifest['validation'] = validate_collection(artifacts['dataset'], anchors=list(anchors.values()))
             count = sum(len(sweep['data_points']) for sweep in data['sweeps'])
             if not count:
                 raise ValueError('Collector returned no measurement points')

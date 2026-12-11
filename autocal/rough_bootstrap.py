@@ -10,7 +10,8 @@ import numpy as np
 import json
 import hashlib
 from pathlib import Path
-from autocal.observations import load_observations
+from autocal.json_schema import validate_payload, write_json_file
+from autocal.observations import hardware_observations, load_observations
 
 from autocal.active_learning import dataset_sweep_configs, generate_candidate_sweeps
 from autocal.anchor_seed import build_anchor_initial_guess
@@ -43,31 +44,38 @@ def write_bootstrap_state(dataset_path, stage, *, checked_rough_path=None, **det
             details["rough_observations_sha256"] = _prefix_hash(load_observations(checked_rough_path))
         details.update(bootstrap_sweeps=len(dataset["sweeps"]),
                        prefix_observations_sha256=_prefix_hash(dataset["sweeps"]))
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps({"stage": stage, **details}, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    write_json_file(path, {"stage": stage, **details})
 
 
-def recorded_validation_paths(dataset_path):
+def _read_bound_rough(path, state, *, research_replay):
+    digest = state.get("rough_observations_sha256")
+    legacy_digest = state.get("rough_sha256")
+    if "rough_observations_sha256" not in state and "rough_sha256" not in state:
+        return None
+    rough_path = path.with_suffix(".rough_bootstrap.json")
+    raw = rough_path.read_bytes()
+    if "rough_sha256" in state and not research_replay and hashlib.sha256(raw).hexdigest() != legacy_digest:
+        raise ValueError(f"Recorded rough bootstrap no longer matches its state: {rough_path}")
+    observations = hardware_observations(json.loads(raw))
+    validate_payload(observations, schema="sweep_dataset", source=str(rough_path))
+    if "rough_observations_sha256" in state and _prefix_hash(observations) != digest:
+        raise ValueError(f"Recorded rough bootstrap no longer matches its state: {rough_path}")
+    return observations
+
+
+def recorded_validation_paths(dataset_path, *, research_replay=False):
     """Load only rough paths explicitly paired with this recording's checked prefix."""
     path = Path(dataset_path)
     marker = path.with_suffix(".bootstrap_state.json")
     if not marker.exists():
         return None, 3
     state = json.loads(marker.read_text())
-    digest = state.get("rough_observations_sha256")
-    if not (digest or state.get("rough_sha256")):
-        return None, 3
-    observations = load_observations(path.with_suffix(".rough_bootstrap.json"))
-    # Legacy digests include diagnostic bytes. They remain archival checksums;
-    # normal replay checks the recorded layout and refits the projected rough data.
-    if digest and _prefix_hash(observations) != digest:
-        raise ValueError(f"Recorded rough bootstrap no longer matches its state: {path}")
-    return observations, state["bootstrap_sweeps"]
+    observations = _read_bound_rough(path, state, research_replay=research_replay)
+    return (observations, state["bootstrap_sweeps"]) if observations is not None else (None, 3)
 
 
-def bootstrap_state_error(dataset_path):
-    """Refuse an incomplete physical pass; a restart cannot establish its encoder origin."""
+def bootstrap_state_error(dataset_path, *, research_replay=False, migrate_legacy=False):
+    """Validate the completed bootstrap before resuming collection or applying a fit."""
     path = Path(dataset_path)
     state_path = path.with_suffix(".bootstrap_state.json")
     if state_path.exists():
@@ -80,16 +88,33 @@ def bootstrap_state_error(dataset_path):
         if not path.exists():
             return f"Completed bootstrap dataset is missing: {path}"
         try:
-            dataset = load_observations(path)
+            raw = json.loads(path.read_text())
+            dataset = hardware_observations(raw)
+            validate_payload(dataset, schema="sweep_dataset", source=str(path))
             from autocal.equal_strain import is_equal_strain
             count = state.get("bootstrap_sweeps")
             if (not isinstance(count, int) or count <= 0 or count > len(dataset["sweeps"])
-                    or not (is_equal_strain(dataset) or (has_extra_sensor_data(dataset) and dataset_stretch(dataset) is not None))
-                    or (state.get("prefix_observations_sha256") is not None
-                        and _prefix_hash(dataset["sweeps"][:count]) != state["prefix_observations_sha256"])):
+                    or not (is_equal_strain(dataset) or (has_extra_sensor_data(dataset) and dataset_stretch(dataset) is not None))):
                 return f"Completed bootstrap data no longer matches its state: {path}"
-        except (OSError, ValueError, TypeError):
-            return f"Invalid completed bootstrap dataset: {path}"
+            prefix = dataset["sweeps"][:count]
+            has_observation_digest = "prefix_observations_sha256" in state
+            check_legacy = not research_replay and ("prefix_sha256" in state or not has_observation_digest)
+            if ((check_legacy and _prefix_hash(raw["sweeps"][:count]) != state.get("prefix_sha256"))
+                    or (has_observation_digest and _prefix_hash(prefix) != state["prefix_observations_sha256"])):
+                return f"Completed bootstrap data no longer matches its state: {path}"
+
+            rough = _read_bound_rough(path, state, research_replay=research_replay)
+            if migrate_legacy and not research_replay and ("prefix_sha256" in state or "rough_sha256" in state):
+                # Write only the marker, atomically, after checking the original prefix
+                # and the original rough file. Preserve the recordings and all earlier sweeps.
+                state.pop("prefix_sha256", None)
+                state.pop("rough_sha256", None)
+                state["prefix_observations_sha256"] = _prefix_hash(prefix)
+                if rough is not None:
+                    state["rough_observations_sha256"] = _prefix_hash(rough)
+                write_json_file(state_path, state)
+        except (OSError, ValueError, TypeError) as error:
+            return f"Invalid completed bootstrap dataset: {path} ({error})"
     elif path.exists() and path.with_suffix(".rough_bootstrap.json").exists():
         # Recognize interrupted passes from before the explicit state marker.
         try:
@@ -138,7 +163,7 @@ def assess_rough_geometry(dataset, *, use_noise_mean=True):
     ready = (all(result["success"] for result in fits) and rank == vector.size
              and max_std <= MAX_ROUGH_ANCHOR_STD_MM and restart_difference <= MAX_ROUGH_ANCHOR_STD_MM
              and np.mean(inliers) >= 0.8 and fit["robust_scale_mm"] <= ROUGH_LINE_SIGMA_MM)
-    return anchors, {
+    return fit, {
         "ready": bool(ready), "sweeps": len(dataset["sweeps"]), "rank": rank,
         "parameters": int(vector.size), "assumed_line_sigma_mm": sigma,
         "max_anchor_std_mm": max_std if np.isfinite(max_std) else None,
@@ -148,7 +173,8 @@ def assess_rough_geometry(dataset, *, use_noise_mean=True):
     }
 
 
-def next_rough_sweep(dataset, anchors):
+def next_rough_sweep(dataset, fit):
+    model = fit["physical_model"]
     from autocal.workspace import exploration_grid
     deltas, bounds = exploration_grid(dataset, 9)
     observed = dataset_sweep_configs(dataset)
@@ -159,12 +185,12 @@ def next_rough_sweep(dataset, anchors):
         machine_type=dataset["machine_type"], fixed_delta_bounds_by_anchor=bounds,
     )
     ranked = rank_candidates_pose_information(
-        anchors, machine_type=dataset["machine_type"],
-        observed_lengths_mm=dataset_line_lengths(dataset)["lengths_mm"],
+        fit["anchors"], machine_type=dataset["machine_type"],
+        observed_lengths_mm=dataset_line_lengths(dataset, use_noise_mean=model.use_noise_mean)["lengths_mm"],
         candidates=[cfg for cfg in candidates if cfg.normalized_key(tol_mm=1.0) not in seen],
         points_per_sweep=20, sigma_mm=ROUGH_LINE_SIGMA_MM, regularization=1e-6, top_k=1,
         measure_extra_ranges=has_extra_sensor_data(dataset),
-        observed_stretch=dataset_stretch(dataset),
+        observed_stretch=model.stretch_inputs(dataset),
     )
     if not ranked:
         raise ValueError("No informative reachable rough-bootstrap sweep remains")

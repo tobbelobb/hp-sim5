@@ -251,6 +251,7 @@ def _full_auto_loop(
     filter_schedule: Optional[Sequence[Any]] = None,
     objective_schedule: Optional[Sequence[Any]] = None,
     no_collect: bool = False,
+    research_replay: bool = False,
     sparse_recovery: bool = False,
     firmware: str = "rrf",
     config: Optional[str] = None,
@@ -264,6 +265,7 @@ def _full_auto_loop(
     stiffness_provenance: Optional[str] = None,
 ) -> int:
     max_steps = max(1, int(max_steps))
+    no_collect = no_collect or research_replay
     if work_dataset is not None:
         dataset_path = Path(work_dataset)
     else:
@@ -273,7 +275,7 @@ def _full_auto_loop(
         return 2
     work_path = dataset_path
     applying_solution = False
-    if error := bootstrap_state_error(dataset_path):
+    if error := bootstrap_state_error(dataset_path, research_replay=research_replay, migrate_legacy=not no_collect):
         print(f"; {error}")
         return 2
     if dataset_path.exists() and not no_collect:
@@ -371,6 +373,7 @@ def _full_auto_loop(
         try:
             compliance = estimate_compliance_diagnostics(
                 best_plan.get("dataset", dataset_now), anchors, best_plan.get("home_offsets_mm"),
+                winding_anchors=getattr(best_plan.get("physical_model"), "winding_anchors", None),
             )
         except (ValueError, KeyError, TypeError, AttributeError, IndexError, np.linalg.LinAlgError) as error:
             _log_line(f"; compliance diagnostics unavailable: {error}")
@@ -471,6 +474,9 @@ def _full_auto_loop(
                      or getattr(model, "compliance_estimator", None) == "continued")
         if continued:
             _log_console("; continued-loading calibration is report-only")
+            return _finalize(0)
+        if research_replay:
+            _log_console("; research replay is report-only")
             return _finalize(0)
         skip_sim_send = bool(sim and no_collect and not server_explicit)
         if headless_sim is not None and not no_collect:
@@ -760,12 +766,14 @@ def _full_auto_loop(
         anchors: Optional[np.ndarray],
         home_offsets_mm: Optional[Sequence[float]] = None,
         *,
+        physical_model=None,
         context: str,
     ) -> Tuple[bool, Optional[Dict[str, object]]]:
         if compliance_probe_schedule != "adaptive" or _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
             return True, None
         decision = assess_compliance_probe_sufficiency(
             dataset, anchors, home_offsets_mm, estimator=compliance_estimator,
+            winding_anchors=getattr(physical_model, "winding_anchors", None),
         )
         est = decision.get("estimate")
         if decision["sufficient"] and isinstance(est, dict):
@@ -912,7 +920,7 @@ def _full_auto_loop(
                 for extra in range(MAX_EXTRA_ROUGH_SWEEPS + 1):
                     write_bootstrap_state(dataset_path, "checking_rough", extra_sweeps=extra)
                     _write_json(rough_path, rough)
-                    rough_anchors, check = assess_rough_geometry(
+                    rough_fit, check = assess_rough_geometry(
                         rough, use_noise_mean=bool(use_noise_mean),
                     )
                     checks.append(check)
@@ -922,10 +930,11 @@ def _full_auto_loop(
                         break
                     if extra == MAX_EXTRA_ROUGH_SWEEPS:
                         raise ValueError(f"rough geometry is still unreliable after {len(rough['sweeps'])} sweeps")
-                    cfg = next_rough_sweep(rough, rough_anchors)
+                    cfg = next_rough_sweep(rough, rough_fit)
                     added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", previous=rough)
                     rough = _merge_sweep_datasets(rough, added)
                     _write_json(dataset_path, rough)
+                rough_anchors = rough_fit["anchors"]
                 # Never mix rough constant-force observations with refined observations.
                 # Each sweep has its own fixed targets and matching force table.
                 refined = {**rough, "sweeps": []}
@@ -938,7 +947,7 @@ def _full_auto_loop(
                         probe_this_sweep = index <= compliance_bootstrap_sweeps
                     else:
                         probe_this_sweep, _ = _adaptive_compliance_probe(
-                            refined, rough_anchors, context=f"bootstrap {index}",
+                            refined, rough_anchors, physical_model=rough_fit.get("physical_model"), context=f"bootstrap {index}",
                         )
                     measured = _collect_bootstrap_sweep(
                         cfg, f"equal_strain_{index}", previous=refined, profile=profile,
@@ -977,12 +986,13 @@ def _full_auto_loop(
         initial_count = 3
         if not collected_bootstrap:
             try:
-                validation_bootstrap, initial_count = recorded_validation_paths(dataset_path)
+                validation_bootstrap, initial_count = recorded_validation_paths(dataset_path, research_replay=research_replay)
             except (OSError, ValueError) as error:
                 _log_console(f"; cannot verify recorded validation paths: {error}")
                 return _finalize(2)
             if validation_bootstrap is not None:
-                estimate, check = assess_rough_geometry(validation_bootstrap, use_noise_mean=bool(use_noise_mean))
+                rough_fit, check = assess_rough_geometry(validation_bootstrap, use_noise_mean=bool(use_noise_mean))
+                estimate = rough_fit["anchors"]
                 if check["ready"]:
                     checked_probe_anchors = estimate
                 if machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced"):
@@ -1769,7 +1779,7 @@ def _full_auto_loop(
                         plan.get("dataset") or load_observations(work_path),
                         plan.get("anchors"),
                         plan.get("home_offsets_mm"),
-                        context=f"iter {step}",
+                        physical_model=plan.get("physical_model"), context=f"iter {step}",
                     )
                     cmd = _with_compliance_probe(cmd, enabled=probe_this_sweep)
                 if checked_probe_anchors is not None:
@@ -1857,6 +1867,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Declare that the machine's configured M666 S is an independently measured intrinsic rope EA "
                              "(bench/datasheet). Preserves M666 S and identifies L3 structural compliance (M666.1 C) from probes.")
     args = parser.parse_args(argv)
+    if args.research_replay:
+        args.no_collect = True
     try:
         args.fit = resolve_fit(args.shape, args.fit)
     except ValueError as error:
@@ -1904,7 +1916,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.dataset is None:
             args.dataset = Path("autocal/data/default_dataset.json")
     _apply_optimizer_mode_env(str(args.optimizer_mode))
-    if args.dataset is not None and (error := bootstrap_state_error(args.dataset)):
+    if args.dataset is not None and (error := bootstrap_state_error(args.dataset, research_replay=args.research_replay)):
         parser.error(error)
     if args.dataset is not None and args.dataset.exists() and not args.no_collect:
         existing = load_observations(args.dataset)
@@ -2046,6 +2058,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         filter_schedule=spool_opts.get("filter_schedule"),
         objective_schedule=spool_opts.get("objective_schedule"),
         no_collect=bool(args.no_collect),
+        research_replay=bool(args.research_replay),
         sparse_recovery=bool(args.sparse_recovery),
         firmware=str(args.firmware),
         config=args.config,

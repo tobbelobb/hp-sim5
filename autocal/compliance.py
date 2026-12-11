@@ -602,6 +602,7 @@ def estimate_compliance_scale(
     anchors: np.ndarray,
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
     swivel: Optional[dict] = None,
     pairs: Optional[Sequence[Tuple[int, int]]] = None,
     branch: Optional[str] = None,
@@ -613,6 +614,9 @@ def estimate_compliance_scale(
     Defaults to `estimator="settled"` (settled-endpoint slope). Pass `estimator="transient"`
     (or `use_transient_elastic=True`) to opt in to the experimental step-transient
     decomposition when `level["trace"]` time-series are present.
+
+    Use the winding anchors frozen by the geometry fit for traced material.
+    `anchors` and `home_offsets_mm` describe the probe's load geometry.
 
     Drum storage density depends on the rope EA being estimated (`rho = 1 / (1 + T / EA)`), so with
     drum storage the probe material is replayed at a candidate EA and the estimate is repeated at
@@ -628,7 +632,7 @@ def estimate_compliance_scale(
     num_anchors = np.asarray(anchors).shape[0]
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
-    probe_material = ProbeMaterial(dataset, anchors=np.asarray(anchors), home_offsets_mm=home_offsets_mm)
+    probe_material = ProbeMaterial(dataset, anchors=winding_anchors)
     kwargs = dict(swivel=swivel, pairs=pairs, branch=branch, estimator=estimator,
                   use_transient_elastic=use_transient_elastic)
     result = _estimate_compliance_scale_at(dataset, anchors, home_offsets_mm, flex_model, probe_material, **kwargs)
@@ -1107,6 +1111,7 @@ def assess_compliance_probe_sufficiency(
     anchors: Optional[np.ndarray],
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
     swivel: Optional[dict] = None,
     estimator: str = "settled",
     min_steps: int = ADAPTIVE_MIN_STEPS,
@@ -1124,7 +1129,7 @@ def assess_compliance_probe_sufficiency(
         return {"sufficient": False, "should_probe": True, "reason": "invalid_anchors", "estimate": None}
 
     est = estimate_compliance_scale(
-        dataset, anchors_arr, home_offsets_mm, swivel=swivel, estimator=estimator,
+        dataset, anchors_arr, home_offsets_mm, winding_anchors=winding_anchors, swivel=swivel, estimator=estimator,
     )
     if est is None:
         return {"sufficient": False, "should_probe": True, "reason": "no_valid_estimate", "estimate": None}
@@ -1259,6 +1264,7 @@ def resolve_measured_stiffness(
     anchors: np.ndarray,
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
     varpro: Optional[dict] = None,
     swivel: Optional[dict] = None,
     estimator: str = "settled",
@@ -1292,14 +1298,15 @@ def resolve_measured_stiffness(
     anchors_arr = np.asarray(anchors, dtype=float)
     num_anchors = int(anchors_arr.shape[0]) if anchors_arr.ndim == 2 else int(dataset.get("num_anchors", 0))
     probe = estimate_compliance_scale(
-        dataset, anchors_arr, home_offsets_mm, swivel=swivel, estimator=estimator,
+        dataset, anchors_arr, home_offsets_mm, winding_anchors=winding_anchors, swivel=swivel, estimator=estimator,
     )
     # A probe whose material EA did not converge is diagnostics only (`material_ea_converged`).
     unconverged_probe = None
     if probe is not None and not material_ea_converged(probe):
         unconverged_probe, probe = probe, None
     out = _resolve_measured_stiffness(dataset, anchors_arr, home_offsets_mm, varpro, probe, provenance,
-                                      num_anchors=num_anchors, swivel=swivel, estimator=estimator)
+                                      num_anchors=num_anchors, swivel=swivel, estimator=estimator,
+                                      winding_anchors=winding_anchors)
     if unconverged_probe is None:
         return out
     if out is None:
@@ -1318,7 +1325,7 @@ def resolve_measured_stiffness(
 
 
 def _resolve_measured_stiffness(dataset, anchors_arr, home_offsets_mm, varpro, probe, provenance, *,
-                                num_anchors, swivel, estimator):
+                                num_anchors, swivel, estimator, winding_anchors):
     """`resolve_measured_stiffness` given the (converged) probe estimate, or None."""
     configured_c_struct = _structural_compliance_array(dataset, num_anchors) if num_anchors > 0 else np.zeros(0, dtype=float)
     has_configured_l3 = bool(np.any(configured_c_struct > 1e-6))
@@ -1327,7 +1334,7 @@ def _resolve_measured_stiffness(dataset, anchors_arr, home_offsets_mm, varpro, p
         l3_est = (
             estimate_rope_and_structural_compliance(
                 dataset, anchors_arr, home_offsets_mm, swivel=swivel,
-                fixed_rope_ea=True, estimator=estimator,
+                fixed_rope_ea=True, estimator=estimator, winding_anchors=winding_anchors,
             )
             if has_compliance_probes(dataset)
             else None
@@ -1403,7 +1410,7 @@ def _resolve_measured_stiffness(dataset, anchors_arr, home_offsets_mm, varpro, p
     elif has_compliance_probes(dataset):
         joint_est = estimate_rope_and_structural_compliance(
             dataset, anchors_arr, home_offsets_mm, swivel=swivel,
-            fixed_rope_ea=False, estimator=estimator,
+            fixed_rope_ea=False, estimator=estimator, winding_anchors=winding_anchors,
         )
         joint_ea = (
             float(joint_est["rope_stiffness_n"])
@@ -1517,6 +1524,7 @@ def estimate_rope_and_structural_compliance(
     anchors: np.ndarray,
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
     swivel: Optional[dict] = None,
     fixed_rope_ea: bool = False,
     estimator: str = "settled",
@@ -1533,7 +1541,7 @@ def estimate_rope_and_structural_compliance(
     num_anchors = np.asarray(anchors).shape[0]
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
-    probe_material = ProbeMaterial(dataset, anchors=np.asarray(anchors), home_offsets_mm=home_offsets_mm)
+    probe_material = ProbeMaterial(dataset, anchors=winding_anchors)
     kwargs = dict(swivel=swivel, fixed_rope_ea=fixed_rope_ea, estimator=estimator, probe_material=probe_material)
     result = _rope_and_structural_compliance_at(dataset, anchors, home_offsets_mm, **kwargs)
     iterate = (str(estimator or "").strip().lower() == "transient" and flex_model.has_spool_physics
@@ -1560,6 +1568,7 @@ def _rope_and_structural_compliance_at(
     anchors: np.ndarray,
     home_offsets_mm: Optional[Sequence[float]] = None,
     *,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
     swivel: Optional[dict] = None,
     fixed_rope_ea: bool = False,
     estimator: str = "settled",
@@ -1605,7 +1614,7 @@ def _rope_and_structural_compliance_at(
         transient_model = flex_model
     structural_compliance_cfg = _structural_compliance_array(dataset, num_anchors)
     if probe_material is None:
-        probe_material = ProbeMaterial(dataset, anchors=np.asarray(anchors), home_offsets_mm=home_offsets_mm)
+        probe_material = ProbeMaterial(dataset, anchors=winding_anchors)
 
     rows = list(_probe_rows(dataset))
     row_transients: List[Dict[int, Dict[str, object]]] = []

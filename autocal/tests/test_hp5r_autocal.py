@@ -144,9 +144,10 @@ def test_hp5r_impaired_sweep_probes_fits_and_plans_refinement(tmp_path, monkeypa
         assert base < first < continued
         assert restored == pytest.approx(base)
 
-    anchors, quality = assess_rough_geometry(data)
+    fit, quality = assess_rough_geometry(data)
+    anchors = fit["anchors"]
     assert quality['converged'] and quality['rms_mm'] < 0.15, quality
     assert not quality['ready'], quality
     observed, = dataset_sweep_configs(data)
-    planned = next_rough_sweep(data, anchors)
+    planned = next_rough_sweep(data, fit)
     assert planned.normalized_key(tol_mm=1.) != observed.normalized_key(tol_mm=1.)

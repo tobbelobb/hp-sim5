@@ -250,7 +250,7 @@ def dataset_stretch(
     structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
     rope_stiffness_n: Optional[float] = None,
     require_pose_evidence: bool = True,
-    winding_anchors: Optional[np.ndarray] = None,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
 ) -> StretchInputs | None:
     """Recorded sensor loads plus firmware compliance/spool model for per-pose range correction.
 

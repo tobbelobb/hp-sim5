@@ -63,6 +63,10 @@ send.simulationClock = {
   sleep: (ms) => runtime('advance', { seconds: ms / 1000 }),
   settlingTimeoutMs: 30000,
 };
+const sendForCollection = Object.assign(async (line) => ({ reply: (await send(line)).reply }), {
+  firmware: send.firmware,
+  simulationClock: send.simulationClock,
+});
 
 const server = http.createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json');
@@ -104,7 +108,8 @@ const server = http.createServer(async (request, response) => {
         outputFile: args.outputFile, sweepConfigFile: args.sweepConfigFile,
       };
       send.simulationClock.settlingTimeoutMs = args.settlingTimeoutMs;
-      const result = await collectSweepData(send, {
+      const { reply: firmwareM669BeforeCollection } = await send('M669');
+      const result = await collectSweepData(sendForCollection, {
         args: collectorArgs, machineType, machineConfig: MACHINE_CONFIGS[machineType],
         motorIds: MOTOR_IDS_BY_MACHINE[machineType], speedup: 1,
         delayFn: send.simulationClock.sleep,
@@ -114,7 +119,7 @@ const server = http.createServer(async (request, response) => {
           await partialWrite;
         },
       });
-      response.end(JSON.stringify(result));
+      response.end(JSON.stringify({ ...result, firmwareM669BeforeCollection }));
     } else {
       throw new Error('Unknown operation');
     }

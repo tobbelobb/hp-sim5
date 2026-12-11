@@ -1170,7 +1170,7 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
 
             return _Proc()
 
-        monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: (HP3_ANCHORS.copy(), {"ready": True}))
+        monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: ({"anchors": HP3_ANCHORS.copy()}, {"ready": True}))
         monkeypatch.setattr(ac, "write_sensor_force_profile", lambda p, *_a, **_kw: (p.write_text("{}") or True))
         monkeypatch.setattr(ac, "write_bootstrap_state", lambda *_a, **_kw: None)
         monkeypatch.setattr(ac, "fit_for_planning", lambda path, **_kw: {
@@ -2198,6 +2198,7 @@ def corrective_refit_case(tmp_path):
 
 @pytest.mark.parametrize("fit_home_offsets", [False, True])
 def test_initial_probe_refit_failure_keeps_geometry_and_friction(corrective_refit_case, monkeypatch, fit_home_offsets):
+    from dataclasses import replace
     import autocal.fit_stage as fit_stage
 
     ds_path, options = corrective_refit_case
@@ -2212,18 +2213,25 @@ def test_initial_probe_refit_failure_keeps_geometry_and_friction(corrective_refi
     original_fit = fit_stage.fit_pose_least_squares
     baseline = []
     attempts = []
+    winding_anchors = tuple(map(tuple, options["initial_guess"]))
 
     def fit(*args, **kwargs):
         attempts.append(kwargs["fit_home_offsets"])
         if kwargs.get("structural_compliance_mm_per_n") == c:
             assert kwargs["sheave_friction_n"] == 0.4
+            assert kwargs["winding_model"] is baseline[0]["physical_model"]
             return {"success": False, "message": "synthetic initial corrective refit failure"}
         result = original_fit(*args, **kwargs)
+        result["physical_model"] = replace(result["physical_model"], winding_anchors=winding_anchors)
         baseline.append(result)
         return result
 
+    def resolve(*args, **kwargs):
+        assert kwargs["winding_anchors"] == winding_anchors
+        return proposal
+
     monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fit)
-    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", lambda *a, **kw: proposal)
+    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", resolve)
     monkeypatch.setattr(fit_stage, "fit_sheave_friction_from_pairs", lambda *a, **kw: {"sheave_friction_n": 0.4})
     result = fit_stage.fit_ellipse_dataset(ds_path, **{**options, "fit_home_offsets": fit_home_offsets})
 
