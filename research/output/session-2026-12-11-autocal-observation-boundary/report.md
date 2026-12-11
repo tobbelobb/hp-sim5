@@ -67,6 +67,8 @@ Three follow-up RRF simulations finished and saved verified firmware parameters.
 
 A five-sweep legacy recording kept an exact copy when replay transitioned to live collection and added a sixth sweep to the working dataset. The regression failed before the copy was enabled for recordings longer than the bootstrap. The pinned HP3 stress prefix replay and A14 probe rescore also ran against their archived inputs at their original analysis revisions. [Runner registry](../../pinned_runners.json)
 
+The impaired HP5r smoke test now supplies checked geometry from archived encoder observations to simulate resuming after bootstrap. It recorded two complete force cycles and retained its fit and planning checks. The archived B1 matched-contact replay also reproduced the original force-transfer results at its pinned revision. [B1 reproduction](../session-2026-12-10-b1-matched-contact/report.md#reproduction)
+
 ## Reproduction
 
 Run from the repository root with the prebuilt RRF and native solver. Use fresh output paths. The original source was `5a1f01b1` plus the working changes from this PR. Cases from the standard benchmark use its published scene seed and settings. The HP3 probe pair uses the two-sweep opt-in shown below.

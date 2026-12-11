@@ -11,6 +11,7 @@ import pytest
 
 from autocal.active_learning import dataset_sweep_configs
 from autocal.headless_sim import HeadlessSimulation
+from autocal.observations import load_observations
 from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, fit_pose_least_squares
 from autocal.rough_bootstrap import assess_rough_geometry, next_rough_sweep
 from autocal.tests.test_autocal_benchmark import verify_extra_sensor_dataset
@@ -112,6 +113,9 @@ def test_hp5r_impaired_sweep_probes_fits_and_plans_refinement(tmp_path, monkeypa
     # Resume at a representative post-bootstrap acquisition from the seed-1
     # impaired benchmark. Freeze its held lines and manual pullout envelope
     # so the test budget goes to acquisition, probing, and the subsequent fit.
+    # Use archived encoder sweeps to supply the checked estimate Autocal would pass.
+    bootstrap_fit, bootstrap_quality = assess_rough_geometry(load_observations(REFERENCE))
+    assert bootstrap_quality["ready"], bootstrap_quality
     config = tmp_path / 'sweep.cfg'
     config.write_text('0,4 1 3 fixed=-523.5778,0\n')
     args = Namespace(machine_type=machine, find_radii='off', find_buildup_factor='off',
@@ -126,9 +130,11 @@ def test_hp5r_impaired_sweep_probes_fits_and_plans_refinement(tmp_path, monkeypa
             '--force-low', '0.0396857387', '--force-mid', '0.7937147733',
             '--force-max', '11.7135557595', '--sensor-collection-force', '3.9685738663',
             '--compliance-probe', '2,3,1', '--compliance-probe-placement', 'sweep-end',
+            '--probe-estimated-anchors', json.dumps(bootstrap_fit['anchors'].tolist()),
             '--no-trace', '--output-file', str(args.dataset), *collector,
         ]
-        with (service.directory / 'collector.log').open('w') as log:
+        collector_log = service.directory / 'collector.log'
+        with collector_log.open('w') as log:
             subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                            check=True, timeout=225)
 
@@ -137,15 +143,15 @@ def test_hp5r_impaired_sweep_probes_fits_and_plans_refinement(tmp_path, monkeypa
     assert points == 20
     assert accepted >= 10
     sweep, = data['sweeps']
-    probes = sweep['metadata']['compliance_probes']
-    assert probes and all(probe['sensor_anchor'] == 1 for probe in probes)
+    probes = sweep['metadata'].get('compliance_probes', [])
+    assert probes, collector_log.read_text()
+    assert all(probe['sensor_anchor'] == 1 for probe in probes)
     for probe in probes:
         base, first, continued, restored = [level['force_n'] for level in probe['levels']]
         assert base < first < continued
         assert restored == pytest.approx(base)
 
     fit, quality = assess_rough_geometry(data)
-    anchors = fit["anchors"]
     assert quality['converged'] and quality['rms_mm'] < 0.15, quality
     assert not quality['ready'], quality
     observed, = dataset_sweep_configs(data)
