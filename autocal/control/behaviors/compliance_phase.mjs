@@ -73,7 +73,7 @@ export async function positionComplianceAntiphase(send, options, probe) {
     ? { spool_trace_session: level.spool_trace_session, spool_trace_reads: level.spool_trace_reads }
     : null);
   let sample = { muByMotorDeg: restored.mu_deg, sigmaByMotorDeg: restored.sigma_deg, clockMs: restored.clock_ms,
-    forceObservation: restored.force_observation, spoolTracePlace: placeOf(restored) };
+    spoolTracePlace: placeOf(restored) };
   for (let attempt = 0; attempt < 2 && !isAntiphase(phase, period); attempt++) {
     const next = position + (targetPhase - phase) / gain;
     if (next < 0 || next > bound || Math.abs(next - position) < MIN_MOVE_MM) break;

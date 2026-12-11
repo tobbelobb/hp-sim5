@@ -1700,7 +1700,7 @@ def _unique_path(path: Path) -> Path:
     raise RuntimeError(f"Could not find available filename for {path}")
 
 
-def _merge_sweep_datasets(base: dict, new: dict) -> dict:
+def _merge_sweep_datasets(base: dict, new: dict, *, check_archive_readings=None) -> dict:
     if not isinstance(base, dict) or not isinstance(new, dict):
         raise TypeError("datasets must be dicts")
 
@@ -1716,7 +1716,8 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
         raise ValueError("Invalid sweep datasets (missing sweeps list)")
     rejections = [*base.get("acquisition_rejections", []), *new.get("acquisition_rejections", [])]
     # A rejected acquisition still wound and unwound the drums.
-    trace = ({"spool_trace": _merge_spool_traces(base.get("spool_trace"), new.get("spool_trace"))}
+    trace = ({"spool_trace": _merge_spool_traces(base.get("spool_trace"), new.get("spool_trace"),
+                                               check_archive_readings=check_archive_readings)}
              if base.get("spool_trace") or new.get("spool_trace") else {})
     if not new_sweeps and new.get("acquisition_rejections"):
         return {**base, "acquisition_rejections": rejections, **trace}
@@ -1783,16 +1784,16 @@ def _merge_sweep_datasets(base: dict, new: dict) -> dict:
 SPOOL_TRACE_JOIN_TOLERANCE_MM = 1.0
 
 
-def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
+def _merge_spool_traces(base: Optional[list], new: Optional[list], *, check_archive_readings=None) -> list:
     """Collector sessions of both traces, in collection order (see `spool_trace.mjs`).
 
     Each snapshot of a session holds its whole trace so far, so the longer of two snapshots
     replaces the other when it extends it: every per-row column must be in both and agree over
-    the shorter one, and force readings may only be appended (`check_snapshot_extends`).
+    the shorter one. The archival merge can additionally validate research readings.
     A new session must continue the encoder history where the previous one stopped, at the
     same angle scale.
     """
-    from autocal.spool_trace_readings import check_snapshot_extends
+    from autocal.spool_replay import check_observation_snapshot_extends
 
     if not all(isinstance(trace, list) for trace in (base or [], new or [])):
         raise ValueError("spool_trace predates collector sessions; delete it to merge")
@@ -1802,7 +1803,9 @@ def _merge_spool_traces(base: Optional[list], new: Optional[list]) -> list:
         if segment.get("session_id") in sessions:
             index = sessions.index(segment["session_id"])
             short, long = sorted((merged[index], segment), key=lambda trace: trace["read_count"])
-            check_snapshot_extends(short, long)
+            check_observation_snapshot_extends(short, long)
+            if check_archive_readings is not None:
+                check_archive_readings(short, long)
             merged[index] = long
             continue
         before, after = next((previous for previous in reversed(merged) if previous["read"]), None), segment
@@ -3572,7 +3575,7 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
         action=argparse.BooleanOptionalAction,
         default=None,
         help="Run fixed-pose force-step compliance probes during collection to measure axial line "
-             "stiffness M666 S (default: enabled in simulation for flex-enabled machines, opt-in on hardware).",
+             "stiffness M666 S after a checked encoder bootstrap (default: off).",
     )
     parser.add_argument("--force-contrast", action=argparse.BooleanOptionalAction, default=False,
                         help="Let the Schur-complement Ds-optimal planner schedule sweeps at both low and high "
@@ -3954,6 +3957,11 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
         "--no-collect",
         action="store_true",
         help="Replay saved sweeps without collecting new measurements.",
+    )
+    parser.add_argument(
+        "--research-replay",
+        action="store_true",
+        help="Replay an archive for analysis. Accept legacy bootstrap hashes as archival metadata and report parameters without sending them.",
     )
     parser.add_argument(
         "--sparse-recovery",

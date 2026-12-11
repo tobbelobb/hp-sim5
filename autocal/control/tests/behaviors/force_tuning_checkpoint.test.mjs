@@ -327,3 +327,38 @@ test.each([[undefined, 0, true], [1.5, 0, false], [undefined, 3, false]])(
       expect(collectWithSlipRecovery).toHaveBeenCalledTimes(refused ? 0 : 1);
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
+
+test('collector probe geometry is supplied by the estimator, independently of M669 anchors', async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'autocal-hardware-ingress-'));
+  const estimated = [[0, -1800, -270], [1600, 900, -310], [-1660, 950, -250], [0, 0, 1920]];
+  tuneForce.mockResolvedValue({ forceLow: .01, forceMid: .2, forceMax: 2 });
+  collectWithSlipRecovery.mockResolvedValue({
+    forces: { forceLow: .01, forceMid: .2, forceMax: 2 },
+    dataPoints: [{ l_drive: 1, l_sensor: 2 }], recoveries: [],
+  });
+  const commands = [];
+  try {
+    for (const [prefix, anchors] of [['nominal', 'A0:-1900:-280 D0:0:1900'], ['wrong', 'A900:-1200:200 D700:9:3100']]) {
+      const sent = [];
+      const send = async line => {
+        sent.push(line);
+        if (line === 'M666') return { reply: 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1 S20000' };
+        if (line === 'M669') return { reply: `M669 ${anchors} R0:0:0:0` };
+        return { reply: '' };
+      };
+      commands.push(sent);
+      const outputFile = path.join(directory, `${prefix}.json`);
+      await collectSweepData(send, {
+        args: { outputFile, maxSweeps: 1, sensorCollectionForce: 1, fixedTargets: '0,0',
+          complianceProbe: '2,3,1', probeAnchors: estimated },
+        machineType: 'hangprinter_3', machineConfig: MACHINE_CONFIGS.hangprinter_3,
+        motorIds: ['40.0', '41.0', '42.0', '43.0'], speedup: 1,
+      });
+      const dataset = JSON.parse(readFileSync(outputFile, 'utf8'));
+      expect(dataset.config.m669).toEqual({ R: [0, 0, 0, 0] });
+    }
+    expect(commands[0]).toEqual(commands[1]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

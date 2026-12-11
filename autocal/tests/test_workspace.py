@@ -5,6 +5,7 @@ import pytest
 from autocal.active_learning import generate_candidate_sweeps
 from autocal.workspace import exploration_grid
 from autocal._autocal_common import _merge_sweep_datasets
+from autocal.spool_trace_readings import check_archive_readings_extend
 
 
 def _data():
@@ -101,7 +102,9 @@ def _with_reading(session, values, **extra):
 def test_merge_keeps_a_consistent_force_reading():
     short = _with_reading(_session('a', [0, 1], [0., 1.]), [None, 20.])
     long = _with_reading(_session('a', [0, 1, 4], [0., 1., 2.]), [None, 20., 12.])
-    assert _merge_sweep_datasets(_traced(short), _traced(long))['spool_trace'] == [long]
+    assert _merge_sweep_datasets(
+        _traced(short), _traced(long), check_archive_readings=check_archive_readings_extend,
+    )['spool_trace'] == [long]
 
 
 def test_merge_accepts_streams_and_locations_that_start_later():
@@ -112,10 +115,12 @@ def test_merge_accepts_streams_and_locations_that_start_later():
     generation = {**later, 'force_readings': [*later['force_readings'], {
         **later['force_readings'][0], 'instrument': 'second cell', 'values_n': [[None, None, None]],
         'sample_time_ms': [[None, None, None]]}]}
-    assert _merge_sweep_datasets(_traced(_session('a', [0, 1], [0., 1.])), _traced(later))['spool_trace'] == [later]
-    assert _merge_sweep_datasets(_traced(short), _traced(later))['spool_trace'] == [later]
-    assert _merge_sweep_datasets(_traced(later), _traced(generation))['spool_trace'] == [generation]
-    assert _merge_sweep_datasets(_traced(generation), _traced(short))['spool_trace'] == [generation]
+    for before, after in [(_session('a', [0, 1], [0., 1.]), later), (short, later),
+                          (later, generation), (generation, short)]:
+        expected = later if after is later else generation
+        assert _merge_sweep_datasets(
+            _traced(before), _traced(after), check_archive_readings=check_archive_readings_extend,
+        )['spool_trace'] == [expected]
 
 
 @pytest.mark.parametrize('short, long, message', [
@@ -151,4 +156,4 @@ def test_merge_accepts_streams_and_locations_that_start_later():
         'setpoint-conflict', 'clock'])
 def test_merge_rejects_inconsistent_force_snapshots(short, long, message):
     with pytest.raises(ValueError, match=message):
-        _merge_sweep_datasets(_traced(short), _traced(long))
+        _merge_sweep_datasets(_traced(short), _traced(long), check_archive_readings=check_archive_readings_extend)

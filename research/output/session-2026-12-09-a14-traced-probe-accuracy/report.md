@@ -152,14 +152,14 @@ The previous aggregate stays in git history (`evidence/aggregate.json` before th
     --output aggregate.json --twin a14tpg-stock-z0-p231-s1=a14tp-stock-z0-p231-s1
 ```
 
-`run_cell.py SCRATCH --analyse-only` re-scores a run whose `sweeps.json` and `truth.json` are in SCRATCH, in about 12 s. It keeps the cell parameters of an `a14_analysis.json` already there. The rescore used:
+The pinned A14 runner re-scores a scratch copy of a run with `sweeps.json` and `truth.json` in about 12 s. It keeps the cell parameters of an `a14_analysis.json` already there. The rescore uses the historical analysis code at `7b1add58` on observations collected at `bab60c29`. [Runner registry](../../pinned_runners.json)
 
 ```sh
 for id in $(.venv/bin/python -c "import json; print(' '.join(s['experiment_id'] for s in json.load(open('research/output/session-2026-12-09-a14-traced-probe-accuracy/full.json'))['experiments']))") a14tp-stock-z0-p231-s1; do
   for f in sweeps.json truth.json a14_analysis.json; do
     .venv/bin/python scripts/hp_sim5_run.py artifacts --store gdrive://hp-sim5-artifacts get $id output/a14-study/rescore/$id --file $f
   done
-  .venv/bin/python research/output/session-2026-12-09-a14-traced-probe-accuracy/run_cell.py output/a14-study/rescore/$id --analyse-only
+  .venv/bin/python scripts/run_pinned_runner.py dec9-a14-probe-rescore -- "$PWD/output/a14-study/rescore/$id" --analyse-only
 done
 .venv/bin/python research/output/session-2026-12-09-a14-traced-probe-accuracy/aggregate.py \
     research/output/session-2026-12-09-a14-traced-probe-accuracy/full.json --fetch-dir output/a14-study/rescore \

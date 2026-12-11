@@ -133,6 +133,51 @@
         "date": "2026-12-09",
         "result": "Not reproduced: s5wh-worn-seed1 is neither local nor in gdrive://hp-sim5-artifacts. The runner used the time-indexed spool_trace_corrections signature that main no longer had before A3."
       }
+    },
+    {
+      "id": "dec9-a14-probe-rescore",
+      "runner": "research/output/session-2026-12-09-a14-traced-probe-accuracy/run_cell.py",
+      "revision": "7b1add58c549ac11428a5b4896c75a83f83a4181",
+      "revision_source": "A14 rescore commit that added the archived ProbeMaterial and winding_tensions_with_sources analysis. The earlier provenance source_revision bab60c29 identifies collection.",
+      "check": {
+        "kind": "report",
+        "path": "research/output/session-2026-12-09-a14-traced-probe-accuracy/report.md",
+        "section": "Rescore after review"
+      },
+      "verified": {
+        "date": "2026-12-11",
+        "result": "Rescored Drive cell a14tpg-stock-z0-p231-s1 with --analyse-only. All 44 levels retained trace references and all four reads shared with the sweep fit matched exactly."
+      }
+    },
+    {
+      "id": "dec11-hp3-stress-prefixes",
+      "runner": "research/output/session-2026-12-11-hp3-stress-regression/evidence/replay_prefixes.py",
+      "revision": "d47d3d087a22a651e8dc05202eb0351589d4399c",
+      "revision_source": "Original fitter named in evidence/prefix_replay.md. The runner was archived at 91e0ccd6 with the same Autocal implementation.",
+      "check": {
+        "kind": "report",
+        "path": "research/output/session-2026-12-11-hp3-stress-regression/evidence/prefix_replay.md",
+        "section": "Reproduce"
+      },
+      "verified": {
+        "date": "2026-12-11",
+        "result": "Reproduced the reported 2.3224 mm anchor step when the old fifth sweep was crossed into the newer bootstrap, using the original CI diagnostics."
+      }
+    },
+    {
+      "id": "dec10-b1-matched-contact",
+      "runner": "research/output/session-2026-12-10-b1-matched-contact/replay.py",
+      "revision": "ce2e08d4864a79bf6b5d55176ed489446d0a1c4d",
+      "revision_source": "PR #189 merge containing the matched-contact runner and its with_simulator_span_forces implementation.",
+      "check": {
+        "kind": "report",
+        "path": "research/output/session-2026-12-10-b1-matched-contact/report.md",
+        "section": "Anchor refit"
+      },
+      "verified": {
+        "date": "2026-12-11",
+        "result": "Replayed both archived HP5r runs. Input hashes and force-transfer results match the archived evidence exactly. Anchor and residual scores agree within 0.00018 mm."
+      }
     }
   ]
 }

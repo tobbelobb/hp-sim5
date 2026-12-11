@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 import json
+import hashlib
 import subprocess
 
 import autocal.rough_bootstrap as bootstrap
@@ -30,11 +31,11 @@ def _dataset():
 def test_weak_bootstrap_is_rejected_despite_exact_residuals_and_improves_with_height(monkeypatch):
     monkeypatch.setattr(bootstrap, "build_anchor_initial_guess", lambda *a, **kw: ANCHORS * 1.05)
     dataset = _dataset()
-    anchors, check = bootstrap.assess_rough_geometry(dataset)
+    fit, check = bootstrap.assess_rough_geometry(dataset)
     assert check["rms_mm"] < 1e-6
     assert not check["ready"]
     assert check["max_anchor_std_mm"] > bootstrap.MAX_ROUGH_ANCHOR_STD_MM
-    cfg = bootstrap.next_rough_sweep(dataset, anchors)
+    cfg = bootstrap.next_rough_sweep(dataset, fit)
     assert cfg.fixed_deltas_mm[cfg.fixed_anchors.index(3)] < 0.0
     dataset["sweeps"].append(_sweep(cfg))
     _, check = bootstrap.assess_rough_geometry(dataset)
@@ -88,7 +89,7 @@ def test_interrupted_or_rejected_bootstrap_cannot_bypass_checks_on_restart(tmp_p
             raise subprocess.CalledProcessError(1, command)
         ac._write_json(command[command.index("--output-file") + 1], dataset)
     monkeypatch.setattr(ac.subprocess, "run", collect)
-    monkeypatch.setattr(ac, "assess_rough_geometry", lambda *a, **kw: (ANCHORS, {"ready": failure != "rejected_geometry"}))
+    monkeypatch.setattr(ac, "assess_rough_geometry", lambda *a, **kw: ({"anchors": ANCHORS}, {"ready": failure != "rejected_geometry"}))
     monkeypatch.setattr(ac, "MAX_EXTRA_ROUGH_SWEEPS", 0)
     argv = ["--machine-type", "hangprinter_4", "--dataset", str(path)]
     assert ac.main(argv) == 2
@@ -126,6 +127,50 @@ def test_complete_marker_requires_the_saved_dataset(tmp_path):
     dataset["sweeps"][0]["data_points"][0]["l_sensor"] += 1.
     path.write_text(json.dumps(dataset))
     assert "no longer matches" in bootstrap.bootstrap_state_error(path)
+
+
+@pytest.mark.parametrize("changed", [None, "rough", "prefix"])
+def test_legacy_marker_authenticates_both_original_recordings_before_migration(tmp_path, changed):
+    path = tmp_path / "sweeps.json"
+    rough = path.with_suffix(".rough_bootstrap.json")
+    marker = path.with_suffix(".bootstrap_state.json")
+    dataset = _dataset()
+    dataset["version"] = "2.0"
+    for index, sweep in enumerate(dataset["sweeps"]):
+        sweep.update(id=f"sweep_{index}", metadata={"sensor_force_profile": True})
+        sweep["data_points"][0]["force_observation"] = {"source": "simulator", "motors": []}
+    path.write_text(json.dumps(dataset))
+    rough.write_text(json.dumps(dataset))
+    state = {
+        "stage": "complete",
+        "bootstrap_sweeps": len(dataset["sweeps"]),
+        "prefix_sha256": bootstrap._prefix_hash(dataset["sweeps"]),
+        "rough_sha256": hashlib.sha256(rough.read_bytes()).hexdigest(),
+    }
+    marker.write_text(json.dumps(state))
+    if changed:
+        dataset["sweeps"][0]["data_points"][0]["l_sensor"] += 1
+        (rough if changed == "rough" else path).write_text(json.dumps(dataset))
+        assert "no longer matches" in bootstrap.bootstrap_state_error(path, migrate_legacy=True)
+        assert json.loads(marker.read_text()) == state
+        assert bootstrap.bootstrap_state_error(path, research_replay=True) is None
+        assert json.loads(marker.read_text()) == state
+        if changed == "rough":
+            with pytest.raises(ValueError, match="no longer matches"):
+                bootstrap.recorded_validation_paths(path)
+        return
+
+    original = path.read_bytes(), rough.read_bytes()
+    assert bootstrap.bootstrap_state_error(path, migrate_legacy=True) is None
+    assert "prefix_observations_sha256" in json.loads(marker.read_text())
+    assert "rough_observations_sha256" in json.loads(marker.read_text())
+    assert "prefix_sha256" not in marker.read_text()
+    assert "rough_sha256" not in marker.read_text()
+    assert (path.read_bytes(), rough.read_bytes()) == original
+    del dataset["sweeps"][0]["data_points"][0]["force_observation"]
+    path.write_text(json.dumps(dataset))
+    rough.write_text(json.dumps(dataset))
+    assert bootstrap.bootstrap_state_error(path) is None
 
 
 def test_corrupt_complete_dataset_is_rejected_before_headless_context_entry(tmp_path, monkeypatch):
@@ -205,7 +250,7 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
         ac._write_json(output, measured)
 
     def assess(dataset, **kwargs):
-        return ANCHORS, {"ready": len(dataset["sweeps"]) == 4}
+        return {"anchors": ANCHORS}, {"ready": len(dataset["sweeps"]) == 4}
 
     class BootstrapComplete(Exception):
         pass
@@ -236,7 +281,11 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
 def test_only_bound_rough_paths_participate_in_replay(tmp_path):
     path = tmp_path / "sweeps.json"
     rough = path.with_suffix(".rough_bootstrap.json")
-    rough.write_text(json.dumps(_dataset()))
+    rough_data = _dataset()
+    rough_data["version"] = "2.0"
+    for index, sweep in enumerate(rough_data["sweeps"]):
+        sweep["id"] = str(index)
+    rough.write_text(json.dumps(rough_data))
     assert bootstrap.recorded_validation_paths(path) == (None, 3)
     refined = _dataset()
     refined["version"] = "2.0"
@@ -247,6 +296,7 @@ def test_only_bound_rough_paths_participate_in_replay(tmp_path):
     assert bootstrap.recorded_validation_paths(path) == (None, 3)
     bootstrap.write_bootstrap_state(path, "complete", checked_rough_path=rough)
     assert bootstrap.recorded_validation_paths(path) == (json.loads(rough.read_text()), len(refined["sweeps"]))
-    rough.write_text("{}")
+    rough_data["sweeps"][0]["data_points"][0]["l_sensor"] += 1
+    rough.write_text(json.dumps(rough_data))
     with pytest.raises(ValueError, match="no longer matches"):
         bootstrap.recorded_validation_paths(path)

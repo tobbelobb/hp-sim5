@@ -1,6 +1,24 @@
 # Physics contract documents. See physics/semantic_registry.md.
 /.github/CODEOWNERS @tobbelobb
+/.github/workflows/autocal-observation.yml @tobbelobb
 /PHYSICS.md @tobbelobb
 /Kinematics_spaces_lists.md @tobbelobb
 /physics/force_observation.md @tobbelobb
 /physics/semantic_registry.md @tobbelobb
+/physics/autocal_observation.md @tobbelobb
+/AGENTS.md @tobbelobb
+/autocal/observations.py @tobbelobb
+/autocal/control/cli/collect_sweep_data.mjs @tobbelobb
+/autocal/control/primitives/spool_trace.mjs @tobbelobb
+/scripts/research_collector.mjs @tobbelobb
+/autocal/spool_replay.py @tobbelobb
+/autocal/rough_bootstrap.py @tobbelobb
+/autocal/tests/test_observation_boundary.py @tobbelobb
+/autocal/tests/test_autocal_no_collect.py @tobbelobb
+/autocal/tests/test_rough_bootstrap.py @tobbelobb
+/autocal/tests/test_material_payout.py @tobbelobb
+/autocal/tests/test_compliance.py @tobbelobb
+/autocal/control/tests/cli/collect_sweep_data.cli.test.mjs @tobbelobb
+/autocal/control/tests/behaviors/force_tuning_checkpoint.test.mjs @tobbelobb
+/autocal/control/tests/primitives/spool_trace.test.mjs @tobbelobb
+/tests/js/rrf/forceObservation.test.js @tobbelobb

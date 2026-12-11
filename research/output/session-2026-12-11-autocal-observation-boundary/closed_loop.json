@@ -1,0 +1,333 @@
+{
+  "hp3-default": {
+    "metrics": {
+      "total_sim_s": 2907.3920000000003,
+      "convergence_sim_s": 2289.4159999596864,
+      "precision_mm": 0.9319439475013951,
+      "accuracy_mm": 0.2999999999999545,
+      "sweeps": 6,
+      "stop_reason": "stable-estimate",
+      "wall_s": 101.78888059799647,
+      "anchor_errors_mm": {
+        "A": [
+          0.0,
+          -0.04,
+          0.23
+        ],
+        "B": [
+          0.0617,
+          0.03,
+          0.23
+        ],
+        "C": [
+          0.0783,
+          -0.03,
+          0.28
+        ],
+        "D": [
+          0.0,
+          0.0,
+          -0.3
+        ]
+      }
+    },
+    "probe_records": 0,
+    "probe_levels": 0,
+    "applied": [
+      "M669 A0.00:-1900.04:-279.77 B1645.51:950.03:-279.77 C-1645.37:949.97:-279.72 D0.00:0.00:1899.70"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.00, -280.00\nB:1645.45, 950.00, -280.00\nC:-1645.45, 950.00, -280.00\nD:0.00, 0.00, 1900.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.04, -279.77\nB:1645.51, 950.03, -279.77\nC:-1645.37, 949.97, -279.72\nD:0.00, 0.00, 1899.70\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "1c7b17c8252fe9a71e64955336bde683bf83c1ed7ef0667e324b18d66c5ed178",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "a98d7e16d19493f7da8da9a9a4cebba83a527d33d541983c5e739771b1f1b043"
+  },
+  "hp3-probe": {
+    "metrics": {
+      "total_sim_s": 2919.364,
+      "convergence_sim_s": 2301.8859999593915,
+      "precision_mm": 0.9269047665704875,
+      "accuracy_mm": 0.2899999999999636,
+      "sweeps": 6,
+      "stop_reason": "stable-estimate",
+      "wall_s": 103.04099199699704,
+      "anchor_errors_mm": {
+        "A": [
+          0.0,
+          -0.04,
+          0.23
+        ],
+        "B": [
+          0.0617,
+          0.03,
+          0.23
+        ],
+        "C": [
+          0.0683,
+          -0.02,
+          0.27
+        ],
+        "D": [
+          0.0,
+          0.0,
+          -0.29
+        ]
+      }
+    },
+    "probe_records": 0,
+    "probe_levels": 0,
+    "applied": [
+      "M669 A0.00:-1900.04:-279.77 B1645.51:950.03:-279.77 C-1645.38:949.98:-279.73 D0.00:0.00:1899.71"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.00, -280.00\nB:1645.45, 950.00, -280.00\nC:-1645.45, 950.00, -280.00\nD:0.00, 0.00, 1900.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.04, -279.77\nB:1645.51, 950.03, -279.77\nC:-1645.38, 949.98, -279.73\nD:0.00, 0.00, 1899.71\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "1c7b17c8252fe9a71e64955336bde683bf83c1ed7ef0667e324b18d66c5ed178",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "8b894e947a4ff84e2a89f77a589bc4065e3a4fb1613e7876996640a1b60cc8a7"
+  },
+  "hp3-probe-displaced": {
+    "metrics": {
+      "total_sim_s": 2919.364,
+      "convergence_sim_s": 2301.8859999593915,
+      "precision_mm": 0.9269047665704875,
+      "accuracy_mm": 0.2899999999999636,
+      "sweeps": 6,
+      "stop_reason": "stable-estimate",
+      "wall_s": 103.45083049200184,
+      "anchor_errors_mm": {
+        "A": [
+          0.0,
+          -0.04,
+          0.23
+        ],
+        "B": [
+          0.0617,
+          0.03,
+          0.23
+        ],
+        "C": [
+          0.0683,
+          -0.02,
+          0.27
+        ],
+        "D": [
+          0.0,
+          0.0,
+          -0.29
+        ]
+      }
+    },
+    "probe_records": 0,
+    "probe_levels": 0,
+    "applied": [
+      "M669 A0.00:-1900.04:-279.77 B1645.51:950.03:-279.77 C-1645.38:949.98:-279.73 D0.00:0.00:1899.71"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -3500.00, -800.00\nB:2600.00, 1200.00, -1250.00\nC:-3500.00, 1700.00, 550.00\nD:430.00, -560.00, 3600.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.04, -279.77\nB:1645.51, 950.03, -279.77\nC:-1645.38, 949.98, -279.73\nD:0.00, 0.00, 1899.71\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "2885c4bc48c6c0d977c6bf8d51677a5cd5203ee257b23f22bb1ce54b10ab94db",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "43c0fd3c86b9a6969f1bbb2d18d737f08984a0133ab2aec4d52d6b5a7293610a"
+  },
+  "hp3-small-probe": {
+    "metrics": {
+      "total_sim_s": 2938.3160000000003,
+      "convergence_sim_s": 2321.3359999589316,
+      "precision_mm": 0.9215739041117104,
+      "accuracy_mm": 0.2799999999999727,
+      "sweeps": 6,
+      "stop_reason": "stable-estimate",
+      "wall_s": 119.75373861000116,
+      "anchor_errors_mm": {
+        "A": [
+          0.0,
+          -0.04,
+          0.24
+        ],
+        "B": [
+          0.0617,
+          0.03,
+          0.23
+        ],
+        "C": [
+          0.0783,
+          -0.03,
+          0.28
+        ],
+        "D": [
+          0.0,
+          0.0,
+          -0.27
+        ]
+      }
+    },
+    "probe_records": 8,
+    "probe_levels": 32,
+    "applied": [
+      "M669 A0.00:-1900.04:-279.76 B1645.51:950.03:-279.77 C-1645.37:949.97:-279.72 D0.00:0.00:1899.73"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.00, -280.00\nB:1645.45, 950.00, -280.00\nC:-1645.45, 950.00, -280.00\nD:0.00, 0.00, 1900.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.04, -279.76\nB:1645.51, 950.03, -279.77\nC:-1645.37, 949.97, -279.72\nD:0.00, 0.00, 1899.73\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "1c7b17c8252fe9a71e64955336bde683bf83c1ed7ef0667e324b18d66c5ed178",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "847596b8582ce111aeb2df11495ad15a91a94770d6419917a113ec8667dd23f5",
+    "effective_stiffness_n": 19868.925606142046,
+    "stiffness_export_status": "l1_l3_not_separated"
+  },
+  "hp3-small-probe-displaced": {
+    "metrics": {
+      "total_sim_s": 2938.3160000000003,
+      "convergence_sim_s": 2321.3359999589316,
+      "precision_mm": 0.9215739041117104,
+      "accuracy_mm": 0.2799999999999727,
+      "sweeps": 6,
+      "stop_reason": "stable-estimate",
+      "wall_s": 111.31368143600412,
+      "anchor_errors_mm": {
+        "A": [
+          0.0,
+          -0.04,
+          0.24
+        ],
+        "B": [
+          0.0617,
+          0.03,
+          0.23
+        ],
+        "C": [
+          0.0783,
+          -0.03,
+          0.28
+        ],
+        "D": [
+          0.0,
+          0.0,
+          -0.27
+        ]
+      }
+    },
+    "probe_records": 8,
+    "probe_levels": 32,
+    "applied": [
+      "M669 A0.00:-1900.04:-279.76 B1645.51:950.03:-279.77 C-1645.37:949.97:-279.72 D0.00:0.00:1899.73"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -3500.00, -800.00\nB:2600.00, 1200.00, -1250.00\nC:-3500.00, 1700.00, 550.00\nD:430.00, -560.00, 3600.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.04, -279.76\nB:1645.51, 950.03, -279.77\nC:-1645.37, 949.97, -279.72\nD:0.00, 0.00, 1899.73\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "2885c4bc48c6c0d977c6bf8d51677a5cd5203ee257b23f22bb1ce54b10ab94db",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "bd9334214c290baedb24c9db4f8506b8f8b6b1d0933e0775f0393e565874b332",
+    "effective_stiffness_n": 19868.925606142046,
+    "stiffness_export_status": "l1_l3_not_separated"
+  },
+  "hangprinter_3_hyst_stickslip": {
+    "metrics": {
+      "total_sim_s": 4218.944,
+      "convergence_sim_s": 3233.705999937357,
+      "precision_mm": 1.5533296446851637,
+      "accuracy_mm": 2.148029219652244,
+      "sweeps": 10,
+      "stop_reason": "bootstrap-validation",
+      "wall_s": 196.1665185449965,
+      "anchor_errors_mm": {
+        "A": [
+          -0.0,
+          -0.7555,
+          0.1078
+        ],
+        "B": [
+          0.5327,
+          0.3702,
+          0.1667
+        ],
+        "C": [
+          -1.5931,
+          0.8832,
+          -0.2008
+        ],
+        "D": [
+          -0.0,
+          0.0,
+          2.148
+        ]
+      }
+    },
+    "probe_records": 0,
+    "probe_levels": 0,
+    "applied": [
+      "M669 A0.00:-1893.80:-322.98 B1642.18:958.61:-246.34 C-1651.15:954.93:-263.96 D0.00:0.00:1902.74"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.00, -280.00\nB:1645.45, 950.00, -280.00\nC:-1645.45, 950.00, -280.00\nD:0.00, 0.00, 1900.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1893.80, -322.98\nB:1642.18, 958.61, -246.34\nC:-1651.15, 954.93, -263.96\nD:0.00, 0.00, 1902.74\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "d596a9f5928a0a56828640dd9ca1f51891390015c698aa7aed39a5b6832680c8",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "1c7b17c8252fe9a71e64955336bde683bf83c1ed7ef0667e324b18d66c5ed178",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "196ba830552662798568d1fada47e3bbe18a5158f2b7e66e4e75895ea165ef27"
+  },
+  "hp5r-stress-default": {
+    "metrics": {
+      "total_sim_s": 2332.06,
+      "convergence_sim_s": 2066.7479999649518,
+      "precision_mm": 1.2699102871843024,
+      "accuracy_mm": 1.4555082158346977,
+      "sweeps": 5,
+      "stop_reason": "good-fit",
+      "wall_s": 255.7725816250022,
+      "anchor_errors_mm": {
+        "A": [
+          0.0,
+          1.4555,
+          1.3752
+        ],
+        "B": [
+          -0.528,
+          0.0656,
+          0.8602
+        ],
+        "C": [
+          -0.3453,
+          0.0914,
+          0.3764
+        ],
+        "D": [
+          -0.83,
+          -0.0656,
+          0.516
+        ],
+        "I": [
+          0.0,
+          -0.0,
+          -0.524
+        ]
+      }
+    },
+    "probe_records": 0,
+    "probe_levels": 0,
+    "applied": [
+      "M669 A0.00:-1897.47:-285.13 B1897.58:3.11:-265.92 C-4.57:1901.22:-293.74 D-1902.62:-1.19:-238.74 I0.00:0.00:1899.54"
+    ],
+    "verified": true,
+    "initial_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1900.00, -280.00\nB:1900.00, 0.00, -280.00\nC:0.00, 1900.00, -280.00\nD:-1900.00, 0.00, -280.00\nI:0.00, 0.00, 1900.00\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "final_m669": "Kinematics is hangprinter, 130 segments/sec, min. segment length 0.50mm\nA:0.00, -1897.47, -285.13\nB:1897.58, 3.11, -265.92\nC:-4.57, 1901.22, -293.74\nD:-1902.62, -1.19, -238.74\nI:0.00, 0.00, 1899.54\nP:Print radius: 1500.0\nR0.0:0.0:0.0:0.0:0.0 V0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00:0.00",
+    "scene_sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+    "firmware_sha256": "1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e",
+    "firmware_config_sha256": "39a5c4155812df573e0b10986b03b54a68c8256e7cf20d15f53bb50d17cb7a51",
+    "native_engine_sha256": "fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5",
+    "dataset_sha256": "beef44c55567a4b5f17c64df0f7a9403f6d78e4be3437e2a090c22ccaa93fc38"
+  }
+}

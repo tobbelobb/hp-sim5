@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from sys import float_info
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class LegForce:
@@ -108,3 +110,32 @@ def aligned_span_forces(routes: tuple[RouteForces, ...], reeving: float, lines: 
     if not (_nonnegative(proximal) and _nonnegative(distal)):
         raise ValueError("Observed span loads overflow the aligned Flex coordinates")
     return proximal, distal
+
+
+def simulator_corrected_lengths(dataset: dict, stretch: dict, absolute, measured, *, home_mm=None):
+    """Instrument the aligned HP5r point residuals with the last encoder read's loads.
+
+    A complete simulator snapshot supplies local span and guy loads directly.
+    This diagnostic keeps the existing material payout, including its inputs and
+    clock. In particular neither a recorded contact drop nor a distal load
+    becomes a winding force. The encoder statistic can cover a longer window
+    than its last force sample.
+    """
+    if stretch is None or dataset.get("machine_type") != "hangprinter_5_pulley_reduced":
+        raise ValueError("Simulator span correction requires the HP5r Flex model")
+    model = stretch["model"]
+    loads = []
+    for sweep in dataset["sweeps"]:
+        for point in sweep["data_points"]:
+            routes = simulator_contact_routes(point.get("force_observation"), "ABCDI")
+            loads.append([
+                aligned_span_forces(routes[axis], model.mechanical_advantage[i], model.lines_per_axis[i])
+                for i, axis in enumerate("ABCDI")
+            ])
+    if len(loads) != len(stretch["forces"]) or not loads:
+        raise ValueError("Simulator span correction requires one snapshot per point")
+    proximal, distal = np.moveaxis(np.asarray(loads, dtype=float), -1, 0)
+    spool = stretch.get("spool_correction_mm")
+    material = absolute if spool is None else absolute + np.where(measured, spool, 0.0)
+    return model.corrected_distance_matrix(material, distal, home_distance_mm=home_mm,
+                                           guy_excess_n=proximal - distal)

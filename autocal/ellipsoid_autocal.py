@@ -40,6 +40,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
+from autocal.observations import load_observations
 from autocal.active_learning import SweepConfig
 from autocal.anchor_seed import build_anchor_initial_guess
 from autocal.dataset_roles import mesh_metadata, normalize_dataset_point_roles
@@ -308,14 +309,14 @@ def run_ellipsoid_autocal(
         log_line(f"; ellipsoid {index + 1}: held line {'at the bootstrap targets' if held_mm is None else f'{held_mm:+.1f} mm'}")
         log_line(";   " + " ".join(cmd))
         run_collection(cmd)
-        new = json.loads(out.read_text())
+        new = load_observations(out)
         normalize_dataset_point_roles(new)
         tag_mesh(new["sweeps"], name, held, index + 1)
         merged = new if dataset is None else _merge_sweep_datasets(dataset, new)
         dataset_path.write_text(json.dumps(merged, indent=2))
         return merged
 
-    recorded = json.loads(dataset_path.read_text()) if dataset_path.exists() else None
+    recorded = load_observations(dataset_path) if dataset_path.exists() else None
     if recorded is not None:
         normalize_dataset_point_roles(recorded)
         # Older sweep datasets: sweeps that hold the same line at the same length share a sphere.

@@ -2,24 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from autocal.flex import FlexModel, MaterialReplay, _axis_value, replay_spool_material, spool_trace_corrections
+from autocal.flex import FlexModel, MaterialReplay, replay_spool_material, spool_trace_corrections
 from autocal.range_model import StaticEquilibrium, fit_point_positions
-from autocal.spool_trace_readings import parse_force_readings, reading_matrix
 from autocal.swivel_pulley import line_geometry, swivel_geometry_from_m669
-
-
-def _config_anchors(config: dict, num_anchors: int) -> Optional[np.ndarray]:
-    """Configured (M669) anchors, or None when the config does not list them all."""
-    m669 = config.get("m669") or {}
-    letters = "ABCDI" if num_anchors == 5 else "ABCDEFGH"[:num_anchors]
-    rows = [m669.get(letter) for letter in letters]
-    if not all(isinstance(row, (list, tuple)) and len(row) == len(rows[0]) for row in rows):
-        return None
-    return np.asarray(rows, dtype=float)
 
 
 COMMAND_OUTCOMES = ("torque", "position", "rejected", "unreported")
@@ -28,30 +17,41 @@ WINDING_INTERVAL_RULE = ("Each encoder interval winds at the force in effect at 
                          "that read, or a reading sampled with it. Changes within the interval are not resolved.")
 
 
+def check_trace_column_prefix(short_rows: Sequence, long_rows: Sequence, rows: int, long_count: int, axes: int, where: str) -> None:
+    for name, matrix, count in (("earlier", short_rows, rows), ("later", long_rows, long_count)):
+        if (not isinstance(matrix, list) or len(matrix) != axes
+                or any(not isinstance(axis, list) or len(axis) != count for axis in matrix)):
+            raise ValueError(f"{where} has malformed dimensions in the {name} snapshot")
+    if any(whole[:rows] != part for whole, part in zip(long_rows, short_rows)):
+        raise ValueError(f"{where} diverges between snapshots")
+
+
+def check_observation_snapshot_extends(short: dict, long: dict) -> None:
+    """Check that the later encoder and command snapshot extends the earlier one."""
+    session = short.get("session_id")
+    rows, long_count = len(short["read"]), len(long["read"])
+    if short.get("clock") != long.get("clock"):
+        raise ValueError(f"spool_trace session {session!r} has diverging snapshots: clock differs")
+    if long["read"][:rows] != short["read"] or long.get("time_ms", [])[:rows] != short.get("time_ms", []):
+        raise ValueError(f"spool_trace session {session!r} has diverging snapshots")
+    axes = len(long.get("angles_deg") or [])
+    for key in ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes", "setpoint_outcomes"):
+        if (key in short) != (key in long):
+            raise ValueError(f"spool_trace session {session!r} has diverging snapshots: {key} is in only one")
+        if key in long:
+            check_trace_column_prefix(short[key], long[key], rows, long_count, axes,
+                                      f"spool_trace session {session!r} has diverging snapshots: {key}")
+
+
 @dataclass(frozen=True)
 class SpoolTraceInputs:
-    """Collector trace rows with each force input kept by quantity and by how it is known.
-
-    Labels name the provenance of each cell (physics/force_observation.md):
-    `observed:<source>` total direction force at the mover, `proxy:nominal:<source>` a drive-side
-    nominal direction estimate such as M569.8, `proxy:command_reported` / `proxy:command_assumed`
-    an M569.4 setpoint whose accepting request the firmware did or did not report (`setpoint_outcomes`;
-    without it every setpoint is assumed), and `proximal:<source>` a strand reading at the drum.
-    Readings whose clock differs from the trace's carry an `:unaligned` suffix. Untyped legacy
-    readings are counted, not used.
-    """
+    """Encoder rows and requested force setpoints from the G-code history."""
 
     lengths_mm: np.ndarray
     time_ms: np.ndarray
     session_starts: np.ndarray
-    equilibrium_inputs_n: np.ndarray
-    equilibrium_labels: np.ndarray
-    drive_proxies_n: np.ndarray
-    drive_proxy_labels: np.ndarray
-    proximal_tensions_n: np.ndarray
-    proximal_labels: np.ndarray
-    readings: List[Dict[str, object]]
-    unknown_station_readings: int
+    commands_n: np.ndarray
+    command_labels: np.ndarray
     sampled_command_state: Dict[str, int]
     assumed_command_cells: int
     row_ends: np.ndarray
@@ -64,24 +64,23 @@ def _trace_matrix(values, shape, session, name) -> np.ndarray:
     return matrix
 
 
-def _spool_trace_inputs(dataset: dict, points, *, include_simulator=False) -> SpoolTraceInputs:
-    """Encoder lengths and typed force inputs over the whole collection.
+def _spool_trace_inputs(dataset: dict, points) -> SpoolTraceInputs:
+    """Encoder lengths and commands over the whole collection.
 
     `forces_n` holds the M569.4 direction-force setpoint in effect after each read (None: position
     mode or no known command). `command_outcomes` holds the firmware reply to the latest request and
     `setpoint_outcomes` the reply to the request that set the setpoint in effect; they differ after a
     rejection.
-    `force_readings` follows `autocal.spool_trace_readings`. A legacy `measured_forces_n` declares
-    neither station nor source and is excluded. Raises ValueError when the trace cannot place every point.
+    Raises ValueError when the trace cannot place every point.
     """
     num_anchors = int(dataset["num_anchors"])
     mm_per_degree = np.asarray((dataset.get("config") or {}).get("mm_per_degree") or [np.nan] * num_anchors, dtype=float)
     segments = dataset["spool_trace"]
     if not isinstance(segments, list) or not segments:
         raise ValueError("spool_trace must list the collector sessions; recollect the dataset")
-    columns = {key: [] for key in ("lengths", "time", "eq", "eq_label", "drive", "drive_label", "prox", "prox_label")}
-    sessions, rows, starts, described = {}, 0, [], []
-    unknown_station, assumed = 0, 0
+    columns = {key: [] for key in ("lengths", "time", "command", "label")}
+    sessions, rows, starts = {}, 0, []
+    assumed = 0
     sampled = {key: 0 for key in COMMAND_OUTCOMES}
     for segment in segments:
         session = segment.get("session_id")
@@ -132,31 +131,10 @@ def _spool_trace_inputs(dataset: dict, points, *, include_simulator=False) -> Sp
         times = np.asarray(segment.get("time_ms") or [np.nan] * reads.size, dtype=float)
         if times.shape != reads.shape:
             raise ValueError(f"spool_trace session {session!r} has malformed time_ms")
-        # Simulator force snapshots share the transport with real force sensors.
-        # Keep them in the recording for instrumented replays only.
-        if not include_simulator and isinstance(segment.get("force_readings"), list):
-            segment = {**segment, "force_readings": [
-                entry for entry in segment["force_readings"]
-                if not isinstance(entry, dict) or entry.get("source") != "simulator"
-            ]}
-        readings = parse_force_readings(segment, shape, session, times)
-        described += [{"session_id": session, **reading.describe()} for reading in readings]
-        nominal, nominal_label = reading_matrix(readings, "nominal_direction_force", shape)
-        observed, observed_label = reading_matrix(readings, "total_direction_force", shape)
-        proximal, proximal_label = reading_matrix(readings, "proximal_strand_tension", shape)
-        drive = np.where(np.isfinite(nominal), nominal, force)
-        drive_label = np.where(np.isfinite(nominal), nominal_label,
-                               np.where(np.isfinite(force), command_label, "missing"))
-        equilibrium = np.where(np.isfinite(observed), observed, drive)
-        equilibrium_label = np.where(np.isfinite(observed), observed_label, drive_label)
-        if segment.get("measured_forces_n") is not None:
-            legacy = _trace_matrix(segment["measured_forces_n"], shape, session, "measured_forces_n")
-            unknown_station += int(np.sum(np.isfinite(legacy)))
         sessions[session] = (rows, reads, count)
         starts.append(rows)
-        for key, value in (("lengths", angles.T * mm_per_degree), ("time", times), ("eq", equilibrium.T),
-                           ("eq_label", equilibrium_label.T), ("drive", drive.T), ("drive_label", drive_label.T),
-                           ("prox", proximal.T), ("prox_label", np.where(np.isfinite(proximal), proximal_label, "missing").T)):
+        for key, value in (("lengths", angles.T * mm_per_degree), ("time", times),
+                           ("command", force.T), ("label", command_label.T)):
             columns[key].append(value)
         rows += reads.size
     ends = []
@@ -170,10 +148,7 @@ def _spool_trace_inputs(dataset: dict, points, *, include_simulator=False) -> Sp
     joined = {key: np.concatenate(value) for key, value in columns.items()}
     return SpoolTraceInputs(
         lengths_mm=joined["lengths"], time_ms=joined["time"], session_starts=np.asarray(starts, dtype=int),
-        equilibrium_inputs_n=joined["eq"], equilibrium_labels=joined["eq_label"],
-        drive_proxies_n=joined["drive"], drive_proxy_labels=joined["drive_label"],
-        proximal_tensions_n=joined["prox"], proximal_labels=joined["prox_label"],
-        readings=described, unknown_station_readings=unknown_station,
+        commands_n=joined["command"], command_labels=joined["label"],
         sampled_command_state=sampled, assumed_command_cells=assumed,
         row_ends=np.asarray(ends, dtype=int),
     )
@@ -182,6 +157,7 @@ def _spool_trace_inputs(dataset: dict, points, *, include_simulator=False) -> Sp
 def trace_direction_forces_with_sources(
     lengths_mm, forces_n, anchors, swivel, weight_n,
     *,
+    home_offsets_mm=None,
     input_source: str = "proxy:command_assumed",
     input_sources: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
@@ -211,7 +187,8 @@ def trace_direction_forces_with_sources(
         dims = anchors.shape[1]
         rows = np.flatnonzero(unknown.any(axis=1) & (unknown.sum(axis=1) <= dims))
         if len(rows):
-            positions, _ = fit_point_positions(anchors, lengths_mm[rows], np.zeros(len(anchors)), swivel=swivel)
+            offsets = np.zeros(len(anchors)) if home_offsets_mm is None else home_offsets_mm
+            positions, _ = fit_point_positions(anchors, lengths_mm[rows], offsets, swivel=swivel)
             _, directions = line_geometry(anchors, positions, swivel=swivel)
             known = tensions[rows]
             balance = StaticEquilibrium.from_forces(known, weight_n, dims, ridge=1e-9)
@@ -237,30 +214,7 @@ def trace_direction_forces(lengths_mm, forces_n, anchors, swivel, weight_n) -> n
     return forces
 
 
-def winding_tensions_with_sources(
-    model: FlexModel, traced: SpoolTraceInputs, direction_forces_n, direction_sources,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Proximal strand tension (S5 winding input, N) of every axis on every trace row plus provenance.
-
-    In order of preference: a proximal strand reading as is (`proximal:<source>`); the drive-side proxy
-    (nominal estimate or command) projected ideally by `F / (U * N)` (`projected:proxy:...`); otherwise
-    the equilibrium direction force projected the same way, which also assumes no B1 transmission
-    loss (`projected:estimated`, `projected:observed:<source>`, ...). An observed mover force never
-    replaces a drive-side proxy here, and a reading is never inverse-projected.
-    """
-    proxy = model.proximal_strand_tension_matrix(traced.drive_proxies_n)
-    fallback = model.proximal_strand_tension_matrix(direction_forces_n)
-    has_reading = np.isfinite(traced.proximal_tensions_n)
-    has_proxy = np.isfinite(proxy)
-    tensions = np.where(has_reading, traced.proximal_tensions_n, np.where(has_proxy, proxy, fallback))
-    projected = np.char.add("projected:", np.where(has_proxy, traced.drive_proxy_labels,
-                                                   np.asarray(direction_sources, dtype="<U48")).astype("<U48"))
-    labels = np.where(has_reading, traced.proximal_labels,
-                      np.where(np.isfinite(tensions), projected, "missing")).astype("<U64")
-    return tensions, labels
-
-
-def _trace_force_context(dataset: dict, points=None, *, include_simulator=False):
+def _trace_force_context(dataset: dict, points=None, *, anchors=None, home_offsets_mm=None):
     """Trace inputs and G2 direction forces, with row ends at `points` (default: every data point)."""
     if "spool_trace" not in dataset:
         raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
@@ -268,77 +222,17 @@ def _trace_force_context(dataset: dict, points=None, *, include_simulator=False)
     config = dataset.get("config") or {}
     weight = float((config.get("m666_before_data_collection") or {}).get("W", 0.0)) * 9.81
     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
-    anchors = _config_anchors(config, num_anchors)
     if points is None:
         points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    traced = _spool_trace_inputs(dataset, points, include_simulator=include_simulator)
+    if anchors is not None:
+        anchors = np.asarray(anchors, dtype=float)
+    traced = _spool_trace_inputs(dataset, points)
     forces, sources = trace_direction_forces_with_sources(
-        traced.lengths_mm, traced.equilibrium_inputs_n, anchors, swivel, weight,
-        input_sources=np.where(np.isfinite(traced.equilibrium_inputs_n), traced.equilibrium_labels, "proxy:none"),
+        traced.lengths_mm, traced.commands_n, anchors, swivel, weight,
+        home_offsets_mm=home_offsets_mm,
+        input_sources=traced.command_labels,
     )
     return traced, forces, sources
-
-
-def _projection_model(dataset: dict) -> FlexModel:
-    num_anchors = int(dataset["num_anchors"])
-    m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
-    return FlexModel(spring_k_per_unit_length=1.0, guy_wire_lengths=(),
-                     mechanical_advantage=[_axis_value(m666.get("U"), i, 1.0) for i in range(num_anchors)],
-                     lines_per_axis=[_axis_value(m666.get("N"), i, 1.0) for i in range(num_anchors)])
-
-
-def dataset_spool_force_summary(dataset: dict, *, include_simulator=False) -> Dict[str, object]:
-    """Summarize the force inputs of the winding replay by quantity and provenance.
-
-    `direction_counts` labels each trace cell of the G2 equilibrium basis and `winding_counts` the
-    strand tension the replay winds at (see `SpoolTraceInputs` and `winding_tensions_with_sources`).
-    `winding_intervals` counts winding intervals per label with their longest duration, all under
-    `winding_interval_rule`. `sampled_command_state` counts trace cells by the latest firmware reply
-    at each retained read; it is not a count of commands. `assumed_command_cells` counts cells whose
-    command state rests on the request alone. No field observes the drive's actual mode.
-    """
-    traced, forces, sources = _trace_force_context(dataset, include_simulator=include_simulator)
-    tensions, labels = winding_tensions_with_sources(_projection_model(dataset), traced, forces, sources)
-    lengths = traced.lengths_mm
-    intervals: Dict[str, Dict[str, object]] = {}
-    missing_wind = 0
-    session_start = np.zeros(len(lengths), dtype=bool)
-    session_start[traced.session_starts[traced.session_starts < len(lengths)]] = True
-    for axis in range(lengths.shape[1]):
-        cur, prev_time = 0.0, np.nan
-        for row in range(lengths.shape[0]):
-            if session_start[row]:
-                prev_time = np.nan
-            val = lengths[row, axis]
-            if np.isfinite(val):
-                if float(val) - cur < 0.0:
-                    if not np.isfinite(tensions[row, axis]):
-                        missing_wind += 1
-                    else:
-                        entry = intervals.setdefault(str(labels[row, axis]), {"count": 0, "max_duration_ms": None})
-                        entry["count"] += 1
-                        duration = traced.time_ms[row] - prev_time
-                        if np.isfinite(duration):
-                            entry["max_duration_ms"] = max(entry["max_duration_ms"] or 0.0, float(duration))
-                cur = float(val)
-            prev_time = traced.time_ms[row]
-    count = lambda array: {str(k): int(v) for k, v in zip(*np.unique(array, return_counts=True))}
-    raw_missing = ~np.isfinite(traced.equilibrium_inputs_n) & ~np.isfinite(traced.proximal_tensions_n)
-    return {
-        "total_entries": int(forces.size),
-        "rows": int(lengths.shape[0]),
-        "num_anchors": int(dataset["num_anchors"]),
-        "raw_missing_entries": int(np.sum(raw_missing)),
-        "direction_counts": count(sources),
-        "winding_counts": count(labels),
-        "readings": traced.readings,
-        "unknown_station_readings": int(traced.unknown_station_readings),
-        "sampled_command_state": dict(traced.sampled_command_state),
-        "assumed_command_cells": int(traced.assumed_command_cells),
-        "winding_interval_rule": WINDING_INTERVAL_RULE,
-        "winding_intervals": intervals,
-        "missing_winding_rows": int(missing_wind),
-    }
 
 
 UNTRACED_HISTORY_ERROR = ("was collected without spool_trace, the encoder history that drum storage (M666 K/V) "
@@ -357,14 +251,19 @@ def untraced_history_error(dataset: dict) -> Optional[str]:
     return f"The dataset {UNTRACED_HISTORY_ERROR}."
 
 
-def dataset_spool_corrections(dataset: dict, model: FlexModel, *, include_simulator=False) -> np.ndarray:
-    """Drum-storage correction (mm) of every point and line from the winding history.
+def _estimated_winding_tensions(model, direction_forces):
+    tensions = model.proximal_strand_tension_matrix(direction_forces)
+    # Before any load is estimable on an axis, use the same assumed tension as
+    # the prewound baseline. This is a material-model prior, not a force reading.
+    basis = model._arrays_for(tensions.shape[1])
+    initial = basis["t_initial_storage"] * basis["inv_ma_strands"]
+    return np.where(np.isfinite(tensions), tensions, initial)
 
-    Equilibrium completes the G2 direction basis; the winding replays proximal strand tension chosen
-    by `winding_tensions_with_sources`, each interval at the force of its closing read.
-    """
-    traced, forces, sources = _trace_force_context(dataset, include_simulator=include_simulator)
-    tensions, _ = winding_tensions_with_sources(model, traced, forces, sources)
+
+def dataset_spool_corrections(dataset: dict, model: FlexModel, *, anchors=None, home_offsets_mm=None) -> np.ndarray:
+    """Drum-storage correction from commands, optionally with encoder-fitted geometry."""
+    traced, forces, _ = _trace_force_context(dataset, anchors=anchors, home_offsets_mm=home_offsets_mm)
+    tensions = _estimated_winding_tensions(model, forces)
     return spool_trace_corrections(model, traced.lengths_mm, tensions, traced.row_ends,
                                    force_station="proximal_strand")
 
@@ -418,12 +317,14 @@ class ProbeSpoolReplay:
     fallback with an unknown start.
     """
 
-    def __init__(self, dataset: dict):
+    def __init__(self, dataset: dict, *, anchors=None, home_offsets_mm=None):
         self._levels = _traced_probe_levels(dataset)
         self._samples = {probe: _traced_sample_places(levels) for probe, levels in self._levels.items()}
         self.keys = frozenset(self._levels)
         self._context = None
         self._dataset = dataset
+        self._anchors = anchors
+        self._home_offsets_mm = home_offsets_mm
         self._cache: Dict[tuple, tuple] = {}
 
     def _split(self, model: FlexModel):
@@ -431,11 +332,12 @@ class ProbeSpoolReplay:
             entries = [(None, level) for levels in self._levels.values() for level in levels]
             entries += [(None, place) for samples in self._samples.values()
                         for places in samples.values() for place in places]
-            self._context = _trace_force_context(self._dataset, entries)
-        traced, forces, sources = self._context
+            self._context = _trace_force_context(self._dataset, entries, anchors=self._anchors,
+                                                 home_offsets_mm=self._home_offsets_mm)
+        traced, forces, _ = self._context
         key = spool_model_key(model, traced.lengths_mm.shape[1])
         if key not in self._cache:
-            tensions, _ = winding_tensions_with_sources(model, traced, forces, sources)
+            tensions = _estimated_winding_tensions(model, forces)
             replay = replay_spool_material(model, traced.lengths_mm, tensions, traced.row_ends,
                                            force_station="proximal_strand")
 

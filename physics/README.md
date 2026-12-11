@@ -126,6 +126,8 @@ Package metrics show additional measurements relevant to individual work package
 Calibration accuracy and speed include all six benchmark cases. The speed plots show machine time,
 time to reach 2 mm anchor accuracy, CI computer time, and the number of measurement sweeps.
 
+Autocal history marks changes in the observations used during calibration. Early winding fits used configured anchors. Later runs also used simulator rope tensions for a period. Current runs use firmware replies and encoder-based estimates. The older data remain available in the plots and history. [Protocol audit](../research/output/session-2026-12-11-autocal-observation-boundary/report.md#benchmark-history)
+
 Measurements retain their tested revision and measurement protocol. Missing and failed measurements remain visible. Incompatible measurement protocols are not joined into a continuous trend.
 
 ## Recording and publishing

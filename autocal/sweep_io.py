@@ -103,7 +103,11 @@ def load_sweep_dataset(path: Union[str, Path]) -> SweepDataset:
             )
             for p in s["data_points"]
         ]
-        metadata = SweepMetadata(**s.get("metadata", {}))
+        recorded_metadata = s.get("metadata") or {}
+        metadata = SweepMetadata(**{
+            key: recorded_metadata[key] for key in ("feed_rate", "torque", "settle_ms", "sample_rate_hz")
+            if key in recorded_metadata
+        })
         sweeps.append(
             Sweep(
                 id=s["id"],

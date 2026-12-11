@@ -154,7 +154,7 @@ def force_planning_parameters(
     config = dataset["config"]
     line_description = config.get("m666_before_data_collection") or {}
     tuning = config.get("force_tuning") or {}
-    required = [line_description.get(key) for key in ("W", "N", "Y", "U")] + [tuning.get("force_mid_n")]
+    required = [line_description.get(key) for key in ("W", "N", "U")] + [tuning.get("force_mid_n")]
     if any(value is None for value in required):
         return None
     strands = np.asarray(line_description["N"], dtype=float)
@@ -183,7 +183,7 @@ def force_planning_parameters(
         strand_tension_n=strand_target,
         mover_weight_n=float(line_description["W"]) * GRAVITY_M_PER_S2,
         strands=strands,
-        extra_line_length_mm=np.asarray(line_description["Y"], dtype=float),
+        extra_line_length_mm=np.broadcast_to(np.asarray(line_description.get("Y", 0.0), dtype=float), strands.shape),
         mechanical_advantage=advantage,
         compliant_force_n=(extra_force if extra_force is not None else float(tuning.get("force_low_n", 0.0))),
         minimum_force_n=start_force_n,

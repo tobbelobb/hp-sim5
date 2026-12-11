@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from autocal.observations import load_observations
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal.compliance import (
     configured_stiffness_provenance,
@@ -79,7 +80,7 @@ def fit_ellipse_dataset(
     initial_radii_mm: Optional[np.ndarray] = None,
     initial_buildup_factor: Optional[np.ndarray] = None,
 ) -> Dict[str, object]:
-    dataset = _load_json(dataset_path)
+    dataset = load_observations(dataset_path)
     remapped_points = _normalize_dataset_point_roles(dataset)
     machine_type = _require_machine_type(dataset, context=str(dataset_path))
     num_anchors = int(dataset.get("num_anchors", 4))
@@ -179,6 +180,8 @@ def fit_ellipse_dataset(
     sheave_friction = None
     sheave_friction_n = 0.0
     offset_fit: Optional[Dict[str, object]] = None
+    winding_model = None
+    winding_anchors = None
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(num_anchors))
     range_dataset = dataset
     dataset_for_estimation = dataset
@@ -412,11 +415,13 @@ def fit_ellipse_dataset(
             )
             if not offset_fit["success"]:
                 raise ValueError("Home-offset fit did not converge: " + str(offset_fit["message"]))
+            winding_model = offset_fit.get("physical_model")
+            winding_anchors = getattr(winding_model, "winding_anchors", None)
             probe = StiffnessAcceptance(
                 resolve_measured_stiffness(
                     dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
                     swivel=swivel, estimator=compliance_estimator,
-                    stiffness_provenance=resolved_provenance,
+                    stiffness_provenance=resolved_provenance, winding_anchors=winding_anchors,
                 )
                 if has_probes else None
             )
@@ -424,7 +429,7 @@ def fit_ellipse_dataset(
             # Without home offsets, the point-fit branch below fits it instead.
             candidate_friction = fit_sheave_friction_from_pairs(
                 dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
-                use_noise_mean=bool(use_noise_mean),
+                use_noise_mean=bool(use_noise_mean), winding_anchors=winding_anchors,
                 **probe.fit_options,
             )
             candidate_friction_n = candidate_friction["sheave_friction_n"] if candidate_friction is not None else 0.0
@@ -436,7 +441,7 @@ def fit_ellipse_dataset(
                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                     use_noise_mean=bool(use_noise_mean),
                     fit_stretch_varpro=want_varpro,
-                    sheave_friction_n=candidate_friction_n,
+                    sheave_friction_n=candidate_friction_n, winding_model=winding_model,
                     **probe.fit_options,
                 )
                 if refit["success"]:
@@ -461,24 +466,26 @@ def fit_ellipse_dataset(
                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                     use_noise_mean=bool(use_noise_mean),
                     fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                    sheave_friction_n=sheave_friction_n,
+                    sheave_friction_n=sheave_friction_n, winding_model=winding_model,
                     **stiffness.fit_options,
                 )
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
                 if not fit_home_offsets:
+                    winding_model = primary_pose_fit.get("physical_model")
+                    winding_anchors = getattr(winding_model, "winding_anchors", None)
                     probe = StiffnessAcceptance(
                         resolve_measured_stiffness(
                             dataset, primary_pose_fit["anchors"], home_offsets_mm,
                             swivel=swivel, estimator=compliance_estimator,
-                            stiffness_provenance=resolved_provenance,
+                            stiffness_provenance=resolved_provenance, winding_anchors=winding_anchors,
                         )
                         if has_compliance_probes(dataset)
                         else None
                     )
                     candidate_friction = fit_sheave_friction_from_pairs(
                         dataset_for_estimation, primary_pose_fit["anchors"], home_offsets_mm,
-                        use_noise_mean=bool(use_noise_mean),
+                        use_noise_mean=bool(use_noise_mean), winding_anchors=winding_anchors,
                         **probe.fit_options,
                     )
                     candidate_friction_n = (
@@ -492,7 +499,7 @@ def fit_ellipse_dataset(
                             home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                             use_noise_mean=bool(use_noise_mean),
                             fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                            sheave_friction_n=candidate_friction_n,
+                            sheave_friction_n=candidate_friction_n, winding_model=winding_model,
                             **probe.fit_options,
                         )
                         if refit["success"]:
@@ -546,14 +553,14 @@ def fit_ellipse_dataset(
     # Keep the initial rollback for this iteration. A later sweep supplies new evidence.
     proposal = None if stiffness.refit_failed else StiffnessAcceptance(resolve_measured_stiffness(
         dataset, anchors, home_offsets_mm, varpro=stretch_varpro, swivel=swivel,
-        estimator=compliance_estimator, stiffness_provenance=resolved_provenance,
+        estimator=compliance_estimator, stiffness_provenance=resolved_provenance, winding_anchors=winding_anchors,
     ))
     if proposal is not None and point_model and not (search_radii or search_buildup):
         if stiffness.needs_refit(proposal):
             refit_dataset = range_dataset if fit_home_offsets else dataset_for_estimation
             cand_sheave_friction = fit_sheave_friction_from_pairs(
                 refit_dataset, anchors, home_offsets_mm,
-                use_noise_mean=bool(use_noise_mean),
+                use_noise_mean=bool(use_noise_mean), winding_anchors=winding_anchors,
                 **proposal.fit_options,
             )
             cand_sheave_friction_n = cand_sheave_friction["sheave_friction_n"] if cand_sheave_friction is not None else 0.0
@@ -564,7 +571,7 @@ def fit_ellipse_dataset(
                 home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                 use_noise_mean=bool(use_noise_mean),
                 fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                sheave_friction_n=cand_sheave_friction_n,
+                sheave_friction_n=cand_sheave_friction_n, winding_model=winding_model,
                 **proposal.fit_options,
             )
             if final_refit["success"]:
@@ -823,7 +830,7 @@ def _refit_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean, **mo
             return None
         corrected, diagnostics = correction
         options = dict(home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                       use_noise_mean=use_noise_mean, **model_options)
+                       use_noise_mean=use_noise_mean, winding_model=baseline.get("physical_model"), **model_options)
         offsets = fit_pose_least_squares(corrected, baseline["anchors"], fit_home_offsets=True, **options)
         if not offsets["success"] or offsets.get("home_offsets_skipped"):
             return None

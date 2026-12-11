@@ -8,7 +8,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from autocal._autocal_common import _load_json, _write_json
+from autocal.observations import load_observations
+from autocal._autocal_common import _write_json
 from autocal.theoretical_ellipse import get_anchor_bounds
 
 
@@ -261,7 +262,7 @@ def attempt_underconstrained_recovery(
         sparse_path = work_path.with_name(
             f".{work_path.stem}.{run_id}.sparse_recovery.json"
         )
-        sparse_dataset = sparse_recovery_dataset(_load_json(work_path))
+        sparse_dataset = sparse_recovery_dataset(load_observations(work_path))
         _write_json(sparse_path, sparse_dataset)
         try:
             log_line(
