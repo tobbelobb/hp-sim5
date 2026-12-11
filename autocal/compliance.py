@@ -443,8 +443,8 @@ class ProbeMaterial:
     storage, material is the encoder length. Results are cached per probe and model EA.
     """
 
-    def __init__(self, dataset: dict):
-        self.traced = ProbeSpoolReplay(dataset)
+    def __init__(self, dataset: dict, *, anchors=None, home_offsets_mm=None):
+        self.traced = ProbeSpoolReplay(dataset, anchors=anchors, home_offsets_mm=home_offsets_mm)
         self._cache: Dict[tuple, ProbeCoordinates] = {}
 
     def coordinates(self, model: FlexModel, row) -> ProbeCoordinates:
@@ -628,7 +628,7 @@ def estimate_compliance_scale(
     num_anchors = np.asarray(anchors).shape[0]
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
-    probe_material = ProbeMaterial(dataset)
+    probe_material = ProbeMaterial(dataset, anchors=np.asarray(anchors), home_offsets_mm=home_offsets_mm)
     kwargs = dict(swivel=swivel, pairs=pairs, branch=branch, estimator=estimator,
                   use_transient_elastic=use_transient_elastic)
     result = _estimate_compliance_scale_at(dataset, anchors, home_offsets_mm, flex_model, probe_material, **kwargs)
@@ -1533,7 +1533,7 @@ def estimate_rope_and_structural_compliance(
     num_anchors = np.asarray(anchors).shape[0]
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
     flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
-    probe_material = ProbeMaterial(dataset)
+    probe_material = ProbeMaterial(dataset, anchors=np.asarray(anchors), home_offsets_mm=home_offsets_mm)
     kwargs = dict(swivel=swivel, fixed_rope_ea=fixed_rope_ea, estimator=estimator, probe_material=probe_material)
     result = _rope_and_structural_compliance_at(dataset, anchors, home_offsets_mm, **kwargs)
     iterate = (str(estimator or "").strip().lower() == "transient" and flex_model.has_spool_physics
@@ -1605,7 +1605,7 @@ def _rope_and_structural_compliance_at(
         transient_model = flex_model
     structural_compliance_cfg = _structural_compliance_array(dataset, num_anchors)
     if probe_material is None:
-        probe_material = ProbeMaterial(dataset)
+        probe_material = ProbeMaterial(dataset, anchors=np.asarray(anchors), home_offsets_mm=home_offsets_mm)
 
     rows = list(_probe_rows(dataset))
     row_transients: List[Dict[int, Dict[str, object]]] = []

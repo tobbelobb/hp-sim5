@@ -22,6 +22,8 @@ Progress for hp-sim5 means three things:
     - robustness when likely but unmodelled errors are injected, such as disturbed measurement points or phenomena modelled nowhere else;
     - wall-clock speed, once the calibration is good enough.
 
+The [Autocal hardware observation contract](physics/autocal_observation.md) defines which G-code observations may reach ordinary calibration. Simulator instrumentation is reserved for verification and evaluation. Expansion of the observation contract requires explicit maintainer approval.
+
 The [published dashboard](https://tobbelobb.github.io/hp-sim5/physics/) plots one track per criterion over the history of main. [physics/README.md](physics/README.md#progress-and-benchmark-history) explains what each plot measures, where its data comes from, and how to add or backfill a metric.
 
 # Physical phenomena

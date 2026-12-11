@@ -15,6 +15,8 @@ For overall physics strategy and goals, read PHYSICS.md.
 
 Preserve the physical meanings defined in the [semantic registry](physics/semantic_registry.md) and the kinematics contracts.
 
+Follow the protected [Autocal hardware observation contract](physics/autocal_observation.md). Changes that expand permissible Autocal observations require explicit maintainer approval. Keep instrumented research inputs outside ordinary collection and replay.
+
 Keep the `PHYSICS_implementation_map.md`, `physics/work_packages/*`, evidence and Physics dashboard truthful and current.
 The html one is used by the human to overview work and track progress.
 Write all dashboard text the human reads (plot titles and notes, section intros, legends) as short, plain sentences: one or two per item, everyday words, no unexplained jargon or internal IDs. Put precise technical detail in `scope`, the data table or the linked evidence.

@@ -4,3 +4,10 @@
 /Kinematics_spaces_lists.md @tobbelobb
 /physics/force_observation.md @tobbelobb
 /physics/semantic_registry.md @tobbelobb
+/physics/autocal_observation.md @tobbelobb
+/AGENTS.md @tobbelobb
+/autocal/observations.py @tobbelobb
+/autocal/control/cli/collect_sweep_data.mjs @tobbelobb
+/autocal/control/primitives/spool_trace.mjs @tobbelobb
+/autocal/spool_replay.py @tobbelobb
+/autocal/rough_bootstrap.py @tobbelobb

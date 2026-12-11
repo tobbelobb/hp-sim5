@@ -27,7 +27,7 @@ from scipy.optimize import least_squares
 from autocal.pose_observations import (
     PoseObservations, _home_strain, dataset_line_lengths, dataset_stretch, has_extra_sensor_data, has_force_contrast, has_spare_winches,
     line_motion_directions, matched_pairs, sheave_friction_per_line, sheave_loss_counts,
-    shift_dataset_home_offsets, with_simulator_span_forces,
+    shift_dataset_home_offsets,
 )
 from autocal.range_information import HOME_OFFSET_PRIOR_SIGMA_MM, pose_information
 from autocal.range_model import (
@@ -36,8 +36,8 @@ from autocal.range_model import (
 # Historical import paths used by replay tools and recorded research.
 from autocal.spool_replay import (
     ProbeSpoolReplay, SpoolTraceInputs, UNTRACED_HISTORY_ERROR, WINDING_INTERVAL_RULE, _trace_force_context,
-    dataset_spool_corrections, dataset_spool_force_summary, spool_model_key, trace_direction_forces,
-    trace_direction_forces_with_sources, untraced_history_error, winding_tensions_with_sources,
+    dataset_spool_corrections, spool_model_key, trace_direction_forces,
+    trace_direction_forces_with_sources, untraced_history_error,
 )
 from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geometry_from_m669
 
@@ -63,6 +63,7 @@ class PosePhysicalModel:
     structural_compliance_mm_per_n: Optional[Tuple[float, ...]] = None
     rope_stiffness_n: Optional[float] = None
     stiffness_provenance: Optional[str] = None
+    winding_anchors: Optional[Tuple[Tuple[float, ...], ...]] = None
 
     def stretch_inputs(self, dataset: dict, *, require_pose_evidence: bool = True):
         """Apply every accepted physical estimate to the recorded force and material inputs."""
@@ -70,6 +71,7 @@ class PosePhysicalModel:
             dataset, spring_k_multiplier=self.spring_k_multiplier, sheave_friction_n=self.sheave_friction_n,
             structural_compliance_mm_per_n=self.structural_compliance_mm_per_n, rope_stiffness_n=self.rope_stiffness_n,
             require_pose_evidence=require_pose_evidence,
+            winding_anchors=None if self.winding_anchors is None else np.asarray(self.winding_anchors),
         )
 
 
@@ -115,7 +117,7 @@ def fit_sheave_friction_from_pairs(
             dataset,
             spring_k_multiplier=k_multiplier,
             structural_compliance_mm_per_n=structural_compliance_mm_per_n,
-            rope_stiffness_n=rope_stiffness_n,
+            rope_stiffness_n=rope_stiffness_n, winding_anchors=anchors,
         )
         if stretch is None:
             return None
@@ -246,6 +248,8 @@ def fit_pose_least_squares(
         else None
     )
 
+    winding_anchors = None
+
     def _attach_model(result: Dict[str, object]) -> Dict[str, object]:
         varpro = result.get("varpro")
         model = PosePhysicalModel(
@@ -258,6 +262,7 @@ def fit_pose_least_squares(
             varpro_fixed_ripple_period=(varpro.get("ripple_period") if isinstance(varpro, dict) else varpro_fixed_ripple_period),
             structural_compliance_mm_per_n=struct_tuple,
             rope_stiffness_n=rope_ea_opt,
+            winding_anchors=winding_anchors,
         )
         return {**result, "physical_model": model}
 
@@ -274,14 +279,25 @@ def fit_pose_least_squares(
         )
         return attached if refined is None else _attach_model(refined)
 
-    stretch = dataset_stretch(
-        dataset, spring_k_multiplier=spring_k_multiplier,
-        sheave_friction_n=sheave_friction_n, structural_compliance_mm_per_n=struct_tuple,
-        rope_stiffness_n=rope_ea_opt,
+    stretch_options = dict(
+        spring_k_multiplier=spring_k_multiplier, sheave_friction_n=sheave_friction_n,
+        structural_compliance_mm_per_n=struct_tuple, rope_stiffness_n=rope_ea_opt,
     )
+    stretch = dataset_stretch(dataset, **stretch_options)
     observations = PoseObservations.from_dataset(dataset, stretch, use_noise_mean=use_noise_mean)
     rigid = _fit_points(observations, initial_anchors, fit_home_offsets=False,
                         extra_initial_anchors=extra_initial_anchors, home_offset_prior_sigma_mm=home_offset_prior_sigma_mm)
+    # Bootstrap the unknown position-controlled winding loads from an encoder fit.
+    # Hold the resulting corrections fixed during the second fit and its information calculations.
+    if stretch is not None and stretch["model"].has_spool_physics and rigid["success"]:
+        estimate = rigid["anchors"]
+        refined_stretch = dataset_stretch(dataset, winding_anchors=estimate, **stretch_options)
+        refined_obs = PoseObservations.from_dataset(dataset, refined_stretch, use_noise_mean=use_noise_mean)
+        refined_fit = _fit_points(refined_obs, estimate, fit_home_offsets=False, extra_initial_anchors=(),
+                                  home_offset_prior_sigma_mm=home_offset_prior_sigma_mm)
+        if refined_fit["success"]:
+            winding_anchors = tuple(map(tuple, estimate))
+            observations, rigid = refined_obs, refined_fit
     if not fit_home_offsets:
         return _maybe_varpro(rigid)
     num_offsets = int(dataset["num_anchors"]) - int(dataset["dimensions"])

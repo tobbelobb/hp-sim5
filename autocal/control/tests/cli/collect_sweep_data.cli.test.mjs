@@ -12,7 +12,6 @@ import {
   buildSymmetricPulloutModes,
   combinations,
   computeSafeProbeMaxForceN,
-  extractM669Anchors,
   generateSweepConfigs,
   MACHINE_CONFIGS,
   probeCompliance,
@@ -21,7 +20,6 @@ import {
   resolveFixedTargets,
   resolveForcedBaseRadii,
   resolveForcedBuildupFactor,
-  resolveKlipperMmPerDegreeFromConfig,
   selectRepresentativeConfigs,
   validateSweepConfig,
 } from '../../behaviors/sweep_data_collection.mjs';
@@ -159,58 +157,6 @@ describe('collect_sweep_data CLI helpers', () => {
     expect(angleToLength(10, 2, mmPerDeg)).toBe(0);
   });
 
-  test('resolveKlipperMmPerDegreeFromConfig maps m569 addresses and machine axes', () => {
-    const tempDir = mkdtempSync(path.join(os.tmpdir(), 'hp-sim5-klipper-mmpd-'));
-    const configPath = path.join(tempDir, 'printer.cfg');
-    writeFileSync(configPath, `
-[printer]
-kinematics: winch
-winch_mechanical_advantage: 2, 1, 1, 1
-
-[stepper_a]
-step_pin: gpiochip1/gpio0
-dir_pin: gpiochip1/gpio1
-enable_pin: gpiochip1/gpio2
-rotation_distance: 360
-m569_address: 40.0
-
-[stepper_b]
-step_pin: gpiochip1/gpio3
-dir_pin: gpiochip1/gpio4
-enable_pin: gpiochip1/gpio5
-rotation_distance: 180
-m569_address: 41.0
-
-[stepper_c]
-step_pin: gpiochip1/gpio6
-dir_pin: gpiochip1/gpio7
-enable_pin: gpiochip1/gpio8
-rotation_distance: 90
-m569_address: 42.0
-
-[stepper_d]
-step_pin: gpiochip1/gpio9
-dir_pin: gpiochip1/gpio10
-enable_pin: gpiochip1/gpio11
-rotation_distance: 45
-m569_address: 43.0
-`, 'utf8');
-
-    try {
-      const mmPerDeg = resolveKlipperMmPerDegreeFromConfig({
-        motorIds: ['40.0', '41.0', '42.0', '43.0'],
-        axes: ['X', 'Y', 'Z', 'U'],
-        configPath,
-      });
-      expect(mmPerDeg).toHaveLength(4);
-      expect(mmPerDeg[0]).toBeCloseTo(0.5); // 360/(360*2)
-      expect(mmPerDeg[1]).toBeCloseTo(0.5); // 180/(360*1)
-      expect(mmPerDeg[2]).toBeCloseTo(0.25); // 90/(360*1)
-      expect(mmPerDeg[3]).toBeCloseTo(0.125); // 45/(360*1)
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
-  });
 
   test('resolveForcedBuildupFactor defaults to no Q adjustment', () => {
     expect(resolveForcedBuildupFactor({})).toBeNull();
@@ -269,77 +215,22 @@ m569_address: 43.0
     expect(disabled.complianceProbe).toBeNull();
   });
 
-  test('resolveComplianceProbeMultiples is opt-in on hardware, default-on in simulation, and rejects multipliers < 1', () => {
-    // Physical machines default to opt-in ([]).
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'hangprinter_3',
-      m666: { S: 20000 },
-      complianceProbe: null,
-      noComplianceProbe: false,
-    })).toEqual([]);
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'hangprinter_3',
-      m666: { S: 20000 },
-      complianceProbe: null,
-      noComplianceProbe: false,
-      isSimulation: false,
-    })).toEqual([]);
-    // Simulation enables [2, 3, 1] by default for flex-enabled machines.
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'hangprinter_3',
-      m666: { S: 20000 },
-      complianceProbe: null,
-      noComplianceProbe: false,
-      isSimulation: true,
-    })).toEqual([2, 3, 1]);
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'cubecorners',
-      m666: { S: 118500 },
-      complianceProbe: null,
-      noComplianceProbe: false,
-      isSimulation: true,
-    })).toEqual([2, 3, 1]);
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'hangprinter_3',
-      m666: { S: 0 },
-      complianceProbe: null,
-      noComplianceProbe: false,
-      isSimulation: true,
-    })).toEqual([]);
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'hangprinter_3',
-      m666: { S: 20000 },
-      complianceProbe: null,
-      noComplianceProbe: true,
-      isSimulation: true,
-    })).toEqual([]);
-    // Explicit opt-in works on both hardware and simulation when all multipliers >= 1.0.
-    expect(resolveComplianceProbeMultiples({
-      machineType: 'hangprinter_3',
-      m666: { S: 20000 },
-      complianceProbe: '1.5,3,1',
-      noComplianceProbe: false,
-      isSimulation: false,
-    })).toEqual([1.5, 3, 1]);
-    // Disable tokens remain accepted.
-    for (const token of ['0', 'off', 'false', 'none', 'disabled']) {
+  test('hardware, browser and headless use the same probe policy and validate overrides', () => {
+    for (const flags of [[], ['--sim'], ['--sim', '--headless-url', 'http://localhost:9000']]) {
+      const defaults = parseBridgeArgs(flags);
       expect(resolveComplianceProbeMultiples({
-        machineType: 'hangprinter_3',
-        m666: { S: 20000 },
-        complianceProbe: token,
-        noComplianceProbe: false,
-        isSimulation: true,
+        ...defaults, machineType: 'hangprinter_3', m666: { S: 20000 }, isSimulation: defaults.sim,
       })).toEqual([]);
+      const explicit = parseBridgeArgs([...flags, '--compliance-probe', '1.5,3,1']);
+      expect(resolveComplianceProbeMultiples(explicit)).toEqual([1.5, 3, 1]);
+      expect(resolveComplianceProbeMultiples({ ...explicit, noComplianceProbe: true })).toEqual([]);
     }
-    // Custom multipliers below 1.0 (which unload sensor tension below baseline) must be rejected.
+    for (const token of ['0', 'off', 'false', 'none', 'disabled']) {
+      expect(resolveComplianceProbeMultiples({ complianceProbe: token })).toEqual([]);
+    }
     for (const bad of ['0.2,2,1', '0.9', '2,-1', 'abc']) {
-      expect(() => resolveComplianceProbeMultiples({
-        machineType: 'hangprinter_3',
-        m666: { S: 20000 },
-        complianceProbe: bad,
-        noComplianceProbe: false,
-        isSimulation: true,
-      })).toThrow(/multipliers must be finite numbers >= 1\.0/i);
+      expect(() => resolveComplianceProbeMultiples({ complianceProbe: bad }))
+        .toThrow(/multipliers must be finite numbers >= 1\.0/i);
     }
   });
 
@@ -467,23 +358,6 @@ m569_address: 43.0
     expect(capHp5Determinate).toBeLessThanOrEqual(0.85 * 40);
   });
 
-  test('extractM669Anchors maps canonical RRF anchor letters instead of G-code axis names', () => {
-    const m669Hp5 = {
-      A: [0, -1900, -280],
-      B: [1900, 0, -280],
-      C: [0, 1900, -280],
-      D: [-1900, 0, -280],
-      I: [0, 0, 1900],
-    };
-    expect(extractM669Anchors(m669Hp5, 5, 3)).toEqual([
-      [0, -1900, -280],
-      [1900, 0, -280],
-      [0, 1900, -280],
-      [-1900, 0, -280],
-      [0, 0, 1900],
-    ]);
-    expect(extractM669Anchors({ A: [0, -1900, -280] }, 4, 3)).toBeNull();
-  });
 
   test('probeCompliance propagates force-restoration failures and probeComplianceWithAntiphase verifies phase', async () => {
     const anchors = [
@@ -514,7 +388,7 @@ m569_address: 43.0
       forceLow: 0.5,
       multiples: [2],
       maxForceByAnchor: [40, 40, 40, 40],
-      m669Anchors: anchors,
+      probeAnchors: anchors,
       weightN: 0.8,
       stepsPerRev: 200,
       lastPoint: { sensor_force_n: 5, l_drive: 100, mu: [0, 0, 0, 0], sigma: [0, 0, 0, 0] },
@@ -578,9 +452,9 @@ m569_address: 43.0
     expect(paired[1].levels[0].spool_trace_reads).toBeLessThan(paired[1].levels[1].spool_trace_reads);
     expect(paired).toHaveLength(2);
     expect(paired[0].pair_id).toBe(paired[1].pair_id);
-    expect(paired[0].levels[0].force_observation).toBeUndefined();
-    for (const level of [...paired[0].levels.slice(1), ...paired[1].levels]) {
-      expect(level.force_observation.time_ms).toBeLessThanOrEqual(level.clock_ms);
+    for (const level of paired.flatMap(probe => probe.levels)) {
+      expect(level).not.toHaveProperty('force_observation');
+      expect(Number.isFinite(level.clock_ms)).toBe(true);
     }
     expect(paired[0].phase_role).toBe('primary');
     expect(paired[1].phase_role).toBe('antiphase');

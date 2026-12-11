@@ -93,7 +93,7 @@
             },
             {
               "milestone": "M8-X3/distal-legs",
-              "provides": "Observed distal-leg forces in place of simulator truth"
+              "provides": "Independent check of estimated effector-side loads"
             }
           ],
           "touches": [
@@ -440,7 +440,8 @@
         "autocal/tests/test_pose_fit.py",
         "autocal/control/tests/primitives/spool_trace.test.mjs",
         "autocal/tests/test_workspace.py",
-        "autocal/tests/test_spool_trace_merge.py"
+        "autocal/tests/test_spool_trace_merge.py",
+        "autocal/tests/test_observation_boundary.py"
       ],
       "evidence": [
         "probe",
@@ -456,13 +457,14 @@
         "pinned-evidence-runners",
         "a17-probe-settling",
         "hp3-stress-regression",
-        "autocal-path-validation"
+        "autocal-path-validation",
+        "autocal-hardware-observations"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
         {
           "id": "force-station",
-          "title": "Labelled force readings and command history in the calibration replay",
+          "title": "Label force readings and record the command history",
           "state": "done",
           "gaps": [
             "A3"
@@ -470,7 +472,7 @@
         },
         {
           "id": "simulator-readings",
-          "title": "The data collector reads drum-side rope forces from the simulator",
+          "title": "Record drum-side simulator forces for research",
           "state": "done",
           "gaps": [
             "A3"
@@ -483,8 +485,16 @@
           ]
         },
         {
+          "id": "hardware-observation",
+          "title": "Limit calibration to hardware observations",
+          "state": "done",
+          "gaps": [
+            "A3"
+          ]
+        },
+        {
           "id": "typed-readings",
-          "title": "Test simulator force readings on new sweeps, then record firmware estimates",
+          "title": "Use new sweeps to check how well force commands predict rope loads",
           "state": "open",
           "gaps": [
             "A3"
@@ -503,7 +513,7 @@
         },
         {
           "id": "distal-legs",
-          "title": "Give calibration each effector-side rope force, not just the total",
+          "title": "Check estimated effector-side loads against individual rope forces",
           "state": "open",
           "gaps": [
             "A3"
@@ -600,7 +610,7 @@
           "needs": [
             {
               "milestone": "typed-readings",
-              "provides": "Collector that records typed M569.8 readings"
+              "provides": "Force comparison on new research sweeps"
             }
           ]
         }
@@ -903,9 +913,9 @@
     },
     {
       "id": "A3",
-      "title": "Force readings are not yet fully used or recorded",
+      "title": "Force commands only approximate rope loads",
       "importance": 3,
-      "why": "Calibration must know which force it uses. Simulator readings are not yet tested on new data, and firmware estimates are not recorded."
+      "why": "Rope loads can differ from the forces Autocal requests. Unequal loads across strands can change how line winds."
     },
     {
       "id": "A4",

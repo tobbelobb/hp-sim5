@@ -3,7 +3,7 @@ import pytest
 
 from autocal.contact_observation import aligned_span_forces, simulator_contact_routes
 from autocal.flex import FlexModel
-from autocal.pose_fit import stretch_corrected_lengths, with_simulator_span_forces
+from autocal.contact_observation import simulator_corrected_lengths
 
 
 def _snapshot():
@@ -70,13 +70,9 @@ def test_contact_loads_change_span_and_guy_once_after_material_payout():
                     sheave_friction_n=1., sheave_basis=np.full((1, 5), 99.))
     dataset = dict(machine_type="hangprinter_5_pulley_reduced",
                    sweeps=[dict(data_points=[dict(force_observation=_snapshot())])])
-    stretch = with_simulator_span_forces(dataset, original)
-    assert stretch["spool_correction_mm"] is payout
-    assert "simulator_span_forces" not in original
-
     nominal = np.full((1, 5), 1000.)
     measured = np.array([[True, True, True, True, False]])
-    actual = stretch_corrected_lengths(np.zeros((5, 3)), np.zeros((1, 3)), nominal, measured, stretch)
+    actual = simulator_corrected_lengths(dataset, original, nominal, measured)
     # Free spans, averaged per aligned leg, see 68/(2*2) = 17 N.
     # The guy sees 80/(2*2) = 20 N and projects through U = 2.
     material = nominal + np.where(measured, payout, 0.)

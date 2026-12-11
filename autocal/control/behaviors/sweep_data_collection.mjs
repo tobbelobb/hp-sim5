@@ -9,12 +9,6 @@ import {
   runMoveWithWait,
   sleep as baseSleep,
 } from '../primitives/encoder_utils.mjs';
-import {
-  buildMotorCatalogFromConfig,
-  computeMmPerDegreeFromDescriptor,
-  resolveMotorToken,
-} from '../../../integrations/klipper/klipperMotorAddressConfig.js';
-import { DEFAULT_KLIPPY_CONFIG_PATH } from '../../../integrations/klipper/klippy_api_cli_config.mjs';
 import { ENCODER_NOISE_DEFAULTS, sampleEncoderNoise, summarizeEncoderSamples } from '../primitives/encoder_noise.mjs';
 import { collectWithSlipRecovery } from './slip_recovery.mjs';
 import { compareCompliancePhaseLevels, positionComplianceAntiphase } from './compliance_phase.mjs';
@@ -396,64 +390,10 @@ function normalizeBaseRadii(values, numAnchors) {
   return normalized;
 }
 
-const GCODE_AXIS_TO_KLIPPER_STEPPER_AXIS = {
-  X: 'A',
-  Y: 'B',
-  Z: 'C',
-  U: 'D',
-  V: 'E',
-  W: 'F',
-};
-
-function normalizeKlipperStepperAxis(axis) {
-  const upper = String(axis || '').trim().toUpperCase();
-  if (!upper) {
-    return null;
-  }
-  return GCODE_AXIS_TO_KLIPPER_STEPPER_AXIS[upper] || upper;
-}
-
-export function resolveKlipperMmPerDegreeFromConfig({
-  motorIds = [],
-  axes = [],
-  configPath = DEFAULT_KLIPPY_CONFIG_PATH,
-} = {}) {
-  const catalog = buildMotorCatalogFromConfig(configPath);
-  if (!catalog || !Array.isArray(catalog.stepperDescriptors) || catalog.stepperDescriptors.length === 0) {
-    return Array.from({ length: motorIds.length || axes.length }, () => null);
-  }
-
-  const byStepperAxis = new Map();
-  for (const descriptor of catalog.stepperDescriptors) {
-    const stepperAxis = String(descriptor?.axis || '').toUpperCase();
-    if (!stepperAxis || byStepperAxis.has(stepperAxis)) {
-      continue;
-    }
-    byStepperAxis.set(stepperAxis, descriptor);
-  }
-
-  const count = Math.max(motorIds.length, axes.length);
-  const mmPerDeg = Array.from({ length: count }, () => null);
-  for (let idx = 0; idx < count; idx += 1) {
-    const token = motorIds[idx];
-    let descriptor = null;
-    if (token != null) {
-      const resolved = resolveMotorToken(token, catalog);
-      if (resolved?.resolved) {
-        descriptor = resolved.resolved;
-      }
-    }
-
-    if (!descriptor) {
-      const axis = normalizeKlipperStepperAxis(axes[idx]);
-      if (axis && byStepperAxis.has(axis)) {
-        descriptor = byStepperAxis.get(axis);
-      }
-    }
-
-    mmPerDeg[idx] = computeMmPerDegreeFromDescriptor(descriptor);
-  }
-  return mmPerDeg;
+function parseCollectionM666(reply) {
+  const values = parseM666(reply);
+  const fields = 'RHLJUONWIXTYSQKVZ';
+  return Object.fromEntries([...fields].filter(key => key in values).map(key => [key, values[key]]));
 }
 
 function formatM666Number(value) {
@@ -600,7 +540,6 @@ function validateSweepCollectionInput(context) {
     machineType,
     machineConfig: config,
     firmware: String(args.firmware || 'rrf').toLowerCase(),
-    klipperConfigPath: args.config ?? null,
     motorIds,
     speedup: parseOptionalNumber(speedup, 'speedup'),
     sweepPoints,
@@ -629,9 +568,8 @@ function validateSweepCollectionInput(context) {
     sensorForceProfileFile: args.sensorForceProfile ?? null,
     extraSensors: config.numAnchors === 5 && config.dimensions === 3 && !args.noExtraSensors,
     matchedPairs: !!args.matchedPairs,
-    sim: !!args.sim,
-    headlessUrl: args.headlessUrl ?? null,
     complianceProbe: args.complianceProbe ?? null,
+    probeAnchors: args.probeAnchors ?? null,
     redistributeProbeForces: Boolean(args.redistributeProbeForces),
     complianceProbePlacement: args.complianceProbePlacement ?? 'subsweep',
     noComplianceProbe: !!args.noComplianceProbe,
@@ -1255,7 +1193,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     redistributeProbeForces = false,
     maxSensorForceN = null,
     maxForceByAnchor = null,
-    m669Anchors = null,
+    probeAnchors = null,
     mechanicalAdvantageByAnchor = null,
     strandsByAnchor = null,
     extraLengthByAnchor = null,
@@ -1621,7 +1559,6 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     const noiseStats = collected?.noiseStats;
     if (noiseStats && dataPoints.length > 0) {
       const point = dataPoints[dataPoints.length - 1];
-      if (noiseStats.forceObservation) point.force_observation = noiseStats.forceObservation;
       point.mu = noiseStats.muByMotorDeg;
       point.sigma = noiseStats.sigmaByMotorDeg;
       point.sample_count = noiseStats.sampleCount;
@@ -1671,7 +1608,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     axes, motorIds, mmPerDeg, feed, speedup, settleOptions, driveAnchor, sensorAnchor, fixedSet, forbidden,
     measurementSensorForces, forceLow, validatePhaseAngles: validateMeasurementAngles,
     lastPoint: dataPoints.at(-1), prevPoint: dataPoints.filter(point => !point.approach_angles_deg).at(-2) ?? null,
-    redistributeProbeForces, multiples: complianceProbeMultiples, maxSensorForceN, maxForceByAnchor, m669Anchors,
+    redistributeProbeForces, multiples: complianceProbeMultiples, maxSensorForceN, maxForceByAnchor, probeAnchors,
     mechanicalAdvantageByAnchor, strandsByAnchor, extraLengthByAnchor, weightN,
     stepsPerRev: Array.isArray(stepsPerRevByAnchor) ? stepsPerRevByAnchor[sensorAnchor] : stepsPerRevByAnchor,
     noiseOptions: { sampleCount: noiseSampleCount, sampleIntervalMs: noiseSampleIntervalMs, speedup },
@@ -1686,7 +1623,6 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       coupling_probes: couplingProbes } };
 }
 
-const DEFAULT_COMPLIANCE_PROBE_MULTIPLES = [2, 3, 1];
 const COMPLIANCE_TRACE_FAST_POLL_MS = 25;
 const COMPLIANCE_TRACE_FAST_WINDOW_MS = 300;
 const COMPLIANCE_TRACE_POLL_MS = 50;
@@ -1696,25 +1632,7 @@ const DISABLED_COMPLIANCE_PROBE_TOKENS = new Set(['0', 'off', 'false', 'none', '
 const COMPLIANCE_PROBE_FORCE_LIMIT_FRACTION = 0.85;
 const COMPLIANCE_PROBE_SLOPE_MARGIN = 1.15;
 const COMPLIANCE_PROBE_MAX_STIFFNESS_COND = 1e4;
-const M669_ANCHOR_LABELS = ['A', 'B', 'C', 'D', 'I', 'J', 'L', 'O'];
-
-export function extractM669Anchors(m669Values, numAnchors, dimensions) {
-  if (!m669Values || typeof m669Values !== 'object') return null;
-  const out = [];
-  for (let idx = 0; idx < numAnchors; idx += 1) {
-    const label = M669_ANCHOR_LABELS[idx];
-    const coords = label ? m669Values[label] : null;
-    if (!Array.isArray(coords) || coords.length < dimensions) return null;
-    const sliced = coords.slice(0, dimensions).map(Number);
-    if (!sliced.every(Number.isFinite)) return null;
-    out.push(sliced);
-  }
-  return out;
-}
-
-export function resolveComplianceProbeMultiples({
-  machineType, m666, complianceProbe, noComplianceProbe, isSimulation = false,
-}) {
+export function resolveComplianceProbeMultiples({ complianceProbe, noComplianceProbe }) {
   if (noComplianceProbe) return [];
   const envRaw = process.env.HP_SIM5_COMPLIANCE_PROBE;
   const spec = complianceProbe ?? (envRaw !== undefined ? envRaw : null);
@@ -1730,10 +1648,7 @@ export function resolveComplianceProbeMultiples({
     }
     return values;
   }
-  if (!isSimulation) return [];
-  const hasStiffness = Number.isFinite(Number(m666?.S)) && Number(m666.S) > 0;
-  const eligibleMachine = machineType.startsWith('hangprinter_') || machineType === 'cubecorners';
-  return (eligibleMachine && hasStiffness) ? DEFAULT_COMPLIANCE_PROBE_MULTIPLES : [];
+  return [];
 }
 
 function solveLinearSystem(A, b) {
@@ -1958,7 +1873,7 @@ export function computeSafeProbeMaxForceN({
 export async function probeCompliance(sendFn, {
   motorIds, mmPerDeg, speedup, settleOptions, driveAnchor, sensorAnchor, fixedSet, forbidden,
   measurementSensorForces, forceLow, lastPoint, multiples = null, redistributeProbeForces = false, maxSensorForceN = null,
-  maxForceByAnchor = null, m669Anchors = null, mechanicalAdvantageByAnchor = null,
+  maxForceByAnchor = null, probeAnchors = null, mechanicalAdvantageByAnchor = null,
   strandsByAnchor = null, extraLengthByAnchor = null, weightN = 0, noiseOptions,
 }) {
   const rawMultiples = Array.isArray(multiples)
@@ -1995,7 +1910,7 @@ export async function probeCompliance(sendFn, {
     maxForceByAnchor,
     maxSensorForceN,
     forceLow,
-    anchors: m669Anchors,
+    anchors: probeAnchors,
     lengthsMm: baseLengthsMm,
     mechanicalAdvantageByAnchor,
     strandsByAnchor,
@@ -2085,7 +2000,6 @@ export async function probeCompliance(sendFn, {
     ? { spool_trace_session: lastPoint.spool_trace_session, spool_trace_reads: lastPoint.spool_trace_reads }
     : tracePlace();
   const levels = [{ force_n: base, mu_deg: baseAngles, sigma_deg: lastPoint.sigma ?? null,
-    ...(lastPoint.force_observation && { force_observation: lastPoint.force_observation }),
     clock_ms: lastPoint.noise_clock_end_ms ?? lastPoint.clock_time_ms ?? now(), direction: 'baseline',
     ...baselinePlace }];
   const captureLevel = async (force, previousForce, commandClockMs, stepCapture) => {
@@ -2097,7 +2011,6 @@ export async function probeCompliance(sendFn, {
       const durationMs = Math.max(0, tail.at(-1).timestampMs - tail[0].timestampMs);
       const intervalMs = tail.length > 1 ? durationMs / (tail.length - 1) : 0;
       sample = summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs });
-      sample.forceObservation = tail.at(-1).forceObservation;
     } else {
       sample = await sampleEncoderNoise(sendFn, motorIds, noiseOptions);
     }
@@ -2108,7 +2021,6 @@ export async function probeCompliance(sendFn, {
     }
     levels.push({
       force_n: force,
-      ...(sample.forceObservation && { force_observation: sample.forceObservation }),
       mu_deg: sample.muByMotorDeg,
       sigma_deg: sample.sigmaByMotorDeg,
       clock_ms: now(),
@@ -2196,7 +2108,6 @@ export async function probeComplianceWithAntiphase(sendFn, options) {
     mu: sample.muByMotorDeg,
     sigma: sample.sigmaByMotorDeg,
     clock_time_ms: sample.clockMs,
-    ...(sample.forceObservation && { force_observation: sample.forceObservation }),
     ...(sample.spoolTracePlace ?? {}),
   };
   const second = await probeCompliance(sendFn, { ...options, lastPoint });
@@ -2225,7 +2136,6 @@ export async function collectSweepData(send, context) {
     machineType,
     machineConfig,
     firmware,
-    klipperConfigPath,
     motorIds,
     speedup,
     sweepPoints,
@@ -2287,7 +2197,7 @@ export async function collectSweepData(send, context) {
   const datasetStartMs = send.simulationClock?.now() ?? Date.now();
 
   const m666BeforeReply = await send('M666');
-  const m666Before = parseM666(m666BeforeReply?.reply);
+  const m666Before = parseCollectionM666(m666BeforeReply?.reply);
   if (firmware === 'rrf') {
     try {
       const m666_1Reply = await send('M666.1');
@@ -2303,11 +2213,7 @@ export async function collectSweepData(send, context) {
     }
   }
   const m669Reply = await send('M669');
-  const m669Values = parseM669(m669Reply?.reply);
-  const m92Reply = await send('M92');
-  const m92Values = parseM92(m92Reply?.reply);
-  // Moves land on whole motor steps, so position checks must allow one step.
-  const stepMmByAnchor = machineConfig.axes.map(axis => (m92Values[axis] > 0 ? 1 / m92Values[axis] : 0));
+  const { R, V } = parseM669(m669Reply?.reply);
   // RRF applies G90 to H2 moves as absolute motor coordinates; every H2 move here is a delta.
   if (firmware === 'rrf') await send('G91');
 
@@ -2327,42 +2233,29 @@ export async function collectSweepData(send, context) {
   if (typeof m666AdjustmentCommand === 'string' && m666AdjustmentCommand.length > 0) {
     await send(m666AdjustmentCommand);
     const m666AfterReply = await send('M666');
-    m666Adjusted = parseM666(m666AfterReply?.reply);
+    m666Adjusted = parseCollectionM666(m666AfterReply?.reply);
     if (Number.isFinite(forcedBuildupFactor) && !(Math.abs(Number(m666Adjusted?.Q) - Number(forcedBuildupFactor)) <= 1e-4)) {
       throw new Error(`Firmware did not accept ${m666AdjustmentCommand}: ${m666AfterReply?.reply}`);
     }
   }
 
   const m666ForCollection = (m666Adjusted && typeof m666Adjusted === 'object') ? m666Adjusted : m666Before;
-  const isSimulation = Boolean(options.sim || options.headlessUrl || send.simulationClock);
   const complianceProbeMultiples = resolveComplianceProbeMultiples({
-    machineType,
-    m666: m666ForCollection,
     complianceProbe: options.complianceProbe,
     noComplianceProbe: options.noComplianceProbe,
-    isSimulation,
   });
   await context.configureSimulator?.({
     lineLayeringEnabled: Boolean(context.args?.lineLayering || (Number.isFinite(Number(m666ForCollection?.Q)) && Number(m666ForCollection.Q) !== 0)),
   });
-  let mmPerDeg = machineConfig.axes.map((_, idx) => computeMmPerDegree(m666ForCollection, idx));
-
-  if (firmware === 'klipper' && mmPerDeg.some((value) => !Number.isFinite(value))) {
-    const klipperConfigPathResolved = klipperConfigPath || DEFAULT_KLIPPY_CONFIG_PATH;
-    const fallbackMmPerDeg = resolveKlipperMmPerDegreeFromConfig({
-      motorIds,
-      axes: machineConfig.axes,
-      configPath: klipperConfigPathResolved,
-    });
-    mmPerDeg = mmPerDeg.map((value, idx) => (Number.isFinite(value) ? value : fallbackMmPerDeg[idx]));
+  const mmPerDeg = machineConfig.axes.map((_, idx) => computeMmPerDegree(m666ForCollection, idx));
+  const missingAxes = machineConfig.axes.filter((_, idx) => !(mmPerDeg[idx] > 0));
+  if (missingAxes.length) {
+    throw new Error(`Firmware M666 did not provide encoder scale for [${missingAxes.join(', ')}]`);
   }
-
-  const missingAxes = mmPerDeg
-    .map((val, idx) => (Number.isFinite(val) ? null : machineConfig.axes[idx]))
-    .filter(Boolean);
-  if (missingAxes.length > 0) {
-    console.warn(`Warning: missing mm/deg calibration for axes [${missingAxes.join(', ')}]; lengths will default to 0 on those axes.`);
-  }
+  const m92Reply = await send('M92');
+  const m92Values = parseM92(m92Reply?.reply);
+  // Moves land on whole motor steps, so position checks must allow one step.
+  const stepMmByAnchor = machineConfig.axes.map(axis => (m92Values[axis] > 0 ? 1 / m92Values[axis] : 0));
   attachDebugState(send, { mmPerDeg });
 
   //await primeEncoders(send, { motorIds, axes: machineConfig.axes });
@@ -2605,7 +2498,7 @@ export async function collectSweepData(send, context) {
                 ? Number(m666ForCollection.X[idx])
                 : Number(m666ForCollection?.X)
             )),
-            m669Anchors: extractM669Anchors(m669Values, machineConfig.numAnchors, machineConfig.dimensions),
+            probeAnchors: options.probeAnchors,
             mechanicalAdvantageByAnchor: machineConfig.axes.map((_, idx) => (
               Array.isArray(m666ForCollection?.U)
                 ? Number(m666ForCollection.U[idx])
@@ -2753,6 +2646,7 @@ export async function collectSweepData(send, context) {
 
   const dataset = {
     version: DATASET_VERSION,
+    observation_protocol: "hardware-v1",
     machine_type: machineType,
     num_anchors: machineConfig.numAnchors,
     dimensions: machineConfig.dimensions,
@@ -2762,7 +2656,7 @@ export async function collectSweepData(send, context) {
       lengths_unit: 'mm',
       m666_before_data_collection: m666Before,
       m666_adjusted_by_data_collector: m666Adjusted ?? undefined,
-      m669: m669Values,
+      m669: { R, V },
       m92: m92Values,
       mm_per_degree: mmPerDeg,
       extra_sensors_enabled: options.extraSensors,

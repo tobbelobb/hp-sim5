@@ -35,6 +35,13 @@ import { FORCE_TUNING_DEFAULTS } from '../behaviors/force_tuning.mjs';
 import { applyForceModeState } from '../primitives/uncalibrated_actions.mjs';
 import { createSpoolTrace } from '../primitives/spool_trace.mjs';
 
+// Calibration sees the same G-code reply envelope on all transports.
+export function recordCollectorReply(trace, line, result, timeMs) {
+  const reply = result?.reply;
+  trace.record(line, reply, timeMs, result?.forceObservation);
+  return { reply };
+}
+
 const SOURCE_FILE_LABEL = 'autocal/control/cli/collect_sweep_data.mjs';
 const SIM_PROCESS_WARNING_TIMEOUT_MS = 10_000;
 let stepGcodeMode = false;
@@ -225,6 +232,7 @@ export function parseBridgeArgs(argv) {
     sensorForceProfile: null,
     noExtraSensors: false,
     complianceProbe: null,
+    probeAnchors: null,
     complianceProbePlacement: 'subsweep',
     noComplianceProbe: false,
     forceLow: null,
@@ -353,6 +361,12 @@ export function parseBridgeArgs(argv) {
     } else if (arg === '--compliance-probe') {
       args.complianceProbe = argv[++i] || null;
       args.noComplianceProbe = false;
+    } else if (arg === '--probe-estimated-anchors') {
+      args.probeAnchors = JSON.parse(argv[++i]);
+      if (!Array.isArray(args.probeAnchors) || !args.probeAnchors.every(row =>
+        Array.isArray(row) && row.length >= 2 && row.every(Number.isFinite))) {
+        throw new Error('Expected finite fitted anchor coordinates for compliance probes');
+      }
     } else if (arg === '--redistribute-probe-forces') {
       args.redistributeProbeForces = true;
     } else if (arg === '--compliance-probe-placement' || arg.startsWith('--compliance-probe-placement=')) {
@@ -463,11 +477,11 @@ Options:
   --auto-tune-force          auto-tune force-low/mid/max using a test sweep (default when no force args)
   --no-extra-sensors        Keep unused HP5 lines compliant (legacy collection)
   --matched-pairs           Revisit each sweep point from beyond it (sheave friction)
-  --compliance-probe <csv>   Enable fixed-pose compliance probe force multipliers >= 1.0 (opt-in on hardware; default 2,3,1 in --sim for flex machines)
+  --compliance-probe <csv>   Enable fixed-pose compliance probe force multipliers >= 1.0 (opt-in; needs encoder-estimated geometry)
   --redistribute-probe-forces Scale loading increments together to fit the force cap (experimental)
   --compliance-probe-placement <mode>
                              Where to run compliance probes inside a sweep: subsweep (after each sub-sweep, default) or sweep-end (only after final sub-sweep)
-  --no-compliance-probe      Disable fixed-pose compliance probes even in simulation
+  --no-compliance-probe      Disable fixed-pose compliance probes
   --no-auto-tune-force       skip auto-tuning and use provided/default forces
   --sweep-config-file <file> Provide explicit sweep configs ([fixed] drive sensor [fixed=lengths] per line)
   --debug-sweep              Print planned sweep permutations before collecting
@@ -630,7 +644,9 @@ async function collect(argv, session) {
         throw error;
       }
       reference.emit('gcode_reply', { commandId, result: res }, bridgeCtx.simulationClock);
-      session.spoolTrace.record(line, res?.reply, bridgeCtx.simulationClock?.now?.() ?? Date.now(), res?.forceObservation);
+      const observation = recordCollectorReply(
+        session.spoolTrace, line, res, bridgeCtx.simulationClock?.now?.() ?? Date.now(),
+      );
       if (args.stepGcode) {
         const reply = res?.reply?.trim?.() || '';
         console.log(reply.length > 0 ? `[rrf_reply] ${reply}` : '[rrf_reply] <empty>');
@@ -640,7 +656,7 @@ async function collect(argv, session) {
           console.log(`[rrf_reply] ${reply}`);
         }
       }
-      return res;
+      return observation;
     };
     send.firmware = args.firmware;
     send.simulationClock = bridgeCtx.simulationClock;
@@ -699,6 +715,19 @@ async function collect(argv, session) {
         if (args.headlessUrl) await fs.appendFile(`${args.outputFile}.partial-points.jsonl`, `${JSON.stringify({ backend: send.simulationClock.backend, service_url: args.headlessUrl, config, point })}\n`);
       },
     });
+    if (session.spoolTrace.forceReadings.length) {
+      const instrumentPath = `${args.outputFile}.simulator-forces.json`;
+      try {
+        await fs.writeFile(instrumentPath, JSON.stringify({
+          session_id: session.spoolTrace.trace.session_id,
+          read: session.spoolTrace.trace.read,
+          force_readings: session.spoolTrace.forceReadings,
+        }));
+        await reference.artifact(instrumentPath, bridgeCtx.simulationClock);
+      } catch (error) {
+        console.warn(`Could not save simulator force diagnostics: ${error.message}`);
+      }
+    }
     await reference.artifact(args.outputFile, bridgeCtx.simulationClock);
     reference.emit('collection_complete', { outputFile: args.outputFile }, bridgeCtx.simulationClock);
     await reference.flush();
