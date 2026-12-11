@@ -37,6 +37,7 @@ jobs:
         run: >-
           .venv/bin/python -m pytest -q
           autocal/tests/test_observation_boundary.py
+          autocal/tests/test_autocal_no_collect.py::test_live_collection_after_replay_preserves_the_original_recording
           autocal/tests/test_rough_bootstrap.py
           autocal/tests/test_material_payout.py
           autocal/tests/test_compliance.py::test_initial_probe_refit_failure_keeps_geometry_and_friction

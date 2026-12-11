@@ -14,6 +14,7 @@
 /autocal/spool_replay.py @tobbelobb
 /autocal/rough_bootstrap.py @tobbelobb
 /autocal/tests/test_observation_boundary.py @tobbelobb
+/autocal/tests/test_autocal_no_collect.py @tobbelobb
 /autocal/tests/test_rough_bootstrap.py @tobbelobb
 /autocal/tests/test_material_payout.py @tobbelobb
 /autocal/tests/test_compliance.py @tobbelobb

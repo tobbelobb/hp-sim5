@@ -65,6 +65,8 @@ Five additional mutation runs in an isolated copy failed targeted assertions. Th
 
 Three follow-up RRF simulations finished and saved verified firmware parameters. The two HP3 runs with smaller probe steps used the same scene and differed only in starting firmware anchors. Their encoder and command traces match after removing session IDs. They each kept six sweeps, eight probe records and 32 probe levels, returned the same effective span stiffness of 19,868.9 N, and applied the same anchors with a largest coordinate error of 0.28 mm. Stressed HP3 kept ten sweeps, stopped on rough-path validation and reached 2.15 mm. The small-probe pair used the common unmodified preset as its scoring reference. The stressed case used the published scene's anchor coordinates. [Follow-up readbacks and hashes](closed_loop_review.json)
 
+A five-sweep legacy recording kept an exact copy when replay transitioned to live collection and added a sixth sweep to the working dataset. The regression failed before the copy was enabled for recordings longer than the bootstrap. The pinned HP3 stress prefix replay and A14 probe rescore also ran against their archived inputs at their original analysis revisions. [Runner registry](../../pinned_runners.json)
+
 ## Reproduction
 
 Run from the repository root with the prebuilt RRF and native solver. Use fresh output paths. The original source was `5a1f01b1` plus the working changes from this PR. Cases from the standard benchmark use its published scene seed and settings. The HP3 probe pair uses the two-sweep opt-in shown below.

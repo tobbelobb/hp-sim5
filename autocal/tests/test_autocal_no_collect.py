@@ -1,4 +1,5 @@
 import copy
+import json
 import subprocess
 
 import numpy as np
@@ -138,6 +139,59 @@ def test_resolved_boundary_replans_without_refitting_but_transport_failure_abort
         assert fits[0] == 3 and all(count == 4 for count in fits[1:])
         assert len(data['sweeps']) == 4 and len(data['acquisition_rejections']) == 1
         assert path.with_name('sweeps.new_001.json').exists()
+
+
+def test_live_collection_after_replay_preserves_the_original_recording(tmp_path, monkeypatch):
+    path = tmp_path / "sweeps.json"
+    _write_dataset(path, sweeps=5)
+    legacy = ac._load_json(path)
+    legacy["sweeps"][4]["data_points"][0]["force_observation"] = {
+        "source": "simulator", "motors": [],
+    }
+    original = json.dumps(legacy, indent=4).encode()
+    path.write_bytes(original)
+    fits = []
+    collections = []
+
+    def fit(data_path, **kwargs):
+        data = ac._load_json(data_path)
+        assert all("force_observation" not in point for sweep in data["sweeps"] for point in sweep["data_points"])
+        count = len(data["sweeps"])
+        if not fits or count != fits[-1]:
+            fits.append(count)
+        return {**_fake_plan(), "dataset": data}
+
+    def collect(self, command):
+        collections.append(command)
+        assert fits == [3, 4, 5]
+        assert path.read_bytes() == original
+        output = ac.Path(command[command.index("--output-file") + 1])
+        _write_dataset(output, sweeps=1)
+
+    def send(self, server, command):
+        if command == "M669":
+            return "A:0.00, 0.00, 0.00\nB:1.00, 0.00, 0.00\nC:0.00, 1.00, 0.00"
+        return ""
+
+    monkeypatch.setattr(ac, "fit_for_planning", fit)
+    monkeypatch.setattr(ac, "plan_ellipse_sweep", lambda plan, data_path, **kwargs: {
+        **plan, "collect_command": ["node", "collector", "--output-file", str(kwargs["collector_output"])],
+    })
+    monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *args, **kwargs: None)
+    monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *args, **kwargs: False)
+    monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *args, **kwargs: StopDecision(
+        1, True, False, None, "accept" if fits[-1] == 6 else "collect",
+    ))
+    monkeypatch.setattr(ac.BrowserCollector, "collect", collect)
+    monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", send)
+
+    assert ac.main(["--sim", "--machine-type", "slideprinter", "--dataset", str(path),
+                    "--max-steps", "4", "--collector-args", "--server", "http://127.0.0.1:12345"]) == 0
+    assert fits == [3, 4, 5, 6]
+    assert len(collections) == 1
+    assert len(ac._load_json(path)["sweeps"]) == 6
+    assert b"force_observation" not in path.read_bytes()
+    assert path.with_suffix(".original.json").read_bytes() == original
 
 
 @pytest.mark.parametrize("mode", ["apply_interrupt", "stop_during_fit"])
