@@ -20,6 +20,7 @@ Runners whose Autocal APIs changed after they ran are listed in
 
 ## Numerical methods
 
+- **HP3 stress calibration after the unified solver.** Crossed replays of the original CI sweeps locate the stopping divergence in the bootstrap data. Matched holds reproduce numerical motor oscillation. The first drag fix failed the complete calibration. [Report and reproduction](output/session-2026-12-11-hp3-stress-regression/report.md)
 - **Unified cable solver.** Passive energy, motor overload and slack engagement tests, DaRUS replays and end-to-end calibration on the shared native and Wasm implementation. [Verification and timings](output/session-2026-12-10-unified-cable-solver/report.md)
 - **Independent native solver timing study (NeDO-inspired, historical).** Profiles six HP3, HP4, and HP5 workloads and compares adaptive stopping, coupled solves, and other numerical methods. Conservative adaptive stopping gave 1.28–1.30× headless speedups on the HP3 and HP5 torque probes. The study did not establish the 3× target at equivalent physical accuracy. [Report](https://github.com/tobbelobb/hp-sim5/blob/3a4818d6953ee5d143b6b7753c9af9e75ffa0fa8/research/output/session-2026-12-10-native-solver-speed/report.md) · [Reproduction commands](https://github.com/tobbelobb/hp-sim5/blob/3a4818d6953ee5d143b6b7753c9af9e75ffa0fa8/research/output/session-2026-12-10-native-solver-speed/reproduce.md) · [#195](https://github.com/tobbelobb/hp-sim5/pull/195)
 - **Coupled cable solve (NeDO-inspired), second pass (historical).** An experimental, off-by-default
