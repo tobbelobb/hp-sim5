@@ -23,13 +23,18 @@ def bootstrap_path_errors(dataset, plan):
     lengths = observations["lengths_mm"]
     if len(dataset["sweeps"]) < 3 or not len(lengths):
         return None
-    stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
     dof = np.isfinite(lengths).sum(axis=1) - dataset["dimensions"]
-    if stretch is None or np.any(dof <= 0):
+    try:
+        stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
+        if stretch is None or np.any(dof <= 0):
+            return None
+        residual = consistency_residuals(plan["anchors"], lengths, plan["home_offsets_mm"], stretch=stretch)
+        # Normalize for spare measured lines. Missing lines have zero residual.
+        errors = np.linalg.norm(residual, axis=1) / np.sqrt(dof)
+    except (np.linalg.LinAlgError, ArithmeticError):
+        # A singular solve or arithmetic failure removes this candidate's
+        # validation score. Recording and shape errors still reach the caller.
         return None
-    residual = consistency_residuals(plan["anchors"], lengths, plan["home_offsets_mm"], stretch=stretch)
-    # Normalize for spare measured lines. Missing lines have zero residual.
-    errors = np.linalg.norm(residual, axis=1) / np.sqrt(dof)
     if not np.all(np.isfinite(errors)):
         return None
     groups = observations["sweep_index"]
