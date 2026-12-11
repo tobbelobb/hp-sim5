@@ -172,14 +172,14 @@ only pull, so no row may push. Damping acts only on stretch: a slack row carries
 force, and a row that becomes taut during the step damps only the newly stretched length.
 
 A scene with more than 64 rows is first split into groups that share no moving body or
-shaft; a smaller scene is one group. Each group starts with one sweep over its rows, one
+shaft; a smaller scene is one group. Each group starts with one pass over its rows, one
 at a time. If a loaded row is then still off by more than 1e-12 m and the group has at most
 64 rows, the group is solved together as one small linear system. Larger groups, and
-groups where that system is singular, keep sweeping. Every method uses the same rows,
-compliances and pull-only limits. After each sweep the solver checks the impulses against
+groups where that system is singular, keep making passes. Every method uses the same rows,
+compliances and pull-only limits. After each pass the solver checks the impulses against
 the motion they actually produce, and stops as soon as every loaded row balances to
-1e-12 m; an unloaded row may stay slack. A fixed internal limit of 256 sweeps
-(`MAX_SWEEPS` in `solver.rs`) only guards against pathological workloads. A step that
+1e-12 m; an unloaded row may stay slack. A fixed internal limit of 256 passes
+(`MAX_PASSES` in `solver.rs`) only guards against pathological workloads. A step that
 reaches it is rejected. There is no user setting.
 
 The engine sums the resulting translations and angular impulses before moving each body

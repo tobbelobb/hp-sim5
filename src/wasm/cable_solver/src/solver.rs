@@ -48,9 +48,9 @@ struct BlockWorkspace {
 
 const LENGTH_TOLERANCE: f64 = 1e-12;
 const MAX_DENSE_ROWS: usize = 64;
-// Sweeps a step may use before it is rejected. Ordinary steps balance long
+// Passes over the rows a step may use before it is rejected. Ordinary steps balance long
 // before this; the cap only bounds pathological workloads.
-const MAX_SWEEPS: usize = 256;
+const MAX_PASSES: usize = 256;
 
 // Only shared mobile coordinates can transmit an impulse between rows.
 // Partition large systems so unrelated cables cannot change the method
@@ -381,8 +381,8 @@ fn solve_block(
     ws.lambda.clear();
     ws.lambda.resize(n, 0.0);
     ws.delta.resize(n, 0.0);
-    for pass in 0..MAX_SWEEPS {
-        // Store U*lambda in the shared coordinate vector. A sweep costs
+    for pass in 0..MAX_PASSES {
+        // Store U*lambda in the shared coordinate vector. A pass costs
         // linear work in the number of row entries, even for large scenes.
         for (r, id) in indices.clone().enumerate() {
             let st = &states[id];
@@ -401,7 +401,7 @@ fn solve_block(
                 motion[i] += u * delta;
             }
         }
-        // A later sweep accumulates rounded differences. Check the actual
+        // A later pass accumulates rounded differences. Check the actual
         // motion that these final multipliers would apply to the bodies.
         if pass > 0 {
             rebuild_motion(states, indices.clone(), &ws.lambda, motion);
@@ -410,7 +410,7 @@ fn solve_block(
             return Ok(());
         }
         if pass == 0 && n <= MAX_DENSE_ROWS {
-            // Assemble the small coupled system only when a sweep leaves
+            // Assemble the small coupled system only when a pass leaves
             // other rows out of balance. Singular active blocks continue
             // refining the same multipliers in the coordinate vector.
             ws.matrix.resize(n * n, 0.0);

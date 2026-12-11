@@ -519,7 +519,7 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
 #[test]
 fn many_independent_hanging_masses_recover_their_weights() {
     // Above the dense-block budget the same projected equations still
-    // converge in one sweep for uncoupled masses.
+    // converge in one pass for uncoupled masses.
     let mut entities = vec![fixed(0, [0.0; 3], 0.0)];
     let mut paths = Vec::new();
     for i in 1..=80 {
@@ -711,9 +711,9 @@ fn failed_cable_steps_restore_the_world_and_can_be_retried() {
 }
 
 #[test]
-fn exhausted_sweeps_on_a_connected_chain_report_failure() {
+fn exhausted_passes_on_a_connected_chain_report_failure() {
     // All 65 masses accelerate together before the first rope takes up
-    // gravity. A finite sweep budget cannot propagate a balanced tension
+    // gravity. A finite pass limit cannot propagate a balanced tension
     // through this stiff chain at the requested accuracy.
     let mut entities = vec![fixed(0, [0.0; 3], 0.0)];
     let mut paths = Vec::new();
