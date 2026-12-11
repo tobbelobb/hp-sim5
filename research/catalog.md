@@ -48,9 +48,11 @@ The following comparisons use simulated machines and datasets.
 
 - **Motor friction and cogging in position mode (EX7).** While the drive has
   torque to spare, the losses move a held drum by at most their torque over the
-  drive's stiffness, and a moving drum by at most twice that: tens of µm of line
-  at the approved stress scales. Without torque to spare, open loop skips 3.77 mm
-  detents and a servo can stay stranded under its load.
+  drive's stiffness, tens of µm of line at the approved stress scales. A moving
+  drum reached 1.93 times that on the bench. Without torque to spare, open loop
+  skips 3.77 mm detents for good and a servo can stay stranded under its load.
+  Paired with lossless logo prints, stress losses moved the effector by at most
+  21 µm on HP4 and 50 µm on HP3.
   [One-drum sweep and logo prints](output/session-2026-12-11-ex7-position-mode-bound/report.md)
 - **Pulley force transfer on reversal.** Matched native loads retain opposite
   drops after opposite approaches. Reading the individual strand loads reduces

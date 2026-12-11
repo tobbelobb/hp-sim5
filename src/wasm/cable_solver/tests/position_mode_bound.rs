@@ -7,7 +7,10 @@
 //! with and without the passive losses (Coulomb, Stribeck, cogging, windage),
 //! and the difference of the rotor angles is the disturbance's error. The
 //! analytic bound is the disturbance torque over the drive's local stiffness,
-//! limited by the drive's remaining authority (`bound`).
+//! limited by the drive's remaining authority (`bound`). Each run also records
+//! the engine's slip counters and the servo's current limit, so a detent
+//! skipped and recovered mid-move, or a servo that yields and returns, is
+//! counted even where the final angle is back on target (`Fate`).
 //!
 //! `cargo test --release --test position_mode_bound -- --ignored --nocapture`
 //! runs the full sweep and prints one JSON record per case.
@@ -31,8 +34,12 @@ const HOLD: usize = 1500;
 /// The move's spool acceleration, rad/s²: 1 m/s² of line on the 30 mm spool,
 /// as firmware acceleration limits keep motion free of speed steps.
 const ACCEL: f64 = 1.0 / R;
-/// How far the moving error may exceed the static bound (see the sweep).
+/// How far the moving error may exceed the static bound on this bench (1.93
+/// in the sweep). It is set by how cogging excites this bench's line and load,
+/// not derived: another line stiffness, mass or damping can exceed it.
 const DYNAMIC: f64 = 2.0;
+/// One electrical cycle, the open-loop detent pitch, rad.
+const CYCLE: f64 = std::f64::consts::TAU / POLES;
 
 /// Passive rotor losses in N·m (windage in N·m·s²).
 #[derive(Clone, Copy, Debug)]
@@ -106,6 +113,52 @@ struct Trace {
     peak_drive: f64,
     /// Load height change over the move, m (positive: lifted).
     lift: f64,
+    /// Detents the open-loop rotor fell into over the run, either direction
+    /// (`ent::MISSED_STEPS`), and the signed net at the end
+    /// (`ent::CURRENT_MISSED_STEPS`). Always zero closed loop.
+    slips: f64,
+    net_slips: f64,
+    /// Steps the closed-loop drive spent at its current limit.
+    saturated: usize,
+    /// Largest |rotor − command| after settling, rad.
+    max_lag: f64,
+}
+
+/// What became of a run's commanded position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Fate {
+    /// Open loop never left its detent; closed loop never hit its current limit.
+    Held,
+    /// Open loop skipped detents but ended in the commanded one.
+    SlippedBack,
+    /// Open loop ended whole detents off the command.
+    Lost,
+    /// Closed loop hit its current limit and was back within half a detent of
+    /// its command by the end of the hold.
+    SaturatedBack,
+    /// Closed loop hit its current limit and was still half a detent or more
+    /// off its command at the end of the hold.
+    NotRecovered,
+}
+impl Trace {
+    fn final_error(&self) -> f64 {
+        self.angle[self.angle.len() - 1] - self.target[self.target.len() - 1]
+    }
+    fn fate(&self, closed: bool) -> Fate {
+        if closed {
+            match (self.saturated, self.final_error().abs() < 0.5 * CYCLE) {
+                (0, _) => Fate::Held,
+                (_, true) => Fate::SaturatedBack,
+                (_, false) => Fate::NotRecovered,
+            }
+        } else if self.slips == 0.0 {
+            Fate::Held
+        } else if self.net_slips == 0.0 {
+            Fate::SlippedBack
+        } else {
+            Fate::Lost
+        }
+    }
 }
 
 /// Settle on the load, move at the case's speed, then hold.
@@ -113,6 +166,7 @@ fn run(case: Case, losses: Losses) -> Trace {
     let mut w = bench(case, losses);
     let (mut angle, mut target) = (Vec::new(), Vec::new());
     let mut peak_drive: f64 = 0.0;
+    let (mut saturated, mut max_lag) = (0, 0.0_f64);
     let mut start = 0.0;
     w.options[opt::GRAVITY + 1] = 0.0;
     for i in 0..SETTLE + MOVE + HOLD {
@@ -131,8 +185,24 @@ fn run(case: Case, losses: Losses) -> Trace {
         angle.push(e[ent::ENCODER_ANGLE]);
         target.push(e[ent::COMMANDED_ANGLE]);
         peak_drive = peak_drive.max(e[ent::DRIVE_TORQUE].abs());
+        if case.closed && e[ent::DRIVE_TORQUE].abs() >= case.holding * (1.0 - 1e-9) {
+            saturated += 1;
+        }
+        if i >= SETTLE {
+            max_lag = max_lag.max((e[ent::ENCODER_ANGLE] - e[ent::COMMANDED_ANGLE]).abs());
+        }
     }
-    Trace { angle, target, peak_drive, lift: y(&w, 1) - start }
+    let e = w.entities[0];
+    Trace {
+        angle,
+        target,
+        peak_drive,
+        lift: y(&w, 1) - start,
+        slips: e[ent::MISSED_STEPS],
+        net_slips: e[ent::CURRENT_MISSED_STEPS],
+        saturated,
+        max_lag,
+    }
 }
 
 /// The disturbance's error predicted from torque balance, rad. `None` where
@@ -176,6 +246,9 @@ struct Outcome {
     base_final_error: f64,
     peak_drive: f64,
     lift: f64,
+    /// The runs with and without the losses.
+    with: Trace,
+    without: Trace,
 }
 
 fn measure(case: Case, losses: Losses) -> Outcome {
@@ -187,10 +260,12 @@ fn measure(case: Case, losses: Losses) -> Outcome {
     Outcome {
         moving: max(SETTLE..n),
         held: max(n - 500..n),
-        final_error: with.angle[n - 1] - with.target[n - 1],
-        base_final_error: without.angle[n - 1] - without.target[n - 1],
+        final_error: with.final_error(),
+        base_final_error: without.final_error(),
         peak_drive: with.peak_drive,
         lift: with.lift,
+        with,
+        without,
     }
 }
 
@@ -209,7 +284,8 @@ fn positive_speed_lifts_the_load() {
 /// Inside the drive's authority, the losses move a held rotor no further than
 /// the torque-balance bound, open and closed loop, after lifting and after
 /// lowering, at the catalog losses and at the approved stress scales (×4
-/// friction with a 0.25 rad/s Stribeck speed, ×2 cogging). While moving,
+/// friction with a 0.25 rad/s Stribeck speed, ×2 cogging), and no run, with or
+/// without the losses, skips a detent or reaches the current limit. While moving,
 /// cogging at p·ω shakes the rotor, line and load, and the error reaches up to
 /// `DYNAMIC` times the static bound (1.93 in the sweep).
 #[test]
@@ -221,6 +297,9 @@ fn losses_stay_within_the_torque_balance_bound() {
                 for speed in [-5.0, 0.5, 5.0] {
                     let case = Case { closed, holding: 1.0, load, speed };
                     let o = measure(case, losses);
+                    for t in [&o.with, &o.without] {
+                        assert_eq!(t.fate(closed), Fate::Held, "{case:?} ×{friction}/×{cogging}: {} slips, {} saturated steps", t.slips, t.saturated);
+                    }
                     let b = bound(case, losses, true).expect("inside authority");
                     assert!(o.moving <= DYNAMIC * b, "{case:?} ×{friction}/×{cogging}: {} > {} mm", mm(o.moving), mm(b));
                     let held = bound(case, losses, false).expect("inside authority");
@@ -232,8 +311,9 @@ fn losses_stay_within_the_torque_balance_bound() {
 }
 
 /// Past its authority the open-loop rotor skips detents (whole electrical
-/// cycles, 2π/p rad = 3.77 mm of line on a 30 mm spool), while the servo
-/// yields and returns to its command, within its friction bound. It cannot
+/// cycles, 2π/p rad = 3.77 mm of line on a 30 mm spool) and does not come
+/// back, while the servo reaches its current limit, yields more than a detent
+/// and returns to its command, within its friction bound. It cannot
 /// return where the load and the breakaway friction together exceed its
 /// holding torque: it stays where it yielded for as long as the load lasts.
 #[test]
@@ -242,17 +322,20 @@ fn saturation_skips_open_loop_detents_and_strands_a_servo_only_past_breakaway() 
     let open = Case { closed: false, holding: 1.0, load: 0.95, speed: 5.0 };
     assert!(bound(open, losses, true).is_none());
     let o = measure(open, losses);
-    let cycle = 2.0 * PI / POLES;
-    assert!(o.held > 0.9 * cycle, "open loop held {} mm", mm(o.held));
+    assert!(o.held > 0.9 * CYCLE, "open loop held {} mm", mm(o.held));
+    assert_eq!(o.with.fate(false), Fate::Lost, "{} slips, net {}", o.with.slips, o.with.net_slips);
     let closed = Case { closed: true, ..open };
     let o = measure(closed, losses);
+    assert_eq!(o.with.fate(true), Fate::SaturatedBack);
+    assert!(o.with.max_lag > CYCLE, "the servo yields more than a detent: {} mm", mm(o.with.max_lag));
     let held = losses.peak(0.0) / (closed.holding * POLES);
     assert!(o.final_error.abs() <= held, "closed loop ends {} mm off, bound {} mm", mm(o.final_error), mm(held));
     // 0.95 N·m of load plus 0.10 N·m of breakaway and cogging (×10 losses)
     // against 1 N·m: the servo cannot lift the load back.
     let stuck = Losses::scaled(10.0, 5.0, 0.25);
     let o = measure(closed, stuck);
-    assert!(o.final_error.abs() > 10.0 * cycle, "stranded servo ends {} mm off", mm(o.final_error));
+    assert_eq!(o.with.fate(true), Fate::NotRecovered);
+    assert!(o.final_error.abs() > 10.0 * CYCLE, "stranded servo ends {} mm off", mm(o.final_error));
 }
 
 /// The full sweep for the EX7 envelope; one JSON record per case.
@@ -269,10 +352,21 @@ fn sweep() {
                         let case = Case { closed, holding, load: fraction * holding, speed };
                         let o = measure(case, losses);
                         let fmt = |b: Option<f64>| b.map_or("null".to_string(), |b| format!("{b:.6e}"));
+                        let run = |t: &Trace| {
+                            format!(
+                                "{{\"fate\":\"{:?}\",\"slips\":{},\"net_slips\":{},\"saturated_steps\":{},\"max_lag\":{:.6e},\"final_error\":{:.6e}}}",
+                                t.fate(closed),
+                                t.slips,
+                                t.net_slips,
+                                t.saturated,
+                                t.max_lag,
+                                t.final_error(),
+                            )
+                        };
                         println!(
                             "{{\"closed\":{closed},\"holding\":{holding},\"losses\":\"{name}\",\"load_fraction\":{fraction},\"speed\":{speed},\
                              \"moving\":{:.6e},\"held\":{:.6e},\"final_error\":{:.6e},\"base_final_error\":{:.6e},\"bound_moving\":{},\"bound_held\":{},\
-                             \"peak_drive\":{:.6},\"lift\":{:.6},\"tau_d_rest\":{:.6}}}",
+                             \"peak_drive\":{:.6},\"lift\":{:.6},\"tau_d_rest\":{:.6},\"with\":{},\"without\":{}}}",
                             o.moving,
                             o.held,
                             o.final_error,
@@ -282,6 +376,8 @@ fn sweep() {
                             o.peak_drive,
                             o.lift,
                             losses.peak(0.0),
+                            run(&o.with),
+                            run(&o.without),
                         );
                     }
                 }

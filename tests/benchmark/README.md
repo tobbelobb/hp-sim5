@@ -50,7 +50,9 @@ node tests/benchmark/logo_accuracy.mjs --machine hp4_w_line_layers --open-loop
 
 `--scene PATH` replaces the machine's scene, for example one with injected motor
 losses. The output's `peakDriveFraction` is each motor's largest drive torque
-as a fraction of its holding torque.
+as a fraction of its holding torque. `--trace PATH` writes the effector position
+after every step as little-endian float64 x, y, z in metres, so two runs of the
+same commands can be compared step by step.
 
 [HP4 solver convergence measurements](hp4_substeps.md) record how an earlier
 solver's iteration setting was chosen, and the stability bounds.

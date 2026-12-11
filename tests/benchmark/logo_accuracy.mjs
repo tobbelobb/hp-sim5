@@ -1,5 +1,7 @@
 // Optional complete-logo replay: node tests/benchmark/logo_accuracy.mjs --machine hp4 [--substeps 1]
 // [--scene PATH] replaces the machine's scene, e.g. one with injected motor losses.
+// [--trace PATH] writes the effector position after every step as little-endian float64 x, y, z (m),
+// so two runs of the same commands can be compared step by step.
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -21,7 +23,7 @@ const { values: args } = parseArgs({ options: {
   firmware: { type: 'string', default: 'rrf' }, gcode: { type: 'string', default: 'Hangprinter_logo6' },
   commands: { type: 'string' }, 'max-steps': { type: 'string' },
   machine: { type: 'string', default: 'hp4' }, substeps: { type: 'string' },
-  'open-loop': { type: 'boolean', default: false }, scene: { type: 'string' },
+  'open-loop': { type: 'boolean', default: false }, scene: { type: 'string' }, trace: { type: 'string' },
 } });
 const machine = findMachine(args.machine);
 if (!machine) throw new Error(`Unknown machine: ${args.machine}`);
@@ -57,10 +59,20 @@ try {
   // The largest drive torque each motor needs, as a fraction of its holding torque.
   const steppers = world.query([StepperMotorComponent]).map(id => world.getComponent(id, StepperMotorComponent));
   const authority = steppers.map(() => 0);
+  const trace = args.trace ? { fd: fs.openSync(args.trace, 'w'), buffer: new Float64Array(3 * 8192), n: 0 } : null;
+  const flush = () => {
+    fs.writeSync(trace.fd, new Uint8Array(trace.buffer.buffer, 0, 8 * trace.n));
+    trace.n = 0;
+  };
   const started = performance.now();
   for (let step = 0; step < steps; step++) {
     world.update(dt);
     const position = world.getComponent(body, PositionComponent).pos;
+    if (trace) {
+      trace.buffer.set([position.x, position.y, position.z], trace.n);
+      trace.n += 3;
+      if (trace.n === trace.buffer.length) flush();
+    }
     peaks.speed = Math.max(peaks.speed, world.getComponent(body, VelocityComponent).vel.length());
     peaks.omega = Math.max(peaks.omega, world.getComponent(body, AngularVelocityComponent).omega.length());
     peaks.heightFromStart = Math.max(peaks.heightFromStart, Math.abs(position.z - startZ));
@@ -72,6 +84,7 @@ try {
       throw new Error(`Physics stopped at step ${step}`);
     }
   }
+  if (trace) { flush(); fs.closeSync(trace.fd); }
   const wallSeconds = (performance.now() - started) / 1000;
   monitor.setEnabled(true);
   monitor.runFinalCheck();
