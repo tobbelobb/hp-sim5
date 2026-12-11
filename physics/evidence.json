@@ -221,7 +221,7 @@
       "id": "position-bound",
       "kind": "simulation",
       "path": "research/output/session-2026-12-11-ex7-position-mode-bound/report.md",
-      "scope": "One-drum position-mode sweep (900 cases) and HP3/HP4 logo prints. Friction and cogging error against the torque-balance bound, and what happens without torque to spare."
+      "scope": "One-drum position-mode sweep (900 cases) with slip and current-limit counters, and HP3/HP4 logo prints paired step by step with lossless prints. Friction and cogging error against the torque-balance bound, effector displacement, and what happens without torque to spare."
     }
   ],
   "metrics": [
