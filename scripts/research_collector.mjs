@@ -3,7 +3,6 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import { createGcodeBridge } from '../integrations/rrf/rrfSimulatorBridge.mjs';
 import { collectSweepData, MACHINE_CONFIGS, MOTOR_IDS_BY_MACHINE } from '../autocal/control/behaviors/sweep_data_collection.mjs';
-import { findMachine, SCENES } from '../machines/catalog.js';
 import { waitForRrfSimulator } from '../autocal/control/primitives/encoder_utils.mjs';
 
 const [rrfUrl, wsPort, apiPort, runtimeUrl] = process.argv.slice(2);
@@ -96,10 +95,8 @@ const server = http.createServer(async (request, response) => {
       cancellation = new AbortController();
       await fs.writeFile(args.sweepConfigFile, args.configs.map((cfg) => `[${cfg.fixed.join(',')}] ${cfg.drive} ${cfg.sensor}\n`).join(''));
       const machineType = args.machine_type;
-      const machine = findMachine(machineType);
       const collectorArgs = {
         sim: true, firmware: 'rrf',
-        solverIterations: SCENES[machine.scene].autocal_solver_iterations,
         ...args.options,
         machineType,
         lineLayering: args.layering,

@@ -14,7 +14,6 @@ import {
   ObstaclePushComponent,
   RenderableComponent,
   RigidBodyComponent,
-  RigidGroupComponent,
   layeringEnabled
 } from './ecs.js';
 import {
@@ -2363,7 +2362,7 @@ export class RenderSystem3D {
   _syncStage(world) {
     const movingMembers = this._stageMovingMembers;
     movingMembers.clear();
-    for (const ComponentClass of [RigidBodyComponent, RigidGroupComponent]) {
+    for (const ComponentClass of [RigidBodyComponent]) {
       for (const groupId of world.query([ComponentClass])) {
         for (const memberId of world.getComponent(groupId, ComponentClass)?.members ?? []) {
           movingMembers.add(memberId);

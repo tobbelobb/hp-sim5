@@ -195,26 +195,6 @@ export class RenderableComponent {
   }
 }
 
-export class DistanceConstraintComponent {
-  constructor(entityA, entityB, restLength, compliance = 0.0) {
-    this.entityA = entityA;
-    this.entityB = entityB;
-    this.restLength = restLength;
-    this.compliance = compliance; // XPBD compliance (alpha / dt^2)
-    this.lambda = 0.0; // Accumulated Lagrange multiplier
-  }
-}
-
-export class RigidGroupComponent {
-  constructor(members = [], stiffness = 1.0, renderSegments = null) {
-    this.members = members;
-    this.restLocal = null;
-    this.stiffness = stiffness;
-    this.prevAngle = 0.0;
-    this.renderSegments = Array.isArray(renderSegments) ? renderSegments : null;
-  }
-}
-
 export class BallTagComponent { }
 export class ObstacleTagComponent { }
 export class ObstaclePushComponent { constructor(pushVel = 2.0) { this.pushVel = pushVel; } }

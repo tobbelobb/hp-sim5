@@ -40,32 +40,21 @@ Physics defaults come from each scene in `machines/catalog.json`. Catalogued
 machines run one substep per 2 ms firmware tick. Authored roots
 identify their catalogue entry with `machine:catalog`.
 
-The Rust cable solver stops as soon as the cables balance, so **Solver
-Iterations** no longer trades accuracy for speed. The count only caps how many
-correction sweeps a hard step may use before it is rejected, and the cap is
-never below 32. Counts from 1 to 32 therefore behave the same; 64 allows more
-sweeps. The catalogue values (ten for HP4, one for HP3) were chosen for an
-earlier solver and now have no effect. **Solver Iterations** selects an
-override for all loaded machines; **Machine default** restores each machine's
-own count. Counts from 1 to 64 are accepted. Overrides survive resets, layering
-changes and machine changes. Uploaded scenes without a catalogue identity
-retain authored `cablePath:solverIterations` values, or one when omitted.
+The cable solver has no tuning setting. Each physics step keeps correcting the
+cables until they balance and then stops, so ordinary steps finish early. An
+internal limit stops a step that cannot balance; the step is then rejected
+rather than accepted half-solved.
 
-**Physics Substeps** selects 1, 2, 4, 8 or 16 integrations per tick. More substeps cost more CPU; command and recorder cadence stay unchanged.
-Autocal accepts `--solver-iterations 64` and `--physics-substeps 4`, for both
-browser `--sim` and `--headless-sim` collection. Without `--solver-iterations`,
-simulated autocal uses the scene's `autocal_solver_iterations` from
-`machines/catalog.json` (20 for every catalogued autocal machine, which is
-below the solver's minimum cap of 32). Rope stiffness comes from the scene
-material. Without `--physics-substeps`, collection preserves the simulator's
-setting.
+**Physics Substeps** selects 1, 2, 4, 8 or 16 integrations per tick. Smaller
+time steps change the physics, so they can change accuracy; they also cost more
+CPU. Command and recorder cadence stay unchanged. Autocal accepts
+`--physics-substeps 4`, for both browser `--sim` and `--headless-sim`
+collection. Without it, collection preserves the simulator's setting. Rope
+stiffness comes from the scene material.
 
-Remote `simulation_settings` messages accept `solverIterations` (1–64, or
-`null` to restore machine defaults) and `physicsSubsteps` (1–16). Encoder
-replies acknowledge the effective counts. Programmatic world creation accepts
-`createHeadlessWorld(source, { solverIterations: 64, physicsSubsteps: 1 })`.
-Use `setSolverIterations(world, 64)` from `app/solver-iterations.js` to change
-an existing headless world; pass `null` to restore its defaults.
+Remote `simulation_settings` messages accept `physicsSubsteps` (1–16), and
+encoder replies acknowledge the effective count. Programmatic world creation
+accepts `createHeadlessWorld(source, { physicsSubsteps: 1 })`.
 
 To record a browser print, run
 `.venv/bin/python scripts/hangprinter_flight_recorder.py`, open its printed viewer
@@ -220,9 +209,6 @@ Torque mode updates velocity after the cable solve. Each `world.update(dt)`
 dispatches commands once, runs the configured number of Rust physics substeps,
 and updates extrusion and recording once. The runner uses the fixed scene
 timestep, either from a real-time accumulator or in time-budgeted ASAP batches.
-Cable paths can request different sweep caps through
-`cablePath:solverIterations` when the machine catalogue does not specify
-`solver_iterations`. The solver uses the largest cap in the world.
 A step whose cables cannot balance, or whose arithmetic overflows, is rejected:
 the Rust world returns to its state before the step and JavaScript receives a
 `RangeError`.
@@ -230,8 +216,7 @@ the Rust world returns to its state before the step and JavaScript receives a
 ## Cable Paths
 
 A `CablePathComponent` joins ordered cable segments and stores link types,
-winding direction, stored length, axial stiffness and damping, cable width,
-and its sweep cap (`solverIterations`).
+winding direction, stored length, axial stiffness and damping, and cable width.
 
 A slack span carries no force, including no damping force. A span that becomes
 taut during a step damps only the length it newly stretched.
@@ -282,14 +267,9 @@ authored local positions and orientations. The Rust step (`sync_bodies` in
 pose. The cable solver redirects a member endpoint's reaction to that parent
 body.
 
-Scenes may author `DistancePhysicsJoint` prims. JavaScript still turns them
-into `DistanceConstraintComponent` entities, but the Rust engine does not
-simulate them. The stock scenes keep their distance joints commented out.
-
 This is equivalent to a rigid body with attachment frames, not a collection of
 independent bodies connected by XPBD fixed joints. Member attachment is
-therefore hard and kinematic; it has no per-joint compliance or solver
-iteration setting.
+therefore hard and kinematic; it has no per-joint compliance.
 
 ## Spools and Motors
 

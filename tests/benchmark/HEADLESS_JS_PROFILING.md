@@ -134,6 +134,13 @@ substitutes another engine. Missing/stale native defaults require
 and is only valid with `--solver native`. Results identify the solver, engine,
 artifact SHA-256, build profile and build source hashes.
 
+Binaries built before [PR #196](https://github.com/tobbelobb/hp-sim5/pull/196)
+read a solver iteration count from each cable path record, which the current
+host leaves at zero. To time such a binary, add `--legacy-solver-iterations N`
+with the count its revision used (HP4 logo 10, HP3 and HP5 logo 1, autocal 20).
+`scripts/bench_solver.sh` does this for an old baseline when
+`LEGACY_BASELINE=1`. Current binaries ignore the value.
+
 Release and profiling builds default to PGO and host CPU tuning. Install the
 matching tools with `rustup component add llvm-tools-preview`. Training happens
 only in the build command: five worlds, 50,000 total fixed updates, no Rerun,

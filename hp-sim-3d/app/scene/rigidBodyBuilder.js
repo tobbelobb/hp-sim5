@@ -64,7 +64,7 @@ function applyRigidBodies(world, context, registry) {
         world.addComponent(bodyEnt, new VelocityComponent(bodyState.velocity.x, bodyState.velocity.y, bodyState.velocity.z));
         world.addComponent(bodyEnt, new MassComponent(bodyState.mass));
         addGravityIfDynamic(world, bodyEnt, bodyState.mass);
-        world.addComponent(bodyEnt, new RenderableComponent('line', palette?.rigidBody ?? palette?.rigidGroup ?? palette?.distanceConstraint ?? '#55ff88'));
+        world.addComponent(bodyEnt, new RenderableComponent('line', palette?.rigidBody ?? palette?.rigidGroup ?? '#55ff88'));
         world.addComponent(bodyEnt, new OrientationComponent(bodyState.orientation.x, bodyState.orientation.y, bodyState.orientation.z, bodyState.orientation.w));
         world.addComponent(bodyEnt, new PrevFinalOrientationComponent(bodyState.orientation.x, bodyState.orientation.y, bodyState.orientation.z, bodyState.orientation.w));
         world.addComponent(bodyEnt, new AngularVelocityComponent(bodyState.angularVelocity.x, bodyState.angularVelocity.y, bodyState.angularVelocity.z));

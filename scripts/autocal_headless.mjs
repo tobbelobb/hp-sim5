@@ -1,5 +1,4 @@
 // Persistent production Rust/WASM world and direct in-process RRF bridge owned by autocal.py.
-import { setSolverIterations } from '../hp-sim-3d/app/solver-iterations.js';
 import { setPhysicsSubsteps } from '../hp-sim-3d/app/physics-substeps.js';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -15,7 +14,6 @@ import { createExternalCommandController } from '../hp-sim-3d/app/externalComman
 import { RrfHttpBridge } from '../integrations/rrf/rrfHttpBridge.js';
 import { FlightRecorder } from '../hp-sim-3d/app/flightRecorder.js';
 import { captureFlightRecorderSnapshot } from '../hp-sim-3d/app/flightRecorderSnapshot.js';
-import { compileCableSolverWasm } from '../src/js/cable_joints_3d/wasm_cable_solver.js';
 import { WasmPhysicsEngine } from '../src/js/cable_joints_3d/wasm_physics_engine.js';
 
 const [scene, rrfUrl, _wsPort, apiPort, directory, initialLayering, recordingMode] = process.argv.slice(2);
@@ -27,19 +25,19 @@ let wasmModule = null, wasmArtifact;
 if (solverChoice === 'wasm') {
   const wasmPath = path.resolve(process.env.HP_SIM5_WASM_PATH || path.join(repoRoot, 'public/wasm/cable_solver.wasm'));
   const bytes = fs.readFileSync(wasmPath);
-  wasmModule = await compileCableSolverWasm(bytes);
+  wasmModule = await WebAssembly.compile(bytes);
   wasmArtifact = { path: wasmPath, sha256: createHash('sha256').update(bytes).digest('hex') };
 } else if (solverChoice !== 'native') {
   throw new Error(`Unsupported HP_SIM5_PHYSICS_SOLVER: ${solverChoice} (expected native or wasm)`);
 }
 
 let step = 0, epoch = 0, totalSteps = 0, speed = 1, collectorTime = 0, stopped = false, failure = null;
-let lineLayeringEnabled = initialLayering === 'true', closedLoopMotorsEnabled = false, physicsSubsteps, solverIterations;
+let lineLayeringEnabled = initialLayering === 'true', closedLoopMotorsEnabled = false, physicsSubsteps;
 let world, remote, dt, bakedScene, bakedSceneFile, bakedSceneHash;
 function buildWorld() {
   const cableSolverBackend = wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined;
   ({ world, remote, dt, bakedScene } = createHeadlessWorld(sceneText, {
-    lineLayeringEnabled, closedLoopMotorsEnabled, physicsSubsteps, solverIterations, cableSolverBackend,
+    lineLayeringEnabled, closedLoopMotorsEnabled, physicsSubsteps, cableSolverBackend,
   }));
   if (wasmArtifact) world.setResource('physicsArtifact', wasmArtifact);
   bakedSceneFile = `baked-scene${epoch ? `-${epoch}` : ''}.usda`;
@@ -69,7 +67,7 @@ function attachRecorder() {
   recorder.contextProvider = () => ({ backend: 'headless-js', physics_engine: world.getResource('physicsEngine'), physics_artifact: world.getResource('physicsArtifact'), scene, sourceText: sceneText,
     bakedSourceText: bakedScene, baked_scene_file: bakedSceneFile, baked_scene_sha256: bakedSceneHash,
     node_version: process.version, settings: Object.fromEntries(['gravity', 'dt', 'timeScale', 'enableLayering',
-      'layeringFrictionEffectiveRadius', 'closedLoopMotorsEnabled', 'physicsSubsteps', 'solverIterations'].map(key => [key, world.getResource(key)])) });
+      'layeringFrictionEffectiveRadius', 'closedLoopMotorsEnabled', 'physicsSubsteps'].map(key => [key, world.getResource(key)])) });
   world.setResource('flightRecorder', recorder);
   world.registerSystem(recorder);
   if (recorder.socket?.readyState === 1) recorder.update(world, 0);
@@ -104,7 +102,7 @@ function status() {
     recording_error: recordingError,
     baked_scene_file: bakedSceneFile, baked_scene_sha256: bakedSceneHash,
     settings: { enableLayering: world.getResource('enableLayering') === true,
-      closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true, physicsSubsteps: world.getResource('physicsSubsteps'), solverIterations: world.getResource('solverIterations'), timeScale: speed } };
+      closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true, physicsSubsteps: world.getResource('physicsSubsteps'), timeScale: speed } };
 }
 let lastClockWriteMs = 0;
 function writeClock(state = status(), { force = false } = {}) {
@@ -156,11 +154,6 @@ let controller;
 function attachController() {
   controller = createExternalCommandController({ world, url: 'ws://observation', WebSocketCtor: ObservationSocket,
     featureFlags: {
-      setSolverIterationsState(count) {
-        const applied = setSolverIterations(world, count);
-        solverIterations = count;
-        return applied;
-      },
       setPhysicsSubstepsState(count) { physicsSubsteps = setPhysicsSubsteps(world, count); },
       get lineLayeringEnabled() { return lineLayeringEnabled; },
       setLineLayeringEnabledState(enabled) {

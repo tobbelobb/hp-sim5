@@ -48,6 +48,9 @@ struct BlockWorkspace {
 
 const LENGTH_TOLERANCE: f64 = 1e-12;
 const MAX_DENSE_ROWS: usize = 64;
+// Sweeps a step may use before it is rejected. Ordinary steps balance long
+// before this; the cap only bounds pathological workloads.
+const MAX_SWEEPS: usize = 256;
 
 // Only shared mobile coordinates can transmit an impulse between rows.
 // Partition large systems so unrelated cables cannot change the method
@@ -322,7 +325,7 @@ fn shortening(row: &RowState, motion: &[f64]) -> f64 {
     row.jv.iter().map(|&(i, g)| motion[i] * g).sum()
 }
 
-fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) -> Result<(), StepError> {
+fn solve_multipliers(ws: &mut Workspace) -> Result<(), StepError> {
     let n = ws.states.len();
     ws.motion.fill(0.0);
     for row in &mut ws.states {
@@ -337,18 +340,11 @@ fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) -> Result<(), StepError> 
             ws.motion[i] = 0.0;
         }
     }
-    let limit = rows
-        .iter()
-        .map(|r| r.iterations)
-        .max()
-        .unwrap_or(1)
-        .clamp(32, 256);
     if n <= MAX_DENSE_ROWS {
         solve_block(
             &ws.states,
             &ws.rhs,
             0..n,
-            limit,
             &mut ws.motion,
             &mut ws.block,
         )?;
@@ -363,7 +359,6 @@ fn solve_multipliers(ws: &mut Workspace, rows: &[Row]) -> Result<(), StepError> 
                 &ws.states,
                 &ws.rhs,
                 group.iter().copied(),
-                limit,
                 &mut ws.motion,
                 &mut ws.block,
             )?;
@@ -379,7 +374,6 @@ fn solve_block(
     states: &[RowState],
     rhs: &[f64],
     indices: impl ExactSizeIterator<Item = usize> + Clone,
-    limit: usize,
     motion: &mut [f64],
     ws: &mut BlockWorkspace,
 ) -> Result<(), StepError> {
@@ -387,7 +381,7 @@ fn solve_block(
     ws.lambda.clear();
     ws.lambda.resize(n, 0.0);
     ws.delta.resize(n, 0.0);
-    for pass in 0..limit {
+    for pass in 0..MAX_SWEEPS {
         // Store U*lambda in the shared coordinate vector. A sweep costs
         // linear work in the number of row entries, even for large scenes.
         for (r, id) in indices.clone().enumerate() {
@@ -563,7 +557,7 @@ pub(crate) fn solve(
             st.compliance = compliance;
         }
     }
-    solve_multipliers(ws, rows)?;
+    solve_multipliers(ws)?;
     // At a guide, |x| has a corner. An independent point mass drawn
     // radially to a fixed guide can stop at its centre. Extending the
     // initial tangent past the centre gives a negative segment length.
@@ -626,7 +620,7 @@ pub(crate) fn solve(
         if old_size == ws.rhs.len() {
             break;
         }
-        solve_multipliers(ws, rows)?;
+        solve_multipliers(ws)?;
     }
     for ((row, st), &l) in rows.iter().zip(&ws.states).zip(&ws.lambda) {
         for &s in &st.spins {

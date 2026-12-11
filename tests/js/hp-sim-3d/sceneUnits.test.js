@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
-  AngularVelocityComponent, BearingFrictionComponent, DistanceConstraintComponent, MassComponent,
+  AngularVelocityComponent, BearingFrictionComponent, MassComponent,
   MomentOfInertiaComponent, OrientationComponent, PositionComponent, RadiusComponent,
   RenderableComponent, SceneEntityInfoComponent, VelocityComponent, World,
 } from '../../../src/js/cable_joints_3d/ecs.js';
@@ -68,7 +68,6 @@ function readPhysicalState(world) {
     bodies,
     dt: world.getResource('dt'),
     gravity: world.getResource('gravity'),
-    distances: read(DistanceConstraintComponent).map(joint => joint.restLength),
     cableJoints: read(CableJointComponent),
     cablePaths: read(CablePathComponent),
     extruder: read(ExtruderComponent),
@@ -94,7 +93,6 @@ test.each([true, false])('metre and millimetre machines have equivalent baked ph
     },
     dt: 0.002,
     gravity: { x: 0, y: 0, z: -0.1 },
-    distances: [1.5],
     cablePaths: [{ cableHalfWidth: lineLayeringEnabled ? 0.001 : 0,
       stiffnessPerUnitLength: 300, dampingPerUnitLength: 3 }],
   });

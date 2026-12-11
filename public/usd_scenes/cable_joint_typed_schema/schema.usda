@@ -23,8 +23,7 @@ class CableJoint "CableJoint" (
 
         CableJoint represents a unilateral distance constraint - it prevents the connected bodies
         from moving farther apart than the rest length, but allows them to move closer together
-        (creating slack in the cable). This is fundamentally different from a bilateral
-        DistanceJoint which maintains a fixed distance.
+        (creating slack in the cable). A rigid link, by contrast, keeps a fixed distance.
 
         Cable joints are typically used in sequences to model flexible cables, ropes, or chains
         connecting multiple objects in a scene.

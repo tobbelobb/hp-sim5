@@ -50,7 +50,6 @@ import {
   MomentOfInertiaComponent, RestitutionComponent, CoefficientOfFrictionComponent, layeringEnabled,
 } from '../../../src/js/cable_joints_3d/ecs.js';
 import { CableLinkComponent, CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
-import { compileCableSolverWasm } from '../../../src/js/cable_joints_3d/wasm_cable_solver.js';
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { OpenText, getAttribute, getRelationship, getChild, getChildren, materialProperties } from '../../../src/js/usd/stage.js';
 import { bakeCableSceneUsdaSource } from '../../../src/js/usd/cable_scene_baker.js';
@@ -1416,7 +1415,7 @@ function bindInput() {
   try {
     const wasm = await fetch(`${BASE}wasm/cable_solver.wasm`);
     if (!wasm.ok) throw new Error(`cable_solver.wasm: ${wasm.status}`);
-    backend = new WasmPhysicsEngine(await compileCableSolverWasm(await wasm.arrayBuffer()));
+    backend = new WasmPhysicsEngine(await WebAssembly.compile(await wasm.arrayBuffer()));
     const scene = await fetch(`${BASE}usd_scenes/flipper_scene.usda`);
     if (!scene.ok) throw new Error(`flipper_scene.usda: ${scene.status}`);
     sceneText = await scene.text();

@@ -38,19 +38,15 @@ node scripts/profile_headless.mjs --solver wasm --machine hp4 \
 Use `--compare /tmp/hp4-native.json` to check another engine against the
 recorded checkpoints. Keep repeats sequential and avoid other benchmarks or
 tests competing for CPU. The profiler uses the production headless world with a
-2 ms firmware tick, one substep, catalogue solver iterations, line layering
-and open-loop motors. Iteration counts up to 32 no longer change the result:
-the solver stops once the cables balance and always allows at least 32 sweeps.
-`--solver-iterations N` overrides the count.
+2 ms firmware tick, one substep, line layering and open-loop motors.
 
 For complete-logo path accuracy (native, closed loop), run:
 
 ```bash
 node tests/benchmark/logo_accuracy.mjs --machine hp4
-node tests/benchmark/logo_accuracy.mjs --machine hp4 --iterations 8
-node tests/benchmark/logo_accuracy.mjs --machine hp4 --substeps 4 --iterations 2
+node tests/benchmark/logo_accuracy.mjs --machine hp4 --substeps 4
 node tests/benchmark/logo_accuracy.mjs --machine hp4_w_line_layers --open-loop
 ```
 
-[HP4 solver convergence measurements](hp4_substeps.md) explain how the
-catalogue default was chosen with the earlier solver, and the stability bounds.
+[HP4 solver convergence measurements](hp4_substeps.md) record how an earlier
+solver's iteration setting was chosen, and the stability bounds.

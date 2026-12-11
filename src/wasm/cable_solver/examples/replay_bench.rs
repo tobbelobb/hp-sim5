@@ -35,17 +35,16 @@ fn main() {
     let repeats: usize = opt("--repeats").map_or(3, |s| s.parse().unwrap());
     let warmup: usize = opt("--warmup").map_or(0, |s| s.parse().unwrap());
     let rec = load(&std::fs::read(file).unwrap());
-    let iterations: Option<f64> = opt("--iterations").map(|s| s.parse().unwrap());
     let n: usize = opt("--steps").map_or(rec.steps.len(), |s| s.parse().unwrap()).min(rec.steps.len());
     let every: usize = opt("--every").map_or(50, |s| s.parse().unwrap());
     let mut times = Vec::new();
     for rep in 0..repeats {
-        let mut w = build(&rec, iterations);
+        let mut w = build(&rec);
         let mut trace = Vec::new();
         let tracing = rep == 0 && opt("--trace").is_some();
         // Untimed warmup (instruction cache/branch predictor) on a throwaway world.
         if warmup > 0 {
-            let mut x = build(&rec, iterations);
+            let mut x = build(&rec);
             for (dt, d) in rec.steps.iter().take(warmup.min(n)) {
                 apply(&mut x, d);
                 x.step(*dt).unwrap();
@@ -83,7 +82,7 @@ fn main() {
             let meta = {
                 let ents: Vec<String> = w.entities.iter().map(|e| format!("[{},{},{},{}]", e[43], e[75], e[50], e[51])).collect();
                 let paths: Vec<String> = (0..w.path_count())
-                    .map(|p| { let d = w.path_data(p); format!("{{\"joints\":{},\"ea\":{},\"iterations\":{}}}", d[0], d[2], d[5]) })
+                    .map(|p| { let d = w.path_data(p); format!("{{\"joints\":{},\"ea\":{}}}", d[0], d[2]) })
                     .collect();
                 format!("{{\"every\":{every},\"steps\":{n},\"dt\":{},\"entity_stride\":18,\"joint_stride\":7,\"entities\":[{}],\"paths\":[{}]}}",
                     rec.steps[0].0, ents.join(","), paths.join(","))

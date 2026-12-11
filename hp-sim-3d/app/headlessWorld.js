@@ -1,4 +1,3 @@
-import { setSolverIterations } from './solver-iterations.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { World } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText } from '../../src/js/usd/stage.js';
@@ -12,7 +11,7 @@ import { setKinematicMotorMode } from './hangprinter_runtime.js';
 import { PerformanceMonitor } from './performance-monitor.js';
 
 // The same scene construction and system order used by the production app.
-export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, closedLoopMotorsEnabled = false, kinematicMotors = false, physicsSubsteps = undefined, solverIterations = undefined, profiling = {}, cableSolverBackend = undefined,
+export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, closedLoopMotorsEnabled = false, kinematicMotors = false, physicsSubsteps = undefined, profiling = {}, cableSolverBackend = undefined,
   scenePrimPath, requireRrfTimestep = true } = {}) {
   const sceneName = sceneText.match(/defaultPrim\s*=\s*"([^"]+)"/)?.[1];
   if (!sceneName && !scenePrimPath) throw new Error('Scene has no defaultPrim');
@@ -27,7 +26,6 @@ export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, clo
   applyEntityPlan(world, buildEntityPlan(checked));
   setLineLayeringFeatureFlags(world, lineLayeringEnabled);
   setClosedLoopMotorFeatureFlags(world, closedLoopMotorsEnabled);
-  if (solverIterations !== undefined) setSolverIterations(world, solverIterations);
   if (physicsSubsteps !== undefined) setPhysicsSubsteps(world, physicsSubsteps);
   registerSimulationSystems(world, { cableSolverBackend });
   setKinematicMotorMode(world, kinematicMotors);

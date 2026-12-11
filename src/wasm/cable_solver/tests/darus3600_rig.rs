@@ -47,7 +47,7 @@ fn rope_per_drum(
     }];
     // Test drum pays out, load drum winds in.
     let links = [(SPOOL_END, false, 15.0), (SPOOL_END, true, 15.0)];
-    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     // Explicitly declare that the pre-wound rope on the CATi rig was wound at `force`.
     w.set_cable_spool_params(0, radial_flattening, strained_spool, force);
@@ -289,7 +289,7 @@ fn measured_motor_trajectory_replay_3600() {
                 pb: [span / 2.0, RADIUS, 0.0],
             }];
             let links = [(SPOOL_END, false, 15.0), (SPOOL_END, true, 15.0)];
-            let mut w = world(vec![test, load], vec![path(&links, &segs, ea_dpro, 0.0, 4.0)]);
+            let mut w = world(vec![test, load], vec![path(&links, &segs, ea_dpro, 0.0)]);
             w.options[1] = 0.0;
             w.set_cable_spool_params(0, k_r, strained, f0);
 
