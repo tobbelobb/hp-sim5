@@ -3572,7 +3572,7 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
         action=argparse.BooleanOptionalAction,
         default=None,
         help="Run fixed-pose force-step compliance probes during collection to measure axial line "
-             "stiffness M666 S (default: enabled in simulation for flex-enabled machines, opt-in on hardware).",
+             "stiffness M666 S after a checked encoder bootstrap (default: off).",
     )
     parser.add_argument("--force-contrast", action=argparse.BooleanOptionalAction, default=False,
                         help="Let the Schur-complement Ds-optimal planner schedule sweeps at both low and high "

@@ -236,7 +236,11 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
 def test_only_bound_rough_paths_participate_in_replay(tmp_path):
     path = tmp_path / "sweeps.json"
     rough = path.with_suffix(".rough_bootstrap.json")
-    rough.write_text(json.dumps(_dataset()))
+    rough_data = _dataset()
+    rough_data["version"] = "2.0"
+    for index, sweep in enumerate(rough_data["sweeps"]):
+        sweep["id"] = str(index)
+    rough.write_text(json.dumps(rough_data))
     assert bootstrap.recorded_validation_paths(path) == (None, 3)
     refined = _dataset()
     refined["version"] = "2.0"
@@ -247,6 +251,7 @@ def test_only_bound_rough_paths_participate_in_replay(tmp_path):
     assert bootstrap.recorded_validation_paths(path) == (None, 3)
     bootstrap.write_bootstrap_state(path, "complete", checked_rough_path=rough)
     assert bootstrap.recorded_validation_paths(path) == (json.loads(rough.read_text()), len(refined["sweeps"]))
-    rough.write_text("{}")
+    rough_data["sweeps"][0]["data_points"][0]["l_sensor"] += 1
+    rough.write_text(json.dumps(rough_data))
     with pytest.raises(ValueError, match="no longer matches"):
         bootstrap.recorded_validation_paths(path)

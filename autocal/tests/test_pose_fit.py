@@ -327,12 +327,13 @@ def test_collector_trace_replaces_point_history():
 
 
 def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, _, _ = _traced_spool_dataset()
     # Row 0 has all 4 axes None (> dims=3 -> "missing"); rows 1..3 have 1 known command + 3 None (-> "estimated").
     # The trace has no command_outcomes, so every setpoint rests on the request alone.
-    cmd_only = dataset_spool_force_summary(dataset)
+    anchors = np.asarray(list(dataset["config"]["m669"].values()))
+    cmd_only = dataset_spool_force_summary(dataset, anchors=anchors)
     assert cmd_only["direction_counts"] == {"proxy:command_assumed": 3, "estimated": 9, "missing": 4}
     assert cmd_only["winding_counts"] == {"projected:proxy:command_assumed": 3, "projected:estimated": 9, "missing": 4}
     assert cmd_only["assumed_command_cells"] == 3
@@ -352,20 +353,20 @@ def test_spool_force_summary_distinguishes_commanded_and_measured_sources():
 
     # A3: an untyped legacy reading declares neither station nor source. It is reported and never replayed.
     tr["measured_forces_n"] = meas
-    legacy = dataset_spool_force_summary(dataset)
+    legacy = dataset_spool_force_summary(dataset, anchors=anchors)
     assert legacy["direction_counts"] == base and legacy["unknown_station_readings"] == 1
     del tr["measured_forces_n"]
 
     # An M569.8-style estimate is a drive-side proxy, never an observation at the mover.
     tr["force_readings"] = [_reading("nominal_direction_force", "firmware", meas, times=tr["time_ms"])]
-    nominal = dataset_spool_force_summary(dataset)
+    nominal = dataset_spool_force_summary(dataset, anchors=anchors)
     assert nominal["direction_counts"] == {**base, "proxy:command_assumed": 2, "proxy:nominal:firmware": 1}
     assert not any(label.startswith("observed:") for label in nominal["direction_counts"])
     assert nominal["readings"][0]["assumptions"] == WINDING["m569_8_inference"]["assumptions"]
 
     # A proximal strand reading enters at the drum and leaves the direction basis untouched.
     tr["force_readings"] = [_reading("proximal_strand_tension", "sensor", meas, times=tr["time_ms"])]
-    proximal = dataset_spool_force_summary(dataset)
+    proximal = dataset_spool_force_summary(dataset, anchors=anchors)
     assert proximal["direction_counts"] == base
     assert proximal["winding_counts"]["proximal:sensor"] == 1
     assert proximal["unknown_station_readings"] == 0
@@ -423,12 +424,13 @@ def _winding_dataset(forces, readings=(), legacy=None, outcomes=None, setpoints=
     return dataset, FlexModel.from_m666(WINDING["m666"], num_axes=1)
 
 
-def _replay(dataset, model, *, include_simulator=False):
-    from autocal.pose_fit import _trace_force_context, dataset_spool_corrections, winding_tensions_with_sources
-
-    traced, forces, sources = _trace_force_context(dataset, include_simulator=include_simulator)
+def _replay(dataset, model):
+    from autocal.tools.spool_replay_diagnostics import (
+        instrumented_force_context, instrumented_spool_corrections, winding_tensions_with_sources,
+    )
+    traced, forces, sources = instrumented_force_context(dataset)
     _, labels = winding_tensions_with_sources(model, traced, forces, sources)
-    return dataset_spool_corrections(dataset, model, include_simulator=include_simulator).item(), forces[1, 0], sources[1, 0], labels[1, 0]
+    return instrumented_spool_corrections(dataset, model).item(), forces[1, 0], sources[1, 0], labels[1, 0]
 
 
 _F, _P, _LOSSY, _NOMINAL, _TOTAL = (WINDING[k] for k in (
@@ -450,19 +452,24 @@ _F, _P, _LOSSY, _NOMINAL, _TOTAL = (WINDING[k] for k in (
 def test_winding_replays_each_force_at_its_station(forces, readings, expected, winding_label):
     """A3: an 80 N direction command and a 20 N proximal reading describe the same U=N=2 loading."""
     dataset, model = _winding_dataset(forces, readings)
-    deficit, _, _, label = _replay(dataset, model, include_simulator=True)
+    deficit, _, _, label = _replay(dataset, model)
     assert deficit == pytest.approx(WINDING[expected], rel=1e-12)
     assert deficit != pytest.approx(WINDING["conflated_deficit_mm"], rel=1e-3)
     assert deficit != pytest.approx(WINDING["b1_conflated_deficit_mm"], rel=1e-3)
     assert label == winding_label
 
 
-def test_calibration_winding_ignores_simulator_force_streams():
-    readings = [("proximal_strand_tension", "simulator", [_LOSSY, _LOSSY]),
-                ("total_direction_force", "simulator", [_TOTAL, _TOTAL])]
-    assert _replay(*_winding_dataset([_F, _F], readings)) == _replay(*_winding_dataset([_F, _F]))
-    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
-        _replay(*_winding_dataset([None, None], readings))
+def test_calibration_winding_ignores_all_instrument_streams():
+    from autocal.spool_replay import dataset_spool_corrections
+
+    for source in ("simulator", "sensor"):
+        readings = [("proximal_strand_tension", source, [_LOSSY, _LOSSY]),
+                    ("total_direction_force", source, [_TOTAL, _TOTAL])]
+        for commands in ([_F, _F], [None, None]):
+            assert dataset_spool_corrections(*_winding_dataset(commands, readings)).item() == (
+                dataset_spool_corrections(*_winding_dataset(commands)).item())
+    # No command or recoverable geometry: fall back to the assumed prewound density.
+    assert dataset_spool_corrections(*_winding_dataset([None, None])).item() == 0.0
 
 
 def test_nominal_estimate_stays_a_proxy_next_to_an_observed_mover_force():
@@ -487,7 +494,8 @@ def test_nominal_estimate_stays_a_proxy_next_to_an_observed_mover_force():
 
 
 def test_untyped_legacy_readings_are_not_replayed():
-    from autocal.pose_fit import dataset_spool_corrections, dataset_spool_force_summary
+    from autocal.pose_fit import dataset_spool_corrections
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, model = _winding_dataset([_F, _F], legacy=[_P, _P])
     assert dataset_spool_corrections(dataset, model).item() == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
@@ -530,12 +538,12 @@ def test_direction_and_proximal_inputs_vary_independently():
         "no-physics-step", "no-calibration", "no-location", "no-instrument", "no-tolerance", "negative-tolerance",
         "distal-leg"])
 def test_force_readings_must_carry_their_provenance(entry, message):
-    from autocal.pose_fit import dataset_spool_corrections
+    from autocal.tools.spool_replay_diagnostics import instrumented_spool_corrections
 
     dataset, model = _winding_dataset([_F, _F])
     dataset["spool_trace"][0]["force_readings"] = [entry]
     with pytest.raises(ValueError, match=message):
-        dataset_spool_corrections(dataset, model, include_simulator=True)
+        instrumented_spool_corrections(dataset, model)
 
 
 SNAPSHOT = FORCE_CASES["snapshot_readings"]
@@ -550,13 +558,13 @@ def _snapshot_dataset(**changes):
 
 def test_collector_snapshot_winds_at_the_mean_of_the_drum_strands():
     """A3 handoff: the collector's simulator reading is replayed as is, with its strand reduction declared."""
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, model = _snapshot_dataset()
-    deficit, _, _, label = _replay(dataset, model, include_simulator=True)
+    deficit, _, _, label = _replay(dataset, model)
     assert deficit == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
     assert label == "proximal:simulator"
-    [reading] = dataset_spool_force_summary(dataset, include_simulator=True)["readings"]
+    [reading] = dataset_spool_force_summary(dataset)["readings"]
     assert reading["timing"] == "aligned" and reading["max_abs_lag_ms"] == 0.0
     assert reading["assumptions"] == SNAPSHOT["force_reading"]["inference"]["assumptions"]
 
@@ -573,17 +581,17 @@ def test_collector_snapshot_winds_at_the_mean_of_the_drum_strands():
      "integer path and segment"),
 ], ids=["not-the-mean", "strand-count", "row-count", "negative-strand", "duplicate-strand", "strand-without-segment"])
 def test_strand_values_must_reduce_to_the_reading(changes, message):
-    from autocal.pose_fit import dataset_spool_corrections
+    from autocal.tools.spool_replay_diagnostics import instrumented_spool_corrections
 
     with pytest.raises(ValueError, match=message):
-        dataset_spool_corrections(*_snapshot_dataset(**changes), include_simulator=True)
+        instrumented_spool_corrections(*_snapshot_dataset(**changes))
 
 
 def test_declared_negative_processing_drops_a_cell_with_a_negative_strand():
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, _ = _snapshot_dataset(strand_values_n=[[[19, 21], [-1, 41]]], negative_values="unavailable")
-    summary = dataset_spool_force_summary(dataset, include_simulator=True)
+    summary = dataset_spool_force_summary(dataset)
     [reading] = summary["readings"]
     assert reading["dropped_negative"] == 1 and reading["cells"] == 1
     # The dropped 20 N mean is not wound; with no other force the winding row stays unresolved.
@@ -608,16 +616,18 @@ def test_merged_snapshots_must_agree_on_strand_values():
 def test_overlapping_readings_of_one_quantity_are_rejected():
     from autocal.pose_fit import dataset_spool_corrections
 
+    from autocal.tools.spool_replay_diagnostics import instrumented_spool_corrections
+
     dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P]),
                                                  ("proximal_strand_tension", "simulator", [None, _P])])
-    # Calibration uses the hardware sensor even when a diagnostic snapshot overlaps.
+    # Calibration uses the command independently of overlapping instrumentation.
     assert dataset_spool_corrections(dataset, model).item() == pytest.approx(WINDING["expected_deficit_mm"])
     with pytest.raises(ValueError, match="overlapping proximal_strand_tension"):
-        dataset_spool_corrections(dataset, model, include_simulator=True)
+        instrumented_spool_corrections(dataset, model)
 
 
 def test_unreported_commands_stay_identifiable_as_assumptions():
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     labels = {}
     for setpoint in ("torque", "unreported"):
@@ -644,7 +654,7 @@ def test_rejection_keeps_the_provenance_of_the_accepted_setpoint():
     _, direction, source, label = _replay(dataset, model)
     assert (direction, source, label) == (_F, "proxy:command_reported", "projected:proxy:command_reported")
 
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
     summary = dataset_spool_force_summary(dataset)
     assert summary["sampled_command_state"]["rejected"] == 1 and summary["assumed_command_cells"] == 0
 
@@ -656,16 +666,16 @@ def test_rejection_keeps_the_provenance_of_the_accepted_setpoint():
 @pytest.mark.parametrize("sample_ms, tolerance_ms", [(1000.0, 50.0), (2060.0, 50.0)], ids=["early", "late"])
 def test_reading_on_the_trace_clock_must_accompany_its_read(sample_ms, tolerance_ms):
     """Review case: a 20 N reading sampled 1,000 ms before its read is not a sample of that read."""
-    from autocal.pose_fit import dataset_spool_corrections
+    from autocal.tools.spool_replay_diagnostics import instrumented_spool_corrections
 
     dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P], {
         "sample_time_ms": [[0.0, sample_ms]], "alignment_tolerance_ms": tolerance_ms})])
     with pytest.raises(ValueError, match="from its encoder read; alignment_tolerance_ms is 50"):
-        dataset_spool_corrections(dataset, model)
+        instrumented_spool_corrections(dataset, model)
 
 
 def test_aligned_and_unaligned_readings_are_labelled():
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P], {
         "sample_time_ms": [[5.0, 1990.0]], "alignment_tolerance_ms": 20.0})])
@@ -688,16 +698,16 @@ def test_aligned_and_unaligned_readings_are_labelled():
 
 @pytest.mark.parametrize("quantity", ["proximal_strand_tension", "total_direction_force"])
 def test_negative_force_readings_are_rejected(quantity):
-    from autocal.pose_fit import dataset_spool_corrections
+    from autocal.tools.spool_replay_diagnostics import instrumented_spool_corrections
 
     dataset, model = _winding_dataset([_F, _F], [(quantity, "sensor", [_P, -3.0])])
     with pytest.raises(ValueError, match="-3 N on axis 0, row 1; a .* is a tensile magnitude"):
-        dataset_spool_corrections(dataset, model)
+        instrumented_spool_corrections(dataset, model)
 
 
 def test_declared_negative_processing_drops_samples_instead_of_clipping():
     """A dropped sample leaves the cell to the next input in order, never a 0 N reading."""
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, -3.0],
                                                   {"negative_values": "unavailable"})])
@@ -715,7 +725,7 @@ def test_declared_negative_processing_drops_samples_instead_of_clipping():
 
 def test_sampled_command_state_counts_retained_reads_not_commands():
     """One rejected request seen at three retained reads is three cells, reported as sampled state."""
-    from autocal.pose_fit import dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
     dataset, _ = _winding_dataset([_F, _F], outcomes=["rejected", "rejected"])
     trace = dataset["spool_trace"][0]
@@ -729,7 +739,7 @@ def test_sampled_command_state_counts_retained_reads_not_commands():
 
 
 def test_summary_states_the_endpoint_winding_approximation():
-    from autocal.pose_fit import WINDING_INTERVAL_RULE, dataset_spool_force_summary
+    from autocal.tools.spool_replay_diagnostics import WINDING_INTERVAL_RULE, dataset_spool_force_summary
 
     summary = dataset_spool_force_summary(_winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P])])[0])
     assert summary["winding_interval_rule"] == WINDING_INTERVAL_RULE
@@ -748,8 +758,6 @@ def test_summary_states_the_endpoint_winding_approximation():
     (lambda d: d["sweeps"][0]["data_points"][1].pop("spool_trace_session"), "cannot be merged"),
     (lambda d: d["sweeps"][0]["data_points"][1].update(spool_trace_reads=7), "cannot be merged"),
     (lambda d: d["spool_trace"][0].update(force_source="measured"), "force_source"),
-    (lambda d: d["spool_trace"][0].update(force_readings=[
-        {**_reading("proximal_strand_tension", "sensor", [[1.0]] * 4), "values_n": [[1.0]] * 4}]), "malformed values_n"),
     (lambda d: d["spool_trace"][0].update(command_outcomes=[["acknowledged"] * 4] * 4), "command outcome"),
 ])
 def test_inconsistent_spool_trace_is_an_error(corrupt, message):
@@ -771,15 +779,23 @@ def test_untraced_dataset_with_drum_storage_is_an_error():
     assert "fresh calibration" in untraced_history_error(dataset)
     traced, _, _ = _traced_spool_dataset()
     assert untraced_history_error(traced) is None
-    # Without configured anchors (M669), position-mode rows during winding remain missing and raise.
-    no_m669, _, _ = _traced_spool_dataset()
-    no_m669["config"].pop("m669", None)
-    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
-        dataset_stretch(no_m669)
     assert untraced_history_error({"sweeps": []}) is None
     # Without K and V too: the next collection may enable them, and these points have no history.
     dataset["config"]["m666_before_data_collection"].update(K=0.0, V=0)
     assert "fresh calibration" in untraced_history_error(dataset)
+
+
+def test_winding_reconstructs_with_fitted_geometry_only():
+    from autocal.spool_replay import dataset_spool_corrections
+
+    dataset, _, model = _traced_spool_dataset()
+    fitted = np.asarray(list(dataset["config"]["m669"].values()))
+    provisional = dataset_spool_corrections(dataset, model)
+    reconstructed = dataset_spool_corrections(dataset, model, anchors=fitted)
+    assert np.max(np.abs(reconstructed - provisional)) > 1e-4
+    dataset["config"]["m669"]["C"] = [-500, 1400, -1800]
+    np.testing.assert_array_equal(dataset_spool_corrections(dataset, model), provisional)
+    np.testing.assert_array_equal(dataset_spool_corrections(dataset, model, anchors=fitted), reconstructed)
 
 
 def test_point_friction_sensitivity():

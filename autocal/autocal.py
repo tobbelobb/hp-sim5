@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import queue
+import shutil
 import signal
 import sys
 import threading
@@ -13,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from autocal.observations import load_observations
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
 from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
@@ -275,7 +277,7 @@ def _full_auto_loop(
         print(f"; {error}")
         return 2
     if dataset_path.exists() and not no_collect:
-        existing = _load_json(dataset_path)
+        existing = load_observations(dataset_path)
         if error := (untraced_history_error(existing)
                      or profile_policy_error(existing, allow_force_contrast=force_contrast)):
             print(f"; {error}")
@@ -329,10 +331,6 @@ def _full_auto_loop(
         extended_reference.emit("run_complete", returncode=code)
         return code
 
-    owns_headless_rrf = (
-        headless_sim is not None and not no_collect and headless_sim.manifest.get("owned_rrf") is True
-    )
-
     if extended_reference.enabled() and stage_artifacts is None:
         stage_artifacts = dataset_path.with_name(f"{dataset_path.stem}.stages")
     if stage_artifacts is not None:
@@ -354,7 +352,7 @@ def _full_auto_loop(
         summary_meta: Optional[Dict[str, object]] = None,
     ) -> int:
         nonlocal applying_solution
-        dataset_now = _load_json(work_path)
+        dataset_now = load_observations(work_path)
         sweep_ids: List[str] = []
         sweeps_now = dataset_now.get("sweeps")
         if isinstance(sweeps_now, list):
@@ -471,8 +469,8 @@ def _full_auto_loop(
         model = best_plan.get("physical_model")
         continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
                      or getattr(model, "compliance_estimator", None) == "continued")
-        if continued and not owns_headless_rrf:
-            _log_console("; continued-loading calibration is report-only on external firmware")
+        if continued:
+            _log_console("; continued-loading calibration is report-only")
             return _finalize(0)
         skip_sim_send = bool(sim and no_collect and not server_explicit)
         if headless_sim is not None and not no_collect:
@@ -551,7 +549,7 @@ def _full_auto_loop(
     if dataset_path.exists():
         with _log_context():
             machine_type = _require_machine_type(
-                _load_json(dataset_path),
+                load_observations(dataset_path),
                 expected=machine_type,
                 context=str(dataset_path),
                 mismatch="warn",
@@ -607,11 +605,11 @@ def _full_auto_loop(
         base_radii=base_radii,
         buildup_factor=buildup_factor,
     )
-    if compliance_estimator == "continued" and not no_collect and not owns_headless_rrf:
+    if compliance_estimator == "continued" and not no_collect:
         if (_collector_has_base_radii_override(collector_args_eff)
                 or _arg_has_flag(collector_args_eff, "--force-buildup-factor", "--forceBuildupFactor")):
             _log_console(
-                "; continued-loading collection on external firmware requires the current spool settings. "
+                "; continued-loading collection requires the current spool settings. "
                 "Remove the base-radii and buildup-factor overrides, which write M666 before measurement."
             )
             return _finalize(2)
@@ -793,6 +791,7 @@ def _full_auto_loop(
         return bool(decision["should_probe"]), decision
 
     validation_bootstrap = None
+    checked_probe_anchors = None
     checked_hp5_seed = None
     collected_bootstrap = not dataset_path.exists()
     if collected_bootstrap:
@@ -846,9 +845,8 @@ def _full_auto_loop(
             argv_eff.append("--hp-sim-reset")
         if "--return-to-origin" not in argv_eff and "--returnToOrigin" not in argv_eff:
             argv_eff.append("--return-to-origin")
-        # Checked bootstrap replaces its rough sweeps with equal-strain sweeps, so skip
-        # compliance probing on the discarded rough passes.
-        bootstrap_argv = _with_compliance_probe(argv_eff, enabled=not checked_bootstrap)
+        # Probe caps need a checked estimate. The initial sweeps collect that geometry.
+        bootstrap_argv = _with_compliance_probe(argv_eff, enabled=False)
 
         cmd = [
             "node",
@@ -879,28 +877,30 @@ def _full_auto_loop(
         _log_line(f"; bootstrap dataset written to {dataset_path}")
 
         if checked_bootstrap:
-            rough = _load_json(dataset_path)
+            rough = load_observations(dataset_path)
             checks = []
             rough_path = dataset_path.with_suffix(".rough_bootstrap.json")
             check_path = dataset_path.with_suffix(".rough_bootstrap_checks.json")
             # Tune once; every subsequent collection shares the encoder origin and forces.
             force_args, _, _ = _inject_force_args(rough, [arg for arg in argv_eff if arg != "--hp-sim-reset"])
 
-            def _collect_bootstrap_sweep(cfg, tag, *, previous, profile=None, compliance_probe=True):
+            def _collect_bootstrap_sweep(cfg, tag, *, previous, profile=None, probe_anchors=None):
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
                 cmd = _suggested_collect_command(
                     cfg_path, cfg, machine_type=machine_type, output_file=output_path,
                     completed_sweeps=sum(bool(s.get("data_points")) for s in previous["sweeps"]),
-                    extra_args=_with_compliance_probe(force_args, enabled=compliance_probe),
+                    extra_args=_with_compliance_probe(force_args, enabled=probe_anchors is not None),
                 )
                 if profile is not None:
                     cmd.extend(["--sensor-force-profile", str(profile)])
+                if probe_anchors is not None:
+                    cmd.extend(["--probe-estimated-anchors", json.dumps(probe_anchors.tolist())])
                 _log_line(";   " + " ".join(cmd))
                 with _log_context():
                     _run_collection_command(cmd)
-                result = _load_json(output_path)
+                result = load_observations(output_path)
                 # Adaptive planning can choose another target after rejection. Bootstrap
                 # requires a measurement for each requested configuration.
                 sweeps = result.get("sweeps", [])
@@ -923,8 +923,7 @@ def _full_auto_loop(
                     if extra == MAX_EXTRA_ROUGH_SWEEPS:
                         raise ValueError(f"rough geometry is still unreliable after {len(rough['sweeps'])} sweeps")
                     cfg = next_rough_sweep(rough, rough_anchors)
-                    added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", previous=rough,
-                                                     compliance_probe=False)
+                    added = _collect_bootstrap_sweep(cfg, f"rough_extra_{extra + 1}", previous=rough)
                     rough = _merge_sweep_datasets(rough, added)
                     _write_json(dataset_path, rough)
                 # Never mix rough constant-force observations with refined observations.
@@ -943,11 +942,12 @@ def _full_auto_loop(
                         )
                     measured = _collect_bootstrap_sweep(
                         cfg, f"equal_strain_{index}", previous=refined, profile=profile,
-                        compliance_probe=probe_this_sweep,
+                        probe_anchors=rough_anchors if probe_this_sweep else None,
                     )
                     refined = _merge_sweep_datasets(refined, measured)
                     _write_json(dataset_path.with_suffix(".refining_bootstrap.json"), refined)
                 _write_json(dataset_path, refined)
+                checked_probe_anchors = rough_anchors
                 if machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced"):
                     checked_hp5_seed = rough_anchors
                 write_bootstrap_state(dataset_path, "complete", checked_rough_path=rough_path)
@@ -970,7 +970,7 @@ def _full_auto_loop(
     replay_index = 0
     replay_work_path: Optional[Path] = None
     if dataset_path.exists():
-        dataset_full = _load_json(dataset_path)
+        dataset_full = load_observations(dataset_path)
         sweeps_full = dataset_full.get("sweeps")
         units = ([[sweeps_full[index] for index in group] for group in measurement_groups(dataset_full)]
                  if isinstance(sweeps_full, list) else [])
@@ -982,12 +982,20 @@ def _full_auto_loop(
                 _log_console(f"; cannot verify recorded validation paths: {error}")
                 return _finalize(2)
             if validation_bootstrap is not None:
+                estimate, check = assess_rough_geometry(validation_bootstrap, use_noise_mean=bool(use_noise_mean))
+                if check["ready"]:
+                    checked_probe_anchors = estimate
                 if machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced"):
-                    checked_hp5_seed, check = assess_rough_geometry(validation_bootstrap, use_noise_mean=bool(use_noise_mean))
                     if not check["ready"]:
                         _log_console(f"; recorded rough geometry failed its restart check: {check}")
                         return _finalize(2)
+                    checked_hp5_seed = estimate
                 _normalize_dataset_point_roles(validation_bootstrap)
+        if (not collected_bootstrap and not no_collect and len(units) <= initial_count
+                and dataset_full != _load_json(dataset_path)):
+            raw_path = _unique_path(dataset_path.with_suffix(".original.json"))
+            shutil.copyfile(dataset_path, raw_path)
+            _log_line(f"; original recording retained at {raw_path}")
         if not collected_bootstrap and len(units) > initial_count:
             replay_mode = True
             replay_work_path = dataset_path.with_suffix(".replay_tmp.json")
@@ -1716,7 +1724,7 @@ def _full_auto_loop(
                     _log_console(f"Still has patience for {remaining} more attempts.")
                     next_sweep = replay_sweeps[replay_index]
                     replay_index += 1
-                    base_dataset = _load_json(work_path)
+                    base_dataset = load_observations(work_path)
                     new_dataset = dict(base_dataset)
                     new_dataset["timestamp"] = datetime.now().isoformat()
                     new_dataset["sweeps"] = list(next_sweep)
@@ -1751,19 +1759,21 @@ def _full_auto_loop(
                     if plan.get("collection_error"):
                         _log_console("; " + str(plan["collection_error"]))
                         return _finalize(2)
-                    if _load_json(work_path).get("acquisition_rejections"):
+                    if load_observations(work_path).get("acquisition_rejections"):
                         return _accept_best("workspace-exhausted")
                     _log_console("; No valid candidate to collect; stopping.")
                     return _finalize(2)
 
                 if compliance_probe_schedule == "adaptive":
                     probe_this_sweep, _ = _adaptive_compliance_probe(
-                        plan.get("dataset") or _load_json(work_path),
+                        plan.get("dataset") or load_observations(work_path),
                         plan.get("anchors"),
                         plan.get("home_offsets_mm"),
                         context=f"iter {step}",
                     )
                     cmd = _with_compliance_probe(cmd, enabled=probe_this_sweep)
+                if checked_probe_anchors is not None:
+                    cmd = [*cmd, "--probe-estimated-anchors", json.dumps(checked_probe_anchors.tolist())]
 
                 _log_console("Collecting new sweep to try and beat it.")
                 _log_console(f"Still has patience for {remaining} more attempts.")
@@ -1777,8 +1787,8 @@ def _full_auto_loop(
                     return _finalize(2)
                 reset_pending = False
 
-                base_dataset = _load_json(work_path)
-                new_dataset = _load_json(collector_output)
+                base_dataset = load_observations(work_path)
+                new_dataset = load_observations(collector_output)
                 if plan.get("force_args_applied") and isinstance(plan.get("force_tuning"), dict):
                     cfg = new_dataset.get("config")
                     if isinstance(cfg, dict):
@@ -1897,7 +1907,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.dataset is not None and (error := bootstrap_state_error(args.dataset)):
         parser.error(error)
     if args.dataset is not None and args.dataset.exists() and not args.no_collect:
-        existing = _load_json(args.dataset)
+        existing = load_observations(args.dataset)
         if error := (untraced_history_error(existing)
                      or profile_policy_error(existing, allow_force_contrast=bool(args.force_contrast))):
             parser.error(error)
@@ -1910,6 +1920,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except FileNotFoundError as exc:
             parser.error(str(exc))
     collector_args = _clean_collector_args(args.collector_args)
+    if _arg_has_flag(collector_args, "--probe-estimated-anchors"):
+        parser.error("Compliance probe geometry comes from Autocal's encoder bootstrap")
     if args.compliance_bootstrap_sweeps is not None:
         if args.compliance_probe_schedule != "all":
             parser.error("--compliance-bootstrap-sweeps cannot be combined with --compliance-probe-schedule adaptive")
@@ -1921,8 +1933,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             parser.error("--compliance-bootstrap-sweeps requires a fresh dataset")
         if args.compliance_probe is False or _arg_has_flag(collector_args, "--no-compliance-probe"):
             parser.error("--compliance-bootstrap-sweeps requires compliance probes")
-        if not (args.sim or args.compliance_probe or _arg_has_flag(collector_args, "--compliance-probe")):
-            parser.error("--compliance-bootstrap-sweeps on hardware requires --compliance-probe")
+        if not (args.compliance_probe or _arg_has_flag(collector_args, "--compliance-probe")):
+            parser.error("--compliance-bootstrap-sweeps requires --compliance-probe")
     if args.physics_substeps is not None and not _arg_has_flag(collector_args, "--physics-substeps"):
         collector_args.extend(["--physics-substeps", str(args.physics_substeps)])
     if args.open_loop_motors and "--open-loop-motors" not in collector_args:

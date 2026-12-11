@@ -27,17 +27,18 @@ def test_slack_span_retains_its_drive_load_and_missing_range_retains_its_command
     np.testing.assert_equal(extra_on_guy, [[2., -2., 0., 1.]])
 
 
-def test_observed_loads_convert_replayed_material_at_its_home_reference():
+def test_command_and_sheave_model_convert_material_from_its_home_reference():
     # Direct, single-strand line, 100 mm guy, 1,000 N EA and a 1 mm/N support.
     # At home (500 mm, 10 N) the rig already carries 16 mm of extension.
     model = FlexModel(1000., [1.], [100.], structural_compliance_mm_per_n=[1.], home_tension_n=[10.])
     stretch = dict(model=model, spool_correction_mm=np.array([[3.]]),
-                   simulator_span_forces=np.array([[[30., 20.]]]))
+                   sensors=np.array([0]), known=np.array([[np.nan]]), forces=np.array([30.]),
+                   weight=20., passive=0., sheave_basis=np.array([[5.]]), sheave_friction_n=2.)
     # At 600 mm, 20 N on the span, 30 N on the guy: 12 + 3 + 20 = 35 mm.
     # The encoder reports home-referenced material before the +3 mm winding correction.
     ranges = LoadedRanges.prepare(np.array([[600. - 35. + 16. - 3.]]), np.array([[True]]),
                                   stretch, np.array([500.]), dimensions=2)
-    assert ranges.distances(None).item() == pytest.approx(600.)
+    assert ranges.distances(np.array([[[0., 1.]]])).item() == pytest.approx(600.)
 
 
 def test_rope_and_support_sensitivities_follow_reeving_on_each_axis():

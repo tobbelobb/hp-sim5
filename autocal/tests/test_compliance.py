@@ -350,7 +350,7 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     ])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "report-only on external firmware" in out
+    assert "continued-loading calibration is report-only" in out
     assert "Line model (M666): M666 S16250.0" in out
     assert sent == []
 
@@ -366,13 +366,12 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     dataset.write_text(json.dumps(recorded))
     for owned in (False, True):
         service.manifest = {"owned_rrf": owned}
-        spool_args = ["--force-buildup-factor", "0.5"] if owned else ["--preserve-buildup-factor"]
         assert ac.main([
             "--headless-sim", "--machine-type", "slideprinter", "--dataset", str(dataset),
             "--compliance-estimator", "continued", "--max-steps", "2",
-            "--collector-args", "--server", "http://127.0.0.1:12345", *spool_args,
+            "--collector-args", "--server", "http://127.0.0.1:12345", "--preserve-buildup-factor",
         ]) == 0
-        assert service.apply_parameters.call_count == int(owned)
+        service.apply_parameters.assert_not_called()
         assert sent == []
 
     # Live RRF path must fail non-zero and skip M500 when firmware ignores M666 S...

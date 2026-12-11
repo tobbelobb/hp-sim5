@@ -1,3 +1,4 @@
+import { recordCollectorReply } from '../../cli/collect_sweep_data.mjs';
 import { createSpoolTrace, forceModeOutcomes } from '../../primitives/spool_trace.mjs';
 import {
   command_state as commandState, snapshot_readings as snapshotReadings,
@@ -70,10 +71,10 @@ describe('createSpoolTrace', () => {
   // A3 handoff: the snapshot in each encoder reply becomes a typed proximal reading of that read.
   test('records the reply snapshot as a proximal strand tension reading', () => {
     const { motor_ids: motorIds, clock, records, force_reading: expected } = snapshotReadings;
-    const { trace, record } = createSpoolTrace(motorIds, { clock });
+    const { trace, record, forceReadings } = createSpoolTrace(motorIds, { clock });
     records.forEach(({ line, reply, time_ms: timeMs, observation }) => record(line, reply, timeMs, observation));
     expect(trace.angles_deg).toEqual([[0, -1000]]);
-    expect(trace.force_readings).toEqual([expected]);
+    expect(forceReadings).toEqual([expected]);
   });
 
   const snapshot = (generation, step, tensions, channels = ['A', 'B']) => ({
@@ -83,14 +84,33 @@ describe('createSpoolTrace', () => {
       { path, segment: 10 + path, proximal: true, distal: false, tension_n })) })),
   });
 
+  test('collector ingress sends only reply text to calibration and ignores injected snapshot clocks', () => {
+    const run = payload => {
+      const collector = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
+      const reply = '[0.00, -2.00]';
+      const observed = recordCollectorReply(collector, 'M569.3 P40.0:41.0', { reply, ...payload }, 25);
+      const { session_id: _session, ...trace } = collector.trace;
+      return { observed, trace };
+    };
+    const baseline = run({});
+    expect(baseline.observed).toEqual({ reply: '[0.00, -2.00]' });
+    const good = snapshot(1, 1, { A: [100], B: [200] });
+    good.clock_sample = { source: 'browser.researchClock', time_ms: 9999, generation: 1 };
+    expect(run({ forceObservation: good, truePose: [1, 2, 3], realizedTorque: 7 })).toEqual(baseline);
+    expect(run({ forceObservation: { ...good, motors: 'corrupt' }, force_readings: [{ source: 'firmware' }] }))
+      .toEqual(baseline);
+    expect(baseline.trace.time_ms).toEqual([25]);
+    expect(baseline.trace).not.toHaveProperty('force_readings');
+  });
+
   test('keeps reads without a snapshot and later generations apart', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0);
     record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 5, { A: [4], B: [6] }));
     record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20);
     record('M569.3 P40.0:41.0', '[-3.00, 0.00]', 30, snapshot(2, 1, { A: [7], B: [8] }));
-    const [first, second] = trace.force_readings;
-    expect(trace.force_readings).toHaveLength(2);
+    const [first, second] = forceReadings;
+    expect(forceReadings).toHaveLength(2);
     expect(first).toMatchObject({ generation: 1, values_n: [[null, 4, null, null], [null, 6, null, null]],
       sample_time_ms: [[null, 10, null, null], [null, 10, null, null]], sample_ids: [[null, 5, null, null], [null, 5, null, null]] });
     expect(first.inference).toEqual(second.inference);
@@ -98,38 +118,38 @@ describe('createSpoolTrace', () => {
   });
 
   // A clock polled after the reply (as the Klipper browser adapter does) must not time the read.
-  test('times a read and its snapshot by the reply, never by a later clock poll', () => {
+  test('keeps transport timestamps independent from snapshot payloads', () => {
     const replyAt = (step, sampleMs) => ({ ...snapshot(1, step, { A: [4], B: [6] }),
       clock_sample: { source: 'browser.researchClock', time_ms: sampleMs, generation: 1 } });
     const sampled = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
-    sampled.record('M569.3 P40.0:41.0', '[0.00, 0.00]', 25, replyAt(1, 20));
-    sampled.record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 48, replyAt(2, 40));
+    sampled.record('M569.3 P40.0:41.0', '[0.00, 0.00]', 20, replyAt(1, 20));
+    sampled.record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 40, replyAt(2, 40));
     expect(sampled.trace.time_ms).toEqual([20, 40]);
-    expect(sampled.trace.force_readings[0]).toMatchObject({ clock: 'browser.researchClock',
+    expect(sampled.forceReadings[0]).toMatchObject({ clock: 'browser.researchClock',
       sample_time_ms: [[20, 40], [20, 40]], sample_ids: [[1, 2], [1, 2]] });
 
     // Without a reply clock sample on the trace clock, the snapshot keeps its own clock (unaligned).
     const polled = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
     polled.record('M569.3 P40.0:41.0', '[0.00, 0.00]', 25, snapshot(1, 10, { A: [4], B: [6] }));
     expect(polled.trace.time_ms).toEqual([25]);
-    expect(polled.trace.force_readings[0]).toMatchObject({ clock: 'native.fixedStep', sample_time_ms: [[20], [20]] });
+    expect(polled.forceReadings[0]).toMatchObject({ clock: 'native.fixedStep', sample_time_ms: [[20], [20]] });
 
     // A trace clock stamped by each reply times the snapshot at the read.
     const stamped = createSpoolTrace(['40.0', '41.0'], { clock: 'headless.collectorClock', replyStamped: true });
     stamped.record('M569.3 P40.0:41.0', '[0.00, 0.00]', 25, snapshot(1, 10, { A: [4], B: [6] }));
-    expect(stamped.trace.force_readings[0]).toMatchObject({ clock: 'headless.collectorClock', sample_time_ms: [[25], [25]] });
+    expect(stamped.forceReadings[0]).toMatchObject({ clock: 'headless.collectorClock', sample_time_ms: [[25], [25]] });
   });
 
   test('shares one location per generation across its timing clocks', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
+    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
     const sampled = (step, tensions) => ({ ...snapshot(1, step, tensions),
       clock_sample: { source: 'browser.researchClock', time_ms: step * 2, generation: 1 } });
     // No reply sample: the snapshot's own clock. B has no motor yet.
     record('M569.3 P40.0:41.0', '[0.00, 0.00]', 5, snapshot(1, 1, { A: [4] }));
     // Reply sample on the trace clock, with a different A membership and B's first one.
-    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 12, sampled(5, { A: [4, 5], B: [6] }));
-    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 22, sampled(10, { A: [4], B: [6] }));
-    const [own, onTrace] = trace.force_readings;
+    record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, sampled(5, { A: [4, 5], B: [6] }));
+    record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20, sampled(10, { A: [4], B: [6] }));
+    const [own, onTrace] = forceReadings;
     expect([own.clock, onTrace.clock]).toEqual(['native.fixedStep', 'browser.researchClock']);
     expect(onTrace.locations).toEqual(own.locations);
     expect(own.locations[0].strands).toEqual([{ path: 0, segment: 10 }]);
@@ -138,7 +158,7 @@ describe('createSpoolTrace', () => {
   });
 
   test('keeps the encoder row when the optional snapshot is malformed', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
+    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation' });
     const malformed = [
       { ...snapshot(1, 1, { A: [4], B: [6] }), motors: [{ axis: 'A', entity: 0, strands: 'x' }, null] },
       { ...snapshot(1, 2, { A: [4], B: [6] }), encoder_channels: [null, null], clock_sample: 5 },
@@ -152,18 +172,18 @@ describe('createSpoolTrace', () => {
     });
     expect(trace.read).toEqual([0, 1, 2, 3, 4]);
     expect(trace.angles_deg[0]).toEqual([-1, -2, -3, -4, -5]);
-    expect(trace.force_readings.flatMap(stream => stream.values_n.flat()).every(value => value === null)).toBe(true);
-    expect(trace.force_readings.every(stream => stream.clock.trim())).toBe(true);
+    expect(forceReadings.flatMap(stream => stream.values_n.flat()).every(value => value === null)).toBe(true);
+    expect(forceReadings.every(stream => stream.clock.trim())).toBe(true);
   });
 
   // Membership (which strands) is separate from availability (whether every member has a tension).
   test('fills a location once its membership is first observed, whatever tensions it had', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     const incomplete = snapshot(1, 1, { A: [4], B: [6, NaN] });
     incomplete.motors.push({ ...incomplete.motors[0], entity: 9 });
     record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, incomplete);
     record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 2, { A: [4], B: [6, 8] }));
-    const [stream] = trace.force_readings;
+    const [stream] = forceReadings;
     expect(stream.locations).toEqual([
       { axis: 'A', motor_entity: 0, strands: [{ path: 0, segment: 10 }] },
       { axis: 'B', motor_entity: 1, strands: [{ path: 0, segment: 10 }, { path: 1, segment: 11 }] },
@@ -174,12 +194,12 @@ describe('createSpoolTrace', () => {
   });
 
   test('never takes a location from repeated strand identities', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     const repeated = snapshot(1, 1, { A: [4], B: [6, 6] });
     repeated.motors[1].strands[1].path = 0;
     repeated.motors[1].strands[1].segment = 10;
     record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, repeated);
-    const [stream] = trace.force_readings;
+    const [stream] = forceReadings;
     expect(stream.locations[1]).toBeNull();
     expect(stream.values_n).toEqual([[4], [null]]);
     record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 2, { A: [4], B: [6, 8] }));
@@ -187,7 +207,7 @@ describe('createSpoolTrace', () => {
   });
 
   test('leaves an axis unread when its channels, strand identities or membership are ambiguous', () => {
-    const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     const strandsOfB = (step, edit) => {
       const value = snapshot(1, step, { A: [4], B: [6, 8] });
       edit(value.motors[1].strands);
@@ -200,7 +220,7 @@ describe('createSpoolTrace', () => {
     record('M569.3 P40.0:41.0', '[-4.00, 0.00]', 40, snapshot(1, 5, { A: [4], B: [6, 8] }, ['A']));
     record('M569.3 P40.0:41.0', '[-5.00, 0.00]', 50, { ...snapshot(1, 6, { A: [4], B: [6, 8] }), version: 2 });
     record('M569.3 P40.0:41.0', '[-6.00, 0.00]', 60, snapshot(1, 7, { A: [4], B: [6, 8] }));
-    const [stream] = trace.force_readings;
+    const [stream] = forceReadings;
     expect(stream.locations[1].strands).toEqual([{ path: 0, segment: 10 }, { path: 1, segment: 11 }]);
     // A repeated or non-integer strand identity, a changed strand set, a channel list that does not
     // match the read, and an unknown snapshot version leave cells unread; the located axis reads again.

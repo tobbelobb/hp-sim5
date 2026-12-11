@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from autocal.observations import load_observations
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal.compliance import (
     configured_stiffness_provenance,
@@ -79,7 +80,7 @@ def fit_ellipse_dataset(
     initial_radii_mm: Optional[np.ndarray] = None,
     initial_buildup_factor: Optional[np.ndarray] = None,
 ) -> Dict[str, object]:
-    dataset = _load_json(dataset_path)
+    dataset = load_observations(dataset_path)
     remapped_points = _normalize_dataset_point_roles(dataset)
     machine_type = _require_machine_type(dataset, context=str(dataset_path))
     num_anchors = int(dataset.get("num_anchors", 4))

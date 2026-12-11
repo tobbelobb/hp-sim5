@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from autocal._autocal_common import _merge_sweep_datasets
-from autocal.pose_fit import dataset_spool_force_summary
+from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,9 +25,9 @@ const snapshot = (generation, step, motors) => ({
   motors: motors.map(([axis, entity, tensions]) => ({ axis, entity, strands: tensions.map((tension_n, i) => (
     { path: 10 * entity + i, segment: 100 * entity + i, proximal: true, distal: false, tension_n })) })),
 });
-const { trace, record } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
 const saves = [];
-const save = () => saves.push(JSON.parse(JSON.stringify(trace)));
+const save = () => saves.push(JSON.parse(JSON.stringify({ ...trace, force_readings: forceReadings })));
 record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0);
 record('M569.3 P40.0:41.0', '[-10.00, 0.00]', 10);
 save();
@@ -78,7 +78,7 @@ def test_collector_snapshots_merge_append_only_and_replay(saves):
     assert saves[2]["force_readings"][0]["locations"][1]
     for order in (saves, saves[::-1], (saves[1], saves[0], saves[3], saves[2])):
         assert _merge(*order)["spool_trace"] == [{**last, "mm_per_degree": [1.0, 1.0]}]
-    summary = dataset_spool_force_summary(_merge(*saves), include_simulator=True)
+    summary = dataset_spool_force_summary(_merge(*saves))
     assert [(r["cells"], r["timing"]) for r in summary["readings"]] == [(2, "aligned"), (2, "aligned")]
     # Row 2 had an incomplete A strand set and no B motor; row 3 reads A at the 20 N mean.
     assert last["force_readings"][0]["values_n"] == [[None, None, None, 20, None], [None, None, None, 8, None]]

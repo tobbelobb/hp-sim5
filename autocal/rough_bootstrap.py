@@ -10,7 +10,7 @@ import numpy as np
 import json
 import hashlib
 from pathlib import Path
-from autocal.json_schema import load_json_file
+from autocal.observations import load_observations
 
 from autocal.active_learning import dataset_sweep_configs, generate_candidate_sweeps
 from autocal.anchor_seed import build_anchor_initial_guess
@@ -35,14 +35,14 @@ def _prefix_hash(sweeps):
 def write_bootstrap_state(dataset_path, stage, *, checked_rough_path=None, **details):
     path = Path(dataset_path).with_suffix(".bootstrap_state.json")
     if stage == "complete":
-        dataset = load_json_file(dataset_path, schema="sweep_dataset")
+        dataset = load_observations(dataset_path)
         from autocal.equal_strain import is_equal_strain
         if not is_equal_strain(dataset):
             raise ValueError("A complete bootstrap requires equal-strain measurements")
         if checked_rough_path is not None:
-            details["rough_sha256"] = hashlib.sha256(Path(checked_rough_path).read_bytes()).hexdigest()
+            details["rough_observations_sha256"] = _prefix_hash(load_observations(checked_rough_path))
         details.update(bootstrap_sweeps=len(dataset["sweeps"]),
-                       prefix_sha256=_prefix_hash(dataset["sweeps"]))
+                       prefix_observations_sha256=_prefix_hash(dataset["sweeps"]))
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps({"stage": stage, **details}, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
@@ -55,12 +55,15 @@ def recorded_validation_paths(dataset_path):
     if not marker.exists():
         return None, 3
     state = json.loads(marker.read_text())
-    if not state.get("rough_sha256"):
+    digest = state.get("rough_observations_sha256")
+    if not (digest or state.get("rough_sha256")):
         return None, 3
-    raw = path.with_suffix(".rough_bootstrap.json").read_bytes()
-    if hashlib.sha256(raw).hexdigest() != state["rough_sha256"]:
+    observations = load_observations(path.with_suffix(".rough_bootstrap.json"))
+    # Legacy digests include diagnostic bytes. They remain archival checksums;
+    # normal replay checks the recorded layout and refits the projected rough data.
+    if digest and _prefix_hash(observations) != digest:
         raise ValueError(f"Recorded rough bootstrap no longer matches its state: {path}")
-    return json.loads(raw), state["bootstrap_sweeps"]
+    return observations, state["bootstrap_sweeps"]
 
 
 def bootstrap_state_error(dataset_path):
@@ -77,21 +80,20 @@ def bootstrap_state_error(dataset_path):
         if not path.exists():
             return f"Completed bootstrap dataset is missing: {path}"
         try:
-            dataset = load_json_file(path, schema="sweep_dataset")
+            dataset = load_observations(path)
             from autocal.equal_strain import is_equal_strain
             count = state.get("bootstrap_sweeps")
             if (not isinstance(count, int) or count <= 0 or count > len(dataset["sweeps"])
                     or not (is_equal_strain(dataset) or (has_extra_sensor_data(dataset) and dataset_stretch(dataset) is not None))
-                    or _prefix_hash(dataset["sweeps"][:count]) != state.get("prefix_sha256")):
+                    or (state.get("prefix_observations_sha256") is not None
+                        and _prefix_hash(dataset["sweeps"][:count]) != state["prefix_observations_sha256"])):
                 return f"Completed bootstrap data no longer matches its state: {path}"
         except (OSError, ValueError, TypeError):
             return f"Invalid completed bootstrap dataset: {path}"
     elif path.exists() and path.with_suffix(".rough_bootstrap.json").exists():
         # Recognize interrupted passes from before the explicit state marker.
         try:
-            dataset = json.loads(path.read_text())
-            if not isinstance(dataset, dict):
-                return f"Unreadable legacy bootstrap dataset: {path}"
+            dataset = load_observations(path)
             from autocal.equal_strain import is_equal_strain
             if not is_equal_strain(dataset):
                 return f"Unfinished legacy bootstrap: {path}; use a fresh dataset path. Rough data are retained."
@@ -112,7 +114,7 @@ def assess_rough_geometry(dataset, *, use_noise_mean=True):
     anchors = fit["anchors"]
     vector = anchors_matrix_to_opt_vec(anchors, machine)
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
-    stretch = dataset_stretch(dataset)
+    stretch = fit["physical_model"].stretch_inputs(dataset)
     inliers = fit["point_residuals_mm"] <= max(1.0, 6.0 * fit["robust_scale_mm"])
     lengths = lengths[inliers]
     if stretch is not None:

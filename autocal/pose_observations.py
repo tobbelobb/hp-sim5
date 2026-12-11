@@ -250,6 +250,7 @@ def dataset_stretch(
     structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
     rope_stiffness_n: Optional[float] = None,
     require_pose_evidence: bool = True,
+    winding_anchors: Optional[np.ndarray] = None,
 ) -> StretchInputs | None:
     """Recorded sensor loads plus firmware compliance/spool model for per-pose range correction.
 
@@ -293,38 +294,12 @@ def dataset_stretch(
         forces=np.array([point["sensor_force_n"] for _, point in points]),
         weight=float(m666.get("W", 0.)) * 9.81,
         passive=float((config.get("force_tuning") or {}).get("force_low_n", 0.)),
-        spool_correction_mm=dataset_spool_corrections(dataset, model) if model.has_spool_physics else None,
+        spool_correction_mm=(dataset_spool_corrections(dataset, model, anchors=winding_anchors)
+                             if model.has_spool_physics else None),
         swivel=swivel,
         sheave_basis=line_motion_directions(dataset) * sheave_loss_counts(dataset)[None, :],
         sheave_friction_n=float(sheave_friction_n),
     )
-
-
-def with_simulator_span_forces(dataset: dict, stretch: dict) -> dict:
-    """Instrument the aligned HP5r point residuals with the last encoder read's loads.
-
-    A complete simulator snapshot supplies local span and guy loads directly.
-    This diagnostic keeps the existing material payout, including its inputs and
-    clock. In particular neither a recorded contact drop nor a distal load
-    becomes a winding force. The encoder statistic can cover a longer window
-    than its last force sample.
-    """
-    from autocal.contact_observation import aligned_span_forces, simulator_contact_routes
-
-    if stretch is None or dataset.get("machine_type") != "hangprinter_5_pulley_reduced":
-        raise ValueError("Simulator span correction requires the HP5r Flex model")
-    model = stretch["model"]
-    loads = []
-    for sweep in dataset["sweeps"]:
-        for point in sweep["data_points"]:
-            routes = simulator_contact_routes(point.get("force_observation"), "ABCDI")
-            loads.append([
-                aligned_span_forces(routes[axis], model.mechanical_advantage[i], model.lines_per_axis[i])
-                for i, axis in enumerate("ABCDI")
-            ])
-    if len(loads) != len(stretch["forces"]) or not loads:
-        raise ValueError("Simulator span correction requires one snapshot per point")
-    return {**stretch, "simulator_span_forces": np.asarray(loads, dtype=float)}
 
 
 def shift_dataset_home_offsets(dataset: dict, home_offsets_mm: Sequence[float]) -> dict:

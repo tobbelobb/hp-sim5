@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "autocal/sweep_dataset.schema.json",
-  "title": "Autocal Sweep Dataset",
+  "title": "Autocal Sweep Recording",
+  "description": "Archive-compatible format. Ordinary calibration projects the observations defined in physics/autocal_observation.md.",
   "type": "object",
   "required": [
     "version",
@@ -34,6 +35,10 @@
     },
     "timestamp": {
       "type": "string"
+    },
+    "observation_protocol": {
+      "type": "string",
+      "description": "Protocol of the collected observations when recorded by the collector."
     },
     "config": {
       "type": "object"
@@ -116,7 +121,7 @@
   },
   "$defs": {
     "forceObservation": {
-      "description": "Simulator readback at the final accepted encoder sample. See physics/force_observation.md.",
+      "description": "Legacy research snapshot at the final accepted encoder sample. Ordinary calibration excludes this field.",
       "type": "object",
       "required": ["version", "source", "clock", "generation", "step", "time_ms", "motors"],
       "properties": {
