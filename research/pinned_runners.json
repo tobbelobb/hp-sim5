@@ -163,6 +163,21 @@
         "date": "2026-12-11",
         "result": "Reproduced the reported 2.3224 mm anchor step when the old fifth sweep was crossed into the newer bootstrap, using the original CI diagnostics."
       }
+    },
+    {
+      "id": "dec10-b1-matched-contact",
+      "runner": "research/output/session-2026-12-10-b1-matched-contact/replay.py",
+      "revision": "ce2e08d4864a79bf6b5d55176ed489446d0a1c4d",
+      "revision_source": "PR #189 merge containing the matched-contact runner and its with_simulator_span_forces implementation.",
+      "check": {
+        "kind": "report",
+        "path": "research/output/session-2026-12-10-b1-matched-contact/report.md",
+        "section": "Anchor refit"
+      },
+      "verified": {
+        "date": "2026-12-11",
+        "result": "Replayed both archived HP5r runs. Input hashes and force-transfer results match the archived evidence exactly. Anchor and residual scores agree within 0.00018 mm."
+      }
     }
   ]
 }
