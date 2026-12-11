@@ -1001,8 +1001,7 @@ def _full_auto_loop(
                         return _finalize(2)
                     checked_hp5_seed = estimate
                 _normalize_dataset_point_roles(validation_bootstrap)
-        if (not collected_bootstrap and not no_collect and len(units) <= initial_count
-                and dataset_full != _load_json(dataset_path)):
+        if not collected_bootstrap and not no_collect and dataset_full != _load_json(dataset_path):
             raw_path = _unique_path(dataset_path.with_suffix(".original.json"))
             shutil.copyfile(dataset_path, raw_path)
             _log_line(f"; original recording retained at {raw_path}")

@@ -1,7 +1,6 @@
 # Refit the same HP3 measurements
 
-For historical reproduction, use the fitter and runner at `12f6364b`. Subsequent calibration versions exclude the simulator force streams that the historical winding replay used. [Hardware-visible input comparison](../../session-2026-12-11-autocal-path-validation/report.md)
-
+The pinned runner uses the original fitter at `d47d3d08`. The later merge at `12f6364b` also carries that fitter. Current Autocal excludes the simulator force streams used in this historical winding replay. [Runner registry](../../../pinned_runners.json) · [Hardware-visible input comparison](../../session-2026-12-11-autocal-path-validation/report.md)
 
 The fitter at `d47d3d08` reproduces the selected pre-merge and post-merge anchors through sweep six within 0.00002 mm. Fitting each archived prefix takes seconds and needs no simulator. The precision reported in the published history comes from separate split fits. The maximum absolute coordinate shift in this table is the stopping policy's input.
 
@@ -58,19 +57,18 @@ At four sweeps the post-merge detector sees strong support for 50 cycles per tur
 
 ## Reproduce
 
-Use the benchmark artifacts for [before #196](https://github.com/tobbelobb/hp-sim5/actions/runs/48608087524) and [after #196](https://github.com/tobbelobb/hp-sim5/actions/runs/48659499172). Pass each artifact's `diagnostics/*` directory containing `sweeps.json`, `sweeps.refining_bootstrap.json` and `sweeps.full_auto_log.jsonl`. From the repository root, set `old` and `new` to those directories and run these commands.
+Use the benchmark artifacts for [before #196](https://github.com/tobbelobb/hp-sim5/actions/runs/48608087524) and [after #196](https://github.com/tobbelobb/hp-sim5/actions/runs/48659499172). Pass the absolute path to each artifact's `diagnostics/*` directory containing `sweeps.json`, `sweeps.refining_bootstrap.json` and `sweeps.full_auto_log.jsonl`. From the repository root, set `old` and `new` to those directories and run these commands.
 
 ```bash
-export PYTHONPATH="$PWD"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 export XLA_FLAGS='--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1'
-replay=research/output/session-2026-12-11-hp3-stress-regression/evidence/replay_prefixes.py
-.venv/bin/python "$replay" "$old" --modes default
-.venv/bin/python "$replay" "$new"
-.venv/bin/python "$replay" "$old" --cross-with "$new" --modes default ripple-off
-.venv/bin/python "$replay" "$new" --cross-with "$old" --modes default ripple-off
+replay() { .venv/bin/python scripts/run_pinned_runner.py dec11-hp3-stress-prefixes -- "$@"; }
+replay "$old" --modes default
+replay "$new"
+replay "$old" --cross-with "$new" --modes default ripple-off
+replay "$new" --cross-with "$old" --modes default ripple-off
 for sweep in 1 2 3 4; do
-  .venv/bin/python "$replay" "$old" --cross-with "$new" --swap-bootstrap "$sweep" --modes default
-  .venv/bin/python "$replay" "$new" --cross-with "$old" --swap-bootstrap "$sweep" --modes default
+  replay "$old" --cross-with "$new" --swap-bootstrap "$sweep" --modes default
+  replay "$new" --cross-with "$old" --swap-bootstrap "$sweep" --modes default
 done
 ```
