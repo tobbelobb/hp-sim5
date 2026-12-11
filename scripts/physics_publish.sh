@@ -9,6 +9,8 @@
 #   physics_publish.sh render HISTORY.json OUTPUT_DIR REVISION
 #       Render dashboard.{html,json,md} with the autocal history from benchmark-history and
 #       the coverage history of the current checkout (needs full Git history).
+#   physics_publish.sh preview OUTPUT_DIR
+#       Render the current checkout with both published histories, without pushing anything.
 #   physics_publish.sh history-worktree DIR
 #       Check out physics-benchmark-history (or start it) as a worktree in DIR.
 #   physics_publish.sh push-history DIR MESSAGE
@@ -24,6 +26,16 @@
 #       retry) and publish it to Pages. Replaceable: a newer render supersedes it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+fetch_history() {
+  local branch=$1 file=$2 dest=$3 ref revision
+  ref=$(git ls-remote --exit-code origin "refs/heads/$branch") || return
+  read -r revision _ <<< "$ref"
+  if ! git cat-file -e "$revision:$file" 2>/dev/null; then
+    git fetch --no-write-fetch-head --depth=1 origin "$revision" || return 1
+  fi
+  git show "$revision:$file" > "$dest"
+}
 
 case "$1" in
   candidate)
@@ -48,16 +60,27 @@ case "$1" in
       echo "accepted=$accepted" >> "$GITHUB_OUTPUT"
     fi
     ;;
-  render)
-    history=$2 output=$3 revision=$4
-    autocal=$(mktemp)
-    if git ls-remote --exit-code origin refs/heads/benchmark-history >/dev/null; then
-      git fetch --depth=1 origin refs/heads/benchmark-history
-      git show FETCH_HEAD:results.jsonl > "$autocal"
+  render|preview)
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    if [[ $1 == preview ]]; then
+      history=$scratch/measurements.json output=$2 revision=$(git rev-parse HEAD)
+      fetch_history physics-benchmark-history measurements.json "$history"
+    else
+      history=$2 output=$3 revision=$4
     fi
-    python3 scripts/generate_physics_dashboard.py --revision "$revision" --output-dir "$output" \
+    autocal=$scratch/results.jsonl
+    touch "$autocal"
+    autocal_status=0
+    fetch_history benchmark-history results.jsonl "$autocal" || autocal_status=$?
+    if [[ $autocal_status != 0 && ( $autocal_status != 2 || $1 == preview ) ]]; then
+      echo "Could not read the Autocal benchmark history." >&2
+      exit 1
+    fi
+    python=.venv/bin/python
+    [[ -x "$python" ]] || python=python3
+    "$python" scripts/generate_physics_dashboard.py --revision "$revision" --output-dir "$output" \
       --additional-history "$history" --autocal-history "$autocal" --coverage-history
-    rm -f "$autocal"
     ;;
   history-worktree)
     dir=$2
@@ -140,7 +163,7 @@ case "$1" in
     exit 1
     ;;
   *)
-    echo "usage: $0 candidate|render|record|publish-dashboard|history-worktree|push-history|pages ..." >&2
+    echo "usage: $0 candidate|render|preview|record|publish-dashboard|history-worktree|push-history|pages ..." >&2
     exit 2
     ;;
 esac

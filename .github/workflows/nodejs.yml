@@ -100,11 +100,9 @@ jobs:
           done
       - name: Use latest Node.js LTS
         if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
-        uses: actions/setup-node@v5
+        uses: ./.github/actions/setup-node-lts
         with:
-          node-version: 'lts/*'
-          check-latest: true
-          cache: 'npm'
+          check-latest: 'true'
       - name: Install dependencies
         if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
         run: npm ci

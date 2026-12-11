@@ -151,6 +151,18 @@ def strip_worktree_options(arguments):
     return remaining
 
 
+def collector_smoke(directory, *, record=False):
+    runtime = RuntimeService(ROOT, directory, record=record)
+    try:
+        runtime.start()
+        runtime.call('configure', machine='hp3')
+        collection = runtime.call('collect', options={'sweepPoints': 3})
+        return {'ok': True, 'run_id': collection['run_id'], 'artifacts': collection['artifacts'],
+                'validation': collection['validation']}
+    finally:
+        runtime.close()
+
+
 def doctor(provider=CHATGPT_SIGN_IN, model=None, *, backend='codex'):
     checks = {}
     for module, package in [('numpy', 'numpy'), ('pxr', 'usd-core'), ('rerun', 'rerun-sdk'), ('mcp', 'mcp')]:
@@ -203,21 +215,13 @@ def doctor(provider=CHATGPT_SIGN_IN, model=None, *, backend='codex'):
                     physics.close()
         except Exception as error:
             checks['physics'] = {'ok': False, 'error': str(error)}
-    runtime = None
     if checks.get('physics', {}).get('ok'):
         try:
-            runtime = RuntimeService(ROOT, ROOT / 'output/scratch/preflight' / uuid.uuid4().hex).start()
-            runtime.call('configure', machine='hp3')
-            collection = runtime.call('collect', options={'sweepPoints': 3, 'noiseSamples': 4})
-            from hp_sim5_research.validation import validate_collection
-            validation = validate_collection(collection['artifacts']['dataset'])
-            checks['native_collection'] = {'ok': True, 'run_id': collection['run_id'],
-                                           'artifacts': collection['artifacts'], 'validation': validation}
+            checks['native_collection'] = collector_smoke(
+                ROOT / 'output/scratch/preflight' / uuid.uuid4().hex, record=True,
+            )
         except Exception as error:
             checks['native_collection'] = {'ok': False, 'error': str(error)}
-        finally:
-            if runtime is not None:
-                runtime.close()
     return {'ok': all(check['ok'] for check in checks.values()), 'repo': str(ROOT),
             'backend': backend, 'model_provider': provider, 'model': model, 'checks': checks}
 
@@ -354,6 +358,8 @@ def main():
     parser.add_argument('--goal-mode', action=argparse.BooleanOptionalAction, default=True, help='Enable backend goal tracking')
     parser.add_argument('--sidebar-section', help='Optional Codex sidebar section UUID')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--collector-smoke', type=Path, metavar='OUTPUT_DIR',
+                      help='Collect and validate one simulated HP3 encoder sweep pair')
     mode.add_argument('--batch', action='store_true', help='Run a local client noninteractively with the supplied prompt')
     mode.add_argument('--serve', action='store_true', help='Keep private runtime and file tools alive in foreground')
     mode.add_argument('--start-runtime', action='store_true', help='Start a detached runtime; no world until a tool configures one')
@@ -374,6 +380,10 @@ def main():
     if args.batch and not args.backend:
         parser.error('--batch requires --codex or --claude')
     try:
+        if args.collector_smoke is not None:
+            result = collector_smoke(args.collector_smoke.expanduser().resolve())
+            print(json.dumps(result, indent=2))
+            return 0
         sessions = Sessions(ROOT)
         if args.doctor:
             result = doctor(args.model_provider, args.model, backend=args.backend or 'codex')

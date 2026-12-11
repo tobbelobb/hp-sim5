@@ -10,6 +10,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shlex
 import shutil
 from statistics import median
 import subprocess
@@ -26,6 +27,7 @@ from hp_sim5_sim import (  # noqa: E402
     ArtifactUploadError,
     ColabConfig,
     ColabScheduler,
+    ColabSession,
     ColabShutdownError,
     ExperimentResult,
     ExperimentSpec,
@@ -35,6 +37,7 @@ from hp_sim5_sim import (  # noqa: E402
     store_from_uri,
 )
 from hp_sim5_sim.experiment_lookup import directory_metadata, local_runs  # noqa: E402
+from hp_sim5_research.workspace import lock, write_json  # noqa: E402
 from hp_sim5_sim.storage import (  # noqa: E402
     DEFAULT_DRIVE_URI,
     DriveAuthError,
@@ -298,6 +301,32 @@ def cmd_find(args: argparse.Namespace) -> int:
     return int(error)
 
 
+def cmd_colab_download(args: argparse.Namespace) -> int:
+    output = args.output.expanduser().resolve()
+    pending = output.with_name(f".{output.name}.colab-download.json")
+    if bool(args.remote) != bool(args.session) or (args.config and not args.session):
+        raise ValueError("Specify a remote file with --session, or give only the local path to resume")
+    with lock(pending.with_suffix(".lock")):
+        if args.session:
+            config = (args.config or Path.home() / ".config/colab-cli/sessions.json").expanduser().resolve()
+            if config in (output, pending):
+                raise ValueError("The Colab session config must differ from the download destination")
+            saved = {"session": args.session, "config": str(config), "remote": args.remote}
+            write_json(pending, saved)
+        else:
+            saved = json.loads(pending.read_text())
+        try:
+            session = ColabSession(ColabConfig(session_name=saved["session"], config_path=Path(saved["config"])))
+            session.download(saved["remote"], output)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as err:
+            resume = shlex.join([sys.executable, str(Path(__file__).resolve()), "colab-download", str(output)])
+            print(f"ERROR: {err}\nResume with {resume}", file=sys.stderr)
+            return 1
+        pending.unlink()
+    print(output)
+    return 0
+
+
 def cmd_doctor(_args: argparse.Namespace) -> int:
     report: dict[str, Any] = {
         "repo_root": str(ROOT),
@@ -423,6 +452,13 @@ def build_parser() -> argparse.ArgumentParser:
     get_p.add_argument("dest")
     get_p.add_argument("--file", action="append", default=[], help="Optional relative file(s) to fetch")
     art_p.set_defaults(func=cmd_artifacts)
+
+    download_p = sub.add_parser("colab-download", help="Download a Colab file when it is published")
+    download_p.add_argument("-s", "--session", help="Existing Colab session name")
+    download_p.add_argument("--config", type=Path, help="Colab CLI session config (default: the CLI default)")
+    download_p.add_argument("remote", nargs="?", help="Remote file path. Omit to resume an interrupted download.")
+    download_p.add_argument("output", type=Path, help="Local destination file")
+    download_p.set_defaults(func=cmd_colab_download)
 
     doc_p = sub.add_parser("doctor", help="Inspect local tools, Colab auth, and Google Drive auth")
     doc_p.set_defaults(func=cmd_doctor)

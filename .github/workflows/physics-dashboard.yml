@@ -61,10 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
+      - uses: ./.github/actions/setup-node-lts
       - run: npm ci
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -139,10 +136,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
+      - uses: ./.github/actions/setup-node-lts
       - run: npm ci
       - uses: dtolnay/rust-toolchain@stable
         with:
