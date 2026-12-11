@@ -455,7 +455,8 @@
         "a3-simulator-readings",
         "pinned-evidence-runners",
         "a17-probe-settling",
-        "hp3-stress-regression"
+        "hp3-stress-regression",
+        "autocal-path-validation"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -575,6 +576,18 @@
           "state": "open",
           "gaps": [
             "A22"
+          ]
+        },
+        {
+          "id": "validate-refined-anchors",
+          "title": "Test calibration against independent sweeps on imperfect machines",
+          "state": "done",
+          "gaps": [
+            "A22"
+          ],
+          "touches": [
+            "autocal/bootstrap_validation.py",
+            "autocal/planning_pass.py"
           ]
         },
         {
