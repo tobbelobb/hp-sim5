@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d47d3d087a | v2 a6755b2aac3f672b163c | 2026-12-11T10:36 | 1/1 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Merge pull request #197 from tobbelobb/docs/post-unified-solver-staleness |
 | 08803f127a | v2 1a53bc35e40f8781a5b3 | 2026-12-11T10:30 | 1/1 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Merge pull request #198 from tobbelobb/tooling/reliable-research-workflows |
 | d60e4cdb61 | v2 5efd0269d92f55a0ac06 | 2026-12-10T23:18 | 1/1 | 0.39 | 1.04 | 2325 | 2986 | 6 | stable-estimate | ok | Updates .gitignore |
 | a6d10e8324 | v2 5efd0269d92f55a0ac06 | 2026-12-10T23:10 | 1/1 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
@@ -130,6 +131,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d47d3d087a | v2 747ffe90dc0b5d018a91 | 2026-12-11T10:36 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Merge pull request #197 from tobbelobb/docs/post-unified-solver-staleness |
 | 08803f127a | v2 c30de7fe61616721766c | 2026-12-11T10:30 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Merge pull request #198 from tobbelobb/tooling/reliable-research-workflows |
 | d60e4cdb61 | v2 0301578ffdc5c3b60b10 | 2026-12-10T23:18 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Updates .gitignore |
 | a6d10e8324 | v2 0301578ffdc5c3b60b10 | 2026-12-10T23:10 | 1/1 | **1.34 ▲** | 0.85 | 2610 | **3579 ▲** | 7 | stable-estimate | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
@@ -252,6 +254,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d47d3d087a | v2 3c0f665f51e77c43bd99 | 2026-12-11T10:36 | 1/1 | 0.41 | 2.77 | 2684 | 2987 | 6 | good-fit | ok | Merge pull request #197 from tobbelobb/docs/post-unified-solver-staleness |
 | 08803f127a | v2 13b805fe763656f8512d | 2026-12-11T10:30 | 1/1 | 0.64 | 2.80 | 2182 | 2479 | 5 | good-fit | ok | Merge pull request #198 from tobbelobb/tooling/reliable-research-workflows |
 | d60e4cdb61 | v2 eb24589027fb806f3f2d | 2026-12-10T23:18 | 1/1 | **0.64 ▲** | 2.80 | 2182 | 2479 | 5 | good-fit | ok | Updates .gitignore |
 | a6d10e8324 | v2 eb24589027fb806f3f2d | 2026-12-10T23:10 | 1/1 | 0.41 | **2.77 ▲** | **2684 ▲** | **2987 ▲** | 6 | good-fit | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
@@ -374,6 +377,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d47d3d087a | v2 565503ff8185d5a6560a | 2026-12-11T10:36 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #197 from tobbelobb/docs/post-unified-solver-staleness |
 | 08803f127a | v2 7b58fc6a72a82bc0e11d | 2026-12-11T10:30 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #198 from tobbelobb/tooling/reliable-research-workflows |
 | d60e4cdb61 | v2 039069ca6db15e2307f1 | 2026-12-10T23:18 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Updates .gitignore |
 | a6d10e8324 | v2 039069ca6db15e2307f1 | 2026-12-10T23:10 | 1/1 | **0.60 ▲** | **0.97 ▲** | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
@@ -496,6 +500,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d47d3d087a | v2 e76e0abf134ec8ba4cee | 2026-12-11T10:36 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Merge pull request #197 from tobbelobb/docs/post-unified-solver-staleness |
 | 08803f127a | v2 5f57529584fbc651c134 | 2026-12-11T10:30 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Merge pull request #198 from tobbelobb/tooling/reliable-research-workflows |
 | d60e4cdb61 | v2 16711bc41c0286ad5882 | 2026-12-10T23:18 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Updates .gitignore |
 | a6d10e8324 | v2 16711bc41c0286ad5882 | 2026-12-10T23:10 | 1/1 | **5.74 ▲** | **1.10 ▲** | unavailable | **5721 ▲** | 16 | stable-estimate | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
@@ -540,6 +545,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| d47d3d087a | v2 24fbf51072ed27115995 | 2026-12-11T10:36 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #197 from tobbelobb/docs/post-unified-solver-staleness |
 | 08803f127a | v2 4eaba4f5f463d716dd0e | 2026-12-11T10:30 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #198 from tobbelobb/tooling/reliable-research-workflows |
 | d60e4cdb61 | v2 8a08eb4bbdde7160cabb | 2026-12-10T23:18 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Updates .gitignore |
 | a6d10e8324 | v2 8a08eb4bbdde7160cabb | 2026-12-10T23:10 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #196 from tobbelobb/physics/unified-cable-solver |
