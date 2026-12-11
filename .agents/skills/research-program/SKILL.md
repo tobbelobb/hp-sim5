@@ -1,6 +1,7 @@
 ---
 name: research-program
 description: Run or resume an hp-sim5 research program using the current coding platform's agents, a durable agenda, optional simulation tools, and fresh evidence review. Use for directed or continuing research investigations.
+disable-model-invocation: true
 ---
 
 Investigate the human's research question by coordinating independent researchers. Maintain a living agenda of hypotheses, evidence, uncertainties and promising directions.
