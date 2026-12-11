@@ -4,6 +4,8 @@ The calibration reader now admits G-code responses, encoder observations and dec
 
 ## Closed-loop results
 
+These seven runs cover the original PR revision reviewed at `57e8f333`. [Review follow-up](#review-follow-up) records subsequent validation.
+
 Each case started a fresh headless simulation and its own RRF process. Autocal tuned forces, collected and fit sweeps, chose when to stop, and verified the applied firmware parameters before M500. Scene truth entered scoring after the run. The same HP3 scene and physical parameters were used for the nominal-versus-displaced firmware pair.
 
 | Case | Largest anchor coordinate error | Retained sweeps | Simulated machine time | Stop |
@@ -54,6 +56,14 @@ Each of five temporary mutations made its targeted regression fail. The original
 | Read an instrument force stream as winding input | Winding correction changed on the direct two-row fixture. |
 | Infer loads from the firmware's existing anchors | The initial replay already used firmware geometry, violating the command-only bootstrap check. |
 | Pass a legacy archive directly to calibration | The fit's dataset included the firmware's previous anchor coordinates. |
+
+## Review follow-up
+
+Live restart verifies the original refined sweep prefix and exact rough-file bytes before migrating a legacy marker. Report-only research replay can accept stale legacy hashes and issues no firmware commands. Rough planning, traced compliance, and corrective refits use the fit's frozen winding geometry. Research preflight keeps the raw firmware anchor readback in the run manifest and the simulator's realized torque in the raw transport response.
+
+Five additional mutation runs in an isolated copy failed targeted assertions. They separately skipped each legacy hash, reverted rough planning to command-only winding, computed probe material from the final anchors and home offsets, and imported a research force reader into the ordinary fitter. The PR workflow runs the boundary checks on every pull request. Enforcement at merge time requires repository rules for the status check and code-owner approval.
+
+Three follow-up RRF simulations finished and saved verified firmware parameters. The two HP3 runs with smaller probe steps used the same scene and differed only in starting firmware anchors. Their encoder and command traces match after removing session IDs. They each kept six sweeps, eight probe records and 32 probe levels, returned the same effective span stiffness of 19,868.9 N, and applied the same anchors with a largest coordinate error of 0.28 mm. Stressed HP3 kept ten sweeps, stopped on rough-path validation and reached 2.15 mm. The small-probe pair used the common unmodified preset as its scoring reference. The stressed case used the published scene's anchor coordinates. [Follow-up readbacks and hashes](closed_loop_review.json)
 
 ## Reproduction
 

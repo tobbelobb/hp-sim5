@@ -89,6 +89,7 @@ def fit_sheave_friction_from_pairs(
     use_noise_mean: bool = True,
     structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
     rope_stiffness_n: Optional[float] = None,
+    winding_anchors: Optional[Sequence[Sequence[float]]] = None,
 ) -> Optional[Dict[str, float]]:
     """Sheave friction `Delta` (N per wheel) from matched-pair residual gaps.
 
@@ -117,7 +118,7 @@ def fit_sheave_friction_from_pairs(
             dataset,
             spring_k_multiplier=k_multiplier,
             structural_compliance_mm_per_n=structural_compliance_mm_per_n,
-            rope_stiffness_n=rope_stiffness_n, winding_anchors=anchors,
+            rope_stiffness_n=rope_stiffness_n, winding_anchors=winding_anchors,
         )
         if stretch is None:
             return None
@@ -228,6 +229,7 @@ def fit_pose_least_squares(
     sheave_friction_n: float = 0.0,
     structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
     rope_stiffness_n: Optional[float] = None,
+    winding_model: Optional[PosePhysicalModel] = None,
 ) -> Dict[str, object]:
     """Fit anchors, and home length offsets once the data determines them.
 
@@ -236,6 +238,9 @@ def fit_pose_least_squares(
     misfit. So offsets are fitted only when their posterior standard deviation at
     the offset-free fit is below half the prior's, and dropped again if they land
     beyond two prior sigmas. `home_offsets_skipped` then says why.
+
+    Pass `winding_model` to reuse a previous fit's winding geometry during a
+    corrective refit. The candidate rope stiffness still controls material density.
     """
     struct_tuple = (
         tuple(float(c) for c in structural_compliance_mm_per_n)
@@ -248,7 +253,7 @@ def fit_pose_least_squares(
         else None
     )
 
-    winding_anchors = None
+    winding_anchors = winding_model.winding_anchors if winding_model is not None else None
 
     def _attach_model(result: Dict[str, object]) -> Dict[str, object]:
         varpro = result.get("varpro")
@@ -283,13 +288,13 @@ def fit_pose_least_squares(
         spring_k_multiplier=spring_k_multiplier, sheave_friction_n=sheave_friction_n,
         structural_compliance_mm_per_n=struct_tuple, rope_stiffness_n=rope_ea_opt,
     )
-    stretch = dataset_stretch(dataset, **stretch_options)
+    stretch = dataset_stretch(dataset, winding_anchors=winding_anchors, **stretch_options)
     observations = PoseObservations.from_dataset(dataset, stretch, use_noise_mean=use_noise_mean)
     rigid = _fit_points(observations, initial_anchors, fit_home_offsets=False,
                         extra_initial_anchors=extra_initial_anchors, home_offset_prior_sigma_mm=home_offset_prior_sigma_mm)
     # Bootstrap the unknown position-controlled winding loads from an encoder fit.
     # Hold the resulting corrections fixed during the second fit and its information calculations.
-    if stretch is not None and stretch["model"].has_spool_physics and rigid["success"]:
+    if winding_model is None and stretch is not None and stretch["model"].has_spool_physics and rigid["success"]:
         estimate = rigid["anchors"]
         refined_stretch = dataset_stretch(dataset, winding_anchors=estimate, **stretch_options)
         refined_obs = PoseObservations.from_dataset(dataset, refined_stretch, use_noise_mean=use_noise_mean)

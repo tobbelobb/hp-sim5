@@ -40,6 +40,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from autocal.spool_replay import check_observation_snapshot_extends, check_trace_column_prefix
+
 QUANTITY_SOURCES: Dict[str, Tuple[str, ...]] = {
     "proximal_strand_tension": ("simulator", "sensor"),
     "total_direction_force": ("simulator", "sensor"),
@@ -51,9 +53,6 @@ SOURCE_HINTS = {
     ("firmware", "proximal_strand_tension"): "firmware infers forces from drive quantities; record the estimate "
                                              "as a nominal_direction_force",
 }
-# Per-row columns of a trace segment, each one list per axis of one value per stored read.
-ROW_COLUMNS = ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes", "setpoint_outcomes",
-               "measured_forces_n")
 NEGATIVE_VALUE_RULES = ("reject", "unavailable")
 READING_ROW_KEYS = ("values_n", "sample_time_ms", "sample_ids", "strand_values_n")
 
@@ -246,15 +245,6 @@ def parse_force_readings(segment: dict, shape: Tuple[int, int], session,
     return readings
 
 
-def _prefix(short_rows: Sequence, long_rows: Sequence, rows: int, long_count: int, axes: int, where: str) -> None:
-    for name, matrix, count in (("earlier", short_rows, rows), ("later", long_rows, long_count)):
-        if (not isinstance(matrix, list) or len(matrix) != axes
-                or any(not isinstance(axis, list) or len(axis) != count for axis in matrix)):
-            raise ValueError(f"{where} has malformed dimensions in the {name} snapshot")
-    if any(whole[:rows] != part for whole, part in zip(long_rows, short_rows)):
-        raise ValueError(f"{where} diverges between snapshots")
-
-
 def _check_appended_reading(entry: dict, rows: int, long_count: int, axes: int, where: str) -> None:
     """A stream that starts after the earlier snapshot holds nothing in the rows that snapshot has."""
     columns = [(key, entry.get(key)) for key in READING_ROW_KEYS if key in entry]
@@ -278,28 +268,22 @@ def _check_locations_extend(before, after, where: str) -> None:
 
 
 def check_snapshot_extends(short: dict, long: dict) -> None:
-    """Raise ValueError unless `long` extends `short`, two snapshots of one collector session.
+    """Check both encoder observations and instruments in archival trace snapshots."""
+    check_observation_snapshot_extends(short, long)
+    check_archive_readings_extend(short, long)
 
-    Every per-row column in either snapshot must be in both, with matching dimensions, and agree
-    over the rows of the shorter one. Force readings are append-only: every stream of `short` is
-    in `long` at the same position with the same metadata and agrees over the shorter rows, except
-    that an axis location unknown (null) in `short` may become known. A stream only in `long`, for
-    example a delayed first observation or a new scene generation, must be empty over the rows of
-    `short`.
-    """
+
+def check_archive_readings_extend(short: dict, long: dict) -> None:
+    """Check append-only research readings in two snapshots of the same session."""
     session = short.get("session_id")
     rows, long_count = len(short["read"]), len(long["read"])
-    if short.get("clock") != long.get("clock"):
-        raise ValueError(f"spool_trace session {session!r} has diverging snapshots: clock differs")
-    if long["read"][:rows] != short["read"] or long.get("time_ms", [])[:rows] != short.get("time_ms", []):
-        raise ValueError(f"spool_trace session {session!r} has diverging snapshots")
     axes = len(long.get("angles_deg") or [])
-    for key in ROW_COLUMNS:
-        if (key in short) != (key in long):
-            raise ValueError(f"spool_trace session {session!r} has diverging snapshots: {key} is in only one")
-        if key in long:
-            _prefix(short[key], long[key], rows, long_count, axes,
-                    f"spool_trace session {session!r} has diverging snapshots: {key}")
+    if "measured_forces_n" in short or "measured_forces_n" in long:
+        where = f"spool_trace session {session!r} has diverging snapshots: measured_forces_n"
+        if "measured_forces_n" not in short or "measured_forces_n" not in long:
+            raise ValueError(f"{where} is in only one")
+        check_trace_column_prefix(short["measured_forces_n"], long["measured_forces_n"],
+                                  rows, long_count, axes, where)
     short_readings, long_readings = short.get("force_readings") or [], long.get("force_readings") or []
     if len(short_readings) > len(long_readings):
         raise ValueError(f"spool_trace session {session!r} has diverging snapshots: force_readings disappear")
@@ -323,11 +307,11 @@ def check_snapshot_extends(short: dict, long: dict) -> None:
             if (key in before) != (key in after):
                 raise ValueError(f"{where} {key} is in only one")
             if key in after:
-                _prefix(before[key], after[key], rows, long_count, axes, f"{where} {key}")
+                check_trace_column_prefix(before[key], after[key], rows, long_count, axes, f"{where} {key}")
         if (raw_values[0] is None) != (raw_values[1] is None):
             raise ValueError(f"{where} raw_values is in only one")
         if raw_values[1] is not None:
-            _prefix(raw_values[0], raw_values[1], rows, long_count, axes, f"{where} raw_values")
+            check_trace_column_prefix(raw_values[0], raw_values[1], rows, long_count, axes, f"{where} raw_values")
 
 
 def reading_matrix(readings: Sequence[ForceReading], quantity: str, shape) -> Tuple[np.ndarray, np.ndarray]:

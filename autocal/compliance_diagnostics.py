@@ -34,7 +34,7 @@ def _return_residual(probe, mm_per_degree):
     return delta.tolist()
 
 
-def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
+def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None, *, winding_anchors=None):
     """Report observable branch slopes and the assumptions behind their material proxies.
 
     A single force-cycle protocol cannot separate retained strain, friction,
@@ -48,11 +48,11 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
     branches = ("loading", "unloading")
     estimates = {
         branch: estimate_compliance_scale(
-            dataset, anchors, home_offsets_mm, branch=branch, use_transient_elastic=False,
+            dataset, anchors, home_offsets_mm, branch=branch, use_transient_elastic=False, winding_anchors=winding_anchors,
         )
         for branch in branches
     }
-    sysid = identify_compliance_system(dataset, anchors, home_offsets_mm)
+    sysid = identify_compliance_system(dataset, anchors, home_offsets_mm, winding_anchors=winding_anchors)
     cycles = []
     paired_cycles = 0
     for sweep in dataset["sweeps"]:
@@ -77,7 +77,7 @@ def estimate_compliance_diagnostics(dataset, anchors, home_offsets_mm=None):
             }
             for branch in branches:
                 est = estimate_compliance_scale(
-                    subset, anchors, home_offsets_mm, branch=branch, use_transient_elastic=False,
+                    subset, anchors, home_offsets_mm, branch=branch, use_transient_elastic=False, winding_anchors=winding_anchors,
                 )
                 cycle[f"{branch}_stiffness_n"] = est["stiffness_n"] if est else None
             if cycle["loading_stiffness_n"] and cycle["unloading_stiffness_n"]:

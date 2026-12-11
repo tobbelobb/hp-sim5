@@ -4,7 +4,7 @@
       "id": "autocal-hardware-observations",
       "kind": "simulation and replay",
       "path": "research/output/session-2026-12-11-autocal-observation-boundary/report.md",
-      "scope": "Hardware-only collection and replay, paired closed-loop simulation with displaced configured anchors, and benchmark protocol audit."
+      "scope": "Hardware-only collection and replay, legacy restart and shared winding regressions, paired closed-loop simulation with displaced configured anchors, and benchmark protocol audit."
     },
     {
       "id": "planea",

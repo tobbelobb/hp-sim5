@@ -4,15 +4,18 @@ import math
 import re
 
 
+def parse_anchor_coordinates(text):
+    """Extract firmware XYZ coordinates in motor order from an M669 reply or command."""
+    anchors = {}
+    for name in 'ABCDIJKLO':
+        match = re.search(rf'\b{name}\s*:?\s*([-+\d.eE]+)[,:]\s*([-+\d.eE]+)[,:]\s*([-+\d.eE]+)', text)
+        if match:
+            anchors[name] = [float(v) for v in match.groups()]
+    return anchors
+
+
 def anchor_errors(initial, final):
-    def parse(text):
-        anchors = {}
-        for name in 'ABCDIJKLO':
-            match = re.search(rf'\b{name}\s*:?\s*([-+\d.eE]+)[,:]\s*([-+\d.eE]+)[,:]\s*([-+\d.eE]+)', text)
-            if match:
-                anchors[name] = [float(v) for v in match.groups()]
-        return anchors
-    truth, fitted = parse(initial), parse(final)
+    truth, fitted = parse_anchor_coordinates(initial), parse_anchor_coordinates(final)
     if len(truth) < 4 or truth.keys() != fitted.keys():
         raise ValueError("missing anchor: initial and final firmware must contain the same complete anchor set")
     names = list(truth)

@@ -3,9 +3,11 @@
 import numpy as np
 import pytest
 
+import autocal.compliance as compliance
+import autocal.rough_bootstrap as bootstrap
 from autocal.compliance import ProbeMaterial, _probe_material_lengths, _probe_rows
 from autocal.flex import FlexModel, SpoolStack, replay_spool_material
-from autocal.pose_fit import ProbeSpoolReplay, dataset_spool_corrections
+from autocal.pose_fit import PosePhysicalModel, ProbeSpoolReplay, dataset_spool_corrections
 
 ANCHORS = np.array([
     [0.0, -1900.0, -280.0],
@@ -110,6 +112,60 @@ def test_traced_probe_and_sweep_fit_see_one_material_coordinate():
     # Paying out past the 40 mm wound at 40 N continues into the base the first payout left.
     rho_40 = model.spool_rho(np.array([40.0]), axis=SENSOR)[0]
     assert material[3, SENSOR] - material[2, SENSOR] == pytest.approx(40.0 * rho_40 + 20.0 / 1.1)
+
+
+def test_rough_planning_and_compliance_use_the_fit_winding_basis(monkeypatch):
+    dataset, rows = _traced_dataset()
+    trace = dataset["spool_trace"][0]
+    held = 3
+    rows[:, held] = [0., 0., -40., 20.]
+    trace["angles_deg"][held] = rows[:, held].tolist()
+    trace["forces_n"][0] = trace["forces_n"][1] = [20.] * len(rows)
+    m666 = dataset["config"]["m666_before_data_collection"]
+    dataset["config"]["m666_before_data_collection"] = {**m666, "W": 0.1, "Y": [0.] * 4}
+    for level, row in zip(dataset["sweeps"][0]["metadata"]["compliance_probes"][0]["levels"], rows):
+        level["mu_deg"] = row.tolist()
+
+    physical_model = PosePhysicalModel(winding_anchors=tuple(map(tuple, ANCHORS)))
+    fit_anchors = ANCHORS.copy()
+    fit_anchors[3, 0] += 1500.
+    expected = physical_model.stretch_inputs(dataset)["spool_correction_mm"]
+    # Wind-in on a held axis makes the force hypothesis observable in the correction.
+    command_only = PosePhysicalModel().stretch_inputs(dataset)["spool_correction_mm"]
+    assert not np.allclose(expected[:, held], command_only[:, held])
+
+    def rank(*args, **kwargs):
+        np.testing.assert_array_equal(kwargs["observed_stretch"]["spool_correction_mm"], expected)
+        return [(0., "next sweep")]
+
+    monkeypatch.setattr(bootstrap, "rank_candidates_pose_information", rank)
+    assert bootstrap.next_rough_sweep(dataset, {
+        "anchors": fit_anchors, "physical_model": physical_model,
+    }) == "next sweep"
+
+    observed = []
+
+    def sample_probe(data, anchors, offsets, flex, material, **kwargs):
+        row = next(_probe_rows(data))
+        observed.append(material.coordinates(flex, row).material_mm - rows)
+
+    monkeypatch.setattr(compliance, "_estimate_compliance_scale_at", sample_probe)
+    compliance.estimate_compliance_scale(
+        dataset, fit_anchors, np.full(4, 10.),
+        winding_anchors=physical_model.winding_anchors,
+    )
+
+    def sample_joint(data, anchors, offsets, *, probe_material, **kwargs):
+        sample_probe(data, anchors, offsets, _prewound_model(), probe_material)
+
+    monkeypatch.setattr(compliance, "_rope_and_structural_compliance_at", sample_joint)
+    compliance.estimate_rope_and_structural_compliance(
+        dataset, fit_anchors, np.full(4, 10.),
+        winding_anchors=physical_model.winding_anchors,
+    )
+    assert len(observed) == 2
+    for correction in observed:
+        np.testing.assert_array_equal(correction, expected)
 
 
 def test_untraced_probe_keeps_the_bounded_local_fallback():

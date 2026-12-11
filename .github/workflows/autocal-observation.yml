@@ -1,0 +1,42 @@
+name: Autocal observation checks
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  observations:
+    name: Autocal observation boundary
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-node-lts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install pytest pytest-asyncio numpy scipy matplotlib
+      - name: Check collector ingress and transport parity
+        run: >-
+          npx jest --runInBand
+          autocal/control/tests/cli/collect_sweep_data.cli.test.mjs
+          autocal/control/tests/behaviors/force_tuning_checkpoint.test.mjs
+          autocal/control/tests/primitives/spool_trace.test.mjs
+          tests/js/rrf/forceObservation.test.js
+      - name: Check replay, decisions, firmware writes, and production imports
+        run: >-
+          .venv/bin/python -m pytest -q
+          autocal/tests/test_observation_boundary.py
+          autocal/tests/test_rough_bootstrap.py
+          autocal/tests/test_material_payout.py
+          autocal/tests/test_compliance.py::test_initial_probe_refit_failure_keeps_geometry_and_friction

@@ -9,9 +9,11 @@ import numpy as np
 import autocal.autocal as ac
 from autocal.observations import hardware_observations
 from autocal.rough_bootstrap import bootstrap_state_error, recorded_validation_paths, write_bootstrap_state
+from autocal.tools.benchmark_history import python_imports
 
 
-ARCHIVE = (Path(__file__).resolve().parents[2] /
+ROOT = Path(__file__).resolve().parents[2]
+ARCHIVE = (ROOT /
            "research/output/session-2026-12-11-autocal-path-validation/evidence/hp3-2f337256.json.xz")
 
 
@@ -155,3 +157,48 @@ def test_bootstrap_binding_hashes_observations_not_instrumentation(tmp_path):
     refined["sweeps"][0]["data_points"][0]["l_sensor"] += 1
     data_path.write_text(json.dumps(refined))
     assert "no longer matches" in bootstrap_state_error(data_path)
+
+
+def test_production_autocal_cannot_import_research_instrumentation():
+    research_modules = {
+        "autocal/contact_observation.py",
+        "autocal/merge_sweep_datasets.py",
+        "autocal/spool_trace_readings.py",
+    }
+    research_dirs = {
+        "auto-calibration-simulation-for-hangprinter",
+        "tests",
+        "tools",
+    }
+    violations = []
+    for path in sorted((ROOT / "autocal").rglob("*.py")):
+        relative = path.relative_to(ROOT)
+        name = relative.as_posix()
+        if relative.parts[1] in research_dirs or name in research_modules:
+            continue
+        dependencies = python_imports(name, path.read_text(), lambda dep: (ROOT / dep).is_file())
+        for dependency in sorted(set(dependencies)):
+            if dependency in research_modules or dependency.startswith(("autocal/tools/", "research/")):
+                violations.append(f"{name} imports {dependency}")
+    assert not violations, "\n".join(violations)
+
+
+def test_research_replay_accepts_a_legacy_marker_without_applying_firmware(tmp_path, monkeypatch):
+    recording = _inject(_archive()["data"])
+    recording["sweeps"] = recording["sweeps"][:3]
+    dataset = tmp_path / "sweeps.json"
+    dataset.write_text(json.dumps(recording))
+    marker = dataset.with_suffix(".bootstrap_state.json")
+    marker.write_text(json.dumps({
+        "stage": "complete", "bootstrap_sweeps": 3, "prefix_sha256": "stale legacy digest",
+    }))
+    originals = dataset.read_bytes(), marker.read_bytes()
+
+    def forbid_gcode(*args, **kwargs):
+        raise AssertionError("Research replay must never send G-code")
+
+    monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", forbid_gcode)
+    assert ac.main(["--research-replay", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
+                    "--max-steps", "1", "--no-stretch-varpro", "--no-fit-home-offsets",
+                    "--collector-args", "--server", "http://127.0.0.1:12345"]) == 0
+    assert (dataset.read_bytes(), marker.read_bytes()) == originals

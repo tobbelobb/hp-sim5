@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from autocal._autocal_common import _merge_sweep_datasets
+from autocal.spool_trace_readings import check_archive_readings_extend
 from autocal.tools.spool_replay_diagnostics import dataset_spool_force_summary
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,7 +67,7 @@ def _dataset(trace):
 def _merge(*traces):
     merged = _dataset(traces[0])
     for trace in traces[1:]:
-        merged = _merge_sweep_datasets(merged, _dataset(trace))
+        merged = _merge_sweep_datasets(merged, _dataset(trace), check_archive_readings=check_archive_readings_extend)
     return merged
 
 

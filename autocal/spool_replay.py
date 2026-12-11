@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -15,6 +15,32 @@ COMMAND_OUTCOMES = ("torque", "position", "rejected", "unreported")
 SETPOINT_OUTCOMES = ("torque", "position", "unreported")
 WINDING_INTERVAL_RULE = ("Each encoder interval winds at the force in effect at its closing read: the command after "
                          "that read, or a reading sampled with it. Changes within the interval are not resolved.")
+
+
+def check_trace_column_prefix(short_rows: Sequence, long_rows: Sequence, rows: int, long_count: int, axes: int, where: str) -> None:
+    for name, matrix, count in (("earlier", short_rows, rows), ("later", long_rows, long_count)):
+        if (not isinstance(matrix, list) or len(matrix) != axes
+                or any(not isinstance(axis, list) or len(axis) != count for axis in matrix)):
+            raise ValueError(f"{where} has malformed dimensions in the {name} snapshot")
+    if any(whole[:rows] != part for whole, part in zip(long_rows, short_rows)):
+        raise ValueError(f"{where} diverges between snapshots")
+
+
+def check_observation_snapshot_extends(short: dict, long: dict) -> None:
+    """Check that the later encoder and command snapshot extends the earlier one."""
+    session = short.get("session_id")
+    rows, long_count = len(short["read"]), len(long["read"])
+    if short.get("clock") != long.get("clock"):
+        raise ValueError(f"spool_trace session {session!r} has diverging snapshots: clock differs")
+    if long["read"][:rows] != short["read"] or long.get("time_ms", [])[:rows] != short.get("time_ms", []):
+        raise ValueError(f"spool_trace session {session!r} has diverging snapshots")
+    axes = len(long.get("angles_deg") or [])
+    for key in ("angles_deg", "forces_n", "requested_forces_n", "command_outcomes", "setpoint_outcomes"):
+        if (key in short) != (key in long):
+            raise ValueError(f"spool_trace session {session!r} has diverging snapshots: {key} is in only one")
+        if key in long:
+            check_trace_column_prefix(short[key], long[key], rows, long_count, axes,
+                                      f"spool_trace session {session!r} has diverging snapshots: {key}")
 
 
 @dataclass(frozen=True)
@@ -198,6 +224,8 @@ def _trace_force_context(dataset: dict, points=None, *, anchors=None, home_offse
     swivel = swivel_geometry_from_m669(config.get("m669"), num_anchors)
     if points is None:
         points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
+    if anchors is not None:
+        anchors = np.asarray(anchors, dtype=float)
     traced = _spool_trace_inputs(dataset, points)
     forces, sources = trace_direction_forces_with_sources(
         traced.lengths_mm, traced.commands_n, anchors, swivel, weight,

@@ -160,7 +160,9 @@ def sweep_jackknife_details(
         fold_k = spring_k_multiplier
         fold_c_struct = structural_compliance_mm_per_n
         fold_rope_ea = rope_stiffness_n
+        fold_winding_model = None
         if can_reestimate:
+            fold_winding_model = PosePhysicalModel() if independent_geom else physical_model
             est_anchors = anchors_arr
             est_offsets = offsets_seed if fit_home_offsets else None
             if independent_geom:
@@ -174,6 +176,7 @@ def sweep_jackknife_details(
                     if prelim["success"] and np.all(np.isfinite(prelim["anchors"])):
                         est_anchors = np.asarray(prelim["anchors"], dtype=float)
                         est_offsets = prelim["home_offsets_mm"] if fit_home_offsets else None
+                        fold_winding_model = prelim["physical_model"]
                 except (ValueError, np.linalg.LinAlgError):
                     pass
             if (
@@ -187,6 +190,7 @@ def sweep_jackknife_details(
                     est_offsets,
                     swivel=swivel,
                     estimator=compliance_estimator,
+                    winding_anchors=getattr(fold_winding_model, "winding_anchors", None),
                     stiffness_provenance=stiffness_provenance,
                 )
                 fk, fc, fea, fest = physical_model_params_from_resolved_stiffness(fold_resolved)
@@ -203,6 +207,7 @@ def sweep_jackknife_details(
                     est_offsets,
                     swivel=swivel,
                     estimator=compliance_estimator,
+                    winding_anchors=getattr(fold_winding_model, "winding_anchors", None),
                 )
                 if (material_ea_converged(fold_est)
                         and np.isfinite(fold_est.get("spring_k_multiplier", float("nan")))):
@@ -225,6 +230,7 @@ def sweep_jackknife_details(
                 sheave_friction_n=sheave_friction_n,
                 structural_compliance_mm_per_n=fold_c_struct,
                 rope_stiffness_n=fold_rope_ea,
+                winding_model=fold_winding_model,
             )
         except (ValueError, np.linalg.LinAlgError):
             return {

@@ -409,7 +409,7 @@ def fit_pose_varpro(
         dataset, spring_k_multiplier=spring_k_multiplier,
         sheave_friction_n=sheave_friction_n, structural_compliance_mm_per_n=structural_compliance_mm_per_n,
         rope_stiffness_n=rope_stiffness_n, require_pose_evidence=False,
-        winding_anchors=np.asarray(baseline["anchors"]),
+        winding_anchors=getattr(baseline.get("physical_model"), "winding_anchors", None),
     )
     observations = PoseObservations.from_dataset(dataset, stretch, use_noise_mean=use_noise_mean)
     return refine_pose_varpro(
