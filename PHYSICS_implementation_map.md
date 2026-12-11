@@ -277,7 +277,7 @@ The VarPro refinement in [stretch_varpro.py](autocal/stretch_varpro.py) is on by
 - Tests: `test_forces.py`, the Tikhonov tests in `test_winch.py`, the `hp4/hp5_pretension` benchmarks.
 
 **L5 Viscous line damping.**
-- Simulator: Kelvin–Voigt `cablePath:dampingPerUnitLength`. The code default is 0. All catalog machine scenes and `hp4_worn_bearings` author 5; `flipper_scene.usda` sets 0.
+- Simulator: Kelvin–Voigt `cablePath:dampingPerUnitLength`. The code default is 0. All catalog machine scenes and `hp4_worn_bearings` author 5.
 - No evidence sets the value.
 - `tests/solver.rs` checks the damping law: a slack rope carries no damping force, and a rope that becomes taut damps only its newly stretched length. No test checks the authored value. `cable_physics.rs`'s pendulum energy test deliberately uses zero damping.
 - Proposed [EX4](#ex4).

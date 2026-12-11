@@ -189,15 +189,11 @@ export class CoefficientOfFrictionComponent {
 
 export class RenderableComponent {
   constructor(shape = 'circle', color = '#888888', options = {}) {
-    this.shape = shape; // 'circle', 'line', 'flipper', 'border'
+    this.shape = shape; // 'circle', 'cylinder' or 'line'
     this.color = color;
     this.height = Number.isFinite(options?.height) && options.height > 0 ? options.height : null;
   }
 }
-
-export class BallTagComponent { }
-export class ObstacleTagComponent { }
-export class ObstaclePushComponent { constructor(pushVel = 2.0) { this.pushVel = pushVel; } }
 
 export class PositionComponent {
   constructor(x = 0, y = 0, z = 0) {

@@ -53,6 +53,7 @@ import { CableLinkComponent, CableJointComponent, CablePathComponent } from '../
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { OpenText, getAttribute, getRelationship, getChild, getChildren, materialProperties } from '../../../src/js/usd/stage.js';
 import { bakeCableSceneUsdaSource } from '../../../src/js/usd/cable_scene_baker.js';
+import flipperSceneSource from './flipper_scene.usda?raw';
 
 const PLANE_NORMAL = new Vector3(0, 0, 1);
 const SIM_W = 1.0, SIM_H = 1.7;
@@ -1416,9 +1417,7 @@ function bindInput() {
     const wasm = await fetch(`${BASE}wasm/cable_solver.wasm`);
     if (!wasm.ok) throw new Error(`cable_solver.wasm: ${wasm.status}`);
     backend = new WasmPhysicsEngine(await WebAssembly.compile(await wasm.arrayBuffer()));
-    const scene = await fetch(`${BASE}usd_scenes/flipper_scene.usda`);
-    if (!scene.ok) throw new Error(`flipper_scene.usda: ${scene.status}`);
-    sceneText = await scene.text();
+    sceneText = flipperSceneSource;
     ({ world, game } = buildScene());
     buildFlagUi(); bindInput();
     window.flipperDebug = { get world() { return world; }, get game() { return game; }, get dt() { return dt; }, get flags() { return flags; },
