@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5a1f01b181 | v2 1bc8884799a661e21393 | 2026-12-11T17:54 | 1/1 | 0.28 | 0.96 | 2324 | 2985 | 6 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 12f6364be9 | v2 620ee5041006cf58c1c0 | 2026-12-11T11:26 | 1/1 | 0.39 | 1.04 | 2325 | 2986 | 6 | stable-estimate | ok | Merge pull request #200 from tobbelobb/physics/hp3-autocal-regression |
 | df232dd183 | v2 620ee5041006cf58c1c0 | 2026-12-11T11:25 | 1/1 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Restricts research-program skill activation to explicit user driven invocations. |
 | 3a48e2d43f | v2 620ee5041006cf58c1c0 | 2026-12-11T11:13 | 1/1 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -134,6 +135,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5a1f01b181 | v2 2c4e37a4cc11f5ce8a2b | 2026-12-11T17:54 | 1/1 | 0.66 | 1.04 | 2610 | 3578 | 7 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 12f6364be9 | v2 59be3832dcc7c84e701c | 2026-12-11T11:26 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Merge pull request #200 from tobbelobb/physics/hp3-autocal-regression |
 | df232dd183 | v2 59be3832dcc7c84e701c | 2026-12-11T11:25 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Restricts research-program skill activation to explicit user driven invocations. |
 | 3a48e2d43f | v2 59be3832dcc7c84e701c | 2026-12-11T11:13 | 1/1 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -260,6 +262,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5a1f01b181 | v2 bf09baf19f2b8884de7d | 2026-12-11T17:54 | 1/1 | 0.28 | 2.88 | 2182 | 2479 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 12f6364be9 | v2 24a12a384babfff6f62e | 2026-12-11T11:26 | 1/1 | 0.41 | 2.77 | **2684 ▲** | **2987 ▲** | 6 | good-fit | ok | Merge pull request #200 from tobbelobb/physics/hp3-autocal-regression |
 | df232dd183 | v2 24a12a384babfff6f62e | 2026-12-11T11:25 | 1/1 | 0.64 | 2.80 | 2182 | 2479 | 5 | good-fit | ok | Restricts research-program skill activation to explicit user driven invocations. |
 | 3a48e2d43f | v2 24a12a384babfff6f62e | 2026-12-11T11:13 | 1/1 | **0.64 ▲** | 2.80 | 2182 | 2479 | 5 | good-fit | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -386,6 +389,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5a1f01b181 | v2 b01868d473f6e38884e5 | 2026-12-11T17:54 | 1/1 | 0.49 | 1.14 | 2253 | 2585 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 12f6364be9 | v2 744619a9d2a9ac3bd805 | 2026-12-11T11:26 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #200 from tobbelobb/physics/hp3-autocal-regression |
 | df232dd183 | v2 744619a9d2a9ac3bd805 | 2026-12-11T11:25 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Restricts research-program skill activation to explicit user driven invocations. |
 | 3a48e2d43f | v2 744619a9d2a9ac3bd805 | 2026-12-11T11:13 | 1/1 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -512,6 +516,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5a1f01b181 | v2 e830153c2f8fad21b5b6 | 2026-12-11T17:54 | 1/1 | 2.68 | 0.75 | unavailable | 3372 | 7 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 12f6364be9 | v2 94ba0ae3a544a4d83131 | 2026-12-11T11:26 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Merge pull request #200 from tobbelobb/physics/hp3-autocal-regression |
 | df232dd183 | v2 94ba0ae3a544a4d83131 | 2026-12-11T11:25 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Restricts research-program skill activation to explicit user driven invocations. |
 | 3a48e2d43f | v2 94ba0ae3a544a4d83131 | 2026-12-11T11:13 | 1/1 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -560,6 +565,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5a1f01b181 | v2 274808a65cf563b6af3b | 2026-12-11T17:54 | 1/1 | 3.10 | 1.69 | unavailable | 2482 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 12f6364be9 | v2 7ce06938559e9d982ec6 | 2026-12-11T11:26 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #200 from tobbelobb/physics/hp3-autocal-regression |
 | df232dd183 | v2 7ce06938559e9d982ec6 | 2026-12-11T11:25 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Restricts research-program skill activation to explicit user driven invocations. |
 | 3a48e2d43f | v2 7ce06938559e9d982ec6 | 2026-12-11T11:13 | 1/1 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
