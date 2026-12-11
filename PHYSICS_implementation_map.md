@@ -466,12 +466,13 @@ The simulator has one motor model (`motors()` in `engine.rs`). The mode only cho
 Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a rotor at rest with static friction instead (below). The 50 periods per turn are a machine setting (`numPolePairs`), not a constant. The sources give no physical calibration for the 0.2%, 0.3% and 1% fallbacks.
 
 *Discretisation.*
-- In torque mode, the cable solve holds the spool fixed, and the motor step afterwards is explicit in the drive, losses and cogging. The line's spring and damper on the spool (slots 60 and 58) enter its implicit denominator.
-- In position modes, the step runs before the solve and is linearly implicit. Two terms enter the effective inertia shared with the solve (slots 47 and 48), so steady torque balance is exact:
-  - the drive's restoring stiffness (slot 146);
+- Slot names refer to the entity record in [`layout.rs`](src/wasm/cable_solver/src/layout.rs).
+- In torque mode, the cable solve holds the spool fixed, and the motor step afterwards is explicit in the drive, losses and cogging. The line's spring and damper on the spool (`CABLE_LOAD_STIFFNESS` and `CABLE_LOAD_DAMPING`) enter its implicit denominator.
+- In position modes, the step runs before the solve and is linearly implicit. Two terms enter the effective inertia shared with the solve (`MOTOR_STIFFNESS` and `MOTOR_STIFFNESS_DT2`), so steady torque balance is exact:
+  - the drive's restoring stiffness (`DRIVE_STIFFNESS`);
   - the losses as a damper c (below), which makes them −c·ω at the new speed, both in the step and in the solve. They never drive the rotor.
 - Cogging has no tangent. The rotor's step takes its mean over the angle the rotor will sweep, given its torques and last step's cable torque (a fixed point). The mean is exact for any sweep (the midpoint's sine times sinc). The fixed point iterates up to 8 times, then bisects between the torques ± τ_cog, which bracket it; any root loses energy. Eight unconverged iterations let a 1e-6 kg·m² rotor at 1 rad/s on 0.1 N·m, 50-period cogging gain 5.68 mJ in one step at 2 ms. A rotor held by the cable thus feels cogging at its angle. A free rotor's cogging work is its potential's change. As θ advances by the end speed, such a step loses ½I·Δω² and never gains energy: 60% in 2 s at 30 rad/s, p = 3 and 2 ms, and 13% at four substeps.
-- Friction law. c is the secant of the loss law at the end speed, given last step's cable torque (slot 59):
+- Friction law. c is the secant of the loss law at the end speed, given last step's cable torque (`CABLE_LOAD_TORQUE`):
   - windage enters as the damper c_w·|ω₀| at the start speed, so alone it is integrated exactly;
   - Coulomb and Stribeck are taken at the end speed, which Newton finds from the free speed (the law is convex).
 - Stiction. If the free end speed is within mobility × breakaway (τ_c + τ_s) of zero, c = breakaway/1e-9 rad/s: the rotor is held, creeping below 1e-9 rad/s at breakaway. Above breakaway it slides with Coulomb plus Stribeck at the speed it reaches. A rotor starting from rest feels no windage and no more friction than that.
@@ -480,13 +481,13 @@ Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a
   - Each re-run restores the entity and path buffers in place, since the host views them. In scenes with position motors, each step saves entities and cables in reusable buffers. Historical measurements for closed-loop retries were: HP4 `draw_squares_bigger` closed loop took 5.44 → 5.59 s wall (native, no PGO), and its score is unchanged. The active set left it unchanged too: score 95.180, 5.41 → 5.24 s wall (native, PGO), within noise.
   - Without the re-run, a 0.00465 rad target step with a 2.78 mm anchor move ended a step at 0.0563 N·m against a 0.05 N·m limit. With one re-run and no re-test, two light servos in series on one line (`motor_load.rs`) ended a step with one at 1.15 τ_h after the other saturated.
 - Position-mode saturation sheds the drive stiffness and retains passive losses. The open-loop check bounds the electromagnetic detent torque after all cables have acted. Its speed damper is separate. A18 tracks maintainer review of this law.
-- Slot 59 is the cable torque on the spool about its axis (tension × torque per unit tension). It has one sign for rolling and hybrid ends.
+- `CABLE_LOAD_TORQUE` is the cable torque on the spool about its axis (tension × torque per unit tension). It has one sign for rolling and hybrid ends.
 - Tests:
   - `native_engine.rs`: open-loop lag and holding against friction and cogging; no creep or chatter at rest; the current limit at 1 and 4 substeps; stiction hold, slide and start; cogging energy, including a light rotor on fine, strong cogging; exact windage; unchanged torque mode; readback.
   - `motor_load.rs`: the cable torque sign on both end kinds; a yielding servo holding or paying out a hanging mass at its friction's terminal speed; a servo's drive within its limit while the load steps, with the host's buffers in place; two servos in series on one line within their limits when one's saturation loads the other.
 
 *Readback.*
-- Every step, the engine writes the drive torque to slot 134, which JS exposes as `StepperMotorComponent.driveTorque`.
+- Every step, the engine writes the drive torque to `DRIVE_TORQUE`, which JS exposes as `StepperMotorComponent.driveTorque`.
 - In position modes this is the realized torque. It is the drive's law at the angle the rotor ends the step at, after the solve, using the saturated drive on a limited step. A closed-loop readback stays within τ_h.
 - This is what a driver's current sense reports. It excludes friction, windage and cogging, which the line tension does include (M8).
 - In torque mode at rest, the readback equals `targetTorque`.

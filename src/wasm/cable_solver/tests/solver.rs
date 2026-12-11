@@ -339,20 +339,20 @@ fn damper_engages_only_for_the_stretched_part_of_a_step() {
             vec![fixed(0, [0.0; 3], 0.0), mass(1, start, 1.0)],
             vec![segment(0, 1, 1.0, [0.0; 3], start, ea, 10.0, 1)],
         );
-        w.options[1] = 0.0;
-        w.entities[1][69] = 2.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
+        w.entities[1][ent::VELOCITY] = 2.0;
         w.step(dt).unwrap();
         assert_eq!(tension(&mut w, 0, 0), 0.0);
         w.step(dt).unwrap();
-        let x = w.entities[1][0];
+        let x = w.entities[1][ent::POSITION];
         let stretch = x - 1.0;
         // EA and B are per strand length, sampled at the 1.002 m prediction.
         assert!(stretch > 0.0 && stretch < 0.002);
         let expected = (ea + 10.0 / dt) * stretch / 1.002;
         assert!((tension(&mut w, 0, 0) - expected).abs() < 1e-8);
-        w.entities[1][69] = -4.0;
+        w.entities[1][ent::VELOCITY] = -4.0;
         w.step(dt).unwrap();
-        assert!(w.entities[1][0] < 1.0);
+        assert!(w.entities[1][ent::POSITION] < 1.0);
         assert_eq!(tension(&mut w, 0, 0), 0.0);
     }
 }
@@ -414,12 +414,12 @@ fn opposing_loads_on_one_drum_use_the_net_rotor_impulse() {
     for closed in [false, true] {
         for reverse in [false, true] {
             let mut drum = wheel(0, [0.0; 3], radius, 0.0, inertia, None);
-            drum[75] += 16.0;
-            drum[109] = 0.05;
-            drum[110] = 50.0;
-            drum[112] = 1e12;
-            drum[113] = f64::from(closed);
-            drum[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
+            drum[ent::COMPONENTS] += f64::from(comp::MOTOR);
+            drum[ent::HOLDING_TORQUE] = 0.05;
+            drum[ent::POLE_PAIRS] = 50.0;
+            drum[ent::MAX_SPEED] = 1e12;
+            drum[ent::CLOSED_LOOP] = f64::from(closed);
+            drum[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
             let mut entities = vec![drum];
             let mut paths = Vec::new();
             for (i, sign) in [1.0, -1.0].into_iter().enumerate() {
@@ -435,7 +435,7 @@ fn opposing_loads_on_one_drum_use_the_net_rotor_impulse() {
                 paths.reverse();
             }
             let mut w = world(entities, paths);
-            w.options[1] = 0.0;
+            w.options[opt::GRAVITY + 1] = 0.0;
             for _ in 0..10 {
                 w.step(dt).unwrap();
                 // Each line exceeds holding torque sixfold. The two
@@ -443,8 +443,8 @@ fn opposing_loads_on_one_drum_use_the_net_rotor_impulse() {
                 for i in 0..2 {
                     assert!((radius * tension(&mut w, i, 0) - 0.3).abs() < 1e-9);
                 }
-                assert!(w.entities[0][66].abs() < 1e-10);
-                assert!(w.entities[0][134].abs() < 1e-9);
+                assert!(w.entities[0][ent::ENCODER_ANGLE].abs() < 1e-10);
+                assert!(w.entities[0][ent::DRIVE_TORQUE].abs() < 1e-9);
             }
         }
     }
@@ -481,7 +481,7 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
         rec.reverse_paths();
         let mut b = recording::build(&rec);
         let (dt, inputs) = &rec.steps[0];
-        let angle_before = a.entities[0][66];
+        let angle_before = a.entities[0][ent::ENCODER_ANGLE];
         for w in [&mut a, &mut b] {
             recording::apply(w, inputs);
             w.step(*dt).unwrap();
@@ -489,8 +489,8 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
         let mut max_angle = 0.0_f64;
         let mut max_tension = 0.0_f64;
         for (x, y) in a.entities.iter().zip(&b.entities) {
-            if x[67] != 0.0 {
-                let difference = (x[66] - y[66]).abs();
+            if x[ent::HAS_ENCODER] != 0.0 {
+                let difference = (x[ent::ENCODER_ANGLE] - y[ent::ENCODER_ANGLE]).abs();
                 assert!(difference.is_finite());
                 max_angle = max_angle.max(difference);
             }
@@ -503,16 +503,16 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
                 max_tension = max_tension.max(difference);
             }
         }
-        eprintln!("{name} order spread {max_angle:e} rad, {max_tension:e} N; spool 0 drive {} Nm rotation {} rad",a.entities[0][134],a.entities[0][66]-angle_before);
+        eprintln!("{name} order spread {max_angle:e} rad, {max_tension:e} N; spool 0 drive {} Nm rotation {} rad",a.entities[0][ent::DRIVE_TORQUE],a.entities[0][ent::ENCODER_ANGLE]-angle_before);
         if name == "heavy-14910" {
             // The converged drive is inside the 1 N m limit. This step
             // stays in its detent (pole pitch 2π/50), without the historical
             // spurious 0.069 rad jump during a cable-row iteration.
-            assert!(a.entities[0][134].abs() < 0.99);
-            assert!((a.entities[0][66] - angle_before).abs() < 0.02);
+            assert!(a.entities[0][ent::DRIVE_TORQUE].abs() < 0.99);
+            assert!((a.entities[0][ent::ENCODER_ANGLE] - angle_before).abs() < 0.02);
         }
         assert!(max_angle < 1e-9 && max_tension < 1e-6);
-        assert!(a.entities[0][134].abs() <= a.entities[0][109]);
+        assert!(a.entities[0][ent::DRIVE_TORQUE].abs() <= a.entities[0][ent::HOLDING_TORQUE]);
     }
 }
 
@@ -572,14 +572,14 @@ fn cable_on_a_turning_arm_converges_to_its_torque_equation() {
     let mut previous = (f64::INFINITY, f64::INFINITY);
     for stride in [400, 200, 100, 50] {
         let mut arm = pulley(0, [0.0; 3], ARM, 0.0, INERTIA);
-        arm[75] = (2 | 32 | 64) as f64;
-        arm[55] = 1.0; // Body inverse inertia acts on the offset attachment.
-        arm[56] = 0.0;
-        arm[74] = 4.0;
+        arm[ent::COMPONENTS] = (comp::OMEGA | comp::BODY | comp::INERTIA) as f64;
+        arm[ent::ROTATES] = 1.0; // Body inverse inertia acts on the offset attachment.
+        arm[ent::SPINS] = 0.0;
+        arm[ent::ANGULAR_VELOCITY + 2] = 4.0;
         let mut tip = fixed(2, [ARM, 0.0, 0.0], 0.0);
-        tip[49] = 1.0;
-        tip[14] = ARM;
-        tip[50] = 0.0;
+        tip[ent::MEMBER_FLAGS] = 1.0;
+        tip[ent::LOCAL_POSITION] = ARM;
+        tip[ent::PARENT] = 0.0;
         let rope = segment(2, 1, REST, [ARM, 0.0, 0.0], anchor, EA, 0.0, 1);
         let mut w = world(vec![arm, fixed(1, anchor, 0.0), tip], vec![rope]);
         let mut tip_error = 0.0_f64;
@@ -588,9 +588,9 @@ fn cable_on_a_turning_arm_converges_to_its_torque_equation() {
         let mut length_error = 0.0_f64;
         for i in (stride..reference.len()).step_by(stride) {
             let dt = h * stride as f64;
-            let predicted = 2.0 * w.entities[0][5].atan2(w.entities[0][6]) + dt * w.entities[0][74];
+            let predicted = 2.0 * w.entities[0][ent::ORIENTATION + 2].atan2(w.entities[0][ent::ORIENTATION + 3]) + dt * w.entities[0][ent::ANGULAR_VELOCITY + 2];
             w.step(dt).unwrap();
-            let angle = 2.0 * w.entities[0][5].atan2(w.entities[0][6]);
+            let angle = 2.0 * w.entities[0][ent::ORIENTATION + 2].atan2(w.entities[0][ent::ORIENTATION + 3]);
             let (sp, cp) = predicted.sin_cos();
             let length =
                 |theta: f64| (anchor[0] - ARM * theta.cos()).hypot(anchor[1] - ARM * theta.sin());
@@ -604,7 +604,7 @@ fn cable_on_a_turning_arm_converges_to_its_torque_equation() {
             let (exact, _) = reference[i];
             tip_error = tip_error.max(ARM * (angle - exact).abs());
             force_error = force_error.max((tension(&mut w, 0, 0) - load(angle).0).abs());
-            rotation = rotation.max(w.entities[0][74].abs() * h * stride as f64);
+            rotation = rotation.max(w.entities[0][ent::ANGULAR_VELOCITY + 2].abs() * h * stride as f64);
         }
         eprintln!("turning arm {stride}: tip {tip_error} m, force {force_error} N, turn {rotation} rad, linearization {length_error} m");
         if stride <= 200 {
@@ -633,15 +633,15 @@ fn transversely_moving_load_tracks_a_circular_orbit() {
             vec![fixed(0, [0.0; 3], 0.0), mass(1, initial, 1.0)],
             vec![rope],
         );
-        w.options[1] = 0.0;
-        w.entities[1][70] = speed;
+        w.options[opt::GRAVITY + 1] = 0.0;
+        w.entities[1][ent::VELOCITY + 1] = speed;
         let mut max_error = 0.0_f64;
         let mut force_error = 0.0_f64;
         for k in 1..=steps {
             w.step(dt).unwrap();
             let (s, c) = (speed * dt * k as f64 / radius).sin_cos();
             let e = &w.entities[1];
-            max_error = max_error.max((e[0] - radius * c).hypot(e[1] - radius * s));
+            max_error = max_error.max((e[ent::POSITION] - radius * c).hypot(e[ent::POSITION + 1] - radius * s));
             force_error = force_error.max((tension(&mut w, 0, 0) - expected_tension).abs());
         }
         eprintln!("orbit {dt}: position {max_error} m, force {force_error} N");
@@ -671,27 +671,27 @@ fn failed_cable_steps_restore_the_world_and_can_be_retried() {
     let control = w.fork();
     let original_path = w.path_data(0).as_ptr();
     for split in [0.0, 1.0] {
-        w.options[7] = split;
+        w.options[opt::SPLIT_JOINTS] = split;
         assert_eq!(w.step(0.002), Err(StepError::Unconverged));
-        assert_eq!(w.entities[2][1], end[1]);
+        assert_eq!(w.entities[2][ent::POSITION + 1], end[1]);
         assert_eq!(w.path_data(0).as_ptr(), original_path);
         assert_eq!(seg_count(&mut w, 0), 1);
         assert_eq!(w.topology_version, 0);
     }
-    w.options[7] = 0.0;
+    w.options[opt::SPLIT_JOINTS] = 0.0;
     // A very small finite compliance on a slack row overflows the trial
     // impulse before projection. Clamping +infinity to zero would hide it.
     w.path_data(0)[HEADER + 2 * LINK + 3] = 2.0;
-    w.path_data(0)[3] = 1e-320;
+    w.path_data(0)[hdr::COMPLIANCE_PER_LENGTH] = 1e-320;
     assert_eq!(w.step(0.5), Err(StepError::NonFinite));
     w.path_data(0)[HEADER + 2 * LINK + 3] = 1.0;
     let mut reference = control;
     for world in [&mut w, &mut reference] {
-        world.path_data(0)[3] = 1e-4;
+        world.path_data(0)[hdr::COMPLIANCE_PER_LENGTH] = 1e-4;
     }
-    w.entities[2][69] = f64::MAX;
+    w.entities[2][ent::VELOCITY] = f64::MAX;
     assert_eq!(w.step(2.0), Err(StepError::NonFinite));
-    w.entities[2][69] = 0.0;
+    w.entities[2][ent::VELOCITY] = 0.0;
     for world in [&mut w, &mut reference] {
         world.step(0.002).unwrap();
     }
@@ -705,7 +705,7 @@ fn failed_cable_steps_restore_the_world_and_can_be_retried() {
     }
     assert_eq!(tension(&mut w, 0, 0), tension(&mut reference, 0, 0));
     // With a feasible rope the same trial inserts a real guide.
-    w.options[7] = 1.0;
+    w.options[opt::SPLIT_JOINTS] = 1.0;
     w.step(0.002).unwrap();
     assert_eq!(seg_count(&mut w, 0), 2);
 }
@@ -728,7 +728,7 @@ fn exhausted_passes_on_a_connected_chain_report_failure() {
         w.step(0.002),
         Err(hp_sim5_cable_solver::engine::StepError::Unconverged)
     );
-    assert_eq!(w.entities[65][1], -65.0);
+    assert_eq!(w.entities[65][ent::POSITION + 1], -65.0);
     assert_eq!(tension(&mut w, 0, 0), 0.0);
 }
 

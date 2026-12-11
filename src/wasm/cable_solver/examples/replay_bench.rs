@@ -4,7 +4,10 @@
 //!
 //! cargo run --release --example replay_bench -- FILE.hpr [--repeats N] [--warmup STEPS]
 //!     [--trace OUT.bin --every K] [--steps N]
-use hp_sim5_cable_solver::engine::PhysicsWorld;
+use hp_sim5_cable_solver::{
+    engine::{PhysicsWorld, HEADER, LINK, SEGMENT},
+    layout::{entity as ent, path as hdr, segment as seg},
+};
 use std::io::Write;
 use std::time::Instant;
 
@@ -14,17 +17,18 @@ use recording::{apply, build, load};
 
 fn observe(w: &mut PhysicsWorld, out: &mut Vec<f64>) {
     for e in &w.entities {
-        out.extend_from_slice(&e[0..7]);
-        out.extend_from_slice(&e[69..75]);
-        out.extend([e[58], e[59], e[60], e[66], e[134]]);
+        out.extend_from_slice(&e[ent::POSITION..ent::ORIENTATION + 4]);
+        out.extend_from_slice(&e[ent::VELOCITY..ent::ANGULAR_VELOCITY + 3]);
+        out.extend([e[ent::CABLE_LOAD_DAMPING], e[ent::CABLE_LOAD_TORQUE], e[ent::CABLE_LOAD_STIFFNESS], e[ent::ENCODER_ANGLE], e[ent::DRIVE_TORQUE]]);
     }
     for p in 0..w.path_count() {
         let d = w.path_data(p);
-        let n = d[0] as usize;
-        let jo = 9 + (n + 1) * 5;
+        let n = d[hdr::COUNT] as usize;
+        let jo = HEADER + (n + 1) * LINK;
         for i in 0..n {
-            out.extend_from_slice(&d[jo + i * 16 + 10..jo + i * 16 + 16]);
-            out.push(d[jo + i * 16 + 3]);
+            let o = jo + i * SEGMENT;
+            out.extend_from_slice(&d[o + seg::LAMBDA..o + seg::LEN]);
+            out.push(d[o + seg::REST]);
         }
     }
 }
@@ -80,7 +84,7 @@ fn main() {
         times.push(total.as_secs_f64());
         if tracing {
             let meta = {
-                let ents: Vec<String> = w.entities.iter().map(|e| format!("[{},{},{},{}]", e[43], e[75], e[50], e[51])).collect();
+                let ents: Vec<String> = w.entities.iter().map(|e| format!("[{},{},{},{}]", e[ent::INV_MASS], e[ent::COMPONENTS], e[ent::PARENT], e[ent::HAS_POSITION])).collect();
                 let paths: Vec<String> = (0..w.path_count())
                     .map(|p| { let d = w.path_data(p); format!("{{\"joints\":{},\"ea\":{}}}", d[0], d[2]) })
                     .collect();

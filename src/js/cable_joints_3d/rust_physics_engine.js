@@ -7,6 +7,7 @@ import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_steppe
 // components are views of persistent Rust records, including interactive edits.
 // See `Row` in lib.rs (built in engine.rs) for how the per-unit-length cable
 // properties become per-row XPBD compliance and damping.
+// Packed record layouts (entity, path header, link, segment): src/wasm/cable_solver/src/layout.rs.
 const E = 160, H = 9, L = 5, J = 16;
 const kinds = ['attachment', 'rolling', 'pinhole', 'hybrid', 'hybrid-attachment'];
 const putV = (a, o, v) => { if (v) a.set([v.x, v.y, v.z], o); };

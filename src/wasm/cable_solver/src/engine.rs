@@ -2,33 +2,17 @@
 //! interface; the core has no browser, ECS, transport or JavaScript dependency.
 use super::*;
 
-pub const HEADER: usize = 9;
-pub const LINK: usize = 5;
-pub const SEGMENT: usize = 16;
-pub const OPTIONS: usize = 20;
-const VEL: u32 = 1;
-const OMEGA: u32 = 2;
-const GRAVITY: u32 = 4;
-const SPOOL: u32 = 8;
-const MOTOR: u32 = 16;
-const BODY: u32 = 32;
-const INERTIA: u32 = 64;
-const MASS: u32 = 128;
-const CABLE_LINK: u32 = 256;
-const LOCAL_AXIS: u32 = 512;
-const RADIUS: u32 = 1024;
-const BEARING: u32 = 2048;
-/// A swivel pulley: a wheel whose fork turns about a fixed entry axis (slots
-/// 141..144) through a fixed entry point (138..141), where the line from its
-/// feed (entity id in slot 144, set each step) arrives along the axis. Its
-/// centre and plane follow the line leaving it.
-const SWIVEL: u32 = 4096;
+pub const HEADER: usize = path::LEN;
+pub const LINK: usize = link::LEN;
+pub const SEGMENT: usize = seg::LEN;
+pub const OPTIONS: usize = opt::LEN;
+use crate::layout::component::*;
 const IDENTITY: Q = [0.0, 0.0, 0.0, 1.0];
 const Z: V = [0.0, 0.0, 1.0];
 const TAU: f64 = 2.0 * PI;
 
 fn has(e: &Entity, flag: u32) -> bool {
-    e[75] as u32 & flag != 0
+    e[ent::COMPONENTS] as u32 & flag != 0
 }
 fn wrap(mut a: f64) -> f64 {
     if !a.is_finite() {
@@ -86,7 +70,7 @@ fn plane(es: &[Entity], id: usize) -> V {
 }
 fn plane_with_orientation(e: &Entity, orientation: impl FnOnce() -> Option<Q>) -> V {
     if has(e, LOCAL_AXIS) {
-        let local = v(e, 44);
+        let local = v(e, ent::CABLE_PLANE_NORMAL_LOCAL);
         if let Some(q) = orientation() {
             let n = rotate(q, local);
             if dot(n, n) > EPS {
@@ -98,14 +82,14 @@ fn plane_with_orientation(e: &Entity, orientation: impl FnOnce() -> Option<Q>) -
         }
     }
     if has(e, CABLE_LINK) {
-        v(e, 101)
+        v(e, ent::CABLE_PLANE_NORMAL)
     } else {
         Z
     }
 }
 fn angle_for(es: &[Entity], id: usize, quat: Q, local: Q) -> f64 {
     if has(&es[id], LOCAL_AXIS) {
-        twist(local, v(&es[id], 44), EPS)
+        twist(local, v(&es[id], ent::CABLE_PLANE_NORMAL_LOCAL), EPS)
     } else {
         orientation_angle(quat, plane(es, id), EPS)
     }
@@ -119,11 +103,11 @@ fn local_point(es: &[Entity], id: usize, point: V) -> V {
 }
 fn axis_inertia(e: &Entity, orientation: Q, axis: V) -> f64 {
     let local = norm(rotate(qnorm(conj(orientation)), norm(axis)));
-    positive_inertia(dot(local, matrix_vec(e, 25, local)))
+    positive_inertia(dot(local, matrix_vec(e, ent::INERTIA, local)))
 }
 fn spool_axis(e: &Entity, orientation: Q) -> V {
-    let local = if dot(v(e, 76), v(e, 76)) > 1e-12 {
-        norm(v(e, 76))
+    let local = if dot(v(e, ent::SPOOL_AXIS_LOCAL), v(e, ent::SPOOL_AXIS_LOCAL)) > 1e-12 {
+        norm(v(e, ent::SPOOL_AXIS_LOCAL))
     } else {
         Z
     };
@@ -146,12 +130,12 @@ fn spool_compose(reference: Q, axis: V, angle: f64) -> Q {
 }
 fn spool_frame(es: &[Entity], id: usize) -> (Q, Q, Q) {
     let e = &es[id];
-    if e[50] >= 0.0 && es[e[50] as usize][52] != 0.0 {
-        let body = q(&es[e[50] as usize], 3);
-        let reference = qnorm(mul(qnorm(conj(body)), q(e, 79)));
-        (qnorm(mul(body, q(e, 17))), reference, q(e, 17))
+    if e[ent::PARENT] >= 0.0 && es[e[ent::PARENT] as usize][ent::HAS_ORIENTATION] != 0.0 {
+        let body = q(&es[e[ent::PARENT] as usize], ent::ORIENTATION);
+        let reference = qnorm(mul(qnorm(conj(body)), q(e, ent::SPOOL_REFERENCE_ORIENTATION)));
+        (qnorm(mul(body, q(e, ent::LOCAL_ORIENTATION))), reference, q(e, ent::LOCAL_ORIENTATION))
     } else {
-        (q(e, 3), q(e, 79), q(e, 3))
+        (q(e, ent::ORIENTATION), q(e, ent::SPOOL_REFERENCE_ORIENTATION), q(e, ent::ORIENTATION))
     }
 }
 
@@ -470,7 +454,7 @@ struct Cable {
     reaction_valid: Vec<bool>,
     // Per link on a wheel with a worn bearing.
     wheels: Vec<Option<Wheel>>,
-    // Accumulated hysteretic elongation strain (active when options[11] > 0).
+    // Accumulated hysteretic elongation strain (active when options[opt::HYSTERESIS_FRACTION] > 0).
     hyst_strain: f64,
     // Per-cable spool constitutive parameters (None: elastic cables use the defaults, others none).
     radial_flattening: Option<f64>,
@@ -593,7 +577,7 @@ const SERVO_INTEGRAL_TIME: f64 = 1.0;
 const STICK_CREEP: f64 = 1e-9;
 impl Cable {
     fn count(&self) -> usize {
-        self.data[0] as usize
+        self.data[path::COUNT] as usize
     }
     fn lo(&self, i: usize) -> usize {
         HEADER + i * LINK
@@ -605,17 +589,17 @@ impl Cable {
         self.data[self.lo(i)] as u32
     }
     fn cw(&self, i: usize, first: bool) -> bool {
-        (self.data[self.lo(i) + 1] != 0.0) ^ (i == 0 && first)
+        (self.data[self.lo(i) + link::CW] != 0.0) ^ (i == 0 && first)
     }
     fn stored(&self, i: usize) -> f64 {
-        self.data[self.lo(i) + 2]
+        self.data[self.lo(i) + link::STORED]
     }
     fn set_stored(&mut self, i: usize, s: f64) {
         let o = self.lo(i);
-        self.data[o + 2] = s;
+        self.data[o + link::STORED] = s;
     }
     fn spool_config(&self) -> (f64, bool, f64) {
-        let elastic = self.data[3].is_finite() && self.data[3] > EPS;
+        let elastic = self.data[path::COMPLIANCE_PER_LENGTH].is_finite() && self.data[path::COMPLIANCE_PER_LENGTH] > EPS;
         let k_r = self.radial_flattening.unwrap_or(if elastic { -DEFAULT_SPOOL_RADIAL_COMPLIANCE } else { 0.0 });
         let strained = self.strained_spool.unwrap_or(elastic);
         let init_f = if self.init_storage_tension.is_finite() && self.init_storage_tension > 0.0 {
@@ -635,13 +619,13 @@ impl Cable {
         }
     }
     fn entity(&self, i: usize, side: usize) -> usize {
-        self.data[self.jo(i) + 1 + side] as usize
+        self.data[self.jo(i) + seg::ENTITY_A + side] as usize
     }
     fn point(&self, i: usize, side: usize) -> V {
-        v(&self.data, self.jo(i) + 4 + 3 * side)
+        v(&self.data, self.jo(i) + seg::POINT_A + 3 * side)
     }
     fn rest(&self, i: usize) -> f64 {
-        self.data[self.jo(i) + 3]
+        self.data[self.jo(i) + seg::REST]
     }
     fn span(&self, i: usize) -> f64 {
         length(sub(self.point(i, 0), self.point(i, 1)))
@@ -657,8 +641,8 @@ impl Cable {
     }
     fn radius(&self, es: &[Entity], i: usize, id: usize, layering: bool) -> (f64, f64) {
         let e = &es[id];
-        let base = if has(e, RADIUS) { e[104] } else { f64::NAN };
-        let half = if layering { self.data[6] } else { 0.0 };
+        let base = if has(e, RADIUS) { e[ent::RADIUS] } else { f64::NAN };
+        let half = if layering { self.data[path::HALF_WIDTH] } else { 0.0 };
         if half <= EPS || !base.is_finite() {
             return (base, 0.0);
         }
@@ -673,13 +657,13 @@ impl Cable {
     }
 }
 fn hybrid(kind: u32) -> bool {
-    kind == 3 || kind == 4
+    kind == link_kind::HYBRID || kind == link_kind::HYBRID_ATTACHMENT
 }
 fn rolling(kind: u32) -> bool {
-    kind == 1 || kind == 3
+    kind == link_kind::ROLLING || kind == link_kind::HYBRID
 }
 fn attachment_kind(kind: u32) -> bool {
-    kind == 0 || kind == 2 || kind == 4
+    kind == link_kind::ATTACHMENT || kind == link_kind::PINHOLE || kind == link_kind::HYBRID_ATTACHMENT
 }
 
 // Identical layer/ramp mechanics to the JS reference, with bounded layers.
@@ -819,28 +803,28 @@ struct Endpoint {
     delta: f64,
 }
 fn internal(es: &[Entity], a: usize, b: usize) -> bool {
-    es[a][50] >= 0.0 && es[a][50] == es[b][50]
+    es[a][ent::PARENT] >= 0.0 && es[a][ent::PARENT] == es[b][ent::PARENT]
 }
 fn endpoint(es: &[Entity], id: usize, other: usize) -> Endpoint {
     let e = &es[id];
     let orientation = world_quat(es, id);
     let quat = orientation.unwrap_or(IDENTITY);
-    let prev_quat = q(e, 93);
+    let prev_quat = q(e, ent::PREV_ATTACHMENT_ORIENTATION);
     let frame = if internal(es, id, other) {
-        q(e, 17)
+        q(e, ent::LOCAL_ORIENTATION)
     } else {
         quat
     };
     let prev_frame = if internal(es, id, other) {
-        q(e, 97)
+        q(e, ent::PREV_ATTACHMENT_LOCAL_ORIENTATION)
     } else {
         prev_quat
     };
     let normal = plane_with_orientation(e, || orientation);
-    let delta = if !has(e, CABLE_LINK) || e[52] == 0.0 || frame == prev_frame {
+    let delta = if !has(e, CABLE_LINK) || e[ent::HAS_ORIENTATION] == 0.0 || frame == prev_frame {
         0.0
     } else if has(e, LOCAL_AXIS) {
-        twist(qnorm(mul(qnorm(conj(prev_frame)), frame)), v(e, 44), EPS)
+        twist(qnorm(mul(qnorm(conj(prev_frame)), frame)), v(e, ent::CABLE_PLANE_NORMAL_LOCAL), EPS)
     } else {
         let rel = qnorm(mul(quat, qnorm(conj(prev_quat))));
         let w = rel[3].clamp(-1.0, 1.0);
@@ -868,7 +852,7 @@ fn endpoint(es: &[Entity], id: usize, other: usize) -> Endpoint {
     Endpoint {
         pos: world_pos(es, id),
         prev: if has(e, CABLE_LINK) {
-            Some(v(e, 90))
+            Some(v(e, ent::PREV_ATTACHMENT_POSITION))
         } else {
             None
         },
@@ -888,45 +872,46 @@ fn geometry(c: &Cable, i: usize, es: &[Entity], layering: bool) -> AttachmentGeo
         c.radius(es, i, ids[0], layering),
         c.radius(es, i + 1, ids[1], layering),
     ];
-    let mut buf = [0.0; 46];
+    let mut buf = [0.0; attach::LEN];
     for side in 0..2 {
         let e = endpoints[side];
-        let o = side * 19;
+        let o = side * attach::END;
         let kind = c.kind(i + side);
         if let Some(pos) = e.pos {
-            put_v(&mut buf, o, pos);
+            put_v(&mut buf, o + attach::POSITION, pos);
         }
         if let Some(prev) = e.prev {
-            put_v(&mut buf, o + 3, prev);
+            put_v(&mut buf, o + attach::PREV, prev);
         }
-        put_v(&mut buf, o + 6, e.normal);
-        put_v(&mut buf, o + 9, c.point(i, side));
-        buf[o + 12] = e.delta;
-        buf[o + 13] = (u32::from(e.pos.is_some())
-            | (u32::from(e.prev.is_some()) << 1)
-            | (u32::from(radii[side].0.is_finite()) << 2)) as f64;
-        buf[o + 14] = radii[side].0;
-        buf[o + 15] = f64::from(c.cw(i + side, side == 0));
-        buf[o + 16] = f64::from(rolling(kind));
-        buf[o + 17] = f64::from(hybrid(kind));
-        buf[o + 18] = f64::from(kind == 4);
+        put_v(&mut buf, o + attach::NORMAL, e.normal);
+        put_v(&mut buf, o + attach::OLD_POINT, c.point(i, side));
+        buf[o + attach::DELTA] = e.delta;
+        let bit = |set: bool, flag: u32| if set { flag } else { 0 };
+        buf[o + attach::FLAGS] = (bit(e.pos.is_some(), attach::HAS_POSITION)
+            | bit(e.prev.is_some(), attach::HAS_PREV)
+            | bit(radii[side].0.is_finite(), attach::HAS_RADIUS)) as f64;
+        buf[o + attach::RADIUS] = radii[side].0;
+        buf[o + attach::CW] = f64::from(c.cw(i + side, side == 0));
+        buf[o + attach::ROLLING] = f64::from(rolling(kind));
+        buf[o + attach::HYBRID] = f64::from(hybrid(kind));
+        buf[o + attach::HYBRID_ATTACHMENT] = f64::from(kind == link_kind::HYBRID_ATTACHMENT);
         // The feed line meets a swivel pulley at its fixed entry point.
-        if has(&es[ids[side]], SWIVEL) && es[ids[side]][144] == ids[1 - side] as f64 {
-            put_v(&mut buf, o, v(&es[ids[side]], 138));
-            buf[o + 16] = 0.0;
+        if has(&es[ids[side]], SWIVEL) && es[ids[side]][ent::SWIVEL_FEED] == ids[1 - side] as f64 {
+            put_v(&mut buf, o + attach::POSITION, v(&es[ids[side]], ent::SWIVEL_ENTRY));
+            buf[o + attach::ROLLING] = 0.0;
         }
     }
     // The same pure tangent kernel used by the standalone ABI.
     attachment_data(&mut buf);
     (
         [
-            if buf[44] != 0.0 {
-                Some(v(&buf, 38))
+            if buf[attach::HAS_POINT_A] != 0.0 {
+                Some(v(&buf, attach::POINT_A))
             } else {
                 None
             },
-            if buf[45] != 0.0 {
-                Some(v(&buf, 41))
+            if buf[attach::HAS_POINT_B] != 0.0 {
+                Some(v(&buf, attach::POINT_B))
             } else {
                 None
             },
@@ -939,7 +924,7 @@ fn relative_angle(es: &[Entity], id: usize, e: Endpoint, point: V) -> f64 {
     let rel = sub(point, e.pos.unwrap_or([0.0; 3]));
     if has(&es[id], LOCAL_AXIS) {
         let rel = rotate(qnorm(conj(e.quat)), rel);
-        let b = basis(v(&es[id], 44));
+        let b = basis(v(&es[id], ent::CABLE_PLANE_NORMAL_LOCAL));
         atan2(dot(rel, b.v), dot(rel, b.u))
     } else {
         let b = basis(e.normal);
@@ -950,8 +935,8 @@ fn rotate_entity(es: &mut [Entity], id: usize, axis: V, angle: f64) {
     if !angle.is_finite() || angle.abs() <= EPS || dot(axis, axis) <= EPS {
         return;
     }
-    let result = qnorm(mul(axis_angle(norm(axis), angle), q(&es[id], 3)));
-    put_q(&mut es[id], 3, result);
+    let result = qnorm(mul(axis_angle(norm(axis), angle), q(&es[id], ent::ORIENTATION)));
+    put_q(&mut es[id], ent::ORIENTATION, result);
     update_local(es, id);
 }
 
@@ -987,12 +972,12 @@ impl PhysicsWorld {
         for (id, e) in entities.iter().enumerate() {
             // A parent link alone does not opt a member into body sync/inertia.
             // Negative membership order preserves the JS body-inertia fallback.
-            if e[50] >= 0.0 && e[131] >= 0.0 {
-                children[e[50] as usize].push(id);
+            if e[ent::PARENT] >= 0.0 && e[ent::MEMBER_ORDER] >= 0.0 {
+                children[e[ent::PARENT] as usize].push(id);
             }
         }
         for ids in &mut children {
-            ids.sort_by(|a, b| entities[*a][131].total_cmp(&entities[*b][131]));
+            ids.sort_by(|a, b| entities[*a][ent::MEMBER_ORDER].total_cmp(&entities[*b][ent::MEMBER_ORDER]));
         }
         let cables: Vec<Cable> = paths
             .into_iter()
@@ -1016,7 +1001,7 @@ impl PhysicsWorld {
         for (p, c) in cables.iter().enumerate() {
             for i in 0..c.count() {
                 by_id
-                    .entry(c.data[c.jo(i)] as u64)
+                    .entry(c.data[c.jo(i) + seg::ID] as u64)
                     .or_default()
                     .push((p, i));
             }
@@ -1026,7 +1011,7 @@ impl PhysicsWorld {
             .filter(|owners| owners.len() > 1)
             .collect();
         let mut options = [0.0; OPTIONS];
-        options[15] = f64::NAN;
+        options[opt::SOLVER_DT] = f64::NAN;
         Self {
             solver: solver::Workspace::default(),
             saved_entities: Vec::new(),
@@ -1128,7 +1113,7 @@ impl PhysicsWorld {
         }
     }
     /// Set per-cable L3 series structural compliance in m/N (frame, anchors, drives).
-    /// Adds to span XPBD compliance without altering intrinsic rope EA (`data[3]`) or S4 spool storage.
+    /// Adds to span XPBD compliance without altering intrinsic rope EA (`path::COMPLIANCE_PER_LENGTH`) or S4 spool storage.
     pub fn set_cable_series_compliance(&mut self, index: usize, series_compliance: f64) {
         if let Some(c) = self.cables.get_mut(index) {
             c.series_compliance = if series_compliance.is_finite() && series_compliance > 0.0 {
@@ -1172,15 +1157,15 @@ impl PhysicsWorld {
             return stored_rest;
         }
         let e = &self.entities[id];
-        let base = if has(e, RADIUS) && e[104].is_finite() {
-            e[104]
+        let base = if has(e, RADIUS) && e[ent::RADIUS].is_finite() {
+            e[ent::RADIUS]
         } else {
             0.0
         };
-        let half = if layering { c.data[6] } else { 0.0 };
+        let half = if layering { c.data[path::HALF_WIDTH] } else { 0.0 };
         // Convert motor rotation about `spool.axisLocal` into rotation about the cable plane normal.
         let axis_sign = if has(e, SPOOL) && has(e, LOCAL_AXIS) {
-            let d = dot(v(e, 76), v(e, 44));
+            let d = dot(v(e, ent::SPOOL_AXIS_LOCAL), v(e, ent::CABLE_PLANE_NORMAL_LOCAL));
             if d < -EPS { -1.0 } else { 1.0 }
         } else {
             1.0
@@ -1193,12 +1178,12 @@ impl PhysicsWorld {
             c.spool_ends[side].geom_stored
         } else if spool_physics {
             let r_init = c.radius(&self.entities, li, id, layering).0;
-            let rho_init = spool_rho(r_init, k_r, c.data[3], strained, init_f);
+            let rho_init = spool_rho(r_init, k_r, c.data[path::COMPLIANCE_PER_LENGTH], strained, init_f);
             if rho_init > EPS { stored_rest / rho_init } else { stored_rest }
         } else {
             stored_rest
         };
-        let shift = if c.kind(li) != 3 {
+        let shift = if c.kind(li) != link_kind::HYBRID {
             (if cw_eff { 1.0 } else { -1.0 }) * plane_delta * (base + half)
         } else {
             let theta = stored_theta(geom_now, base, half);
@@ -1215,8 +1200,8 @@ impl PhysicsWorld {
             base + half
         };
         let force = segment_tension(c, seg_i, &self.entities, layering);
-        let rho_now = spool_rho(r_now, k_r, c.data[3], strained, force);
-        let rho_init = spool_rho(r_now, k_r, c.data[3], strained, init_f);
+        let rho_now = spool_rho(r_now, k_r, c.data[path::COMPLIANCE_PER_LENGTH], strained, force);
+        let rho_init = spool_rho(r_now, k_r, c.data[path::COMPLIANCE_PER_LENGTH], strained, init_f);
         let d_rest = if c.spool_ends[side].initialized {
             c.spool_ends[side].preview_rest_delta(d_geom, rho_now, rho_init)
         } else {
@@ -1370,7 +1355,7 @@ impl PhysicsWorld {
         if let Some(row) = self
             .entities
             .iter()
-            .position(|e| e[51] != 0.0 && !(e[0].is_finite() && e[1].is_finite() && e[2].is_finite()))
+            .position(|e| e[ent::HAS_POSITION] != 0.0 && !(e[ent::POSITION..ent::POSITION + 3].iter().all(|x| x.is_finite())))
         {
             return Err(StepError::InvalidPosition { row });
         }
@@ -1383,13 +1368,13 @@ impl PhysicsWorld {
         // saturated for the rest of the step, so the set only grows and the
         // step takes at most one retry per position motor. The same final-state
         // check bounds the linearized open-loop detent at its holding torque.
-        let all_closed = self.options[14] != 0.0;
-        let open_scale = self.options[13].max(0.0);
-        let position_motor = |e: &Entity| has(e, MOTOR) && e[57] == 0.0;
-        if !(dt * dt).is_finite() || (!self.options[15].is_nan() && !self.options[15].powi(2).is_finite()) {
+        let all_closed = self.options[opt::ALL_CLOSED_LOOP] != 0.0;
+        let open_scale = self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0);
+        let position_motor = |e: &Entity| has(e, MOTOR) && e[ent::TORQUE_MODE] == 0.0;
+        if !(dt * dt).is_finite() || (!self.options[opt::SOLVER_DT].is_nan() && !self.options[opt::SOLVER_DT].powi(2).is_finite()) {
             return Err(StepError::NonFinite);
         }
-        let can_resize = self.options[6] != 0.0 || self.options[7] != 0.0;
+        let can_resize = self.options[opt::MERGE_JOINTS] != 0.0 || self.options[opt::SPLIT_JOINTS] != 0.0;
         let (topology_version, options) = (self.topology_version, self.options);
         self.saved_entities.clone_from(&self.entities);
         self.saved_cables
@@ -1403,20 +1388,20 @@ impl PhysicsWorld {
         }
         let result = loop {
             let result = self.advance(dt);
-            // Unsaturated, the drive keeps its stiffness (slot 146).
+            // Unsaturated, the drive keeps its stiffness (`ent::DRIVE_STIFFNESS`).
             let previous_count = self.saturated.len();
             if result.is_ok() {
                 for (id, e) in self.entities.iter().enumerate() {
-                    if !position_motor(e) || e[146] == 0.0 {
+                    if !position_motor(e) || e[ent::DRIVE_STIFFNESS] == 0.0 {
                         continue;
                     }
-                    let closed = all_closed || e[113] != 0.0;
+                    let closed = all_closed || e[ent::CLOSED_LOOP] != 0.0;
                     // The detent's holding torque bounds the electromagnetic
                     // contribution. The open-loop speed damper is separate.
                     let (torque, limit) = if closed {
-                        (e[134], e[109].max(0.0))
+                        (e[ent::DRIVE_TORQUE], e[ent::HOLDING_TORQUE].max(0.0))
                     } else {
-                        (e[134] + e[111] * e[147], e[109].max(0.0) * open_scale)
+                        (e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * e[ent::START_SPEED], e[ent::HOLDING_TORQUE].max(0.0) * open_scale)
                     };
                     if torque.abs() > limit && !self.saturated.iter().any(|s| s.0 == id) {
                         self.saturated.push((id, limit.copysign(torque)));
@@ -1453,32 +1438,32 @@ impl PhysicsWorld {
         self.motors(dt, false);
         self.integrate(dt);
         self.sync_bodies(false);
-        let layering = self.options[3] != 0.0;
+        let layering = self.options[opt::LAYERING] != 0.0;
         for c in &self.cables {
             swivel(c, &mut self.entities, layering);
         }
-        for stage in 4..=8 {
-            if stage == 5 || self.options[stage] == 0.0 {
+        for stage in [opt::UPDATE_ATTACHMENTS, opt::MERGE_JOINTS, opt::SPLIT_JOINTS, opt::HYBRID_LINK_STATES] {
+            if self.options[stage] == 0.0 {
                 continue;
             }
             for p in 0..self.cables.len() {
                 let cable = &mut self.cables[p];
                 match stage {
-                    4 => update_attachments(
+                    opt::UPDATE_ATTACHMENTS => update_attachments(
                         cable,
                         &mut self.entities,
                         layering,
-                        self.options[5] != 0.0,
+                        self.options[opt::CLAMP_REST_LENGTH] != 0.0,
                     ),
-                    6 => merge(cable, &self.entities, layering, &mut self.topology_version),
-                    7 => split(
+                    opt::MERGE_JOINTS => merge(cable, &self.entities, layering, &mut self.topology_version),
+                    opt::SPLIT_JOINTS => split(
                         cable,
                         &self.entities,
                         layering,
-                        &mut self.options[10],
+                        &mut self.options[opt::NEXT_ENTITY_ID],
                         &mut self.topology_version,
                     ),
-                    8 => hybrid_states(cable, &mut self.entities, layering, self.options[5] != 0.0),
+                    opt::HYBRID_LINK_STATES => hybrid_states(cable, &mut self.entities, layering, self.options[opt::CLAMP_REST_LENGTH] != 0.0),
                     _ => unreachable!(),
                 }
                 self.sync_shared(Some(p));
@@ -1487,14 +1472,14 @@ impl PhysicsWorld {
         if self
             .cables
             .iter()
-            .any(|c| (0..=c.count()).any(|i| c.data[c.lo(i) + 4] == 1.0))
+            .any(|c| (0..=c.count()).any(|i| c.data[c.lo(i) + link::KNOT_STATE] == 1.0))
         {
             self.topology_version += 1;
         }
-        let solver_dt = if self.options[15].is_nan() {
+        let solver_dt = if self.options[opt::SOLVER_DT].is_nan() {
             dt
         } else {
-            self.options[15]
+            self.options[opt::SOLVER_DT]
         };
         self.cache();
         self.friction(solver_dt);
@@ -1507,12 +1492,12 @@ impl PhysicsWorld {
         self.encoders();
         self.diagnostics();
         for e in &self.entities {
-            if (e[51] != 0.0 && !e[..3].iter().all(|v| v.is_finite()))
-                || (e[52] != 0.0 && !e[3..7].iter().all(|v| v.is_finite()))
-                || !e[58..61].iter().all(|v| v.is_finite())
-                || (has(e, VEL | OMEGA) && !e[69..75].iter().all(|v| v.is_finite()))
-                || (e[67] != 0.0 && !e[66].is_finite())
-                || (has(e, MOTOR) && !e[134].is_finite())
+            if (e[ent::HAS_POSITION] != 0.0 && !e[ent::POSITION..ent::POSITION + 3].iter().all(|v| v.is_finite()))
+                || (e[ent::HAS_ORIENTATION] != 0.0 && !e[ent::ORIENTATION..ent::ORIENTATION + 4].iter().all(|v| v.is_finite()))
+                || !e[ent::CABLE_LOAD_DAMPING..=ent::CABLE_LOAD_STIFFNESS].iter().all(|v| v.is_finite())
+                || (has(e, VEL | OMEGA) && !e[ent::VELOCITY..ent::ANGULAR_VELOCITY + 3].iter().all(|v| v.is_finite()))
+                || (e[ent::HAS_ENCODER] != 0.0 && !e[ent::ENCODER_ANGLE].is_finite())
+                || (has(e, MOTOR) && !e[ent::DRIVE_TORQUE].is_finite())
             {
                 return Err(StepError::NonFinite);
             }
@@ -1538,73 +1523,73 @@ impl PhysicsWorld {
     }
     fn previous(&mut self) {
         for e in &mut self.entities {
-            if e[51] != 0.0 && e[53] != 0.0 {
-                let a = v(e, 0);
-                put_v(e, 7, a);
+            if e[ent::HAS_POSITION] != 0.0 && e[ent::HAS_PREV_POSITION] != 0.0 {
+                let a = v(e, ent::POSITION);
+                put_v(e, ent::PREV_POSITION, a);
             }
-            if e[52] != 0.0 && e[54] != 0.0 {
-                let a = q(e, 3);
-                put_q(e, 10, a);
+            if e[ent::HAS_ORIENTATION] != 0.0 && e[ent::HAS_PREV_ORIENTATION] != 0.0 {
+                let a = q(e, ent::ORIENTATION);
+                put_q(e, ent::PREV_ORIENTATION, a);
             }
         }
     }
     fn integrate(&mut self, dt: f64) {
-        let gravity = v(&self.options, 0);
+        let gravity = v(&self.options, opt::GRAVITY);
         let frames: Vec<Q> = self
             .entities
             .iter()
-            .map(|e| if e[54] != 0.0 { q(e, 10) } else { q(e, 3) })
+            .map(|e| if e[ent::HAS_PREV_ORIENTATION] != 0.0 { q(e, ent::PREV_ORIENTATION) } else { q(e, ent::ORIENTATION) })
             .collect();
         for e in &mut self.entities {
-            if e[50] < 0.0 {
+            if e[ent::PARENT] < 0.0 {
                 if has(e, VEL | GRAVITY) && has(e, VEL) && has(e, GRAVITY) {
-                    let vel = add(v(e, 69), scale(gravity, dt));
-                    put_v(e, 69, vel);
+                    let vel = add(v(e, ent::VELOCITY), scale(gravity, dt));
+                    put_v(e, ent::VELOCITY, vel);
                 }
-                if e[51] != 0.0 && has(e, VEL) {
-                    let pos = add(v(e, 0), scale(v(e, 69), dt));
-                    put_v(e, 0, pos);
+                if e[ent::HAS_POSITION] != 0.0 && has(e, VEL) {
+                    let pos = add(v(e, ent::POSITION), scale(v(e, ent::VELOCITY), dt));
+                    put_v(e, ent::POSITION, pos);
                 }
             }
-            if e[52] == 0.0 || !has(e, OMEGA) {
+            if e[ent::HAS_ORIENTATION] == 0.0 || !has(e, OMEGA) {
                 continue;
             }
-            if e[50] >= 0.0 && has(e, SPOOL) {
+            if e[ent::PARENT] >= 0.0 && has(e, SPOOL) {
                 if !has(e, MOTOR) {
-                    let omega = rotate(qnorm(conj(frames[e[50] as usize])), v(e, 72));
+                    let omega = rotate(qnorm(conj(frames[e[ent::PARENT] as usize])), v(e, ent::ANGULAR_VELOCITY));
                     let speed = length(omega);
                     if speed > 1e-12 {
-                        let old = q(e, 17);
+                        let old = q(e, ent::LOCAL_ORIENTATION);
                         let local =
                             qnorm(mul(axis_angle(scale(omega, 1.0 / speed), speed * dt), old));
-                        let raw = qnorm(mul(mul(q(e, 3), qnorm(conj(old))), local));
-                        put_q(e, 17, local);
-                        put_q(e, 3, raw);
+                        let raw = qnorm(mul(mul(q(e, ent::ORIENTATION), qnorm(conj(old))), local));
+                        put_q(e, ent::LOCAL_ORIENTATION, local);
+                        put_q(e, ent::ORIENTATION, raw);
                     }
                 }
                 continue;
             }
-            let omega = v(e, 72);
+            let omega = v(e, ent::ANGULAR_VELOCITY);
             let speed = length(omega);
             if speed > 1e-12 {
                 let a = qnorm(mul(
                     axis_angle(scale(omega, 1.0 / speed), speed * dt),
-                    q(e, 3),
+                    q(e, ent::ORIENTATION),
                 ));
-                put_q(e, 3, a);
+                put_q(e, ent::ORIENTATION, a);
             }
         }
     }
     fn sync_bodies(&mut self, mounted_only: bool) {
         for e in &mut self.entities {
-            if !mounted_only && has(e, SPOOL) && e[50] < 0.0 && e[52] != 0.0 {
+            if !mounted_only && has(e, SPOOL) && e[ent::PARENT] < 0.0 && e[ent::HAS_ORIENTATION] != 0.0 {
                 project_spool(e);
             }
         }
         for body in 0..self.entities.len() {
             if !has(&self.entities[body], BODY)
-                || self.entities[body][51] == 0.0
-                || self.entities[body][52] == 0.0
+                || self.entities[body][ent::HAS_POSITION] == 0.0
+                || self.entities[body][ent::HAS_ORIENTATION] == 0.0
                 || self.children[body].is_empty()
                 || (mounted_only
                     && !self.children[body]
@@ -1613,65 +1598,65 @@ impl PhysicsWorld {
             {
                 continue;
             }
-            let current = qnorm(q(&self.entities[body], 3));
-            let previous = qnorm(q(&self.entities[body], 86));
+            let current = qnorm(q(&self.entities[body], ent::ORIENTATION));
+            let previous = qnorm(q(&self.entities[body], ent::BODY_SYNCED_ORIENTATION));
             let delta = qnorm(mul(current, qnorm(conj(previous))));
             for &id in &self.children[body] {
-                if self.entities[id][52] != 0.0 {
+                if self.entities[id][ent::HAS_ORIENTATION] != 0.0 {
                     let e = &mut self.entities[id];
-                    let orient = qnorm(mul(delta, q(e, 3)));
-                    put_q(e, 3, orient);
+                    let orient = qnorm(mul(delta, q(e, ent::ORIENTATION)));
+                    put_q(e, ent::ORIENTATION, orient);
                     if has(e, SPOOL) {
-                        let reference = qnorm(mul(delta, q(e, 79)));
-                        put_q(e, 79, reference);
+                        let reference = qnorm(mul(delta, q(e, ent::SPOOL_REFERENCE_ORIENTATION)));
+                        put_q(e, ent::SPOOL_REFERENCE_ORIENTATION, reference);
                     }
                     update_local(&mut self.entities, id);
-                    let orient = qnorm(mul(current, q(&self.entities[id], 17)));
-                    put_q(&mut self.entities[id], 3, orient);
+                    let orient = qnorm(mul(current, q(&self.entities[id], ent::LOCAL_ORIENTATION)));
+                    put_q(&mut self.entities[id], ent::ORIENTATION, orient);
                     if has(&self.entities[id], SPOOL) {
                         project_spool(&mut self.entities[id]);
                         update_local(&mut self.entities, id);
                     }
                 }
                 let (e, b) = (&self.entities[id], &self.entities[body]);
-                let offset = rotate(current, v(e, 14));
-                let pos = (e[51] != 0.0).then(|| add(v(b, 0), offset));
+                let offset = rotate(current, v(e, ent::LOCAL_POSITION));
+                let pos = (e[ent::HAS_POSITION] != 0.0).then(|| add(v(b, ent::POSITION), offset));
                 let vel = has(e, VEL).then(|| {
-                    let vel = if has(b, VEL) { v(b, 69) } else { [0.0; 3] };
+                    let vel = if has(b, VEL) { v(b, ent::VELOCITY) } else { [0.0; 3] };
                     if has(b, OMEGA) {
-                        add(vel, cross(v(b, 72), offset))
+                        add(vel, cross(v(b, ent::ANGULAR_VELOCITY), offset))
                     } else {
                         vel
                     }
                 });
                 if let Some(pos) = pos {
-                    put_v(&mut self.entities[id], 0, pos);
+                    put_v(&mut self.entities[id], ent::POSITION, pos);
                 }
                 if let Some(vel) = vel {
-                    put_v(&mut self.entities[id], 69, vel);
+                    put_v(&mut self.entities[id], ent::VELOCITY, vel);
                 }
             }
-            let pos = v(&self.entities[body], 0);
-            put_v(&mut self.entities[body], 83, pos);
-            put_q(&mut self.entities[body], 86, current);
+            let pos = v(&self.entities[body], ent::POSITION);
+            put_v(&mut self.entities[body], ent::BODY_SYNCED_POSITION, pos);
+            put_q(&mut self.entities[body], ent::BODY_SYNCED_ORIENTATION, current);
         }
     }
     fn cache(&mut self) {
         for id in 0..self.entities.len() {
-            if !has(&self.entities[id], CABLE_LINK) || self.entities[id][51] == 0.0 {
+            if !has(&self.entities[id], CABLE_LINK) || self.entities[id][ent::HAS_POSITION] == 0.0 {
                 continue;
             }
             if let Some(p) = world_pos(&self.entities, id) {
-                put_v(&mut self.entities[id], 90, p);
+                put_v(&mut self.entities[id], ent::PREV_ATTACHMENT_POSITION, p);
             }
             if let Some(a) = world_quat(&self.entities, id) {
-                put_q(&mut self.entities[id], 93, a);
-                let local = if self.entities[id][50] >= 0.0 {
-                    q(&self.entities[id], 17)
+                put_q(&mut self.entities[id], ent::PREV_ATTACHMENT_ORIENTATION, a);
+                let local = if self.entities[id][ent::PARENT] >= 0.0 {
+                    q(&self.entities[id], ent::LOCAL_ORIENTATION)
                 } else {
                     a
                 };
-                put_q(&mut self.entities[id], 97, local);
+                put_q(&mut self.entities[id], ent::PREV_ATTACHMENT_LOCAL_ORIENTATION, local);
             }
         }
     }
@@ -1681,31 +1666,31 @@ impl PhysicsWorld {
         }
         for id in 0..self.entities.len() {
             let mut e = self.entities[id];
-            let parent = e[50];
+            let parent = e[ent::PARENT];
             if parent >= 0.0 && !has(&e, SPOOL) {
                 continue;
             }
             if parent < 0.0
-                && e[51] != 0.0
-                && e[53] != 0.0
+                && e[ent::HAS_POSITION] != 0.0
+                && e[ent::HAS_PREV_POSITION] != 0.0
                 && has(&e, VEL)
                 && has(&e, MASS)
-                && e[124] > 0.0
+                && e[ent::MASS] > 0.0
             {
-                let vel = scale(sub(v(&e, 0), v(&e, 7)), 1.0 / dt);
-                put_v(&mut e, 69, vel);
+                let vel = scale(sub(v(&e, ent::POSITION), v(&e, ent::PREV_POSITION)), 1.0 / dt);
+                put_v(&mut e, ent::VELOCITY, vel);
             }
-            if e[52] != 0.0
-                && e[54] != 0.0
+            if e[ent::HAS_ORIENTATION] != 0.0
+                && e[ent::HAS_PREV_ORIENTATION] != 0.0
                 && has(&e, OMEGA)
                 && has(&e, INERTIA)
-                && e[34..43].iter().any(|x| x.abs() > 1e-12)
+                && e[ent::INV_INERTIA..ent::INV_INERTIA + 9].iter().any(|x| x.abs() > 1e-12)
             {
                 let (current, previous) = if parent >= 0.0 {
                     let b = &self.entities[parent as usize];
-                    (q(&e, 17), qnorm(mul(qnorm(conj(q(b, 10))), q(&e, 10))))
+                    (q(&e, ent::LOCAL_ORIENTATION), qnorm(mul(qnorm(conj(q(b, ent::PREV_ORIENTATION))), q(&e, ent::PREV_ORIENTATION))))
                 } else {
-                    (q(&e, 3), q(&e, 10))
+                    (q(&e, ent::ORIENTATION), q(&e, ent::PREV_ORIENTATION))
                 };
                 let mut delta = qnorm(mul(current, qnorm(conj(previous))));
                 if delta[3] < 0.0 {
@@ -1719,9 +1704,9 @@ impl PhysicsWorld {
                     scale([delta[0], delta[1], delta[2]], angle / (dt * sine))
                 };
                 if parent >= 0.0 {
-                    omega = rotate(q(&self.entities[parent as usize], 3), omega);
+                    omega = rotate(q(&self.entities[parent as usize], ent::ORIENTATION), omega);
                 }
-                put_v(&mut e, 72, omega);
+                put_v(&mut e, ent::ANGULAR_VELOCITY, omega);
             }
             self.entities[id] = e;
         }
@@ -1729,9 +1714,9 @@ impl PhysicsWorld {
 }
 fn project_spool(e: &mut Entity) {
     // Project the relative quaternion onto the shaft's twist directly.
-    let reference = qnorm(q(e, 79));
-    let relative = qnorm(mul(conj(reference), q(e, 3)));
-    let axis = norm(v(e, 76));
+    let reference = qnorm(q(e, ent::SPOOL_REFERENCE_ORIENTATION));
+    let relative = qnorm(mul(conj(reference), q(e, ent::ORIENTATION)));
+    let axis = norm(v(e, ent::SPOOL_AXIS_LOCAL));
     let parallel = scale(axis, dot(v(&relative, 0), axis));
     let twist = [parallel[0], parallel[1], parallel[2], relative[3]];
     let orient = if twist.iter().map(|x| x * x).sum::<f64>() <= 1e-12 {
@@ -1743,16 +1728,16 @@ fn project_spool(e: &mut Entity) {
         }
         qnorm(mul(reference, unit))
     };
-    put_q(e, 3, orient);
+    put_q(e, ent::ORIENTATION, orient);
     if has(e, OMEGA) {
         let axis = spool_axis(e, orient);
-        let omega = scale(axis, dot(v(e, 72), axis));
-        put_v(e, 72, omega);
+        let omega = scale(axis, dot(v(e, ent::ANGULAR_VELOCITY), axis));
+        put_v(e, ent::ANGULAR_VELOCITY, omega);
     }
 }
 
 fn segment_tension(c: &Cable, i: usize, es: &[Entity], layering: bool) -> f64 {
-    let solved = c.data[c.jo(i) + 11];
+    let solved = c.data[c.jo(i) + seg::TENSION];
     // The local constraint reaction includes structural compliance and hard
     // constraints. It does not depend on the availability of rope strain.
     if c.reaction_valid.get(i) == Some(&true) {
@@ -1775,7 +1760,7 @@ fn segment_tension(c: &Cable, i: usize, es: &[Entity], layering: bool) -> f64 {
     if !extension.is_finite() || extension <= 0.0 {
         return 0.0;
     }
-    let intrinsic = c.data[3];
+    let intrinsic = c.data[path::COMPLIANCE_PER_LENGTH];
     let rope_compliance = if intrinsic == f64::INFINITY { 0.0 } else { intrinsic * span };
     let support_compliance = if c.series_compliance > 0.0 {
         c.support_compliance(span, (0..c.count()).map(|j| c.span(j)).sum())
@@ -1801,7 +1786,7 @@ fn sync_cable_spools(c: &mut Cable, es: &[Entity], layering: bool) {
         }
         return;
     }
-    let cpl = c.data[3];
+    let cpl = c.data[path::COMPLIANCE_PER_LENGTH];
     let n = c.count();
     for (side, li) in [(0usize, 0usize), (1usize, n)] {
         if !hybrid(c.kind(li)) {
@@ -1826,7 +1811,7 @@ fn swivel(c: &Cable, es: &mut [Entity], layering: bool) {
         if !has(&es[id], SWIVEL) {
             continue;
         }
-        let (entry, axis) = (v(&es[id], 138), norm(v(&es[id], 141)));
+        let (entry, axis) = (v(&es[id], ent::SWIVEL_ENTRY), norm(v(&es[id], ent::SWIVEL_AXIS)));
         // The line arrives along the axis, so the far end lies off it.
         let far = |seg: usize, side: usize, link: usize| {
             let p = if attachment_kind(c.kind(link)) {
@@ -1843,20 +1828,20 @@ fn swivel(c: &Cable, es: &mut [Entity], layering: bool) {
         } else {
             (before, c.entity(li, 1))
         };
-        es[id][144] = feed as f64;
+        es[id][ent::SWIVEL_FEED] = feed as f64;
         let r = c.radius(es, li, id, layering).0;
         if length(radial) <= EPS || !r.is_finite() {
             continue;
         }
         let out = norm(radial);
-        put_v(&mut es[id], 0, add(entry, scale(out, r)));
-        put_v(&mut es[id], 101, norm(cross(out, axis)));
+        put_v(&mut es[id], ent::POSITION, add(entry, scale(out, r)));
+        put_v(&mut es[id], ent::CABLE_PLANE_NORMAL, norm(cross(out, axis)));
     }
 }
 /// `rel`, taken about a swivel wheel's previous centre `prev`, turned with its
 /// fork to the current centre `pos`.
 fn swivel_turn(e: &Entity, prev: V, pos: V, rel: V) -> V {
-    let (entry, axis) = (v(e, 138), norm(v(e, 141)));
+    let (entry, axis) = (v(e, ent::SWIVEL_ENTRY), norm(v(e, ent::SWIVEL_AXIS)));
     let radial = |p: V| {
         let d = sub(p, entry);
         sub(d, scale(axis, dot(d, axis)))
@@ -1867,11 +1852,11 @@ fn swivel_turn(e: &Entity, prev: V, pos: V, rel: V) -> V {
 }
 
 fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) {
-    let half = if layering { c.data[6] } else { 0.0 };
+    let half = if layering { c.data[path::HALF_WIDTH] } else { 0.0 };
     sync_cable_spools(c, es, layering);
     let (k_r, strained, init_f) = c.spool_config();
     let spool_physics = k_r != 0.0 || strained;
-    let cpl = c.data[3];
+    let cpl = c.data[path::COMPLIANCE_PER_LENGTH];
     let n_segs = c.count();
     // Sample both stations before moving any material between spans or coils.
     let end_forces = [0, n_segs].map(|link| {
@@ -1888,23 +1873,23 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
             let li = i + side;
             let lo = c.lo(li);
             let id = ids[side];
-            if c.kind(li) != 3
+            if c.kind(li) != link_kind::HYBRID
                 || (side == 0 && i != 0)
                 || (side == 1 && i + 1 != n_segs)
-                || es[id][133] == 0.0
+                || es[id][ent::HAS_HYBRID_KNOT] == 0.0
             {
                 continue;
             }
-            if c.data[lo + 4] == 2.0 {
-                if es[id][135] == 0.0 {
-                    c.data[lo + 4] = 1.0;
-                    es[id][135] += 1.0;
+            if c.data[lo + link::KNOT_STATE] == 2.0 {
+                if es[id][ent::HYBRID_KNOT_COUNT] == 0.0 {
+                    c.data[lo + link::KNOT_STATE] = 1.0;
+                    es[id][ent::HYBRID_KNOT_COUNT] += 1.0;
                 } else {
-                    c.data[lo + 3] = f64::NAN;
-                    c.data[lo + 4] = 0.0;
+                    c.data[lo + link::KNOT_ANGLE] = f64::NAN;
+                    c.data[lo + link::KNOT_STATE] = 0.0;
                 }
             }
-            if c.data[lo + 3].is_finite() {
+            if c.data[lo + link::KNOT_ANGLE].is_finite() {
                 continue;
             }
             let e = ends[side];
@@ -1917,16 +1902,16 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
                 frame: e.prev_frame,
                 ..e
             };
-            let theta = stored_theta(c.geom_stored(li), es[id][104], half).abs();
+            let theta = stored_theta(c.geom_stored(li), es[id][ent::RADIUS], half).abs();
             let sign = if c.cw(li, side == 0) == (side == 0) {
                 -1.0
             } else {
                 1.0
             };
-            c.data[lo + 3] =
+            c.data[lo + link::KNOT_ANGLE] =
                 wrap(relative_angle(es, id, previous, c.point(i, side)) - sign * theta);
-            c.data[lo + 4] = 1.0;
-            es[id][135] += 1.0;
+            c.data[lo + link::KNOT_STATE] = 1.0;
+            es[id][ent::HYBRID_KNOT_COUNT] += 1.0;
         }
         let mut geom_shifts = [0.0; 2];
         for side in 0..2 {
@@ -1964,7 +1949,7 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
             // A wheel no motor turns follows the line; its rotation carries
             // no material (the row moves it, see `transport`).
             geom_shifts[side] += if hybrid(kind) {
-                stored_delta(theta, e.delta, cw, es[ids[side]][104], half, radius)
+                stored_delta(theta, e.delta, cw, es[ids[side]][ent::RADIUS], half, radius)
             } else if passive_wheel(c, i + side, es) {
                 0.0
             } else if cw {
@@ -2040,7 +2025,7 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
                     let cw = c.cw(i + side, side == 0);
                     let (r, t) = radii[side];
                     let angle = if hybrid(kind) {
-                        angle_shift(t, e.delta, cw, es[ids[side]][104], half, shift, r)
+                        angle_shift(t, e.delta, cw, es[ids[side]][ent::RADIUS], half, shift, r)
                     } else if r.abs() > EPS {
                         shift / ((if cw { 1.0 } else { -1.0 }) * r)
                     } else {
@@ -2067,9 +2052,9 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
         };
         c.set_stored(i, c.stored(i) + rest_shifts[0]);
         let jo = c.jo(i);
-        c.data[jo + 3] -= rest_shifts[0];
+        c.data[jo + seg::REST] -= rest_shifts[0];
         c.set_stored(i + 1, c.stored(i + 1) - rest_shifts[1]);
-        c.data[jo + 3] += rest_shifts[1];
+        c.data[jo + seg::REST] += rest_shifts[1];
 
         // Hybrid-knot geometric synchronization: compare knot-implied geometric drum occupancy
         // against `c.geom_stored(li)` (not unstretched rest length) and transfer any geometric
@@ -2084,8 +2069,8 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
             {
                 continue;
             }
-            let knot = c.data[lo + 3];
-            let base = es[id][104];
+            let knot = c.data[lo + link::KNOT_ANGLE];
+            let base = es[id][ent::RADIUS];
             let (Some(point), Some(_)) = (points[side], ends[side].pos) else {
                 continue;
             };
@@ -2112,8 +2097,8 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
                     if clamp {
                         let d_rest_preview =
                             c.spool_ends[side].preview_rest_delta(d_geom, rho_now[side], rho_init[side]);
-                        if c.data[jo + 3] - d_rest_preview < 1e-6 {
-                            let max_rest = c.data[jo + 3] - 1e-6;
+                        if c.data[jo + seg::REST] - d_rest_preview < 1e-6 {
+                            let max_rest = c.data[jo + seg::REST] - 1e-6;
                             d_geom = c.spool_ends[side].geom_for_rest_delta(
                                 max_rest,
                                 rho_now[side],
@@ -2124,16 +2109,16 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
                     let d_rest =
                         c.spool_ends[side].apply_geom_delta(d_geom, rho_now[side], rho_init[side]);
                     c.set_stored(li, c.stored(li) + d_rest);
-                    c.data[jo + 3] -= d_rest;
+                    c.data[jo + seg::REST] -= d_rest;
                 } else {
                     c.set_stored(li, target_geom);
-                    c.data[jo + 3] -= delta_geom;
+                    c.data[jo + seg::REST] -= delta_geom;
                 }
             }
         }
         for (side, point) in points.iter().enumerate() {
             if let Some(p) = point {
-                put_v(&mut c.data, jo + 4 + side * 3, *p);
+                put_v(&mut c.data, jo + seg::POINT_A + side * 3, *p);
             }
         }
     }
@@ -2157,8 +2142,8 @@ fn sphere_tangents(a: V, ra: f64, cwa: bool, b: V, rb: f64, cwb: bool, n: V) -> 
     )
 }
 fn transition_threshold(c: &Cable) -> f64 {
-    if c.data[6] > EPS {
-        (0.25 * c.data[6]).max(1e-6)
+    if c.data[path::HALF_WIDTH] > EPS {
+        (0.25 * c.data[path::HALF_WIDTH]).max(1e-6)
     } else {
         1e-6
     }
@@ -2169,7 +2154,7 @@ fn hybrid_states(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) 
     }
     let (k_r, strained, init_f) = c.spool_config();
     let spool_physics = k_r != 0.0 || strained;
-    let cpl = c.data[3];
+    let cpl = c.data[path::COMPLIANCE_PER_LENGTH];
     for li in [0, c.count()] {
         let side = usize::from(li != 0);
         let i = if side == 0 { 0 } else { c.count() - 1 };
@@ -2181,12 +2166,12 @@ fn hybrid_states(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) 
         let jo = c.jo(i);
         let kind = c.kind(li);
         let geom = c.geom_stored(li);
-        if kind == 3 && geom < -transition_threshold(c) {
+        if kind == link_kind::HYBRID && geom < -transition_threshold(c) {
             let stored_rest = c.stored(li);
-            c.data[lo] = 4.0;
+            c.data[lo + link::KIND] = f64::from(link_kind::HYBRID_ATTACHMENT);
             let r = c.radius(es, li, id, layering).0;
             let n = plane(es, id);
-            c.data[jo + 3] += stored_rest;
+            c.data[jo + seg::REST] += stored_rest;
             c.set_stored(li, 0.0);
             if spool_physics {
                 c.spool_ends[side].reset_empty();
@@ -2194,18 +2179,18 @@ fn hybrid_states(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) 
                 c.spool_ends[side].clear_inactive();
             }
             if r.is_finite() && r > EPS {
-                let a = -geom / r * (if c.data[lo + 1] != 0.0 { 1.0 } else { -1.0 });
+                let a = -geom / r * (if c.data[lo + link::CW] != 0.0 { 1.0 } else { -1.0 });
                 let point = add(rotate_axis(sub(c.point(i, side), center), n, a), center);
-                put_v(&mut c.data, jo + 4 + 3 * side, point);
+                put_v(&mut c.data, jo + seg::POINT_A + 3 * side, point);
             }
-        } else if kind == 4 {
+        } else if kind == link_kind::HYBRID_ATTACHMENT {
             let r = c.radius(es, li, id, layering).0;
             if !r.is_finite() || r <= EPS {
                 continue;
             }
             let point = c.point(i, side);
             let other = c.point(i, 1 - side);
-            if length(sub(point, other)) <= (2.0 * c.data[6] + 1e-6).max(1e-6) {
+            if length(sub(point, other)) <= (2.0 * c.data[path::HALF_WIDTH] + 1e-6).max(1e-6) {
                 continue;
             }
             let n = plane(es, id);
@@ -2236,48 +2221,48 @@ fn hybrid_states(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: bool) 
                         c.spool_ends[side].preview_rest_delta(d_geom, rho_now, rho_init);
                     // Reject the rewrap cleanly if absorbing the tangent arc would violate the
                     // minimum free-span rest-length invariant, leaving link state and coil stack untouched.
-                    if clamp && c.data[jo + 3].is_finite() && c.data[jo + 3] - d_rest_preview < 1e-6
+                    if clamp && c.data[jo + seg::REST].is_finite() && c.data[jo + seg::REST] - d_rest_preview < 1e-6
                     {
                         continue;
                     }
-                    c.data[lo] = 3.0;
-                    c.data[lo + 1] = f64::from(cw);
+                    c.data[lo + link::KIND] = f64::from(link_kind::HYBRID);
+                    c.data[lo + link::CW] = f64::from(cw);
                     let d_rest = c.spool_ends[side].apply_geom_delta(d_geom, rho_now, rho_init);
-                    c.data[jo + 3] -= d_rest;
+                    c.data[jo + seg::REST] -= d_rest;
                     c.set_stored(li, c.stored(li) + d_rest);
                 } else {
                     let d_rest = geom_arc - c.stored(li);
-                    if clamp && c.data[jo + 3].is_finite() && c.data[jo + 3] - d_rest < 1e-6 {
+                    if clamp && c.data[jo + seg::REST].is_finite() && c.data[jo + seg::REST] - d_rest < 1e-6 {
                         continue;
                     }
-                    c.data[lo] = 3.0;
-                    c.data[lo + 1] = f64::from(cw);
-                    c.data[jo + 3] -= d_rest;
+                    c.data[lo + link::KIND] = f64::from(link_kind::HYBRID);
+                    c.data[lo + link::CW] = f64::from(cw);
+                    c.data[jo + seg::REST] -= d_rest;
                     c.set_stored(li, geom_arc);
                 }
-                put_v(&mut c.data, jo + 4 + side * 3, p);
-                if c.data[lo + 4] == 2.0 {
-                    if es[id][135] == 0.0 {
-                        c.data[lo + 4] = 1.0;
-                        es[id][135] += 1.0;
+                put_v(&mut c.data, jo + seg::POINT_A + side * 3, p);
+                if c.data[lo + link::KNOT_STATE] == 2.0 {
+                    if es[id][ent::HYBRID_KNOT_COUNT] == 0.0 {
+                        c.data[lo + link::KNOT_STATE] = 1.0;
+                        es[id][ent::HYBRID_KNOT_COUNT] += 1.0;
                     } else {
-                        c.data[lo + 3] = f64::NAN;
-                        c.data[lo + 4] = 0.0;
+                        c.data[lo + link::KNOT_ANGLE] = f64::NAN;
+                        c.data[lo + link::KNOT_STATE] = 0.0;
                     }
                 }
-                if !c.data[lo + 3].is_finite() {
+                if !c.data[lo + link::KNOT_ANGLE].is_finite() {
                     let e = endpoint(es, id, c.entity(i, 1 - side));
-                    let half = if layering { c.data[6] } else { 0.0 };
-                    let theta = stored_theta(c.geom_stored(li), es[id][104], half).abs();
+                    let half = if layering { c.data[path::HALF_WIDTH] } else { 0.0 };
+                    let theta = stored_theta(c.geom_stored(li), es[id][ent::RADIUS], half).abs();
                     let sign = if c.cw(li, side == 0) == (side == 0) {
                         -1.0
                     } else {
                         1.0
                     };
-                    c.data[lo + 3] = wrap(relative_angle(es, id, e, p) - sign * theta);
-                    c.data[lo + 4] = 1.0;
-                    es[id][135] += 1.0;
-                    es[id][133] = 1.0;
+                    c.data[lo + link::KNOT_ANGLE] = wrap(relative_angle(es, id, e, p) - sign * theta);
+                    c.data[lo + link::KNOT_STATE] = 1.0;
+                    es[id][ent::HYBRID_KNOT_COUNT] += 1.0;
+                    es[id][ent::HAS_HYBRID_KNOT] = 1.0;
                 }
             }
         }
@@ -2290,7 +2275,7 @@ fn path_radius(
     preferred: Option<usize>,
     layering: bool,
 ) -> f64 {
-    let mut r = es[id][104];
+    let mut r = es[id][ent::RADIUS];
     if !has(&es[id], RADIUS) || r <= EPS {
         return r;
     }
@@ -2313,7 +2298,7 @@ fn path_radius(
 }
 fn rebuild(c: &mut Cable, links: Vec<[f64; LINK]>, segments: Vec<[f64; SEGMENT]>) {
     c.data.truncate(HEADER);
-    c.data[0] = segments.len() as f64;
+    c.data[path::COUNT] = segments.len() as f64;
     for link in links {
         c.data.extend_from_slice(&link);
     }
@@ -2337,7 +2322,7 @@ fn merge(c: &mut Cable, es: &[Entity], layering: bool, version: &mut u32) {
         rerun = false;
         let mut i = 0;
         while i + 1 < c.count() {
-            if c.kind(i + 1) != 1
+            if c.kind(i + 1) != link_kind::ROLLING
                 || c.stored(i + 1) >= 0.0
                 || c.entity(i, 1) != c.entity(i + 1, 0)
                 || (!layering && c.entity(i, 0) == c.entity(i + 1, 1))
@@ -2358,7 +2343,7 @@ fn merge(c: &mut Cable, es: &[Entity], layering: bool, version: &mut u32) {
             let ka = c.kind(i);
             let kb = c.kind(i + 2);
             let cwa = c.cw(i, true);
-            let cwb = c.data[c.lo(i + 2) + 1] != 0.0;
+            let cwb = c.data[c.lo(i + 2) + link::CW] != 0.0;
             let (mut ta, mut tb) = (olda, oldb);
             if rolling(ka) && rolling(kb) {
                 (ta, tb) = sphere_tangents(pa, ra, cwa, pb, rb, cwb, plane(es, a));
@@ -2378,16 +2363,16 @@ fn merge(c: &mut Cable, es: &[Entity], layering: bool, version: &mut u32) {
                 0.0
             };
             let (mut links, mut joints) = records(c);
-            joints[i][3] += joints[i + 1][3] + links[i + 1][2];
-            joints[i][2] = b as f64;
-            links[i][2] += sa;
-            joints[i][3] -= sa;
-            links[i + 2][2] -= sb;
-            joints[i][3] += sb;
-            rerun = links[i][2] < 0.0 || links[i + 2][2] < 0.0;
-            put_v(&mut joints[i], 4, ta);
-            put_v(&mut joints[i], 7, tb);
-            joints[i][10..16].fill(0.0);
+            joints[i][seg::REST] += joints[i + 1][seg::REST] + links[i + 1][link::STORED];
+            joints[i][seg::ENTITY_B] = b as f64;
+            links[i][link::STORED] += sa;
+            joints[i][seg::REST] -= sa;
+            links[i + 2][link::STORED] -= sb;
+            joints[i][seg::REST] += sb;
+            rerun = links[i][link::STORED] < 0.0 || links[i + 2][link::STORED] < 0.0;
+            put_v(&mut joints[i], seg::POINT_A, ta);
+            put_v(&mut joints[i], seg::POINT_B, tb);
+            joints[i][seg::LAMBDA..seg::LEN].fill(0.0);
             c.reaction_valid.resize(c.count(), false);
             c.reaction_valid[i] = false;
             c.reaction_valid.remove(i + 1);
@@ -2419,8 +2404,8 @@ fn split(c: &mut Cable, es: &[Entity], layering: bool, next_id: &mut f64, versio
         for (id, e) in es.iter().enumerate() {
             if !has(e, CABLE_LINK)
                 || !has(e, RADIUS)
-                || e[51] == 0.0
-                || e[129] != c.data[8]
+                || e[ent::HAS_POSITION] == 0.0
+                || e[ent::MACHINE] != c.data[path::MACHINE]
                 || id == c.entity(i, 0)
                 || id == c.entity(i, 1)
             {
@@ -2443,9 +2428,9 @@ fn split(c: &mut Cable, es: &[Entity], layering: bool, next_id: &mut f64, versio
             let ra = path_radius(c, es, a, Some(i), layering);
             let rb = path_radius(c, es, b, Some(i + 1), layering);
             let normal = plane(es, id);
-            let cw = dot(cross(sub(pb, pa), sub(v(e, 90), pa)), normal) < 0.0;
+            let cw = dot(cross(sub(pb, pa), sub(v(e, ent::PREV_ATTACHMENT_POSITION), pa)), normal) < 0.0;
             let cwa = c.cw(i, true);
-            let cwb = c.data[c.lo(i + 1) + 1] != 0.0;
+            let cwb = c.data[c.lo(i + 1) + link::CW] != 0.0;
             let (ta, ts) = if rolling(ka) {
                 sphere_tangents(ca, ra, cwa, center, r, cw, plane(es, a))
             } else if attachment_kind(ka) {
@@ -2482,29 +2467,34 @@ fn split(c: &mut Cable, es: &[Entity], layering: bool, next_id: &mut f64, versio
             }
             let (mut links, mut joints) = records(c);
             let mut new = [0.0; SEGMENT];
-            new[0] = *next_id;
+            new[seg::ID] = *next_id;
             *next_id += 1.0;
-            new[1] = id as f64;
-            new[2] = b as f64;
-            new[3] = if da + db > EPS {
+            new[seg::ENTITY_A] = id as f64;
+            new[seg::ENTITY_B] = b as f64;
+            new[seg::REST] = if da + db > EPS {
                 avail * db / (da + db)
             } else {
                 0.0
             };
-            put_v(&mut new, 4, st);
-            put_v(&mut new, 7, tb);
-            joints[i][2] = id as f64;
-            joints[i][3] = if da + db > EPS {
+            put_v(&mut new, seg::POINT_A, st);
+            put_v(&mut new, seg::POINT_B, tb);
+            joints[i][seg::ENTITY_B] = id as f64;
+            joints[i][seg::REST] = if da + db > EPS {
                 avail * da / (da + db)
             } else {
                 0.0
             };
-            put_v(&mut joints[i], 4, ta);
-            put_v(&mut joints[i], 7, ts);
-            joints[i][10..16].fill(0.0);
-            links[i][2] += sa;
-            links[i + 1][2] -= sb;
-            links.insert(i + 1, [1.0, f64::from(cw), s, f64::NAN, 0.0]);
+            put_v(&mut joints[i], seg::POINT_A, ta);
+            put_v(&mut joints[i], seg::POINT_B, ts);
+            joints[i][seg::LAMBDA..seg::LEN].fill(0.0);
+            links[i][link::STORED] += sa;
+            links[i + 1][link::STORED] -= sb;
+            let mut wheel = [0.0; LINK];
+            wheel[link::KIND] = f64::from(link_kind::ROLLING);
+            wheel[link::CW] = f64::from(cw);
+            wheel[link::STORED] = s;
+            wheel[link::KNOT_ANGLE] = f64::NAN;
+            links.insert(i + 1, wheel);
             c.reaction_valid.resize(c.count(), false);
             c.reaction_valid[i] = false;
             c.reaction_valid.insert(i + 1, false);
@@ -2581,7 +2571,7 @@ impl PhysicsWorld {
         for &id in &self.children[body] {
             let e = &self.entities[id];
             if has(e, INERTIA) {
-                let [x, y, z, w] = qnorm(q(e, 17));
+                let [x, y, z, w] = qnorm(q(e, ent::LOCAL_ORIENTATION));
                 let (x2, y2, z2) = (x + x, y + y, z + z);
                 let (xx, xy, xz, yy, yz, zz, wx, wy, wz) = (
                     x * x2,
@@ -2605,9 +2595,9 @@ impl PhysicsWorld {
                 let mut ri = [0.0; 9];
                 for r in 0..3 {
                     for c in 0..3 {
-                        ri[r * 3 + c] = axes[0][r] * e[25 + c]
-                            + axes[1][r] * e[28 + c]
-                            + axes[2][r] * e[31 + c];
+                        ri[r * 3 + c] = axes[0][r] * e[ent::INERTIA + c]
+                            + axes[1][r] * e[ent::INERTIA + 3 + c]
+                            + axes[2][r] * e[ent::INERTIA + 6 + c];
                     }
                 }
                 for r in 0..3 {
@@ -2619,9 +2609,9 @@ impl PhysicsWorld {
                 }
                 contributed = true;
             }
-            let mass = if e[106].is_finite() { e[106] } else { e[124] };
+            let mass = if e[ent::PHYSICAL_MASS].is_finite() { e[ent::PHYSICAL_MASS] } else { e[ent::MASS] };
             if mass > 0.0 {
-                let offset = v(e, 14);
+                let offset = v(e, ent::LOCAL_POSITION);
                 let d = dot(offset, offset);
                 for r in 0..3 {
                     for c in 0..3 {
@@ -2636,33 +2626,33 @@ impl PhysicsWorld {
             }
         }
         if contributed {
-            out[25..34].copy_from_slice(&tensor);
-            out[34..43].copy_from_slice(&inverse_tensor(tensor));
+            out[ent::INERTIA..ent::INERTIA + 9].copy_from_slice(&tensor);
+            out[ent::INV_INERTIA..ent::INV_INERTIA + 9].copy_from_slice(&inverse_tensor(tensor));
         }
         out
     }
     fn reaction(&mut self, id: usize, axis: V, value: f64, dt: f64, rotation: bool, rotor: f64) {
-        let parent = self.entities[id][50];
+        let parent = self.entities[id][ent::PARENT];
         if parent < 0.0 || value.abs() <= 1e-12 {
             return;
         }
         let body = parent as usize;
         let moi = self.aggregate_inertia(body);
         if rotation {
-            let inertia = axis_inertia(&moi, q(&moi, 3), axis);
-            if self.entities[body][52] != 0.0 && inertia > 1e-12 && rotor > 1e-12 {
+            let inertia = axis_inertia(&moi, q(&moi, ent::ORIENTATION), axis);
+            if self.entities[body][ent::HAS_ORIENTATION] != 0.0 && inertia > 1e-12 && rotor > 1e-12 {
                 let orient = qnorm(mul(
                     axis_angle(axis, -value * (rotor / inertia)),
-                    q(&self.entities[body], 3),
+                    q(&self.entities[body], ent::ORIENTATION),
                 ));
-                put_q(&mut self.entities[body], 3, orient);
+                put_q(&mut self.entities[body], ent::ORIENTATION, orient);
             }
         } else if has(&self.entities[body], OMEGA) {
             let omega = add(
-                v(&self.entities[body], 72),
+                v(&self.entities[body], ent::ANGULAR_VELOCITY),
                 world_inverse(&moi, scale(axis, -value * dt)),
             );
-            put_v(&mut self.entities[body], 72, omega);
+            put_v(&mut self.entities[body], ent::ANGULAR_VELOCITY, omega);
         }
     }
     fn motors(&mut self, dt: f64, torque_mode: bool) {
@@ -2672,25 +2662,25 @@ impl PhysicsWorld {
                 || !has(e, SPOOL)
                 || !has(e, OMEGA)
                 || !has(e, INERTIA)
-                || e[52] == 0.0
-                || (e[57] != 0.0) != torque_mode
+                || e[ent::HAS_ORIENTATION] == 0.0
+                || (e[ent::TORQUE_MODE] != 0.0) != torque_mode
             {
                 continue;
             }
             let e = *e;
             let (orientation, reference, local) = spool_frame(&self.entities, id);
-            let angle = spool_angle(reference, local, v(&e, 76));
+            let angle = spool_angle(reference, local, v(&e, ent::SPOOL_AXIS_LOCAL));
             let axis = spool_axis(&e, orientation);
-            let omega = dot(v(&e, 72), axis);
+            let omega = dot(v(&e, ent::ANGULAR_VELOCITY), axis);
             let inertia = axis_inertia(&e, orientation, axis);
-            let closed = e[113] != 0.0 || self.options[14] != 0.0;
+            let closed = e[ent::CLOSED_LOOP] != 0.0 || self.options[opt::ALL_CLOSED_LOOP] != 0.0;
             if inertia <= if torque_mode { 0.0 } else { 1e-12 } {
                 continue;
             }
             let valid_dt = dt.is_finite() && dt > 0.0;
-            let target = e[107] - e[108];
-            let housing = if e[50] >= 0.0 {
-                let moi = self.aggregate_inertia(e[50] as usize);
+            let target = e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE];
+            let housing = if e[ent::PARENT] >= 0.0 {
+                let moi = self.aggregate_inertia(e[ent::PARENT] as usize);
                 dot(axis, world_inverse(&moi, axis)).max(0.0)
             } else {
                 0.0
@@ -2700,11 +2690,11 @@ impl PhysicsWorld {
             // Passive rotor losses (M4–M6) act in every mode; only the drive
             // differs. Absent attributes are NaN and take these defaults.
             let or = |x: f64, default: f64| if x.is_nan() { default } else { x };
-            let windage = or(e[115], e[111] * 1e-3);
-            let coulomb = or(e[116], 0.002 * e[109]);
-            let stiction = or(e[117], 0.003 * e[109]);
-            let stribeck = or(e[118], 1.0);
-            let (cog, periods) = (or(e[119], 0.01 * e[109]), or(e[120], e[110]));
+            let windage = or(e[ent::WINDAGE], e[ent::MOTOR_DAMPING] * 1e-3);
+            let coulomb = or(e[ent::COULOMB_FRICTION], 0.002 * e[ent::HOLDING_TORQUE]);
+            let stiction = or(e[ent::STICTION_TORQUE], 0.003 * e[ent::HOLDING_TORQUE]);
+            let stribeck = or(e[ent::STICTION_SPEED], 1.0);
+            let (cog, periods) = (or(e[ent::COGGING_TORQUE], 0.01 * e[ent::HOLDING_TORQUE]), or(e[ent::COGGING_PERIODS], e[ent::POLE_PAIRS]));
             let drag = |w: f64| {
                 let smooth = w / (w.abs() + 1e-3);
                 (-windage * w * w.abs(), -(coulomb + stiction * (-w.abs() / stribeck).exp()) * smooth)
@@ -2713,39 +2703,39 @@ impl PhysicsWorld {
             // ∂τ/∂θ, which the spool's step and the cable solve both treat
             // implicitly. The servo's current limit is applied below.
             let (drive, stiffness) = if torque_mode {
-                self.entities[id][136] = 0.0;
+                self.entities[id][ent::SERVO_ENGAGED] = 0.0;
                 // Back-EMF: the current, and so the torque, falls with speed.
-                let speed = e[112].max(1e-6);
+                let speed = e[ent::MAX_SPEED].max(1e-6);
                 let droop = (1.0 - omega.abs() / speed).clamp(0.0, 1.0);
-                (e[114] * droop - (e[109] / speed) * omega, 0.0)
+                (e[ent::TARGET_TORQUE] * droop - (e[ent::HOLDING_TORQUE] / speed) * omega, 0.0)
             } else if closed {
                 self.servo(id, target, angle, inertia, dt)
             } else {
-                self.entities[id][136] = 0.0;
+                self.entities[id][ent::SERVO_ENGAGED] = 0.0;
                 // Open loop: the rotor sits in a detent of the stator field and
                 // skips to the next one when pulled past its holding torque.
                 // The detent torque is averaged over the electrical phase the
                 // rotor sweeps this step: sampled once per step, a slipping
                 // rotor would alias the field into a net drive and spin away.
                 let sweep = if valid_dt { omega * dt } else { 0.0 };
-                let (detent, slope) = swept(e[109] * self.options[13].max(0.0), e[110], wrap(angle - target), sweep);
+                let (detent, slope) = swept(e[ent::HOLDING_TORQUE] * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0), e[ent::POLE_PAIRS], wrap(angle - target), sweep);
                 match self.saturated.iter().find(|s| s.0 == id) {
-                    Some(&(_, bounded)) => (bounded - e[111] * omega, 0.0),
-                    None => (detent - e[111] * omega, slope),
+                    Some(&(_, bounded)) => (bounded - e[ent::MOTOR_DAMPING] * omega, 0.0),
+                    None => (detent - e[ent::MOTOR_DAMPING] * omega, slope),
                 }
             };
             let (delta, drive) = if torque_mode {
-                self.entities[id][134] = drive;
+                self.entities[id][ent::DRIVE_TORQUE] = drive;
                 let (windage, friction) = drag(omega);
                 let cogging = -cog * sin(periods * angle);
                 let drive = drive + windage + friction + cogging;
-                let delta = if e[60] > 0.0 && valid_dt {
-                    let spring = e[59] + e[58] * omega;
+                let delta = if e[ent::CABLE_LOAD_STIFFNESS] > 0.0 && valid_dt {
+                    let spring = e[ent::CABLE_LOAD_TORQUE] + e[ent::CABLE_LOAD_DAMPING] * omega;
                     (omega + (dt / inertia) * (drive + spring))
-                        / (1.0 + dt * e[58] / inertia + dt * dt * e[60] / inertia)
+                        / (1.0 + dt * e[ent::CABLE_LOAD_DAMPING] / inertia + dt * dt * e[ent::CABLE_LOAD_STIFFNESS] / inertia)
                         - omega
                 } else {
-                    (drive + e[59]) / inertia * dt
+                    (drive + e[ent::CABLE_LOAD_TORQUE]) / inertia * dt
                 };
                 (delta, drive)
             } else {
@@ -2757,7 +2747,7 @@ impl PhysicsWorld {
                 // are −c·ω at the new speed, in this step and in the cable solve,
                 // so they never drive the rotor. c is their law's secant at the
                 // speed the rotor ends the step with, given last step's cable
-                // torque (slot 59), or a stiff damper while they can hold it
+                // torque (`ent::CABLE_LOAD_TORQUE`), or a stiff damper while they can hold it
                 // (stiction).
                 let sweep = if valid_dt { omega * dt } else { 0.0 };
                 let (cogging, _) = swept(cog, periods, angle, sweep);
@@ -2766,7 +2756,7 @@ impl PhysicsWorld {
                         return 0.0;
                     }
                     let reach = compliance / (1.0 + k * compliance);
-                    let free = omega + reach * (drive + cogging + e[59]) / dt;
+                    let free = omega + reach * (drive + cogging + e[ent::CABLE_LOAD_TORQUE]) / dt;
                     damper(windage * omega.abs(), coulomb, stiction, stribeck, free, reach / dt)
                 };
                 let mut c = losses(drive, stiffness);
@@ -2778,10 +2768,10 @@ impl PhysicsWorld {
                     // compliance ≳ 4, e.g. 1 Nm at 2 ms) testing its command
                     // instead jumps across its linear band in one step and
                     // limit-cycles between the two current limits.
-                    let limit = e[109].max(0.0);
+                    let limit = e[ent::HOLDING_TORQUE].max(0.0);
                     let k = stiffness + if valid_dt { c / dt } else { 0.0 };
                     let end = drive
-                        - stiffness * compliance * (drive + cogging - c * omega + e[59])
+                        - stiffness * compliance * (drive + cogging - c * omega + e[ent::CABLE_LOAD_TORQUE])
                             / (1.0 + k * compliance);
                     let forced = self.saturated.iter().find(|s| s.0 == id).map(|s| s.1);
                     let saturated = forced.is_some() || end.abs() > limit;
@@ -2789,8 +2779,8 @@ impl PhysicsWorld {
                     // Integrate only while the current is not limited (anti-windup).
                     if !saturated && valid_dt {
                         let e = &mut self.entities[id];
-                        let ki = limit * e[110] / SERVO_INTEGRAL_TIME;
-                        e[130] = (e[130] + ki * e[132] * dt).clamp(-limit, limit);
+                        let ki = limit * e[ent::POLE_PAIRS] / SERVO_INTEGRAL_TIME;
+                        e[ent::SERVO_INTEGRAL_TORQUE] = (e[ent::SERVO_INTEGRAL_TORQUE] + ki * e[ent::SERVO_ERROR] * dt).clamp(-limit, limit);
                     }
                     if saturated {
                         c = losses(limit.copysign(end), 0.0);
@@ -2804,14 +2794,14 @@ impl PhysicsWorld {
                 let passive = if valid_dt { c / dt } else { 0.0 };
                 let stiffness = if valid_dt { stiffness + passive } else { 0.0 };
                 let e = &mut self.entities[id];
-                e[47] = stiffness;
+                e[ent::MOTOR_STIFFNESS] = stiffness;
                 // Passive angular damping persists when the drive saturates.
-                e[145] = passive * dt * dt;
+                e[ent::PASSIVE_DAMPING_DT2] = passive * dt * dt;
                 // The drive's torque at the end of the step is read back after
-                // the solve (slot 134, `readback`).
-                e[134] = drive;
-                e[146] = if valid_dt { stiffness - passive } else { 0.0 };
-                e[147] = omega;
+                // the solve (`ent::DRIVE_TORQUE`, see `readback`).
+                e[ent::DRIVE_TORQUE] = drive;
+                e[ent::DRIVE_STIFFNESS] = if valid_dt { stiffness - passive } else { 0.0 };
+                e[ent::START_SPEED] = omega;
                 // Cogging is its mean over the angle the rotor will sweep this
                 // step, the cable's torque included (a fixed point), and has no
                 // tangent: then its work is its potential's change (with
@@ -2823,7 +2813,7 @@ impl PhysicsWorld {
                 let effective = inertia * (1.0 + stiffness * compliance);
                 let base = drive - c * omega;
                 let residual = |torque: f64| {
-                    let sweep = (omega + (torque + e[59]) * dt / effective) * dt;
+                    let sweep = (omega + (torque + e[ent::CABLE_LOAD_TORQUE]) * dt / effective) * dt;
                     base + swept(cog, periods, angle, sweep).0 - torque
                 };
                 let tolerance = 1e-15 * cog.abs();
@@ -2853,16 +2843,16 @@ impl PhysicsWorld {
                 }
                 (torque * dt / effective, torque)
             };
-            let next = add(v(&self.entities[id], 72), scale(axis, delta));
-            put_v(&mut self.entities[id], 72, next);
+            let next = add(v(&self.entities[id], ent::ANGULAR_VELOCITY), scale(axis, delta));
+            put_v(&mut self.entities[id], ent::ANGULAR_VELOCITY, next);
             // The housing on a moving body takes the torque the rotor received.
             let applied = if torque_mode || !valid_dt { drive } else { delta * inertia / dt };
             self.reaction(id, axis, applied, dt, false, inertia);
-            if e[50] >= 0.0 {
-                let new = spool_compose(reference, v(&e, 76), angle + dot(next, axis) * dt);
-                put_q(&mut self.entities[id], 17, new);
-                let orient = qnorm(mul(q(&self.entities[e[50] as usize], 3), new));
-                put_q(&mut self.entities[id], 3, orient);
+            if e[ent::PARENT] >= 0.0 {
+                let new = spool_compose(reference, v(&e, ent::SPOOL_AXIS_LOCAL), angle + dot(next, axis) * dt);
+                put_q(&mut self.entities[id], ent::LOCAL_ORIENTATION, new);
+                let orient = qnorm(mul(q(&self.entities[e[ent::PARENT] as usize], ent::ORIENTATION), new));
+                put_q(&mut self.entities[id], ent::ORIENTATION, orient);
             }
         }
     }
@@ -2874,47 +2864,47 @@ impl PhysicsWorld {
     /// steps. Returns the commanded torque and its stiffness ∂τ/∂θ; `motors`
     /// limits the current and advances the integrator.
     fn servo(&mut self, id: usize, target: f64, angle: f64, inertia: f64, dt: f64) -> (f64, f64) {
-        let encoded = self.entities[id][67] != 0.0 && self.entities[id][66].is_finite();
-        if self.entities[id][136] == 0.0 {
+        let encoded = self.entities[id][ent::HAS_ENCODER] != 0.0 && self.entities[id][ent::ENCODER_ANGLE].is_finite();
+        if self.entities[id][ent::SERVO_ENGAGED] == 0.0 {
             // Engaging calibrates the encoder to the step position the rotor
             // holds, to the nearest electrical cycle, then tracks it multi-turn.
             let e = &mut self.entities[id];
-            let cycle = TAU / (e[110] + 0.5).floor().abs().max(1.0);
-            e[127] = if encoded { ((e[66] - target) / cycle + 0.5).floor() * cycle } else { 0.0 };
-            e[130] = 0.0;
-            e[132] = 0.0;
-            e[136] = 1.0;
+            let cycle = TAU / (e[ent::POLE_PAIRS] + 0.5).floor().abs().max(1.0);
+            e[ent::MISSED_STEP_ENCODER_OFFSET] = if encoded { ((e[ent::ENCODER_ANGLE] - target) / cycle + 0.5).floor() * cycle } else { 0.0 };
+            e[ent::SERVO_INTEGRAL_TORQUE] = 0.0;
+            e[ent::SERVO_ERROR] = 0.0;
+            e[ent::SERVO_ENGAGED] = 1.0;
         }
         let e = &mut self.entities[id];
-        let measured = if encoded { e[66] - e[127] } else { unwrap(target, angle) };
+        let measured = if encoded { e[ent::ENCODER_ANGLE] - e[ent::MISSED_STEP_ENCODER_OFFSET] } else { unwrap(target, angle) };
         let error = target - measured;
-        let kp = e[109].max(0.0) * e[110];
+        let kp = e[ent::HOLDING_TORQUE].max(0.0) * e[ent::POLE_PAIRS];
         let kd = 2.0 * (kp * inertia).sqrt();
         let valid_dt = dt.is_finite() && dt > 0.0;
-        let rate = if valid_dt { (error - e[132]) / dt } else { 0.0 };
-        let command = kp * error + e[130] + kd * rate;
-        e[132] = error;
+        let rate = if valid_dt { (error - e[ent::SERVO_ERROR]) / dt } else { 0.0 };
+        let command = kp * error + e[ent::SERVO_INTEGRAL_TORQUE] + kd * rate;
+        e[ent::SERVO_ERROR] = error;
         (command, if valid_dt { kp + kd / dt } else { 0.0 })
     }
-    /// A position motor's drive torque at the end of the step (slot 134):
+    /// A position motor's drive torque at the end of the step (`ent::DRIVE_TORQUE`):
     /// evaluate its linear law at the accepted end angle.
     fn readback(&mut self, dt: f64) {
         for id in 0..self.entities.len() {
             let e = &self.entities[id];
-            if !has(e, MOTOR) || e[57] != 0.0 || e[146] == 0.0 {
+            if !has(e, MOTOR) || e[ent::TORQUE_MODE] != 0.0 || e[ent::DRIVE_STIFFNESS] == 0.0 {
                 continue;
             }
             let (orientation, _, _) = spool_frame(&self.entities, id);
-            let omega = dot(v(e, 72), spool_axis(e, orientation));
+            let omega = dot(v(e, ent::ANGULAR_VELOCITY), spool_axis(e, orientation));
 
             let e = &mut self.entities[id];
-            e[134] -= e[146] * (omega - e[147]) * dt;
+            e[ent::DRIVE_TORQUE] -= e[ent::DRIVE_STIFFNESS] * (omega - e[ent::START_SPEED]) * dt;
         }
     }
     fn encoders(&mut self) {
         for id in 0..self.entities.len() {
             let e = &self.entities[id];
-            if e[52] == 0.0 || e[67] == 0.0 {
+            if e[ent::HAS_ORIENTATION] == 0.0 || e[ent::HAS_ENCODER] == 0.0 {
                 continue;
             }
             let e = *e;
@@ -2922,18 +2912,18 @@ impl PhysicsWorld {
                 let (orientation, reference, local) = spool_frame(&self.entities, id);
                 (
                     spool_axis(&e, orientation),
-                    spool_angle(reference, local, v(&e, 76)),
+                    spool_angle(reference, local, v(&e, ent::SPOOL_AXIS_LOCAL)),
                 )
             } else {
-                let mut axis = v(&e, 121);
+                let mut axis = v(&e, ent::ENCODER_AXIS);
                 if dot(axis, axis) <= 1e-12 {
-                    axis = v(&self.options, 16);
+                    axis = v(&self.options, opt::DEFAULT_PLANE_NORMAL);
                 }
                 axis = norm(axis);
                 (
                     axis,
                     orientation_angle(
-                        world_quat(&self.entities, id).unwrap_or(q(&e, 3)),
+                        world_quat(&self.entities, id).unwrap_or(q(&e, ent::ORIENTATION)),
                         axis,
                         1e-12,
                     ),
@@ -2941,8 +2931,8 @@ impl PhysicsWorld {
             };
             // Like a fast-sampled encoder: follow the shaft pose turn by turn.
             if angle.is_finite() {
-                self.entities[id][66] = unwrap(e[66], angle);
-                put_v(&mut self.entities[id], 121, axis);
+                self.entities[id][ent::ENCODER_ANGLE] = unwrap(e[ent::ENCODER_ANGLE], angle);
+                put_v(&mut self.entities[id], ent::ENCODER_AXIS, axis);
             }
         }
     }
@@ -2953,34 +2943,35 @@ impl PhysicsWorld {
                 continue;
             }
             let e = *e;
-            // 125 counts slips (electrical cycles the rotor fell into another
-            // detent, in either direction); 126 is the signed net offset.
-            let old = if e[125].is_finite() {
-                (e[125] + 0.5).floor().max(0.0)
+            // MISSED_STEPS counts slips (electrical cycles the rotor fell into
+            // another detent, in either direction); CURRENT_MISSED_STEPS is the
+            // signed net offset.
+            let old = if e[ent::MISSED_STEPS].is_finite() {
+                (e[ent::MISSED_STEPS] + 0.5).floor().max(0.0)
             } else {
                 0.0
             };
             // Torque mode and closed-loop servos do not lose steps.
-            if e[57] != 0.0 || e[113] != 0.0 || self.options[14] != 0.0 {
-                self.entities[id][126] = 0.0;
-                self.entities[id][125] = old;
+            if e[ent::TORQUE_MODE] != 0.0 || e[ent::CLOSED_LOOP] != 0.0 || self.options[opt::ALL_CLOSED_LOOP] != 0.0 {
+                self.entities[id][ent::CURRENT_MISSED_STEPS] = 0.0;
+                self.entities[id][ent::MISSED_STEPS] = old;
                 continue;
             }
-            let target = e[107] - e[108];
-            let measured = if e[67] != 0.0 && e[66].is_finite() {
-                if !e[127].is_finite() {
-                    self.entities[id][127] = ((e[66] - target) / TAU + 0.5).floor() * TAU;
+            let target = e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE];
+            let measured = if e[ent::HAS_ENCODER] != 0.0 && e[ent::ENCODER_ANGLE].is_finite() {
+                if !e[ent::MISSED_STEP_ENCODER_OFFSET].is_finite() {
+                    self.entities[id][ent::MISSED_STEP_ENCODER_OFFSET] = ((e[ent::ENCODER_ANGLE] - target) / TAU + 0.5).floor() * TAU;
                 }
-                e[66] - self.entities[id][127]
+                e[ent::ENCODER_ANGLE] - self.entities[id][ent::MISSED_STEP_ENCODER_OFFSET]
             } else {
                 let (_, reference, local) = spool_frame(&self.entities, id);
-                unwrap(target, spool_angle(reference, local, v(&e, 76)))
+                unwrap(target, spool_angle(reference, local, v(&e, ent::SPOOL_AXIS_LOCAL)))
             };
-            let pairs = (e[110] + 0.5).floor().abs().max(1.0);
+            let pairs = (e[ent::POLE_PAIRS] + 0.5).floor().abs().max(1.0);
             let offset = ((measured - target) / (TAU / pairs) + 0.5).floor();
-            let previous = if e[126].is_finite() { e[126] } else { 0.0 };
-            self.entities[id][126] = offset;
-            self.entities[id][125] = old + (offset - previous).abs();
+            let previous = if e[ent::CURRENT_MISSED_STEPS].is_finite() { e[ent::CURRENT_MISSED_STEPS] } else { 0.0 };
+            self.entities[id][ent::CURRENT_MISSED_STEPS] = offset;
+            self.entities[id][ent::MISSED_STEPS] = old + (offset - previous).abs();
         }
     }
     /// Capstan ratio of every interior link and its state for this step's
@@ -2999,7 +2990,7 @@ impl PhysicsWorld {
     /// and a ratio from them makes the reported drop T/T_strain times the
     /// band (1.15-1.17 Delta on the HP5r top lines at 40 mm/s).
     fn friction(&mut self, dt: f64) {
-        let layering = self.options[3] != 0.0;
+        let layering = self.options[opt::LAYERING] != 0.0;
         for c in &mut self.cables {
             let n = c.count();
             if c.slip.len() != n + 1 {
@@ -3026,10 +3017,10 @@ impl PhysicsWorld {
                 let e = &self.entities[id];
                 if passive_wheel(c, li, &self.entities) && has(e, BEARING) {
                     let radius = c.radius(&self.entities, li, id, layering).0;
-                    let axis = norm(v(e, 44));
-                    let inertia = positive_inertia(dot(axis, matrix_vec(e, 25, axis)));
-                    let tension = c.strain[li - 1].min(c.strain[li]) / c.data[3];
-                    let reported = c.data[c.jo(li - 1) + 11].min(c.data[c.jo(li) + 11]);
+                    let axis = norm(v(e, ent::CABLE_PLANE_NORMAL_LOCAL));
+                    let inertia = positive_inertia(dot(axis, matrix_vec(e, ent::INERTIA, axis)));
+                    let tension = c.strain[li - 1].min(c.strain[li]) / c.data[path::COMPLIANCE_PER_LENGTH];
+                    let reported = c.data[c.jo(li - 1) + seg::TENSION].min(c.data[c.jo(li) + seg::TENSION]);
                     let mut wheel = c.wheels[li].unwrap_or_default();
                     let toward = match c.slip[li] {
                         LEFT => 1.0,
@@ -3044,11 +3035,11 @@ impl PhysicsWorld {
                     };
                     wheel.speed += acceleration * dt.min(RIM_AVERAGING);
                     wheel.force =
-                        (e[137].max(0.0) / radius + toward * inertia * acceleration / (radius * radius)).max(0.0);
+                        (e[ent::BEARING_TORQUE].max(0.0) / radius + toward * inertia * acceleration / (radius * radius)).max(0.0);
                     wheel.capstan = ratio;
                     wheel.grip = wheel.force <= (ratio - 1.0) * tension;
                     wheel.drive = radius * radius * (ratio - 1.0) * tension * dt * dt / inertia;
-                    wheel.brake = e[137].max(0.0) * radius * dt * dt / inertia;
+                    wheel.brake = e[ent::BEARING_TORQUE].max(0.0) * radius * dt * dt / inertia;
                     c.ratio[li] = wheel.ratio(reported);
                     c.wheels[li] = Some(wheel);
                 } else {
@@ -3069,27 +3060,35 @@ impl PhysicsWorld {
         for id in 0..self.entities.len() {
             let es = &self.entities;
             let e = &es[id];
-            let parent = e[50];
+            let parent = e[ent::PARENT];
             let prev = if parent >= 0.0 {
-                qnorm(mul(qnorm(conj(q(&es[parent as usize], 10))), q(e, 10)))
+                qnorm(mul(qnorm(conj(q(&es[parent as usize], ent::PREV_ORIENTATION))), q(e, ent::PREV_ORIENTATION)))
             } else {
-                q(e, 10)
+                q(e, ent::PREV_ORIENTATION)
             };
-            let spin = if parent >= 0.0 { e[54] * es[parent as usize][54] } else { e[54] };
-            let inverse_mass = if e[124] > 0.0 { 1.0 / e[124] } else { 0.0 };
-            let motor = has(e, MOTOR) && e[57] == 0.0;
+            let spin = if parent >= 0.0 { e[ent::HAS_PREV_ORIENTATION] * es[parent as usize][ent::HAS_PREV_ORIENTATION] } else { e[ent::HAS_PREV_ORIENTATION] };
+            let inverse_mass = if e[ent::MASS] > 0.0 { 1.0 / e[ent::MASS] } else { 0.0 };
+            let motor = has(e, MOTOR) && e[ent::TORQUE_MODE] == 0.0;
             // The motor's linearization from motors(), which scales its torque
             // by the same effective inertia.
-            let stiffness = if motor { e[47] } else { 0.0 };
+            let stiffness = if motor { e[ent::MOTOR_STIFFNESS] } else { 0.0 };
             let e = &mut self.entities[id];
-            for slot in [58, 59, 60, 63, 64, 65, 68] {
+            for slot in [
+                ent::CABLE_LOAD_DAMPING,
+                ent::CABLE_LOAD_TORQUE,
+                ent::CABLE_LOAD_STIFFNESS,
+                ent::MOVED,
+                ent::ROTATED,
+                ent::LOCAL_UPDATED,
+                ent::CABLE_LOAD_FLAGS,
+            ] {
                 e[slot] = 0.0;
             }
-            e[43] = inverse_mass;
-            put_q(e, 21, prev);
-            e[62] = spin;
-            e[47] = if dt > EPS { stiffness } else { 0.0 };
-            e[48] = stiffness * dt * dt;
+            e[ent::INV_MASS] = inverse_mass;
+            put_q(e, ent::SPIN_REFERENCE, prev);
+            e[ent::HAS_SPIN_REFERENCE] = spin;
+            e[ent::MOTOR_STIFFNESS] = if dt > EPS { stiffness } else { 0.0 };
+            e[ent::MOTOR_STIFFNESS_DT2] = stiffness * dt * dt;
         }
         // A frictional link's state is an assumption of the solve. When the
         // solution contradicts it, the solve is repeated from the same
@@ -3130,17 +3129,17 @@ impl PhysicsWorld {
                     // A span's spring constant is EA over its length, as in the
                     // firmware's springKPerUnitLength / distance. L3 series structural
                     // compliance adds directly in series without altering intrinsic rope cpl (S4).
-                    let cpl = c.data[3];
+                    let cpl = c.data[path::COMPLIANCE_PER_LENGTH];
                     let zero = cpl == f64::INFINITY;
                     let weighted: f64 = (start..end).map(|i| weights[i] * c.span(i)).sum();
                     let spans: f64 = (start..end).map(|i| c.span(i)).sum();
                     let series_cpl = c.support_compliance(spans, total_spans);
                     let row_zero = zero && series_cpl == 0.0;
                     let compliance = if zero { series_cpl } else { cpl * weighted + series_cpl };
-                    if !c.data[4].is_finite() || !weighted.is_finite() || !spans.is_finite() || cpl.is_nan() {
+                    if !c.data[path::DAMPING_PER_LENGTH].is_finite() || !weighted.is_finite() || !spans.is_finite() || cpl.is_nan() {
                         return Err(StepError::NonFinite);
                     }
-                    let b = c.data[4].max(0.0);
+                    let b = c.data[path::DAMPING_PER_LENGTH].max(0.0);
                     let damping = if spans > EPS { b / spans } else { 0.0 };
                     self.rows.push(Row {
                         start: first + start,
@@ -3163,12 +3162,12 @@ impl PhysicsWorld {
                         mapped_id(&self.entities, a, b),
                         mapped_id(&self.entities, b, a),
                     ];
-                    j[..4].copy_from_slice(&[a as f64, b as f64, mapped[0] as f64, mapped[1] as f64]);
-                    put_v(&mut j, 4, local_point(&self.entities, a, c.point(i, 0)));
-                    put_v(&mut j, 7, local_point(&self.entities, b, c.point(i, 1)));
-                    j[10] = c.rest(i);
-                    j[38] = weight;
-                    for slot in [13, 18, 29, 30] {
+                    j[joint::ENTITY_A..=joint::BODY_B].copy_from_slice(&[a as f64, b as f64, mapped[0] as f64, mapped[1] as f64]);
+                    put_v(&mut j, joint::LOCAL_A, local_point(&self.entities, a, c.point(i, 0)));
+                    put_v(&mut j, joint::LOCAL_B, local_point(&self.entities, b, c.point(i, 1)));
+                    j[joint::REST] = c.rest(i);
+                    j[joint::WEIGHT] = weight;
+                    for slot in [joint::SPOOL_A, joint::SPOOL_B, joint::TRANSFER_PREV, joint::TRANSFER_NEXT] {
                         j[slot] = -1.0;
                     }
                     // A spool or free wheel at a row boundary turns with the
@@ -3184,11 +3183,11 @@ impl PhysicsWorld {
                         {
                             continue;
                         }
-                        let so = if side == 0 { 13 } else { 18 };
+                        let so = if side == 0 { joint::SPOOL_A } else { joint::SPOOL_B };
                         j[so] = id as f64;
                         let mut stored = 0.0;
                         if hybrid(c.kind(li)) {
-                            let r = c.radius(&self.entities, li, id, self.options[3] != 0.0).0;
+                            let r = c.radius(&self.entities, li, id, self.options[opt::LAYERING] != 0.0).0;
                             if r > EPS {
                                 let mut r_eff = r;
                                 if (i == 0 && side == 0) || (i + 1 == count && side == 1) {
@@ -3198,7 +3197,7 @@ impl PhysicsWorld {
                                         // Small-strain approximation to dC/dtheta during historical
                                         // coil unwinding: error is O(F/EA + k_r*|F_L - F_S|/R) (<0.3%
                                         // for braided Dyneema/Vectran in the linear-elastic regime).
-                                        let force = segment_tension(c, i, &self.entities, self.options[3] != 0.0);
+                                        let force = segment_tension(c, i, &self.entities, self.options[opt::LAYERING] != 0.0);
                                         r_eff = (r - flattening_at(k_r, r) * force).max(0.5 * r);
                                     }
                                 }
@@ -3208,16 +3207,17 @@ impl PhysicsWorld {
                                 }
                             }
                         }
-                        j[23 + side] = stored;
+                        j[joint::STORED_GRAD_A + side] = stored;
                         if stored.abs() > EPS {
-                            j[25 + side] = 7.0;
+                            j[joint::SPIN_FLAGS_A + side] =
+                                f64::from(joint::SPIN_STORED_GRAD | joint::SPIN_STORED_LOAD | joint::SPIN_COEFFICIENTS);
                         }
                     }
-                    if c.kind(i) == 2 && i > 0 {
-                        j[29] = (first + i - 1) as f64;
+                    if c.kind(i) == link_kind::PINHOLE && i > 0 {
+                        j[joint::TRANSFER_PREV] = (first + i - 1) as f64;
                     }
-                    if c.kind(i + 1) == 2 && i + 1 < count {
-                        j[30] = (first + i + 1) as f64;
+                    if c.kind(i + 1) == link_kind::PINHOLE && i + 1 < count {
+                        j[joint::TRANSFER_NEXT] = (first + i + 1) as f64;
                     }
                     self.joints.push(j);
                 }
@@ -3241,10 +3241,10 @@ impl PhysicsWorld {
                 for i in 0..c.count() {
                     let jo = c.jo(i);
                     let j = &self.joints[first + i];
-                    c.data[jo + 10] = j[31];
-                    c.data[jo + 11] = j[35];
-                    c.data[jo + 12] = j[36];
-                    put_v(&mut c.data, jo + 13, v(j, 32));
+                    c.data[jo + seg::LAMBDA] = j[joint::LAMBDA];
+                    c.data[jo + seg::TENSION] = j[joint::TENSION];
+                    c.data[jo + seg::TRANSFER] = j[joint::TRANSFER];
+                    put_v(&mut c.data, jo + seg::FORCE, v(j, joint::FORCE));
                 }
             }
             match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES)? {
@@ -3259,35 +3259,35 @@ impl PhysicsWorld {
             let mut transfer: f64 = 0.0;
             for &(p, i) in owners {
                 let j = &self.joints[firsts[p] + i];
-                transfer = transfer.max(j[36]);
-                if j[37] != 0.0 {
-                    result = [j[31], j[35], j[36], j[32], j[33], j[34]];
+                transfer = transfer.max(j[joint::TRANSFER]);
+                if j[joint::FLAGS] != 0.0 {
+                    result = [j[joint::LAMBDA], j[joint::TENSION], j[joint::TRANSFER], j[joint::FORCE], j[joint::FORCE + 1], j[joint::FORCE + 2]];
                 }
             }
             result[2] = transfer;
             for &(p, i) in owners {
                 let o = self.cables[p].jo(i);
-                self.cables[p].data[o + 10..o + 16].copy_from_slice(&result);
+                self.cables[p].data[o + seg::LAMBDA..o + seg::LEN].copy_from_slice(&result);
             }
         }
         Ok(())
     }
-    /// Viscoelastic / retained elongation hysteresis when `options[11] > 0`.
+    /// Viscoelastic / retained elongation hysteresis when `options[opt::HYSTERESIS_FRACTION] > 0`.
     /// Active spans develop additional hysteretic strain toward `h * eps_el` on loading
     /// (`tau_load = 0.25 s`) and either retain it permanently (`tau_rec <= 0`) or recover
-    /// slowly with time constant `tau_rec = options[12]` on unloading, adjusting active rest
+    /// slowly with time constant `tau_rec = options[opt::HYSTERESIS_RECOVERY_TIME]` on unloading, adjusting active rest
     /// lengths and `totalRestLength` without altering stored spool length.
     fn elongation_hysteresis(&mut self, dt: f64) {
-        let h = self.options[11];
+        let h = self.options[opt::HYSTERESIS_FRACTION];
         if !(dt.is_finite() && dt > 0.0 && h.is_finite() && h > 0.0) {
             return;
         }
-        let tau_rec = self.options[12];
+        let tau_rec = self.options[opt::HYSTERESIS_RECOVERY_TIME];
         const TAU_LOAD: f64 = 0.25;
         let mut joint_offset = 0usize;
         for c in &mut self.cables {
             let count = c.count();
-            let cpl = c.data[3];
+            let cpl = c.data[path::COMPLIANCE_PER_LENGTH];
             if cpl.is_finite() && cpl > 0.0 && joint_offset + count <= self.joints.len() {
                 let mut stretch_sum = 0.0;
                 let mut rest_sum = 0.0;
@@ -3297,8 +3297,8 @@ impl PhysicsWorld {
                         continue;
                     }
                     let j = &self.joints[joint_offset + i];
-                    let a = attachment(&self.entities, j[0] as usize, v(j, 4));
-                    let b = attachment(&self.entities, j[1] as usize, v(j, 7));
+                    let a = attachment(&self.entities, j[joint::ENTITY_A] as usize, v(j, joint::LOCAL_A));
+                    let b = attachment(&self.entities, j[joint::ENTITY_B] as usize, v(j, joint::LOCAL_B));
                     let span = length(sub(b, a));
                     stretch_sum += (span - rest).max(0.0);
                     rest_sum += rest;
@@ -3323,14 +3323,14 @@ impl PhysicsWorld {
                         let mut delta_total = 0.0;
                         for i in 0..count {
                             let jo = c.jo(i);
-                            let rest = c.data[jo + 3];
+                            let rest = c.data[jo + seg::REST];
                             if rest > EPS {
                                 let dr = rest * scale;
-                                c.data[jo + 3] = (rest + dr).max(EPS);
+                                c.data[jo + seg::REST] = (rest + dr).max(EPS);
                                 delta_total += dr;
                             }
                         }
-                        c.data[7] += delta_total;
+                        c.data[path::TOTAL_REST_LENGTH] += delta_total;
                         c.hyst_strain = (c.hyst_strain + delta_eps).max(0.0);
                     }
                 }
@@ -3353,10 +3353,10 @@ impl PhysicsWorld {
     /// that its slipping solve refused keeps the slipping solve, holding its
     /// material.
     fn transport(&mut self, firsts: &[usize], last: bool, refine: bool) -> Result<Repeat, StepError> {
-        let layering = self.options[3] != 0.0;
+        let layering = self.options[opt::LAYERING] != 0.0;
         // Per joint: span length (where needed) and rest length.
         let mut spans = vec![f64::NAN; self.joints.len()];
-        let mut rests: Vec<f64> = self.joints.iter().map(|j| j[10]).collect();
+        let mut rests: Vec<f64> = self.joints.iter().map(|j| j[joint::REST]).collect();
         let mut states = Vec::new();
         let mut wheels = Vec::new();
         let frictional: Vec<bool> = self
@@ -3377,10 +3377,10 @@ impl PhysicsWorld {
             let mut weights = vec![0.0; count];
             for k in 0..count {
                 let j = &self.joints[row.start + k];
-                let a = attachment(&self.entities, j[0] as usize, v(j, 4));
-                let b = attachment(&self.entities, j[1] as usize, v(j, 7));
+                let a = attachment(&self.entities, j[joint::ENTITY_A] as usize, v(j, joint::LOCAL_A));
+                let b = attachment(&self.entities, j[joint::ENTITY_B] as usize, v(j, joint::LOCAL_B));
                 lengths[k] = length(sub(b, a));
-                weights[k] = lengths[k] * j[38];
+                weights[k] = lengths[k] * j[joint::WEIGHT];
                 if !weights[k].is_finite() {
                     return Err(StepError::NonFinite);
                 }
@@ -3472,7 +3472,7 @@ impl PhysicsWorld {
         };
         // A worn wheel's tensions (N) are those the solve reports: its band
         // and ratios must match the forces it reports.
-        let reported = |joint: usize| self.joints[joint][35];
+        let reported = |joint: usize| self.joints[joint][joint::TENSION];
         // A sticking worn wheel holds any tension difference inside its band.
         let mut ratios = Vec::new();
         for (p, c) in self.cables.iter().enumerate().filter(|_| worn) {
@@ -3532,7 +3532,7 @@ impl PhysicsWorld {
                             next
                         }
                         _ => {
-                            let ratio = self.joints[row.start + k][38] / self.joints[row.start + k - 1][38];
+                            let ratio = self.joints[row.start + k][joint::WEIGHT] / self.joints[row.start + k - 1][joint::WEIGHT];
                             slope *= ratio;
                             t * ratio
                         }
@@ -3589,7 +3589,7 @@ impl PhysicsWorld {
             // Tensions are over EA, by the law the rows are solved with.
             let tension = |joint: usize| {
                 if row.zero {
-                    self.joints[joint][35]
+                    self.joints[joint][joint::TENSION]
                 } else {
                     let old = c.strain[joint - firsts[p]];
                     (strain(joint) + row.gamma * (strain(joint) - old)).max(0.0)
@@ -3645,7 +3645,7 @@ impl PhysicsWorld {
                 if !rests[joint].is_finite() {
                     return Err(StepError::NonFinite);
                 }
-                c.data[jo + 3] = rests[joint];
+                c.data[jo + seg::REST] = rests[joint];
                 c.strain[i] = strain(joint);
             }
         }
@@ -3668,20 +3668,20 @@ impl PhysicsWorld {
     /// relative to its carrier, replacing any predicted spin.
     fn turn_wheel(&mut self, id: usize, angle: f64) {
         let e = self.entities[id];
-        if e[54] == 0.0 {
+        if e[ent::HAS_PREV_ORIENTATION] == 0.0 {
             return;
         }
-        let spin = axis_angle(norm(v(&e, 44)), angle);
-        if e[50] >= 0.0 {
-            let parent = &self.entities[e[50] as usize];
-            let start = qnorm(mul(qnorm(conj(q(parent, 10))), q(&e, 10)));
+        let spin = axis_angle(norm(v(&e, ent::CABLE_PLANE_NORMAL_LOCAL)), angle);
+        if e[ent::PARENT] >= 0.0 {
+            let parent = &self.entities[e[ent::PARENT] as usize];
+            let start = qnorm(mul(qnorm(conj(q(parent, ent::PREV_ORIENTATION))), q(&e, ent::PREV_ORIENTATION)));
             let local = qnorm(mul(start, spin));
-            let world = qnorm(mul(q(parent, 3), local));
-            put_q(&mut self.entities[id], 17, local);
-            put_q(&mut self.entities[id], 3, world);
+            let world = qnorm(mul(q(parent, ent::ORIENTATION), local));
+            put_q(&mut self.entities[id], ent::LOCAL_ORIENTATION, local);
+            put_q(&mut self.entities[id], ent::ORIENTATION, world);
         } else {
-            let world = qnorm(mul(q(&e, 10), spin));
-            put_q(&mut self.entities[id], 3, world);
+            let world = qnorm(mul(q(&e, ent::PREV_ORIENTATION), spin));
+            put_q(&mut self.entities[id], ent::ORIENTATION, world);
         }
     }
 }
@@ -3729,11 +3729,11 @@ fn settle(lengths: &[f64], weights: &[f64], strains: &[f64], gamma: f64, rests: 
 /// material cannot cross it (attachments bound rows).
 fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
     let kind = c.kind(li);
-    if kind == 0 {
+    if kind == link_kind::ATTACHMENT {
         return None;
     }
     let e = &es[c.entity(li - 1, 1)];
-    if kind == 1 && has(e, SPOOL) {
+    if kind == link_kind::ROLLING && has(e, SPOOL) {
         // A motor holds its material. A wheel on an ideal bearing, of
         // negligible inertia, passes it on at equal tension and turns with
         // it. On a worn bearing the line grips the wheel as it would a roller.
@@ -3744,11 +3744,11 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
             return Some(1.0);
         }
     }
-    if !(kind == 1 || kind == 2) || e[105] <= EPS {
+    if !(kind == link_kind::ROLLING || kind == link_kind::PINHOLE) || e[ent::FRICTION] <= EPS {
         return Some(1.0);
     }
-    let angle = if kind == 1 {
-        let r = e[104] + if layering { c.data[6] } else { 0.0 };
+    let angle = if kind == link_kind::ROLLING {
+        let r = e[ent::RADIUS] + if layering { c.data[path::HALF_WIDTH] } else { 0.0 };
         if r > EPS {
             (c.stored(li) / r).abs()
         } else {
@@ -3764,7 +3764,7 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
             acos(dot(norm(incoming), norm(outgoing)).clamp(-1.0, 1.0))
         }
     };
-    Some((e[105] * angle).exp())
+    Some((e[ent::FRICTION] * angle).exp())
 }
 /// A torque −amplitude·sin(periods·θ) averaged over the angle swept from
 /// `angle`, and the slope of that mean, ∂τ/∂θ ≥ 0 where it restores.
@@ -3802,18 +3802,18 @@ fn damper(viscous: f64, coulomb: f64, stiction: f64, stribeck: f64, free: f64, m
 /// Whether interior link `li` runs over a wheel no motor turns: the line
 /// moves over it, and its rotation follows from the line.
 fn passive_wheel(c: &Cable, li: usize, es: &[Entity]) -> bool {
-    if li == 0 || li >= c.count() || c.kind(li) != 1 {
+    if li == 0 || li >= c.count() || c.kind(li) != link_kind::ROLLING {
         return false;
     }
     let e = &es[c.entity(li - 1, 1)];
     has(e, SPOOL) && !has(e, MOTOR)
 }
 fn candidate(e: &Entity) -> bool {
-    has(e, LOCAL_AXIS) && e[52] != 0.0 && e[56] != 0.0
+    has(e, LOCAL_AXIS) && e[ent::HAS_ORIENTATION] != 0.0 && e[ent::SPINS] != 0.0
 }
 fn mapped_id(es: &[Entity], id: usize, other: usize) -> usize {
-    if es[id][50] >= 0.0 && !internal(es, id, other) {
-        es[id][50] as usize
+    if es[id][ent::PARENT] >= 0.0 && !internal(es, id, other) {
+        es[id][ent::PARENT] as usize
     } else {
         id
     }
