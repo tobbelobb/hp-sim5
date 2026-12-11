@@ -63,7 +63,9 @@ When at least half the refined points have an accepted extra range, Autocal
 uses its existing redundant-range stops. The rough paths still produce diagnostics.
 The comparison accounts for variation between paths and the 0.02 mm range
 noise floor. Among earlier fits with comparable predictions, the fit least
-sensitive to omitting a sweep wins. The log records the path errors and
+sensitive to omitting a sweep wins. A numerical failure leaves that fit
+unscored and normal stopping rules continue. Malformed recording data raises
+an error. The log records the path errors and
 selected iteration. `--precision 0` disables this stopping check.
 Resuming constant-force data
 keeps constant-force collection so the two measurement models are never mixed.

@@ -50,9 +50,27 @@ The published stress cases use fourfold shaft friction, 35% hysteresis and 90 s 
 
 Replaying the bound HP5r seed-53 recording through the offline CLI reconstructed the same five-sweep stop and byte-identical M669 command.
 
+## Full PR against the default calibration
+
+We ran fresh closed-loop calibrations on unmodified main (`94e1c9fb`) and on the rebased PR (`3b9b996d`). Both started from the catalog firmware and used identical native solver, firmware, initial baked scene and firmware configuration hashes per case. The middle column in each group gives the earlier matched control, which restricts the old strategy to hardware-visible winding inputs. The first and last values measure the complete default-behavior change. [Firmware readbacks and paired measurements](evidence/default_comparison.json)
+
+| Case | Max error (mm), main / matched / PR | Retained sweeps, main / matched / PR | Simulated physical time (s), main / matched / PR |
+| --- | ---: | ---: | ---: |
+| HP3 nominal | 0.39 / 0.28 / 0.28 | 6 / 6 / 6 | 2986 / 2985 / 2985 |
+| HP3 published stress | 5.96 / 3.06 / 2.68 | 16 / 12 / 7 | 5726 / 4704 / 3372 |
+| HP5r published stress | 2.87 / 2.19 / 2.19 | 6 / 5 / 5 | 2718 / 2480 / 2480 |
+
+On HP3 stress, restricting the winding inputs took error from 5.96 to 3.06 mm and sweeps from 16 to 12. The acquisition and stopping changes brought these to 2.68 mm and seven sweeps. On nominal HP3 and stressed HP5r, the matched control reproduced the full PR’s final error, sweep count and physical time.
+
+All six fresh runs completed and persisted verified firmware parameters. Each standard case ran once per arm. These results measure the combined changes on the specified trajectories. The ten-case matched experiment above isolates the strategy on equal inputs.
+
 ## Computational cost
 
 Two offline iterations on the same recorded profiled bootstrap produced the identical M669 command across three fresh processes per arm. The control ranked candidate trajectories three times per replay, with median planning and total CPU times of 5.68 s and 17.11 s. The new path skipped all three searches and used 11.35 s total at the median (34% less). Process CPU time includes fitting and jackknife work. Concurrent simulation wall times depend on host load. [Measurements](evidence/planning_cost.json)
+
+## Numerical scoring failures
+
+A physical-residual regression uses three known poses with exact, unloaded line ranges. A 2 mm discrepancy on one path changes only that path's score. Separate tests induce stretch arithmetic failure, a singular pose solve and an invalid recorded force. Only the invalid recording raises an error to the caller. In an offline full-auto replay of HP4 seed 29, injecting a singular solve into every rough-path evaluation left four iterations unscored. The ordinary policy selected iteration four, returned success and emitted its M669 summary. [Regression tests](../../../autocal/tests/test_bootstrap_validation.py)
 
 ## Scope and limitations
 
