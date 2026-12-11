@@ -7,13 +7,13 @@ use common::*;
 const EA: f64 = 1e5;
 
 fn pos(w: &PhysicsWorld, id: usize) -> [f64; 3] {
-    w.entities[id][0..3].try_into().unwrap()
+    w.entities[id][ent::POSITION..ent::POSITION + 3].try_into().unwrap()
 }
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 fn place(w: &mut PhysicsWorld, id: usize, p: [f64; 3]) {
-    w.entities[id][0..3].copy_from_slice(&p);
+    w.entities[id][ent::POSITION..ent::POSITION + 3].copy_from_slice(&p);
 }
 /// Tension of span `i` between point entities `a` and `b` from its strain.
 fn strain_tension(w: &mut PhysicsWorld, i: usize, a: usize, b: usize, ea: f64) -> f64 {
@@ -127,8 +127,8 @@ fn sliding_hairpin_stops_and_dissipates() {
     for dt in [0.0005, 0.002] {
         let mut left = mass(1, [-1e-9, -1.0, 0.0], 1.0);
         let mut right = mass(2, [1e-9, -1.0, 0.0], 1.0);
-        left[70] = -v;
-        right[70] = v;
+        left[ent::VELOCITY + 1] = -v;
+        right[ent::VELOCITY + 1] = v;
         let es = vec![fixed(0, [0.0; 3], mu), left, right];
         let segs = [
             Seg { a: 1, b: 0, rest: 1.0, pa: [-1e-9, -1.0, 0.0], pb: [0.0; 3] },
@@ -172,7 +172,7 @@ fn kinetic_plus_potential(w: &PhysicsWorld, ids: &[(usize, f64)]) -> f64 {
     ids.iter()
         .map(|&(id, m)| {
             let e = &w.entities[id];
-            0.5 * m * (e[69] * e[69] + e[70] * e[70] + e[71] * e[71]) + m * G * e[1]
+            0.5 * m * (e[ent::VELOCITY] * e[ent::VELOCITY] + e[ent::VELOCITY + 1] * e[ent::VELOCITY + 1] + e[ent::VELOCITY + 2] * e[ent::VELOCITY + 2]) + m * G * e[ent::POSITION + 1]
         })
         .sum()
 }
@@ -263,10 +263,10 @@ fn capstan_chain_loads_and_unloads() {
 fn free_pinhole_body(mu: f64, dt: f64) -> ([f64; 2], f64, f64, f64) {
     let masses = [1.0, 1.5, 2.0];
     let mut es = vec![mass(0, [-1.0, 0.0, 0.0], masses[0]), mass(1, [0.0; 3], masses[1]), mass(2, [0.0, -1.0, 0.0], masses[2])];
-    es[1][105] = mu;
-    es[0][69] = -1.0;
-    es[0][70] = 0.3;
-    es[2][70] = -0.5;
+    es[1][ent::FRICTION] = mu;
+    es[0][ent::VELOCITY] = -1.0;
+    es[0][ent::VELOCITY + 1] = 0.3;
+    es[2][ent::VELOCITY + 1] = -0.5;
     let segs = [
         Seg { a: 0, b: 1, rest: 1.0, pa: [-1.0, 0.0, 0.0], pb: [0.0; 3] },
         Seg { a: 1, b: 2, rest: 1.0, pa: [0.0; 3], pb: [0.0, -1.0, 0.0] },
@@ -274,14 +274,14 @@ fn free_pinhole_body(mu: f64, dt: f64) -> ([f64; 2], f64, f64, f64) {
     let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
     let ea = 1e5;
     let mut w = world(es, vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     let momentum = |w: &PhysicsWorld| {
         let mut p = [0.0; 3];
         for (id, m) in masses.iter().enumerate() {
             let e = &w.entities[id];
-            p[0] += m * e[69];
-            p[1] += m * e[70];
-            p[2] += m * (e[0] * e[70] - e[1] * e[69]);
+            p[0] += m * e[ent::VELOCITY];
+            p[1] += m * e[ent::VELOCITY + 1];
+            p[2] += m * (e[ent::POSITION] * e[ent::VELOCITY + 1] - e[ent::POSITION + 1] * e[ent::VELOCITY]);
         }
         p
     };
@@ -289,7 +289,7 @@ fn free_pinhole_body(mu: f64, dt: f64) -> ([f64; 2], f64, f64, f64) {
         let mut e = 0.0;
         for (id, m) in masses.iter().enumerate() {
             let b = &w.entities[id];
-            e += 0.5 * m * (b[69] * b[69] + b[70] * b[70]);
+            e += 0.5 * m * (b[ent::VELOCITY] * b[ent::VELOCITY] + b[ent::VELOCITY + 1] * b[ent::VELOCITY + 1]);
         }
         for i in 0..2 {
             let d = dist(pos(w, i), pos(w, i + 1));
@@ -368,7 +368,7 @@ fn long_rows_report_every_segment() {
     let n = 24;
     let mut es: Vec<Entity> = (0..n).map(|i| fixed(i, [i as f64 * 0.1, if i % 2 == 0 { 0.0 } else { 0.05 }, 0.0], 0.0)).collect();
     es.push(mass(n, [(n - 1) as f64 * 0.1, -0.5, 0.0], 1.0));
-    let pts: Vec<[f64; 3]> = es.iter().map(|e| e[0..3].try_into().unwrap()).collect();
+    let pts: Vec<[f64; 3]> = es.iter().map(|e| e[ent::POSITION..ent::POSITION + 3].try_into().unwrap()).collect();
     let segs: Vec<Seg> = (0..n).map(|i| Seg { a: i, b: i + 1, rest: dist(pts[i], pts[i + 1]), pa: pts[i], pb: pts[i + 1] }).collect();
     let mut links = vec![(PINHOLE, true, 0.0); n + 1];
     links[0] = (ATTACHMENT, true, 0.0);
@@ -409,13 +409,13 @@ fn worn_wheel_atwood(mu: f64, rim: f64, bearing: f64) -> (f64, f64) {
     for _ in 0..400 {
         w.step(dt).unwrap();
     }
-    let (v0, y0, angle0) = (vy(&w, 1), y(&w, 1), w.entities[0][66]);
+    let (v0, y0, angle0) = (vy(&w, 1), y(&w, 1), w.entities[0][ent::ENCODER_ANGLE]);
     for _ in 0..400 {
         w.step(dt).unwrap();
     }
     assert!((material(&mut w, 0) - before).abs() < 1e-9);
     let travel = y0 - y(&w, 1);
-    let turned = (w.entities[0][66] - angle0).abs() * r;
+    let turned = (w.entities[0][ent::ENCODER_ANGLE] - angle0).abs() * r;
     (-(vy(&w, 1) - v0) / (400.0 * dt), if travel.abs() > 1e-6 { turned / travel } else { turned })
 }
 
