@@ -1,0 +1,13 @@
+M666 R50:50: reply=['Error:  line 1: M666: Wrong number of values in array, expected 4']
+   M666 readback R: control 30.00:30.00:30.00:30.00  after rejected command 50.00:50.00:30.00:30.00
+   counts at (100,100,100) right after: [ 3997 -3948  1960 -6414]   after later "M666 W0.08": [ 2398 -2369  1960 -6414]   control: [ 3997 -3948  1960 -6414]
+M666 U1:1: reply=['Error:  line 1: M666: Wrong number of values in array, expected 4']
+   M666 readback U: control 2:2:2:4  after rejected command 1:1:2:4
+   counts at (100,100,100) right after: [ 3997 -3948  1960 -6414]   after later "M666 W0.08": [ 1998 -1974  1960 -6414]   control: [ 3997 -3948  1960 -6414]
+M666 J100:100:100: reply=['Error:  line 1: M666: Wrong number of values in array, expected 4']
+   M666 readback J: control 200:200:200:200  after rejected command 100:100:100:200
+   counts at (100,100,100) right after: [ 3997 -3948  1960 -6414]   after later "M666 W0.08": [ 1998 -1974   980 -6414]   control: [ 3997 -3948  1960 -6414]
+M666 E0:0:10: reply=['Error:  line 1: M666: Wrong number of values in array, expected 12']
+   M666 readback E: control 0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000  after rejected command 0.000:0.000:10.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000:0.000
+   counts at (100,100,100) right after: [ 3997 -3948  1960 -6414]   after later "M666 W0.08": [ 3997 -3948  1960 -6414]   control: [ 3997 -3948  1960 -6414]
+FAIL

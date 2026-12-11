@@ -1,0 +1,23 @@
+baseline [ 3983 -3964  1946 -6420]
+M666 U0:2:2:4         errors=['Operation halted due to movement error: microstep position too large'] counts=None
+M666 R0:30:30:30      errors=['Operation halted due to movement error: microstep position too large'] counts=None
+M666 R-30:30:30:30    errors=[] counts=[-3983, -3964, 1946, -6420]
+M666 N0:2:2:3         errors=['Operation halted due to movement error: microstep position too large'] counts=None
+M666 O0:1:1:1         errors=[] counts=[3983, -3964, 1946, -6420]
+M666 L0:20:20:20      errors=['Operation halted due to movement error: microstep position too large'] counts=None
+M666 H0:20:20:20      errors=[] counts=[0, -3964, 1946, -6420]
+M666 J0:200:200:200   errors=[] counts=[0, -3964, 1946, -6420]
+M666 S0               errors=['Spool buildup Q cannot be combined with flattening K or strained stora'] counts=[3983, -3964, 1946, -6420]
+M666 S-20000          errors=['Spool buildup Q cannot be combined with flattening K or strained stora'] counts=[3983, -3964, 1946, -6420]
+M666 Q0.1 K0 V0       errors=[] counts=[4009, -3937, 1952, -6353]
+M666 Q-0.1 K0 V0      errors=[] counts=[3957, -3989, 1940, -6488]
+M666 K-1              errors=['Spool buildup Q cannot be combined with flattening K or strained stora'] counts=[3983, -3964, 1946, -6420]
+M666 V2               errors=['Spool buildup Q cannot be combined with flattening K or strained stora'] counts=[3983, -3964, 1946, -6420]
+M666 W-1              errors=[] counts=[3966, -3982, 1929, -6420]
+M666 I50:50:50:50     errors=[] counts=[3948, -3995, 1913, -6443]
+M666 X-10:-10:-10:-10 errors=[] counts=[3987, -3957, 1951, -6420]
+M666 Y-500:0:0:0      errors=[] counts=[3986, -3962, 1948, -6419]
+M666 T-10:0:0:0       errors=[] counts=[3974, -3964, 1946, -6420]
+M666 Z-1:0:0:0        errors=['Initial storage tension Z must be finite and >= 0'] counts=[3983, -3964, 1946, -6420]
+M666 A5               errors=['Anchor mode must be 0..3; CubeCorner requires exactly 8 anchors'] counts=[3983, -3964, 1946, -6420]
+M666 F3               errors=['M666 A1 Q0.0000 K0.0150 V1'] counts=[3983, -3964, 1946, -6420]

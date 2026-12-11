@@ -1,0 +1,38 @@
+diff --git a/home/torbjorn/repos/hp-sim5-failhunt/src/wasm/cable_solver/src/solver.rs b/tmp/hp-sim5-instr/src/wasm/cable_solver/src/solver.rs
+index 49b4b13..e014d88 100644
+--- a/home/torbjorn/repos/hp-sim5-failhunt/src/wasm/cable_solver/src/solver.rs
++++ b/tmp/hp-sim5-instr/src/wasm/cable_solver/src/solver.rs
+@@ -325,8 +325,17 @@ fn shortening(row: &RowState, motion: &[f64]) -> f64 {
+     row.jv.iter().map(|&(i, g)| motion[i] * g).sum()
+ }
+ 
++pub static mut DBG_MAX_ROWS: u32 = 0;
++pub static mut DBG_MAX_GROUP: u32 = 0;
++pub static mut DBG_STEPS_GT64: u32 = 0;
++pub static mut DBG_MAX_PASSES: u32 = 0;
++#[no_mangle] pub extern "C" fn dbg_max_rows() -> u32 { unsafe { DBG_MAX_ROWS } }
++#[no_mangle] pub extern "C" fn dbg_max_group() -> u32 { unsafe { DBG_MAX_GROUP } }
++#[no_mangle] pub extern "C" fn dbg_steps_gt64() -> u32 { unsafe { DBG_STEPS_GT64 } }
++#[no_mangle] pub extern "C" fn dbg_max_passes() -> u32 { unsafe { DBG_MAX_PASSES } }
+ fn solve_multipliers(ws: &mut Workspace) -> Result<(), StepError> {
+     let n = ws.states.len();
++    unsafe { DBG_MAX_ROWS = DBG_MAX_ROWS.max(n as u32); if n > MAX_DENSE_ROWS { DBG_STEPS_GT64 += 1; } }
+     ws.motion.fill(0.0);
+     for row in &mut ws.states {
+         for &(i, u) in &row.uv {
+@@ -355,6 +364,7 @@ fn solve_multipliers(ws: &mut Workspace) -> Result<(), StepError> {
+             if group.is_empty() {
+                 continue;
+             }
++            unsafe { DBG_MAX_GROUP = DBG_MAX_GROUP.max(group.len() as u32); }
+             solve_block(
+                 &ws.states,
+                 &ws.rhs,
+@@ -407,6 +417,7 @@ fn solve_block(
+             rebuild_motion(states, indices.clone(), &ws.lambda, motion);
+         }
+         if balanced(states, rhs, indices.clone(), motion, ws)? {
++            unsafe { DBG_MAX_PASSES = DBG_MAX_PASSES.max(pass as u32 + 1); }
+             return Ok(());
+         }
+         if pass == 0 && n <= MAX_DENSE_ROWS {

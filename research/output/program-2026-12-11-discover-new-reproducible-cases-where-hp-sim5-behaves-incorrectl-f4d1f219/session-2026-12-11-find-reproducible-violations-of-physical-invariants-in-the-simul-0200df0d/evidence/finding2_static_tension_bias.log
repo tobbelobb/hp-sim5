@@ -1,0 +1,12 @@
+ropes=3 anchor radius=1 m dt=0.5 ms: pose error vs analytic +2.00e-12 m, reported T 4.623404136 N, rope law at pose 4.623409820 N (rel -1.229e-6), vertical force imbalance of reported tensions -1.202e-5 N
+ropes=3 anchor radius=1 m dt=1.0 ms: pose error vs analytic +2.62e-11 m, reported T 4.623387143 N, rope law at pose 4.623410062 N (rel -4.957e-6), vertical force imbalance of reported tensions -4.807e-5 N
+ropes=3 anchor radius=1 m dt=2.0 ms: pose error vs analytic +3.93e-10 m, reported T 4.623319176 N, rope law at pose 4.623413732 N (rel -2.045e-5), vertical force imbalance of reported tensions -1.923e-4 N
+ropes=3 anchor radius=0.1 m dt=0.5 ms: pose error vs analytic +3.99e-10 m, reported T 3.286303849 N, rope law at pose 3.286311828 N (rel -2.428e-6), vertical force imbalance of reported tensions -2.386e-7 N
+ropes=3 anchor radius=0.1 m dt=1.0 ms: pose error vs analytic +1.60e-9 m, reported T 3.286303610 N, rope law at pose 3.286335533 N (rel -9.714e-6), vertical force imbalance of reported tensions -9.523e-7 N
+ropes=3 anchor radius=0.1 m dt=2.0 ms: pose error vs analytic +6.39e-9 m, reported T 3.286302652 N, rope law at pose 3.286430460 N (rel -3.889e-5), vertical force imbalance of reported tensions -3.809e-6 N
+ropes=1 anchor radius=0 m dt=0.5 ms: pose error vs analytic +1.20e-9 m, reported T 9.810000000 N, rope law at pose 9.810024048 N (rel -2.451e-6), vertical force imbalance of reported tensions +3.097e-10 N
+ropes=1 anchor radius=0 m dt=1.0 ms: pose error vs analytic +4.81e-9 m, reported T 9.810000000 N, rope law at pose 9.810096189 N (rel -9.805e-6), vertical force imbalance of reported tensions +1.265e-11 N
+ropes=1 anchor radius=0 m dt=2.0 ms: pose error vs analytic +1.93e-8 m, reported T 9.810000000 N, rope law at pose 9.810384756 N (rel -3.922e-5), vertical force imbalance of reported tensions +1.863e-11 N
+expected relative deficit ~ g*dt^2*cos^2(theta)/(s*sin(theta)) = 1.962e-5 at 2 ms for the 45 deg case
+FAIL: reported tension at static equilibrium deviates from the rope law by 2.045e-5 (relative)
+exit 1

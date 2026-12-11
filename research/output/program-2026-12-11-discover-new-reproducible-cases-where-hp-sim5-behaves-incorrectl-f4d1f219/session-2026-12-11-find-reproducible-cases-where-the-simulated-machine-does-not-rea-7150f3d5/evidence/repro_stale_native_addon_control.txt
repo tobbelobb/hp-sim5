@@ -1,0 +1,4 @@
+addon /home/torbjorn/repos/hp-sim5-failhunt/src/wasm/cable_solver/target/native/.physics-zkeKfJ/physics.node
+  sources changed since its build (in its own checkout): none
+after 1 s: mover z 0.1000 m (start 0.1000), distal forces [0.000 0.000 0.000 0.000 0.000 0.000 0.265 0.265 0.265] N, sum 0.795 N (weight 0.795 N)
+PASS

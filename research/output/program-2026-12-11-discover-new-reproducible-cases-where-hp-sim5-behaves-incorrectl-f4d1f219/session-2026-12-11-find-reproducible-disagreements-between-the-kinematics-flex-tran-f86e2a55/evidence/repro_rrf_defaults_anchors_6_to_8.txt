@@ -1,0 +1,11 @@
+8 anchors, default M666:
+    Using configuration file: /tmp/rrf-zrejck6t/sys/config_n8.g
+    R75.00:75.00:75.00:75.00:75.00:0.00:0.00:0.00
+    U2:2:2:2:4:0:0:0
+    J25:25:25:25:25:0:0:0
+    X70.0:70.0:70.0:70.0:70.0:0.0:0.0:0.0
+    Error: Operation halted due to movement error: microstep position too large
+cube corners at (0,0,0), flex on: with M666 X170 x8: [ -70  -70  -70  -70 -103 -103 -103 -103]
+                                  without M666 X : [-70 -70 -70 -70 -54 -50 -50 -50]  (lower anchors I,J,L,O should be equal)
+   asymmetry among lower anchors 4 steps, deviation from configured-limits case 53 steps (3.12 mm of line)
+FAIL

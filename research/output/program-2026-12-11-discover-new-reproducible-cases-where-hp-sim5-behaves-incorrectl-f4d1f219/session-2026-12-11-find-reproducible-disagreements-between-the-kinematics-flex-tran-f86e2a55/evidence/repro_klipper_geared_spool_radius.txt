@@ -1,0 +1,7 @@
+buildup Q0.08 (config_hangprinter.g)
+   Klipper gear_ratio: 255:20                 steps/mm [21.489 21.457 21.324 43.18 ]  worst |RRF-Klipper| = 0.48 steps
+   Klipper rotation_distance per motor turn   steps/mm [21.489 21.457 21.324 43.18 ]  worst |RRF-Klipper| = 23223.40 steps
+flattening K0.015 V1, flex on
+   Klipper gear_ratio: 255:20                 steps/mm [21.489 21.457 21.324 43.18 ]  worst |RRF-Klipper| = 0.51 steps
+   Klipper rotation_distance per motor turn   steps/mm [21.489 21.457 21.324 43.18 ]  worst |RRF-Klipper| = 34.61 steps
+FAIL

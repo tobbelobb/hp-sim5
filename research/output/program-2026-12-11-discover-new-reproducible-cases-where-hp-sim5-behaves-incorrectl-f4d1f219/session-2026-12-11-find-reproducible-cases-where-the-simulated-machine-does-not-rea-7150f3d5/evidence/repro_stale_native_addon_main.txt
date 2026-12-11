@@ -1,0 +1,4 @@
+addon /home/torbjorn/repos/hp-sim5/src/wasm/cable_solver/target/native/.physics-PLe59w/physics.node
+  sources changed since its build (in its own checkout): native/node_bridge.c, src/abi.rs, src/engine.rs, src/lib.rs
+after 1 s: mover z -4.8198 m (start 0.1000), distal forces [0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000] N, sum 0.000 N (weight 0.795 N)
+FAIL

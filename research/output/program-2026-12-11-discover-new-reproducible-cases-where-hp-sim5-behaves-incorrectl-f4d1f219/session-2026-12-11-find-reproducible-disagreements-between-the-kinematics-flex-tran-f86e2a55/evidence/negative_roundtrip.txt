@@ -1,0 +1,9 @@
+== interior
+errors [] []
+n 6 6 worst 0.010954451150082981
+== 20 mm inside LastOnTop boundary, 12 rays
+errors [] []
+n 12 12 worst 0.030561413579912156
+== 1 mm inside LastOnTop boundary, 12 rays
+errors [] []
+n 12 12 worst 0.01822086715828201

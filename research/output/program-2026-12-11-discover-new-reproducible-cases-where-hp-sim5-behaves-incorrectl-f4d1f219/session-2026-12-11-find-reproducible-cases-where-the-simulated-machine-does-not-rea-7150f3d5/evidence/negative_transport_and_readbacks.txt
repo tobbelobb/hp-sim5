@@ -1,0 +1,5 @@
+1. 71 moves: max |sim target - Count*2pi/3200| = 8.44e-12 rad [ok]
+2. S reply [0,0,0,0]; max |M569.3 reply - (encoder-ref)| = 0.0050 deg [ok]; (physical: max |encoder - target| at rest = 0.0010 rad)
+3. M569.4 reply "pos_mode, pos_mode, -0.225000 Nm, -0.060000 Nm,"; sim torques C -0.225 D -0.06 (expected -0.225, -0.06); T0 -> all position mode: true [ok]
+wall 16.7 s, sim steps 196922
+PASS

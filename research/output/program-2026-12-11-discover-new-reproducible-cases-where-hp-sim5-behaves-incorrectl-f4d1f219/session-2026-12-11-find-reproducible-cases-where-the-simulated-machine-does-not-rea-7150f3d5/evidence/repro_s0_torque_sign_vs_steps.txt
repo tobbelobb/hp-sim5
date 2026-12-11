@@ -1,0 +1,5 @@
+S1: G1 Z20 -> D count -340, D encoder -0.6672 rad (reply -38.23 deg)
+    M569.4 T5 on D -> reply "pos_mode, pos_mode, pos_mode, -0.150000 Nm,", sim torque -0.15 N·m; 0.5 s later D encoder moved -0.1429 rad, mover dz 4.13 mm  [reels in like the shortening move]
+S0: G1 Z20 -> D count -340, D encoder -0.6672 rad (reply -38.23 deg)
+    M569.4 T5 on D -> reply "pos_mode, pos_mode, pos_mode, 0.150000 Nm,", sim torque 0.15 N·m; 0.5 s later D encoder moved 19.4942 rad, mover dz -584.83 mm  [OPPOSITE to the shortening move]
+FAIL

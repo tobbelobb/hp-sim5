@@ -1,0 +1,13 @@
+open  -loop T3 : rotor at T0 -0.7497 rad; hold target after T0 -0.6676 rad (stale by 0.0821); 1 s later -0.7905: jump -0.0408 rad = -1.22 mm of line [JUMP]
+open  -loop T5 : rotor at T0 -0.8177 rad; hold target after T0 -0.6676 rad (stale by 0.1501); 1 s later -0.7905: jump 0.0272 rad = 0.82 mm of line [JUMP]
+open  -loop T10: rotor at T0 -1.0019 rad; hold target after T0 -0.6676 rad (stale by 0.3344); 1 s later -1.0376: jump -0.0356 rad = -1.07 mm of line [JUMP]
+open  -loop T20: rotor at T0 -3.9535 rad; hold target after T0 -0.6676 rad (stale by 3.2860); 1 s later -3.9228: jump 0.0307 rad = 0.92 mm of line [JUMP]
+CONTROL target:=rotor open  -loop T3 : rotor at T0 -0.7497 rad; hold target after T0 -0.7497 rad (stale by 0.0000); 1 s later -0.7479: jump 0.0018 rad = 0.05 mm of line [ok]
+CONTROL target:=rotor open  -loop T10: rotor at T0 -1.0019 rad; hold target after T0 -1.0019 rad (stale by 0.0000); 1 s later -0.9960: jump 0.0059 rad = 0.18 mm of line [ok]
+closed-loop T3 : rotor at T0 -0.7425 rad; hold target after T0 -0.6676 rad (stale by 0.0749); 1 s later -0.7920: jump -0.0494 rad = -1.48 mm of line [JUMP]
+closed-loop T5 : rotor at T0 -0.7901 rad; hold target after T0 -0.6676 rad (stale by 0.1226); 1 s later -0.7920: jump -0.0019 rad = -0.06 mm of line [ok]
+closed-loop T10: rotor at T0 -0.9644 rad; hold target after T0 -0.6676 rad (stale by 0.2968); 1 s later -0.9167: jump 0.0477 rad = 1.43 mm of line [JUMP]
+closed-loop T20: rotor at T0 -2.1634 rad; hold target after T0 -0.6676 rad (stale by 1.4958); 1 s later -2.1713: jump -0.0078 rad = -0.24 mm of line [ok]
+CONTROL target:=rotor closed-loop T3 : rotor at T0 -0.7425 rad; hold target after T0 -0.7425 rad (stale by 0.0000); 1 s later -0.7418: jump 0.0008 rad = 0.02 mm of line [ok]
+CONTROL target:=rotor closed-loop T10: rotor at T0 -0.9644 rad; hold target after T0 -0.9644 rad (stale by 0.0000); 1 s later -0.9619: jump 0.0025 rad = 0.07 mm of line [ok]
+FAIL
