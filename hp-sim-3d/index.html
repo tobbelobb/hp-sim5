@@ -24,9 +24,9 @@
         }
       }
     </script>
-    <script type="module" crossorigin src="/hp-sim5/assets/hp-sim-3d/index.html-B-KA7pna.js"></script>
+    <script type="module" crossorigin src="/hp-sim5/assets/hp-sim-3d/index.html-ND8vlhRl.js"></script>
     <link rel="modulepreload" crossorigin href="/hp-sim5/assets/modulepreload-polyfill-B5Qt9EMX.js">
-    <link rel="modulepreload" crossorigin href="/hp-sim5/assets/cable_scene_baker-DTo08Dyv.js">
+    <link rel="modulepreload" crossorigin href="/hp-sim5/assets/cable_scene_baker-Bcd9z0rv.js">
     <link rel="stylesheet" crossorigin href="/hp-sim5/assets/index-BKFcG9-p.css">
   </head>
   <body>
@@ -119,24 +119,6 @@
                     <input id="motorStrength" aria-describedby="motorStrengthHelp" type="range" min="0.25" max="4" step="0.25" value="1">
                     <output id="motorStrengthValue" for="motorStrength">— Nm</output>
                     <span id="motorStrengthHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Holding torque (Nm). Available torque falls with speed.</span>
-                  </label>
-                  <label class="sim-toggle sim-select" for="solverIterations">
-                    <span>Solver Iterations</span>
-                    <select id="solverIterations" aria-describedby="solverIterationsHelp">
-                      <option value="" selected>Machine default</option>
-                      <option value="1">1</option>
-                      <option value="2">2</option>
-                      <option value="4">4</option>
-                      <option value="6">6</option>
-                      <option value="8">8</option>
-                      <option value="10">10</option>
-                      <option value="12">12</option>
-                      <option value="16">16</option>
-                      <option value="20">20</option>
-                      <option value="32">32</option>
-                      <option value="64">64</option>
-                    </select>
-                    <span id="solverIterationsHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Constraint corrections per physics substep. More iterations improve cable constraint convergence but use more CPU.</span>
                   </label>
                   <label class="sim-toggle sim-select" for="physicsSubsteps">
                     <span>Physics Substeps</span>
