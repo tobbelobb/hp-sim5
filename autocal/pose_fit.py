@@ -44,7 +44,7 @@ from autocal.swivel_pulley import home_line_lengths, line_geometry, swivel_geome
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds
 
 SHEAVE_FRICTION_BOUND_N = 2.0
-_MIN_SCALE_MM = 0.02
+MIN_RANGE_SCALE_MM = 0.02
 
 
 @dataclass(frozen=True)
@@ -130,7 +130,7 @@ def fit_sheave_friction_from_pairs(
         for _ in range(4):
             gap = gaps(delta)
             slope = (gaps(delta + step) - gap) / step
-            scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), _MIN_SCALE_MM)
+            scale = max(1.4826 * float(np.median(np.abs(gap[kept] - np.median(gap[kept])))), MIN_RANGE_SCALE_MM)
             kept = (np.isfinite(gap) & np.isfinite(slope)
                     & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale))
             information = float(np.sum(slope[kept] ** 2))
@@ -396,10 +396,10 @@ def _fit_points(
             # Far trial geometries can have singular static force systems. First
             # solve the well-behaved rigid problem, then refine its nearby fit.
             rigid = least_squares(residuals, start,
-                args=(_MIN_SCALE_MM, False),
+                args=(MIN_RANGE_SCALE_MM, False),
                 bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_prior), f_scale=1.0)
             start = rigid.x
-        first = least_squares(residuals, start, args=(_MIN_SCALE_MM,),
+        first = least_squares(residuals, start, args=(MIN_RANGE_SCALE_MM,),
                               bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_prior), f_scale=1.0)
         kept = np.ones(len(lengths), dtype=bool)
         fit = first
@@ -407,7 +407,7 @@ def _fit_points(
             # Bad points drag the previous fit and inflate every residual, so
             # measure the scale on the kept points of the latest fit.
             line_residuals = fit.fun[: lengths.size].reshape(lengths.shape)[kept][np.isfinite(lengths[kept])]
-            scale = max(1.4826 * float(np.median(np.abs(line_residuals - np.median(line_residuals)))), _MIN_SCALE_MM)
+            scale = max(1.4826 * float(np.median(np.abs(line_residuals - np.median(line_residuals)))), MIN_RANGE_SCALE_MM)
             fit = least_squares(residuals, fit.x, args=(scale, True, kept),
                                 bounds=bounds, x_scale=x_scale, loss=robust_loss("arctan", num_prior), f_scale=3.0 * scale)
             within = point_misfit(fit.x) <= REJECT_SCALES * scale

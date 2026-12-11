@@ -64,7 +64,7 @@ def _trace_matrix(values, shape, session, name) -> np.ndarray:
     return matrix
 
 
-def _spool_trace_inputs(dataset: dict, points) -> SpoolTraceInputs:
+def _spool_trace_inputs(dataset: dict, points, *, include_simulator=False) -> SpoolTraceInputs:
     """Encoder lengths and typed force inputs over the whole collection.
 
     `forces_n` holds the M569.4 direction-force setpoint in effect after each read (None: position
@@ -132,6 +132,13 @@ def _spool_trace_inputs(dataset: dict, points) -> SpoolTraceInputs:
         times = np.asarray(segment.get("time_ms") or [np.nan] * reads.size, dtype=float)
         if times.shape != reads.shape:
             raise ValueError(f"spool_trace session {session!r} has malformed time_ms")
+        # Simulator force snapshots share the transport with real force sensors.
+        # Keep them in the recording for instrumented replays only.
+        if not include_simulator and isinstance(segment.get("force_readings"), list):
+            segment = {**segment, "force_readings": [
+                entry for entry in segment["force_readings"]
+                if not isinstance(entry, dict) or entry.get("source") != "simulator"
+            ]}
         readings = parse_force_readings(segment, shape, session, times)
         described += [{"session_id": session, **reading.describe()} for reading in readings]
         nominal, nominal_label = reading_matrix(readings, "nominal_direction_force", shape)
@@ -253,7 +260,7 @@ def winding_tensions_with_sources(
     return tensions, labels
 
 
-def _trace_force_context(dataset: dict, points=None):
+def _trace_force_context(dataset: dict, points=None, *, include_simulator=False):
     """Trace inputs and G2 direction forces, with row ends at `points` (default: every data point)."""
     if "spool_trace" not in dataset:
         raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
@@ -264,7 +271,7 @@ def _trace_force_context(dataset: dict, points=None):
     anchors = _config_anchors(config, num_anchors)
     if points is None:
         points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    traced = _spool_trace_inputs(dataset, points)
+    traced = _spool_trace_inputs(dataset, points, include_simulator=include_simulator)
     forces, sources = trace_direction_forces_with_sources(
         traced.lengths_mm, traced.equilibrium_inputs_n, anchors, swivel, weight,
         input_sources=np.where(np.isfinite(traced.equilibrium_inputs_n), traced.equilibrium_labels, "proxy:none"),
@@ -280,7 +287,7 @@ def _projection_model(dataset: dict) -> FlexModel:
                      lines_per_axis=[_axis_value(m666.get("N"), i, 1.0) for i in range(num_anchors)])
 
 
-def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
+def dataset_spool_force_summary(dataset: dict, *, include_simulator=False) -> Dict[str, object]:
     """Summarize the force inputs of the winding replay by quantity and provenance.
 
     `direction_counts` labels each trace cell of the G2 equilibrium basis and `winding_counts` the
@@ -290,7 +297,7 @@ def dataset_spool_force_summary(dataset: dict) -> Dict[str, object]:
     at each retained read; it is not a count of commands. `assumed_command_cells` counts cells whose
     command state rests on the request alone. No field observes the drive's actual mode.
     """
-    traced, forces, sources = _trace_force_context(dataset)
+    traced, forces, sources = _trace_force_context(dataset, include_simulator=include_simulator)
     tensions, labels = winding_tensions_with_sources(_projection_model(dataset), traced, forces, sources)
     lengths = traced.lengths_mm
     intervals: Dict[str, Dict[str, object]] = {}
@@ -350,13 +357,13 @@ def untraced_history_error(dataset: dict) -> Optional[str]:
     return f"The dataset {UNTRACED_HISTORY_ERROR}."
 
 
-def dataset_spool_corrections(dataset: dict, model: FlexModel) -> np.ndarray:
+def dataset_spool_corrections(dataset: dict, model: FlexModel, *, include_simulator=False) -> np.ndarray:
     """Drum-storage correction (mm) of every point and line from the winding history.
 
     Equilibrium completes the G2 direction basis; the winding replays proximal strand tension chosen
     by `winding_tensions_with_sources`, each interval at the force of its closing read.
     """
-    traced, forces, sources = _trace_force_context(dataset)
+    traced, forces, sources = _trace_force_context(dataset, include_simulator=include_simulator)
     tensions, _ = winding_tensions_with_sources(model, traced, forces, sources)
     return spool_trace_corrections(model, traced.lengths_mm, tensions, traced.row_ends,
                                    force_station="proximal_strand")

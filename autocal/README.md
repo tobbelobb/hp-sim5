@@ -37,8 +37,10 @@ The code assumes the effector doesn't rotate, so we're talking 3DOF poses, not 6
 Autocal collects sweeps and fits anchor positions to every point's line lengths.
 Each point has more lines than the effector has coordinates, so the spare lengths
 check that point on its own, and disturbed points are rejected.
-It chooses new sweeps by information gain. It can also fit spool radii and buildup.
-At final acceptance, it checks saved estimates against sweeps collected after their fit.
+It ranks new sweeps by information gain. On profiled four-line machines, a held
+pair already two sweeps ahead of another candidate pair gets lower priority.
+Every proposed move still needs a feasible force profile. Spool radius and
+buildup fitting use a separate history selection policy.
 
 On HP3, HP4 and both HP5 variants, new default runs use a per-point sensor force
 profile computed from rough anchors, mover weight, strand counts and reeving. Before using
@@ -54,7 +56,14 @@ is retained. A complete profiled run can continue only with valid force inputs
 and the same force-profile policy; older profiles remain replayable offline.
 These are observability checks, not bounds on systematic mechanical errors.
 All rough sweeps are then measured again with the checked force profiles; only
-the profiled observations enter the refinement fit. Resuming constant-force data
+the profiled observations enter the refinement fit. Autocal checks each eligible
+anchor estimate against the original constant-force paths. Two successive fits
+that predict those paths worse can stop collection and retain a previous fit.
+The comparison accounts for variation between paths and the 0.02 mm range
+noise floor. Among earlier fits with comparable predictions, the fit least
+sensitive to omitting a sweep wins. The log records the path errors and
+selected iteration. `--precision 0` disables this stopping check.
+Resuming constant-force data
 keeps constant-force collection so the two measurement models are never mixed.
 
 Automatic HP3/HP4 planning expands each successfully measured fixed-target range
@@ -427,8 +436,9 @@ If everything went well you should see something like this:
 ![Image of autocal step1 finished](doc/hp-sim-after-autocal.png)
 
 The default working dataset is `autocal/data/default_dataset.json`.
-Missing datasets are bootstrapped. Existing datasets with more than three sweeps
-are replayed from their first three sweeps in a temporary file.
+Missing datasets are bootstrapped. New profiled recordings bind the checked rough paths and
+refined prefix in the completion marker. Replay starts from that prefix.
+Older recordings use the first three sweeps and the original stopping checks.
 After replay, the loop can collect new sweeps into the original dataset.
 
 To fit stored data without starting firmware or collecting new sweeps, use an
@@ -442,7 +452,7 @@ existing dataset:
 ```
 
 Patience or a stop threshold can end replay before all stored sweeps are used.
-`--no-collect` does not prevent bootstrap if the dataset is missing.
+`--no-collect` requires an existing dataset.
 
 To inspect residuals from the default anchor-only fit, add:
 

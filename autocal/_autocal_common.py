@@ -37,13 +37,11 @@ RRF_SIM_LINE_LAYER_CONFIG = "sys/config_slideprinter_w_line_layers.g"
 DEFAULT_NOISE_SIGMA_FLOOR_DEG = 0.01
 DEFAULT_NOISE_MIN_SAMPLES = 10
 DEFAULT_LAYER_LINE_WIDTH_MM = 1.0
-# Reasons the full-auto loop reports when it finished on its own.  Both are a
-# normal completion: the loop ran its automatic stopping logic and applied the
-# parameters it settled on.  Kept here so the loop and the headless manifest
-# cannot drift apart on the spelling.
+# Automatic stops eligible for normal completion after verified firmware application.
 FULL_AUTO_STOP_REASON_PATIENCE = "patience"
 STABLE_STOP_REASON = "stable-estimate"
-NORMAL_STOP_REASONS = (FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON, "good-fit", "workspace-exhausted")
+BOOTSTRAP_VALIDATION_STOP_REASON = "bootstrap-validation"
+NORMAL_STOP_REASONS = (FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON, "good-fit", "workspace-exhausted", BOOTSTRAP_VALIDATION_STOP_REASON)
 _MIN_RADIUS_SCALE = 0.2
 _MAX_RADIUS_SCALE = 5.0
 _DEFAULT_B_BOUNDS = (0.0, 1.0)
@@ -3430,7 +3428,7 @@ def _print_ellipse_plan(
             f"pair=[{fallback_cfg.drive_anchor},{fallback_cfg.sensor_anchor}]"
         )
         print("; candidate ranking failed; using a machine-valid sweep from the current data.")
-    else:
+    elif "ranked" in plan:
         print("; No valid candidate sweeps found (check delta range and anchor estimate).")
 
     if bool(print_command) and isinstance(cmd, list) and cmd:
