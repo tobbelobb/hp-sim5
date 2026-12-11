@@ -24,7 +24,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from autocal import autocal
-from autocal._autocal_common import autocal_solver_iterations, build_semi_auto_parser
+from autocal._autocal_common import build_semi_auto_parser
 from autocal.compliance_sysid import identify_compliance_system
 from autocal.headless_sim import HeadlessSimulation
 from autocal.pose_fit import (
@@ -231,7 +231,6 @@ def _evaluate_f1(
             sim.request("payload", payload={
                 "type": "simulation_settings",
                 "closedLoopMotorsEnabled": True,
-                "solverIterations": autocal_solver_iterations(machine),
             })
             sim.apply_parameters([anchors_command, m666_command])
             _gcode(sim, "G92 X0 Y0 Z0")
