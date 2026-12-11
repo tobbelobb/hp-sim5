@@ -25,8 +25,8 @@ fn hanging_stretch(pinholes: usize) -> f64 {
             a: i,
             b: i + 1,
             rest: 1.0 / n as f64,
-            pa: es[i][0..3].try_into().unwrap(),
-            pb: es[i + 1][0..3].try_into().unwrap(),
+            pa: es[i][ent::POSITION..ent::POSITION + 3].try_into().unwrap(),
+            pb: es[i + 1][ent::POSITION..ent::POSITION + 3].try_into().unwrap(),
         })
         .collect();
     let mut w = world(es, vec![path(&links, &segs, ea, 50.0)]);
@@ -165,13 +165,13 @@ fn free_wheel_atwood_turns_with_line() {
     for _ in 0..200 {
         w.step(dt).unwrap();
     }
-    let (v0, y0, angle0) = (vy(&w, 1), y(&w, 1), w.entities[0][66]);
+    let (v0, y0, angle0) = (vy(&w, 1), y(&w, 1), w.entities[0][ent::ENCODER_ANGLE]);
     for _ in 0..400 {
         w.step(dt).unwrap();
     }
     let a = -(vy(&w, 1) - v0) / (400.0 * dt);
     let travel = y0 - y(&w, 1);
-    let turned = (w.entities[0][66] - angle0).abs() * r;
+    let turned = (w.entities[0][ent::ENCODER_ANGLE] - angle0).abs() * r;
     let expected = G * (m1 - m2) / (m1 + m2);
     let (t0, t1) = (tension(&mut w, 0, 0), tension(&mut w, 0, 1));
     let after = material(&mut w, 0);
@@ -192,7 +192,7 @@ fn pendulum_loss(dt: f64) -> f64 {
     let mut w = world(es, vec![path(&links, &segs, 1e7, 0.0)]);
     let energy = |w: &PhysicsWorld| {
         let e = &w.entities[1];
-        0.5 * m * (e[69] * e[69] + e[70] * e[70] + e[71] * e[71]) + m * G * e[1]
+        0.5 * m * (e[ent::VELOCITY] * e[ent::VELOCITY] + e[ent::VELOCITY + 1] * e[ent::VELOCITY + 1] + e[ent::VELOCITY + 2] * e[ent::VELOCITY + 2]) + m * G * e[ent::POSITION + 1]
     };
     let e0 = energy(&w);
     let mut gain: f64 = 0.0;
@@ -216,7 +216,7 @@ fn kinetic_plus_potential(w: &PhysicsWorld, ids: &[(usize, f64)]) -> f64 {
     ids.iter()
         .map(|&(id, m)| {
             let e = &w.entities[id];
-            0.5 * m * (e[69] * e[69] + e[70] * e[70] + e[71] * e[71]) + m * G * e[1]
+            0.5 * m * (e[ent::VELOCITY] * e[ent::VELOCITY] + e[ent::VELOCITY + 1] * e[ent::VELOCITY + 1] + e[ent::VELOCITY + 2] * e[ent::VELOCITY + 2]) + m * G * e[ent::POSITION + 1]
         })
         .sum()
 }
@@ -317,7 +317,7 @@ fn vanishing_span_is_stable() {
     let before = material(&mut w, 0);
     for _ in 0..4000 {
         w.step(0.0005).unwrap();
-        assert!(w.entities.iter().all(|e| e[..3].iter().all(|x| x.is_finite())));
+        assert!(w.entities.iter().all(|e| e[ent::POSITION..ent::POSITION + 3].iter().all(|x| x.is_finite())));
     }
     let after = material(&mut w, 0);
     eprintln!("vanishing span: m1 y {:.6}, rests {:.3e} {:.6}, material drift {:.2e}", y(&w, 1), rest(&mut w, 0, 0), rest(&mut w, 0, 1), after - before);
@@ -334,15 +334,15 @@ fn cable_elongation_hysteresis_loads_retains_and_recovers() {
         let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
         let p = path(&links, &segs, 20_000.0, 5.0);
         let mut w = world(es, vec![p]);
-        w.options[11] = hyst_frac;
-        w.options[12] = tau_rec;
+        w.options[opt::HYSTERESIS_FRACTION] = hyst_frac;
+        w.options[opt::HYSTERESIS_RECOVERY_TIME] = tau_rec;
         // Load under 2 kg * 9.81 N for 1.0 s
         for _ in 0..500 {
             w.step(0.002).unwrap();
         }
         let after_load = rest(&mut w, 0, 0);
         // Unload by zeroing gravity for 1.0 s
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         for _ in 0..500 {
             w.step(0.002).unwrap();
         }

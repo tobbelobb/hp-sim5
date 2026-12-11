@@ -1,5 +1,5 @@
 //! A motor spool on a cable: the cable torque the solve hands the motor
-//! (slot 59) for its current limit and torque-mode integration.
+//! (`ent::CABLE_LOAD_TORQUE`) for its current limit and torque-mode integration.
 mod common;
 use common::*;
 
@@ -11,21 +11,21 @@ const HYBRID: f64 = 3.0;
 /// about −z: its torque on the spool is −R·T.
 fn spool_on_line(kind: f64, inertia: f64, torque_mode: bool, damping: f64) -> PhysicsWorld {
     let mut s = wheel(0, [0.0; 3], R, 0.0, inertia, None);
-    s[75] += 16.0; // motor
-    s[109] = 1.0; // holdingTorque
-    s[110] = 50.0; // numPolePairs
-    s[111] = 0.0; // dampingCoeff
-    s[112] = 1e12; // maxSpeedRad: no back-EMF
-    s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
+    s[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    s[ent::HOLDING_TORQUE] = 1.0;
+    s[ent::POLE_PAIRS] = 50.0;
+    s[ent::MOTOR_DAMPING] = 0.0;
+    s[ent::MAX_SPEED] = 1e12; // maxSpeedRad: no back-EMF
+    s[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
     if torque_mode {
-        s[57] = 1.0;
-        s[114] = 10.0 * R;
+        s[ent::TORQUE_MODE] = 1.0;
+        s[ent::TARGET_TORQUE] = 10.0 * R;
     }
     let anchor = fixed(1, [1.0, R, 0.0], 0.0);
     let segs = [Seg { a: 0, b: 1, rest: 0.999, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
     let links = [(kind, false, 0.0), (ATTACHMENT, false, 0.0)];
     let mut w = world(vec![s, anchor], vec![path(&links, &segs, 1e4, damping)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     w
 }
 
@@ -40,8 +40,8 @@ fn rolling_and_hybrid_ends_load_the_motor_with_the_cable_torque() {
         let e = w.entities[0];
         assert!(t > 8.0, "{t}");
         // The drive holds the cable: equal and opposite torques at rest.
-        assert!((e[59] + R * t).abs() < 1e-3 * R * t, "kind {kind}: {} != {}", e[59], -R * t);
-        assert!((e[134] + e[59]).abs() < 1e-3 * R * t, "kind {kind}: {} vs {}", e[134], e[59]);
+        assert!((e[ent::CABLE_LOAD_TORQUE] + R * t).abs() < 1e-3 * R * t, "kind {kind}: {} != {}", e[ent::CABLE_LOAD_TORQUE], -R * t);
+        assert!((e[ent::DRIVE_TORQUE] + e[ent::CABLE_LOAD_TORQUE]).abs() < 1e-3 * R * t, "kind {kind}: {} vs {}", e[ent::DRIVE_TORQUE], e[ent::CABLE_LOAD_TORQUE]);
     }
 }
 
@@ -52,12 +52,12 @@ fn torque_mode_spool_settles_against_its_damped_line() {
     // torque pulls back on either kind of end, and its damping damps.
     for kind in [ROLLING, HYBRID] {
         let mut w = spool_on_line(kind, 1e-3, true, 50.0);
-        w.entities[0][74] = 0.5;
+        w.entities[0][ent::ANGULAR_VELOCITY + 2] = 0.5;
         for _ in 0..2000 {
             w.step(0.0005).unwrap();
         }
         let t = tension(&mut w, 0, 0);
-        assert!(w.entities[0][74].abs() < 1e-4, "kind {kind}: {}", w.entities[0][74]);
+        assert!(w.entities[0][ent::ANGULAR_VELOCITY + 2].abs() < 1e-4, "kind {kind}: {}", w.entities[0][ent::ANGULAR_VELOCITY + 2]);
         assert!((t - 10.0).abs() < 0.01, "kind {kind}: {t}");
     }
 }
@@ -67,13 +67,13 @@ fn torque_mode_spool_settles_against_its_damped_line() {
 /// Stribeck 0.02 N·m (Stribeck speed 0.5 rad/s) and windage 1e-4 N·m·s².
 fn hanging(load: f64) -> PhysicsWorld {
     let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-4, None);
-    s[75] += 16.0; // motor
-    s[109] = 0.05;
-    s[110] = 50.0;
-    s[111] = 0.0;
-    s[112] = 1e12;
-    s[113] = 1.0; // closed loop
-    s[115..121].copy_from_slice(&[1e-4, 0.01, 0.02, 0.5, 0.0, 1.0]);
+    s[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    s[ent::HOLDING_TORQUE] = 0.05;
+    s[ent::POLE_PAIRS] = 50.0;
+    s[ent::MOTOR_DAMPING] = 0.0;
+    s[ent::MAX_SPEED] = 1e12;
+    s[ent::CLOSED_LOOP] = 1.0;
+    s[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[1e-4, 0.01, 0.02, 0.5, 0.0, 1.0]);
     let m = mass(1, [R, -1.0, 0.0], load / (R * G));
     let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [R, 0.0, 0.0], pb: [R, -1.0, 0.0] }];
     let links = [(HYBRID, false, 2.0), (ATTACHMENT, false, 0.0)];
@@ -93,11 +93,11 @@ fn yielding_motor_keeps_its_friction() {
         for _ in 0..500 * substeps {
             w.step(dt).unwrap();
         }
-        let held = w.entities[0][66];
+        let held = w.entities[0][ent::ENCODER_ANGLE];
         for _ in 0..2000 * substeps {
             w.step(dt).unwrap();
         }
-        assert!((w.entities[0][66] - held).abs() < 1e-7, "{substeps}: {}", w.entities[0][66] - held);
+        assert!((w.entities[0][ent::ENCODER_ANGLE] - held).abs() < 1e-7, "{substeps}: {}", w.entities[0][ent::ENCODER_ANGLE] - held);
         // 50 mN·m more: the drive saturates after the solve and the line runs
         // out at the speed where the friction takes the excess.
         let mut w = hanging(0.1);
@@ -106,8 +106,8 @@ fn yielding_motor_keeps_its_friction() {
         }
         let e = w.entities[0];
         let excess = R * tension(&mut w, 0, 0) - 0.05;
-        assert!(e[74].abs() > 0.1 && e[134] == 0.05, "{substeps}: {} {}", e[74], e[134]);
-        assert!((kinetic(e[74].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[74].abs()), e[74]);
+        assert!(e[ent::ANGULAR_VELOCITY + 2].abs() > 0.1 && e[ent::DRIVE_TORQUE] == 0.05, "{substeps}: {} {}", e[ent::ANGULAR_VELOCITY + 2], e[ent::DRIVE_TORQUE]);
+        assert!((kinetic(e[ent::ANGULAR_VELOCITY + 2].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[ent::ANGULAR_VELOCITY + 2].abs()), e[ent::ANGULAR_VELOCITY + 2]);
     }
 }
 
@@ -118,34 +118,34 @@ fn servo_drive_stays_within_its_current_limit_when_the_load_steps() {
     // 2.78 mm away: the cable torque rises past last step's, and the drive the
     // solve ends with must still respect the current limit.
     let mut s = wheel(0, [0.0; 3], R, 0.0, 1e-5, None);
-    s[75] += 16.0; // motor
-    s[109] = 0.05;
-    s[110] = 50.0;
-    s[111] = 0.0;
-    s[112] = 1e12;
-    s[113] = 1.0; // closed loop
-    s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
+    s[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    s[ent::HOLDING_TORQUE] = 0.05;
+    s[ent::POLE_PAIRS] = 50.0;
+    s[ent::MOTOR_DAMPING] = 0.0;
+    s[ent::MAX_SPEED] = 1e12;
+    s[ent::CLOSED_LOOP] = 1.0;
+    s[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
     let anchor = fixed(1, [1.0, R, 0.0], 0.0);
     let segs = [Seg { a: 0, b: 1, rest: 1.0 / 1.014, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
     let links = [(HYBRID, false, 0.0), (ATTACHMENT, false, 0.0)];
     let mut w = world(vec![s, anchor], vec![path(&links, &segs, 100.0, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     for _ in 0..1000 {
         w.step(0.002).unwrap();
     }
-    w.entities[0][107] += 0.00465;
-    w.entities[1][0] += 0.00278;
+    w.entities[0][ent::COMMANDED_ANGLE] += 0.00465;
+    w.entities[1][ent::POSITION] += 0.00278;
     // The host views these buffers, so the re-run must not move them.
     let buffers = (w.entities.as_ptr(), w.path_data(0).as_ptr());
     for i in 0..200 {
         w.step(0.002).unwrap();
-        let drive = w.entities[0][134];
+        let drive = w.entities[0][ent::DRIVE_TORQUE];
         assert!(drive.abs() <= 0.05, "step {i}: drive {drive} N·m");
         assert!(buffers == (w.entities.as_ptr(), w.path_data(0).as_ptr()), "step {i}: buffers moved");
     }
     // The line ends under the limit and the drive holds it.
     let e = w.entities[0];
-    assert!((e[134] + e[59]).abs() < 1e-5, "{} vs {}", e[134], e[59]);
+    assert!((e[ent::DRIVE_TORQUE] + e[ent::CABLE_LOAD_TORQUE]).abs() < 1e-5, "{} vs {}", e[ent::DRIVE_TORQUE], e[ent::CABLE_LOAD_TORQUE]);
 }
 
 
@@ -157,13 +157,13 @@ fn servo_drive_stays_within_its_current_limit_when_the_load_steps() {
 fn series(limits: [f64; 2]) -> PhysicsWorld {
     let motor = |id: usize, p: [f64; 3], limit: f64| {
         let mut s = wheel(id, p, R, 0.0, 1e-7, None);
-        s[75] += 16.0; // motor
-        s[109] = limit;
-        s[110] = 50.0;
-        s[111] = 0.0;
-        s[112] = 1e12;
-        s[113] = 1.0; // closed loop
-        s[115..121].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
+        s[ent::COMPONENTS] += f64::from(comp::MOTOR);
+        s[ent::HOLDING_TORQUE] = limit;
+        s[ent::POLE_PAIRS] = 50.0;
+        s[ent::MOTOR_DAMPING] = 0.0;
+        s[ent::MAX_SPEED] = 1e12;
+        s[ent::CLOSED_LOOP] = 1.0;
+        s[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]); // no losses
         s
     };
     let b = [0.5, -0.1, 0.0];
@@ -175,7 +175,7 @@ fn series(limits: [f64; 2]) -> PhysicsWorld {
     let links = [(HYBRID, false, 0.0), (ROLLING, true, 0.0), (ATTACHMENT, false, 0.0)];
     let entities = vec![motor(0, [0.0; 3], limits[0]), motor(1, b, limits[1]), fixed(2, [1.0, R, 0.0], 0.0)];
     let mut w = world(entities, vec![path(&links, &segs, 1e4, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     w
 }
 
@@ -190,12 +190,12 @@ fn coupled_servos_all_stay_within_their_current_limits() {
         for _ in 0..2000 {
             w.step(0.002).unwrap();
         }
-        w.entities[2][0] += jump;
+        w.entities[2][ent::POSITION] += jump;
         let buffers = (w.entities.as_ptr(), w.path_data(0).as_ptr());
         for i in 0..50 {
             w.step(0.002).unwrap();
             for k in 0..2 {
-                let (drive, limit) = (w.entities[k][134], w.entities[k][109]);
+                let (drive, limit) = (w.entities[k][ent::DRIVE_TORQUE], w.entities[k][ent::HOLDING_TORQUE]);
                 assert!(drive.abs() <= limit * (1.0 + 1e-9), "jump {jump}, step {i}: motor {k} drive {drive} > {limit} N·m");
             }
             assert!(buffers == (w.entities.as_ptr(), w.path_data(0).as_ptr()), "step {i}: buffers moved");
@@ -210,11 +210,11 @@ fn overloaded_open_loop_motor_leaves_its_detent() {
     // period under a bounded electromagnetic torque, at either timestep.
     for dt in [0.002, 0.001] {
         let mut w = hanging(0.1);
-        w.entities[0][113] = 0.0;
+        w.entities[0][ent::CLOSED_LOOP] = 0.0;
         for _ in 0..(0.4 / dt) as usize {
             w.step(dt).unwrap();
-            assert!(w.entities[0][134].abs() <= 0.05 + 1e-12);
+            assert!(w.entities[0][ent::DRIVE_TORQUE].abs() <= 0.05 + 1e-12);
         }
-        assert!(w.entities[0][66].abs() > 2.0 * PI / 50.0);
+        assert!(w.entities[0][ent::ENCODER_ANGLE].abs() > 2.0 * PI / 50.0);
     }
 }

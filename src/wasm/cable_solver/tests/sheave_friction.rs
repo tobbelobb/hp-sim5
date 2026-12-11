@@ -61,10 +61,10 @@ fn chain_at_radius(lossy: bool, rim: f64, pretension: f64, radius: f64,
         (ATTACHMENT, true, 0.0),
     ];
     let mut d = path(&links, &segs, EA, 0.0);
-    d[6] = half_width;
+    d[hdr::HALF_WIDTH] = half_width;
     let mut w = world(es, vec![d]);
-    w.options[1] = 0.0; // no gravity: only the driven end loads the line
-    w.options[3] = if layering { 1.0 } else { 0.0 };
+    w.options[opt::GRAVITY + 1] = 0.0; // no gravity: only the driven end loads the line
+    w.options[opt::LAYERING] = if layering { 1.0 } else { 0.0 };
     w
 }
 
@@ -74,9 +74,9 @@ fn tensions(w: &mut PhysicsWorld) -> Vec<f64> {
 
 /// Move the driven end to `y` over `steps`, then hold it for 200 steps.
 fn drive(w: &mut PhysicsWorld, y: f64, steps: usize) -> Vec<f64> {
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     for k in 1..=steps {
-        w.entities[0][1] = y0 + (y - y0) * k as f64 / steps as f64;
+        w.entities[0][ent::POSITION + 1] = y0 + (y - y0) * k as f64 / steps as f64;
         w.step(DT).unwrap();
     }
     for _ in 0..200 {
@@ -94,7 +94,7 @@ fn drops(t: &[f64]) -> Vec<f64> {
 fn worn_wheels_step_tension_by_torque_over_radius() {
     let delta = delta();
     let mut w = chain(true, 1e-4, 0.0);
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     // Reel in: 1.2 mm over the 4 m line, about 30 N.
     let t_in = drive(&mut w, y0 - 1.2e-3, 2000);
     // Pay out half of it.
@@ -111,11 +111,11 @@ fn worn_wheels_step_tension_by_torque_over_radius() {
 fn worn_wheels_hold_inside_the_band() {
     let delta = delta();
     let mut w = chain(true, 1e-4, 0.0);
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     let held = drive(&mut w, y0 - 1.2e-3, 2000);
     // Back off the driven end by a tension drop of Delta in its own span: wheel 1
     // goes from the reel-in edge of its band to its middle, the rest stay put.
-    let y = w.entities[0][1];
+    let y = w.entities[0][ent::POSITION + 1];
     let backed = drive(&mut w, y + delta / EA, 200);
     eprintln!("held {:.5?}; backed off {:.5?}", drops(&held), drops(&backed));
     assert!((held[0] - backed[0] - delta).abs() < 0.02 * delta, "driven span {} -> {}", held[0], backed[0]);
@@ -128,7 +128,7 @@ fn worn_wheels_hold_inside_the_band() {
 #[test]
 fn ideal_wheels_and_pinholes_pass_tension_unchanged() {
     let mut w = chain(false, 1e-4, 0.0);
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     let t_in = drive(&mut w, y0 - 1.2e-3, 2000);
     let t_out = drive(&mut w, y0 - 0.6e-3, 2000);
     eprintln!("zero-loss reel in {t_in:.6?}; pay out {t_out:.6?}");
@@ -151,7 +151,7 @@ fn sticking_worn_wheels_slip_at_delta_when_the_tension_jumps() {
     }
     let before = tensions(&mut w);
     // 0.1 mm in one step, about 10 N more were the wheels to hold.
-    w.entities[0][1] -= 0.1e-3;
+    w.entities[0][ent::POSITION + 1] -= 0.1e-3;
     let mut after = Vec::new();
     for _ in 0..3 {
         w.step(DT).unwrap();
@@ -176,16 +176,16 @@ fn sticking_worn_wheels_slip_at_delta_when_the_tension_jumps() {
 fn slipping_worn_wheels_keep_delta_when_the_tension_jumps() {
     let delta = delta();
     let mut w = chain(true, 1e-4, 0.0);
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     drive(&mut w, y0 - 0.4e-3, 400);
     // Keep reeling in, so the wheels slip.
     for _ in 0..20 {
-        w.entities[0][1] -= 1e-6;
+        w.entities[0][ent::POSITION + 1] -= 1e-6;
         w.step(DT).unwrap();
     }
     let before = tensions(&mut w);
     // 0.4 mm in one step doubles the tension.
-    w.entities[0][1] -= 0.4e-3;
+    w.entities[0][ent::POSITION + 1] -= 0.4e-3;
     w.step(DT).unwrap();
     let jump = tensions(&mut w);
     eprintln!("Delta {delta:.5} N; before {before:.4?} drops {:.5?}; jump {jump:.4?} drops {:.5?}", drops(&before), drops(&jump));
@@ -199,15 +199,15 @@ fn slipping_worn_wheels_keep_delta_when_the_tension_jumps() {
 /// Rims of `rim` kg accelerating at `a` add rim * a * (R / r)^2 to each drop.
 fn accelerated_drops(rim: f64, a: f64) -> (Vec<f64>, Vec<f64>) {
     let mut w = chain(true, rim, 0.0);
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     drive(&mut w, y0 - 0.4e-3, 200);
     // Both ends travel together, the line runs from end 4 toward end 0.
-    let (y0, y4) = (w.entities[0][1], w.entities[4][1]);
+    let (y0, y4) = (w.entities[0][ent::POSITION + 1], w.entities[4][ent::POSITION + 1]);
     let mut moved = 0.0;
     for k in 1..=200 {
         moved = 0.5 * a * (k as f64 * DT).powi(2);
-        w.entities[0][1] = y0 - moved;
-        w.entities[4][1] = y4 + moved;
+        w.entities[0][ent::POSITION + 1] = y0 - moved;
+        w.entities[4][ent::POSITION + 1] = y4 + moved;
         w.step(DT).unwrap();
     }
     let accelerating = drops(&tensions(&mut w));
@@ -215,8 +215,8 @@ fn accelerated_drops(rim: f64, a: f64) -> (Vec<f64>, Vec<f64>) {
     let speed = a * 200.0 * DT;
     for k in 1..=100 {
         let at = moved + speed * k as f64 * DT;
-        w.entities[0][1] = y0 - at;
-        w.entities[4][1] = y4 + at;
+        w.entities[0][ent::POSITION + 1] = y0 - at;
+        w.entities[4][ent::POSITION + 1] = y4 + at;
         w.step(DT).unwrap();
     }
     (accelerating, drops(&tensions(&mut w)))
@@ -246,12 +246,12 @@ fn slipping_worn_wheels_resume_from_a_checkpoint() {
     // Reeling in, so the wheels slip and their rims carry speed.
     let creep = |w: &mut PhysicsWorld, steps: usize| {
         for _ in 0..steps {
-            w.entities[0][1] -= 1e-6;
+            w.entities[0][ent::POSITION + 1] -= 1e-6;
             w.step(DT).unwrap();
         }
     };
     let mut w = chain(true, 1e-4, 0.0);
-    let y0 = w.entities[0][1];
+    let y0 = w.entities[0][ent::POSITION + 1];
     drive(&mut w, y0 - 0.4e-3, 400);
     creep(&mut w, 20);
     // A fresh world restored from the checkpoint: entity, option and path
@@ -275,7 +275,7 @@ fn slipping_worn_wheels_resume_from_a_checkpoint() {
     assert_eq!(tensions(&mut restored), tensions(&mut w));
     assert_eq!(restored.export_spool_state(0), w.export_spool_state(0));
     for (a, b) in restored.entities.iter().zip(&w.entities) {
-        assert_eq!(a[..7], b[..7]);
+        assert_eq!(a[ent::POSITION..ent::ORIENTATION + 4], b[ent::POSITION..ent::ORIENTATION + 4]);
     }
 }
 
@@ -291,7 +291,7 @@ fn shared_hp5r_slip_vectors_at_both_effective_radii() {
         let radius = fields[2].parse::<f64>().unwrap() / 1000.;
         let half_width = fields[3].parse::<f64>().unwrap() / 1000.;
         let mut rig = chain_at_radius(true, 1e-4, 0., radius, half_width, torque, half_width > 0.);
-        let y0 = rig.entities[0][1];
+        let y0 = rig.entities[0][ent::POSITION + 1];
         let mut measured = drive(&mut rig, y0 - 1.2e-3, 2000);
         if name == "hp5r lower reversal" {
             measured = drive(&mut rig, y0 - 0.6e-3, 2000);
@@ -348,17 +348,17 @@ fn shared_contact_vectors_reproduce_all_native_strand_tensions() {
                              rest: 1. / (1. + initial_load / EA) });
         }
         let mut data = path(&links, &spans, EA, 0.);
-        data[6] = half;
+        data[hdr::HALF_WIDTH] = half;
         let mut w = world(entities, vec![data]);
-        w.options[1] = 0.;
-        w.options[3] = if half > 0. { 1. } else { 0. };
+        w.options[opt::GRAVITY + 1] = 0.;
+        w.options[opt::LAYERING] = if half > 0. { 1. } else { 0. };
         // Choose the end displacement by material conservation. This imposes
         // one scalar length; every contact and every strand force is solved.
         let distal_material: f64 = target[1..].iter().map(|t| 1. / (1. + t / EA)).sum();
         let rest_total: f64 = spans.iter().map(|s| s.rest).sum();
         let end_length = (rest_total - distal_material) * (1. + target[0] / EA);
         for k in 1..=600 {
-            w.entities[0][1] = -1. - (end_length - 1.) * f64::min(k as f64 / 400., 1.);
+            w.entities[0][ent::POSITION + 1] = -1. - (end_length - 1.) * f64::min(k as f64 / 400., 1.);
             w.step(DT).unwrap();
         }
         let mut carrying = vec![number(f[4])];
@@ -382,7 +382,7 @@ fn matched_proximal_loads_keep_distinct_held_branches() {
     let middle_grip = 1.08_f64;
     let build = |torque: f64, preload: f64| {
         let mut rig = chain_at_radius(true, 1e-4, preload, R, HALF, torque, true);
-        rig.entities[2][105] = middle_grip.ln() / PI;
+        rig.entities[2][ent::FRICTION] = middle_grip.ln() / PI;
         rig
     };
     for torque in [0.0, TAU] {
@@ -392,7 +392,7 @@ fn matched_proximal_loads_keep_distinct_held_branches() {
                 let initial = if sign > 0.0 { 0.0 } else { 2.0 * load + 3.0 };
                 let mut rig = build(torque, initial);
                 let initial_material = material(&mut rig, 0);
-                let initial_y = rig.entities[0][1];
+                let initial_y = rig.entities[0][ent::POSITION + 1];
                 // The desired hold starts with a sliding branch slightly past
                 // the test load. Moving back changes only the proximal length
                 // until the first contact reaches its opposite slip edge.
@@ -437,7 +437,7 @@ fn matched_proximal_loads_keep_distinct_held_branches() {
                     assert!(resumed.import_spool_state(0, &rig.export_spool_state(0), true));
                     let held_length = first_length - delta_length;
                     let next_load = load - retreat / 2.0;
-                    let next_y = rig.entities[0][1] + held_length * (load - next_load) / (EA - next_load);
+                    let next_y = rig.entities[0][ent::POSITION + 1] + held_length * (load - next_load) / (EA - next_load);
                     let uninterrupted = drive(&mut rig, next_y, 200);
                     assert_eq!(uninterrupted, drive(&mut resumed, next_y, 200));
                     assert_eq!(resumed.export_spool_state(0), rig.export_spool_state(0));

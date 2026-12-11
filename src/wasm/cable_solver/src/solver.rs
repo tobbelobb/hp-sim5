@@ -90,12 +90,12 @@ fn linearize(es: &[Entity], st: &mut RowState) {
         let e = &es[b.id];
         let o = b.id * 6;
         for a in 0..3 {
-            if e[43] > 0.0 {
+            if e[ent::INV_MASS] > 0.0 {
                 st.jv.push((o + a, b.gc[a]));
-                st.uv.push((o + a, b.gf[a] * e[43]));
+                st.uv.push((o + a, b.gf[a] * e[ent::INV_MASS]));
             }
         }
-        if !b.coupled && e[55] != 0.0 && e[52] != 0.0 {
+        if !b.coupled && e[ent::ROTATES] != 0.0 && e[ent::HAS_ORIENTATION] != 0.0 {
             let u = world_inverse(e, b.af);
             for (a, &ua) in u.iter().enumerate() {
                 st.jv.push((o + 3 + a, b.ac[a]));
@@ -519,8 +519,8 @@ pub(crate) fn solve(
         if row.gamma > 0.0 || row.zero {
             for b in &st.bodies {
                 let e = &es[b.id];
-                if e[53] != 0.0 {
-                    disp += dot(b.gc, sub(v(e, 0), v(e, 7)));
+                if e[ent::HAS_PREV_POSITION] != 0.0 {
+                    disp += dot(b.gc, sub(v(e, ent::POSITION), v(e, ent::PREV_POSITION)));
                 }
                 // A shaft's rotation is already counted by its spin coordinate.
                 if !st.spins.iter().any(|sp| sp.id == b.id) {
@@ -572,16 +572,16 @@ pub(crate) fn solve(
             }
             for (k, j) in js[row.start..row.end].iter().enumerate() {
                 for side in 0..2 {
-                    let id = j[side] as usize;
-                    let guide = j[1 - side] as usize;
+                    let id = j[joint::ENTITY_A + side] as usize;
+                    let guide = j[joint::ENTITY_B - side] as usize;
                     let e = &es[id];
-                    let inv_mass = e[43];
+                    let inv_mass = e[ent::INV_MASS];
                     if inv_mass <= 0.0
-                        || e[50] >= 0.0
-                        || e[52] != 0.0
-                        || es[guide][50] >= 0.0
-                        || es[guide][43] > 0.0
-                        || es[guide][52] != 0.0
+                        || e[ent::PARENT] >= 0.0
+                        || e[ent::HAS_ORIENTATION] != 0.0
+                        || es[guide][ent::PARENT] >= 0.0
+                        || es[guide][ent::INV_MASS] > 0.0
+                        || es[guide][ent::HAS_ORIENTATION] != 0.0
                     {
                         continue;
                     }
@@ -589,15 +589,15 @@ pub(crate) fn solve(
                     if bounds.iter().any(|&(index, _)| index == joint) {
                         continue;
                     }
-                    let guide_point = attachment(es, guide, v(j, if side == 0 { 7 } else { 4 }));
-                    let mass_point = attachment(es, id, v(j, if side == 0 { 4 } else { 7 }));
+                    let guide_point = attachment(es, guide, v(j, if side == 0 { joint::LOCAL_B } else { joint::LOCAL_A }));
+                    let mass_point = attachment(es, id, v(j, if side == 0 { joint::LOCAL_A } else { joint::LOCAL_B }));
                     let arm = sub(guide_point, mass_point);
                     let distance = length(arm);
                     if distance <= EPS
-                        || -ws.lambda[r] * inv_mass * j[38] <= distance
+                        || -ws.lambda[r] * inv_mass * j[joint::WEIGHT] <= distance
                         || js
                             .iter()
-                            .filter(|j| j[2] == id as f64 || j[3] == id as f64)
+                            .filter(|j| j[joint::BODY_A] == id as f64 || j[joint::BODY_B] == id as f64)
                             .count()
                             != 1
                     {
@@ -627,39 +627,39 @@ pub(crate) fn solve(
             load(es, s, row, l, true);
         }
         for (i, j) in js[row.start..row.end].iter_mut().enumerate() {
-            let share = j[38] * l;
-            j[31] = share;
-            put_v(j, 32, scale(st.directions[i], share * row.inv_dt2));
-            j[35] = share.abs() * row.inv_dt2;
-            if !j[35].is_finite() {
+            let share = j[joint::WEIGHT] * l;
+            j[joint::LAMBDA] = share;
+            put_v(j, joint::FORCE, scale(st.directions[i], share * row.inv_dt2));
+            j[joint::TENSION] = share.abs() * row.inv_dt2;
+            if !j[joint::TENSION].is_finite() {
                 return Err(StepError::NonFinite);
             }
-            j[37] = st.joint_flags[i] as f64;
+            j[joint::FLAGS] = st.joint_flags[i] as f64;
         }
     }
     for (k, (j, r)) in bounds.into_iter().enumerate() {
         let reaction = ws.lambda[n + k];
-        let share = js[j][31] - reaction;
+        let share = js[j][joint::LAMBDA] - reaction;
         let direction = ws.states[r].directions[j - rows[r].start];
-        js[j][31] = share;
-        js[j][35] = share.abs() * rows[r].inv_dt2;
-        if !js[j][35].is_finite() {
+        js[j][joint::LAMBDA] = share;
+        js[j][joint::TENSION] = share.abs() * rows[r].inv_dt2;
+        if !js[j][joint::TENSION].is_finite() {
             return Err(StepError::NonFinite);
         }
-        put_v(&mut js[j], 32, scale(direction, share * rows[r].inv_dt2));
+        put_v(&mut js[j], joint::FORCE, scale(direction, share * rows[r].inv_dt2));
     }
     // Relative rotor rotations use the predicted carrier frame. Apply them
     // before rotating carriers, then body synchronization composes the two.
     for mounted in [true, false] {
         for (id, d) in ws.motion.chunks_exact(6).enumerate() {
-            if (es[id][50] >= 0.0) != mounted {
+            if (es[id][ent::PARENT] >= 0.0) != mounted {
                 continue;
             }
             let translation = scale(v(d, 0), -1.0);
             if translation != [0.0; 3] {
-                let pos = add(v(&es[id], 0), translation);
-                put_v(&mut es[id], 0, pos);
-                es[id][63] = 1.0;
+                let pos = add(v(&es[id], ent::POSITION), translation);
+                put_v(&mut es[id], ent::POSITION, pos);
+                es[id][ent::MOVED] = 1.0;
             }
             let rotation = scale(v(d, 3), -1.0);
             let angle = length(rotation);
@@ -669,10 +669,10 @@ pub(crate) fn solve(
             if angle > 0.0 {
                 let orient = qnorm(mul(
                     axis_angle(scale(rotation, 1.0 / angle), angle),
-                    q(&es[id], 3),
+                    q(&es[id], ent::ORIENTATION),
                 ));
-                put_q(&mut es[id], 3, orient);
-                es[id][64] = 1.0;
+                put_q(&mut es[id], ent::ORIENTATION, orient);
+                es[id][ent::ROTATED] = 1.0;
                 update_local(es, id);
             }
         }

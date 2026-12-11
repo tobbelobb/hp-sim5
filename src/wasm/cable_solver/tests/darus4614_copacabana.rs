@@ -212,15 +212,15 @@ fn find_row<'a>(rows: &'a [PlaneARow], exp: &str, pose: &str) -> &'a PlaneARow {
 /// geometric span lengths.
 fn build_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f64; 8]) -> PhysicsWorld {
     let mut plat = base(0, pos);
-    plat[75] = (1 | 2 | 4 | 32 | 64 | 128 | 256) as f64;
-    plat[52] = 1.0;
-    plat[54] = 1.0;
-    plat[56] = 1.0;
-    plat[83..86].copy_from_slice(&pos);
-    plat[124] = mass_kg;
+    plat[ent::COMPONENTS] = (comp::VEL | comp::OMEGA | comp::GRAVITY | comp::BODY | comp::INERTIA | comp::MASS | comp::CABLE_LINK) as f64;
+    plat[ent::HAS_ORIENTATION] = 1.0;
+    plat[ent::HAS_PREV_ORIENTATION] = 1.0;
+    plat[ent::SPINS] = 1.0;
+    plat[ent::BODY_SYNCED_POSITION..ent::BODY_SYNCED_POSITION + 3].copy_from_slice(&pos);
+    plat[ent::MASS] = mass_kg;
     for k in 0..3 {
-        plat[25 + 4 * k] = 1.0;
-        plat[34 + 4 * k] = 1.0;
+        plat[ent::INERTIA + 4 * k] = 1.0;
+        plat[ent::INV_INERTIA + 4 * k] = 1.0;
     }
 
     let mut entities = vec![plat];
@@ -238,10 +238,10 @@ fn build_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f64; 8]) 
     for i in 0..8 {
         let b_world = [pos[0] + PLATFORMS[i][0], pos[1] + PLATFORMS[i][1], pos[2] + PLATFORMS[i][2]];
         let mut m = base(9 + i, b_world);
-        m[75] = 256.0;
-        m[50] = 0.0;
-        m[14..17].copy_from_slice(&PLATFORMS[i]);
-        m[131] = i as f64;
+        m[ent::COMPONENTS] = f64::from(comp::CABLE_LINK);
+        m[ent::PARENT] = 0.0;
+        m[ent::LOCAL_POSITION..ent::LOCAL_POSITION + 3].copy_from_slice(&PLATFORMS[i]);
+        m[ent::MEMBER_ORDER] = i as f64;
         entities.push(m);
     }
 
@@ -258,8 +258,8 @@ fn build_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f64; 8]) 
     }
 
     let mut w = world(entities, paths);
-    w.options[1] = 0.0;
-    w.options[2] = -G;
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::GRAVITY + 2] = -G;
     w
 }
 
@@ -272,7 +272,7 @@ fn settle_copacabana(w: &mut PhysicsWorld, steps: usize) -> ([f64; 3], [f64; 8])
         }
         w.step(dt).unwrap();
     }
-    let pos = [w.entities[0][0], w.entities[0][1], w.entities[0][2]];
+    let pos = [w.entities[0][ent::POSITION], w.entities[0][ent::POSITION + 1], w.entities[0][ent::POSITION + 2]];
     let mut forces = [0.0; 8];
     for i in 0..8 {
         forces[i] = tension(w, i, 0);
@@ -463,15 +463,15 @@ const FEED: f64 = 0.2;
 fn build_swivel_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f64; 8], kinematic: bool) -> PhysicsWorld {
     let (m, inertia) = if kinematic { (1e12, 1e12) } else { (mass_kg, 1.0) };
     let mut plat = base(0, pos);
-    plat[75] = (1 | 2 | 4 | 32 | 64 | 128 | 256) as f64;
-    plat[52] = 1.0;
-    plat[54] = 1.0;
-    plat[56] = 1.0;
-    plat[83..86].copy_from_slice(&pos);
-    plat[124] = m;
+    plat[ent::COMPONENTS] = (comp::VEL | comp::OMEGA | comp::GRAVITY | comp::BODY | comp::INERTIA | comp::MASS | comp::CABLE_LINK) as f64;
+    plat[ent::HAS_ORIENTATION] = 1.0;
+    plat[ent::HAS_PREV_ORIENTATION] = 1.0;
+    plat[ent::SPINS] = 1.0;
+    plat[ent::BODY_SYNCED_POSITION..ent::BODY_SYNCED_POSITION + 3].copy_from_slice(&pos);
+    plat[ent::MASS] = m;
     for k in 0..3 {
-        plat[25 + 4 * k] = inertia;
-        plat[34 + 4 * k] = 1.0 / inertia;
+        plat[ent::INERTIA + 4 * k] = inertia;
+        plat[ent::INV_INERTIA + 4 * k] = 1.0 / inertia;
     }
     let mut entities = vec![plat];
     let feed: [[f64; 3]; 8] = std::array::from_fn(|i| std::array::from_fn(|k| ANCHORS[i][k] - FEED * SWIVEL[i][k]));
@@ -481,22 +481,22 @@ fn build_swivel_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f6
     for i in 0..8 {
         let (c, _) = swivel_center_and_wrap(i, pos);
         let mut e = fixed(9 + i, c, 0.0);
-        e[75] = (256 | 1024 | 4096) as f64;
-        e[104] = PULLEY_R[i];
-        e[138..141].copy_from_slice(&ANCHORS[i]);
-        e[141..144].copy_from_slice(&SWIVEL[i]);
+        e[ent::COMPONENTS] = (comp::CABLE_LINK | comp::RADIUS | comp::SWIVEL) as f64;
+        e[ent::RADIUS] = PULLEY_R[i];
+        e[ent::SWIVEL_ENTRY..ent::SWIVEL_ENTRY + 3].copy_from_slice(&ANCHORS[i]);
+        e[ent::SWIVEL_AXIS..ent::SWIVEL_AXIS + 3].copy_from_slice(&SWIVEL[i]);
         let out: [f64; 3] = std::array::from_fn(|k| (c[k] - ANCHORS[i][k]) / PULLEY_R[i]);
         let u = SWIVEL[i];
-        e[101..104].copy_from_slice(&[out[1] * u[2] - out[2] * u[1], out[2] * u[0] - out[0] * u[2], out[0] * u[1] - out[1] * u[0]]);
+        e[ent::CABLE_PLANE_NORMAL..ent::CABLE_PLANE_NORMAL + 3].copy_from_slice(&[out[1] * u[2] - out[2] * u[1], out[2] * u[0] - out[0] * u[2], out[0] * u[1] - out[1] * u[0]]);
         entities.push(e);
     }
     for i in 0..8 {
         let b_world: [f64; 3] = std::array::from_fn(|k| pos[k] + PLATFORMS[i][k]);
         let mut e = base(17 + i, b_world);
-        e[75] = 256.0;
-        e[50] = 0.0;
-        e[14..17].copy_from_slice(&PLATFORMS[i]);
-        e[131] = i as f64;
+        e[ent::COMPONENTS] = f64::from(comp::CABLE_LINK);
+        e[ent::PARENT] = 0.0;
+        e[ent::LOCAL_POSITION..ent::LOCAL_POSITION + 3].copy_from_slice(&PLATFORMS[i]);
+        e[ent::MEMBER_ORDER] = i as f64;
         entities.push(e);
     }
     let mut paths = Vec::with_capacity(8);
@@ -517,8 +517,8 @@ fn build_swivel_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f6
         paths.push(p);
     }
     let mut w = world(entities, paths);
-    w.options[1] = 0.0;
-    w.options[2] = if kinematic { 0.0 } else { -G };
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::GRAVITY + 2] = if kinematic { 0.0 } else { -G };
     w
 }
 /// Winding sense of the line over a swivel wheel (its plane normal is `e_rad x u_s`).
@@ -542,8 +542,8 @@ fn swivel_pulleys_follow_pulley_ik_across_plane_a() {
         for s in 1..=n {
             let t = s as f64 / n as f64;
             let pos: [f64; 3] = std::array::from_fn(|k| leg[0][k] + t * (leg[1][k] - leg[0][k]));
-            w.entities[0][0..3].copy_from_slice(&pos);
-            w.entities[0][69..75].fill(0.0);
+            w.entities[0][ent::POSITION..ent::POSITION + 3].copy_from_slice(&pos);
+            w.entities[0][ent::VELOCITY..ent::ANGULAR_VELOCITY + 3].fill(0.0);
             w.step(0.002).unwrap();
         }
         for i in 0..8 {
@@ -590,7 +590,7 @@ fn swivel_pulley_statics_match_fixed_pulley_ik_tangents() {
             }
             swivel_world.step(dt).unwrap();
         }
-        let pos_swivel = [swivel_world.entities[0][0], swivel_world.entities[0][1], swivel_world.entities[0][2]];
+        let pos_swivel = [swivel_world.entities[0][ent::POSITION], swivel_world.entities[0][ent::POSITION + 1], swivel_world.entities[0][ent::POSITION + 2]];
         let f_swivel: [f64; 8] = std::array::from_fn(|i| tension(&mut swivel_world, i, 1));
         let dp = norm3(std::array::from_fn(|k| pos_swivel[k] - pos_fixed[k])) * 1e3;
         let df = (0..8).map(|i| (f_swivel[i] - f_fixed[i]).abs()).fold(0.0, f64::max);
@@ -625,8 +625,8 @@ fn swivel_reference_payouts() {
             let pos: [f64; 3] = std::array::from_fn(|k| {
                 previous[k] + (target[k] - previous[k]) * step as f64 / 16.0
             });
-            world.entities[0][0..3].copy_from_slice(&pos);
-            world.entities[0][69..75].fill(0.0);
+            world.entities[0][ent::POSITION..ent::POSITION + 3].copy_from_slice(&pos);
+            world.entities[0][ent::VELOCITY..ent::ANGULAR_VELOCITY + 3].fill(0.0);
             world.step(0.002).unwrap();
         }
         for axis in 0..8 {
