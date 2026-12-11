@@ -1,0 +1,78 @@
+== RRF/run/vsd/sys/config_copacabana.g | public/klipper/copacabana/printer-copacabana-linux-mcu.cfg
+    A klipper has attachment_x=-150.0000
+    A klipper has pulley_radius=37
+    A klipper has swivel_axis_x=-1
+    B klipper has attachment_x=150.0000
+    B klipper has pulley_radius=37
+    B klipper has swivel_axis_x=1
+    C klipper has attachment_x=150.0000
+    C klipper has pulley_radius=37
+    C klipper has swivel_axis_x=1
+    D klipper has attachment_x=-150.0000
+    D klipper has pulley_radius=37
+    D klipper has swivel_axis_x=-1
+    I klipper has attachment_x=-200.0000
+    I klipper has pulley_radius=33
+    I klipper has swivel_axis_x=-1
+    J klipper has attachment_x=200.0000
+    J klipper has pulley_radius=33
+    J klipper has swivel_axis_x=1
+    L klipper has attachment_x=200.0000
+    L klipper has pulley_radius=33
+    L klipper has swivel_axis_x=1
+    O klipper has attachment_x=-200.0000
+    O klipper has pulley_radius=33
+    O klipper has swivel_axis_x=-1
+    rrf M666 E=-150.0:236.5:22.5:150.0:236.5:22.5:150.0:-236.5:22.5:-150.0:-236.5:22.5:-200.0:150.0:575.0:200.0:150.0:575.0:200.0:-150.0:575.0:-200.0:-150.0:575.0
+    rrf M666 V=1
+    rrf M669 V=-1:0:0:1:0:0:1:0:0:-1:0:0:-1:0:0:1:0:0:1:0:0:-1:0:0
+    rrf M669 R=37:37:37:37:33:33:33:33
+== RRF/run/vsd/sys/config_cubecorners.g | public/klipper/cubecorners/printer-cubecorners-linux-mcu.cfg
+    A klipper has attachment_x=200.0
+    B klipper has attachment_x=200.0
+    C klipper has attachment_x=-200.0
+    D klipper has attachment_x=-200.0
+    I klipper has attachment_x=200.0
+    J klipper has attachment_x=200.0
+    L klipper has attachment_x=-200.0
+    O klipper has attachment_x=-200.0
+    rrf M666 E=200.0:-200.0:200.0:200.0:200.0:200.0:-200.0:200.0:200.0:-200.0:-200.0:200.0:200.0:-200.0:-200.0:200.0:200.0:-200.0:-200.0:200.0:-200.0:-200.0:-200.0:-200.0
+== RRF/run/vsd/sys/config_cubecorners_w_line_layers.g | public/klipper/cubecorners/printer-cubecorners-linux-mcu-with-buildup.cfg
+    A klipper has attachment_x=200.0
+    B klipper has attachment_x=200.0
+    C klipper has attachment_x=-200.0
+    D klipper has attachment_x=-200.0
+    I klipper has attachment_x=200.0
+    J klipper has attachment_x=200.0
+    L klipper has attachment_x=-200.0
+    O klipper has attachment_x=-200.0
+    rrf M666 E=200.0:-200.0:200.0:200.0:200.0:200.0:-200.0:200.0:200.0:-200.0:-200.0:200.0:200.0:-200.0:-200.0:200.0:200.0:-200.0:-200.0:200.0:-200.0:-200.0:-200.0:-200.0
+== RRF/run/vsd/sys/config_hp3.g | public/klipper/hp3/printer-hp3-linux-mcu.cfg
+    U/mech_adv: rrf=[1.0, 1.0, 1.0, 1.0] klipper=None
+    I/min_force: rrf=[3.0, 3.0, 3.0, 3.0] klipper=[2.5, 2.5, 2.5, 2.5]
+    Y/guy: rrf=[528.3, 528.3, 528.3, 398.9] klipper=[528.3, 528.3, 528.3, 528.3]
+    rrf M666 V=1
+== RRF/run/vsd/sys/config_hp3_w_line_layers.g | public/klipper/hp3/printer-hp3-linux-mcu-with-buildup.cfg
+    I/min_force: rrf=[3.0, 3.0, 3.0, 3.0] klipper=[2.5, 2.5, 2.5, 2.5]
+    Y/guy: rrf=[528.3, 528.3, 528.3, 398.9] klipper=[528.3, 528.3, 528.3, 528.3]
+    A line mm/motor rev: rrf=246.2035 klipper=246.2000 (rd=246.2, gear=None, O=1.0)
+    B line mm/motor rev: rrf=246.2035 klipper=246.2000 (rd=246.2, gear=None, O=1.0)
+    C line mm/motor rev: rrf=246.2035 klipper=246.2000 (rd=246.2, gear=None, O=1.0)
+    D line mm/motor rev: rrf=246.2035 klipper=246.2000 (rd=246.2, gear=None, O=1.0)
+== RRF/run/vsd/sys/config_hp4.g | public/klipper/hp4/printer-hp4-linux-mcu.cfg
+    rrf M666 V=1
+== RRF/run/vsd/sys/config_hp4_w_line_layers.g | public/klipper/hp4/printer-hp4-linux-mcu-with-buildup.cfg
+== RRF/run/vsd/sys/config_hp5.g | public/klipper/hp5/printer-hp5-linux-mcu.cfg
+    U/mech_adv: rrf=[1.0, 1.0, 1.0, 1.0, 1.0] klipper=None
+    rrf M666 V=1
+== RRF/run/vsd/sys/config_hp5_pulley_reduced.g | public/klipper/hp5_pulley_reduced/printer-hp5_pulley_reduced-linux-mcu.cfg
+    rrf M666 V=1
+== RRF/run/vsd/sys/config_skycam.g | public/klipper/skycam/printer-skycam-linux-mcu.cfg
+== RRF/run/vsd/sys/config_skycam_w_line_layers.g | public/klipper/skycam/printer-skycam-linux-mcu-with-buildup.cfg
+== RRF/run/vsd/sys/config_slideprinter.g | public/klipper/slideprinter/printer-slideprinter-linux-mcu.cfg
+    U/mech_adv: rrf=[1.0, 1.0, 1.0] klipper=None
+    I/min_force: rrf=[3.0, 3.0, 3.0] klipper=[2.5, 2.5, 2.5]
+== RRF/run/vsd/sys/config_slideprinter_w_line_layers.g | public/klipper/slideprinter/printer-slideprinter-linux-mcu-with-buildup.cfg
+    A line mm/motor rev: rrf=246.2035 klipper=188.4960 (rd=188.496, gear=None, O=1.0)
+    B line mm/motor rev: rrf=246.2035 klipper=188.4960 (rd=188.496, gear=None, O=1.0)
+    C line mm/motor rev: rrf=246.2035 klipper=188.4960 (rd=188.496, gear=None, O=1.0)

@@ -1,0 +1,28 @@
+
+== hp4: M569.4 P40.0:41.0:42.0:43.0 T10
+   Klipper: -0.075000 Nm, -0.075000 Nm, -0.075000 Nm, -0.018750 Nm, 
+   RRF:     -0.150000 Nm, -0.150000 Nm, -0.150000 Nm, -0.075000 Nm, 
+   FAIL: 40.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 41.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 42.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 43.0 MA=4: Klipper -0.018750 N*m vs RRF -0.075000 N*m (ratio 0.2500; 1/MA = 0.2500); line force realised for T10 ~ 2.50 N
+
+== hp5_pulley_reduced: M569.4 P40.0:41.0:42.0:43.0:44.0 T10
+   Klipper: -0.075000 Nm, -0.075000 Nm, -0.075000 Nm, -0.075000 Nm, -0.018750 Nm, 
+   RRF:     -0.150000 Nm, -0.150000 Nm, -0.150000 Nm, -0.150000 Nm, -0.075000 Nm, 
+   FAIL: 40.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 41.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 42.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 43.0 MA=2: Klipper -0.075000 N*m vs RRF -0.150000 N*m (ratio 0.5000; 1/MA = 0.5000); line force realised for T10 ~ 5.00 N
+   FAIL: 44.0 MA=4: Klipper -0.018750 N*m vs RRF -0.075000 N*m (ratio 0.2500; 1/MA = 0.2500); line force realised for T10 ~ 2.50 N
+
+== hp5 (control, MA=1): M569.4 P40.0:41.0:42.0:43.0:44.0 T10
+   Klipper: -0.300001 Nm, -0.300001 Nm, -0.300001 Nm, -0.300001 Nm, -0.300001 Nm, 
+   RRF:     -0.300000 Nm, -0.300000 Nm, -0.300000 Nm, -0.300000 Nm, -0.300000 Nm, 
+   PASS: 40.0 MA=1: Klipper -0.300001 N*m vs RRF -0.300000 N*m (ratio 1.0000; 1/MA = 1.0000); line force realised for T10 ~ 10.00 N
+   PASS: 41.0 MA=1: Klipper -0.300001 N*m vs RRF -0.300000 N*m (ratio 1.0000; 1/MA = 1.0000); line force realised for T10 ~ 10.00 N
+   PASS: 42.0 MA=1: Klipper -0.300001 N*m vs RRF -0.300000 N*m (ratio 1.0000; 1/MA = 1.0000); line force realised for T10 ~ 10.00 N
+   PASS: 43.0 MA=1: Klipper -0.300001 N*m vs RRF -0.300000 N*m (ratio 1.0000; 1/MA = 1.0000); line force realised for T10 ~ 10.00 N
+   PASS: 44.0 MA=1: Klipper -0.300001 N*m vs RRF -0.300000 N*m (ratio 1.0000; 1/MA = 1.0000); line force realised for T10 ~ 10.00 N
+
+FAIL

@@ -1,0 +1,185 @@
+{
+ "hp5": {
+  "klipperSteps": {
+   "stepper_a": 78,
+   "stepper_b": 78,
+   "stepper_c": 78,
+   "stepper_d": 78,
+   "stepper_e": -509,
+   "extruder": 0
+  },
+  "spools": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "I"
+  ],
+  "catalog": {
+   "stepper_a": {
+    "axis": "A",
+    "address": "40.0",
+    "resolvesTo": "stepper_a"
+   },
+   "stepper_b": {
+    "axis": "B",
+    "address": "41.0",
+    "resolvesTo": "stepper_b"
+   },
+   "stepper_c": {
+    "axis": "C",
+    "address": "42.0",
+    "resolvesTo": "stepper_c"
+   },
+   "stepper_d": {
+    "axis": "D",
+    "address": "43.0",
+    "resolvesTo": "stepper_d"
+   },
+   "stepper_e": {
+    "axis": "E",
+    "address": "44.0",
+    "resolvesTo": "stepper_e"
+   },
+   "extruder": {
+    "axis": "E",
+    "address": null,
+    "resolvesTo": null
+   }
+  },
+  "api": {
+   "angles": {
+    "A": 0.15315264186250155,
+    "B": 0.15315264186250155,
+    "C": 0.15315264186250155,
+    "D": 0.15315264186250155
+   },
+   "extrusion": -5.328593749999988
+  },
+  "serial": {
+   "angles": {
+    "A": 0.15315264186250152,
+    "B": 0.15315264186250152,
+    "C": 0.15315264186250152,
+    "D": 0.15315264186250152,
+    "I": -0.9994191629232493
+   },
+   "extrusion": 0
+  },
+  "sim": {
+   "encoderReplyForBridgeAxis": null,
+   "spoolIEncoderDeg": 0,
+   "spoolITorqueMode": false
+  }
+ },
+ "copacabana": {
+  "klipperSteps": {
+   "stepper_a": -183,
+   "stepper_b": -185,
+   "stepper_c": -183,
+   "stepper_d": -183,
+   "stepper_e": 156,
+   "stepper_f": 149,
+   "stepper_g": 155,
+   "stepper_h": 146,
+   "extruder": 0
+  },
+  "spools": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "I",
+   "J",
+   "L",
+   "O"
+  ],
+  "catalog": {
+   "stepper_a": {
+    "axis": "A",
+    "address": "40.0",
+    "resolvesTo": "stepper_a"
+   },
+   "stepper_b": {
+    "axis": "B",
+    "address": "41.0",
+    "resolvesTo": "stepper_b"
+   },
+   "stepper_c": {
+    "axis": "C",
+    "address": "42.0",
+    "resolvesTo": "stepper_c"
+   },
+   "stepper_d": {
+    "axis": "D",
+    "address": "43.0",
+    "resolvesTo": "stepper_d"
+   },
+   "stepper_e": {
+    "axis": "E",
+    "address": "44.0",
+    "resolvesTo": "stepper_e"
+   },
+   "stepper_f": {
+    "axis": "F",
+    "address": "45.0",
+    "resolvesTo": "stepper_f"
+   },
+   "stepper_g": {
+    "axis": "G",
+    "address": "46.0",
+    "resolvesTo": "stepper_g"
+   },
+   "stepper_h": {
+    "axis": "H",
+    "address": "47.0",
+    "resolvesTo": "stepper_h"
+   },
+   "extruder": {
+    "axis": "E",
+    "address": null,
+    "resolvesTo": null
+   }
+  },
+  "api": {
+   "angles": {
+    "A": -0.35931965975433133,
+    "B": -0.3632466505713221,
+    "C": -0.359319659754332,
+    "D": -0.3593196597543339,
+    "G": 0.30434178831651126,
+    "F": 0.2925608158655484,
+    "H": 0.28667032964006867
+   },
+   "extrusion": 1.6331250000000035
+  },
+  "serial": {
+   "angles": {
+    "A": -0.3593196597543314,
+    "B": -0.3632466505713221,
+    "C": -0.359319659754332,
+    "D": -0.35931965975433394,
+    "I": 0.30630528372500504,
+    "J": 0.29256081586554833,
+    "L": 0.30434178831651126,
+    "O": 0.28667032964006867
+   },
+   "extrusion": 0
+  }
+ },
+ "rewrite": {
+  "hp5 G1 H2 X5 F600": "stepper_a",
+  "hp5 G1 H2 Y5 F600": "stepper_b",
+  "hp5 G1 H2 Z5 F600": "stepper_c",
+  "hp5 G1 H2 U5 F600": "stepper_d",
+  "hp5 G1 H2 V5 F600": "extruder",
+  "cubecorners G1 H2 X5 F600": "stepper_a",
+  "cubecorners G1 H2 Y5 F600": "stepper_b",
+  "cubecorners G1 H2 Z5 F600": "stepper_c",
+  "cubecorners G1 H2 U5 F600": "stepper_d",
+  "cubecorners G1 H2 V5 F600": "extruder",
+  "cubecorners G1 H2 W5 F600": "stepper_f",
+  "cubecorners G1 H2 A5 F600": "stepper_a",
+  "cubecorners G1 H2 B5 F600": "stepper_b"
+ }
+}

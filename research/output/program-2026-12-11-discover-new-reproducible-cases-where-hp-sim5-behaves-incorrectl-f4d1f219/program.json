@@ -22,6 +22,16 @@
       "id": "session-2026-12-11-find-reproducible-cases-where-the-simulated-machine-does-not-rea-7150f3d5",
       "question": "Find reproducible cases where the simulated machine does not realise what RRF commands, or reports observations (encoder, steps, torque/force mode, M114/M569 readbacks, research telemetry) that differ from what hardware would report under the semantic registry. Smallest reproducer plus quantitative evidence; do not fix.",
       "directory": "session-2026-12-11-find-reproducible-cases-where-the-simulated-machine-does-not-rea-7150f3d5"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-incorrect-behaviour-on-the-klipper-path-end-to-2dd3ac02",
+      "question": "Find reproducible incorrect behaviour on the Klipper path end to end: Klipper host + simulator bridge (steps, direction, microsteps, torque/force mode, encoder readback, kinematics with flex/buildup) compared with firmware semantics and with the RRF path. Smallest reproducer plus quantitative evidence; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-incorrect-behaviour-on-the-klipper-path-end-to-2dd3ac02"
+    },
+    {
+      "id": "session-2026-12-11-find-reproducible-inconsistencies-between-the-declared-machine-d-16d2f606",
+      "question": "Find reproducible inconsistencies between the declared machine definitions that should describe the same physical machine: USD scenes, firmware configs (RRF config_*.g, Klipper cfg), Autocal machine presets and headless presets, machines/ definitions, and the browser app versus the headless path. Smallest reproducer plus quantitative evidence of the resulting wrong behaviour; do not fix.",
+      "directory": "session-2026-12-11-find-reproducible-inconsistencies-between-the-declared-machine-d-16d2f606"
     }
   ]
 }

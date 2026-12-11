@@ -1,0 +1,8 @@
+config                     invert  logical steps  serial A (rad)  live API A (rad)  M569.4 T10 torque
+dir_pin: gpiochip1/gpio1   false            1008         1.97920           1.97920  -0.075000 N*m
+dir_pin: !gpiochip1/gpio1  true             1008        -1.97920           1.97920  0.075000 N*m
+PASS: baseline: both transports agree (1.97920 vs 1.97920 rad)
+FAIL: inverted dir_pin: same Klipper job, .serial turns A by -1.97920 rad, live API by 1.97920 rad
+FAIL: live path consistency under inversion: steps flipped=false, torque flipped=true (-0.075 -> 0.075 N*m)
+
+FAIL
