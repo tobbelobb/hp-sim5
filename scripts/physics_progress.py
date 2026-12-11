@@ -35,11 +35,12 @@ sys.path.insert(0, str(ROOT))
 from autocal.tools.benchmark_history import BENCHMARK_SCENARIOS, MACHINES  # noqa: E402
 
 TRACKS = ("iso9283", "robustness")
-BASE_MACHINES = tuple(m for m in MACHINES if m not in BENCHMARK_SCENARIOS)
 LABELS = {"hangprinter_3": "HP3", "hangprinter_4": "HP4", "hangprinter_5": "HP5",
           "hangprinter_5_pulley_reduced": "HP5r",
-          "hangprinter_3_hyst_stickslip": "HP3 + hysteresis, stick-slip",
-          "hangprinter_5_pulley_reduced_hyst_stickslip": "HP5r + hysteresis, stick-slip, bearings"}
+          "hangprinter_3_hyst_stickslip": "HP3 stress",
+          "hangprinter_5_pulley_reduced_hyst_stickslip": "HP5r stress"}
+STRESS_CASES_NOTE = ("In the stress cases, lines stay stretched after unloading and winches can stick and slip. "
+                     "HP5r stress also adds pulley friction.")
 # Layers in display order. The development repos are hidden unless the page shows them.
 COVERAGE_SERIES = (("total", "Defined in PHYSICS.md", False), ("sim", "Simulator", False),
                    ("rrf", "ReprapFirmware", False), ("klipper", "Klipper", False),
@@ -161,6 +162,8 @@ def protocol_events(series, protocols):
         previous, seen = None, set()
         for p in entry["points"]:
             fp = p.get("protocol")
+            if fp is None:
+                continue
             if previous is not None and fp != previous:
                 event = events.setdefault(p["commit"], {"commit": p["commit"], "date": p["date"], "series": [],
                                                         "changed": [], "returning": True})
@@ -204,18 +207,19 @@ def merged_protocol(names, protocols):
 
 
 def mean_points(members, names, protocols):
-    """One summary line from several series measured on the same revisions: their mean where every
-    member has a value, otherwise a gap naming how many are missing. A revision is over its limit
-    when any member is. Its protocol combines the members' protocols and is registered in
-    `protocols`, so the line breaks wherever any member's protocol changes."""
+    """One summary line across all member revisions. Take the mean when every member has
+    a value and mark a gap with the number missing otherwise. A revision is over its limit
+    when any member is. Combine the protocols when all members reported an attempt."""
     by_commit = [{p["commit"]: p for p in points} for points in members]
+    revisions = {p["commit"]: p["date"] for points in members for p in points}
+    commits = sorted(revisions, key=lambda commit: when(revisions[commit])) if all(revisions.values()) else revisions
     result = []
-    for commit, first in (by_commit[0] if by_commit else {}).items():
+    for commit in commits:
         points = [table.get(commit) for table in by_commit]
         present = [(name, p) for name, p in zip(names, points) if p is not None]
         prints = [p.get("protocol") for _, p in present]
         protocol = None
-        if any(prints):
+        if len(present) == len(members) and any(prints):
             protocol = hashlib.sha256("\n".join(f"{name} {fp}" for (name, _), fp in zip(present, prints)).encode()).hexdigest()
             protocols.setdefault(protocol, merged_protocol([name for name, _ in present],
                                                            [protocols.get(fp) or {} for fp in prints]))
@@ -223,11 +227,11 @@ def mean_points(members, names, protocols):
         statuses = {p["status"] for _, p in present}
         if len(values) == len(members):
             status = "failed" if "failed" in statuses else "ok"
-            result.append(point(first["date"], commit, sum(values) / len(values), status, protocol=protocol))
+            result.append(point(revisions[commit], commit, sum(values) / len(values), status, protocol=protocol))
         else:
             missing = len(members) - len(values)
             status = "error" if not values and statuses <= {"error"} else "unavailable"
-            result.append(point(first["date"], commit, None, status, f"{missing} of {len(members)} runs have no value",
+            result.append(point(revisions[commit], commit, None, status, f"{missing} of {len(members)} runs have no value",
                                 protocol=protocol))
     return result
 
@@ -376,7 +380,7 @@ CONVERGENCE_MISSING = "selected fit never reached 2 mm, or the run's log cannot 
 def autocal_charts(rows):
     scenario_machines = tuple(BENCHMARK_SCENARIOS)
     accuracy = []
-    for machine in BASE_MACHINES:
+    for machine in MACHINES:
         mine = [r for r in rows if r["machine"] == machine]
         anchors = sorted({name for r in mine for name in r.get("anchor_errors_mm", {})})
         series = {"Largest coordinate error": _aggregate(mine, lambda r: r.get("accuracy_mm")).get(machine, [])}
@@ -388,7 +392,7 @@ def autocal_charts(rows):
                                    "is the older one-number summary."))
     accuracy.append(chart("accuracy-stiffness", "Line stiffness M666 S error", "%", menu="All machines: line stiffness (M666 S)",
                           points_by_series=
-                          _per_machine(rows, BASE_MACHINES, _stiffness, _stiffness_missing), zero=True,
+                          _per_machine(rows, MACHINES, _stiffness, _stiffness_missing), zero=True,
                           direction="Toward zero",
                           note="How far the calibrated line stiffness is from the true one. "
                                "Gaps where autocal didn't change it."))
@@ -405,18 +409,20 @@ def autocal_charts(rows):
     ]
     speed = [
         chart("speed-total", "Simulated machine time for a full autocal", "min", menu="Machine time for a full calibration",
-              points_by_series=
-              _per_machine(rows, BASE_MACHINES, _minutes("total_sim_s")),
+              points_by_series=_per_machine(rows, MACHINES, _minutes("total_sim_s")),
               note="Simulated machine time from start until the calibration is applied."),
         chart("speed-converged", "Simulated time until every anchor coordinate is within 2 mm", "min",
               menu="Machine time until anchors are within 2 mm", points_by_series=
-              _per_machine(rows, BASE_MACHINES, _minutes("convergence_sim_s"), CONVERGENCE_MISSING),
+              _per_machine(rows, MACHINES, _minutes("convergence_sim_s"), CONVERGENCE_MISSING),
               note="Simulated time until every anchor coordinate is within 2 mm. Gaps mean it never got there, "
                    "or the run's timing wasn't recorded."),
-        chart("speed-wall", "CI wall time for a full autocal", "min", menu="Computer time in CI",
-              points_by_series=
-              _per_machine(rows, BASE_MACHINES, _minutes("wall_s")),
-              note="Real computer time on a GitHub runner. Varies with runner load."),
+        chart("speed-wall", "Computer time for a full calibration", "min", menu="Computer time in CI",
+              points_by_series=_per_machine(rows, MACHINES, _minutes("wall_s")), scale="log",
+              note="Computer time varies with runner load. A doubling of time takes the same space "
+                   "anywhere on the chart."),
+        chart("speed-sweeps", "Measurement sweeps per calibration", "sweeps", menu="Measurement sweeps",
+              points_by_series=_per_machine(rows, MACHINES, lambda row: row.get("sweeps")),
+              note="A sweep is a path for measuring cable lengths. This counts sweeps kept in the final data."),
     ]
     return accuracy, robustness, speed
 
@@ -435,15 +441,14 @@ def build(data, *, autocal_rows=None, coverage=None, dates=lambda commit: None):
          "charts": [coverage_chart(coverage, current)] if coverage else [],
          "current": current},
         {"id": "accuracy", "title": "Autocal accuracy", "tab": "Calibration accuracy",
-         "intro": "After a full simulated calibration, how close are autocal's results to the true machine? "
-                  "Four test machines, measured on every merge to main.",
+         "intro": "How close are the calibrated values to the simulated machine?",
          "charts": accuracy},
         {"id": "robustness", "title": "Autocal robustness", "tab": "Calibration robustness",
          "intro": "How much worse does calibration get with bad data, or on a machine with physics autocal "
                   "doesn't know about?",
          "charts": measurement_charts(data, "robustness", dates) + robustness},
         {"id": "speed", "title": "Autocal speed", "tab": "Calibration speed",
-         "intro": "How long a full calibration takes. Shorter is better.",
+         "intro": STRESS_CASES_NOTE,
          "charts": speed},
     ]
 
