@@ -148,7 +148,9 @@ state.
 split into these phases:
 
 1. `app/scene/machineSceneSpec.js` reads the selected scene root from the
-   supplied stage and validates the machine specification.
+   supplied stage and validates the machine specification. A scene with any
+   joint other than `CableJoint` under its root is rejected, because the
+   simulator would otherwise ignore that joint without saying so.
 2. `app/scene/machineScenePipeline.js` discovers scene prims and builds an
    entity plan using the feature-specific builders in `app/scene/`.
 3. `app/scene/entityPlanApplier.js` applies resources, entities, and post-apply
