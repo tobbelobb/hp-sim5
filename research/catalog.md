@@ -21,6 +21,7 @@ Runners whose Autocal APIs changed after they ran are listed in
 ## Numerical methods
 
 - **Unified cable solver.** Passive energy, motor overload and slack engagement tests, DaRUS replays and end-to-end calibration on the shared native and Wasm implementation. [Verification and timings](output/session-2026-12-10-unified-cable-solver/report.md)
+- **Independent native solver timing study (NeDO-inspired, historical).** Profiles six HP3, HP4, and HP5 workloads and compares adaptive stopping, coupled solves, and other numerical methods. Conservative adaptive stopping gave 1.28–1.30× headless speedups on the HP3 and HP5 torque probes. The study did not establish the 3× target at equivalent physical accuracy. [Report](https://github.com/tobbelobb/hp-sim5/blob/3a4818d6953ee5d143b6b7753c9af9e75ffa0fa8/research/output/session-2026-12-10-native-solver-speed/report.md) · [Reproduction commands](https://github.com/tobbelobb/hp-sim5/blob/3a4818d6953ee5d143b6b7753c9af9e75ffa0fa8/research/output/session-2026-12-10-native-solver-speed/reproduce.md) · [#195](https://github.com/tobbelobb/hp-sim5/pull/195)
 - **Coupled cable solve (NeDO-inspired), second pass (historical).** An experimental, off-by-default
   transactional Newton/Schur solve of all cable rows. It is applied only to steps that pass empirical
   acceptance checks and handed back (bit-identical to production in the tests) otherwise:
@@ -29,8 +30,7 @@ Runners whose Autocal APIs changed after they ran are listed in
   from perturbing the baseline's numerics, except one non-converged hysteresis/stick-slip run. The
   first pass's 2.2–2.8× is withdrawn. Equivalence with the sweeps and physical correctness are not
   established; the existing-model ambiguities it exposed are physics gaps A18–A20 with reproducible
-  counterexamples in [the gaps note](topics/coupled-cable-solve-gaps.md). The independent
-  [PR #195](https://github.com/tobbelobb/hp-sim5/pull/195) covers adaptive stopping and passive energy.
+  counterexamples in [the gaps note](topics/coupled-cable-solve-gaps.md).
   [Report](output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)
 
 ## Hardware and firmware

@@ -21,6 +21,7 @@ import tarfile
 import tempfile
 import textwrap
 import threading
+import time
 from typing import Any, Sequence
 import uuid
 
@@ -353,10 +354,24 @@ class ColabSession:
         self._run_cli("upload", "-s", self.session_name, str(local_path), remote_path, timeout_s=timeout_s)
 
     def download(self, remote_path: str, local_path: Path | str, *, timeout_s: float = 600.0) -> Path:
+        """Wait briefly for late publication and keep the destination intact on failure."""
         dest = Path(local_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        self._run_cli("download", "-s", self.session_name, remote_path, str(dest), timeout_s=timeout_s)
-        return dest
+        deadline = time.monotonic() + min(120.0, timeout_s)
+        with tempfile.TemporaryDirectory(prefix=".colab-download-", dir=dest.parent) as directory:
+            temporary = Path(directory) / dest.name
+            while True:
+                try:
+                    self._run_cli("download", "-s", self.session_name, remote_path, str(temporary), timeout_s=timeout_s)
+                except RuntimeError as err:
+                    remaining = deadline - time.monotonic()
+                    if "File or directory not found:" not in str(err) or remaining <= 0:
+                        raise
+                    temporary.unlink(missing_ok=True)
+                    time.sleep(min(5.0, remaining))
+                else:
+                    temporary.replace(dest)
+                    return dest
 
     def exec_file(self, script_path: Path | str, *, timeout_s: float | None = None) -> subprocess.CompletedProcess[str]:
         return self._run_cli(
@@ -552,6 +567,7 @@ def _render_remote_batch_script(
         WORK = Path("/content/hp_sim5_work")
         SCRATCH = Path("/content/hp_sim5_scratch")
         OUT_TAR = Path("/content/hp_sim5_results.tar.gz")
+        OUT_TAR.unlink(missing_ok=True)
         SPECS_PATH = Path("/content/hp_sim5_specs.json")
         BOOTSTRAP = json.loads(Path("/content/hp_sim5_bootstrap.json").read_text())
 
@@ -696,7 +712,8 @@ def _render_remote_batch_script(
         summary_path = Path("/content/hp_sim5_batch_summary.json")
         summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\\n")
 
-        with tarfile.open(OUT_TAR, "w:gz", compresslevel=5) as tar:
+        pending_tar = OUT_TAR.with_suffix(".gz.partial")
+        with tarfile.open(pending_tar, "w:gz", compresslevel=5) as tar:
             tar.add(summary_path, arcname="batch_summary.json")
             if not direct_persist and stage_store_dir.exists():
                 for path in sorted(stage_store_dir.rglob("*")):
@@ -707,6 +724,7 @@ def _render_remote_batch_script(
                     if path.is_file():
                         tar.add(path, arcname=f"rescue/{{exp_id}}/" + path.relative_to(rdir).as_posix())
 
+        pending_tar.replace(OUT_TAR)
         print("COLAB_BATCH_DONE:", json.dumps({{
             "count": len(results),
             "statuses": [r.status for r in results],
@@ -726,10 +744,12 @@ def _render_remote_rescue_script() -> str:
         STAGE_EXPS = Path("/content/hp_sim5_stage_store/experiments")
         SCRATCH = Path("/content/hp_sim5_scratch")
         RESCUE_TAR = Path("/content/hp_sim5_rescue.tar.gz")
+        RESCUE_TAR.unlink(missing_ok=True)
 
         completed = []
         partial = []
-        with tarfile.open(RESCUE_TAR, "w:gz", compresslevel=5) as tar:
+        pending_tar = RESCUE_TAR.with_suffix(".gz.partial")
+        with tarfile.open(pending_tar, "w:gz", compresslevel=5) as tar:
             if STAGE_EXPS.is_dir():
                 for exp_dir in sorted(STAGE_EXPS.iterdir()):
                     if not exp_dir.is_dir():
@@ -757,6 +777,7 @@ def _render_remote_rescue_script() -> str:
             }, indent=2) + "\\n")
             tar.add(index_path, arcname="rescue_index.json")
 
+        pending_tar.replace(RESCUE_TAR)
         print("COLAB_RESCUE_DONE:", json.dumps({
             "completed_experiments": completed,
             "partial_scratch_dirs": partial,

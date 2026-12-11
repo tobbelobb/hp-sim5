@@ -139,6 +139,8 @@ The publishing implementation is in [`scripts/physics_publish.sh`](../scripts/ph
 
 Generated dashboard files are not committed. CI renders them after each merge to main and stores the [latest snapshot](https://github.com/tobbelobb/hp-sim5/blob/physics-benchmark-history/dashboard.md) beside the measurements.
 
+Run `scripts/physics_publish.sh preview output/dashboard-preview` from the repository root to render your current edits with both published benchmark histories. Open `output/dashboard-preview/dashboard.html`. This uses the same rendering step as CI and makes no push or Pages deployment.
+
 CI runs `scripts/generate_physics_dashboard.py --check` to reject inconsistent references. Running the script without `--check` writes a local copy to the ignored `physics/dashboard.{json,md}`. The source descriptions must still be scientifically accurate.
 
 Register new metrics in `evidence.json`. The benchmark collection scripts supply their measurements.

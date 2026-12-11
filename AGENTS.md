@@ -5,6 +5,10 @@ The research catalog and an experiment-lookup skill can help if you want to disc
 
 There's also [research tools for your current conversation](research/README.md#start-in-your-current-conversation) if you need to produce research or just run small simulator experiments, or things like that.
 
+For a dashboard preview with both benchmark histories, run `scripts/physics_publish.sh preview output/dashboard-preview`.
+
+In T3 Code, pass the verified branch as `head` when opening a PR from a side worktree. Use `list_thread_pull_requests` to look up linked PRs on an earlier thread.
+
 ## Physics development protocol
 
 For overall physics strategy and goals, read PHYSICS.md.
@@ -17,4 +21,4 @@ Write all dashboard text the human reads (plot titles and notes, section intros,
 
 Work-package milestones and their dependencies are kept in `physics/status.json` ([format](physics/README.md#milestones-and-dependencies)). `.venv/bin/python scripts/generate_physics_dashboard.py --dependencies` lists what can start now and what blocks progress. Mark a milestone `done` when you finish it.
 
-The repo contains powerful Colab, Google Drive, and Rerun tools for simulation work. Use them when appropriate.
+See the [portable simulation runner](human_docs/simulation-infrastructure.md) for Colab runs and Google Drive artifacts. See the [research tools guide](research/README.md) for Rerun.
