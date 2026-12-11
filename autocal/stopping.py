@@ -1,6 +1,7 @@
 """Stable-estimate, patience and stop-file policy for the calibration loop."""
 from __future__ import annotations
 
+from autocal.bootstrap_validation import corroborated_checkpoint
 from autocal.dataset_roles import measurement_groups
 
 from dataclasses import dataclass, field
@@ -10,7 +11,7 @@ from typing import Callable, Optional
 import numpy as np
 
 from autocal._autocal_common import (
-    FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON,
+    BOOTSTRAP_VALIDATION_STOP_REASON, FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON,
     _float_or_none, _fmt_float,
 )
 
@@ -81,11 +82,14 @@ class StopDecision:
     step_mm: Optional[float]
     decision: str
     good_fit_hit: bool = False
+    checkpoint: Optional[int] = None
 
     @property
     def reason(self) -> Optional[str]:
         if self.decision != "accept":
             return None
+        if self.checkpoint is not None:
+            return BOOTSTRAP_VALIDATION_STOP_REASON
         if self.good_fit_hit:
             return "good-fit"
         return STABLE_STOP_REASON if self.stable_hit else FULL_AUTO_STOP_REASON_PATIENCE
@@ -202,6 +206,8 @@ class StoppingPolicy:
             f"streak={self.stable_streak}/{STABLE_SWEEPS}"
             f" good_fits={self.good_fit_streak}/2"
         )
-        accept = not underconstrained and (good_fit_hit or stable_hit or self.no_improve >= self.patience)
+        checkpoint = (corroborated_checkpoint(history) if admissible and not underconstrained and not refit_failed
+                      and self.stable_step_mm > 0 else None)
+        accept = not underconstrained and (checkpoint is not None or good_fit_hit or stable_hit or self.no_improve >= self.patience)
         return StopDecision(rank, bool(improved), stable_hit, step_mm,
-                            "accept" if accept else "collect", good_fit_hit)
+                            "accept" if accept else "collect", good_fit_hit, checkpoint)

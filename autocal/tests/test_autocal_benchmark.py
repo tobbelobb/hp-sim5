@@ -8,7 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from autocal._autocal_common import catalogued_machine
+from autocal._autocal_common import BOOTSTRAP_VALIDATION_STOP_REASON, catalogued_machine
 from autocal.pose_fit import dataset_line_lengths, dataset_stretch
 from autocal.tools.autocal_benchmark import benchmark_metrics
 from autocal.tools.benchmark_history import (
@@ -18,7 +18,7 @@ from autocal.tools.benchmark_history import (
 
 def verify_extra_sensor_run(dataset):
     manifest = verify_applied_calibration(dataset)
-    assert manifest['stop_reason'] in ('good-fit', 'stable-estimate', 'patience')
+    assert manifest['stop_reason'] in ('good-fit', 'stable-estimate', 'patience', BOOTSTRAP_VALIDATION_STOP_REASON)
     assert set(manifest['firmware_final']) == {'M669', 'M666'}
     data = json.loads(dataset.read_text())
     points, accepted = verify_extra_sensor_dataset(data)

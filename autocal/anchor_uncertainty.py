@@ -473,13 +473,15 @@ def newest_trusted_index(uncertainties_mm) -> Optional[int]:
     None (too few sweeps) is acceptable; a failed jackknife (non-finite) never is.
     Returns None when no fit qualifies.
     """
-    finite = [value for value in uncertainties_mm if value is not None and np.isfinite(value)]
+    trusted = trusted_history_mask(uncertainties_mm)
+    return next((i for i in reversed(range(len(trusted))) if trusted[i]), None)
+
+
+def trusted_history_mask(uncertainties_mm):
+    """Apply the same divergence limit to every candidate before history selection."""
+    finite = [v for v in uncertainties_mm if v is not None and np.isfinite(v)]
     limit = max(DIVERGED_UNCERTAINTY_FLOOR_MM, DIVERGED_UNCERTAINTY_RATIO * min(finite)) if finite else None
-    for index in reversed(range(len(uncertainties_mm))):
-        value = uncertainties_mm[index]
-        if value is None or (limit is not None and np.isfinite(value) and value <= limit):
-            return index
-    return None
+    return [v is None or (limit is not None and np.isfinite(v) and v <= limit) for v in uncertainties_mm]
 
 
 def uncertainty_label(uncertainty_mm: Optional[float]) -> str:

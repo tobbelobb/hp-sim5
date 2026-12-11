@@ -1,6 +1,8 @@
 """Sweep planning and the one-click fit/plan composition."""
 from __future__ import annotations
 
+from collections import Counter
+
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal.fit_stage import fit_ellipse_dataset
 from autocal.equal_strain import (
@@ -52,6 +54,16 @@ def _strip_cli_option(args: Sequence[str], option_names: Sequence[str]) -> List[
         cleaned.append(args[idx])
         idx += 1
     return cleaned
+
+
+def _balance_fixed_pairs(ranked, observed):
+    """Retain information order within each band and keep every candidate for force checks."""
+    counts = Counter(tuple(sorted(cfg.fixed_anchors)) for cfg in observed)
+    def count(cfg):
+        return counts[tuple(sorted(cfg.fixed_anchors))]
+    least = min((count(cfg) for _, cfg in ranked), default=0)
+    # Repeated paths with the same held pair can share a direction-dependent bias.
+    return sorted(ranked, key=lambda item: count(item[1]) >= least + 2)
 
 
 def plan_ellipse_sweep(
@@ -235,6 +247,9 @@ def plan_ellipse_sweep(
                 observed_stretch=obs_stretch,
             )
             ranked = [(score, commanded[id(cfg)]) for score, cfg in ranked]
+            if needs_profile and num_anchors == dimensions + 1:
+                ranked = _balance_fixed_pairs(ranked, sweeps_obs)
+
     elif spool_params is not None:
         candidates_model = sweep_configs_with_modeled_lengths(candidates, spool_params)
         id_map = {id(cfg_model): cfg_base for cfg_base, cfg_model in zip(candidates, candidates_model)}
@@ -436,6 +451,12 @@ def plan_next_ellipse_sweep(
     options.pop("stage_artifact")
     planning_options = {name: options[name] for name in _PLANNING_OPTIONS}
     fit_options = {name: value for name, value in options.items() if name not in _PLANNING_ONLY}
+    fit = fit_for_planning(dataset_path, planning_options, stage_artifact=stage_artifact, **fit_options)
+    return plan_ellipse_sweep(fit, dataset_path, **planning_options)
+
+
+def fit_for_planning(dataset_path, planning_options, *, stage_artifact=None, **fit_options):
+    """Fit one hypothesis and optionally save its replay inputs before choosing any motion."""
     started = time.perf_counter() if stage_artifact is not None else None
     fit = fit_ellipse_dataset(dataset_path, **fit_options)
     if stage_artifact is not None:
@@ -446,4 +467,4 @@ def plan_next_ellipse_sweep(
             "fit_options": fit_options, "planning_options": planning_options,
             "fit_seconds": fit_seconds,
         })
-    return plan_ellipse_sweep(fit, dataset_path, **planning_options)
+    return fit

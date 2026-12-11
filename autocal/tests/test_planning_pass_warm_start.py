@@ -170,3 +170,14 @@ def test_plan_next_ellipse_sweep_uses_explicit_warm_start_seeds(monkeypatch, tmp
     assert np.allclose(spool_calls[0]["initial_radii_mm"], initial_radii)
     assert np.allclose(spool_calls[0]["initial_buildup_factor"], initial_buildup)
     assert np.allclose(np.asarray(plan["anchors"], dtype=float), initial_guess)
+
+
+def test_profiled_path_order_keeps_all_candidates_for_force_checks():
+    from types import SimpleNamespace
+    common = SimpleNamespace(fixed_anchors=(0, 3))
+    reversed_pair = SimpleNamespace(fixed_anchors=(3, 0))
+    second = SimpleNamespace(fixed_anchors=(1, 3))
+    third = SimpleNamespace(fixed_anchors=(2, 3))
+    ranked = [(5., common), (4., second), (3., third)]
+    assert pp._balance_fixed_pairs(ranked, [common]) == ranked
+    assert pp._balance_fixed_pairs(ranked, [common, reversed_pair]) == [ranked[1], ranked[2], ranked[0]]

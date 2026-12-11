@@ -22,7 +22,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.dataset_roles import measurement_groups, mesh_metadata
-from autocal.pose_fit import (REJECT_SCALES, _MIN_SCALE_MM, _REJECT_ROUNDS, _at_far_bound, _home_strain,
+from autocal.pose_fit import (REJECT_SCALES, MIN_RANGE_SCALE_MM, _REJECT_ROUNDS, _at_far_bound, _home_strain,
                               dataset_line_lengths, dataset_stretch, fit_point_positions, robust_loss)
 from autocal.theoretical_ellipse import (anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec,
                                          compute_constraint_circle_3d, get_anchor_opt_bounds,
@@ -202,7 +202,7 @@ def _fit(dataset, initial_anchors, fit_home_offsets, use_noise_mean, home_offset
     x_scale = np.concatenate([np.full(num_params, 100.0), np.ones(num_offsets)])
     start = anchors_matrix_to_opt_vec(np.asarray(initial_anchors, dtype=float), machine_type)
     x = np.concatenate([np.clip(start, lower[:num_params], upper[:num_params]), np.zeros(num_offsets)])
-    scale = _MIN_SCALE_MM
+    scale = MIN_RANGE_SCALE_MM
     for _ in range(_STRETCH_PASSES if stretch is not None else 1):
         anchors, offsets = unpack(x)
         lengths = _corrected_lengths(anchors, recorded, offsets, stretch)
@@ -219,12 +219,12 @@ def _fit(dataset, initial_anchors, fit_home_offsets, use_noise_mean, home_offset
             values, _ = ellipse_misfits(anchors, sweeps, lengths + offsets)
             return np.sqrt(np.bincount(owner, values ** 2, minlength=len(lengths)))
 
-        fit = least_squares(residuals, x, args=(_MIN_SCALE_MM / sigma,), bounds=(lower, upper), x_scale=x_scale,
+        fit = least_squares(residuals, x, args=(MIN_RANGE_SCALE_MM / sigma,), bounds=(lower, upper), x_scale=x_scale,
                             loss=robust_loss("soft_l1", num_offsets), f_scale=1.0)
         kept = np.ones(len(lengths), dtype=bool)
         for _ in range(_REJECT_ROUNDS):
             used = fit.fun[:len(owner)][kept[owner]]
-            scale = max(1.4826 * float(np.median(np.abs(used - np.median(used)))), _MIN_SCALE_MM)
+            scale = max(1.4826 * float(np.median(np.abs(used - np.median(used)))), MIN_RANGE_SCALE_MM)
             fit = least_squares(residuals, fit.x, args=(scale / sigma, kept), bounds=(lower, upper), x_scale=x_scale,
                                 loss=robust_loss("arctan", num_offsets), f_scale=3.0 * scale)
             within = point_misfit(fit.x) <= REJECT_SCALES * scale
