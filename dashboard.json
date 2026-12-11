@@ -158825,6 +158825,13 @@
                   "value": 0.2799999999999727,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2899999999999636,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -159703,6 +159710,13 @@
                   "value": 0.23194827009486405,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.23345235059857505,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -160581,6 +160595,13 @@
                   "value": 0.23622023622035435,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2395829710142188,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -161459,6 +161480,13 @@
                   "value": 0.2956349099818897,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2796426290821913,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -162337,6 +162365,13 @@
                   "value": 0.21,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.29,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -162357,6 +162392,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -163251,6 +163291,13 @@
                   "value": 0.6600000000000819,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.7200000000000273,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -164136,6 +164183,13 @@
                   "value": 0.36400549446402586,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.29274562336608895,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -165021,6 +165075,13 @@
                   "value": 0.5441507144165116,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.32280024783137945,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -165906,6 +165967,13 @@
                   "value": 0.41868842830916647,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.349428104193123,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -166791,6 +166859,13 @@
                   "value": 0.66,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.72,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -166811,6 +166886,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -167733,6 +167813,13 @@
                   "value": 0.2799999999999727,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2599999999999909,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -168646,6 +168733,13 @@
                   "value": 0.29410882339705485,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2640075756488817,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -169559,6 +169653,13 @@
                   "value": 0.36810324638611924,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.36083237105337435,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -170472,6 +170573,13 @@
                   "value": 0.19,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.191049731745428,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -171385,6 +171493,13 @@
                   "value": 0.1532970971675589,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.15524174696260024,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -172298,6 +172413,13 @@
                   "value": 0.28,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.23,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -172318,6 +172440,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -173241,6 +173368,13 @@
                   "value": 0.4900000000000091,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.5,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -174155,6 +174289,13 @@
                   "value": 0.32449961479175904,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.33837848631377265,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -175069,6 +175210,13 @@
                   "value": 0.2525866188063018,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.25826343140289915,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -175983,6 +176131,13 @@
                   "value": 0.19824227601599012,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2118962010041709,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -176897,6 +177052,13 @@
                   "value": 0.10677078252031312,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.10344080432788601,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -177811,6 +177973,13 @@
                   "value": 0.49,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.5,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -177831,6 +178000,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -178156,6 +178330,13 @@
                   "value": 2.678029219652217,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 2.148029219652244,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -178472,6 +178653,13 @@
                   "value": 0.42097635325514426,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.7631520752772673,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -178788,6 +178976,13 @@
                   "value": 1.2238448512781348,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.6697807253123965,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -179104,6 +179299,13 @@
                   "value": 0.7831580236452922,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 1.8412746916199114,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -179420,6 +179622,13 @@
                   "value": 2.678,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 2.148,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -179440,6 +179649,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -179765,6 +179979,13 @@
                   "value": 3.0999695462714953,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 1.861998800627589,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -180081,6 +180302,13 @@
                   "value": 1.2073695747367497,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 1.0676241332978569,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -180397,6 +180625,13 @@
                   "value": 1.206654631615857,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 1.8629351572183075,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -180713,6 +180948,13 @@
                   "value": 1.9060716172274326,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.2800268022886381,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -181029,6 +181271,13 @@
                   "value": 3.157442534710648,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.5300522238421418,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -181345,6 +181594,13 @@
                   "value": 0.714,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 0.124,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -181365,6 +181621,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -182333,6 +182594,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -183292,6 +183561,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -184251,6 +184528,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -185210,6 +185495,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -185545,6 +185838,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -185880,6 +186181,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -185900,6 +186209,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         }
@@ -196918,6 +197232,13 @@
                   "value": 2.678029219652217,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 2.148029219652244,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -197234,6 +197555,13 @@
                   "value": 3.0999695462714953,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 1.861998800627589,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -197254,6 +197582,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -197598,6 +197931,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -197933,6 +198274,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -197953,6 +198302,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         }
@@ -198848,6 +199202,13 @@
                   "value": 49.74263333333333,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 48.44820000000001,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -199733,6 +200094,13 @@
                   "value": 59.64046666666666,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 51.77303333333334,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -200646,6 +201014,13 @@
                   "value": 41.32463333333333,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 39.8206,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -201560,6 +201935,13 @@
                   "value": 43.09156666666667,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 40.64403333333333,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -201876,6 +202258,13 @@
                   "value": 56.2015,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 70.21833333333333,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -202192,6 +202581,13 @@
                   "value": 41.367200000000004,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 39.38933333333333,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -202212,6 +202608,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -203129,6 +203530,13 @@
                   "value": 38.738099999314365,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 38.15693333266144,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -204063,6 +204471,13 @@
                   "value": 43.503399999201676,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 42.11466666590118,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -204977,6 +205392,13 @@
                   "value": 36.36249999937054,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 35.271333332729675,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -205893,6 +206315,13 @@
                   "value": 37.5509666660091,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 35.69129999938641,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -206244,6 +206673,13 @@
                   "status": "unavailable",
                   "note": "selected fit never reached 2 mm, or the run's log cannot date it",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 53.88673333228948,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -206601,6 +207037,13 @@
                   "status": "unavailable",
                   "note": "selected fit never reached 2 mm, or the run's log cannot date it",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 34.82339999940693,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -206621,6 +207064,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -207557,6 +208005,13 @@
                   "value": 2.6758220270833335,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 1.7488064693833336,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -208484,6 +208939,13 @@
                   "value": 4.598353548333333,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 4.603772740133333,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -209411,6 +209873,13 @@
                   "value": 3.9935840539000003,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 4.137605300266667,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -210338,6 +210807,13 @@
                   "value": 4.990437290133333,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 5.553584289016667,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -210654,6 +211130,13 @@
                   "value": 3.367608101083333,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 5.95665578345,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -210970,6 +211453,13 @@
                   "value": 6.825791088483333,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 4.9224510233,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -210990,6 +211480,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         },
@@ -211877,6 +212372,13 @@
                   "value": 6,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 6,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -212762,6 +213264,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 6,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -213675,6 +214184,13 @@
                   "value": 5,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 5,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -214589,6 +215105,13 @@
                   "value": 5,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 5,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -214905,6 +215428,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 10,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -215221,6 +215751,13 @@
                   "value": 5,
                   "status": "ok",
                   "protocol": "command-filtered"
+                },
+                {
+                  "date": "2026-12-11T21:34:52+01:00",
+                  "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+                  "value": 5,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -215241,6 +215778,11 @@
               "commit": "5a1f01b181268b1dff7d33ea951213a4d1420e7b",
               "date": "2026-12-11T17:54:39+01:00",
               "text": "Calibration used commanded forces and stored anchor positions."
+            },
+            {
+              "commit": "3449333f565b2cb178da3cd3eb45c267b42b1728",
+              "date": "2026-12-11T21:34:52+01:00",
+              "text": "Calibration uses firmware replies and encoder-based estimates."
             }
           ]
         }
