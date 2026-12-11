@@ -46,6 +46,12 @@ Runners whose Autocal APIs changed after they ran are listed in
 
 The following comparisons use simulated machines and datasets.
 
+- **Motor friction and cogging in position mode (EX7).** While the drive has
+  torque to spare, the losses move a held drum by at most their torque over the
+  drive's stiffness, and a moving drum by at most twice that: tens of µm of line
+  at the approved stress scales. Without torque to spare, open loop skips 3.77 mm
+  detents and a servo can stay stranded under its load.
+  [One-drum sweep and logo prints](output/session-2026-12-11-ex7-position-mode-bound/report.md)
 - **Pulley force transfer on reversal.** Matched native loads retain opposite
   drops after opposite approaches. Reading the individual strand loads reduces
   the archived worn top-Z error to +0.104 mm at fixed stiffness.

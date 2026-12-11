@@ -216,6 +216,13 @@
       "path": "research/output/session-2026-12-11-hp3-stress-regression/report.md",
       "scope": "HP3 pullout endpoints changed during bootstrap, and later sweeps worsened the anchor estimate. A separate rotor test found that simulated friction could speed up a shaft. The drag prototype removed the oscillation and failed full stress calibration."
     }
+,
+    {
+      "id": "position-bound",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-11-ex7-position-mode-bound/report.md",
+      "scope": "One-drum position-mode sweep (900 cases) and HP3/HP4 logo prints. Friction and cogging error against the torque-balance bound, and what happens without torque to spare."
+    }
   ],
   "metrics": [
     {
