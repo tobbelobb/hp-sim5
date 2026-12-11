@@ -11,7 +11,6 @@ import {
   PositionComponent,
   RadiusComponent,
   OrientationComponent,
-  ObstaclePushComponent,
   RenderableComponent,
   RigidBodyComponent,
   layeringEnabled
@@ -55,16 +54,7 @@ const PRINT_SURFACE_Z = 0.0;
 const MACHINE_MIN_HALF_EXTENT = 0.18;
 const MACHINE_EXTENT_MARGIN = 0.08;
 const STAGE_FLOOR_CLEARANCE = 0.02;
-const BORDER_FLOOR_OFFSET_Z = -0.035;
-const BORDER_FLOOR_COLOR = 0x1d2434;
-const BORDER_FLOOR_COLOR_HEX = '#1d2434';
-const BORDER_WALL_HEIGHT = 0.08;
-const BORDER_WALL_THICKNESS = 0.012;
-const BORDER_WALL_COLOR = 0x0c111f;
-const BORDER_WALL_COLOR_HEX = '#0c111f';
 const DEFAULT_EXTRUDER_COLOR = '#dda46b';
-const BUMPER_FX_MAX_BURSTS = 96;
-const BUMPER_FX_MIN_RADIUS = 0.03;
 const DEFAULT_REFERENCE_COLOR = '#79b1e0';
 const DEFAULT_TRACE_COLOR = '#ffffff';
 const DEFAULT_TRACE_MARKER_COLOR = '#76c5bb';
@@ -268,13 +258,6 @@ function writeArcPositions(positions, center, radius, basis, startAngle, endAngl
     positions[idx + 2] = center.z + basis.u.z * radius * cos + basis.v.z * radius * sin;
   }
   return segments + 1;
-}
-
-function setMaterialColor(material, color) {
-  if (!material || typeof color !== 'string') return;
-  if (material.userData.__color === color) return;
-  material.color.set(color);
-  material.userData.__color = color;
 }
 
 function knotMarkerDeltaAngle(storedLength, baseRadius, halfWidth, layering) {
@@ -709,38 +692,12 @@ export function collectRigidGroupEdges(memberCount, renderSegments) {
 }
 
 export class RenderSystem3D {
-  static buildBorderShape(points) {
-    if (!points || points.length < 3) {
-      return null;
-    }
-
-    const shape = new THREE.Shape();
-    shape.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i += 1) {
-      shape.lineTo(points[i].x, points[i].y);
-    }
-    shape.closePath();
-    return shape;
-  }
-
-  static get DEFAULT_BORDER_FLOOR_COLOR() {
-    return BORDER_FLOOR_COLOR;
-  }
-  static get DEFAULT_BORDER_WALL_COLOR() {
-    return BORDER_WALL_COLOR;
-  }
-  static get DEFAULT_BORDER_FLOOR_Z() {
-    return BORDER_FLOOR_OFFSET_Z;
-  }
   runInPause = true;
 
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.options = options;
 
-    this.borderComponentClass = options.BorderComponent ?? null;
-    this.flipperTagComponentClass = options.FlipperTagComponent ?? null;
-    this.flipperStateComponentClass = options.FlipperStateComponent ?? null;
     this.defaultPlaneNormal = options.planeNormal ? options.planeNormal.clone().normalize() : DEFAULT_PLANE_NORMAL.clone();
 
     this.scene = new THREE.Scene();
@@ -789,8 +746,6 @@ export class RenderSystem3D {
     );
     this._applyCameraFromViewTransform();
 
-    this.debugEnabled = options.debugEnabled ?? (typeof window !== 'undefined' && Boolean(window._flipper3dDebug));
-    this._debugFrame = 0;
     this.renderOnSimulationStep = options.renderOnSimulationStep ?? false;
     this.drawingSuspended = false;
     this.referencePaths = [];
@@ -869,34 +824,6 @@ export class RenderSystem3D {
 
     this.stage = new Stage3D(this.scene, this.renderer);
     this._stageMovingMembers = new Set();
-
-    this.borderFloorMaterial = new THREE.MeshStandardMaterial({
-      color: BORDER_FLOOR_COLOR,
-      roughness: 0.92,
-      metalness: 0.02
-    });
-    this.borderFloorMaterial.polygonOffset = true;
-    this.borderFloorMaterial.polygonOffsetFactor = 1;
-    this.borderFloorMaterial.polygonOffsetUnits = 2;
-    this.borderFloor = new THREE.Mesh(new THREE.BufferGeometry(), this.borderFloorMaterial);
-    this.borderFloor.position.z = BORDER_FLOOR_OFFSET_Z;
-    this.borderFloor.visible = false;
-    this.borderFloor.frustumCulled = false;
-    this.borderFloor.userData.ownsGeometry = true;
-    this.borderFloor.userData.ownsMaterial = true;
-    this.scene.add(this.borderFloor);
-
-    this.borderWallMaterial = new THREE.MeshStandardMaterial({
-      color: BORDER_WALL_COLOR,
-      roughness: 0.92,
-      metalness: 0.08
-    });
-    this.borderWallMaterial.polygonOffset = true;
-    this.borderWallMaterial.polygonOffsetFactor = 1;
-    this.borderWallMaterial.polygonOffsetUnits = 2;
-    this.borderWallGroup = new THREE.Group();
-    this.borderWallGroup.frustumCulled = false;
-    this.scene.add(this.borderWallGroup);
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
@@ -1018,23 +945,12 @@ export class RenderSystem3D {
     this.navigationCursorObject.userData.ownsMaterial = true;
     this.scene.add(this.navigationCursorObject);
 
-    this._bumperFxGroup = new THREE.Group();
-    this._bumperFxGroup.frustumCulled = false;
-    this._bumperFxGroup.renderOrder = 1000;
-    this.scene.add(this._bumperFxGroup);
-
-    this._bumperFxGeometry = new THREE.SphereGeometry(1, 12, 10);
-    this._bumperFxBursts = [];
-    this._bumperFxLastTimeSec = Number.NaN;
-
     this.sharedSphereGeometry = new THREE.SphereGeometry(1, 24, 16);
     this.sharedCylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 24, 1, false);
-    this.sharedFlipperBarGeometry = new THREE.BoxGeometry(1, 1, 1);
     this.orientedSphereGeometryCache = new Map();
     this.orientedCylinderGeometryCache = new Map();
 
     this.sphereMaterialCache = new Map();
-    this.flipperMaterialCache = new Map();
     this.orientedSphereMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.42,
@@ -1043,7 +959,6 @@ export class RenderSystem3D {
     this.knotMarkerMaterial = new THREE.MeshBasicMaterial({ color: KNOT_MARKER_COLOR });
 
     this.circleMeshes = new Map();
-    this.flipperMeshes = new Map();
 
     this.cableLines = new CableLineBatch(this.root, { linewidth: CABLE_LINE_WIDTH_PX });
     this.cableLines.setResolution(width, height);
@@ -1055,11 +970,7 @@ export class RenderSystem3D {
     this.forceSigns = [];
     this.forceSignConnectors = [];
 
-    this.borderLine = null;
-    this.borderVertexCount = 0;
-
     this._activeCircleIds = new Set();
-    this._activeFlipperIds = new Set();
 
     this._raycaster = new THREE.Raycaster();
     this._rayNdc = new THREE.Vector2();
@@ -1078,90 +989,6 @@ export class RenderSystem3D {
       this._onWindowResize = () => this._resizeToDisplaySize();
       window.addEventListener('resize', this._onWindowResize);
     }
-  }
-
-  _collectPoseDebug(world) {
-    const pose = {
-      camera: {
-        position: {
-          x: this.camera.position.x,
-          y: this.camera.position.y,
-          z: this.camera.position.z
-        },
-        quaternion: {
-          x: this.camera.quaternion.x,
-          y: this.camera.quaternion.y,
-          z: this.camera.quaternion.z,
-          w: this.camera.quaternion.w
-        }
-      },
-      controlsTarget: this.controls
-        ? {
-            x: this.controls.target.x,
-            y: this.controls.target.y,
-            z: this.controls.target.z
-          }
-        : null,
-      paused: world.getResource('pauseState')?.paused ?? null,
-      flippers: [],
-      borderCenter: null
-    };
-
-    if (this.flipperTagComponentClass && this.flipperStateComponentClass) {
-      const flippers = world.query([
-        this.flipperTagComponentClass,
-        PositionComponent,
-        this.flipperStateComponentClass
-      ]);
-
-      for (const entityId of flippers) {
-        const pos = world.getComponent(entityId, PositionComponent)?.pos;
-        const state = world.getComponent(entityId, this.flipperStateComponentClass);
-        if (!pos || !state) continue;
-
-        const angle = state.restAngle + state.sign * state.rotation;
-        const tip = {
-          x: pos.x + Math.cos(angle) * state.length,
-          y: pos.y + Math.sin(angle) * state.length,
-          z: pos.z
-        };
-
-        pose.flippers.push({
-          id: entityId,
-          pivot: { x: pos.x, y: pos.y, z: pos.z },
-          tip,
-          angle
-        });
-      }
-    }
-
-    if (this.borderComponentClass) {
-      const borderEntities = world.query([this.borderComponentClass]);
-      if (borderEntities.length > 0) {
-        const border = world.getComponent(borderEntities[0], this.borderComponentClass);
-        const points = border?.points ?? [];
-        if (points.length > 0) {
-          const center = { x: 0, y: 0, z: 0 };
-          for (const point of points) {
-            center.x += point.x;
-            center.y += point.y;
-            center.z += point.z;
-          }
-          const inv = 1.0 / points.length;
-          center.x *= inv;
-          center.y *= inv;
-          center.z *= inv;
-          pose.borderCenter = center;
-        }
-      }
-    }
-
-    return pose;
-  }
-
-  dumpPose(world) {
-    if (!world) return null;
-    return this._collectPoseDebug(world);
   }
 
   setAnimationLoop(callback) {
@@ -1388,12 +1215,6 @@ export class RenderSystem3D {
 
   simYFromCanvas(pixelY, pixelX = this.canvas.width * 0.5) {
     return this._projectCanvasToSim(pixelX, pixelY)?.y ?? Number.NaN;
-  }
-
-  setComponentClasses(classes = {}) {
-    if (classes.BorderComponent !== undefined) this.borderComponentClass = classes.BorderComponent;
-    if (classes.FlipperTagComponent !== undefined) this.flipperTagComponentClass = classes.FlipperTagComponent;
-    if (classes.FlipperStateComponent !== undefined) this.flipperStateComponentClass = classes.FlipperStateComponent;
   }
 
   _clientToCanvasPixels(clientX, clientY) {
@@ -1991,17 +1812,11 @@ export class RenderSystem3D {
     this.measureRenderBlock(world, '_syncStage', () => {
       this._syncStage(world);
     });
-    this.measureRenderBlock(world, '_syncBorder', () => {
-      this._syncBorder(world);
-    });
     this.measureRenderBlock(world, '_syncMachineDetails', () => {
       this.machineDetails.update(world);
     });
     this.measureRenderBlock(world, '_syncCircles', () => {
       this._syncCircles(world);
-    });
-    this.measureRenderBlock(world, '_syncFlippers', () => {
-      this._syncFlippers(world);
     });
     this.cableLines.begin();
     this.measureRenderBlock(world, '_syncExtruder', () => {
@@ -2026,9 +1841,6 @@ export class RenderSystem3D {
     this.measureRenderBlock(world, '_syncPositionTracePreview', () => {
       this._syncPositionTracePreview();
     });
-    this.measureRenderBlock(world, '_updateBumperHitFx', () => {
-      this._updateBumperHitFx(world);
-    });
 
     this.measureRenderBlock(world, 'the_rest', () => {
       if (this.controlsEnabled && this.controls) {
@@ -2038,13 +1850,6 @@ export class RenderSystem3D {
         this.camera.position.copy(this._fixedCameraPosition);
         this.camera.quaternion.copy(this._fixedCameraQuaternion);
         this.camera.updateMatrixWorld();
-      }
-
-      if (this.debugEnabled) {
-        this._debugFrame += 1;
-        if (this._debugFrame % 30 === 0) {
-          console.debug('[flipper3d-pose]', this._collectPoseDebug(world));
-        }
       }
     });
     this.measureRenderBlock(world, 'this.renderer.render', () => {
@@ -2058,11 +1863,6 @@ export class RenderSystem3D {
       this.root.remove(mesh);
     }
     this.circleMeshes.clear();
-
-    for (const group of this.flipperMeshes.values()) {
-      this.root.remove(group);
-    }
-    this.flipperMeshes.clear();
 
     for (const marker of this.knotMarkers) {
       this.root.remove(marker);
@@ -2081,16 +1881,6 @@ export class RenderSystem3D {
     }
     this.forceSignConnectors.length = 0;
 
-    this._clearBumperFx();
-
-    if (this.borderLine) {
-      this.root.remove(this.borderLine);
-      disposeObject(this.borderLine);
-      this.borderLine = null;
-      this.borderVertexCount = 0;
-    }
-    this._hideBorderFloor();
-    this._clearBorderWalls();
     this.clearExtrusions();
     this.clearPositionTrace({ keepMarkers: true });
     this.positionTraceEntity = null;
@@ -2114,11 +1904,6 @@ export class RenderSystem3D {
     }
     this.sphereMaterialCache.clear();
 
-    for (const material of this.flipperMaterialCache.values()) {
-      material.dispose();
-    }
-    this.flipperMaterialCache.clear();
-
     for (const geometry of this.orientedSphereGeometryCache.values()) {
       geometry.dispose();
     }
@@ -2133,24 +1918,11 @@ export class RenderSystem3D {
     this.knotMarkerMaterial.dispose();
     this.sharedSphereGeometry.dispose();
     this.sharedCylinderGeometry.dispose();
-    this.sharedFlipperBarGeometry.dispose();
 
     this.stage.dispose();
     this.cableLines.dispose();
     this.machineDetails.dispose();
     this.extrusionPointCloud?.dispose();
-
-    if (this.borderFloor) {
-      this.scene.remove(this.borderFloor);
-      disposeObject(this.borderFloor);
-    }
-    if (this.borderWallGroup) {
-      this._clearBorderWalls();
-      this.scene.remove(this.borderWallGroup);
-      disposeObject(this.borderWallGroup);
-    }
-    this.borderFloorMaterial.dispose();
-    this.borderWallMaterial.dispose();
 
     if (this.controls) {
       this.controls.dispose();
@@ -2166,13 +1938,6 @@ export class RenderSystem3D {
     }
     this.renderer.dispose();
 
-    this._clearBumperFx();
-    if (this._bumperFxGeometry) {
-      this._bumperFxGeometry.dispose();
-    }
-    if (this._bumperFxGroup && this.scene) {
-      this.scene.remove(this._bumperFxGroup);
-    }
     if (this.referenceLines && this.scene) {
       this.scene.remove(this.referenceLines);
       disposeObject(this.referenceLines);
@@ -2213,151 +1978,6 @@ export class RenderSystem3D {
     this.setCanvasSize(width, height);
   }
 
-  _nowSeconds() {
-    if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
-      return performance.now() / 1000;
-    }
-    return Date.now() / 1000;
-  }
-
-  _spawnBumperHitFx(world, contact, pushVel) {
-    const obsPosComp = world.getComponent(contact.obs_id, PositionComponent);
-    if (!obsPosComp) {
-      return;
-    }
-    const obsRadiusComp = world.getComponent(contact.obs_id, RadiusComponent);
-    const obsRadius = obsRadiusComp && Number.isFinite(obsRadiusComp.radius)
-      ? Math.max(0.0, obsRadiusComp.radius)
-      : 0.04;
-    const direction = new Vector3(1.0, 0.0, 0.0);
-    if (contact?.direction && contact.direction.lengthSq() > EPSILON) {
-      direction.set(contact.direction);
-    }
-
-    const deltaLambda = Number.isFinite(contact?.delta_lambda) ? Math.max(0.0, contact.delta_lambda) : 0.0;
-    const intensity = Math.max(
-      0.7,
-      Math.min(2.8, 0.85 + (0.2 * pushVel) + (0.32 * Math.sqrt(deltaLambda + 1e-9)))
-    );
-    const effectRadius = Math.max(BUMPER_FX_MIN_RADIUS, obsRadius * (0.7 + 0.12 * intensity));
-    const renderComp = world.getComponent(contact.obs_id, RenderableComponent);
-    const color = renderComp?.color ?? '#ffd34d';
-    const material = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false
-    });
-    const mesh = new THREE.Mesh(this._bumperFxGeometry, material);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 1000;
-    mesh.position.copy(obsPosComp.pos);
-    mesh.scale.setScalar(0.001);
-    mesh.userData.ownsMaterial = true;
-    mesh.userData.ownsGeometry = false;
-    this._bumperFxGroup.add(mesh);
-
-    const burst = {
-      mesh,
-      origin: obsPosComp.pos.clone(),
-      direction,
-      age: 0.0,
-      life: 0.32 + (0.05 * intensity),
-      targetScale: effectRadius,
-      intensity
-    };
-    this._bumperFxBursts.push(burst);
-
-    if (this._bumperFxBursts.length > BUMPER_FX_MAX_BURSTS) {
-      const overflow = this._bumperFxBursts.length - BUMPER_FX_MAX_BURSTS;
-      for (let i = 0; i < overflow; i += 1) {
-        const oldest = this._bumperFxBursts.shift();
-        if (oldest) {
-          this._removeBurst(oldest);
-        }
-      }
-    }
-  }
-
-  _removeBurst(burst) {
-    if (!burst || !burst.mesh) {
-      return;
-    }
-    this._bumperFxGroup.remove(burst.mesh);
-    disposeObject(burst.mesh);
-    burst.mesh = null;
-  }
-
-  _clearBumperFx() {
-    for (const burst of this._bumperFxBursts) {
-      this._removeBurst(burst);
-    }
-    this._bumperFxBursts.length = 0;
-    this._bumperFxLastTimeSec = Number.NaN;
-  }
-
-  _updateBumperHitFx(world) {
-    const enabled = world?.getResource?.('renderBumperHitFx') === true;
-    if (!enabled) {
-      this._clearBumperFx();
-      return;
-    }
-
-    const nowSec = this._nowSeconds();
-    if (!Number.isFinite(this._bumperFxLastTimeSec)) {
-      this._bumperFxLastTimeSec = nowSec;
-    }
-    let dtSec = nowSec - this._bumperFxLastTimeSec;
-    this._bumperFxLastTimeSec = nowSec;
-    if (!Number.isFinite(dtSec) || dtSec < 0.0) {
-      dtSec = 0.0;
-    }
-    dtSec = Math.min(dtSec, 0.05);
-
-    const contacts = Array.isArray(world.getResource('ball_obstacle_contacts'))
-      ? world.getResource('ball_obstacle_contacts')
-      : [];
-    for (const contact of contacts) {
-      if (!contact || contact.raw_hit !== true) {
-        continue;
-      }
-      const pushComp = world.getComponent(contact.obs_id, ObstaclePushComponent);
-      if (!pushComp) {
-        continue;
-      }
-      this._spawnBumperHitFx(world, contact, pushComp.pushVel);
-    }
-
-    const survivingBursts = [];
-    for (const burst of this._bumperFxBursts) {
-      burst.age += dtSec;
-      const progress = burst.life > 0 ? Math.min(1.0, burst.age / burst.life) : 1.0;
-      const ease = Math.min(1.0, progress * 1.2);
-      const scale = THREE.MathUtils.lerp(0.01 * burst.targetScale, burst.targetScale, ease);
-      if (burst.mesh) {
-        burst.mesh.scale.set(scale, scale, scale);
-        if (burst.mesh.material) {
-          burst.mesh.material.opacity = Math.max(0.0, Math.min(1.0, (1.0 - progress) * 0.85));
-        }
-        const offset = Math.min(0.15, scale * 0.35) * (1.0 - progress);
-        if (!burst._offset) {
-          burst._offset = new Vector3();
-        }
-        burst._offset.set(burst.direction);
-        burst._offset.scale(offset);
-        burst.mesh.position.copy(burst.origin).add(burst._offset);
-      }
-      if (burst.age < burst.life) {
-        survivingBursts.push(burst);
-      } else {
-        this._removeBurst(burst);
-      }
-    }
-    this._bumperFxBursts = survivingBursts;
-  }
-
   // The floor sits just under the lowest fixed part of the machine.
   _syncStage(world) {
     const movingMembers = this._stageMovingMembers;
@@ -2383,151 +2003,6 @@ export class RenderSystem3D {
       reach: this._computeMachineHalfExtent(world),
       floorZ: lowestZ - STAGE_FLOOR_CLEARANCE,
     });
-  }
-
-  _syncBorder(world) {
-    if (!this.borderComponentClass) {
-      if (this.borderLine) {
-        this.root.remove(this.borderLine);
-        disposeObject(this.borderLine);
-        this.borderLine = null;
-        this.borderVertexCount = 0;
-      }
-      return;
-    }
-
-    const borderEntities = world.query([this.borderComponentClass, RenderableComponent]);
-    if (borderEntities.length === 0) {
-      if (this.borderLine) {
-        this.root.remove(this.borderLine);
-        disposeObject(this.borderLine);
-        this.borderLine = null;
-        this.borderVertexCount = 0;
-      }
-      return;
-    }
-
-    const borderId = borderEntities[0];
-    const borderComp = world.getComponent(borderId, this.borderComponentClass);
-    const renderComp = world.getComponent(borderId, RenderableComponent);
-    const points = borderComp?.points ?? [];
-
-    if (points.length < 2) {
-      this._hideBorderFloor();
-      this._clearBorderWalls();
-      if (this.borderLine) {
-        this.borderLine.visible = false;
-      }
-      return;
-    }
-
-    const shape = RenderSystem3D.buildBorderShape(points);
-    if (shape) {
-      this._updateBorderFloor(shape, renderComp);
-      this._updateBorderWalls(points);
-    } else {
-      this._hideBorderFloor();
-      this._clearBorderWalls();
-    }
-
-    if (!this.borderLine || this.borderVertexCount !== points.length) {
-      if (this.borderLine) {
-        this.root.remove(this.borderLine);
-        disposeObject(this.borderLine);
-      }
-
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points.length * 3), 3));
-
-      const material = new THREE.LineBasicMaterial({ color: renderComp?.color || '#000000' });
-      material.userData.__color = renderComp?.color || '#000000';
-
-      this.borderLine = new THREE.LineLoop(geometry, material);
-      this.borderLine.frustumCulled = false;
-      this.borderLine.position.z = 0.001;
-      this.borderLine.userData.ownsGeometry = true;
-      this.borderLine.userData.ownsMaterial = true;
-      this.root.add(this.borderLine);
-      this.borderVertexCount = points.length;
-    }
-
-    this.borderLine.visible = true;
-    setMaterialColor(this.borderLine.material, renderComp?.color || '#000000');
-
-    const attr = this.borderLine.geometry.attributes.position;
-    const arr = attr.array;
-    for (let i = 0; i < points.length; i++) {
-      const idx = i * 3;
-      const p = points[i];
-      arr[idx] = p.x;
-      arr[idx + 1] = p.y;
-      arr[idx + 2] = p.z;
-    }
-    attr.needsUpdate = true;
-  }
-
-  _updateBorderFloor(shape, renderComp) {
-    if (!shape || !this.borderFloor) {
-      this._hideBorderFloor();
-      return;
-    }
-
-    const geometry = new THREE.ShapeGeometry(shape);
-    if (this.borderFloor.geometry) {
-      this.borderFloor.geometry.dispose();
-    }
-    this.borderFloor.geometry = geometry;
-    this.borderFloor.visible = true;
-    setMaterialColor(this.borderFloorMaterial, renderComp?.color ?? BORDER_FLOOR_COLOR_HEX);
-  }
-
-  _hideBorderFloor() {
-    if (!this.borderFloor) return;
-    this.borderFloor.visible = false;
-    if (this.borderFloor.geometry) {
-      this.borderFloor.geometry.dispose();
-      this.borderFloor.geometry = new THREE.BufferGeometry();
-    }
-  }
-
-  _updateBorderWalls(points) {
-    if (!this.borderWallGroup) return;
-    this._clearBorderWalls();
-    if (!points || points.length < 2) {
-      return;
-    }
-
-    for (let i = 0; i < points.length; i += 1) {
-      const start = points[i];
-      const end = points[(i + 1) % points.length];
-      const dx = end.x - start.x;
-      const dy = end.y - start.y;
-      const length = Math.hypot(dx, dy);
-      if (length <= EPSILON) {
-        continue;
-      }
-
-      const geometry = new THREE.BoxGeometry(length, BORDER_WALL_THICKNESS, BORDER_WALL_HEIGHT);
-      const wall = new THREE.Mesh(geometry, this.borderWallMaterial);
-      wall.userData.ownsGeometry = true;
-      wall.userData.ownsMaterial = false;
-      wall.position.set(
-        (start.x + end.x) * 0.5,
-        (start.y + end.y) * 0.5,
-        BORDER_FLOOR_OFFSET_Z + (BORDER_WALL_HEIGHT / 2)
-      );
-      wall.rotation.set(0, 0, Math.atan2(dy, dx));
-      wall.frustumCulled = false;
-      this.borderWallGroup.add(wall);
-    }
-  }
-
-  _clearBorderWalls() {
-    if (!this.borderWallGroup) return;
-    while (this.borderWallGroup.children.length > 0) {
-      const child = this.borderWallGroup.children.pop();
-      disposeObject(child);
-    }
   }
 
   _syncCircles(world) {
@@ -2619,74 +2094,6 @@ export class RenderSystem3D {
       if (this._activeCircleIds.has(entityId)) continue;
       this.root.remove(mesh);
       this.circleMeshes.delete(entityId);
-    }
-  }
-
-  _syncFlippers(world) {
-    if (!this.flipperTagComponentClass || !this.flipperStateComponentClass) {
-      for (const [entityId, group] of this.flipperMeshes.entries()) {
-        this.root.remove(group);
-        this.flipperMeshes.delete(entityId);
-      }
-      return;
-    }
-
-    this._activeFlipperIds.clear();
-
-    const flippers = world.query([
-      this.flipperTagComponentClass,
-      PositionComponent,
-      RadiusComponent,
-      this.flipperStateComponentClass,
-      RenderableComponent
-    ]);
-
-    for (const entityId of flippers) {
-      this._activeFlipperIds.add(entityId);
-
-      const pos = world.getComponent(entityId, PositionComponent)?.pos;
-      const radius = world.getComponent(entityId, RadiusComponent)?.radius;
-      const state = world.getComponent(entityId, this.flipperStateComponentClass);
-      const renderComp = world.getComponent(entityId, RenderableComponent);
-
-      if (!pos || !state || !Number.isFinite(radius) || radius <= 0) {
-        continue;
-      }
-
-      let group = this.flipperMeshes.get(entityId);
-      if (!group) {
-        group = this._createFlipperVisual(renderComp?.color);
-        this.flipperMeshes.set(entityId, group);
-        this.root.add(group);
-      }
-
-      const color = renderComp?.color || '#ff0000';
-      if (group.userData.color !== color) {
-        const material = this._getFlipperMaterial(color);
-        group.userData.bar.material = material;
-        group.userData.pivot.material = material;
-        group.userData.tip.material = material;
-        group.userData.color = color;
-      }
-
-      const length = state.length;
-
-      group.userData.bar.scale.set(length, radius * 2, radius * 2);
-      group.userData.bar.position.set(length * 0.5, 0, 0);
-
-      group.userData.pivot.scale.set(radius, radius, radius);
-      group.userData.tip.scale.set(radius, radius, radius);
-      group.userData.tip.position.set(length, 0, 0);
-
-      const angle = state.restAngle + state.sign * state.rotation;
-      group.position.set(pos.x, pos.y, pos.z);
-      group.rotation.set(0, 0, angle);
-    }
-
-    for (const [entityId, group] of this.flipperMeshes.entries()) {
-      if (this._activeFlipperIds.has(entityId)) continue;
-      this.root.remove(group);
-      this.flipperMeshes.delete(entityId);
     }
   }
 
@@ -3136,41 +2543,6 @@ export class RenderSystem3D {
     return material;
   }
 
-  _getFlipperMaterial(color) {
-    const key = typeof color === 'string' && color.length > 0 ? color : '#ff0000';
-    let material = this.flipperMaterialCache.get(key);
-    if (!material) {
-      material = new THREE.MeshStandardMaterial({
-        color: key,
-        roughness: 0.34,
-        metalness: 0.16
-      });
-      this.flipperMaterialCache.set(key, material);
-    }
-    return material;
-  }
-
-  _createFlipperVisual(color) {
-    const material = this._getFlipperMaterial(color);
-
-    const group = new THREE.Group();
-
-    const bar = new THREE.Mesh(this.sharedFlipperBarGeometry, material);
-    const pivot = new THREE.Mesh(this.sharedSphereGeometry, material);
-    const tip = new THREE.Mesh(this.sharedSphereGeometry, material);
-
-    group.add(bar);
-    group.add(pivot);
-    group.add(tip);
-
-    group.userData.bar = bar;
-    group.userData.pivot = pivot;
-    group.userData.tip = tip;
-    group.userData.color = typeof color === 'string' && color.length > 0 ? color : '#ff0000';
-
-    return group;
-  }
-
   _computeMachineHalfExtent(world) {
     let maxAbs = MACHINE_MIN_HALF_EXTENT;
 
@@ -3187,17 +2559,6 @@ export class RenderSystem3D {
         Math.abs(pos.x) + pad,
         Math.abs(pos.y) + pad
       );
-    }
-
-    if (this.borderComponentClass) {
-      const borderEntities = world.query([this.borderComponentClass]);
-      for (const entityId of borderEntities) {
-        const border = world.getComponent(entityId, this.borderComponentClass);
-        const points = Array.isArray(border?.points) ? border.points : [];
-        for (const point of points) {
-          maxAbs = Math.max(maxAbs, Math.abs(point.x || 0.0), Math.abs(point.y || 0.0));
-        }
-      }
     }
 
     return maxAbs + MACHINE_EXTENT_MARGIN;
