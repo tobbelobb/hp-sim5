@@ -1,4 +1,5 @@
 // Optional complete-logo replay: node tests/benchmark/logo_accuracy.mjs --machine hp4 [--substeps 1]
+// [--scene PATH] replaces the machine's scene, e.g. one with injected motor losses.
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -7,6 +8,7 @@ import { createHeadlessWorld } from '../../hp-sim-3d/app/headlessWorld.js';
 import { parseGcodeText } from '../../hp-sim-3d/app/inspectionToolsController.js';
 import { QualityMonitor } from '../../hp-sim-3d/app/quality-monitor.js';
 import { getMachineMotorDiagnostics } from '../../hp-sim-3d/app/motor-diagnostics.js';
+import { StepperMotorComponent } from '../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { parseRrfMotorAxisMapFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
 import { detectFileFormat } from '../../integrations/shared/fileFormatUtils.js';
 import { scheduleFirmwareRecording } from '../../integrations/shared/scheduleFirmwareRecording.js';
@@ -19,13 +21,13 @@ const { values: args } = parseArgs({ options: {
   firmware: { type: 'string', default: 'rrf' }, gcode: { type: 'string', default: 'Hangprinter_logo6' },
   commands: { type: 'string' }, 'max-steps': { type: 'string' },
   machine: { type: 'string', default: 'hp4' }, substeps: { type: 'string' },
-  'open-loop': { type: 'boolean', default: false },
+  'open-loop': { type: 'boolean', default: false }, scene: { type: 'string' },
 } });
 const machine = findMachine(args.machine);
 if (!machine) throw new Error(`Unknown machine: ${args.machine}`);
 const root = new URL('../../', import.meta.url);
 const read = path => fs.readFileSync(new URL(path, root), 'utf8');
-const scene = read(machine.scene);
+const scene = args.scene ? fs.readFileSync(args.scene, 'utf8') : read(machine.scene);
 const gcode = `public/gcode/${args.gcode}.gcode`;
 const commandPath = args.commands ?? machine.compiled_commands[gcode][args.firmware];
 const commandUrl = commandPath.startsWith('/') ? new URL(`file://${commandPath}`) : new URL(commandPath, root);
@@ -52,6 +54,9 @@ try {
   const body = world.query([RigidBodyComponent])[0];
   const peaks = { speed: 0, omega: 0, heightFromStart: 0 };
   const startZ = world.getComponent(body, PositionComponent).pos.z;
+  // The largest drive torque each motor needs, as a fraction of its holding torque.
+  const steppers = world.query([StepperMotorComponent]).map(id => world.getComponent(id, StepperMotorComponent));
+  const authority = steppers.map(() => 0);
   const started = performance.now();
   for (let step = 0; step < steps; step++) {
     world.update(dt);
@@ -59,6 +64,7 @@ try {
     peaks.speed = Math.max(peaks.speed, world.getComponent(body, VelocityComponent).vel.length());
     peaks.omega = Math.max(peaks.omega, world.getComponent(body, AngularVelocityComponent).omega.length());
     peaks.heightFromStart = Math.max(peaks.heightFromStart, Math.abs(position.z - startZ));
+    steppers.forEach((m, i) => { authority[i] = Math.max(authority[i], Math.abs(m.driveTorque) / m.holdingTorque); });
     if (![position.x, position.y, position.z, ...Object.values(peaks)].every(Number.isFinite)) {
       throw new Error(`Non-finite physics at step ${step}`);
     }
@@ -70,7 +76,8 @@ try {
   monitor.setEnabled(true);
   monitor.runFinalCheck();
   console.log(JSON.stringify({ machine: args.machine, firmware: args.firmware, solver: args.solver, gcode, substeps: world.getResource('physicsSubsteps'),
-    closedLoop: !args['open-loop'], steps, wallSeconds, peaks, metrics: monitor.getMetrics(),
+    scene: args.scene ?? machine.scene, closedLoop: !args['open-loop'], steps, wallSeconds, peaks, peakDriveFraction: authority,
+    metrics: monitor.getMetrics(),
     motors: getMachineMotorDiagnostics(world) }));
 } finally {
   world.getResource('cableSolverBackend')?.dispose();
