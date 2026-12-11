@@ -426,7 +426,8 @@
         "A3",
         "A6",
         "A9",
-        "A17"
+        "A17",
+        "A22"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -449,7 +450,8 @@
         "a3-force-station",
         "a3-simulator-readings",
         "pinned-evidence-runners",
-        "a17-probe-settling"
+        "a17-probe-settling",
+        "hp3-stress-regression"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -561,6 +563,14 @@
           "touches": [
             "autocal/compliance.py",
             "autocal/control/behaviors/sweep_data_collection.mjs"
+          ]
+        },
+        {
+          "id": "hp3-stress-acquisition",
+          "title": "Trace HP3 stress pullouts and later calibration errors",
+          "state": "open",
+          "gaps": [
+            "A22"
           ]
         },
         {
@@ -1030,10 +1040,20 @@
       "id": "A21",
       "title": "Simulated motor friction can speed up a shaft",
       "importance": 3,
-      "why": "The shaft can shake under steady torque. A first fix stopped the shaking but made the HP3 stress calibration fail to finish."
+      "why": "The friction calculation can push a shaft past rest and make it shake under steady torque."
+    },
+    {
+      "id": "A22",
+      "title": "HP3 stress calibration takes longer and ends with worse anchors",
+      "importance": 4,
+      "why": "Three passes stopped at different positions with the same commands. The run needed more sweeps and ended with a less accurate estimate of the anchors."
     }
   ],
   "glossary": [
+    {
+      "term": "HP3",
+      "means": "The Hangprinter version 3 test machine used in simulator benchmarks."
+    },
     {
       "term": "HP5r",
       "means": "A Hangprinter version 5 test machine with reeved ropes, used in archived simulator runs."
