@@ -365,44 +365,44 @@ A gap stays open until its evidence meets the closing criteria in the map, even 
 
 | Metric | Series | Revision | Value | Outcome |
 |---|---|---|---|---|
-| CircPath path error per case | 20_Std_Load13900 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 27.31 mm | passed |
-| CircPath path error per case | 40_Apc_Load13900_V25 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 26.92 mm | passed |
-| CircPath path error per case | 41_Apc_Load13900_V50 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 24.7 mm | passed |
-| CircPath path error per case | 42_Apc_Load13900_V75 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 24 mm | passed |
-| CircPath path error per case | 10_Std_Load29100 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 31.96 mm | passed |
-| CircPath path error per case | 30_Apc_Load29100_V25 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 30.43 mm | passed |
-| CircPath path error per case | 31_Apc_Load29100_V50 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 30.23 mm | passed |
-| CircPath path error per case | 32_Apc_Load29100_V75 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 26.05 mm | passed |
-| Whole-run reflector error | CircPath simulator, mean of 8 cases | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 27.7 mm | reported |
-| Whole-run reflector error | CircPath rigid controller pose, mean of 8 cases | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 30.24 mm | reported |
-| Whole-run reflector error | PlaneA encoder-driven replay | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 16.03 mm | passed |
-| PlaneA settled pose error, ISO 9283 P1–P5 | P1 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.746 mm | reported |
-| PlaneA settled pose error, ISO 9283 P1–P5 | P2 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 16.11 mm | reported |
-| PlaneA settled pose error, ISO 9283 P1–P5 | P3 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 18.77 mm | reported |
-| PlaneA settled pose error, ISO 9283 P1–P5 | P4 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 19.89 mm | reported |
-| PlaneA settled pose error, ISO 9283 P1–P5 | P5 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 20.43 mm | reported |
-| Whole-run reflector error | PlaneA firmware-commanded replay | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 25.51 mm | passed |
-| Whole-run reflector error | PlaneA rigid controller pose | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 27.04 mm | reported |
-| Recorded sweeps, undisturbed | hangprinter_3 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.035 mm | reported |
-| Recorded sweeps, undisturbed | hangprinter_4 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 0.6919 mm | reported |
-| Recorded sweeps, undisturbed | hangprinter_5 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.029 mm | reported |
-| Recorded sweeps, undisturbed | hangprinter_5_pulley_reduced | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.594 mm | reported |
-| Recorded sweeps with pushed lines and outliers | hangprinter_3 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.118 mm | passed |
-| Recorded sweeps with pushed lines and outliers | hangprinter_4 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 0.7385 mm | passed |
-| Recorded sweeps with pushed lines and outliers | hangprinter_5 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 0.8814 mm | passed |
-| Recorded sweeps with pushed lines and outliers | hangprinter_5_pulley_reduced | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.391 mm | passed |
-| Recorded sweeps with 0.05 mm encoder noise | hangprinter_3 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 0.9392 mm | reported |
-| Recorded sweeps with 0.05 mm encoder noise | hangprinter_4 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.316 mm | reported |
-| Recorded sweeps with 0.05 mm encoder noise | hangprinter_5 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 1.992 mm | reported |
-| Recorded sweeps with 0.05 mm encoder noise | hangprinter_5_pulley_reduced | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 3.134 mm | reported |
-| Recorded sweeps with 0.2 mm encoder noise | hangprinter_3 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 3.508 mm | passed |
-| Recorded sweeps with 0.2 mm encoder noise | hangprinter_4 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 4.665 mm | passed |
-| Recorded sweeps with 0.2 mm encoder noise | hangprinter_5 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 5.99 mm | passed |
-| Recorded sweeps with 0.2 mm encoder noise | hangprinter_5_pulley_reduced | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 8.522 mm | passed |
-| Recorded sweeps with 0.5 mm encoder noise | hangprinter_3 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 9.189 mm | reported |
-| Recorded sweeps with 0.5 mm encoder noise | hangprinter_4 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 11.23 mm | reported |
-| Recorded sweeps with 0.5 mm encoder noise | hangprinter_5 | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 13.64 mm | reported |
-| Recorded sweeps with 0.5 mm encoder noise | hangprinter_5_pulley_reduced | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | 19.42 mm | reported |
+| CircPath path error per case | 20_Std_Load13900 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 27.31 mm | passed |
+| CircPath path error per case | 40_Apc_Load13900_V25 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 26.92 mm | passed |
+| CircPath path error per case | 41_Apc_Load13900_V50 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 24.7 mm | passed |
+| CircPath path error per case | 42_Apc_Load13900_V75 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 24 mm | passed |
+| CircPath path error per case | 10_Std_Load29100 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 31.96 mm | passed |
+| CircPath path error per case | 30_Apc_Load29100_V25 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 30.43 mm | passed |
+| CircPath path error per case | 31_Apc_Load29100_V50 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 30.23 mm | passed |
+| CircPath path error per case | 32_Apc_Load29100_V75 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 26.05 mm | passed |
+| Whole-run reflector error | CircPath simulator, mean of 8 cases | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 27.7 mm | reported |
+| Whole-run reflector error | CircPath rigid controller pose, mean of 8 cases | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 30.24 mm | reported |
+| Whole-run reflector error | PlaneA encoder-driven replay | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 16.03 mm | passed |
+| PlaneA settled pose error, ISO 9283 P1–P5 | P1 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.746 mm | reported |
+| PlaneA settled pose error, ISO 9283 P1–P5 | P2 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 16.11 mm | reported |
+| PlaneA settled pose error, ISO 9283 P1–P5 | P3 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 18.77 mm | reported |
+| PlaneA settled pose error, ISO 9283 P1–P5 | P4 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 19.89 mm | reported |
+| PlaneA settled pose error, ISO 9283 P1–P5 | P5 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 20.43 mm | reported |
+| Whole-run reflector error | PlaneA firmware-commanded replay | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 25.51 mm | passed |
+| Whole-run reflector error | PlaneA rigid controller pose | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 27.04 mm | reported |
+| Recorded sweeps, undisturbed | hangprinter_3 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.035 mm | reported |
+| Recorded sweeps, undisturbed | hangprinter_4 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 0.6919 mm | reported |
+| Recorded sweeps, undisturbed | hangprinter_5 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.029 mm | reported |
+| Recorded sweeps, undisturbed | hangprinter_5_pulley_reduced | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.594 mm | reported |
+| Recorded sweeps with pushed lines and outliers | hangprinter_3 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.118 mm | passed |
+| Recorded sweeps with pushed lines and outliers | hangprinter_4 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 0.7385 mm | passed |
+| Recorded sweeps with pushed lines and outliers | hangprinter_5 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 0.881 mm | passed |
+| Recorded sweeps with pushed lines and outliers | hangprinter_5_pulley_reduced | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.391 mm | passed |
+| Recorded sweeps with 0.05 mm encoder noise | hangprinter_3 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 0.9393 mm | reported |
+| Recorded sweeps with 0.05 mm encoder noise | hangprinter_4 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.316 mm | reported |
+| Recorded sweeps with 0.05 mm encoder noise | hangprinter_5 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 1.993 mm | reported |
+| Recorded sweeps with 0.05 mm encoder noise | hangprinter_5_pulley_reduced | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 3.134 mm | reported |
+| Recorded sweeps with 0.2 mm encoder noise | hangprinter_3 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 3.508 mm | passed |
+| Recorded sweeps with 0.2 mm encoder noise | hangprinter_4 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 4.665 mm | passed |
+| Recorded sweeps with 0.2 mm encoder noise | hangprinter_5 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 5.989 mm | passed |
+| Recorded sweeps with 0.2 mm encoder noise | hangprinter_5_pulley_reduced | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 6.723 mm | passed |
+| Recorded sweeps with 0.5 mm encoder noise | hangprinter_3 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 9.189 mm | reported |
+| Recorded sweeps with 0.5 mm encoder noise | hangprinter_4 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 11.23 mm | reported |
+| Recorded sweeps with 0.5 mm encoder noise | hangprinter_5 | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 13.65 mm | reported |
+| Recorded sweeps with 0.5 mm encoder noise | hangprinter_5_pulley_reduced | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | 15.42 mm | reported |
 
 ## Package benchmark history
 
@@ -499,3 +499,5 @@ A gap stays open until its evidence meets the closing criteria in the map, even 
 | COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1 · COPacabana payload sag discrepancy | [3a48e2d4](https://github.com/tobbelobb/hp-sim5/commit/3a48e2d43f379d66b3447a368bb4cd21a6224782) | [57.974 %](https://github.com/tobbelobb/hp-sim5/blob/12f6364be91135be9f68636e82884649b1ef9e60/src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `dd6d8fb2fe69` |
 | COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1 · COPacabana payload sag discrepancy | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | [49.8277 %](https://github.com/tobbelobb/hp-sim5/blob/12f6364be91135be9f68636e82884649b1ef9e60/src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `00c98073f9b6` |
 | COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1 · COPacabana payload sag discrepancy | [df232dd1](https://github.com/tobbelobb/hp-sim5/commit/df232dd1830e42ae98dfbec28fa7fb4e3ec5d5b2) | [57.974 %](https://github.com/tobbelobb/hp-sim5/blob/12f6364be91135be9f68636e82884649b1ef9e60/src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `f0480f1f8430` |
+| COPacabana PlaneA P1 prediction vs P0 measurement, blind EA v1 · COPacabana payload sag discrepancy | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | [49.8277 %](https://github.com/tobbelobb/hp-sim5/blob/12f6364be91135be9f68636e82884649b1ef9e60/src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `cec66c555ad5` |
+| COPacabana PlaneA P1 prediction vs P1 measurement, blind EA v1 · COPacabana payload sag discrepancy | [12f6364b](https://github.com/tobbelobb/hp-sim5/commit/12f6364be91135be9f68636e82884649b1ef9e60) | [57.974 %](https://github.com/tobbelobb/hp-sim5/blob/12f6364be91135be9f68636e82884649b1ef9e60/src/wasm/cable_solver/tests/darus4614_copacabana.rs) | passed | `4f507f93dc7b` |
