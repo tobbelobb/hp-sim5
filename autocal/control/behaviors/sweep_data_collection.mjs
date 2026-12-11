@@ -656,7 +656,8 @@ function applySweepDefaults(input) {
   const sensorCollectionForce = Number.isFinite(input.sensorCollectionForce)
     ? input.sensorCollectionForce
     : null;
-  const noiseSampleCount = Math.max(1, input.noiseSampleCount ?? DEFAULT_NOISE_SAMPLE_COUNT);
+  const noiseMinSamples = Math.max(1, input.noiseMinSamples ?? DEFAULT_NOISE_MIN_SAMPLES);
+  const noiseSampleCount = Math.max(noiseMinSamples, input.noiseSampleCount ?? DEFAULT_NOISE_SAMPLE_COUNT);
   let noiseSampleRateHz = Number.isFinite(input.noiseSampleRateHz)
     ? input.noiseSampleRateHz
     : DEFAULT_NOISE_SAMPLE_RATE_HZ;
@@ -671,7 +672,6 @@ function applySweepDefaults(input) {
   } else {
     noiseSampleRateHz = 1000 / noiseSampleIntervalMs;
   }
-  const noiseMinSamples = Math.max(1, input.noiseMinSamples ?? DEFAULT_NOISE_MIN_SAMPLES);
   const noiseSigmaFloorDeg = Math.max(0, input.noiseSigmaFloorDeg ?? DEFAULT_NOISE_SIGMA_FLOOR_DEG);
   const maxTravelMm = Number.isFinite(input.maxTravelMm) ? Math.abs(input.maxTravelMm) : null;
   const autoTuneForce = input.autoTuneForce || (!input.noAutoTuneForce && !input.forceArgsProvided);

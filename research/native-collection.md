@@ -78,6 +78,8 @@ interpreting the sidecar.
 
 ## Verification
 
+For one simulated HP3 sweep pair, run `./hp-sim5-research-agent --collector-smoke output/collector-smoke`.
+
 `./hp-sim5-research-agent --doctor` runs an explicit simulated collection and
 checks the version-2 schema, encoder response, angle-to-length conversion, and
 autocal residual loading. A short proof establishes that the collection path

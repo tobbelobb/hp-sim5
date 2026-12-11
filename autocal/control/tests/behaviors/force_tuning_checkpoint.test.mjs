@@ -182,7 +182,11 @@ test('final dataset records recovered forces while checkpoint retains the earlie
   }
 });
 
-test('final dataset records unprojected collection', async () => {
+test.each([
+  [{ noiseSamples: 4 }, 8, 8],
+  [{ noiseMinSamples: 20 }, 20, 20],
+  [{ noiseSamples: 12, noiseMinSamples: 4 }, 12, 4],
+])('collection with %j requests enough samples for its evidence minimum', async (options, count, minimum) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'projection-mode-'));
   const outputFile = path.join(directory, 'sweeps.json');
   tuneForce.mockResolvedValue({ forceLow: .0124, forceMid: .248, forceMax: 2.61 });
@@ -191,9 +195,10 @@ test('final dataset records unprojected collection', async () => {
     dataPoints: [{ l_drive: 1, l_sensor: 2 }], recoveries: [],
   });
   try {
-    await interruptedCollection(outputFile, { fixedTargets: '0,0' }, false);
+    await interruptedCollection(outputFile, { fixedTargets: '0,0', ...options }, false);
     const dataset = JSON.parse(readFileSync(outputFile, 'utf8'));
     expect(dataset.config.noise_model.project_zero_tension).toBe(false);
+    expect(dataset.config.encoder_noise).toMatchObject({ sample_count: count, min_samples: minimum });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

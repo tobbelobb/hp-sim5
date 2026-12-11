@@ -46,6 +46,8 @@ Colab normally transfers results via the local host without passing Drive creden
 
 Successful `recording_mode=none` uploads omit bulky event traces and matplotlib caches while retaining datasets, manifests, logs and scene inputs. Failures, other recording modes, or `metadata.keep_events_log=true` retain the event log. Upload failures preserve the local copy under `output/upload-pending/` or scratch with `upload_pending.json` and retry instructions. Interrupted Colab batches attempt to rescue completed and partial results before shutdown. Failed shutdown raises `ColabShutdownError`, retaining session details and a manual stop command; verify the VM has stopped. Preserve the only copy of useful results.
 
+For a custom job, use `.venv/bin/python scripts/hp_sim5_run.py colab-download -s SESSION REMOTE LOCAL`. The download waits for a missing file and can resume with `colab-download LOCAL`. Publish custom archives under their final name after writing them.
+
 ## Google Colab & Drive Authentication
 
 Install the official CLI: `uv tool install google-colab-cli`. Colab ADC and Google Drive use standard Google Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS` or `~/.config/gcloud/application_default_credentials.json`).
