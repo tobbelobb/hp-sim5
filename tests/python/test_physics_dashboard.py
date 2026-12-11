@@ -800,6 +800,49 @@ class ProgressMeasurementTests(unittest.TestCase):
         self.assertIn("1500", html)
         self.assertIn("No measurements recorded yet", line_chart(chart("y", "Empty", "mm", {}), "r"))
 
+    def test_autocal_speed_and_accuracy_include_every_benchmark_case(self):
+        from autocal.tools.benchmark_history import MACHINES
+        from physics_dashboard_html import line_chart
+        from physics_progress import autocal_charts, label
+
+        base = dict(status="ok", accuracy_mm=3.0, total_sim_s=3000, convergence_sim_s=2900,
+                    wall_s=420, sweeps=6, line_stiffness={"error_pct": 5})
+        rows = [dict(base, machine=machine, commit="old", date="2026-12-09T00:00:00Z")
+                for machine in MACHINES]
+        rows.extend(dict(base, machine=machine, commit="new", date="2026-12-11T00:00:00Z",
+                         total_sim_s=5700, convergence_sim_s=None, wall_s=720, sweeps=16)
+                    for machine in MACHINES)
+        accuracy, _, speed = autocal_charts(rows)
+        names = [label(machine) for machine in MACHINES]
+        self.assertEqual([chart["id"].removeprefix("accuracy-") for chart in accuracy[:-1]], list(MACHINES))
+        self.assertEqual([series["name"] for series in accuracy[-1]["series"]], names)
+        readings = {"speed-total": [50, 95], "speed-converged": [2900 / 60, None],
+                    "speed-wall": [7, 12], "speed-sweeps": [6, 16]}
+        self.assertEqual({chart["id"] for chart in speed}, readings.keys())
+        for chart in speed:
+            with self.subTest(chart=chart["id"]):
+                self.assertEqual([series["name"] for series in chart["series"]], names)
+                for series in chart["series"]:
+                    self.assertFalse(series["hidden"])
+                    self.assertEqual([p["value"] for p in series["points"]], readings[chart["id"]])
+                html = line_chart(chart, "https://example.invalid")
+                self.assertEqual(html.count('aria-pressed="true"'), len(MACHINES))
+                self.assertIn("HP3 stress", html)
+                self.assertIn("HP5r stress", html)
+
+    def test_summary_keeps_revisions_when_the_first_member_is_missing(self):
+        from physics_progress import mean_points, point, protocol_events
+
+        baseline = point("2026-12-09T00:00:00Z", "old", 2, protocol="a")
+        incomplete = point("2026-12-10T00:00:00Z", "partial", 3, protocol="a")
+        later = point("2026-12-11T00:00:00Z", "new", 4, protocol="b")
+        protocols = {"a": {"step": 1}, "b": {"step": 2}}
+        summary = mean_points([[baseline, later], [baseline, incomplete, later]], ["A", "B"], protocols)
+        self.assertEqual([(p["commit"], p["value"], p["status"]) for p in summary],
+                         [("old", 2, "ok"), ("partial", None, "unavailable"), ("new", 4, "ok")])
+        events = protocol_events([{"name": "Mean", "points": summary}], protocols)
+        self.assertEqual([event["commit"] for event in events], ["new"])
+
 
 class ReviewRegressionTests(unittest.TestCase):
     """Protocol identity, explicit gaps, robustness fingerprints and viewer placement."""

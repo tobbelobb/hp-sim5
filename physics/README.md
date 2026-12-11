@@ -123,6 +123,9 @@ Coverage counts the phenomena each layer models. The dashboard splits every coun
 
 Package metrics show additional measurements relevant to individual work packages.
 
+Calibration accuracy and speed include all six benchmark cases. The speed plots show machine time,
+time to reach 2 mm anchor accuracy, CI computer time, and the number of measurement sweeps.
+
 Measurements retain their tested revision and measurement protocol. Missing and failed measurements remain visible. Incompatible measurement protocols are not joined into a continuous trend.
 
 ## Recording and publishing
