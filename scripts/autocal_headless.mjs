@@ -42,7 +42,6 @@ function buildWorld() {
     lineLayeringEnabled, closedLoopMotorsEnabled, physicsSubsteps, solverIterations, cableSolverBackend,
   }));
   if (wasmArtifact) world.setResource('physicsArtifact', wasmArtifact);
-  // Numerical-method option (research): coupled cable solve at this tolerance in metres; unset or 0 keeps the sweeps.
   bakedSceneFile = `baked-scene${epoch ? `-${epoch}` : ''}.usda`;
   fs.writeFileSync(`${directory}/${bakedSceneFile}`, bakedScene);
   bakedSceneHash = createHash('sha256').update(bakedScene).digest('hex');

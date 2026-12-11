@@ -2,7 +2,7 @@
 
 For the required bounded regression gate, run `npm run test:physics`. It rebuilds
 native/Wasm physics and checks the first 20 seconds of the production layered
-HP4 logo at the catalogue default of one substep/ten iterations and an explicit
+HP4 logo at the catalogue default of one substep and an explicit
 four-substep override, plus loaded-state settling at one, two and four substeps
 and symmetric pretension convergence in native/Wasm. It runs automatically
 under `npm test` and CI. The longer benchmarks below are optional.
@@ -38,8 +38,10 @@ node scripts/profile_headless.mjs --solver wasm --machine hp4 \
 Use `--compare /tmp/hp4-native.json` to check another engine against the
 recorded checkpoints. Keep repeats sequential and avoid other benchmarks or
 tests competing for CPU. The profiler uses the production headless world with a
-2 ms firmware tick, one substep, catalogue solver iterations (HP4: ten; HP3:
-one), line layering and open-loop motors.
+2 ms firmware tick, one substep, catalogue solver iterations, line layering
+and open-loop motors. Iteration counts up to 32 no longer change the result:
+the solver stops once the cables balance and always allows at least 32 sweeps.
+`--solver-iterations N` overrides the count.
 
 For complete-logo path accuracy (native, closed loop), run:
 
@@ -50,5 +52,5 @@ node tests/benchmark/logo_accuracy.mjs --machine hp4 --substeps 4 --iterations 2
 node tests/benchmark/logo_accuracy.mjs --machine hp4_w_line_layers --open-loop
 ```
 
-[HP4 solver convergence measurements](hp4_substeps.md) explain the catalogue
-default and the stability bounds.
+[HP4 solver convergence measurements](hp4_substeps.md) explain how the
+catalogue default was chosen with the earlier solver, and the stability bounds.

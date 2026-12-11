@@ -98,15 +98,15 @@ fn yielding_motor_keeps_its_friction() {
             w.step(dt).unwrap();
         }
         assert!((w.entities[0][66] - held).abs() < 1e-7, "{substeps}: {}", w.entities[0][66] - held);
-        // 50 mN·m more: the drive yields in the solve and the line runs out
-        // at the speed where the friction takes the excess.
+        // 50 mN·m more: the drive saturates after the solve and the line runs
+        // out at the speed where the friction takes the excess.
         let mut w = hanging(0.1);
         for _ in 0..750 * substeps {
             w.step(dt).unwrap();
         }
         let e = w.entities[0];
         let excess = R * tension(&mut w, 0, 0) - 0.05;
-        assert!(e[74].abs() > 0.1 && e[134] == 0.05, "{substeps}: {} {}", e[148], e[134]);
+        assert!(e[74].abs() > 0.1 && e[134] == 0.05, "{substeps}: {} {}", e[74], e[134]);
         assert!((kinetic(e[74].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[74].abs()), e[74]);
     }
 }

@@ -36,28 +36,35 @@ the target, the readout shows **Max** and the simulator runs as fast as it can.
 **Closed Loop Motors** changes position-drive behavior. Keep these settings the
 same when comparing runs; quality checks and reference paths aid inspection.
 
-Physics defaults come from each scene in `machines/catalog.json`: HP4 uses
-one substep and ten solver iterations per 2 ms firmware tick; HP3 uses one
-substep and one iteration. Authored roots identify their catalogue entry with
-`machine:catalog`. **Solver Iterations** selects an override for all loaded
-machines; **Machine default** restores each machine's own count. Counts from
-1 to 64 are accepted. The Rust solver stops when the rows balance. The count
-affects the fallback sweep budget, which has a minimum of 32. Overrides survive resets, layering changes and machine
-changes. Uploaded scenes without a catalogue identity retain authored
-`cablePath:solverIterations` values, or one when omitted.
+Physics defaults come from each scene in `machines/catalog.json`. Catalogued
+machines run one substep per 2 ms firmware tick. Authored roots
+identify their catalogue entry with `machine:catalog`.
+
+The Rust cable solver stops as soon as the cables balance, so **Solver
+Iterations** no longer trades accuracy for speed. The count only caps how many
+correction sweeps a hard step may use before it is rejected, and the cap is
+never below 32. Counts from 1 to 32 therefore behave the same; 64 allows more
+sweeps. The catalogue values (ten for HP4, one for HP3) were chosen for an
+earlier solver and now have no effect. **Solver Iterations** selects an
+override for all loaded machines; **Machine default** restores each machine's
+own count. Counts from 1 to 64 are accepted. Overrides survive resets, layering
+changes and machine changes. Uploaded scenes without a catalogue identity
+retain authored `cablePath:solverIterations` values, or one when omitted.
 
 **Physics Substeps** selects 1, 2, 4, 8 or 16 integrations per tick. More substeps cost more CPU; command and recorder cadence stay unchanged.
-Autocal accepts `--solver-iterations 8` and `--physics-substeps 4`, for both
+Autocal accepts `--solver-iterations 64` and `--physics-substeps 4`, for both
 browser `--sim` and `--headless-sim` collection. Without `--solver-iterations`,
 simulated autocal uses the scene's `autocal_solver_iterations` from
-`machines/catalog.json` (20 for every catalogued autocal machine). Rope stiffness comes from the scene material. Without `--physics-substeps`, collection
-preserves the simulator's setting.
+`machines/catalog.json` (20 for every catalogued autocal machine, which is
+below the solver's minimum cap of 32). Rope stiffness comes from the scene
+material. Without `--physics-substeps`, collection preserves the simulator's
+setting.
 
 Remote `simulation_settings` messages accept `solverIterations` (1–64, or
 `null` to restore machine defaults) and `physicsSubsteps` (1–16). Encoder
 replies acknowledge the effective counts. Programmatic world creation accepts
-`createHeadlessWorld(source, { solverIterations: 8, physicsSubsteps: 1 })`.
-Use `setSolverIterations(world, 8)` from `app/solver-iterations.js` to change
+`createHeadlessWorld(source, { solverIterations: 64, physicsSubsteps: 1 })`.
+Use `setSolverIterations(world, 64)` from `app/solver-iterations.js` to change
 an existing headless world; pass `null` to restore its defaults.
 
 To record a browser print, run
@@ -196,12 +203,12 @@ required.
 
 1. Process pointer/input state.
 2. Consume queued spool commands and update motor targets.
-3. Run the Rust physics system: integration, attachment geometry, friction,
-   cable constraints, over-correction, velocity updates, torque motors and
-   encoder updates.
-4. Sync rigid-body members and render-facing state.
-5. Update extrusion and missed-step diagnostics.
-6. Render when the runner requests a frame.
+3. Run the Rust physics system: position motors, integration, rigid-body
+   member poses, attachment geometry and topology, friction, cable
+   constraints, rope hysteresis, velocity updates, torque motors, encoders and
+   missed-step counters.
+4. Update extrusion, and record the step when a flight recorder is connected.
+5. Render when the runner requests a frame.
 
 The Rust core keeps the usual PBD/XPBD shape:
 
@@ -213,15 +220,21 @@ Torque mode updates velocity after the cable solve. Each `world.update(dt)`
 dispatches commands once, runs the configured number of Rust physics substeps,
 and updates extrusion and recording once. The runner uses the fixed scene
 timestep, either from a real-time accumulator or in time-budgeted ASAP batches.
-Cable paths can request different
-solver iteration counts through `cablePath:solverIterations` when the machine
-catalogue does not specify `solver_iterations`.
+Cable paths can request different sweep caps through
+`cablePath:solverIterations` when the machine catalogue does not specify
+`solver_iterations`. The solver uses the largest cap in the world.
+A step whose cables cannot balance, or whose arithmetic overflows, is rejected:
+the Rust world returns to its state before the step and JavaScript receives a
+`RangeError`.
 
 ## Cable Paths
 
 A `CablePathComponent` joins ordered cable segments and stores link types,
 winding direction, stored length, axial stiffness and damping, cable width,
-and its solver iteration count.
+and its sweep cap (`solverIterations`).
+
+A slack span carries no force, including no damping force. A span that becomes
+taut during a step damps only the length it newly stretched.
 
 `cablePath:stiffnessPerUnitLength` is the cable's axial stiffness EA (N) and
 `cablePath:dampingPerUnitLength` its axial damping B (N·s). A free span of
@@ -256,7 +269,6 @@ The rigid assembly model uses:
 ```txt
 RigidBodyComponent
 RigidBodyMemberComponent
-RigidBodySyncSystem
 ```
 
 `app/scene/rigidBodyBuilder.js` turns an authored rigid-body group into one
@@ -265,10 +277,14 @@ velocity, and inertia tensor from the members. Member inertia tensors are
 rotated into the aggregate frame and combined with parallel-axis terms.
 
 The original entities become zero-mass, non-gravity-affected members with
-authored local positions and orientations. `RigidBodySyncSystem` derives their
-world transforms and velocities from the parent pose. Cable and distance
-constraint helpers normally redirect a member endpoint's reaction to that
-parent body.
+authored local positions and orientations. The Rust step (`sync_bodies` in
+`engine.rs`) derives their world transforms and velocities from the parent
+pose. The cable solver redirects a member endpoint's reaction to that parent
+body.
+
+Scenes may author `DistancePhysicsJoint` prims. JavaScript still turns them
+into `DistanceConstraintComponent` entities, but the Rust engine does not
+simulate them. The stock scenes keep their distance joints commented out.
 
 This is equivalent to a rigid body with attachment frames, not a collection of
 independent bodies connected by XPBD fixed joints. Member attachment is
@@ -287,12 +303,15 @@ specialized member model:
 - The same engine updates torque-commanded motors after the cable solve with
   the solver's cable load.
 - Rigid-body-member spools integrate their free twist in member-local space.
-- `RigidBodySyncSystem` recomposes the world orientation from the parent body
-  and local member orientation.
-- `constrainSpoolOrientation()` removes swing, and
-  `constrainSpoolAngularVelocity()` removes off-axis angular velocity.
+- The Rust step recomposes the world orientation from the parent body and
+  local member orientation.
+- `project_spool()` in `engine.rs` keeps only the twist about the spool axis
+  and discards swing.
 - Motor paths apply a custom equal-and-opposite rotation or angular impulse to
   the parent body when a spool is a rigid-body member.
+- Each shaft turns once per step, by the sum of all its cable impulses. A
+  position motor whose drive then exceeds its limit is saturated and the step
+  is re-run.
 
 The spool is therefore not a generic XPBD hinge. Direct projection is cheap and
 stable, but removing off-axis motion is not the same as solving a bearing
@@ -307,8 +326,8 @@ isotropic tensor. `src/js/cable_joints_3d/inertia_tensor.js` supplies world-spac
 tensor transforms, inverse-inertia application, axis-effective inertia, and
 parallel-axis aggregation.
 
-Cable constraints, distance constraints, over-correction resolution, collision
-response, and motor/body reaction paths use this tensor logic. Spool drive and
+The Rust cable constraints and motor/body reaction paths use the same tensor
+logic. Spool drive and
 spool-axis constraints intentionally reduce it to effective inertia about the
 allowed axis, because the current rotor model exposes only that one degree of
 freedom.
@@ -327,6 +346,6 @@ That requires a rotor entity independent of the body, fixed/hinge constraints
 between bodies, and a motor constraint that shares corrections through the
 existing inverse-inertia tensors. Compliance, damping, and stored constraint
 multipliers could then model bearing softness and losses and expose bearing
-reaction forces or torques. More solver iterations or whole-step substeps may
-also be needed for a stiff hinge. The current one-axis projection remains a
+reaction forces or torques. Whole-step substeps may also be needed for a
+stiff hinge. The current one-axis projection remains a
 useful simple mode.

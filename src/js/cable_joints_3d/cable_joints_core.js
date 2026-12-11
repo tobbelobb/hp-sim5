@@ -117,6 +117,8 @@ export class CablePathComponent {
     this.initialStorageTension = 0.0;
     // Serialized spool winding history (Float64Array) preserved across re-prepare, checkpoints, and backend swaps.
     this.spoolHistory = null;
+    // Sweep cap for the Rust cable solver, which stops once the cables balance.
+    // The world uses the largest cap of its cables, and never less than 32.
     this.solverIterations = Number.isFinite(solverIterations)
       ? Math.max(1, Math.floor(solverIterations))
       : 1;

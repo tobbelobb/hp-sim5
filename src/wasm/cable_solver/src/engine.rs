@@ -2812,7 +2812,6 @@ impl PhysicsWorld {
                 e[134] = drive;
                 e[146] = if valid_dt { stiffness - passive } else { 0.0 };
                 e[147] = omega;
-                e[148] = 0.0;
                 // Cogging is its mean over the angle the rotor will sweep this
                 // step, the cable's torque included (a fixed point), and has no
                 // tangent: then its work is its potential's change (with
@@ -3363,7 +3362,7 @@ impl PhysicsWorld {
     /// repeated with them, or `Ratios` for it to be repeated with only
     /// slipping worn wheels' ratios corrected. A link whose sticking solve calls for the slip
     /// that its slipping solve refused keeps the slipping solve, holding its
-    /// material: few solver iterations leave sticking rows the less accurate.
+    /// material.
     fn transport(&mut self, firsts: &[usize], last: bool, refine: bool) -> Result<Repeat, StepError> {
         let layering = self.options[3] != 0.0;
         // Per joint: span length (where needed) and rest length.

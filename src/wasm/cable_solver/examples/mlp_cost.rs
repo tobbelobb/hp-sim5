@@ -1,7 +1,7 @@
 //! Cost floor of a NeDO-sized learned update on this CPU (single thread, no
 //! weights trained: arithmetic cost only). A ~110K-parameter MLP is evaluated once
-//! per "iteration"; compare with the measured cost of a Gauss-Seidel sweep or a
-//! coupled Newton pass of the same cable system (see replay_bench).
+//! per "iteration"; compare with the measured cost of one physics step of the
+//! same cable system (see replay_bench).
 //!
 //!     cargo run --release --example mlp_cost
 use std::hint::black_box;

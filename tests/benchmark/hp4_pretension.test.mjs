@@ -28,8 +28,9 @@ for (const [name, createBackend] of [
     const start = pos();
     // MA²-corrected firmware home flex, in effector-distance mm. Convert to
     // spool angles using MA [2,2,2,4] and 30 mm radius; ramp 1 s, hold 4 s.
-    // Research: the former 2-iteration default creates 0.228 mm of XY bias and
-    // realizes only ~3.3 N per ABC strand, versus ~5 N when converged.
+    // Research: with the earlier solver, two iterations left 0.228 mm of XY bias
+    // and only ~3.3 N per ABC strand, versus ~5 N when converged. The current
+    // solver converges every step, so this no longer depends on the count.
     const target = [-.56587, -.56587, -.56587, -.08332].map((lp, i) => lp * [2, 2, 2, 4][i] / 30);
     remote.commands = Array.from({ length: 2500 }, (_, step) => {
       const ramp = Math.min(1, (step + 1) / 500);

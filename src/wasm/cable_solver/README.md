@@ -3,8 +3,8 @@
 The browser uses a continuing Rust/Wasm world. Local headless worlds, collection
 workers, fresh research trials and the profiling CLI default to native Rust. One Rust step owns body integration, position and torque motors,
 spool projection and reaction torque, cable attachment geometry, winding and layer
-ramps, split/merge topology, hybrid transitions, friction, XPBD constraints,
-over-correction, velocity reconstruction, encoders and missed-step counters.
+ramps, split/merge topology, hybrid transitions, friction, XPBD cable constraints,
+velocity reconstruction, encoders and missed-step counters.
 The same dependency-free crate builds as native Rust libraries (`rlib`, `staticlib`
 and `cdylib`); neither host implements separate physics.
 
@@ -39,8 +39,9 @@ are required; Linux/macOS build recipe). The four Node-API C headers are
 package, header download or shell initialization is needed for headers.
 `NODE_INCLUDE_DIR` can explicitly select a different complete set of headers.
 Release and profiling builds use PGO by default: install the matching LLVM tools
-with `rustup component add llvm-tools-preview`. The build trains four HP3/HP4
-worlds for 40,000 fixed updates, then recompiles using their profile. It targets
+with `rustup component add llvm-tools-preview`. The build trains five worlds
+(HP3 and HP4 with and without line layering, and HP5) for 50,000 fixed updates
+in total, then recompiles using their profile. It targets
 the host CPU unless `RUSTFLAGS` already specifies `target-cpu`.
 Use `npm run build:native -- --no-pgo` for an untrained portable build, or set
 `RUSTFLAGS='-C target-cpu=x86-64'` for PGO with a portable x86-64 target.
@@ -97,19 +98,27 @@ cables/forces, both motor modes, scene edits and topology changes.
 Records use f64 slots, including flags and indices. Entity references in prepared
 paths and parents are indices into the entity array; public entity IDs remain in
 slot 128. The JavaScript preparation/binding code in `rust_physics_engine.js` is the
-complete schema implementation. The solver's original 0–68 slots are documented
-in `wasm_cable_solver.js`; additional entity fields are:
+complete schema implementation. Entity fields are:
 
 | Slots | Fields |
 | --- | --- |
+| 0–13 | Position, quaternion, previous position, previous quaternion |
+| 14–24 | Member local position, local quaternion, previous local quaternion (Rust) |
+| 25–43 | Inertia tensor, inverse inertia tensor, inverse mass |
+| 44 | Local cable-plane normal |
+| 47–48 | Motor stiffness and stiffness·dt² for the cable solve (Rust) |
+| 49–57 | Local member flags, parent body index, presence flags for position, quaternion, previous position, previous quaternion, angular update, spin, torque mode |
+| 58–68 | Cable damping, torque and stiffness on the spool; drive limit; spin and dirty flags; encoder angle and presence; load mask (Rust) |
 | 69–74 | Linear velocity, angular velocity |
-| 75 | Flags: velocity 1, angular velocity 2, gravity 4, spool 8, motor 16, body 32, inertia 64, mass 128, cable link 256, local cable axis 512, radius 1024 |
+| 75 | Flags: velocity 1, angular velocity 2, gravity 4, spool 8, motor 16, body 32, inertia 64, mass 128, cable link 256, local cable axis 512, radius 1024, bearing friction 2048, swivel pulley 4096 |
 | 76–89 | Spool local axis/reference quaternion, body synced position/quaternion |
 | 90–103 | Attachment history position/world quaternion/local quaternion, plane normal |
 | 104–106 | Radius, friction coefficient, member physical mass (NaN means absent) |
 | 107–120 | Motor command, reference delta, holding torque, pole pairs, damping, speed limit, closed loop, torque target, windage, Coulomb friction, stiction torque/speed, cogging torque/frequency |
 | 121–127 | Encoder axis, mass, missed-step maximum/current/reference offset |
-| 128–136 | Public ID, machine index, servo integral torque, member order, servo error, knot presence, reserved, count of path-specific knots, servo engaged |
+| 128–136 | Public ID, machine index, servo integral torque, member order, servo error, knot presence, drive torque, count of path-specific knots, servo engaged |
+| 137–143 | Bearing friction torque, swivel entry point and axis |
+| 144–147 | Swivel feed entity, motor passive damping, drive stiffness and start speed (Rust) |
 
 Optional motor friction parameters and absent missed-step reference offsets use
 NaN sentinels internally; these are not non-finite physical observations.
@@ -142,7 +151,7 @@ links form one XPBD `Row` (`lib.rs`) whose constraint is total length minus
 total material, with compliance Σ ρᵢ dᵢ / EA (ρᵢ is each segment's share of the
 row tension) and Kelvin–Voigt damping B / EA. Its force direction is
 Σ ρᵢ ∇dᵢ, so material moves within the implicit solve instead of lagging a
-step behind it; `redistribute` then shares the row's material out to match.
+step behind it; `transport` then shares the row's material out to match.
 Spools and wheels at a row boundary keep their spin coupling; a free wheel
 inside a row turns with the material passing it. Open-loop holding springs of
 spools on the fixed frame use a linearly implicit step consistent with the
@@ -156,18 +165,20 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 
 ## Numerical methods
 
-Native and Wasm use the same Rust step. The engine gathers the predicted route geometry
-once and solves for nonpositive cable multipliers. Each row uses the change in *positive*
-stretch for damping. A slack row carries zero tension, and a row that straightens during
-the step damps only the newly stretched length.
+Native and Wasm run the same Rust step. The engine computes each cable route once, at
+the predicted positions, and then finds one tension impulse per cable row. Ropes can
+only pull, so no row may push. Damping acts only on stretch: a slack row carries no
+force, and a row that becomes taut during the step damps only the newly stretched length.
 
-A matrix-free projected sweep resolves independent rows directly. If a length residual
-exceeds 1e-12 m, independent groups of up to 64 connected rows get a dense active-set correction.
-Larger connected groups and singular active blocks continue with projected sweeps, up to the largest
-authored iteration count clamped to 32–256. All strategies share the same rows,
-compliances and unilateral bounds. The step checks the final multipliers against the motion they actually apply.
-A row carrying load must balance to 1e-12 m. An unloaded row may remain slack.
-Exhausting the iteration budget with a violated row rejects the step.
+The solver first sweeps over the rows one at a time. If a loaded row is still off by more
+than 1e-12 m, rows that share a moving body or shaft are grouped. Groups of up to 64 rows
+are solved together as one small linear system. Larger groups, and groups where that
+system is singular, keep sweeping. The sweep budget is the largest `solverIterations`
+among the cables, clamped to 32–256, so any count up to 32 gives the same result. Every
+method uses the same rows, compliances and pull-only limits. At the end the step checks
+the impulses against the motion they actually produce: a loaded row must balance to
+1e-12 m, and an unloaded row may stay slack. If the budget runs out first, the step is
+rejected.
 
 The engine sums the resulting translations and angular impulses before moving each body
 or shaft. Position motors that exceed their final drive limit are saturated and the step

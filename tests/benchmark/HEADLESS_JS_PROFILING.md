@@ -74,7 +74,7 @@ node scripts/summarize_v8_profile.mjs output/experiments/headless-profile/heap.j
   > output/experiments/headless-profile/heap-summary.json
 ```
 
-Repeat for HP3/HP4, `--layering on/off`, and logo/autocal workloads. Keep the same
+Repeat for HP3/HP4/HP5, `--layering on/off`, and logo/autocal workloads. Keep the same
 command stream across layering cases to isolate the layering flag and bake.
 `--scene FILE.usda` selects a frozen original scene with non-default physical
 parameters. `--closed-loop` selects initial motor mode; saved settings in an
@@ -136,7 +136,7 @@ artifact SHA-256, build profile and build source hashes.
 
 Release and profiling builds default to PGO and host CPU tuning. Install the
 matching tools with `rustup component add llvm-tools-preview`. Training happens
-only in the build command: four worlds, 40,000 total fixed updates, no Rerun,
+only in the build command: five worlds, 50,000 total fixed updates, no Rerun,
 firmware or browser. Metadata records the profile hash, trainer hash and scenes.
 Add `--no-pgo` to select an untrained build; `--profile dev` defaults to untrained.
 PGO respects an explicit `RUSTFLAGS` CPU target. For custom instrumentation or
