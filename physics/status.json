@@ -301,14 +301,16 @@
         "src/wasm/cable_solver/tests/native_engine.rs",
         "tests/benchmark/open_loop_torque_balance.test.mjs",
         "autocal/tests/test_force_ripple.py",
-        "src/wasm/cable_solver/tests/solver.rs"
+        "src/wasm/cable_solver/tests/solver.rs",
+        "src/wasm/cable_solver/tests/position_mode_bound.rs"
       ],
       "evidence": [
         "planea",
         "nuisance",
         "exceptions",
         "unified-cable-solver",
-        "hp3-stress-regression"
+        "hp3-stress-regression",
+        "position-bound"
       ],
       "work_package": "physics/work_packages/M4-M6.md",
       "milestones": [
@@ -331,11 +333,13 @@
         {
           "id": "position-mode-bound",
           "title": "Measure the worst position error from motor friction in position mode",
-          "state": "open",
+          "state": "done",
           "gaps": [
             "EX7"
           ],
-          "touches": []
+          "touches": [
+            "src/wasm/cable_solver/tests"
+          ]
         },
         {
           "id": "torque-mode-bias",

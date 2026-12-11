@@ -1,0 +1,8 @@
+{
+  "investigation_id": "2026-12-11-ex7-position-mode-bound",
+  "date": "2026-12-11",
+  "source_revision": "12f6364be91135be9f68636e82884649b1ef9e60",
+  "machine": ["native one-drum bench", "hangprinter_3", "hangprinter_4"],
+  "evidence_type": ["simulation", "theoretical"],
+  "status": "reproduced"
+}
