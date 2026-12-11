@@ -32,15 +32,13 @@ from physics_map import coverage, coverage_counts, map_rows, phenomena
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from autocal.tools.benchmark_history import BENCHMARK_SCENARIOS, MACHINES  # noqa: E402
+from autocal.tools.benchmark_history import BENCHMARK_SCENARIOS, MACHINES, observation_protocol  # noqa: E402
 
 TRACKS = ("iso9283", "robustness")
 LABELS = {"hangprinter_3": "HP3", "hangprinter_4": "HP4", "hangprinter_5": "HP5",
           "hangprinter_5_pulley_reduced": "HP5r",
           "hangprinter_3_hyst_stickslip": "HP3 stress",
           "hangprinter_5_pulley_reduced_hyst_stickslip": "HP5r stress"}
-STRESS_CASES_NOTE = ("In the stress cases, lines stay stretched after unloading and winches can stick and slip. "
-                     "HP5r stress also adds pulley friction.")
 # Layers in display order. The development repos are hidden unless the page shows them.
 COVERAGE_SERIES = (("total", "Defined in PHYSICS.md", False), ("sim", "Simulator", False),
                    ("rrf", "ReprapFirmware", False), ("klipper", "Klipper", False),
@@ -326,20 +324,20 @@ def _aggregate(rows, value, missing="not recorded"):
     each with its reason, so lines never bridge them."""
     groups = defaultdict(list)
     for row in rows:
-        groups[(row["machine"], row["commit"])].append(row)
+        groups[(row["machine"], row["commit"], observation_protocol(row))].append(row)
     result = defaultdict(list)
-    for (machine, commit), group in groups.items():
+    for (machine, commit, protocol), group in groups.items():
         successes = [r for r in group if r["status"] == "ok"]
         found = [v for v in (value(r) for r in successes) if v is not None]
         date = group[0]["date"]
         if found:
-            result[machine].append(point(date, commit, median(found)))
+            result[machine].append(point(date, commit, median(found), protocol=protocol))
         elif successes:
             reason = missing(successes[0]) if callable(missing) else missing
-            result[machine].append(point(date, commit, None, "unavailable", reason))
+            result[machine].append(point(date, commit, None, "unavailable", reason, protocol))
         else:
             reasons = ", ".join(sorted({r["status"] for r in group}))
-            result[machine].append(point(date, commit, None, "error", f"run failed: {reasons}"))
+            result[machine].append(point(date, commit, None, "error", f"run failed: {reasons}", protocol))
     for points in result.values():
         points.sort(key=lambda p: when(p["date"]))
     return result
@@ -371,6 +369,17 @@ def _stiffness_missing(row):
     if "anchor_errors_mm" in row:
         return "autocal left M666 S at its configured value"
     return "not scored: before the per-parameter scorer and not backfilled"
+
+
+AUTOCAL_PROTOCOLS = {
+    "earlier": "Earlier calibration inputs",
+    "firmware-anchor": "Calibration used stored anchor positions to estimate rope loads",
+    "simulator-force": "Calibration could use rope forces from the simulator",
+    "command-filtered": "Calibration used commanded forces and stored anchor positions",
+    "hardware-v1": "Calibration uses firmware replies and encoder-based estimates",
+    "unknown": "Calibration inputs could not be verified",
+}
+AUTOCAL_BREAKS_NOTE = "Breaks mark changes in the inputs used for calibration."
 
 
 ANCHORS_MISSING = "no per-anchor score: before the per-parameter scorer and not backfilled"
@@ -424,6 +433,14 @@ def autocal_charts(rows):
               points_by_series=_per_machine(rows, MACHINES, lambda row: row.get("sweeps")),
               note="A sweep is a path for measuring cable lengths. This counts sweeps kept in the final data."),
     ]
+    for spec in (*accuracy, *robustness, *speed):
+        changes = protocol_events(spec["series"], {})
+        for event in changes:
+            protocols = {p["protocol"] for series in spec["series"] for p in series["points"]
+                         if p["commit"] == event["commit"]}
+            event["text"] = ". ".join(AUTOCAL_PROTOCOLS.get(name, AUTOCAL_PROTOCOLS["unknown"])
+                                      for name in sorted(protocols)) + "."
+        spec["events"] = changes
     return accuracy, robustness, speed
 
 
@@ -441,14 +458,15 @@ def build(data, *, autocal_rows=None, coverage=None, dates=lambda commit: None):
          "charts": [coverage_chart(coverage, current)] if coverage else [],
          "current": current},
         {"id": "accuracy", "title": "Autocal accuracy", "tab": "Calibration accuracy",
-         "intro": "How close are the calibrated values to the simulated machine?",
+         "intro": "How close are the calibrated values to the simulated machine? " + AUTOCAL_BREAKS_NOTE,
          "charts": accuracy},
         {"id": "robustness", "title": "Autocal robustness", "tab": "Calibration robustness",
          "intro": "How much worse does calibration get with bad data, or on a machine with physics autocal "
                   "doesn't know about?",
          "charts": measurement_charts(data, "robustness", dates) + robustness},
         {"id": "speed", "title": "Autocal speed", "tab": "Calibration speed",
-         "intro": STRESS_CASES_NOTE,
+         "intro": AUTOCAL_BREAKS_NOTE + " In stress cases, lines stay stretched after unloading, "
+                  "winches can stick and slip, and HP5r adds pulley friction.",
          "charts": speed},
     ]
 

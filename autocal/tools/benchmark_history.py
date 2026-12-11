@@ -273,6 +273,30 @@ def dependency_environment(modules):
                 node_packages=installed_node_packages(modules))
 
 
+@lru_cache(maxsize=None)
+def revision_observation_protocol(commit):
+    """Chart and review provenance for existing results, without editing history rows."""
+    if not re.fullmatch(r"[a-f0-9]{7,40}", commit):
+        return "unknown"
+    if subprocess.run(["git", "cat-file", "-e", f"{commit}:autocal/observations.py"], cwd=ROOT,
+                      capture_output=True).returncode == 0:
+        return "hardware-v1"
+    for ancestor, protocol_name in (("6463814c", "command-filtered"),
+                                    ("57922e20", "simulator-force"),
+                                    ("4e85c2f6", "firmware-anchor")):
+        result = subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, commit],
+                                cwd=ROOT, capture_output=True)
+        if result.returncode == 0:
+            return protocol_name
+        if result.returncode != 1:
+            return "unknown"
+    return "earlier"
+
+
+def observation_protocol(row):
+    return row.get("observation_protocol") or revision_observation_protocol(row.get("commit", ""))
+
+
 def settings(max_steps=MAX_PHYSICS_STEPS):
     result = dict(max_physics_steps=max_steps, patience=PATIENCE, recording_mode='none',
                   omp_threads=1, blas_threads=1, xla_cpu_multi_thread_eigen=False)
@@ -282,7 +306,7 @@ def settings(max_steps=MAX_PHYSICS_STEPS):
 
 
 def run_autocal(machine, dataset, repo, log, timeout_s, max_steps=MAX_PHYSICS_STEPS, scene=None, extra_args=(), *, prebuilt=False):
-    env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'HP_SIM5_COMPLIANCE_PROBE', 'OPENBLAS_CORETYPE') if key in os.environ}
+    env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LD_LIBRARY_PATH', 'OPENBLAS_CORETYPE') if key in os.environ}
     if prebuilt:
         env['HP_SIM5_RRF_BINARY'] = str(repo / 'RRF/build/rrf_simulator')
         env['HP_SIM5_NATIVE_ENGINE'] = str(repo / 'src/wasm/cable_solver/target/native/physics.node')
@@ -307,7 +331,7 @@ def run_autocal(machine, dataset, repo, log, timeout_s, max_steps=MAX_PHYSICS_ST
 def measurement(commit, machine, *, repeat=1, max_steps=MAX_PHYSICS_STEPS, ci=False):
     run_id = os.environ.get('GITHUB_RUN_ID') if ci else None
     attempt = os.environ.get('GITHUB_RUN_ATTEMPT') if ci else None
-    return dict(commit=commit, machine=machine, fingerprint=fingerprint(commit, machine),
+    return dict(commit=commit, machine=machine, observation_protocol=revision_observation_protocol(commit), fingerprint=fingerprint(commit, machine),
                 fingerprint_version=FINGERPRINT_VERSION,
                 date=git('show', '-s', '--format=%cI', commit), subject=git('show', '-s', '--format=%s', commit),
                 measurement_id=f'ci:{run_id}:{attempt}:{machine}' if run_id else uuid4().hex,
@@ -414,7 +438,7 @@ def verified_results(rows, *, defer_missing=False):
 
 
 def protocol(row):
-    return (json.dumps(row.get('settings'), sort_keys=True), row.get('scorer'),
+    return (observation_protocol(row), json.dumps(row.get('settings'), sort_keys=True), row.get('scorer'),
             json.dumps(row.get('environment', row.get('dependency_inputs')), sort_keys=True))
 
 

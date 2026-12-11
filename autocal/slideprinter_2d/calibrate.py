@@ -30,7 +30,8 @@ if str(REPO_ROOT) not in sys.path:
 from autocal.dataset_roles import _validate_sweep_roles, normalize_dataset_point_roles
 from autocal.slideprinter_2d.ellipse_solver import format_anchors_gcode, solve_anchors
 from autocal.slideprinter_2d.ellipse_visualization import create_calibration_report
-from autocal.json_schema import load_json_file, write_json_file
+from autocal.json_schema import write_json_file
+from autocal.observations import load_observations
 from autocal.sweep_types import MachineConfig, MachineType
 from autocal.theoretical_ellipse import canonicalize_anchor_gauge
 from autocal.anchor_seed import (_expand_to_num_axes, _extract_m666, _first_float,
@@ -38,7 +39,7 @@ from autocal.anchor_seed import (_expand_to_num_axes, _extract_m666, _first_floa
 
 
 def _load_json(path: Path) -> dict:
-    return load_json_file(path, schema="sweep_dataset")
+    return load_observations(path)
 
 
 def _write_json(path: Path, payload: dict) -> None:

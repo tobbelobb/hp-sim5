@@ -3,7 +3,8 @@
 We have shared conventions for quantities exchanged between physics transforms.
 [PHYSICS.md](../PHYSICS.md) owns human intent, Goals, philosophy, modelling strategy, phenomenon inventory.
 [Kinematics_spaces_lists.md](../Kinematics_spaces_lists.md) owns the numbered spaces, transform order and branch joins.
-[force_observation.md](force_observation.md) owns force sample fields, station and clock metadata, and the observation adapter contract.
+[force_observation.md](force_observation.md) owns force sample fields, station and clock metadata, and diagnostic instrumentation.
+[autocal_observation.md](autocal_observation.md) owns admission of observations to ordinary Autocal.
 [PHYSICS_implementation_map.md](../PHYSICS_implementation_map.md) owns the description of what currently works, and where gaps remain.
 
 These documents apply the shared conventions below.
@@ -30,7 +31,7 @@ Reinterpreting a saved field also requires approval.
 Implementation, evidence, and coverage changes within the existing contract use the normal workflow.
 [Decision record](../research/output/session-2026-12-08-physics-semantic-integrity-audit/report.md#maintainer-decisions)
 
-`.github/CODEOWNERS` routes changes to the four contract documents and the ownership file.
+`.github/CODEOWNERS` routes changes to the contract documents and the ownership file. Expanding permissible Autocal observations requires the explicit approval defined in the Autocal contract.
 The maintainer is responsible for allowing a semantic change to merge once their explicit decision on the specific change is recorded in the PR.
 The maintainer can state the decision in the PR or in a supervised conversation.
 In the latter case, quote the decision in the PR, link the conversation when available, and identify the wording or contract it covers.

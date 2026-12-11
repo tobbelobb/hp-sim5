@@ -1,6 +1,6 @@
 # Force observations at the kinematics boundaries
 
-A sweep can contain both a requested pull and a snapshot of the drive and strands at the encoder read. This document defines observation fields, stations and time support for the force quantities in the [semantic registry](semantic_registry.md). The table follows the motor-to-mover branch in [Kinematics spaces](../Kinematics_spaces_lists.md).
+Research recordings can pair a requested pull with a snapshot of the drive and strands at the encoder read. This document defines observation fields, stations and time support for the force quantities in the [semantic registry](semantic_registry.md). The [Autocal observation contract](autocal_observation.md) owns which inputs may enter ordinary calibration. The table follows the motor-to-mover branch in [Kinematics spaces](../Kinematics_spaces_lists.md).
 
 | Quantity | Coordinate, units and provenance | Model owner or consumer |
 | --- | --- | --- |
@@ -15,9 +15,9 @@ Motor torque and joint tension are independent outputs of a dynamics step. In st
 
 ## Sample identity and provenance
 
-The v1 simulator snapshot is carried in the structured encoder response as `forceObservation`. Collectors save it as `force_observation` on sweep points and compliance levels. Its clock, scene generation, physics step and time in milliseconds identify the sample. The bridge adds `encoder_channels` in reply order, pairing each firmware driver identifier with its mapped axis. Within that generation, `axis` is the spool axis and the motor, path and segment entity IDs identify physical locations. Each drum lists every segment of its path in authored order. A segment between stationary sheaves has both classification flags clear and retains its own tension. For projection, supply the distal legs from one snapshot. The projection counts matching copies of a (path, segment) pair once and returns null for missing IDs or conflicting tensions or tangents. Each distal leg with a resolved tangent carries `pull_unit_xyz` in world XYZ. Each proximal strand also carries `drum_stored_rest_m`, the unstretched material of its path stored on that drum (the path's `stored` entry at that end, in m). It is simulator truth for scoring Autocal's S5/S6 material replay. Autocal never consumes it, and a physical drive has no counterpart. Routes are discovered from drum endpoints and the mover bodies associated with the extruder's center sources. A machine with unresolved mover membership requires an explicit route mapping before aggregating direction force.
+The v1 simulator snapshot is carried in the structured encoder response as `forceObservation`. Legacy collectors stored it as `force_observation` on sweep points and compliance levels. Current extended recordings keep the raw envelope as research data. Its clock, scene generation, physics step and time in milliseconds identify the sample. The bridge adds `encoder_channels` in reply order, pairing each firmware driver identifier with its mapped axis. Within that generation, `axis` is the spool axis and the motor, path and segment entity IDs identify physical locations. Each drum lists every segment of its path in authored order. A segment between stationary sheaves has both classification flags clear and retains its own tension. For projection, supply the distal legs from one snapshot. The projection counts matching copies of a (path, segment) pair once and returns null for missing IDs or conflicting tensions or tangents. Each distal leg with a resolved tangent carries `pull_unit_xyz` in world XYZ. Each proximal strand also carries `drum_stored_rest_m`, the unstretched material of its path stored on that drum (the path's `stored` entry at that end, in m). It is simulator truth for scoring Autocal's S5/S6 material replay. Autocal never consumes it, and a physical drive has no counterpart. Routes are discovered from drum endpoints and the mover bodies associated with the extruder's center sources. A machine with unresolved mover membership requires an explicit route mapping before aggregating direction force.
 
-`source: "simulator"` identifies modeled drive and cable state. The snapshot represents the last accepted encoder read used in the angle statistic. The independent sample time matters when the statistic averages a window. Older recordings, unsupported readers, clock polls, kinematic playback and a newly reset simulator can lack the snapshot. An absent observation is unavailable. A numeric zero is a reading. Collection retains at most one snapshot per point or level, uses the existing encoder request, and adds no integrator state.
+`source: "simulator"` identifies modeled drive and cable state. The snapshot represents the last accepted encoder read used in the angle statistic. The independent sample time matters when the statistic averages a window. Older recordings, unsupported readers, clock polls, kinematic playback and a newly reset simulator can lack the snapshot. An absent observation is unavailable. A numeric zero is a reading. The snapshot uses the existing encoder request and adds no integrator state.
 
 Physical measurements must identify the sensor, location, units, sign, sample clock and calibration. Retain the raw sensor quantity alongside any inferred quantity, including conversion scale and assumptions. For example, RRF hardware `M569.8` reports a direction-force estimate from signed current × `M666 C` × spool/motor gear ratio × mechanical advantage / configured radius in metres, with driver polarity applied. Its assumptions include an ideal transmission and nominal radius. A carriage load cell measures force along its own sensing axis. COPacabana's √2 conversion to proximal tension belongs to that mounting geometry. Neither readout independently measures the distal leg.
 
@@ -42,19 +42,7 @@ trace's `time_ms`. No trace field records the actual
 drive mode. Per-row command state is sampled at retained encoder reads, so
 counts of it are counts of trace cells, not of commands.
 
-In simulation the collector fills `force_readings` from the snapshot in each
-encoder reply (`autocal/control/primitives/spool_trace.mjs`). Each scene
-generation gets a `proximal_strand_tension` stream with source `simulator`.
-The snapshot is part of the reply to the read and was sampled at the physics
-step of its angles; `sample_ids` holds the step. The bridges copy the reply's
-own simulation-clock sample into the snapshot as `clock_sample`. A reply sample
-on the trace clock times both the read row and the reading, with zero
-tolerance. A trace clock that each reply stamps, such as the headless
-service's `headless.collectorClock`, declares this with `replyStamped`. In both
-cases the reading lies on the trace clock. Otherwise the collector's clock may
-come from a later poll, as in the Klipper browser adapter. The reading then
-keeps the snapshot's own clock and time, and Autocal labels it `:unaligned`.
-Streams are kept per scene generation and per clock.
+In simulation the collector saves `force_readings` to a separate `.simulator-forces.json` file for each collection save. Each scene generation gets a `proximal_strand_tension` stream with source `simulator`, keyed by encoder session and retained read numbers. Legacy collections embedded these streams in the sweep dataset. The snapshot contains the physics step of its angles. The diagnostic uses the transport time on a reply-stamped clock such as `headless.collectorClock`, or an independent reply clock sample when it agrees with the trace time. If the collector's clock comes from a later poll, the reading can keep its own clock and time, and instrumented replay labels it `:unaligned`. Stream fields cannot change the encoder row or its time.
 
 Strand membership and sample availability are separate:
 - An axis's membership is the set of proximal strand identities, (path,
@@ -105,10 +93,7 @@ Readings are tensile magnitudes, so a negative value, or a negative strand in
 `negative_values: "unavailable"` to drop such samples as a stated processing
 step; the summary counts them. Readings are never clipped to zero.
 
-Calibration uses the hardware sensor and firmware streams plus the recorded
-setpoints. Simulator streams stay in the recording for evaluation. An explicit
-`include_simulator=True` on the winding correction or force summary enables
-an instrumented replay with the following station rules.
+Ordinary calibration uses command and encoder history. Instrumented replay uses the station rules below and explicitly opens the raw archive or force sidecar. For example, run `.venv/bin/python -m autocal.tools.spool_replay_diagnostics sweeps.json sweeps.new_002.json.simulator-forces.json` with the sidecar whose rows match the session in the merged dataset. Extended recordings retain the full per-leg snapshots in their raw G-code reply events.
 
 The quantities are:
 
@@ -134,9 +119,7 @@ loss. Each winding cell keeps a label naming its quantity and source, for exampl
 
 Each encoder interval winds at the force in effect at its closing read: the
 command after that read, or a reading sampled with it. Changes within the
-interval are not resolved. Autocal accepts one proximal tension per drum. The
-legacy `measured_forces_n` field declares neither quantity nor source; Autocal
-reports it and does not replay it.
+interval are not resolved. Instrumented replay accepts one proximal tension per drum. The legacy `measured_forces_n` field declares neither quantity nor source. Instrumented replay reports its availability without using its values.
 
 When snapshots of one session are merged:
 - Every per-row column must be in both and agree over the shorter one.
@@ -150,9 +133,7 @@ When snapshots of one session are merged:
 The remaining gaps are tracked in
 [A3](../PHYSICS_implementation_map.md#a3).
 
-Command-only sweeps remain supported for ordinary calibration. They can provide
-useful effective fit parameters. A fit against a force proxy carries that
-provenance and its operating envelope. Independently identified EA, bearing
+Ordinary calibration estimates loads from commands, encoder measurements and fitted geometry. Its effective parameters carry that force basis and operating envelope. Independently identified EA, bearing
 loss and structural compliance require separately justified evidence.
 
 ## Executable reference

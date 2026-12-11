@@ -32,7 +32,6 @@ class StretchInputs(TypedDict, total=False):
     sheave_basis: np.ndarray
     sheave_friction_n: float
     spool_correction_mm: np.ndarray | None
-    simulator_span_forces: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -101,26 +100,18 @@ class LoadedRanges:
     material_mm: np.ndarray
     home_mm: np.ndarray | None
     guy_excess_n: np.ndarray | None
-    forces: StaticEquilibrium | np.ndarray
+    forces: StaticEquilibrium
 
     @classmethod
     def prepare(cls, absolute, measured, stretch, home_mm, dimensions):
         spool = stretch.get("spool_correction_mm")
         material = absolute if spool is None else absolute + np.where(measured, spool, 0.0)
-        observed = stretch.get("simulator_span_forces")
-        if observed is not None:
-            proximal, distal = observed[..., 0], observed[..., 1]
-            return cls(stretch["model"], material, home_mm, proximal - distal, distal)
         known, guy_excess = span_forces(stretch, measured)
         equilibrium = StaticEquilibrium.from_forces(known, stretch["weight"], dimensions)
         return cls(stretch["model"], material, home_mm, guy_excess, equilibrium)
 
-    @property
-    def needs_directions(self):
-        return isinstance(self.forces, StaticEquilibrium)
-
     def distances(self, directions):
-        tensions = self.forces.solve(directions) if self.needs_directions else self.forces
+        tensions = self.forces.solve(directions)
         return self.model.corrected_distance_matrix(
             self.material_mm, tensions, home_distance_mm=self.home_mm, guy_excess_n=self.guy_excess_n,
         )
@@ -130,7 +121,7 @@ def stretch_corrected_lengths(anchors, positions, absolute, measured, stretch):
     swivel = stretch.get("swivel")
     home = home_line_lengths(anchors, swivel=swivel) if stretch["model"].has_home_tension else None
     loaded = LoadedRanges.prepare(absolute, measured, stretch, home, anchors.shape[1])
-    directions = line_geometry(anchors, positions, swivel=swivel)[1] if loaded.needs_directions else None
+    directions = line_geometry(anchors, positions, swivel=swivel)[1]
     return loaded.distances(directions)
 
 
@@ -182,7 +173,7 @@ def fit_point_positions(
     def corrected_ranges(at_positions, directions):
         if loaded is None:
             return absolute
-        if loaded.needs_directions and load_swivel is not eff_swivel:
+        if load_swivel is not eff_swivel:
             directions = line_geometry(anchors, at_positions, swivel=load_swivel)[1]
         return loaded.distances(directions)
 
@@ -198,7 +189,7 @@ def fit_point_positions(
         if step.size and float(np.max(np.abs(step))) < 1e-9:
             break
     if loaded is not None:
-        directions = line_geometry(anchors, positions, swivel=load_swivel)[1] if loaded.needs_directions else None
+        directions = line_geometry(anchors, positions, swivel=load_swivel)[1]
         absolute = loaded.distances(directions)
     return positions, absolute
 

@@ -76,22 +76,18 @@ function proximalStrands(observation, readAxes) {
   return byAxis.size ? { generation: observation.generation, step: observation.step, byAxis } : null;
 }
 
-// When a read happened and its snapshot was sampled. Only a clock sample taken with the reply itself
-// times the read: the reply's own `clock_sample` (or the snapshot's clock) on the trace clock, or a
-// trace clock that is stamped by each reply (`replyStamped`). Otherwise `timeMs` may come from a later
-// poll, so the snapshot keeps its own clock and Autocal treats it as unaligned.
-function readTiming(observation, traceClock, replyStamped, timeMs) {
-  const own = { source: observation?.clock, time_ms: observation?.time_ms, generation: observation?.generation };
+// The observation clock comes from the transport. A diagnostic sample cannot timestamp a read.
+function diagnosticTiming(observation, traceClock, replyStamped, timeMs) {
+  const own = { source: observation?.clock, time_ms: observation?.time_ms };
   const sample = [observation?.clock_sample, own].find(candidate => candidate?.source === traceClock
-    && Number.isFinite(candidate.time_ms)
+    && candidate.time_ms === timeMs
     && (candidate.generation === undefined || candidate.generation === observation.generation));
-  if (sample) return { clock: traceClock, readTime: sample.time_ms, sampleTime: sample.time_ms };
-  if (replyStamped) return { clock: traceClock, readTime: timeMs, sampleTime: timeMs };
-  // Autocal needs a non-blank clock name (spool_trace_readings._text); a blank one is no timing.
-  if (typeof observation?.clock === 'string' && observation.clock.trim() && Number.isFinite(observation.time_ms)) {
-    return { clock: observation.clock, readTime: timeMs, sampleTime: observation.time_ms };
+  if (sample || replyStamped) return { clock: traceClock, sampleTime: timeMs };
+  if (typeof observation?.clock === 'string' && observation.clock.trim()
+      && observation.clock !== traceClock && Number.isFinite(observation.time_ms)) {
+    return { clock: observation.clock, sampleTime: observation.time_ms };
   }
-  return { clock: null, readTime: timeMs, sampleTime: null };
+  return { clock: null, sampleTime: null };
 }
 
 // Every encoder read that moved an axis or saw a new force request, so autocal can replay each
@@ -105,11 +101,11 @@ function readTiming(observation, traceClock, replyStamped, timeMs) {
 // `session_id` names this process's clock and encoder history; `read` numbers every encoder read
 // of the session, stored or not, and data points record `read_count` at measurement as their
 // place in the history.
-// `force_readings` holds the simulator snapshot of each retained read that carried one, as typed
+// The separate `forceReadings` diagnostic stream holds the simulator snapshot of each retained read that carried one, as typed
 // `proximal_strand_tension` streams (autocal/spool_trace_readings.py), one per scene generation and
 // timing clock. The snapshot is part of the reply to that encoder read and was sampled at the
 // physics step of its angles (`sample_ids`). When the reply's clock sample is on the trace clock,
-// it times both the read and the snapshot (see readTiming); `replyStamped` declares that `timeMs`
+// it can time the snapshot (see diagnosticTiming); `replyStamped` declares that `timeMs`
 // itself comes from the reply. Streams and rows are only ever appended, and a location only goes
 // from unknown to known, so every saved snapshot of the session is a prefix of the later ones
 // (autocal check_snapshot_extends).
@@ -131,8 +127,8 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
     requested_forces_n: ids.map(() => []),
     command_outcomes: ids.map(() => []),
     setpoint_outcomes: ids.map(() => []),
-    force_readings: [],
   };
+  const forceReadings = [];
   const streams = new Map();
   // One location per axis and scene generation, shared by that generation's streams on every clock.
   const generationLocations = new Map();
@@ -140,7 +136,7 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
     if (!generationLocations.has(generation)) generationLocations.set(generation, ids.map(() => null));
     return generationLocations.get(generation);
   };
-  const blank = () => ids.map(() => trace.read.map(() => null));
+  const blank = () => ids.map(() => Array(trace.read.length - 1).fill(null));
   const streamFor = (snapshot, timing) => {
     const key = JSON.stringify([snapshot.generation, timing.clock]);
     if (!streams.has(key)) {
@@ -151,7 +147,7 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
         values_n: blank(), sample_time_ms: blank(), sample_ids: blank(), strand_values_n: blank(),
       };
       streams.set(key, stream);
-      trace.force_readings.push(stream);
+      forceReadings.push(stream);
     }
     return streams.get(key);
   };
@@ -162,12 +158,12 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
     if (current) {
       const locations = locationsOf(snapshot.generation);
       snapshot.byAxis.forEach((reading, axis) => { locations[axis] ??= reading.location; });
-      for (const stream of trace.force_readings) {
+      for (const stream of forceReadings) {
         if (stream.generation !== snapshot.generation) continue;
         locations.forEach((location, axis) => { stream.locations[axis] ??= location; });
       }
     }
-    for (const stream of trace.force_readings) {
+    for (const stream of forceReadings) {
       ids.forEach((_, axis) => {
         const reading = stream === current ? snapshot.byAxis.get(axis) : undefined;
         const located = reading && JSON.stringify(reading.location) === JSON.stringify(stream.locations[axis]);
@@ -205,17 +201,6 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
       const read = parseEncoderReply(reply);
       const readAxes = axes(line);
       if (read.length !== readAxes.length || readAxes.includes(-1)) return;
-      // The snapshot is optional metadata: anything malformed in it is an unavailable sample and
-      // never costs the encoder row, so it is read before the trace state changes.
-      let snapshot = null;
-      let timing;
-      try {
-        snapshot = proximalStrands(observation, readAxes);
-        timing = readTiming(observation, trace.clock, replyStamped, timeMs);
-      } catch {
-        snapshot = null;
-        timing = readTiming(undefined, trace.clock, replyStamped, timeMs);
-      }
       trace.read_count += 1;
       readAxes.forEach((axis, i) => { angles[axis] = read[i]; });
       const moved = !last || angles.some((angle, axis) => (
@@ -225,15 +210,24 @@ export function createSpoolTrace(motorIds, { clock = 'collector.Date.now', reply
         && same(setpoints, last.setpoints)) return;
       last = { angles: [...angles], forces: [...forces], requested: [...requested], outcomes: [...outcomes],
         setpoints: [...setpoints] };
-      pushReadings(snapshot, timing);
       trace.read.push(trace.read_count - 1);
-      trace.time_ms.push(timing.readTime);
+      trace.time_ms.push(timeMs);
       angles.forEach((angle, axis) => trace.angles_deg[axis].push(angle));
       forces.forEach((force, axis) => trace.forces_n[axis].push(force));
       requested.forEach((force, axis) => trace.requested_forces_n[axis].push(force));
       outcomes.forEach((outcome, axis) => trace.command_outcomes[axis].push(outcome));
       setpoints.forEach((outcome, axis) => trace.setpoint_outcomes[axis].push(outcome));
+      // Diagnostics follow the already selected encoder row and cannot affect it.
+      let snapshot = null;
+      let timing = { clock: null, sampleTime: null };
+      try {
+        snapshot = proximalStrands(observation, readAxes);
+        timing = diagnosticTiming(observation, trace.clock, replyStamped, timeMs);
+      } catch {
+        snapshot = null;
+      }
+      pushReadings(snapshot, timing);
     }
   };
-  return { trace, record };
+  return { trace, record, forceReadings };
 }

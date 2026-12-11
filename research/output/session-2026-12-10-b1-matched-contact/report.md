@@ -41,22 +41,24 @@ Both refits start from nominal anchors and use the same 18,000 N rigidity, home-
 
 For each point, square and sum the residuals of its measured ranges. Average those sums over the selected points and take the square root. This is the RMS of per-point residual norms, in mm. The common retained set contains points retained by both fits. All four fits converged and rejected zero points, so each comparison uses the same 200 points for both RMS scores. The result files record the optimizer status and termination message along with rejection counts and identities (zero-based dataset row and point index within the named sweep). [Worn results](evidence/worn.json) · [Clean results](evidence/clean.json)
 
-Truth anchors enter scoring only. The refits isolate the effect of replacing the command and equilibrium span estimates together. The clean run also benefits, consistent with correcting force estimation error even with zero bearing drop. These are fixed-parameter, in-sample refits of archived simulation. The result meets the numeric 1.15 mm target in that diagnostic. Automatic held-state inference, a new held-out calibration and synchronized force sensing on hardware remain open. The whole-machine refit can test a deployable method once it has independent distal-leg inputs. [Replay](replay.py) · [Point correction](../../../autocal/pose_fit.py) · [Station regression](../../../autocal/tests/test_contact_observation.py)
+Truth anchors enter scoring only. The refits isolate the effect of replacing the command and equilibrium span estimates together. The clean run also benefits, consistent with correcting force estimation error even with zero bearing drop. These are fixed-parameter, in-sample refits of archived simulation. The result meets the numeric 1.15 mm target in that diagnostic. Automatic held-state inference, a new held-out calibration and synchronized force sensing on hardware remain open. The whole-machine refit can test a deployable method once it has independent distal-leg inputs. [Replay](replay.py) · [Historical point correction](https://github.com/tobbelobb/hp-sim5/blob/ce2e08d4864a79bf6b5d55176ed489446d0a1c4d/autocal/pose_fit.py#L893) · [Station regression](../../../autocal/tests/test_contact_observation.py)
 
 ## Reproduction
 
-The replay and new native test use source based on revision `36dd731c5c4eea41cc418c11ffef63f91414d184` with the changes linked in this report. Native output used Cargo 1.99.1. The refits used Python 3.14.4 with one OpenBLAS thread. Restore both archived runs under `output/experiments/` using the artifact URIs in [provenance](provenance.json) and verify the SHA-256 digests in the result files.
+The original study used source based on `36dd731c` with the changes in this report. The pinned replay uses `ce2e08d4` from PR #189, which contains that runner and its instrumented fitter. Native output used Cargo 1.99.1. The refits used Python 3.14.4 with one OpenBLAS thread. Restore both archived runs under `output/experiments/` and verify their SHA-256 digests against the result files. [Provenance](provenance.json) · [Runner registry](../../pinned_runners.json)
 
 ```bash
 CARGO_BUILD_JOBS=2 cargo test --manifest-path src/wasm/cable_solver/Cargo.toml \
   --test sheave_friction -- --nocapture
-dir=research/output/session-2026-12-10-b1-matched-contact
+mkdir -p output/b1-matched-contact-replay
 for condition in worn clean; do
   torque=0
   if [ "$condition" = worn ]; then torque=0.002; fi
-  run="output/experiments/b1-cap-${condition}-seed1-20261205-continued"
-  OPENBLAS_NUM_THREADS=1 .venv/bin/python "$dir/replay.py" \
+  run="$PWD/output/experiments/b1-cap-${condition}-seed1-20261205-continued"
+  OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/run_pinned_runner.py dec10-b1-matched-contact -- \
     "$run/sweeps.json" "$run/truth.json" --ea 18000 --torque "$torque" \
-    --output "$dir/evidence/$condition.json"
+    --output "$PWD/output/b1-matched-contact-replay/$condition.json"
 done
 ```
+
+In the pinned rerun, both input hashes and the force-transfer results matched the archived evidence exactly. Anchor and residual scores agreed within 0.00018 mm.

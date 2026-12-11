@@ -15,7 +15,7 @@ import cases from '../../fixtures/kinematics/force_observation.json';
 
 const wasm = new WebAssembly.Module(fs.readFileSync('public/wasm/cable_solver.wasm'));
 
-test.each(cases.motor_cases)('shaft readback at $speed_rad_s rad/s reaches collection', async row => {
+test.each(cases.motor_cases)('shaft readback at $speed_rad_s rad/s reaches research transport only', async row => {
   const world = new ecs.World();
   const id = world.createEntity();
   const motor = new StepperMotorComponent(0, 0, cases.holding_nm, 50, 0, cases.max_speed_rad_s);
@@ -44,13 +44,18 @@ test.each(cases.motor_cases)('shaft readback at $speed_rad_s rad/s reaches colle
     await bridge.sendGCode('M569.4 P40.0 T10');
     engine.stepPhysics(world, dt);
     world.setResource('researchClock', { generation: 1, step: 1, time: dt, source: 'fixture' });
-    const sample = await sampleEncoderNoise(line => bridge.sendGCode(line), ['40.0'],
-      { sampleCount: 1, sleepFn: async () => {} });
-    expect(sample.forceObservation).toMatchObject({ time_ms: 2, generation: 1, source: 'simulator',
+    let response;
+    const sample = await sampleEncoderNoise(async line => {
+      response = await bridge.sendGCode(line);
+      return response;
+    }, ['40.0'], { sampleCount: 1, sleepFn: async () => {} });
+    expect(sample.sampleCount).toBe(1);
+    expect(sample).not.toHaveProperty('forceObservation');
+    expect(response.forceObservation).toMatchObject({ time_ms: 2, generation: 1, source: 'simulator',
       encoder_channels: [{ axis: 'A', driver: '40.0' }],
-      // The reply's own clock sample travels with the snapshot, so the collector times the read by it.
+      // The raw diagnostic snapshot carries its own clock sample.
       clock_sample: { source: 'fixture', time_ms: 2 } });
-    const [reading] = sample.forceObservation.motors;
+    const [reading] = response.forceObservation.motors;
     expect(reading.commanded_torque_nm).toBe(cases.command_nm);
     expect(reading.realized_motor_torque_nm).toBeCloseTo(row.realized_nm, 12);
   } finally { engine.dispose(); }

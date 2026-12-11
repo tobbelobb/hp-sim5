@@ -232,7 +232,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
 
     if (anglesDeg.length === motorIds.length && anglesDeg.every((v) => Number.isFinite(v))) {
       validateAngles?.(anglesDeg);
-      samples.push({ timestampMs: nowMs, anglesDeg, forceObservation: encoderReply?.forceObservation });
+      samples.push({ timestampMs: nowMs, anglesDeg });
       onSample?.({ timestampMs: nowMs, anglesDeg: anglesDeg.slice() });
       const cutoff = nowMs - Math.max(windowMs, vibrationMs) - pollMs;
       while (samples.length > 1 && samples[1].timestampMs <= cutoff) {

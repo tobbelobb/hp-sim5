@@ -530,10 +530,10 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertIn('class="edge unsatisfied" data-from="M8-X3/distal-legs" data-to="B1/worn-top-z"', graph)
         self.assertIn('class="edge satisfied" data-from="M8-X3/force-station" data-to="S5-S6/material-payout"', graph)
         card = page.split('<details class="card" id="B1">', 1)[1].split("</summary>", 1)[0]
-        self.assertIn('Observed distal-leg forces in place of simulator truth from M8/X3</a>', card)
+        self.assertIn('Independent check of estimated effector-side loads from M8/X3</a>', card)
         self.assertIn(">Ready<", card)
         self.assertNotIn("Workflow", page)
-        self.assertIn("- **Waiting on:** Observed distal-leg forces in place of simulator truth from M8/X3", snapshot)
+        self.assertIn("- **Waiting on:** Independent check of estimated effector-side loads from M8/X3", snapshot)
         self.assertIn("```mermaid", snapshot)
         self.assertIn("S5_S6_material_payout -.-> B1_contact_transfer", snapshot)
         self.assertIn("M8_X3_distal_legs --> B1_worn_top_z", snapshot)
@@ -765,6 +765,22 @@ class ProgressMeasurementTests(unittest.TestCase):
         self.assertEqual(history["skipped_revisions"], 1)
         self.assertEqual(len(history["points"]), 1)
         self.assertEqual(history["points"][0]["counts"], load_registry(ROOT)["coverage"])
+
+    def test_autocal_protocol_changes_preserve_history_and_break_lines(self):
+        from physics_dashboard_html import line_chart
+        from physics_progress import autocal_charts
+
+        rows = [dict(machine="hangprinter_3", status="ok", accuracy_mm=1.0, commit=f"c{i}",
+                     date=f"2026-12-0{i}T00:00:00Z", observation_protocol=protocol)
+                for i, protocol in enumerate(("simulator-force", "simulator-force", "hardware-v1", "hardware-v1"), 1)]
+        accuracy, _, _ = autocal_charts(rows)
+        chart = next(spec for spec in accuracy if spec["id"] == "accuracy-hangprinter_3")
+        self.assertEqual(len(chart["series"][0]["points"]), 4)
+        self.assertEqual(chart["events"][0]["commit"], "c3")
+        self.assertIn("firmware replies and encoder-based estimates", chart["events"][0]["text"])
+        html = line_chart(chart, "https://example.invalid")
+        path = html.split('<path class="line" ', 1)[1].split('d="', 1)[1].split('"', 1)[0]
+        self.assertEqual(path.count("M"), 2)
 
     def test_autocal_series_use_medians_gaps_and_utc_order(self):
         from physics_progress import autocal_charts

@@ -194,8 +194,8 @@ geometry. This approximation assumes negligible initial ABC tension and uses
 the configured line stiffness. Collections without a common recorded target
 or usable M666 S, Y and U retain the existing offset fit.
 
-Fixed-pose compliance probes are enabled in supported simulations and opt-in
-on hardware with `--compliance-probe`. Each force step records an encoder
+Fixed-pose compliance probes are off by default. Use `--compliance-probe` on either backend to request probes after a checked encoder bootstrap. Autocal uses those fitted anchors to cap probe forces.
+The [hardware observation contract](../physics/autocal_observation.md) lists the available inputs and firmware parameter assumptions. Each force step records an encoder
 time-series trace throughout the transition and settling window (`level.trace`)
 and reuses quiet tail samples when sufficient. Production calibration defaults
 to the settled-endpoint estimator (`--compliance-estimator settled`). Pass
@@ -222,8 +222,7 @@ OUTPUT --machine hangprinter_3` with `.venv/bin/python`. Use `--stiffness 12000`
 or `--scene public/usd_scenes/hp4_worn_bearings.usda` for controlled variants.
 It retains provenance and both absolute and translation-aligned anchor errors,
 and fails unless normal completion meets `--max-error-mm` (default 1 mm).
-The reference is the initial firmware geometry; a changed-geometry scene needs
-an independently verified reference.
+The default scorer uses the catalog firmware geometry as the simulated reference. When the scene or initial firmware coordinates differ, supply an independently verified scene reference.
 
 The [workspace validation report](../research/output/program-2026-11-15-review-and-harden-stretch-insensitive-autocal-robust-bootstrap-h-3fa9855a/validation/workspace-expansion/report.md)
 preserves the current full-path trials, actual sampled coverage, recorded-data
@@ -275,6 +274,11 @@ For replay without new measurements:
 .venv/bin/python autocal/autocal.py --machine-type slideprinter \
   --dataset PATH_TO_SAVED_SWEEPS.json --no-collect
 ```
+
+Use `--research-replay` for a report-only fit of a historical archive. It
+accepts stale legacy bootstrap hashes, uses the hardware observation allowlist,
+and issues no firmware commands. Live restart verifies the original legacy
+hashes before updating the bootstrap marker.
 
 Recovery orchestration lives in `fit_recovery.py`: restore filtered sweeps/points,
 then optionally seed from an endpoint-preserving sparse subset and refine on the
@@ -587,7 +591,7 @@ the headless manifest records a budget stop rather than normal completion.
 Useful options:
 
 - `--dataset` chooses the working dataset.
-- `--firmware klipper` selects the Klipper API-mode backend. RRF is the default.
+- RRF is the supported live calibration backend. The checked-in Klipper shim needs firmware encoder and scale readback for live calibration. Existing Klipper recordings can be replayed.
 - `--solve-optimizer` accepts `lbfgsb` (default), `lm`, or `trf`.
 - `--trf-solver-fallback` optionally retries an unsuccessful or invalid `lbfgsb`
   restart with bounded `trf`. It is off by default: changing the candidate fits

@@ -53,3 +53,12 @@ def test_validation_rejects_lengths_in_physical_instead_of_canonical_roles(tmp_p
     path.write_text(json.dumps(collection))
     with pytest.raises(AssertionError):
         validate_collection(path)
+
+
+def test_validation_uses_research_reference_with_hardware_only_dataset(tmp_path, collection):
+    path = tmp_path / 'sweeps.json'
+    path.write_text(json.dumps(collection))
+    expected = validate_collection(path)
+    anchors = list(collection['config'].pop('m669').values())
+    path.write_text(json.dumps(collection))
+    assert validate_collection(path, anchors=anchors) == expected
