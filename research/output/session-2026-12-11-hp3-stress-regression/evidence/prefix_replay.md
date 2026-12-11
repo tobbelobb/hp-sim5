@@ -1,5 +1,8 @@
 # Refit the same HP3 measurements
 
+For historical reproduction, use the fitter and runner at `12f6364b`. Subsequent calibration versions exclude the simulator force streams that the historical winding replay used. [Hardware-visible input comparison](../../session-2026-12-11-autocal-path-validation/report.md)
+
+
 The fitter at `d47d3d08` reproduces the selected pre-merge and post-merge anchors through sweep six within 0.00002 mm. Fitting each archived prefix takes seconds and needs no simulator. The precision reported in the published history comes from separate split fits. The maximum absolute coordinate shift in this table is the stopping policy's input.
 
 | Four bootstrap sweeps | First active sweep | Largest coordinate shift, mm | Range RMS after five sweeps, mm |

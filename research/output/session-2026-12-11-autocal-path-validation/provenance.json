@@ -1,0 +1,28 @@
+{
+  "investigation_id": "autocal-path-validation-2026-12-11",
+  "date": "2026-12-11",
+  "source_revision": "1b5107ed8a143e57f2dbdf5557066dede6e72ae9",
+  "baseline_revision": "12f6364be91135be9f68636e82884649b1ef9e60",
+  "baseline_override": "candidate autocal/spool_replay.py to restrict simulator streams in both arms",
+  "machine": [
+    "hangprinter_3",
+    "hangprinter_4",
+    "hangprinter_5_pulley_reduced"
+  ],
+  "evidence_type": [
+    "simulation",
+    "synthetic"
+  ],
+  "status": "exploratory",
+  "initial_strategy_revision": "3308c1fb12d8ac843099d2350b39eed012b761e5",
+  "full_pr_comparison": {
+    "main_revision": "94e1c9fb600440caf1b9eb3ce7acb145a65ce923",
+    "candidate_revision": "3b9b996dd28b04245177b2af8e05b86f4aa73cc9",
+    "cases": [
+      "hangprinter_3",
+      "hangprinter_3_hyst_stickslip",
+      "hangprinter_5_pulley_reduced_hyst_stickslip"
+    ],
+    "evidence": "evidence/default_comparison.json"
+  }
+}

@@ -142,3 +142,11 @@ The [DaRUS spool-physics handoff](../output/session-copacabana-planea/autocal-ha
 - **Constant linear `EA` under-predicts gravity-induced sag on real 12-strand rope.** With physical-Newton `EA = 118.5 kN`, COPacabana's 13.9 → 29.1 kg vertical sag is simulated at `−1.85 mm` vs FARO `−3.69 mm` (P0, `49.8 %` under-prediction) and `−4.40 mm` (P1, `58.0 %` under-prediction), and low-tension boundary poses (`min_F` down to `1–49 N`) soften relative to high-tension `EA`. Current firmware flex compensation (`M666 S` / `winch_spring_constant`) assumes constant linear `EA` and does not model low-tension braid softening or frame compliance.
 - **Swivel-pulley kinematics and drive lag.** `hp-sim5` now simulates moving swivel pulleys (`SwivelPulleyAPI`, flag 4096, matching WireX/IPAnema `pulley_ik` to `1e-15 m`), whereas RRF (`M669`) and Klipper (`winch`) planners still model point anchors. DaRUS-4614 logs also show a uniform `60.5 ms` CNC/drive lag between `x_tar` and `x`; motor inertia and damping in `copacabana.usda` are uncalibrated simulation assumptions (bypassed by `kinematicMotors` in `planeAEncoders`).
 - **Single-trajectory calibration collinearity (`calibration_ablation.py`).** Even with verified `0.084 mm` swivel-pulley IK, fitting `(sx, sy, sz)`, `s_enc`, `d0`, and `EA` on PlaneA alone is strongly collinear: holding `s_enc = 1` (Stage F2) gives the lowest held-out `CircPath` force RMS (`68.0 N`) while driving `EA` to its `300 kN` upper bound and degrading held-out PlaneA force (`79.7 N`), whereas freeing both `s_enc` and anchor scale (Stage F1) reaches `2.74 mm / 38.4 N` on held-out PlaneA and `9.16 mm` on `CircPath` while worsening `CircPath` force to `96.8 N`. Do not treat unconstrained single-trajectory fits as physical anchor dimensions without independent multi-trajectory or survey checks.
+
+
+The checked rough bootstrap can also test how well a refined geometry predicts
+constant-force sweeps. A persistent encoder displacement can pull many points
+together and survive point-level outlier rejection. Paired replay found that
+two worsening path predictions could catch this error, while a later disturbance
+of the opposite sign escaped the check.
+[Recorded data and closed-loop experiments](../output/session-2026-12-11-autocal-path-validation/report.md)

@@ -32,18 +32,35 @@ def _prefix_hash(sweeps):
                                      allow_nan=False).encode()).hexdigest()
 
 
-def write_bootstrap_state(dataset_path, stage, **details):
+def write_bootstrap_state(dataset_path, stage, *, checked_rough_path=None, **details):
     path = Path(dataset_path).with_suffix(".bootstrap_state.json")
     if stage == "complete":
         dataset = load_json_file(dataset_path, schema="sweep_dataset")
         from autocal.equal_strain import is_equal_strain
         if not is_equal_strain(dataset):
             raise ValueError("A complete bootstrap requires equal-strain measurements")
+        if checked_rough_path is not None:
+            details["rough_sha256"] = hashlib.sha256(Path(checked_rough_path).read_bytes()).hexdigest()
         details.update(bootstrap_sweeps=len(dataset["sweeps"]),
                        prefix_sha256=_prefix_hash(dataset["sweeps"]))
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps({"stage": stage, **details}, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
+
+
+def recorded_validation_paths(dataset_path):
+    """Load only rough paths explicitly paired with this recording's checked prefix."""
+    path = Path(dataset_path)
+    marker = path.with_suffix(".bootstrap_state.json")
+    if not marker.exists():
+        return None, 3
+    state = json.loads(marker.read_text())
+    if not state.get("rough_sha256"):
+        return None, 3
+    raw = path.with_suffix(".rough_bootstrap.json").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != state["rough_sha256"]:
+        raise ValueError(f"Recorded rough bootstrap no longer matches its state: {path}")
+    return json.loads(raw), state["bootstrap_sweeps"]
 
 
 def bootstrap_state_error(dataset_path):

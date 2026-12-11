@@ -423,12 +423,12 @@ def _winding_dataset(forces, readings=(), legacy=None, outcomes=None, setpoints=
     return dataset, FlexModel.from_m666(WINDING["m666"], num_axes=1)
 
 
-def _replay(dataset, model):
+def _replay(dataset, model, *, include_simulator=False):
     from autocal.pose_fit import _trace_force_context, dataset_spool_corrections, winding_tensions_with_sources
 
-    traced, forces, sources = _trace_force_context(dataset)
+    traced, forces, sources = _trace_force_context(dataset, include_simulator=include_simulator)
     _, labels = winding_tensions_with_sources(model, traced, forces, sources)
-    return dataset_spool_corrections(dataset, model).item(), forces[1, 0], sources[1, 0], labels[1, 0]
+    return dataset_spool_corrections(dataset, model, include_simulator=include_simulator).item(), forces[1, 0], sources[1, 0], labels[1, 0]
 
 
 _F, _P, _LOSSY, _NOMINAL, _TOTAL = (WINDING[k] for k in (
@@ -450,11 +450,19 @@ _F, _P, _LOSSY, _NOMINAL, _TOTAL = (WINDING[k] for k in (
 def test_winding_replays_each_force_at_its_station(forces, readings, expected, winding_label):
     """A3: an 80 N direction command and a 20 N proximal reading describe the same U=N=2 loading."""
     dataset, model = _winding_dataset(forces, readings)
-    deficit, _, _, label = _replay(dataset, model)
+    deficit, _, _, label = _replay(dataset, model, include_simulator=True)
     assert deficit == pytest.approx(WINDING[expected], rel=1e-12)
     assert deficit != pytest.approx(WINDING["conflated_deficit_mm"], rel=1e-3)
     assert deficit != pytest.approx(WINDING["b1_conflated_deficit_mm"], rel=1e-3)
     assert label == winding_label
+
+
+def test_calibration_winding_ignores_simulator_force_streams():
+    readings = [("proximal_strand_tension", "simulator", [_LOSSY, _LOSSY]),
+                ("total_direction_force", "simulator", [_TOTAL, _TOTAL])]
+    assert _replay(*_winding_dataset([_F, _F], readings)) == _replay(*_winding_dataset([_F, _F]))
+    with pytest.raises(ValueError, match="Missing/non-finite spool tension"):
+        _replay(*_winding_dataset([None, None], readings))
 
 
 def test_nominal_estimate_stays_a_proxy_next_to_an_observed_mover_force():
@@ -527,7 +535,7 @@ def test_force_readings_must_carry_their_provenance(entry, message):
     dataset, model = _winding_dataset([_F, _F])
     dataset["spool_trace"][0]["force_readings"] = [entry]
     with pytest.raises(ValueError, match=message):
-        dataset_spool_corrections(dataset, model)
+        dataset_spool_corrections(dataset, model, include_simulator=True)
 
 
 SNAPSHOT = FORCE_CASES["snapshot_readings"]
@@ -545,10 +553,10 @@ def test_collector_snapshot_winds_at_the_mean_of_the_drum_strands():
     from autocal.pose_fit import dataset_spool_force_summary
 
     dataset, model = _snapshot_dataset()
-    deficit, _, _, label = _replay(dataset, model)
+    deficit, _, _, label = _replay(dataset, model, include_simulator=True)
     assert deficit == pytest.approx(WINDING["expected_deficit_mm"], rel=1e-12)
     assert label == "proximal:simulator"
-    [reading] = dataset_spool_force_summary(dataset)["readings"]
+    [reading] = dataset_spool_force_summary(dataset, include_simulator=True)["readings"]
     assert reading["timing"] == "aligned" and reading["max_abs_lag_ms"] == 0.0
     assert reading["assumptions"] == SNAPSHOT["force_reading"]["inference"]["assumptions"]
 
@@ -568,14 +576,14 @@ def test_strand_values_must_reduce_to_the_reading(changes, message):
     from autocal.pose_fit import dataset_spool_corrections
 
     with pytest.raises(ValueError, match=message):
-        dataset_spool_corrections(*_snapshot_dataset(**changes))
+        dataset_spool_corrections(*_snapshot_dataset(**changes), include_simulator=True)
 
 
 def test_declared_negative_processing_drops_a_cell_with_a_negative_strand():
     from autocal.pose_fit import dataset_spool_force_summary
 
     dataset, _ = _snapshot_dataset(strand_values_n=[[[19, 21], [-1, 41]]], negative_values="unavailable")
-    summary = dataset_spool_force_summary(dataset)
+    summary = dataset_spool_force_summary(dataset, include_simulator=True)
     [reading] = summary["readings"]
     assert reading["dropped_negative"] == 1 and reading["cells"] == 1
     # The dropped 20 N mean is not wound; with no other force the winding row stays unresolved.
@@ -602,8 +610,10 @@ def test_overlapping_readings_of_one_quantity_are_rejected():
 
     dataset, model = _winding_dataset([_F, _F], [("proximal_strand_tension", "sensor", [_P, _P]),
                                                  ("proximal_strand_tension", "simulator", [None, _P])])
+    # Calibration uses the hardware sensor even when a diagnostic snapshot overlaps.
+    assert dataset_spool_corrections(dataset, model).item() == pytest.approx(WINDING["expected_deficit_mm"])
     with pytest.raises(ValueError, match="overlapping proximal_strand_tension"):
-        dataset_spool_corrections(dataset, model)
+        dataset_spool_corrections(dataset, model, include_simulator=True)
 
 
 def test_unreported_commands_stay_identifiable_as_assumptions():

@@ -78,7 +78,7 @@ def test_collector_snapshots_merge_append_only_and_replay(saves):
     assert saves[2]["force_readings"][0]["locations"][1]
     for order in (saves, saves[::-1], (saves[1], saves[0], saves[3], saves[2])):
         assert _merge(*order)["spool_trace"] == [{**last, "mm_per_degree": [1.0, 1.0]}]
-    summary = dataset_spool_force_summary(_merge(*saves))
+    summary = dataset_spool_force_summary(_merge(*saves), include_simulator=True)
     assert [(r["cells"], r["timing"]) for r in summary["readings"]] == [(2, "aligned"), (2, "aligned")]
     # Row 2 had an incomplete A strand set and no B motor; row 3 reads A at the 20 N mean.
     assert last["force_readings"][0]["values_n"] == [[None, None, None, 20, None], [None, None, None, 8, None]]

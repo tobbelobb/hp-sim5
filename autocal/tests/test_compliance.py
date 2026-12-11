@@ -320,7 +320,7 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
         return replies.get(cmd, "")
 
     from autocal.stopping import StopDecision
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
     monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
     monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
@@ -1052,7 +1052,6 @@ def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing
 
         def fake_plan(path, **kwargs):
             ds_now = ac._load_json(path)
-            out_path = kwargs["collector_output"]
             return {
                 "anchors": HP3_ANCHORS.copy(),
                 "home_offsets_mm": np.zeros(4),
@@ -1061,11 +1060,15 @@ def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing
                 "cost_noise_normalized": 1.0,
                 "covariance_scaled": np.eye(12, dtype=float),
                 "dataset": ds_now,
-                "collect_command": [
-                    "node", "autocal/control/cli/collect_sweep_data.mjs",
-                    "--output-file", str(out_path), "--compliance-probe", "2,3,1",
-                ],
             }
+
+        def plan_collection(fit, path, **options):
+            return {**fit, "collect_command": [
+                "node", "autocal/control/cli/collect_sweep_data.mjs",
+                "--output-file", str(options["collector_output"]), "--compliance-probe", "2,3,1",
+            ]}
+
+        monkeypatch.setattr(ac, "plan_ellipse_sweep", plan_collection)
 
         def fake_popen(cmd, **_kwargs):
             collected_cmds.append(list(cmd))
@@ -1088,11 +1091,11 @@ def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing
             return _Proc()
 
         decisions = iter([
-            StopDecision(1, True, False, None, "continue"),
-            StopDecision(1, True, False, None, "continue"),
+            StopDecision(1, True, False, None, "collect"),
+            StopDecision(1, True, False, None, "collect"),
             StopDecision(1, True, False, None, "accept"),
         ])
-        monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+        monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
         monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
         monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
         monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda *a, **kw: {"uncertainty_mm": 0.5, "single_unit_coordinates": [], "uncertainty_scope": "fixed_stiffness"})
@@ -1171,7 +1174,7 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
         monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: (HP3_ANCHORS.copy(), {"ready": True}))
         monkeypatch.setattr(ac, "write_sensor_force_profile", lambda p, *_a, **_kw: (p.write_text("{}") or True))
         monkeypatch.setattr(ac, "write_bootstrap_state", lambda *_a, **_kw: None)
-        monkeypatch.setattr(ac, "plan_next_ellipse_sweep", lambda path, **_kw: {
+        monkeypatch.setattr(ac, "fit_for_planning", lambda path, **_kw: {
             "anchors": HP3_ANCHORS.copy(),
             "home_offsets_mm": np.zeros(4),
             "machine_type": "hangprinter_3",
@@ -1516,7 +1519,7 @@ def test_finding1_and_finding5_export_gate_preserves_intrinsic_ea_and_tracks_pro
         return replies.get(cmd, "")
 
     from autocal.stopping import StopDecision
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
     monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
     monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))

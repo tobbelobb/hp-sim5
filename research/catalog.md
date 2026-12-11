@@ -54,6 +54,8 @@ The following comparisons use simulated machines and datasets.
   Paired with lossless logo prints, stress losses moved the effector by at most
   21 µm on HP4 and 50 µm on HP3.
   [One-drum sweep and logo prints](output/session-2026-12-11-ex7-position-mode-bound/report.md)
+- **Calibration under trajectory disturbances.** Paired closed-loop runs and recorded encoder perturbations test sweep selection, independent prediction checks and verified firmware application. [Results and reproduction](output/session-2026-12-11-autocal-path-validation/report.md)
+
 - **Pulley force transfer on reversal.** Matched native loads retain opposite
   drops after opposite approaches. Reading the individual strand loads reduces
   the archived worn top-Z error to +0.104 mm at fixed stiffness.

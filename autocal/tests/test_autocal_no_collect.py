@@ -88,13 +88,13 @@ def test_resolved_boundary_replans_without_refitting_but_transport_failure_abort
         data = ac._load_json(data_path)
         fits.append(len(data['sweeps']))
         plan = _fake_plan()
-        plan.update(dataset=data, cfg_path=tmp_path/'cfg.txt', collect_command=['node', 'collector', '--output-file', str(kwargs['collector_output'])])
+        plan.update(dataset=data)
         return plan
     def replan(frozen, data_path, **kwargs):
         assert fits == [3]
         assert len(frozen['dataset']['sweeps']) == 3
-        assert len(frozen['dataset']['acquisition_rejections']) == 1
-        replans.append(frozen)
+        if frozen['dataset'].get('acquisition_rejections'):
+            replans.append(frozen)
         return {**frozen, 'collect_command': ['node', 'collector', '--output-file', str(kwargs['collector_output'])]}
     def collect(self, command):
         collectors.add(self)
@@ -109,7 +109,7 @@ def test_resolved_boundary_replans_without_refitting_but_transport_failure_abort
             ac._write_json(output, rejected)
         else:
             _write_dataset(output, sweeps=1)
-    monkeypatch.setattr(ac, 'plan_next_ellipse_sweep', fitted)
+    monkeypatch.setattr(ac, 'fit_for_planning', fitted)
     monkeypatch.setattr(ac, 'plan_ellipse_sweep', replan)
     monkeypatch.setattr(ac, '_print_ellipse_plan', lambda *a, **kw: None)
     monkeypatch.setattr(ac, '_plan_hits_underconstrained_penalty', lambda *a: False)
@@ -161,7 +161,7 @@ def test_final_application_does_not_retry_and_preserves_stop_reason(tmp_path, mo
             return "A:0.00, 0.00, 0.00\nB:1.00, 0.00, 0.00\nC:0.00, 1.00, 0.00"
         return ""
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fit)
+    monkeypatch.setattr(ac, "fit_for_planning", fit)
     monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
     monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
     monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
@@ -218,7 +218,7 @@ def test_full_auto_applies_the_newest_fit_with_its_own_radius(tmp_path, monkeypa
                     dataset_for_estimation=dataset_with_modeled_lengths(raw, params))
         return plan
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *_args: False)
     monkeypatch.setattr(ac, "_m666_from_plan", lambda plan: f"M666 R{plan['radius']}")
@@ -270,7 +270,7 @@ def test_full_auto_loop_no_collect_exits_when_replay_depletes(tmp_path, monkeypa
     def fail_wait(*_args, **_kwargs):
         raise AssertionError("rrf_simulator wait should not run with --sim --no-collect")
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", lambda *_args, **_kwargs: _fake_plan())
+    monkeypatch.setattr(ac, "fit_for_planning", lambda *_args, **_kwargs: _fake_plan())
     monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(ac, "_send_rrf_gcode", fake_send)
     monkeypatch.setattr(ac, "_append_jsonl", lambda *_args, **_kwargs: None)
@@ -495,7 +495,7 @@ def test_full_auto_applies_newest_fit_after_patience(tmp_path, monkeypatch, caps
         sent.append(gcode)
         return "ok"
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda plan: _uncertainty_details(fake_cost(plan)))
     monkeypatch.setattr(ac, "_plan_primary_cost", fake_cost)
     monkeypatch.setattr(ac, "_plan_covariance_summary", fake_cov_summary)
@@ -628,7 +628,7 @@ def test_full_auto_skips_a_newest_fit_whose_uncertainty_diverged(tmp_path, monke
         sent.append(gcode)
         return "ok"
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda plan: _uncertainty_details(fake_cost(plan)))
     monkeypatch.setattr(ac, "_plan_primary_cost", fake_cost)
     monkeypatch.setattr(ac, "_plan_covariance_summary", fake_cov_summary)
@@ -755,7 +755,7 @@ def test_full_auto_underconstrained_recovery_reuses_warm_start_and_keeps_collect
         sent.append(gcode)
         return "ok"
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan_next)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan_next)
     monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda plan: _uncertainty_details(fake_cost(plan)))
     monkeypatch.setattr(ac, "_plan_primary_cost", fake_cost)
     monkeypatch.setattr(ac, "_plan_covariance_summary", fake_cov_summary)
@@ -923,7 +923,7 @@ def test_full_auto_underconstrained_recovery_still_replays_next_sweep(
     def fake_cov_summary(_plan):
         return 1.0, 1.0, True
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda plan: _uncertainty_details(fake_cost(plan)))
     monkeypatch.setattr(ac, "_plan_primary_cost", fake_cost)
     monkeypatch.setattr(ac, "_plan_covariance_summary", fake_cov_summary)
@@ -1005,7 +1005,7 @@ def test_spool_fitting_run_stops_when_every_future_prediction_fails(tmp_path, mo
         plan["dataset"] = ac._load_json(path)
         return plan
 
-    monkeypatch.setattr(ac, "plan_next_ellipse_sweep", fake_plan)
+    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
     monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *_args: False)
     rc = ac.main([

@@ -1,6 +1,7 @@
 """Stable-estimate, patience and stop-file policy for the calibration loop."""
 from __future__ import annotations
 
+from autocal.bootstrap_validation import corroborated_checkpoint
 from autocal.dataset_roles import measurement_groups
 
 from dataclasses import dataclass, field
@@ -10,7 +11,7 @@ from typing import Callable, Optional
 import numpy as np
 
 from autocal._autocal_common import (
-    FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON,
+    BOOTSTRAP_VALIDATION_STOP_REASON, FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON,
     _float_or_none, _fmt_float,
 )
 
@@ -81,11 +82,14 @@ class StopDecision:
     step_mm: Optional[float]
     decision: str
     good_fit_hit: bool = False
+    checkpoint: Optional[int] = None
 
     @property
     def reason(self) -> Optional[str]:
         if self.decision != "accept":
             return None
+        if self.checkpoint is not None:
+            return BOOTSTRAP_VALIDATION_STOP_REASON
         if self.good_fit_hit:
             return "good-fit"
         return STABLE_STOP_REASON if self.stable_hit else FULL_AUTO_STOP_REASON_PATIENCE
@@ -153,8 +157,13 @@ class StoppingPolicy:
         plan = current.get("plan") or {}
         dataset = plan.get("dataset") or {}
         points = [point for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-        extra_coverage = (sum(any(extra.get("accepted") for extra in point.get("extra_sensor_ranges", []))
-                              for point in points) / len(points)) if points else 0.
+        # A redundant range on the training path independently checks the pose
+        # under the loads used for the fit. Use the existing coverage threshold
+        # for both the redundant-range stop and the rough-path fallback.
+        redundant_ranges = bool(points) and sum(
+            any(extra.get("accepted") for extra in point.get("extra_sensor_ranges", []))
+            for point in points
+        ) >= len(points) / 2
         std = _float_or_none(current.get("max_std_mm"))
         rms = _float_or_none((plan.get("pose_fit") or {}).get("rms_mm"))
         hp5 = (self.last_hp5_groups > 0
@@ -165,7 +174,7 @@ class StoppingPolicy:
         hp5_good_std = max(HP5_GOOD_STD_MM, self.stable_step_mm)
         hp5_stable_unc = max(HP5_STABLE_UNCERTAINTY_MM, 2.0 * self.stable_step_mm)
         qualified = (hp5 and admissible and not underconstrained and not refit_failed and self.stable_step_mm > 0
-                     and groups >= 4 and extra_coverage >= 0.5
+                     and groups >= 4 and redundant_ranges
                      and not plan.get("info_rank_deficient", True)
                      and (plan.get("pose_fit") or {}).get("stretch_corrected", False)
                      and std is not None and std <= hp5_good_std and rms is not None)
@@ -202,6 +211,8 @@ class StoppingPolicy:
             f"streak={self.stable_streak}/{STABLE_SWEEPS}"
             f" good_fits={self.good_fit_streak}/2"
         )
-        accept = not underconstrained and (good_fit_hit or stable_hit or self.no_improve >= self.patience)
+        checkpoint = (corroborated_checkpoint(history) if admissible and not underconstrained and not refit_failed
+                      and not redundant_ranges and self.stable_step_mm > 0 else None)
+        accept = not underconstrained and (checkpoint is not None or good_fit_hit or stable_hit or self.no_improve >= self.patience)
         return StopDecision(rank, bool(improved), stable_hit, step_mm,
-                            "accept" if accept else "collect", good_fit_hit)
+                            "accept" if accept else "collect", good_fit_hit, checkpoint)
