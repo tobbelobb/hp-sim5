@@ -209,6 +209,12 @@
       "kind": "simulation",
       "path": "research/output/session-2026-12-10-unified-cable-solver/report.md",
       "scope": "Analytic slack engagement, passive chain energy, aggregate drive limits and recorded path reversal. Includes failed-step rollback, timestep refinement against a circular orbit and a turning arm, DaRUS replays, Node timings and firmware-driven calibration."
+    },
+    {
+      "id": "hp3-stress-regression",
+      "kind": "simulation",
+      "path": "research/output/session-2026-12-11-hp3-stress-regression/report.md",
+      "scope": "HP3 needed more sweeps after the first four measurements changed. A test found that simulated motor friction could speed up a shaft. The first fix stopped the shaking but failed the full stress calibration."
     }
   ],
   "metrics": [

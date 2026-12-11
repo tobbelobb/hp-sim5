@@ -294,7 +294,8 @@
       ],
       "open_gaps": [
         "A1",
-        "A18"
+        "A18",
+        "A21"
       ],
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
@@ -306,7 +307,8 @@
         "planea",
         "nuisance",
         "exceptions",
-        "unified-cable-solver"
+        "unified-cable-solver",
+        "hp3-stress-regression"
       ],
       "work_package": "physics/work_packages/M4-M6.md",
       "milestones": [
@@ -314,6 +316,17 @@
           "id": "simulated-disturbances",
           "title": "Motor friction and cogging simulated in every drive mode",
           "state": "done"
+        },
+        {
+          "id": "passive-torque-mode-friction",
+          "title": "Keep motor friction from adding energy during a torque hold",
+          "state": "open",
+          "gaps": [
+            "A21"
+          ],
+          "touches": [
+            "src/wasm/cable_solver/src/engine.rs"
+          ]
         },
         {
           "id": "position-mode-bound",
@@ -1012,6 +1025,12 @@
       "title": "Each shaft turns from the combined cable loads",
       "importance": 2,
       "why": "Applying each shaft rotation once removed the dependence on intermediate corrections in the recorded stress cases."
+    },
+    {
+      "id": "A21",
+      "title": "Simulated motor friction can speed up a shaft",
+      "importance": 3,
+      "why": "The shaft can shake under steady torque. A first fix stopped the shaking but made the HP3 stress calibration fail to finish."
     }
   ],
   "glossary": [

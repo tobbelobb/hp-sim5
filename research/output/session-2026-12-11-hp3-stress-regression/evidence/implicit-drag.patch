@@ -1,0 +1,110 @@
+--- a/src/wasm/cable_solver/src/engine.rs
++++ b/src/wasm/cable_solver/src/engine.rs
+@@ -2705,10 +2705,6 @@
+             let stiction = or(e[117], 0.003 * e[109]);
+             let stribeck = or(e[118], 1.0);
+             let (cog, periods) = (or(e[119], 0.01 * e[109]), or(e[120], e[110]));
+-            let drag = |w: f64| {
+-                let smooth = w / (w.abs() + 1e-3);
+-                (-windage * w * w.abs(), -(coulomb + stiction * (-w.abs() / stribeck).exp()) * smooth)
+-            };
+             // The drive's torque k_t·I and, in position modes, its stiffness
+             // ∂τ/∂θ, which the spool's step and the cable solve both treat
+             // implicitly. The servo's current limit is applied below.
+@@ -2736,18 +2732,30 @@
+             };
+             let (delta, drive) = if torque_mode {
+                 self.entities[id][134] = drive;
+-                let (windage, friction) = drag(omega);
+                 let cogging = -cog * sin(periods * angle);
+-                let drive = drive + windage + friction + cogging;
+-                let delta = if e[60] > 0.0 && valid_dt {
++                let (free, mobility) = if e[60] > 0.0 && valid_dt {
+                     let spring = e[59] + e[58] * omega;
+-                    (omega + (dt / inertia) * (drive + spring))
+-                        / (1.0 + dt * e[58] / inertia + dt * dt * e[60] / inertia)
+-                        - omega
++                    let mobility = dt / (inertia + dt * e[58] + dt * dt * e[60]);
++                    (mobility * (inertia * omega / dt + drive + cogging + spring), mobility)
+                 } else {
+-                    (drive + e[59]) / inertia * dt
++                    (omega + (drive + cogging + e[59]) * dt / inertia, dt / inertia)
+                 };
+-                (delta, drive)
++                let resistance = |speed: f64| {
++                    windage * speed * speed
++                        + (coulomb + stiction * (-speed / stribeck).exp()) * speed / (speed + 1e-3)
++                };
++                let next = if valid_dt {
++                    let (mut lo, mut hi) = (0.0, free.abs());
++                    for _ in 0..32 {
++                        let w = 0.5 * (lo + hi);
++                        if w + mobility * resistance(w) > free.abs() { hi = w; } else { lo = w; }
++                    }
++                    (0.5 * (lo + hi)).copysign(free)
++                } else {
++                    free
++                };
++                let shaft_torque = drive + cogging - resistance(next.abs()).copysign(next);
++                (next - omega, shaft_torque)
+             } else {
+                 // Linearly implicit Euler on the rotor's angle relative to its
+                 // housing: the cable solve sees the same stiffness (see
+--- a/src/wasm/cable_solver/tests/native_engine.rs
++++ b/src/wasm/cable_solver/tests/native_engine.rs
+@@ -251,7 +251,7 @@
+ }
+
+ #[test]
+-fn torque_mode_is_unchanged_and_reads_back_its_electric_torque() {
++fn torque_mode_reads_back_electric_torque_and_balances_end_speed_drag() {
+     for omega in [-50.0, -0.3, 0.0, 2e-4, 7.0] {
+         let mut e = motor(1e-3);
+         e[57] = 1.0;
+@@ -260,15 +260,41 @@
+         let mut w = world(vec![e], vec![]);
+         w.step(DT).unwrap();
+         let e = w.entities[0];
+-        // The model from before A3: torque mode's own losses, defaulted
+-        // from the holding torque, with the angle the step started from.
++        // Electromagnetic torque and cogging use the predicted rotor state.
++        // Passive losses balance that drive at the end speed.
+         let angle = omega * DT;
+         let electric = 0.2 * (1.0 - omega.abs() / 600.0) - 0.5 / 600.0 * omega;
+-        let windage = -0.02 * 1e-3 * omega * omega.abs();
+-        let stribeck = -(0.001 + 0.0015 * (-omega.abs()).exp()) * (omega / (omega.abs() + 1e-3));
++        let end = e[74];
++        let windage = -0.02 * 1e-3 * end * end.abs();
++        let stribeck = -(0.001 + 0.0015 * (-end.abs()).exp()) * (end / (end.abs() + 1e-3));
+         let cogging = -0.005 * (50.0 * angle).sin();
+         let expected = omega + (electric + windage + stribeck + cogging) / 1e-3 * DT;
+-        assert!((e[74] - expected).abs() < 1e-12 * (1.0 + omega.abs()), "{} != {expected}", e[74]);
++        assert!((end - expected).abs() < 1e-9 * (1.0 + end.abs()), "{end} != {expected}");
+         assert!((e[134] - electric).abs() < 1e-15, "{} != {electric}", e[134]);
++    }
++}
++
++#[test]
++fn torque_mode_bearing_losses_cannot_reverse_a_free_rotor() {
++    // This small start speed is in the steep part of the smoothed dry
++    // friction law. At 2 ms the old explicit update shoots past zero and
++    // increases the speed by over 100 times in one step.
++    for dt in [0.002, 0.0005] {
++        for start in [-0.001_f64, 0.001] {
++            let mut e = motor(5e-5);
++            e[57] = 1.0;
++            e[109] = 0.0;
++            e[115..121].copy_from_slice(&[0.0, 0.008, 0.012, 0.25, 0.0, 1.0]);
++            e[74] = start;
++            let mut w = world(vec![e], vec![]);
++            let mut prev = start;
++            for _ in 0..8 {
++                w.step(dt).unwrap();
++                let end = w.entities[0][74];
++                assert!(end * start >= 0.0 && end.abs() <= prev.abs(), "{prev} -> {end}");
++                prev = end;
++            }
++            assert!(prev.abs() < start.abs() / 1000.0, "{prev}");
++        }
+     }
+ }
