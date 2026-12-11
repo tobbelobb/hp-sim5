@@ -59,9 +59,6 @@ export function runFixture(fixture, { cableSolverBackend = null } = {}) {
     if (kind === 'entity') return value == null ? null : ids[value];
     if (kind === 'entities') return value.map(name => ids[name]);
     if (kind === 'vectors') return value.map(point => vector(point));
-    if (kind === 'contacts') return value.map(contact => ({ ...contact,
-      ball_id: ids[contact.ball_id], obs_id: ids[contact.obs_id], direction: vector(contact.direction),
-    }));
     if (kind.endsWith('Map') && kind !== 'entityMap') return Object.fromEntries(Object.entries(value).map(
       ([key, item]) => [key, decode(item, kind.slice(0, -3))]));
     if (kind === 'entityMap') return Object.fromEntries(Object.entries(value).map(
@@ -77,8 +74,6 @@ export function runFixture(fixture, { cableSolverBackend = null } = {}) {
       component = new Type(args[0].map(name => ids[name]));
     } else if (name === 'RigidBodyMemberComponent') {
       component = new Type(ids[args[0]], vector(args[1]), quaternion(args[2]), args[3]);
-    } else if (name === 'DistanceConstraintComponent') {
-      component = new Type(ids[args[0]], ids[args[1]], ...args.slice(2));
     } else if (name === 'SpoolStateComponent') {
       component = new Type(args[0], vector(args[1]), quaternion(args[2]));
     } else if (name === 'MomentOfInertiaComponent') {
@@ -100,7 +95,6 @@ export function runFixture(fixture, { cableSolverBackend = null } = {}) {
   function resources(values = {}, entityValues = {}, mapValues = {}) {
     for (const [key, value] of Object.entries(values)) {
       world.setResource(key, ['gravity', 'defaultPlaneNormal'].includes(key) ? vector(value)
-        : key === 'ball_obstacle_contacts' ? decode(value, 'contacts')
         : key === 'grabbedBall' && value != null ? ids[value] : value);
     }
     for (const [key, definition] of Object.entries(entityValues)) {
@@ -156,9 +150,6 @@ export function runFixture(fixture, { cableSolverBackend = null } = {}) {
     if (kind === 'entities') return value.map(id => names[id]);
     if (kind === 'booleans') return value.map(Boolean);
     if (kind === 'vectors') return value.map(point => encode(point, 'vector'));
-    if (kind === 'contacts') return value.map(contact => ({ ...contact,
-      ball_id: names[contact.ball_id], obs_id: names[contact.obs_id], direction: encode(contact.direction, 'vector'),
-    }));
     if (kind.endsWith('Map') && kind !== 'entityMap') return Object.fromEntries(Object.entries(value).map(
       ([key, item]) => [key, encode(item, kind.slice(0, -3))]));
     if (kind === 'entityMap') return Object.fromEntries(Object.entries(value).map(
@@ -229,7 +220,7 @@ export function runFixture(fixture, { cableSolverBackend = null } = {}) {
         component.machineEffectorCenters[machine], component.centerSources[machine], world), 'quaternion') };
     });
     if (fixture.snapshotResources) state.resources = Object.fromEntries(fixture.snapshotResources.map(
-      key => [key, key === 'ball_obstacle_contacts' ? encode(world.getResource(key), 'contacts') : ['gravity', 'defaultPlaneNormal'].includes(key)
+      key => [key, ['gravity', 'defaultPlaneNormal'].includes(key)
         ? encode(world.getResource(key), 'vector') : world.getResource(key) ?? null]));
     if (fixture.snapshotMapResources) state.mapResources = Object.fromEntries(fixture.snapshotMapResources.map(
       key => [key, Object.fromEntries(world.getResource(key) ?? [])]));

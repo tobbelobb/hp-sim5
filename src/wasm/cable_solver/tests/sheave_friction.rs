@@ -60,7 +60,7 @@ fn chain_at_radius(lossy: bool, rim: f64, pretension: f64, radius: f64,
         (ROLLING, true, PI * r),
         (ATTACHMENT, true, 0.0),
     ];
-    let mut d = path(&links, &segs, EA, 0.0, 10.0);
+    let mut d = path(&links, &segs, EA, 0.0);
     d[6] = half_width;
     let mut w = world(es, vec![d]);
     w.options[1] = 0.0; // no gravity: only the driven end loads the line
@@ -347,7 +347,7 @@ fn shared_contact_vectors_reproduce_all_native_strand_tensions() {
             spans.push(Seg { a: i, b: i + 1, pa: [x, y, 0.], pb: [x, -1.-y, 0.],
                              rest: 1. / (1. + initial_load / EA) });
         }
-        let mut data = path(&links, &spans, EA, 0., 10.);
+        let mut data = path(&links, &spans, EA, 0.);
         data[6] = half;
         let mut w = world(entities, vec![data]);
         w.options[1] = 0.;

@@ -24,7 +24,7 @@ fn spool_on_line(kind: f64, inertia: f64, torque_mode: bool, damping: f64) -> Ph
     let anchor = fixed(1, [1.0, R, 0.0], 0.0);
     let segs = [Seg { a: 0, b: 1, rest: 0.999, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
     let links = [(kind, false, 0.0), (ATTACHMENT, false, 0.0)];
-    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 1e4, damping, 4.0)]);
+    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 1e4, damping)]);
     w.options[1] = 0.0;
     w
 }
@@ -77,7 +77,7 @@ fn hanging(load: f64) -> PhysicsWorld {
     let m = mass(1, [R, -1.0, 0.0], load / (R * G));
     let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [R, 0.0, 0.0], pb: [R, -1.0, 0.0] }];
     let links = [(HYBRID, false, 2.0), (ATTACHMENT, false, 0.0)];
-    world(vec![s, m], vec![path(&links, &segs, 1e4, 10.0, 4.0)])
+    world(vec![s, m], vec![path(&links, &segs, 1e4, 10.0)])
 }
 fn kinetic(w: f64) -> f64 {
     1e-4 * w * w + 0.01 + 0.02 * (-w / 0.5).exp()
@@ -98,15 +98,15 @@ fn yielding_motor_keeps_its_friction() {
             w.step(dt).unwrap();
         }
         assert!((w.entities[0][66] - held).abs() < 1e-7, "{substeps}: {}", w.entities[0][66] - held);
-        // 50 mN·m more: the drive yields in the solve and the line runs out
-        // at the speed where the friction takes the excess.
+        // 50 mN·m more: the drive saturates after the solve and the line runs
+        // out at the speed where the friction takes the excess.
         let mut w = hanging(0.1);
         for _ in 0..750 * substeps {
             w.step(dt).unwrap();
         }
         let e = w.entities[0];
         let excess = R * tension(&mut w, 0, 0) - 0.05;
-        assert!(e[74].abs() > 0.1 && e[134] == 0.05, "{substeps}: {} {}", e[148], e[134]);
+        assert!(e[74].abs() > 0.1 && e[134] == 0.05, "{substeps}: {} {}", e[74], e[134]);
         assert!((kinetic(e[74].abs()) - excess).abs() < 1e-5, "{substeps}: {} at {} != {excess}", kinetic(e[74].abs()), e[74]);
     }
 }
@@ -128,7 +128,7 @@ fn servo_drive_stays_within_its_current_limit_when_the_load_steps() {
     let anchor = fixed(1, [1.0, R, 0.0], 0.0);
     let segs = [Seg { a: 0, b: 1, rest: 1.0 / 1.014, pa: [0.0, R, 0.0], pb: [1.0, R, 0.0] }];
     let links = [(HYBRID, false, 0.0), (ATTACHMENT, false, 0.0)];
-    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 100.0, 0.0, 4.0)]);
+    let mut w = world(vec![s, anchor], vec![path(&links, &segs, 100.0, 0.0)]);
     w.options[1] = 0.0;
     for _ in 0..1000 {
         w.step(0.002).unwrap();
@@ -174,7 +174,7 @@ fn series(limits: [f64; 2]) -> PhysicsWorld {
     ];
     let links = [(HYBRID, false, 0.0), (ROLLING, true, 0.0), (ATTACHMENT, false, 0.0)];
     let entities = vec![motor(0, [0.0; 3], limits[0]), motor(1, b, limits[1]), fixed(2, [1.0, R, 0.0], 0.0)];
-    let mut w = world(entities, vec![path(&links, &segs, 1e4, 0.0, 4.0)]);
+    let mut w = world(entities, vec![path(&links, &segs, 1e4, 0.0)]);
     w.options[1] = 0.0;
     w
 }

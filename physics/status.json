@@ -300,7 +300,7 @@
         "src/wasm/cable_solver/tests/native_engine.rs",
         "tests/benchmark/open_loop_torque_balance.test.mjs",
         "autocal/tests/test_force_ripple.py",
-        "src/wasm/cable_solver/tests/coupled_solve.rs"
+        "src/wasm/cable_solver/tests/solver.rs"
       ],
       "evidence": [
         "planea",
@@ -650,7 +650,7 @@
         "tests/js/usd/cableSceneBaker.test.js",
         "tests/benchmark/native_physics_engine.test.mjs",
         "autocal/tests/test_range_model.py",
-        "src/wasm/cable_solver/tests/coupled_solve.rs"
+        "src/wasm/cable_solver/tests/solver.rs"
       ],
       "evidence": [
         "semantic-audit",
@@ -769,7 +769,7 @@
         "A10"
       ],
       "tests": [
-        "src/wasm/cable_solver/tests/coupled_solve.rs"
+        "src/wasm/cable_solver/tests/solver.rs"
       ],
       "evidence": [
         "hp4-slack-strands",

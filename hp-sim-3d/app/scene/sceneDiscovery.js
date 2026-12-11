@@ -12,7 +12,6 @@ export function createSceneBuildRegistry() {
         bodyPrims: [],
         jointPrims: [],
         pathPrims: [],
-        distanceJointPrims: [],
         rigidBodyPrims: [],
         entityToRigidBody: new Map(),
         jointEntityMap: new Map(),
@@ -40,10 +39,6 @@ export function discoverScenePrims(context, registry) {
 
         if (prim.type === 'definition' && prim.defType === 'CableJoint') {
             registry.jointPrims.push(prim);
-        }
-
-        if (prim.type === 'definition' && prim.defType === 'DistancePhysicsJoint') {
-            registry.distanceJointPrims.push(prim);
         }
 
         if (isRigidBodyPrim(prim)) {

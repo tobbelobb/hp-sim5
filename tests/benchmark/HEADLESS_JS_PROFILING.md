@@ -74,7 +74,7 @@ node scripts/summarize_v8_profile.mjs output/experiments/headless-profile/heap.j
   > output/experiments/headless-profile/heap-summary.json
 ```
 
-Repeat for HP3/HP4, `--layering on/off`, and logo/autocal workloads. Keep the same
+Repeat for HP3/HP4/HP5, `--layering on/off`, and logo/autocal workloads. Keep the same
 command stream across layering cases to isolate the layering flag and bake.
 `--scene FILE.usda` selects a frozen original scene with non-default physical
 parameters. `--closed-loop` selects initial motor mode; saved settings in an
@@ -134,9 +134,18 @@ substitutes another engine. Missing/stale native defaults require
 and is only valid with `--solver native`. Results identify the solver, engine,
 artifact SHA-256, build profile and build source hashes.
 
+Binaries built before [PR #196](https://github.com/tobbelobb/hp-sim5/pull/196)
+read a solver iteration count from each cable path record, which the current
+host leaves at zero. To time such a binary, add `--legacy-solver-iterations N`
+with the count its revision used (HP4 logo 10, HP3 and HP5 logo 1, autocal 20).
+`scripts/bench_solver.sh` does this for an old baseline when
+`LEGACY_BASELINE=1`. The count is written once, when the paths are created, as
+the old host did, so the timed steps carry no extra work. Current binaries
+ignore the value.
+
 Release and profiling builds default to PGO and host CPU tuning. Install the
 matching tools with `rustup component add llvm-tools-preview`. Training happens
-only in the build command: four worlds, 40,000 total fixed updates, no Rerun,
+only in the build command: five worlds, 50,000 total fixed updates, no Rerun,
 firmware or browser. Metadata records the profile hash, trainer hash and scenes.
 Add `--no-pgo` to select an untrained build; `--profile dev` defaults to untrained.
 PGO respects an explicit `RUSTFLAGS` CPU target. For custom instrumentation or

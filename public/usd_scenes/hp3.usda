@@ -246,36 +246,6 @@ def Xform "World"
             ]
         }
 
-        #def DistancePhysicsJoint "DistanceJointAA"
-        #{
-        #    rel physics:body0 = </World/HangprinterScene/AttachAL>
-        #    rel physics:body1 = </World/HangprinterScene/AttachAR>
-        #    point3f physics:localPos0 = (0, 0, 0)
-        #    point3f physics:localPos1 = (0, 0, 0)
-        #    float physics:minDistance = 0.69282032302755
-        #    float physics:maxDistance = 0.69282032302755
-        #}
-
-        #def DistancePhysicsJoint "DistanceJointAB"
-        #{
-        #    rel physics:body0 = </World/HangprinterScene/AttachAR>
-        #    rel physics:body1 = </World/HangprinterScene/AttachBR>
-        #    point3f physics:localPos0 = (0, 0, 0)
-        #    point3f physics:localPos1 = (0, 0, 0)
-        #    float physics:minDistance = 0.69282032302755
-        #    float physics:maxDistance = 0.69282032302755
-        #}
-
-        #def DistancePhysicsJoint "DistanceJointBA"
-        #{
-        #    rel physics:body1 = </World/HangprinterScene/AttachBR>
-        #    rel physics:body0 = </World/HangprinterScene/AttachAL>
-        #    point3f physics:localPos0 = (0, 0, 0)
-        #    point3f physics:localPos1 = (0, 0, 0)
-        #    float physics:minDistance = 0.69282032302755
-        #    float physics:maxDistance = 0.69282032302755
-        #}
-
         def CableJoint "JointAL_0"
         {
             custom rel physics:body0 = </World/HangprinterScene/SpoolA>

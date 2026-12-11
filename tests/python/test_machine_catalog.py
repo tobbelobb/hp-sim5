@@ -35,17 +35,8 @@ def test_scene_identity_resolves_to_its_catalogue_defaults():
         assert machines.machine(identity[1])['scene'] == path
         count = settings.get('physics_substeps', 1)
         assert isinstance(count, int) and 1 <= count <= 16
-        count = settings.get('solver_iterations', 1)
-        assert isinstance(count, int) and 1 <= count <= 64
-        count = settings.get('autocal_solver_iterations', 1)
-        assert isinstance(count, int) and 1 <= count <= 64
-
-
-def test_simulated_autocal_uses_the_catalogued_solver_iterations():
-    from autocal._autocal_common import autocal_solver_iterations
-    assert autocal_solver_iterations('hangprinter_3') == 20
-    assert autocal_solver_iterations('hangprinter_5') == 20
-    assert autocal_solver_iterations('hangprinter_5_pulley_reduced') == 20
+        # The cable solver chooses its own correction limit; scenes only set the timestep split.
+        assert set(settings) <= {'name', 'machine_type', 'physics_substeps'}, path
 
 
 def test_catalogued_collector_types_are_accepted_by_the_dataset_schema():

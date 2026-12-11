@@ -323,7 +323,7 @@ fn segment(
     id: usize,
 ) -> Vec<f64> {
     let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut data = path(&links, &[Seg { a, b, rest, pa, pb }], ea, damping, 20.0);
+    let mut data = path(&links, &[Seg { a, b, rest, pa, pb }], ea, damping);
     data[HEADER + 2 * LINK] = id as f64;
     data
 }
@@ -477,9 +477,9 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
         ),
     ] {
         let mut rec = recording::load(bytes);
-        let mut a = recording::build(&rec, None);
+        let mut a = recording::build(&rec);
         rec.reverse_paths();
-        let mut b = recording::build(&rec, None);
+        let mut b = recording::build(&rec);
         let (dt, inputs) = &rec.steps[0];
         let angle_before = a.entities[0][66];
         for w in [&mut a, &mut b] {
@@ -519,7 +519,7 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
 #[test]
 fn many_independent_hanging_masses_recover_their_weights() {
     // Above the dense-block budget the same projected equations still
-    // converge in one sweep for uncoupled masses.
+    // converge in one pass for uncoupled masses.
     let mut entities = vec![fixed(0, [0.0; 3], 0.0)];
     let mut paths = Vec::new();
     for i in 1..=80 {
@@ -711,9 +711,9 @@ fn failed_cable_steps_restore_the_world_and_can_be_retried() {
 }
 
 #[test]
-fn exhausted_sweeps_on_a_connected_chain_report_failure() {
+fn exhausted_passes_on_a_connected_chain_report_failure() {
     // All 65 masses accelerate together before the first rope takes up
-    // gravity. A finite sweep budget cannot propagate a balanced tension
+    // gravity. A finite pass limit cannot propagate a balanced tension
     // through this stiff chain at the requested accuracy.
     let mut entities = vec![fixed(0, [0.0; 3], 0.0)];
     let mut paths = Vec::new();

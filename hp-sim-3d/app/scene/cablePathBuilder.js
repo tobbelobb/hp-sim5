@@ -1,4 +1,3 @@
-import { sceneSettingsForMachine } from '../../../machines/catalog.js';
 import { getAttribute, getRelationship } from '../../../src/js/usd/stage.js';
 import { MachineTagComponent, SceneEntityInfoComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 import { CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
@@ -11,7 +10,6 @@ export function buildCablePaths(context, registry) {
     }
     const machineId = context.options.namespace || 'default';
     const namespace = context.options.namespace || null;
-    const iterations = sceneSettingsForMachine(getAttribute(context.sceneRoot, "machine:catalog")).solver_iterations;
 
     return registry.pathPrims.map((prim) => {
         const jointKeys = getRelationship(prim, "cablePath:joints").map((path) => {
@@ -21,11 +19,11 @@ export function buildCablePaths(context, registry) {
             }
             return key;
         });
-        return (world) => applyCablePath(world, prim, jointKeys, registry, machineId, iterations);
+        return (world) => applyCablePath(world, prim, jointKeys, registry, machineId);
     });
 }
 
-function applyCablePath(world, prim, jointKeys, registry, machineId, iterations) {
+function applyCablePath(world, prim, jointKeys, registry, machineId) {
     const jointEntities = jointKeys.map((key) => registry.jointEntityMap.get(key));
     const pathComp = new CablePathComponent(
         world,
@@ -36,7 +34,6 @@ function applyCablePath(world, prim, jointKeys, registry, machineId, iterations)
         getAttribute(prim, "cablePath:stored") ? [...getAttribute(prim, "cablePath:stored")] : null,
         getAttribute(prim, "cablePath:halfWidth") ?? 0.0,
         readNumericAttribute(prim, "cablePath:dampingPerUnitLength") ?? 0.0,
-        iterations ?? readNumericAttribute(prim, "cablePath:solverIterations") ?? 1,
         // The baked half-width already encodes the initial geometry, including zero for an unlayered bake.
         { initialLayeringEnabled: true },
     );
