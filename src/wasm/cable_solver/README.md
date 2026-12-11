@@ -3,8 +3,8 @@
 The browser uses a continuing Rust/Wasm world. Local headless worlds, collection
 workers, fresh research trials and the profiling CLI default to native Rust. One Rust step owns body integration, position and torque motors,
 spool projection and reaction torque, cable attachment geometry, winding and layer
-ramps, split/merge topology, hybrid transitions, friction, XPBD constraints,
-over-correction, velocity reconstruction, encoders and missed-step counters.
+ramps, split/merge topology, hybrid transitions, friction, XPBD cable constraints,
+velocity reconstruction, encoders and missed-step counters.
 The same dependency-free crate builds as native Rust libraries (`rlib`, `staticlib`
 and `cdylib`); neither host implements separate physics.
 
@@ -30,8 +30,8 @@ The checked-in `public/wasm/cable_solver.wasm` runs without a Rust toolchain.
 Rebuild it after changing Rust. `wasm32-unknown-unknown` is the Wasm target.
 Arithmetic remains f64 with strict floating-point operations. Trigonometry and
 exponentials execute in Rust on both targets; the Wasm module has no JavaScript
-imports. Small rounding differences are expected. No timestep, solver iteration,
-compliance, layering or settling simplification is made.
+imports. Small rounding differences are expected. No timestep, compliance,
+layering or settling simplification is made.
 
 Build native execution once with `npm run build:native` (Rust and a C compiler
 are required; Linux/macOS build recipe). The four Node-API C headers are
@@ -39,8 +39,9 @@ are required; Linux/macOS build recipe). The four Node-API C headers are
 package, header download or shell initialization is needed for headers.
 `NODE_INCLUDE_DIR` can explicitly select a different complete set of headers.
 Release and profiling builds use PGO by default: install the matching LLVM tools
-with `rustup component add llvm-tools-preview`. The build trains four HP3/HP4
-worlds for 40,000 fixed updates, then recompiles using their profile. It targets
+with `rustup component add llvm-tools-preview`. The build trains five worlds
+(HP3 and HP4 with and without line layering, and HP5) for 50,000 fixed updates
+in total, then recompiles using their profile. It targets
 the host CPU unless `RUSTFLAGS` already specifies `target-cpu`.
 Use `npm run build:native -- --no-pgo` for an untrained portable build, or set
 `RUSTFLAGS='-C target-cpu=x86-64'` for PGO with a portable x86-64 target.
@@ -97,25 +98,34 @@ cables/forces, both motor modes, scene edits and topology changes.
 Records use f64 slots, including flags and indices. Entity references in prepared
 paths and parents are indices into the entity array; public entity IDs remain in
 slot 128. The JavaScript preparation/binding code in `rust_physics_engine.js` is the
-complete schema implementation. The solver's original 0–68 slots are documented
-in `wasm_cable_solver.js`; additional entity fields are:
+complete schema implementation. Entity fields are:
 
 | Slots | Fields |
 | --- | --- |
+| 0–13 | Position, quaternion, previous position, previous quaternion |
+| 14–24 | Member local position, local quaternion, previous local quaternion (Rust) |
+| 25–43 | Inertia tensor, inverse inertia tensor, inverse mass |
+| 44–46 | Local cable-plane normal |
+| 47–48 | Motor stiffness and stiffness·dt² for the cable solve (Rust) |
+| 49–57 | Local member flags, parent body index, presence flags for position, quaternion, previous position, previous quaternion, angular update, spin, torque mode |
+| 58–68 | Cable damping, torque and stiffness on the spool; 61 reserved; spin and dirty flags; encoder angle and presence; load mask (Rust) |
 | 69–74 | Linear velocity, angular velocity |
-| 75 | Flags: velocity 1, angular velocity 2, gravity 4, spool 8, motor 16, body 32, inertia 64, mass 128, cable link 256, local cable axis 512, radius 1024 |
+| 75 | Flags: velocity 1, angular velocity 2, gravity 4, spool 8, motor 16, body 32, inertia 64, mass 128, cable link 256, local cable axis 512, radius 1024, bearing friction 2048, swivel pulley 4096 |
 | 76–89 | Spool local axis/reference quaternion, body synced position/quaternion |
 | 90–103 | Attachment history position/world quaternion/local quaternion, plane normal |
 | 104–106 | Radius, friction coefficient, member physical mass (NaN means absent) |
 | 107–120 | Motor command, reference delta, holding torque, pole pairs, damping, speed limit, closed loop, torque target, windage, Coulomb friction, stiction torque/speed, cogging torque/frequency |
 | 121–127 | Encoder axis, mass, missed-step maximum/current/reference offset |
-| 128–136 | Public ID, machine index, servo integral torque, member order, servo error, knot presence, reserved, count of path-specific knots, servo engaged |
+| 128–136 | Public ID, machine index, servo integral torque, member order, servo error, knot presence, drive torque, count of path-specific knots, servo engaged |
+| 137–143 | Bearing friction torque, swivel entry point and axis |
+| 144–147 | Swivel feed entity, motor passive damping, drive stiffness and start speed (Rust) |
+| 148–159 | Reserved |
 
 Optional motor friction parameters and absent missed-step reference offsets use
 NaN sentinels internally; these are not non-finite physical observations.
 
 A path has a nine-slot header (joint count, public path ID, axial stiffness
-EA, compliance per unit length 1/EA, damping per unit length B, iterations, half
+EA, compliance per unit length 1/EA, damping per unit length B, reserved, half
 width, total rest length, machine index), then `count + 1`
 five-slot links (kind, clockwise, stored length, knot angle, knot
 initialization marker), then `count` sixteen-slot joints (public ID, endpoint
@@ -127,8 +137,8 @@ constructors do not parse or validate arbitrary scene documents.
 
 Options 0–2 hold gravity; 3 enables layering; 4 attachment updates; 5 rest-length
 clamping; 6 merging; 7 splitting; 8 hybrid transitions; 9 reserved;
-10 next public ID; 11 reserved; 12 open-loop
-constraint stiffness scale; 13 holding torque scale; 14 global closed-loop mode;
+10 next public ID; 11 rope hysteresis fraction; 12 hysteresis recovery time;
+13 open-loop holding torque scale; 14 global closed-loop mode;
 15 constraint timestep (NaN selects the `step` argument); 16–18 default encoder
 axis. Slot 19 is reserved and ignored. Merge and split remain disabled by default.
 
@@ -142,7 +152,7 @@ links form one XPBD `Row` (`lib.rs`) whose constraint is total length minus
 total material, with compliance Σ ρᵢ dᵢ / EA (ρᵢ is each segment's share of the
 row tension) and Kelvin–Voigt damping B / EA. Its force direction is
 Σ ρᵢ ∇dᵢ, so material moves within the implicit solve instead of lagging a
-step behind it; `redistribute` then shares the row's material out to match.
+step behind it; `transport` then shares the row's material out to match.
 Spools and wheels at a row boundary keep their spin coupling; a free wheel
 inside a row turns with the material passing it. Open-loop holding springs of
 spools on the fixed frame use a linearly implicit step consistent with the
@@ -156,29 +166,32 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 
 ## Numerical methods
 
-Native and Wasm use the same Rust step. The engine gathers the predicted route geometry
-once and solves for nonpositive cable multipliers. Each row uses the change in *positive*
-stretch for damping. A slack row carries zero tension, and a row that straightens during
-the step damps only the newly stretched length.
+Native and Wasm run the same Rust step. The engine computes each cable route once, at
+the predicted positions, and then finds one tension impulse per cable row. Ropes can
+only pull, so no row may push. Damping acts only on stretch: a slack row carries no
+force, and a row that becomes taut during the step damps only the newly stretched length.
 
-A matrix-free projected sweep resolves independent rows directly. If a length residual
-exceeds 1e-12 m, independent groups of up to 64 connected rows get a dense active-set correction.
-Larger connected groups and singular active blocks continue with projected sweeps, up to the largest
-authored iteration count clamped to 32–256. All strategies share the same rows,
-compliances and unilateral bounds. The step checks the final multipliers against the motion they actually apply.
-A row carrying load must balance to 1e-12 m. An unloaded row may remain slack.
-Exhausting the iteration budget with a violated row rejects the step.
+A scene with more than 64 rows is first split into groups that share no moving body or
+shaft; a smaller scene is one group. Each group starts with one pass over its rows, one
+at a time. If a loaded row is then still off by more than 1e-12 m and the group has at most
+64 rows, the group is solved together as one small linear system. Larger groups, and
+groups where that system is singular, keep making passes. Every method uses the same rows,
+compliances and pull-only limits. After each pass the solver checks the impulses against
+the motion they actually produce, and stops as soon as every loaded row balances to
+1e-12 m; an unloaded row may stay slack. A fixed internal limit of 256 passes
+(`MAX_PASSES` in `solver.rs`) only guards against pathological workloads. A step that
+reaches it is rejected. There is no user setting.
 
 The engine sums the resulting translations and angular impulses before moving each body
 or shaft. Position motors that exceed their final drive limit are saturated and the step
 is retried from its initial state, retaining passive losses. Fixed-guide radial spans
 with an independent point mass are limited by the distance to the guide.
 
-`tests/coupled_solve.rs` checks analytic stretch and damping, passive energy, net torque
+`tests/solver.rs` checks analytic stretch and damping, passive energy, net torque
 on a shared drum, and the original HP3/HP4 order-sensitive steps. To time a recorded
 trajectory in Rust, use `examples/replay_bench.rs` with a host-write recording from
 `scripts/record_engine_replay.mjs`. For Node and firmware-driven calibration, use
-`scripts/bench_coupled_solve.sh` and `scripts/compare_autocal_solvers.py` with the two
+`scripts/bench_solver.sh` and `scripts/compare_autocal_runs.py` with the two
 build artifacts being compared. See the [physical checks and timings](../../../research/output/session-2026-12-10-unified-cable-solver/report.md).
 
 ## Measurements

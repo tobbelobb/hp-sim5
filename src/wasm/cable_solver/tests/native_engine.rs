@@ -61,7 +61,6 @@ fn native_cable_solve_retains_lengths_and_forces() {
     path[0] = 1.0;
     path[1] = 3.0;
     path[2] = f64::INFINITY;
-    path[5] = 1.0;
     path[7] = 1.0;
     for link in 0..2 {
         path[HEADER + link * LINK + 3] = f64::NAN;

@@ -10,7 +10,8 @@
 // Usage: node scripts/record_engine_replay.mjs --machine hp4 --commands cmds.json \
 //          --layering on --start 0 --steps 30000 --output out.hpr [--native-addon PATH]
 //   or  --events trace.jsonl (a frozen autocalibration event trace, e.g. from profile_headless --events)
-//        instead of --commands, with --closed-loop --layering off --iterations 20 as autocalibration runs
+//        instead of --commands, with --closed-loop --layering off as autocalibration runs.
+//   --legacy-solver-iterations N only for a --native-addon built before PR #196.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -20,21 +21,22 @@ import { NativePhysicsEngine } from '../src/js/cable_joints_3d/native_physics_en
 import { findMachine } from '../machines/catalog.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
 import { loadWorkload } from './profile_headless.mjs';
+import { applyLegacySolverIterations, parseLegacySolverIterations } from './legacy_solver_iterations.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values: a } = parseArgs({ options: {
   machine: { type: 'string' }, scene: { type: 'string' }, commands: { type: 'string' }, output: { type: 'string' },
   layering: { type: 'string', default: 'on' }, 'closed-loop': { type: 'boolean', default: false },
   start: { type: 'string', default: '0' }, steps: { type: 'string' }, 'native-addon': { type: 'string' },
-  iterations: { type: 'string' }, events: { type: 'string' },
+  'legacy-solver-iterations': { type: 'string' }, events: { type: 'string' },
 } });
 if (!a.machine || (!a.commands && !a.events) || !a.output || !a.steps) throw new Error('--machine --commands --steps --output are required');
 const start = Number(a.start), steps = Number(a.steps);
 const scene = fs.readFileSync(a.scene ?? path.join(root, findMachine(a.machine).scene), 'utf8');
-const backend = new NativePhysicsEngine({ addonPath: a['native-addon'] });
+const backend = applyLegacySolverIterations(new NativePhysicsEngine({ addonPath: a['native-addon'] }),
+  parseLegacySolverIterations(a['legacy-solver-iterations']));
 const inst = createHeadlessWorld(scene, { lineLayeringEnabled: a.layering === 'on',
-  closedLoopMotorsEnabled: a['closed-loop'], solverIterations: a.iterations === undefined ? undefined : Number(a.iterations),
-  cableSolverBackend: backend });
+  closedLoopMotorsEnabled: a['closed-loop'], cableSolverBackend: backend });
 // --commands: a scheduled command list handed over at step 0. --events: a frozen autocal trace,
 // whose command and closed-loop boundaries are applied at their recorded steps (as profile_headless does).
 const workload = a.events ? loadWorkload(fs.readFileSync(a.events, 'utf8'), true) : null;

@@ -4,7 +4,6 @@ import {
   PositionComponent,
   RenderableComponent,
   RigidBodyComponent,
-  RigidGroupComponent,
   SceneEntityInfoComponent,
 } from './ecs.js';
 import { CableJointComponent } from './cable_joints_core.js';
@@ -208,7 +207,7 @@ export class MachineDetails3D {
 
   // Tubes along the authored render edges, stopping short of eyelet rings.
   _addFrames(world) {
-    for (const ComponentClass of [RigidBodyComponent, RigidGroupComponent]) {
+    for (const ComponentClass of [RigidBodyComponent]) {
       for (const groupId of world.query([ComponentClass])) {
         const group = world.getComponent(groupId, ComponentClass);
         const members = Array.isArray(group?.members) ? group.members : [];

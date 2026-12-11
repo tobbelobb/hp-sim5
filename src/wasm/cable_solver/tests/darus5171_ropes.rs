@@ -51,7 +51,7 @@ fn wind_then_unwind_constitutive(
         pb: [span / 2.0, RADIUS, 0.0],
     }];
     let links = [(SPOOL_END, false, 5.0), (SPOOL_END, true, 15.0)];
-    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     w.set_cable_spool_params(0, k_r, strained, f_s);
 
@@ -434,7 +434,7 @@ fn measured_motor_trajectory_replay_5171() {
             pb: [span / 2.0, RADIUS, 0.0],
         }];
         let links = [(SPOOL_END, false, 5.0), (SPOOL_END, true, 25.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, kr_cfg, strained_cfg, f0);
 

@@ -25,9 +25,9 @@ fn atan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
 mod abi;
-pub mod coupled;
+pub mod solver;
 pub mod engine;
-pub use coupled::{active_set_step, ActiveSetWork, LinearError};
+pub use solver::{active_set_step, ActiveSetWork, LinearError};
 fn length(v: V) -> f64 {
     let squared = dot(v, v);
     if squared.is_normal() || v == [0.0; 3] {
@@ -693,7 +693,6 @@ fn angular_response(
 pub(crate) struct Row {
     pub start: usize,
     pub end: usize,
-    pub iterations: usize,
     /// Damping only: the cable has no stiffness.
     pub zero: bool,
     /// Σρᵢcᵢ / dt², with cᵢ = rᵢ / EA.

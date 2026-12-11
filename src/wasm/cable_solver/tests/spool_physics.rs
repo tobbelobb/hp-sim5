@@ -36,7 +36,7 @@ fn run_two_drum_wind_unwind(
         pb: [span / 2.0, r0, 0.0],
     }];
     let links = [(SPOOL_END, false, 0.0), (SPOOL_END, true, 12.0)];
-    let mut p = path(&links, &segs, ea, 0.0, 4.0);
+    let mut p = path(&links, &segs, ea, 0.0);
     p[6] = half_w;
     let mut w = world(vec![test, load], vec![p]);
     w.options[1] = 0.0;
@@ -117,7 +117,7 @@ fn multi_revolution_layering_separates_geom_from_material() {
         pb: [span / 2.0, 0.050 + half_w, 0.0],
     }];
     let links = [(SPOOL_END, false, 0.0), (SPOOL_END, true, 15.0)];
-    let mut p = path(&links, &segs, ea, 0.0, 4.0);
+    let mut p = path(&links, &segs, ea, 0.0);
     p[6] = half_w;
     let mut w = world(vec![test, load], vec![p]);
     w.options[1] = 0.0;
@@ -230,7 +230,7 @@ fn radial_flattening_scales_motor_reaction_torque_and_jacobian() {
             pb: [2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0)];
-        let mut w = world(vec![spool, anchor], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![spool, anchor], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, k_r, false, 0.0);
         for _ in 0..20 {
@@ -269,7 +269,7 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     ];
     let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
     let k_r = 1e-4; // m/N
-    let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+    let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, 0.0, 0.0)]);
     w.options[1] = 0.0;
     w.set_cable_series_compliance(0, 0.001);
     w.set_cable_spool_params(0, k_r, false, 5.0);
@@ -362,7 +362,7 @@ fn first_drum_step_uses_static_rope_and_support_compliance() {
                     pa: [1.0, radius, 0.0], pb: [3.0, radius, 0.0] },
             ];
             let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
-            let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+            let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, ea, 0.0)]);
             w.options[1] = 0.0;
             w.set_cable_series_compliance(0, support);
             w.set_cable_spool_params(0, k, strained, prewind);
@@ -419,7 +419,7 @@ fn check_startup_across_free_guide(guide: f64) {
             Seg { a: 1, b: 2, rest: far_rest, pa: [1.0, radius, 0.0], pb: [2.0, radius, 0.0] },
         ];
         let links = [(SPOOL_END, false, 1.0), (guide, true, 0.0), (ATTACHMENT, false, 0.0)];
-        let mut w = world(vec![spool, mid, end], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+        let mut w = world(vec![spool, mid, end], vec![path(&links, &segs, 0.0, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_series_compliance(0, 0.001);
         w.set_cable_spool_params(0, k, false, 5.0);
@@ -452,7 +452,7 @@ fn drum_reaction_refreshes_on_split_and_merge() {
     let guide = pulley(2, [1.0, radius + 0.08, 0.0], 0.15, 0.0, 0.0);
     let segs = [Seg { a: 0, b: 1, rest: 1.99, pa: [0.0, radius, 0.0], pb: [2.0, radius, 0.0] }];
     let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0)];
-    let mut w = world(vec![spool, anchor, guide], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+    let mut w = world(vec![spool, anchor, guide], vec![path(&links, &segs, 0.0, 0.0)]);
     w.options[9] = 100.0;
     w.set_cable_series_compliance(0, 0.001);
     w.set_cable_spool_params(0, k, false, 0.0);
@@ -494,7 +494,7 @@ fn distal_split_preserves_the_solved_drum_reaction() {
         Seg { a: 1, b: 2, rest: 1.99, pa: [1.0, r, 0.0], pb: [3.0, r, 0.0] },
     ];
     let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
-    let mut w = world(vec![spool, mid, end, guide], vec![path(&links, &segs, 0.0, 0.0, 4.0)]);
+    let mut w = world(vec![spool, mid, end, guide], vec![path(&links, &segs, 0.0, 0.0)]);
     w.options[9] = 100.0;
     w.set_cable_series_compliance(0, 0.003);
     w.set_cable_spool_params(0, k, false, 0.0);
@@ -518,7 +518,7 @@ fn full_checkpoint_preserves_a_solved_zero_drum_reaction() {
     let segs = [Seg { a: 0, b: 1, rest: 0.99, pa: [0.0, r, 0.0], pb: [1.02, r, 0.0] }];
     let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0)];
     let spool = wheel(0, [0.0; 3], r, 0.0, 1e6, None);
-    let mut original = world(vec![spool, end], vec![path(&links, &segs, 1000.0, 1.0, 4.0)]);
+    let mut original = world(vec![spool, end], vec![path(&links, &segs, 1000.0, 1.0)]);
     original.options[1] = 0.0;
     original.set_cable_spool_params(0, 1e-4, false, 0.0);
     original.step(0.001).unwrap();
@@ -565,7 +565,7 @@ fn explicit_initial_storage_tension_controls_prewound_unwind() {
             pb: [span / 2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, init_f);
         let dt = 0.001;
@@ -633,7 +633,7 @@ fn checkpoint_restore_and_external_stored_edit_preserve_invariants() {
             pb: [span / 2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 2.0), (SPOOL_END, true, 12.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, 0.0);
         w
@@ -718,7 +718,7 @@ fn adversarial_clamping_and_per_step_invariants() {
         pb: [span / 2.0, r, 0.0],
     }];
     let links = [(SPOOL_END, false, 2.0), (SPOOL_END, true, 2.0)];
-    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     w.options[5] = 1.0; // layeringClampJointRestLength = true
     w.set_cable_spool_params(0, 0.5e-6, true, 50.0);
@@ -775,7 +775,7 @@ fn hybrid_transitions_and_knot_angle_synchronization() {
         pb: [1.5, r + half_w, 0.0],
     }];
     let links = [(SPOOL_END, false, 0.02), (ATTACHMENT, false, 0.0)];
-    let mut p = path(&links, &segs, ea, 0.0, 4.0);
+    let mut p = path(&links, &segs, ea, 0.0);
     p[6] = half_w;
     let mut w = world(vec![spool, anchor], vec![p]);
     w.options[1] = 0.0;
@@ -831,7 +831,7 @@ fn continuous_tension_coalescing_bounded_memory_and_exact_conservation() {
         pb: [span / 2.0, r, 0.0],
     }];
     let links = [(SPOOL_END, false, 0.5), (SPOOL_END, true, 20.0)];
-    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     w.set_cable_spool_params(0, 0.5e-6, true, 0.0);
 
@@ -879,8 +879,8 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     let mut e3 = wheel(3, [1.0, 2.0, 0.0], r, 0.5, 1e6, None);
     let s0 = [Seg { a: 0, b: 1, rest: 2.0 / (1.0 + 150.0 / ea), pa: [-1.0, r, 0.0], pb: [1.0, r, 0.0] }];
     let s1 = [Seg { a: 2, b: 3, rest: 2.0 / (1.0 + 150.0 / ea), pa: [-1.0, 2.0 + r, 0.0], pb: [1.0, 2.0 + r, 0.0] }];
-    let mut p0 = path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &s0, ea, 0.0, 4.0);
-    let mut p1 = path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &s1, ea, 0.0, 4.0);
+    let mut p0 = path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &s0, ea, 0.0);
+    let mut p1 = path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &s1, ea, 0.0);
     p0[1] = 1000.0;
     p0[HEADER + 2 * LINK] = 2000.0;
     p1[1] = 1001.0;
@@ -913,7 +913,7 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
         Seg { a: 1, b: 2, rest: 2.01, pa: [0.0, 0.28, 0.0], pb: [2.0, r, 0.0] },
     ];
     let links_h = [(SPOOL_END, false, 4.0), (ROLLING, false, 0.0), (SPOOL_END, true, 4.0)];
-    let mut wh = world(vec![sp0, guide, sp1], vec![path(&links_h, &segs_h, ea, 0.0, 4.0)]);
+    let mut wh = world(vec![sp0, guide, sp1], vec![path(&links_h, &segs_h, ea, 0.0)]);
     wh.options[1] = 0.0;
     wh.options[11] = 0.2; // hysteresisFraction
     wh.options[12] = 5.0; // hysteresisRecoveryTime
@@ -938,7 +938,7 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
         let test = wheel(0, [-1.0, 0.0, 0.0], r, 0.5, 1e6, None);
         let load = wheel(1, [1.0, 0.0, 0.0], r, 0.5, 1e6, None);
         let segs = [Seg { a: 0, b: 1, rest: 1.995, pa: [-1.0, r, 0.0], pb: [1.0, r, 0.0] }];
-        let mut ww = world(vec![test, load], vec![path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &segs, ea, 0.0, 4.0)]);
+        let mut ww = world(vec![test, load], vec![path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &segs, ea, 0.0)]);
         ww.options[1] = 0.0;
         ww
     };
@@ -980,7 +980,7 @@ fn hybrid_rewrap_respects_rest_length_clamp() {
     let pa = [r * theta_att.cos(), r * theta_att.sin(), 0.0];
     let segs = [Seg { a: 0, b: 1, rest: 0.070, pa, pb: [0.042, 0.0, 0.0] }];
     let links = [(4.0, false, 0.0), (ATTACHMENT, false, 0.0)];
-    let mut w = world(vec![spool, anchor], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+    let mut w = world(vec![spool, anchor], vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     w.options[5] = 1.0; // layeringClampJointRestLength = true
     w.options[8] = 1.0; // layeringHybridLinkStates = true
@@ -1038,7 +1038,7 @@ fn historical_unwinding_jacobian_and_work_balance() {
         pb: [span / 2.0, r, 0.0],
     }];
     let links = [(SPOOL_END, false, 1.0), (SPOOL_END, true, 12.0)];
-    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+    let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     w.set_cable_spool_params(0, k_r, true, f_s);
 
@@ -1178,7 +1178,7 @@ fn bounded_coil_compression_accuracy_characterization() {
             pb: [span / 2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 0.0), (SPOOL_END, true, 25.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, 0.0);
 
@@ -1292,7 +1292,7 @@ fn home_span_initial_tension_and_initial_storage_tension_are_independent() {
             pb: [span / 2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, init_storage_f);
         w.step(0.001).unwrap();
@@ -1359,7 +1359,7 @@ fn structural_series_compliance_extends_span_without_winding_onto_spool() {
             pb: [span / 2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_spool_params(0, 0.0, true, 0.0);
         w.set_cable_series_compliance(0, series_cpl);
@@ -1411,7 +1411,7 @@ fn structural_series_compliance_extends_span_without_winding_onto_spool() {
             pb: [test_span / 2.0, r, 0.0],
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
-        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0, 4.0)]);
+        let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
         w.options[1] = 0.0;
         w.set_cable_series_compliance(0, series_cpl);
         w.step(0.001).unwrap();

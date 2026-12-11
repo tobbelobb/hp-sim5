@@ -5,8 +5,8 @@ import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_steppe
 
 // See engine.rs. Only scene preparation crosses this boundary; live numeric
 // components are views of persistent Rust records, including interactive edits.
-// See engine.rs `Row` for how the per-unit-length cable properties become
-// per-row XPBD compliance and damping.
+// See `Row` in lib.rs (built in engine.rs) for how the per-unit-length cable
+// properties become per-row XPBD compliance and damping.
 const E = 160, H = 9, L = 5, J = 16;
 const kinds = ['attachment', 'rolling', 'pinhole', 'hybrid', 'hybrid-attachment'];
 const putV = (a, o, v) => { if (v) a.set([v.x, v.y, v.z], o); };
@@ -231,7 +231,8 @@ export class RustPhysicsEngine {
       const data = new Float64Array(H + (n + 1) * L + n * J);
       const machine = get(id, ecs.MachineTagComponent)?.id ?? null;
       if (!machines.has(machine)) machines.set(machine, machines.size);
-      data.set([n, id, c.stiffnessPerUnitLength, c.compliancePerUnitLength, c.dampingPerUnitLength, c.solverIterations, c.cableHalfWidth, c.totalRestLength, machines.get(machine)]);
+      // Slot 5 is reserved (formerly a per-path solver iteration count).
+      data.set([n, id, c.stiffnessPerUnitLength, c.compliancePerUnitLength, c.dampingPerUnitLength, 0, c.cableHalfWidth, c.totalRestLength, machines.get(machine)]);
       for (let li = 0; li <= n; li++) {
         const j = n ? get(c.jointEntities[li === n ? n - 1 : li], CableJointComponent) : null;
         const entity = j ? (li === n ? j.entityB : j.entityA) : null;
@@ -326,7 +327,7 @@ export class RustPhysicsEngine {
       path.cw = Array.from({ length: n + 1 }, (_, i) => Boolean(data[o + H + i * L + 1]));
       path.stored = Array.from({ length: n + 1 }, (_, i) => data[o + H + i * L + 2]);
       this.pathShapes.push({ path, arrays: [path.jointEntities, path.linkTypes, path.cw, path.stored], count: n });
-      for (const [i, key] of ['stiffnessPerUnitLength', 'compliancePerUnitLength', 'dampingPerUnitLength', 'solverIterations', 'cableHalfWidth', 'totalRestLength'].entries()) this.bind(path, key, o + i + 2, group);
+      for (const [slot, key] of [[2, 'stiffnessPerUnitLength'], [3, 'compliancePerUnitLength'], [4, 'dampingPerUnitLength'], [6, 'cableHalfWidth'], [7, 'totalRestLength']]) this.bind(path, key, o + slot, group);
       for (let li = 0; li <= n; li++) {
         this.bind(path.linkTypes, li, o + H + li * L, group, x => kinds[x], x => kinds.indexOf(x));
         this.bind(path.cw, li, o + H + li * L + 1, group, Boolean, Number);

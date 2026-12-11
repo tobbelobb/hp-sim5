@@ -69,18 +69,6 @@ def Xform "World" {
             rel rigidBody:members = [</World/Scene/Wheel>, </World/Scene/Pinhole>, </World/Scene/Corner>]
             string rigidBody:renderPolyline = "[[0,1,2,0]]"
         }
-        def DistancePhysicsJoint "Internal" {
-            rel physics:body0 = </World/Scene/Wheel>
-            rel physics:body1 = </World/Scene/Pinhole>
-            double physics:minDistance = 1
-            double physics:maxDistance = 1
-        }
-        def DistancePhysicsJoint "External" {
-            rel physics:body0 = </World/Scene/Pinhole>
-            rel physics:body1 = </World/Scene/Anchor>
-            double physics:minDistance = 1.5
-            double physics:maxDistance = 1.5
-        }
         def CableJoint "J0" {
             rel physics:body0 = </World/Scene/SpoolA>
             rel physics:body1 = </World/Scene/Wheel>

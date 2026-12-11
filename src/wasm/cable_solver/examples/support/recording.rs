@@ -58,16 +58,11 @@ pub fn load(bytes: &[u8]) -> Recording {
         steps,
     }
 }
-pub fn build(rec: &Recording, iterations: Option<f64>) -> PhysicsWorld {
+pub fn build(rec: &Recording) -> PhysicsWorld {
     let entities: Vec<Entity> = rec.regions[0].as_chunks::<160>().0.to_vec();
     let paths: Vec<Vec<f64>> = rec.regions[2..].to_vec();
     let mut w = PhysicsWorld::new(entities, paths);
     w.options.copy_from_slice(&rec.regions[1]);
-    if let Some(n) = iterations {
-        for p in 0..w.path_count() {
-            w.path_data(p)[5] = n;
-        }
-    }
     for (p, s) in rec.spool.iter().enumerate() {
         if !s.is_empty() {
             assert!(w.import_spool_state(p, s, true), "spool import");

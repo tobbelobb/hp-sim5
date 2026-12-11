@@ -14,10 +14,10 @@ import { captureFlightRecorderSnapshot } from '../hp-sim-3d/app/flightRecorderSn
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
 import { EncoderComponent, VelocityComponent, AngularVelocityComponent } from '../src/js/cable_joints_3d/ecs.js';
 import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_motor.js';
-import { compileCableSolverWasm } from '../src/js/cable_joints_3d/wasm_cable_solver.js';
 import { WasmPhysicsEngine } from '../src/js/cable_joints_3d/wasm_physics_engine.js';
 import { NativePhysicsEngine, loadNativePhysicsAddon } from '../src/js/cable_joints_3d/native_physics_engine.js';
 import { findMachine } from '../machines/catalog.js';
+import { applyLegacySolverIterations, parseLegacySolverIterations } from './legacy_solver_iterations.mjs';
 import { scheduledStepCount } from '../integrations/shared/scheduledCommands.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -166,11 +166,11 @@ async function main() {
     compare: { type: 'string' }, 'absolute-tolerance': { type: 'string', default: '0.000001' },
     'relative-tolerance': { type: 'string', default: '0.000001' },
     'allow-numerical-drift': { type: 'boolean', default: false },
-    'solver-iterations': { type: 'string' },
+    'legacy-solver-iterations': { type: 'string' },
   } });
   if (!args.output || Boolean(args.commands) === Boolean(args.events) || !findMachine(args.machine)
     || !['on', 'off'].includes(args.layering)) {
-    throw new Error('Usage: node [--cpu-prof] scripts/profile_headless.mjs --solver native|wasm --machine hp3|hp4|hp5|<catalog name> --commands ARRAY.json|--events TRACE.jsonl --layering on|off --output NEW.json [--native-addon PATH] [--systems] [--heap-sampling] [--compare BASELINE.json]');
+    throw new Error('Usage: node [--cpu-prof] scripts/profile_headless.mjs --solver native|wasm --machine hp3|hp4|hp5|<catalog name> --commands ARRAY.json|--events TRACE.jsonl --layering on|off --output NEW.json [--native-addon PATH [--legacy-solver-iterations N]] [--systems] [--heap-sampling] [--compare BASELINE.json]');
   }
   const numeric = (key, fallback, minimum = 1) => {
     const value = Number(args[key] ?? fallback);
@@ -190,13 +190,18 @@ async function main() {
   const native = args.solver === 'native' ? loadNativePhysicsAddon(args['native-addon']) : null;
   const nativeArtifact = native?.artifact ?? null;
   const wasmBytes = args.solver === 'wasm' ? fs.readFileSync(path.join(root, 'public/wasm/cable_solver.wasm')) : null;
-  const wasmModule = wasmBytes ? await compileCableSolverWasm(wasmBytes) : null;
+  const wasmModule = wasmBytes ? await WebAssembly.compile(wasmBytes) : null;
   const options = { lineLayeringEnabled: args.layering === 'on', closedLoopMotorsEnabled: args['closed-loop'],
     profiling: { enabled: args.systems, logEverySteps: 0, slowStepMs: Infinity } };
-  const solverIterations = args['solver-iterations'] === undefined ? undefined : numeric('solver-iterations', 1);
+  // Only artifacts from before the unified solver read this; see legacy_solver_iterations.mjs.
+  const legacySolverIterations = parseLegacySolverIterations(args['legacy-solver-iterations']);
+  if (legacySolverIterations !== undefined && !args['native-addon']) {
+    throw new Error('--legacy-solver-iterations only applies to an older --native-addon');
+  }
   const createInstance = (profiling = options.profiling) => {
     const instance = createHeadlessWorld(scene, {
-      ...options, profiling, solverIterations, cableSolverBackend: nativeArtifact ? new NativePhysicsEngine({ addonPath: nativeArtifact })
+      ...options, profiling, cableSolverBackend: nativeArtifact
+        ? applyLegacySolverIterations(new NativePhysicsEngine({ addonPath: nativeArtifact }), legacySolverIterations)
         : wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined,
     });
     return instance;
@@ -220,9 +225,10 @@ async function main() {
   observer.observe({ entryTypes: ['gc'] });
   const sourceFiles = new Set(execFileSync('git', ['ls-files', '-z', 'src/js', 'hp-sim-3d'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean));
   sourceFiles.add('scripts/profile_headless.mjs');
-  for (const file of ['src/js/cable_joints_3d/wasm_cable_solver.js', 'src/js/cable_joints_3d/wasm_physics_engine.js',
+  sourceFiles.add('scripts/legacy_solver_iterations.mjs');
+  for (const file of ['src/js/cable_joints_3d/wasm_physics_engine.js',
     'src/js/cable_joints_3d/rust_physics_engine.js', 'src/js/cable_joints_3d/native_physics_engine.js',
-    'src/wasm/cable_solver/src/lib.rs', 'src/wasm/cable_solver/src/engine.rs', 'src/wasm/cable_solver/src/abi.rs', 'src/wasm/cable_solver/src/coupled.rs',
+    'src/wasm/cable_solver/src/lib.rs', 'src/wasm/cable_solver/src/engine.rs', 'src/wasm/cable_solver/src/abi.rs', 'src/wasm/cable_solver/src/solver.rs',
     'src/wasm/cable_solver/Cargo.toml', 'scripts/build_cable_wasm.mjs']) sourceFiles.add(file);
   for (const file of ['src/wasm/cable_solver/native/node_bridge.c', 'scripts/build_native_physics.mjs', 'scripts/train_native_physics.mjs']) sourceFiles.add(file);
   const sourceHash = createHash('sha256');
@@ -231,7 +237,7 @@ async function main() {
     cpu: os.cpus()[0]?.model, execArgv: process.execArgv, revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     sourceSha256: sourceHash.digest('hex'), solver: args.solver, wasmSha256: wasmBytes ? sha(wasmBytes) : null,
     physicsEngine: args.solver === 'native' ? 'rust-native' : 'rust-wasm',
-    numerics: { solverIterations: solverIterations ?? 'machine default' },
+    ...(legacySolverIterations !== undefined ? { legacySolverIterations } : {}),
     nativeArtifact, nativeSha256: native?.info.sha256 ?? null,
     nativeBuild: native?.info.build ?? null,
     runs: [] };

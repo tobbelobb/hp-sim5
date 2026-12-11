@@ -89,13 +89,13 @@ pub struct Seg {
     pub pb: [f64; 3],
 }
 /// `links` are (kind, cw, stored) for each of the `segs.len() + 1` links.
-pub fn path(links: &[(f64, bool, f64)], segs: &[Seg], stiffness: f64, damping: f64, iterations: f64) -> Vec<f64> {
+pub fn path(links: &[(f64, bool, f64)], segs: &[Seg], stiffness: f64, damping: f64) -> Vec<f64> {
     let n = segs.len();
     assert_eq!(links.len(), n + 1);
     let mut d = vec![0.0; HEADER + (n + 1) * LINK + n * SEGMENT];
     let total: f64 = segs.iter().map(|s| s.rest).sum::<f64>() + links.iter().map(|l| l.2).sum::<f64>();
     d[..9].copy_from_slice(&[
-        n as f64, 1000.0, stiffness, 1.0 / stiffness, damping, iterations, 0.0, total, 0.0,
+        n as f64, 1000.0, stiffness, 1.0 / stiffness, damping, 0.0, 0.0, total, 0.0,
     ]);
     for (i, &(kind, cw, stored)) in links.iter().enumerate() {
         let o = HEADER + i * LINK;

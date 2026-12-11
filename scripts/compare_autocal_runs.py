@@ -6,9 +6,11 @@ settings and scorer as the autocal benchmark) once per (machine, variant) and wr
 JSON line per run: wall-clock, calibration stop reason, sweeps, measurement count,
 accuracy against the scene truth, per-anchor and stiffness errors.
 
-Only the physics addon differs between variants.
+Only the physics addon differs between variants. Both addons must come from PR #196 or later:
+older binaries read a cable solver iteration count that the current host no longer sends. To
+compare against an older addon, run this script from that addon's revision.
 
-    .venv/bin/python scripts/compare_autocal_solvers.py --out output/experiments/nedo/autocal \
+    .venv/bin/python scripts/compare_autocal_runs.py --out output/experiments/nedo/autocal \
         --baseline output/native-baseline/physics.node --candidate output/native-candidate/physics.node \
         --machines hangprinter_3 hangprinter_4 --repeat 1
 """

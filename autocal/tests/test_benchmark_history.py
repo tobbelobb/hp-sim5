@@ -46,7 +46,7 @@ def test_collector_bootstraps_and_preserves_repeats(tmp_path, monkeypatch, capsy
     entry.write_text('pass\n')
     catalog = root / history.CATALOG
     catalog.parent.mkdir()
-    catalog.write_text(json.dumps({'machines': [], 'scenes': {'hp3': {'autocal_solver_iterations': 20}}}))
+    catalog.write_text(json.dumps({'machines': [], 'scenes': {'hp3': {'physics_substeps': 1}}}))
     git('add', '.')
     git('commit', '-qm', 'Baseline')
     first = git('rev-parse', 'HEAD')
@@ -59,7 +59,7 @@ def test_collector_bootstraps_and_preserves_repeats(tmp_path, monkeypatch, capsy
     assert archived == [old]
     assert git('ls-tree', '--name-only', parent).splitlines() == ['by-fingerprint.md', 'results.jsonl', 'summary.md']
 
-    catalog.write_text(json.dumps({'machines': [], 'scenes': {'hp3': {'autocal_solver_iterations': 40}}}))
+    catalog.write_text(json.dumps({'machines': [], 'scenes': {'hp3': {'physics_substeps': 2}}}))
     git('commit', '-qam', 'Changed inputs')
     second = git('rev-parse', 'HEAD')
     monkeypatch.setenv('GITHUB_RUN_ID', '42')

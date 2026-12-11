@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Markdown table of closed-loop autocal results written by compare_autocal_solvers.py.
+"""Markdown table of closed-loop autocal results written by compare_autocal_runs.py.
 
     .venv/bin/python scripts/summarize_autocal_comparison.py output/experiments/nedo/autocal/run1 [...]
 

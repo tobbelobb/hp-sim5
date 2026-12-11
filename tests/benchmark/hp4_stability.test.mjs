@@ -1,4 +1,3 @@
-import { syncSolverIterations } from '../../hp-sim-3d/app/solver-iterations.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,9 +11,9 @@ preparePhysicsArtifacts('native');
 
 // A loaded HP4 rocked indefinitely with fixed motor targets. The numeric state
 // avoids replaying 584,000 steps; idle/initial-tilt tests do not expose this case.
-// The damping displacement must be frozen once per step: re-deriving it on every
-// Gauss-Seidel visit makes the damping term feed on its own corrections and the
-// effector limit-cycles instead of settling (worst at the default 1 substep).
+// The damping displacement must be frozen once per step: an earlier solver
+// re-derived it on every row visit, so the damping fed on its own corrections
+// and the effector limit-cycled instead of settling (worst at 1 substep).
 const scene = fs.readFileSync(new URL('../../public/usd_scenes/hp4.usda', import.meta.url), 'utf8');
 const saved = JSON.parse(fs.readFileSync(new URL('../fixtures/hp4_loaded_stability.json', import.meta.url)),
   (key, value) => ['NaN', 'Infinity', '-Infinity'].includes(value) ? Number(value) : value);
@@ -32,8 +31,8 @@ function settle(substeps, holdingTorque) {
   const backend = world.getResource('cableSolverBackend');
   assert.deepEqual(backend.regions.map(region => region.data.length), saved.regions.map(row => row.length));
   backend.regions.forEach((region, index) => region.data.set(saved.regions[index]));
-  // The historical checkpoint contains two iterations; exercise today's default.
-  assert.equal(syncSolverIterations(world), 10);
+  // Slot 5 of each saved path record held a historical iteration count; the
+  // current solver ignores it.
   if (holdingTorque !== undefined) {
     for (const motor of world.query([StepperMotorComponent])) {
       world.getComponent(motor, StepperMotorComponent).holdingTorque = holdingTorque;
