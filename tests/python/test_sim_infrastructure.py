@@ -906,6 +906,42 @@ def test_resolve_colab_cli_wrapper_vs_plain(tmp_path):
     assert resolve_colab_cli(plain) == [str(plain), "--auth=adc"]
 
 
+def test_colab_download_waits_for_publication_and_resumes_after_transfer_failure(tmp_path, monkeypatch):
+    from scripts import hp_sim5_run
+
+    remote = "/content/remote.tar.gz"
+    output = tmp_path / "results.tar.gz"
+    config = tmp_path / "sessions.json"
+    output.write_bytes(b"previous")
+    attempts = 0
+
+    def run_cli(session, command, *args, timeout_s=None):
+        nonlocal attempts
+        assert session.session_name == "test-session" and session.config_path == config
+        assert command == "download" and args[:-1] == ("-s", "test-session", remote)
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError(f"File or directory not found: {remote}")
+        if attempts == 2:
+            Path(args[-1]).write_bytes(b"partial")
+            raise RuntimeError("Simulated interrupted download")
+        Path(args[-1]).write_bytes(b"published")
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr("hp_sim5_sim.colab.resolve_colab_cli", lambda _: ["colab"])
+    monkeypatch.setattr("hp_sim5_sim.colab.time.sleep", lambda _: None)
+    monkeypatch.setattr(ColabSession, "_run_cli", run_cli)
+    assert hp_sim5_run.main([
+        "colab-download", "-s", "test-session", "--config", str(config), remote, str(output),
+    ]) == 1
+    assert attempts == 2
+    assert output.read_bytes() == b"previous"
+    assert hp_sim5_run.main(["colab-download", str(output)]) == 0
+    assert attempts == 3
+    assert output.read_bytes() == b"published"
+    assert not list(tmp_path.glob(".*.colab-download.json"))
+
+
 def test_bundle_workspace_excludes_heavy_artifacts(tmp_path):
     tar_path = tmp_path / "bundle.tar.gz"
     info = bundle_workspace(ROOT, tar_path, include_portable_native=False)

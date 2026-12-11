@@ -1,0 +1,24 @@
+name: Set up Node.js LTS
+description: Install Node.js LTS and retry once if setup fails.
+inputs:
+  check-latest:
+    description: Check for the latest matching version.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      id: setup
+      uses: actions/setup-node@v5
+      continue-on-error: true
+      with:
+        node-version: 'lts/*'
+        check-latest: ${{ inputs.check-latest }}
+        cache: npm
+    - name: Retry Node.js setup
+      if: steps.setup.outcome == 'failure'
+      uses: actions/setup-node@v5
+      with:
+        node-version: 'lts/*'
+        check-latest: ${{ inputs.check-latest }}
+        cache: npm
