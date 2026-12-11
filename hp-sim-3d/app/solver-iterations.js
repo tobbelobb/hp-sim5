@@ -1,6 +1,8 @@
 import { CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 
 // Apply an explicit world-wide override, or restore each path's machine default.
+// The count caps the Rust solver's sweeps per step (never below 32); it does not
+// change a step that converges within the cap.
 export function setSolverIterations(world, count) {
   if (count !== null && (!Number.isInteger(count) || count < 1 || count > 64)) {
     throw new RangeError('solverIterations must be an integer from 1 to 64, or null for machine defaults');

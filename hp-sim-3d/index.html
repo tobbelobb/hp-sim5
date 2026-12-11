@@ -132,7 +132,7 @@
                       <option value="32">32</option>
                       <option value="64">64</option>
                     </select>
-                    <span id="solverIterationsHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Constraint corrections per physics substep. More iterations improve cable constraint convergence but use more CPU.</span>
+                    <span id="solverIterationsHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">The most cable correction rounds a physics step may use before it gives up. The solver stops early once the cables balance, and always allows at least 32, so values up to 32 behave the same.</span>
                   </label>
                   <label class="sim-toggle sim-select" for="physicsSubsteps">
                     <span>Physics Substeps</span>

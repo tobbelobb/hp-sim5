@@ -2,6 +2,17 @@
 
 Historical record at `f54188f`. The [unified solver report](../output/session-2026-12-10-unified-cable-solver/report.md) gives the current implementation and verification. Use that historical revision to reproduce the shadow-solver commands below.
 
+## Status after the unified solver
+
+[PR #196](https://github.com/tobbelobb/hp-sim5/pull/196) replaced both the old sweeps and the optional coupled solve described below. Everything after this section describes the solver at `f54188f`, including the phrases "production" and "the coupled solve declines".
+
+| # | Now |
+|---|---|
+| 1, 2 | Fixed. The motor limit is checked once, on the sum of all cable loads after the solve. Maintainer review of the open-loop holding law is still open ([A18](../../PHYSICS_implementation_map.md#a18)). |
+| 3 | Closed. A slack rope carries no damping force ([A19](../../PHYSICS_implementation_map.md#a19)). |
+| 4 | Closed. Each shaft and body moves once per step, by the sum of its final impulses ([A20](../../PHYSICS_implementation_map.md#a20)). |
+| 5 | Not explained. It was a difference between two correction paths that no longer exist. |
+
 Found while checking a coupled (Newton/Schur) solve against the production Gauss-Seidel
 sweeps (see the [investigation report](../output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)).
 They are properties of the **existing** discrete model, not of the coupled solve, and nothing
@@ -29,7 +40,7 @@ on) with the effector mass ×100 ("heavy"); reproduce with
 | 4 | End state depends on the path of corrections | A20 (L1/L3/S3/S4) | HP3, masses ×100, step 2400 |
 | 5 | Unexplained spool angle on an accepted step | A20 (L1/L3/S3/S4) | HP3, masses ×100, step 260 |
 
-Related independent work: [PR #195](https://github.com/tobbelobb/hp-sim5/pull/195) (open) reaches the same
+Related independent work: [PR #195](https://github.com/tobbelobb/hp-sim5/pull/195) (closed; its findings went into PR #196) reaches the same
 areas from the speed side (adaptive stopping, manufactured tangent systems, passive energy chains); see
 section "Related independent investigation" of the
 [report](../output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md).

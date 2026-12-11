@@ -82,18 +82,6 @@ export function getSpoolRotationAngle(spoolState, orientationQuaternion) {
   return decomposeSpoolOrientation(spoolState, orientationQuaternion).angle;
 }
 
-export function getSpoolWorldAxis(spoolState, orientationQuaternion = null) {
-  const axisLocal = getSpoolLocalAxis(spoolState);
-  const orientation = orientationQuaternion || spoolState?.referenceOrientation;
-  if (orientation && typeof orientation.transformVector === 'function') {
-    const worldAxis = orientation.transformVector(axisLocal);
-    if (worldAxis.lengthSq() > EPSILON) {
-      return worldAxis.normalize();
-    }
-  }
-  return axisLocal;
-}
-
 export function composeSpoolOrientation(spoolState, swingQuaternion, angle) {
   const axisLocal = getSpoolLocalAxis(spoolState);
   const relativeOrientation = new Quaternion().multiplyQuaternions(
@@ -102,33 +90,6 @@ export function composeSpoolOrientation(spoolState, swingQuaternion, angle) {
   ).normalize();
   const referenceOrientation = cloneQuaternionOrIdentity(spoolState?.referenceOrientation);
   return new Quaternion().multiplyQuaternions(referenceOrientation, relativeOrientation).normalize();
-}
-
-export function constrainSpoolOrientation(spoolState, orientationQuaternion) {
-  // Current hp-sim-3d spool model: the rotor is a rigid-body member with one
-  // allowed local DOF. We keep only twist around the spool axis and discard
-  // swing. This is a direct projection, not an XPBD hinge solve; see
-  // hp-sim-3d/README.md for the tradeoff and future hinge-joint direction.
-  const { angle } = decomposeSpoolOrientation(spoolState, orientationQuaternion);
-  return composeSpoolOrientation(spoolState, null, angle);
-}
-
-export function rotateSpoolReferenceOrientation(spoolState, deltaRotation) {
-  if (!spoolState?.referenceOrientation || !deltaRotation) {
-    return;
-  }
-  spoolState.referenceOrientation.multiplyQuaternions(
-    deltaRotation,
-    spoolState.referenceOrientation,
-  ).normalize();
-}
-
-export function constrainSpoolAngularVelocity(spoolState, orientationQuaternion, angularVelocityLike) {
-  // Match constrainSpoolOrientation(): off-axis rotor angular velocity is
-  // clamped away instead of being converted into a bearing reaction torque.
-  const worldAxis = getSpoolWorldAxis(spoolState, orientationQuaternion);
-  const projectedSpeed = angularVelocityLike?.dot?.(worldAxis) ?? 0.0;
-  return worldAxis.scale(projectedSpeed);
 }
 
 export class SpoolTagComponent {}
