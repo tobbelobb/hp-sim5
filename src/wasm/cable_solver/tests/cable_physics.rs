@@ -29,7 +29,7 @@ fn hanging_stretch(pinholes: usize) -> f64 {
             pb: es[i + 1][0..3].try_into().unwrap(),
         })
         .collect();
-    let mut w = world(es, vec![path(&links, &segs, ea, 50.0, 4.0)]);
+    let mut w = world(es, vec![path(&links, &segs, ea, 50.0)]);
     for _ in 0..4000 {
         w.step(0.001).unwrap();
     }
@@ -67,7 +67,7 @@ fn hairpin(mu: f64, m1: f64, m2: f64, kind: f64) -> (f64, f64, f64) {
     ];
     // Going up the left side and over the top is clockwise about +z.
     let links = [(ATTACHMENT, true, 0.0), (kind, true, arc), (ATTACHMENT, true, 0.0)];
-    let mut w = world(vec![top, left, right], vec![path(&links, &segs, 1e6, 0.0, 4.0)]);
+    let mut w = world(vec![top, left, right], vec![path(&links, &segs, 1e6, 0.0)]);
     let dt = 0.0005;
     // Let the stretch settle, then measure the acceleration over 0.2 s.
     for _ in 0..200 {
@@ -130,7 +130,7 @@ fn straight_pinhole_has_no_capstan_friction() {
         Seg { a: 0, b: 3, rest: 1.0, pa: [0.0, 0.0, 0.0], pb: [1e-9, -1.0, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3, 4.0)]);
+    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3)]);
     let dt = 0.0005;
     for _ in 0..200 {
         w.step(dt).unwrap();
@@ -159,7 +159,7 @@ fn free_wheel_atwood_turns_with_line() {
         Seg { a: 0, b: 2, rest: 1.0, pa: [r, 0.0, 0.0], pb: [r, -1.0, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (ROLLING, true, PI * r), (ATTACHMENT, true, 0.0)];
-    let mut w = world(vec![top, left, right], vec![path(&links, &segs, 1e6, 1e3, 4.0)]);
+    let mut w = world(vec![top, left, right], vec![path(&links, &segs, 1e6, 1e3)]);
     let before = material(&mut w, 0);
     let dt = 0.0005;
     for _ in 0..200 {
@@ -189,7 +189,7 @@ fn pendulum_loss(dt: f64) -> f64 {
     let es = vec![fixed(0, [0.0, 0.0, 0.0], 0.0), mass(1, [1.0, 0.0, 0.0], m)];
     let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [0.0; 3], pb: [1.0, 0.0, 0.0] }];
     let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, 1e7, 0.0, 2.0)]);
+    let mut w = world(es, vec![path(&links, &segs, 1e7, 0.0)]);
     let energy = |w: &PhysicsWorld| {
         let e = &w.entities[1];
         0.5 * m * (e[69] * e[69] + e[70] * e[70] + e[71] * e[71]) + m * G * e[1]
@@ -248,7 +248,7 @@ fn stress_energy_never_grows() {
             Seg { a: 0, b: 2, rest: d2, pa: [0.0; 3], pb: [0.4, -0.6, 0.0] },
         ];
         let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-        let mut w = world(es, vec![path(&links, &segs, ea, 0.0, 2.0)]);
+        let mut w = world(es, vec![path(&links, &segs, ea, 0.0)]);
         let ids = [(1, m1), (2, m2)];
         let e0 = kinetic_plus_potential(&w, &ids);
         let scale = (m1 + m2) * G;
@@ -291,7 +291,7 @@ fn slack_slides_over_frictional_pinhole() {
         Seg { a: 0, b: 2, rest: 0.5, pa: [0.0; 3], pb: [0.0, -0.5, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3, 4.0)]);
+    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3)]);
     let total = 0.9 + 0.5;
     for _ in 0..2000 {
         w.step(0.0005).unwrap();
@@ -313,7 +313,7 @@ fn vanishing_span_is_stable() {
         Seg { a: 0, b: 2, rest: 1.0, pa: [0.0; 3], pb: [1e-9, -1.0, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3, 2.0)]);
+    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3)]);
     let before = material(&mut w, 0);
     for _ in 0..4000 {
         w.step(0.0005).unwrap();
@@ -332,7 +332,7 @@ fn cable_elongation_hysteresis_loads_retains_and_recovers() {
         let es = vec![fixed(0, [0.0, 0.0, 0.0], 0.0), mass(1, [0.0, -1.0, 0.0], 2.0)];
         let segs = [Seg { a: 0, b: 1, rest: 1.0, pa: [0.0, 0.0, 0.0], pb: [0.0, -1.0, 0.0] }];
         let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
-        let p = path(&links, &segs, 20_000.0, 5.0, 2.0);
+        let p = path(&links, &segs, 20_000.0, 5.0);
         let mut w = world(es, vec![p]);
         w.options[11] = hyst_frac;
         w.options[12] = tau_rec;

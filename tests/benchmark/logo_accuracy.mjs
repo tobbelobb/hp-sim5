@@ -1,4 +1,4 @@
-// Optional complete-logo replay: node tests/benchmark/logo_accuracy.mjs --machine hp4 [--substeps 1] [--iterations 10]
+// Optional complete-logo replay: node tests/benchmark/logo_accuracy.mjs --machine hp4 [--substeps 1]
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -18,7 +18,7 @@ const { values: args } = parseArgs({ options: {
   solver: { type: 'string', default: 'native' },
   firmware: { type: 'string', default: 'rrf' }, gcode: { type: 'string', default: 'Hangprinter_logo6' },
   commands: { type: 'string' }, 'max-steps': { type: 'string' },
-  machine: { type: 'string', default: 'hp4' }, substeps: { type: 'string' }, iterations: { type: 'string' },
+  machine: { type: 'string', default: 'hp4' }, substeps: { type: 'string' },
   'open-loop': { type: 'boolean', default: false },
 } });
 const machine = findMachine(args.machine);
@@ -37,7 +37,6 @@ const { world, remote, dt } = createHeadlessWorld(scene, {
   cableSolverBackend: args.solver === 'wasm'
     ? new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync(new URL('public/wasm/cable_solver.wasm', root)))) : undefined,
   lineLayeringEnabled: machine.line_layering, closedLoopMotorsEnabled: !args['open-loop'],
-  solverIterations: args.iterations === undefined ? undefined : Number(args.iterations),
   physicsSubsteps: args.substeps === undefined ? undefined : Number(args.substeps),
 });
 try {
@@ -71,7 +70,7 @@ try {
   monitor.setEnabled(true);
   monitor.runFinalCheck();
   console.log(JSON.stringify({ machine: args.machine, firmware: args.firmware, solver: args.solver, gcode, substeps: world.getResource('physicsSubsteps'),
-    iterations: world.getResource('solverIterations'), closedLoop: !args['open-loop'], steps, wallSeconds, peaks, metrics: monitor.getMetrics(),
+    closedLoop: !args['open-loop'], steps, wallSeconds, peaks, metrics: monitor.getMetrics(),
     motors: getMachineMotorDiagnostics(world) }));
 } finally {
   world.getResource('cableSolverBackend')?.dispose();

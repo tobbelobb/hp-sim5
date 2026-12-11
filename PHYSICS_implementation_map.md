@@ -279,7 +279,7 @@ The VarPro refinement in [stretch_varpro.py](autocal/stretch_varpro.py) is on by
 **L5 Viscous line damping.**
 - Simulator: Kelvin–Voigt `cablePath:dampingPerUnitLength`. The code default is 0. All catalog machine scenes and `hp4_worn_bearings` author 5; `flipper_scene.usda` sets 0.
 - No evidence sets the value.
-- `coupled_solve.rs` checks the damping law: a slack rope carries no damping force, and a rope that becomes taut damps only its newly stretched length. No test checks the authored value. `cable_physics.rs`'s pendulum energy test deliberately uses zero damping.
+- `tests/solver.rs` checks the damping law: a slack rope carries no damping force, and a rope that becomes taut damps only its newly stretched length. No test checks the authored value. `cable_physics.rs`'s pendulum energy test deliberately uses zero damping.
 - Proposed [EX4](#ex4).
 
 **L6 Line hysteresis.**
@@ -642,7 +642,7 @@ Most per-phenomenon costs are **unmeasured**.
 
 | Item | Cost | Source |
 | --- | --- | --- |
-| Substeps, which set the accuracy of every stiff phenomenon | HP4 wall time: 79 s at 1 substep vs 282 s at 4 substeps; 138 s at 10 iterations | [hp4_substeps.md](tests/benchmark/hp4_substeps.md) |
+| Substeps, which set the accuracy of every stiff phenomenon | HP4 wall time with the pre-#196 solver: 79 s at 1 substep vs 282 s at 4 substeps. Not re-measured with the current solver. | [hp4_substeps.md](tests/benchmark/hp4_substeps.md) |
 | Native vs Wasm | 1.25–1.31× physics throughput | [native-performance.md](research/archive/native-performance.md) |
 | Compliance probe (L1) | About 150 s simulated per probe. #146 made probes about 50% faster. | `autocal/compliance.py`, retrospective |
 | L6, M4 ×4 and B1 together | HP5r autocal went from 41 to 80 simulated minutes, mostly through extra sweeps | Retrospective |

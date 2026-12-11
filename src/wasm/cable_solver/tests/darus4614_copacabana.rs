@@ -251,7 +251,7 @@ fn build_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f64; 8]) 
         let rest_len = (span_lens[i] + delta_rest[i]).max(0.1);
         let segs = [Seg { a: 1 + i, b: 9 + i, rest: rest_len, pa: tangents[i], pb: b_world }];
         let links = [(ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
-        let mut p = path(&links, &segs, ea_eff, 0.0, 8.0);
+        let mut p = path(&links, &segs, ea_eff, 0.0);
         p[1] = 1000.0 + i as f64;
         p[HEADER + 2 * LINK] = 2000.0 + i as f64;
         paths.push(p);
@@ -509,7 +509,7 @@ fn build_swivel_copacabana(pos: [f64; 3], mass_kg: f64, ea: f64, delta_rest: [f6
             Seg { a: 9 + i, b: 17 + i, rest: l_tan + delta_rest[i], pa: t_pt, pb: b_world },
         ];
         let links = [(ATTACHMENT, false, 0.0), (ROLLING, SWIVEL_CW, wrap), (ATTACHMENT, false, 0.0)];
-        let mut p = path(&links, &segs, ea * (FEED + l_tan) / l_tot, 0.0, 8.0);
+        let mut p = path(&links, &segs, ea * (FEED + l_tan) / l_tot, 0.0);
         p[1] = 1000.0 + i as f64;
         for s in 0..2 {
             p[HEADER + 3 * LINK + s * SEGMENT] = 2000.0 + (2 * i + s) as f64;

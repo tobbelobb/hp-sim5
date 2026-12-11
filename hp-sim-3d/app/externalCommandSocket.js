@@ -1,5 +1,4 @@
 import { sampleForceObservation } from './forceObservation.js';
-import { setSolverIterations } from './solver-iterations.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { EncoderComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { setClosedLoopMotorFeatureFlags } from './closed-loop-flags.js';
@@ -330,7 +329,6 @@ export function createExternalCommandController({
       simulationSettings: {
         closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true,
         physicsSubsteps: world.getResource('physicsSubsteps') ?? 1,
-        solverIterations: world.getResource('solverIterations') ?? 1,
         lineLayeringEnabled: world.getResource('enableLayering') === true,
         recording: world.getResource('flightRecorder')?.socket?.readyState === 1,
         recordingError,
@@ -369,10 +367,6 @@ export function createExternalCommandController({
       } else setLineLayeringFeatureFlags(world, payload.lineLayeringEnabled);
     }
     try {
-      if (payload.solverIterations !== undefined) {
-        if (featureFlags) featureFlags.setSolverIterationsState(payload.solverIterations);
-        else setSolverIterations(world, payload.solverIterations);
-      }
       if (payload.physicsSubsteps !== undefined) {
         if (featureFlags) featureFlags.setPhysicsSubstepsState(payload.physicsSubsteps);
         else setPhysicsSubsteps(world, payload.physicsSubsteps);

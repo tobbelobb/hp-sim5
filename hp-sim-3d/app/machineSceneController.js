@@ -85,7 +85,6 @@ function createTintPalette(tintHex) {
     anchor: mixColors('#aaaaaa', tintHex, 0.55),
     pinhole: mixColors('#cccccc', tintHex, 0.5),
     cable: mixColors('#ffff00', tintHex, 0.6),
-    distanceConstraint: mixColors('#00ff00', tintHex, 0.55),
     rigidGroup: mixColors('#55ff88', tintHex, 0.55),
   };
 }
@@ -385,7 +384,6 @@ export function createMachineSceneController({
       isFirst = false;
     }
     featureFlags.setPhysicsSubstepsState(world.getResource('physicsSubsteps'), { override: false });
-    featureFlags.syncSolverIterationsState();
     featureFlags.syncMotorStrengthState();
     featureFlags.setLineLayeringEnabledState(featureFlags.lineLayeringEnabled, { fromToggle: true });
     const remoteSystem = getCommands()?.getRemoteSystem?.();

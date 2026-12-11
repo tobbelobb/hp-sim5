@@ -11,7 +11,6 @@ import {
 import { buildSceneResources } from './sceneResources.js';
 import { buildMachineBodies } from './machineEntityBuilders.js';
 import { buildRigidBodies } from './rigidBodyBuilder.js';
-import { buildDistanceJoints } from './distanceJointBuilder.js';
 import { buildCableJoints } from './cableJointBuilder.js';
 import { buildCablePaths } from './cablePathBuilder.js';
 import { buildExtruderBindings } from './extruderSceneBinding.js';
@@ -33,7 +32,6 @@ export function buildEntityPlan(checkedSpec, options = {}) {
         entities: [
             ...buildMachineBodies(context, registry),
             ...buildRigidBodies(context, registry),
-            ...buildDistanceJoints(context, registry),
             ...buildCableJoints(context, registry),
             ...buildCablePaths(context, registry),
             ...buildExtruderBindings(context, registry),

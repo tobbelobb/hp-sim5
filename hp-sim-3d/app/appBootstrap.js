@@ -83,7 +83,6 @@ function collectDomRefs(ownerDocument, canvasArg, controlsRootArg) {
     motorStrength: ownerDocument.getElementById('motorStrength'),
     motorStrengthValue: ownerDocument.getElementById('motorStrengthValue'),
     physicsSubsteps: ownerDocument.getElementById('physicsSubsteps'),
-    solverIterations: ownerDocument.getElementById('solverIterations'),
     qualityToggleLabel: qualityToggleWrapper?.querySelector('span') || null,
   };
 }
@@ -266,7 +265,7 @@ export function createHpSimApp({
     machines: controllers.machines.getMachines().map(({ id, sourceKey, sourceUrl, sourceText }) =>
       ({ id, sourceKey, sourceUrl, sourceText })),
     settings: Object.fromEntries(['gravity', 'dt', 'timeScale', 'enableLayering', 'layeringFrictionEffectiveRadius',
-      'closedLoopMotorsEnabled', 'motorStrength', 'physicsSubsteps', 'solverIterations', 'pauseState']
+      'closedLoopMotorsEnabled', 'motorStrength', 'physicsSubsteps', 'pauseState']
       .map(key => [key, world.getResource(key)])),
     inspection: inspectionTools.getState(),
   });

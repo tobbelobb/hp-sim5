@@ -40,7 +40,7 @@ fn hysteresis(mu: f64, steps: usize) -> (f64, f64, f64, f64, f64) {
         Seg { a: 1, b: 2, rest: 1.0, pa: [0.0; 3], pb: [0.0, -1.0, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, EA, 0.0, 4.0)]);
+    let mut w = world(es, vec![path(&links, &segs, EA, 0.0)]);
     let alpha = (mu * PI / 2.0).exp();
     let peak = 2e-3;
     let mut worst: f64 = 0.0;
@@ -101,7 +101,7 @@ fn capstan_threshold_is_unbiased_at_coarse_steps() {
             Seg { a: 0, b: 2, rest: 1.0, pa: [0.0; 3], pb: [1e-9, -1.0, 0.0] },
         ];
         let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-        let mut w = world(es, vec![path(&links, &segs, 1e6, 2e3, 10.0)]);
+        let mut w = world(es, vec![path(&links, &segs, 1e6, 2e3)]);
         let dt = 0.002;
         for _ in 0..250 {
             w.step(dt).unwrap();
@@ -136,7 +136,7 @@ fn sliding_hairpin_stops_and_dissipates() {
         ];
         let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
         let ea = 1e6;
-        let mut w = world(es, vec![path(&links, &segs, ea, 0.0, 10.0)]);
+        let mut w = world(es, vec![path(&links, &segs, ea, 0.0)]);
         // The left mass descends, so the right span is the tight one.
         let decel = G * (alpha - 1.0) / (alpha + 1.0);
         let travel = v * v / (2.0 * decel);
@@ -189,7 +189,7 @@ fn narrowing_wrap_releases_tension() {
             Seg { a: 1, b: 2, rest: 1.0, pa: [0.0; 3], pb: [-1.0, 1e-6, 0.0] },
         ];
         let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-        let mut w = world(es, vec![path(&links, &segs, EA, 0.0, 4.0)]);
+        let mut w = world(es, vec![path(&links, &segs, EA, 0.0)]);
         let radius = 1.002;
         // Load at a full hairpin.
         for k in 1..=200 {
@@ -225,7 +225,7 @@ fn capstan_chain_loads_and_unloads() {
         let es: Vec<Entity> = (0..5).map(|i| fixed(i, pts[i], if (1..4).contains(&i) { mu } else { 0.0 })).collect();
         let segs: Vec<Seg> = (0..4).map(|i| Seg { a: i, b: i + 1, rest: 1.0, pa: pts[i], pb: pts[i + 1] }).collect();
         let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (PINHOLE, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-        let mut w = world(es, vec![path(&links, &segs, EA, 0.0, 4.0)]);
+        let mut w = world(es, vec![path(&links, &segs, EA, 0.0)]);
         let before = material(&mut w, 0);
         let mut worst: f64 = 0.0;
         let (mut loading, mut unloading) = (0.0, 0.0);
@@ -273,7 +273,7 @@ fn free_pinhole_body(mu: f64, dt: f64) -> ([f64; 2], f64, f64, f64) {
     ];
     let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
     let ea = 1e5;
-    let mut w = world(es, vec![path(&links, &segs, ea, 0.0, 10.0)]);
+    let mut w = world(es, vec![path(&links, &segs, ea, 0.0)]);
     w.options[1] = 0.0;
     let momentum = |w: &PhysicsWorld| {
         let mut p = [0.0; 3];
@@ -340,7 +340,7 @@ fn slack_stays_until_pulled() {
             Seg { a: 1, b: 2, rest: 1.1, pa: [0.0; 3], pb: [0.0, -1.0, 0.0] },
         ];
         let links = [(ATTACHMENT, true, 0.0), (PINHOLE, true, 0.0), (ATTACHMENT, true, 0.0)];
-        let mut w = world(es, vec![path(&links, &segs, EA, 0.0, 4.0)]);
+        let mut w = world(es, vec![path(&links, &segs, EA, 0.0)]);
         // The right end moves away while its span still has slack.
         for k in 1..=100 {
             place(&mut w, 2, [0.0, -1.0 - 0.05 * k as f64 / 100.0, 0.0]);
@@ -373,7 +373,7 @@ fn long_rows_report_every_segment() {
     let mut links = vec![(PINHOLE, true, 0.0); n + 1];
     links[0] = (ATTACHMENT, true, 0.0);
     links[n] = (ATTACHMENT, true, 0.0);
-    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3, 4.0)]);
+    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3)]);
     for _ in 0..2000 {
         w.step(0.001).unwrap();
     }
@@ -403,7 +403,7 @@ fn worn_wheel_atwood(mu: f64, rim: f64, bearing: f64) -> (f64, f64) {
         Seg { a: 0, b: 2, rest: 1.0, pa: [r, 0.0, 0.0], pb: [r, -1.0, 0.0] },
     ];
     let links = [(ATTACHMENT, true, 0.0), (ROLLING, true, PI * r), (ATTACHMENT, true, 0.0)];
-    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3, 10.0)]);
+    let mut w = world(es, vec![path(&links, &segs, 1e6, 1e3)]);
     let before = material(&mut w, 0);
     let dt = 0.0005;
     for _ in 0..400 {

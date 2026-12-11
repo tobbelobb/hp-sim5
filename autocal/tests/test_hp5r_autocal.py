@@ -54,7 +54,7 @@ def test_hp5r_stickslip_force_and_encoder_round_trip(tmp_path, monkeypatch):
 
     with HeadlessSimulation(args, []) as service:
         service.request('payload', payload={'type': 'simulation_settings',
-                                          'closedLoopMotorsEnabled': True, 'solverIterations': 20})
+                                          'closedLoopMotorsEnabled': True})
 
         def send(line):
             return service.request('gcode', line=line)['result']['reply']
@@ -122,7 +122,7 @@ def test_hp5r_impaired_sweep_probes_fits_and_plans_refinement(tmp_path, monkeypa
         command = [
             'node', 'autocal/control/cli/collect_sweep_data.mjs', '--sim',
             '--machineType', machine, '--sweep-config-file', str(config),
-            '--sweepPoints', '10', '--solver-iterations', '10', '--completed-sweeps', '3',
+            '--sweepPoints', '10', '--completed-sweeps', '3',
             '--force-low', '0.0396857387', '--force-mid', '0.7937147733',
             '--force-max', '11.7135557595', '--sensor-collection-force', '3.9685738663',
             '--compliance-probe', '2,3,1', '--compliance-probe-placement', 'sweep-end',

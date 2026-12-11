@@ -3,10 +3,10 @@
 > **Historical.** These measurements used the cable solver from before
 > [PR #196](https://github.com/tobbelobb/hp-sim5/pull/196). That solver ran a
 > fixed number of iterations, so the count changed the result. The current
-> solver stops once the cables balance and always allows at least 32 sweeps.
-> Counts from 1 to 32 now give the same result, and the tables below no longer
-> describe today's iteration behaviour. They still explain how the catalogue
-> values were chosen.
+> solver stops once the cables balance, and the iteration setting has since been
+> removed. The substep results still describe a real physical setting. The
+> iteration controls, catalogue fields and `--iterations` flags named below no
+> longer exist; check out `9f4351b9` to reproduce these runs.
 
 The current HP4 default is **one substep and ten solver iterations**, selected
 in `machines/catalog.json`. HP3 stays at one substep and one iteration. The

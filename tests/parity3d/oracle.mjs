@@ -77,8 +77,6 @@ export function runFixture(fixture, { cableSolverBackend = null } = {}) {
       component = new Type(args[0].map(name => ids[name]));
     } else if (name === 'RigidBodyMemberComponent') {
       component = new Type(ids[args[0]], vector(args[1]), quaternion(args[2]), args[3]);
-    } else if (name === 'DistanceConstraintComponent') {
-      component = new Type(ids[args[0]], ids[args[1]], ...args.slice(2));
     } else if (name === 'SpoolStateComponent') {
       component = new Type(args[0], vector(args[1]), quaternion(args[2]));
     } else if (name === 'MomentOfInertiaComponent') {

@@ -323,7 +323,7 @@ fn segment(
     id: usize,
 ) -> Vec<f64> {
     let links = [(ATTACHMENT, true, 0.0), (ATTACHMENT, true, 0.0)];
-    let mut data = path(&links, &[Seg { a, b, rest, pa, pb }], ea, damping, 20.0);
+    let mut data = path(&links, &[Seg { a, b, rest, pa, pb }], ea, damping);
     data[HEADER + 2 * LINK] = id as f64;
     data
 }
@@ -477,9 +477,9 @@ fn recorded_shared_spools_and_slack_transitions_ignore_row_order() {
         ),
     ] {
         let mut rec = recording::load(bytes);
-        let mut a = recording::build(&rec, None);
+        let mut a = recording::build(&rec);
         rec.reverse_paths();
-        let mut b = recording::build(&rec, None);
+        let mut b = recording::build(&rec);
         let (dt, inputs) = &rec.steps[0];
         let angle_before = a.entities[0][66];
         for w in [&mut a, &mut b] {

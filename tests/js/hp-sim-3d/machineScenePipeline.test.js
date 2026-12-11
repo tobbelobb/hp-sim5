@@ -11,7 +11,6 @@ import { bakeCableSceneUsdaSource } from '../../../src/js/usd/cable_scene_baker.
 import { parseStage, readMachineSceneSpec, validateMachineSceneSpec, buildEntityPlan, applyEntityPlan } from '../../../hp-sim-3d/app/scene/machineScenePipeline.js';
 import { registerSimulationSystems } from '../../../hp-sim-3d/app/simulationSystems.js';
 import { RemoteSpoolSystem } from '../../../hp-sim-3d/app/remoteSpoolSystem.js';
-import { setSolverIterations } from '../../../hp-sim-3d/app/solver-iterations.js';
 import { setPhysicsSubsteps } from '../../../hp-sim-3d/app/physics-substeps.js';
 import { LINE_LAYERING_TOGGLE_KEYS, setLineLayeringFeatureFlags } from '../../../hp-sim-3d/app/line-layering-flags.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -49,7 +48,7 @@ test.each([true, false])('an HP3 plan keeps its baked geometry on reset (layered
   }
 });
 
-test('scene changes retain per-machine iterations and overrides survive resets', () => {
+test('scene changes keep the physics substep override across resets', () => {
   const source = name => readFileSync(`public/usd_scenes/${name}.usda`, 'utf8');
   const world = new World();
   const load = (name, append = false) => applyScene(world, source(name), '/World/HangprinterScene', { append, namespace: name });
@@ -57,27 +56,16 @@ test('scene changes retain per-machine iterations and overrides survive resets',
   expect(world.getResource('physicsSubsteps')).toBe(1);
   load('hp4', true);
   expect(world.getResource('physicsSubsteps')).toBe(1);
-  expect(world.getResource('solverIterations')).toBe(10);
   load('hp3');
   expect(world.getResource('physicsSubsteps')).toBe(1);
   load('hp4');
   load('hp3', true);
   expect(world.getResource('physicsSubsteps')).toBe(1);
-  expect(world.getResource('solverIterations')).toBe(10);
-  const counts = () => world.query([CablePathComponent]).map(id => world.getComponent(id, CablePathComponent).solverIterations);
-  expect(new Set(counts())).toEqual(new Set([1, 10]));
-  setSolverIterations(world, 8);
-  expect(counts().every(count => count === 8)).toBe(true);
   setPhysicsSubsteps(world, 2);
   load('hp4');
   expect(world.getResource('physicsSubsteps')).toBe(2);
   load('hp3');
   expect(world.getResource('physicsSubsteps')).toBe(2);
-  expect(counts().every(count => count === 8)).toBe(true);
-  setSolverIterations(world, null);
-  expect(counts().every(count => count === 1)).toBe(true);
-  load('hp4');
-  expect(counts().every(count => count === 10)).toBe(true);
 });
 
 function applyScene(world, source, root = '/World/Scene', options = {}) {

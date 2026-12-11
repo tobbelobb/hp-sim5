@@ -95,7 +95,6 @@ export class CablePathComponent {
     stored = null,
     cableHalfWidth = 0.0,
     dampingPerUnitLength = 0.0,
-    solverIterations = 1,
     { initialLayeringEnabled = layeringEnabled(world) } = {}
   ) {
     this.totalRestLength = 0.0;
@@ -117,11 +116,6 @@ export class CablePathComponent {
     this.initialStorageTension = 0.0;
     // Serialized spool winding history (Float64Array) preserved across re-prepare, checkpoints, and backend swaps.
     this.spoolHistory = null;
-    // Sweep cap for the Rust cable solver, which stops once the cables balance.
-    // The world uses the largest cap of its cables, and never less than 32.
-    this.solverIterations = Number.isFinite(solverIterations)
-      ? Math.max(1, Math.floor(solverIterations))
-      : 1;
     this.stored = new Array(cw.length).fill(0.0); // Ordered. stored.length === cw.length
     this.cableHalfWidth = Number.isFinite(cableHalfWidth) ? Math.max(0.0, cableHalfWidth) : 0.0;
     const initialHalfWidth = initialLayeringEnabled ? this.cableHalfWidth : 0.0;

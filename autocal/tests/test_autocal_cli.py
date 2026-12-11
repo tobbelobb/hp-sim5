@@ -217,7 +217,7 @@ def test_autocal_main_normalizes_hangprinter_alias(monkeypatch, tmp_path):
     assert captured["verbose"] is True
 
 
-@pytest.mark.parametrize("flag, value", [("--speedup", "40"), ("--solver-iterations", "8")])
+@pytest.mark.parametrize("flag, value", [("--speedup", "40"), ("--physics-substeps", "4")])
 def test_autocal_main_forwards_top_level_simulation_settings_to_collector_args(monkeypatch, tmp_path, flag, value):
     captured = {}
 

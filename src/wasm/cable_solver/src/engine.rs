@@ -964,7 +964,7 @@ pub enum StepError {
 
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
-    solver: coupled::Workspace,
+    solver: solver::Workspace,
     saved_entities: Vec<Entity>,
     saved_cables: Vec<CableCheckpoint>,
     pub entities: Vec<Entity>,
@@ -1028,7 +1028,7 @@ impl PhysicsWorld {
         let mut options = [0.0; OPTIONS];
         options[15] = f64::NAN;
         Self {
-            solver: coupled::Workspace::default(),
+            solver: solver::Workspace::default(),
             saved_entities: Vec::new(),
             saved_cables: Vec::new(),
             entities,
@@ -1046,7 +1046,7 @@ impl PhysicsWorld {
     /// Deep copy of all persistent state, for comparing solver variants from identical states.
     pub fn fork(&self) -> Self {
         Self {
-            solver: coupled::Workspace::default(),
+            solver: solver::Workspace::default(),
             saved_entities: Vec::new(),
             saved_cables: Vec::new(),
             entities: self.entities.clone(),
@@ -3078,18 +3078,9 @@ impl PhysicsWorld {
             let spin = if parent >= 0.0 { e[54] * es[parent as usize][54] } else { e[54] };
             let inverse_mass = if e[124] > 0.0 { 1.0 / e[124] } else { 0.0 };
             let motor = has(e, MOTOR) && e[57] == 0.0;
-            let closed = e[113] != 0.0 || self.options[14] != 0.0;
             // The motor's linearization from motors(), which scales its torque
             // by the same effective inertia.
             let stiffness = if motor { e[47] } else { 0.0 };
-            // Expose the drive limit in the packed record.
-            let limit = if !motor {
-                f64::INFINITY
-            } else if closed {
-                e[109].max(0.0)
-            } else {
-                e[109].max(0.0) * self.options[13].max(0.0)
-            };
             let e = &mut self.entities[id];
             for slot in [58, 59, 60, 63, 64, 65, 68] {
                 e[slot] = 0.0;
@@ -3099,7 +3090,6 @@ impl PhysicsWorld {
             e[62] = spin;
             e[47] = if dt > EPS { stiffness } else { 0.0 };
             e[48] = stiffness * dt * dt;
-            e[61] = limit;
         }
         // A frictional link's state is an assumption of the solve. When the
         // solution contradicts it, the solve is repeated from the same
@@ -3155,7 +3145,6 @@ impl PhysicsWorld {
                     self.rows.push(Row {
                         start: first + start,
                         end: first + end,
-                        iterations: c.data[5] as usize,
                         zero: row_zero,
                         alpha: if !row_zero && valid_dt { compliance / (dt * dt) } else { 0.0 },
                         gamma: if !zero && valid_dt { (cpl * b / dt).max(0.0) } else { 0.0 },
@@ -3243,7 +3232,7 @@ impl PhysicsWorld {
                 }
             }
             let members = rotor_members(&self.entities, &kinematic);
-            coupled::solve(&mut self.entities, &mut self.joints, &members, &self.rows, &mut self.solver)?;
+            solver::solve(&mut self.entities, &mut self.joints, &members, &self.rows, &mut self.solver)?;
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
                 c.reaction_valid.resize(c.count(), true);
