@@ -214,7 +214,7 @@
       "id": "hp3-stress-regression",
       "kind": "simulation",
       "path": "research/output/session-2026-12-11-hp3-stress-regression/report.md",
-      "scope": "HP3 needed more sweeps after the first four measurements changed. A test found that simulated motor friction could speed up a shaft. The first fix stopped the shaking but failed the full stress calibration."
+      "scope": "HP3 pullout endpoints changed during bootstrap, and later sweeps worsened the anchor estimate. A separate rotor test found that simulated friction could speed up a shaft. The drag prototype removed the oscillation and failed full stress calibration."
     }
   ],
   "metrics": [
