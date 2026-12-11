@@ -294,6 +294,8 @@ One result sentence per session; follow the report for evidence.
 
 - [Physics semantic integrity and ossification audit](session-2026-12-08-physics-semantic-integrity-audit/report.md) — At hp-sim5 `69382615`, the audit reconstructs all 45 phenomena and identifies force-station conflation, untracked winding motion, coordinate and unit discrepancies, and limits of current validation in the full report.
 
+- [Calibration with independent bootstrap paths](session-2026-12-11-autocal-path-validation/report.md) — On the recorded HP3 stress trajectory, checking constant-force paths reduced a 15.75 mm error under a persistent encoder offset to 2.72 mm, while a later disturbance of the opposite sign escaped detection.
+
 - [Unsuccessful launch with no research record](session-32819264e12440d7b49abc9d4cfae1d3/abstract.md) — Retrospective summary of saved evidence, written 2026-10-08.
 
 - [Saved HP4 recording Viewer inspection](session-338606b11fde452bb3886bb861a7e96c/report.md) — The inspection report records that all six blueprint views rendered without warnings at step 200 and identifies the source run, with the original screenshot and event log unavailable.
