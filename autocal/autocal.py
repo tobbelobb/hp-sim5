@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
-from autocal.planning_pass import plan_next_ellipse_sweep, plan_ellipse_sweep
+from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
 from autocal.compliance import assess_compliance_probe_sufficiency
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import (
@@ -24,8 +24,9 @@ from autocal.equal_strain import (
 )
 from autocal.rough_bootstrap import (
     MAX_EXTRA_ROUGH_SWEEPS, assess_rough_geometry, next_rough_sweep,
-    bootstrap_state_error, write_bootstrap_state,
+    bootstrap_state_error, recorded_validation_paths, write_bootstrap_state,
 )
+from autocal.bootstrap_validation import bootstrap_path_errors
 from autocal.history_selection import HISTORY_CONSENSUS_MAX_SPREAD_MM, evaluate_history_candidates, select_history_plan
 from autocal.anchor_uncertainty import (
     coordinate_names,
@@ -791,6 +792,7 @@ def _full_auto_loop(
         })
         return bool(decision["should_probe"]), decision
 
+    validation_bootstrap = None
     checked_hp5_seed = None
     collected_bootstrap = not dataset_path.exists()
     if collected_bootstrap:
@@ -948,7 +950,9 @@ def _full_auto_loop(
                 _write_json(dataset_path, refined)
                 if machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced"):
                     checked_hp5_seed = rough_anchors
-                write_bootstrap_state(dataset_path, "complete")
+                write_bootstrap_state(dataset_path, "complete", checked_rough_path=rough_path)
+                _normalize_dataset_point_roles(rough)
+                validation_bootstrap = rough
             except (ValueError, np.linalg.LinAlgError, subprocess.CalledProcessError, KeyboardInterrupt, SystemExit) as error:
                 write_bootstrap_state(dataset_path, "failed", reason=str(error))
                 _log_console(f"; checked bootstrap stopped: {error}; rough data: {rough_path}; checks: {check_path}")
@@ -970,12 +974,26 @@ def _full_auto_loop(
         sweeps_full = dataset_full.get("sweeps")
         units = ([[sweeps_full[index] for index in group] for group in measurement_groups(dataset_full)]
                  if isinstance(sweeps_full, list) else [])
-        if not collected_bootstrap and len(units) > 3:
+        initial_count = 3
+        if not collected_bootstrap:
+            try:
+                validation_bootstrap, initial_count = recorded_validation_paths(dataset_path)
+            except (OSError, ValueError) as error:
+                _log_console(f"; cannot verify recorded validation paths: {error}")
+                return _finalize(2)
+            if validation_bootstrap is not None:
+                if machine_type in ("hangprinter_5", "hangprinter_5_pulley_reduced"):
+                    checked_hp5_seed, check = assess_rough_geometry(validation_bootstrap, use_noise_mean=bool(use_noise_mean))
+                    if not check["ready"]:
+                        _log_console(f"; recorded rough geometry failed its restart check: {check}")
+                        return _finalize(2)
+                _normalize_dataset_point_roles(validation_bootstrap)
+        if not collected_bootstrap and len(units) > initial_count:
             replay_mode = True
             replay_work_path = dataset_path.with_suffix(".replay_tmp.json")
             work_path = replay_work_path
-            initial = [s for unit in units[:3] for s in unit if isinstance(s, dict)]
-            replay_sweeps = [[s for s in unit if isinstance(s, dict)] for unit in units[3:]]
+            initial = [s for unit in units[:initial_count] for s in unit if isinstance(s, dict)]
+            replay_sweeps = [[s for s in unit if isinstance(s, dict)] for unit in units[initial_count:]]
             dataset_work = dict(dataset_full)
             dataset_work["timestamp"] = datetime.now().isoformat()
             dataset_work["sweeps"] = initial
@@ -985,7 +1003,7 @@ def _full_auto_loop(
             _renumber_sweeps(initial)
             _write_json(work_path, dataset_work)
             _log_line(
-                f"; full-auto replay: starting from 3 sweeps, "
+                f"; full-auto replay: starting from {initial_count} sweeps, "
                 f"replaying {len(replay_sweeps)} additional sweeps"
             )
             _log_line(
@@ -1085,14 +1103,12 @@ def _full_auto_loop(
         return plan, meta
 
     def _newest_candidate(
+        *, checkpoint: Optional[int] = None,
         fallback_plan: Optional[Dict[str, object]] = None,
         fallback_meta: Optional[Dict[str, object]] = None,
     ) -> Tuple[Optional[Dict[str, object]], Optional[Dict[str, object]]]:
-        # Apply the fit to all admissible data. Across 69 distinct recorded headless
-        # runs the newest fit was within 0.8 mm of the best candidate on average and no
-        # worse than fit-cost, held-out or consensus selection. A newest fit whose
-        # jackknife failed or diverged is skipped; the replayed 23_april_2026 dataset
-        # ends with diverged fits.
+        # Default to the newest usable fit. The stopping policy supplies a
+        # complete earlier fit only when the independent paths corroborate it.
         if history_candidates and spool_fit:
             return _heldout_candidate()
         if history_candidates:
@@ -1100,6 +1116,10 @@ def _full_auto_loop(
             if index is None:
                 _log_console("; full-auto: no fit has a usable anchor uncertainty.")
                 return None, None
+            if checkpoint is not None:
+                chosen = history_candidates[checkpoint]
+                _log_console(f"; bootstrap validation retained iteration {chosen['iteration']}.")
+                return chosen["plan"], dict(chosen["summary_meta"])
             newest = history_candidates[index]
             if newest is not history_candidates[-1]:
                 _log_console(f"; full-auto: newest fit failed or diverged (anchor uncertainty "
@@ -1110,14 +1130,14 @@ def _full_auto_loop(
             return fallback_plan, dict(fallback_meta or {})
         return None, None
 
-    def _accept_best(reason: str) -> int:
+    def _accept_best(reason: str, *, checkpoint: Optional[int] = None) -> int:
         if headless_sim is not None:
             headless_sim.manifest["stop_reason"] = reason
-        summary_plan, summary_meta = _newest_candidate()
+        summary_plan, summary_meta = _newest_candidate(checkpoint=checkpoint)
         if summary_plan is None:
             _log_console(f"; full-auto: stop requested ({reason}) but no admissible fit available; stopping.")
             return _finalize(2)
-        _log_console(f"; full-auto: stop requested ({reason}); accepting the newest fit.")
+        _log_console(f"; full-auto: stop requested ({reason}); applying the selected fit.")
         return _emit_summary_and_send(summary_plan, summary_meta=summary_meta)
 
     def _compute_run_metrics(plan: Dict[str, object]) -> Dict[str, object]:
@@ -1219,9 +1239,15 @@ def _full_auto_loop(
             else:
                 residuals_csv_run = res_base
 
+        planning_options = dict(
+            candidate_count=int(candidate_count), delta_min=delta_min, delta_max=delta_max,
+            regularization=float(regularization), min_fixed_delta_spacing_mm=float(min_fixed_delta_spacing_mm),
+            write_cfg=cfg_path, collector_output=collector_output, collector_args=collector_args_eff,
+            equal_strain=bool(equal_strain), force_contrast=bool(force_contrast),
+        )
         with _log_context():
-            plan = plan_next_ellipse_sweep(
-                dataset_for_run,
+            plan = fit_for_planning(
+                dataset_for_run, planning_options=planning_options,
                 solve_restarts=int(settings["solve_restarts"]),
                 solve_iterations=int(settings["solve_iterations"]),
                 solve_optimizer=str(settings["solve_optimizer"]),
@@ -1275,15 +1301,8 @@ def _full_auto_loop(
                 compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
                 stiffness_provenance=stiffness_provenance,
                 ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
-                equal_strain=bool(equal_strain),
-                force_contrast=bool(force_contrast),
-                candidate_count=int(candidate_count),
-                delta_min=delta_min,
-                delta_max=delta_max,
+                fd_eps_mm=1.0,
                 regularization=float(regularization),
-                min_fixed_delta_spacing_mm=float(min_fixed_delta_spacing_mm),
-                write_cfg=cfg_path,
-                collector_output=collector_output,
                 collector_args=collector_args_eff,
                 stage_artifact=(
                     stage_artifacts / f"fit-{step:03d}-{cfg_run_id}.json"
@@ -1298,6 +1317,7 @@ def _full_auto_loop(
         _log_run_metrics(log_prefix, plan, metrics)
         return {
             "id": run_id,
+            "planning_options": planning_options,
             "flags": run_flags,
             "overrides": dict(overrides),
             "settings": dict(settings),
@@ -1512,6 +1532,10 @@ def _full_auto_loop(
                 "rel_std": selected_rel_std,
                 "max_std_mm": selected_max_std,
             }
+            path_errors = (bootstrap_path_errors(validation_bootstrap, plan)
+                           if validation_bootstrap is not None and history_admissible and not spool_fit
+                           and stopping.stable_step_mm > 0 else None)
+            selected_summary_meta["bootstrap_path_errors_mm"] = path_errors
             m669 = _m669_from_plan(plan)
             m666 = _m666_from_plan(plan)
             anchors = plan.get("anchors")
@@ -1520,20 +1544,6 @@ def _full_auto_loop(
                 anchor_str = np.array2string(anchors, precision=2, separator=", ")
             elif anchors is not None:
                 anchor_str = str(np.asarray(anchors))
-
-            with _log_context():
-                _print_ellipse_plan(
-                    plan,
-                    top_n=5,
-                    print_command=True,
-                    output_with_explanations=bool(output_with_explanations),
-                )
-
-            if write_cfg is not None and plan.get("best_cfg") is not None:
-                try:
-                    _write_sweep_config_file(Path(write_cfg), plan["best_cfg"])
-                except Exception as exc:
-                    _log_line(f"; full-auto warning: failed to write sweep config {write_cfg}: {exc}")
 
             if history_admissible:
                 training_dataset = plan.get("dataset")
@@ -1553,6 +1563,7 @@ def _full_auto_loop(
                         "cost": selected_cost,
                         "rel_std": selected_rel_std,
                         "max_std_mm": selected_max_std,
+                        "bootstrap_path_errors_mm": path_errors,
                         "training_sweep_ids": [
                             str(sweep.get("id", ""))
                             for sweep in training_sweeps
@@ -1568,6 +1579,29 @@ def _full_auto_loop(
                 underconstrained=selected_underconstrained, log_line=_log_line,
                 refit_failed=isinstance(stiffness, dict) and bool(stiffness.get(CORRECTIVE_REFIT_FAILED)),
             )
+
+            next_is_live = not no_collect and (not replay_mode or replay_index >= len(replay_sweeps))
+            if write_cfg is not None or (next_is_live and stop.decision == "collect" and not stopping.stop_requested()):
+                with _log_context():
+                    planning_fit = plan
+                    if next_is_live and replay_mode and dataset_full.get("acquisition_rejections"):
+                        planning_fit = {**plan, "dataset": {**plan["dataset"],
+                                        "acquisition_rejections": dataset_full["acquisition_rejections"]}}
+                    plan = plan_ellipse_sweep(planning_fit, work_path, **selected["planning_options"])
+
+            with _log_context():
+                _print_ellipse_plan(
+                    plan,
+                    top_n=5,
+                    print_command=True,
+                    output_with_explanations=bool(output_with_explanations),
+                )
+
+            if write_cfg is not None and plan.get("best_cfg") is not None:
+                try:
+                    _write_sweep_config_file(Path(write_cfg), plan["best_cfg"])
+                except Exception as exc:
+                    _log_line(f"; full-auto warning: failed to write sweep config {write_cfg}: {exc}")
 
             summary_flags = f" flags='{selected_flags}'" if selected_flags else ""
             summary_rel = _fmt_float(selected_rel_std)
@@ -1598,7 +1632,9 @@ def _full_auto_loop(
             if selected_underconstrained:
                 _log_console("; selected run hit underconstrained sentinel; continuing to collect more sweeps.")
 
-            if stop.decision == "accept" and stop.good_fit_hit:
+            if stop.checkpoint is not None:
+                _log_console("; full-auto: two successive acquisitions predicted the rough bootstrap paths worse.")
+            elif stop.decision == "accept" and stop.good_fit_hit:
                 _log_console("; full-auto: stopping after two good HP5 fits "
                              "(range RMS <=0.05 mm, estimated anchor std <=1 mm, agreement <=2 mm).")
             elif stop.decision == "accept" and stop.stable_hit:
@@ -1637,7 +1673,9 @@ def _full_auto_loop(
                     "patience": stopping.patience,
                     "stable_hit": stop.stable_hit,
                     "good_fit_hit": stop.good_fit_hit,
+                    "validation_iteration": history_candidates[stop.checkpoint]["iteration"] if stop.checkpoint is not None else None,
                     "anchor_step_mm": stop.step_mm,
+                    "bootstrap_path_errors_mm": path_errors,
                     "stable_streak": stopping.stable_streak,
                     "warnings": selected_warnings,
                     "recovery": recovery_info,
@@ -1646,11 +1684,11 @@ def _full_auto_loop(
 
             if stop.decision == "accept":
                 if stopping.stop_requested():
-                    return _accept_best("stop-file")
+                    return _accept_best("stop-file", checkpoint=stop.checkpoint)
                 stop_reason = stop.reason
                 if headless_sim is not None:
                     headless_sim.manifest["stop_reason"] = stop_reason
-                summary_plan, summary_meta = _newest_candidate()
+                summary_plan, summary_meta = _newest_candidate(checkpoint=stop.checkpoint)
                 if summary_plan is None:
                     _log_console("; full-auto: no admissible fit available; stopping.")
                     return _finalize(2)
@@ -1765,14 +1803,8 @@ def _full_auto_loop(
                     return _accept_best("max-steps")
                 collector_output = _unique_path(work_path.with_name(f"{work_path.stem}.new_{step:03d}.json"))
                 frozen = {**plan, "dataset": merged}
-                plan = plan_ellipse_sweep(
-                    frozen, work_path, candidate_count=candidate_count, delta_min=delta_min,
-                    delta_max=delta_max, regularization=regularization,
-                    min_fixed_delta_spacing_mm=min_fixed_delta_spacing_mm,
-                    write_cfg=plan.get("cfg_path"), collector_output=collector_output,
-                    collector_args=collector_args_eff, equal_strain=equal_strain,
-                    force_contrast=force_contrast,
-                )
+                options = {**selected["planning_options"], "collector_output": collector_output}
+                plan = plan_ellipse_sweep(frozen, work_path, **options)
     except KeyboardInterrupt:
         if applying_solution:
             _log_console("; application interrupted; firmware outcome is unknown, stopping without retry")

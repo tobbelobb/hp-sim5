@@ -231,3 +231,22 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
         ac.main(argv)
     assert counts == [("rough", 3), *(("profiled", i) for i in range(4))]
     assert len(json.loads(path.read_text())["sweeps"]) == 4
+
+
+def test_only_bound_rough_paths_participate_in_replay(tmp_path):
+    path = tmp_path / "sweeps.json"
+    rough = path.with_suffix(".rough_bootstrap.json")
+    rough.write_text(json.dumps(_dataset()))
+    assert bootstrap.recorded_validation_paths(path) == (None, 3)
+    refined = _dataset()
+    refined["version"] = "2.0"
+    for index, sweep in enumerate(refined["sweeps"]):
+        sweep.update(id=str(index), metadata={"sensor_force_profile": True})
+    path.write_text(json.dumps(refined))
+    bootstrap.write_bootstrap_state(path, "complete")
+    assert bootstrap.recorded_validation_paths(path) == (None, 3)
+    bootstrap.write_bootstrap_state(path, "complete", checked_rough_path=rough)
+    assert bootstrap.recorded_validation_paths(path) == (json.loads(rough.read_text()), len(refined["sweeps"]))
+    rough.write_text("{}")
+    with pytest.raises(ValueError, match="no longer matches"):
+        bootstrap.recorded_validation_paths(path)

@@ -105,6 +105,11 @@ Readings are tensile magnitudes, so a negative value, or a negative strand in
 `negative_values: "unavailable"` to drop such samples as a stated processing
 step; the summary counts them. Readings are never clipped to zero.
 
+Calibration uses the hardware sensor and firmware streams plus the recorded
+setpoints. Simulator streams stay in the recording for evaluation. An explicit
+`include_simulator=True` on the winding correction or force summary enables
+an instrumented replay with the following station rules.
+
 The quantities are:
 
 | Trace quantity | Meaning | Allowed sources | Replay role |
