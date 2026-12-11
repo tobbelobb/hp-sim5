@@ -59,6 +59,8 @@ All rough sweeps are then measured again with the checked force profiles; only
 the profiled observations enter the refinement fit. Autocal checks each eligible
 anchor estimate against the original constant-force paths. Two successive fits
 that predict those paths worse can stop collection and retain a previous fit.
+When at least half the refined points have an accepted extra range, Autocal
+uses its existing redundant-range stops. The rough paths still produce diagnostics.
 The comparison accounts for variation between paths and the 0.02 mm range
 noise floor. Among earlier fits with comparable predictions, the fit least
 sensitive to omitting a sweep wins. The log records the path errors and

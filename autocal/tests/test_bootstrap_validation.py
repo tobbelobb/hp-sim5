@@ -43,3 +43,14 @@ def test_validation_respects_explicit_precision_and_fit_guards(tmp_path, precisi
     stop = policy.update(history, iteration=4, admissible=True, underconstrained=underconstrained,
                          refit_failed=failed, log_line=lambda _: None)
     assert stop.decision == "collect" and stop.checkpoint is None
+
+
+@pytest.mark.parametrize("accepted, decision", [([True, False], "collect"), ([False, False], "accept")])
+def test_validation_defers_to_independent_ranges_on_refined_points(tmp_path, accepted, decision):
+    history = [fit(i, [error] * 4) for i, error in enumerate([.1, .1, .4, .5], start=1)]
+    history[-1]["plan"] = {"dataset": {"sweeps": [{"data_points": [
+        {"extra_sensor_ranges": [{"accepted": flag}]} for flag in accepted
+    ]}]}}
+    stop = StoppingPolicy(patience=8, stop_file=tmp_path / "stop").update(
+        history, iteration=4, admissible=True, underconstrained=False, log_line=lambda _: None)
+    assert stop.decision == decision
