@@ -11,7 +11,7 @@ repo=$PWD
 evidence=$repo/research/output/session-2026-12-11-autocal-path-validation/evidence
 baseline=$(mktemp -d)
 git worktree add --detach "$baseline" 12f6364be91135be9f68636e82884649b1ef9e60
-git show 3308c1fb:autocal/spool_replay.py > "$baseline/autocal/spool_replay.py"
+git show 6463814c:autocal/spool_replay.py > "$baseline/autocal/spool_replay.py"
 .venv/bin/python scripts/build_test_artifacts.py rrf native
 ln -s "$repo/.venv" "$baseline/.venv"
 ln -s "$repo/node_modules" "$baseline/node_modules"
@@ -24,6 +24,24 @@ cases=(hangprinter_3 hangprinter_3_hyst_stickslip hangprinter_5_pulley_reduced_h
 ```
 
 All scored simulator runs used native solver SHA-256 `fa41799835fe93e71cf983179b40d59babc7b9d05de2c579f3ca88ab826301f5` and firmware `1e19344f6aa5bb1ff999473637b7127068fd60f207da6702b61a4b792ccf875e`. Rebuilding with another toolchain can change trajectories. Each local run writes its input scene, full sweep data, log, headless manifest and result under its case name. The committed summary includes baked scene and firmware configuration hashes for matching the arms.
+
+## Full change against unmodified main
+
+The three standard cases use the entire calibration from main at `94e1c9fb` and the rebased PR implementation at `3b9b996d`. Start in the PR checkout. The external runner imports each checkout's calibration and launches a fresh headless controller for each case. Both arms share the prebuilt firmware and physics artifacts from the preceding section.
+
+```bash
+repo=$PWD
+evidence=$repo/research/output/session-2026-12-11-autocal-path-validation/evidence
+main_tree=$(mktemp -d)
+git worktree add --detach "$main_tree" 94e1c9fb
+for rel in .venv node_modules RRF/build src/wasm/cable_solver/target; do
+  ln -s "$repo/$rel" "$main_tree/$rel"
+done
+export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+standard=(hangprinter_3 hangprinter_3_hyst_stickslip hangprinter_5_pulley_reduced_hyst_stickslip)
+(cd "$main_tree" && .venv/bin/python "$evidence/closed_loop.py" output/pr202-main "${standard[@]}")
+.venv/bin/python "$evidence/closed_loop.py" output/pr202-candidate "${standard[@]}"
+```
 
 ## Archived data
 
