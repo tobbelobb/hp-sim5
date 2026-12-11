@@ -37,10 +37,10 @@ fn run_two_drum_wind_unwind(
     }];
     let links = [(SPOOL_END, false, 0.0), (SPOOL_END, true, 12.0)];
     let mut p = path(&links, &segs, ea, 0.0);
-    p[6] = half_w;
+    p[hdr::HALF_WIDTH] = half_w;
     let mut w = world(vec![test, load], vec![p]);
-    w.options[1] = 0.0;
-    w.options[3] = f64::from(half_w > 0.0);
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::LAYERING] = f64::from(half_w > 0.0);
     w.set_cable_spool_params(0, k_r, strained, f_s);
 
     let speed = 1.5;
@@ -48,15 +48,15 @@ fn run_two_drum_wind_unwind(
     let wind_steps = (wind_m / speed / dt).round() as usize;
     for _ in 0..wind_steps {
         let omega = speed / base_r;
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, omega]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega]);
         // Match load-drum angular speed to current test-drum running radius so tension stays near f_s.
-        let r_test = w.entities[0][104] + half_w;
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, omega * (r_test / r0)]);
+        let r_test = w.entities[0][ent::RADIUS] + half_w;
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega * (r_test / r0)]);
         w.step(dt).unwrap();
         // Keep load drum tracking exact f_s gently via small speed trim on load drum.
         let t_now = tension(&mut w, 0, 0);
         let trim = 1e-4 * (f_s - t_now);
-        w.entities[1][72..75][2] -= trim / base_r;
+        w.entities[1][ent::ANGULAR_VELOCITY + 2] -= trim / base_r;
         assert!((material(&mut w, 0) - mat0).abs() < 1e-8);
     }
 
@@ -71,8 +71,8 @@ fn run_two_drum_wind_unwind(
     w.path_data(0)[jo + 3] = target_rest;
     w.path_data(0)[lo1 + 2] += delta;
     for _ in 0..5 {
-        w.entities[0][72..75].copy_from_slice(&[0.0; 3]);
-        w.entities[1][72..75].copy_from_slice(&[0.0; 3]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
         w.step(dt).unwrap();
     }
 
@@ -83,8 +83,8 @@ fn run_two_drum_wind_unwind(
     for _ in 0..unwind_steps {
         let t_now = tension(&mut w, 0, 0);
         let omega = -speed / base_r;
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, omega]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, omega - 2e-4 * (f_l - t_now) / base_r]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega - 2e-4 * (f_l - t_now) / base_r]);
         w.step(dt).unwrap();
         assert!((material(&mut w, 0) - mat0).abs() < 1e-8);
     }
@@ -118,10 +118,10 @@ fn multi_revolution_layering_separates_geom_from_material() {
     }];
     let links = [(SPOOL_END, false, 0.0), (SPOOL_END, true, 15.0)];
     let mut p = path(&links, &segs, ea, 0.0);
-    p[6] = half_w;
+    p[hdr::HALF_WIDTH] = half_w;
     let mut w = world(vec![test, load], vec![p]);
-    w.options[1] = 0.0;
-    w.options[3] = 1.0; // layering ON
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::LAYERING] = 1.0; // layering ON
     w.set_cable_spool_params(0, k_r, true, 0.0);
 
     let dt = 0.001;
@@ -143,13 +143,13 @@ fn multi_revolution_layering_separates_geom_from_material() {
         err_int += err * dt;
         // PI tension servo on load drum (cw=true: +omega unwinds / lowers tension).
         let omega_l = (v_t - 5e-3 * err - 5e-2 * err_int) / 0.050;
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, omega_t]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, omega_l]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_t]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_l]);
         w.step(dt).unwrap();
         wind_tension_sum += tension(&mut w, 0, 0);
         assert!((material(&mut w, 0) - mat0).abs() < 1e-8);
         if s % 100 == 0 {
-            r_samples.push((w.entities[0][66] / (2.0 * PI), r_attach));
+            r_samples.push((w.entities[0][ent::ENCODER_ANGLE] / (2.0 * PI), r_attach));
         }
     }
     let mean_wind_t = wind_tension_sum / steps as f64;
@@ -184,8 +184,8 @@ fn multi_revolution_layering_separates_geom_from_material() {
     w.path_data(0)[jo + 3] = span / (1.0 + f_l / ea);
     w.path_data(0)[lo1 + 2] += delta;
     for _ in 0..5 {
-        w.entities[0][72..75].copy_from_slice(&[0.0; 3]);
-        w.entities[1][72..75].copy_from_slice(&[0.0; 3]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
         w.step(dt).unwrap();
     }
     let rest_u0 = stored(&mut w, 0, 0);
@@ -193,11 +193,11 @@ fn multi_revolution_layering_separates_geom_from_material() {
     let unwind_steps = (2.5 * 2.0 * PI / omega_t / dt).round() as usize;
     for _ in 0..unwind_steps {
         let t_now = tension(&mut w, 0, 0);
-        let r_approx = base_r + half_w + 2.0 * half_w * (w.entities[0][66] / (2.0 * PI)).floor().max(0.0);
+        let r_approx = base_r + half_w + 2.0 * half_w * (w.entities[0][ent::ENCODER_ANGLE] / (2.0 * PI)).floor().max(0.0);
         let v_t = omega_t * r_approx;
         let omega_l = (-v_t - 5e-4 * (f_l - t_now)) / 0.050;
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -omega_t]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, omega_l]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -omega_t]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_l]);
         w.step(dt).unwrap();
         assert!((material(&mut w, 0) - mat0).abs() < 1e-8);
     }
@@ -218,9 +218,9 @@ fn radial_flattening_scales_motor_reaction_torque_and_jacobian() {
     let f_target = 100.0;
     let measure_torque = |k_r: f64| {
         let mut spool = wheel(0, [0.0, 0.0, 0.0], r, 0.01, 0.5, None);
-        spool[75] += 16.0; // MOTOR component flag so spool participates in motor/torqueMode solve
-        spool[57] = 1.0; // torqueMode = true
-        spool[114] = f_target * r; // holding torque
+        spool[ent::COMPONENTS] += f64::from(comp::MOTOR); // MOTOR component flag so spool participates in motor/torqueMode solve
+        spool[ent::TORQUE_MODE] = 1.0;
+        spool[ent::TARGET_TORQUE] = f_target * r; // holding torque
         let anchor = fixed(1, [2.0, r, 0.0], 0.0);
         let segs = [Seg {
             a: 0,
@@ -231,14 +231,14 @@ fn radial_flattening_scales_motor_reaction_torque_and_jacobian() {
         }];
         let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0)];
         let mut w = world(vec![spool, anchor], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, k_r, false, 0.0);
         for _ in 0..20 {
-            w.entities[0][72..75].copy_from_slice(&[0.0; 3]);
+            w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
             w.step(0.001).unwrap();
         }
         let f = tension(&mut w, 0, 0);
-        let tau = w.entities[0][59].abs();
+        let tau = w.entities[0][ent::CABLE_LOAD_TORQUE].abs();
         (f, tau)
     };
     let (f0, tau0) = measure_torque(0.0);
@@ -259,8 +259,8 @@ fn radial_flattening_scales_motor_reaction_torque_and_jacobian() {
 fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     let r = 0.05;
     let mut spool = wheel(0, [0.0, 0.0, 0.0], r, 0.01, 1e6, None);
-    spool[75] += 16.0; // MOTOR
-    spool[57] = 1.0; // torque mode
+    spool[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    spool[ent::TORQUE_MODE] = 1.0;
     let middle = fixed(1, [1.0, r, 0.0], 0.0);
     let end = fixed(2, [2.0, r, 0.0], 0.0);
     let segs = [
@@ -270,7 +270,7 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
     let k_r = 1e-4; // m/N
     let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, 0.0, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     w.set_cable_series_compliance(0, 0.001);
     w.set_cable_spool_params(0, k_r, false, 5.0);
     w.step(0.001).unwrap();
@@ -289,7 +289,7 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     let payout_radius = (new_stored - stored(&mut w, 0, 0)) / turn;
     assert!((payout_radius - expected_radius).abs() < 1e-9, "winding radius {payout_radius}");
     w.step(0.001).unwrap();
-    let torque_radius = w.entities[0][59].abs() / tension(&mut w, 0, 0);
+    let torque_radius = w.entities[0][ent::CABLE_LOAD_TORQUE].abs() / tension(&mut w, 0, 0);
     assert!((torque_radius - expected_radius).abs() < 1e-9, "torque radius {torque_radius}");
 
     // Rotate the shaft and measure actual material committed to the coil.
@@ -311,11 +311,11 @@ fn rigid_rope_flattens_at_the_solved_drum_side_tension() {
     let expected_rest = r * turn * (1.0 - k_r * before_tension / r);
     let rebuilt_preview = rebuilt.predict_spool_stored_after_rotation(0, 0, turn, false);
     assert!((rebuilt_preview - before_rest - expected_rest).abs() < 1e-10);
-    rebuilt.entities[0][74] = turn / 0.001;
+    rebuilt.entities[0][ent::ANGULAR_VELOCITY + 2] = turn / 0.001;
     rebuilt.step(0.001).unwrap();
     assert!((stored(&mut rebuilt, 0, 0) - before_rest - expected_rest).abs() < 1e-10);
 
-    w.entities[0][74] = turn / 0.001;
+    w.entities[0][ent::ANGULAR_VELOCITY + 2] = turn / 0.001;
     w.step(0.001).unwrap();
     let geom_wound = w.spool_geom_stored(0, 0) - before_geom;
     let rest_wound = stored(&mut w, 0, 0) - before_rest;
@@ -351,8 +351,8 @@ fn first_drum_step_uses_static_rope_and_support_compliance() {
         };
         for turn in [-0.1, 0.0, 0.1] {
             let mut spool = wheel(0, [0.0; 3], radius, 0.01, 1e6, None);
-            spool[75] += 16.0; // MOTOR
-            spool[57] = 1.0; // torque mode
+            spool[ent::COMPONENTS] += f64::from(comp::MOTOR);
+            spool[ent::TORQUE_MODE] = 1.0;
             let middle = fixed(1, [1.0, radius, 0.0], 0.0);
             let end = fixed(2, [3.0, radius, 0.0], 0.0);
             let segs = [
@@ -363,7 +363,7 @@ fn first_drum_step_uses_static_rope_and_support_compliance() {
             ];
             let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0), (ATTACHMENT, false, 0.0)];
             let mut w = world(vec![spool, middle, end], vec![path(&links, &segs, ea, 0.0)]);
-            w.options[1] = 0.0;
+            w.options[opt::GRAVITY + 1] = 0.0;
             w.set_cable_series_compliance(0, support);
             w.set_cable_spool_params(0, k, strained, prewind);
 
@@ -375,7 +375,7 @@ fn first_drum_step_uses_static_rope_and_support_compliance() {
             assert!((predicted - (1.0 + delta)).abs() < 1e-10, "preview {predicted}, case {case:?}");
             assert_eq!(material(&mut w, 0), before);
 
-            w.entities[0][74] = turn / dt;
+            w.entities[0][ent::ANGULAR_VELOCITY + 2] = turn / dt;
             w.step(dt).unwrap();
             let after = stored(&mut w, 0, 0);
             assert!((after - (1.0 + delta)).abs() < 1e-10, "stored {after}, case {case:?}");
@@ -386,7 +386,7 @@ fn first_drum_step_uses_static_rope_and_support_compliance() {
             let load = tension(&mut w, 0, 0);
             assert!((load - expected_load).abs() < 1e-6, "proximal {load}, case {case:?}");
             assert!((tension(&mut w, 0, 1) - far_load).abs() < 1e-6);
-            let arm = w.entities[0][59].abs() / load;
+            let arm = w.entities[0][ent::CABLE_LOAD_TORQUE].abs() / load;
             assert!((arm - (radius - k * expected_load)).abs() < 1e-9, "arm {arm}, case {case:?}");
         }
     }
@@ -406,8 +406,8 @@ fn check_startup_across_free_guide(guide: f64) {
     let dt = 0.001;
     for (far_rest, preload) in [(1.02, 0.0), (0.98, 30.0)] {
         let mut spool = wheel(0, [0.0; 3], radius, 0.01, 1e6, None);
-        spool[75] += 16.0;
-        spool[57] = 1.0;
+        spool[ent::COMPONENTS] += f64::from(comp::MOTOR);
+        spool[ent::TORQUE_MODE] = 1.0;
         let mid = if guide == ROLLING {
             wheel(1, [1.0, 0.0, 0.0], radius, 0.0, 1.0, Some(0.1))
         } else {
@@ -420,7 +420,7 @@ fn check_startup_across_free_guide(guide: f64) {
         ];
         let links = [(SPOOL_END, false, 1.0), (guide, true, 0.0), (ATTACHMENT, false, 0.0)];
         let mut w = world(vec![spool, mid, end], vec![path(&links, &segs, 0.0, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_series_compliance(0, 0.001);
         w.set_cable_spool_params(0, k, false, 5.0);
 
@@ -428,7 +428,7 @@ fn check_startup_across_free_guide(guide: f64) {
         let material_before = material(&mut w, 0);
         let preview = w.predict_spool_stored_after_rotation(0, 0, turn, false);
         assert!((preview - 1.0 - wound).abs() < 1e-10);
-        w.entities[0][74] = turn / dt;
+        w.entities[0][ent::ANGULAR_VELOCITY + 2] = turn / dt;
         w.step(dt).unwrap();
         let actual = stored(&mut w, 0, 0) - 1.0;
         assert!((actual - wound).abs() < 1e-10, "guide {guide}: {actual} vs {wound}");
@@ -437,7 +437,7 @@ fn check_startup_across_free_guide(guide: f64) {
         for i in 0..2 {
             assert!((tension(&mut w, 0, i) - load).abs() < 1e-6);
         }
-        assert!((w.entities[0][59].abs() - load * (radius - k * load)).abs() < 1e-8);
+        assert!((w.entities[0][ent::CABLE_LOAD_TORQUE].abs() - load * (radius - k * load)).abs() < 1e-8);
     }
 }
 
@@ -446,8 +446,8 @@ fn drum_reaction_refreshes_on_split_and_merge() {
     let radius = 0.05;
     let k = 1e-4;
     let mut spool = wheel(0, [0.0; 3], radius, 0.0, 1e6, None);
-    spool[75] += 16.0;
-    spool[57] = 1.0;
+    spool[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    spool[ent::TORQUE_MODE] = 1.0;
     let anchor = fixed(1, [2.0, radius, 0.0], 0.0);
     let guide = pulley(2, [1.0, radius + 0.08, 0.0], 0.15, 0.0, 0.0);
     let segs = [Seg { a: 0, b: 1, rest: 1.99, pa: [0.0, radius, 0.0], pb: [2.0, radius, 0.0] }];
@@ -458,25 +458,25 @@ fn drum_reaction_refreshes_on_split_and_merge() {
     w.set_cable_spool_params(0, k, false, 0.0);
     w.step(0.001).unwrap();
 
-    w.options[7] = 1.0;
+    w.options[opt::SPLIT_JOINTS] = 1.0;
     let before_split = tension(&mut w, 0, 0);
     w.step(0.001).unwrap();
     assert_eq!(seg_count(&mut w, 0), 2);
     let after_split = tension(&mut w, 0, 0);
     assert!((after_split - before_split).abs() > 1.0);
     assert!(after_split > 0.0);
-    assert!((w.entities[0][59].abs() / after_split - (radius - k * after_split).max(radius / 2.0)).abs() < 1e-9);
+    assert!((w.entities[0][ent::CABLE_LOAD_TORQUE].abs() / after_split - (radius - k * after_split).max(radius / 2.0)).abs() < 1e-9);
 
-    w.options[4] = 0.0;
-    w.options[7] = 0.0;
-    w.options[6] = 1.0;
+    w.options[opt::UPDATE_ATTACHMENTS] = 0.0;
+    w.options[opt::SPLIT_JOINTS] = 0.0;
+    w.options[opt::MERGE_JOINTS] = 1.0;
     w.path_data(0)[HEADER + LINK + 2] = -0.02;
     w.step(0.001).unwrap();
     assert_eq!(seg_count(&mut w, 0), 1);
     let after_merge = tension(&mut w, 0, 0);
     assert!((after_merge - after_split).abs() > 1.0);
     assert!(after_merge > 0.0);
-    assert!((w.entities[0][59].abs() / after_merge - (radius - k * after_merge).max(radius / 2.0)).abs() < 1e-9);
+    assert!((w.entities[0][ent::CABLE_LOAD_TORQUE].abs() / after_merge - (radius - k * after_merge).max(radius / 2.0)).abs() < 1e-9);
 }
 
 #[test]
@@ -484,8 +484,8 @@ fn distal_split_preserves_the_solved_drum_reaction() {
     let r = 0.05;
     let k = 1e-4;
     let mut spool = wheel(0, [0.0; 3], r, 0.0, 1e6, None);
-    spool[75] += 16.0;
-    spool[57] = 1.0;
+    spool[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    spool[ent::TORQUE_MODE] = 1.0;
     let mid = fixed(1, [1.0, r, 0.0], 0.0);
     let end = fixed(2, [3.0, r, 0.0], 0.0);
     let guide = pulley(3, [2.0, r + 0.08, 0.0], 0.15, 0.0, 0.0);
@@ -501,12 +501,12 @@ fn distal_split_preserves_the_solved_drum_reaction() {
     w.step(0.001).unwrap();
     let before = tension(&mut w, 0, 0);
     assert!((before - 20.0).abs() < 1e-6);
-    w.options[7] = 1.0;
+    w.options[opt::SPLIT_JOINTS] = 1.0;
     w.step(0.001).unwrap();
     assert_eq!(seg_count(&mut w, 0), 3);
     let after = tension(&mut w, 0, 0);
     assert!((after - before).abs() > 0.01, "support allocation changed after the split");
-    let arm = w.entities[0][59].abs() / after;
+    let arm = w.entities[0][ent::CABLE_LOAD_TORQUE].abs() / after;
     assert!((arm - (r - k * before)).abs() < 1e-9, "arm {arm}");
 }
 
@@ -514,16 +514,16 @@ fn distal_split_preserves_the_solved_drum_reaction() {
 fn full_checkpoint_preserves_a_solved_zero_drum_reaction() {
     let r = 0.05;
     let mut end = mass(1, [1.02, r, 0.0], 1e6);
-    end[69] = -20.0;
+    end[ent::VELOCITY] = -20.0;
     let segs = [Seg { a: 0, b: 1, rest: 0.99, pa: [0.0, r, 0.0], pb: [1.02, r, 0.0] }];
     let links = [(SPOOL_END, false, 1.0), (ATTACHMENT, false, 0.0)];
     let spool = wheel(0, [0.0; 3], r, 0.0, 1e6, None);
     let mut original = world(vec![spool, end], vec![path(&links, &segs, 1000.0, 1.0)]);
-    original.options[1] = 0.0;
+    original.options[opt::GRAVITY + 1] = 0.0;
     original.set_cable_spool_params(0, 1e-4, false, 0.0);
     original.step(0.001).unwrap();
     assert_eq!(tension(&mut original, 0, 0), 0.0);
-    assert!(original.entities[1][0] > rest(&mut original, 0, 0));
+    assert!(original.entities[1][ent::POSITION] > rest(&mut original, 0, 0));
     let data = original.path_data(0).to_vec();
     let checkpoint = original.export_spool_state(0);
     let mut restored = world(original.entities.clone(), vec![data.clone()]);
@@ -539,7 +539,7 @@ fn full_checkpoint_preserves_a_solved_zero_drum_reaction() {
     assert!(restored.import_spool_state(0, &legacy, true));
     assert!((restored.predict_spool_stored_after_rotation(0, 0, 0.1, false) - expected).abs() < 1e-10);
     restored.options = original.options;
-    restored.entities[0][74] = 100.0;
+    restored.entities[0][ent::ANGULAR_VELOCITY + 2] = 100.0;
     restored.step(0.001).unwrap();
     assert!((stored(&mut restored, 0, 0) - expected).abs() < 1e-10);
 }
@@ -566,22 +566,22 @@ fn explicit_initial_storage_tension_controls_prewound_unwind() {
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, init_f);
         let dt = 0.001;
         // Unwind 1 m from pre-wound test spool while servoing load drum to hold f_unwind.
         let s0 = stored(&mut w, 0, 0);
-        let a0 = w.entities[0][66];
+        let a0 = w.entities[0][ent::ENCODER_ANGLE];
         for _ in 0..500 {
             let t_now = tension(&mut w, 0, 0);
             let v_t = 2.0;
             let v_l = v_t + 5e-4 * (f_unwind - t_now);
-            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -v_t / r]);
-            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -v_l / r]);
+            w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -v_t / r]);
+            w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -v_l / r]);
             w.step(dt).unwrap();
         }
         let d_rest = s0 - stored(&mut w, 0, 0);
-        let d_geom = (w.entities[0][66] - a0).abs() * r;
+        let d_geom = (w.entities[0][ent::ENCODER_ANGLE] - a0).abs() * r;
         d_rest / d_geom
     };
 
@@ -634,7 +634,7 @@ fn checkpoint_restore_and_external_stored_edit_preserve_invariants() {
         }];
         let links = [(SPOOL_END, false, 2.0), (SPOOL_END, true, 12.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, 0.0);
         w
     };
@@ -650,8 +650,8 @@ fn checkpoint_restore_and_external_stored_edit_preserve_invariants() {
         w_cont.path_data(0)[lo1 + 2] += d;
         for _ in 0..steps {
             let t_now = tension(&mut w_cont, 0, 0);
-            w_cont.entities[0][72..75].copy_from_slice(&[0.0, 0.0, 1.5 / r]);
-            w_cont.entities[1][72..75].copy_from_slice(&[0.0, 0.0, (1.5 - 3e-4 * (f_stage - t_now)) / r]);
+            w_cont.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, 1.5 / r]);
+            w_cont.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, (1.5 - 3e-4 * (f_stage - t_now)) / r]);
             w_cont.step(dt).unwrap();
         }
     }
@@ -667,8 +667,8 @@ fn checkpoint_restore_and_external_stored_edit_preserve_invariants() {
     for _ in 0..420 {
         for w in [&mut w_cont, &mut w_restored] {
             let t_now = tension(w, 0, 0);
-            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -1.5 / r]);
-            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -(1.5 + 3e-4 * (140.0 - t_now)) / r]);
+            w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -1.5 / r]);
+            w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -(1.5 + 3e-4 * (140.0 - t_now)) / r]);
             w.step(dt).unwrap();
         }
         assert!(
@@ -688,8 +688,8 @@ fn checkpoint_restore_and_external_stored_edit_preserve_invariants() {
     // External modification to stored length must trigger clean resync on next step.
     let lo0 = HEADER;
     w_restored.path_data(0)[lo0 + 2] += 0.5;
-    w_restored.entities[0][72..75].copy_from_slice(&[0.0; 3]);
-    w_restored.entities[1][72..75].copy_from_slice(&[0.0; 3]);
+    w_restored.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
+    w_restored.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
     w_restored.step(dt).unwrap();
     assert_eq!(w_restored.spool_coil_count(0, 0), 0, "external edit should reset stale coils");
     assert!(w_restored.spool_geom_stored(0, 0).is_finite());
@@ -719,8 +719,8 @@ fn adversarial_clamping_and_per_step_invariants() {
     }];
     let links = [(SPOOL_END, false, 2.0), (SPOOL_END, true, 2.0)];
     let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
-    w.options[5] = 1.0; // layeringClampJointRestLength = true
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::CLAMP_REST_LENGTH] = 1.0; // layeringClampJointRestLength = true
     w.set_cable_spool_params(0, 0.5e-6, true, 50.0);
 
     let dt = 0.005;
@@ -736,8 +736,8 @@ fn adversarial_clamping_and_per_step_invariants() {
             20..=29 => (30.0, 28.0),  // transfer right->left with net tension build
             _ => (-30.0, -26.0),      // transfer left->right with tension drop
         };
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, w0]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, w1]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, w0]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, w1]);
         w.step(dt).unwrap();
 
         let cur_rest = rest(&mut w, 0, 0);
@@ -765,7 +765,7 @@ fn hybrid_transitions_and_knot_angle_synchronization() {
     let half_w = 0.0015;
     let ea = 30_000.0;
     let mut spool = wheel(0, [0.0, 0.0, 0.0], r, 0.5, 1e6, None);
-    spool[133] = 1.0; // HybridKnotAngleComponent present
+    spool[ent::HAS_HYBRID_KNOT] = 1.0; // HybridKnotAngleComponent present
     let anchor = fixed(1, [1.5, r + half_w, 0.0], 0.0);
     let segs = [Seg {
         a: 0,
@@ -776,11 +776,11 @@ fn hybrid_transitions_and_knot_angle_synchronization() {
     }];
     let links = [(SPOOL_END, false, 0.02), (ATTACHMENT, false, 0.0)];
     let mut p = path(&links, &segs, ea, 0.0);
-    p[6] = half_w;
+    p[hdr::HALF_WIDTH] = half_w;
     let mut w = world(vec![spool, anchor], vec![p]);
-    w.options[1] = 0.0;
-    w.options[3] = 1.0; // layering ON
-    w.options[8] = 1.0; // layeringHybridLinkStates ON
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::LAYERING] = 1.0; // layering ON
+    w.options[opt::HYBRID_LINK_STATES] = 1.0; // layeringHybridLinkStates ON
     w.set_cable_spool_params(0, 0.5e-6, true, 0.0);
 
     let dt = 0.002;
@@ -790,7 +790,7 @@ fn hybrid_transitions_and_knot_angle_synchronization() {
 
     // Phase 1: Unwind past empty -> must transition from hybrid rolling (3) to hybrid-attachment (4).
     for _ in 0..150 {
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -8.0]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -8.0]);
         w.step(dt).unwrap();
         if w.path_data(0)[HEADER] as u32 == 4 {
             saw_attachment = true;
@@ -802,7 +802,7 @@ fn hybrid_transitions_and_knot_angle_synchronization() {
     // Phase 2: Reverse and wind 2.5 revolutions -> must transition back to kind 3 and stay
     // synchronized with the hybrid knot angle under strained storage.
     for _ in 0..450 {
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, 12.0]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, 12.0]);
         w.step(dt).unwrap();
         if saw_attachment && w.path_data(0)[HEADER] as u32 == 3 {
             saw_rewrap = true;
@@ -832,7 +832,7 @@ fn continuous_tension_coalescing_bounded_memory_and_exact_conservation() {
     }];
     let links = [(SPOOL_END, false, 0.5), (SPOOL_END, true, 20.0)];
     let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     w.set_cable_spool_params(0, 0.5e-6, true, 0.0);
 
     let dt = 0.002;
@@ -845,8 +845,8 @@ fn continuous_tension_coalescing_bounded_memory_and_exact_conservation() {
     for k in 0..n_steps {
         let f_target = 50.0 + 200.0 * (k as f64 / n_steps as f64);
         let t_now = tension(&mut w, 0, 0);
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, 1.0 / r]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, (1.0 - 5e-4 * (f_target - t_now)) / r]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, 1.0 / r]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, (1.0 - 5e-4 * (f_target - t_now)) / r]);
         w.step(dt).unwrap();
         assert!(w.spool_coil_count(0, 0) <= 256, "step {k}: coil count exceeded 256");
         assert!((material(&mut w, 0) - mat0).abs() < 1e-10, "step {k}: material leaked");
@@ -856,8 +856,8 @@ fn continuous_tension_coalescing_bounded_memory_and_exact_conservation() {
     // Unwind the exact same drum angle back to start -> must recover initial (geom, rest) exactly!
     for _ in 0..n_steps {
         let t_now = tension(&mut w, 0, 0);
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -1.0 / r]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -(1.0 + 5e-4 * (120.0 - t_now)) / r]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -1.0 / r]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -(1.0 + 5e-4 * (120.0 - t_now)) / r]);
         w.step(dt).unwrap();
         assert!((material(&mut w, 0) - mat0).abs() < 1e-10);
     }
@@ -886,16 +886,16 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     p1[1] = 1001.0;
     p1[HEADER + 2 * LINK] = 2001.0;
     for e in [&mut e0, &mut e1, &mut e2, &mut e3] {
-        e[72..75].copy_from_slice(&[0.0, 0.0, -2.0 / r]);
+        e[ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -2.0 / r]);
     }
     let mut w = world(vec![e0, e1, e2, e3], vec![p0, p1]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     // Cable 0: legacy (k_r=0, strained=false); Cable 1: upgraded (k_r=1e-6, strained=true, init=150N).
     w.set_cable_spool_params(0, 0.0, false, 0.0);
     w.set_cable_spool_params(1, 1.0e-6, true, 150.0);
     for _ in 0..200 {
         for id in 0..4 {
-            w.entities[id][72..75].copy_from_slice(&[0.0, 0.0, -2.0 / r]);
+            w.entities[id][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -2.0 / r]);
         }
         w.step(0.001).unwrap();
     }
@@ -903,10 +903,10 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     let paid1 = 5.0 - stored(&mut w, 1, 0);
     assert!((paid0 - paid1) > 0.002, "per-cable spool params must act independently ({paid0} vs {paid1})");
 
-    // (b) Interaction with elongation hysteresis (options[11..=12]) + intermediate capstan roller.
+    // (b) Interaction with elongation hysteresis (`opt::HYSTERESIS_FRACTION`, `opt::HYSTERESIS_RECOVERY_TIME`) + intermediate capstan roller.
     let sp0 = wheel(0, [-2.0, 0.0, 0.0], r, 0.5, 1e6, None);
     let mut guide = fixed(1, [0.0, 0.25, 0.0], 0.03);
-    guide[105] = 0.2; // capstan mu = 0.2
+    guide[ent::FRICTION] = 0.2; // capstan mu = 0.2
     let sp1 = wheel(2, [2.0, 0.0, 0.0], r, 0.5, 1e6, None);
     let segs_h = [
         Seg { a: 0, b: 1, rest: 2.01, pa: [-2.0, r, 0.0], pb: [0.0, 0.28, 0.0] },
@@ -914,14 +914,14 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     ];
     let links_h = [(SPOOL_END, false, 4.0), (ROLLING, false, 0.0), (SPOOL_END, true, 4.0)];
     let mut wh = world(vec![sp0, guide, sp1], vec![path(&links_h, &segs_h, ea, 0.0)]);
-    wh.options[1] = 0.0;
-    wh.options[11] = 0.2; // hysteresisFraction
-    wh.options[12] = 5.0; // hysteresisRecoveryTime
+    wh.options[opt::GRAVITY + 1] = 0.0;
+    wh.options[opt::HYSTERESIS_FRACTION] = 0.2; // hysteresisFraction
+    wh.options[opt::HYSTERESIS_RECOVERY_TIME] = 5.0; // hysteresisRecoveryTime
     wh.set_cable_spool_params(0, 0.5e-6, true, 0.0);
     for step in 0..200 {
         let dir = if step < 100 { 1.0 } else { -1.0 };
-        wh.entities[0][72..75].copy_from_slice(&[0.0, 0.0, dir * 10.0]);
-        wh.entities[2][72..75].copy_from_slice(&[0.0, 0.0, dir * 10.0]);
+        wh.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, dir * 10.0]);
+        wh.entities[2][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, dir * 10.0]);
         wh.step(0.002).unwrap();
         assert!(tension(&mut wh, 0, 0).is_finite() && tension(&mut wh, 0, 1).is_finite());
     }
@@ -939,7 +939,7 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
         let load = wheel(1, [1.0, 0.0, 0.0], r, 0.5, 1e6, None);
         let segs = [Seg { a: 0, b: 1, rest: 1.995, pa: [-1.0, r, 0.0], pb: [1.0, r, 0.0] }];
         let mut ww = world(vec![test, load], vec![path(&[(SPOOL_END, false, 5.0), (SPOOL_END, true, 5.0)], &segs, ea, 0.0)]);
-        ww.options[1] = 0.0;
+        ww.options[opt::GRAVITY + 1] = 0.0;
         ww
     };
     let mut wa = make_default();
@@ -947,8 +947,8 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     wb.set_cable_spool_params(0, 0.299e-6 * 0.05018 / r, true, 0.0);
     for _ in 0..100 {
         for ww in [&mut wa, &mut wb] {
-            ww.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -20.0]);
-            ww.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -20.0]);
+            ww.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -20.0]);
+            ww.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -20.0]);
             ww.step(0.001).unwrap();
         }
     }
@@ -981,14 +981,14 @@ fn hybrid_rewrap_respects_rest_length_clamp() {
     let segs = [Seg { a: 0, b: 1, rest: 0.070, pa, pb: [0.042, 0.0, 0.0] }];
     let links = [(4.0, false, 0.0), (ATTACHMENT, false, 0.0)];
     let mut w = world(vec![spool, anchor], vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
-    w.options[5] = 1.0; // layeringClampJointRestLength = true
-    w.options[8] = 1.0; // layeringHybridLinkStates = true
+    w.options[opt::GRAVITY + 1] = 0.0;
+    w.options[opt::CLAMP_REST_LENGTH] = 1.0; // layeringClampJointRestLength = true
+    w.options[opt::HYBRID_LINK_STATES] = 1.0; // layeringHybridLinkStates = true
     w.set_cable_spool_params(0, k_r, true, 0.0);
 
     let mat0 = material(&mut w, 0);
     for step in 0..20 {
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, 0.0]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, 0.0]);
         w.step(0.001).unwrap();
         let cur_rest = rest(&mut w, 0, 0);
         assert!(cur_rest >= 1e-6 - 1e-9, "step {step}: rest {cur_rest} bypassed clamp during rewrap");
@@ -1004,7 +1004,7 @@ fn hybrid_rewrap_respects_rest_length_clamp() {
     // Now supply enough free-span rest length (`0.12 m`) so the tangent wrap arc fits cleanly above 1e-6.
     let jo = HEADER + 2 * LINK;
     w.path_data(0)[jo + 3] = 0.12;
-    w.path_data(0)[7] = 0.12;
+    w.path_data(0)[hdr::TOTAL_REST_LENGTH] = 0.12;
     let mat1 = material(&mut w, 0);
     w.step(0.001).unwrap();
     assert_eq!(w.path_data(0)[HEADER] as u32, 3, "safe rewrap should succeed to kind=3");
@@ -1027,8 +1027,8 @@ fn historical_unwinding_jacobian_and_work_balance() {
     let span = 2.0;
 
     let mut test = wheel(0, [-span / 2.0, 0.0, 0.0], r, 0.5, 0.5, None);
-    test[75] += 16.0; // MOTOR flag
-    test[57] = 1.0;   // torqueMode = true so constraint uses r_eff and reports load torque e[59]
+    test[ent::COMPONENTS] += f64::from(comp::MOTOR);
+    test[ent::TORQUE_MODE] = 1.0;   // torqueMode = true so constraint uses r_eff and reports load torque e[ent::CABLE_LOAD_TORQUE]
     let load = wheel(1, [span / 2.0, 0.0, 0.0], r, 0.5, 1e6, None);
     let segs = [Seg {
         a: 0,
@@ -1039,15 +1039,15 @@ fn historical_unwinding_jacobian_and_work_balance() {
     }];
     let links = [(SPOOL_END, false, 1.0), (SPOOL_END, true, 12.0)];
     let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     w.set_cable_spool_params(0, k_r, true, f_s);
 
     let dt = 0.001;
     // Phase 1: Wind 2 m onto test drum at low storage tension F_S = 50 N.
     for _ in 0..1000 {
         let t_now = tension(&mut w, 0, 0);
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, 2.0 / r]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, (2.0 - 5e-3 * (f_s - t_now)) / r]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, 2.0 / r]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, (2.0 - 5e-3 * (f_s - t_now)) / r]);
         w.step(dt).unwrap();
     }
 
@@ -1059,8 +1059,8 @@ fn historical_unwinding_jacobian_and_work_balance() {
     w.path_data(0)[jo + 3] = target_rest;
     w.path_data(0)[lo1 + 2] += d_r;
     for _ in 0..5 {
-        w.entities[0][72..75].copy_from_slice(&[0.0; 3]);
-        w.entities[1][72..75].copy_from_slice(&[0.0; 3]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
         w.step(dt).unwrap();
     }
 
@@ -1073,15 +1073,15 @@ fn historical_unwinding_jacobian_and_work_balance() {
     let steps = 500;
     for _ in 0..steps {
         let s_before = stored(&mut w, 0, 0);
-        let a_before = w.entities[0][66];
+        let a_before = w.entities[0][ent::ENCODER_ANGLE];
         let t_now = tension(&mut w, 0, 0);
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -2.0 / r]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -(2.0 + 5e-3 * (f_l - t_now)) / r]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -2.0 / r]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -(2.0 + 5e-3 * (f_l - t_now)) / r]);
         w.step(dt).unwrap();
-        let dtheta = (w.entities[0][66] - a_before).abs();
+        let dtheta = (w.entities[0][ent::ENCODER_ANGLE] - a_before).abs();
         let dl0 = s_before - stored(&mut w, 0, 0);
         let f = tension(&mut w, 0, 0);
-        let tau = w.entities[0][59].abs();
+        let tau = w.entities[0][ent::CABLE_LOAD_TORQUE].abs();
         w_shaft += tau * dtheta;
         w_span += f * (1.0 + f / ea) * dl0;
         dtheta_tot += dtheta;
@@ -1179,7 +1179,7 @@ fn bounded_coil_compression_accuracy_characterization() {
         }];
         let links = [(SPOOL_END, false, 0.0), (SPOOL_END, true, 25.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, 0.0);
 
         let mut ref_stack = UncompressedStack { coils: Vec::new() };
@@ -1191,8 +1191,8 @@ fn bounded_coil_compression_accuracy_characterization() {
         for &(vel, f_tar) in schedule {
             let g_before = w.spool_geom_stored(0, 0);
             let t_before = tension(&mut w, 0, 0);
-            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, vel / r]);
-            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, (vel - 3e-3 * (f_tar - t_before)) / r]);
+            w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, vel / r]);
+            w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, (vel - 3e-3 * (f_tar - t_before)) / r]);
             w.step(dt).unwrap();
             let d_geom = w.spool_geom_stored(0, 0) - g_before;
             // Drive uncompressed reference with exact same per-step (d_geom, tension_before).
@@ -1293,22 +1293,22 @@ fn home_span_initial_tension_and_initial_storage_tension_are_independent() {
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, k_r, true, init_storage_f);
         w.step(0.001).unwrap();
         let t_start = tension(&mut w, 0, 0);
         let s0 = stored(&mut w, 0, 0);
-        let a0 = w.entities[0][66];
+        let a0 = w.entities[0][ent::ENCODER_ANGLE];
         for _ in 0..400 {
             let t_now = tension(&mut w, 0, 0);
             let v_t = 2.0;
             let v_l = v_t + 5e-4 * (g5_tension - t_now);
-            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -v_t / r]);
-            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -v_l / r]);
+            w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -v_t / r]);
+            w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -v_l / r]);
             w.step(0.001).unwrap();
         }
         let d_rest = s0 - stored(&mut w, 0, 0);
-        let d_geom = (w.entities[0][66] - a0).abs() * r;
+        let d_geom = (w.entities[0][ent::ENCODER_ANGLE] - a0).abs() * r;
         (t_start, d_rest / d_geom)
     };
 
@@ -1360,24 +1360,24 @@ fn structural_series_compliance_extends_span_without_winding_onto_spool() {
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, 0.0, true, 0.0);
         w.set_cable_series_compliance(0, series_cpl);
         w.step(0.001).unwrap();
         let t_init = tension(&mut w, 0, 0);
         let s0 = stored(&mut w, 0, 0);
-        let a0 = w.entities[0][66];
+        let a0 = w.entities[0][ent::ENCODER_ANGLE];
         // Wind 0.2 m onto test drum (side 0) while holding tension near force_target with load drum (side 1).
         for _ in 0..200 {
             let t_now = tension(&mut w, 0, 0);
             let v_t = 1.0;
             let v_l = v_t - 5e-4 * (force_target - t_now);
-            w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, v_t / r]);
-            w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, v_l / r]);
+            w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, v_t / r]);
+            w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, v_l / r]);
             w.step(0.001).unwrap();
         }
         let d_rest = stored(&mut w, 0, 0) - s0;
-        let d_geom = (w.entities[0][66] - a0).abs() * r;
+        let d_geom = (w.entities[0][ent::ENCODER_ANGLE] - a0).abs() * r;
         (t_init, d_rest / d_geom)
     };
 
@@ -1412,7 +1412,7 @@ fn structural_series_compliance_extends_span_without_winding_onto_spool() {
         }];
         let links = [(SPOOL_END, false, 8.0), (SPOOL_END, true, 8.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_series_compliance(0, series_cpl);
         w.step(0.001).unwrap();
         tension(&mut w, 0, 0)

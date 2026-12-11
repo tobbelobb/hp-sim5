@@ -48,20 +48,20 @@ fn rope_per_drum(
     // Test drum pays out, load drum winds in.
     let links = [(SPOOL_END, false, 15.0), (SPOOL_END, true, 15.0)];
     let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     // Explicitly declare that the pre-wound rope on the CATi rig was wound at `force`.
     w.set_cable_spool_params(0, radial_flattening, strained_spool, force);
     let dt = 0.001;
     let step = |w: &mut PhysicsWorld| {
         for id in 0..2 {
-            w.entities[id][72..75].copy_from_slice(&[0.0, 0.0, -speed / RADIUS]);
+            w.entities[id][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -speed / RADIUS]);
         }
         w.step(dt).unwrap();
     };
     for _ in 0..50 {
         step(&mut w);
     }
-    let (stored0, angle0) = (stored(&mut w, 0, 0), w.entities[0][66]);
+    let (stored0, angle0) = (stored(&mut w, 0, 0), w.entities[0][ent::ENCODER_ANGLE]);
     let (mut rope, mut tensions) = (0.0, 0.0);
     let steps = ((5.0 / speed) / dt).round() as usize;
     for _ in 0..steps {
@@ -71,7 +71,7 @@ fn rope_per_drum(
         rope += (before - stored(&mut w, 0, 0)) * (1.0 + t / ea);
         tensions += t;
     }
-    let drum = (w.entities[0][66] - angle0).abs() * RADIUS;
+    let drum = (w.entities[0][ent::ENCODER_ANGLE] - angle0).abs() * RADIUS;
     let mean = tensions / steps as f64;
     assert!((mean - force).abs() < 0.01 * force, "tension {mean} vs {force}");
     if radial_flattening == 0.0 && !strained_spool {
@@ -290,7 +290,7 @@ fn measured_motor_trajectory_replay_3600() {
             }];
             let links = [(SPOOL_END, false, 15.0), (SPOOL_END, true, 15.0)];
             let mut w = world(vec![test, load], vec![path(&links, &segs, ea_dpro, 0.0)]);
-            w.options[1] = 0.0;
+            w.options[opt::GRAVITY + 1] = 0.0;
             w.set_cable_spool_params(0, k_r, strained, f0);
 
             let sub = 10;
@@ -302,8 +302,8 @@ fn measured_motor_trajectory_replay_3600() {
                 let omega_l = (rows[k][2] - rows[k - 1][2]) / (RADIUS * dt_tot);
                 for _ in 0..sub {
                     let before = stored(&mut w, 0, 0);
-                    w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, omega_t]);
-                    w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, omega_l]);
+                    w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_t]);
+                    w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_l]);
                     w.step(dt).unwrap();
                     let t = tension(&mut w, 0, 0);
                     rope += (before - stored(&mut w, 0, 0)) * (1.0 + t / ea_dpro);

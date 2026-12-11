@@ -52,7 +52,7 @@ fn wind_then_unwind_constitutive(
     }];
     let links = [(SPOOL_END, false, 5.0), (SPOOL_END, true, 15.0)];
     let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-    w.options[1] = 0.0;
+    w.options[opt::GRAVITY + 1] = 0.0;
     w.set_cable_spool_params(0, k_r, strained, f_s);
 
     let dt = 0.002;
@@ -62,7 +62,7 @@ fn wind_then_unwind_constitutive(
     let wind_steps = (10.5 / speed / dt).round() as usize;
     for _ in 0..wind_steps {
         for id in 0..2 {
-            w.entities[id][72..75].copy_from_slice(&[0.0, 0.0, speed / RADIUS]);
+            w.entities[id][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, speed / RADIUS]);
         }
         w.step(dt).unwrap();
     }
@@ -72,11 +72,11 @@ fn wind_then_unwind_constitutive(
     let delta_rest = rest(&mut w, 0, 0) - target_rest;
     let jo = HEADER + 2 * LINK;
     let lo1 = HEADER + LINK;
-    w.path_data(0)[jo + 3] = target_rest;
-    w.path_data(0)[lo1 + 2] += delta_rest;
+    w.path_data(0)[jo + seg::REST] = target_rest;
+    w.path_data(0)[lo1 + link::STORED] += delta_rest;
     for _ in 0..5 {
         for id in 0..2 {
-            w.entities[id][72..75].copy_from_slice(&[0.0; 3]);
+            w.entities[id][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0; 3]);
         }
         w.step(dt).unwrap();
     }
@@ -89,23 +89,23 @@ fn wind_then_unwind_constitutive(
     };
     let ff_ratio = rho(f_s) / rho(f_l);
 
-    let (angle_t0, angle_l0) = (w.entities[0][66], w.entities[1][66]);
+    let (angle_t0, angle_l0) = (w.entities[0][ent::ENCODER_ANGLE], w.entities[1][ent::ENCODER_ANGLE]);
     let (mut rope, mut tensions) = (0.0, 0.0);
     let unwind_steps = (10.0 / speed / dt).round() as usize;
     for _ in 0..unwind_steps {
         let before = stored(&mut w, 0, 0);
         let t_now = tension(&mut w, 0, 0);
         let v_load = speed * ff_ratio + 2e-4 * (f_l - t_now);
-        w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, -speed / RADIUS]);
-        w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, -v_load / RADIUS]);
+        w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -speed / RADIUS]);
+        w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -v_load / RADIUS]);
         w.step(dt).unwrap();
         let t = tension(&mut w, 0, 0);
         rope += (before - stored(&mut w, 0, 0)) * (1.0 + t / ea);
         tensions += t;
     }
 
-    let drum_t = (w.entities[0][66] - angle_t0).abs() * RADIUS;
-    let drum_l = (w.entities[1][66] - angle_l0).abs() * RADIUS;
+    let drum_t = (w.entities[0][ent::ENCODER_ANGLE] - angle_t0).abs() * RADIUS;
+    let drum_l = (w.entities[1][ent::ENCODER_ANGLE] - angle_l0).abs() * RADIUS;
     let mean_t = tensions / unwind_steps as f64;
     let mat1 = material(&mut w, 0);
     assert!((mat1 - mat0).abs() < 1e-8, "material conservation violated: {mat0} -> {mat1}");
@@ -435,7 +435,7 @@ fn measured_motor_trajectory_replay_5171() {
         }];
         let links = [(SPOOL_END, false, 5.0), (SPOOL_END, true, 25.0)];
         let mut w = world(vec![test, load], vec![path(&links, &segs, ea, 0.0)]);
-        w.options[1] = 0.0;
+        w.options[opt::GRAVITY + 1] = 0.0;
         w.set_cable_spool_params(0, kr_cfg, strained_cfg, f0);
 
         let sub = 10;
@@ -452,8 +452,8 @@ fn measured_motor_trajectory_replay_5171() {
             let in_rec = k > i_rec0 && k <= i_rec1;
             for _ in 0..sub {
                 let before = stored(&mut w, 0, 0);
-                w.entities[0][72..75].copy_from_slice(&[0.0, 0.0, omega_t]);
-                w.entities[1][72..75].copy_from_slice(&[0.0, 0.0, omega_l]);
+                w.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_t]);
+                w.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, omega_l]);
                 w.step(dt).unwrap();
                 if in_rec {
                     let t = tension(&mut w, 0, 0);
