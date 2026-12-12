@@ -508,6 +508,7 @@ int main() {
 
 
 MOVE = 'M666 F1\nG1 X300 Y-200 Z100 F1200\nM400\nM114\n'
+M666_READBACK = re.compile(r'^M666 A.*?^F\d B\d P\d$', re.M | re.S)
 
 
 def test_rrf_rejected_swivel_geometry_changes_nothing(tmp_path, firmware_simulator):
@@ -520,6 +521,44 @@ def test_rrf_rejected_swivel_geometry_changes_nothing(tmp_path, firmware_simulat
     hp4 = rrf('M669 N5 R37:37:37:37\nM669 N5 P-1\nM500\n', tmp_path, firmware_simulator, 'config_hp4.g', expect_error=True)
     assert 'expected 5' in hp4
     assert 'M669 K6 N4\n' in (tmp_path / 'sys/config-override.g').read_text()
+    # M666 likewise: an array of the wrong length, or a bad flex mode, changes nothing now or at the next M666.
+    hp4_move = 'M666 W0.08\nG28\nG1 X100 Y100 Z100 F3000\nM400\nM114\nM666\n'
+    plain = rrf(hp4_move, tmp_path / 'm666', firmware_simulator, 'config_hp4.g')
+    for rejected in ('M666 R50:50', 'M666 U1:1', 'M666 J100:100:100', 'M666 E0:0:10', 'M666 R40:40:40:40 F3'):
+        output = rrf(f'{rejected}\nM400\n{hp4_move}', tmp_path / 'm666', firmware_simulator, 'config_hp4.g',
+                     expect_error=True)
+        assert 'Wrong number of values' in output or 'Unknown flex algorithm' in output, rejected
+        assert POSITION.findall(output) == POSITION.findall(plain), rejected
+        assert M666_READBACK.findall(output) == M666_READBACK.findall(plain) != [], rejected
+
+
+def test_rrf_failed_forward_transform_never_reports_motor_mm(tmp_path, firmware_simulator):
+    # Paying out line A by 20 mm leaves the motors where the forward transform cannot find a pose.
+    start = 'G28\nM564 S0\nG1 X100 Y100 Z100 F3000\nM400\nG91\nG1 H2 X{} F3000\nG90\nM400\nM114\n'
+    small = rrf(start.format(1) + 'G91\nG1 Z0.1 F600\nG90\nM400\nM114\n', tmp_path, firmware_simulator, 'config_hp4.g')
+    assert 'no longer homed' not in small and len(POSITION.findall(small)) == 2
+    failed = rrf(start.format(20) + 'G91\nG1 Z0.1 F600\nG90\nM400\nM114\n', tmp_path, firmware_simulator, 'config_hp4.g',
+                 expect_error=True)
+    assert 'Motor positions do not correspond to a known position' in failed
+    # The last known Cartesian position is reported, and the next Cartesian move waits for homing.
+    (position,) = POSITION.findall(failed)
+    assert np.allclose([float(v) for v in position[:3]], [100, 100, 100], atol=.02)
+    assert 'insufficient axes homed' in failed
+    rehomed = rrf(start.format(20) + 'G28\nG1 X10 F600\nM400\nM114\n', tmp_path, firmware_simulator, 'config_hp4.g')
+    assert np.allclose([float(v) for v in POSITION.findall(rehomed)[-1][:3]], [10, 0, 0], atol=.001)
+
+
+def test_rrf_applies_autocal_cube_corner_anchors(tmp_path, firmware_simulator):
+    from autocal._autocal_common import _M669_REPLY_ANCHOR_RE, _m669_from_plan
+    c = 1284.9
+    fitted = np.array([[c, -c, 1900], [c, c, 1900], [-c, c, 1900], [-c, -c, 1900],
+                       [c, -c, -280], [c, c, -280], [-c, c, -280], [-c, -c, -280]]) + np.arange(24).reshape(8, 3) / 10
+    output = rrf(_m669_from_plan({'anchors': fitted, 'machine_type': 'cubecorners'}) + '\nM669\n', tmp_path,
+                 firmware_simulator, 'config_cubecorners.g')
+    readback = output[output.rindex('Kinematics is'):]
+    applied = {m[1]: [float(v) for v in m.groups()[1:]] for m in _M669_REPLY_ANCHOR_RE.finditer(readback)}
+    assert 'hangprinter' in readback.splitlines()[0] and list(applied) == list('ABCDIJLO')
+    np.testing.assert_allclose(list(applied.values()), fitted, atol=.006)
 
 
 @pytest.mark.parametrize('config', ['config_copacabana.g', 'config_hp4.g'])

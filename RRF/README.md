@@ -64,6 +64,16 @@ zero-length `G1` does not tension the lines. Motor counters are preserved, so
 the first real move still includes the initial stretch correction. Geometry
 changes invalidate this saved position and retain their existing rehome rule.
 
+A rejected Hangprinter `M666` or `M669`, for example an array with the wrong
+number of values or an unknown `M666 F` mode, changes nothing: values are
+parsed into local copies and applied only when the whole command is valid.
+
+If raw motor moves (`G1 H2`) leave the Hangprinter motors where the forward
+transform finds no acceptable pose, RRF keeps reporting the last known X, Y, Z
+(never the motor positions), prints a warning and marks the axes not homed.
+Cartesian moves then need `G28` or `G92` first; raw moves, torque mode and
+encoder reads are unaffected.
+
 Hangprinter `M666 E` sets where each line attaches to the mover, as X:Y:Z
 measured from the mover's centre of mass, three values per anchor in anchor
 order. Flex compensation then balances the moments on the mover as well as the
