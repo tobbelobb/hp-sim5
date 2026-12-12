@@ -7,6 +7,18 @@ import numpy as np
 
 from autocal.sweep_types import MachineType
 
+# M669 parameter letter for each anchor in motor order. Mirrors ANCHOR_CHARS in RRF's
+# HangprinterKinematics.h; K, N, P, R, V, S and T are other M669 parameters.
+RRF_ANCHOR_LETTERS = "ABCDIJLO"
+
+
+def m669_anchor_labels(num_anchors: int) -> list[str]:
+    """Return RRF's M669 letters for the first ``num_anchors`` anchors."""
+    num_anchors = int(num_anchors)
+    if not 0 <= num_anchors <= len(RRF_ANCHOR_LETTERS):
+        raise ValueError(f"RRF supports at most {len(RRF_ANCHOR_LETTERS)} anchors, got {num_anchors}")
+    return list(RRF_ANCHOR_LETTERS[:num_anchors])
+
 
 def format_anchor_matrix_plain(anchors: np.ndarray, *, decimals: int = 2) -> str:
     """Render anchors as nested lists with fixed decimal precision."""
@@ -26,10 +38,8 @@ def format_anchors_gcode(anchors: np.ndarray, machine_type: Union[str, MachineTy
     plain_anchors = format_anchor_matrix_plain(anchors)
 
     if machine_type_str in ("hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"):
-        labels = ["A", "B", "C", "D", "I"]
         parts = []
-        for idx, anchor in enumerate(anchors):
-            label = labels[idx] if idx < len(labels) else f"P{idx}"
+        for label, anchor in zip(m669_anchor_labels(len(anchors)), anchors):
             if anchor.shape[0] < 3:
                 raise ValueError("Hangprinter anchors must be 3D for G-code formatting")
             parts.append(f"{label}{anchor[0]:.2f}:{anchor[1]:.2f}:{anchor[2]:.2f}")

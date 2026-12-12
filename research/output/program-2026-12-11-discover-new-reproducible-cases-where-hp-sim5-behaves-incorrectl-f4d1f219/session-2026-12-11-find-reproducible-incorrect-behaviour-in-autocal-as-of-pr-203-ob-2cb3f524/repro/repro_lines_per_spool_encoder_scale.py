@@ -63,3 +63,4 @@ print(f"For 2000 mm of line at O=2 the collector would record {travel_deg * r2[1
 consistent = abs(ratio[0] - 1) < 1e-6 and abs(ratio[2] - 1) < 1e-9 and abs(ratio[3] - 1) < 1e-9
 fail = consistent and abs(ratio[1] - 1) > 1e-6
 print('\nFAIL' if fail else '\nPASS')
+sys.exit(1 if fail else 0)

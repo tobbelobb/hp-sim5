@@ -1,6 +1,6 @@
 # Reproducible incorrect behaviour in Autocal at PR #203 (`01071e99`)
 
-Checkout `research/sim-failure-hunt` at `01071e99` (PR #203 head). Firmware binary and sources from `/home/torbjorn/repos/hp-sim5` at the same pinned commits (`HP_SIM5_FW_ROOT` overrides). Run reproducers from the repository root; each needs the prebuilt RRF host simulator, the second also `node`. Each prints PASS or FAIL; FAIL means the defect is present. Note: both scripts currently exit 0 even when they print FAIL. The program manager reran both and saw FAIL with the numbers below.
+Checkout `research/sim-failure-hunt` at `01071e99` (PR #203 head). Firmware binary and sources from `/home/torbjorn/repos/hp-sim5` at the same pinned commits (`HP_SIM5_FW_ROOT` overrides). Run reproducers from the repository root; each needs the prebuilt RRF host simulator, the second also `node`. Each prints PASS or FAIL; FAIL means the defect is present. Both scripts exit 1 when they print FAIL (until 2026-12-12 they exited 0). The program manager reran both and saw FAIL with the numbers below.
 
 Files: `repro/_common.py`, `repro/repro_cubecorners_m669_labels.py`, `repro/repro_lines_per_spool_encoder_scale.py`, `evidence/*.txt`, `scratch/scan_recordings.py`, `scratch/dropped_fields.py`.
 

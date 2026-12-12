@@ -81,3 +81,4 @@ print('  Autocal readback check:', verify(cmd3, readback3))
 fail |= any(np.max(np.abs(np.array(got3[c]) - shifted[i])) > 0.05 for i, c in enumerate(rrf_chars))
 
 print('\nFAIL' if fail else '\nPASS')
+sys.exit(1 if fail else 0)
