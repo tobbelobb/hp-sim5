@@ -79,7 +79,7 @@ from autocal.slideprinter_2d.calibrate import calibrate_elliptical
 from autocal.dataset_roles import normalize_dataset_point_roles as _normalize_dataset_point_roles
 from autocal.slideprinter_2d.ellipse_cost import EllipseCostFunction
 from autocal.ellipse_fitting import fit_ellipse_from_sweep
-from autocal.anchor_format import format_anchor_matrix_plain
+from autocal.anchor_format import format_anchor_matrix_plain, m669_anchor_labels
 from autocal.json_schema import append_jsonl_line, load_json_file, write_json_file
 from autocal.projection_mode import resolve_projection_mode
 from autocal.spool_model import (
@@ -648,15 +648,11 @@ def _format_m669_command(anchors: np.ndarray, machine_type: str) -> Optional[str
         pad = np.zeros((anchors.shape[0], 3), dtype=float)
         pad[:, : anchors.shape[1]] = anchors
         anchors = pad
-    machine_type = _normalize_machine_type(machine_type) or ""
-    if machine_type in ("hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"):
-        labels = ["A", "B", "C", "D", "I"]
-    else:
-        labels = ["A", "B", "C", "D", "I", "J", "K", "L", "O"]
-    parts = []
-    for idx, anchor in enumerate(anchors):
-        label = labels[idx] if idx < len(labels) else f"P{idx}"
-        parts.append(f"{label}{anchor[0]:.2f}:{anchor[1]:.2f}:{anchor[2]:.2f}")
+    # RRF names anchors by position, whatever the machine type.
+    parts = [
+        f"{label}{anchor[0]:.2f}:{anchor[1]:.2f}:{anchor[2]:.2f}"
+        for label, anchor in zip(m669_anchor_labels(anchors.shape[0]), anchors)
+    ]
     return "M669 " + " ".join(parts)
 
 
