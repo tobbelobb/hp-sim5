@@ -62,3 +62,78 @@ def test_lookup_is_case_insensitive_and_switches_line_layering():
     assert machines.machine('skycam')['scene'] == 'public/usd_scenes/four_high_anchors.usda'
     with pytest.raises(ValueError, match='Unknown machine'):
         machines.machine('hp9')
+
+
+def _rrf_m666(text):
+    """Last value list of each M666 letter in an RRF config (comments stripped)."""
+    import re
+    values = {}
+    for line in text.splitlines():
+        code = line.split(';')[0].strip()
+        if re.match(r'M666\b', code):
+            for letter, value in re.findall(r'\b([A-Z])([-+\d.:eE]+)', code[4:]):
+                values[letter] = [float(part) for part in value.split(':') if part]
+    return values
+
+
+def _klipper_sections(path):
+    import configparser
+    parser = configparser.ConfigParser(inline_comment_prefixes=('#', ';'), strict=False)
+    parser.read_string((ROOT / path).read_text())
+    return parser
+
+
+def _per_anchor(values, count, default):
+    values = list(values) if values else [default]
+    return values + [values[-1]] * (count - len(values))
+
+
+@pytest.mark.parametrize('pair', sorted({(entry['rrf_config'], entry['klipper_config'])
+                                          for entry in machines.CATALOG['machines']}),
+                         ids=lambda pair: Path(pair[1]).name)
+def test_klipper_spools_match_the_paired_rrf_config(pair):
+    """Both firmwares of a catalogued machine must pay out the same line per motor turn.
+
+    RRF: 2*pi*R * L/H / U mm per motor revolution (M666 R, L motor teeth, H spool teeth,
+    U mechanical advantage). Klipper: rotation_distance / gear_ratio, so its drum radius
+    is rotation_distance*MA/(2*pi) at the spool when gear_ratio carries the teeth.
+    """
+    import math
+    rrf_path, klipper_path = pair
+    m666 = _rrf_m666((ROOT / rrf_path).read_text())
+    klipper = _klipper_sections(klipper_path)
+    steppers = sorted(s for s in klipper.sections() if len(s) == 9 and s.startswith('stepper_'))
+    count = len(steppers)
+    assert count == len(m666['R']), f'{klipper_path}: {count} steppers, RRF M666 R has {len(m666["R"])}'
+    printer = klipper['printer']
+    klipper_ma = _per_anchor([float(v) for v in printer.get('winch_mechanical_advantage', '1').split(',')], count, 1)
+    radii, motor_teeth, spool_teeth, rrf_ma = (_per_anchor(m666.get(k), count, d)
+                                               for k, d in (('R', None), ('L', 1), ('H', 1), ('U', 1)))
+    assert klipper_ma == pytest.approx(rrf_ma), f'{klipper_path}: mechanical advantage differs from {rrf_path}'
+    assert float(printer.get('winch_buildup_factor', '0')) == pytest.approx(m666.get('Q', [0])[0], abs=1e-6), \
+        f'{klipper_path}: buildup factor differs from {rrf_path}'
+    for index, name in enumerate(steppers):
+        section = klipper[name]
+        assert name == 'stepper_' + 'abcdefgh'[index]
+        gear_ratio = 1.0
+        for stage in filter(None, (part.strip() for part in section.get('gear_ratio', '').split(','))):
+            driven, driving = (float(x) for x in stage.split(':'))
+            gear_ratio *= driven / driving
+        klipper_mm_per_turn = float(section['rotation_distance']) / gear_ratio
+        rrf_mm_per_turn = 2 * math.pi * radii[index] * motor_teeth[index] / spool_teeth[index] / rrf_ma[index]
+        klipper_radius = float(section['rotation_distance']) * klipper_ma[index] / (2 * math.pi)
+        # 1e-4 tolerates the rounded 246.20 of the layered HP3 config (0.0014 %).
+        assert klipper_mm_per_turn == pytest.approx(rrf_mm_per_turn, rel=1e-4), (
+            f'{klipper_path} {name}: drum radius {klipper_radius:.4f} mm (gear ratio {gear_ratio:g}), '
+            f'{rrf_path}: M666 R {radii[index]} mm (L/H {motor_teeth[index]:g}/{spool_teeth[index]:g})')
+
+
+@pytest.mark.parametrize('klipper_path', sorted({entry['klipper_config'] for entry in machines.CATALOG['machines']}))
+def test_klipper_step_pins_follow_the_simulator_pin_convention(klipper_path):
+    """The upload path maps step pins to spools (integrations/klipper/klipperFirmwareModel.js):
+    anchor i steps on gpio(3*i) and drives spool ABCDIJLO[i]; the extruder steps on gpio24."""
+    klipper = _klipper_sections(klipper_path)
+    steppers = sorted(s for s in klipper.sections() if len(s) == 9 and s.startswith('stepper_'))
+    pin = lambda section: klipper[section]['step_pin'].rsplit('/', 1)[-1]
+    assert [pin(name) for name in steppers] == [f'gpio{3 * i}' for i in range(len(steppers))]
+    assert pin('extruder') == 'gpio24'
