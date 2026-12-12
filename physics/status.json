@@ -442,7 +442,8 @@
         "autocal/tests/test_workspace.py",
         "autocal/tests/test_spool_trace_merge.py",
         "autocal/tests/test_observation_boundary.py",
-        "autocal/tests/test_joint_sweeps.py"
+        "autocal/tests/test_joint_sweeps.py",
+        "autocal/tests/test_closure_history.py"
       ],
       "evidence": [
         "probe",
@@ -460,7 +461,8 @@
         "hp3-stress-regression",
         "autocal-path-validation",
         "autocal-hardware-observations",
-        "autocal-joint-sweeps"
+        "autocal-joint-sweeps",
+        "autocal-joint-history"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -591,6 +593,18 @@
             {
               "milestone": "hardware-observation",
               "provides": "Use only encoder measurements and command history"
+            }
+          ]
+        },
+        {
+          "id": "joint-load-history",
+          "title": "Test whether earlier loads explain errors on the reeved machine",
+          "state": "done",
+          "gaps": ["A22"],
+          "needs": [
+            {
+              "milestone": "joint-sweeps",
+              "provides": "Check the effect of removing each path"
             }
           ]
         },

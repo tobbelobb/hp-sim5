@@ -41,6 +41,22 @@ beforeEach(() => {
   returnMotorsToOrigin.mockReset().mockResolvedValue(undefined);
 });
 
+test.each([
+  [{ forceBaseRadii: '29' }, 0], [{ forceBuildupFactor: 0 }, 0], [{}, 0.01],
+])('joint collection stops before motor commands or spool writes for %j Q%s', async (args, buildup) => {
+  const sent = [];
+  const send = async line => {
+    sent.push(line);
+    return { reply: `M666 R30:30:30:30 Q${buildup} U1:1:1:1 O1:1:1:1` };
+  };
+  await expect(collectSweepData(send, {
+    args: { jointSweeps: true, ...args },
+    machineType: 'hangprinter_3', machineConfig: MACHINE_CONFIGS.hangprinter_3,
+    motorIds: ['40.0', '41.0', '42.0', '43.0'], speedup: 1,
+  })).rejects.toThrow('Joint calibration requires fixed spool radii');
+  expect(sent).toEqual(['M666']);
+});
+
 test.each([false, true])('only resolved later boundary failures become rejected-probe evidence, later=%s', async later => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'probe-rejection-'));
   const outputFile = path.join(directory, 'sweeps.json');

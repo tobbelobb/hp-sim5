@@ -5,7 +5,7 @@ import pytest
 from autocal import autocal as cli
 from autocal.active_learning import SweepConfig, dataset_sweep_configs
 from autocal.closure_fit import RecoverableFitError, fit_closures
-from autocal.design import collect_joint_paths, design_profile, joint_fit
+from autocal.design import _joint_grid, collect_joint_paths, design_profile, joint_fit
 from autocal.pose_planning import predict_sweep_positions
 from autocal.rough_bootstrap import JOINT_SWEEPS, assess_rough_geometry, bootstrap_state_error, write_bootstrap_state
 
@@ -90,6 +90,21 @@ def test_repeated_paths_cannot_hide_a_lost_direction():
     repeated = dict(rough, sweeps=[rough["sweeps"][0]] * 6 + [profiles["sweeps"][0]])
     with pytest.raises(RecoverableFitError):
         fit_closures(repeated, ANCHORS)
+
+
+def test_rejected_upper_excursion_brackets_other_lower_line_choices(tmp_path):
+    rough, _ = measurements()
+    full_grid = _joint_grid(rough)
+    failure = dict(fixed_anchors=[3, 0], fixed_lengths=[-300., 490.])
+    rough["acquisition_rejections"] = [failure]
+    assert _joint_grid(rough) == full_grid  # already measured beyond this height
+    failure["fixed_lengths"][0] = -880.
+    deltas, bounds = _joint_grid(rough)
+    assert bounds[3][0] == -680. and -680. in deltas  # halfway from -480
+    planned = design_profile(rough, ANCHORS, tmp_path / "profile.json", 3)
+    assert planned.fixed_deltas_mm[planned.fixed_anchors.index(3)] >= -680.
+    rough["acquisition_rejections"].append(dict(fixed_anchors=[1, 3], fixed_lengths=[490., -680.]))
+    assert _joint_grid(rough)[1][3][0] == -580.
 
 
 def test_joint_acquisition_recovers_when_one_path_carries_a_direction(tmp_path, monkeypatch):
@@ -213,6 +228,9 @@ def test_joint_budget_and_stop_do_not_mark_a_recording_complete(tmp_path, monkey
 
 
 @pytest.mark.parametrize("invalid", [["--no-equal-strain"], ["--matched-pairs"], ["--sweep-points", "2"],
+                                      ["--base-radii", "29"], ["--buildup-factor", "0.01"],
+                                      ["--collector-args", "--forceBaseRadii=29"],
+                                      ["--collector-args", "--force-buildup-factor", "0.01"],
                                       ["--stable-step-mm", "0"], ["--collector-args", "--sweepPoints", "3"]])
 def test_joint_mode_rejects_incompatible_acquisition(invalid, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "_run_full_auto", lambda *args: pytest.fail("unexpected collection"))
@@ -233,4 +251,13 @@ def test_missing_force_scale_prevents_validation():
     rough, profiles = measurements()
     profiles["config"].pop("force_tuning")
     with pytest.raises(ValueError, match="force scale"):
+        solve(rough, profiles)
+
+
+def test_joint_constant_scale_required_in_bootstrap_and_replay():
+    rough, profiles = measurements()
+    rough["config"]["m666_before_data_collection"]["Q"] = .01
+    with pytest.raises(ValueError, match="zero spool buildup"):
+        assess_rough_geometry(rough, joint=True)
+    with pytest.raises(ValueError, match="zero spool buildup"):
         solve(rough, profiles)

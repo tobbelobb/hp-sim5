@@ -1,0 +1,31 @@
+{
+  "investigation_id": "joint-history-2026-12-13",
+  "date": "2026-12-13",
+  "source_revision": "8fd14336ac7f81d3c6f9cd2a93720e3562a38d17",
+  "machine": ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"],
+  "evidence_type": ["simulation", "synthetic"],
+  "status": "exploratory",
+  "source_overlays": {
+    "original": null,
+    "prior": null,
+    "history": "evidence/history.patch.xz",
+    "supported_replays": "evidence/supported.patch.xz",
+    "bracket": "evidence/bracket.patch.xz",
+    "fresh": "evidence/bracket.patch.xz",
+    "verification": "evidence/latest.patch.xz"
+  },
+  "runtime": {
+    "host": "Colab, Linux x86_64, 8 CPU",
+    "python": "3.13.18",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "node": "22.23.5",
+    "blas_threads": 1,
+    "rrf_source_key": "9e74c75d53b128e78b31",
+    "rrf_sha256": "028edecaefd46da363344ae8b6f5a794195ef971cec8ef6821eb822f30aa107c",
+    "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae"
+  },
+  "inputs": "../session-2026-12-12-autocal-design",
+  "trial_runner": "holdout.py",
+  "replay_runners": ["replay.py", "sensitivity.py", "static.py", "verify.py"]
+}

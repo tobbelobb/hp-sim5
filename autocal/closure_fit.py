@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.optimize import least_squares
 
+from autocal.closure_history import ClosureHistory
 from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, PosePhysicalModel
 from autocal.pose_observations import dataset_line_lengths, dataset_stretch
 from autocal.range_information import geometric_jacobian, project_pose_orthogonal
@@ -25,6 +26,14 @@ class RecoverableFitError(ValueError):
     """The current measurements cannot support a fit. A new path may help."""
 
 
+def _check_scale(dataset):
+    # This estimator consumes constant mm/degree ranges. With nonzero Q
+    # they would have to be transformed before both planning and fitting.
+    config = dataset["config"].get("m666_before_data_collection") or {}
+    if np.any(np.asarray(config.get("Q", 0.), dtype=float) != 0.):
+        raise ValueError("Joint calibration requires zero spool buildup (M666 Q)")
+
+
 def fit_seed(dataset, seed, *, use_noise_mean):
     """Bounded pose-eliminated bootstrap, without home or force nuisances.
 
@@ -32,6 +41,7 @@ def fit_seed(dataset, seed, *, use_noise_mean):
     winding loads once from the first elastic solution, then hold them fixed.
     The rough check independently differences the full corrected distances.
     """
+    _check_scale(dataset)
     machine = dataset["machine_type"]
     n, d = seed.shape
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
@@ -71,7 +81,7 @@ def fit_seed(dataset, seed, *, use_noise_mean):
                 rms_mm=float(np.sqrt(np.mean(errors**2))))
 
 
-def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma):
+def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma, history):
     """Residual, local derivatives and covariance for each range vector."""
     measured = np.isfinite(lengths)
     positions, absolute = fit_point_positions(anchors, lengths, offsets, stretch=stretch)
@@ -86,16 +96,19 @@ def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma):
     response = project_pose_orthogonal(direction, measured, loads.per_command * compliance[:, :, None])
     # A shared relative extension error can be caused by either stiffness
     # or force realization. It changes no material coordinates or firmware EA.
-    extension = project_pose_orthogonal(
-        direction, measured, (loads.rope_mm_per_n * tension)[:, :, None],
-    )
-    jacobian = np.concatenate((geometry, -extension), axis=2)
+    span = [(loads.rope_mm_per_n * tension)[:, :, None]]
+    if history.retained_mm is not None:
+        span.append(history.retained_mm[:, :, None])
+    extension = project_pose_orthogonal(direction, measured, np.concatenate(span, axis=2))
+    effects = np.concatenate([extension, *history.phase_columns(response)], axis=2)
+    jacobian = np.concatenate((geometry, -effects), axis=2)
     covariance = MIN_RANGE_SCALE_MM**2 * np.eye(len(anchors)) + force_sigma**2 * response @ response.transpose(0, 2, 1)
     return residual, jacobian, covariance
 
 
 def fit_closures(dataset, seed, *, use_noise_mean=True):
     """Refine a checked seed. Condition the result on encoder scale and winding priors."""
+    _check_scale(dataset)
     machine = dataset["machine_type"]
     if not np.all(np.isfinite(seed)):
         raise ValueError("Joint calibration requires a finite geometry seed")
@@ -111,25 +124,30 @@ def fit_closures(dataset, seed, *, use_noise_mean=True):
         raise ValueError("Missing force scale or spare ranges")
     if not np.all(np.isfinite([stretch["weight"], stretch["passive"]])):
         raise ValueError("Joint calibration requires finite gravity and passive force inputs")
+    history = ClosureHistory.from_dataset(dataset, seed, stretch, use_noise_mean=use_noise_mean)
     # Only numerical failures of the fit can be retried. Reconstructing the
     # winding history and validating the observations must succeed first.
     try:
-        return _solve_closures(machine, seed, lengths, groups, stretch, force_sigma)
+        return _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, history)
     except np.linalg.LinAlgError as error:
         raise RecoverableFitError(f"Joint anchor solve failed: {error}") from error
 
 
-def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma):
+def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, history):
     n, d = seed.shape
     lower, upper = get_anchor_opt_bounds(machine, n, d)
     k = len(lower)
-    x = np.r_[anchors_matrix_to_opt_vec(seed, machine), np.zeros(n - d + 1)]
-    prior = np.diag(np.r_[np.zeros(k), np.full(n - d, 1 / HOME_OFFSET_PRIOR_SIGMA_MM**2), 1 / PRIOR_K_SIGMA**2])
+    # Coordinates, then independent home intercepts, then fit-only effects.
+    g = k + n - d
+    sigmas = np.array([HOME_OFFSET_PRIOR_SIGMA_MM] * (n - d)
+                      + [PRIOR_K_SIGMA, *history.prior_sigmas(force_sigma)])
+    x = np.r_[anchors_matrix_to_opt_vec(seed, machine), np.zeros(len(sigmas))]
+    prior = np.diag(np.r_[np.zeros(k), 1 / sigmas**2])
     for _ in range(20):
         anchors = anchor_opt_vec_to_matrix(x[:k], machine, n, d)
-        offsets = np.r_[np.zeros(d), x[k:-1]]
-        residual, jac, covariance = closure_system(anchors, offsets, lengths, stretch, machine, force_sigma)
-        residual += jac[:, :, -1] * x[-1]
+        offsets = np.r_[np.zeros(d), x[k:g]]
+        residual, jac, covariance = closure_system(anchors, offsets, lengths, stretch, machine, force_sigma, history)
+        residual += jac[:, :, g:] @ x[g:]
         precision = np.linalg.inv(covariance)
         squared = np.einsum("pi,pij,pj->p", residual, precision, residual)
         weights = 1 / np.sqrt(1 + squared / 2.5**2)
@@ -144,6 +162,14 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma):
     else:
         raise RecoverableFitError("Joint anchor fit did not converge")
 
+    covariance = np.linalg.inv(normal)
+    optional = slice(g + 1, None)
+    supported = history.supported(x[optional], covariance[optional, optional], force_sigma)
+    if supported is not history:
+        # Each refit removes at least one group of effects. Never choose a
+        # model by whether it would pass a path check.
+        return _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, supported)
+
     # Omit each physical path as a block. Solve the reduced normal equations
     # directly so directions lost with that path cannot disappear in a pseudoinverse.
     shifts = []
@@ -154,7 +180,7 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma):
         reduced = info[keep].sum(axis=0)
         # A regularizer can conceal a geometric direction supplied by just
         # one path. Require independent information even without offset priors.
-        eigen = np.linalg.eigvalsh(reduced[:-1, :-1])
+        eigen = np.linalg.eigvalsh(reduced[:g, :g])
         if eigen[0] <= eigen[-1] * 1e-12:
             raise RecoverableFitError("Geometry depends on a single measurement path")
         inverse = np.linalg.inv(reduced + prior)
@@ -163,14 +189,21 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma):
         shifts.append(float(np.max(np.abs(delta[:k]))))
         predicted = residual[~keep] - jac[~keep] @ delta
         errors.append(float(np.median(np.linalg.norm(predicted, axis=1))))
-    std = np.sqrt(np.diag(np.linalg.inv(normal)))
+    std = np.sqrt(np.diag(covariance))
     checks = dict(max_std_mm=float(max(std[:k])), max_fold_std_mm=max(fold_std),
                   path_shifts_mm=shifts, path_errors_mm=errors,
                   max_shift_mm=max(shifts), max_path_error_mm=max(errors),
-                  effective_extension_scale=float(1 + x[-1]), extension_scale_std=float(std[-1]),
+                  effective_extension_scale=float(1 + x[g]), extension_scale_std=float(std[g]),
                   rms_mm=float(np.sqrt(np.mean(np.sum(residual**2, axis=1)))),
                   inlier_fraction=float(np.mean(squared <= 5**2)),
                   points=len(groups), sweeps=len(shifts))
+    if history.retained_mm is not None:
+        checks.update(retained_extension_scale=float(x[g + 1]), retained_extension_std=float(std[g + 1]))
+    if history.phase_rad is not None:
+        amplitude = np.hypot(x[-2 * n:-n], x[-n:])
+        commanded = np.isfinite(stretch["known"]).any(axis=0)
+        commanded[stretch["sensors"]] = True
+        checks["phase_amplitude_n"] = [float(a) if used else None for a, used in zip(amplitude, commanded)]
     if (np.any(x[:k] <= lower) or np.any(x[:k] >= upper) or not np.all(np.isfinite(x))
             or not np.all(np.isfinite([*std, *fold_std, *shifts, *errors]))
             or np.any(np.abs(offsets) > 2 * HOME_OFFSET_PRIOR_SIGMA_MM)):
