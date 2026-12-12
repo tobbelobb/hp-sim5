@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20ad2c0c52 | v2 669c59c400e0257f1180 | 2026-12-12T15:29 | 1/1 | 0.30 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 b7d00fd8efbe60caf0c6 | 2026-12-11T21:34 | 1/1 | 0.29 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 1bc8884799a661e21393 | 2026-12-11T17:54 | 1/1 | 0.28 | 0.96 | 2324 | 2985 | 6 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 3a48e2d43f | v2 620ee5041006cf58c1c0 | 2026-12-11T11:13 | 3/3 | 0.39 | 1.04 | 2325 | 2985 | 6 | stable-estimate | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -122,6 +123,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20ad2c0c52 | v2 86fafcde29e0f9ce854a | 2026-12-12T15:29 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 0d74c6afb198253b895c | 2026-12-11T21:34 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 2c4e37a4cc11f5ce8a2b | 2026-12-11T17:54 | 1/1 | 0.66 | 1.04 | 2610 | 3578 | 7 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 3a48e2d43f | v2 59be3832dcc7c84e701c | 2026-12-11T11:13 | 3/3 | 1.34 | 0.85 | 2610 | 3579 | 7 | stable-estimate | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -236,6 +238,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20ad2c0c52 | v2 b6594df2d80fea6a3d83 | 2026-12-12T15:29 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 51e6c0220af36721dd60 | 2026-12-11T21:34 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 bf09baf19f2b8884de7d | 2026-12-11T17:54 | 1/1 | 0.28 | 2.88 | 2182 | 2479 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 3a48e2d43f | v2 24a12a384babfff6f62e | 2026-12-11T11:13 | 3/3 | 0.64 | 2.80 | 2182 | 2479 | 5 | good-fit | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -350,6 +353,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20ad2c0c52 | v2 b48b33a0821966fa7a46 | 2026-12-12T15:29 | 1/1 | 0.51 | 1.15 | 2142 | 2438 | 5 | good-fit | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 13ed2ad35c3c00ab45d0 | 2026-12-11T21:34 | 1/1 | 0.50 | 1.16 | 2141 | 2439 | 5 | good-fit | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 b01868d473f6e38884e5 | 2026-12-11T17:54 | 1/1 | 0.49 | 1.14 | 2253 | 2585 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 3a48e2d43f | v2 744619a9d2a9ac3bd805 | 2026-12-11T11:13 | 3/3 | 0.60 | 0.97 | 2255 | 2588 | 5 | good-fit | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -464,6 +468,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20ad2c0c52 | v2 34f92baca491991c103e | 2026-12-12T15:29 | 1/1 | 2.15 | 1.53 | 3233 | 4215 | 10 | bootstrap-validation | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 115e2fe8ac25fe186308 | 2026-12-11T21:34 | 1/1 | 2.15 | 0.87 | 3233 | 4213 | 10 | bootstrap-validation | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 e830153c2f8fad21b5b6 | 2026-12-11T17:54 | 1/1 | 2.68 | 0.75 | unavailable | 3372 | 7 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 3a48e2d43f | v2 94ba0ae3a544a4d83131 | 2026-12-11T11:13 | 3/3 | 5.74 | 1.10 | unavailable | 5721 | 16 | stable-estimate | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
@@ -503,6 +508,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 20ad2c0c52 | v2 e6f2397a31506a3acad1 | 2026-12-12T15:29 | 1/1 | 1.86 | 1.47 | 2089 | 2363 | 5 | good-fit | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 4fd46af77ac71731865a | 2026-12-11T21:34 | 1/1 | 1.86 | 1.47 | 2089 | 2363 | 5 | good-fit | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 274808a65cf563b6af3b | 2026-12-11T17:54 | 1/1 | 3.10 | 1.69 | unavailable | 2482 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
 | 3a48e2d43f | v2 7ce06938559e9d982ec6 | 2026-12-11T11:13 | 3/3 | 3.36 | 1.79 | unavailable | 2480 | 5 | good-fit | ok | Merge pull request #199 from tobbelobb/refactor/named-packed-layout |
