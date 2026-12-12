@@ -4,13 +4,15 @@
 //   .serial upload  : set_next_step_dir carries the pin level (sdir ^ invert) -> honoured.
 //   live API stream : motion_report/dump_stepper step_count is logical (stepcompress.c:
 //                     step_count = sdir ? count : -count) -> inversion ignored.
+// The live API batches go through the production terminal bridge (playApiViaBridge), so
+// this checks what the Klipper terminal actually sends the simulator.
 //   M569.4 (live)   : hangprinter_m569 negates torque only when invert_dir is false -> honoured.
 // usage: node repro_klipper_dir_invert_transport_disagree.mjs   (~5 s)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { REPO, playApi, playSerial } from './_klipper_paths.mjs';
+import { REPO, playApiViaBridge, playSerial } from './_klipper_paths.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const PY = path.join(REPO, '.venv/bin/python');
@@ -27,7 +29,7 @@ async function run(edits) {
     const { replies, invert_dir: inv } = JSON.parse(fs.readFileSync(path.join(out, 'replies.json'), 'utf8'));
     const torque = Number(/(-?\d+\.\d+) Nm/.exec(replies.find((r) => /Nm/.test(r)))[1]);
     const steps = batches.stepper_a.reduce((n, b) => n + b.data.reduce((m, d) => m + d[1], 0), 0);
-    return { invert: inv.stepper_a, steps, torque, api: playApi(batches).angles.A, serial: (await playSerial(path.join(out, 'out.serial'))).angles.A };
+    return { invert: inv.stepper_a, steps, torque, api: (await playApiViaBridge(batches, path.join(out, 'printer.cfg'))).angles.A, serial: (await playSerial(path.join(out, 'out.serial'))).angles.A };
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }

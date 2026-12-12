@@ -18,19 +18,19 @@ Every reproducer below was rerun by the program manager and failed with the repo
 
 ## Fixes in PR #204
 
-The six high-severity findings and K3 were fixed after the program stopped. Their reproducers now print PASS (manager rerun; firmware from this branch via `HP_SIM5_FW_ROOT`). All other findings remain open.
+The six high-severity findings and K3 were fixed after the program stopped. All seven reproducers now print PASS (manager rerun; firmware from this branch via `HP_SIM5_FW_ROOT`). All other findings remain open.
 
 | Finding | Fix | Commit |
 | --- | --- | --- |
 | K1 | Klipper `stepper_a…h` map by anchor index to spools A B C D I J L O for steps, M569.3, M569.4, mechanical advantage and Autocal `G1 H2` letters | `455c3e70` |
-| B1 | RRF forward-transform failure keeps the last known Cartesian position and clears homed axes at standstill, so Cartesian moves are refused until G28/G92 | RRF `095653eae`, bump `e0f72c96` |
+| B1 | RRF forward-transform failure keeps the last known Cartesian position and unhomes the axes wherever a position is installed from motor steps (standstill, raw moves, pause/stop/power-fail, hold/jog, probing, heightmap, M666 flex, EndSimulation). Cartesian moves are refused until G28/G92. M37 simulation clears and restores only its virtual homed state | RRF `095653eae`, `d14534f16`, bumps `e0f72c96`, `941127f4` |
 | B2 | RRF M666 parses into local copies and applies only a fully valid command | RRF `419849fc6`, bump `e0f72c96` |
 | C1 | One `RRF_ANCHOR_LETTERS = ABCDIJLO` source for Autocal and plotting tools; > 8 anchors raise | `a4fe0236` |
-| D1 | RRF `M569 S` applied to simulated CAN steps and M569.3 replies (directions read from the RRF object model); torque unchanged | `d67811cb` |
-| K3 | Klipper `dir_pin: !` applied to live API batches and M569.3 replies in the terminal bridge. The K3 reproducer still prints FAIL because it bypasses the bridge; a bridge test covers it | `6d796608` |
+| D1 | RRF `M569 S` applied to simulated CAN steps and M569.3 replies; torque unchanged. The host firmware now writes each remote driver's direction into the capture (`D,<driver>,<1\|0>,<tick>`, at each command start and on every `M569 S`), and a move uses the direction in force when it starts, so changes inside macros play in time order. Missing directions are errors, never guessed. HTTP captures now also wait for macros to finish (before, `M98` replied before its macro's motion and lost it) | `d67811cb`, `40acf5b9` |
+| K3 | Klipper `dir_pin: !` applied to live API batches and M569.3 replies in the terminal bridge. The reproducer now sends the real Klipper batches through the production terminal bridge and prints PASS (FAIL with the fix disabled) | `6d796608`, `40acf5b9` |
 | F1 | Layered slideprinter Klipper `rotation_distance` 246.203475 (2π·39.1845), extruder moved off spool I's pin, streams regenerated, catalogue-wide RRF/Klipper spool-scale test | `205b2ab4` |
 
-Notes: the B1 reproducer's final check now moves relative to the reported position and counts a refused move as a pass. With S0 on a machine wired for S1, the D1 reproducer's S0 row now shows all channels reversing together (mover falls 561 mm); only the sign agreement is meaningful.
+Notes: `M114` after a raw `G1 H2` move reports motor millimetres in the hp4 `U` axis whether or not the transform succeeds; kinematics ignore `U`, so this was left alone. The B1 reproducer's final check now moves relative to the reported position and counts a refused move as a pass. With S0 on a machine wired for S1, the D1 reproducer's S0 row now shows all channels reversing together (mover falls 561 mm); only the sign agreement is meaningful.
 
 ## Findings, most severe first
 
