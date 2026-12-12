@@ -306,6 +306,53 @@ rotation_distance: 246.20
     }
   });
 
+  test('an inverted dir_pin turns the simulated motor the other way, and M569.3 reads logically', async () => {
+    // Klipper streams logical steps; its .serial carries the physical direction signal.
+    // The simulator stands in for the MCU, so it applies `!` as the upload path does.
+    // hangprinter_m569 already flips the torque of an inverted stepper.
+    const tempConfig = createTempKlipperConfig(`
+[stepper_a]
+step_pin: gpiochip1/gpio0
+dir_pin: !gpiochip1/gpio1
+rotation_distance: 246.20
+m569_address: 40.0
+
+[stepper_b]
+step_pin: gpiochip1/gpio3
+dir_pin: gpiochip1/gpio4
+rotation_distance: 246.20
+m569_address: 41.0
+`);
+    const encoderResolver = jest.fn(async () => ({ anglesDeg: [12.5, 3.25] }));
+    const { client, klippyState, bridge, payloads } = createHarness({ configPath: tempConfig.configPath, encoderResolver });
+    try {
+      klippyState.emit('motion-sources-changed', { steppers: ['stepper_a', 'stepper_b'] });
+      await flushMicrotasks();
+      await flushMicrotasks();
+      const handlersByStepper = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
+      await bridge.runGcodeCommand('G1 Y30', async () => {
+        handlersByStepper.get('stepper_a')({ first_clock: 0, start_mcu_position: 100, data: [[60000, 2, 0]] });
+        handlersByStepper.get('stepper_a')({ first_clock: 1, start_mcu_position: 102, data: [[60000, -3, 0]] });
+        handlersByStepper.get('stepper_b')({ first_clock: 0, start_mcu_position: 7, data: [[60000, 2, 0]] });
+        bridge.handleGcodeOutput('ok\n');
+      });
+      const batches = payloads.filter((payload) => payload.type === 'klipper_api_stepper_batch')
+        .map(({ batch: { name, start_mcu_position, data } }) => [name, start_mcu_position, data]);
+      expect(batches).toEqual([
+        ['stepper_a', 0, [[60000, -2, 0]]],
+        ['stepper_a', -2, [[60000, 3, 0]]],
+        ['stepper_b', 0, [[60000, 2, 0]]],
+      ]);
+      const result = await bridge.runGcodeCommand('M569.3 P40.0:41.0', async () => {
+        bridge.handleGcodeOutput('Error: M569.3: Message not received\n');
+      });
+      expect(result.reply).toBe('[-12.50, 3.25, ]');
+    } finally {
+      bridge.close();
+      tempConfig.cleanup();
+    }
+  });
+
   test('a late batch from before a reset does not set the next session\'s MCU origin', async () => {
     // A WebSocket link, so the reset runs the bridge's own reset handling.
     const { client, klippyState, bridge, payloads } = createHarness({ wsPort: await getFreePort() });
