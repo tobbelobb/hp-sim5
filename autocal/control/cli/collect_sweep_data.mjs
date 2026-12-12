@@ -356,6 +356,8 @@ export function parseBridgeArgs(argv) {
       args.sensorForceProfile = argv[++i] || null;
     } else if (arg === '--no-extra-sensors') {
       args.noExtraSensors = true;
+    } else if (arg === '--joint-sweeps') {
+      args.jointSweeps = true;
     } else if (arg === '--matched-pairs') {
       args.matchedPairs = true;
     } else if (arg === '--compliance-probe') {

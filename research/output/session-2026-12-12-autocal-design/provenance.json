@@ -1,0 +1,10 @@
+{
+  "investigation_id": "autocal-design-2026-12-12",
+  "date": "2026-12-12",
+  "source_revision": "20ad2c0c5254e5d1194543675c3f9a38583dcbd8",
+  "machine": ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"],
+  "evidence_type": ["simulation", "synthetic"],
+  "status": "exploratory",
+  "trial_runner": "trial.py",
+  "static_runner": "challenge.py"
+}

@@ -32,6 +32,49 @@ It's been architected to fit well as a tool for an automated research agent who 
 
 The code assumes the effector doesn't rotate, so we're talking 3DOF poses, not 6DOF ones.
 
+## Sparse joint calibration
+
+The optional `--joint-sweeps` mode works on HP3, HP4, HP5 and reeved HP5 with
+known encoder scale and a configured line model. It has been exercised in
+simulation. Start with a new dataset. For example, this runs in the simulator.
+
+```sh
+.venv/bin/python autocal/autocal.py --machine-type hangprinter_3 --headless-sim \
+  --joint-sweeps --max-steps 8 --dataset output/joint/sweeps.json
+```
+
+The mode retains the constant-force paths and adds new paths with varying
+sensor force. It uses three settled positions per direction by default.
+Every proposed path needs a feasible force table. The fitter accounts for
+the way a force error on one motor changes extension on several cables.
+It also estimates a common extension multiplier and home range offsets.
+These are effective fit terms. Only the anchors can be applied to firmware.
+
+After at least three profiled paths, Autocal estimates how much the anchors
+would move if it lost each path in turn. It also checks the omitted cable
+readings and the remaining geometry. The omission checks are local linear
+estimates. `--precision` sets the local uncertainty limit in mm. The limit
+after removing a path is three times as large, and the shift limit is twice
+as large. A path's median predicted cable mismatch must stay within 0.15 mm.
+The [measurements and limitations](../research/output/session-2026-12-12-autocal-design/report.md) explain where this works.
+The default method remains preferable when accuracy is the first priority.
+
+`--max-steps` counts attempted profiled paths after startup (default 8).
+If the fit fails to converge or losing one path leaves the geometry
+underdetermined, Autocal keeps the measurements and plans another path
+within that budget. Invalid inputs and gaps in the encoder history stop
+collection. Interruption or exhaustion without a validated fit leaves
+the settings unchanged.
+
+Keep the dataset, its `.rough_bootstrap.json` recording and its
+`.bootstrap_state.json` marker together. Use `--research-replay` for a report
+without a firmware write.
+Spool search, compliance probes, matched reversals and force contrast have
+separate acquisition requirements and cannot be combined with this mode.
+
+A coherent scale error can pass every path check. Verify the spool radii,
+reeving and gear ratios independently before relying on absolute dimensions.
+
 ## The Secret Sauce
 
 Autocal collects sweeps and fits anchor positions to every point's line lengths.
@@ -585,7 +628,7 @@ fixed-anchor slip, stalled clocks and transport errors remain failures.
 On acceptance, RRF receives M669 for the selected anchors.
 Fitted M666 spool settings are printed but are not sent automatically.
 Klipper skips the M669 send.
-Reaching `--max-steps` emits and applies the best available calibration, while
+In the default loop, reaching `--max-steps` applies the best available calibration, while
 the headless manifest records a budget stop rather than normal completion.
 
 Useful options:

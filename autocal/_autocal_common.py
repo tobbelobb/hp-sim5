@@ -3976,7 +3976,8 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
         default=None,
         help="Points per sub-sweep (passed to the collector).",
     )
-    parser.add_argument("--max-steps", type=int, default=20, help="Maximum fit/collect iterations (default: 20)")
+    parser.add_argument("--max-steps", type=int, default=20,
+                        help="Maximum fit/collect iterations (default 20, or 8 profiled attempts with --joint-sweeps)")
     parser.add_argument(
         "--full-auto-run",
         action="append",
