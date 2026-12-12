@@ -16,6 +16,22 @@ Every reproducer below was rerun by the program manager and failed with the repo
 | E. Klipper path end to end | `session-…-2dd3ac02` | 3 + confirmation of D3a |
 | F. Declared machine definitions consistency | `session-…-16d2f606` | 3 |
 
+## Fixes in PR #204
+
+The six high-severity findings and K3 were fixed after the program stopped. Their reproducers now print PASS (manager rerun; firmware from this branch via `HP_SIM5_FW_ROOT`). All other findings remain open.
+
+| Finding | Fix | Commit |
+| --- | --- | --- |
+| K1 | Klipper `stepper_a…h` map by anchor index to spools A B C D I J L O for steps, M569.3, M569.4, mechanical advantage and Autocal `G1 H2` letters | `455c3e70` |
+| B1 | RRF forward-transform failure keeps the last known Cartesian position and clears homed axes at standstill, so Cartesian moves are refused until G28/G92 | RRF `095653eae`, bump `e0f72c96` |
+| B2 | RRF M666 parses into local copies and applies only a fully valid command | RRF `419849fc6`, bump `e0f72c96` |
+| C1 | One `RRF_ANCHOR_LETTERS = ABCDIJLO` source for Autocal and plotting tools; > 8 anchors raise | `a4fe0236` |
+| D1 | RRF `M569 S` applied to simulated CAN steps and M569.3 replies (directions read from the RRF object model); torque unchanged | `d67811cb` |
+| K3 | Klipper `dir_pin: !` applied to live API batches and M569.3 replies in the terminal bridge. The K3 reproducer still prints FAIL because it bypasses the bridge; a bridge test covers it | `6d796608` |
+| F1 | Layered slideprinter Klipper `rotation_distance` 246.203475 (2π·39.1845), extruder moved off spool I's pin, streams regenerated, catalogue-wide RRF/Klipper spool-scale test | `205b2ab4` |
+
+Notes: the B1 reproducer's final check now moves relative to the reported position and counts a refused move as a pass. With S0 on a machine wired for S1, the D1 reproducer's S0 row now shows all channels reversing together (mover falls 561 mm); only the sign agreement is meaningful.
+
 ## Findings, most severe first
 
 High:
