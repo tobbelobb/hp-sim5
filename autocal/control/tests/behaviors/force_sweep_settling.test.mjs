@@ -3,7 +3,7 @@ import { EncoderStabilityTimeoutError, FixedAnchorDriftError } from '../../primi
 
 // Endpoint travel may continue indefinitely under force. Measurements must still
 // settle after the drive is held, and every fixed-anchor reading stays guarded.
-function movingPullout({ fixedDrift = false, measurementDrift = false, transportError = null, stalled = false, preparationDrift = false, sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false, pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false, sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null, firstMoveElasticRelaxMm = 0, driveScale = 1, matchedPairs = false } = {}) {
+function movingPullout({ jointSweeps = false, fixedDrift = false, measurementDrift = false, transportError = null, stalled = false, preparationDrift = false, sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false, pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false, sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null, firstMoveElasticRelaxMm = 0, driveScale = 1, matchedPairs = false } = {}) {
   let now = 0;
   let modes = preparationDrift ? [0, 2.4, 2.4, 0] : [0, 0, 0, 0];
   let preparing = preparationDrift;
@@ -62,7 +62,7 @@ function movingPullout({ fixedDrift = false, measurementDrift = false, transport
     forbiddenForceAnchors: [3], baseRadiusMm: 30, projectZeroTension: false,
     noiseSampleCount: 16, noiseSampleIntervalMs: 40, noiseMinSamples: 4, noiseSigmaFloorDeg: .01,
     onPoint: point => points.push(point), sensorForceProfile, sensorSpoolGearRatio, probeSpoolReserve,
-    stepMmByAnchor, extraSensors: extraGain !== null, matchedPairs,
+    stepMmByAnchor, extraSensors: extraGain !== null, matchedPairs, jointSweeps,
   });
   return { run, commands, points };
 }
@@ -284,4 +284,22 @@ test('matched pairs revisit every setpoint from half a step beyond it', async ()
   // Without the option nothing is revisited.
   const plain = await movingPullout({ extraGain: 2, sweepPoints: 5 }).run();
   expect(plain.dataPoints).toHaveLength(forward.length);
+});
+
+test('joint samples span equal bins inside the overlap and follow the commanded profile', async () => {
+  const profile = { drive_mm: [-270, -90], force_n: [1, 2] };
+  const trial = movingPullout({ jointSweeps: true, sweepPoints: 3, probeSpoolReserve: true, sensorForceProfile: profile });
+  const result = await trial.run();
+  expect(result.dataPoints.map(p => p.drive_setpoint_mm)).toEqual([-240, -180, -120]);
+  for (const point of result.dataPoints) {
+    expect(point.sensor_force_n).toBeCloseTo(sensorForceAt(profile, point.drive_setpoint_mm));
+  }
+});
+
+test('sparse startup keeps the first half turn and rejects fixed cable drift', async () => {
+  const trial = await movingPullout({ jointSweeps: true, sweepPoints: 3 }).run();
+  expect(trial.dataPoints).toHaveLength(3);
+  expect(trial.dataPoints[0].spool_reserve_method).toBe('half_turn');
+  expect(trial.dataPoints.at(-1).drive_setpoint_mm).toBeLessThan(trial.driveRange.end);
+  await expect(movingPullout({ jointSweeps: true, fixedDrift: true }).run()).rejects.toThrow(FixedAnchorDriftError);
 });

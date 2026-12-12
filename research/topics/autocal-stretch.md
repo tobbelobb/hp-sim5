@@ -150,3 +150,9 @@ together and survive point-level outlier rejection. Paired replay found that
 two worsening path predictions could catch this error, while a later disturbance
 of the opposite sign escaped the check.
 [Recorded data and closed-loop experiments](../output/session-2026-12-11-autocal-path-validation/report.md)
+
+The [sparse joint calibration study](../output/session-2026-12-12-autocal-design/report.md)
+keeps the initial paths and models the coupled range response to command errors.
+The common extension multiplier absorbs load and compliance errors. It cannot
+certify intrinsic rope stiffness. Whole-path checks rejected sustained
+sensor biases in static trials but accepted a shared error in encoder scale.

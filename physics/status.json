@@ -441,7 +441,8 @@
         "autocal/control/tests/primitives/spool_trace.test.mjs",
         "autocal/tests/test_workspace.py",
         "autocal/tests/test_spool_trace_merge.py",
-        "autocal/tests/test_observation_boundary.py"
+        "autocal/tests/test_observation_boundary.py",
+        "autocal/tests/test_joint_sweeps.py"
       ],
       "evidence": [
         "probe",
@@ -458,7 +459,8 @@
         "a17-probe-settling",
         "hp3-stress-regression",
         "autocal-path-validation",
-        "autocal-hardware-observations"
+        "autocal-hardware-observations",
+        "autocal-joint-sweeps"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -578,6 +580,18 @@
           "touches": [
             "autocal/compliance.py",
             "autocal/control/behaviors/sweep_data_collection.mjs"
+          ]
+        },
+        {
+          "id": "joint-sweeps",
+          "title": "Test whether reusing the first measurements saves time and keeps accuracy",
+          "state": "done",
+          "gaps": ["A22"],
+          "needs": [
+            {
+              "milestone": "hardware-observation",
+              "provides": "Use only encoder measurements and command history"
+            }
           ]
         },
         {

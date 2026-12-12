@@ -1,0 +1,224 @@
+{"seed": 12000, "fault": "none", "accepted": true, "max_mm": 1.4293837494003583, "cpu_s": 0.36656552200000003, "path_mm": 0.016212152237460663, "shift_mm": 0.29393745552771944}
+{"seed": 12000, "fault": "glitch", "accepted": true, "max_mm": 1.245322190776733, "cpu_s": 0.3680348549999999, "path_mm": 0.014593016535019019, "shift_mm": 0.3144159938969422}
+{"seed": 12000, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12000, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12000, "fault": "late+", "accepted": false, "max_mm": 4.077463869945404, "cpu_s": 0.40622094200000003, "path_mm": 0.24974560136513757, "shift_mm": 3.8681871547402427}
+{"seed": 12000, "fault": "late-", "accepted": false, "max_mm": 5.9953621353561175, "cpu_s": 0.41599943699999997, "path_mm": 0.2368735121666038, "shift_mm": 3.614836036515804}
+{"seed": 12000, "fault": "scale", "accepted": true, "max_mm": 23.276911733859833, "cpu_s": 0.3677345400000003, "path_mm": 0.016341170634640564, "shift_mm": 0.2962382310104219}
+{"seed": 12001, "fault": "none", "accepted": true, "max_mm": 0.6541844411360671, "cpu_s": 0.32584401299999977, "path_mm": 0.018768637644333244, "shift_mm": 0.6140263536690675}
+{"seed": 12001, "fault": "glitch", "accepted": true, "max_mm": 0.6119815632969221, "cpu_s": 0.33665691299999967, "path_mm": 0.01906682849045692, "shift_mm": 0.6135994851683515}
+{"seed": 12001, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12001, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12001, "fault": "late+", "accepted": false, "max_mm": 1.0270400853828505, "cpu_s": 0.3834570509999997, "path_mm": 0.26127792363037855, "shift_mm": 3.7453161807138704}
+{"seed": 12001, "fault": "late-", "accepted": false, "max_mm": 1.9827799850597785, "cpu_s": 0.3908135279999998, "path_mm": 0.24500835015632866, "shift_mm": 4.669059702042599}
+{"seed": 12001, "fault": "scale", "accepted": true, "max_mm": 18.19727392470986, "cpu_s": 0.3317395549999995, "path_mm": 0.018961662169595342, "shift_mm": 0.6203890861880882}
+{"seed": 12002, "fault": "none", "accepted": true, "max_mm": 0.8411362551305501, "cpu_s": 0.3261940329999993, "path_mm": 0.018621239931792204, "shift_mm": 0.4481768854294579}
+{"seed": 12002, "fault": "glitch", "accepted": true, "max_mm": 1.1764700972105402, "cpu_s": 0.2933999180000004, "path_mm": 0.023166974906919376, "shift_mm": 0.5964587140240943}
+{"seed": 12002, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12002, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12002, "fault": "late+", "accepted": false, "max_mm": 2.4192516763607728, "cpu_s": 0.37705600900000036, "path_mm": 0.22519401062566022, "shift_mm": 2.6952782014403027}
+{"seed": 12002, "fault": "late-", "accepted": false, "max_mm": 1.6438484842751677, "cpu_s": 0.3882924299999999, "path_mm": 0.22040466152091448, "shift_mm": 2.373543393530903}
+{"seed": 12002, "fault": "scale", "accepted": true, "max_mm": 16.614187376468408, "cpu_s": 0.34029819100000047, "path_mm": 0.018804538978382503, "shift_mm": 0.449737065440426}
+{"seed": 12003, "fault": "none", "accepted": true, "max_mm": 0.3515383346618819, "cpu_s": 0.2951982149999992, "path_mm": 0.022364556993453084, "shift_mm": 0.48642603807575074}
+{"seed": 12003, "fault": "glitch", "accepted": true, "max_mm": 0.5434777340512937, "cpu_s": 0.3155643310000009, "path_mm": 0.02214685377091076, "shift_mm": 0.6487803575999236}
+{"seed": 12003, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12003, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12003, "fault": "late+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12003, "fault": "late-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12003, "fault": "scale", "accepted": true, "max_mm": 17.231072699137258, "cpu_s": 0.28838065800000123, "path_mm": 0.0225864759794592, "shift_mm": 0.4911798728932308}
+{"seed": 12004, "fault": "none", "accepted": true, "max_mm": 0.5186703827992005, "cpu_s": 0.33235413999999963, "path_mm": 0.02383424736300952, "shift_mm": 0.7182710243495927}
+{"seed": 12004, "fault": "glitch", "accepted": true, "max_mm": 0.6474552550744193, "cpu_s": 0.3110478279999995, "path_mm": 0.024200334346529635, "shift_mm": 0.7146977364713165}
+{"seed": 12004, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12004, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12004, "fault": "late+", "accepted": false, "max_mm": 1.1373273627928029, "cpu_s": 0.36667116399999955, "path_mm": 0.26351133642719565, "shift_mm": 5.1718540348118385}
+{"seed": 12004, "fault": "late-", "accepted": false, "max_mm": 1.256178922548088, "cpu_s": 0.36148623299999905, "path_mm": 0.28554745885767197, "shift_mm": 4.855761109570112}
+{"seed": 12004, "fault": "scale", "accepted": true, "max_mm": 19.039325047112015, "cpu_s": 0.32899129799999827, "path_mm": 0.024109962889297468, "shift_mm": 0.725070752197698}
+{"seed": 12005, "fault": "none", "accepted": true, "max_mm": 0.24774253667123958, "cpu_s": 0.3182647290000027, "path_mm": 0.016447609542351638, "shift_mm": 0.4693706204976242}
+{"seed": 12005, "fault": "glitch", "accepted": true, "max_mm": 0.5759134076824921, "cpu_s": 0.31460780800000165, "path_mm": 0.017880050492952725, "shift_mm": 0.7035677855491498}
+{"seed": 12005, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12005, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12005, "fault": "late+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12005, "fault": "late-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12005, "fault": "scale", "accepted": true, "max_mm": 21.326572736852995, "cpu_s": 0.31719763299999926, "path_mm": 0.01661778779217067, "shift_mm": 0.47386582586625686}
+{"seed": 12006, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 12006, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 12006, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 12006, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 12006, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 12006, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 12006, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 12007, "fault": "none", "accepted": true, "max_mm": 0.706378880189277, "cpu_s": 0.34483944599999816, "path_mm": 0.021830602365504218, "shift_mm": 0.5305176886067227}
+{"seed": 12007, "fault": "glitch", "accepted": true, "max_mm": 0.9768842711241632, "cpu_s": 0.3249707329999971, "path_mm": 0.022330077888464632, "shift_mm": 0.4296792134103306}
+{"seed": 12007, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12007, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12007, "fault": "late+", "accepted": false, "max_mm": 4.499721995751315, "cpu_s": 0.3959384469999989, "path_mm": 0.22338248155779394, "shift_mm": 2.654493839786839}
+{"seed": 12007, "fault": "late-", "accepted": false, "max_mm": 3.6569773321293724, "cpu_s": 0.3938507419999979, "path_mm": 0.20925574861535734, "shift_mm": 2.044385337011709}
+{"seed": 12007, "fault": "scale", "accepted": true, "max_mm": 26.167309287834087, "cpu_s": 0.33478973200000084, "path_mm": 0.02205263700065742, "shift_mm": 0.5356137217781388}
+{"seed": 12008, "fault": "none", "accepted": true, "max_mm": 0.3654316257775463, "cpu_s": 0.26403518100000056, "path_mm": 0.013820122207484055, "shift_mm": 0.18882729632982498}
+{"seed": 12008, "fault": "glitch", "accepted": true, "max_mm": 0.271994350947125, "cpu_s": 0.2858747610000023, "path_mm": 0.01346488713281871, "shift_mm": 0.3126853361931303}
+{"seed": 12008, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12008, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12008, "fault": "late+", "accepted": false, "max_mm": 1.5996236301716635, "cpu_s": 0.35572871000000106, "path_mm": 0.2658882238552851, "shift_mm": 4.163864230978906}
+{"seed": 12008, "fault": "late-", "accepted": false, "max_mm": 1.4999102078545548, "cpu_s": 0.35351024800000275, "path_mm": 0.2748884262803102, "shift_mm": 3.927993300393389}
+{"seed": 12008, "fault": "scale", "accepted": true, "max_mm": 17.28416438014642, "cpu_s": 0.29186649900000106, "path_mm": 0.013973388192614254, "shift_mm": 0.19070687489720653}
+{"seed": 12009, "fault": "none", "accepted": true, "max_mm": 0.4620739748520464, "cpu_s": 0.3215285389999991, "path_mm": 0.02319794001486867, "shift_mm": 0.2766024926206673}
+{"seed": 12009, "fault": "glitch", "accepted": true, "max_mm": 0.7271541523480209, "cpu_s": 0.3534373190000011, "path_mm": 0.021816004276244978, "shift_mm": 0.26305138230901426}
+{"seed": 12009, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12009, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12009, "fault": "late+", "accepted": false, "max_mm": 3.6171649615296246, "cpu_s": 0.4038522069999999, "path_mm": 0.25273295872612955, "shift_mm": 3.503885107379281}
+{"seed": 12009, "fault": "late-", "accepted": false, "max_mm": 2.529388862221822, "cpu_s": 0.39402901700000115, "path_mm": 0.2906248292355371, "shift_mm": 3.8268149996109475}
+{"seed": 12009, "fault": "scale", "accepted": true, "max_mm": 21.47485616624499, "cpu_s": 0.329668238, "path_mm": 0.023428937631027484, "shift_mm": 0.2792195895038909}
+{"seed": 12010, "fault": "none", "accepted": true, "max_mm": 0.35042033310855913, "cpu_s": 0.37529962400000016, "path_mm": 0.018827519818247998, "shift_mm": 0.2369643541921096}
+{"seed": 12010, "fault": "glitch", "accepted": true, "max_mm": 0.5280688021266542, "cpu_s": 0.3879291830000007, "path_mm": 0.01991020947168256, "shift_mm": 0.2676260834184794}
+{"seed": 12010, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12010, "fault": "early-", "accepted": false, "max_mm": 7.033571486871097, "cpu_s": 0.48086946100000105, "path_mm": 0.2874379987897123, "shift_mm": 4.373819822120048}
+{"seed": 12010, "fault": "late+", "accepted": false, "max_mm": 3.171677359139494, "cpu_s": 0.423712376000001, "path_mm": 0.2559051643173502, "shift_mm": 2.883732380395255}
+{"seed": 12010, "fault": "late-", "accepted": false, "max_mm": 2.925608345583669, "cpu_s": 0.4472557899999998, "path_mm": 0.24907136523721723, "shift_mm": 3.5099749795509148}
+{"seed": 12010, "fault": "scale", "accepted": true, "max_mm": 18.90921797878218, "cpu_s": 0.3934446039999955, "path_mm": 0.019010851799880598, "shift_mm": 0.23947175389383502}
+{"seed": 12011, "fault": "none", "accepted": true, "max_mm": 0.1815290830656977, "cpu_s": 0.28266613699999965, "path_mm": 0.042241323520759044, "shift_mm": 0.6467744116020624}
+{"seed": 12011, "fault": "glitch", "accepted": true, "max_mm": 0.1859346561464008, "cpu_s": 0.2918620290000007, "path_mm": 0.03685689008910099, "shift_mm": 0.67671901032032}
+{"seed": 12011, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12011, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12011, "fault": "late+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12011, "fault": "late-", "accepted": false, "max_mm": 7.028715076670551, "cpu_s": 0.3712158909999985, "path_mm": 0.24772609106742888, "shift_mm": 8.77146119244077}
+{"seed": 12011, "fault": "scale", "accepted": true, "max_mm": 18.101145297534913, "cpu_s": 0.2989211900000015, "path_mm": 0.04262251276980591, "shift_mm": 0.6526802218905433}
+{"seed": 12012, "fault": "none", "accepted": true, "max_mm": 0.717562021309277, "cpu_s": 0.36642955599999993, "path_mm": 0.02820717545181521, "shift_mm": 0.6675563937534232}
+{"seed": 12012, "fault": "glitch", "accepted": true, "max_mm": 1.3318340182963766, "cpu_s": 0.3596390280000037, "path_mm": 0.02798496524234605, "shift_mm": 0.6494951847081385}
+{"seed": 12012, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12012, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12012, "fault": "late+", "accepted": false, "max_mm": 4.904281209932833, "cpu_s": 0.3933503619999996, "path_mm": 0.2610417094380979, "shift_mm": 4.31940039165376}
+{"seed": 12012, "fault": "late-", "accepted": false, "max_mm": 2.9061408520046825, "cpu_s": 0.42791095199999774, "path_mm": 0.24672640301030818, "shift_mm": 4.891326812349867}
+{"seed": 12012, "fault": "scale", "accepted": true, "max_mm": 29.894380215773253, "cpu_s": 0.3272318990000045, "path_mm": 0.028482724004213606, "shift_mm": 0.6749784408910919}
+{"seed": 12013, "fault": "none", "accepted": true, "max_mm": 0.6323059604535501, "cpu_s": 0.27783601299999816, "path_mm": 0.017460463226640542, "shift_mm": 0.45468512353186036}
+{"seed": 12013, "fault": "glitch", "accepted": true, "max_mm": 0.4117839622806514, "cpu_s": 0.2843601309999997, "path_mm": 0.02332931516001735, "shift_mm": 0.30121349997832575}
+{"seed": 12013, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12013, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12013, "fault": "late+", "accepted": false, "max_mm": 3.220526971497293, "cpu_s": 0.333641655000001, "path_mm": 0.24157852204853802, "shift_mm": 6.2545883485868075}
+{"seed": 12013, "fault": "late-", "accepted": false, "max_mm": 4.859930118484499, "cpu_s": 0.3728711279999999, "path_mm": 0.241040417645062, "shift_mm": 6.866113558454064}
+{"seed": 12013, "fault": "scale", "accepted": true, "max_mm": 17.12095213248449, "cpu_s": 0.27574343799999923, "path_mm": 0.017634139794826274, "shift_mm": 0.4589074285297746}
+{"seed": 12014, "fault": "none", "accepted": false, "max_mm": 0.8080922706012643, "cpu_s": 0.3615171960000012, "path_mm": 0.035519810993026375, "shift_mm": 1.4592883781890047}
+{"seed": 12014, "fault": "glitch", "accepted": false, "max_mm": 1.004099168194898, "cpu_s": 0.34715815700000263, "path_mm": 0.04714525755448078, "shift_mm": 1.5419580170913565}
+{"seed": 12014, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12014, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12014, "fault": "late+", "accepted": false, "max_mm": 4.5921754890382545, "cpu_s": 0.3832753529999948, "path_mm": 0.29760067318838757, "shift_mm": 6.4753105606549255}
+{"seed": 12014, "fault": "late-", "accepted": false, "max_mm": 3.871724834188626, "cpu_s": 0.4090970849999991, "path_mm": 0.23984586504415203, "shift_mm": 6.064797002935649}
+{"seed": 12014, "fault": "scale", "accepted": false, "max_mm": 26.51840485093453, "cpu_s": 0.3718009189999947, "path_mm": 0.03588488212302213, "shift_mm": 1.4738472597315853}
+{"seed": 12015, "fault": "none", "accepted": true, "max_mm": 0.25736604756957604, "cpu_s": 0.3156263240000001, "path_mm": 0.012738301906646468, "shift_mm": 0.5381471729713934}
+{"seed": 12015, "fault": "glitch", "accepted": true, "max_mm": 0.5774818726072226, "cpu_s": 0.3261792589999999, "path_mm": 0.019680383257584727, "shift_mm": 0.7157104368673484}
+{"seed": 12015, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12015, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12015, "fault": "late+", "accepted": false, "max_mm": 2.745486593100395, "cpu_s": 0.3625557980000025, "path_mm": 0.26690584220838487, "shift_mm": 4.305251263364989}
+{"seed": 12015, "fault": "late-", "accepted": false, "max_mm": 2.0460618949891796, "cpu_s": 0.3680198820000058, "path_mm": 0.25841908619421994, "shift_mm": 3.521077114001809}
+{"seed": 12015, "fault": "scale", "accepted": true, "max_mm": 16.211630266644306, "cpu_s": 0.2910725309999975, "path_mm": 0.012878017445176367, "shift_mm": 0.5438460871984298}
+{"seed": 12016, "fault": "none", "accepted": true, "max_mm": 1.1451490501858643, "cpu_s": 0.2798097279999965, "path_mm": 0.019384419544165657, "shift_mm": 0.6817744305787757}
+{"seed": 12016, "fault": "glitch", "accepted": true, "max_mm": 1.0253984968458099, "cpu_s": 0.3366280159999988, "path_mm": 0.020110994069296596, "shift_mm": 0.7501903218164929}
+{"seed": 12016, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12016, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12016, "fault": "late+", "accepted": false, "max_mm": 1.2325967624417444, "cpu_s": 0.35940012600000415, "path_mm": 0.26461118920771454, "shift_mm": 4.695876189079849}
+{"seed": 12016, "fault": "late-", "accepted": false, "max_mm": 2.4278871039523438, "cpu_s": 0.3808201730000036, "path_mm": 0.2621583741298975, "shift_mm": 6.063858611473219}
+{"seed": 12016, "fault": "scale", "accepted": true, "max_mm": 16.41152917597651, "cpu_s": 0.3294010859999972, "path_mm": 0.019541818034676188, "shift_mm": 0.6878108698499434}
+{"seed": 12017, "fault": "none", "accepted": true, "max_mm": 0.8000213075204101, "cpu_s": 0.34445015100000376, "path_mm": 0.025725839880594622, "shift_mm": 0.6622039389417866}
+{"seed": 12017, "fault": "glitch", "accepted": true, "max_mm": 0.6933252509293197, "cpu_s": 0.3357238990000013, "path_mm": 0.034139322166451255, "shift_mm": 0.8217755649896794}
+{"seed": 12017, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12017, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12017, "fault": "late+", "accepted": false, "max_mm": 0.7069748032224652, "cpu_s": 0.3947658660000002, "path_mm": 0.25075521549075735, "shift_mm": 2.9996438202685383}
+{"seed": 12017, "fault": "late-", "accepted": false, "max_mm": 1.612523660995521, "cpu_s": 0.3711676490000002, "path_mm": 0.23340024811625948, "shift_mm": 2.9924828157354924}
+{"seed": 12017, "fault": "scale", "accepted": true, "max_mm": 21.283144396328225, "cpu_s": 0.2912704570000031, "path_mm": 0.02597669597693913, "shift_mm": 0.6684555346606478}
+{"seed": 12018, "fault": "none", "accepted": true, "max_mm": 0.655540016683517, "cpu_s": 0.37432409200000194, "path_mm": 0.022962057705633684, "shift_mm": 0.5339477901698402}
+{"seed": 12018, "fault": "glitch", "accepted": true, "max_mm": 0.8558207859405229, "cpu_s": 0.38181785300000115, "path_mm": 0.03727470410625148, "shift_mm": 0.5202217238421853}
+{"seed": 12018, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12018, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12018, "fault": "late+", "accepted": false, "max_mm": 2.5309476978277416, "cpu_s": 0.42473785299999633, "path_mm": 0.23599547073072025, "shift_mm": 2.561572448732335}
+{"seed": 12018, "fault": "late-", "accepted": false, "max_mm": 2.4305523342031847, "cpu_s": 0.43387521399999684, "path_mm": 0.24623777188135446, "shift_mm": 2.8238241661067622}
+{"seed": 12018, "fault": "scale", "accepted": true, "max_mm": 24.249606359764584, "cpu_s": 0.4009528799999984, "path_mm": 0.023104253476307658, "shift_mm": 0.5390157231496416}
+{"seed": 12019, "fault": "none", "accepted": true, "max_mm": 0.615738456477402, "cpu_s": 0.3153450630000023, "path_mm": 0.01671351504276759, "shift_mm": 0.46942788530030755}
+{"seed": 12019, "fault": "glitch", "accepted": true, "max_mm": 0.993112544653286, "cpu_s": 0.31464851700000196, "path_mm": 0.02059349881725977, "shift_mm": 0.8407224789389522}
+{"seed": 12019, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12019, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12019, "fault": "late+", "accepted": false, "max_mm": 4.391628455361797, "cpu_s": 0.33907172900000404, "path_mm": 0.28779278498804783, "shift_mm": 5.165308688657081}
+{"seed": 12019, "fault": "late-", "accepted": false, "max_mm": 3.3112319672834474, "cpu_s": 0.3452458579999984, "path_mm": 0.2567379506569995, "shift_mm": 4.714805984479165}
+{"seed": 12019, "fault": "scale", "accepted": true, "max_mm": 21.28972069598558, "cpu_s": 0.293309028000003, "path_mm": 0.01687755771149823, "shift_mm": 0.473302237735826}
+{"seed": 12020, "fault": "none", "accepted": true, "max_mm": 0.3403606296315047, "cpu_s": 0.33460891099999657, "path_mm": 0.023121370928796542, "shift_mm": 0.840869929046224}
+{"seed": 12020, "fault": "glitch", "accepted": true, "max_mm": 0.1524479458339556, "cpu_s": 0.33614999199999573, "path_mm": 0.0332519263643421, "shift_mm": 0.4697953223400928}
+{"seed": 12020, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12020, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12020, "fault": "late+", "accepted": false, "max_mm": 4.35556272674944, "cpu_s": 0.37012458200000253, "path_mm": 0.2546093433945323, "shift_mm": 5.016162379855416}
+{"seed": 12020, "fault": "late-", "accepted": false, "max_mm": 4.737501879518959, "cpu_s": 0.37562512899999945, "path_mm": 0.2702629741724212, "shift_mm": 6.541002327167371}
+{"seed": 12020, "fault": "scale", "accepted": true, "max_mm": 17.662427102806078, "cpu_s": 0.3677928789999996, "path_mm": 0.023286947695757704, "shift_mm": 0.8466689274064265}
+{"seed": 12021, "fault": "none", "accepted": true, "max_mm": 0.5261430541454502, "cpu_s": 0.2766134299999976, "path_mm": 0.016011613175865674, "shift_mm": 0.3666693405540068}
+{"seed": 12021, "fault": "glitch", "accepted": true, "max_mm": 0.6261839444416637, "cpu_s": 0.25758178400000276, "path_mm": 0.01951612256237778, "shift_mm": 0.38333322443160717}
+{"seed": 12021, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12021, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12021, "fault": "late+", "accepted": false, "max_mm": 3.1151646285386505, "cpu_s": 0.3436701219999989, "path_mm": 0.24250596176133443, "shift_mm": 3.083467623072025}
+{"seed": 12021, "fault": "late-", "accepted": false, "max_mm": 2.3036621297778765, "cpu_s": 0.3683870109999958, "path_mm": 0.22927735127281126, "shift_mm": 3.479028591542667}
+{"seed": 12021, "fault": "scale", "accepted": true, "max_mm": 15.904996373915537, "cpu_s": 0.2784409679999982, "path_mm": 0.016165727005761507, "shift_mm": 0.37012412412778645}
+{"seed": 12022, "fault": "none", "accepted": true, "max_mm": 1.1650950762509638, "cpu_s": 0.3645825500000086, "path_mm": 0.02824405663742711, "shift_mm": 0.8307497358558058}
+{"seed": 12022, "fault": "glitch", "accepted": true, "max_mm": 0.9761037294927064, "cpu_s": 0.34942035200000987, "path_mm": 0.029098149587741567, "shift_mm": 0.9236507080541849}
+{"seed": 12022, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12022, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12022, "fault": "late+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12022, "fault": "late-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12022, "fault": "scale", "accepted": true, "max_mm": 16.22331335250533, "cpu_s": 0.3988244949999995, "path_mm": 0.02852510538912622, "shift_mm": 0.8383106234571844}
+{"seed": 12023, "fault": "none", "accepted": true, "max_mm": 0.5568305012202472, "cpu_s": 0.36383391900000106, "path_mm": 0.014113305577352946, "shift_mm": 0.2809388437120405}
+{"seed": 12023, "fault": "glitch", "accepted": true, "max_mm": 0.47349069044184944, "cpu_s": 0.31628220100000703, "path_mm": 0.013499092393512735, "shift_mm": 0.29574581832997393}
+{"seed": 12023, "fault": "early+", "accepted": false, "max_mm": 11.98180149671498, "cpu_s": 0.41664004999999804, "path_mm": 0.1717376907573742, "shift_mm": 2.8708040349594643}
+{"seed": 12023, "fault": "early-", "accepted": false, "max_mm": 10.922849191969817, "cpu_s": 0.4134448309999925, "path_mm": 0.18089054445003305, "shift_mm": 2.885470715345077}
+{"seed": 12023, "fault": "late+", "accepted": false, "max_mm": 1.0882743868846774, "cpu_s": 0.36234117600000104, "path_mm": 0.26071249289857507, "shift_mm": 2.2075944767322095}
+{"seed": 12023, "fault": "late-", "accepted": false, "max_mm": 1.8192814500580425, "cpu_s": 0.3534925689999966, "path_mm": 0.24883474274217132, "shift_mm": 2.034146436556016}
+{"seed": 12023, "fault": "scale", "accepted": true, "max_mm": 26.17750632987736, "cpu_s": 0.34965335200000425, "path_mm": 0.01424889723859218, "shift_mm": 0.28374513785532274}
+{"seed": 12024, "fault": "none", "accepted": false, "max_mm": 0.611567164681901, "cpu_s": 0.40375697999999716, "path_mm": 0.017496831425607776, "shift_mm": 0.6285200801395532}
+{"seed": 12024, "fault": "glitch", "accepted": false, "max_mm": 0.7226131927905044, "cpu_s": 0.3961659759999918, "path_mm": 0.018550391350045502, "shift_mm": 0.805284616411202}
+{"seed": 12024, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12024, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12024, "fault": "late+", "accepted": false, "max_mm": 2.196093690507041, "cpu_s": 0.3910013519999893, "path_mm": 0.2380427031125059, "shift_mm": 3.2388296583158165}
+{"seed": 12024, "fault": "late-", "accepted": false, "max_mm": 3.799395226467823, "cpu_s": 0.4191632100000078, "path_mm": 0.20853460604120946, "shift_mm": 2.4778330679207574}
+{"seed": 12024, "fault": "scale", "accepted": false, "max_mm": 20.582654162854396, "cpu_s": 0.3409659699999992, "path_mm": 0.017666267047252805, "shift_mm": 0.6345332422075491}
+{"seed": 12025, "fault": "none", "accepted": true, "max_mm": 0.1685505643608849, "cpu_s": 0.28354916000000685, "path_mm": 0.019294568894924747, "shift_mm": 0.3773845425228667}
+{"seed": 12025, "fault": "glitch", "accepted": true, "max_mm": 0.6317810428167832, "cpu_s": 0.2382119629999977, "path_mm": 0.03209353700552432, "shift_mm": 0.6326308285444617}
+{"seed": 12025, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12025, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12025, "fault": "late+", "accepted": false, "max_mm": 3.9257840854011192, "cpu_s": 0.36270758200001296, "path_mm": 0.24567380738140904, "shift_mm": 3.8662611952617505}
+{"seed": 12025, "fault": "late-", "accepted": false, "max_mm": 3.3028924801324138, "cpu_s": 0.33764483699999914, "path_mm": 0.22931158920137867, "shift_mm": 3.145405064196201}
+{"seed": 12025, "fault": "scale", "accepted": true, "max_mm": 21.320221936724465, "cpu_s": 0.293610017000006, "path_mm": 0.019440744497764097, "shift_mm": 0.3807140721658989}
+{"seed": 12026, "fault": "none", "accepted": true, "max_mm": 0.5311693560265667, "cpu_s": 0.3223162879999961, "path_mm": 0.020503450771038975, "shift_mm": 0.5917202103569118}
+{"seed": 12026, "fault": "glitch", "accepted": true, "max_mm": 0.48059977236016493, "cpu_s": 0.32313362099999665, "path_mm": 0.01744745831560145, "shift_mm": 0.6116307572986721}
+{"seed": 12026, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12026, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12026, "fault": "late+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12026, "fault": "late-", "accepted": false, "max_mm": 6.936924523918151, "cpu_s": 0.3935093740000042, "path_mm": 0.23183794865002197, "shift_mm": 4.923618327743949}
+{"seed": 12026, "fault": "scale", "accepted": true, "max_mm": 26.399486979069025, "cpu_s": 0.3173441130000043, "path_mm": 0.02072188880514817, "shift_mm": 0.5965438448514189}
+{"seed": 12027, "fault": "none", "accepted": true, "max_mm": 0.6200340668756326, "cpu_s": 0.33823603500000843, "path_mm": 0.022636887018694006, "shift_mm": 0.6586828985468942}
+{"seed": 12027, "fault": "glitch", "accepted": true, "max_mm": 0.7841575314416787, "cpu_s": 0.34593948100000205, "path_mm": 0.022539464865770832, "shift_mm": 0.6815723517962693}
+{"seed": 12027, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12027, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12027, "fault": "late+", "accepted": false, "max_mm": 1.7512418656610862, "cpu_s": 0.38108120199999007, "path_mm": 0.26559049583401984, "shift_mm": 2.9390137256952835}
+{"seed": 12027, "fault": "late-", "accepted": false, "max_mm": 1.3490115092834003, "cpu_s": 0.35868864700000813, "path_mm": 0.26520438163109716, "shift_mm": 3.6198934788919894}
+{"seed": 12027, "fault": "scale", "accepted": true, "max_mm": 18.294505835392783, "cpu_s": 0.3187390770000036, "path_mm": 0.022855469222689592, "shift_mm": 0.6650151830723229}
+{"seed": 12028, "fault": "none", "accepted": true, "max_mm": 0.48453481670162546, "cpu_s": 0.33995043500000577, "path_mm": 0.015066066872725766, "shift_mm": 0.5206056319098362}
+{"seed": 12028, "fault": "glitch", "accepted": false, "max_mm": 0.9650703512932068, "cpu_s": 0.3163477540000059, "path_mm": 0.01672461046238795, "shift_mm": 0.5205226692175773}
+{"seed": 12028, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12028, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12028, "fault": "late+", "accepted": false, "max_mm": 8.23622250136168, "cpu_s": 0.39334848699999725, "path_mm": 0.23401068585254853, "shift_mm": 4.939037351755108}
+{"seed": 12028, "fault": "late-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12028, "fault": "scale", "accepted": true, "max_mm": 20.899702369546503, "cpu_s": 0.340731703000003, "path_mm": 0.01523168771560032, "shift_mm": 0.5255862768031845}
+{"seed": 12029, "fault": "none", "accepted": true, "max_mm": 0.4855715772318945, "cpu_s": 0.31081555699999797, "path_mm": 0.016279365246384674, "shift_mm": 0.3943780155606944}
+{"seed": 12029, "fault": "glitch", "accepted": true, "max_mm": 0.7942873787997087, "cpu_s": 0.3060789999999969, "path_mm": 0.022196375483903144, "shift_mm": 0.7814281801009992}
+{"seed": 12029, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12029, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12029, "fault": "late+", "accepted": false, "max_mm": 2.8360489703893563, "cpu_s": 0.3213599869999939, "path_mm": 0.28361500098352865, "shift_mm": 4.902344166768799}
+{"seed": 12029, "fault": "late-", "accepted": false, "max_mm": 2.508493356279814, "cpu_s": 0.3457350640000101, "path_mm": 0.290876909028586, "shift_mm": 4.876878570182402}
+{"seed": 12029, "fault": "scale", "accepted": true, "max_mm": 20.973705804225574, "cpu_s": 0.307899931999998, "path_mm": 0.016431065647966245, "shift_mm": 0.3980869265549807}
+{"seed": 12030, "fault": "none", "accepted": false, "max_mm": 1.6685812002726834, "cpu_s": 0.37177911099999505, "path_mm": 0.0199546135170917, "shift_mm": 0.9297160229018167}
+{"seed": 12030, "fault": "glitch", "accepted": false, "max_mm": 1.8566784081160677, "cpu_s": 0.3647930890000026, "path_mm": 0.024028371391042753, "shift_mm": 0.5441934737347172}
+{"seed": 12030, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12030, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 12030, "fault": "late+", "accepted": false, "max_mm": 10.289386539574707, "cpu_s": 0.418961730999996, "path_mm": 0.26745120690126095, "shift_mm": 7.281931998750814}
+{"seed": 12030, "fault": "late-", "accepted": false, "max_mm": 6.1290256687868805, "cpu_s": 0.3948320570000021, "path_mm": 0.2543642337685884, "shift_mm": 7.952598821176565}
+{"seed": 12030, "fault": "scale", "accepted": false, "max_mm": 21.505886137775633, "cpu_s": 0.3570204079999968, "path_mm": 0.020142850035090983, "shift_mm": 0.9374262730046454}
+{"seed": 12031, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 12031, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 12031, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 12031, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 12031, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 12031, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 12031, "fault": "scale", "accepted": false, "failure": "unreachable"}

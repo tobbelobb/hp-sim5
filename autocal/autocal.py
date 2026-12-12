@@ -26,7 +26,7 @@ from autocal.equal_strain import (
 )
 from autocal.rough_bootstrap import (
     MAX_EXTRA_ROUGH_SWEEPS, assess_rough_geometry, next_rough_sweep,
-    bootstrap_state_error, recorded_validation_paths, write_bootstrap_state,
+    bootstrap_state_error, recorded_joint_strategy, recorded_validation_paths, write_bootstrap_state,
 )
 from autocal.bootstrap_validation import bootstrap_path_errors
 from autocal.history_selection import HISTORY_CONSENSUS_MAX_SPREAD_MM, evaluate_history_candidates, select_history_plan
@@ -245,6 +245,7 @@ def _full_auto_loop(
     fit_home_offsets: bool = True,
     fit_force_ripple: bool = False,
     fit_stretch_varpro: bool = True,
+    joint_sweeps: bool = False,
     fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
@@ -278,6 +279,11 @@ def _full_auto_loop(
     if error := bootstrap_state_error(dataset_path, research_replay=research_replay, migrate_legacy=not no_collect):
         print(f"; {error}")
         return 2
+    if dataset_path.exists() and recorded_joint_strategy(dataset_path) != joint_sweeps:
+        print("; A joint calibration requires its own paired recording and strategy.")
+        return 2
+    if joint_sweeps and sweep_points is None:
+        sweep_points = 3
     if dataset_path.exists() and not no_collect:
         existing = load_observations(dataset_path)
         if error := (untraced_history_error(existing)
@@ -397,10 +403,17 @@ def _full_auto_loop(
         })
         _log_console("")
         _log_console("== Calibration summary ==")
-        _log_console(f"Found parameters of {uncertainty_label(uncertainty)} quality")
-        _log_console(f"Anchor uncertainty (mm, lower is better): {_fmt_float(uncertainty)}")
-        _log_line("; Spread of anchors refitted without one sweep at a time. "
-                  "It misses bias that every sweep shares, such as unmodelled line stretch.")
+        if joint_sweeps:
+            _log_console(f"Maximum estimated shift when omitting one path: {meta_for_summary['max_shift_mm']:.2f} mm")
+            _log_console(f"Effective extension scale: {meta_for_summary['effective_extension_scale']:.3f} "
+                         "(fit only, no stiffness write)")
+        else:
+            _log_console(f"Anchor repeatability across sweeps: {uncertainty_label(uncertainty)}")
+            _log_console(f"Anchor uncertainty (mm, lower is better): {_fmt_float(uncertainty)}")
+        _log_console("These checks cannot detect a shared scale error. Accuracy depends on configured spool radii and gearing.")
+        if joint_sweeps:
+            _log_console(f"A 1% length scale error could shift a coordinate by about "
+                         f"{meta_for_summary['one_percent_scale_mm']:.1f} mm.")
         single_unit = meta_for_summary.get("single_unit_coordinates") or []
         if single_unit:
             _log_line(f"; {', '.join(single_unit)} rest on a single sweep: the refit without it lost them, "
@@ -802,6 +815,34 @@ def _full_auto_loop(
     checked_probe_anchors = None
     checked_hp5_seed = None
     collected_bootstrap = not dataset_path.exists()
+
+    def finish_joint(plan, checks):
+        if not checks["accepted"] or _full_auto_stop_path(dataset_path).exists():
+            _log_console("; Joint calibration stopped without validation. No settings applied.")
+            return _finalize(2)
+        if headless_sim is not None:
+            headless_sim.manifest["stop_reason"] = "joint-validation"
+        return _emit_summary_and_send(plan, summary_meta=checks)
+
+    if joint_sweeps and _full_auto_stop_path(dataset_path).exists():
+        _log_console("; Stop requested. No settings applied.")
+        return _finalize(2)
+    if joint_sweeps and not collected_bootstrap:
+        from autocal.design import joint_fit
+        try:
+            rough, _ = recorded_validation_paths(dataset_path, research_replay=research_replay)
+            if rough is None or rough["machine_type"] != machine_type:
+                raise ValueError("Joint recording requires the original machine type and checked rough data")
+            rough_fit, check = assess_rough_geometry(rough, use_noise_mean=use_noise_mean, joint=True)
+            if not check["ready"]:
+                raise ValueError("Recorded joint calibration failed the geometry check")
+            return finish_joint(*joint_fit(
+                rough, load_observations(dataset_path), rough_fit["anchors"],
+                precision_mm=stable_step_mm, use_noise_mean=use_noise_mean, log=_log_event, dataset_path=dataset_path,
+            ))
+        except (ValueError, np.linalg.LinAlgError) as error:
+            _log_console(f"; joint calibration stopped: {error}")
+            return _finalize(2)
     if collected_bootstrap:
         if no_collect:
             _log_console(f"; --no-collect set but {dataset_path} is missing; not collecting.")
@@ -849,6 +890,8 @@ def _full_auto_loop(
             return out
 
         argv_eff = _strip_conflicts(list(collector_args_eff))
+        if joint_sweeps:
+            argv_eff.append("--joint-sweeps")
         if reset_pending and not _arg_has_flag(argv_eff, "--hp-sim-reset"):
             argv_eff.append("--hp-sim-reset")
         if "--return-to-origin" not in argv_eff and "--returnToOrigin" not in argv_eff:
@@ -892,7 +935,7 @@ def _full_auto_loop(
             # Tune once; every subsequent collection shares the encoder origin and forces.
             force_args, _, _ = _inject_force_args(rough, [arg for arg in argv_eff if arg != "--hp-sim-reset"])
 
-            def _collect_bootstrap_sweep(cfg, tag, *, previous, profile=None, probe_anchors=None):
+            def _collect_bootstrap_sweep(cfg, tag, *, previous, profile=None, probe_anchors=None, allow_rejection=False):
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
@@ -912,16 +955,20 @@ def _full_auto_loop(
                 # Adaptive planning can choose another target after rejection. Bootstrap
                 # requires a measurement for each requested configuration.
                 sweeps = result.get("sweeps", [])
+                if allow_rejection and not sweeps and result.get("acquisition_rejections"):
+                    return result
                 if len(sweeps) != 1 or not sweeps[0].get("data_points"):
                     raise ValueError(f"Missing required bootstrap measurement {tag}; evidence: {output_path}")
                 return result
 
             try:
                 for extra in range(MAX_EXTRA_ROUGH_SWEEPS + 1):
+                    if joint_sweeps and _full_auto_stop_path(dataset_path).exists():
+                        raise ValueError("Joint calibration interrupted during initial measurement")
                     write_bootstrap_state(dataset_path, "checking_rough", extra_sweeps=extra)
                     _write_json(rough_path, rough)
                     rough_fit, check = assess_rough_geometry(
-                        rough, use_noise_mean=bool(use_noise_mean),
+                        rough, use_noise_mean=bool(use_noise_mean), joint=joint_sweeps,
                     )
                     checks.append(check)
                     check_path.write_text(json.dumps({"checks": checks}, indent=2) + "\n", encoding="utf-8")
@@ -935,6 +982,15 @@ def _full_auto_loop(
                     rough = _merge_sweep_datasets(rough, added)
                     _write_json(dataset_path, rough)
                 rough_anchors = rough_fit["anchors"]
+                if joint_sweeps:
+                    from autocal.design import collect_joint_paths
+                    result = collect_joint_paths(
+                        rough, rough_anchors, dataset_path, collect=_collect_bootstrap_sweep,
+                        count=sweep_points_value, max_steps=max_steps, precision_mm=stable_step_mm,
+                        use_noise_mean=use_noise_mean, stop_file=_full_auto_stop_path(dataset_path),
+                        log=_log_event, announce=_log_console,
+                    )
+                    return finish_joint(*result)
                 # Never mix rough constant-force observations with refined observations.
                 # Each sweep has its own fixed targets and matching force table.
                 refined = {**rough, "sweeps": []}
@@ -968,7 +1024,12 @@ def _full_auto_loop(
                 if isinstance(error, SystemExit):
                     raise
                 if headless_sim is not None:
-                    headless_sim.manifest["stop_reason"] = "bootstrap-interrupted" if isinstance(error, KeyboardInterrupt) else "unreliable-rough-bootstrap"
+                    if isinstance(error, KeyboardInterrupt):
+                        headless_sim.manifest["stop_reason"] = "bootstrap-interrupted"
+                    elif joint_sweeps and checks and checks[-1]["ready"]:
+                        headless_sim.manifest["stop_reason"] = "joint-validation-failed"
+                    else:
+                        headless_sim.manifest["stop_reason"] = "unreliable-rough-bootstrap"
                 return _finalize(130 if isinstance(error, KeyboardInterrupt) else 2)
 
     if compliance_bootstrap_sweeps is not None and not _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
@@ -1843,6 +1904,9 @@ def _full_auto_loop(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_semi_auto_parser()
+    parser.set_defaults(max_steps=None)
+    parser.add_argument("--joint-sweeps", action="store_true",
+                        help="Fit sparse constant-force and profiled paths together. Apply only after path validation.")
     parser.add_argument("--extended-recording", "--recording", "--record", action="store_true",
                         help='Record simulated collection beside the dataset.')
     parser.add_argument("--extended-reference-ws", metavar="URL",
@@ -1915,7 +1979,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.dataset is None:
             args.dataset = Path("autocal/data/default_dataset.json")
     _apply_optimizer_mode_env(str(args.optimizer_mode))
-    if args.dataset is not None and (error := bootstrap_state_error(args.dataset, research_replay=args.research_replay)):
+    recording = args.dataset or Path("autocal/data/default_dataset.json")
+    if error := bootstrap_state_error(recording, research_replay=args.research_replay):
         parser.error(error)
     if args.dataset is not None and args.dataset.exists() and not args.no_collect:
         existing = load_observations(args.dataset)
@@ -1931,6 +1996,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except FileNotFoundError as exc:
             parser.error(str(exc))
     collector_args = _clean_collector_args(args.collector_args)
+    if _arg_has_flag(collector_args, "--joint-sweeps"):
+        parser.error("Pass --joint-sweeps to Autocal, outside --collector-args")
+    recorded_joint = recorded_joint_strategy(recording)
+    if recorded_joint:
+        args.joint_sweeps = True
+    if args.max_steps is None:
+        args.max_steps = 8 if args.joint_sweeps else 20
+    if args.joint_sweeps:
+        if (not _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
+                                           spool_opts["find_buildup_factor"])
+                or args.shape != "ellipse" or args.fit != "point" or args.force_contrast
+                or args.compliance_probe or args.matched_pairs or not args.fit_home_offsets
+                or args.compliance_estimator != "settled" or args.fit_force_ripple or full_auto_runs
+                or not args.stretch_varpro or args.project_zero_tension or args.compliance_bootstrap_sweeps is not None
+                or args.stable_step_mm <= 0 or args.write_sweep_config or args.stage_artifacts
+                or _arg_has_flag(collector_args, "--compliance-probe", "--matched-pairs", "--sensor-force-profile",
+                                 "--sweepPoints", "--sweep-points", "--no-extra-sensors")):
+            parser.error("--joint-sweeps needs the standard Hangprinter anchor fit and positive precision")
+        if recording.exists() and not recorded_joint:
+            parser.error("--joint-sweeps needs a new path or a complete joint recording")
+        if args.sweep_points is None:
+            args.sweep_points = 3
+        if args.sweep_points < 3:
+            parser.error("--joint-sweeps needs at least three points per direction")
     if _arg_has_flag(collector_args, "--probe-estimated-anchors"):
         parser.error("Compliance probe geometry comes from Autocal's encoder bootstrap")
     if args.compliance_bootstrap_sweeps is not None:
@@ -2033,6 +2122,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         fit_home_offsets=bool(args.fit_home_offsets),
         fit_force_ripple=bool(args.fit_force_ripple),
         fit_stretch_varpro=bool(args.stretch_varpro),
+        joint_sweeps=args.joint_sweeps,
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),

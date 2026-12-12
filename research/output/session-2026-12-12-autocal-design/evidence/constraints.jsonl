@@ -1,0 +1,224 @@
+{"seed": 9600, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9600, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9600, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9600, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9600, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9600, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9600, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9601, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9602, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9603, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9604, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9604, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9604, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9604, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9604, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9604, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9604, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9605, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9606, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9606, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9606, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9606, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9606, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9606, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9606, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9607, "fault": "none", "accepted": true, "max_mm": 0.3500701689347352, "cpu_s": 0.3618912350000001, "path_mm": 0.014358551897635428, "shift_mm": 0.27600722417763557}
+{"seed": 9607, "fault": "glitch", "accepted": true, "max_mm": 0.3840335558809329, "cpu_s": 0.35317321199999974, "path_mm": 0.017721209628355238, "shift_mm": 0.3961799384844683}
+{"seed": 9607, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9607, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9607, "fault": "late+", "accepted": false, "max_mm": 2.092482854981654, "cpu_s": 0.41662536800000005, "path_mm": 0.27635114809076544, "shift_mm": 2.1098676643741467}
+{"seed": 9607, "fault": "late-", "accepted": false, "max_mm": 2.53020119134203, "cpu_s": 0.3929767970000002, "path_mm": 0.2721383894304819, "shift_mm": 1.7315510759644033}
+{"seed": 9607, "fault": "scale", "accepted": true, "max_mm": 16.68805769960818, "cpu_s": 0.3455518169999996, "path_mm": 0.014507860717339841, "shift_mm": 0.2789938351242486}
+{"seed": 9608, "fault": "none", "accepted": true, "max_mm": 0.7122788186461548, "cpu_s": 0.43304019499999935, "path_mm": 0.024834465368741822, "shift_mm": 0.6153580677187325}
+{"seed": 9608, "fault": "glitch", "accepted": true, "max_mm": 1.128634647699755, "cpu_s": 0.4472547379999998, "path_mm": 0.029673667235976937, "shift_mm": 1.0019187295539127}
+{"seed": 9608, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9608, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9608, "fault": "late+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9608, "fault": "late-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9608, "fault": "scale", "accepted": true, "max_mm": 19.0067992332456, "cpu_s": 0.43538502400000034, "path_mm": 0.025097365193985435, "shift_mm": 0.6225774687753431}
+{"seed": 9609, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9609, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9609, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9609, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9609, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9609, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9609, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9610, "fault": "none", "accepted": true, "max_mm": 0.27464989253599015, "cpu_s": 0.4582498870000009, "path_mm": 0.025035443431360445, "shift_mm": 0.2775877350983506}
+{"seed": 9610, "fault": "glitch", "accepted": true, "max_mm": 0.4765487551410388, "cpu_s": 0.4316759490000006, "path_mm": 0.030187175059132973, "shift_mm": 0.3255564699880503}
+{"seed": 9610, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9610, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9610, "fault": "late+", "accepted": false, "max_mm": 1.029717949450287, "cpu_s": 0.49838841500000086, "path_mm": 0.22554511447630426, "shift_mm": 1.6486050286679426}
+{"seed": 9610, "fault": "late-", "accepted": false, "max_mm": 0.8347972676228892, "cpu_s": 0.47837795499999913, "path_mm": 0.21997270538031494, "shift_mm": 1.6827664868584602}
+{"seed": 9610, "fault": "scale", "accepted": true, "max_mm": 18.41366329164657, "cpu_s": 0.4879646229999999, "path_mm": 0.02524118548111634, "shift_mm": 0.27986950405034733}
+{"seed": 9611, "fault": "none", "accepted": true, "max_mm": 0.16200795561053383, "cpu_s": 0.38488901400000053, "path_mm": 0.025810971891863273, "shift_mm": 0.36820967089673146}
+{"seed": 9611, "fault": "glitch", "accepted": true, "max_mm": 0.45552689797841595, "cpu_s": 0.386998139000001, "path_mm": 0.02418973034133588, "shift_mm": 0.3583290015625486}
+{"seed": 9611, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9611, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9611, "fault": "late+", "accepted": false, "max_mm": 1.9002894100462981, "cpu_s": 0.38388020999999917, "path_mm": 0.24527867967957817, "shift_mm": 3.1610829276751193}
+{"seed": 9611, "fault": "late-", "accepted": false, "max_mm": 1.8154205984883447, "cpu_s": 0.38035555200000104, "path_mm": 0.25517968001882196, "shift_mm": 3.3619613211360155}
+{"seed": 9611, "fault": "scale", "accepted": true, "max_mm": 26.690974843575532, "cpu_s": 0.40397874499999986, "path_mm": 0.026067818676315666, "shift_mm": 0.37171626752376563}
+{"seed": 9612, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9612, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9612, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9612, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9612, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9612, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9612, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9613, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9614, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9615, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9615, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9615, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9615, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9615, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9615, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9615, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9616, "fault": "none", "accepted": true, "max_mm": 0.36323833743063005, "cpu_s": 0.41361561399999935, "path_mm": 0.02228731206641532, "shift_mm": 0.24097168539463995}
+{"seed": 9616, "fault": "glitch", "accepted": true, "max_mm": 0.28261686265977914, "cpu_s": 0.4281356109999983, "path_mm": 0.02611246193792584, "shift_mm": 0.29074557260097533}
+{"seed": 9616, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9616, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9616, "fault": "late+", "accepted": false, "max_mm": 2.2058325959164904, "cpu_s": 0.480654512000001, "path_mm": 0.25316359569730806, "shift_mm": 3.224893686565661}
+{"seed": 9616, "fault": "late-", "accepted": false, "max_mm": 2.9631963289266423, "cpu_s": 0.482305899, "path_mm": 0.2646643429769381, "shift_mm": 3.189851518125522}
+{"seed": 9616, "fault": "scale", "accepted": true, "max_mm": 21.492113062952285, "cpu_s": 0.42864717599999835, "path_mm": 0.02251977554855381, "shift_mm": 0.24309684973942663}
+{"seed": 9617, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9617, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9617, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9617, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9617, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9617, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9617, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9618, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9619, "fault": "none", "accepted": true, "max_mm": 0.16502840862017365, "cpu_s": 0.37566222100000246, "path_mm": 0.020874516357269078, "shift_mm": 0.3128927159024112}
+{"seed": 9619, "fault": "glitch", "accepted": true, "max_mm": 0.21278326706465123, "cpu_s": 0.3780298359999996, "path_mm": 0.026474497952585527, "shift_mm": 0.4244472440430531}
+{"seed": 9619, "fault": "early+", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9619, "fault": "early-", "accepted": false, "failure": "Joint anchor fit did not converge"}
+{"seed": 9619, "fault": "late+", "accepted": false, "max_mm": 3.3115424322957097, "cpu_s": 0.46409208700000093, "path_mm": 0.27245381249030987, "shift_mm": 2.4708444868851647}
+{"seed": 9619, "fault": "late-", "accepted": false, "max_mm": 3.6647636333668743, "cpu_s": 0.46320505399999945, "path_mm": 0.2603508452052915, "shift_mm": 2.4029442218302437}
+{"seed": 9619, "fault": "scale", "accepted": true, "max_mm": 18.63218580475518, "cpu_s": 0.42449432700000145, "path_mm": 0.021093930908594825, "shift_mm": 0.3160315166375498}
+{"seed": 9620, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9620, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9620, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9620, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9620, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9620, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9620, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9621, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9622, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9623, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9624, "fault": "none", "accepted": true, "max_mm": 0.7489073094302512, "cpu_s": 0.40085478299999977, "path_mm": 0.03377299727082477, "shift_mm": 0.5546294522121176}
+{"seed": 9624, "fault": "glitch", "accepted": true, "max_mm": 1.073275674559227, "cpu_s": 0.3928894750000005, "path_mm": 0.033714334057061424, "shift_mm": 0.5582934926315584}
+{"seed": 9624, "fault": "early+", "accepted": false, "max_mm": 4.507113561314782, "cpu_s": 0.4255999209999999, "path_mm": 0.22386622997190728, "shift_mm": 3.9714900280747933}
+{"seed": 9624, "fault": "early-", "accepted": false, "max_mm": 4.710360198653007, "cpu_s": 0.4757110109999978, "path_mm": 0.22728390684006253, "shift_mm": 3.994675323256029}
+{"seed": 9624, "fault": "late+", "accepted": false, "max_mm": 1.177978120315629, "cpu_s": 0.42917031600000044, "path_mm": 0.23048299495542718, "shift_mm": 1.9401259179466672}
+{"seed": 9624, "fault": "late-", "accepted": false, "max_mm": 0.5833040217535199, "cpu_s": 0.40392277099999774, "path_mm": 0.21279515540854968, "shift_mm": 1.9648099789103535}
+{"seed": 9624, "fault": "scale", "accepted": true, "max_mm": 25.116936731963506, "cpu_s": 0.4069732550000005, "path_mm": 0.03412676857162203, "shift_mm": 0.5602022376339331}
+{"seed": 9625, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9625, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9625, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9625, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9625, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9625, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9625, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9626, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9626, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9626, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9626, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9626, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9626, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9626, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9627, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9627, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9627, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9627, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9627, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9627, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9627, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9628, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "none", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "glitch", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "early+", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "early-", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "late+", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "late-", "accepted": false, "failure": "unreachable"}
+{"seed": 9629, "fault": "scale", "accepted": false, "failure": "unreachable"}
+{"seed": 9630, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9630, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9630, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9630, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9630, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9630, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9630, "fault": "scale", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "none", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "glitch", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "early+", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "early-", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "late+", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "late-", "accepted": false, "failure": "slack"}
+{"seed": 9631, "fault": "scale", "accepted": false, "failure": "slack"}
