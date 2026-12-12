@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8f8a40722b | v2 aae4f74233f991814d86 | 2026-12-13T00:34 | 1/1 | 0.30 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
 | 20ad2c0c52 | v2 669c59c400e0257f1180 | 2026-12-12T15:29 | 1/1 | 0.30 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 b7d00fd8efbe60caf0c6 | 2026-12-11T21:34 | 1/1 | 0.29 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 1bc8884799a661e21393 | 2026-12-11T17:54 | 1/1 | 0.28 | 0.96 | 2324 | 2985 | 6 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
@@ -123,6 +124,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8f8a40722b | v2 b64943b8eb716611ad64 | 2026-12-13T00:34 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
 | 20ad2c0c52 | v2 86fafcde29e0f9ce854a | 2026-12-12T15:29 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 0d74c6afb198253b895c | 2026-12-11T21:34 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 2c4e37a4cc11f5ce8a2b | 2026-12-11T17:54 | 1/1 | 0.66 | 1.04 | 2610 | 3578 | 7 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
@@ -238,6 +240,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8f8a40722b | v2 6da8f9acfaaacb0c119f | 2026-12-13T00:34 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
 | 20ad2c0c52 | v2 b6594df2d80fea6a3d83 | 2026-12-12T15:29 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 51e6c0220af36721dd60 | 2026-12-11T21:34 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 bf09baf19f2b8884de7d | 2026-12-11T17:54 | 1/1 | 0.28 | 2.88 | 2182 | 2479 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
@@ -353,6 +356,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8f8a40722b | v2 9e66c933a69a2b8c933d | 2026-12-13T00:34 | 1/1 | 0.51 | 1.15 | 2142 | 2438 | 5 | good-fit | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
 | 20ad2c0c52 | v2 b48b33a0821966fa7a46 | 2026-12-12T15:29 | 1/1 | 0.51 | 1.15 | 2142 | 2438 | 5 | good-fit | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 13ed2ad35c3c00ab45d0 | 2026-12-11T21:34 | 1/1 | 0.50 | 1.16 | 2141 | 2439 | 5 | good-fit | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 b01868d473f6e38884e5 | 2026-12-11T17:54 | 1/1 | 0.49 | 1.14 | 2253 | 2585 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
@@ -468,6 +472,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8f8a40722b | v2 91452bf89d04d131a054 | 2026-12-13T00:34 | 1/1 | 2.15 | 1.54 | 3233 | 4217 | 10 | bootstrap-validation | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
 | 20ad2c0c52 | v2 34f92baca491991c103e | 2026-12-12T15:29 | 1/1 | 2.15 | 1.53 | 3233 | 4215 | 10 | bootstrap-validation | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 115e2fe8ac25fe186308 | 2026-12-11T21:34 | 1/1 | 2.15 | 0.87 | 3233 | 4213 | 10 | bootstrap-validation | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 e830153c2f8fad21b5b6 | 2026-12-11T17:54 | 1/1 | 2.68 | 0.75 | unavailable | 3372 | 7 | stable-estimate | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
@@ -508,6 +513,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 8f8a40722b | v2 9acb971c949d81dd7ea5 | 2026-12-13T00:34 | 1/1 | 1.86 | 1.47 | 2089 | 2365 | 5 | good-fit | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
 | 20ad2c0c52 | v2 e6f2397a31506a3acad1 | 2026-12-12T15:29 | 1/1 | 1.86 | 1.47 | 2089 | 2363 | 5 | good-fit | ok | Merge pull request #204 from tobbelobb/research/sim-failure-hunt |
 | 3449333f56 | v2 4fd46af77ac71731865a | 2026-12-11T21:34 | 1/1 | 1.86 | 1.47 | 2089 | 2363 | 5 | good-fit | ok | Merge pull request #203 from tobbelobb/autocal/hardware-observations |
 | 5a1f01b181 | v2 274808a65cf563b6af3b | 2026-12-11T17:54 | 1/1 | 3.10 | 1.69 | unavailable | 2482 | 5 | good-fit | ok | Merge pull request #202 from tobbelobb/autocal/sweep-reliability |
