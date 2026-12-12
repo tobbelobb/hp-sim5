@@ -27,12 +27,16 @@ for d in (2, 5, 10):
     out, recs, _ = rrf(f'G28\nM564 S0\nG91\nG1 H2 X-{d} Y-{d} Z-{d} U-{d} F3000\nG90\nM400\nM114\n', 'config_hp4.g')
     xyz, c = recs[-1]
     print(f'  tighten all lines by {d} mm at home: reported XYZ={xyz}  (motor mm A,B,C = {(c[:3] / SPMM[:3]).round(3)})')
-# Consequence: a 0.1 mm coordinated move after the failure
-out, recs, _ = rrf(start + 'G91\nG1 H2 X9 F3000\nG90\nM400\nM114\nG1 X126.721 Y-116.278 Z57.827 F600\nM400\nM114\n', 'config_hp4.g')
-(_, c0), (xyz1, c1), (xyz2, c2) = recs[:3]
-jump = (c2 - c1)[:4]
-print(f'After failure: commanded Cartesian move {np.linalg.norm(xyz2 - xyz1):.3f} mm -> motor step change {jump} '
-      f'= {np.round(jump / SPMM, 1)} mm of line')
-fail |= bool(np.max(abs(jump)) > 100)
+# Consequence: a 0.1 mm coordinated move (relative to the reported position) after the failure.
+# Either the firmware refuses it because the position is unknown, or the motors must barely move.
+out, recs, _ = rrf(start + 'G91\nG1 H2 X9 F3000\nG90\nM400\nM114\nG91\nG1 Z0.1 F600\nG90\nM400\nM114\n', 'config_hp4.g')
+if len(recs) == 2 and 'insufficient axes homed' in out:
+    print('After failure: the 0.1 mm Cartesian move was refused (axes no longer homed); no motor moved')
+else:
+    (_, c0), (xyz1, c1), (xyz2, c2) = recs[:3]
+    jump = (c2 - c1)[:4]
+    print(f'After failure: commanded Cartesian move {np.linalg.norm(xyz2 - xyz1):.3f} mm -> motor step change {jump} '
+          f'= {np.round(jump / SPMM, 1)} mm of line')
+    fail |= bool(np.max(abs(jump)) > 100)
 print('FAIL' if fail else 'PASS')
 sys.exit(1 if fail else 0)

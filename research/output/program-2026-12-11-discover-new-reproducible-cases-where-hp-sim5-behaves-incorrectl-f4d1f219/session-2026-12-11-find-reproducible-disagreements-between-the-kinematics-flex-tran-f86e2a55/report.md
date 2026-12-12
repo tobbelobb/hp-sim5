@@ -16,6 +16,7 @@ Novelty: all seven were searched for in `research/catalog.md`, `research/topics/
 - Oracle: the function must return Cartesian coordinates (list 12 in `Kinematics_spaces_lists.md`). Klipper returns `None` in the same situation.
 - Onset (config_hp4.g from (100,100,100)): paying out line A by 8.5 mm still gives a least-squares pose (≈ 4 mm RMS residual). At 9 mm, M114 reports (126.72, −116.28, 57.73), exactly the motor mm. Tightening all four lines by 5 mm at home reports (−5, −5, −5); at 2 mm the pose is still sensible.
 - Consequence: a commanded 0.100 mm move afterwards changed motor counts by [−7721, 2781, 3985, 3031] steps = [−227, 82, 117, 45] mm of line, at the feed rate of the 0.1 mm move.
+- Reproducer note (2026-12-12): the 0.1 mm move is now commanded relative to the reported position, and a firmware that refuses it because the position is unknown also passes.
 
 ### 2. An M666 rejected for a wrong value count still changes the machine
 
