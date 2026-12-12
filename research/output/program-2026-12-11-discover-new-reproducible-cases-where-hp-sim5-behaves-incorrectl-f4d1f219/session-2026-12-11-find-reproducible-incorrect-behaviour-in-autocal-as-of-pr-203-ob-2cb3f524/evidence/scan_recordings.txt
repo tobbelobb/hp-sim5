@@ -1,0 +1,6 @@
+scratch/scan_recordings.py /home/torbjorn/repos/hp-sim5/output   (run 2026-12-11 at 01071e99)
+{'recordings': 218, 'with_marker': 16, 'projection_error': 2}
+1 ValueError: .../hp5-review-verification/test_impaired_benchmark_scenar0/score_case/sweeps.json: missing required key 'version'
+1 ValueError: .../hp5r-final-check/test_impaired_benchmark_scenar0/score_case/sweeps.json: missing required key 'version'
+(both are empty test fixtures with 0 sweeps; the raw files fail the same schema check)
+All 16 legacy bootstrap markers verified with migrate_legacy=False (no marker errors).

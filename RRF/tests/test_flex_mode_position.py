@@ -45,7 +45,7 @@ class FlexModePositionTest(unittest.TestCase):
             counts = [tuple(map(int, match[4].split())) for match in POSITION.findall(result.stdout)]
             with (vsd / 'logs/test.csv').open() as capture:
                 next(capture)  # JSON metadata
-                motion = list(csv.reader(capture))
+                motion = [row for row in csv.reader(capture) if row[0] != 'D']  # skip direction rows
             if not expect_error:
                 self.assertNotIn('Error:', result.stdout)
             return positions, counts, motion, result.stdout

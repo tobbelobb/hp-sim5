@@ -1,0 +1,6 @@
+PASS: microsteps 16: Klipper 1008 steps, serial A = 1.97920 rad, expected 1.97920 rad (x1.000)
+PASS: microsteps 16: Klipper 1008 steps, api A = 1.97920 rad, expected 1.97920 rad (x1.000)
+FAIL: microsteps 32: Klipper 2016 steps, serial A = 3.95841 rad, expected 1.97920 rad (x2.000)
+FAIL: microsteps 32: Klipper 2016 steps, api A = 3.95841 rad, expected 1.97920 rad (x2.000)
+
+FAIL

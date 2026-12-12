@@ -1,0 +1,5 @@
+baseline (16x)                   M350 X:16  M92 X:  16.977 steps/mm   counts after G1 X100: [44, -1442, 1466, 45]
+M350 X32.. after config          M350 X:32  M92 X:  33.953 steps/mm   counts after G1 X100: [44, -1442, 1466, 45]
+M350 X32.. then M666 R change    M350 X:32  M92 X:  33.953 steps/mm   counts after G1 X100: [88, -2884, 2932, 89]
+reported steps/mm ratio 1.9999, steps actually emitted ratio 1.0000
+FAIL

@@ -106,6 +106,31 @@ try {
     near(mixedMove.motion[2].steps, 400, 'Z steps after the empty driver slots');
     checkMoves(spoolCommands, 400, 2);
 
+    // The firmware states every remote driver's direction at the start of each reply, and
+    // M569 S adds a row stamped when it runs. A macro that changes direction between moves
+    // reverses only the moves that start after the change.
+    const directions = (reply) => reply.rawMotionLines.filter(line => line.startsWith('D,'))
+        .map(line => line.split(',').slice(1));
+    assert.deepEqual(directions(mixedMove).map(([driver, forwards]) => [driver, forwards]),
+        [['40.0', '1'], ['40.1', '1'], ['40.2', '1'], ['40.3', '1']]);
+    const physicalY = () => spoolCommands.flatMap(command => (command.type === 'Frame' ? command.commands : [command]))
+        .filter(command => command.type === 'Move' && command.B !== undefined).at(-1).B / STEP_ANGLE_RAD;
+    await writeFile(join(vsd, 'sys/flip.g'), 'G1 Y10 F600\nM400\nM569 P40.1 S0\nG1 Y15 F600\n');
+    const flipped = await bridge.sendGCode('M98 P"flip.g"');
+    assert.doesNotMatch(flipped.reply, /Error/);
+    const yRows = flipped.motion.filter(command => command.driver === 1 && command.steps !== 0);
+    assert.deepEqual(yRows.map(command => command.steps), [400, 400], 'the firmware sends logical steps');
+    const change = directions(flipped).find(([driver, forwards]) => driver === '40.1' && forwards === '0');
+    assert.ok(change, 'M569 S0 inside the macro is reported');
+    const firstEnd = yRows[0].whenToExecute + yRows[0].accelTicks + yRows[0].steadyTicks + yRows[0].decelTicks;
+    assert.ok(Number(change[2]) >= firstEnd && Number(change[2]) <= yRows[1].whenToExecute,
+        `the change at ${change[2]} lies between the moves (${firstEnd}, ${yRows[1].whenToExecute})`);
+    near(physicalY(), 400, 'Y turns forwards, then back once reversed');
+    const restored = await bridge.sendGCode('M569 P40.1 S1');
+    assert.ok(directions(restored).some(([driver, forwards]) => driver === '40.1' && forwards === '1'));
+    await bridge.sendGCode('G1 Y5 F600');
+    near(physicalY(), -400, 'Y forwards again: back 800 steps from 400');
+
     // Also exercise the full seven-bit address in a batch capture.
     const highAddressConfig = config.replaceAll('40.', '104.');
     await writeFile(join(vsd, 'sys/config-recording.g'), highAddressConfig);

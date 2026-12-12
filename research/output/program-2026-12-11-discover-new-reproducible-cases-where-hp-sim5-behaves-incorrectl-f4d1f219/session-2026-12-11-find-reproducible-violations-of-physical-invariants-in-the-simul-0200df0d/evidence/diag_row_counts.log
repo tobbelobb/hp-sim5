@@ -1,0 +1,6 @@
+public/usd_scenes/hp3.usda axes ABCD angle -1: ok; max tension 12.95 N; max rows 9, max connected group 0, steps with >64 rows 0, max passes to balance 1
+public/usd_scenes/hp4.usda axes ABCD angle -1: ok; max tension 9.70 N; max rows 9, max connected group 0, steps with >64 rows 0, max passes to balance 1
+public/usd_scenes/hp4_worn_bearings.usda axes ABCD angle -1: ok; max tension 8.87 N; max rows 33, max connected group 0, steps with >64 rows 0, max passes to balance 0
+public/usd_scenes/hp5.usda axes ABCDI angle -1: ok; max tension 10.59 N; max rows 12, max connected group 0, steps with >64 rows 0, max passes to balance 1
+public/usd_scenes/hp5_pulley_reduced.usda axes ABCDI angle -1: ok; max tension 8.00 N; max rows 12, max connected group 0, steps with >64 rows 0, max passes to balance 1
+../../../../../../../../tmp/hp5r_bearing_0002.usda axes ABCDI angle -1: ok; max tension 8.45 N; max rows 44, max connected group 0, steps with >64 rows 0, max passes to balance 1

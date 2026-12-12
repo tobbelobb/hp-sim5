@@ -1,0 +1,3 @@
+angle -1 stiffness x1: ok; max sampled tension 7.96 N
+angle -1 stiffness x10: ok; max sampled tension 8.56 N
+angle -1 stiffness x100: ok; max sampled tension 8.36 N

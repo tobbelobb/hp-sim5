@@ -5,7 +5,9 @@ import { isKlipperFormat, isRrfFormat } from './fileFormatUtils.js';
 import { commandSteps, scheduledPrefix } from './scheduledCommands.js';
 
 // Plays the recording ASAP into `sink` ({ command(entry), idle(steps) }, see playbackPacer.js).
-export async function playFirmwareRecording(stream, format, sink, { dt, driverToAxis, preserveTiming = false } = {}) {
+export async function playFirmwareRecording(stream, format, sink, {
+  dt, driverToAxis, driverDirections, preserveTiming = false,
+} = {}) {
   let player;
   if (isRrfFormat(format)) {
     const { RrfCanPlayer } = await import('../rrf/rrfCanPlayer.js');
@@ -19,6 +21,8 @@ export async function playFirmwareRecording(stream, format, sink, { dt, driverTo
   player.setDt(dt);
   player.pacer.setAsapMode(true);
   if (driverToAxis) player.setDriverToAxis?.(driverToAxis);
+  // RRF captures carry logical steps; reversed drivers (M569 S0) turn the other way.
+  if (driverDirections) player.setDriverDirections?.(driverDirections);
   await player.run(stream, format, { preserveTiming });
 }
 

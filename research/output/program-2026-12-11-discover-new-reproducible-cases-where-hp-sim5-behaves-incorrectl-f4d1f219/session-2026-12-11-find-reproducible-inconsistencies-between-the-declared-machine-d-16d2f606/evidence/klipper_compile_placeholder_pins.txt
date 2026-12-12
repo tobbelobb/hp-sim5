@@ -1,0 +1,23 @@
+ok   hp4                                      public/klipper/hp4/printer-hp4-linux-mcu.cfg  
+ok   hp4_w_line_layers                        public/klipper/hp4/printer-hp4-linux-mcu-with-buildup.cfg  
+ok   hp4_worn_bearings                        public/klipper/hp4/printer-hp4-linux-mcu.cfg  
+ok   hp4_worn_bearings_w_line_layers          public/klipper/hp4/printer-hp4-linux-mcu-with-buildup.cfg  
+ok   hp3                                      public/klipper/hp3/printer-hp3-linux-mcu.cfg  
+ok   hp3_w_line_layers                        public/klipper/hp3/printer-hp3-linux-mcu-with-buildup.cfg  
+ok   four_high_anchors                        public/klipper/skycam/printer-skycam-linux-mcu.cfg  
+ok   four_high_anchors_w_line_layers          public/klipper/skycam/printer-skycam-linux-mcu-with-buildup.cfg  
+ok   cubecorners                              public/klipper/cubecorners/printer-cubecorners-linux-mcu.cfg  
+ok   cubecorners_w_line_layers                public/klipper/cubecorners/printer-cubecorners-linux-mcu-with-buildup.cfg  
+FAIL slideprinter_multi_unit                  public/klipper/slideprinter/printer-slideprinter-linux-mcu.cfg  "Pin '%s' is not a valid pin name on mcu '%s'"
+ok   slideprinter_multi_unit_w_line_layers    public/klipper/slideprinter/printer-slideprinter-linux-mcu-with-buildup.cfg  
+FAIL slideprinter                             public/klipper/slideprinter/printer-slideprinter-linux-mcu.cfg  "Pin '%s' is not a valid pin name on mcu '%s'"
+ok   slideprinter_w_line_layers               public/klipper/slideprinter/printer-slideprinter-linux-mcu-with-buildup.cfg  
+FAIL slideprinter_hexagon                     public/klipper/slideprinter/printer-slideprinter-linux-mcu.cfg  "Pin '%s' is not a valid pin name on mcu '%s'"
+ok   slideprinter_hexagon_w_line_layers       public/klipper/slideprinter/printer-slideprinter-linux-mcu-with-buildup.cfg  
+FAIL slideprinter_single_pinholes             public/klipper/slideprinter/printer-slideprinter-linux-mcu.cfg  "Pin '%s' is not a valid pin name on mcu '%s'"
+ok   slideprinter_single_pinholes_w_line_layers public/klipper/slideprinter/printer-slideprinter-linux-mcu-with-buildup.cfg  
+ok   hp5                                      public/klipper/hp5/printer-hp5-linux-mcu.cfg  
+ok   hp5_pulley_reduced                       public/klipper/hp5_pulley_reduced/printer-hp5_pulley_reduced-linux-mcu.cfg  
+ok   copacabana                               public/klipper/copacabana/printer-copacabana-linux-mcu.cfg  
+4 of 21 catalogued machines cannot compile Klipper output: ['slideprinter_multi_unit', 'slideprinter', 'slideprinter_hexagon', 'slideprinter_single_pinholes']
+FAIL

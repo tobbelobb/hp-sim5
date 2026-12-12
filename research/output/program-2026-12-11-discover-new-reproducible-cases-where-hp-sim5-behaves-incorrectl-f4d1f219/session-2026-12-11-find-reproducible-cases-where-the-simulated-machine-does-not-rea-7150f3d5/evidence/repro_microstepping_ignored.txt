@@ -1,0 +1,6 @@
+microsteps 16: M350 reply "Microstepping - X:16(on), Y:16(on), Z:16(on), U:16(on), E:16(on)"
+   G1 Z20: D count -340; physical motor angle for these steps -0.66759 rad; sim motor target -0.66759 rad (x1.0000); mover rose 20.02 mm [ok]
+microsteps 32: M350 reply "Microstepping - X:32, Y:32, Z:32, U:32, E:16(on)"
+   G1 Z20: D count -679; physical motor angle for these steps -0.66661 rad; sim motor target -1.33321 rad (x2.0000); mover rose 39.93 mm [MISMATCH]
+STEP_ANGLE_RAD = 0.001963495408493621 = 2*pi/3200.0 (fixed)
+FAIL

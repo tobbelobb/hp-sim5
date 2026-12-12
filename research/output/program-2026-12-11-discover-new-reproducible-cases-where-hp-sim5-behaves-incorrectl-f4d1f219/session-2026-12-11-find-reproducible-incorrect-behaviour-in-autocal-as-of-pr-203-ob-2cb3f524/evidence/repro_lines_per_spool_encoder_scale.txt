@@ -1,0 +1,7 @@
+M666 O1:1:1:1: RRF readback O=[1, 1, 1, 1]; RRF steps/mm A=16.9770; collector mm/deg A=0.523599; Python seed mm/deg A=0.523599; Python spool model mm per 1 deg A=0.523599
+M666 O2:2:2:2: RRF readback O=[2, 2, 2, 2]; RRF steps/mm A=16.9770; collector mm/deg A=0.261799; Python seed mm/deg A=0.523599; Python spool model mm per 1 deg A=0.523599
+
+O=2 relative to O=1: RRF steps/mm x1.000, collector mm/deg x0.500, Python seed x1.000, Python spool model x1.000
+For 2000 mm of line at O=2 the collector would record 1000 mm (-1000 mm)
+
+FAIL

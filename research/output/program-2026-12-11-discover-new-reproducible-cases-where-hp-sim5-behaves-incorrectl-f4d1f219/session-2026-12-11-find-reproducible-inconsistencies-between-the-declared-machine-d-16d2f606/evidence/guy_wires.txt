@@ -1,0 +1,66 @@
+public/usd_scenes/hp4.usda config_hp4.g
+    ('A', 528.3, [(528.3, 'AnchorAL_top', 0), (528.3, 'AnchorAR_top', 0)])
+    ('B', 528.3, [(528.3, 'AnchorBL_top', 0), (528.3, 'AnchorBR_top', 0)])
+    ('C', 528.3, [(528.3, 'AnchorCL_top', 0), (528.3, 'AnchorCR_top', 0)])
+    ('D', 398.9, [(398.9, 'WheelD0_left_top', 6.5), (398.9, 'WheelD1_left_top', 6.5), (398.9, 'WheelD2_left_top', 6.5)])
+public/usd_scenes/hp4_worn_bearings.usda config_hp4.g
+    ('A', 528.3, [(528.3, 'AnchorAL_top', 0), (528.3, 'AnchorAR_top', 0)])
+    ('B', 528.3, [(528.3, 'AnchorBL_top', 0), (528.3, 'AnchorBR_top', 0)])
+    ('C', 528.3, [(528.3, 'AnchorCL_top', 0), (528.3, 'AnchorCR_top', 0)])
+    ('D', 398.9, [(398.9, 'WheelD0_left_top', 6.5), (398.9, 'WheelD1_left_top', 6.5), (398.9, 'WheelD2_left_top', 6.5)])
+public/usd_scenes/hp3.usda config_hp3.g
+    ('A', 528.3, [(528.3, 'AnchorAL', 0), (528.3, 'AnchorAR', 0)])
+    ('B', 528.3, [(528.3, 'AnchorBL', 0), (528.3, 'AnchorBR', 0)])
+    ('C', 528.3, [(528.3, 'AnchorCL', 0), (528.3, 'AnchorCR', 0)])
+    ('D', 398.9, [(398.9, 'AnchorD0', 0), (398.9, 'AnchorD1', 0), (398.9, 'AnchorD2', 0)])
+public/usd_scenes/four_high_anchors.usda config_skycam.g
+    ('A', 528.3, [(528.3, 'AnchorAL', 0), (528.3, 'AnchorAR', 0)])
+    ('B', 528.3, [(528.3, 'AnchorBL', 0), (528.3, 'AnchorBR', 0)])
+    ('C', 528.3, [(528.3, 'AnchorCL', 0), (528.3, 'AnchorCR', 0)])
+    ('D', 398.9, [(528.3, 'AnchorDL', 0), (528.3, 'AnchorDR', 0)])
+public/usd_scenes/cubecorners.usda config_cubecorners.g
+    ('A', 117.2, [(119.4, 'AnchorA', 0)])
+    ('B', 117.2, [(119.4, 'AnchorB', 0)])
+    ('C', 117.2, [(119.4, 'AnchorC', 0)])
+    ('D', 117.2, [(119.4, 'AnchorD', 0)])
+    ('I', 117.2, [(119.4, 'AnchorI', 0)])
+    ('J', 117.2, [(119.4, 'AnchorJ', 0)])
+    ('L', 117.2, [(119.4, 'AnchorL', 0)])
+    ('O', 117.2, [(119.4, 'AnchorO', 0)])
+public/usd_scenes/slideprinter_multi_unit.usda config_slideprinter.g
+    ('A', 528.3, [(528.3, 'AnchorAL', 0), (528.3, 'AnchorAR', 0)])
+    ('B', 528.3, [(528.3, 'AnchorBL', 0), (528.3, 'AnchorBR', 0)])
+    ('C', 528.3, [(528.3, 'AnchorCL', 0), (528.3, 'AnchorCR', 0)])
+public/usd_scenes/slideprinter.usda config_slideprinter.g
+    ('A', 528.3, [(1902.3, 'AnchorA', 0)])
+    ('B', 528.3, [(1902.3, 'AnchorB', 0)])
+    ('C', 528.3, [(1902.3, 'AnchorC', 0)])
+public/usd_scenes/slideprinter_hexagon.usda config_slideprinter.g
+    ('A', 528.3, [(138.2, 'PinholeAL', 10.0), (138.2, 'PinholeAR', 10.0)])
+    ('B', 528.3, [(138.2, 'PinholeBL', 10.0), (138.2, 'PinholeBR', 10.0)])
+    ('C', 528.3, [(138.2, 'PinholeCL', 10.0), (138.2, 'PinholeCR', 10.0)])
+public/usd_scenes/slideprinter_single_pinholes.usda config_slideprinter.g
+    ('A', 528.3, [(95.4, 'PinholeA', 10.0)])
+    ('B', 528.3, [(95.4, 'PinholeB', 10.0)])
+    ('C', 528.3, [(95.4, 'PinholeC', 10.0)])
+public/usd_scenes/hp5.usda config_hp5.g
+    ('A', 429.1, [(429.1, 'AnchorAL', 0), (429.1, 'AnchorAR', 0)])
+    ('B', 429.1, [(429.1, 'AnchorBL', 0), (429.1, 'AnchorBR', 0)])
+    ('C', 429.1, [(429.1, 'AnchorCL', 0), (429.1, 'AnchorCR', 0)])
+    ('D', 429.1, [(429.1, 'AnchorDL', 0), (429.1, 'AnchorDR', 0)])
+    ('I', 352.3, [(352.3, 'AnchorI0', 0), (352.3, 'AnchorI1', 0), (352.3, 'AnchorI2', 0), (352.3, 'AnchorI3', 0)])
+public/usd_scenes/hp5_pulley_reduced.usda config_hp5_pulley_reduced.g
+    ('A', 429.1, [(429.1, 'AnchorAL_top', 0), (429.1, 'AnchorAR_top', 0)])
+    ('B', 429.1, [(429.1, 'AnchorBL_top', 0), (429.1, 'AnchorBR_top', 0)])
+    ('C', 429.1, [(429.1, 'AnchorCL_top', 0), (429.1, 'AnchorCR_top', 0)])
+    ('D', 429.1, [(429.1, 'AnchorDL_top', 0), (429.1, 'AnchorDR_top', 0)])
+    ('I', 352.3, [(352.4, 'WheelI0_left_top', 6.5), (352.4, 'WheelI1_left_top', 6.5), (352.4, 'WheelI2_left_top', 6.5), (352.4, 'WheelI3_left_top', 6.5)])
+public/usd_scenes/copacabana.usda config_copacabana.g
+    ('A', 200.0, [(200.0, 'AnchorA', 37.0)])
+    ('B', 200.0, [(200.0, 'AnchorB', 37.0)])
+    ('C', 200.0, [(200.0, 'AnchorC', 37.0)])
+    ('D', 200.0, [(200.0, 'AnchorD', 37.0)])
+    ('I', 200.0, [(200.0, 'AnchorI', 33.0)])
+    ('J', 200.0, [(200.0, 'AnchorJ', 33.0)])
+    ('L', 200.0, [(200.0, 'AnchorL', 33.0)])
+    ('O', 200.0, [(200.0, 'AnchorO', 33.0)])

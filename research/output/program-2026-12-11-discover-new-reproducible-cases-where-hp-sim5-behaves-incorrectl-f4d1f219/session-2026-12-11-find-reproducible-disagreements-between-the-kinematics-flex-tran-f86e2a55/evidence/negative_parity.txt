@@ -1,0 +1,22 @@
+== HP4 qp I10 X40 W0.081
+worst |RRF-Klipper| steps 0.5001380464600516
+== HP4 tikhonov I10 X40 W0.081
+worst |RRF-Klipper| steps 0.4922292715473304
+== HP4 qp I1 X120 W3
+worst |RRF-Klipper| steps 0.5007401881666738
+== HP4 tikhonov I1 X120 W3
+worst |RRF-Klipper| steps 0.4895643063937314
+== HP4 qp I0 X70 W10
+worst |RRF-Klipper| steps 0.4585376076374814
+hp5 qp K0 V0 poses 25 of 25 worst |RRF-Klipper| steps 0.492
+hp5 qp K0.015 V1 poses 25 of 25 worst |RRF-Klipper| steps 0.492
+hp5 tikhonov K0 V0 poses 25 of 25 worst |RRF-Klipper| steps 0.491
+hp5 tikhonov K0.015 V1 poses 25 of 25 worst |RRF-Klipper| steps 0.489
+hp5r qp K0 V0 poses 25 of 25 worst |RRF-Klipper| steps 0.493
+hp5r qp K0.015 V1 poses 25 of 25 worst |RRF-Klipper| steps 0.518
+hp5r tikhonov K0 V0 poses 25 of 25 worst |RRF-Klipper| steps 0.494
+hp5r tikhonov K0.015 V1 poses 25 of 25 worst |RRF-Klipper| steps 0.499
+cube qp K0 V0 poses 25 of 25 worst |RRF-Klipper| steps 0.497
+cube qp K0.015 V1 poses 25 of 25 worst |RRF-Klipper| steps 0.495
+cube tikhonov K0 V0 poses 25 of 25 worst |RRF-Klipper| steps 0.501
+cube tikhonov K0.015 V1 poses 25 of 25 worst |RRF-Klipper| steps 0.503

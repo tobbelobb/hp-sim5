@@ -1,0 +1,13 @@
+Scan: pay out line A by d mm with a raw motor move (others fixed), then M114
+  d=    1: reported XYZ=[100.003 100.733 100.204]  motor mm A,B,C=[ 118.723 -116.278   57.727]  XYZ==motor mm? False
+  d=    5: reported XYZ=[100.018 103.635 101.023]  motor mm A,B,C=[ 122.728 -116.278   57.727]  XYZ==motor mm? False
+  d=    8: reported XYZ=[100.029 105.816 101.641]  motor mm A,B,C=[ 125.732 -116.278   57.727]  XYZ==motor mm? False
+  d=  8.5: reported XYZ=[100.031 106.18  101.745]  motor mm A,B,C=[ 126.233 -116.278   57.727]  XYZ==motor mm? False
+  d=    9: reported XYZ=[ 126.721 -116.278   57.727]  motor mm A,B,C=[ 126.734 -116.278   57.727]  XYZ==motor mm? True
+  d=   10: reported XYZ=[ 127.721 -116.278   57.727]  motor mm A,B,C=[ 127.735 -116.278   57.727]  XYZ==motor mm? True
+  d=   20: reported XYZ=[ 137.721 -116.278   57.727]  motor mm A,B,C=[ 137.72  -116.278   57.727]  XYZ==motor mm? True
+  tighten all lines by 2 mm at home: reported XYZ=[0.    0.    1.056]  (motor mm A,B,C = [-2.003 -2.003 -2.003])
+  tighten all lines by 5 mm at home: reported XYZ=[-5. -5. -5.]  (motor mm A,B,C = [-5.007 -5.007 -5.007])
+  tighten all lines by 10 mm at home: reported XYZ=[-10. -10. -10.]  (motor mm A,B,C = [-10.014 -10.014 -10.014])
+After failure: commanded Cartesian move 0.100 mm -> motor step change [-7721  2781  3985  3031] = [-227.4   81.9  117.4   44.6] mm of line
+FAIL

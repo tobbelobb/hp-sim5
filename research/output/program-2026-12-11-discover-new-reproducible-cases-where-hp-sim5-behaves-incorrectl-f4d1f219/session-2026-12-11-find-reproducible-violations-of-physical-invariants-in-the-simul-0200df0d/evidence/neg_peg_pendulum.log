@@ -1,0 +1,7 @@
+peg=(0.03,-0.5) r=0.02 EA=2e4 dt=0.002 layering=0: E0=0.000000 Eend=-7.941242, max gain over E0 0.000e0 J at t=0.000, max one-step rise 0.000e0 J at t=0.000, material drift 4.441e-15 m, final pos (0.2278,-0.8275), err None
+topology events (1): t=0.572:1->2 dE=-2.860e-3
+PASS
+peg=(0.03,-0.5) r=0.02 EA=2e4 dt=0.002 layering=1: E0=0.000000 Eend=-7.941242, max gain over E0 0.000e0 J at t=0.000, max one-step rise 0.000e0 J at t=0.000, material drift 4.441e-15 m, final pos (0.2278,-0.8275), err None
+topology events (1): t=0.572:1->2 dE=-2.860e-3
+PASS
+exit 0

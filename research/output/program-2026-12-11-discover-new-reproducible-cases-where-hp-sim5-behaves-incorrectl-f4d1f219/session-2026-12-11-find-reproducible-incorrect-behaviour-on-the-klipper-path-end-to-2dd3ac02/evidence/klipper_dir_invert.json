@@ -1,0 +1,16 @@
+{
+ "dir_pin: gpiochip1/gpio1": {
+  "invert": false,
+  "steps": 1008,
+  "torque": -0.075,
+  "api": 1.9792033717615665,
+  "serial": 1.979203371761566
+ },
+ "dir_pin: !gpiochip1/gpio1": {
+  "invert": true,
+  "steps": 1008,
+  "torque": 0.075,
+  "api": 1.9792033717615665,
+  "serial": -1.979203371761566
+ }
+}

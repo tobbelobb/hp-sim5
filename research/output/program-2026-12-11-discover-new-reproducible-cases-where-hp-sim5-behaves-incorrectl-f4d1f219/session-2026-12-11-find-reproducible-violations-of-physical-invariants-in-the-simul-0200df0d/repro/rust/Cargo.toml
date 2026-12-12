@@ -1,0 +1,12 @@
+[package]
+name = "failhunt-probes"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+hp-sim5-cable-solver = { path = "../../../../../../src/wasm/cable_solver" }
+
+[profile.release]
+opt-level = 2
+debug = false

@@ -1,0 +1,6 @@
+Autocal command: M666 R46.6:46.6:46.6:46.6 Q0.62:0.65:0.63:0.66 K0 V0
+RRF errors: none | readback Q = 0.6200
+Autocal verification: RuntimeError: Firmware did not accept M666 R46.6:46.6:46.6:46.6 Q0.62:0.65:0.63:0.66 K0 V0: M6...
+Counts at (300,-500,200): Q0.62 [-8499  2555 13226 -4368], Q0.65 [-8478  2557 13293 -4362] -> a 0.03 Q error moves the lines by [21  2 67  6] steps = [0.96 0.09 3.07 0.14] mm
+Radius rounding 46.6045 -> 46.6 alone changes counts by [ 0  0  1 -1] steps
+FAIL

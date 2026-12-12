@@ -1,0 +1,10 @@
+PASS fixed roller hairpin mu=0.3 (slipping): max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [27.13711948834413, 10.574280844918864] T(-z) [27.13711948834413, 10.574280844918864]; mass y -0.615978 vs -0.615978; err None/None
+PASS fixed roller hairpin mu=0.5 (holding): max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [29.429999999949437, 9.809999999995595] T(-z) [29.429999999949437, 9.809999999995595]; mass y -1.000010 vs -1.000010; err None/None
+PASS free wheel Atwood: max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [21.887232633268503, 21.887232633268503] T(-z) [21.887232633268503, 21.887232633268503]; mass y -0.378345 vs -0.378345; err None/None
+PASS worn-bearing wheel Atwood: max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [22.943314530783006, 23.345108359156754] T(-z) [22.943314530783006, 23.345108359156754]; mass y -0.323241 vs -0.323241; err None/None
+PASS open-loop spool, rolling end, winding: max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [5.8859996939318] T(-z) [5.8859996939318]; mass y -1.090587 vs -1.090587; err None/None
+PASS open-loop spool, hybrid end, winding: max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [5.885999693885859] T(-z) [5.885999693885859]; mass y -1.090587 vs -1.090587; err None/None
+PASS closed-loop spool, hybrid end, paying out: max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [5.885952766658219] T(-z) [5.885952766658219]; mass y -0.910202 vs -0.910202; err None/None
+PASS torque-mode spool, hybrid end: max|dpos| 0.000e0 m, max|dT| 0.000e0 N, max|d enc| 0.000e0 rad; T(+z) [5.885607085332195] T(-z) [5.885607085332195]; mass y -0.975138 vs -0.975138; err None/None
+PASS all
+exit 0

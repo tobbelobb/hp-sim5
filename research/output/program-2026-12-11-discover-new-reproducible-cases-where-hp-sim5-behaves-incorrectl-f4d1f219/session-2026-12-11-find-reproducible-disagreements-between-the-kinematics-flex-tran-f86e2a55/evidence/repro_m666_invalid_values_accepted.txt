@@ -1,0 +1,12 @@
+baseline counts at (100,100,100): [3983, -3964, 1946, -6420]
+M666 R-30:30:30:30      (negative drum radius): accepted silently, counts [-3983, -3964, 1946, -6420]
+M666 H0:20:20:20        (zero spool gear teeth): accepted silently, counts [0, -3964, 1946, -6420]
+M666 J0:200:200:200     (zero full steps per rev): accepted silently, counts [0, -3964, 1946, -6420]
+M666 L0:20:20:20        (zero motor gear teeth): accepted, then movement halted: ['Operation halted due to movement error: microstep position t']
+M666 U0:2:2:4           (zero mechanical advantage): accepted, then movement halted: ['Operation halted due to movement error: microstep position t']
+M666 W-1                (negative mover mass): accepted silently, counts [3966, -3982, 1929, -6420]
+M666 Q-0.1 K0 V0        (negative buildup (Klipper minval=0)): accepted silently, counts [3957, -3989, 1940, -6488]
+M666 T-10:0:0:0         (negative home tension): accepted silently, counts [3974, -3964, 1946, -6420]
+M666 Z-1:0:0:0          (negative storage tension (control: rejected)): rejected
+M666 X-10:-10:-10:-10   (negative max force): accepted silently, counts [3987, -3957, 1951, -6420]
+FAIL

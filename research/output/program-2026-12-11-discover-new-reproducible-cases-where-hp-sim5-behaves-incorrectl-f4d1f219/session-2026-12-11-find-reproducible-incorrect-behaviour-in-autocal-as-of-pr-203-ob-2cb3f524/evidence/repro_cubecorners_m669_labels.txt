@@ -1,0 +1,16 @@
+RRF ANCHOR_CHARS        : ABCDIJLO | config_cubecorners.g labels: ABCDIJLO
+Autocal labels          : ABCDIJKL
+Autocal command         : M669 A1285.03:-1285.03:1900.64 B1285.00:1284.36:1900.36 C-1283.60:1285.85:1899.30 D-1286.17:-1285.52:1900.04 I1282.57:-1285.12:-281.25 J1284.17:1284.36:-280.32 K-1284.49:1285.94:-280.13 L-1283.53:-1285.57:-279.65
+
+Case 1, stock-like geometry: firmware errors=['Error:  line 1 column 162: M669: expected a string or unsigned integer']
+  firmware anchors after write differ from the fit by up to 2.33 mm (write discarded)
+  Autocal reply check flags it: True
+
+Case 2, anchor 6 x = 0.37 mm: 'Kinematics is cartesian, no segmentation, modified matrix:', errors=['Error: Invalid kinematics matrix']
+
+Case 3, anchor 6 x = 6.20 mm: errors=[]
+  firmware L (anchor 6) = (-1283.53, -1285.57, -279.65) but fit = (6.2, 1285.94, -280.13): off by 2571.5 mm
+  firmware O (anchor 7) = (-1284.9, -1284.9, -280.0) but fit = (-1283.53, -1285.57, -279.65): off by 1.4 mm
+  Autocal readback check: RuntimeError (no M500, no rollback)
+
+FAIL

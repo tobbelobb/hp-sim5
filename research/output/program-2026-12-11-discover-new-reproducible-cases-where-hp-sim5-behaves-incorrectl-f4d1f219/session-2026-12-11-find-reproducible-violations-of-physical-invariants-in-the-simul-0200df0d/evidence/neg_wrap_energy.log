@@ -1,0 +1,10 @@
+vx=3 EA=1e6 dt=0.001 r=0.1 mu=0: E0=-5.310000 Eend=-5.560171 (ke 1.9600 pe -7.5203 el 1.16e-4) max gain 0.000e0 J at t=0.000, max one-step rise 0.000e0 J, wrap angle range [0.609,2.595] rad, stored 0.22859
+material drift max 1.688e-14 m, max |T0-T1|/T 0.000e0
+PASS
+vx=-3 EA=1e6 dt=0.002 r=0.1 mu=0: E0=-5.310000 Eend=-5.796347 (ke 2.0306 pe -7.8270 el 1.35e-4) max gain 0.000e0 J at t=0.000, max one-step rise 0.000e0 J, wrap angle range [0.629,2.599] rad, stored 0.09373
+material drift max 9.770e-15 m, max |T0-T1|/T 0.000e0
+PASS
+vx=3 EA=1e6 dt=0.001 r=0.1 mu=0.2: E0=-5.310000 Eend=-5.560299 (ke 1.9602 pe -7.5206 el 8.87e-5) max gain 0.000e0 J at t=0.000, max one-step rise 0.000e0 J, wrap angle range [0.609,2.595] rad, stored 0.22859
+material drift max 8.438e-15 m, max |T0-T1|/T 4.049e-1
+PASS
+exit 0

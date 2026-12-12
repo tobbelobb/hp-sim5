@@ -1,0 +1,10 @@
+N= 64 rows: result Ok(()), mass y -1.000002168 m, mean reported tension 0.021677 N, static tension at that pose 0.021677 N
+N= 65 rows: result Err(Unconverged), mass y -1.000000000 m, mean reported tension 0.000000 N, static tension at that pose 0.021344 N
+threshold scan (N=65, EA 20 kN, dt 2 ms): smallest mass that steps:
+  m=0.05 kg -> Err(Unconverged)
+  m=0.1 kg -> Err(Unconverged)
+  m=0.15 kg -> ok
+  m=0.2 kg -> ok
+  m=0.3 kg -> ok
+FAIL: 65 ropes on one mass cannot take a single step; 64 ropes solve exactly
+exit 1

@@ -1,0 +1,12 @@
+large_move_sweep.jsonl: RRF (catalogued config, flex off) plans G1 to the target; step totals drive the catalogued
+scene (unlayered) via repro/sim_pose_from_steps.mjs with a 2 s linear ramp (RAMP_STEPS=1000).
+The hp4 / hp4_worn_bearings / hp5_pulley_reduced rows at target (-200,200,600) are ramp artefacts: the U=4 axis
+needs ~12 motor turns in 2 s and the stepper slips. Rerun with RAMP_STEPS=8000 (16 s):
+  hp4                [12399,8734,-2360,-38678]          -> displacement [-200.000, 199.926, 599.979] mm
+  hp5_pulley_reduced [12399,12399,141,141,-38678]       -> displacement [-199.996, 199.996, 599.991] mm
+Copacabana with RRF flex compensation on (M666 F1), RAMP_STEPS=4000:
+  (300,0,0)     -> [300.084, -0.029, -0.016]
+  (0,-300,300)  -> [-0.001, -300.232, 300.080]
+  (-200,200,600)-> [-200.106, 200.111, 600.208]
+Guy-wire flex effect (RRF host, M666 F1, declared Y vs scene Y): skycam D 398.9->528.3 and slideprinter Y528.3->0.001
+change step totals by 0-2 microsteps (<=0.12 mm line); hp3 0-1 step. Flex off: identical.

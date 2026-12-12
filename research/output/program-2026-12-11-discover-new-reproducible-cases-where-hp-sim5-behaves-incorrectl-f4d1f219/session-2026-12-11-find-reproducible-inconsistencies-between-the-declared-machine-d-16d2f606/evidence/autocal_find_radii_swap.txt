@@ -1,0 +1,22 @@
+hangprinter_3                  named: "Hangprinter version 3 without line layering"
+   find-radii=off: sys/config_hp3.g (Q0.0000 R30.0:30.0:30.0:30.0) physics layering=False
+   find-radii=global: sys/config_hp3_w_line_layers.g (Q0.6366 R39.1845:39.1845:39.1845:39.1845) physics layering=True
+   -> physical machine swapped (intended)
+hangprinter_4                  named: "Hangprinter version 4 without line layering"
+   find-radii=off: sys/config_hp4.g (Q0.0000 R30.0:30.0:30.0:30.0) physics layering=False
+   find-radii=global: sys/config_hp4_w_line_layers.g (Q0.6366 R46.6045:46.6045:46.6045:46.6045) physics layering=True
+   -> physical machine swapped (intended)
+hangprinter_5                  named: "Hangprinter version 5 without line layering"
+   find-radii=off: sys/config_hp5.g (Q0.0000 R30.0:30.0:30.0:30.0:30.0) physics layering=False
+   find-radii=global: ERROR Hangprinter version 5 without line layering has no variant with line_layering=True
+   -> CRASH: radius search impossible
+hangprinter_5_pulley_reduced   named: "Hangprinter version 5 pulley reduced without line layering"
+   find-radii=off: sys/config_hp5_pulley_reduced.g (Q0.0000 R30.0:30.0:30.0:30.0:30.0) physics layering=False
+   find-radii=global: ERROR Hangprinter version 5 pulley reduced without line layering has no variant with line_layering=True
+   -> CRASH: radius search impossible
+copacabana                     named: "COPacabana (13.9 kg)"
+   find-radii=off: sys/config_copacabana.g (Q0.0000 R49.0:49.0:49.0:49.0:49.0:49.0:49.0:49.0) physics layering=False
+   find-radii=global: ERROR COPacabana (13.9 kg) has no variant with line_layering=True
+   -> CRASH: radius search impossible
+control, explicit --rrf-config sys/config_hp4.g with find-radii=global -> sys/config_hp4.g
+FAIL

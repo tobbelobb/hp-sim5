@@ -4,7 +4,7 @@ import {
   rrfMotorId,
 } from './rrfFirmwareModel.js';
 import { replyClockSample } from '../shared/forceObservation.js';
-import { parseCanMotionRow } from './rrfCanCsv.js';
+import { parseCanMotionRow, parseRrfDirectionRow } from './rrfCanCsv.js';
 import { RrfCanPlayer } from './rrfCanPlayer.js';
 
 // Sends G-code to the RRF host simulator. The CAN motion each reply carries plays
@@ -46,6 +46,20 @@ export class RrfHttpBridge {
         player.pacer.setAsapMode(true);
         player.replies = Promise.resolve();
         return player;
+    }
+
+    // The direction (M569 S) the firmware reports for each driver in one reply (see
+    // parseRrfDirectionRow): the latest row per driver. A capture states every remote
+    // driver's direction at its start, which is what RRF uses for that G-code.
+    _replyDirections(rawMotionLines) {
+        const directions = new Map();
+        for (const line of rawMotionLines) {
+            const row = parseRrfDirectionRow(line);
+            if (row) {
+                directions.set(row.motorId, row.forwards);
+            }
+        }
+        return directions;
     }
 
     // A reset world counts motor and encoder angles from zero with a fresh decoder; a
@@ -107,7 +121,7 @@ export class RrfHttpBridge {
             }
 
             if (simulatedEncoder) {
-                const simulated = await simulatedEncoder;
+                const simulated = this._applyEncoderDirections(await simulatedEncoder, this._replyDirections(parsed.rawMotionLines));
                 if (simulated?.reply) {
                     const replyText = simulated.reply.trim();
                     const skipOverride = /^Error:\s*M569\.3:\s*Message not received/i.test(replyText);
@@ -302,15 +316,31 @@ export class RrfHttpBridge {
             values.push(Number.isFinite(relative) ? relative : null);
         }
 
-        const reply = this._formatEncoderReply(values);
-        if (!suppressCallbacks && this.onGCodeReply) {
-            try {
-                this.onGCodeReply(gcode, reply);
-            } catch (_err) {
-                // Ignore listener errors
-            }
+        // The reply is formatted once the firmware's reply states the drivers' directions
+        return { values, descriptorEntries, forceObservation, motion: [], rawMotionLines: [] };
+    }
+
+    // RRF negates a reversed driver's encoder reading (ReadODrive3Encoder), using the
+    // direction it holds when it answers. That is the direction the firmware's reply to
+    // the same M569.3 reports; an unreported one fails the query rather than being guessed.
+    _applyEncoderDirections(simulated, directions) {
+        if (!simulated?.values) {
+            return simulated;
         }
-        return { reply, forceObservation, motion: [], rawMotionLines: [] };
+        const values = [];
+        for (const [index, entry] of simulated.descriptorEntries.entries()) {
+            const value = simulated.values[index];
+            const motorId = rrfMotorId(entry.descriptor.canAddress, entry.descriptor.driver);
+            if (entry.axis && !directions.has(motorId)) {
+                return { reply: `Error: M569.3: the firmware did not report the direction of driver ${entry.key}`, motion: [], rawMotionLines: [] };
+            }
+            if (!Number.isFinite(value)) {
+                values.push(null);
+                continue;
+            }
+            values.push(directions.get(motorId) ? value : -value);
+        }
+        return { ...simulated, reply: this._formatEncoderReply(values) };
     }
 
     _formatEncoderReply(values) {

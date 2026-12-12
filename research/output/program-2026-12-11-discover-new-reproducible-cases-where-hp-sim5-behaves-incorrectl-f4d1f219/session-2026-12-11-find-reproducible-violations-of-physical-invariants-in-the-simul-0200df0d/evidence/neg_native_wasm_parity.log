@@ -1,0 +1,12 @@
+== /home/torbjorn/repos/hp-sim5-failhunt/research/output/program-2026-12-11-discover-new-reproducible-cases-where-hp-sim5-behaves-incorrectl-f4d1f219/session-2026-12-11-find-reproducible-violations-of-physical-invariants-in-the-simul-0200df0d/repro/../../../../../public/wasm/cable_solver.wasm
+PASS hairpin_roller_slip        max|dpos| 1.732e-14 m  max|dT| 1.804e-10 N  max|denc| 0.000e+0 rad  wasm err null native err null
+PASS wheel_atwood               max|dpos| 1.876e-13 m  max|dT| 1.294e-10 N  max|denc| 3.752e-12 rad  wasm err null native err null
+PASS worn_wheel_atwood          max|dpos| 9.659e-14 m  max|dT| 8.172e-11 N  max|denc| 1.383e-12 rad  wasm err null native err null
+PASS openloop_rolling_wind      max|dpos| 2.887e-15 m  max|dT| 2.513e-11 N  max|denc| 3.331e-14 rad  wasm err null native err null
+PASS openloop_hybrid_wind       max|dpos| 2.665e-15 m  max|dT| 2.406e-11 N  max|denc| 3.109e-14 rad  wasm err null native err null
+PASS closedloop_hybrid_payout   max|dpos| 2.554e-15 m  max|dT| 1.099e-11 N  max|denc| 1.599e-14 rad  wasm err null native err null
+PASS torque_mode_hybrid         max|dpos| 0.000e+0 m  max|dT| 8.882e-16 N  max|denc| 2.220e-16 rad  wasm err null native err null
+PASS wrap_pendulum              max|dpos| 9.898e-14 m  max|dT| 1.097e-10 N  max|denc| 0.000e+0 rad  wasm err null native err null
+PASS parallel8                  max|dpos| 0.000e+0 m  max|dT| 0.000e+0 N  max|denc| 0.000e+0 rad  wasm err null native err null
+PASS parallel65                 max|dpos| 0.000e+0 m  max|dT| 0.000e+0 N  max|denc| 0.000e+0 rad  wasm err null native err null
+exit 0

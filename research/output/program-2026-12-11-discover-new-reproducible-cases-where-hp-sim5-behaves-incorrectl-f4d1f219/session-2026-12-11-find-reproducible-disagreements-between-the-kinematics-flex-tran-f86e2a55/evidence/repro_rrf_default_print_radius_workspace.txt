@@ -1,0 +1,5 @@
+config_hp4.g: 1.2% of the Klipper-reachable volume lies beyond the 1500 mm default radius
+   first probe target [   54.7 -1526.6  -242.1] (r=1528 mm): RRF says ['Error:  line 3: G1: target position outside machine limits']
+config_cubecorners.g: 6.6% of the Klipper-reachable volume lies beyond the 1500 mm default radius
+   first probe target [-1203.4  1263.3   851.4] (r=1745 mm): RRF says ['Error:  line 3: G1: target position outside machine limits']
+FAIL

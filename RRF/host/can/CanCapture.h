@@ -18,6 +18,17 @@ void LogMotion(const CanMessageBuffer& buffer) noexcept;
 // Record a torque mode change event (driver address, torque Nm).
 void LogTorqueModeChange(uint8_t driverAddress, float torqueNm) noexcept;
 
+// Record the direction (M569 S) that a remote driver uses for the moves it starts at or after whenTicks
+// (step clock). A remote board applies its direction when it starts a move, so a change also reaches moves
+// that were sent earlier but start later. Row format: D,<board>.<driver>,<1 forwards|0 reversed>,<when>,
+// with <when> on the same normalised clock as the motion rows.
+void LogDriverDirection(uint8_t canAddress, uint8_t driver, bool forwards, uint32_t whenTicks) noexcept;
+
+// Record the direction of every remote axis and extruder driver now, as the firmware itself will use it
+// (ExpansionManager::GetDriverDirection). Called at the start of each captured command, so that every
+// capture states the directions its moves start from. Defined in CanInterfaceHost.cpp.
+void LogRemoteDriverDirections() noexcept;
+
 // Begin capturing to in-memory buffer (used for HTTP responses).
 void StartCapture() noexcept;
 

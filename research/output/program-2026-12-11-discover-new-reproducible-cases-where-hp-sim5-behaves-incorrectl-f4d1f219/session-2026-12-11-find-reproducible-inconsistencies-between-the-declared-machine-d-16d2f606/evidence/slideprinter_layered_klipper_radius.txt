@@ -1,0 +1,7 @@
+unlayered (control): Klipper drum radius 30.0001 mm, RRF M666 R 30.0 mm
+   G1 X100 steps  Klipper A,B,C = [45, -1459, 1481]   RRF = [45, -1459, 1481]   Klipper/RRF (C) = 1.0000
+   simulated effector move: Klipper steps -> [100.017, 0.023, 13.366] mm, RRF steps -> [100.017, 0.023, 13.366] mm   ok
+layered: Klipper drum radius 30.0001 mm, RRF M666 R 39.1845 mm
+   G1 X100 steps  Klipper A,B,C = [45, -1437, 1504]   RRF = [34, -1107, 1144]   Klipper/RRF (C) = 1.3147
+   simulated effector move: Klipper steps -> [130.482, -1.51, 3.144] mm, RRF steps -> [99.585, -0.515, 1.812] mm   MISMATCH
+FAIL

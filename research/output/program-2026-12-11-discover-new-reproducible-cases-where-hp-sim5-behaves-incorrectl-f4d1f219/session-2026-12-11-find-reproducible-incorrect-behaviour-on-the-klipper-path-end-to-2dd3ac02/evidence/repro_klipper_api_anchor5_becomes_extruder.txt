@@ -1,0 +1,49 @@
+
+== hp5: scene spools ABCDI; Klipper steps {"stepper_a":78,"stepper_b":78,"stepper_c":78,"stepper_d":78,"stepper_e":-509,"extruder":0}
+PASS: hp5 stepper_a -> spool A via .serial upload: 0.1532 rad (expected 0.1532)
+PASS: hp5 stepper_a -> spool A via live API: 0.1532 rad (expected 0.1532); bridge maps stepper_a to axis 'A'
+PASS: hp5 stepper_b -> spool B via .serial upload: 0.1532 rad (expected 0.1532)
+PASS: hp5 stepper_b -> spool B via live API: 0.1532 rad (expected 0.1532); bridge maps stepper_b to axis 'B'
+PASS: hp5 stepper_c -> spool C via .serial upload: 0.1532 rad (expected 0.1532)
+PASS: hp5 stepper_c -> spool C via live API: 0.1532 rad (expected 0.1532); bridge maps stepper_c to axis 'C'
+PASS: hp5 stepper_d -> spool D via .serial upload: 0.1532 rad (expected 0.1532)
+PASS: hp5 stepper_d -> spool D via live API: 0.1532 rad (expected 0.1532); bridge maps stepper_d to axis 'D'
+PASS: hp5 stepper_e -> spool I via .serial upload: -0.9994 rad (expected -0.9994)
+FAIL: hp5 stepper_e -> spool I via live API: 0.0000 rad (expected -0.9994); bridge maps stepper_e to axis 'E'
+FAIL: hp5 live API extrusion for a move with no E: -5.329 mm (expected 0)
+
+== copacabana: scene spools ABCDIJLO; Klipper steps {"stepper_a":-183,"stepper_b":-185,"stepper_c":-183,"stepper_d":-183,"stepper_e":156,"stepper_f":149,"stepper_g":155,"stepper_h":146,"extruder":0}
+PASS: copacabana stepper_a -> spool A via .serial upload: -0.3593 rad (expected -0.3593)
+PASS: copacabana stepper_a -> spool A via live API: -0.3593 rad (expected -0.3593); bridge maps stepper_a to axis 'A'
+PASS: copacabana stepper_b -> spool B via .serial upload: -0.3632 rad (expected -0.3632)
+PASS: copacabana stepper_b -> spool B via live API: -0.3632 rad (expected -0.3632); bridge maps stepper_b to axis 'B'
+PASS: copacabana stepper_c -> spool C via .serial upload: -0.3593 rad (expected -0.3593)
+PASS: copacabana stepper_c -> spool C via live API: -0.3593 rad (expected -0.3593); bridge maps stepper_c to axis 'C'
+PASS: copacabana stepper_d -> spool D via .serial upload: -0.3593 rad (expected -0.3593)
+PASS: copacabana stepper_d -> spool D via live API: -0.3593 rad (expected -0.3593); bridge maps stepper_d to axis 'D'
+PASS: copacabana stepper_e -> spool I via .serial upload: 0.3063 rad (expected 0.3063)
+FAIL: copacabana stepper_e -> spool I via live API: 0.0000 rad (expected 0.3063); bridge maps stepper_e to axis 'E'
+PASS: copacabana stepper_f -> spool J via .serial upload: 0.2926 rad (expected 0.2926)
+FAIL: copacabana stepper_f -> spool J via live API: 0.0000 rad (expected 0.2926); bridge maps stepper_f to axis 'F'
+PASS: copacabana stepper_g -> spool L via .serial upload: 0.3043 rad (expected 0.3043)
+FAIL: copacabana stepper_g -> spool L via live API: 0.0000 rad (expected 0.3043); bridge maps stepper_g to axis 'G'
+PASS: copacabana stepper_h -> spool O via .serial upload: 0.2867 rad (expected 0.2867)
+FAIL: copacabana stepper_h -> spool O via live API: 0.0000 rad (expected 0.2867); bridge maps stepper_h to axis 'H'
+FAIL: copacabana live API extrusion for a move with no E: 1.633 mm (expected 0)
+FAIL: M569.3 P44.0 -> simulator axis 'E' encoder: null (spool I reads 0)
+FAIL: M569.4 P44.0 -> SetTorqueMode axis 'E': spool I torqueMode=false
+PASS: hp5 Autocal anchor 1 'G1 H2 X5 F600' -> stepper_a (expected stepper_a)
+PASS: hp5 Autocal anchor 2 'G1 H2 Y5 F600' -> stepper_b (expected stepper_b)
+PASS: hp5 Autocal anchor 3 'G1 H2 Z5 F600' -> stepper_c (expected stepper_c)
+PASS: hp5 Autocal anchor 4 'G1 H2 U5 F600' -> stepper_d (expected stepper_d)
+FAIL: hp5 Autocal anchor 5 'G1 H2 V5 F600' -> extruder (expected stepper_e)
+PASS: cubecorners Autocal anchor 1 'G1 H2 X5 F600' -> stepper_a (expected stepper_a)
+PASS: cubecorners Autocal anchor 2 'G1 H2 Y5 F600' -> stepper_b (expected stepper_b)
+PASS: cubecorners Autocal anchor 3 'G1 H2 Z5 F600' -> stepper_c (expected stepper_c)
+PASS: cubecorners Autocal anchor 4 'G1 H2 U5 F600' -> stepper_d (expected stepper_d)
+FAIL: cubecorners Autocal anchor 5 'G1 H2 V5 F600' -> extruder (expected stepper_e)
+PASS: cubecorners Autocal anchor 6 'G1 H2 W5 F600' -> stepper_f (expected stepper_f)
+FAIL: cubecorners Autocal anchor 7 'G1 H2 A5 F600' -> stepper_a (expected stepper_g)
+FAIL: cubecorners Autocal anchor 8 'G1 H2 B5 F600' -> stepper_b (expected stepper_h)
+
+FAIL
