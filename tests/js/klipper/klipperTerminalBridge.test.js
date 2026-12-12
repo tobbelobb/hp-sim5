@@ -892,4 +892,77 @@ rotation_distance: 246.20
       tempConfig.cleanup();
     }
   });
+
+  describe('machines with more than four anchors', () => {
+    const repoRoot = path.resolve(__dirname, '../../..');
+    const HP5 = path.join(repoRoot, 'public/klipper/hp5/printer-hp5-linux-mcu.cfg');
+    const HP5R = path.join(repoRoot, 'public/klipper/hp5_pulley_reduced/printer-hp5_pulley_reduced-linux-mcu.cfg');
+    const CUBECORNERS = path.join(repoRoot, 'public/klipper/cubecorners/printer-cubecorners-linux-mcu.cfg');
+    // Autocal's per-anchor raw-move letters (RRF axis order) and Klipper's names for the same anchors.
+    const RRF_LETTERS = ['X', 'Y', 'Z', 'U', 'V', 'W', 'A', 'B'];
+    const STEPPERS = ['stepper_a', 'stepper_b', 'stepper_c', 'stepper_d', 'stepper_e', 'stepper_f', 'stepper_g', 'stepper_h'];
+    const SPOOLS = ['A', 'B', 'C', 'D', 'I', 'J', 'L', 'O'];
+
+    test.each([['HP5', HP5, 5], ['CubeCorners', CUBECORNERS, 8]])(
+      '%s: Autocal raw moves reach the stepper of the same anchor',
+      (_name, configPath, anchors) => {
+        const { bridge } = createHarness({ configPath });
+        try {
+          for (let index = 0; index < anchors; index += 1) {
+            expect(bridge.rewriteGcodeLine(`G1 H2 ${RRF_LETTERS[index]}5 F600`))
+              .toBe(`FORCE_MOVE STEPPER=${STEPPERS[index]} DISTANCE=5 VELOCITY=10 ACCEL=500`);
+          }
+          // No anchor beyond the machine's own, and never the extruder.
+          if (anchors < 8) {
+            expect(bridge.rewriteGcodeLine(`G1 H2 ${RRF_LETTERS[anchors]}5 F600`))
+              .toBe(`G1 H2 ${RRF_LETTERS[anchors]}5 F600`);
+          }
+        } finally {
+          bridge.close();
+        }
+      },
+    );
+
+    test('CubeCorners: M569.3 on drivers 40.0-47.0 reads spools A B C D I J L O', async () => {
+      const encoderResolver = jest.fn(async ({ axes }) => ({ anglesDeg: axes.map((_axis, i) => i + 0.5) }));
+      const { bridge } = createHarness({ encoderResolver, configPath: CUBECORNERS });
+      try {
+        const result = await bridge.runGcodeCommand('M569.3 P40.0:41.0:42.0:43.0:44.0:45.0:46.0:47.0', async () => {
+          bridge.handleGcodeOutput('Error: M569.3: Message not received\n');
+        });
+        expect(encoderResolver).toHaveBeenCalledWith(expect.objectContaining({ axes: SPOOLS }));
+        expect(result.reply).toBe('[0.50, 1.50, 2.50, 3.50, 4.50, 5.50, 6.50, 7.50, ]');
+      } finally {
+        bridge.close();
+      }
+    });
+
+    test('HP5: M569.4 on driver 44.0 puts spool I, not the extruder, in torque mode', async () => {
+      const { bridge, payloads } = createHarness({ configPath: HP5 });
+      try {
+        await bridge.runGcodeCommand('M569.4 P44.0 T10', async () => {
+          bridge.handleGcodeOutput('-0.300000 Nm,\n');
+        });
+        const commands = payloads.filter((payload) => payload.type === 'command').map((payload) => payload.command);
+        expect(commands).toEqual([expect.objectContaining({
+          type: 'SetTorqueMode', axis: 'I', driver: '44.0', torqueNm: -0.3,
+        })]);
+      } finally {
+        bridge.close();
+      }
+    });
+
+    test('catalog descriptors carry anchor index, spool axis and per-anchor mechanical advantage', async () => {
+      const { buildMotorCatalogFromConfig } = await import('../../../integrations/klipper/klipperMotorAddressConfig.js');
+      const cube = buildMotorCatalogFromConfig(CUBECORNERS);
+      const anchors = cube.stepperDescriptors.filter((descriptor) => descriptor.anchorIndex !== null);
+      expect(anchors.map((d) => [d.stepperName, d.anchorIndex, d.axis, d.addressKey])).toEqual(
+        STEPPERS.map((name, i) => [name, i, SPOOLS[i], `${40 + i}.0`]),
+      );
+      expect(cube.stepperByName.get('extruder')).toMatchObject({ axis: 'E', anchorIndex: null });
+      const hp5r = buildMotorCatalogFromConfig(HP5R);
+      expect(hp5r.stepperDescriptors.filter((d) => d.anchorIndex !== null).map((d) => d.mechanicalAdvantage))
+        .toEqual([2, 2, 2, 2, 4]);
+    });
+  });
 });

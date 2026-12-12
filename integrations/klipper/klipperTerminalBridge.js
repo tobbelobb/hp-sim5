@@ -54,21 +54,14 @@ function parseForceModeReplyTokens(replyText) {
     .filter((token) => token.length > 0);
 }
 
-const GCODE_AXIS_TO_STEPPER_AXIS = {
-  X: 'A',
-  Y: 'B',
-  Z: 'C',
-  U: 'D',
-  V: 'E',
-  W: 'F',
-};
+// Autocal sends raw motor moves (G1 H2) with RRF's Hangprinter axis letters:
+// anchor i is the i-th of X Y Z U V W A B. Klipper names the same anchor
+// stepper_<a + i>, so the letters must be translated by anchor index.
+const GCODE_AXIS_TO_ANCHOR_INDEX = new Map([...'XYZUVWAB'].map((letter, index) => [letter, index]));
 
-function normalizeStepperAxisForGcode(gcodeAxis) {
+function normalizeAnchorIndexForGcode(gcodeAxis) {
   const upper = String(gcodeAxis || '').trim().toUpperCase();
-  if (!upper) {
-    return null;
-  }
-  return GCODE_AXIS_TO_STEPPER_AXIS[upper] || upper;
+  return GCODE_AXIS_TO_ANCHOR_INDEX.has(upper) ? GCODE_AXIS_TO_ANCHOR_INDEX.get(upper) : null;
 }
 
 function parseRelativeForceMoveGcode(gcode) {
@@ -296,20 +289,19 @@ export function createKlipperTerminalBridge({
     driverToAxis,
   });
 
-  const resolveStepperByAxis = (() => {
-    const byAxis = new Map();
+  const resolveStepperByAnchorIndex = (() => {
+    const byAnchorIndex = new Map();
     const descriptors = Array.isArray(resolvedDriverCatalog?.stepperDescriptors)
-      ? [...resolvedDriverCatalog.stepperDescriptors]
+      ? resolvedDriverCatalog.stepperDescriptors
       : [];
-    descriptors.sort((left, right) => String(left?.stepperName || '').localeCompare(String(right?.stepperName || '')));
     for (const descriptor of descriptors) {
-      const axis = String(descriptor?.axis || '').toUpperCase();
-      if (!axis || byAxis.has(axis)) {
+      const anchorIndex = descriptor?.anchorIndex;
+      if (!Number.isInteger(anchorIndex) || byAnchorIndex.has(anchorIndex)) {
         continue;
       }
-      byAxis.set(axis, descriptor);
+      byAnchorIndex.set(anchorIndex, descriptor);
     }
-    return (axis) => byAxis.get(String(axis || '').toUpperCase()) || null;
+    return (anchorIndex) => byAnchorIndex.get(anchorIndex) || null;
   })();
 
   const rewriteGcodeLine = (gcode) => {
@@ -319,8 +311,8 @@ export function createKlipperTerminalBridge({
     }
     const forceMoveLines = [];
     for (const move of parsed.axisMoves) {
-      const stepperAxis = normalizeStepperAxisForGcode(move.axis);
-      const descriptor = resolveStepperByAxis(stepperAxis);
+      const anchorIndex = normalizeAnchorIndexForGcode(move.axis);
+      const descriptor = anchorIndex === null ? null : resolveStepperByAnchorIndex(anchorIndex);
       if (!descriptor?.stepperName) {
         return gcode;
       }
