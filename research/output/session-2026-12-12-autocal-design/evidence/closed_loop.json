@@ -1,0 +1,1744 @@
+{
+  "hangprinter_3": {
+    "base1": {
+      "case": "hangprinter_3",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "stable-estimate",
+      "machine_s": 2907.3920000000003,
+      "controller_cpu_s": 81.877959248,
+      "tree_cpu_s": 297.548356,
+      "wall_s": 522.4870981309999,
+      "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 120,
+      "fit_sweeps": 6,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          -0.03999999999996362,
+          0.2300000000000182
+        ],
+        [
+          0.061732809999966776,
+          0.029999999999972715,
+          0.2300000000000182
+        ],
+        [
+          0.06826718999991499,
+          -0.01999999999998181,
+          0.2699999999999818
+        ],
+        [
+          0.0,
+          0.0,
+          -0.2999999999999545
+        ]
+      ],
+      "max_mm": 0.2999999999999545,
+      "applied_commands": [
+        "M669 A0.00:-1900.04:-279.77 B1645.51:950.03:-279.77 C-1645.38:949.98:-279.73 D0.00:0.00:1899.70"
+      ],
+      "journal_points": 200,
+      "rejected_paths": 0
+    },
+    "candidate": {
+      "case": "hangprinter_3",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1974.464,
+      "controller_cpu_s": 8.195625947,
+      "tree_cpu_s": 152.325456,
+      "wall_s": 351.30820579600004,
+      "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 30,
+      "rough_sweeps": 5,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.40000000000009095,
+          0.4800000000000182
+        ],
+        [
+          0.541732809999985,
+          0.37000000000000455,
+          0.20999999999997954
+        ],
+        [
+          -0.3417328099999395,
+          0.12999999999999545,
+          0.12000000000000455
+        ],
+        [
+          0.0,
+          0.0,
+          -0.20000000000004547
+        ]
+      ],
+      "max_mm": 0.541732809999985,
+      "applied_commands": [
+        "M669 A0.00:-1899.60:-279.52 B1645.99:950.37:-279.79 C-1645.79:950.13:-279.88 D0.00:0.00:1899.80"
+      ],
+      "journal_points": 48,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.48137326398598634,
+        "max_fold_std_mm": 0.7701363692713025,
+        "path_shifts_mm": [
+          0.29430794080982814,
+          0.20992830158448514,
+          0.2754116307420742,
+          0.3168872549133825,
+          1.2116773161460301,
+          0.40677357993222396,
+          1.4241952693824032,
+          0.4773117027918937
+        ],
+        "path_errors_mm": [
+          0.0582016458443443,
+          0.015420447604764886,
+          0.03636497925868818,
+          0.03724447324439759,
+          0.08922139460186551,
+          0.06206362594207695,
+          0.06644433940994013,
+          0.028397139936971252
+        ],
+        "max_shift_mm": 1.4241952693824032,
+        "max_path_error_mm": 0.08922139460186551,
+        "effective_extension_scale": 1.1136174275007256,
+        "extension_scale_std": 0.06451114716262837,
+        "rms_mm": 0.030882433605742225,
+        "inlier_fraction": 1.0,
+        "points": 48,
+        "sweeps": 8,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.35610875842417805
+        ],
+        "one_percent_scale_mm": 18.99796397240096,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.41347973299999996,
+      "unapplied": []
+    },
+    "compact": {
+      "case": "hangprinter_3",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "6"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1673.404,
+      "controller_cpu_s": 6.770744549,
+      "tree_cpu_s": 122.933955,
+      "wall_s": 235.76797033599996,
+      "scene_sha256": "baada4b6d9890a9e3072cc27174b0bcf90501c0837d0abf29626fd1f54d334e6",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 12,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          -0.4700000000000273,
+          0.17000000000001592
+        ],
+        [
+          0.8617328099999213,
+          0.4900000000000091,
+          0.10000000000002274
+        ],
+        [
+          -1.441732810000076,
+          0.8300000000000409,
+          -0.160000000000025
+        ],
+        [
+          0.0,
+          0.0,
+          -0.2599999999999909
+        ]
+      ],
+      "max_mm": 1.441732810000076,
+      "applied_commands": [
+        "M669 A0.00:-1900.47:-279.83 B1646.31:950.49:-279.90 C-1646.89:950.83:-280.16 D0.00:0.00:1899.74"
+      ],
+      "journal_points": 36,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.7385435364924227,
+        "max_fold_std_mm": 1.4255861242912673,
+        "path_shifts_mm": [
+          0.8636343294299929,
+          0.9211109926605694,
+          0.33982266773508196,
+          0.273693212052174,
+          0.506783253580374,
+          0.4428001616336663,
+          1.5281402250380278
+        ],
+        "path_errors_mm": [
+          0.05907778469975964,
+          0.03834108176133993,
+          0.024158733480275654,
+          0.016500659586449994,
+          0.030797931243054223,
+          0.013776923814141244,
+          0.04940842375904071
+        ],
+        "max_shift_mm": 1.5281402250380278,
+        "max_path_error_mm": 0.05907778469975964,
+        "effective_extension_scale": 1.1638589175149914,
+        "extension_scale_std": 0.11945454090440616,
+        "rms_mm": 0.021043616428195716,
+        "inlier_fraction": 1.0,
+        "points": 36,
+        "sweeps": 7,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.44259946204944095
+        ],
+        "one_percent_scale_mm": 19.004727650362906,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.35415446700000075,
+      "unapplied": []
+    }
+  },
+  "hangprinter_3_hyst_stickslip": {
+    "base1": {
+      "case": "hangprinter_3_hyst_stickslip",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "bootstrap-validation",
+      "machine_s": 4213.6,
+      "controller_cpu_s": 304.480099274,
+      "tree_cpu_s": 663.85356,
+      "wall_s": 1261.570600731,
+      "scene_sha256": "d596a9f5928a0a56828640dd9ca1f51891390015c698aa7aed39a5b6832680c8",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 192,
+      "fit_sweeps": 10,
+      "anchor_errors_mm": [
+        [
+          -1.0967337050282975e-16,
+          -0.7554744560850395,
+          0.10779161467610265
+        ],
+        [
+          0.5326788237218807,
+          0.37024035572903813,
+          0.16671010543791454
+        ],
+        [
+          -1.603100255412528,
+          0.8832416977627418,
+          -0.20084036075650147
+        ],
+        [
+          -1.6575519186768899e-12,
+          4.032061533899952e-12,
+          2.148029219652244
+        ]
+      ],
+      "max_mm": 2.148029219652244,
+      "applied_commands": [
+        "M669 A0.00:-1893.80:-322.98 B1642.18:958.61:-246.34 C-1651.16:954.93:-263.96 D0.00:0.00:1902.74"
+      ],
+      "journal_points": 272,
+      "rejected_paths": 0
+    },
+    "candidate": {
+      "case": "hangprinter_3_hyst_stickslip",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1951.794,
+      "controller_cpu_s": 8.554729522999999,
+      "tree_cpu_s": 150.004313,
+      "wall_s": 348.2466995079999,
+      "scene_sha256": "d596a9f5928a0a56828640dd9ca1f51891390015c698aa7aed39a5b6832680c8",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 30,
+      "rough_sweeps": 5,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          -1.0967337050282975e-16,
+          2.194525543915006,
+          1.1477916146761231
+        ],
+        [
+          -2.0873211762782375,
+          -0.6097596442709801,
+          0.8667101054379316
+        ],
+        [
+          1.5668997445875448,
+          -0.7367583022372628,
+          0.8191596392434803
+        ],
+        [
+          -1.6575519186768899e-12,
+          4.032061533899952e-12,
+          -2.3119707803477922
+        ]
+      ],
+      "max_mm": 2.3119707803477922,
+      "applied_commands": [
+        "M669 A0.00:-1890.85:-321.94 B1639.56:957.63:-245.64 C-1647.99:953.31:-262.94 D0.00:0.00:1898.28"
+      ],
+      "journal_points": 48,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.503323088225652,
+        "max_fold_std_mm": 1.0649859868881708,
+        "path_shifts_mm": [
+          0.855405481810467,
+          0.9738642040863963,
+          1.4055902490701597,
+          1.3893442445637003,
+          1.0650703487383106,
+          0.7172021939786224,
+          1.036910496912595,
+          0.47423886801350695
+        ],
+        "path_errors_mm": [
+          0.11355690730241419,
+          0.0647395606728648,
+          0.0729636248138772,
+          0.08857180661292102,
+          0.05638839634173273,
+          0.037659571160230144,
+          0.1290453322937179,
+          0.036033802252352455
+        ],
+        "max_shift_mm": 1.4055902490701597,
+        "max_path_error_mm": 0.1290453322937179,
+        "effective_extension_scale": 1.5725911221511741,
+        "extension_scale_std": 0.07492621122210731,
+        "rms_mm": 0.05199958388857353,
+        "inlier_fraction": 1.0,
+        "points": 48,
+        "sweeps": 8,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.1630852897406973
+        ],
+        "one_percent_scale_mm": 18.982776290435794,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.44238664599999966,
+      "unapplied": []
+    },
+    "compact": {
+      "case": "hangprinter_3_hyst_stickslip",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "6"
+      ],
+      "code": 2,
+      "applied": false,
+      "stop": "unreliable-rough-bootstrap",
+      "machine_s": 2336.084,
+      "controller_cpu_s": 8.459757776,
+      "tree_cpu_s": 167.551886,
+      "wall_s": 285.28702728400003,
+      "scene_sha256": "d596a9f5928a0a56828640dd9ca1f51891390015c698aa7aed39a5b6832680c8",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 20,
+      "fit_sweeps": 5,
+      "journal_points": 44,
+      "rejected_paths": 1,
+      "prefix_replay_cpu_s": 0.523231762,
+      "unapplied": [
+        {
+          "points": 36,
+          "path_mm": 0.2359208442554851,
+          "std_mm": 0.6230835836986894,
+          "shift_mm": 2.559424016232722,
+          "max_mm": 3.152997813089314
+        },
+        {
+          "points": 40,
+          "path_mm": 0.23785951973007224,
+          "std_mm": 0.5910819369090369,
+          "shift_mm": 1.7817632385139575,
+          "max_mm": 3.158083170898635
+        },
+        {
+          "points": 44,
+          "path_mm": 0.2711645377041628,
+          "std_mm": 0.5251897606662457,
+          "shift_mm": 1.8128885781893058,
+          "max_mm": 2.3530293593062197
+        }
+      ]
+    }
+  },
+  "hangprinter_4": {
+    "base1": {
+      "case": "hangprinter_4",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "stable-estimate",
+      "machine_s": 3112.466,
+      "controller_cpu_s": 86.97628268199999,
+      "tree_cpu_s": 515.270281,
+      "wall_s": 958.628990935,
+      "scene_sha256": "a81fd963ec961641b70ff5e10256a567f6a6731065c2aa492547e9ea4c020269",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 120,
+      "fit_sweeps": 6,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.029999999999972715,
+          0.29000000000002046
+        ],
+        [
+          -0.02826718999995137,
+          -0.029999999999972715,
+          0.3199999999999932
+        ],
+        [
+          0.06826718999991499,
+          0.01999999999998181,
+          0.3299999999999841
+        ],
+        [
+          0.0,
+          0.0,
+          0.7100000000000364
+        ]
+      ],
+      "max_mm": 0.7100000000000364,
+      "applied_commands": [
+        "M669 A0.00:-1899.97:-279.71 B1645.42:949.97:-279.68 C-1645.38:950.02:-279.67 D0.00:0.00:1900.71"
+      ],
+      "journal_points": 200,
+      "rejected_paths": 0
+    },
+    "candidate": {
+      "case": "hangprinter_4",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 2162.384,
+      "controller_cpu_s": 7.909620876,
+      "tree_cpu_s": 302.167935,
+      "wall_s": 615.5817989929999,
+      "scene_sha256": "a81fd963ec961641b70ff5e10256a567f6a6731065c2aa492547e9ea4c020269",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 30,
+      "rough_sweeps": 5,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          -0.2599999999999909,
+          0.20999999999997954
+        ],
+        [
+          0.1317328099999031,
+          0.07000000000005002,
+          0.08999999999997499
+        ],
+        [
+          -0.7017328100000668,
+          0.5499999999999545,
+          -0.029999999999972715
+        ],
+        [
+          0.0,
+          0.0,
+          0.8399999999999181
+        ]
+      ],
+      "max_mm": 0.8399999999999181,
+      "applied_commands": [
+        "M669 A0.00:-1900.26:-279.79 B1645.58:950.07:-279.91 C-1646.15:950.55:-280.03 D0.00:0.00:1900.84"
+      ],
+      "journal_points": 48,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.4691987919086155,
+        "max_fold_std_mm": 0.6636075100355994,
+        "path_shifts_mm": [
+          0.44157046383877474,
+          0.23032236266565276,
+          0.23426581438103966,
+          0.23744206863767203,
+          0.3409585128937124,
+          0.1313553778735589,
+          0.351519690825455,
+          0.5419862222733877
+        ],
+        "path_errors_mm": [
+          0.036911500549310076,
+          0.024970653584585518,
+          0.03149403270577428,
+          0.02761885597360971,
+          0.06191520323928979,
+          0.011899999042552845,
+          0.04747223628719076,
+          0.02451099015249269
+        ],
+        "max_shift_mm": 0.5419862222733877,
+        "max_path_error_mm": 0.06191520323928979,
+        "effective_extension_scale": 0.9962729959888812,
+        "extension_scale_std": 0.06132707511732468,
+        "rms_mm": 0.023887095792459734,
+        "inlier_fraction": 1.0,
+        "points": 48,
+        "sweeps": 8,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.2661534570074611
+        ],
+        "one_percent_scale_mm": 19.008446479688004,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.4292449199999999,
+      "unapplied": []
+    }
+  },
+  "hangprinter_5": {
+    "base1": {
+      "case": "hangprinter_5",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "good-fit",
+      "machine_s": 2389.236,
+      "controller_cpu_s": 79.906554724,
+      "tree_cpu_s": 292.67697899999996,
+      "wall_s": 499.14870667499997,
+      "scene_sha256": "9d2921666dc0e3eee63f7954ad3b7ceca285e574519dda6d3c48946a4c7286d7",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 100,
+      "fit_sweeps": 5,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.21000000000003638,
+          0.160000000000025
+        ],
+        [
+          -0.2599999999999909,
+          0.01,
+          0.25
+        ],
+        [
+          0.0,
+          -0.01999999999998181,
+          0.18999999999999773
+        ],
+        [
+          0.03999999999996362,
+          0.0,
+          0.14999999999997726
+        ],
+        [
+          0.0,
+          0.0,
+          0.2300000000000182
+        ]
+      ],
+      "max_mm": 0.2599999999999909,
+      "applied_commands": [
+        "M669 A0.00:-1899.79:-279.84 B1899.74:0.01:-279.75 C0.00:1899.98:-279.81 D-1899.96:-0.00:-279.85 I0.00:0.00:1900.23"
+      ],
+      "journal_points": 180,
+      "rejected_paths": 0
+    },
+    "candidate": {
+      "case": "hangprinter_5",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1526.816,
+      "controller_cpu_s": 6.983053939,
+      "tree_cpu_s": 139.357887,
+      "wall_s": 319.04322297499994,
+      "scene_sha256": "9d2921666dc0e3eee63f7954ad3b7ceca285e574519dda6d3c48946a4c7286d7",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.599999999999909,
+          0.589999999999975
+        ],
+        [
+          0.25,
+          -0.16,
+          0.07999999999998408
+        ],
+        [
+          -0.03,
+          0.35999999999989996,
+          -0.35000000000002274
+        ],
+        [
+          0.25,
+          0.12,
+          0.2599999999999909
+        ],
+        [
+          0.0,
+          0.0,
+          -0.2899999999999636
+        ]
+      ],
+      "max_mm": 0.599999999999909,
+      "applied_commands": [
+        "M669 A0.00:-1899.40:-279.41 B1900.25:-0.16:-279.92 C-0.03:1900.36:-280.35 D-1899.75:0.12:-279.74 I0.00:0.00:1899.71"
+      ],
+      "journal_points": 42,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.7642934378639941,
+        "max_fold_std_mm": 1.614742777462677,
+        "path_shifts_mm": [
+          1.9058386150992743,
+          0.602960970815533,
+          0.37526702758986596,
+          1.8348115913392329,
+          0.15722046130032474,
+          0.45676895633038483,
+          0.5349450933997391
+        ],
+        "path_errors_mm": [
+          0.06958738533555119,
+          0.03411796086464769,
+          0.02046665207701022,
+          0.14271691236902914,
+          0.03009918181702989,
+          0.02668271978096123,
+          0.03637848852034754
+        ],
+        "max_shift_mm": 1.9058386150992743,
+        "max_path_error_mm": 0.14271691236902914,
+        "effective_extension_scale": 1.0166536606721717,
+        "extension_scale_std": 0.07650488755463297,
+        "rms_mm": 0.028485393114574372,
+        "inlier_fraction": 1.0,
+        "points": 42,
+        "sweeps": 7,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.017600585138988902,
+          -0.11828968537308555
+        ],
+        "one_percent_scale_mm": 19.00360962666321,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.4373273040000001,
+      "unapplied": []
+    },
+    "compact": {
+      "case": "hangprinter_5",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "6"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1694.606,
+      "controller_cpu_s": 6.923930128,
+      "tree_cpu_s": 144.603828,
+      "wall_s": 258.43884176100005,
+      "scene_sha256": "9d2921666dc0e3eee63f7954ad3b7ceca285e574519dda6d3c48946a4c7286d7",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 16,
+      "fit_sweeps": 4,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.4900000000000091,
+          0.45999999999997954
+        ],
+        [
+          0.36999999999989086,
+          -0.1,
+          0.029999999999972715
+        ],
+        [
+          0.1,
+          0.19000000000005457,
+          -0.040000000000020464
+        ],
+        [
+          -0.4800000000000182,
+          0.07,
+          0.060000000000002274
+        ],
+        [
+          0.0,
+          0.0,
+          0.5299999999999727
+        ]
+      ],
+      "max_mm": 0.5299999999999727,
+      "applied_commands": [
+        "M669 A0.00:-1899.51:-279.54 B1900.37:-0.10:-279.97 C0.10:1900.19:-280.04 D-1900.48:0.07:-279.94 I0.00:0.00:1900.53"
+      ],
+      "journal_points": 40,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.8996979214943072,
+        "max_fold_std_mm": 2.5498902590122676,
+        "path_shifts_mm": [
+          1.3067616668214197,
+          1.1095694890972219,
+          0.9079196192606956,
+          1.056211389527513,
+          0.19976334182400637,
+          0.08199480911909161,
+          0.2863149772076329,
+          0.40748236532720333
+        ],
+        "path_errors_mm": [
+          0.052331235400374765,
+          0.04286625206957285,
+          0.024400885748555427,
+          0.04369446754843448,
+          0.04036789092179756,
+          0.009668421227343686,
+          0.029408637579077874,
+          0.03662696856647438
+        ],
+        "max_shift_mm": 1.3067616668214197,
+        "max_path_error_mm": 0.052331235400374765,
+        "effective_extension_scale": 0.9427426635506457,
+        "extension_scale_std": 0.07190998504794595,
+        "rms_mm": 0.022236406481381206,
+        "inlier_fraction": 1.0,
+        "points": 40,
+        "sweeps": 8,
+        "profiled_paths": 4,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.007833170130913844,
+          -0.15186908446516473
+        ],
+        "one_percent_scale_mm": 19.00534833660181,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.4969164579999994,
+      "unapplied": [
+        {
+          "points": 36,
+          "path_mm": 0.09407359077086952,
+          "std_mm": 0.9208214314583745,
+          "shift_mm": 2.7183969059624102,
+          "max_mm": 1.037841970756972
+        }
+      ]
+    }
+  },
+  "hangprinter_5_pulley_reduced": {
+    "base1": {
+      "case": "hangprinter_5_pulley_reduced",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "good-fit",
+      "machine_s": 2438.142,
+      "controller_cpu_s": 326.61587369200004,
+      "tree_cpu_s": 759.5563089999999,
+      "wall_s": 1393.3270724029999,
+      "scene_sha256": "dd5dcd9f50ff3183fbe3b30caf948af9ab350125c72795ac1b23a9f86a6ac778",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 100,
+      "fit_sweeps": 5,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.2799999999999727,
+          0.18999999999999773
+        ],
+        [
+          -0.15000000000009095,
+          0.01,
+          0.20999999999997954
+        ],
+        [
+          -0.02,
+          -0.18000000000006366,
+          0.11000000000001364
+        ],
+        [
+          -0.049999999999954525,
+          -0.01,
+          0.08999999999997499
+        ],
+        [
+          0.0,
+          0.0,
+          0.5
+        ]
+      ],
+      "max_mm": 0.5,
+      "applied_commands": [
+        "M669 A0.00:-1899.72:-279.81 B1899.85:0.01:-279.79 C-0.02:1899.82:-279.89 D-1900.05:-0.01:-279.91 I0.00:0.00:1900.50"
+      ],
+      "journal_points": 180,
+      "rejected_paths": 0
+    },
+    "candidate": {
+      "case": "hangprinter_5_pulley_reduced",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1556.392,
+      "controller_cpu_s": 6.726897430999999,
+      "tree_cpu_s": 272.37091599999997,
+      "wall_s": 566.4146020430001,
+      "scene_sha256": "dd5dcd9f50ff3183fbe3b30caf948af9ab350125c72795ac1b23a9f86a6ac778",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          0.0,
+          0.01999999999998181,
+          0.12000000000000455
+        ],
+        [
+          -0.22000000000002728,
+          -0.15,
+          0.11000000000001364
+        ],
+        [
+          0.03,
+          0.2999999999999545,
+          -0.10000000000002274
+        ],
+        [
+          -0.2599999999999909,
+          0.08,
+          0.009999999999990905
+        ],
+        [
+          0.0,
+          0.0,
+          0.2400000000000091
+        ]
+      ],
+      "max_mm": 0.2999999999999545,
+      "applied_commands": [
+        "M669 A0.00:-1899.98:-279.88 B1899.78:-0.15:-279.89 C0.03:1900.30:-280.10 D-1900.26:0.08:-279.99 I0.00:0.00:1900.24"
+      ],
+      "journal_points": 42,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.5024683667484695,
+        "max_fold_std_mm": 0.8796135626013452,
+        "path_shifts_mm": [
+          0.7320507841171899,
+          0.7054895555624472,
+          0.4453856245638238,
+          1.5428372297795414,
+          0.2756627320254137,
+          0.21791092985573413,
+          0.4771542680306933
+        ],
+        "path_errors_mm": [
+          0.04898218014748783,
+          0.05553250581137195,
+          0.04948271767542324,
+          0.12216342126375926,
+          0.03234552371772034,
+          0.05736965553664815,
+          0.035539120812866136
+        ],
+        "max_shift_mm": 1.5428372297795414,
+        "max_path_error_mm": 0.12216342126375926,
+        "effective_extension_scale": 0.914436650906513,
+        "extension_scale_std": 0.08047368557978489,
+        "rms_mm": 0.026897982767256707,
+        "inlier_fraction": 1.0,
+        "points": 42,
+        "sweeps": 7,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0027056067079146285,
+          -0.06146547446791072
+        ],
+        "one_percent_scale_mm": 19.00296005146091,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.43549890300000005,
+      "unapplied": []
+    }
+  },
+  "hangprinter_5_pulley_reduced_hyst_stickslip": {
+    "base1": {
+      "case": "hangprinter_5_pulley_reduced_hyst_stickslip",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "good-fit",
+      "machine_s": 2332.06,
+      "controller_cpu_s": 79.580737271,
+      "tree_cpu_s": 804.590827,
+      "wall_s": 1470.019675272,
+      "scene_sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 100,
+      "fit_sweeps": 5,
+      "anchor_errors_mm": [
+        [
+          6.377596262879413e-17,
+          1.4555082158346977,
+          1.3751675440925055
+        ],
+        [
+          -0.5280011993725111,
+          0.06558052809646764,
+          0.8601906721445971
+        ],
+        [
+          -0.34527112615394806,
+          0.0914491382950473,
+          0.37640927818750924
+        ],
+        [
+          -0.8299695462712862,
+          -0.06562503578217305,
+          0.5159823956204832
+        ],
+        [
+          5.744712728249072e-12,
+          -2.9934775869267567e-12,
+          -0.5239718521506802
+        ]
+      ],
+      "max_mm": 1.4555082158346977,
+      "applied_commands": [
+        "M669 A0.00:-1897.47:-285.13 B1897.58:3.11:-265.92 C-4.57:1901.22:-293.74 D-1902.62:-1.19:-238.74 I0.00:0.00:1899.54"
+      ],
+      "journal_points": 180,
+      "rejected_paths": 0
+    },
+    "candidate": {
+      "case": "hangprinter_5_pulley_reduced_hyst_stickslip",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 2,
+      "applied": false,
+      "stop": "unreliable-rough-bootstrap",
+      "machine_s": 2464.658,
+      "controller_cpu_s": 8.813311821000001,
+      "tree_cpu_s": 611.12865,
+      "wall_s": 900.2785243850001,
+      "scene_sha256": "c77ad0c63153583ead02fc0d5dbddb239968ff12700d854230a81724951d8b9c",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 48,
+      "fit_sweeps": 8,
+      "journal_points": 72,
+      "rejected_paths": 0,
+      "prefix_replay_cpu_s": 1.0636056920000003,
+      "unapplied": [
+        {
+          "points": 42,
+          "path_mm": 0.3606134202722381,
+          "std_mm": 0.6349081668463898,
+          "shift_mm": 3.917479621531935,
+          "max_mm": 4.46107752853186
+        },
+        {
+          "points": 48,
+          "path_mm": 0.28499425115416455,
+          "std_mm": 0.5591300926612763,
+          "shift_mm": 3.1213929171373627,
+          "max_mm": 4.698795697993091
+        },
+        {
+          "points": 54,
+          "path_mm": 0.29718335371291327,
+          "std_mm": 0.48394125928646037,
+          "shift_mm": 2.559383871827917,
+          "max_mm": 5.25646689694986
+        },
+        {
+          "points": 60,
+          "path_mm": 0.19312634849421867,
+          "std_mm": 0.4333441222292808,
+          "shift_mm": 1.4831966996563182,
+          "max_mm": 6.2191313968758095
+        },
+        {
+          "points": 66,
+          "path_mm": 0.19651536087622223,
+          "std_mm": 0.41480438664857117,
+          "shift_mm": 1.338095001655515,
+          "max_mm": 6.040469054342566
+        },
+        {
+          "points": 72,
+          "path_mm": 0.19507740487447386,
+          "std_mm": 0.40064685895741275,
+          "shift_mm": 1.2483192341150726,
+          "max_mm": 5.751720589680417
+        }
+      ]
+    }
+  },
+  "blind0": {
+    "base2": {
+      "case": "blind0",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "bootstrap-validation",
+      "machine_s": 4495.742,
+      "controller_cpu_s": 392.630079722,
+      "tree_cpu_s": 783.265622,
+      "wall_s": 1478.793211772,
+      "scene_sha256": "1fef77deac372d50df1702b3c1d954fd6d3912dcec95a5feed92e0bebcbc5767",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 209,
+      "fit_sweeps": 11,
+      "anchor_errors_mm": [
+        [
+          -5.636992932592895e-15,
+          1.0524819078502787,
+          0.7160169389642874
+        ],
+        [
+          0.0159329948537561,
+          -0.06896595669513772,
+          0.31831239969807257
+        ],
+        [
+          0.18557754505673074,
+          0.130068048359135,
+          0.5137287048321468
+        ],
+        [
+          3.9192883649453815e-13,
+          -4.568714352797578e-12,
+          -0.11787390566951217
+        ]
+      ],
+      "max_mm": 1.0524819078502787,
+      "applied_commands": [
+        "M669 A0.00:-1956.05:-294.24 B1488.99:1158.66:-308.80 C-1715.01:822.34:-299.41 D0.00:0.00:2050.69"
+      ],
+      "journal_points": 289,
+      "rejected_paths": 0
+    },
+    "reserve": {
+      "case": "blind0",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1953.1680000000001,
+      "controller_cpu_s": 8.324875477,
+      "tree_cpu_s": 150.018106,
+      "wall_s": 347.8704062910001,
+      "scene_sha256": "1fef77deac372d50df1702b3c1d954fd6d3912dcec95a5feed92e0bebcbc5767",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 30,
+      "rough_sweeps": 5,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          -5.636992932592895e-15,
+          2.4924819078503333,
+          1.3860169389643033
+        ],
+        [
+          -1.8540670051463621,
+          -1.1389659566953014,
+          1.1783123996980862
+        ],
+        [
+          2.1855775450567307,
+          -1.2799319516409469,
+          1.2237287048321832
+        ],
+        [
+          3.9192883649453815e-13,
+          -4.568714352797578e-12,
+          0.42212609433045145
+        ]
+      ],
+      "max_mm": 2.4924819078503333,
+      "applied_commands": [
+        "M669 A0.00:-1954.61:-293.57 B1487.12:1157.59:-307.94 C-1713.01:820.93:-298.70 D0.00:0.00:2051.23"
+      ],
+      "journal_points": 48,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.6180932793454863,
+        "max_fold_std_mm": 0.9596230334567938,
+        "path_shifts_mm": [
+          1.9449455908229192,
+          1.3842675970925438,
+          0.4795676064921335,
+          0.07758989962219837,
+          0.4638136735460505,
+          1.102600524901694,
+          1.1657353705955877,
+          1.4751533731427762
+        ],
+        "path_errors_mm": [
+          0.11942737221192481,
+          0.11408490309533373,
+          0.02277413198790804,
+          0.025462956025692006,
+          0.026889091971742742,
+          0.02266873149020235,
+          0.04994943047432013,
+          0.12889662344570618
+        ],
+        "max_shift_mm": 1.9449455908229192,
+        "max_path_error_mm": 0.12889662344570618,
+        "effective_extension_scale": 1.2972569608999214,
+        "extension_scale_std": 0.06467729047274626,
+        "rms_mm": 0.04793691236417464,
+        "inlier_fraction": 1.0,
+        "points": 48,
+        "sweeps": 8,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.43137366546079126
+        ],
+        "one_percent_scale_mm": 20.512270218374965,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.4279517410000002,
+      "unapplied": []
+    }
+  },
+  "blind1": {
+    "base2": {
+      "case": "blind1",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "stable-estimate",
+      "machine_s": 3892.448,
+      "controller_cpu_s": 184.296896433,
+      "tree_cpu_s": 991.0235190000001,
+      "wall_s": 1663.213083564,
+      "scene_sha256": "ace379823d246d3e446f5616ab23713177fbdb06a0561d29a526f4f04d710144",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 160,
+      "fit_sweeps": 8,
+      "anchor_errors_mm": [
+        [
+          9.228148851665196e-15,
+          0.46398398288556564,
+          -0.38551802644866484
+        ],
+        [
+          0.5984176722920438,
+          0.6079620811042332,
+          -0.5501143670114459
+        ],
+        [
+          2.2360107398972104,
+          -0.8081251086032353,
+          0.06860478338089138
+        ],
+        [
+          -4.112531658432799e-13,
+          2.3150925614150333e-12,
+          0.8467732256929139
+        ]
+      ],
+      "max_mm": 2.2360107398972104,
+      "applied_commands": [
+        "M669 A0.00:-2060.42:-307.31 B1488.07:1094.82:-248.94 C-1670.82:765.35:-251.24 D0.00:0.00:1746.94"
+      ],
+      "journal_points": 240,
+      "rejected_paths": 5
+    },
+    "reserve": {
+      "case": "blind1",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1759.1480000000001,
+      "controller_cpu_s": 8.331455507000001,
+      "tree_cpu_s": 362.204138,
+      "wall_s": 636.6162202819999,
+      "scene_sha256": "ace379823d246d3e446f5616ab23713177fbdb06a0561d29a526f4f04d710144",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 30,
+      "rough_sweeps": 5,
+      "fit_points": 18,
+      "fit_sweeps": 3,
+      "anchor_errors_mm": [
+        [
+          9.228148851665196e-15,
+          -0.5860160171141615,
+          -0.4355180264486762
+        ],
+        [
+          1.3984176722919983,
+          0.777962081104306,
+          -0.7501143670114345
+        ],
+        [
+          -0.47398926010282594,
+          0.3918748913966965,
+          -0.23139521661909157
+        ],
+        [
+          -4.112531658432799e-13,
+          2.3150925614150333e-12,
+          1.3667732256928957
+        ]
+      ],
+      "max_mm": 1.3984176722919983,
+      "applied_commands": [
+        "M669 A0.00:-2061.47:-307.36 B1488.87:1094.99:-249.14 C-1673.53:766.55:-251.54 D0.00:0.00:1747.46"
+      ],
+      "journal_points": 48,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.7082725055337667,
+        "max_fold_std_mm": 1.413427711870743,
+        "path_shifts_mm": [
+          0.6909876867087585,
+          1.2316620229181545,
+          0.6342655069585525,
+          0.13149519704358004,
+          0.9785727993759876,
+          1.2738540090613257,
+          1.3794096974946695,
+          1.1334522638031268
+        ],
+        "path_errors_mm": [
+          0.07330744309184765,
+          0.08129616017553062,
+          0.04595867997104177,
+          0.039285982447614234,
+          0.04125635261825077,
+          0.09295939303690133,
+          0.016299363855927725,
+          0.09156633744080234
+        ],
+        "max_shift_mm": 1.3794096974946695,
+        "max_path_error_mm": 0.09295939303690133,
+        "effective_extension_scale": 0.9126401911415067,
+        "extension_scale_std": 0.05399147123556541,
+        "rms_mm": 0.04742921230012044,
+        "inlier_fraction": 1.0,
+        "points": 48,
+        "sweeps": 8,
+        "profiled_paths": 3,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          0.16826874776345427
+        ],
+        "one_percent_scale_mm": 20.61472054473027,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.3991948970000001,
+      "unapplied": []
+    }
+  },
+  "blind2": {
+    "base2": {
+      "case": "blind2",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "good-fit",
+      "machine_s": 2587.18,
+      "controller_cpu_s": 103.145495049,
+      "tree_cpu_s": 340.917914,
+      "wall_s": 626.7571478739999,
+      "scene_sha256": "775d75ea9614cf43be2dd642bd77e4e585732bc8e1152a8a5993e98ef222542c",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 78,
+      "rough_sweeps": 4,
+      "fit_points": 120,
+      "fit_sweeps": 6,
+      "anchor_errors_mm": [
+        [
+          9.783794811517458e-15,
+          -0.0030132099213915353,
+          0.26986536390700167
+        ],
+        [
+          0.3529545693190812,
+          0.24872670840022693,
+          0.32638010719995236
+        ],
+        [
+          -0.20255561754018458,
+          0.372624789481506,
+          0.23274720369539637
+        ],
+        [
+          -0.9041800092750236,
+          -0.2373069374417014,
+          0.19587377313860088
+        ],
+        [
+          -3.9025787615844704e-12,
+          1.706360014835802e-12,
+          1.5377469692339218
+        ]
+      ],
+      "max_mm": 1.5377469692339218,
+      "applied_commands": [
+        "M669 A0.00:-1766.93:-309.90 B2061.04:-157.51:-296.14 C50.98:1729.79:-281.60 D-1984.63:159.97:-281.79 I0.00:0.00:1780.98"
+      ],
+      "journal_points": 198,
+      "rejected_paths": 0
+    },
+    "reserve": {
+      "case": "blind2",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 2042.2060000000001,
+      "controller_cpu_s": 8.563089804,
+      "tree_cpu_s": 187.858785,
+      "wall_s": 425.72154773400007,
+      "scene_sha256": "775d75ea9614cf43be2dd642bd77e4e585732bc8e1152a8a5993e98ef222542c",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 36,
+      "fit_sweeps": 6,
+      "anchor_errors_mm": [
+        [
+          9.783794811517458e-15,
+          -0.18301320992122783,
+          0.10986536390697665
+        ],
+        [
+          -0.04704543068100975,
+          -0.171273291599789,
+          0.01638010719995009
+        ],
+        [
+          0.07744438245981655,
+          0.7126247894816515,
+          0.0027472036954350187
+        ],
+        [
+          0.13581999072516737,
+          0.05269306255829065,
+          0.21587377313863954
+        ],
+        [
+          -3.9025787615844704e-12,
+          1.706360014835802e-12,
+          -0.7422530307660509
+        ]
+      ],
+      "max_mm": 0.7422530307660509,
+      "applied_commands": [
+        "M669 A0.00:-1767.11:-310.06 B2060.64:-157.93:-296.45 C51.26:1730.13:-281.83 D-1983.59:160.26:-281.77 I0.00:0.00:1778.70"
+      ],
+      "journal_points": 60,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.4725777051385104,
+        "max_fold_std_mm": 0.6059699103453567,
+        "path_shifts_mm": [
+          0.939223263130973,
+          0.4970565567836413,
+          0.36177660274327617,
+          0.32915347270506207,
+          0.37847504998904047,
+          0.23256792581439012,
+          0.15098918153252833,
+          0.4278845472377272,
+          0.13363176615429728,
+          0.7052419167116181
+        ],
+        "path_errors_mm": [
+          0.08176463991947441,
+          0.05128430160252411,
+          0.019170744070292324,
+          0.028686143955277743,
+          0.03167558610531203,
+          0.05118225154685585,
+          0.023389916691254814,
+          0.056711013751681,
+          0.026579629283106334,
+          0.0735762252408379
+        ],
+        "max_shift_mm": 0.939223263130973,
+        "max_path_error_mm": 0.08176463991947441,
+        "effective_extension_scale": 1.1838560132826725,
+        "extension_scale_std": 0.03347678296072063,
+        "rms_mm": 0.03448401284464453,
+        "inlier_fraction": 1.0,
+        "points": 60,
+        "sweeps": 10,
+        "profiled_paths": 6,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          0.007386257634569912,
+          -0.14961406734346938
+        ],
+        "one_percent_scale_mm": 20.606366770400612,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.683965626,
+      "unapplied": [
+        {
+          "points": 42,
+          "path_mm": 0.18757788783960955,
+          "std_mm": 0.6348138056302165,
+          "shift_mm": 2.6644080606938707,
+          "max_mm": 1.143872141166412
+        },
+        {
+          "points": 48,
+          "path_mm": 0.1635136087240507,
+          "std_mm": 0.5800714519076374,
+          "shift_mm": 2.6864471681403566,
+          "max_mm": 0.7447345909199612
+        },
+        {
+          "points": 54,
+          "path_mm": 0.13167067699023696,
+          "std_mm": 0.5216789559221982,
+          "shift_mm": 2.8070303925760784,
+          "max_mm": 0.7382169193879236
+        }
+      ]
+    }
+  },
+  "blind3": {
+    "base2": {
+      "case": "blind3",
+      "args": [],
+      "code": 0,
+      "applied": true,
+      "stop": "good-fit",
+      "machine_s": 2108.984,
+      "controller_cpu_s": 221.965039365,
+      "tree_cpu_s": 816.259654,
+      "wall_s": 1217.433239179,
+      "scene_sha256": "da439b37e57b5a597dd8ec37db9160cc65abb028840c9c5812d2007b45b5a867",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 80,
+      "rough_sweeps": 4,
+      "fit_points": 100,
+      "fit_sweeps": 5,
+      "anchor_errors_mm": [
+        [
+          5.330613796278404e-16,
+          1.2573100180989059,
+          0.8235099316751189
+        ],
+        [
+          -0.5281610078930044,
+          0.05491424813595813,
+          0.5537625936051427
+        ],
+        [
+          -0.20986382471687648,
+          0.06419098141213908,
+          0.24064916592072905
+        ],
+        [
+          -0.5436215677032123,
+          -0.1643080735159117,
+          0.20813687120300983
+        ],
+        [
+          3.479596789839554e-12,
+          -6.545003932475716e-12,
+          0.338937046480396
+        ]
+      ],
+      "max_mm": 1.2573100180989059,
+      "applied_commands": [
+        "M669 A0.00:-1920.96:-290.62 B1909.91:185.02:-273.59 C-253.73:1874.38:-284.27 D-1926.60:-249.49:-308.24 I0.00:0.00:1748.92"
+      ],
+      "journal_points": 180,
+      "rejected_paths": 0
+    },
+    "reserve": {
+      "case": "blind3",
+      "args": [
+        "--joint-sweeps",
+        "--max-steps",
+        "8"
+      ],
+      "code": 0,
+      "applied": true,
+      "stop": "joint-validation",
+      "machine_s": 1669.9460000000001,
+      "controller_cpu_s": 8.182882323000001,
+      "tree_cpu_s": 433.9703,
+      "wall_s": 700.9935097920002,
+      "scene_sha256": "da439b37e57b5a597dd8ec37db9160cc65abb028840c9c5812d2007b45b5a867",
+      "rrf_sha256": "2d5389006d4f729cd318875f48bcada83cc306a98c2ae0333a087b900d653803",
+      "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae",
+      "rough_points": 24,
+      "rough_sweeps": 4,
+      "fit_points": 30,
+      "fit_sweeps": 5,
+      "anchor_errors_mm": [
+        [
+          5.330613796278404e-16,
+          1.337310018098833,
+          0.8035099316751371
+        ],
+        [
+          -1.0681610078931953,
+          -0.475085751864043,
+          0.6737625936050904
+        ],
+        [
+          -0.11986382471687307,
+          1.4841909814119845,
+          -0.5393508340793005
+        ],
+        [
+          -1.113621567703376,
+          -0.0943080735158901,
+          -0.4918631287969788
+        ],
+        [
+          3.479596789839554e-12,
+          -6.545003932475716e-12,
+          -0.9510629535195676
+        ]
+      ],
+      "max_mm": 1.4841909814119845,
+      "applied_commands": [
+        "M669 A0.00:-1920.88:-290.64 B1909.37:184.49:-273.47 C-253.64:1875.80:-285.05 D-1927.17:-249.42:-308.94 I0.00:0.00:1747.63"
+      ],
+      "journal_points": 54,
+      "rejected_paths": 0,
+      "checks": {
+        "max_std_mm": 0.6221154098936736,
+        "max_fold_std_mm": 0.8972928914390289,
+        "path_shifts_mm": [
+          1.79060795657757,
+          0.8241646607019055,
+          0.2270408443200562,
+          0.7129137355880023,
+          0.2351012858446313,
+          0.7811948164386631,
+          0.23350168156237963,
+          0.9858638994043135,
+          0.7011790342697014
+        ],
+        "path_errors_mm": [
+          0.13141476213194853,
+          0.06268141199688253,
+          0.04673232339269956,
+          0.07466004005183971,
+          0.042119423905469994,
+          0.07916508396245975,
+          0.03798568367081747,
+          0.06006180193323811,
+          0.1022030164664053
+        ],
+        "max_shift_mm": 1.79060795657757,
+        "max_path_error_mm": 0.13141476213194853,
+        "effective_extension_scale": 1.1272277010697516,
+        "extension_scale_std": 0.041975098194446635,
+        "rms_mm": 0.05462307662998678,
+        "inlier_fraction": 1.0,
+        "points": 54,
+        "sweeps": 9,
+        "profiled_paths": 5,
+        "range_intercepts_mm": [
+          0.0,
+          0.0,
+          0.0,
+          -0.05091184618126365,
+          -0.005445768087259213
+        ],
+        "one_percent_scale_mm": 19.271697595093567,
+        "scope": "conditional_on_encoder_scale_and_winding_model",
+        "failed_checks": [],
+        "accepted": true
+      },
+      "prefix_replay_cpu_s": 0.612612863999999,
+      "unapplied": [
+        {
+          "points": 42,
+          "path_mm": 0.18524687692670644,
+          "std_mm": 0.787849008323376,
+          "shift_mm": 2.831796945108097,
+          "max_mm": 1.9224971612247828
+        },
+        {
+          "points": 48,
+          "path_mm": 0.1801531602352192,
+          "std_mm": 0.6843754068372493,
+          "shift_mm": 2.4508546213632068,
+          "max_mm": 1.69007607285198
+        }
+      ]
+    }
+  }
+}

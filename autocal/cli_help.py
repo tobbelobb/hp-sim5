@@ -9,7 +9,7 @@ _EVERYDAY = {
     "Calibration": {
         "help", "help_research", "machine_type", "dataset", "no_collect",
         "max_steps", "patience", "precision", "find_radii", "find_buildup_factor",
-        "base_radii", "buildup_factor", "line_width", "r0_bounds", "b_bounds", "shape", "fit",
+        "base_radii", "buildup_factor", "line_width", "r0_bounds", "b_bounds", "shape", "fit", "joint_sweeps",
     },
     "Collection and simulation": {
         "firmware", "config", "sim", "headless_sim", "collector_args", "speedup", "sweep_points",
