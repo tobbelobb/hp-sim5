@@ -117,6 +117,9 @@ function parseConfigFile(configPath, catalog, visited = new Set()) {
       canAddress: motorAddress?.canAddress ?? null,
       driver: motorAddress?.driver ?? null,
       hasMotorAddress: Boolean(motorAddress),
+      // `dir_pin: !...` inverts the direction signal: with fixed wiring the motor turns
+      // the other way for the same logical steps.
+      invertDir: /^\s*[\^~]*!/.test(currentOptions.get('dir_pin') ?? ''),
       rotationDistanceMm: parseOptionalNumber(currentOptions.get('rotation_distance')),
       microsteps: parseOptionalInteger(currentOptions.get('microsteps')),
       mechanicalAdvantage: 1,
