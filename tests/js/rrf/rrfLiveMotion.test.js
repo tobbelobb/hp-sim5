@@ -12,6 +12,9 @@ const REPLIES = [
   ['2,40,800000,3000,0,0,10,0,0', 'T,40.0,0.0', '3,41,803000,1500,0,0,5,0,0'],
 ];
 
+// The firmware states each remote driver's direction at the start of every reply.
+const DIRECTIONS = ['40', '41', '42', '43', '44', '55'].map((board) => `D,${board}.0,1,0`).join('\n');
+
 // Adjacent Idle runs are one hold, however a producer batches them.
 function holds(entries) {
   const out = [];
@@ -27,7 +30,9 @@ function liveBridge(replies) {
   const entries = [];
   const bridge = new RrfHttpBridge({
     remoteSpoolSystem: { addCommand: (command) => entries.push(command) },
-    fetchImpl: async () => ({ ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }),
+    fetchImpl: async (url) => (url.endsWith('/machine/code')
+      ? { ok: true, text: async () => `ok\n---MOTION---\n${DIRECTIONS}\n${replies.shift().join('\n')}\n` }
+      : { ok: false }),
   });
   return { bridge, entries };
 }
@@ -65,12 +70,12 @@ test('a reply to G-code sent before a simulator reset does not move the new worl
   const entries = [];
   let release;
   const replies = [
-    () => new Promise((resolve) => { release = () => resolve(`ok\n---MOTION---\n0,40,0,150000,0,0,100,0,0\n`); }),
-    async () => 'ok\n---MOTION---\n1,40,201000,1500,0,0,1,0,0\n',
+    () => new Promise((resolve) => { release = () => resolve(`ok\n---MOTION---\n${DIRECTIONS}\n0,40,0,150000,0,0,100,0,0\n`); }),
+    async () => `ok\n---MOTION---\n${DIRECTIONS}\n1,40,201000,1500,0,0,1,0,0\n`,
   ];
   const bridge = new RrfHttpBridge({
     remoteSpoolSystem: { addCommand: (command) => entries.push(command) },
-    fetchImpl: async () => ({ ok: true, text: replies.shift() }),
+    fetchImpl: async (url) => (url.endsWith('/machine/code') ? { ok: true, text: replies.shift() } : { ok: false }),
   });
   const delayed = bridge.sendGCode('G1 A100');
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -126,7 +131,9 @@ test('overlapping G-code keeps each reply\'s output with the context it was sent
   const replies = [['0,40,0,900000,0,0,600,0,0'], ['1,41,900000,1500,0,0,1,0,0']];
   const bridge = new RrfHttpBridge({
     remoteSpoolSystem: { addCommand: (command, context) => tagged.push(context.session) },
-    fetchImpl: async () => ({ ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }),
+    fetchImpl: async (url) => (url.endsWith('/machine/code')
+      ? { ok: true, text: async () => `ok\n---MOTION---\n${DIRECTIONS}\n${replies.shift().join('\n')}\n` }
+      : { ok: false }),
   });
   await Promise.all([
     bridge.sendGCode('G1 A600', { context: { session: 's:1' } }),

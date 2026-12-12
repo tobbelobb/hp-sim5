@@ -110,7 +110,7 @@ const torqueBridge = new RrfHttpBridge({
         ok: true,
         status: 200,
         statusText: 'OK',
-        text: async () => `-0.000030 Nm,\n---MOTION---\n{"capture_version":1}\n0,40,0,20793,0,0,10\nT,40,-0.000030`,
+        text: async () => `-0.000030 Nm,\n---MOTION---\n{"capture_version":1}\nD,40.0,1,0\n0,40,0,20793,0,0,10\nT,40,-0.000030`,
     }),
 });
 

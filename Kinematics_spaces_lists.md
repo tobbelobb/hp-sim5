@@ -213,6 +213,7 @@ So "Upward" is "Forward", although our list has the "bottom layer" on top, as nu
 
 Klipper and ReprapFirmware has a nice 1->3 forward transform based on [A Quadratic Approximation Approach](https://doi.org/10.1007/978-3-031-94608-0_1) by Mahnke
 & Caverly, and is tested to work better than most algorithms on noisy and skewed data from a range of different (simulated) machines.
+When it finds no acceptable pose, Klipper returns `None` and RRF reports the last known [X, Y, Z] (never motor positions), warns, and marks the axes not homed.
 
 Let's use "forward" more generally to mean any mapping taking us from lower type numbers to higher type numbers (not just to type 3).
 So the bottom-up mappings we described above are all little forward (sub-)transforms, taking us from one space to the next.

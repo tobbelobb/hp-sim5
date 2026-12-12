@@ -42,6 +42,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import autocal._autocal_common as ac
+from autocal.anchor_format import RRF_ANCHOR_LETTERS
 from autocal.spool_model import build_spool_model_params, dataset_with_modeled_lengths
 from autocal.sweep_types import MachineConfig, MachineType
 from autocal.theoretical_ellipse import (
@@ -95,11 +96,8 @@ def _dataset_geometry(dataset: dict) -> Tuple[str, int, int]:
 
 
 def _anchor_labels_for_machine_type(machine_type: str, *, num_anchors: int) -> List[str]:
-    machine_type = ac._normalize_machine_type(machine_type) or str(machine_type)
-    if machine_type in ("hangprinter_4", "hangprinter_5"):
-        labels = ["A", "B", "C", "D", "I"]
-    else:
-        labels = ["A", "B", "C", "D", "I", "J", "K", "L", "O"]
+    # Autocal and RRF name anchors by position (M669 letters), whatever the machine type.
+    labels = list(RRF_ANCHOR_LETTERS)
     if num_anchors > len(labels):
         labels.extend(f"P{idx}" for idx in range(len(labels), int(num_anchors)))
     return labels[:num_anchors]

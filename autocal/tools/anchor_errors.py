@@ -3,11 +3,13 @@
 import math
 import re
 
+from autocal.anchor_format import RRF_ANCHOR_LETTERS
+
 
 def parse_anchor_coordinates(text):
     """Extract firmware XYZ coordinates in motor order from an M669 reply or command."""
     anchors = {}
-    for name in 'ABCDIJKLO':
+    for name in RRF_ANCHOR_LETTERS:
         match = re.search(rf'\b{name}\s*:?\s*([-+\d.eE]+)[,:]\s*([-+\d.eE]+)[,:]\s*([-+\d.eE]+)', text)
         if match:
             anchors[name] = [float(v) for v in match.groups()]

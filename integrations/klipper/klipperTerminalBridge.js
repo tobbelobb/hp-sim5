@@ -54,21 +54,14 @@ function parseForceModeReplyTokens(replyText) {
     .filter((token) => token.length > 0);
 }
 
-const GCODE_AXIS_TO_STEPPER_AXIS = {
-  X: 'A',
-  Y: 'B',
-  Z: 'C',
-  U: 'D',
-  V: 'E',
-  W: 'F',
-};
+// Autocal sends raw motor moves (G1 H2) with RRF's Hangprinter axis letters:
+// anchor i is the i-th of X Y Z U V W A B. Klipper names the same anchor
+// stepper_<a + i>, so the letters must be translated by anchor index.
+const GCODE_AXIS_TO_ANCHOR_INDEX = new Map([...'XYZUVWAB'].map((letter, index) => [letter, index]));
 
-function normalizeStepperAxisForGcode(gcodeAxis) {
+function normalizeAnchorIndexForGcode(gcodeAxis) {
   const upper = String(gcodeAxis || '').trim().toUpperCase();
-  if (!upper) {
-    return null;
-  }
-  return GCODE_AXIS_TO_STEPPER_AXIS[upper] || upper;
+  return GCODE_AXIS_TO_ANCHOR_INDEX.has(upper) ? GCODE_AXIS_TO_ANCHOR_INDEX.get(upper) : null;
 }
 
 function parseRelativeForceMoveGcode(gcode) {
@@ -186,6 +179,32 @@ function resolveMotorTokens(tokens, catalog) {
   return { resolved };
 }
 
+// The live API streams Klipper's logical step counts (dump_stepper). The simulator stands
+// in for the MCU and the motor, which see the physical direction signal, so an inverted
+// stepper (`dir_pin: !...`) turns the other way, exactly as its compiled .serial does.
+// `origin` is the session's MCU position for this stepper (see mcuOrigins).
+export function toSimulatorStepperBatch(stepperName, batch = {}, { origin = 0, invertDir = false } = {}) {
+  const position = Number(batch.start_mcu_position) || 0;
+  const flip = (entry) => {
+    if (!invertDir) {
+      return entry;
+    }
+    if (Array.isArray(entry)) {
+      return [entry[0], -(Number(entry[1]) || 0), ...entry.slice(2)];
+    }
+    return entry && typeof entry === 'object' ? { ...entry, count: -(Number(entry.count) || 0) } : entry;
+  };
+  return {
+    name: stepperName,
+    first_clock: batch.first_clock,
+    first_time: batch.first_time ?? batch.first_step_time ?? null,
+    last_clock: batch.last_clock,
+    last_time: batch.last_time ?? batch.last_step_time ?? null,
+    start_mcu_position: invertDir ? origin - position : position - origin,
+    data: Array.isArray(batch.data) ? batch.data.map(flip) : [],
+  };
+}
+
 function formatEncoderReply(values) {
   if (!Array.isArray(values) || values.length === 0) {
     return '[ ]';
@@ -296,20 +315,19 @@ export function createKlipperTerminalBridge({
     driverToAxis,
   });
 
-  const resolveStepperByAxis = (() => {
-    const byAxis = new Map();
+  const resolveStepperByAnchorIndex = (() => {
+    const byAnchorIndex = new Map();
     const descriptors = Array.isArray(resolvedDriverCatalog?.stepperDescriptors)
-      ? [...resolvedDriverCatalog.stepperDescriptors]
+      ? resolvedDriverCatalog.stepperDescriptors
       : [];
-    descriptors.sort((left, right) => String(left?.stepperName || '').localeCompare(String(right?.stepperName || '')));
     for (const descriptor of descriptors) {
-      const axis = String(descriptor?.axis || '').toUpperCase();
-      if (!axis || byAxis.has(axis)) {
+      const anchorIndex = descriptor?.anchorIndex;
+      if (!Number.isInteger(anchorIndex) || byAnchorIndex.has(anchorIndex)) {
         continue;
       }
-      byAxis.set(axis, descriptor);
+      byAnchorIndex.set(anchorIndex, descriptor);
     }
-    return (axis) => byAxis.get(String(axis || '').toUpperCase()) || null;
+    return (anchorIndex) => byAnchorIndex.get(anchorIndex) || null;
   })();
 
   const rewriteGcodeLine = (gcode) => {
@@ -319,8 +337,8 @@ export function createKlipperTerminalBridge({
     }
     const forceMoveLines = [];
     for (const move of parsed.axisMoves) {
-      const stepperAxis = normalizeStepperAxisForGcode(move.axis);
-      const descriptor = resolveStepperByAxis(stepperAxis);
+      const anchorIndex = normalizeAnchorIndexForGcode(move.axis);
+      const descriptor = anchorIndex === null ? null : resolveStepperByAnchorIndex(anchorIndex);
       if (!descriptor?.stepperName) {
         return gcode;
       }
@@ -430,15 +448,10 @@ export function createKlipperTerminalBridge({
       type: 'klipper_api_stepper_batch',
       gcode: session.gcode,
       session: session.motionSession,
-      batch: {
-        name: stepperName,
-        first_clock: batch.first_clock,
-        first_time: batch.first_time ?? batch.first_step_time ?? null,
-        last_clock: batch.last_clock,
-        last_time: batch.last_time ?? batch.last_step_time ?? null,
-        start_mcu_position: (Number(batch.start_mcu_position) || 0) - mcuOrigins.get(originKey),
-        data: Array.isArray(batch.data) ? batch.data : [],
-      },
+      batch: toSimulatorStepperBatch(stepperName, batch, {
+        origin: mcuOrigins.get(originKey),
+        invertDir: Boolean(resolvedDriverCatalog?.stepperByName?.get(stepperName)?.invertDir),
+      }),
     });
     const lastTime = getStepperBatchLastTime(batch);
     if (Number.isFinite(lastTime)) {
@@ -659,7 +672,8 @@ export function createKlipperTerminalBridge({
         ? encoderReferences.get(referenceKey)
         : 0;
       const relative = Number.isFinite(rawValue) ? rawValue - reference : null;
-      values.push(Number.isFinite(relative) ? relative : null);
+      // Like RRF for a reversed driver, the reply reads in logical (firmware) direction.
+      values.push(Number.isFinite(relative) ? (descriptor?.invertDir ? -relative : relative) : null);
     }
     return formatEncoderReply(values);
   };
