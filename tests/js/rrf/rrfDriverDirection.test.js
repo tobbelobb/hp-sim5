@@ -73,17 +73,38 @@ test('direction rows are parsed strictly', () => {
   }
 });
 
-test.each([
-  // M400 before the M569: the first move ends before the change, the second starts after it.
-  ['G1; M400; M569 S0; G1', ['D,43.0,1,0', SHORTEN_D(0, 0), 'D,43.0,0,162500', SHORTEN_D(1, 162500)], 0],
-  // No M400: RRF runs the M569 before either move starts, so both turn the other way.
-  ['G1; M569 S0; G1', ['D,43.0,1,0', 'D,43.0,0,0', SHORTEN_D(0, 0), SHORTEN_D(1, 162500)], 680],
-  // A move sent ahead of an M569 but starting after it is reversed too, although its row comes first.
-  ['row sent before the change', ['D,43.0,1,0', SHORTEN_D(0, 0), SHORTEN_D(1, 200000), 'D,43.0,0,100000'], 0],
-])('a reply applies each direction change to the moves that start after it: %s', async (_, rows, steps) => {
+// A recording and a live reply interpret the same rows the same way.
+const playRecording = async (player, rows) => player.run(new Blob([rows.join('\n')]).stream(), FileFormat.RRF_CAN);
+const playLive = async (player, rows) => player.playReply(rows);
+
+describe.each([['live reply', playLive], ['recording', playRecording]])('%s', (_, play) => {
+  test.each([
+    // M400 before the M569: the first move ends before the change, the second starts after it.
+    ['G1; M400; M569 S0; G1', ['D,43.0,1,0', SHORTEN_D(0, 0), 'D,43.0,0,162500', SHORTEN_D(1, 162500)], 0],
+    // No M400: RRF runs the M569 before either move starts, so both turn the other way.
+    ['G1; M569 S0; G1', ['D,43.0,1,0', 'D,43.0,0,0', SHORTEN_D(0, 0), SHORTEN_D(1, 162500)], 680],
+    // A move sent ahead of an M569 but starting after it is reversed too, although its row comes first.
+    ['row sent before the change', ['D,43.0,1,0', SHORTEN_D(0, 0), SHORTEN_D(1, 200000), 'D,43.0,0,100000'], 0],
+    // Two queued moves, one change between their starts, and a change back after both started.
+    ['change between queued moves', ['D,43.0,1,0', SHORTEN_D(0, 0), SHORTEN_D(1, 200000), SHORTEN_D(2, 400000),
+      'D,43.0,0,300000', 'D,43.0,1,500000'], -340],
+  ])('each direction change applies to the moves that start after it: %s', async (_, rows, steps) => {
+    const { player, commands } = newPlayer();
+    await play(player, rows);
+    expect(finalAngles(commands).D).toBeCloseTo(steps * STEP_ANGLE_RAD, 12);
+  });
+
+  test('direction rows out of time order are refused', async () => {
+    const { player } = newPlayer();
+    await expect(play(player, ['D,43.0,1,100', 'D,43.0,0,50', SHORTEN_D(0, 200)])).rejects.toThrow('changed direction at tick 50, before its previous change at tick 100');
+  });
+});
+
+test('a recording without direction rows uses its declared directions, then RRF\'s default', async () => {
   const { player, commands } = newPlayer();
-  await player.playReply(rows);
-  expect(finalAngles(commands).D).toBeCloseTo(steps * STEP_ANGLE_RAD, 12);
+  player.setDriverDirections(new Map([[43, false]]));
+  await playRecording(player, [SHORTEN_D(0, 0), '1,42,0,0,1000,0,100,0,0']);
+  expect(finalAngles(commands)).toMatchObject({ D: expect.closeTo(340 * STEP_ANGLE_RAD, 12), C: expect.closeTo(100 * STEP_ANGLE_RAD, 12) });
 });
 
 test('a reply that does not state a moving driver\'s direction is refused, not guessed', async () => {
@@ -91,31 +112,32 @@ test('a reply that does not state a moving driver\'s direction is refused, not g
   await expect(player.playReply([SHORTEN_D(0, 0)])).rejects.toThrow('reported no direction for RRF driver 43.0');
   const late = newPlayer();
   await expect(late.player.playReply([SHORTEN_D(0, 0), 'D,43.0,1,10'])).rejects.toThrow('reported no direction');
+  // Directions declared for recordings do not stand in for the firmware's.
+  const declared = newPlayer();
+  declared.player.setDriverDirections(new Map([[43, true]]));
+  await expect(declared.player.playReply([SHORTEN_D(0, 0)])).rejects.toThrow('reported no direction');
 });
 
-test('a recording whose direction change comes after a move it should have reversed is refused', async () => {
-  const play = async (rows) => newPlayer().player.run(new Blob([rows.join('\n')]).stream(), FileFormat.RRF_CAN);
-  await expect(play(['D,43.0,1,0', SHORTEN_D(0, 200000), 'D,43.0,0,100000'])).rejects.toThrow('changed direction at tick 100000');
-  // Restating the direction in force is harmless.
-  await expect(play(['D,43.0,1,0', SHORTEN_D(0, 200000), 'D,43.0,1,100000'])).resolves.toBeUndefined();
-});
-
-test('after the firmware clock restarts, the new session\'s directions apply', async () => {
+test('each reply states its own directions: an earlier reply\'s do not carry over', async () => {
   const { player, commands } = newPlayer();
-  await player.playReply(['D,43.0,1,0', SHORTEN_D(0, 500000)]);
-  await player.playReply(['D,43.0,0,0', SHORTEN_D(1, 10)]);
+  await player.playReply(['D,43.0,0,0', SHORTEN_D(0, 0)]);
+  expect(finalAngles(commands).D).toBeCloseTo(340 * STEP_ANGLE_RAD, 12);
+  await expect(player.playReply([SHORTEN_D(1, 200000)])).rejects.toThrow('reported no direction for RRF driver 43.0');
+  expect(finalAngles(commands).D).toBeCloseTo(340 * STEP_ANGLE_RAD, 12);
+  // After the firmware clock restarts, the new session's directions apply.
+  await player.playReply(['D,43.0,1,0', SHORTEN_D(2, 10)]);
   expect(finalAngles(commands).D).toBeCloseTo(0, 12);
 });
 
 // A fake RRF host that states directions as the host build does (see RRF/host/can/CanCapture.h).
 function fakeRrf({ reversed, statesDirections = true }) {
+  const fake = { requests: [], statesDirections };
   const directions = new Map([[40, true], [41, true], [42, true], [43, !reversed]]);
-  const requests = [];
   let now = 0;
-  const fetchImpl = async (url, options = {}) => {
-    requests.push(url);
+  fake.fetchImpl = async (url, options = {}) => {
+    fake.requests.push(url);
     const { body } = options;
-    const rows = statesDirections ? [...directions].map(([board, forwards]) => `D,${board}.0,${forwards ? 1 : 0},${now}`) : [];
+    const rows = fake.statesDirections ? [...directions].map(([board, forwards]) => `D,${board}.0,${forwards ? 1 : 0},${now}`) : [];
     let reply = 'ok';
     const change = /^M569 P43\.0 S([01])/.exec(body);
     if (change) {
@@ -134,7 +156,7 @@ function fakeRrf({ reversed, statesDirections = true }) {
     }
     return { ok: true, text: async () => (rows.length > 0 ? `${reply}\n---MOTION---\n${rows.join('\n')}\n` : reply) };
   };
-  return { fetchImpl, requests };
+  return fake;
 }
 
 const liveBridge = (fake) => {
@@ -183,5 +205,16 @@ test('without a direction from the firmware, motion and encoder queries fail ins
   const { bridge, commands } = liveBridge(fakeRrf({ reversed: true, statesDirections: false }));
   await expect(bridge.sendGCode('G1 Z20')).rejects.toThrow('reported no direction for RRF driver 43.0');
   expect(finalAngles(commands).D).toBeUndefined();
+  expect((await bridge.sendGCode('M569.3 P43.0')).reply).toBe('Error: M569.3: the firmware did not report the direction of driver 43.0');
+});
+
+test('a reply without directions fails even after one that stated them', async () => {
+  const fake = fakeRrf({ reversed: true });
+  const { bridge, commands } = liveBridge(fake);
+  await bridge.sendGCode('G1 Z20');
+  expect(finalAngles(commands).D).toBeCloseTo(340 * STEP_ANGLE_RAD, 12);
+  fake.statesDirections = false;
+  await expect(bridge.sendGCode('G1 Z40')).rejects.toThrow('reported no direction for RRF driver 43.0');
+  expect(finalAngles(commands).D).toBeCloseTo(340 * STEP_ANGLE_RAD, 12);
   expect((await bridge.sendGCode('M569.3 P43.0')).reply).toBe('Error: M569.3: the firmware did not report the direction of driver 43.0');
 });
