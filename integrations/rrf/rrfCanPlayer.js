@@ -5,6 +5,7 @@ import {
   MOTOR_AXIS_MAP,
   computeTicksPerBucket,
   parseRrfDriveSpecifier,
+  reversedRrfMotorIds,
   rrfMotorId,
 } from './rrfFirmwareModel.js';
 import { parseCanMotionRow } from './rrfCanCsv.js';
@@ -61,8 +62,18 @@ export class RrfCanPlayer {
         this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
+        this.reversedMotorIds = new Set();
         this.baselineEmitted = false;
         this._resetState();
+    }
+
+    // The player stands in for the remote boards, which apply M569 S to the logical
+    // steps the main board sends over CAN: a reversed driver turns its motor the other
+    // way. Torque rows already carry RRF's direction handling and play unchanged.
+    // `driverDirections` maps motor id to "runs forwards" (see rrfFirmwareModel.js).
+    // Changing direction keeps the motors' positions, like M569 S between moves.
+    setDriverDirections(driverDirections) {
+        this.reversedMotorIds = reversedRrfMotorIds(driverDirections);
     }
 
     setDt(dt) {
@@ -338,9 +349,10 @@ export class RrfCanPlayer {
             accelTicks,
             steadyTicks,
             decelTicks,
-            steps,
+            steps: logicalSteps,
             isExtruder,
         } = row;
+        const steps = this.reversedMotorIds.has(motorId) ? -logicalSteps : logicalSteps;
 
         const axis = this._assignAxisName(motorId);
         const totalTicks = accelTicks + steadyTicks + decelTicks;
@@ -667,6 +679,8 @@ export class RrfCanPlayer {
     handleMessage(data) {
         if (data.type === 'set_driver_to_axis') {
             this.setDriverToAxis(data.driverToAxis);
+            // A reused worker never keeps the previous machine's directions.
+            this.setDriverDirections(data.driverDirections);
         }
     }
 }

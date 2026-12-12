@@ -27,7 +27,9 @@ function liveBridge(replies) {
   const entries = [];
   const bridge = new RrfHttpBridge({
     remoteSpoolSystem: { addCommand: (command) => entries.push(command) },
-    fetchImpl: async () => ({ ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }),
+    fetchImpl: async (url) => (url.endsWith('/machine/code')
+      ? { ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }
+      : { ok: false }),
   });
   return { bridge, entries };
 }
@@ -70,7 +72,7 @@ test('a reply to G-code sent before a simulator reset does not move the new worl
   ];
   const bridge = new RrfHttpBridge({
     remoteSpoolSystem: { addCommand: (command) => entries.push(command) },
-    fetchImpl: async () => ({ ok: true, text: replies.shift() }),
+    fetchImpl: async (url) => (url.endsWith('/machine/code') ? { ok: true, text: replies.shift() } : { ok: false }),
   });
   const delayed = bridge.sendGCode('G1 A100');
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -126,7 +128,9 @@ test('overlapping G-code keeps each reply\'s output with the context it was sent
   const replies = [['0,40,0,900000,0,0,600,0,0'], ['1,41,900000,1500,0,0,1,0,0']];
   const bridge = new RrfHttpBridge({
     remoteSpoolSystem: { addCommand: (command, context) => tagged.push(context.session) },
-    fetchImpl: async () => ({ ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }),
+    fetchImpl: async (url) => (url.endsWith('/machine/code')
+      ? { ok: true, text: async () => `ok\n---MOTION---\n${replies.shift().join('\n')}\n` }
+      : { ok: false }),
   });
   await Promise.all([
     bridge.sendGCode('G1 A600', { context: { session: 's:1' } }),

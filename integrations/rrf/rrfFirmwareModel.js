@@ -85,3 +85,60 @@ export function parseRrfMotorAxisMapFromConfigText(configText, {
   }
   return result;
 }
+
+// Direction settings (`M569 P<driver> S<0|1>`) of CAN drivers in one G-code line, as a
+// Map from motor id to "runs forwards", or null when the line sets none. On real
+// hardware the remote board applies S to the steps the main board sends, while the
+// main board applies it to encoder readings and torque requests. Local drivers are
+// left out: the main board drives them itself.
+export function parseRrfDriverDirectionCommand(line) {
+  const code = String(line ?? '').split(';')[0].trim();
+  if (!/^M569(?![.\d])/i.test(code)) {
+    return null;
+  }
+  const directionMatch = /\bS\s*([-+]?\d+)/i.exec(code);
+  const driversMatch = /\bP\s*(\d+(?:\.\d+)?(?::\d+(?:\.\d+)?)*)/i.exec(code);
+  if (!directionMatch || !driversMatch) {
+    return null;
+  }
+  const forwards = Number(directionMatch[1]) !== 0;
+  const result = new Map();
+  for (const token of driversMatch[1].split(':')) {
+    const descriptor = parseRrfDriveSpecifier(token);
+    if (descriptor && descriptor.canAddress > 0 && token.includes('.')) {
+      result.set(rrfMotorId(descriptor.canAddress, descriptor.driver), forwards);
+    }
+  }
+  return result.size > 0 ? result : null;
+}
+
+// The final direction setting of every CAN driver a config sets one for (see above).
+export function parseRrfDriverDirectionsFromConfigText(configText) {
+  const result = new Map();
+  if (typeof configText !== 'string') {
+    return result;
+  }
+  for (const line of configText.split(/\r?\n/)) {
+    for (const [motorId, forwards] of parseRrfDriverDirectionCommand(line) ?? []) {
+      result.set(motorId, forwards);
+    }
+  }
+  return result;
+}
+
+// Normalizes a direction map (Map, entries or object) to the set of reversed motor ids.
+export function reversedRrfMotorIds(driverDirections) {
+  const entries = driverDirections instanceof Map
+    ? Array.from(driverDirections.entries())
+    : Array.isArray(driverDirections)
+      ? driverDirections
+      : Object.entries(driverDirections || {});
+  const reversed = new Set();
+  for (const [driver, forwards] of entries) {
+    const descriptor = parseRrfDriveSpecifier(driver);
+    if (descriptor && forwards === false) {
+      reversed.add(rrfMotorId(descriptor.canAddress, descriptor.driver));
+    }
+  }
+  return reversed;
+}
