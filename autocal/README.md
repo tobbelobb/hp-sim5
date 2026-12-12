@@ -59,10 +59,16 @@ as large. A path's median predicted cable mismatch must stay within 0.15 mm.
 The [measurements and limitations](../research/output/session-2026-12-12-autocal-design/report.md) explain where this works.
 The default method remains preferable when accuracy is the first priority.
 
-`--max-steps` counts attempted profiled paths after startup (default 8). Exhaustion,
-interruption or failed validation leaves the settings unchanged. Keep the
-dataset, its `.rough_bootstrap.json` recording and its `.bootstrap_state.json`
-marker together. Use `--research-replay` for a report without a firmware write.
+`--max-steps` counts attempted profiled paths after startup (default 8).
+If the fit fails to converge or losing one path leaves the geometry
+underdetermined, Autocal keeps the measurements and plans another path
+within that budget. Invalid inputs and gaps in the encoder history stop
+collection. Interruption or exhaustion without a validated fit leaves
+the settings unchanged.
+
+Keep the dataset, its `.rough_bootstrap.json` recording and its
+`.bootstrap_state.json` marker together. Use `--research-replay` for a report
+without a firmware write.
 Spool search, compliance probes, matched reversals and force contrast have
 separate acquisition requirements and cannot be combined with this mode.
 

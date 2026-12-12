@@ -21,6 +21,10 @@ from autocal.theoretical_ellipse import (
 )
 
 
+class RecoverableFitError(ValueError):
+    """The current measurements cannot support a fit. A new path may help."""
+
+
 def fit_seed(dataset, seed, *, use_noise_mean):
     """Bounded pose-eliminated bootstrap, without home or force nuisances.
 
@@ -93,7 +97,8 @@ def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma):
 def fit_closures(dataset, seed, *, use_noise_mean=True):
     """Refine a checked seed. Condition the result on encoder scale and winding priors."""
     machine = dataset["machine_type"]
-    n, d = seed.shape
+    if not np.all(np.isfinite(seed)):
+        raise ValueError("Joint calibration requires a finite geometry seed")
     ranges = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)
     lengths, groups = ranges["lengths_mm"], ranges["sweep_index"]
     stretch = dataset_stretch(dataset, require_pose_evidence=False, winding_anchors=seed)
@@ -101,8 +106,21 @@ def fit_closures(dataset, seed, *, use_noise_mean=True):
         raise ValueError("Joint calibration requires configured compliance and recorded commands")
     tuning = dataset["config"].get("force_tuning") or {}
     force_sigma = .25 * float(tuning.get("force_mid_n") or 0.)
-    if not np.isfinite(force_sigma) or force_sigma <= 0 or np.any(np.isfinite(lengths).sum(axis=1) <= d):
+    measured = np.isfinite(lengths).sum(axis=1)
+    if not np.isfinite(force_sigma) or force_sigma <= 0 or np.any(measured <= seed.shape[1]):
         raise ValueError("Missing force scale or spare ranges")
+    if not np.all(np.isfinite([stretch["weight"], stretch["passive"]])):
+        raise ValueError("Joint calibration requires finite gravity and passive force inputs")
+    # Only numerical failures of the fit can be retried. Reconstructing the
+    # winding history and validating the observations must succeed first.
+    try:
+        return _solve_closures(machine, seed, lengths, groups, stretch, force_sigma)
+    except np.linalg.LinAlgError as error:
+        raise RecoverableFitError(f"Joint anchor solve failed: {error}") from error
+
+
+def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma):
+    n, d = seed.shape
     lower, upper = get_anchor_opt_bounds(machine, n, d)
     k = len(lower)
     x = np.r_[anchors_matrix_to_opt_vec(seed, machine), np.zeros(n - d + 1)]
@@ -124,7 +142,7 @@ def fit_closures(dataset, seed, *, use_noise_mean=True):
             break
         x -= step
     else:
-        raise ValueError("Joint anchor fit did not converge")
+        raise RecoverableFitError("Joint anchor fit did not converge")
 
     # Omit each physical path as a block. Solve the reduced normal equations
     # directly so directions lost with that path cannot disappear in a pseudoinverse.
@@ -138,7 +156,7 @@ def fit_closures(dataset, seed, *, use_noise_mean=True):
         # one path. Require independent information even without offset priors.
         eigen = np.linalg.eigvalsh(reduced[:-1, :-1])
         if eigen[0] <= eigen[-1] * 1e-12:
-            raise ValueError("Geometry depends on a single measurement path")
+            raise RecoverableFitError("Geometry depends on a single measurement path")
         inverse = np.linalg.inv(reduced + prior)
         fold_std.append(float(np.sqrt(np.diag(inverse)[:k]).max()))
         delta = inverse @ (gradient[keep].sum(axis=0) + prior @ x)
