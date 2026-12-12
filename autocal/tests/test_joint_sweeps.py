@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 
 from autocal import autocal as cli
-from autocal.active_learning import SweepConfig
-from autocal.closure_fit import fit_closures
-from autocal.design import collect_joint_paths, joint_fit
+from autocal.active_learning import SweepConfig, dataset_sweep_configs
+from autocal.closure_fit import RecoverableFitError, fit_closures
+from autocal.design import collect_joint_paths, design_profile, joint_fit
 from autocal.pose_planning import predict_sweep_positions
 from autocal.rough_bootstrap import JOINT_SWEEPS, assess_rough_geometry, bootstrap_state_error, write_bootstrap_state
 
@@ -14,22 +14,26 @@ ANCHORS = np.array([[0., -1940., -290.], [1690., 870., -260.],
                     [-1590., 1040., -310.], [0., 0., 2020.]])
 
 
-def measurements():
+def ideal_sweep(cfg, index, *, profiled, count=8, min_share=.2):
     """Exact arc intersections on an asymmetric machine in the rigid limit."""
+    curve = predict_sweep_positions(ANCHORS, cfg, count, min_share)
+    assert len(curve) == count
+    rows = np.linalg.norm(ANCHORS - curve[:, None], axis=2) - np.linalg.norm(ANCHORS, axis=1)
+    points = [dict(l_drive=row[cfg.drive_anchor], l_sensor=row[cfg.sensor_anchor], sensor_force_n=2.0,
+                   raw_angles_deg=(row / (np.pi / 6)).tolist()) for row in rows]
+    return dict(id=f"sweep_{index}", fixed_anchors=list(cfg.fixed_anchors), fixed_lengths=list(cfg.fixed_deltas_mm),
+                drive_anchor=cfg.drive_anchor, sensor_anchor=cfg.sensor_anchor, data_points=points,
+                metadata={"sensor_force_profile": profiled})
+
+
+def measurements():
     sweeps = []
     scale = np.pi / 6
     for target, z in [(415., 0.), (490., -480.), (565., -875.)]:
         for low in range(3):
             drive, sensor = [i for i in range(3) if i != low]
             cfg = SweepConfig((low, 3), (target, z), drive, sensor)
-            curve = predict_sweep_positions(ANCHORS, cfg, 8, .2)
-            assert len(curve) == 8
-            rows = np.linalg.norm(ANCHORS - curve[:, None], axis=2) - np.linalg.norm(ANCHORS, axis=1)
-            points = [dict(l_drive=row[drive], l_sensor=row[sensor], sensor_force_n=2.0,
-                           raw_angles_deg=(row / scale).tolist()) for row in rows]
-            sweeps.append(dict(id=f"sweep_{len(sweeps)}", fixed_anchors=[low, 3], fixed_lengths=[target, z],
-                               drive_anchor=drive, sensor_anchor=sensor, data_points=points,
-                               metadata={"sensor_force_profile": len(sweeps) >= 5}))
+            sweeps.append(ideal_sweep(cfg, len(sweeps), profiled=len(sweeps) >= 5))
     header = dict(version="2.0", machine_type="hangprinter_3", num_anchors=4, dimensions=3, config={
         "mm_per_degree": [scale] * 4, "max_travel_mm": 420.,
         "force_tuning": {"force_low_n": .01, "force_mid_n": .4, "force_max_n": 5.},
@@ -41,6 +45,12 @@ def measurements():
 
 def solve(rough, profiles):
     return joint_fit(rough, profiles, ANCHORS * 1.01, precision_mm=1., use_noise_mean=True, log=lambda _: None, dataset_path="fixture")
+
+
+def bias_sensor(sweep, points):
+    for point in points:
+        point["l_sensor"] += 1.5
+        point["raw_angles_deg"][sweep["sensor_anchor"]] += 1.5 / (np.pi / 6)
 
 
 def test_one_epoch_geometry_and_no_material_export():
@@ -63,11 +73,9 @@ def test_corrupt_ranges_cannot_silently_move_solution(damaged):
     rough, profiles = measurements()
     for sweep in profiles["sweeps"][-(2 if damaged == "late_bias" else 1):]:
         points = sweep["data_points"]
-        for point in (points[:1] if damaged == "single_point" else points):
-            point["l_sensor"] += 1.5
-            point["raw_angles_deg"][sweep["sensor_anchor"]] += 1.5 / (np.pi / 6)
+        bias_sensor(sweep, points[:1] if damaged == "single_point" else points)
     if damaged == "late_bias":
-        with pytest.raises(ValueError, match="did not converge"):
+        with pytest.raises(RecoverableFitError, match="did not converge"):
             solve(rough, profiles)
         return
     plan, checks = solve(rough, profiles)
@@ -80,8 +88,84 @@ def test_corrupt_ranges_cannot_silently_move_solution(damaged):
 def test_repeated_paths_cannot_hide_a_lost_direction():
     rough, profiles = measurements()
     repeated = dict(rough, sweeps=[rough["sweeps"][0]] * 6 + [profiles["sweeps"][0]])
-    with pytest.raises((ValueError, np.linalg.LinAlgError)):
+    with pytest.raises(RecoverableFitError):
         fit_closures(repeated, ANCHORS)
+
+
+def test_joint_acquisition_recovers_when_one_path_carries_a_direction(tmp_path, monkeypatch):
+    rough, _ = measurements()
+    # Omit the fourth rough path and only nine distinct poses remain for
+    # ten geometry and home-offset coordinates, even after three repeats.
+    rough["sweeps"] = rough["sweeps"][:4]
+    for sweep in rough["sweeps"][:3]:
+        sweep["data_points"] = sweep["data_points"][::3]
+    seed, report = assess_rough_geometry(rough, joint=True)
+    assert report["ready"]
+    path = tmp_path / "sweeps.json"
+    cli._write_json(path.with_suffix(".rough_bootstrap.json"), rough)
+    repeats = dataset_sweep_configs(rough)[:3]
+    events = []
+
+    def design(dataset, anchors, profile, count, excluded):
+        if len(excluded) < len(repeats):
+            return repeats[len(excluded)]
+        assert excluded == repeats and len(dataset["sweeps"]) == 7
+        return design_profile(dataset, anchors, profile, count, excluded)
+
+    def collect(cfg, tag, **kwargs):
+        if cfg in repeats:
+            sweep = dict(rough["sweeps"][repeats.index(cfg)], metadata={"sensor_force_profile": True})
+        else:
+            sweep = ideal_sweep(cfg, 7, profiled=True, count=6, min_share=.18)
+        return dict(rough, sweeps=[sweep])
+
+    monkeypatch.setattr("autocal.design.design_profile", design)
+    plan, checks = collect_joint_paths(
+        rough, seed["anchors"], path, collect=collect, count=3, max_steps=4, precision_mm=1.,
+        use_noise_mean=True, stop_file=tmp_path / "stop", log=events.append, announce=lambda _: None,
+    )
+    assert [event["event"] for event in events] == ["joint_fit_deferred", "joint_fit"]
+    assert events[0]["attempt"] == 3 and "single measurement path" in events[0]["reason"]
+    assert checks["accepted"] and checks["profiled_paths"] == 4 and checks["points"] == 32
+    np.testing.assert_allclose(plan["anchors"], ANCHORS, atol=1e-4)
+    assert bootstrap_state_error(path) is None
+
+
+@pytest.mark.parametrize(("fault", "error", "attempts"), [
+    ("nonconvergence", "budget exhausted", 4),
+    ("force", "force scale", 3),
+    ("history", "without spool_trace", 3),
+])
+def test_joint_fit_retries_only_estimation_failures(tmp_path, monkeypatch, fault, error, attempts):
+    rough, profiles = measurements()
+    if fault == "nonconvergence":
+        for sweep in profiles["sweeps"][2:]:
+            bias_sensor(sweep, sweep["data_points"])
+    elif fault == "force":
+        profiles["config"]["force_tuning"].pop("force_mid_n")
+    elif fault == "history":
+        profiles["config"]["m666_before_data_collection"]["V"] = 1
+
+    path = tmp_path / "sweeps.json"
+    events, calls = [], []
+    configs = iter(dataset_sweep_configs(profiles))
+    monkeypatch.setattr("autocal.design.design_profile", lambda *args: next(configs))
+
+    def collect(cfg, tag, **kwargs):
+        sweep = profiles["sweeps"][len(calls)]
+        calls.append(cfg)
+        return dict(profiles, sweeps=[sweep])
+
+    with pytest.raises(ValueError, match=error):
+        collect_joint_paths(rough, ANCHORS * 1.01, path, collect=collect, count=3, max_steps=4, precision_mm=1.,
+                            use_noise_mean=True, stop_file=tmp_path / "stop", log=events.append, announce=lambda _: None)
+    assert len(calls) == attempts
+    assert "Incomplete" in bootstrap_state_error(path)
+    if fault == "nonconvergence":
+        assert [event["attempt"] for event in events] == [3, 4]
+        assert all("did not converge" in event["reason"] for event in events)
+    else:
+        assert not events
 
 
 def test_completed_joint_replay_is_paired_and_cannot_append(tmp_path, capsys):

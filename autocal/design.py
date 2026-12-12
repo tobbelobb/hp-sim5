@@ -4,7 +4,7 @@ from datetime import datetime
 import numpy as np
 
 from autocal.active_learning import dataset_sweep_configs, generate_candidate_sweeps
-from autocal.closure_fit import fit_closures
+from autocal.closure_fit import RecoverableFitError, fit_closures
 from autocal.dataset_roles import is_equal_strain
 from autocal.equal_strain import InfeasibleForceProfileError, write_sensor_force_profile
 from autocal.pose_fit import PosePhysicalModel
@@ -122,8 +122,15 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
         excluded.append(cfg)
         if not data["sweeps"] or len(profiles["sweeps"]) < MIN_PROFILED_PATHS:
             continue
-        plan, checks = joint_fit(rough, profiles, seed, precision_mm=precision_mm,
-                                 use_noise_mean=use_noise_mean, log=log, dataset_path=path)
+        try:
+            plan, checks = joint_fit(rough, profiles, seed, precision_mm=precision_mm,
+                                     use_noise_mean=use_noise_mean, log=log, dataset_path=path)
+        except RecoverableFitError as error:
+            log({"timestamp": datetime.now().isoformat(), "dataset": str(path),
+                 "event": "joint_fit_deferred", "attempt": index,
+                 "profiled_paths": len(profiles["sweeps"]), "reason": str(error)})
+            announce(f"; Joint fit unavailable after path {index}: {error}")
+            continue
         announce(f"; joint fit from {checks['points']} poses: maximum path deletion shift "
                  f"{checks['max_shift_mm']:.2f} mm, predicted path error {checks['max_path_error_mm']:.3f} mm")
         if stop_file.exists():
