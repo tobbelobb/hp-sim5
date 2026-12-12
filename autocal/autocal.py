@@ -2004,6 +2004,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.max_steps is None:
         args.max_steps = 8 if args.joint_sweeps else 20
     if args.joint_sweeps:
+        if (args.base_radii is not None or args.buildup_factor is not None
+                or _collector_has_base_radii_override(collector_args)
+                or _arg_has_flag(collector_args, "--baseRadii", "--force-buildup-factor", "--forceBuildupFactor")):
+            parser.error("--joint-sweeps uses the current spool settings and cannot override M666")
         if (not _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                            spool_opts["find_buildup_factor"])
                 or args.shape != "ellipse" or args.fit != "point" or args.force_contrast

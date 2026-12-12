@@ -2202,6 +2202,9 @@ export async function collectSweepData(send, context) {
 
   const m666BeforeReply = await send('M666');
   const m666Before = parseCollectionM666(m666BeforeReply?.reply);
+  if (options.jointSweeps && (forceBaseRadii != null || forceBuildupFactor != null || Number(m666Before.Q ?? 0) !== 0)) {
+    throw new Error('Joint calibration requires fixed spool radii, zero buildup and no M666 overrides');
+  }
   if (firmware === 'rrf') {
     try {
       const m666_1Reply = await send('M666.1');

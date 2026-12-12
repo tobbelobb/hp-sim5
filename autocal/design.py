@@ -19,6 +19,36 @@ from autocal.workspace import exploration_grid
 MIN_PROFILED_PATHS = 3
 
 
+def _joint_grid(dataset):
+    """Bisect an unsuccessful extension of the shared upper-line range.
+
+    All the joint paths hold the upper line. Shortening it too far can
+    leave too little coupled travel across several choices of lower line.
+    Keep probing between the last success and the closest failed excursion.
+    A rejection inside the measured range says nothing about either edge.
+    """
+    deltas, bounds = exploration_grid(dataset, 7)
+    top = int(dataset["num_anchors"]) - 1
+
+    def upper_lengths(rows):
+        return [float(length) for row in rows
+                for axis, length in zip(row["fixed_anchors"], row["fixed_lengths"]) if axis == top]
+
+    observed = [0., *upper_lengths(s for s in dataset["sweeps"] if s.get("data_points"))]
+    shortest, longest = min(observed), max(observed)
+    rejected = upper_lengths(dataset.get("acquisition_rejections", []))
+    low, high = bounds[top]
+    for value in rejected:
+        if value < shortest:
+            low = max(low, (shortest + value) / 2)
+        if value > longest:
+            high = min(high, (longest + value) / 2)
+    if (low, high) != bounds[top]:
+        bounds[top] = low, high
+        deltas = sorted({*deltas, low, high})
+    return deltas, bounds
+
+
 def design_profile(dataset, anchors, profile, count, excluded=()):
     """Maximize geometric information in the least constrained leave-one-path-out fit."""
     machine = dataset["machine_type"]
@@ -36,7 +66,7 @@ def design_profile(dataset, anchors, profile, count, excluded=()):
     base = groups.sum(axis=0)
     # A finite search scale only regularizes ranking, never acceptance.
     ridge = np.eye(len(base)) * 1e-6
-    deltas, bounds = exploration_grid(dataset, 7)
+    deltas, bounds = _joint_grid(dataset)
     candidates = generate_candidate_sweeps(num_anchors=n, dimensions=d, fixed_delta_values_mm=deltas,
                                           machine_type=machine, fixed_delta_bounds_by_anchor=bounds)
     seen = {cfg.normalized_key(tol_mm=10.) for cfg in [*dataset_sweep_configs(dataset), *excluded]}

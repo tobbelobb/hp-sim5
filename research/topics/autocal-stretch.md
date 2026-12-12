@@ -156,3 +156,12 @@ keeps the initial paths and models the coupled range response to command errors.
 The common extension multiplier absorbs load and compliance errors. It cannot
 certify intrinsic rope stiffness. Whole-path checks rejected sustained
 sensor biases in static trials but accepted a shared error in encoder scale.
+
+The [joint history follow-up](../output/session-2026-12-13-joint-history/report.md)
+found that the free length at the time of each load change matters. A long
+span can stretch more than a shorter span recovers at the same strain change.
+Summing those increments improved the reeved HP5 stress result. Periodic
+motor errors lowered the residual on their own but left the height error.
+The combined fit needs regularization and a sign constraint. Unrestricted
+corrections hid two sustained sensor shifts on machines with no memory.
+The absolute scale ambiguity remains.
