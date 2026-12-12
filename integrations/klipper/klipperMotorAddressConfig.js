@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { mapStepperNameToAxis } from './klipperMotionCore.js';
+import { mapStepperNameToAnchorIndex, mapStepperNameToAxis } from './klipperMotionCore.js';
 
 function stripComment(line) {
   const commentIndex = line.search(/[#;]/);
@@ -76,18 +76,6 @@ function parseNumberList(rawValue) {
     .filter((value) => Number.isFinite(value));
 }
 
-function axisToIndex(axis) {
-  if (typeof axis !== 'string' || axis.length === 0) {
-    return null;
-  }
-  const upper = axis[0].toUpperCase();
-  const code = upper.charCodeAt(0);
-  if (code < 65 || code > 90) {
-    return null;
-  }
-  return code - 65;
-}
-
 function parseConfigFile(configPath, catalog, visited = new Set()) {
   const resolvedPath = path.resolve(configPath);
   if (visited.has(resolvedPath)) {
@@ -123,6 +111,7 @@ function parseConfigFile(configPath, catalog, visited = new Set()) {
     const descriptor = {
       stepperName: currentSection,
       axis,
+      anchorIndex: mapStepperNameToAnchorIndex(currentSection),
       motorAddress,
       addressKey,
       canAddress: motorAddress?.canAddress ?? null,
@@ -184,11 +173,11 @@ function applyMechanicalAdvantageFromPrinterConfig(catalog) {
     return;
   }
   for (const descriptor of catalog.stepperDescriptors) {
-    const axisIndex = axisToIndex(descriptor?.axis);
-    if (!Number.isFinite(axisIndex)) {
+    const anchorIndex = descriptor?.anchorIndex;
+    if (!Number.isInteger(anchorIndex)) {
       continue;
     }
-    const value = values[axisIndex];
+    const value = values[anchorIndex];
     if (Number.isFinite(value) && value > 0) {
       descriptor.mechanicalAdvantage = value;
     }
