@@ -53,6 +53,54 @@ inline uint64_t ExtendTimestamp(uint32_t raw) noexcept
     }
 }
 
+// Extend a step clock reading without assuming it is later than the last motion timestamp:
+// a direction change happens while moves sent earlier are still to start. Picks the extension nearest to it.
+inline uint64_t ExtendNearLastTimestamp(uint32_t raw) noexcept
+{
+    const uint64_t last = gLastExtendedWhen.load(std::memory_order_relaxed);
+    uint64_t candidate = (last & 0xFFFFFFFF00000000ULL) + raw;
+    if (candidate + (1ULL << 31) < last)
+    {
+        candidate += 1ULL << 32;
+    }
+    else if (candidate > last + (1ULL << 31) && candidate >= (1ULL << 32))
+    {
+        candidate -= 1ULL << 32;
+    }
+    return candidate;
+}
+
+// As NormaliseMasterClock, but never sets the base, so motion timestamps are unchanged: before any motion this returns 0
+inline uint64_t NormaliseWithoutSettingBase(uint64_t absoluteMasterClock) noexcept
+{
+    const uint64_t base = gBaseMasterClock.load(std::memory_order_relaxed);
+    if (base == std::numeric_limits<uint64_t>::max() || absoluteMasterClock <= base)
+    {
+        return 0;
+    }
+    return absoluteMasterClock - base;
+}
+
+void AppendEntry(const std::string& entry) noexcept
+{
+    if (gCaptureToMemory.load(std::memory_order_relaxed))
+    {
+        std::lock_guard<std::mutex> memoryLock(gMemoryMutex);
+        if (gMemoryBuffer.size() >= kMaxMemoryBufferSize)
+        {
+            gMemoryBuffer.erase(gMemoryBuffer.begin());
+        }
+        gMemoryBuffer.emplace_back(entry);
+    }
+
+    if (gEnabled)
+    {
+        std::lock_guard<std::mutex> lock(gMutex);
+        gStream << entry << '\n';
+        gStream.flush();
+    }
+}
+
 inline uint64_t NormaliseMasterClock(uint64_t absoluteMasterClock) noexcept
 {
     uint64_t base = gBaseMasterClock.load(std::memory_order_relaxed);
@@ -234,6 +282,20 @@ void HostCanCapture::LogTorqueModeChange(uint8_t driverAddress, float torqueNm) 
         gStream << entry << '\n';
         gStream.flush();
     }
+}
+
+void HostCanCapture::LogDriverDirection(uint8_t canAddress, uint8_t driver, bool forwards, uint32_t whenTicks) noexcept
+{
+    if (!gEnabled && !gCaptureToMemory.load(std::memory_order_relaxed))
+    {
+        return;
+    }
+
+    std::ostringstream oss;
+    oss << "D," << static_cast<unsigned int>(canAddress) << "." << static_cast<unsigned int>(driver)
+        << "," << (forwards ? 1 : 0)
+        << "," << NormaliseWithoutSettingBase(ExtendNearLastTimestamp(whenTicks));
+    AppendEntry(oss.str());
 }
 
 uint64_t HostCanCapture::GetCaptureCount() noexcept

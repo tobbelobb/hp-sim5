@@ -5,10 +5,9 @@ import {
   MOTOR_AXIS_MAP,
   computeTicksPerBucket,
   parseRrfDriveSpecifier,
-  reversedRrfMotorIds,
   rrfMotorId,
 } from './rrfFirmwareModel.js';
-import { parseCanMotionRow } from './rrfCanCsv.js';
+import { parseCanMotionRow, parseRrfDirectionRow } from './rrfCanCsv.js';
 
 import { detectFileFormat, FileFormat, isRrfFormat } from '../shared/fileFormatUtils.js';
 import { PlaybackPacer } from '../shared/playbackPacer.js';
@@ -62,18 +61,79 @@ export class RrfCanPlayer {
         this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
-        this.reversedMotorIds = new Set();
+        // The player stands in for the remote boards, which apply M569 S to the logical steps
+        // the main board sends over CAN when they start each move: a reversed driver turns its
+        // motor the other way, and a change also reaches moves sent earlier that start later.
+        // Torque rows already carry RRF's direction handling and play unchanged. Changing
+        // direction keeps the motors' positions. Motor id -> [{ when, forwards }] in firmware
+        // ticks, from the firmware's direction rows or a recording's declared directions.
+        this.directionTimeline = new Map();
+        // Motor id -> { when, forwards } of the latest decoded move, to refuse a direction row
+        // that arrives after a move it should have reversed.
+        this.decodedDirection = new Map();
+        // Live replies must state every driver's direction; recordings fall back to RRF's
+        // default (forwards) for drivers their config never sets.
+        this.requireFirmwareDirections = false;
         this.baselineEmitted = false;
         this._resetState();
     }
 
-    // The player stands in for the remote boards, which apply M569 S to the logical
-    // steps the main board sends over CAN: a reversed driver turns its motor the other
-    // way. Torque rows already carry RRF's direction handling and play unchanged.
-    // `driverDirections` maps motor id to "runs forwards" (see rrfFirmwareModel.js).
-    // Changing direction keeps the motors' positions, like M569 S between moves.
+    // Declares a recording's directions, e.g. from its config's M569 S lines (see
+    // rrfFirmwareModel.js): motor id -> "runs forwards". Direction rows in the recording
+    // still apply from their time on.
     setDriverDirections(driverDirections) {
-        this.reversedMotorIds = reversedRrfMotorIds(driverDirections);
+        this.directionTimeline = new Map();
+        this.decodedDirection = new Map();
+        const entries = driverDirections instanceof Map
+            ? Array.from(driverDirections.entries())
+            : Array.isArray(driverDirections) ? driverDirections : Object.entries(driverDirections || {});
+        for (const [driver, forwards] of entries) {
+            const descriptor = parseRrfDriveSpecifier(driver);
+            if (descriptor) {
+                this.directionTimeline.set(rrfMotorId(descriptor.canAddress, descriptor.driver),
+                    [{ when: -Infinity, forwards: forwards !== false }]);
+            }
+        }
+    }
+
+    _recordDirection({ motorId, driver, forwards, when }) {
+        let timeline = this.directionTimeline.get(motorId);
+        if (!timeline) {
+            timeline = [];
+            this.directionTimeline.set(motorId, timeline);
+        }
+        // An earlier time than the last setting means the firmware clock restarted, so the
+        // later settings and decoded moves belong to the previous session.
+        if (timeline.length > 0 && timeline[timeline.length - 1].when > when) {
+            while (timeline.length > 0 && timeline[timeline.length - 1].when > when) {
+                timeline.pop();
+            }
+            this.decodedDirection.delete(motorId);
+        }
+        const decoded = this.decodedDirection.get(motorId);
+        if (decoded && decoded.when >= when && decoded.forwards !== forwards) {
+            throw new Error(`RRF driver ${driver} changed direction at tick ${when}, after a move starting at tick ${decoded.when} was decoded with the old direction`);
+        }
+        timeline.push({ when, forwards });
+    }
+
+    // The direction a driver uses for a move starting at firmware tick `when`. Settings
+    // before the one in force can no longer matter: a driver's moves start in order.
+    _directionAt(motorId, when) {
+        const timeline = this.directionTimeline.get(motorId);
+        let index = timeline ? timeline.length - 1 : -1;
+        while (index >= 0 && timeline[index].when > when) {
+            index -= 1;
+        }
+        let forwards = true;
+        if (index >= 0) {
+            timeline.splice(0, index);
+            forwards = timeline[0].forwards;
+        } else if (this.requireFirmwareDirections) {
+            throw new Error(`The firmware reported no direction for RRF driver ${typeof motorId === 'number' ? `${motorId}.0` : motorId} before tick ${when}`);
+        }
+        this.decodedDirection.set(motorId, { when, forwards });
+        return forwards;
     }
 
     setDt(dt) {
@@ -352,7 +412,7 @@ export class RrfCanPlayer {
             steps: logicalSteps,
             isExtruder,
         } = row;
-        const steps = this.reversedMotorIds.has(motorId) ? -logicalSteps : logicalSteps;
+        const steps = logicalSteps !== 0 && !this._directionAt(motorId, row.whenToExecute) ? -logicalSteps : logicalSteps;
 
         const axis = this._assignAxisName(motorId);
         const totalTicks = accelTicks + steadyTicks + decelTicks;
@@ -435,7 +495,7 @@ export class RrfCanPlayer {
         this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
     }
 
-    async _consumeCsvLines(lineIterable) {
+    async _consumeCsvLines(lineIterable, { directionsRecorded = false } = {}) {
         let metadataHandled = false;
         let lastWhen = null;
 
@@ -449,6 +509,14 @@ export class RrfCanPlayer {
                 continue;
             }
             metadataHandled = true;
+
+            const direction = parseRrfDirectionRow(line);
+            if (direction) {
+                if (!directionsRecorded) {
+                    this._recordDirection(direction);
+                }
+                continue;
+            }
 
             const torque = this._parseTorqueRow(line);
             if (torque) {
@@ -656,6 +724,7 @@ export class RrfCanPlayer {
 
     async run(stream, format = FileFormat.RRF_CAN, { preserveTiming = false } = {}) {
         this.preserveTiming = preserveTiming;
+        this.requireFirmwareDirections = false;
         this._resetState();
         if (format === FileFormat.RRF_CAN_BINARY) {
             await this._parseBinaryStream(stream);
@@ -670,9 +739,23 @@ export class RrfCanPlayer {
     // The firmware time between replies passes as free simulator steps while the
     // host waits, so a reply starts at the frontier; its own idle gaps, co-timed rows
     // and torque rows play exactly as they would from a capture.
+    // A reply is the complete capture of one G-code: the firmware states every driver's
+    // direction at its start and when an M569 S changes one. Its direction rows are read
+    // before its moves, so each move gets the direction in force when it starts.
     async playReply(lines) {
         this.anchorPending = true;
-        await this._consumeCsvLines(lines);
+        this.requireFirmwareDirections = true;
+        // The host replies only once the motion has finished, so earlier replies' moves all
+        // started before this one's rows; a row older than them means the clock restarted.
+        this.decodedDirection.clear();
+        const rows = Array.from(lines);
+        for (const line of rows) {
+            const direction = parseRrfDirectionRow(typeof line === 'string' ? line.trim() : '');
+            if (direction) {
+                this._recordDirection(direction);
+            }
+        }
+        await this._consumeCsvLines(rows, { directionsRecorded: true });
         await this.pacer.flushIdle();
     }
 

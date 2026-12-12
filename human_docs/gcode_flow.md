@@ -4,7 +4,7 @@ graph LR
         term["Terminal interface (integrations/rrf/rrf_terminal.mjs)
 State: readline prompt, sendQueue[], processingQueue flag, currentGcode"]
         bridge["RrfHttpBridge (integrations/rrf/rrfHttpBridge.js)
-State: driverToAxis map, _axisAngles, _driverDirections cache, pending motion list"]
+State: driverToAxis map, _axisAngles, pending motion list"]
     end
     httpChan["HTTP channel http://localhost:8080/machine/code
 Carries: POST text/plain G-code, 200 reply text + ---MOTION--- lines"]
