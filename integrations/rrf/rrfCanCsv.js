@@ -39,3 +39,25 @@ export function parseCanMotionRow(line) {
         deceleration,
     }));
 }
+
+// A direction row `D,<board>.<driver>,<1|0>,<when>` (see RRF/host/can/CanCapture.h): the
+// M569 S direction a remote driver uses for the moves it starts at or after `when`, in the
+// motion rows' firmware ticks. Returns null for other rows and throws for a malformed one,
+// so a direction is never guessed.
+export function parseRrfDirectionRow(line) {
+    if (typeof line !== 'string' || !line.startsWith('D,')) {
+        return null;
+    }
+    const [, driver, value, when, extra] = line.split(',');
+    const match = /^(\d+)\.(\d+)$/.exec(driver ?? '');
+    const whenTicks = Number(when);
+    if (!match || (value !== '0' && value !== '1') || !Number.isFinite(whenTicks) || extra !== undefined) {
+        throw new Error(`Malformed RRF direction row: ${line}`);
+    }
+    return {
+        motorId: rrfMotorId(Number(match[1]), Number(match[2])),
+        driver,
+        forwards: value === '1',
+        when: whenTicks,
+    };
+}

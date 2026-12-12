@@ -74,7 +74,7 @@ def _run_capture(
 def _sum_can_steps(lines: list[str]) -> dict[int, int]:
     totals: dict[int, int] = {}
     for row in csv.reader(lines):
-        if not row or row[0] == "T":
+        if not row or row[0] in ("T", "D"):
             continue
         drive = int(row[1])
         totals[drive] = totals.get(drive, 0) + int(float(row[6]))
@@ -85,7 +85,7 @@ def _stream_gaps_ms(lines: list[str]) -> list[float]:
     """Return gaps (in ms) between consecutive distinct DDA execution windows across all drives."""
     windows: list[tuple[int, int]] = []
     for row in csv.reader(lines):
-        if not row or row[0] == "T":
+        if not row or row[0] in ("T", "D"):
             continue
         when = int(row[2])
         end = when + int(row[3]) + int(row[4]) + int(row[5])

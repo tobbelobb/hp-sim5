@@ -121,7 +121,10 @@ Slideprinter shortcut.
 #### Endpoints
 
 - `POST /machine/code` - Execute G-code and return reply text plus captured
-  motion/CAN data
+  motion/CAN data. The capture starts with a row `D,<board>.<driver>,<1|0>,<tick>`
+  per remote driver giving its `M569 S` direction (1 = forwards); `M569 S` on a
+  remote driver adds another row stamped when it runs. CAN logs from `--gcode`
+  runs carry the same rows (see `integrations/rrf/README.md`).
 
 #### Example Usage
 

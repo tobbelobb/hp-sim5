@@ -30,7 +30,7 @@ test.each(cases.motor_cases)('shaft readback at $speed_rad_s rad/s reaches resea
     commands: { getRemoteSystem: () => remote } });
   const bridge = new RrfHttpBridge({
     fetchImpl: async (_, { body }) => ({ ok: true, text: async () => body.startsWith('M569.4')
-      ? 'ok\n---MOTION---\nT,40.0,-0.2\n' : 'ok' }),
+      ? 'ok\n---MOTION---\nD,40.0,1,0\nT,40.0,-0.2\n' : 'ok\n---MOTION---\nD,40.0,1,0\n' }),
     remoteSpoolSystem: { addCommand: command => {
       expect(command.type).toBe('SetTorqueMode');
       motor.torqueMode = true;

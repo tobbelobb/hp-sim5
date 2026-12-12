@@ -7,6 +7,7 @@
 #include <RepRapFirmware.h>
 #include <Platform/RepRap.h>
 #include "CanCapture.h"
+#include <CAN/ExpansionManager.h>
 #include <HostTorqueMode.h>
 #if SUPPORT_HANGPRINTER
 #include <Movement/Kinematics/HangprinterKinematics.h>
@@ -252,6 +253,13 @@ GCodeResult ConfigureRemoteDriver(DriverId driver, GCodeBuffer& gb, const String
         {
             EnsureHostExpansionBoard(driver.boardAddress);
         }
+        // This is where the main board sends M569 to the remote board, which applies the new direction to the moves it starts from now on
+        bool forwards;
+        bool seen = false;
+        if (gb.TryGetBValue('S', forwards, seen))
+        {
+            HostCanCapture::LogDriverDirection(driver.boardAddress, driver.localDriver, forwards, StepTimer::GetTimerTicks());
+        }
     }
 
     if (gb.GetCommandFraction() == 4)
@@ -323,6 +331,38 @@ GCodeResult ConfigureRemoteDriver(DriverId driver, GCodeBuffer& gb, const String
 
     return ReturnOk(reply);
 }
+
+}  // namespace CanInterface
+
+void HostCanCapture::LogRemoteDriverDirections() noexcept
+{
+    const Move& move = reprap.GetMove();
+    const ExpansionManager& expansion = reprap.GetExpansion();
+    const uint32_t now = StepTimer::GetTimerTicks();
+    auto log = [&expansion, now](DriverId driver) noexcept
+    {
+        if (driver.IsRemote())
+        {
+            LogDriverDirection(driver.boardAddress, driver.localDriver, expansion.GetDriverDirection(driver), now);
+        }
+    };
+    const GCodes& gcodes = reprap.GetGCodes();
+    for (size_t axis = 0; axis < gcodes.GetTotalAxes(); ++axis)
+    {
+        const AxisDriversConfig& config = move.GetAxisDriversConfig(axis);
+        for (size_t i = 0; i < config.numDrivers; ++i)
+        {
+            log(config.driverNumbers[i]);
+        }
+    }
+    for (size_t extruder = 0; extruder < gcodes.GetNumExtruders(); ++extruder)
+    {
+        log(move.GetExtruderDriver(extruder));
+    }
+}
+
+namespace CanInterface
+{
 
 GCodeResult GetSetRemoteDriverStallParameters(const CanDriversList&, GCodeBuffer&,
                                               const StringRef& reply, OutputBuffer*& buf)

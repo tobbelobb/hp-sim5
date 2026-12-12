@@ -5,6 +5,7 @@ import {
   parseRrfDriverDirectionsFromConfigText,
 } from '../../../integrations/rrf/rrfFirmwareModel.js';
 import { RrfCanPlayer } from '../../../integrations/rrf/rrfCanPlayer.js';
+import { parseRrfDirectionRow } from '../../../integrations/rrf/rrfCanCsv.js';
 import { RrfHttpBridge } from '../../../integrations/rrf/rrfHttpBridge.js';
 import { FileFormat } from '../../../integrations/shared/fileFormatUtils.js';
 
@@ -51,70 +52,136 @@ test('a capture played with a reversed driver turns that motor the other way; to
   expect(torque(reversed)).toMatchObject({ axis: 'D', torqueNm: 0.15 });
 });
 
-// A fake RRF host: its object model reports each CAN driver's direction, as the real one does.
-function fakeRrf({ reversed }) {
+// The host firmware states each remote driver's direction with rows D,<driver>,<1|0>,<tick>:
+// for all of them when a G-code starts and again when an M569 S changes one. A move uses
+// the direction in force when it starts, as the remote board applies it then.
+const newPlayer = () => {
+  const commands = [];
+  const player = new RrfCanPlayer({ sink: { command: (c) => commands.push(c), idle() {} } });
+  player.pacer.setAsapMode(true);
+  return { player, commands };
+};
+const SHORTEN_D = (index, when) => `${index},43,${when},0,1000,0,-340,0,0`;
+
+test('direction rows are parsed strictly', () => {
+  expect(parseRrfDirectionRow('D,43.0,0,162500')).toEqual({ motorId: 43, driver: '43.0', forwards: false, when: 162500 });
+  expect(parseRrfDirectionRow('D,44.1,1,0')).toMatchObject({ motorId: '44.1', forwards: true });
+  expect(parseRrfDirectionRow('0,43,0,0,1000,0,-340,0,0')).toBeNull();
+  expect(parseRrfDirectionRow('T,43.0,0.1')).toBeNull();
+  for (const bad of ['D,43,1,0', 'D,43.0,2,0', 'D,43.0,1', 'D,43.0,1,x', 'D,43.0,1,0,9']) {
+    expect(() => parseRrfDirectionRow(bad)).toThrow('Malformed RRF direction row');
+  }
+});
+
+test.each([
+  // M400 before the M569: the first move ends before the change, the second starts after it.
+  ['G1; M400; M569 S0; G1', ['D,43.0,1,0', SHORTEN_D(0, 0), 'D,43.0,0,162500', SHORTEN_D(1, 162500)], 0],
+  // No M400: RRF runs the M569 before either move starts, so both turn the other way.
+  ['G1; M569 S0; G1', ['D,43.0,1,0', 'D,43.0,0,0', SHORTEN_D(0, 0), SHORTEN_D(1, 162500)], 680],
+  // A move sent ahead of an M569 but starting after it is reversed too, although its row comes first.
+  ['row sent before the change', ['D,43.0,1,0', SHORTEN_D(0, 0), SHORTEN_D(1, 200000), 'D,43.0,0,100000'], 0],
+])('a reply applies each direction change to the moves that start after it: %s', async (_, rows, steps) => {
+  const { player, commands } = newPlayer();
+  await player.playReply(rows);
+  expect(finalAngles(commands).D).toBeCloseTo(steps * STEP_ANGLE_RAD, 12);
+});
+
+test('a reply that does not state a moving driver\'s direction is refused, not guessed', async () => {
+  const { player } = newPlayer();
+  await expect(player.playReply([SHORTEN_D(0, 0)])).rejects.toThrow('reported no direction for RRF driver 43.0');
+  const late = newPlayer();
+  await expect(late.player.playReply([SHORTEN_D(0, 0), 'D,43.0,1,10'])).rejects.toThrow('reported no direction');
+});
+
+test('a recording whose direction change comes after a move it should have reversed is refused', async () => {
+  const play = async (rows) => newPlayer().player.run(new Blob([rows.join('\n')]).stream(), FileFormat.RRF_CAN);
+  await expect(play(['D,43.0,1,0', SHORTEN_D(0, 200000), 'D,43.0,0,100000'])).rejects.toThrow('changed direction at tick 100000');
+  // Restating the direction in force is harmless.
+  await expect(play(['D,43.0,1,0', SHORTEN_D(0, 200000), 'D,43.0,1,100000'])).resolves.toBeUndefined();
+});
+
+test('after the firmware clock restarts, the new session\'s directions apply', async () => {
+  const { player, commands } = newPlayer();
+  await player.playReply(['D,43.0,1,0', SHORTEN_D(0, 500000)]);
+  await player.playReply(['D,43.0,0,0', SHORTEN_D(1, 10)]);
+  expect(finalAngles(commands).D).toBeCloseTo(0, 12);
+});
+
+// A fake RRF host that states directions as the host build does (see RRF/host/can/CanCapture.h).
+function fakeRrf({ reversed, statesDirections = true }) {
   const directions = new Map([[40, true], [41, true], [42, true], [43, !reversed]]);
-  const boards = [...directions.keys()];
   const requests = [];
+  let now = 0;
   const fetchImpl = async (url, options = {}) => {
     requests.push(url);
-    if (url.includes('/machine/model')) {
-      const key = decodeURIComponent(/key=([^&]+)/.exec(url)[1]);
-      const [, index, field] = /^boards\[(\d+)\]\.(\w+)$/.exec(key);
-      const address = boards[Number(index) - 1];
-      const result = address === undefined ? null
-        : field === 'canAddress' ? address
-          : Array.from({ length: 8 }, (_, i) => ({ config: { direction: i === 0 ? directions.get(address) : true } }));
-      return { ok: true, text: async () => JSON.stringify({ key, result }) };
-    }
     const { body } = options;
-    if (/^M569 P43\.0 S([01])/.test(body)) {
-      directions.set(43, body.includes('S1'));
-      return { ok: true, text: async () => '' };
-    }
-    if (body.startsWith('G1')) return { ok: true, text: async () => 'ok\n---MOTION---\n1,43,0,0,1000,0,-340,0,0\n' };
-    if (body.startsWith('M569.4')) {
+    const rows = statesDirections ? [...directions].map(([board, forwards]) => `D,${board}.0,${forwards ? 1 : 0},${now}`) : [];
+    let reply = 'ok';
+    const change = /^M569 P43\.0 S([01])/.exec(body);
+    if (change) {
+      directions.set(43, change[1] === '1');
+      rows.push(`D,43.0,${change[1]},${now}`);
+    } else if (body.startsWith('G1')) {
+      rows.push(SHORTEN_D(0, now));
+      now += 200000;
+    } else if (body.startsWith('M569.4')) {
       // RRF negates the torque of a forwards driver only.
       const torque = directions.get(43) ? -0.15 : 0.15;
-      return { ok: true, text: async () => `${torque.toFixed(6)} Nm,\n---MOTION---\nT,43.0,${torque}\n` };
+      reply = `${torque.toFixed(6)} Nm,`;
+      rows.push(`T,43.0,${torque}`);
+    } else if (body.startsWith('M569.3')) {
+      reply = 'Error: M569.3: Message not received';
     }
-    if (body.startsWith('M569.3')) return { ok: true, text: async () => 'Error: M569.3: Message not received' };
-    return { ok: true, text: async () => 'ok' };
+    return { ok: true, text: async () => (rows.length > 0 ? `${reply}\n---MOTION---\n${rows.join('\n')}\n` : reply) };
   };
   return { fetchImpl, requests };
 }
 
-test.each([[false], [true]])('live RRF with D reversed=%s: steps, encoder reply and torque agree', async (reversed) => {
+const liveBridge = (fake) => {
   const commands = [];
-  const { fetchImpl, requests } = fakeRrf({ reversed });
   const bridge = new RrfHttpBridge({
-    fetchImpl,
+    fetchImpl: fake.fetchImpl,
     remoteSpoolSystem: { addCommand: (command) => commands.push(command) },
     // The simulated encoder reads the physical motor angle.
-    encoderResolver: async () => ({ anglesDeg: [finalAngles(commands).D * 180 / Math.PI] }),
+    encoderResolver: async () => ({ anglesDeg: [(finalAngles(commands).D ?? 0) * 180 / Math.PI] }),
   });
+  return { bridge, commands };
+};
+const encoderDeg = (reply) => Number(reply.replace(/[[\], ]/g, ''));
+
+test.each([[false], [true]])('live RRF with D reversed=%s: steps, encoder reply and torque agree', async (reversed) => {
+  const fake = fakeRrf({ reversed });
+  const { bridge, commands } = liveBridge(fake);
 
   await bridge.sendGCode('G1 Z20');
   const physical = finalAngles(commands).D;
   expect(physical).toBeCloseTo((reversed ? 340 : -340) * STEP_ANGLE_RAD, 12);
   // The reply is the firmware's view: the logical motion, whatever the direction.
   const reply = (await bridge.sendGCode('M569.3 P43.0')).reply;
-  expect(Number(reply.replace(/[[\], ]/g, ''))).toBeCloseTo(-340 * STEP_ANGLE_RAD * 180 / Math.PI, 2);
+  expect(encoderDeg(reply)).toBeCloseTo(-340 * STEP_ANGLE_RAD * 180 / Math.PI, 2);
   // A pull acts on the motor the same physical way as the shortening move did.
   await bridge.sendGCode('M569.4 P43.0 T5');
   const torque = flatten(commands).find((c) => c.type === 'SetTorqueMode').torqueNm;
   expect(Math.sign(torque)).toBe(Math.sign(physical));
-  // Directions are read once, not on every G-code.
-  expect(requests.filter((url) => url.includes('/machine/model')).length).toBe(2 * 4 + 1);
+  // Directions come only from the firmware's replies; nothing else is asked.
+  expect(fake.requests.every((url) => url.endsWith('/machine/code'))).toBe(true);
 });
 
-test('an M569 S sent at runtime applies to later replies', async () => {
-  const commands = [];
-  const { fetchImpl } = fakeRrf({ reversed: false });
-  const bridge = new RrfHttpBridge({ fetchImpl, remoteSpoolSystem: { addCommand: (c) => commands.push(c) } });
+test('an M569 S sent at runtime applies to later moves and encoder readings', async () => {
+  const { bridge, commands } = liveBridge(fakeRrf({ reversed: false }));
   await bridge.sendGCode('G1 Z20');
   expect(finalAngles(commands).D).toBeCloseTo(-340 * STEP_ANGLE_RAD, 12);
   await bridge.sendGCode('M569 P43.0 S0');
   await bridge.sendGCode('G1 Z40');
   expect(finalAngles(commands).D).toBeCloseTo(0, 12);
+  await bridge.sendGCode('G1 Z60');
+  // The motor turned back past zero; RRF negates a reversed driver's reading.
+  expect(encoderDeg((await bridge.sendGCode('M569.3 P43.0')).reply)).toBeCloseTo(-340 * STEP_ANGLE_RAD * 180 / Math.PI, 2);
+});
+
+test('without a direction from the firmware, motion and encoder queries fail instead of assuming one', async () => {
+  const { bridge, commands } = liveBridge(fakeRrf({ reversed: true, statesDirections: false }));
+  await expect(bridge.sendGCode('G1 Z20')).rejects.toThrow('reported no direction for RRF driver 43.0');
+  expect(finalAngles(commands).D).toBeUndefined();
+  expect((await bridge.sendGCode('M569.3 P43.0')).reply).toBe('Error: M569.3: the firmware did not report the direction of driver 43.0');
 });

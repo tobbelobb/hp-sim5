@@ -34,6 +34,7 @@ describe('RRF motor axis config', () => {
         text: async () => [
           'ok',
           '---MOTION---',
+          'D,44.0,1,0',
           '0,44,0,100,0,0,5,0,0',
         ].join('\n'),
       }),

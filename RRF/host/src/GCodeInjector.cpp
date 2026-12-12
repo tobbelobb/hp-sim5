@@ -8,6 +8,14 @@
 #include <Platform/RepRap.h>
 #include <can/CanCapture.h>
 
+// The HTTP channel has finished its command, including any macro it runs (M98, G28, ...).
+// Between a macro's lines the buffer is idle while the file is still open, so idleness alone
+// would end the capture and reply before the macro's motion.
+static bool HttpChannelFinished(const GCodeBuffer* httpBuffer) noexcept
+{
+    return httpBuffer == nullptr || (httpBuffer->IsCompletelyIdle() && !httpBuffer->IsDoingFile());
+}
+
 GCodeInjector& GCodeInjector::Instance()
 {
     static GCodeInjector instance;
@@ -60,9 +68,12 @@ void GCodeInjector::ProcessPending()
 
     if (!activeCommand_->started)
     {
-        if (httpBuffer != nullptr && httpBuffer->IsCompletelyIdle())
+        if (httpBuffer != nullptr && HttpChannelFinished(httpBuffer))
         {
             HostCanCapture::StartCapture();
+#if SUPPORT_CAN_EXPANSION
+            HostCanCapture::LogRemoteDriverDirections();
+#endif
             httpBuffer->PutAndDecode(activeCommand_->gcode.c_str());
             activeCommand_->started = true;
         }
@@ -71,8 +82,7 @@ void GCodeInjector::ProcessPending()
 
     if (activeCommand_->responseReady && !activeCommand_->completed)
     {
-        const bool httpIdle =
-            (httpBuffer == nullptr) ? true : httpBuffer->IsCompletelyIdle();
+        const bool httpIdle = HttpChannelFinished(httpBuffer);
         const bool moveIdle = reprap.GetMove().NoLiveMovement();
 
         if (httpIdle && moveIdle)

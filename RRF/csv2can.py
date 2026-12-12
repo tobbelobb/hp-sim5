@@ -60,9 +60,20 @@ def convert_csv_to_highly_compressed(input_path):
         context = None
         items = []
         expected_index = 0
+        # Direction rows (D,<board>.<driver>,<1|0>,<when>) are not packets. A .can file plays
+        # with the directions of its config's M569 S lines, so it cannot carry a change made
+        # once motion has started; refuse that rather than drop it.
+        directions = {}
 
         for row in csv.reader(source):
             if not row:
+                continue
+            if row[0] == 'D':
+                forwards = row[2] == '1'
+                if expected_index > 0 and directions.get(row[1], True) != forwards:
+                    raise ValueError(f"Driver {row[1]} changes direction during the job; "
+                                     "the .can format cannot carry that")
+                directions[row[1]] = forwards
                 continue
             if int(row[0]) != expected_index:
                 raise ValueError(f"Index mismatch at {expected_index}. Got {row[0]}")

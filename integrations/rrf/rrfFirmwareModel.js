@@ -125,20 +125,3 @@ export function parseRrfDriverDirectionsFromConfigText(configText) {
   }
   return result;
 }
-
-// Normalizes a direction map (Map, entries or object) to the set of reversed motor ids.
-export function reversedRrfMotorIds(driverDirections) {
-  const entries = driverDirections instanceof Map
-    ? Array.from(driverDirections.entries())
-    : Array.isArray(driverDirections)
-      ? driverDirections
-      : Object.entries(driverDirections || {});
-  const reversed = new Set();
-  for (const [driver, forwards] of entries) {
-    const descriptor = parseRrfDriveSpecifier(driver);
-    if (descriptor && forwards === false) {
-      reversed.add(rrfMotorId(descriptor.canAddress, descriptor.driver));
-    }
-  }
-  return reversed;
-}
