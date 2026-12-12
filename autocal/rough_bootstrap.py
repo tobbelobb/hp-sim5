@@ -26,6 +26,14 @@ from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix
 MAX_EXTRA_ROUGH_SWEEPS = 9
 MAX_ROUGH_ANCHOR_STD_MM = 25.0
 ROUGH_LINE_SIGMA_MM = 0.5
+JOINT_SWEEPS = "joint-sweeps-v1"
+JOINT_PATH_PREFIX = "joint_profile_"
+
+
+def recorded_joint_strategy(path):
+    """Call after validating the bootstrap marker for this dataset."""
+    marker = Path(path).with_suffix(".bootstrap_state.json")
+    return marker.is_file() and json.loads(marker.read_text()).get("strategy") == JOINT_SWEEPS
 
 
 def _prefix_hash(sweeps):
@@ -42,6 +50,8 @@ def write_bootstrap_state(dataset_path, stage, *, checked_rough_path=None, **det
             raise ValueError("A complete bootstrap requires equal-strain measurements")
         if checked_rough_path is not None:
             details["rough_observations_sha256"] = _prefix_hash(load_observations(checked_rough_path))
+        if details.get("strategy") == JOINT_SWEEPS:
+            details["joint_observations_sha256"] = _prefix_hash(dataset)
         details.update(bootstrap_sweeps=len(dataset["sweeps"]),
                        prefix_observations_sha256=_prefix_hash(dataset["sweeps"]))
     write_json_file(path, {"stage": stage, **details})
@@ -104,6 +114,13 @@ def bootstrap_state_error(dataset_path, *, research_replay=False, migrate_legacy
                 return f"Completed bootstrap data no longer matches its state: {path}"
 
             rough = _read_bound_rough(path, state, research_replay=research_replay)
+            if ("strategy" in state or "joint_observations_sha256" in state
+                    or any(s["id"].startswith(JOINT_PATH_PREFIX) for s in dataset["sweeps"])):
+                if (state.get("strategy") != JOINT_SWEEPS or rough is None
+                        or "rough_observations_sha256" not in state
+                        or count != len(dataset["sweeps"]) or not is_equal_strain(dataset)
+                        or state.get("joint_observations_sha256") != _prefix_hash(dataset)):
+                    return f"Joint calibration no longer matches its measurement history: {path}"
             if migrate_legacy and not research_replay and ("prefix_sha256" in state or "rough_sha256" in state):
                 # Write only the marker, atomically, after checking the original prefix
                 # and the original rough file. Preserve the recordings and all earlier sweeps.
@@ -115,31 +132,37 @@ def bootstrap_state_error(dataset_path, *, research_replay=False, migrate_legacy
                 write_json_file(state_path, state)
         except (OSError, ValueError, TypeError) as error:
             return f"Invalid completed bootstrap dataset: {path} ({error})"
-    elif path.exists() and path.with_suffix(".rough_bootstrap.json").exists():
+    elif path.exists():
         # Recognize interrupted passes from before the explicit state marker.
         try:
             dataset = load_observations(path)
             from autocal.equal_strain import is_equal_strain
-            if not is_equal_strain(dataset):
+            if any(s["id"].startswith(JOINT_PATH_PREFIX) for s in dataset["sweeps"]):
+                return f"Missing joint calibration state for {path}. Restore the paired recordings and marker."
+            if path.with_suffix(".rough_bootstrap.json").exists() and not is_equal_strain(dataset):
                 return f"Unfinished legacy bootstrap: {path}; use a fresh dataset path. Rough data are retained."
         except (OSError, ValueError, TypeError):
             return f"Unreadable legacy bootstrap dataset: {path}"
     return None
 
 
-def assess_rough_geometry(dataset, *, use_noise_mean=True):
+def assess_rough_geometry(dataset, *, use_noise_mean=True, joint=False):
     machine = dataset["machine_type"]
     n, d = int(dataset["num_anchors"]), int(dataset["dimensions"])
     seed = build_anchor_initial_guess(dataset, machine_type=machine, base_radii_mm=None)
     if seed is None:
         raise ValueError("Rough bootstrap needs raw encoder travel to construct independent geometry seeds")
     options = dict(fit_home_offsets=False, home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM, use_noise_mean=use_noise_mean)
-    fits = [fit_pose_least_squares(dataset, start, **options) for start in (seed, seed * 1.15)]
+    if joint:
+        from autocal.closure_fit import fit_seed
+        fits = [fit_seed(dataset, start, use_noise_mean=use_noise_mean) for start in (seed, seed * 1.15)]
+    else:
+        fits = [fit_pose_least_squares(dataset, start, **options) for start in (seed, seed * 1.15)]
     fit = min(fits, key=lambda result: result["rms_mm"])
     anchors = fit["anchors"]
     vector = anchors_matrix_to_opt_vec(anchors, machine)
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
-    stretch = fit["physical_model"].stretch_inputs(dataset)
+    stretch = fit["physical_model"].stretch_inputs(dataset, require_pose_evidence=not joint)
     inliers = fit["point_residuals_mm"] <= max(1.0, 6.0 * fit["robust_scale_mm"])
     lengths = lengths[inliers]
     if stretch is not None:

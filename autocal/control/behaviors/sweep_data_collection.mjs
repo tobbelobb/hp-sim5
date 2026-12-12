@@ -568,6 +568,7 @@ function validateSweepCollectionInput(context) {
     sensorForceProfileFile: args.sensorForceProfile ?? null,
     extraSensors: config.numAnchors === 5 && config.dimensions === 3 && !args.noExtraSensors,
     matchedPairs: !!args.matchedPairs,
+    jointSweeps: !!args.jointSweeps,
     complianceProbe: args.complianceProbe ?? null,
     probeAnchors: args.probeAnchors ?? null,
     redistributeProbeForces: Boolean(args.redistributeProbeForces),
@@ -1188,6 +1189,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     baseRadiusMm = null,
     sensorSpoolGearRatio = 1,
     probeSpoolReserve = false,
+    jointSweeps = false,
     matchedPairs = false,
     complianceProbeMultiples = null,
     redistributeProbeForces = false,
@@ -1436,7 +1438,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
   const steps = Math.max(2, sweepPoints + 1);
   const stepCount = steps - 1;
   const remainingSteps = Math.max(1, stepCount - 1);
-  const stepDelta = (driveStartPointMm - measurementStartMm) / remainingSteps;
+  // The opposite pullout already samples the centre of the arc. Spend the
+  // two directions on distinct positions inside the measured interval.
+  const stepDelta = (driveStartPointMm - measurementStartMm) / (remainingSteps + (jointSweeps ? 0.6 : 0));
   let currentDrive = measurementStartMm;
   let measurementPreloadActive = false;
   // Matched pairs revisit each setpoint from half a step beyond it. That reverses every moving
@@ -1451,7 +1455,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     // Later sweeps probe interior points in place, at each intended preload;
     // they do not need a half-turn-long arc in order to establish coupling.
     const target = probeSpoolReserve
-      ? driveEndPointMm + totalDelta * stepIdx / (stepCount + 1)
+      ? driveEndPointMm + totalDelta * (jointSweeps ? (stepIdx - 0.5) / stepCount : stepIdx / (stepCount + 1))
       : measurementStartMm + stepDelta * (stepIdx - 1);
     const delta = target - currentDrive;
     if (sensorForceProfile) sensorCollectionForce = sensorForceAt(sensorForceProfile, target);
@@ -2402,6 +2406,15 @@ export async function collectSweepData(send, context) {
       maxTravelMm,
       machineConfig,
     );
+    // Break the single-sphere ambiguity while still measuring all three
+    // initial anchor pairs. Use the same tuned excursion on the carrying line.
+    if (options.jointSweeps && !useFixedTargets && sweepOrdinal === 3) {
+      const carrying = getMustBeInFixedSet(machineConfig);
+      fixedTargets = resolveFixedTargets(sweepConfig.fixedAnchors,
+        sweepConfig.fixedAnchors.map((axis, i) => (carrying.includes(axis)
+          ? -maxTravelMm : machineConfig.numAnchors === 5 ? 0 : fixedTargets[i])),
+        maxTravelMm, machineConfig);
+    }
     const fixedDesc = useFixedTargets
       ? fixedTargets.map((val) => (isNaturalTarget(val) ? `n${val.natural >= 0 ? '+' : ''}${val.natural}` : val.toFixed(3))).join(', ')
       : '';
@@ -2485,6 +2498,7 @@ export async function collectSweepData(send, context) {
             sensorSpoolGearRatio: (Array.isArray(m666ForCollection?.H) ? m666ForCollection.H[subCfg.sensorAnchor] : m666ForCollection?.H ?? 1)
               / (Array.isArray(m666ForCollection?.L) ? m666ForCollection.L[subCfg.sensorAnchor] : m666ForCollection?.L ?? 1),
             probeSpoolReserve: options.completedSweeps >= 3,
+            jointSweeps: options.jointSweeps,
             matchedPairs: options.matchedPairs,
             redistributeProbeForces: options.redistributeProbeForces,
             complianceProbeMultiples: (

@@ -1,6 +1,12 @@
 {
   "sources": [
     {
+      "id": "autocal-joint-sweeps",
+      "kind": "simulation and synthetic faults",
+      "path": "research/output/session-2026-12-12-autocal-design/report.md",
+      "scope": "Paired headless calibration, firmware readback, settled poses, machine seconds and CPU cost. Static tests cover late sensor displacement and a shared encoder scale error."
+    },
+    {
       "id": "autocal-hardware-observations",
       "kind": "simulation and replay",
       "path": "research/output/session-2026-12-11-autocal-observation-boundary/report.md",

@@ -1,0 +1,160 @@
+"""Fit cable closure errors with correlated uncertainty in the applied loads.
+
+A command error on one winch redistributes tension through all the held lines.
+Project its full range response through the same pose elimination as the geometry.
+The result is a small covariance block per pose, including when spare ranges
+are missing. A single weight per block bounds the influence of a disturbed pose.
+"""
+from __future__ import annotations
+
+import numpy as np
+from scipy.optimize import least_squares
+
+from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, PosePhysicalModel
+from autocal.pose_observations import dataset_line_lengths, dataset_stretch
+from autocal.range_information import geometric_jacobian, project_pose_orthogonal
+from autocal.range_model import fit_point_positions, load_response
+from autocal.stretch_varpro import PRIOR_K_SIGMA
+from autocal.swivel_pulley import line_geometry
+from autocal.theoretical_ellipse import (
+    anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds,
+)
+
+
+def fit_seed(dataset, seed, *, use_noise_mean):
+    """Bounded pose-eliminated bootstrap, without home or force nuisances.
+
+    Start rigid to avoid singular load systems far from the machine. Estimate
+    winding loads once from the first elastic solution, then hold them fixed.
+    The rough check independently differences the full corrected distances.
+    """
+    machine = dataset["machine_type"]
+    n, d = seed.shape
+    lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
+    measured = np.isfinite(lengths)
+    if not len(lengths) or np.any(measured.sum(axis=1) <= d):
+        raise ValueError("Too few measured lines to check the initial geometry")
+    bounds = get_anchor_opt_bounds(machine, n, d)
+    x = np.clip(anchors_matrix_to_opt_vec(seed, machine), *bounds)
+    model = PosePhysicalModel(fit_home_offsets=False, use_noise_mean=use_noise_mean)
+    stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
+    if stretch is None:
+        raise ValueError("Joint calibration requires configured compliance and recorded commands")
+    swivel = stretch["swivel"]
+
+    def evaluate(vector, *, derivatives=False):
+        anchors = anchor_opt_vec_to_matrix(vector, machine, n, d)
+        positions, absolute = fit_point_positions(anchors, lengths, np.zeros(n), stretch=loads, swivel=swivel)
+        if derivatives:
+            jac, _ = geometric_jacobian(anchors, positions, measured, machine, 0, swivel=swivel)
+            return jac.reshape(-1, len(vector))
+        distance = line_geometry(anchors, positions, swivel=swivel)[0]
+        return np.where(measured, distance - absolute, 0.).ravel()
+
+    for phase in ("rigid", "elastic", "winding"):
+        if phase == "winding":
+            model = PosePhysicalModel(fit_home_offsets=False, use_noise_mean=use_noise_mean,
+                                      winding_anchors=tuple(map(tuple, anchors)))
+            stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
+        loads = None if phase == "rigid" else stretch
+        fit = least_squares(evaluate, x, bounds=bounds, jac=lambda v: evaluate(v, derivatives=True),
+                            loss="soft_l1", f_scale=1. if loads is None else .1, max_nfev=80)
+        x = fit.x
+        anchors = anchor_opt_vec_to_matrix(x, machine, n, d)
+    errors = np.linalg.norm(fit.fun.reshape(lengths.shape), axis=1)
+    return dict(anchors=anchors, success=fit.success, physical_model=model, point_residuals_mm=errors,
+                robust_scale_mm=max(MIN_RANGE_SCALE_MM, float(np.median(errors))),
+                rms_mm=float(np.sqrt(np.mean(errors**2))))
+
+
+def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma):
+    """Residual, local derivatives and covariance for each range vector."""
+    measured = np.isfinite(lengths)
+    positions, absolute = fit_point_positions(anchors, lengths, offsets, stretch=stretch)
+    loads = load_response(anchors, positions, measured, stretch)
+    residual = np.where(measured, loads.distances_mm - absolute, 0.)
+    geometry, direction = geometric_jacobian(
+        anchors, positions, measured, machine, len(anchors) - anchors.shape[1], swivel=stretch["swivel"],
+    )
+    # Match the unilateral tension law used by the loaded range inversion.
+    tension = np.maximum(0., loads.nominal_n)
+    compliance = np.where(tension > 0., loads.total_mm_per_n, 0.)
+    response = project_pose_orthogonal(direction, measured, loads.per_command * compliance[:, :, None])
+    # A shared relative extension error can be caused by either stiffness
+    # or force realization. It changes no material coordinates or firmware EA.
+    extension = project_pose_orthogonal(
+        direction, measured, (loads.rope_mm_per_n * tension)[:, :, None],
+    )
+    jacobian = np.concatenate((geometry, -extension), axis=2)
+    covariance = MIN_RANGE_SCALE_MM**2 * np.eye(len(anchors)) + force_sigma**2 * response @ response.transpose(0, 2, 1)
+    return residual, jacobian, covariance
+
+
+def fit_closures(dataset, seed, *, use_noise_mean=True):
+    """Refine a checked seed. Condition the result on encoder scale and winding priors."""
+    machine = dataset["machine_type"]
+    n, d = seed.shape
+    ranges = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)
+    lengths, groups = ranges["lengths_mm"], ranges["sweep_index"]
+    stretch = dataset_stretch(dataset, require_pose_evidence=False, winding_anchors=seed)
+    if stretch is None:
+        raise ValueError("Joint calibration requires configured compliance and recorded commands")
+    tuning = dataset["config"].get("force_tuning") or {}
+    force_sigma = .25 * float(tuning.get("force_mid_n") or 0.)
+    if not np.isfinite(force_sigma) or force_sigma <= 0 or np.any(np.isfinite(lengths).sum(axis=1) <= d):
+        raise ValueError("Missing force scale or spare ranges")
+    lower, upper = get_anchor_opt_bounds(machine, n, d)
+    k = len(lower)
+    x = np.r_[anchors_matrix_to_opt_vec(seed, machine), np.zeros(n - d + 1)]
+    prior = np.diag(np.r_[np.zeros(k), np.full(n - d, 1 / HOME_OFFSET_PRIOR_SIGMA_MM**2), 1 / PRIOR_K_SIGMA**2])
+    for _ in range(20):
+        anchors = anchor_opt_vec_to_matrix(x[:k], machine, n, d)
+        offsets = np.r_[np.zeros(d), x[k:-1]]
+        residual, jac, covariance = closure_system(anchors, offsets, lengths, stretch, machine, force_sigma)
+        residual += jac[:, :, -1] * x[-1]
+        precision = np.linalg.inv(covariance)
+        squared = np.einsum("pi,pij,pj->p", residual, precision, residual)
+        weights = 1 / np.sqrt(1 + squared / 2.5**2)
+        weighted = jac.transpose(0, 2, 1) @ precision * weights[:, None, None]
+        info = weighted @ jac
+        gradient = np.einsum("pki,pi->pk", weighted, residual)
+        normal = info.sum(axis=0) + prior
+        step = np.linalg.solve(normal, gradient.sum(axis=0) + prior @ x)
+        if np.max(np.abs(step)) < 1e-4:
+            break
+        x -= step
+    else:
+        raise ValueError("Joint anchor fit did not converge")
+
+    # Omit each physical path as a block. Solve the reduced normal equations
+    # directly so directions lost with that path cannot disappear in a pseudoinverse.
+    shifts = []
+    fold_std = []
+    errors = []
+    for group in np.unique(groups):
+        keep = groups != group
+        reduced = info[keep].sum(axis=0)
+        # A regularizer can conceal a geometric direction supplied by just
+        # one path. Require independent information even without offset priors.
+        eigen = np.linalg.eigvalsh(reduced[:-1, :-1])
+        if eigen[0] <= eigen[-1] * 1e-12:
+            raise ValueError("Geometry depends on a single measurement path")
+        inverse = np.linalg.inv(reduced + prior)
+        fold_std.append(float(np.sqrt(np.diag(inverse)[:k]).max()))
+        delta = inverse @ (gradient[keep].sum(axis=0) + prior @ x)
+        shifts.append(float(np.max(np.abs(delta[:k]))))
+        predicted = residual[~keep] - jac[~keep] @ delta
+        errors.append(float(np.median(np.linalg.norm(predicted, axis=1))))
+    std = np.sqrt(np.diag(np.linalg.inv(normal)))
+    checks = dict(max_std_mm=float(max(std[:k])), max_fold_std_mm=max(fold_std),
+                  path_shifts_mm=shifts, path_errors_mm=errors,
+                  max_shift_mm=max(shifts), max_path_error_mm=max(errors),
+                  effective_extension_scale=float(1 + x[-1]), extension_scale_std=float(std[-1]),
+                  rms_mm=float(np.sqrt(np.mean(np.sum(residual**2, axis=1)))),
+                  inlier_fraction=float(np.mean(squared <= 5**2)),
+                  points=len(groups), sweeps=len(shifts))
+    if (np.any(x[:k] <= lower) or np.any(x[:k] >= upper) or not np.all(np.isfinite(x))
+            or not np.all(np.isfinite([*std, *fold_std, *shifts, *errors]))
+            or np.any(np.abs(offsets) > 2 * HOME_OFFSET_PRIOR_SIGMA_MM)):
+        raise ValueError("Invalid anchor, offset or uncertainty in joint fit")
+    return anchors, offsets, checks
