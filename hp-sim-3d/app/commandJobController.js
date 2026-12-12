@@ -1,6 +1,9 @@
 import { SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { detectFileFormat, FileFormat, isKlipperFormat, isRrfFormat } from '../../integrations/shared/fileFormatUtils.js';
-import { parseRrfMotorAxisMapFromConfigText } from '../../integrations/rrf/rrfFirmwareModel.js';
+import {
+  parseRrfDriverDirectionsFromConfigText,
+  parseRrfMotorAxisMapFromConfigText,
+} from '../../integrations/rrf/rrfFirmwareModel.js';
 import { DEFAULT_PRESET_KEY } from './appState.js';
 import {
   PRESET_GCODE_MAP,
@@ -243,19 +246,24 @@ export function createCommandJobController({
     return null;
   }
 
-  // The firmware config's motor-driver-to-axis map for a worker, or null when it could not be
-  // loaded: a reused worker would otherwise keep the previous machine's axis mapping.
+  // The firmware config's motor-driver-to-axis map and driver directions (M569 S) for a
+  // worker, or null when it could not be loaded: a reused worker would otherwise keep the
+  // previous machine's axis mapping.
   async function loadDriverToAxis(configPath) {
     try {
       const response = await fetch(buildRepositoryFileUrl(configPath));
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const driverToAxis = parseRrfMotorAxisMapFromConfigText(await response.text());
+      const configText = await response.text();
+      const driverToAxis = parseRrfMotorAxisMapFromConfigText(configText);
       if (driverToAxis.size === 0) {
         throw new Error('config maps no motor drivers');
       }
-      return Array.from(driverToAxis.entries());
+      return {
+        driverToAxis: Array.from(driverToAxis.entries()),
+        driverDirections: Array.from(parseRrfDriverDirectionsFromConfigText(configText).entries()),
+      };
     } catch (error) {
       console.error(`hp-sim-3d: unable to load firmware config ${configPath}; stopping the job.`, error);
       return null;
@@ -320,7 +328,7 @@ export function createCommandJobController({
         worker.postMessage({ type: 'set_dt', dt: simDtSec });
       }
       if (driverToAxisMaps[index]) {
-        worker.postMessage({ type: 'set_driver_to_axis', driverToAxis: driverToAxisMaps[index] });
+        worker.postMessage({ type: 'set_driver_to_axis', ...driverToAxisMaps[index] });
       }
       worker.postMessage(job.playMessage(stream));
     });

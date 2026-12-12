@@ -1,6 +1,8 @@
 import {
   MOTOR_AXIS_MAP,
   parseRrfDriveSpecifier,
+  parseRrfDriverDirectionCommand,
+  reversedRrfMotorIds,
   rrfMotorId,
 } from './rrfFirmwareModel.js';
 import { replyClockSample } from '../shared/forceObservation.js';
@@ -15,6 +17,13 @@ export class RrfHttpBridge {
         this.remoteSpoolSystem = options.remoteSpoolSystem || null;
         this.onGCodeReply = typeof options.onGCodeReply === 'function' ? options.onGCodeReply : null;
         this.driverToAxis = options.driverToAxis || new Map(MOTOR_AXIS_MAP);
+        // M569 S of each CAN driver (motor id -> runs forwards). Seeded from
+        // options.driverDirections, then read from the firmware (see
+        // _refreshDriverDirections) unless options.readDriverDirections is false.
+        this.driverDirections = new Map();
+        this._mergeDriverDirections(options.driverDirections);
+        this._driverDirectionsStale = options.readDriverDirections !== false;
+        this._driverDirectionsRefresh = null;
         this.fetchImpl = options.fetchImpl || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null);
         if (!this.fetchImpl) {
             throw new Error('Fetch implementation is not available in this environment.');
@@ -42,10 +51,83 @@ export class RrfHttpBridge {
             },
         });
         player.setDriverToAxis(this.driverToAxis);
+        player.setDriverDirections(this.driverDirections);
         player.setDt(this.dt);
         player.pacer.setAsapMode(true);
         player.replies = Promise.resolve();
         return player;
+    }
+
+    // Direction is a property of the drivers the simulator stands in for: the decoder
+    // (remote boards) reverses a reversed driver's steps, and an M569.3 reply negates its
+    // encoder reading as RRF's ReadODrive3Encoder does. RRF itself already applies it
+    // to M569.4 torque.
+    setDriverDirections(directions) {
+        this._mergeDriverDirections(directions);
+        // Applies from the next reply on: replies still decoding keep the old directions.
+        const { player } = this;
+        const snapshot = new Map(this.driverDirections);
+        player.replies = player.replies.then(() => player.setDriverDirections(snapshot));
+    }
+
+    // Reads every CAN driver's direction from the firmware's object model
+    // (boards[].drivers[].config.direction): the setting RRF itself uses for encoder
+    // replies and torque requests. Config files, macros and M569 sent by anyone all
+    // land there. A firmware without this model keeps the directions already known.
+    async _refreshDriverDirections() {
+        const query = async (key) => {
+            const response = await this.fetchImpl(
+                `${this.baseUrl}/machine/model?key=${encodeURIComponent(key)}&flags=d99vn`);
+            if (!response?.ok || typeof response.text !== 'function') {
+                return undefined;
+            }
+            return JSON.parse(await response.text())?.result;
+        };
+        try {
+            const directions = new Map();
+            for (let index = 1; index <= 128; index += 1) {
+                const canAddress = await query(`boards[${index}].canAddress`);
+                if (!Number.isInteger(canAddress)) {
+                    break;
+                }
+                const drivers = await query(`boards[${index}].drivers`);
+                (Array.isArray(drivers) ? drivers : []).forEach((driver, driverIndex) => {
+                    if (typeof driver?.config?.direction === 'boolean') {
+                        directions.set(rrfMotorId(canAddress, driverIndex), driver.config.direction);
+                    }
+                });
+            }
+            if (directions.size > 0) {
+                this.setDriverDirections(directions);
+            }
+        } catch (_error) {
+            // Not an RRF object model: keep the directions already known.
+        }
+    }
+
+    async _ensureDriverDirections() {
+        if (this._driverDirectionsStale) {
+            this._driverDirectionsStale = false;
+            this._driverDirectionsRefresh = this._refreshDriverDirections();
+        }
+        await this._driverDirectionsRefresh;
+    }
+
+    _mergeDriverDirections(directions) {
+        const entries = directions instanceof Map
+            ? directions.entries()
+            : Array.isArray(directions) ? directions : Object.entries(directions || {});
+        for (const [driver, forwards] of entries) {
+            const descriptor = parseRrfDriveSpecifier(driver);
+            if (descriptor) {
+                this.driverDirections.set(rrfMotorId(descriptor.canAddress, descriptor.driver), forwards !== false);
+            }
+        }
+    }
+
+    _isReversed(descriptor) {
+        return reversedRrfMotorIds(this.driverDirections)
+            .has(rrfMotorId(descriptor.canAddress, descriptor.driver));
     }
 
     // A reset world counts motor and encoder angles from zero with a fresh decoder; a
@@ -75,6 +157,7 @@ export class RrfHttpBridge {
             context,
         } = options;
 
+        await this._ensureDriverDirections();
         const isEncoderQuery = this._isEncoderQuery(gcode);
         const simulatedEncoder = isEncoderQuery && this.encoderResolver
             ? this._handleEncoderQuery(gcode, { timeout, suppressCallbacks: true })
@@ -101,6 +184,16 @@ export class RrfHttpBridge {
 
             const text = await response.text();
             const parsed = this._parseResponse(text);
+
+            // Direction settings may have changed: read them again before the next G-code.
+            // Until then, an accepted M569 S is taken at its word.
+            if (/^\s*(?:M569(?![.\d])|M98\b|M999\b)/i.test(gcode)) {
+                const directions = parseRrfDriverDirectionCommand(gcode);
+                if (directions && !/^Error\b/i.test(parsed.reply)) {
+                    this.setDriverDirections(directions);
+                }
+                this._driverDirectionsStale = this._driverDirectionsRefresh !== null;
+            }
 
             if (parsed.motion.length > 0 && generation === this._referenceGeneration) {
                 await this._playReply(parsed.rawMotionLines, context);
@@ -299,7 +392,10 @@ export class RrfHttpBridge {
                 ? this._encoderReferences.get(entry.key)
                 : 0;
             const relative = Number.isFinite(rawValue) ? rawValue - reference : null;
-            values.push(Number.isFinite(relative) ? relative : null);
+            const directionCorrected = Number.isFinite(relative) && this._isReversed(entry.descriptor)
+                ? -relative
+                : relative;
+            values.push(Number.isFinite(directionCorrected) ? directionCorrected : null);
         }
 
         const reply = this._formatEncoderReply(values);
