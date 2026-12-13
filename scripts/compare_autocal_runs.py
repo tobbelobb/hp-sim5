@@ -76,7 +76,7 @@ def run_one(machine, label, addon, out, repeat, timeout_s):
         truth_scene = scene if scene is not None else ROOT / catalogued_machine(machine)['scene']
         row.update(benchmark_metrics(dataset, ROOT, truth_mm=truth_mm, scene=truth_scene))
         data = json.loads(dataset.read_text())
-        row['measurement_points'] = sum(len(sweep['data_points']) for sweep in data['sweeps'])
+        row['measurement_points'] = row['points']
         row['sweep_groups_in_file'] = len(data['sweeps'])
         row['status'] = 'ok'
     except Exception as error:  # noqa: BLE001 - recorded, not hidden

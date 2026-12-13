@@ -1194,7 +1194,7 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
 
         rc = ac.main([
             "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
-            "--max-steps", "2", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
+            "--dense-sweeps", "--max-steps", "2", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
         ])
         assert rc == 0
         return cmds

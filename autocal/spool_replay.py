@@ -1,7 +1,7 @@
 """Resolve recorded encoder and force histories into point and probe material coordinates."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -214,7 +214,7 @@ def trace_direction_forces(lengths_mm, forces_n, anchors, swivel, weight_n) -> n
     return forces
 
 
-def _trace_force_context(dataset: dict, points=None, *, anchors=None, home_offsets_mm=None):
+def _trace_force_context(dataset: dict, points=None, *, anchors=None, home_offsets_mm=None, travel=None):
     """Trace inputs and G2 direction forces, with row ends at `points` (default: every data point)."""
     if "spool_trace" not in dataset:
         raise ValueError(f"The dataset {UNTRACED_HISTORY_ERROR}, or one without M666 K and V.")
@@ -227,6 +227,8 @@ def _trace_force_context(dataset: dict, points=None, *, anchors=None, home_offse
     if anchors is not None:
         anchors = np.asarray(anchors, dtype=float)
     traced = _spool_trace_inputs(dataset, points)
+    if travel is not None:
+        traced = replace(traced, lengths_mm=travel.payout(traced.lengths_mm))
     forces, sources = trace_direction_forces_with_sources(
         traced.lengths_mm, traced.commands_n, anchors, swivel, weight,
         home_offsets_mm=home_offsets_mm,

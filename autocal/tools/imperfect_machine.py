@@ -43,7 +43,7 @@ import re
 import numpy as np
 
 from autocal._autocal_common import REPO_ROOT, catalogued_machine
-from autocal.tools.autocal_benchmark import split_fit_difference_mm
+from autocal.tools.autocal_benchmark import fit_iterations, scoring_recording, split_fit_difference_mm
 from autocal.tools.benchmark_history import run_autocal
 
 DEFAULTS = dict(low_dz_max_mm=30.0, top_offset_max_mm=50.0, stiffness_error=0.2)
@@ -242,11 +242,8 @@ def score(output):
     log = dataset.with_suffix('.full_auto_log.jsonl')
     rows = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
     iterations = []
-    for row in rows:
-        if 'selected_run' not in row:
-            continue
-        run = next(r for r in row['runs'] if r['id'] == row['selected_run'])
-        anchors = run['metrics'].get('pose_fit_anchors')
+    for row, metrics in fit_iterations(rows):
+        anchors = metrics.get('pose_fit_anchors')
         if anchors is None:
             continue
         _, _, columns = errors(anchors, truth, truth_frame, gauge)
@@ -254,7 +251,7 @@ def score(output):
                                decision=row.get('decision'), frame_error_mm=columns['frame'].round(4).tolist(),
                                **{f'max_abs_{k}_error_mm': float(np.abs(v).max()) for k, v in columns.items()},
                                anchor_uncertainty_mm=row.get('anchor_uncertainty_mm'), cost=row.get('cost'),
-                               **{k: run['metrics'].get(k) for k in ('pose_fit_rms_mm', 'chi2_red', 'max_std_mm')}))
+                               **{k: metrics.get(k) for k in ('pose_fit_rms_mm', 'chi2_red', 'max_std_mm')}))
     summary = next((r for r in rows if r.get('event') == 'summary'), None)
     result = dict(machine=imperfection['machine'], seed=imperfection['seed'], imperfection=imperfection,
                   status=manifest.get('status'), stop_reason=manifest.get('stop_reason'),
@@ -273,7 +270,8 @@ def score(output):
                            f'max_abs_{key}_error_mm': float(np.abs(error).max()),
                            f'worst_{key}_coordinate': worst(names, error)})
         try:
-            result['split_fit_difference_mm'] = split_fit_difference_mm(json.loads(dataset.read_text()), fitted)
+            data, joint = scoring_recording(dataset)
+            result['split_fit_difference_mm'] = split_fit_difference_mm(data, fitted, joint_options=joint)
         except (KeyError, ValueError, np.linalg.LinAlgError) as exc:
             result['split_fit_difference_mm'] = None
             result['split_fit_error'] = str(exc)

@@ -12,6 +12,7 @@ import uuid
 
 from .experiments import write_json
 import machines
+from autocal.sweep_strategy import JOINT_ATTEMPTS, JOINT_MACHINES, MIN_PROFILED_PATHS, joint_points
 
 from .configuration import LAYERED_BUILDUP, number, validate_spools, firmware_path
 from .services import register_test_process
@@ -19,7 +20,8 @@ from .services import register_test_process
 
 def settings(args):
     allowed = {'machine', 'base_radii_mm', 'buildup_factor', 'find_radii',
-               'find_buildup_factor', 'optimizer', 'budgets', 'collection', 'artifact_dir', 'recording_mode'}
+               'find_buildup_factor', 'optimizer', 'budgets', 'collection', 'artifact_dir', 'recording_mode',
+               'sweep_strategy'}
     if not isinstance(args, dict) or set(args) - allowed:
         raise ValueError(f'Autocal settings must be among {sorted(allowed)}')
     if 'machine' not in args:
@@ -61,13 +63,25 @@ def settings(args):
                 number(key, value, low, high)
             if bounds[0] >= bounds[1]:
                 raise ValueError(f'{key} must be increasing')
-    budgets = dict(max_steps=20, sweep_points=20, wall_timeout_s=3600,
+    strategy = args.get('sweep_strategy', 'auto')
+    if strategy not in ('auto', 'joint', 'dense'):
+        raise ValueError('sweep_strategy must be auto, joint or dense')
+    machine_type = machines.scene(machine)['machine_type']
+    standard = (machine_type in JOINT_MACHINES and not result['layering']
+                and 'base_radii_mm' not in args and 'buildup_factor' not in args and not args.get('optimizer')
+                and result['find_radii'] == result['find_buildup_factor'] == 'off')
+    if strategy == 'joint' and not standard:
+        raise ValueError('Joint jobs require a standard Hangprinter without spool or optimizer overrides')
+    joint = standard and strategy != 'dense'
+    result['sweep_strategy'] = 'joint' if joint else 'dense'
+    budgets = dict(max_steps=JOINT_ATTEMPTS if joint else 20, sweep_points=joint_points(machine_type) if joint else 20,
+                   wall_timeout_s=3600,
                    max_physics_steps=5_000_000, threads=1)
     supplied = args.get('budgets', {})
     if not isinstance(supplied, dict) or set(supplied) - set(budgets):
         raise ValueError('Unknown budget setting')
     budgets.update(supplied)
-    for key, low, high in [('max_steps', 1, 100), ('sweep_points', 3, 100),
+    for key, low, high in [('max_steps', MIN_PROFILED_PATHS if joint else 1, 100), ('sweep_points', 3, 100),
                            ('wall_timeout_s', 1, 14400), ('max_physics_steps', 1, 10_000_000), ('threads', 1, 8)]:
         number(key, budgets[key], low, high, integer=True)
     collection = args.get('collection', {})
@@ -93,16 +107,19 @@ def command(root, directory, config):
     argv = [str(root / '.venv/bin/python'), 'autocal/autocal.py', '--headless-sim',
             '--recording-mode', config['recording_mode'],
             '--machine-type', machines.scene(machine)['machine_type'], '--dataset', str(directory / 'sweeps.json'),
-            '--rrf-config', firmware_path(machine),
-            '--base-radii', ','.join(map(str, config['base_radii_mm'])),
-            '--buildup-factor', str(config['buildup_factor']), '--find-radii', config['find_radii'],
-            '--find-buildup-factor', config['find_buildup_factor'], '--optimizer-mode', opt['mode'],
-            '--solve-optimizer', opt['solver'], '--stage-artifacts', str(directory / 'sweeps.stages')]
-    for key in ('solve_iterations', 'solve_restarts', 'spool_outer_iters'):
-        argv += ['--' + key.replace('_', '-'), str(opt[key])]
-    for key, flag in [('r0_bounds_mm', '--r0-bounds'), ('b_bounds', '--b-bounds')]:
-        if key in opt:
-            argv += [flag, ','.join(map(str, opt[key]))]
+            '--rrf-config', firmware_path(machine), '--stage-artifacts', str(directory / 'sweeps.stages')]
+    if config['sweep_strategy'] == 'joint':
+        argv.append('--joint-sweeps')
+    else:
+        argv += ['--dense-sweeps', '--base-radii', ','.join(map(str, config['base_radii_mm'])),
+                 '--buildup-factor', str(config['buildup_factor']), '--find-radii', config['find_radii'],
+                 '--find-buildup-factor', config['find_buildup_factor'], '--optimizer-mode', opt['mode'],
+                 '--solve-optimizer', opt['solver']]
+        for key in ('solve_iterations', 'solve_restarts', 'spool_outer_iters'):
+            argv += ['--' + key.replace('_', '-'), str(opt[key])]
+        for key, flag in [('r0_bounds_mm', '--r0-bounds'), ('b_bounds', '--b-bounds')]:
+            if key in opt:
+                argv += [flag, ','.join(map(str, opt[key]))]
     for key in ('max_steps', 'sweep_points'):
         argv += ['--' + key.replace('_', '-'), str(budget[key])]
     collector = ['--line-layering'] if config['layering'] else []
@@ -191,8 +208,14 @@ class AutocalJobs:
                     row = json.loads(line)
                 except ValueError:
                     continue
-                progress.update({key: row[key] for key in ('iteration', 'decision', 'selected_run', 'anchor_uncertainty_mm') if key in row})
-                break
+                if row.get('event') == 'joint_fit':
+                    check = row['checks']
+                    progress.update(iteration=check['profiled_paths'], decision='accept' if check['accepted'] else 'collect',
+                                    max_shift_mm=check['max_shift_mm'], anchor_uncertainty_mm=check['max_std_mm'])
+                    break
+                if 'iteration' in row:
+                    progress.update({key: row[key] for key in ('iteration', 'decision', 'selected_run', 'anchor_uncertainty_mm') if key in row})
+                    break
         journals = list(directory.glob('*.partial-points.jsonl'))
         if journals:
             progress['collected_points'] = sum(len(path.read_text().splitlines()) for path in journals)
@@ -324,7 +347,8 @@ class AutocalJobs:
                 reason = job['stop_reason'] or 'physics-step-budget'
             if reason == 'cancelled':
                 status = 'cancelled'
-            elif reason in ('wall-time-budget', 'physics-step-budget') or (reason == 'max-steps' and job['exit_code'] == 0 and headless.get('status') == 'complete'):
+            elif reason in ('wall-time-budget', 'physics-step-budget', 'joint-budget-exhausted') or (
+                    reason == 'max-steps' and job['exit_code'] == 0 and headless.get('status') == 'complete'):
                 status = 'budget_exhausted'
             elif job['exit_code'] == 0 and headless.get('normal_completion') and not job.get('cleanup_error'):
                 status = 'accepted'

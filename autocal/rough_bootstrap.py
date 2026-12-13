@@ -20,6 +20,7 @@ from autocal.pose_fit import (
     fit_pose_least_squares,
     dataset_stretch, has_extra_sensor_data,
 )
+from autocal.joint_travel import JointTravel, joint_ranges
 from autocal.pose_planning import rank_candidates_pose_information
 from autocal.theoretical_ellipse import anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec
 
@@ -41,6 +42,18 @@ def _prefix_hash(sweeps):
                                      allow_nan=False).encode()).hexdigest()
 
 
+def recorded_joint_options(path):
+    """Return the validated fit settings. Early joint recordings used the defaults."""
+    state = json.loads(Path(path).with_suffix(".bootstrap_state.json").read_text())
+    return state.get("joint_options", {})
+
+
+def _joint_digest(dataset, state):
+    if "joint_options" not in state:
+        return _prefix_hash(dataset)
+    return _prefix_hash([dataset, state["rough_observations_sha256"], state["joint_options"]])
+
+
 def write_bootstrap_state(dataset_path, stage, *, checked_rough_path=None, **details):
     path = Path(dataset_path).with_suffix(".bootstrap_state.json")
     if stage == "complete":
@@ -51,7 +64,7 @@ def write_bootstrap_state(dataset_path, stage, *, checked_rough_path=None, **det
         if checked_rough_path is not None:
             details["rough_observations_sha256"] = _prefix_hash(load_observations(checked_rough_path))
         if details.get("strategy") == JOINT_SWEEPS:
-            details["joint_observations_sha256"] = _prefix_hash(dataset)
+            details["joint_observations_sha256"] = _joint_digest(dataset, details)
         details.update(bootstrap_sweeps=len(dataset["sweeps"]),
                        prefix_observations_sha256=_prefix_hash(dataset["sweeps"]))
     write_json_file(path, {"stage": stage, **details})
@@ -119,7 +132,7 @@ def bootstrap_state_error(dataset_path, *, research_replay=False, migrate_legacy
                 if (state.get("strategy") != JOINT_SWEEPS or rough is None
                         or "rough_observations_sha256" not in state
                         or count != len(dataset["sweeps"]) or not is_equal_strain(dataset)
-                        or state.get("joint_observations_sha256") != _prefix_hash(dataset)):
+                        or state.get("joint_observations_sha256") != _joint_digest(dataset, state)):
                     return f"Joint calibration no longer matches its measurement history: {path}"
             if migrate_legacy and not research_replay and ("prefix_sha256" in state or "rough_sha256" in state):
                 # Write only the marker, atomically, after checking the original prefix
@@ -161,7 +174,8 @@ def assess_rough_geometry(dataset, *, use_noise_mean=True, joint=False):
     fit = min(fits, key=lambda result: result["rms_mm"])
     anchors = fit["anchors"]
     vector = anchors_matrix_to_opt_vec(anchors, machine)
-    lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
+    ranges = joint_ranges if joint else dataset_line_lengths
+    lengths = ranges(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     stretch = fit["physical_model"].stretch_inputs(dataset, require_pose_evidence=not joint)
     inliers = fit["point_residuals_mm"] <= max(1.0, 6.0 * fit["robust_scale_mm"])
     lengths = lengths[inliers]
@@ -196,25 +210,31 @@ def assess_rough_geometry(dataset, *, use_noise_mean=True, joint=False):
     }
 
 
-def next_rough_sweep(dataset, fit):
+def next_rough_sweep(dataset, fit, *, joint=False):
     model = fit["physical_model"]
-    from autocal.workspace import exploration_grid
-    deltas, bounds = exploration_grid(dataset, 9)
+    from autocal.workspace import exploration_grid, joint_grid
+    deltas, bounds = (joint_grid if joint else exploration_grid)(dataset, 9)
     observed = dataset_sweep_configs(dataset)
+    if joint:
+        observed.extend(dataset_sweep_configs({"sweeps": dataset.get("acquisition_rejections", [])}))
     seen = {cfg.normalized_key(tol_mm=1.0) for cfg in observed}
     candidates = generate_candidate_sweeps(
         num_anchors=int(dataset["num_anchors"]), dimensions=int(dataset["dimensions"]),
         fixed_delta_values_mm=deltas,
         machine_type=dataset["machine_type"], fixed_delta_bounds_by_anchor=bounds,
     )
+    travel = JointTravel.from_dataset(dataset) if joint else JointTravel()
+    placed = {travel.place(cfg): cfg for cfg in candidates if cfg.normalized_key(tol_mm=1.0) not in seen}
+    lengths = dataset_line_lengths(dataset, use_noise_mean=model.use_noise_mean)["lengths_mm"]
     ranked = rank_candidates_pose_information(
         fit["anchors"], machine_type=dataset["machine_type"],
-        observed_lengths_mm=dataset_line_lengths(dataset, use_noise_mean=model.use_noise_mean)["lengths_mm"],
-        candidates=[cfg for cfg in candidates if cfg.normalized_key(tol_mm=1.0) not in seen],
+        observed_lengths_mm=travel.payout(lengths),
+        candidates=list(placed),
         points_per_sweep=20, sigma_mm=ROUGH_LINE_SIGMA_MM, regularization=1e-6, top_k=1,
         measure_extra_ranges=has_extra_sensor_data(dataset),
         observed_stretch=model.stretch_inputs(dataset),
     )
     if not ranked:
         raise ValueError("No informative reachable rough-bootstrap sweep remains")
-    return ranked[0][1]
+    winner = ranked[0][1]
+    return placed[winner] if travel.curvature is not None else winner

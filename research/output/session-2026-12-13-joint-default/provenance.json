@@ -1,0 +1,41 @@
+{
+  "investigation_id": "joint-default-2026-12-13",
+  "date": "2026-12-13",
+  "source_revision": "5479a4c401d6340a248314d847d0135b82ae52be",
+  "machine": ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"],
+  "evidence_type": ["simulation", "replay", "synthetic"],
+  "status": "exploratory",
+  "source_overlays": {
+    "dense": null,
+    "joint": "mixed development pilot, excluded",
+    "layer": "evidence/changes.patch.xz",
+    "contrast": "evidence/changes.patch.xz",
+    "probe": "evidence/changes.patch.xz",
+    "reversal": "evidence/changes.patch.xz",
+    "revised": "evidence/finaljobs.patch.xz",
+    "layer2": "evidence/morejobs.patch.xz",
+    "known": "evidence/morejobs.patch.xz",
+    "stress": "evidence/morejobs.patch.xz",
+    "stock": "evidence/stockjobs.patch.xz",
+    "four": "evidence/fourjobs.patch.xz",
+    "even": "evidence/fourjobs.patch.xz",
+    "ready": "evidence/readyjobs.patch.xz",
+    "release": "evidence/releasejobs.patch.xz",
+    "six": "evidence/sixjobs.patch.xz",
+    "verification": "evidence/sixjobs.patch.xz"
+  },
+  "runtime": {
+    "host": "Colab, Linux x86_64, 8 CPU",
+    "python": "3.13.18",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "node": "22.23.5",
+    "blas_threads": 1,
+    "rrf_source_key": "9e74c75d53b128e78b31",
+    "rrf_sha256": "b6b380cdfc79bb79fc12394e1e25fbce7b5bed66284aa800ac403256c285a6de",
+    "engine_sha256": "52317dc78a01c5e67992c109a8055a3822a9e08b4639dc70f505d6c931ca9bae"
+  },
+  "inputs": "../session-2026-12-12-autocal-design/trial.py",
+  "trial_runner": "run.py",
+  "replay_runners": ["verify.py"]
+}

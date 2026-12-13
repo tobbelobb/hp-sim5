@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from autocal.joint_travel import JointTravel
 from autocal.spool_replay import _trace_force_context
 from autocal.stretch_varpro import _encoder_phases
 from autocal.swivel_pulley import home_line_lengths
@@ -79,7 +80,7 @@ def _measurement_time_ms(point):
 def _retained_column(dataset, seed, stretch, limits):
     """Use a common trace clock up to each measurement time, including pullouts."""
     points = [(sweep, point) for sweep in dataset.get("sweeps", []) for point in sweep.get("data_points", [])]
-    trace, forces, _ = _trace_force_context(dataset, points, anchors=seed)
+    trace, forces, _ = _trace_force_context(dataset, points, anchors=seed, travel=JointTravel.from_dataset(dataset))
     if not np.all(trace.row_ends > 0):
         return None
     end = int(trace.row_ends.max())

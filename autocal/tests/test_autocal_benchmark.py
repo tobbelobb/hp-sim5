@@ -8,9 +8,9 @@ import subprocess
 import numpy as np
 import pytest
 
-from autocal._autocal_common import BOOTSTRAP_VALIDATION_STOP_REASON, catalogued_machine
+from autocal._autocal_common import catalogued_machine
 from autocal.pose_fit import dataset_line_lengths, dataset_stretch
-from autocal.tools.autocal_benchmark import benchmark_metrics
+from autocal.tools.autocal_benchmark import benchmark_metrics, scoring_recording
 from autocal.tools.benchmark_history import (
     ROOT, dependency_environment, git, measurement, prepare_benchmark_scene, results_text, run_autocal,
 )
@@ -18,7 +18,6 @@ from autocal.tools.benchmark_history import (
 
 def verify_extra_sensor_run(dataset):
     manifest = verify_applied_calibration(dataset)
-    assert manifest['stop_reason'] in ('good-fit', 'stable-estimate', 'patience', BOOTSTRAP_VALIDATION_STOP_REASON)
     assert set(manifest['firmware_final']) == {'M669', 'M666'}
     data = json.loads(dataset.read_text())
     points, accepted = verify_extra_sensor_dataset(data)
@@ -52,6 +51,10 @@ def verify_extra_sensor_dataset(data):
 def verify_applied_calibration(dataset):
     manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
     assert manifest['normal_completion'] and manifest['status'] == 'complete'
+    assert manifest['stop_reason'] == 'joint-validation'
+    combined, options = scoring_recording(dataset)
+    assert options is not None
+    assert len(combined['sweeps']) > len(json.loads(dataset.read_text())['sweeps'])
     assert any(command.startswith('M669 ') for command in manifest['applied_parameters'])
     return manifest
 
