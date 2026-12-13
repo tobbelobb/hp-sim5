@@ -33,9 +33,11 @@ The code assumes the effector doesn't rotate, so we're talking 3DOF poses, not 6
 
 ## Sparse joint calibration
 
-New HP3, HP4, HP5 and reeved HP5 anchor calibrations use the joint procedure
-by default. It needs a known encoder scale, positive configured rope stiffness
-(`M666 S`) and a configured line model. Start with a new dataset.
+New HP3, HP4, HP5 and reeved HP5 anchor calibrations check the firmware
+settings before the first sweep. With zero buildup (`M666 Q0`) and positive
+rope stiffness (`M666 S`), standard RRF runs use the joint procedure.
+Layered spools keep dense calibration so validated settings can be applied.
+Both procedures need a known encoder scale. Start with a new dataset.
 
 ```sh
 .venv/bin/python autocal/autocal.py --machine-type hangprinter_3 --headless-sim \
@@ -116,7 +118,7 @@ and the usual path checks are required. Effective stiffness stays internal.
 `--matched-pairs` estimates reversal loss on the reeved HP5. `--force-contrast`
 alternates nominal and higher feasible pulls, subject to the same force limits.
 
-With known nonzero buildup the joint procedure is **report-only**. The angle
+An explicit `--joint-sweeps` run with known nonzero buildup is **report-only**. The angle
 conversion uses firmware R, U, O and Q, with one line per spool and K0 V0.
 This mode excludes probes and reversals. The ideal payout test passes, but
 a layered HP3 simulator run stopped before validation. Check the

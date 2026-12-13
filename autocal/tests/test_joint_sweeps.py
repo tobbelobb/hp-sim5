@@ -252,6 +252,48 @@ def test_budget_and_density_are_strategy_specific(tmp_path, monkeypatch, extra, 
     assert cli.main(args) == (budget, points)
 
 
+@pytest.mark.parametrize("reply, extra, joint, points", [
+    ("M666 A1 Q0.6366 K0 V0\nS20000.00", [], False, None),
+    ("M666 Q0.6366 S20000", ["--headless-sim"], False, None),
+    ("M666 Q0.6366 S20000", ["--sweep-points", "7", "--max-steps", "2"], False, "7"),
+    ("M666 A1 Q0.0000 K0.015 V1\nS20000.00", [], True, "4"),
+    ("M666 Q0 S0", [], False, None),
+    (None, ["--joint-sweeps"], True, "4"),
+    (None, ["--dense-sweeps"], False, None),
+])
+def test_firmware_selects_strategy_before_first_sweep(tmp_path, monkeypatch, reply, extra, joint, points):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from autocal import headless_sim
+
+    path = tmp_path / "new.json"
+    server = "http://127.0.0.1:12345"
+    calls = []
+    headless = "--headless-sim" in extra
+    if headless:
+        service = SimpleNamespace(directory=tmp_path, simulated_seconds=lambda: 0.,
+                                  manifest={"firmware_initial": {"M666": reply}})
+        monkeypatch.setattr(headless_sim, "HeadlessSimulation", lambda *_: nullcontext(service))
+
+    def read(self, target, command):
+        assert not path.with_suffix(".bootstrap_state.json").exists()
+        calls.append((target, command))
+        return reply
+
+    def collect(self, command):
+        assert calls == ([(server, "M666")] if reply and not headless else [])
+        assert ("--joint-sweeps" in command) == joint
+        assert cli._arg_value(command, "--sweepPoints") == points
+        raise cli.subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", read)
+    monkeypatch.setattr(cli.BrowserCollector, "collect", collect)
+    assert cli.main(["--sim", "--machine-type", "hp3", "--dataset", str(path),
+                     *extra, "--collector-args", "--server", server]) == 2
+    assert path.with_suffix(".bootstrap_state.json").exists()
+    assert "Sweep strategy: " + ("joint" if joint else "dense") in path.with_suffix(".full_auto.log").read_text()
+
+
 def test_missing_force_scale_prevents_validation():
     rough, profiles = measurements()
     profiles["config"].pop("force_tuning")
@@ -329,7 +371,8 @@ def test_new_standard_hangprinters_use_joint_but_specialized_modes_keep_their_fi
         monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.joint_sweeps)
     for extra in (["--find-radii", "global"], ["--find-buildup-factor"], ["--ellipse-fit"],
                   ["--solve-optimizer", "trf"], ["--no-pointwise-filtering"],
-                  ["--precision", "0"], ["--no-equal-strain"], ["--dense-sweeps"]):
+                  ["--precision", "0"], ["--no-equal-strain"], ["--dense-sweeps"],
+                  ["--collector-args", "--line-layering"]):
         assert cli.main(args + extra) is False
 
 
