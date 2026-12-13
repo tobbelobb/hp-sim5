@@ -6,8 +6,11 @@ flag audit.
 
 ## Joint Hangprinter calibration, 2026-12-13
 
-Fresh standard HP3, HP4 and HP5 calibrations now use four settled positions
-per direction. Reeved HP5 uses six. All allow up to eight profiled attempts after startup. Every
+Fresh standard HP3, HP4 and HP5 calibrations with `M666 Q0` and positive
+`M666 S` now use four settled positions per direction. Reeved HP5 uses six.
+The CLI checks these settings before collection. Layered machines continue
+to use dense calibration unless explicitly run with `--joint-sweeps` for
+analysis only. Joint runs allow up to eight profiled attempts after startup. Every
 accepted fit must pass the checks that omit one whole path at a time. Running
 out of attempts leaves the machine unchanged. Use `--dense-sweeps` for the
 previous procedure or `--joint-sweeps` to require joint validation.
