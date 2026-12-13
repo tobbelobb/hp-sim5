@@ -299,6 +299,32 @@ def test_firmware_selects_strategy_before_first_sweep(tmp_path, monkeypatch, rep
     assert "Sweep strategy: " + ("joint" if joint else "dense") in path.with_suffix(".full_auto.log").read_text()
 
 
+@pytest.mark.parametrize("extra", [["--solve-optimizer", "trf"], ["--no-pointwise-filtering"]])
+@pytest.mark.parametrize("buildup", [0., .6366])
+def test_custom_ellipse_options_follow_live_preflight(tmp_path, monkeypatch, capsys, extra, buildup):
+    path = tmp_path / "new.json"
+    server = "http://127.0.0.1:12345"
+    calls = []
+
+    def read(self, target, command):
+        calls.append((target, command))
+        return f"M666 Q{buildup} S20000"
+
+    def collect(command, **kwargs):
+        assert "--joint-sweeps" not in command
+        calls.append("collect")
+        raise cli.subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", read)
+    monkeypatch.setattr(cli.subprocess, "Popen", collect)
+    assert cli.main(["--machine-type", "hp3", "--dataset", str(path),
+                     *extra, "--collector-args", "--server", server]) == 2
+    assert calls == [(server, "M666")] + (["collect"] if buildup else [])
+    assert path.with_suffix(".bootstrap_state.json").exists() == bool(buildup)
+    if not buildup:
+        assert "Custom ellipse settings" in capsys.readouterr().out
+
+
 def test_missing_force_scale_prevents_validation():
     rough, profiles = measurements()
     profiles["config"].pop("force_tuning")
@@ -377,7 +403,7 @@ def test_new_standard_hangprinters_use_joint_but_specialized_modes_keep_their_fi
     assert cli.main(args + ["--write-sweep-config", str(tmp_path / "next.cfg")]) is True
     for extra in (["--solve-optimizer", "trf"], ["--no-pointwise-filtering"]):
         with pytest.raises(SystemExit):
-            cli.main(args + extra)
+            cli.main(args + ["--joint-sweeps", *extra])
     if machine == "hangprinter_5_pulley_reduced":
         assert cli.main(args + ["--matched-pairs"]) is True
         monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.sweep_points)

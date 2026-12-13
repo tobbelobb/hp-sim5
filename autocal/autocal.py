@@ -258,6 +258,7 @@ def _full_auto_loop(
     fit_stretch_varpro: bool = True,
     joint_sweeps: bool = False,
     auto_dense_settings: Optional[Tuple[int, Optional[int], int, float]] = None,
+    joint_option_error: Optional[str] = None,
     fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
@@ -691,6 +692,9 @@ def _full_auto_loop(
         if not joint_sweeps:
             max_steps, sweep_points, candidate_count, min_fixed_delta_spacing_mm = auto_dense_settings
             _log_console("; Using dense calibration. Automatic joint calibration requires M666 Q0 and positive S.")
+        elif joint_option_error:
+            _log_console(f"; {joint_option_error}")
+            return _finalize(2)
         elif max_steps < MIN_PROFILED_PATHS:
             _log_console("; Joint calibration needs at least three profiled paths. Increase --max-steps.")
             return _finalize(2)
@@ -1979,7 +1983,9 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
     ellipse_settings = ("solve_restarts", "solve_iterations", "solve_optimizer", "trf_solver_fallback",
                       "pointwise_residual", "pointwise_filtering", "pointwise_global_mad",
                       "sweep_wise_filtering", "sweep_metric", "sigma_source", "sigma_floor_mm")
-    customized = any(getattr(args, name) != parser.get_default(name) for name in ellipse_settings)
+    args.joint_option_error = None
+    if any(getattr(args, name) != parser.get_default(name) for name in ellipse_settings):
+        args.joint_option_error = "Custom ellipse settings cannot change joint validation"
     compatible = (
         _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                    spool_opts["find_buildup_factor"])
@@ -2026,8 +2032,9 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
     if args.joint_sweeps:
         if override:
             parser.error("--joint-sweeps uses the current spool settings and cannot override M666")
-        if customized:
-            parser.error("Custom ellipse settings cannot change joint validation")
+        # Automatic runs still need M666 to decide whether these settings apply.
+        if args.joint_option_error and args.auto_dense_settings is None:
+            parser.error(args.joint_option_error)
         if not compatible:
             parser.error("--joint-sweeps needs the standard Hangprinter anchor fit and positive precision")
         if args.sweep_points is None:
@@ -2249,6 +2256,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         fit_stretch_varpro=bool(args.stretch_varpro),
         joint_sweeps=args.joint_sweeps,
         auto_dense_settings=args.auto_dense_settings,
+        joint_option_error=args.joint_option_error,
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),

@@ -49,7 +49,7 @@ A [one-pass fit](planar.py) of the complete `five_points_bigger_deltas` recordin
 
 ## Production size and reproduction
 
-The count covers 69 tracked Autocal Python files and the research job launcher. It excludes tests and tools. Against `75f4ee36`, production code fell from 34,136 to 32,266 lines. Across 25 changed files the patch removes 2,235 lines and adds 365, a net reduction of 1,870 lines (5.5%). These are physical lines including comments and blanks. Test deletions and research scripts do not contribute.
+The count covers 69 tracked Autocal Python files and the research job launcher. It excludes tests and tools. Against `75f4ee36`, production code fell from 34,136 to 32,274 lines. Across 25 changed files the patch removes 2,236 lines and adds 374, a net reduction of 1,862 lines (5.5%). These are physical lines including comments and blanks. Test deletions and research scripts do not contribute.
 
 ```sh
 git diff --shortstat 75f4ee36 -- 'autocal/*.py' ':(exclude)autocal/tests/**' ':(exclude)autocal/tools/**' src/python/hp_sim5_research/autocal_jobs.py
