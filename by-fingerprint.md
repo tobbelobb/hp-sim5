@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| afb32c6951 | v2 2c04e5b42fee289ef0b2 | 2026-12-13T18:20 | 1/1 | 0.55 | 0.87 | 2194 | 2234 | 8 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 e299214a9cb70bef26aa | 2026-12-13T17:14 | 1/1 | 0.55 | 0.87 | 2194 | 2234 | 8 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
 | 5479a4c401 | v2 cf2ab45d22c43a1e05e1 | 2026-12-13T02:17 | 1/1 | 0.30 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #206 from tobbelobb/autocal/joint-load-history |
 | 8f8a40722b | v2 aae4f74233f991814d86 | 2026-12-13T00:34 | 1/1 | 0.30 | 0.93 | 2289 | 2907 | 6 | stable-estimate | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
@@ -126,6 +127,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| afb32c6951 | v2 458f85da4c90ad00b8fa | 2026-12-13T18:20 | 1/1 | 0.60 | 0.76 | 2436 | 2468 | 8 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 4d1667e443168742d9af | 2026-12-13T17:14 | 1/1 | 0.60 | 0.76 | 2436 | 2468 | 8 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
 | 5479a4c401 | v2 d12a81aa2eff2d17412f | 2026-12-13T02:17 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #206 from tobbelobb/autocal/joint-load-history |
 | 8f8a40722b | v2 b64943b8eb716611ad64 | 2026-12-13T00:34 | 1/1 | 0.72 | 1.01 | 2527 | 3106 | 6 | stable-estimate | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
@@ -244,6 +246,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| afb32c6951 | v2 27b9fec9934d8e8a7908 | 2026-12-13T18:20 | 1/1 | 0.59 | 0.92 | 1548 | 1584 | 7 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 1e640f5ab954bc225bda | 2026-12-13T17:14 | 1/1 | 0.59 | 0.92 | 1548 | 1584 | 7 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
 | 5479a4c401 | v2 0b3f0c243eb9f7ffdde5 | 2026-12-13T02:17 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #206 from tobbelobb/autocal/joint-load-history |
 | 8f8a40722b | v2 6da8f9acfaaacb0c119f | 2026-12-13T00:34 | 1/1 | 0.26 | 2.81 | 2116 | 2389 | 5 | good-fit | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
@@ -362,6 +365,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| afb32c6951 | v2 36e4cb754ae5d558216d | 2026-12-13T18:20 | 1/1 | 0.54 | 0.16 | 1655 | 1695 | 7 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 7224d8fe507d1227b3f8 | 2026-12-13T17:14 | 1/1 | 0.54 | 0.16 | 1655 | 1695 | 7 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
 | 5479a4c401 | v2 70deedfbb44755bcde91 | 2026-12-13T02:17 | 1/1 | 0.51 | 1.15 | 2142 | 2438 | 5 | good-fit | ok | Merge pull request #206 from tobbelobb/autocal/joint-load-history |
 | 8f8a40722b | v2 9e66c933a69a2b8c933d | 2026-12-13T00:34 | 1/1 | 0.51 | 1.15 | 2142 | 2438 | 5 | good-fit | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
@@ -480,6 +484,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| afb32c6951 | v2 26feeb10f04db214a657 | 2026-12-13T18:20 | 1/1 | 0.67 | 1.55 | 2206 | 2242 | 8 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 0210744e9997516cda53 | 2026-12-13T17:14 | 1/1 | 0.67 | 1.55 | 2206 | 2242 | 8 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
 | 5479a4c401 | v2 21578da40638a6910b5c | 2026-12-13T02:17 | 1/1 | 2.15 | 1.53 | 3233 | 4215 | 10 | bootstrap-validation | ok | Merge pull request #206 from tobbelobb/autocal/joint-load-history |
 | 8f8a40722b | v2 91452bf89d04d131a054 | 2026-12-13T00:34 | 1/1 | 2.15 | 1.54 | 3233 | 4217 | 10 | bootstrap-validation | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
@@ -523,6 +528,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| afb32c6951 | v2 0a65709dc52ab8240693 | 2026-12-13T18:20 | 1/1 | 1.16 | 0.55 | 1606 | 1646 | 7 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 64d0b06245505626e97b | 2026-12-13T17:14 | 1/1 | 1.16 | 0.55 | 1606 | 1646 | 7 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
 | 5479a4c401 | v2 344a3ba7524d5b2ad37e | 2026-12-13T02:17 | 1/1 | 1.86 | 1.47 | 2089 | 2365 | 5 | good-fit | ok | Merge pull request #206 from tobbelobb/autocal/joint-load-history |
 | 8f8a40722b | v2 9acb971c949d81dd7ea5 | 2026-12-13T00:34 | 1/1 | 1.86 | 1.47 | 2089 | 2365 | 5 | good-fit | ok | Merge pull request #205 from tobbelobb/autocal/sparse-joint-calibration |
