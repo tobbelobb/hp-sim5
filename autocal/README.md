@@ -35,8 +35,9 @@ The code assumes the effector doesn't rotate, so we're talking 3DOF poses, not 6
 ## Sparse joint calibration
 
 The optional `--joint-sweeps` mode works on HP3, HP4, HP5 and reeved HP5 with
-known encoder scale and a configured line model. It has been exercised in
-simulation. Start with a new dataset. For example, this runs in the simulator.
+known encoder scale, zero spool buildup (`M666 Q0`) and a configured line model.
+It uses the current spool radii and rejects overrides. Start with a new
+dataset. For example, this runs in the simulator.
 
 ```sh
 .venv/bin/python autocal/autocal.py --machine-type hangprinter_3 --headless-sim \
@@ -48,7 +49,14 @@ sensor force. It uses three settled positions per direction by default.
 Every proposed path needs a feasible force table. The fitter accounts for
 the way a force error on one motor changes extension on several cables.
 It also estimates a common extension multiplier and home range offsets.
-These are effective fit terms. Only the anchors can be applied to firmware.
+With a timed command history and configured force limits, the fit tracks how
+much stretch may remain as a line pays out and winds in. It evaluates that
+stretch at each measurement's sampling time, which can come after the last
+stored encoder read. Without a measurement time on the history clock, the
+term is left out. With motor step
+counts it can also estimate periodic force errors from the encoder angles.
+The fit drops unsupported corrections before checking paths. Only the
+anchors can be applied to firmware.
 
 After at least three profiled paths, Autocal estimates how much the anchors
 would move if it lost each path in turn. It also checks the omitted cable
@@ -56,13 +64,17 @@ readings and the remaining geometry. The omission checks are local linear
 estimates. `--precision` sets the local uncertainty limit in mm. The limit
 after removing a path is three times as large, and the shift limit is twice
 as large. A path's median predicted cable mismatch must stay within 0.15 mm.
-The [measurements and limitations](../research/output/session-2026-12-12-autocal-design/report.md) explain where this works.
-The default method remains preferable when accuracy is the first priority.
+The [initial comparison](../research/output/session-2026-12-12-autocal-design/report.md)
+and [load history tests](../research/output/session-2026-12-13-joint-history/report.md)
+measure accuracy and collection time in simulation. The errors vary by machine.
+These results have yet to be verified on hardware.
 
 `--max-steps` counts attempted profiled paths after startup (default 8).
 If the fit fails to converge or losing one path leaves the geometry
 underdetermined, Autocal keeps the measurements and plans another path
-within that budget. Invalid inputs and gaps in the encoder history stop
+within that budget. If an attempted upper line length beyond the measured
+range fails, the next search stays closer to a length that worked.
+Invalid inputs and gaps in the encoder history stop
 collection. Interruption or exhaustion without a validated fit leaves
 the settings unchanged.
 
