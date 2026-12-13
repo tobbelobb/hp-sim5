@@ -322,8 +322,6 @@ def run_initialize_pass(
         "candidate_cost": None,
         "accepted_cost": None,
         "accepted_alpha": 0.0,
-        "objective_id": None,
-        "objective_name": None,
         "solver": None,
     }
     if bool(enable_bootstrap_anchor_refresh):
@@ -346,8 +344,6 @@ def run_initialize_pass(
                     robust_debug_enabled=False,
                 )
                 if isinstance(cal_bootstrap, dict):
-                    bootstrap_anchor_refresh["objective_id"] = cal_bootstrap.get("objective_id")
-                    bootstrap_anchor_refresh["objective_name"] = cal_bootstrap.get("objective_name")
                     bootstrap_anchor_refresh["solver"] = cal_bootstrap.get("solver")
                 anchors_bootstrap_candidate = np.asarray(cal_bootstrap.get("anchors"), dtype=float)
                 if (

@@ -15,7 +15,7 @@ import numpy as np
 
 from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, _fit_points
 from autocal.pose_observations import PoseObservations, dataset_stretch
-from autocal.spool_model import build_spool_model_params, dataset_with_modeled_lengths
+from autocal.spool_model import build_spool_model_params, dataset_with_modeled_lengths, payout_mm
 
 _RADIUS_GRID_POINTS = 13
 
@@ -35,12 +35,8 @@ class SpoolTerms:
 def spool_lengths_mm(theta_deg, radius_mm, buildup, gearing, advantage, lines_per_spool):
     """Firmware line-position change for each motor angle; see spool_model.WinchSpoolModel."""
     degrees_per_unit_times_r = gearing * advantage * 360.0 / (2.0 * np.pi)
-    k2 = -(advantage * lines_per_spool) * buildup
-    curved = np.abs(k2) > 1e-12
-    k2_safe = np.where(curved, k2, 1.0)
-    term = theta_deg * k2_safe / (2.0 * degrees_per_unit_times_r) + radius_mm
-    return np.where(curved, (term * term - radius_mm * radius_mm) / k2_safe,
-                    theta_deg * radius_mm / degrees_per_unit_times_r)
+    linear = theta_deg * radius_mm / degrees_per_unit_times_r
+    return payout_mm(linear, advantage * lines_per_spool * buildup / (4. * radius_mm**2))
 
 
 def _motor_angles(dataset: dict, use_noise_mean: bool) -> np.ndarray:

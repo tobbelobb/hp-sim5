@@ -1,0 +1,10 @@
+{
+  "investigation_id": "joint-consolidation-2026-12-13",
+  "date": "2026-12-13",
+  "source_revision": "75f4ee368da436bb28c89126f137e3ca8c5d0e41",
+  "source_overlay": "Working tree changes accompanying this report",
+  "machine": ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced", "slideprinter"],
+  "evidence_type": ["replay", "synthetic"],
+  "status": "exploratory",
+  "inputs": ["../session-2026-12-13-joint-default/evidence/runs.tar.xz", "autocal/data/references/*benchmark_923c2baa*.json", "autocal/tools/regress_calibration_logs.py"]
+}

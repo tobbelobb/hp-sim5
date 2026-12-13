@@ -103,7 +103,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ellipse_reference_fit=resolve_fit("ellipse", args.fit) == "ellipse",
         equal_strain=bool(args.equal_strain),
         filter_schedule=spool_options["filter_schedule"],
-        objective_schedule=spool_options["objective_schedule"],
     )
     _print_ellipse_plan(
         plan,

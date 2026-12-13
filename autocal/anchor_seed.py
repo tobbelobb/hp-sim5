@@ -243,11 +243,3 @@ def _expand_to_num_axes(value: Any, num_axes: int, default: float) -> List[float
             out.extend([float(out[0] if out else default)] * (num_axes - len(out)))
         return out
     return [float(default)] * num_axes
-
-def _first_float(value: Any, default: float) -> float:
-    if isinstance(value, (list, tuple)) and value:
-        value = value[0]
-    try:
-        return float(value)
-    except Exception:
-        return float(default)

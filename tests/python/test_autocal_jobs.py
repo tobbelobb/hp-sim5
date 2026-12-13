@@ -40,7 +40,7 @@ def test_autocal_and_world_share_catalogued_spool_defaults(tmp_path, machine):
 
 
 @pytest.mark.parametrize('options', [
-    {'sweep_strategy': 'dense'}, {'base_radii_mm': [29]}, {'buildup_factor': 0},
+    {'base_radii_mm': [29]}, {'buildup_factor': 0},
     {'optimizer': {'solver': 'trf'}}, {'find_radii': 'global'},
 ])
 def test_specialized_research_jobs_preserve_their_settings(tmp_path, options):
@@ -316,3 +316,11 @@ def test_autocal_accepts_one_radius_per_firmware_anchor():
     assert settings({'machine': 'hp5', 'base_radii_mm': [30.,31.,32.,33.,34.]})['base_radii_mm'] == [30.,31.,32.,33.,34.]
     with pytest.raises(ValueError):
         settings({'machine': 'hp5', 'base_radii_mm': [30.]*4})
+
+
+def test_dense_research_job_changes_only_position_count(tmp_path):
+    cfg = settings({'machine': 'hp3', 'sweep_strategy': 'dense'})
+    argv = command(ROOT, tmp_path, cfg)
+    assert '--joint-sweeps' in argv and '--base-radii' not in argv
+    assert cfg['budgets']['sweep_points'] == 20
+    assert cfg['budgets']['max_steps'] == JOINT_ATTEMPTS

@@ -1,11 +1,12 @@
-"""Plan sparse measurements that retain information after losing an entire path."""
+"""Plan measurements that retain information after losing an entire path."""
 from dataclasses import replace
 from datetime import datetime
 
 import numpy as np
 
-from autocal.active_learning import dataset_sweep_configs, generate_candidate_sweeps
-from autocal.closure_fit import RecoverableFitError, fit_closures
+from autocal.active_learning import available_sweeps, generate_candidate_sweeps
+from autocal.closure_fit import RecoverableFitError, fit_closures, fit_seed
+from autocal.anchor_seed import build_anchor_initial_guess
 from autocal.compliance import configured_stiffness_provenance, resolve_measured_stiffness
 from autocal.dataset_roles import has_compliance_probes, is_equal_strain
 from autocal.equal_strain import InfeasibleForceProfileError, write_sensor_force_profile
@@ -28,8 +29,6 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
                    delta_min=None, delta_max=None, min_fixed_delta_spacing_mm=0.,
                    regularization=1e-6, use_noise_mean=True):
     """Maximize geometric information in the least constrained leave-one-path-out fit."""
-    from autocal._autocal_common import _filter_candidates_by_spacing
-
     machine = dataset["machine_type"]
     n, d = anchors.shape
     travel = JointTravel.from_dataset(dataset)
@@ -55,14 +54,9 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
         deltas = sorted({*np.linspace(lo, hi, max(3, candidate_count)), *(x for x in deltas if lo <= x <= hi)})
     candidates = generate_candidate_sweeps(num_anchors=n, dimensions=d, fixed_delta_values_mm=deltas,
                                           machine_type=machine, fixed_delta_bounds_by_anchor=bounds)
-    completed = dataset_sweep_configs(dataset)
-    rejected = dataset_sweep_configs({"sweeps": dataset.get("acquisition_rejections", [])})
-    seen = {cfg.normalized_key(tol_mm=10.) for cfg in [*completed, *excluded, *rejected]}
-    candidates = _filter_candidates_by_spacing(candidates, completed, min_spacing_mm=min_fixed_delta_spacing_mm)
+    candidates = available_sweeps(dataset, candidates, excluded=excluded, spacing_mm=min_fixed_delta_spacing_mm)
     scores = []
     for cfg in candidates:
-        if cfg.normalized_key(tol_mm=10.) in seen:
-            continue
         curve = predict_sweep_positions(anchors, travel.place(cfg), 2 * count, 0.18)
         if not len(curve):
             continue
@@ -135,17 +129,37 @@ def fit_joint_model(dataset, seed, *, use_noise_mean=True, compliance_estimator=
                 physical_model=model, measured_stiffness=stiffness.report(), dataset=dataset), checks
 
 
+def profile_seed(profiles, *, use_noise_mean):
+    """Estimate a winding reference when an archive contains only profiled paths."""
+    initial = build_anchor_initial_guess(profiles)
+    if initial is None:
+        raise ValueError("Joint replay needs encoder travel for a geometry seed")
+    fit = fit_seed(profiles, initial, use_noise_mean=use_noise_mean)
+    if not fit["success"]:
+        raise RecoverableFitError("Joint replay seed did not converge")
+    return fit["anchors"]
+
+
 def joint_fit(rough, profiles, seed, *, precision_mm, use_noise_mean, log, dataset_path,
               compliance_estimator="settled", stiffness_provenance=None, stage_artifacts=None):
     """Use one encoder epoch, retaining the winding trace even for rejected moves."""
-    check_joint_epoch(rough, profiles)
-    if not is_equal_strain(profiles) or any(
-        (s.get("metadata") or {}).get("sensor_force_profile") for s in rough["sweeps"]
-    ):
-        raise ValueError("Joint calibration requires separate initial and profiled paths")
-    # The collector already stores both directions in canonical axis order.
-    # The profiled recording includes the entire trace from the common origin.
-    combined = {**profiles, "sweeps": rough["sweeps"] + profiles["sweeps"]}
+    if not is_equal_strain(profiles):
+        raise ValueError("Joint calibration requires profiled paths")
+    if rough is None:
+        # Standalone historical recording. Do not count the seed data twice.
+        combined = profiles
+    else:
+        check_joint_epoch(rough, profiles)
+        if any((s.get("metadata") or {}).get("sensor_force_profile") for s in rough["sweeps"]):
+            raise ValueError("Joint calibration requires separate initial and profiled paths")
+        # A paired replay must preserve the initial encoder epoch even if the
+        # files predate the joint recording digest.
+        if rough.get("spool_trace"):
+            from autocal._autocal_common import _merge_spool_traces
+            trace = profiles.get("spool_trace")
+            if _merge_spool_traces(rough["spool_trace"], trace) != trace:
+                raise ValueError("Joint recording lost the initial spool history")
+        combined = {**profiles, "sweeps": rough["sweeps"] + profiles["sweeps"]}
     options = dict(use_noise_mean=use_noise_mean, compliance_estimator=compliance_estimator,
                    stiffness_provenance=stiffness_provenance)
     if stage_artifacts is not None:

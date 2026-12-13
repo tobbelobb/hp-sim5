@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 
 from autocal._autocal_common import *  # noqa: F401,F403
+from autocal.active_learning import available_sweeps
 from autocal.fit_stage import fit_ellipse_dataset
 from autocal.equal_strain import (
     InfeasibleForceProfileError,
@@ -135,20 +136,9 @@ def plan_ellipse_sweep(
         machine_type=machine_type,
         fixed_delta_bounds_by_anchor=exploration_bounds,
     )
-    if exclude_existing:
-        rejected = dataset_sweep_configs({"sweeps": dataset.get("acquisition_rejections", [])})
-        rejected_keys = {cfg.normalized_key(tol_mm=existing_tol_mm) for cfg in rejected}
-        candidates = [cfg for cfg in candidates if cfg.normalized_key(tol_mm=existing_tol_mm) not in rejected_keys]
-        existing_keys = {cfg.normalized_key(tol_mm=existing_tol_mm) for cfg in sweeps_obs}
-        candidates = [cfg for cfg in candidates
-                      if cfg.normalized_key(tol_mm=existing_tol_mm) not in existing_keys]
-    novel_candidates = list(candidates)
-    candidates = _filter_candidates_by_spacing(
-        candidates, sweeps_obs, min_spacing_mm=float(min_fixed_delta_spacing_mm),
-    )
-    if not candidates:
-        # Relax novelty spacing if needed, but never re-admit excluded repeats.
-        candidates = novel_candidates
+    candidates = available_sweeps(dataset, candidates, exclude_existing=exclude_existing,
+                                  tolerance_mm=existing_tol_mm, spacing_mm=min_fixed_delta_spacing_mm,
+                                  relax_spacing=True)
 
     needs_profile = (is_equal_strain(dataset) and spool_params is None
                      and machine_type in ("hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"))
@@ -434,7 +424,6 @@ def plan_next_ellipse_sweep(
     equal_strain: bool = True,
     force_contrast: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
-    objective_schedule: Optional[Sequence[Any]] = None,
     stage_artifact: Optional[Path] = None,
     candidate_deltas: Optional[List[float]] = None,
     fd_eps_mm: float = 1.0,

@@ -1,7 +1,7 @@
 """Point-based least-squares anchor fit.
 
-It is the anchor fit on every Hangprinter, and estimates the home offsets used by
-the ellipse reference fit and the spool searches.
+Specialized Hangprinter runs use this fit for anchors or home offsets.
+Standard profiled calibration uses the joint estimator in closure_fit.py.
 
 Every data point holds one length change per line. A rigid machine with n lines
 and d effector coordinates leaves n - d consistency conditions on those lengths.

@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from autocal.observations import load_observations
-from autocal.sweep_strategy import JOINT_ATTEMPTS, JOINT_MACHINES, MIN_PROFILED_PATHS, JointBudgetExhausted, joint_points
+from autocal.sweep_strategy import DENSE_POINTS, JOINT_ATTEMPTS, JOINT_MACHINES, MIN_PROFILED_PATHS, JointBudgetExhausted, joint_points
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
 from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
@@ -27,7 +27,7 @@ from autocal.equal_strain import (
 )
 from autocal.rough_bootstrap import (
     MAX_EXTRA_ROUGH_SWEEPS, assess_rough_geometry, next_rough_sweep,
-    bootstrap_state_error, recorded_joint_options, recorded_joint_strategy, recorded_validation_paths, write_bootstrap_state,
+    bootstrap_state_error, recorded_joint_options, recorded_joint_strategy, recorded_validation_paths, supports_joint_replay, write_bootstrap_state,
 )
 from autocal.bootstrap_validation import bootstrap_path_errors
 from autocal.history_selection import HISTORY_CONSENSUS_MAX_SPREAD_MM, evaluate_history_candidates, select_history_plan
@@ -258,11 +258,11 @@ def _full_auto_loop(
     fit_stretch_varpro: bool = True,
     joint_sweeps: bool = False,
     auto_dense_settings: Optional[Tuple[int, Optional[int], int, float]] = None,
+    joint_option_error: Optional[str] = None,
     fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
-    objective_schedule: Optional[Sequence[Any]] = None,
     no_collect: bool = False,
     research_replay: bool = False,
     sparse_recovery: bool = False,
@@ -290,7 +290,7 @@ def _full_auto_loop(
     if error := bootstrap_state_error(dataset_path, research_replay=research_replay, migrate_legacy=not no_collect):
         print(f"; {error}")
         return 2
-    if dataset_path.exists() and recorded_joint_strategy(dataset_path) != joint_sweeps:
+    if dataset_path.exists() and recorded_joint_strategy(dataset_path) and not joint_sweeps:
         print("; A joint calibration requires its own paired recording and strategy.")
         return 2
     if joint_sweeps and sweep_points is None:
@@ -656,22 +656,6 @@ def _full_auto_loop(
     )
     if bool(sim) and hp_sim_reset_eff and not bool(hp_sim_reset):
         _log_line("; auto-enabling --hp-sim-reset for spool search in simulation")
-    sweep_points_value = None
-    raw_sweep_points = _arg_value(collector_args_eff, "--sweepPoints", "--sweep-points")
-    if raw_sweep_points is not None:
-        try:
-            parsed = int(raw_sweep_points)
-        except ValueError:
-            parsed = None
-        if parsed is not None and parsed > 0:
-            sweep_points_value = parsed
-    if sweep_points is not None:
-        try:
-            parsed = int(sweep_points)
-        except (TypeError, ValueError):
-            parsed = None
-        if parsed is not None and parsed > 0:
-            sweep_points_value = parsed
     collector_speedup = None
     raw_speedup = _arg_value(collector_args_eff, "--speedup")
     if raw_speedup is not None:
@@ -706,8 +690,11 @@ def _full_auto_loop(
             _log_console(f"; M666 preflight failed: {error}")
             return _finalize(2)
         if not joint_sweeps:
-            max_steps, sweep_points_value, candidate_count, min_fixed_delta_spacing_mm = auto_dense_settings
+            max_steps, sweep_points, candidate_count, min_fixed_delta_spacing_mm = auto_dense_settings
             _log_console("; Using dense calibration. Automatic joint calibration requires M666 Q0 and positive S.")
+        elif joint_option_error:
+            _log_console(f"; {joint_option_error}")
+            return _finalize(2)
         elif max_steps < MIN_PROFILED_PATHS:
             _log_console("; Joint calibration needs at least three profiled paths. Increase --max-steps.")
             return _finalize(2)
@@ -715,8 +702,8 @@ def _full_auto_loop(
     if shape == "ellipse":
         _log_line("Sweep strategy: " + ("joint" if joint_sweeps else "dense"))
 
-    if sweep_points_value is not None and raw_sweep_points is None:
-        collector_args_eff.extend(["--sweepPoints", str(sweep_points_value)])
+    if sweep_points is not None:
+        collector_args_eff.extend(["--sweepPoints", str(sweep_points)])
 
     browser_collector = None
     if sim and not no_collect and not _arg_has_flag(collector_args_eff, "--no-ws"):
@@ -868,7 +855,8 @@ def _full_auto_loop(
             from autocal.design import write_joint_diagnostics
             write_joint_diagnostics(plan["dataset"], checks, dataset_path, residuals_csv, generate_report)
         if not checks["accepted"] or _full_auto_stop_path(dataset_path).exists():
-            _log_console("; Joint calibration stopped without validation. No settings applied.")
+            reasons = ", ".join(checks.get("failed_checks", [])) or "stop requested"
+            _log_console(f"; Joint calibration stopped without validation ({reasons}). No settings applied.")
             return _finalize(2)
         if headless_sim is not None:
             headless_sim.manifest["stop_reason"] = JOINT_VALIDATION_STOP_REASON
@@ -878,16 +866,25 @@ def _full_auto_loop(
         _log_console("; Stop requested. No settings applied.")
         return _finalize(2)
     if joint_sweeps and not collected_bootstrap:
-        from autocal.design import joint_fit
+        from autocal.design import joint_fit, profile_seed
         try:
             rough, _ = recorded_validation_paths(dataset_path, research_replay=research_replay)
-            if rough is None or rough["machine_type"] != machine_type:
-                raise ValueError("Joint recording requires the original machine type and checked rough data")
-            rough_fit, check = assess_rough_geometry(rough, use_noise_mean=use_noise_mean, joint=True)
-            if not check["ready"]:
-                raise ValueError("Recorded joint calibration failed the geometry check")
+            profiles = load_observations(dataset_path)
+            if profiles["machine_type"] != machine_type:
+                raise ValueError("Joint recording requires the original machine type")
+            if not recorded_joint_strategy(dataset_path):
+                _normalize_dataset_point_roles(profiles)
+                if rough is not None:
+                    _normalize_dataset_point_roles(rough)
+            if rough is None:
+                seed = profile_seed(profiles, use_noise_mean=use_noise_mean)
+            else:
+                rough_fit, check = assess_rough_geometry(rough, use_noise_mean=use_noise_mean, joint=True)
+                if not check["ready"]:
+                    raise ValueError("Recorded joint calibration failed the geometry check")
+                seed = rough_fit["anchors"]
             return finish_joint(*joint_fit(
-                rough, load_observations(dataset_path), rough_fit["anchors"],
+                rough, profiles, seed,
                 precision_mm=stable_step_mm, use_noise_mean=use_noise_mean, log=_log_event, dataset_path=dataset_path,
                 compliance_estimator=compliance_estimator, stiffness_provenance=stiffness_provenance,
                 stage_artifacts=stage_artifacts,
@@ -991,6 +988,8 @@ def _full_auto_loop(
                 cfg_path = dataset_path.with_suffix(f".{tag}.cfg.txt")
                 output_path = dataset_path.with_suffix(f".{tag}.json")
                 _write_sweep_config_file(cfg_path, cfg)
+                if joint_sweeps and write_cfg is not None and profile is not None:
+                    _write_sweep_config_file(Path(write_cfg), cfg)
                 cmd = _suggested_collect_command(
                     cfg_path, cfg, machine_type=machine_type, output_file=output_path,
                     completed_sweeps=sum(bool(s.get("data_points")) for s in previous["sweeps"]),
@@ -1045,7 +1044,7 @@ def _full_auto_loop(
                     probe_model = PosePhysicalModel(winding_anchors=tuple(map(tuple, rough_anchors)))
                     result = collect_joint_paths(
                         rough, rough_anchors, dataset_path, collect=_collect_bootstrap_sweep,
-                        count=sweep_points_value, max_steps=max_steps, precision_mm=stable_step_mm,
+                        count=sweep_points, max_steps=max_steps, precision_mm=stable_step_mm,
                         use_noise_mean=use_noise_mean, stop_file=_full_auto_stop_path(dataset_path),
                         log=_log_event, announce=_log_console, probe_decision=_probe_profile,
                         compliance_estimator=compliance_estimator, stiffness_provenance=stiffness_provenance,
@@ -1200,9 +1199,6 @@ def _full_auto_loop(
         "theta0_mode": str(_normalize_theta0_mode(theta0_mode)),
         "filter_schedule": [
             str(v) for v in _parse_filter_schedule(filter_schedule, label="filter_schedule")
-        ],
-        "objective_schedule": [
-            int(v) for v in _parse_objective_schedule(objective_schedule, label="objective_schedule")
         ],
         "line_width": float(line_width),
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
@@ -1427,7 +1423,6 @@ def _full_auto_loop(
                 spool_outer_iters=int(settings.get("spool_outer_iters", 3)),
                 theta0_mode=str(settings.get("theta0_mode", "zero")),
                 filter_schedule=settings.get("filter_schedule"),
-                objective_schedule=settings.get("objective_schedule"),
                 line_width=float(settings.get("line_width", DEFAULT_LAYER_LINE_WIDTH_MM)),
                 sigma_floor_mm=(
                     None
@@ -1528,13 +1523,6 @@ def _full_auto_loop(
                     for v in _parse_filter_schedule(
                         settings.get("filter_schedule"),
                         label="filter_schedule",
-                    )
-                ]
-                settings["objective_schedule"] = [
-                    int(v)
-                    for v in _parse_objective_schedule(
-                        settings.get("objective_schedule"),
-                        label="objective_schedule",
                     )
                 ]
                 settings["line_width"] = float(settings.get("line_width", DEFAULT_LAYER_LINE_WIDTH_MM))
@@ -1963,38 +1951,53 @@ def _full_auto_loop(
     return _finalize(0)
 
 
+def _resolve_sweep_density(parser, args, collector_args):
+    """Normalize collector spellings before choosing the estimator."""
+    density_flags = ("--sweepPoints", "--sweep-points")
+    if _arg_has_flag(collector_args, *density_flags):
+        from autocal.planning_pass import _strip_cli_option
+        if args.sweep_points is not None or sum(_arg_has_flag([arg], *density_flags) for arg in collector_args) > 1:
+            parser.error("Specify the sweep point count only once")
+        try:
+            args.sweep_points = int(_arg_value(collector_args, *density_flags))
+        except (ValueError, TypeError):
+            parser.error("Expected an integer sweep point count")
+        collector_args[:] = _strip_cli_option(collector_args, density_flags)
+    if args.sweep_points is not None and args.sweep_points < 1:
+        parser.error("Sweep point count must be positive")
+    if args.dense_sweeps and args.sweep_points is None:
+        args.sweep_points = DENSE_POINTS
+
+
 def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, collector_args, full_auto_runs):
     """Resolve explicit choices and check eligibility for automatic joint calibration.
 
-    Fresh automatic runs also check M666 when firmware is ready. A recording
-    owns its strategy, including when a joint fit fails validation.
+    Fresh automatic runs also check M666 when firmware is ready. A failed
+    joint validation cannot change the estimator.
     """
     recorded = recorded_joint_strategy(recording)
     override = (args.base_radii is not None or args.buildup_factor is not None
                 or _collector_has_base_radii_override(collector_args)
                 or _arg_has_flag(collector_args, "--baseRadii", "--force-buildup-factor", "--forceBuildupFactor"))
     paired = args.matched_pairs or _arg_has_flag(collector_args, "--matched-pairs")
-    # These settings belong to the older fit. Preserve experiments that
-    # deliberately change them instead of silently ignoring those choices.
-    dense_settings = ("solve_restarts", "solve_iterations", "solve_optimizer", "trf_solver_fallback",
+    ellipse_settings = ("solve_restarts", "solve_iterations", "solve_optimizer", "trf_solver_fallback",
                       "pointwise_residual", "pointwise_filtering", "pointwise_global_mad",
                       "sweep_wise_filtering", "sweep_metric", "sigma_source", "sigma_floor_mm")
-    customized = any(getattr(args, name) != parser.get_default(name) for name in dense_settings)
+    args.joint_option_error = None
+    if any(getattr(args, name) != parser.get_default(name) for name in ellipse_settings):
+        args.joint_option_error = "Custom ellipse settings cannot change joint validation"
     compatible = (
         _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                    spool_opts["find_buildup_factor"])
         and args.shape == "ellipse" and args.fit == "point" and args.fit_home_offsets
-        and not (override or customized or args.fit_force_ripple or full_auto_runs or args.project_zero_tension
-                 or args.write_sweep_config or args.sparse_recovery)
+        and not (override or args.fit_force_ripple or full_auto_runs or args.project_zero_tension
+                 or args.sparse_recovery)
         and args.stretch_varpro and args.stable_step_mm > 0
         and (not paired or machine_type == "hangprinter_5_pulley_reduced")
-        and not _arg_has_flag(collector_args, "--sensor-force-profile", "--sweepPoints", "--sweep-points",
-                              "--no-extra-sensors")
+        and not _arg_has_flag(collector_args, "--sensor-force-profile", "--no-extra-sensors")
     )
     automatic = args.joint_sweeps is None and not recorded
     if recorded:
-        if args.joint_sweeps is False:
-            parser.error("A joint recording cannot be used with --dense-sweeps")
         args.joint_sweeps = True
         state = recorded_joint_options(recording)
         if args.use_noise_mean is None:
@@ -2005,17 +2008,23 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
             args.compliance_estimator = state.get("compliance_estimator", "settled")
         if state.get("stiffness_provenance") == "intrinsic_known":
             args.known_rope_ea = True
-    elif args.joint_sweeps is None:
-        args.joint_sweeps = (compatible and not recording.exists() and args.firmware == "rrf"
-                             and not _arg_has_flag(collector_args, "--line-layering")
-                             and (args.sweep_points is None or args.sweep_points >= 3))
-    elif args.joint_sweeps and recording.exists():
-        parser.error("--joint-sweeps needs a new path or a complete joint recording")
+    elif recording.exists():
+        # Existing live sessions can still append to their original recording.
+        # Read-only acquisition uses every bound path, regardless of density.
+        replay = compatible and args.no_collect and supports_joint_replay(
+            recording, research_replay=args.research_replay, allow_buildup=args.joint_sweeps,
+        )
+        if args.joint_sweeps and not replay:
+            parser.error("--joint-sweeps needs a fresh path or a profiled replay with recorded commands")
+        args.joint_sweeps = replay
+    elif automatic:
+        args.joint_sweeps = (compatible and args.firmware == "rrf"
+                             and not _arg_has_flag(collector_args, "--line-layering"))
     # Preserve user overrides independently of the defaults for either procedure.
     dense = (20 if args.max_steps is None else args.max_steps, args.sweep_points,
              41 if args.candidate_count is None else args.candidate_count,
              20. if args.min_fixed_delta_spacing_mm is None else args.min_fixed_delta_spacing_mm)
-    args.auto_dense_settings = dense if automatic and args.joint_sweeps else None
+    args.auto_dense_settings = dense if automatic and args.joint_sweeps and not recording.exists() else None
     if args.use_noise_mean is None:
         args.use_noise_mean = True
     if args.compliance_estimator is None:
@@ -2023,13 +2032,14 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
     if args.joint_sweeps:
         if override:
             parser.error("--joint-sweeps uses the current spool settings and cannot override M666")
-        if customized:
-            parser.error("Custom optimizer and filtering options require --dense-sweeps")
+        # Automatic runs still need M666 to decide whether these settings apply.
+        if args.joint_option_error and args.auto_dense_settings is None:
+            parser.error(args.joint_option_error)
         if not compatible:
             parser.error("--joint-sweeps needs the standard Hangprinter anchor fit and positive precision")
         if args.sweep_points is None:
             args.sweep_points = joint_points(machine_type)
-        if args.sweep_points < 3:
+        if args.sweep_points < 3 and not args.no_collect:
             parser.error("--joint-sweeps needs at least three points per direction")
         if args.max_steps is None:
             args.max_steps = JOINT_ATTEMPTS
@@ -2037,7 +2047,7 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
             args.candidate_count = 7
         if args.min_fixed_delta_spacing_mm is None:
             args.min_fixed_delta_spacing_mm = 0.
-        if args.max_steps < MIN_PROFILED_PATHS and not recorded and not automatic:
+        if args.max_steps < MIN_PROFILED_PATHS and not recording.exists() and not automatic:
             parser.error("Joint calibration needs at least three profiled paths. Increase --max-steps.")
         if (any(v is not None and not np.isfinite(v) for v in [args.delta_min, args.delta_max])
                 or (args.delta_min is not None and args.delta_max is not None and args.delta_min >= args.delta_max)):
@@ -2049,12 +2059,12 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_semi_auto_parser()
     parser.set_defaults(max_steps=None, candidate_count=None, min_fixed_delta_spacing_mm=None, use_noise_mean=None)
-    strategy = parser.add_mutually_exclusive_group()
-    strategy.add_argument("--joint-sweeps", action="store_true", default=None,
+    parser.add_argument("--joint-sweeps", action="store_true", default=None,
                           help="Require joint validation (default on standard RRF Hangprinters with Q0 and positive S). "
                                "Nonzero buildup is report-only.")
-    strategy.add_argument("--dense-sweeps", action="store_false", dest="joint_sweeps",
-                          help="Use the older remeasurement procedure for comparison or specialized fits.")
+    parser.add_argument("--dense-sweeps", action="store_true",
+                        help=f"Collect {DENSE_POINTS} positions per direction unless --sweep-points is given. "
+                             "Keeps the same estimator and validation.")
     parser.add_argument("--extended-recording", "--recording", "--record", action="store_true",
                         help='Record simulated collection beside the dataset.')
     parser.add_argument("--extended-reference-ws", metavar="URL",
@@ -2078,7 +2088,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         help="Declare that the machine's configured M666 S is an independently measured intrinsic rope EA "
                              "(bench/datasheet). Preserves M666 S and identifies L3 structural compliance (M666.1 C) from probes.")
     args = parser.parse_args(argv)
-    args.default_precision = args.precision is None and args.stable_step_mm is None
+    args.default_precision = args.precision is None
     if args.research_replay:
         args.no_collect = True
     try:
@@ -2087,17 +2097,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parser.error(str(error))
     if args.shape == "ellipsoid" and args.compliance_estimator == "continued":
         parser.error("--compliance-estimator continued requires --ellipse-shape")
-    if args.precision is not None and args.stable_step_mm is not None:
-        parser.error("Use either --precision/--thoroughness or --stable-step-mm, not both.")
-    if args.stable_step_mm is not None:
-        if not np.isfinite(args.stable_step_mm) or args.stable_step_mm < 0:
-            parser.error("--stable-step-mm must be a finite nonnegative distance")
-        args.stable_step_mm = float(args.stable_step_mm)
-    else:
-        try:
-            args.stable_step_mm = resolve_precision_mm(args.precision)
-        except ValueError as error:
-            parser.error(str(error))
+    try:
+        args.stable_step_mm = resolve_precision_mm(args.precision)
+    except ValueError as error:
+        parser.error(str(error))
     if args.project_zero_tension and not args.no_collect:
         parser.error("--project-zero-tension collection was retired; use equal-strain collection with home-offset fitting. Historical projected datasets can still be replayed with --no-collect.")
     if args.extended_recording:
@@ -2147,6 +2150,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     collector_args = _clean_collector_args(args.collector_args)
     if _arg_has_flag(collector_args, "--joint-sweeps", "--dense-sweeps"):
         parser.error("Pass --joint-sweeps to Autocal, outside --collector-args")
+    _resolve_sweep_density(parser, args, collector_args)
     _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, collector_args, full_auto_runs)
     if _arg_has_flag(collector_args, "--probe-estimated-anchors"):
         parser.error("Compliance probe geometry comes from Autocal's encoder bootstrap")
@@ -2252,6 +2256,7 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         fit_stretch_varpro=bool(args.stretch_varpro),
         joint_sweeps=args.joint_sweeps,
         auto_dense_settings=args.auto_dense_settings,
+        joint_option_error=args.joint_option_error,
         fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),
@@ -2274,7 +2279,6 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         stable_step_mm=float(args.stable_step_mm),
         verbose=bool(args.verbose),
         filter_schedule=spool_opts.get("filter_schedule"),
-        objective_schedule=spool_opts.get("objective_schedule"),
         no_collect=bool(args.no_collect),
         research_replay=bool(args.research_replay),
         sparse_recovery=bool(args.sparse_recovery),
