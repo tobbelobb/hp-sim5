@@ -6,7 +6,8 @@ Final acceptance checks saved models on sweeps absent from their training data.
 
 The legacy ellipse calibration described here now serves spool searches, the
 slideprinter and retired projected-angle datasets only. Hangprinter anchors come
-from the point fit in `pose_fit.py`, or from the ellipse reference fit in
+from the joint estimator in `closure_fit.py`, the specialized point fit in
+`pose_fit.py` or the ellipse reference fit in
 `ellipse_fit.py`; see [README.md](README.md).
 
 ## Quick start
@@ -102,11 +103,10 @@ The pipeline transforms raw encoder angles into modeled length deltas.
 It alternates spool steps with anchor proposals and can polish their shared scale.
 Spool priors regularize radii and buildup.
 
-The default spool schedules are:
+The default spool filter schedule is
 
 ```text
 --filter-schedule warmup,warmup,warmup,dynamic
---objective-schedule 1,1,1,1
 ```
 
 In this schedule, warmup passes disable point and sweep filtering.
@@ -114,10 +114,7 @@ The dynamic pass enables the requested filters and builds a reusable mask.
 A later `constant` pass can reuse that mask with runtime filtering disabled.
 Passes warm-start from the previous pass's fitted parameters.
 
-The objective schedule controls spool steps and anchor proposals.
-`0` selects ellipse prefit/comparison, `1` selects pointwise forward modeling,
-and `2` selects position-reconstruction spread.
-The final anchor solve after each pass still uses the pointwise solver.
+Spool steps and anchor proposals share the pointwise objective.
 Acceptance inside refinement compares spool rank first, then data cost plus priors.
 
 `--solve-optimizer` accepts `lbfgsb` (default), `lm`, and `trf`.
@@ -130,7 +127,6 @@ It falls back to numerical gradients when JAX is unavailable.
 `fast-fd` uses the JAX value with finite differences. `legacy` disables JAX.
 Ellipse calibration no longer accepts `--flex` or `--spring-k-multiplier`.
 The collector does not record the per-point tensions that correction required.
-The legacy `calibrate.py point` solver retains its separate elasticity model.
 
 Zero-tension extrapolation was retired from collection after failing the stretch
 comparison. New HP3/HP4 collection uses equal-strain profiles and home-offset

@@ -7,7 +7,6 @@ from autocal._autocal_common import (
     _apply_optimizer_mode_env,
     _parse_filter_schedule,
     _parse_full_auto_run_spec,
-    _parse_objective_schedule,
     _resolve_spool_cli_options,
     _suggested_collect_command,
     build_semi_auto_parser,
@@ -91,7 +90,6 @@ def test_spool_cli_options_parse_modes_and_bounds():
     assert opts["r0_bounds"] == (12.0, 34.0)
     assert opts["spool_outer_iters"] == 5
     assert opts["filter_schedule"] == ["warmup", "warmup", "warmup", "dynamic"]
-    assert opts["objective_schedule"] == [1, 1, 1, 1]
     assert opts["line_width"] == 1.25
     assert opts["sigma_floor_mm"] == 0.05
 
@@ -137,24 +135,6 @@ def test_spool_cli_parses_filter_schedule_numbers():
     assert opts["filter_schedule"] == ["warmup", "warmup", "dynamic", "constant"]
 
 
-def test_spool_cli_parses_objective_schedule_numbers():
-    parser, args = _parse_spool_args("--objective-schedule", "0,0,1,2")
-    opts = _resolve_spool_cli_options(parser, args)
-    assert opts["objective_schedule"] == [0, 0, 1, 2]
-
-
-def test_spool_cli_parses_objective_schedule_words():
-    parser, args = _parse_spool_args("--objective-schedule", "prefit,pointwise,position")
-    opts = _resolve_spool_cli_options(parser, args)
-    assert opts["objective_schedule"] == [0, 1, 2]
-
-
-def test_spool_cli_rejects_unknown_objective_schedule_alias():
-    parser, args = _parse_spool_args("--objective-schedule", "0,3")
-    with pytest.raises(SystemExit):
-        _resolve_spool_cli_options(parser, args)
-
-
 def test_spool_cli_rejects_constant_without_dynamic_since_last_warmup():
     parser, args = _parse_spool_args("--filter-schedule", "warmup,constant")
     with pytest.raises(SystemExit):
@@ -164,11 +144,6 @@ def test_spool_cli_rejects_constant_without_dynamic_since_last_warmup():
 def test_parse_filter_schedule_rejects_unknown_numeric_pass_alias():
     with pytest.raises(ValueError, match="0,1,2"):
         _parse_filter_schedule("0,1,3")
-
-
-def test_parse_objective_schedule_rejects_unknown_numeric_pass_alias():
-    with pytest.raises(ValueError, match="0,1,2 or prefit,pointwise,position"):
-        _parse_objective_schedule("0,1,3")
 
 
 def test_apply_optimizer_mode_env_sets_solver_variables(monkeypatch):
@@ -304,10 +279,6 @@ def test_planning_ridge_requires_a_finite_positive_value(value):
     (["--precision", "high"], 0.5),
     (["--precision", "2.5"], 2.5),
     (["--precision", "0"], 0.0),
-    (["--thoroughness", "low"], 5.0),
-    (["--thoroughness", "0.25"], 0.25),
-    (["--stable-step-mm", "0.2"], 0.2),
-    (["--stable-step-mm", "0"], 0.0),
 ])
 def test_stable_step_reaches_the_loop(monkeypatch, tmp_path, args, expected):
     captured = {}
@@ -317,9 +288,9 @@ def test_stable_step_reaches_the_loop(monkeypatch, tmp_path, args, expected):
 
 
 @pytest.mark.parametrize("args", [
-    ["--stable-step-mm", "-0.1"],
-    ["--stable-step-mm", "nan"],
-    ["--stable-step-mm", "inf"],
+    ["--thoroughness", "low"],
+    ["--precision", "nan"],
+    ["--precision", "inf"],
     ["--precision", "bogus"],
     ["--precision", "-1"],
     ["--precision", "low", "--stable-step-mm", "0.5"],

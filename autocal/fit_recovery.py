@@ -141,16 +141,6 @@ def warm_start_seeds_from_plan(plan: Dict[str, object]) -> Dict[str, np.ndarray]
 
 
 
-def _single_objective_schedule(value: object) -> List[int]:
-    if isinstance(value, (list, tuple)) and value:
-        try:
-            return [int(value[-1])]
-        except (TypeError, ValueError):
-            pass
-    return [1]
-
-
-
 def build_recovery_attempts(
     settings: Dict[str, object]
 ) -> List[Tuple[str, Dict[str, object]]]:
@@ -174,9 +164,6 @@ def build_recovery_attempts(
             and not bool(settings_eff.get("sweep_wise_filtering"))
         ):
             settings_eff["filter_schedule"] = ["warmup"]
-            settings_eff["objective_schedule"] = _single_objective_schedule(
-                settings_eff.get("objective_schedule")
-            )
         out.append((label, settings_eff))
     return out
 

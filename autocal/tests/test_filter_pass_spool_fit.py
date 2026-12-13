@@ -135,8 +135,6 @@ def test_spool_fit_buildup_only_keeps_radii_fixed(monkeypatch):
     assert isinstance(transformed, dict)
     fitted_k = np.asarray(fit_info["best_modeled_buildup_factor"], dtype=float)
     assert np.allclose(fitted_k, target_k, atol=2e-2)
-    assert "spool_info_matrix" in fit_info
-    assert fit_info["spool_info_matrix"] is None or isinstance(fit_info["spool_info_matrix"], list)
 
 
 def test_spool_fit_radius_similarity_prior_reduces_spread(monkeypatch):
@@ -177,7 +175,6 @@ def test_spool_fit_radius_similarity_prior_reduces_spread(monkeypatch):
     )
 
     assert np.std(eff_r) < np.std(base)
-    assert "spool_info_matrix" in _fit_info
 
 
 def test_coordinate_descent_shrinks_non_improving_axes():
@@ -2243,265 +2240,6 @@ def test_spool_fit_filter_schedule_runs_multiple_passes(monkeypatch):
     assert "refreeze_iters_requested" not in fit_info
 
 
-def test_spool_fit_objective_schedule_tracks_each_filter_pass(monkeypatch):
-    base = np.array([30.0, 30.0, 30.0], dtype=float)
-    target_r = np.array([39.0, 39.0, 39.0], dtype=float)
-    target_k = np.array([0.636619, 0.636619, 0.636619], dtype=float)
-    _patch_spool_runtime(monkeypatch, target_radii=target_r, target_buildup=target_k)
-
-    dataset = {"machine_type": "slideprinter", "num_anchors": 3, "dimensions": 2, "sweeps": []}
-    seed_anchors = np.zeros((3, 2), dtype=float)
-    _eff_r, _fit_anchors, _spool_params, _transformed, fit_info = ac._estimate_effective_radii_with_spool_model(
-        dataset,
-        seed_anchors,
-        find_radii_mode="global",
-        find_buildup_mode="off",
-        base_radii_mm=base,
-        modeled_buildup_factor=target_k,
-        spool_to_motor_gearing_factor=np.ones(3, dtype=float),
-        mechanical_advantage=np.ones(3, dtype=float),
-        lines_per_spool=np.ones(3, dtype=float),
-        r0_bounds=(20.0, 45.0),
-        b_bounds=None,
-        r0_prior_sigma_mm=None,
-        b_prior_sigma=None,
-        spool_outer_iters=1,
-        theta0_mode="zero",
-        solve_restarts=1,
-        solve_iterations=5,
-        solve_optimizer="L-BFGS-B",
-        pointwise_residual_mode="sampson",
-        pointwise_filtering=False,
-        pointwise_global_mad=False,
-        sweep_wise_filtering=False,
-        sweep_metric="mad",
-        use_noise_mean=False,
-        sigma_source="auto",
-        robust_debug=False,
-        filter_schedule=["warmup", "warmup", "warmup"],
-        objective_schedule=[0, 1, 2],
-    )
-
-    assert fit_info.get("objective_schedule_requested") == [0, 1, 2]
-    filter_schedule_history = fit_info.get("filter_schedule_history")
-    assert isinstance(filter_schedule_history, list)
-    assert [int(item.get("objective_id", -1)) for item in filter_schedule_history] == [0, 1, 2]
-    assert [str(item.get("objective_name", "")) for item in filter_schedule_history] == [
-        "ellipse_prefit",
-        "pointwise_forward_model",
-        "position_reconstruction",
-    ]
-
-
-def test_simulation_position_objective_score_is_near_zero_for_consistent_point():
-    anchors = np.array(
-        [
-            [0.0, -1900.0, -280.0],
-            [1645.45, 950.0, -280.0],
-            [-1645.45, 950.0, -280.0],
-            [0.0, 0.0, 1900.0],
-        ],
-        dtype=float,
-    )
-    pos = np.array([120.0, -180.0, 640.0], dtype=float)
-    rel_lengths = np.linalg.norm(anchors - pos, axis=1) - np.linalg.norm(anchors, axis=1)
-    dataset = {
-        "num_anchors": 4,
-        "dimensions": 3,
-        "sweeps": [
-            {
-                "drive_anchor": 0,
-                "sensor_anchor": 1,
-                "fixed_anchors": [2, 3],
-                "fixed_lengths": [float(rel_lengths[2]), float(rel_lengths[3])],
-                "data_points": [
-                    {
-                        "l_drive": float(rel_lengths[0]),
-                        "l_sensor": float(rel_lengths[1]),
-                    }
-                ],
-            }
-        ],
-    }
-
-    score, valid_points, invalid_points = ac.simulation_position_objective_score(
-        dataset,
-        anchors,
-        use_noise_mean=False,
-    )
-
-    assert valid_points == 1
-    assert invalid_points == 0
-    assert score == pytest.approx(0.0, abs=1e-6)
-
-    # With projection metadata, later nonzero-force means must not replace the
-    # point lengths, even for the position objective's direct entry point.
-    point = dataset["sweeps"][0]["data_points"][0]
-    point["l_drive_mu"] = point["l_drive"] + 100.0
-    point["l_sensor_mu"] = point["l_sensor"] - 100.0
-    ordinary = ac.simulation_position_objective_score(dataset, anchors, use_noise_mean=True)
-    point["raw_angles_zero_tension_deg"] = [0.0, 0.0, 0.0, 0.0]
-    dataset["config"] = {"noise_model": {"project_zero_tension": True}}
-    projected = ac.simulation_position_objective_score(dataset, anchors, use_noise_mean=True)
-    assert ordinary[0] > 1.0
-    assert projected[0] == pytest.approx(0.0, abs=1e-6)
-
-
-def test_ellipse_prediction_objective_score_is_near_zero_for_consistent_sweep():
-    anchors = np.array(
-        [
-            [-120.0, 0.0],
-            [120.0, 0.0],
-            [0.0, 180.0],
-        ],
-        dtype=float,
-    )
-    baselines = np.linalg.norm(anchors, axis=1)
-    fixed_radius = 140.0
-    angles = np.linspace(-1.1, 1.1, 9)
-    points = []
-    for angle in angles:
-        pos = anchors[2] + fixed_radius * np.array([np.cos(angle), np.sin(angle)], dtype=float)
-        lengths = np.linalg.norm(anchors - pos, axis=1)
-        points.append(
-            {
-                "l_drive": float(lengths[0] - baselines[0]),
-                "l_sensor": float(lengths[1] - baselines[1]),
-            }
-        )
-    dataset = {
-        "machine_type": "slideprinter",
-        "num_anchors": 3,
-        "dimensions": 2,
-        "sweeps": [
-            {
-                "drive_anchor": 0,
-                "sensor_anchor": 1,
-                "fixed_anchors": [2],
-                "fixed_lengths": [float(fixed_radius - baselines[2])],
-                "data_points": points,
-            }
-        ],
-    }
-    cost_fn = ac._build_ellipse_cost_function(
-        dataset,
-        pointwise_residual_mode="sampson",
-        pointwise_filtering=False,
-        pointwise_global_mad=False,
-        sweep_wise_filtering=False,
-        sweep_metric="mad",
-        use_noise_mean=False,
-        noise_normalized=True,
-        sigma_source="auto",
-    )
-
-    score, valid_sweeps, invalid_sweeps = ac.ellipse_prediction_objective_score(
-        dataset,
-        anchors,
-        cost_fn=cost_fn,
-    )
-
-    assert valid_sweeps == 1
-    assert invalid_sweeps == 0
-    assert score == pytest.approx(0.0, abs=1e-6)
-
-
-@pytest.mark.parametrize("objective_id", [0, 2])
-def test_non_pointwise_objective_schedule_controls_anchor_proposals(monkeypatch, objective_id: int):
-    base = np.array([30.0, 30.0, 30.0], dtype=float)
-    target_r = np.array([39.0, 39.0, 39.0], dtype=float)
-    target_k = np.array([0.636619, 0.636619, 0.636619], dtype=float)
-    _patch_spool_runtime(monkeypatch, target_radii=target_r, target_buildup=target_k)
-
-    proposal_calls = []
-
-    def fake_local_anchor_solver(
-        transformed_dataset,
-        initial_guess,
-        *,
-        objective_id,
-        objective_name,
-        objective_cost,
-        solve_restarts,
-        solve_iterations,
-        solve_optimizer,
-    ):
-        _ = (
-            transformed_dataset,
-            objective_cost,
-            solve_restarts,
-            solve_iterations,
-            solve_optimizer,
-        )
-        proposal_calls.append(
-            {
-                "objective_id": int(objective_id),
-                "objective_name": str(objective_name),
-                "initial_guess": np.asarray(initial_guess, dtype=float),
-            }
-        )
-        anchors_out = np.asarray(initial_guess, dtype=float) + 1.0
-        return {
-            "anchors": anchors_out,
-            "cost": 0.0,
-            "success": True,
-            "objective_id": int(objective_id),
-            "objective_name": str(objective_name),
-            "solver": "scheduled_local_objective_fake",
-        }
-
-    def forbidden_calibrate_elliptical(dataset_or_path, **kwargs):
-        raise AssertionError(f"calibrate_elliptical should not run for objective {objective_id}")
-
-    monkeypatch.setattr(ac, "_solve_local_anchor_objective", fake_local_anchor_solver)
-    monkeypatch.setattr(ac, "calibrate_elliptical", forbidden_calibrate_elliptical)
-
-    dataset = {
-        "machine_type": "slideprinter",
-        "num_anchors": 3,
-        "dimensions": 2,
-        "sweeps": [],
-    }
-    _eff_r, _fit_anchors, _spool_params, _transformed, fit_info = ac._estimate_effective_radii_with_spool_model(
-        dataset,
-        np.zeros((3, 2), dtype=float),
-        find_radii_mode="global",
-        find_buildup_mode="off",
-        base_radii_mm=base,
-        modeled_buildup_factor=target_k,
-        spool_to_motor_gearing_factor=np.ones(3, dtype=float),
-        mechanical_advantage=np.ones(3, dtype=float),
-        lines_per_spool=np.ones(3, dtype=float),
-        r0_bounds=(20.0, 45.0),
-        b_bounds=None,
-        r0_prior_sigma_mm=None,
-        b_prior_sigma=None,
-        spool_outer_iters=1,
-        theta0_mode="zero",
-        solve_restarts=1,
-        solve_iterations=10,
-        solve_optimizer="L-BFGS-B",
-        pointwise_residual_mode="sampson",
-        pointwise_filtering=False,
-        pointwise_global_mad=False,
-        sweep_wise_filtering=False,
-        sweep_metric="mad",
-        use_noise_mean=False,
-        sigma_source="auto",
-        robust_debug=False,
-        objective_schedule=[int(objective_id)],
-    )
-
-    assert proposal_calls
-    assert all(int(call["objective_id"]) == int(objective_id) for call in proposal_calls)
-    bootstrap = fit_info.get("bootstrap_anchor_refresh", {})
-    assert bootstrap.get("solver") == "scheduled_local_objective_fake"
-    history = fit_info.get("history", [])
-    assert isinstance(history, list) and history
-    if bool(history[0].get("anchor_step_triggered")):
-        assert history[0].get("anchor_step_solver") == "scheduled_local_objective_fake"
-
-
 def test_pointwise_lm_anchor_proposal_uses_lsq_seam(monkeypatch):
     base = np.array([30.0, 30.0, 30.0], dtype=float)
     target_r = np.array([39.0, 39.0, 39.0], dtype=float)
@@ -2561,7 +2299,6 @@ def test_pointwise_lm_anchor_proposal_uses_lsq_seam(monkeypatch):
         use_noise_mean=False,
         sigma_source="auto",
         robust_debug=False,
-        objective_schedule=[1],
     )
 
     assert proposal_calls
@@ -2632,7 +2369,6 @@ def test_pointwise_trf_anchor_proposal_keeps_calibrate_elliptical_path(monkeypat
         use_noise_mean=False,
         sigma_source="auto",
         robust_debug=False,
-        objective_schedule=[1],
     )
 
     assert calibrate_calls

@@ -1,6 +1,12 @@
 {
   "sources": [
     {
+      "id": "autocal-joint-consolidation",
+      "kind": "archived replay and synthetic disturbance tests",
+      "path": "research/output/session-2026-12-13-joint-consolidation/report.md",
+      "scope": "Four earlier dense recordings, 40 archived outcomes and 20 point disturbance or noise cases. Replayed commands are predictions. Only the original simulations include firmware readback."
+    },
+    {
       "id": "autocal-joint-default",
       "kind": "simulation, firmware readback and replay",
       "path": "research/output/session-2026-12-13-joint-default/report.md",

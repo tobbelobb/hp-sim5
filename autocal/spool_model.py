@@ -12,6 +12,19 @@ _EPS = 1e-12
 _THETA0_MODE_CHOICES = ("infer", "zero")
 
 
+def payout_mm(linear_mm, curvature):
+    """Firmware spool law, expanded about encoder zero to avoid cancellation."""
+    return linear_mm * (1. - curvature * linear_mm)
+
+
+def linear_travel_mm(payout, curvature):
+    """Increasing branch of the firmware spool law, stable at zero curvature."""
+    radicand = 1. - 4. * curvature * payout
+    if not np.all(radicand >= 0.):
+        raise ValueError("Payout exceeds the available spool radius")
+    return 2. * payout / (1. + np.sqrt(radicand))
+
+
 @dataclass(frozen=True)
 class WinchSpoolModel:
     """
@@ -65,41 +78,25 @@ class WinchSpoolModel:
             raise ValueError("invalid degrees_per_unit_times_r")
 
         k2 = -(ma * lines) * float(buildup_factor)
-        if not np.isfinite(k2) or abs(k2) <= _EPS:
-            return cls(
-                base_radius=r,
-                degrees_per_unit_times_r=degrees_per_unit_times_r,
-                k0=0.0,
-                k1=r * r,
-                k2=0.0,
-                use_constant_model=True,
-            )
+        if not np.isfinite(k2):
+            raise ValueError("buildup_factor must be finite")
+        if abs(k2) <= _EPS:
+            k2 = 0.
+        k0 = 2. * degrees_per_unit_times_r / k2 if k2 else 0.
+        return cls(r, degrees_per_unit_times_r, k0, r * r, k2, k2 == 0.)
 
-        k0 = 2.0 * degrees_per_unit_times_r / k2
-        if not np.isfinite(k0) or abs(k0) <= _EPS:
-            return cls(
-                base_radius=r,
-                degrees_per_unit_times_r=degrees_per_unit_times_r,
-                k0=0.0,
-                k1=r * r,
-                k2=0.0,
-                use_constant_model=True,
-            )
-        return cls(
-            base_radius=r,
-            degrees_per_unit_times_r=degrees_per_unit_times_r,
-            k0=float(k0),
-            k1=float(r * r),
-            k2=float(k2),
-            use_constant_model=False,
-        )
+    @property
+    def curvature(self):
+        return -self.k2 / (4. * self.k1)
 
     def theta_deg_to_linepos_mm(self, theta_deg: float) -> float:
         theta = float(theta_deg)
         if not np.isfinite(theta):
             return float("nan")
         if self.use_constant_model:
-            return (theta * self.base_radius) / self.degrees_per_unit_times_r
+            return theta * self.base_radius / self.degrees_per_unit_times_r
+        # The planar optimizer differences transformed readings. Expanding
+        # this square changes its finite differences and selected minimum.
         term = theta / self.k0 + self.base_radius
         return (term * term - self.k1) / self.k2
 
@@ -110,12 +107,7 @@ class WinchSpoolModel:
         linepos = float(linepos_mm)
         if not np.isfinite(linepos):
             return float("nan")
-        if self.use_constant_model:
-            return (linepos * self.degrees_per_unit_times_r) / self.base_radius
-        radicand = self.k1 + linepos * self.k2
-        if radicand < 0.0:
-            radicand = 0.0
-        return self.k0 * (float(np.sqrt(radicand)) - self.base_radius)
+        return linear_travel_mm(linepos, self.curvature) * self.degrees_per_unit_times_r / self.base_radius
 
 
 @dataclass(frozen=True)

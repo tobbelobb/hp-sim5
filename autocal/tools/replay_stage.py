@@ -35,7 +35,8 @@ def main(argv=None):
             parser.error("Unsupported joint fit override")
         options = {**payload, **overrides}
         for key in ("rough", "profiles"):
-            options[key] = hardware_observations(options[key])
+            if options[key] is not None:
+                options[key] = hardware_observations(options[key])
         plan, checks = joint_fit(**options, log=lambda _: None, dataset_path=args.artifact)
         output = {"anchors": plan["anchors"], "home_offsets_mm": plan["home_offsets_mm"],
                   "measured_stiffness": plan["measured_stiffness"], "checks": checks}
@@ -56,10 +57,12 @@ def main(argv=None):
     elif args.stage == "fit":
         # Version-1 artifacts included removed fit options.
         # Keep old snapshots replayable, but reject new requests for them.
-        removed = {"residual_threshold", "sigma_used_mm", "scale_fix", "spool_inner_iters", "fit_structure"} | removed_flex
+        removed = {"objective_schedule", "residual_threshold", "sigma_used_mm", "scale_fix", "spool_inner_iters", "fit_structure"} | removed_flex
         if removed.intersection(overrides):
             parser.error("removed fit options: " + ", ".join(sorted(removed.intersection(overrides))))
         saved = payload["fit_options"]
+        if any(level != 1 for level in saved.get("objective_schedule") or []):
+            parser.error("cannot replay retired spool objectives")
         if saved.get("use_flex"):
             parser.error("cannot replay removed flex correction; only flex-disabled fits are supported")
         if "scale_fix" in saved and saved["scale_fix"] != [3]:

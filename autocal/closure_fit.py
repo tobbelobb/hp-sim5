@@ -11,7 +11,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from autocal.closure_history import ClosureHistory
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, PosePhysicalModel
+from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, REJECT_SCALES, PosePhysicalModel
 from autocal.joint_travel import joint_ranges
 from autocal.range_information import geometric_jacobian, project_pose_orthogonal
 from autocal.range_model import fit_point_positions, load_response
@@ -135,7 +135,7 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, histor
                       + [PRIOR_K_SIGMA, *history.prior_sigmas(force_sigma)])
     x = np.r_[anchors_matrix_to_opt_vec(seed, machine), np.zeros(len(sigmas))]
     prior = np.diag(np.r_[np.zeros(k), 1 / sigmas**2])
-    for _ in range(20):
+    for iteration in range(55):
         anchors = anchor_opt_vec_to_matrix(x[:k], machine, n, d)
         offsets = np.r_[np.zeros(d), x[k:g]]
         residual, jac, covariance = closure_system(anchors, offsets, lengths, stretch, machine, force_sigma, history)
@@ -143,12 +143,23 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, histor
         precision = np.linalg.inv(covariance)
         squared = np.einsum("pi,pij,pj->p", residual, precision, residual)
         weights = 1 / np.sqrt(1 + squared / 2.5**2)
+        # Let the bounded fit settle before removing isolated gross errors.
+        # Keep every row in the load trace, path predictions and inlier count.
+        # A bad path is evidence against the fit, not a set of bad points.
+        errors_mm = np.linalg.norm(residual, axis=1)
+        rejected = errors_mm > REJECT_SCALES * max(MIN_RANGE_SCALE_MM, np.median(errors_mm))
+        if iteration >= 3:
+            for group in np.unique(groups[rejected]):
+                rows = groups == group
+                if rejected[rows].mean() >= .5:
+                    rejected[rows] = False
+            weights[rejected] = 0.
         weighted = jac.transpose(0, 2, 1) @ precision * weights[:, None, None]
         info = weighted @ jac
         gradient = np.einsum("pki,pi->pk", weighted, residual)
         normal = info.sum(axis=0) + prior
         step = np.linalg.solve(normal, gradient.sum(axis=0) + prior @ x)
-        if np.max(np.abs(step)) < 1e-4:
+        if np.max(np.abs(step)) < 1e-4 and (iteration >= 3 or not rejected.any()):
             break
         x -= step
     else:
@@ -187,7 +198,7 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, histor
                   max_shift_mm=max(shifts), max_path_error_mm=max(errors),
                   effective_extension_scale=float(1 + x[g]), extension_scale_std=float(std[g]),
                   rms_mm=float(np.sqrt(np.mean(np.sum(residual**2, axis=1)))),
-                  point_errors_mm=np.linalg.norm(residual, axis=1).tolist(),
+                  point_errors_mm=errors_mm.tolist(), rejected_points=np.flatnonzero(rejected).tolist(),
                   point_errors_sigma=np.sqrt(np.maximum(0., squared)).tolist(),
                   inlier_fraction=float(np.mean(squared <= 5**2)),
                   points=len(groups), sweeps=len(shifts))

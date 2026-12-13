@@ -883,7 +883,6 @@ def test_full_auto_underconstrained_recovery_reuses_warm_start_and_keeps_collect
         patience=5,
         verbose=False,
         filter_schedule=["dynamic", "constant"],
-        objective_schedule=[1, 2],
         no_collect=True,
     )
 
@@ -914,7 +913,6 @@ def test_full_auto_underconstrained_recovery_reuses_warm_start_and_keeps_collect
     assert call_kwargs[2]["sweep_wise_filtering"] is False
     assert call_kwargs[2]["pointwise_filtering"] is False
     assert call_kwargs[2]["filter_schedule"] == ["warmup"]
-    assert call_kwargs[2]["objective_schedule"] == [2]
     assert np.allclose(
         np.asarray(call_kwargs[2]["initial_guess"], dtype=float),
         np.asarray(sweep_recovery_under["anchors"], dtype=float),

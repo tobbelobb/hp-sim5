@@ -463,7 +463,8 @@
         "autocal-hardware-observations",
         "autocal-joint-sweeps",
         "autocal-joint-history",
-        "autocal-joint-default"
+        "autocal-joint-default",
+        "autocal-joint-consolidation"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [

@@ -1,462 +1,11 @@
 from __future__ import annotations
 
-from autocal.projection_mode import resolve_projection_mode
-
-import importlib.util
-
-from autocal.theoretical_ellipse import (
-    anchor_opt_vec_to_matrix,
-    anchors_matrix_to_opt_vec,
-    canonicalize_anchor_gauge,
-    get_anchor_opt_bounds,
-    predict_ellipse_coefficients,
-)
 from autocal.slideprinter_2d.ellipse_solver import solve_anchor_proposal_lsq
 
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal.slideprinter_2d.alternating_refinement import run_alternating_refinement
 from autocal.slideprinter_2d.initialize_pass import run_initialize_pass
 from autocal.slideprinter_2d.scale_polish import apply_final_scale_polish, run_uniform_scale_polish
-
-_OBJECTIVE_NAMES = {
-    0: "ellipse_prefit",
-    1: "pointwise_forward_model",
-    2: "position_reconstruction",
-}
-_LEGACY_FORWARD_TRANSFORM_FN = None
-
-
-def _objective_name(objective_id: int) -> str:
-    return str(_OBJECTIVE_NAMES.get(int(objective_id), f"objective_{int(objective_id)}"))
-
-
-def _normalize_lsq_anchor_solver_method(method: str) -> str:
-    method_norm = str(method or "").strip().replace("_", "-").lower()
-    if method_norm in ("trf", "lm"):
-        return method_norm
-    return method_norm
-
-
-def _resolve_objective_schedule(
-    objective_schedule: Optional[Sequence[Any]],
-    *,
-    num_passes: int,
-    label: str = "objective_schedule",
-) -> Tuple[int, ...]:
-    target_passes = max(1, int(num_passes))
-    if objective_schedule is None:
-        return tuple(1 for _ in range(target_passes))
-
-    parsed = tuple(
-        int(v) for v in _parse_objective_schedule(objective_schedule, label=label)
-    )
-    if len(parsed) == target_passes:
-        return parsed
-    if len(parsed) == 1:
-        return tuple(int(parsed[0]) for _ in range(target_passes))
-    if len(set(parsed)) == 1:
-        return tuple(int(parsed[0]) for _ in range(target_passes))
-    raise ValueError(
-        f"{label} must contain either 1 entry or exactly {target_passes} entries; "
-        f"got {len(parsed)}"
-    )
-
-
-def _load_legacy_forward_transform_fn():
-    global _LEGACY_FORWARD_TRANSFORM_FN
-    if callable(_LEGACY_FORWARD_TRANSFORM_FN):
-        return _LEGACY_FORWARD_TRANSFORM_FN
-
-    legacy_path = (
-        REPO_ROOT
-        / "autocal"
-        / "auto-calibration-simulation-for-hangprinter"
-        / "hangprinter_forward_transform.py"
-    )
-    if not legacy_path.exists():
-        raise FileNotFoundError(f"Legacy forward transform not found at {legacy_path}")
-
-    spec = importlib.util.spec_from_file_location(
-        "autocal_legacy_forward_transform",
-        legacy_path,
-    )
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Could not load legacy forward transform from {legacy_path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    forward_transform_fn = getattr(module, "forward_transform", None)
-    if not callable(forward_transform_fn):
-        raise AttributeError("Legacy forward transform module has no forward_transform")
-    _LEGACY_FORWARD_TRANSFORM_FN = forward_transform_fn
-    return _LEGACY_FORWARD_TRANSFORM_FN
-
-
-def _modeled_point_length(
-    point: dict,
-    *,
-    primary_key: str,
-    mean_key: str,
-    use_noise_mean: bool,
-) -> Optional[float]:
-    if bool(use_noise_mean):
-        raw_value = point.get(mean_key, point.get(primary_key))
-    else:
-        raw_value = point.get(primary_key, point.get(mean_key))
-    try:
-        value = float(raw_value)
-    except (TypeError, ValueError):
-        return None
-    if not np.isfinite(value):
-        return None
-    return float(value)
-
-
-def simulation_position_objective_score(
-    transformed_dataset: dict,
-    anchors_eval: np.ndarray,
-    *,
-    use_noise_mean: bool,
-) -> Tuple[float, int, int]:
-    if resolve_projection_mode(transformed_dataset) is True:
-        use_noise_mean = False
-    anchors_arr = np.asarray(anchors_eval, dtype=float)
-    if anchors_arr.ndim != 2 or anchors_arr.shape[0] <= 0 or not np.all(np.isfinite(anchors_arr)):
-        return float("inf"), 0, 0
-    if anchors_arr.shape[1] == 2:
-        anchors_arr = np.column_stack(
-            [anchors_arr, np.zeros(anchors_arr.shape[0], dtype=float)]
-        )
-    if anchors_arr.shape[1] != 3 or anchors_arr.shape[0] < 4:
-        return float("inf"), 0, 0
-
-    sweeps = transformed_dataset.get("sweeps")
-    if not isinstance(sweeps, list) or len(sweeps) <= 0:
-        return float("inf"), 0, 0
-
-    try:
-        forward_transform = _load_legacy_forward_transform_fn()
-    except Exception:
-        return float("inf"), 0, 0
-
-    num_anchors = int(anchors_arr.shape[0])
-    total_cost = 0.0
-    valid_points = 0
-    invalid_points = 0
-
-    for sweep in sweeps:
-        if not isinstance(sweep, dict):
-            continue
-        points = sweep.get("data_points")
-        if not isinstance(points, list) or len(points) <= 0:
-            continue
-
-        try:
-            drive_idx = int(sweep.get("drive_anchor", 0))
-            sensor_idx = int(sweep.get("sensor_anchor", 0))
-        except (TypeError, ValueError):
-            invalid_points += int(len(points))
-            continue
-        fixed_axes = [int(v) for v in (sweep.get("fixed_anchors", []) or [])]
-        fixed_lengths = [float(v) for v in (sweep.get("fixed_lengths", []) or [])]
-        fixed_by_axis = {
-            int(axis): float(length)
-            for axis, length in zip(fixed_axes, fixed_lengths)
-            if 0 <= int(axis) < num_anchors and np.isfinite(float(length))
-        }
-        last_pos = None
-        for point in points:
-            if not isinstance(point, dict):
-                invalid_points += 1
-                continue
-            drive_len = _modeled_point_length(
-                point,
-                primary_key="l_drive",
-                mean_key="l_drive_mu",
-                use_noise_mean=bool(use_noise_mean),
-            )
-            sensor_len = _modeled_point_length(
-                point,
-                primary_key="l_sensor",
-                mean_key="l_sensor_mu",
-                use_noise_mean=bool(use_noise_mean),
-            )
-            if drive_len is None or sensor_len is None:
-                invalid_points += 1
-                continue
-            line_positions = np.full(num_anchors, np.nan, dtype=float)
-            line_positions[drive_idx] = float(drive_len)
-            line_positions[sensor_idx] = float(sensor_len)
-            for axis, fixed_delta in fixed_by_axis.items():
-                line_positions[int(axis)] = float(fixed_delta)
-            if not np.all(np.isfinite(line_positions)):
-                invalid_points += 1
-                continue
-            try:
-                pos_est, spread = forward_transform(
-                    anchors_arr,
-                    line_positions,
-                    seed=last_pos,
-                    return_spread=True,
-                )
-            except Exception:
-                invalid_points += 1
-                continue
-            pos_arr = np.asarray(pos_est, dtype=float).reshape(-1)
-            spread_f = float(spread)
-            if pos_arr.size != 3 or not np.all(np.isfinite(pos_arr)) or not np.isfinite(spread_f):
-                invalid_points += 1
-                continue
-            total_cost += float(spread_f)
-            last_pos = np.asarray(pos_arr, dtype=float)
-            valid_points += 1
-
-    if valid_points <= 0:
-        return float("inf"), 0, int(invalid_points)
-    return float(total_cost + 100.0 * float(invalid_points)), int(valid_points), int(invalid_points)
-
-
-def ellipse_prediction_objective_score(
-    transformed_dataset: dict,
-    anchors_eval: np.ndarray,
-    *,
-    cost_fn: Optional[EllipseCostFunction],
-) -> Tuple[float, int, int]:
-    _ = transformed_dataset
-    anchors_arr = np.asarray(anchors_eval, dtype=float)
-    if anchors_arr.ndim != 2 or anchors_arr.shape[0] <= 0 or not np.all(np.isfinite(anchors_arr)):
-        return float("inf"), 0, 0
-    if cost_fn is None:
-        return float("inf"), 0, 0
-
-    sweeps = getattr(cost_fn, "sweeps", None)
-    if not isinstance(sweeps, list) or len(sweeps) <= 0:
-        return float("inf"), 0, 0
-
-    total_cost = 0.0
-    valid_sweeps = 0
-    invalid_sweeps = 0
-    dimensions = int(getattr(cost_fn, "dimensions", anchors_arr.shape[1] if anchors_arr.ndim == 2 else 0))
-
-    for sweep in sweeps:
-        try:
-            (
-                fixed_lengths_abs,
-                _drive_idx,
-                _sensor_idx,
-                l_drive_abs,
-                l_sensor_abs,
-                _sweep_id,
-                violation_penalty,
-                _sigma_drive_mm,
-                _sigma_sensor_mm,
-            ) = cost_fn._reconstruct_lengths(sweep, anchors_arr)
-            (
-                fixed_indices,
-                _fixed_deltas,
-                drive_idx2,
-                sensor_idx2,
-                _l_drive,
-                _l_sensor,
-                _packed_sweep_id,
-                _packed_sigma_drive_mm,
-                _packed_sigma_sensor_mm,
-            ) = cost_fn._extract_sweep_arrays(sweep)
-            fit = fit_ellipse_from_sweep(
-                np.asarray(l_drive_abs, dtype=float),
-                np.asarray(l_sensor_abs, dtype=float),
-                residual_threshold=float("inf"),
-                min_points=5,
-                square_inputs=True,
-            )
-            coeffs_pred = predict_ellipse_coefficients(
-                anchors_arr,
-                [int(v) for v in fixed_indices],
-                [float(v) for v in fixed_lengths_abs],
-                int(drive_idx2),
-                int(sensor_idx2),
-                dimensions=int(dimensions),
-            )
-            coeffs_obs = np.asarray(getattr(fit, "coefficients", None), dtype=float).reshape(-1)
-            if (
-                coeffs_pred is None
-                or coeffs_obs.size != 6
-                or np.asarray(coeffs_pred, dtype=float).reshape(-1).size != 6
-                or not np.all(np.isfinite(coeffs_obs))
-                or not np.all(np.isfinite(np.asarray(coeffs_pred, dtype=float)))
-                or not bool(getattr(fit, "valid", False))
-            ):
-                invalid_sweeps += 1
-                continue
-            coeffs_pred_arr = np.asarray(coeffs_pred, dtype=float).reshape(-1)
-            obs_scale = float(np.linalg.norm(coeffs_obs))
-            pred_scale = float(np.linalg.norm(coeffs_pred_arr))
-            if (not np.isfinite(obs_scale)) or (not np.isfinite(pred_scale)) or obs_scale <= 0.0 or pred_scale <= 0.0:
-                invalid_sweeps += 1
-                continue
-            obs_norm = coeffs_obs / obs_scale
-            pred_norm = coeffs_pred_arr / pred_scale
-            mismatch = min(
-                float(np.linalg.norm(obs_norm - pred_norm)),
-                float(np.linalg.norm(obs_norm + pred_norm)),
-            )
-            if not np.isfinite(mismatch):
-                invalid_sweeps += 1
-                continue
-            total_cost += float(2.0 * (np.sqrt(1.0 + mismatch * mismatch) - 1.0))
-            total_cost += float(max(float(violation_penalty), 0.0))
-            valid_sweeps += 1
-        except Exception:
-            invalid_sweeps += 1
-
-    if valid_sweeps <= 0:
-        return float("inf"), 0, int(invalid_sweeps)
-    return float(total_cost + 4.0 * float(invalid_sweeps)), int(valid_sweeps), int(invalid_sweeps)
-
-
-def _normalize_anchor_solver_method(method: str) -> str:
-    method_raw = str(method or "L-BFGS-B")
-    method_norm = method_raw.strip().replace("_", "-").lower()
-    if method_norm in (
-        "slsqp", "sqp", "lbfgsb", "lbfgsb+trf-fallback", "trf", "lm",
-    ):
-        return "L-BFGS-B"
-    if method_norm == "l-bfgs-b":
-        return "L-BFGS-B"
-    return str(method_raw)
-
-
-def _solve_local_anchor_objective(
-    transformed_dataset: dict,
-    initial_guess: np.ndarray,
-    *,
-    objective_id: int,
-    objective_name: str,
-    objective_cost: Callable[[dict, np.ndarray], float],
-    solve_restarts: int,
-    solve_iterations: int,
-    solve_optimizer: str,
-) -> Optional[Dict[str, object]]:
-    try:
-        machine_type = _require_machine_type(
-            transformed_dataset,
-            context="anchor proposal dataset",
-        )
-    except Exception:
-        return None
-
-    anchors_seed = np.asarray(initial_guess, dtype=float)
-    if anchors_seed.ndim != 2 or anchors_seed.shape[0] <= 0 or not np.all(np.isfinite(anchors_seed)):
-        return None
-    num_anchors = int(anchors_seed.shape[0])
-    dimensions = int(anchors_seed.shape[1]) if anchors_seed.shape[1] > 0 else 0
-    if dimensions <= 0:
-        return None
-
-    try:
-        lb, ub = get_anchor_opt_bounds(
-            machine_type,
-            int(num_anchors),
-            int(dimensions),
-        )
-        x0 = np.clip(
-            np.asarray(
-                anchors_matrix_to_opt_vec(anchors_seed, machine_type),
-                dtype=float,
-            ).reshape(-1),
-            lb,
-            ub,
-        )
-    except Exception:
-        return None
-    if x0.size <= 0:
-        return None
-
-    method_norm = _normalize_anchor_solver_method(str(solve_optimizer))
-    bounds = list(zip(lb.tolist(), ub.tolist()))
-    rng = np.random.default_rng(0)
-    guesses = [np.asarray(x0, dtype=float)]
-    span = np.maximum(ub - lb, 1.0)
-    while len(guesses) < max(1, int(solve_restarts)):
-        jitter = rng.normal(loc=0.0, scale=0.05 * span, size=x0.shape)
-        guesses.append(np.clip(np.asarray(x0 + jitter, dtype=float), lb, ub))
-
-    objective_cache: Dict[Tuple[float, ...], float] = {}
-    eval_counter = 0
-
-    def _objective(anchor_vec: np.ndarray) -> float:
-        nonlocal eval_counter
-        clipped = np.clip(np.asarray(anchor_vec, dtype=float).reshape(-1), lb, ub)
-        key = tuple(float(v) for v in np.round(clipped, decimals=9).tolist())
-        cached = objective_cache.get(key)
-        if cached is not None and np.isfinite(cached):
-            return float(cached)
-        eval_counter += 1
-        try:
-            anchors_try = anchor_opt_vec_to_matrix(
-                clipped,
-                machine_type,
-                int(num_anchors),
-                int(dimensions),
-            )
-            value = float(objective_cost(transformed_dataset, anchors_try))
-        except Exception:
-            value = float("inf")
-        if not np.isfinite(value):
-            value = 1e12
-        objective_cache[key] = float(value)
-        return float(value)
-
-    best_result = None
-    best_fun = float("inf")
-    best_x = np.asarray(x0, dtype=float)
-    total_nit = 0
-    for guess in guesses:
-        try:
-            result = minimize(
-                _objective,
-                np.asarray(guess, dtype=float),
-                method=str(method_norm),
-                bounds=bounds,
-                options={"maxiter": int(max(1, solve_iterations))},
-            )
-        except Exception:
-            continue
-        result_x = np.clip(np.asarray(getattr(result, "x", guess), dtype=float).reshape(-1), lb, ub)
-        result_fun = float(_objective(result_x))
-        total_nit += int(getattr(result, "nit", 0) or 0)
-        if result_fun + 1e-12 < best_fun:
-            best_fun = float(result_fun)
-            best_x = np.asarray(result_x, dtype=float)
-            best_result = result
-
-    if not np.isfinite(best_fun):
-        return None
-
-    try:
-        anchors_best = anchor_opt_vec_to_matrix(
-            best_x,
-            machine_type,
-            int(num_anchors),
-            int(dimensions),
-        )
-        anchors_best = canonicalize_anchor_gauge(
-            machine_type,
-            np.asarray(anchors_best, dtype=float),
-        )
-    except Exception:
-        return None
-
-    return {
-        "anchors": np.asarray(anchors_best, dtype=float),
-        "cost": float(best_fun),
-        "success": bool(best_result is not None and getattr(best_result, "success", True)),
-        "objective_id": int(objective_id),
-        "objective_name": str(objective_name),
-        "solver": "scheduled_local_objective",
-        "nfev": int(eval_counter),
-        "nit": int(total_nit),
-    }
-
 
 def estimate_effective_radii_with_spool_model(
     dataset: dict,
@@ -488,7 +37,6 @@ def estimate_effective_radii_with_spool_model(
     robust_debug: bool,
     prefer_zero_tension_angles: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
-    objective_schedule: Optional[Sequence[Any]] = None,
     initial_radii_mm: Optional[np.ndarray] = None,
     initial_buildup_factor: Optional[np.ndarray] = None,
     enable_prefit: bool = True,
@@ -573,12 +121,6 @@ def estimate_effective_radii_with_spool_model(
         filter_schedule if filter_schedule is not None else ("warmup",),
         label="filter_schedule",
     )
-    requested_objective_schedule = _resolve_objective_schedule(
-        objective_schedule,
-        num_passes=len(requested_filter_schedule),
-        label="objective_schedule",
-    )
-
     def _build_locked_filter_dataset(
         source_dataset: dict,
         anchors_eval: np.ndarray,
@@ -746,8 +288,6 @@ def estimate_effective_radii_with_spool_model(
                 pass_kind_raw,
                 label="filter_schedule",
             )
-            pass_objective_id = int(requested_objective_schedule[schedule_idx])
-            pass_objective_name = _objective_name(pass_objective_id)
             pass_enable_prefit = bool(enable_prefit) if schedule_idx == 0 else False
             pass_enable_bootstrap = (
                 bool(enable_bootstrap_anchor_refresh) if schedule_idx == 0 else False
@@ -812,7 +352,6 @@ def estimate_effective_radii_with_spool_model(
                 robust_debug=robust_debug,
                 prefer_zero_tension_angles=prefer_zero_tension_angles,
                 filter_schedule=None,
-                objective_schedule=[int(pass_objective_id)],
                 initial_radii_mm=radii_seed,
                 initial_buildup_factor=buildup_seed,
                 enable_prefit=pass_enable_prefit,
@@ -855,8 +394,6 @@ def estimate_effective_radii_with_spool_model(
                 {
                     "filter_pass_index": int(schedule_idx + 1),
                     "filter_pass": str(pass_kind),
-                    "objective_id": int(pass_objective_id),
-                    "objective_name": str(pass_objective_name),
                     "prefit_enabled": bool(pass_enable_prefit),
                     "bootstrap_enabled": bool(pass_enable_bootstrap),
                     "pointwise_filtering": bool(pass_pointwise_filtering),
@@ -900,9 +437,6 @@ def estimate_effective_radii_with_spool_model(
         eff_r_final, fit_anchors_final, spool_params_final, transformed_final, fit_info_final = final_tuple
         fit_info_out = dict(fit_info_final)
         fit_info_out["filter_schedule_requested"] = [str(v) for v in requested_filter_schedule]
-        fit_info_out["objective_schedule_requested"] = [
-            int(v) for v in requested_objective_schedule
-        ]
         fit_info_out["filter_schedule_history"] = list(schedule_history)
         fit_info_out["filter_schedule_constant_mask"] = dict(constant_mask_info)
         if isinstance(final_calibration, dict):
@@ -1206,62 +740,6 @@ def estimate_effective_radii_with_spool_model(
         state["rescored_risk_metric"] = risk_metric
         return rows, dict(noise_metrics), risk_metric
 
-    def _spool_rel_std(
-        transformed_dataset: dict,
-        anchors_eval: np.ndarray,
-        noise_metrics: Optional[dict],
-    ) -> Optional[float]:
-        if not isinstance(noise_metrics, dict):
-            return None
-        if machine_type_for_risk is None or dimensions_for_risk is None:
-            return None
-        anchors_arr = np.asarray(anchors_eval, dtype=float)
-        if (
-            anchors_arr.ndim != 2
-            or anchors_arr.shape[0] != num_anchors
-            or not np.all(np.isfinite(anchors_arr))
-        ):
-            return None
-        try:
-            sweep_configs = dataset_sweep_configs(transformed_dataset)
-            l2_scale = l2_scale_for_machine(
-                str(machine_type_for_risk),
-                int(num_anchors),
-                int(dimensions_for_risk),
-            )
-            info_obs = total_information_matrix(
-                anchors_arr,
-                sweep_configs,
-                machine_type=str(machine_type_for_risk),
-                num_anchors=int(num_anchors),
-                dimensions=int(dimensions_for_risk),
-                l2_scale=l2_scale,
-                fd_eps_mm=1.0,
-            )
-            cov = _estimate_anchor_covariance(info_obs, regularization=0.0)
-            cov_scaled, _cov_scale, _cov_label = _scale_covariance(cov, noise_metrics)
-            ci = _confidence_intervals(cov_scaled)
-            max_std = _float_or_none(ci.get("max_std_mm")) if isinstance(ci, dict) else None
-            if max_std is None:
-                cov_std = _covariance_diag_std(cov_scaled)
-                if cov_std is not None:
-                    finite = cov_std[np.isfinite(cov_std)]
-                    if finite.size:
-                        max_std = float(np.max(finite))
-            workspace_diag = _workspace_diag_mm(
-                transformed_dataset,
-                anchors_arr,
-                machine_type=str(machine_type_for_risk),
-                num_anchors=int(num_anchors),
-                dimensions=int(dimensions_for_risk),
-            )
-            workspace = _float_or_none(workspace_diag)
-            if max_std is None or workspace is None or workspace <= 0.0:
-                return None
-            return float(max_std) / float(workspace)
-        except Exception:
-            return None
-
     def _eval_bundle(
         transformed_dataset: dict,
         anchors_eval: np.ndarray,
@@ -1372,50 +850,6 @@ def estimate_effective_radii_with_spool_model(
             data_cost = float(legacy_cost)
         return float(data_cost)
 
-    objective_id = int(requested_objective_schedule[0])
-    objective_name = _objective_name(objective_id)
-
-    def _objective_cost(
-        transformed_dataset: dict,
-        anchors_eval: np.ndarray,
-    ) -> float:
-        if int(objective_id) == 0:
-            score, valid_sweeps, _invalid_sweeps = _ellipse_prefit_score(transformed_dataset)
-            if valid_sweeps <= 0 or not np.isfinite(score):
-                return float("inf")
-            return float(score)
-        if int(objective_id) == 2:
-            score, valid_points, _invalid_points = simulation_position_objective_score(
-                transformed_dataset,
-                anchors_eval,
-                use_noise_mean=bool(use_noise_mean),
-            )
-            if valid_points > 0 and np.isfinite(score):
-                return float(score)
-        return float(_data_cost(transformed_dataset, anchors_eval))
-
-    def _anchor_objective_cost(
-        transformed_dataset: dict,
-        anchors_eval: np.ndarray,
-    ) -> float:
-        if int(objective_id) == 0:
-            score, valid_sweeps, _invalid_sweeps = ellipse_prediction_objective_score(
-                transformed_dataset,
-                anchors_eval,
-                cost_fn=_cached_cost_fn(transformed_dataset),
-            )
-            if valid_sweeps > 0 and np.isfinite(score):
-                return float(score)
-        if int(objective_id) == 2:
-            score, valid_points, _invalid_points = simulation_position_objective_score(
-                transformed_dataset,
-                anchors_eval,
-                use_noise_mean=bool(use_noise_mean),
-            )
-            if valid_points > 0 and np.isfinite(score):
-                return float(score)
-        return float(_data_cost(transformed_dataset, anchors_eval))
-
     def _solve_anchor_proposal(
         transformed_dataset: dict,
         initial_guess: np.ndarray,
@@ -1424,33 +858,11 @@ def estimate_effective_radii_with_spool_model(
         max_iterations: int,
         robust_debug_enabled: bool,
     ) -> Dict[str, object]:
-        if int(objective_id) != 1:
-            local_restarts = max(1, int(num_restarts))
-            local_iterations = max(1, int(max_iterations))
-            if int(objective_id) == 0:
-                local_restarts = min(local_restarts, 1)
-                local_iterations = min(local_iterations, 40)
-            elif int(objective_id) == 2:
-                local_restarts = 1
-                local_iterations = min(local_iterations, 20)
-            local_result = _solve_local_anchor_objective(
-                transformed_dataset,
-                initial_guess,
-                objective_id=int(objective_id),
-                objective_name=str(objective_name),
-                objective_cost=_anchor_objective_cost,
-                solve_restarts=int(local_restarts),
-                solve_iterations=int(local_iterations),
-                solve_optimizer=str(solve_optimizer),
-            )
-            if isinstance(local_result, dict):
-                return local_result
-        method_lsq = _normalize_lsq_anchor_solver_method(str(solve_optimizer))
-        if int(objective_id) == 1 and method_lsq == "lm":
+        if str(solve_optimizer).strip().lower() == "lm":
             result_lsq = solve_anchor_proposal_lsq(
                 transformed_dataset,
                 np.asarray(initial_guess, dtype=float),
-                method=str(method_lsq),
+                method="lm",
                 max_iterations=int(max_iterations),
                 pointwise_residual_mode=str(pointwise_residual_mode),
                 invalid_sweep_penalty=1e6,
@@ -1466,9 +878,7 @@ def estimate_effective_radii_with_spool_model(
                 sigma_source=str(sigma_source),
             )
             result_out = dict(result_lsq) if isinstance(result_lsq, dict) else {}
-            result_out["objective_id"] = int(objective_id)
-            result_out["objective_name"] = str(objective_name)
-            result_out["solver"] = str(result_out.get("solver") or f"least_squares_{method_lsq}")
+            result_out["solver"] = str(result_out.get("solver") or "least_squares_lm")
             return result_out
         result = calibrate_elliptical(
             transformed_dataset,
@@ -1491,8 +901,6 @@ def estimate_effective_radii_with_spool_model(
             initial_guess=np.asarray(initial_guess, dtype=float),
         )
         result_out = dict(result) if isinstance(result, dict) else {}
-        result_out["objective_id"] = int(objective_id)
-        result_out["objective_name"] = str(objective_name)
         result_out["solver"] = str(result_out.get("solver") or "ellipse_solver")
         return result_out
 
@@ -1710,9 +1118,7 @@ def estimate_effective_radii_with_spool_model(
         pack_spool_opt_vector=_pack_spool_opt_vector,
         unpack_spool_opt_vector=_unpack_spool_opt_vector,
         build_dataset_and_params=_build_dataset_and_params,
-        core_objective=_objective_cost,
-        core_objective_id=int(objective_id),
-        core_objective_name=str(objective_name),
+        core_objective=_data_cost,
         data_cost=_data_cost,
         prior_cost=_prior_cost,
         spool_rank_score=_spool_rank_score,
@@ -1796,7 +1202,7 @@ def estimate_effective_radii_with_spool_model(
         run_uniform_scale_polish_fn=_run_uniform_scale_polish_wrapped,
     )
     best_objective_cost = float(
-        _objective_cost(
+        _data_cost(
             best["dataset"],
             np.asarray(best["anchors"], dtype=float),
         )
@@ -1812,48 +1218,6 @@ def estimate_effective_radii_with_spool_model(
         if lo_b.size > 0 and hi_b.size > 0
         else None
     )
-    spool_info_hessian = None
-    spool_info_rank = None
-    if bool(_COMPUTE_SPOOL_INFO_MATRIX) and lo.size > 0 and hi.size > 0:
-        x_best = _pack_spool_opt_vector(
-            radii_mm=np.asarray(best["radii_mm"], dtype=float),
-            buildup_factor=np.asarray(best["buildup_factor"], dtype=float),
-            find_radii_mode=mode_r,
-            find_buildup_mode=mode_b,
-        )
-        x_best = np.clip(np.asarray(x_best, dtype=float).reshape(-1), lo, hi)
-        anchors_best = np.asarray(best["anchors"], dtype=float)
-
-        def _objective_for_hessian(opt_vec: np.ndarray) -> float:
-            if lo.size > 0:
-                clipped_vec = np.clip(np.asarray(opt_vec, dtype=float).reshape(-1), lo, hi)
-            else:
-                clipped_vec = np.asarray(opt_vec, dtype=float).reshape(-1)
-            radii_try, buildup_try = _unpack_spool_opt_vector(
-                clipped_vec,
-                num_anchors=num_anchors,
-                find_radii_mode=mode_r,
-                find_buildup_mode=mode_b,
-                fixed_radii_mm=base,
-                fixed_buildup_factor=modeled_b,
-            )
-            _, transformed_try = _build_dataset_and_params(radii_try, buildup_try)
-            data_cost = _data_cost(transformed_try, anchors_best)
-            if not np.isfinite(data_cost):
-                return float("inf")
-            return float(data_cost + _prior_cost(radii_try, buildup_try))
-
-        hess = _numerical_hessian_symmetric(
-            x_best,
-            lo=lo,
-            hi=hi,
-            kinds=kinds,
-            objective=_objective_for_hessian,
-        )
-        if isinstance(hess, np.ndarray) and hess.size:
-            spool_info_hessian = hess
-            spool_info_rank = int(np.linalg.matrix_rank(hess))
-
     fit_info: Dict[str, object] = {
         "mode": f"radii={mode_r},buildup={mode_b}",
         "radii_mode": mode_r,
@@ -1868,20 +1232,9 @@ def estimate_effective_radii_with_spool_model(
         "outer_iters": int(outer_iters),
         "inner_iters": int(inner_iters),
         "noise_normalized_data_term": bool(spool_noise_normalized),
-        "objective_id": int(objective_id),
-        "objective_name": str(objective_name),
-        "optimization_objective": (
-            "ellipse_prefit_score + prior"
-            if int(objective_id) == 0
-            else (
-                "position_reconstruction_cost + prior"
-                if int(objective_id) == 2
-                else "legacy_data_cost + w*risk_trimmed_direct"
-            )
-        ),
+        "optimization_objective": "legacy_data_cost + w*risk_trimmed_direct",
         "anchor_step_improvement_rel_threshold": float(_SPOOL_ANCHOR_STEP_IMPROVE_REL),
         "filter_schedule_requested": [str(v) for v in requested_filter_schedule],
-        "objective_schedule_requested": [int(v) for v in requested_objective_schedule],
         "prefit_enabled": bool(enable_prefit),
         "bootstrap_anchor_refresh_enabled": bool(enable_bootstrap_anchor_refresh),
         "prefit": dict(prefit_info),
@@ -1916,12 +1269,6 @@ def estimate_effective_radii_with_spool_model(
         "best_modeled_buildup_factor": [
             float(v) for v in np.asarray(best["buildup_factor"], dtype=float).tolist()
         ],
-        "spool_info_rank": spool_info_rank,
-        "spool_info_matrix": (
-            None
-            if spool_info_hessian is None
-            else np.asarray(spool_info_hessian, dtype=float).tolist()
-        ),
     }
 
     return (

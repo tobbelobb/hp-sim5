@@ -176,7 +176,9 @@ Paths are relative to the repo root. Numbers come from the cited sources. Wherev
 
 ### VarPro selection gates
 
-The VarPro refinement in [stretch_varpro.py](autocal/stretch_varpro.py) is on by default (`--stretch-varpro`; `--no-stretch-varpro` turns it off). It always fits `k` (the stretch scale). The other blocks are selected per run, so a row that says "VarPro" means "possibly, depending on the data":
+Standard Hangprinter runs use [joint range closure](autocal/closure_fit.py) at every acquisition density. Compatible earlier profiled recordings use the same fit and checks during replay. See the [replay and disturbance comparison](research/output/session-2026-12-13-joint-consolidation/report.md).
+
+For specialized point fits, the VarPro refinement in [stretch_varpro.py](autocal/stretch_varpro.py) is on by default (`--stretch-varpro`; `--no-stretch-varpro` turns it off). It always fits `k` (the stretch scale). The other blocks are selected per run, so a row that says "VarPro" means "possibly, depending on the data":
 
 | Block | Phenomena it absorbs | Selected when |
 | --- | --- | --- |

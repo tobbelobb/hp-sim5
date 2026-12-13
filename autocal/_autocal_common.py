@@ -49,15 +49,12 @@ _MAX_RADIUS_SCALE = 5.0
 _DEFAULT_B_BOUNDS = (0.0, 1.0)
 _DEFAULT_B_PRIOR_SIGMA = 0.1
 _DEFAULT_RADIUS_PAIR_SIGMA_MM = 2.0
-_COMPUTE_SPOOL_INFO_MATRIX = False
 _SPOOL_PREFIT_GLOBAL_R_GRID_POINTS = 9
 _SPOOL_FIND_MODE_CHOICES = ("off", "global", "per-anchor")
 _SOLVE_OPTIMIZER_CHOICES = ("lbfgsb", "lm", "trf")
 _OPTIMIZER_MODE_CHOICES = ("fast", "fast-fd", "legacy")
 _THETA0_MODE_CHOICES = ("infer", "zero")
-_OBJECTIVE_SCHEDULE_LEVELS = (0, 1, 2)
 _FILTER_SCHEDULE_PASS_CHOICES = ("warmup", "dynamic", "constant")
-_DEFAULT_OBJECTIVE_SCHEDULE = (1, 1, 1, 1)
 _DEFAULT_FILTER_SCHEDULE = ("warmup", "warmup", "warmup", "dynamic")
 _NOISE_MODEL_CONFIG_KEY = "noise_model"
 _TAU_MAD_SCALE = 1.4826
@@ -76,12 +73,12 @@ from autocal.active_learning import (
     rank_candidates_d_optimal,
     total_information_matrix,
 )
-from autocal.anchor_seed import build_anchor_initial_guess
+from autocal.anchor_seed import build_anchor_initial_guess, _expand_to_num_axes, _extract_m666
 from autocal.slideprinter_2d.calibrate import calibrate_elliptical
 from autocal.dataset_roles import normalize_dataset_point_roles as _normalize_dataset_point_roles
 from autocal.slideprinter_2d.ellipse_cost import EllipseCostFunction
 from autocal.ellipse_fitting import fit_ellipse_from_sweep
-from autocal.anchor_format import format_anchor_matrix_plain, m669_anchor_labels
+from autocal.anchor_format import format_anchor_matrix_plain, m669_anchor_labels, _format_anchor_stats
 from autocal.json_schema import append_jsonl_line, load_json_file, write_json_file
 from autocal.projection_mode import resolve_projection_mode
 from autocal.spool_model import (
@@ -156,45 +153,6 @@ def _load_json(path: Path) -> dict:
 
 def _write_json(path: Path, payload: dict) -> None:
     write_json_file(path, payload, schema="sweep_dataset")
-
-
-def _expand_to_num_axes(value: Any, num_axes: int, default: float) -> List[float]:
-    if value is None:
-        return [float(default)] * num_axes
-    if isinstance(value, (int, float)):
-        try:
-            v = float(value)
-        except Exception:
-            v = float(default)
-        return [v] * num_axes
-    if isinstance(value, (list, tuple)):
-        out: List[float] = []
-        for item in value[:num_axes]:
-            try:
-                out.append(float(item))
-            except Exception:
-                out.append(float(default))
-        if len(out) < num_axes:
-            pad = out[0] if out else float(default)
-            out.extend([float(pad)] * (num_axes - len(out)))
-        return out
-    return [float(default)] * num_axes
-
-
-def _extract_m666(config: Optional[dict]) -> Optional[dict]:
-    if not isinstance(config, dict):
-        return None
-    for key in (
-        "m666_adjusted_by_data_collector",
-        "m666_before_data_collection",
-        "m666",
-        "m666_after",
-        "m666_before",
-    ):
-        val = config.get(key)
-        if isinstance(val, dict):
-            return val
-    return None
 
 
 def _resolve_length_model_base_params(
@@ -869,33 +827,6 @@ def _verify_applied_firmware_parameters(
                     <= max(1.0, 1e-3 * abs(float(wanted_s.group(1))))
                 ):
                     raise RuntimeError(f"Firmware did not accept {command}: {m666_text}")
-
-
-def _anchor_norms(anchors: np.ndarray) -> List[float]:
-    anchors = np.asarray(anchors, dtype=float)
-    if anchors.ndim != 2:
-        return []
-    return [float(v) for v in np.linalg.norm(anchors, axis=1).tolist()]
-
-
-def _pairwise_anchor_distances(anchors: np.ndarray) -> Dict[str, float]:
-    anchors = np.asarray(anchors, dtype=float)
-    if anchors.ndim != 2:
-        return {}
-    n = int(anchors.shape[0])
-    out: Dict[str, float] = {}
-    for i in range(n):
-        for j in range(i + 1, n):
-            out[f"d{i}{j}"] = float(np.linalg.norm(anchors[i] - anchors[j]))
-    return out
-
-
-def _format_anchor_stats(anchors: np.ndarray) -> str:
-    norms = _anchor_norms(anchors)
-    pairwise = _pairwise_anchor_distances(anchors)
-    norms_str = ", ".join(f"{v:.3f}" for v in norms) if norms else "n/a"
-    pair_str = ", ".join(f"{k}={v:.3f}" for k, v in sorted(pairwise.items())) if pairwise else "n/a"
-    return f"origin_norms=[{norms_str}] pairwise=[{pair_str}]"
 
 
 def _estimate_anchor_covariance(info: np.ndarray, *, regularization: float) -> np.ndarray:
@@ -1994,65 +1925,6 @@ def _apply_optimizer_mode_env(mode: Optional[str]) -> str:
     return mode_norm
 
 
-def _normalize_objective_schedule_pass(
-    pass_name: object,
-    *,
-    label: str = "--objective-schedule",
-) -> int:
-    text = str(pass_name or "").strip().lower()
-    mapping = {
-        "0": 0,
-        "prefit": 0,
-        "ellipse": 0,
-        "ellipse_prefit": 0,
-        "1": 1,
-        "pointwise": 1,
-        "ellipse_cost": 1,
-        "pointwise_forward_model": 1,
-        "2": 2,
-        "position": 2,
-        "sim": 2,
-        "simulation": 2,
-        "position_reconstruction": 2,
-    }
-    normalized = mapping.get(text)
-    if normalized is None:
-        allowed = "0,1,2 or prefit,pointwise,position"
-        raise ValueError(f"{label} allows only {allowed}; got '{pass_name}'")
-    return int(normalized)
-
-
-def _parse_objective_schedule(
-    spec: Optional[Any],
-    *,
-    label: str = "--objective-schedule",
-) -> Tuple[int, ...]:
-    if spec is None:
-        return tuple(int(v) for v in _DEFAULT_OBJECTIVE_SCHEDULE)
-
-    if isinstance(spec, (list, tuple, set)):
-        parts = [str(v).strip() for v in spec]
-    else:
-        text = str(spec).strip()
-        if not text:
-            raise ValueError(
-                f"{label} must list one or more passes. Example: 1,1,1,1"
-            )
-        parts = [p.strip() for p in text.split(",")]
-
-    out: List[int] = []
-    for raw_part in parts:
-        if not raw_part:
-            continue
-        out.append(int(_normalize_objective_schedule_pass(raw_part, label=label)))
-
-    if not out:
-        raise ValueError(
-            f"{label} must list one or more passes. Example: 1,1,1,1"
-        )
-    return tuple(out)
-
-
 def _normalize_filter_schedule_pass(pass_name: object, *, label: str = "--filter-schedule") -> str:
     text = str(pass_name or "").strip().lower()
     mapping = {
@@ -2625,76 +2497,6 @@ def _coordinate_descent_spool(
     }
 
 
-def _numerical_hessian_symmetric(
-    x0: np.ndarray,
-    *,
-    lo: np.ndarray,
-    hi: np.ndarray,
-    kinds: Sequence[str],
-    objective: Any,
-) -> Optional[np.ndarray]:
-    x = np.asarray(x0, dtype=float).reshape(-1)
-    if x.size == 0:
-        return np.zeros((0, 0), dtype=float)
-    if lo.size != x.size or hi.size != x.size:
-        return None
-
-    x = np.clip(x, lo, hi)
-    n = int(x.size)
-    h = np.asarray([1e-3 if kind == "r" else 1e-4 for kind in kinds], dtype=float)
-    h = np.where(np.isfinite(h) & (h > 0.0), h, 1e-4)
-    hess = np.zeros((n, n), dtype=float)
-
-    f0 = float(objective(x))
-    if not np.isfinite(f0):
-        return None
-
-    for i in range(n):
-        hi_i = float(h[i])
-        if hi_i <= 0.0:
-            return None
-
-        x_plus = x.copy()
-        x_minus = x.copy()
-        x_plus[i] = float(np.clip(x[i] + hi_i, lo[i], hi[i]))
-        x_minus[i] = float(np.clip(x[i] - hi_i, lo[i], hi[i]))
-        f_plus = float(objective(x_plus))
-        f_minus = float(objective(x_minus))
-        if not np.isfinite(f_plus) or not np.isfinite(f_minus):
-            return None
-        hess[i, i] = float((f_plus - (2.0 * f0) + f_minus) / (hi_i * hi_i))
-
-        for j in range(i + 1, n):
-            hi_j = float(h[j])
-            if hi_j <= 0.0:
-                return None
-            x_pp = x.copy()
-            x_pm = x.copy()
-            x_mp = x.copy()
-            x_mm = x.copy()
-            x_pp[i] = float(np.clip(x[i] + hi_i, lo[i], hi[i]))
-            x_pp[j] = float(np.clip(x[j] + hi_j, lo[j], hi[j]))
-            x_pm[i] = float(np.clip(x[i] + hi_i, lo[i], hi[i]))
-            x_pm[j] = float(np.clip(x[j] - hi_j, lo[j], hi[j]))
-            x_mp[i] = float(np.clip(x[i] - hi_i, lo[i], hi[i]))
-            x_mp[j] = float(np.clip(x[j] + hi_j, lo[j], hi[j]))
-            x_mm[i] = float(np.clip(x[i] - hi_i, lo[i], hi[i]))
-            x_mm[j] = float(np.clip(x[j] - hi_j, lo[j], hi[j]))
-            f_pp = float(objective(x_pp))
-            f_pm = float(objective(x_pm))
-            f_mp = float(objective(x_mp))
-            f_mm = float(objective(x_mm))
-            if not (np.isfinite(f_pp) and np.isfinite(f_pm) and np.isfinite(f_mp) and np.isfinite(f_mm)):
-                return None
-            mixed = float((f_pp - f_pm - f_mp + f_mm) / (4.0 * hi_i * hi_j))
-            hess[i, j] = mixed
-            hess[j, i] = mixed
-
-    if not np.all(np.isfinite(hess)):
-        return None
-    return hess
-
-
 def _default_delta_range(
     *,
     max_travel_mm: Optional[float],
@@ -2717,47 +2519,6 @@ def _default_delta_range(
     min_floor = 10.0
     span = max(float(span), float(min_floor))
     return -span, span
-
-
-def _filter_candidates_by_spacing(
-    candidates: Sequence[SweepConfig],
-    observed: Sequence[SweepConfig],
-    *,
-    min_spacing_mm: float,
-) -> List[SweepConfig]:
-    spacing = float(min_spacing_mm)
-    if not np.isfinite(spacing) or spacing <= 0.0:
-        return list(candidates)
-
-    history: Dict[int, Dict[int, List[float]]] = {}
-    for cfg in observed:
-        for anchor, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm):
-            if not np.isfinite(delta):
-                continue
-            sign = 1 if float(delta) >= 0.0 else -1
-            anchor_hist = history.setdefault(int(anchor), {1: [], -1: []})
-            anchor_hist[sign].append(float(delta))
-
-    if not history:
-        return list(candidates)
-
-    filtered: List[SweepConfig] = []
-    for cfg in candidates:
-        too_close = False
-        for anchor, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm):
-            if not np.isfinite(delta):
-                continue
-            anchor_hist = history.get(int(anchor))
-            if not anchor_hist:
-                continue
-            sign = 1 if float(delta) >= 0.0 else -1
-            if any(abs(float(delta) - obs) < spacing for obs in anchor_hist.get(sign, [])):
-                too_close = True
-                break
-        if not too_close:
-            filtered.append(cfg)
-
-    return filtered
 
 
 def _annotate_dataset_noise_model(
@@ -3018,17 +2779,12 @@ def _print_ellipse_plan(
                     else {}
                 )
                 filter_schedule_requested = radii_fit.get("filter_schedule_requested")
-                objective_schedule_requested = radii_fit.get("objective_schedule_requested")
                 schedule_text = ""
-                objective_text = ""
                 if isinstance(filter_schedule_requested, list) and filter_schedule_requested:
                     schedule_text = ",".join(str(v) for v in filter_schedule_requested)
-                if isinstance(objective_schedule_requested, list) and objective_schedule_requested:
-                    objective_text = ",".join(str(v) for v in objective_schedule_requested)
                 print(
                     f"; line_model_filter_schedule: passes={_fmt_float(len(filter_schedule_history), fmt='.0f')} "
                     f"schedule=[{schedule_text}] "
-                    f"objectives=[{objective_text}] "
                     f"last_cost={_fmt_float(last_filter_pass.get('cost_noise_normalized'))}"
                 )
     if isinstance(cal, dict):
@@ -3547,7 +3303,7 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
                            "The default for --ellipse-shape.")
     fits.add_argument("--ellipse-fit", dest="fit", action="store_const", const="ellipse",
                       help="Fit Hangprinter anchors to each sweep's predicted ellipses (ellipse_fit.py); "
-                           "needs --ellipse-shape. Spool searches keep the legacy ellipse fit.")
+                           "needs --ellipse-shape. Hangprinter spool searches use raw angles.")
     fits.add_argument("--ellipsoid-fit", dest="fit", action="store_const", const="ellipsoid",
                       help="Fit Hangprinter anchors to each sphere mesh's ellipsoids (ellipse_fit.py); "
                            "needs --ellipsoid-shape, where it is the default.")
@@ -3622,17 +3378,6 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
             "Explicit filter-pass schedule as comma-separated words or numbers. "
             "Words: warmup,dynamic,constant. Numbers: 0=warmup, 1=dynamic, 2=constant. "
             "Default: warmup,warmup,warmup,dynamic."
-        ),
-    )
-    parser.add_argument(
-        "--objective-schedule",
-        type=str,
-        default="1,1,1,1",
-        help=(
-            "Explicit spool objective schedule as comma-separated words or numbers. "
-            "Words: prefit,pointwise,position. Numbers: 0=ellipse_prefit, "
-            "1=pointwise_forward_model, 2=position_reconstruction. "
-            "Default: 1,1,1,1."
         ),
     )
     parser.add_argument(
@@ -4010,21 +3755,14 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
         "--patience",
         type=int,
         default=3,
-        help="Number of non-improving dense iterations to allow (default: 3).",
+        help="Number of non-improving remeasurement iterations to allow (default: 3).",
     )
     parser.add_argument(
         "--precision",
-        "--thoroughness",
         dest="precision",
         default=None,
-        help="Joint uncertainty or dense stability target in mm. Low is 5, medium is 1 (default), high is 0.5. "
-             "Zero selects dense collection without a stability stop.",
-    )
-    parser.add_argument(
-        "--stable-step-mm",
-        type=float,
-        default=None,
-        help="Legacy alias for --precision <mm>.",
+        help="Joint uncertainty or remeasurement stability target in mm. Low is 5, medium is 1 (default), high is 0.5. "
+             "Zero selects remeasurement without a stability stop.",
     )
     _add_solver_args(parser)
     _add_candidate_args(parser)
@@ -4068,10 +3806,6 @@ def _resolve_spool_cli_options(
         theta0_mode = _normalize_theta0_mode(args.theta0_mode)
         r0_bounds = _parse_min_max_bounds(args.r0_bounds, label="--r0-bounds")
         b_bounds = _parse_min_max_bounds(args.b_bounds, label="--b-bounds")
-        objective_schedule = _parse_objective_schedule(
-            args.objective_schedule,
-            label="--objective-schedule",
-        )
     except ValueError as exc:
         parser.error(str(exc))
 
@@ -4136,7 +3870,6 @@ def _resolve_spool_cli_options(
         "b_prior_sigma": b_prior_sigma,
         "spool_outer_iters": int(spool_outer_iters),
         "filter_schedule": [str(v) for v in filter_schedule],
-        "objective_schedule": [int(v) for v in objective_schedule],
         "line_width": float(line_width),
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
     }
@@ -4216,14 +3949,13 @@ def _build_full_auto_run_override_parser() -> argparse.ArgumentParser:
     parser.add_argument("--spool-outer-iters", type=int, default=None)
     parser.add_argument("--theta0-mode", choices=_THETA0_MODE_CHOICES, default=None)
     parser.add_argument("--filter-schedule", default=None)
-    parser.add_argument("--objective-schedule", default=None)
     parser.add_argument("--line-width", type=float, default=None)
     parser.add_argument("--sigma-floor-mm", type=float, default=None)
     parser.add_argument("--fit-home-offsets", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--fit-force-ripple", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--ellipse-fit", dest="ellipse_reference_fit", action="store_true", default=None,
                         help="Fit Hangprinter anchors to each sweep's predicted ellipses (ellipse_fit.py) "
-                             "instead of with the point fit. Spool searches keep the legacy ellipse fit.")
+                             "instead of with the point fit. Hangprinter spool searches use raw angles.")
     parser.add_argument("--solve-restarts", type=int, default=None)
     parser.add_argument("--solve-iterations", type=int, default=None)
     parser.add_argument("--solve-optimizer", choices=_SOLVE_OPTIMIZER_CHOICES, default=None)
