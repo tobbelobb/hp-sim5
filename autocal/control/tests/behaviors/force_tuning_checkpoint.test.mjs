@@ -41,6 +41,28 @@ beforeEach(() => {
   returnMotorsToOrigin.mockReset().mockResolvedValue(undefined);
 });
 
+test.each(['', '0', '-1', 'Infinity', '4000junk'])('rejects invalid return feed %j before tuning', async returnFeed => {
+  await expect(interruptedCollection('unused', { returnFeed })).rejects.toThrow('--return-feed');
+  expect(tuneForce).not.toHaveBeenCalled();
+});
+
+test('return feed leaves sweep feed and rejection recovery unchanged', async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'return-feed-'));
+  const outputFile = path.join(directory, 'sweeps.json');
+  tuneForce.mockResolvedValue({ forceLow: .01, forceMid: .2, forceMax: 2 });
+  collectWithSlipRecovery.mockRejectedValue(new UnmeasurableSweepError('No coupled interval'));
+  try {
+    await interruptedCollection(outputFile, {
+      fixedTargets: '0,0', completedSweeps: 3, feed: '1200', returnFeed: '3600', returnToOrigin: true,
+    }, false);
+    expect(tuneForce.mock.calls[0][2]).toMatchObject({ feed: 1200, returnFeed: 3600 });
+    const returns = returnMotorsToOrigin.mock.calls.map(([, options]) => options);
+    expect(returns[0].feed).toBe(1200);
+    expect(returns[0].returnFeed).toBeUndefined();
+    expect(returns[1]).toMatchObject({ feed: 1200, returnFeed: 3600 });
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test.each([
   [{ forceBaseRadii: '29' }, 0], [{ forceBuildupFactor: 0 }, 0], [{ complianceProbe: '2,3,1' }, 0.01],
   [{}, 0, ''], [{}, 0, 'S0'],

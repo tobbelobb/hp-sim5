@@ -1057,7 +1057,7 @@ export async function tuneForce(sendFn, plan, options = {}) {
   }
 
   let returnedToOrigin = false;
-  const returnAtEnd = async (returnForce) => {
+  const returnAtEnd = async (returnForce, returnFeed = null) => {
     returnedToOrigin = true;
     if (Array.isArray(axes) && Array.isArray(mmPerDeg)) {
       await returnMotorsToOrigin(sendFn, {
@@ -1066,6 +1066,7 @@ export async function tuneForce(sendFn, plan, options = {}) {
         mmPerDeg,
         feed,
         speedup,
+        returnFeed,
         midForce: returnForce,
         fixedAnchors,
         forbiddenForceAnchors,
@@ -1244,7 +1245,7 @@ export async function tuneForce(sendFn, plan, options = {}) {
       },
     };
 
-    await returnAtEnd(tuned.forceLow);
+    await returnAtEnd(tuned.forceLow, options.returnFeed);
 
     return tuned;
   } catch (error) {
