@@ -50,7 +50,10 @@ Every proposed path needs a feasible force table. The fitter accounts for
 the way a force error on one motor changes extension on several cables.
 It also estimates a common extension multiplier and home range offsets.
 With a timed command history and configured force limits, the fit tracks how
-much stretch may remain as a line pays out and winds in. With motor step
+much stretch may remain as a line pays out and winds in. It evaluates that
+stretch at each measurement's sampling time, which can come after the last
+stored encoder read. Without a measurement time on the history clock, the
+term is left out. With motor step
 counts it can also estimate periodic force errors from the encoder angles.
 The fit drops unsupported corrections before checking paths. Only the
 anchors can be applied to firmware.
