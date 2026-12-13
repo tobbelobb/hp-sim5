@@ -1,6 +1,12 @@
 {
   "sources": [
     {
+      "id": "autocal-joint-default",
+      "kind": "simulation, firmware readback and replay",
+      "path": "research/output/session-2026-12-13-joint-default/report.md",
+      "scope": "Paired HP3, HP4, HP5 and reeved HP5 simulations, stock and stress cases, probe and reversal trials, and two failed layered-spool attempts. Anchor errors use saved settings. The report separates initial paths, profiled paths and rejected attempts."
+    },
+    {
       "id": "autocal-joint-history",
       "kind": "simulation and synthetic faults",
       "path": "research/output/session-2026-12-13-joint-history/report.md",

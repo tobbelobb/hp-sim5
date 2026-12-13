@@ -165,7 +165,8 @@ def start_autocal(machine: str | None = None,
                   optimizer: dict | None = None, budgets: dict | None = None,
                   collection: dict | None = None,
                   artifact_dir: str | None = None,
-                  recording_mode: Literal['none', 'events', 'sampled', 'full'] = 'events') -> dict[str, Any]:
+                  recording_mode: Literal['none', 'events', 'sampled', 'full'] = 'events',
+                  sweep_strategy: Literal['auto', 'joint', 'dense'] = 'auto') -> dict[str, Any]:
     """Return a full-autocal job ID immediately; the supervisor runs an isolated production CLI world.
 
     machine: catalogue name or nickname (machines/catalog.json); omitted uses the configured world's machine.
@@ -175,8 +176,11 @@ def start_autocal(machine: str | None = None,
     buildup_factor defaults to 2/pi on line-layering machines, otherwise zero.
     Nonzero or fitted buildup requires a line-layering machine. optimizer: mode (fast/fast-fd/legacy), solver
     (lbfgsb/trf), solve_iterations, solve_restarts, spool_outer_iters,
-    r0_bounds_mm and b_bounds (two-element lists). budgets: max_steps (default 20),
-    sweep_points (20), wall_timeout_s (3600), max_physics_steps (5000000), threads (1).
+    r0_bounds_mm and b_bounds (two-element lists). The auto strategy uses joint calibration
+    on standard Hangprinters. Spool overrides, layering and optimizer settings select dense.
+    Joint jobs use 4 points per direction (6 on reeved HP5) and up to 8 profiled attempts. Dense jobs default
+    to 20 steps and 20 points per direction. Budgets also accept sweep_points,
+    wall_timeout_s (3600), max_physics_steps (5000000) and threads (1).
     collection optionally supplies force_low_n, force_mid_n, force_max_n together (0.001–10 N,
     low < mid <= max) to use the CLI's manual forces, and/or sensor_collection_force_n.
     Omitted forces preserve production autotuning.
@@ -186,9 +190,11 @@ def start_autocal(machine: str | None = None,
     artifact_dir must be new and inside session artifacts. Poll autocal_status; cancel_autocal stops
     physical activity and finalizes partial evidence. Budget exhaustion is not automatic acceptance.
     """
-    args = dict(base_radii_mm=base_radii_mm if base_radii_mm is not None else [30],
+    args = dict(sweep_strategy=sweep_strategy,
                 find_radii=find_radii, find_buildup_factor=find_buildup_factor,
                 optimizer=optimizer or {}, budgets=budgets or {}, collection=collection or {}, recording_mode=recording_mode)
+    if base_radii_mm is not None:
+        args['base_radii_mm'] = base_radii_mm
     if machine is not None:
         args['machine'] = machine
     if buildup_factor is not None:

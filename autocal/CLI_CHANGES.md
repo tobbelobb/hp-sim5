@@ -4,6 +4,20 @@ Run `.venv/bin/python autocal/autocal.py --help` for the everyday options and
 `--help-research` for the full option list. The notes below record changes from the
 flag audit.
 
+## Joint Hangprinter calibration, 2026-12-13
+
+Fresh standard HP3, HP4 and HP5 calibrations now use four settled positions
+per direction. Reeved HP5 uses six. All allow up to eight profiled attempts after startup. Every
+accepted fit must pass the checks that omit one whole path at a time. Running
+out of attempts leaves the machine unchanged. Use `--dense-sweeps` for the
+previous procedure or `--joint-sweeps` to require joint validation.
+
+Existing recordings retain their procedure. Keep the paired rough file and
+completion marker with a joint recording. Use `--research-replay` for offline
+analysis. The [calibration guide](README.md#sparse-joint-calibration) covers
+probe and reversal support, the limits on nonzero buildup, and the commands
+that still use dense collection.
+
 ## Investigation, 2026-10-22
 
 Start with the

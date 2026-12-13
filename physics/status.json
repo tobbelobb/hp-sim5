@@ -462,7 +462,8 @@
         "autocal-path-validation",
         "autocal-hardware-observations",
         "autocal-joint-sweeps",
-        "autocal-joint-history"
+        "autocal-joint-history",
+        "autocal-joint-default"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [
@@ -605,6 +606,18 @@
             {
               "milestone": "joint-sweeps",
               "provides": "Check the effect of removing each path"
+            }
+          ]
+        },
+        {
+          "id": "joint-default",
+          "title": "Reuse initial measurements in standard calibrations and check the saved settings",
+          "state": "done",
+          "gaps": ["A22"],
+          "needs": [
+            {
+              "milestone": "joint-load-history",
+              "provides": "Account for earlier loads when checking each path"
             }
           ]
         },

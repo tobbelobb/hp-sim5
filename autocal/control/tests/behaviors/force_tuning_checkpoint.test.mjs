@@ -42,18 +42,19 @@ beforeEach(() => {
 });
 
 test.each([
-  [{ forceBaseRadii: '29' }, 0], [{ forceBuildupFactor: 0 }, 0], [{}, 0.01],
-])('joint collection stops before motor commands or spool writes for %j Q%s', async (args, buildup) => {
+  [{ forceBaseRadii: '29' }, 0], [{ forceBuildupFactor: 0 }, 0], [{ complianceProbe: '2,3,1' }, 0.01],
+  [{}, 0, ''], [{}, 0, 'S0'],
+])('joint collection stops before motor commands or spool writes for %j Q%s', async (args, buildup, stiffness = 'S20000') => {
   const sent = [];
   const send = async line => {
     sent.push(line);
-    return { reply: `M666 R30:30:30:30 Q${buildup} U1:1:1:1 O1:1:1:1` };
+    return { reply: `M666 R30:30:30:30 Q${buildup} U1:1:1:1 O1:1:1:1 ${stiffness}` };
   };
   await expect(collectSweepData(send, {
     args: { jointSweeps: true, ...args },
     machineType: 'hangprinter_3', machineConfig: MACHINE_CONFIGS.hangprinter_3,
     motorIds: ['40.0', '41.0', '42.0', '43.0'], speedup: 1,
-  })).rejects.toThrow('Joint calibration requires fixed spool radii');
+  })).rejects.toThrow(/Joint (calibration|buildup)/);
   expect(sent).toEqual(['M666']);
 });
 
