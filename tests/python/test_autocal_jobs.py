@@ -9,6 +9,7 @@ import pytest
 
 from hp_sim5_research.autocal_jobs import AutocalJobs, command, settings
 from hp_sim5_research.configuration import world_configuration
+from autocal.sweep_strategy import JOINT_ATTEMPTS, joint_points
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,11 +29,31 @@ def test_autocal_and_world_share_catalogued_spool_defaults(tmp_path, machine):
     assert config['base_radii_mm'] * len(world.base_radii_mm) == list(world.base_radii_mm)
     argv = command(ROOT, tmp_path, config)
     assert argv[argv.index('--machine-type') + 1] == world.machine_type
-    assert float(argv[argv.index('--buildup-factor') + 1]) == world.buildup_factor
+    if world.layering:
+        assert '--dense-sweeps' in argv
+        assert float(argv[argv.index('--buildup-factor') + 1]) == world.buildup_factor
+    else:
+        assert '--joint-sweeps' in argv
+        assert '--base-radii' not in argv and '--buildup-factor' not in argv
+        assert int(argv[argv.index('--sweep-points') + 1]) == joint_points(world.machine_type)
+        assert int(argv[argv.index('--max-steps') + 1]) == JOINT_ATTEMPTS
+
+
+@pytest.mark.parametrize('options', [
+    {'sweep_strategy': 'dense'}, {'base_radii_mm': [29]}, {'buildup_factor': 0},
+    {'optimizer': {'solver': 'trf'}}, {'find_radii': 'global'},
+])
+def test_specialized_research_jobs_preserve_their_settings(tmp_path, options):
+    cfg = settings({'machine': 'hp3', **options})
+    argv = command(ROOT, tmp_path, cfg)
+    assert '--dense-sweeps' in argv and '--base-radii' in argv
+    assert cfg['budgets']['sweep_points'] == 20
 
 
 @pytest.mark.parametrize('args', [
     {'machine': 'unknown'}, {'machine': 'slideprinter_hexagon'}, {'layering': 1}, {'buildup_factor': .6},
+    {'sweep_strategy': 'unknown'}, {'sweep_strategy': 'joint', 'base_radii_mm': [30]},
+    {'sweep_strategy': 'joint', 'budgets': {'max_steps': 2}},
     {'base_radii_mm': [float('nan')]}, {'base_radii_mm': [30, 30]},
     {'optimizer': {'mode': 'shell'}}, {'optimizer': {'spool_inner_iters': 30}}, {'optimizer': {'r0_bounds_mm': [40, 30]}},
     {'budgets': {'max_steps': True}}, {'budgets': {'wall_timeout_s': 14401}},
@@ -101,6 +122,8 @@ async def finished(manager, job):
 @pytest.mark.parametrize('normal,reason,code,expected', [
     (True, 'patience', 0, 'accepted'),
     (True, 'stable-estimate', 0, 'accepted'),
+    (True, 'joint-validation', 0, 'accepted'),
+    (False, 'joint-budget-exhausted', 2, 'budget_exhausted'),
     (False, 'max-steps', 0, 'budget_exhausted'),
     (False, 'max-steps', 1, 'failed'),
     (False, None, 0, 'failed'),
@@ -117,6 +140,19 @@ async def test_autocal_terminal_state_requires_acceptance_evidence(tmp_path, nor
     owned['command'] = [sys.executable, '-c', f'raise SystemExit({code})']
     result = await finished(manager, job)
     assert result['status'] == expected and result['exit_code'] == code
+
+
+@pytest.mark.asyncio
+async def test_joint_job_progress_survives_summary_and_partial_log(tmp_path):
+    manager = AutocalJobs(ROOT, tmp_path)
+    job = manager.start({'machine': 'hp3'})
+    log = Path(job['directory']) / 'sweeps.full_auto_log.jsonl'
+    row = dict(event='joint_fit', checks=dict(profiled_paths=4, max_shift_mm=.8, max_std_mm=.6, accepted=True))
+    log.write_text(json.dumps(row) + '\n{"event":"summary"}\n{"event":')
+    progress = manager.status(job['job_id'])['progress']
+    assert progress['iteration'] == 4 and progress['decision'] == 'accept'
+    assert progress['anchor_uncertainty_mm'] == .6 and progress['max_shift_mm'] == .8
+    await manager.cancel(job['job_id'])
 
 
 @pytest.mark.asyncio

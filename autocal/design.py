@@ -1,59 +1,39 @@
 """Plan sparse measurements that retain information after losing an entire path."""
+from dataclasses import replace
 from datetime import datetime
 
 import numpy as np
 
 from autocal.active_learning import dataset_sweep_configs, generate_candidate_sweeps
 from autocal.closure_fit import RecoverableFitError, fit_closures
-from autocal.dataset_roles import is_equal_strain
+from autocal.compliance import configured_stiffness_provenance, resolve_measured_stiffness
+from autocal.dataset_roles import has_compliance_probes, is_equal_strain
 from autocal.equal_strain import InfeasibleForceProfileError, write_sensor_force_profile
-from autocal.pose_fit import PosePhysicalModel
-from autocal.pose_observations import dataset_line_lengths
+from autocal.pose_fit import PosePhysicalModel, fit_sheave_friction_from_pairs
+from autocal.joint_travel import JointTravel, joint_ranges
 from autocal.pose_planning import predict_sweep_positions
 from autocal.range_information import point_informations
 from autocal.range_model import fit_point_positions
 from autocal.rough_bootstrap import JOINT_PATH_PREFIX, JOINT_SWEEPS, write_bootstrap_state
-from autocal.workspace import exploration_grid
+from autocal.stiffness_acceptance import StiffnessAcceptance
+from autocal.sweep_strategy import MIN_PROFILED_PATHS, JointBudgetExhausted
+from autocal.swivel_pulley import swivel_geometry_from_m669
+from autocal.workspace import joint_grid as _joint_grid
 
 
-MIN_PROFILED_PATHS = 3
+MAX_PATH_ERROR_MM = .15
 
 
-def _joint_grid(dataset):
-    """Bisect an unsuccessful extension of the shared upper-line range.
-
-    All the joint paths hold the upper line. Shortening it too far can
-    leave too little coupled travel across several choices of lower line.
-    Keep probing between the last success and the closest failed excursion.
-    A rejection inside the measured range says nothing about either edge.
-    """
-    deltas, bounds = exploration_grid(dataset, 7)
-    top = int(dataset["num_anchors"]) - 1
-
-    def upper_lengths(rows):
-        return [float(length) for row in rows
-                for axis, length in zip(row["fixed_anchors"], row["fixed_lengths"]) if axis == top]
-
-    observed = [0., *upper_lengths(s for s in dataset["sweeps"] if s.get("data_points"))]
-    shortest, longest = min(observed), max(observed)
-    rejected = upper_lengths(dataset.get("acquisition_rejections", []))
-    low, high = bounds[top]
-    for value in rejected:
-        if value < shortest:
-            low = max(low, (shortest + value) / 2)
-        if value > longest:
-            high = min(high, (longest + value) / 2)
-    if (low, high) != bounds[top]:
-        bounds[top] = low, high
-        deltas = sorted({*deltas, low, high})
-    return deltas, bounds
-
-
-def design_profile(dataset, anchors, profile, count, excluded=()):
+def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_count=7,
+                   delta_min=None, delta_max=None, min_fixed_delta_spacing_mm=0.,
+                   regularization=1e-6, use_noise_mean=True):
     """Maximize geometric information in the least constrained leave-one-path-out fit."""
+    from autocal._autocal_common import _filter_candidates_by_spacing
+
     machine = dataset["machine_type"]
     n, d = anchors.shape
-    ranges = dataset_line_lengths(dataset)
+    travel = JointTravel.from_dataset(dataset)
+    ranges = joint_ranges(dataset, use_noise_mean=use_noise_mean)
     lengths = ranges["lengths_mm"]
     positions, _ = fit_point_positions(anchors, lengths, np.zeros(n))
 
@@ -65,16 +45,25 @@ def design_profile(dataset, anchors, profile, count, excluded=()):
                        for i in range(len(dataset["sweeps"]))])
     base = groups.sum(axis=0)
     # A finite search scale only regularizes ranking, never acceptance.
-    ridge = np.eye(len(base)) * 1e-6
-    deltas, bounds = _joint_grid(dataset)
+    ridge = np.eye(len(base)) * regularization
+    deltas, bounds = _joint_grid(dataset, candidate_count)
+    if delta_min is not None or delta_max is not None:
+        lo = min(deltas) if delta_min is None else delta_min
+        hi = max(deltas) if delta_max is None else delta_max
+        if not np.isfinite([lo, hi]).all() or lo >= hi:
+            raise ValueError("Invalid joint fixed-target range")
+        deltas = sorted({*np.linspace(lo, hi, max(3, candidate_count)), *(x for x in deltas if lo <= x <= hi)})
     candidates = generate_candidate_sweeps(num_anchors=n, dimensions=d, fixed_delta_values_mm=deltas,
                                           machine_type=machine, fixed_delta_bounds_by_anchor=bounds)
-    seen = {cfg.normalized_key(tol_mm=10.) for cfg in [*dataset_sweep_configs(dataset), *excluded]}
+    completed = dataset_sweep_configs(dataset)
+    rejected = dataset_sweep_configs({"sweeps": dataset.get("acquisition_rejections", [])})
+    seen = {cfg.normalized_key(tol_mm=10.) for cfg in [*completed, *excluded, *rejected]}
+    candidates = _filter_candidates_by_spacing(candidates, completed, min_spacing_mm=min_fixed_delta_spacing_mm)
     scores = []
     for cfg in candidates:
         if cfg.normalized_key(tol_mm=10.) in seen:
             continue
-        curve = predict_sweep_positions(anchors, cfg, 2 * count, 0.18)
+        curve = predict_sweep_positions(anchors, travel.place(cfg), 2 * count, 0.18)
         if not len(curve):
             continue
         predicted = np.linalg.norm(curve[:, None] - anchors, axis=2)
@@ -85,17 +74,71 @@ def design_profile(dataset, anchors, profile, count, excluded=()):
         total = base + information(predicted, curve).sum(axis=0) + ridge
         loss = np.linalg.slogdet(total - groups)[1]
         scores.append((np.linalg.slogdet(total)[1] + np.min(loss), cfg))
+    # Alternate the nominal target with a higher one on request. Count
+    # actual profiles, so a failed move never consumes a contrast level.
+    contrast = dataset["config"].get("force_contrast_enabled")
+    profiled = sum(bool((s.get("metadata") or {}).get("sensor_force_profile")) for s in dataset["sweeps"])
+    scales = (2., 1.) if contrast and profiled % 2 else (1.,)
     for _, cfg in sorted(scores, key=lambda x: -x[0]):
-        try:
-            if write_sensor_force_profile(profile, dataset, anchors, [cfg]):
-                return cfg
-        except InfeasibleForceProfileError:
-            continue
+        for scale in scales:
+            try:
+                if write_sensor_force_profile(profile, dataset, anchors, [cfg], strand_tension_scale=scale, travel=travel):
+                    return cfg
+            except InfeasibleForceProfileError:
+                continue
     raise ValueError("No feasible independent check path remains")
 
 
-def joint_fit(rough, profiles, seed, *, precision_mm, use_noise_mean, log, dataset_path):
+def fit_joint_model(dataset, seed, *, use_noise_mean=True, compliance_estimator="settled", stiffness_provenance=None):
+    """Keep the geometry, material replay and export permissions on the same fit.
+
+    The encoder seed fixes the winding geometry throughout. Only independent
+    probe evidence may propose a material change. Recompute the reversal loss
+    under that proposal before testing the paths again. A failed corrective
+    solve propagates to acquisition, never to parameter application.
+    """
+    model = PosePhysicalModel(use_noise_mean=use_noise_mean, winding_anchors=tuple(map(tuple, seed)),
+                              compliance_estimator=compliance_estimator,
+                              stiffness_provenance=stiffness_provenance or configured_stiffness_provenance(dataset))
+    anchors, offsets, checks = fit_closures(dataset, seed, use_noise_mean=use_noise_mean, physical_model=model)
+    probes = has_compliance_probes(dataset)
+    reversals = any(p.get("approach_angles_deg") is not None
+                    for s in dataset["sweeps"] for p in s["data_points"])
+    if (probes or reversals) and JointTravel.from_dataset(dataset).curvature is not None:
+        raise ValueError("Joint compliance probes and matched pairs require zero spool buildup")
+    stiffness = StiffnessAcceptance()
+    friction = None
+    if probes or reversals:
+        swivel = swivel_geometry_from_m669(dataset["config"].get("m669"), len(seed))
+        for correction in range(2):
+            proposal = StiffnessAcceptance(resolve_measured_stiffness(
+                dataset, anchors, offsets, winding_anchors=model.winding_anchors, swivel=swivel,
+                estimator=compliance_estimator, stiffness_provenance=model.stiffness_provenance,
+            ) if probes else None)
+            if correction and not stiffness.needs_refit(proposal):
+                break
+            stiffness = proposal
+            if reversals:
+                friction = fit_sheave_friction_from_pairs(
+                    dataset, anchors, offsets, winding_anchors=model.winding_anchors,
+                    use_noise_mean=use_noise_mean, **stiffness.fit_options,
+                )
+            loss = friction["sheave_friction_n"] if friction else 0.
+            if not correction and not stiffness.estimated and not loss:
+                break
+            model = replace(model, **stiffness.fit_options, stiffness_estimated=stiffness.estimated,
+                            sheave_friction_n=loss)
+            anchors, offsets, checks = fit_closures(dataset, anchors, use_noise_mean=use_noise_mean, physical_model=model)
+        checks["sheave_friction"] = friction
+        checks["probe_estimator"] = compliance_estimator if probes else None
+    return dict(anchors=anchors, machine_type=dataset["machine_type"], home_offsets_mm=offsets,
+                physical_model=model, measured_stiffness=stiffness.report(), dataset=dataset), checks
+
+
+def joint_fit(rough, profiles, seed, *, precision_mm, use_noise_mean, log, dataset_path,
+              compliance_estimator="settled", stiffness_provenance=None, stage_artifacts=None):
     """Use one encoder epoch, retaining the winding trace even for rejected moves."""
+    check_joint_epoch(rough, profiles)
     if not is_equal_strain(profiles) or any(
         (s.get("metadata") or {}).get("sensor_force_profile") for s in rough["sweeps"]
     ):
@@ -103,7 +146,14 @@ def joint_fit(rough, profiles, seed, *, precision_mm, use_noise_mean, log, datas
     # The collector already stores both directions in canonical axis order.
     # The profiled recording includes the entire trace from the common origin.
     combined = {**profiles, "sweeps": rough["sweeps"] + profiles["sweeps"]}
-    anchors, offsets, checks = fit_closures(combined, seed, use_noise_mean=use_noise_mean)
+    options = dict(use_noise_mean=use_noise_mean, compliance_estimator=compliance_estimator,
+                   stiffness_provenance=stiffness_provenance)
+    if stage_artifacts is not None:
+        from autocal.stage_artifacts import write_stage_artifact
+        write_stage_artifact(stage_artifacts / f"joint_{len(profiles['sweeps']):03d}.fit.json", "joint_fit",
+                             dict(rough=rough, profiles=profiles, seed=seed, precision_mm=precision_mm, **options))
+    plan, checks = fit_joint_model(combined, seed, **options)
+    anchors, offsets = plan["anchors"], plan["home_offsets_mm"]
     checks["profiled_paths"] = len(profiles["sweeps"])
     checks["range_intercepts_mm"] = offsets.tolist()
     checks["one_percent_scale_mm"] = float(np.max(np.abs(anchors))) / 100
@@ -116,34 +166,85 @@ def joint_fit(rough, profiles, seed, *, precision_mm, use_noise_mean, log, datas
         "geometry uncertainty": checks["max_std_mm"] <= precision_mm,
         "uncertainty after omission": checks["max_fold_std_mm"] <= 3 * precision_mm,
         "shift after omission": checks["max_shift_mm"] <= 2 * precision_mm,
-        "path prediction": checks["max_path_error_mm"] <= .15,
+        "path prediction": checks["max_path_error_mm"] <= MAX_PATH_ERROR_MM,
         "extension correction": .45 <= checks["effective_extension_scale"] <= 2.2,
     }
     checks["failed_checks"] = [name for name, passed in criteria.items() if not passed]
     checks["accepted"] = not checks["failed_checks"]
+    # The ideal firmware payout curve is tested independently. The layered
+    # machine has yet to pass a full trial with verified anchor readback.
+    checks["buildup_report_only"] = JointTravel.from_dataset(combined).curvature is not None
     log({"timestamp": datetime.now().isoformat(), "dataset": str(dataset_path),
          "event": "joint_fit", "checks": checks, "anchors": anchors.tolist()})
-    model = PosePhysicalModel(use_noise_mean=use_noise_mean, winding_anchors=tuple(map(tuple, seed)))
-    return dict(anchors=anchors, machine_type=combined["machine_type"], home_offsets_mm=offsets,
-                physical_model=model, dataset=combined), checks
+    return plan, checks
+
+
+def check_joint_epoch(first, subsequent):
+    """Prevent reinterpreting earlier ranges with a later spool or machine setup."""
+    for key in ("machine_type", "num_anchors", "dimensions"):
+        if first[key] != subsequent[key]:
+            raise ValueError(f"Joint calibration changed {key} during collection")
+    for key in ("mm_per_degree", "m666_before_data_collection", "m669"):
+        if first["config"].get(key) != subsequent["config"].get(key):
+            raise ValueError(f"Joint calibration changed {key} during collection")
+
+
+def write_joint_diagnostics(dataset, checks, path, residuals_csv, report):
+    """Keep the original path and point order, including the initial measurements."""
+    if residuals_csv:
+        import csv
+        residuals_csv.parent.mkdir(parents=True, exist_ok=True)
+        with residuals_csv.open("w", newline="") as stream:
+            rows = csv.writer(stream)
+            rows.writerow(["sweep_id", "point_index", "residual_mm", "normalized_error"])
+            points = ((s["id"], i) for s in dataset["sweeps"] for i in range(len(s["data_points"])))
+            for (sweep, i), error, sigma in zip(points, checks["point_errors_mm"], checks["point_errors_sigma"], strict=True):
+                rows.writerow([sweep, i, error, sigma])
+    if report:
+        from matplotlib.figure import Figure
+        figure = Figure(figsize=(8, 6), layout="constrained")
+        shift, error = figure.subplots(2, sharex=True)
+        paths = np.arange(1, checks["sweeps"] + 1)
+        shift.bar(paths, checks["path_shifts_mm"])
+        shift.set_ylabel("Largest anchor shift (mm)")
+        shift.set_title("How much does the fit change when one path is left out?")
+        error.bar(paths, checks["path_errors_mm"])
+        error.axhline(MAX_PATH_ERROR_MM, color="firebrick", label="Acceptance limit")
+        error.legend()
+        error.set_ylabel("Median cable error (mm)")
+        error.set_xlabel("Omitted path in collection order")
+        error.set_xticks(paths)
+        figure.savefig(path.with_name(path.stem + "_report.png"))
 
 
 def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precision_mm, use_noise_mean,
-                        stop_file, log, announce):
+                        stop_file, log, announce, probe_decision=None, force_contrast=False,
+                        compliance_estimator="settled", stiffness_provenance=None, stage_artifacts=None,
+                        planning_options=None):
     """Keep the original constant-force recording paired with a separate profiled file."""
     from autocal._autocal_common import _merge_sweep_datasets, _write_json
 
     profiles = {**rough, "sweeps": []}
+    if force_contrast:
+        profiles["config"] = dict(rough["config"], force_contrast_enabled=True)
     excluded = []
     for index in range(1, max_steps + 1):
         if stop_file.exists():
             raise ValueError("Joint calibration interrupted before validation")
         combined = {**profiles, "sweeps": rough["sweeps"] + profiles["sweeps"]}
         profile = path.with_suffix(f".joint_force_{index}.json")
-        cfg = design_profile(combined, seed, profile, count, excluded)
+        if stage_artifacts is not None:
+            from autocal.stage_artifacts import write_stage_artifact
+            write_stage_artifact(stage_artifacts / f"joint_{index:03d}.plan.json", "joint_plan",
+                                 dict(dataset=combined, anchors=seed, count=count, excluded=excluded,
+                                      planning_options=planning_options or {}))
+        cfg = design_profile(combined, seed, profile, count, excluded, **(planning_options or {}))
         write_bootstrap_state(path, "collecting_joint", sweep=index)
         announce(f"; joint calibration path {index}: {cfg}")
-        data = collect(cfg, f"joint_{index}", previous=combined, profile=profile, allow_rejection=True)
+        probe = probe_decision(combined, len(profiles["sweeps"]) + 1) if probe_decision else False
+        data = collect(cfg, f"joint_{index}", previous=combined, profile=profile, allow_rejection=True,
+                       probe_anchors=seed if probe else None)
+        check_joint_epoch(rough, data)
         profiles = _merge_sweep_datasets(profiles, data)
         # A detached file must never look like an ordinary profiled recording.
         for i, sweep in enumerate(profiles["sweeps"], 1):
@@ -154,7 +255,9 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
             continue
         try:
             plan, checks = joint_fit(rough, profiles, seed, precision_mm=precision_mm,
-                                     use_noise_mean=use_noise_mean, log=log, dataset_path=path)
+                                     use_noise_mean=use_noise_mean, log=log, dataset_path=path,
+                                     compliance_estimator=compliance_estimator, stiffness_provenance=stiffness_provenance,
+                                     stage_artifacts=stage_artifacts)
         except RecoverableFitError as error:
             log({"timestamp": datetime.now().isoformat(), "dataset": str(path),
                  "event": "joint_fit_deferred", "attempt": index,
@@ -167,7 +270,10 @@ def collect_joint_paths(rough, seed, path, *, collect, count, max_steps, precisi
             raise ValueError("Joint calibration interrupted before validation")
         if checks["accepted"]:
             write_bootstrap_state(path, "complete", checked_rough_path=path.with_suffix(".rough_bootstrap.json"),
-                                  strategy=JOINT_SWEEPS)
+                                  strategy=JOINT_SWEEPS,
+                                  joint_options=dict(use_noise_mean=use_noise_mean, precision_mm=precision_mm,
+                                                     compliance_estimator=compliance_estimator,
+                                                     stiffness_provenance=stiffness_provenance))
             return plan, checks
         announce("; Additional measurements needed for " + ", ".join(checks["failed_checks"]))
-    raise ValueError("Measurement budget exhausted without a validated joint fit")
+    raise JointBudgetExhausted("Measurement budget exhausted without a validated joint fit")

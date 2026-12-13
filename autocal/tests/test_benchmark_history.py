@@ -1,5 +1,6 @@
 import json
 import subprocess
+import tarfile
 
 import pytest
 
@@ -7,6 +8,28 @@ from autocal.tests import test_autocal_benchmark as benchmark
 from autocal.tools import benchmark_history as history
 from scripts import autocal_benchmark_ci as ci
 from scripts import backfill_autocal_parameters as backfill
+
+
+def test_joint_benchmark_reads_the_paired_hp5_capture(tmp_path):
+    archive = history.ROOT / 'research/output/session-2026-12-13-joint-default/evidence/runs.tar.xz'
+    prefix = 'release/hangprinter_5/'
+    names = {'sweeps.json', 'sweeps.rough_bootstrap.json', 'sweeps.bootstrap_state.json',
+             'sweeps.headless/manifest.json'}
+    with tarfile.open(archive, 'r|xz') as recording:
+        for member in recording:
+            relative = member.name.removeprefix(prefix)
+            if member.name.startswith(prefix) and relative in names:
+                target = tmp_path / relative
+                target.parent.mkdir(exist_ok=True)
+                target.write_bytes(recording.extractfile(member).read())
+    dataset = tmp_path / 'sweeps.json'
+    assert benchmark.verify_applied_calibration(dataset)['saved_parameters_permanent']
+    combined, _ = benchmark.scoring_recording(dataset)
+    points, accepted = benchmark.verify_extra_sensor_dataset(combined)
+    assert points == 56 and accepted > 0
+    dataset.with_suffix('.rough_bootstrap.json').unlink()
+    with pytest.raises(ValueError, match='Invalid completed bootstrap'):
+        benchmark.verify_applied_calibration(dataset)
 
 
 def test_regression_thresholds_and_median():

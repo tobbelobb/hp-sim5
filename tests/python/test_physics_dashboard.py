@@ -826,14 +826,14 @@ class ProgressMeasurementTests(unittest.TestCase):
         rows = [dict(base, machine=machine, commit="old", date="2026-12-09T00:00:00Z")
                 for machine in MACHINES]
         rows.extend(dict(base, machine=machine, commit="new", date="2026-12-11T00:00:00Z",
-                         total_sim_s=5700, convergence_sim_s=None, wall_s=720, sweeps=16)
+                         total_sim_s=5700, convergence_sim_s=None, wall_s=720, sweeps=16, points=96)
                     for machine in MACHINES)
         accuracy, _, speed = autocal_charts(rows)
         names = [label(machine) for machine in MACHINES]
         self.assertEqual([chart["id"].removeprefix("accuracy-") for chart in accuracy[:-1]], list(MACHINES))
         self.assertEqual([series["name"] for series in accuracy[-1]["series"]], names)
         readings = {"speed-total": [50, 95], "speed-converged": [2900 / 60, None],
-                    "speed-wall": [7, 12], "speed-sweeps": [6, 16]}
+                    "speed-wall": [7, 12], "speed-sweeps": [6, 16], "speed-points": [None, 96]}
         self.assertEqual({chart["id"] for chart in speed}, readings.keys())
         for chart in speed:
             with self.subTest(chart=chart["id"]):

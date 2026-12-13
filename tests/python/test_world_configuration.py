@@ -49,6 +49,8 @@ def test_mcp_defers_autocal_defaults_to_the_selected_machine(monkeypatch):
 
     monkeypatch.setattr(mcp, 'supervised_request', lambda operation, **args: args)
     assert 'machine' not in mcp.start_autocal()
+    assert 'base_radii_mm' not in mcp.start_autocal(machine='hp3')
+    assert mcp.start_autocal(machine='hp3', sweep_strategy='dense')['sweep_strategy'] == 'dense'
     assert 'buildup_factor' not in mcp.start_autocal(machine='hp3_w_line_layers')
     assert mcp.start_autocal(machine='hp3_w_line_layers', buildup_factor=0)['buildup_factor'] == 0
 

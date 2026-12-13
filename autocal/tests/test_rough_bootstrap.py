@@ -83,15 +83,17 @@ def test_interrupted_or_rejected_bootstrap_cannot_bypass_checks_on_restart(tmp_p
     dataset["config"].update(m666_before_data_collection={"W": .081, "N": [2, 2, 2, 3], "Y": [500]*4},
                              force_tuning={"force_low_n": .02, "force_mid_n": .4, "force_max_n": 2.0})
     calls = []
-    def collect(command, **_kwargs):
+    def collect(self, command):
         calls.append(command)
         if failure == "initial_collection" or len(calls) > 1:
             raise subprocess.CalledProcessError(1, command)
         ac._write_json(command[command.index("--output-file") + 1], dataset)
-    monkeypatch.setattr(ac.subprocess, "run", collect)
+    monkeypatch.setattr(ac.BrowserCollector, "collect", collect)
+    monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a: "M666 Q0 S20000")
     monkeypatch.setattr(ac, "assess_rough_geometry", lambda *a, **kw: ({"anchors": ANCHORS}, {"ready": failure != "rejected_geometry"}))
     monkeypatch.setattr(ac, "MAX_EXTRA_ROUGH_SWEEPS", 0)
-    argv = ["--machine-type", "hangprinter_4", "--dataset", str(path)]
+    argv = ["--sim", "--machine-type", "hangprinter_4", "--dataset", str(path),
+            "--collector-args", "--server", "http://127.0.0.1:12345"]
     assert ac.main(argv) == 2
     state = json.loads(path.with_suffix(".bootstrap_state.json").read_text())
     assert state["stage"] == "failed"
@@ -262,10 +264,10 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
 
     monkeypatch.setattr(ac.BrowserCollector, "collect", collect)
     monkeypatch.setattr(ac, "assess_rough_geometry", assess)
-    monkeypatch.setattr(ac, "next_rough_sweep", lambda *args: ac.dataset_sweep_configs(rough)[0])
+    monkeypatch.setattr(ac, "next_rough_sweep", lambda *args, **kwargs: ac.dataset_sweep_configs(rough)[0])
     monkeypatch.setattr(ac, "write_sensor_force_profile", lambda *args: True)
     monkeypatch.setattr(ac, "write_bootstrap_state", write_state)
-    argv = ["--sim", "--machine-type", rough["machine_type"], "--dataset", str(path)]
+    argv = ["--sim", "--dense-sweeps", "--machine-type", rough["machine_type"], "--dataset", str(path)]
     if reject:
         assert ac.main(argv) == 2
         state = json.loads(path.with_suffix(".bootstrap_state.json").read_text())

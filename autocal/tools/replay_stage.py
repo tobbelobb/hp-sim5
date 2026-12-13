@@ -26,9 +26,34 @@ def main(argv=None):
     if removed_flex.intersection(overrides):
         parser.error("removed options: " + ", ".join(sorted(removed_flex.intersection(overrides))))
     started = time.perf_counter()
-    if artifact["kind"] != "fit":
+    if artifact["kind"] == "joint_fit":
+        from autocal.design import joint_fit
+        from autocal.observations import hardware_observations
+        if args.stage != "fit":
+            parser.error("A joint fit snapshot supports fit replay only")
+        if set(overrides) - {"precision_mm", "use_noise_mean", "compliance_estimator", "stiffness_provenance"}:
+            parser.error("Unsupported joint fit override")
+        options = {**payload, **overrides}
+        for key in ("rough", "profiles"):
+            options[key] = hardware_observations(options[key])
+        plan, checks = joint_fit(**options, log=lambda _: None, dataset_path=args.artifact)
+        output = {"anchors": plan["anchors"], "home_offsets_mm": plan["home_offsets_mm"],
+                  "measured_stiffness": plan["measured_stiffness"], "checks": checks}
+        kind = "joint_result"
+    elif artifact["kind"] == "joint_plan":
+        from autocal.design import design_profile
+        from autocal.observations import hardware_observations
+        if args.stage != "plan":
+            parser.error("A joint planning snapshot supports plan replay only")
+        options = {**payload.pop("planning_options"), **overrides}
+        payload["dataset"] = hardware_observations(payload["dataset"])
+        profile = args.output.with_suffix(".force.json")
+        cfg = design_profile(**payload, profile=profile, **options)
+        output = {"plan": cfg, "force_profile": json.loads(profile.read_text()), "planning_options": options}
+        kind = "joint_plan_result"
+    elif artifact["kind"] != "fit":
         parser.error("fit and plan require a fit artifact")
-    if args.stage == "fit":
+    elif args.stage == "fit":
         # Version-1 artifacts included removed fit options.
         # Keep old snapshots replayable, but reject new requests for them.
         removed = {"residual_threshold", "sigma_used_mm", "scale_fix", "spool_inner_iters", "fit_structure"} | removed_flex

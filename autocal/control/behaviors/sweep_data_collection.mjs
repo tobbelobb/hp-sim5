@@ -2202,8 +2202,19 @@ export async function collectSweepData(send, context) {
 
   const m666BeforeReply = await send('M666');
   const m666Before = parseCollectionM666(m666BeforeReply?.reply);
-  if (options.jointSweeps && (forceBaseRadii != null || forceBuildupFactor != null || Number(m666Before.Q ?? 0) !== 0)) {
-    throw new Error('Joint calibration requires fixed spool radii, zero buildup and no M666 overrides');
+  if (options.jointSweeps) {
+    const q = Number(m666Before.Q ?? 0);
+    if (forceBaseRadii != null || forceBuildupFactor != null) {
+      throw new Error('Joint calibration requires fixed spool radii and no M666 overrides');
+    }
+    if (!Number.isFinite(m666Before.S) || m666Before.S <= 0) {
+      throw new Error('Joint calibration requires configured positive rope stiffness (M666 S)');
+    }
+    if (q !== 0 && (!Number.isFinite(q) || q < 0 || m666Before.K || m666Before.V
+        || m666Before.O == null || [m666Before.O].flat().some(n => n !== 1)
+        || options.matchedPairs || resolveComplianceProbeMultiples(options).length)) {
+      throw new Error('Joint buildup needs one line per spool, K0 V0 and no compliance probes or matched pairs');
+    }
   }
   if (firmware === 'rrf') {
     try {
