@@ -12,7 +12,8 @@ function trial(mode = 'coupled') {
     if (mode === 'transport') throw new Error('Disconnected');
     return { muByMotorDeg: [mode === 'lost motion' ? 100 : target, sensor], sigmaByMotorDeg: [.01, .01] };
   };
-  return { visited, run: () => probeSpoolInterval(sample, {
+  return { visited, run: startSample => probeSpoolInterval(sample, {
+    startSample,
     start: 100, away: 120, toward: 50, driveAnchor: 0, sensorAnchor: 1,
     mmPerDeg: [1, 1], sigmaFloorDeg: .01,
   }) };
@@ -22,6 +23,13 @@ test('promotes only the reversibly probed interval and restores the reserved sta
   const t = trial();
   expect(await t.run()).toMatchObject({ accepted: true, tested_drive_mm: [100, 50] });
   expect(t.visited).toEqual([100, 120, 100, 50, 100]);
+});
+
+test.each([100, 100.1])('reuses a baseline at %s only within probe tracking tolerance', async drive => {
+  const t = trial();
+  const result = await t.run({ muByMotorDeg: [drive, -400], sigmaByMotorDeg: [.01, .01] });
+  expect(result.accepted).toBe(true);
+  expect(t.visited).toEqual(drive === 100 ? [120, 100, 50, 100] : [100, 120, 100, 50, 100]);
 });
 
 test.each(['flat', 'noise', 'reversed', 'lost motion'])(

@@ -10,6 +10,9 @@ import {
   projectSimulationWallDeadline, simulationHardWallDeadline,
 } from './simulation_deadline.mjs';
 
+// A clock advanced in fractional seconds can report 999.99999998 ms
+// for two 500 ms polls. Treat boundaries within one nanosecond as equal.
+const CLOCK_EPSILON_MS = 1e-6;
 const DEFAULT_STABILITY_POLL_MS = 500;
 // A 1500 ms quiet window is more than encoder polls can resolve cheaply: replay of 817
 // recorded waits (E07) shows 1000 ms ends 791 of them earlier and saves 490 s of 6756 s
@@ -138,11 +141,11 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
     let first = 0;
     // Cover the full quiet window, including its boundary when polls have jitter.
     // Older samples remain available for the longer vibration check.
-    while (first + 1 < samples.length && samples[first + 1].timestampMs <= cutoff) {
+    while (first + 1 < samples.length && samples[first + 1].timestampMs <= cutoff + CLOCK_EPSILON_MS) {
       first += 1;
     }
     const windowSpan = nowMs - samples[first].timestampMs;
-    if (windowSpan < windowMs) {
+    if (windowSpan + CLOCK_EPSILON_MS < windowMs) {
       return false;
     }
     // Preserve the drift rate allowed by the longer history while returning
@@ -172,13 +175,13 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
     }
     const cutoff = samples[samples.length - 1].timestampMs - vibrationMs;
     let first = 0;
-    while (first + 1 < samples.length && samples[first + 1].timestampMs <= cutoff) first += 1;
+    while (first + 1 < samples.length && samples[first + 1].timestampMs <= cutoff + CLOCK_EPSILON_MS) first += 1;
     const vibrationSamples = samples.slice(first);
     if (vibrationSamples.length < 3) {
       return false;
     }
     const windowSpan = vibrationSamples[vibrationSamples.length - 1].timestampMs - vibrationSamples[0].timestampMs;
-    if (windowSpan < vibrationMs) {
+    if (windowSpan + CLOCK_EPSILON_MS < vibrationMs) {
       return false;
     }
     const midpoint = vibrationSamples[0].timestampMs + (windowSpan / 2);
@@ -235,7 +238,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
       samples.push({ timestampMs: nowMs, anglesDeg });
       onSample?.({ timestampMs: nowMs, anglesDeg: anglesDeg.slice() });
       const cutoff = nowMs - Math.max(windowMs, vibrationMs) - pollMs;
-      while (samples.length > 1 && samples[1].timestampMs <= cutoff) {
+      while (samples.length > 1 && samples[1].timestampMs <= cutoff + CLOCK_EPSILON_MS) {
         samples.shift();
       }
     } else {
@@ -247,7 +250,7 @@ export async function waitForStableEncoders(sendFn, motorIds, speedupOrOptions, 
       const quietCutoff = samples[samples.length - 1].timestampMs - windowMs;
       const quietSamples = stableNow
         ? samples
-          .filter((entry) => entry.timestampMs >= quietCutoff)
+          .filter((entry) => entry.timestampMs >= quietCutoff - CLOCK_EPSILON_MS)
           .map((entry) => ({ ...entry, anglesDeg: entry.anglesDeg.slice() }))
         : [];
       const result = {

@@ -64,7 +64,7 @@ function movingPullout({ jointSweeps = false, fixedDrift = false, measurementDri
     onPoint: point => points.push(point), sensorForceProfile, sensorSpoolGearRatio, probeSpoolReserve,
     stepMmByAnchor, extraSensors: extraGain !== null, matchedPairs, jointSweeps,
   });
-  return { run, commands, points };
+  return { run, commands, points, noiseBatches: () => noiseBatch };
 }
 
 test('bounds moving endpoint search, then holds and settles before recording all samples', async () => {
@@ -152,6 +152,23 @@ test('probe approval cannot authorize later samples outside its preload and inte
     sensorForceProfile: { drive_mm: [-600, 0], force_n: [1, 3] } });
   await expect(trial.run()).rejects.toThrow('Insufficient coupled measurement points');
   expect(trial.points.every(point => point.sensor_force_n < 2.5)).toBe(true);
+});
+
+test('settles preload once and uses the initial noise batch for each local probe', async () => {
+  const trial = movingPullout({ probeSpoolReserve: true, pulloutLimit: 20,
+    sensorGain: 10, sweepPoints: 5, sensorForceProfile: { drive_mm: [-20, 0], force_n: [1, 3] } });
+  const result = await trial.run();
+  const preloads = trial.commands.filter(({ line }) => line.endsWith(' T0.0:0.0:0.46:0.0'));
+  expect(preloads).toHaveLength(5);
+  expect(result.spoolReserve.coupling_probes).toHaveLength(5);
+  // One baseline and four moves (away, back, toward, back) per point.
+  const moves = trial.commands.filter(({ line }) => line.startsWith('G1 H2 Y'));
+  expect(moves).toHaveLength(25);
+  for (const [index, point] of result.dataPoints.entries()) {
+    expect(point.sample_count).toBe(16);
+    expect(point.clock_time_ms).toBeGreaterThanOrEqual(moves[index * 5 + 4].now + 1000);
+  }
+  expect(trial.noiseBatches()).toBe(25);
 });
 
 test('later short arcs need successful local evidence at each unreserved point', async () => {
