@@ -26,6 +26,19 @@ describe('waitForStableEncoders', () => {
     expect(result.elapsedMs).toBe(4500);
   });
 
+  test.each([[1e-8, 3], [0.01, 4]])(
+    'ignores only clock roundoff when a poll is %s ms short', async (shortfall, samples) => {
+      let now = 1188792;
+      const result = await replay(() => '0 0', {
+        stableWindowMs: 1000,
+        nowFn: () => now,
+        sleepFn: async ms => { now += ms - shortfall; },
+      });
+      expect(result.samples).toBe(samples);
+      expect(result.quietSamples).toHaveLength(3);
+    },
+  );
+
   test('covers the quiet-window boundary when polls have jitter', async () => {
     const result = await replay((ms) => `${ms < 1100 ? 10 : 0} 0`, {
       pollIntervalMs: 510,

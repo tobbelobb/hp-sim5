@@ -1312,10 +1312,14 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
   let reserveForceActive = null;
   const moveForReserve = async (target, sensorForce = forceAt(target)) => {
     if (reserveForceActive !== sensorForce) {
-      await applyDataPointPreloadModes(sendFn, {
-        motorIds, driveAnchor, sensorAnchors: measurementSensors, fixedAnchors, forbiddenForceAnchors,
-        forceMax, forceMin: forceMid, forceMid, compliantForce: forceLow, sensorCollectionForce: sensorForce, speedup, settleOptions,
-      });
+      // The endpoint just settled under these same preload modes. Reapply
+      // them only when moving between measurement forces.
+      if (reserveForceActive !== null) {
+        await applyDataPointPreloadModes(sendFn, {
+          motorIds, driveAnchor, sensorAnchors: measurementSensors, fixedAnchors, forbiddenForceAnchors,
+          forceMax, forceMin: forceMid, forceMid, compliantForce: forceLow, sensorCollectionForce: sensorForce, speedup, settleOptions,
+        });
+      }
       await applyForceModeState(sendFn, { motorIds, modes: motorIds.map((_, idx) => {
         if (idx === driveAnchor || fixedSet.has(idx) || forbidden.has(idx)) return 'position';
         return idx === sensorAnchor ? sensorForce : (measurementSensorForces[idx] ?? forceLow);
@@ -1474,7 +1478,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       if (!reversed && probeSpoolReserve && rewind < sensorReserveMm + margin) {
         const radius = Math.min(initialStepMm, Math.abs(target - driveEndPointMm), Math.abs(target - driveStartPointMm)) / 2;
         const tested = await probeSpoolInterval(value => moveForReserve(value, force), {
-          start: target, away: target + stepDirection * radius, toward: target - stepDirection * radius,
+          startSample: sample, start: target, away: target + stepDirection * radius, toward: target - stepDirection * radius,
           driveAnchor, sensorAnchor, mmPerDeg, sigmaFloorDeg: noiseSigmaFloorDeg,
         });
         const { sample: returned, ...evidence } = tested;
