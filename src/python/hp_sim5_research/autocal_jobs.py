@@ -72,9 +72,9 @@ def settings(args):
                 and result['find_radii'] == result['find_buildup_factor'] == 'off')
     if strategy == 'joint' and not standard:
         raise ValueError('Joint jobs require a standard Hangprinter without spool or optimizer overrides')
-    joint = standard and strategy != 'dense'
+    joint = standard
     result['sweep_strategy'] = 'joint' if joint else 'dense'
-    budgets = dict(max_steps=JOINT_ATTEMPTS if joint else 20, sweep_points=joint_points(machine_type) if joint else 20,
+    budgets = dict(max_steps=JOINT_ATTEMPTS if joint else 20, sweep_points=joint_points(machine_type) if joint and strategy != "dense" else 20,
                    wall_timeout_s=3600,
                    max_physics_steps=5_000_000, threads=1)
     supplied = args.get('budgets', {})

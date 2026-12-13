@@ -1,0 +1,336 @@
+[
+  {
+    "batch": "contrast",
+    "case": "hangprinter_3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.33999999999991815,
+    "shift_mm": 0.7059759925169132,
+    "prediction_mm": 0.04577051993316829
+  },
+  {
+    "batch": "dense",
+    "case": "pair0",
+    "applied": true,
+    "stop": "bootstrap-validation",
+    "max_mm": 1.1444692127897724
+  },
+  {
+    "batch": "dense",
+    "case": "pair1",
+    "applied": true,
+    "stop": "bootstrap-validation",
+    "max_mm": 1.451034178765667
+  },
+  {
+    "batch": "dense",
+    "case": "pair2",
+    "applied": true,
+    "stop": "good-fit",
+    "max_mm": 2.1427668786354843
+  },
+  {
+    "batch": "dense",
+    "case": "pair3",
+    "applied": true,
+    "stop": "good-fit",
+    "max_mm": 0.9482332582192612
+  },
+  {
+    "batch": "even",
+    "case": "hangprinter_3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5517328099999759,
+    "shift_mm": 0.6585449044117859,
+    "prediction_mm": 0.0907939272483465
+  },
+  {
+    "batch": "even",
+    "case": "hangprinter_3_hyst_stickslip",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.6673211762781648,
+    "shift_mm": 1.3148979920040476,
+    "prediction_mm": 0.12825207089305302
+  },
+  {
+    "batch": "even",
+    "case": "hangprinter_4",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5899999999999181,
+    "shift_mm": 0.4264251361239545,
+    "prediction_mm": 0.03622741745647986
+  },
+  {
+    "batch": "even",
+    "case": "hangprinter_5",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5899999999999181,
+    "shift_mm": 0.49775288050607214,
+    "prediction_mm": 0.024191790065902358
+  },
+  {
+    "batch": "even",
+    "case": "hangprinter_5_pulley_reduced",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5699999999999363,
+    "shift_mm": 0.6187300602655882,
+    "prediction_mm": 0.05223648438210814
+  },
+  {
+    "batch": "even",
+    "case": "hangprinter_5_pulley_reduced_hyst_stickslip",
+    "applied": false,
+    "stop": "joint-validation-failed"
+  },
+  {
+    "batch": "four",
+    "case": "pair0",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.40482542220729556,
+    "shift_mm": 1.4112340253278441,
+    "prediction_mm": 0.04589365644256034
+  },
+  {
+    "batch": "four",
+    "case": "pair1",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.7264230318512546,
+    "shift_mm": 0.6219975291791953,
+    "prediction_mm": 0.057684101652360736
+  },
+  {
+    "batch": "four",
+    "case": "pair2",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.26564644549239347,
+    "shift_mm": 1.0934928692798038,
+    "prediction_mm": 0.06464507829981651
+  },
+  {
+    "batch": "four",
+    "case": "pair3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.656591514048614,
+    "shift_mm": 0.9655453629312855,
+    "prediction_mm": 0.07178825244697895
+  },
+  {
+    "batch": "joint",
+    "case": "pair0",
+    "applied": false,
+    "stop": "joint-validation-failed"
+  },
+  {
+    "batch": "joint",
+    "case": "pair1",
+    "applied": false,
+    "stop": null
+  },
+  {
+    "batch": "joint",
+    "case": "pair2",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 1.1907148610937384,
+    "shift_mm": 1.5803717054883288,
+    "prediction_mm": 0.09114442359266503
+  },
+  {
+    "batch": "joint",
+    "case": "pair3",
+    "applied": false,
+    "stop": null
+  },
+  {
+    "batch": "known",
+    "case": "hangprinter_4",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5717328099999577,
+    "shift_mm": 0.4762593393331816,
+    "prediction_mm": 0.016336919861626213
+  },
+  {
+    "batch": "layer",
+    "case": "hangprinter_3",
+    "applied": false,
+    "stop": "unreliable-rough-bootstrap"
+  },
+  {
+    "batch": "layer2",
+    "case": "hangprinter_3",
+    "applied": false,
+    "stop": "joint-validation-failed"
+  },
+  {
+    "batch": "probe",
+    "case": "hangprinter_3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5199999999999818,
+    "shift_mm": 0.6733185507126943,
+    "prediction_mm": 0.047204058768347226
+  },
+  {
+    "batch": "ready",
+    "case": "hangprinter_3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5499999999999545,
+    "shift_mm": 0.6190164585408107,
+    "prediction_mm": 0.044035719321045066
+  },
+  {
+    "batch": "release",
+    "case": "hangprinter_3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.4517328100000668,
+    "shift_mm": 0.37612114000242447,
+    "prediction_mm": 0.03857071447887153
+  },
+  {
+    "batch": "release",
+    "case": "hangprinter_5",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5899999999999181,
+    "shift_mm": 0.49775288050607214,
+    "prediction_mm": 0.024191790065902358
+  },
+  {
+    "batch": "reversal",
+    "case": "hangprinter_5_pulley_reduced",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.4600000000000364,
+    "shift_mm": 0.6477083789193174,
+    "prediction_mm": 0.04090534551266939
+  },
+  {
+    "batch": "revised",
+    "case": "pair0",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.785174577792759,
+    "shift_mm": 0.8442367205535894,
+    "prediction_mm": 0.061911169817938955
+  },
+  {
+    "batch": "revised",
+    "case": "pair1",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5987467224458669,
+    "shift_mm": 1.2335428653953109,
+    "prediction_mm": 0.06326691261262848
+  },
+  {
+    "batch": "revised",
+    "case": "pair2",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 1.1907148610937384,
+    "shift_mm": 1.5803717054883288,
+    "prediction_mm": 0.09114442359266503
+  },
+  {
+    "batch": "revised",
+    "case": "pair3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 1.0365915140487232,
+    "shift_mm": 1.4039963898056438,
+    "prediction_mm": 0.11575071488551641
+  },
+  {
+    "batch": "six",
+    "case": "hangprinter_5_pulley_reduced",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.4700000000000273,
+    "shift_mm": 0.6334943991943882,
+    "prediction_mm": 0.046255598857152615
+  },
+  {
+    "batch": "six",
+    "case": "hangprinter_5_pulley_reduced_hyst_stickslip",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 1.7439718521507075,
+    "shift_mm": 1.7070109879672326,
+    "prediction_mm": 0.12491332141083311
+  },
+  {
+    "batch": "six",
+    "case": "pair3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.9517667417806024,
+    "shift_mm": 1.021319411498149,
+    "prediction_mm": 0.13675957606736766
+  },
+  {
+    "batch": "stock",
+    "case": "hangprinter_3",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.5499999999999545,
+    "shift_mm": 0.6190164585408107,
+    "prediction_mm": 0.044035719321045066
+  },
+  {
+    "batch": "stock",
+    "case": "hangprinter_4",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.6600000000000819,
+    "shift_mm": 0.3832184439970122,
+    "prediction_mm": 0.022140454195723375
+  },
+  {
+    "batch": "stock",
+    "case": "hangprinter_5",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.45999999999997954,
+    "shift_mm": 0.7338533001296188,
+    "prediction_mm": 0.04399990749280103
+  },
+  {
+    "batch": "stock",
+    "case": "hangprinter_5_pulley_reduced",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.4500000000000455,
+    "shift_mm": 0.5162549419852772,
+    "prediction_mm": 0.035751279043640796
+  },
+  {
+    "batch": "stress",
+    "case": "hangprinter_3_hyst_stickslip",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.4545255439149969,
+    "shift_mm": 1.0511230645846799,
+    "prediction_mm": 0.1318354105402474
+  },
+  {
+    "batch": "stress",
+    "case": "hangprinter_5_pulley_reduced_hyst_stickslip",
+    "applied": true,
+    "stop": "joint-validation",
+    "max_mm": 0.6039718521506074,
+    "shift_mm": 1.0009309677366858,
+    "prediction_mm": 0.07392737824628279
+  }
+]

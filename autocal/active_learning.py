@@ -152,6 +152,28 @@ def dataset_sweep_configs(dataset: Dict[str, object]) -> List[SweepConfig]:
     return out
 
 
+def available_sweeps(dataset, candidates, *, excluded=(), tolerance_mm=10., spacing_mm=0.,
+                     exclude_existing=True, relax_spacing=False):
+    """Exclude completed and rejected moves before spacing new fixed targets."""
+    observed = dataset_sweep_configs(dataset)
+    if exclude_existing:
+        rejected = dataset_sweep_configs({"sweeps": dataset.get("acquisition_rejections", [])})
+        seen = {cfg.normalized_key(tol_mm=tolerance_mm) for cfg in [*observed, *rejected, *excluded]}
+        candidates = [cfg for cfg in candidates if cfg.normalized_key(tol_mm=tolerance_mm) not in seen]
+    if not np.isfinite(spacing_mm) or spacing_mm <= 0:
+        return candidates
+    history = {}
+    for cfg in observed:
+        for axis, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm):
+            history.setdefault((axis, delta >= 0), []).append(delta)
+    spaced = [cfg for cfg in candidates if not any(
+        abs(delta - previous) < spacing_mm
+        for axis, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm)
+        for previous in history.get((axis, delta >= 0), ())
+    )]
+    return candidates if relax_spacing and not spaced else spaced
+
+
 def _predict_measurement_vec4_theta(
     anchors: np.ndarray,
     cfg: SweepConfig,

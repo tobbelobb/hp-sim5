@@ -267,7 +267,7 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
     monkeypatch.setattr(ac, "next_rough_sweep", lambda *args, **kwargs: ac.dataset_sweep_configs(rough)[0])
     monkeypatch.setattr(ac, "write_sensor_force_profile", lambda *args: True)
     monkeypatch.setattr(ac, "write_bootstrap_state", write_state)
-    argv = ["--sim", "--dense-sweeps", "--machine-type", rough["machine_type"], "--dataset", str(path)]
+    argv = ["--sim", "--no-stretch-varpro", "--machine-type", rough["machine_type"], "--dataset", str(path)]
     if reject:
         assert ac.main(argv) == 2
         state = json.loads(path.with_suffix(".bootstrap_state.json").read_text())

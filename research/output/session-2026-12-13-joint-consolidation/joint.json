@@ -1,0 +1,170 @@
+{
+  "hangprinter_3": {
+    "clean": {
+      "max_anchor_error_mm": 0.8849528922098671,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "disturbed": {
+      "max_anchor_error_mm": 0.8893099289093698,
+      "rejected_points": 15,
+      "disturbed_points": 15,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.05mm": {
+      "max_anchor_error_mm": 0.6887596081779954,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "noise-0.2mm": {
+      "max_anchor_error_mm": 3.520055147820642,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.5mm": {
+      "max_anchor_error_mm": 7.615956615850017,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    }
+  },
+  "hangprinter_4": {
+    "clean": {
+      "max_anchor_error_mm": 0.39563798650458604,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "disturbed": {
+      "max_anchor_error_mm": 0.38604694454028343,
+      "rejected_points": 14,
+      "disturbed_points": 14,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.05mm": {
+      "max_anchor_error_mm": 0.9174694053539028,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "noise-0.2mm": {
+      "max_anchor_error_mm": 4.286180232134173,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.5mm": {
+      "max_anchor_error_mm": 10.918064348932877,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    }
+  },
+  "hangprinter_5": {
+    "clean": {
+      "max_anchor_error_mm": 0.469786887176042,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "disturbed": {
+      "max_anchor_error_mm": 0.47863822073600204,
+      "rejected_points": 13,
+      "disturbed_points": 13,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.05mm": {
+      "max_anchor_error_mm": 1.3634688075114423,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "noise-0.2mm": {
+      "max_anchor_error_mm": 4.403706250413513,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.5mm": {
+      "max_anchor_error_mm": 11.269155164746852,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    }
+  },
+  "hangprinter_5_pulley_reduced": {
+    "clean": {
+      "max_anchor_error_mm": 1.0659413895316092,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "disturbed": {
+      "max_anchor_error_mm": 0.8419128713132877,
+      "rejected_points": 13,
+      "disturbed_points": 13,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.05mm": {
+      "max_anchor_error_mm": 1.6425166469162833,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    },
+    "noise-0.2mm": {
+      "max_anchor_error_mm": 7.390030145550662,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": true
+    },
+    "noise-0.5mm": {
+      "max_anchor_error_mm": 19.34385184532461,
+      "rejected_points": 0,
+      "disturbed_points": 0,
+      "wrongly_rejected": 0,
+      "missed": 0,
+      "accepted": null
+    }
+  }
+}

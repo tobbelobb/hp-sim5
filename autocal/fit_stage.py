@@ -75,7 +75,6 @@ def fit_ellipse_dataset(
     stiffness_provenance: Optional[str] = None,
     ellipse_reference_fit: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
-    objective_schedule: Optional[Sequence[Any]] = None,
     initial_guess: Optional[np.ndarray] = None,
     initial_radii_mm: Optional[np.ndarray] = None,
     initial_buildup_factor: Optional[np.ndarray] = None,
@@ -115,11 +114,9 @@ def fit_ellipse_dataset(
     if b_prior_sigma is not None and not _spool_mode_enabled(find_buildup_mode):
         warnings.append("b_prior_sigma_ignored_without_find_buildup_factor")
 
-    # Hangprinter anchors come from the point fit: it uses every range, the force-aware
-    # stretch model and per-point outlier rejection, and accepts any poses. The ellipse
-    # reference fit (ellipse_fit.py) can replace it for fixed-line circle sweeps; both
-    # share the point model's information and cost. Spool searches and retired
-    # projected-angle datasets keep the legacy ellipse calibration.
+    # Specialized Hangprinter fits use all measured ranges, including for
+    # spool searches. The ellipse reference shares their information model.
+    # Slideprinter and projected angles use the planar ellipse pipeline.
     point_model = (
         machine_type.startswith("hangprinter_") or machine_type == "cubecorners"
     ) and not prefer_zero_tension_angles
@@ -195,6 +192,22 @@ def fit_ellipse_dataset(
         project_zero_tension=bool(prefer_zero_tension_angles),
     )
 
+    ellipse_options = dict(
+        pointwise_residual_mode=pointwise_residual_mode, pointwise_filtering=pointwise_filtering,
+        pointwise_global_mad=pointwise_global_mad, sweep_wise_filtering=sweep_wise_filtering,
+        sweep_metric=sweep_metric, use_noise_mean=use_noise_mean, sigma_source=sigma_source,
+    )
+
+    def ellipse_calibration(data, seed, *, initializing=False, report_base_path=None):
+        return calibrate_elliptical(
+            data, output_path=None, initial_guess=seed, verbose=False, use_parallel=False,
+            num_restarts=max(1, min(2, solve_restarts)) if initializing else solve_restarts,
+            max_iterations=max(60, min(200, solve_iterations)) if initializing else solve_iterations,
+            method=solve_optimizer, robust_debug=robust_debug and not initializing,
+            generate_report=generate_report and not initializing, report_base_path=report_base_path,
+            residuals_csv=None if initializing else residuals_csv, **ellipse_options,
+        )
+
     if search_radii or search_buildup or prefer_zero_tension_angles:
         validate_dataset_has_raw_angles(
             dataset,
@@ -245,28 +258,7 @@ def fit_ellipse_dataset(
             cal = {"anchors": spool["anchors"], "cost": 0., "details": {}}
         else:
             # Legacy 2D slideprinter autocal: the ellipse spool pipeline.
-            seed_restarts = max(1, min(2, int(solve_restarts)))
-            seed_iterations = max(60, min(200, int(solve_iterations)))
-            seed_cal = calibrate_elliptical(
-                dataset,
-                output_path=None,
-                num_restarts=int(seed_restarts),
-                max_iterations=int(seed_iterations),
-                method=str(solve_optimizer),
-                verbose=False,
-                use_parallel=False,
-                pointwise_residual_mode=str(pointwise_residual_mode),
-                robust_debug=False,
-                pointwise_filtering=bool(pointwise_filtering),
-                pointwise_global_mad=bool(pointwise_global_mad),
-                sweep_wise_filtering=bool(sweep_wise_filtering),
-                sweep_metric=str(sweep_metric),
-                use_noise_mean=bool(use_noise_mean),
-                sigma_source=str(sigma_source),
-                generate_report=False,
-                residuals_csv=None,
-                initial_guess=anchor_initial_guess,
-            )
+            seed_cal = ellipse_calibration(dataset, anchor_initial_guess, initializing=True)
             seed_anchors = np.asarray(seed_cal["anchors"], dtype=float)
             effective_radii_mm, _fit_anchors, spool_params, dataset_for_estimation, radii_fit = (
                 estimate_effective_radii_with_spool_model(
@@ -288,20 +280,10 @@ def fit_ellipse_dataset(
                     solve_restarts=int(solve_restarts),
                     solve_iterations=int(solve_iterations),
                     solve_optimizer=str(solve_optimizer),
-                    pointwise_residual_mode=str(pointwise_residual_mode),
-                    pointwise_filtering=bool(pointwise_filtering),
-                    pointwise_global_mad=bool(pointwise_global_mad),
-                    sweep_wise_filtering=bool(sweep_wise_filtering),
-                    sweep_metric=str(sweep_metric),
-                    use_noise_mean=bool(use_noise_mean),
-                    sigma_source=str(sigma_source),
+                    **ellipse_options,
                     robust_debug=bool(robust_debug),
                     prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
                     filter_schedule=_parse_filter_schedule(filter_schedule, label="filter_schedule"),
-                    objective_schedule=_parse_objective_schedule(
-                        objective_schedule,
-                        label="objective_schedule",
-                    ),
                     initial_radii_mm=initial_radii_seed,
                     initial_buildup_factor=initial_buildup_seed,
                 )
@@ -326,27 +308,7 @@ def fit_ellipse_dataset(
             if isinstance(final_filter_schedule_cal, dict):
                 cal = final_filter_schedule_cal
             else:
-                cal = calibrate_elliptical(
-                    dataset_for_estimation,
-                    output_path=None,
-                    num_restarts=int(solve_restarts),
-                    max_iterations=int(solve_iterations),
-                    method=str(solve_optimizer),
-                    verbose=False,
-                    use_parallel=False,
-                    pointwise_residual_mode=str(pointwise_residual_mode),
-                    robust_debug=bool(robust_debug),
-                    pointwise_filtering=bool(pointwise_filtering),
-                    pointwise_global_mad=bool(pointwise_global_mad),
-                    sweep_wise_filtering=bool(sweep_wise_filtering),
-                    sweep_metric=str(sweep_metric),
-                    use_noise_mean=bool(use_noise_mean),
-                    sigma_source=str(sigma_source),
-                    generate_report=bool(generate_report),
-                    residuals_csv=residuals_csv,
-                    report_base_path=dataset_path,
-                    initial_guess=seed_anchors,
-                )
+                cal = ellipse_calibration(dataset_for_estimation, seed_anchors, report_base_path=dataset_path)
 
         length_model = {
             "coord_planning": "L_base_mm",
@@ -389,128 +351,69 @@ def fit_ellipse_dataset(
             "filter_schedule": [
                 str(v) for v in _parse_filter_schedule(filter_schedule, label="filter_schedule")
             ],
-            "objective_schedule": [
-                int(v)
-                for v in _parse_objective_schedule(
-                    objective_schedule,
-                    label="objective_schedule",
-                )
-            ],
             "theta0_mode": theta0_mode_norm,
             "radii_fit": radii_fit,
             "spool_fit": radii_fit,
         }
     else:
         anchor_initial_guess = _resolve_anchor_seed(None)
-        if fit_home_offsets:
-            has_probes = bool(point_model and has_compliance_probes(dataset))
-            want_varpro = bool(fit_stretch_varpro and point_model and not ellipse_reference_fit)
-            offset_fit = fit_pose_least_squares(
-                dataset,
-                anchor_initial_guess,
-                fit_home_offsets=True,
-                home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                use_noise_mean=bool(use_noise_mean),
-                fit_stretch_varpro=bool(want_varpro and not has_probes),
+        # A single provisional solve fixes winding geometry. Test a probe
+        # proposal and the corresponding reversal loss together, whether or
+        # not this fit has free home intercepts.
+        want_varpro = point_model and fit_stretch_varpro and not ellipse_reference_fit
+        if fit_home_offsets or point_model:
+            has_probes = point_model and has_compliance_probes(dataset)
+            options = dict(fit_home_offsets=fit_home_offsets, use_noise_mean=use_noise_mean,
+                           home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
+            first = fit_pose_least_squares(
+                dataset, anchor_initial_guess, **options,
+                fit_stretch_varpro=want_varpro and not (fit_home_offsets and has_probes),
             )
-            if not offset_fit["success"]:
-                raise ValueError("Home-offset fit did not converge: " + str(offset_fit["message"]))
-            winding_model = offset_fit.get("physical_model")
+            if not first["success"]:
+                label = "Home-offset" if fit_home_offsets else "Point"
+                raise ValueError(f"{label} fit did not converge: " + first["message"])
+            winding_model = first.get("physical_model")
             winding_anchors = getattr(winding_model, "winding_anchors", None)
-            probe = StiffnessAcceptance(
-                resolve_measured_stiffness(
-                    dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
-                    swivel=swivel, estimator=compliance_estimator,
-                    stiffness_provenance=resolved_provenance, winding_anchors=winding_anchors,
-                )
-                if has_probes else None
+            offsets = first["home_offsets_mm"] if fit_home_offsets else home_offsets_mm
+            probe = StiffnessAcceptance(resolve_measured_stiffness(
+                dataset, first["anchors"], offsets, swivel=swivel, estimator=compliance_estimator,
+                stiffness_provenance=resolved_provenance, winding_anchors=winding_anchors,
+            ) if has_probes else None)
+            friction = fit_sheave_friction_from_pairs(
+                dataset, first["anchors"], offsets, use_noise_mean=use_noise_mean,
+                winding_anchors=winding_anchors, **probe.fit_options,
             )
-            # Matched pairs (--matched-pairs) identify sheave friction; without them it stays 0.
-            # Without home offsets, the point-fit branch below fits it instead.
-            candidate_friction = fit_sheave_friction_from_pairs(
-                dataset, offset_fit["anchors"], offset_fit["home_offsets_mm"],
-                use_noise_mean=bool(use_noise_mean), winding_anchors=winding_anchors,
-                **probe.fit_options,
-            )
-            candidate_friction_n = candidate_friction["sheave_friction_n"] if candidate_friction is not None else 0.0
-            if (has_probes and (want_varpro or probe.estimated)) or candidate_friction_n:
+            loss = friction["sheave_friction_n"] if friction else 0.
+            if probe.estimated or loss or (fit_home_offsets and has_probes and want_varpro):
                 refit = fit_pose_least_squares(
-                    dataset,
-                    offset_fit["anchors"],
-                    fit_home_offsets=True,
-                    home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                    use_noise_mean=bool(use_noise_mean),
-                    fit_stretch_varpro=want_varpro,
-                    sheave_friction_n=candidate_friction_n, winding_model=winding_model,
-                    **probe.fit_options,
+                    dataset, first["anchors"], **options, fit_stretch_varpro=want_varpro,
+                    sheave_friction_n=loss, winding_model=winding_model, **probe.fit_options,
                 )
                 if refit["success"]:
-                    offset_fit = refit
+                    first = refit
                 else:
                     stiffness = stiffness.reject(probe, CORRECTIVE_REFIT_FAILED)
             if not stiffness.refit_failed:
-                stiffness = probe
-                sheave_friction, sheave_friction_n = candidate_friction, candidate_friction_n
-            home_offsets_mm = offset_fit["home_offsets_mm"]
-            stretch_varpro = offset_fit.get("varpro")
-            dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
-        sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
+                stiffness, sheave_friction, sheave_friction_n = probe, friction, loss
+            if fit_home_offsets:
+                offset_fit = first
+                home_offsets_mm = first["home_offsets_mm"]
+                dataset_for_estimation = shift_dataset_home_offsets(dataset, home_offsets_mm)
+                sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
+            stretch_varpro = first.get("varpro")
         if point_model:
-            if fit_home_offsets and (stretch_varpro is not None or stiffness.refit_failed):
-                primary_pose_fit = offset_fit
-            else:
+            primary_pose_fit = first
+            if fit_home_offsets and stretch_varpro is None and not stiffness.refit_failed:
                 primary_pose_fit = fit_pose_least_squares(
-                    dataset_for_estimation,
-                    offset_fit["anchors"] if fit_home_offsets else anchor_initial_guess,
-                    fit_home_offsets=False,
+                    dataset_for_estimation, first["anchors"], fit_home_offsets=False,
                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                    use_noise_mean=bool(use_noise_mean),
-                    fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
+                    use_noise_mean=use_noise_mean, fit_stretch_varpro=want_varpro,
                     sheave_friction_n=sheave_friction_n, winding_model=winding_model,
                     **stiffness.fit_options,
                 )
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
-                if not fit_home_offsets:
-                    winding_model = primary_pose_fit.get("physical_model")
-                    winding_anchors = getattr(winding_model, "winding_anchors", None)
-                    probe = StiffnessAcceptance(
-                        resolve_measured_stiffness(
-                            dataset, primary_pose_fit["anchors"], home_offsets_mm,
-                            swivel=swivel, estimator=compliance_estimator,
-                            stiffness_provenance=resolved_provenance, winding_anchors=winding_anchors,
-                        )
-                        if has_compliance_probes(dataset)
-                        else None
-                    )
-                    candidate_friction = fit_sheave_friction_from_pairs(
-                        dataset_for_estimation, primary_pose_fit["anchors"], home_offsets_mm,
-                        use_noise_mean=bool(use_noise_mean), winding_anchors=winding_anchors,
-                        **probe.fit_options,
-                    )
-                    candidate_friction_n = (
-                        candidate_friction["sheave_friction_n"] if candidate_friction is not None else 0.0
-                    )
-                    if probe.estimated or candidate_friction_n:
-                        refit = fit_pose_least_squares(
-                            dataset_for_estimation,
-                            primary_pose_fit["anchors"],
-                            fit_home_offsets=False,
-                            home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                            use_noise_mean=bool(use_noise_mean),
-                            fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
-                            sheave_friction_n=candidate_friction_n, winding_model=winding_model,
-                            **probe.fit_options,
-                        )
-                        if refit["success"]:
-                            primary_pose_fit = refit
-                        else:
-                            stiffness = stiffness.reject(probe, CORRECTIVE_REFIT_FAILED)
-                    if not stiffness.refit_failed:
-                        stiffness = probe
-                        sheave_friction, sheave_friction_n = candidate_friction, candidate_friction_n
-                if primary_pose_fit.get("varpro") is not None:
-                    stretch_varpro = primary_pose_fit["varpro"]
+                stretch_varpro = primary_pose_fit.get("varpro")
             if (fit_force_ripple and fit_home_offsets and not ellipse_reference_fit and not stiffness.refit_failed
                     and not offset_fit.get("home_offsets_skipped")):
                 correction = _refit_force_ripple(
@@ -527,26 +430,7 @@ def fit_ellipse_dataset(
                 primary_fit = fit_ellipses(dataset_for_estimation, primary_pose_fit["anchors"], use_noise_mean=bool(use_noise_mean))
             cal = {"anchors": primary_fit["anchors"], "cost": 0., "details": {}}
         else:
-            cal = calibrate_elliptical(
-                dataset_for_estimation,
-                output_path=None,
-                num_restarts=int(solve_restarts),
-                max_iterations=int(solve_iterations),
-                method=str(solve_optimizer),
-                verbose=False,
-                use_parallel=False,
-                pointwise_residual_mode=str(pointwise_residual_mode),
-                robust_debug=bool(robust_debug),
-                pointwise_filtering=bool(pointwise_filtering),
-                pointwise_global_mad=bool(pointwise_global_mad),
-                sweep_wise_filtering=bool(sweep_wise_filtering),
-                sweep_metric=str(sweep_metric),
-                use_noise_mean=bool(use_noise_mean),
-                sigma_source=str(sigma_source),
-                generate_report=bool(generate_report),
-                residuals_csv=residuals_csv,
-                initial_guess=anchor_initial_guess,
-            )
+            cal = ellipse_calibration(dataset_for_estimation, anchor_initial_guess)
 
     anchors = np.asarray(cal["anchors"], dtype=float)
     cost = float(cal.get("cost", float("nan")))
@@ -695,14 +579,7 @@ def fit_ellipse_dataset(
             _evaluate_cost_at_anchors(
                 dataset_for_estimation,
                 anchors,
-                pointwise_residual_mode=str(pointwise_residual_mode),
-                pointwise_filtering=bool(pointwise_filtering),
-                pointwise_global_mad=bool(pointwise_global_mad),
-                sweep_wise_filtering=bool(sweep_wise_filtering),
-                sweep_metric=str(sweep_metric),
-                use_noise_mean=bool(use_noise_mean),
-                noise_normalized=False,
-                sigma_source=str(sigma_source),
+                noise_normalized=False, **ellipse_options,
             )
         )
 
@@ -727,14 +604,7 @@ def fit_ellipse_dataset(
     if isinstance(noise_metrics, dict) and bool(search_radii or search_buildup) and not point_model:
         cost_fn = _build_ellipse_cost_function(
             dataset_for_estimation,
-            pointwise_residual_mode=str(pointwise_residual_mode),
-            pointwise_filtering=bool(pointwise_filtering),
-            pointwise_global_mad=bool(pointwise_global_mad),
-            sweep_wise_filtering=bool(sweep_wise_filtering),
-            sweep_metric=str(sweep_metric),
-            use_noise_mean=bool(use_noise_mean),
-            noise_normalized=True,
-            sigma_source=str(sigma_source),
+            noise_normalized=True, **ellipse_options,
         )
         rows = cost_fn.pointwise_residual_rows(np.asarray(anchors, dtype=float).ravel())
         sigma_model_mm = noise_metrics.get("sigma_model_mm")

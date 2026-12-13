@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score anchor point fits on recorded benchmark sweeps with injected disturbances.
+"""Score joint anchor fits on recorded benchmark sweeps with injected disturbances.
 
 The recorded sweeps are the November 19 benchmark runs (revision 923c2baa) of each
 benchmark machine. Each variant changes only the recorded lengths, so the same fit
@@ -12,7 +12,6 @@ The Physics Completion workflow records the measured errors on every main commit
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 from pathlib import Path
 import sys
@@ -22,8 +21,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from autocal._autocal_common import _normalize_dataset_point_roles, build_anchor_initial_guess  # noqa: E402
-from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, fit_pose_least_squares, shift_dataset_home_offsets  # noqa: E402
+from autocal.dataset_roles import normalize_dataset_point_roles  # noqa: E402
+from autocal.design import fit_joint_model, profile_seed  # noqa: E402
+from autocal.observations import hardware_observations  # noqa: E402
 from autocal.tools.disturb_dataset import PULL_PROFILE  # noqa: E402
 from autocal.tools.robustness_cases import (  # noqa: E402
     LIMIT_MM, RECORDING, ROBUSTNESS_MACHINES, TRUTH, VARIANTS, dataset_path,
@@ -55,15 +55,11 @@ def disturbed_points(dataset: dict) -> set[int]:
 
 
 def fit_recorded(dataset: dict) -> dict:
-    """The production point fit: home offsets first, then anchors on shifted lengths."""
-    dataset = copy.deepcopy(dataset)
-    _normalize_dataset_point_roles(dataset)
-    seed = build_anchor_initial_guess(dataset, machine_type=dataset["machine_type"])
-    offsets = fit_pose_least_squares(dataset, seed, fit_home_offsets=True,
-                                     home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
-    return fit_pose_least_squares(shift_dataset_home_offsets(dataset, offsets["home_offsets_mm"]),
-                                  offsets["anchors"], fit_home_offsets=False,
-                                  home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
+    """Score the estimator independently of the stricter firmware write gates."""
+    data = hardware_observations(dataset)
+    normalize_dataset_point_roles(data)
+    plan, checks = fit_joint_model(data, profile_seed(data, use_noise_mean=True))
+    return dict(anchors=plan["anchors"], rejected_points=np.asarray(checks["rejected_points"], dtype=int))
 
 
 def max_anchor_error_mm(fit: dict, machine: str) -> float:

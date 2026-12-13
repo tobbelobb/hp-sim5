@@ -145,13 +145,6 @@ def _run_lbfgsb_with_fallback(
     return fallback
 
 
-def _method_for_scipy_minimize(method: object) -> str:
-    method_norm = _normalize_anchor_optimizer_method(method)
-    if method_norm == "lbfgsb":
-        return "L-BFGS-B"
-    return str(method)
-
-
 def _build_lbfgsb_objective_with_jac(
     cost_fn: EllipseCostFunction,
     lb: np.ndarray,
@@ -355,6 +348,41 @@ def _run_anchor_least_squares(
     )
 
 
+def _run_restart(cost_fn, start, method, lb, ub, max_iterations, callback=None):
+    """Use identical objectives, bounds and fallback rules in local and worker restarts."""
+    name = _normalize_anchor_optimizer_method(method)
+    bounds = list(zip(lb, ub))
+    if name in _ANCHOR_LSQ_METHODS:
+        return _run_anchor_least_squares(cost_fn, start, lb=lb, ub=ub, max_iterations=max_iterations, method=name)
+    if name == "lbfgsb":
+        return _run_lbfgsb_with_fallback(
+            cost_fn, start, lb=lb, ub=ub, bounds=bounds, max_iterations=max_iterations,
+            callback=callback, enabled=_method_uses_trf_fallback(method),
+        )
+    if name == "differential-evolution":
+        return differential_evolution(cost_fn.evaluate, bounds=bounds, maxiter=max_iterations,
+                                      polish=True, updating="deferred", callback=callback)
+    hybrid = name in ("hybrid", "nm+lbfgsb", "nelder-mead+lbfgsb")
+    if hybrid or name in ("nelder-mead", "neldermead"):
+        def bounded(x):
+            clipped = np.clip(x, lb, ub)
+            return cost_fn.evaluate(clipped) + _BOUND_PENALTY_WEIGHT * np.dot(x - clipped, x - clipped)
+
+        result = minimize(bounded, start, method="Nelder-Mead", callback=None if hybrid else callback,
+                          options=dict(maxiter=max(200, max_iterations // 2) if hybrid else max_iterations,
+                                       xatol=1e-3 if hybrid else 1e-4, fatol=1e-6 if hybrid else 1e-8, adaptive=True))
+        result.x = np.clip(result.x, lb, ub)
+        if hybrid:
+            return _run_lbfgsb_minimize(cost_fn, result.x, lb=lb, ub=ub, bounds=bounds,
+                                        max_iterations=max_iterations, callback=callback)
+        result.fun = float(cost_fn.evaluate(result.x))
+        return result
+    options = dict(maxiter=max_iterations)
+    if name == "powell":
+        options.update(xtol=1e-4, ftol=1e-8)
+    return minimize(cost_fn.evaluate, start, method=method, bounds=bounds, callback=callback, options=options)
+
+
 def _optimize_restart_worker(payload: dict) -> dict:
     """Run a single restart in a separate process; returns an OptimizeResult-compatible dict."""
     dataset = payload["dataset"]
@@ -379,7 +407,6 @@ def _optimize_restart_worker(payload: dict) -> dict:
     num_anchors = int(dataset.get("num_anchors", 4))
     dimensions = int(dataset.get("dimensions", 3))
     lb, ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-    bounds = list(zip(lb, ub))
 
     cost_fn, _dataset_eff, _flags = _build_restart_cost_fn(
         dataset,
@@ -398,93 +425,7 @@ def _optimize_restart_worker(payload: dict) -> dict:
         sigma_source=str(sigma_source),
     )
 
-    method_norm = _normalize_anchor_optimizer_method(method_raw)
-
-    def _bounded_objective(x: np.ndarray) -> float:
-        x = np.asarray(x, dtype=float).reshape(-1)
-        x_clipped = np.clip(x, lb, ub)
-        penalty = float(_BOUND_PENALTY_WEIGHT * np.dot(x - x_clipped, x - x_clipped))
-        return float(cost_fn.evaluate(x_clipped) + penalty)
-
-    if method_norm in ("nelder-mead", "neldermead"):
-        result = minimize(
-            _bounded_objective,
-            x0_clipped,
-            method="Nelder-Mead",
-            options={
-                "maxiter": max_iterations,
-                "xatol": 1e-4,
-                "fatol": 1e-8,
-                "adaptive": True,
-            },
-        )
-        result.x = np.clip(np.asarray(result.x, dtype=float), lb, ub)
-        result.fun = float(cost_fn.evaluate(result.x))
-    elif method_norm in ("hybrid", "nm+lbfgsb", "nelder-mead+lbfgsb"):
-        nm = minimize(
-            _bounded_objective,
-            x0_clipped,
-            method="Nelder-Mead",
-            options={
-                "maxiter": max(200, int(max_iterations // 2)),
-                "xatol": 1e-3,
-                "fatol": 1e-6,
-                "adaptive": True,
-            },
-        )
-        x1 = np.clip(np.asarray(nm.x, dtype=float), lb, ub)
-        result = _run_lbfgsb_minimize(
-            cost_fn,
-            x1,
-            lb=lb,
-            ub=ub,
-            bounds=bounds,
-            max_iterations=max_iterations,
-        )
-    else:
-        scipy_method = _method_for_scipy_minimize(method_raw)
-        if method_norm in _ANCHOR_LSQ_METHODS:
-            result = _run_anchor_least_squares(
-                cost_fn,
-                x0_clipped,
-                lb=lb,
-                ub=ub,
-                max_iterations=max_iterations,
-                method=method_norm,
-            )
-        elif method_norm == "lbfgsb":
-            scipy_method = "L-BFGS-B"
-        elif method_norm == "powell":
-            scipy_method = "Powell"
-
-        if method_norm not in _ANCHOR_LSQ_METHODS:
-            options: Dict[str, object] = {"maxiter": max_iterations}
-            if scipy_method == "L-BFGS-B":
-                options["ftol"] = 1e-12
-                options["maxls"] = 40
-            elif scipy_method == "Powell":
-                options["xtol"] = 1e-4
-                options["ftol"] = 1e-8
-
-            if scipy_method == "L-BFGS-B":
-                result = _run_lbfgsb_with_fallback(
-                    cost_fn,
-                    x0_clipped,
-                    lb=lb,
-                    ub=ub,
-                    bounds=bounds,
-                    max_iterations=max_iterations,
-                    enabled=_method_uses_trf_fallback(method_raw),
-                )
-            else:
-                result = minimize(
-                    cost_fn.evaluate,
-                    x0_clipped,
-                    method=scipy_method,
-                    bounds=bounds,
-                    options=options,
-                )
-
+    result = _run_restart(cost_fn, x0_clipped, method_raw, lb, ub, max_iterations)
     best = OptimizeResult(
         x=np.asarray(result.x, dtype=float),
         fun=float(result.fun),
@@ -826,7 +767,6 @@ def solve_anchors(
             f"Bounds size mismatch for {machine_type}: expected {expected_len}, got {lb.size}"
         )
 
-    bounds = list(zip(lb, ub))
     rng = np.random.default_rng(0)
 
     if pointwise_filter_stage is None and bool(pointwise_filtering):
@@ -1232,13 +1172,6 @@ def solve_anchors(
             "trf_fallback_used": bool(result.get("trf_fallback_used", False)),
         })
 
-    def _bounded_objective(x: np.ndarray) -> float:
-        """Objective wrapper that penalizes leaving bounds (for methods without bounds support)."""
-        x = np.asarray(x, dtype=float).reshape(-1)
-        x_clipped = np.clip(x, lb, ub)
-        penalty = float(_BOUND_PENALTY_WEIGHT * np.dot(x - x_clipped, x - x_clipped))
-        return float(cost_fn.evaluate(x_clipped) + penalty)
-
     run_parallel = (
         bool(use_parallel)
         and not bool(verbose)
@@ -1351,105 +1284,7 @@ def solve_anchors(
                     include_details=include_details,
                 )
 
-            if method_norm == "differential-evolution":
-                result = differential_evolution(
-                    cost_fn.evaluate,
-                    bounds=bounds,
-                    maxiter=max_iterations,
-                    polish=True,
-                    updating="deferred",
-                    callback=(
-                        (
-                            lambda xk, convergence: _progress_callback(
-                                np.asarray(xk, dtype=float), float(convergence)
-                            )
-                        )
-                    ),
-                )
-            else:
-                if method_norm in ("nelder-mead", "neldermead"):
-                    result = minimize(
-                        _bounded_objective,
-                        x0_clipped,
-                        method="Nelder-Mead",
-                        callback=(lambda xk: _progress_callback(np.asarray(xk, dtype=float), None)),
-                        options={
-                            "maxiter": max_iterations,
-                            "xatol": 1e-4,
-                            "fatol": 1e-8,
-                            "adaptive": True,
-                        },
-                    )
-                    # Project to bounds for downstream consumption.
-                    result.x = np.clip(np.asarray(result.x, dtype=float), lb, ub)
-                    result.fun = float(cost_fn.evaluate(result.x))
-                elif method_norm in ("hybrid", "nm+lbfgsb", "nelder-mead+lbfgsb"):
-                    nm = minimize(
-                        _bounded_objective,
-                        x0_clipped,
-                        method="Nelder-Mead",
-                        options={
-                            "maxiter": max(200, int(max_iterations // 2)),
-                            "xatol": 1e-3,
-                            "fatol": 1e-6,
-                            "adaptive": True,
-                        },
-                    )
-                    x1 = np.clip(np.asarray(nm.x, dtype=float), lb, ub)
-                    result = _run_lbfgsb_minimize(
-                        cost_fn,
-                        x1,
-                        lb=lb,
-                        ub=ub,
-                        bounds=bounds,
-                        max_iterations=max_iterations,
-                        callback=(lambda xk: _progress_callback(np.asarray(xk, dtype=float), None)),
-                    )
-                else:
-                    scipy_method = method_raw
-                    if method_norm in _ANCHOR_LSQ_METHODS:
-                        result = _run_anchor_least_squares(
-                            cost_fn,
-                            x0_clipped,
-                            lb=lb,
-                            ub=ub,
-                            max_iterations=max_iterations,
-                            method=method_norm,
-                        )
-                    elif method_norm == "lbfgsb":
-                        scipy_method = "L-BFGS-B"
-                    elif method_norm == "powell":
-                        scipy_method = "Powell"
-
-                    if method_norm not in _ANCHOR_LSQ_METHODS:
-                        options: Dict[str, object] = {"maxiter": max_iterations}
-                        if scipy_method == "L-BFGS-B":
-                            options["ftol"] = 1e-12
-                            options["maxls"] = 40
-                        elif scipy_method == "Powell":
-                            options["xtol"] = 1e-4
-                            options["ftol"] = 1e-8
-
-                        if scipy_method == "L-BFGS-B":
-                            result = _run_lbfgsb_with_fallback(
-                                cost_fn,
-                                x0_clipped,
-                                lb=lb,
-                                ub=ub,
-                                bounds=bounds,
-                                max_iterations=max_iterations,
-                                callback=(lambda xk: _progress_callback(np.asarray(xk, dtype=float), None)),
-                                enabled=_method_uses_trf_fallback(method_raw),
-                            )
-                        else:
-                            result = minimize(
-                                cost_fn.evaluate,
-                                x0_clipped,
-                                method=scipy_method,
-                                bounds=bounds,
-                                callback=(lambda xk: _progress_callback(np.asarray(xk, dtype=float), None)),
-                                options=options,
-                            )
+            result = _run_restart(cost_fn, x0_clipped, method_raw, lb, ub, max_iterations, _progress_callback)
             if verbose:
                 try:
                     print(

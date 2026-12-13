@@ -12,7 +12,7 @@ _EVERYDAY = {
         "base_radii", "buildup_factor", "line_width", "r0_bounds", "b_bounds", "shape", "fit", "joint_sweeps",
     },
     "Collection and simulation": {
-        "firmware", "config", "sim", "headless_sim", "collector_args", "speedup", "sweep_points",
+        "firmware", "config", "sim", "headless_sim", "collector_args", "speedup", "sweep_points", "dense_sweeps",
         "keep_sim_alive", "hp_sim_reset", "physics_substeps", "open_loop_motors", "matched_pairs",
         "extended_recording", "recording_mode",
     },
@@ -27,7 +27,6 @@ _RESEARCH = {
         "sigma_floor_mm", "fit_home_offsets", "fit_force_ripple", "stretch_varpro", "equal_strain", "force_contrast",
         "r0_prior_sigma_mm", "b_prior_sigma",
         "spool_outer_iters", "theta0_mode", "filter_schedule",
-        "objective_schedule",
     },
     "Research: residuals and filtering": {
         "pointwise_residual", "pointwise_filtering", "pointwise_global_mad",
@@ -35,7 +34,7 @@ _RESEARCH = {
     },
     "Research: planning and run comparisons": {
         "candidate_count", "delta_min", "delta_max", "regularization",
-        "min_fixed_delta_spacing_mm", "stable_step_mm", "full_auto_run", "shotgun",
+        "min_fixed_delta_spacing_mm", "full_auto_run", "shotgun",
     },
     "Diagnostics and advanced configuration": {
         "stage_artifacts", "full_auto_log", "robust_debug", "residuals_csv",

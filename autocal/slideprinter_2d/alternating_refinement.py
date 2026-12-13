@@ -35,8 +35,6 @@ def run_alternating_refinement(
     unpack_spool_opt_vector: Callable[..., Tuple[np.ndarray, np.ndarray]],
     build_dataset_and_params: Callable[[np.ndarray, np.ndarray], Tuple[Any, dict]],
     core_objective: Callable[[dict, np.ndarray], float],
-    core_objective_id: int,
-    core_objective_name: str,
     data_cost: Callable[[dict, np.ndarray], float],
     prior_cost: Callable[[np.ndarray, np.ndarray], float],
     spool_rank_score: Callable[..., Tuple[float, Optional[float]]],
@@ -407,8 +405,6 @@ def run_alternating_refinement(
         history.append(
             {
                 "outer_iter": int(outer_idx + 1),
-                "objective_id": int(core_objective_id),
-                "objective_name": str(core_objective_name),
                 "success": bool(opt_info.get("success", False)),
                 "message": str(opt_info.get("message", "")),
                 "nfev": int(opt_info.get("nfev", eval_counter["count"])),
