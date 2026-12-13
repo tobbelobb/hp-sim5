@@ -38,7 +38,7 @@ HP5_STABLE_UNCERTAINTY_MM = 2.0
 
 
 def resolve_precision_mm(value: object) -> float:
-    """Resolve --precision / --thoroughness preset ('low', 'medium', 'high') or numeric mm."""
+    """Resolve --precision preset ('low', 'medium', 'high') or numeric mm."""
     if value is None:
         return STABLE_STEP_MM
     if isinstance(value, str):

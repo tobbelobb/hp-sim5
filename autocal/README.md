@@ -36,7 +36,7 @@ The code assumes the effector doesn't rotate, so we're talking 3DOF poses, not 6
 New HP3, HP4, HP5 and reeved HP5 anchor calibrations check the firmware
 settings before the first sweep. With zero buildup (`M666 Q0`) and positive
 rope stiffness (`M666 S`), standard RRF runs use the joint procedure.
-Layered spools keep dense calibration so validated settings can be applied.
+Layered spools keep remeasurement so validated settings can be applied.
 Both procedures need a known encoder scale. Start with a new dataset.
 
 ```sh
@@ -44,13 +44,16 @@ Both procedures need a known encoder scale. Start with a new dataset.
   --dataset output/joint/sweeps.json
 ```
 
-Use `--joint-sweeps` to require this procedure or `--dense-sweeps` to compare
-with remeasurement. Existing datasets keep the procedure that produced them.
-Spool searches, radius or buildup overrides, constant-force runs, the ellipse
-reference, customized solver or filtering settings, disabled home offsets,
-zero precision, multiple fit variants and
-the Slideprinter use their existing procedures. The strategy is recorded in
-the text log. No failed joint fit switches procedures.
+Choose acquisition density with `--sweep-points N` (at least three for joint
+collection). The `--dense-sweeps` preset means ten positions per direction.
+An explicit count takes precedence. Neither changes the estimator, validation
+or default path budget. Use `--joint-sweeps` to require joint validation.
+A failed joint fit stops without switching procedures.
+
+Spool searches and overrides, constant-force collection, ellipse reference
+fits, disabled home offsets, zero precision, multiple fit variants and the
+Slideprinter still use specialized procedures. Solver and filter options for
+the ellipse fit cannot tune joint validation.
 
 The mode retains the constant-force paths and adds new paths with varying
 sensor force. It uses four settled positions per direction on HP3, HP4 and
@@ -76,6 +79,11 @@ readings and the remaining geometry. The omission checks are local linear
 estimates. `--precision` sets the local uncertainty limit in mm. The limit
 after removing a path is three times as large, and the shift limit is twice
 as large. A path's median predicted cable mismatch must stay within 0.15 mm.
+An isolated point more than ten robust scales from the fit loses its weight
+after three iterations. The fit keeps every observation in the winding history
+and in the validation statistics. It never removes half or more of a path this way.
+The [dense replay and disturbance results](../research/output/session-2026-12-13-joint-consolidation/report.md)
+show where the new estimates improved or regressed.
 The [new default trials](../research/output/session-2026-12-13-joint-default/report.md)
 cover four new geometries, the benchmark machines and optional measurements.
 The [initial comparison](../research/output/session-2026-12-12-autocal-design/report.md)
@@ -133,7 +141,7 @@ reeving and gear ratios independently before relying on absolute dimensions.
 Autocal collects sweeps and fits anchor positions to every point's line lengths.
 Each point has more lines than the effector has coordinates, so the spare lengths
 check that point on its own, and disturbed points are rejected.
-It ranks new sweeps by information gain. In the dense procedure on profiled four-line machines, a held
+It ranks new sweeps by information gain. In the remeasurement procedure on profiled four-line machines, a held
 pair already two sweeps ahead of another candidate pair gets lower priority.
 Every proposed move still needs a feasible force profile. Spool radius and
 buildup fitting use a separate history selection policy.
@@ -148,13 +156,13 @@ and preserves `*.rough_bootstrap.json` and `*.rough_bootstrap_checks.json`.
 An atomic `*.bootstrap_state.json` marker prevents a restarted command from
 using incomplete rough or remeasured data. After interruption or rejection, use
 a fresh dataset path after reestablishing the encoder origin; partial evidence
-is retained. A dense profiled run can continue only with valid force inputs
+is retained. A remeasurement run can continue only with valid force inputs
 and the same force-profile policy; older profiles remain replayable offline.
 These are observability checks, not bounds on systematic mechanical errors.
 
 ### Dense remeasurement
 
-With `--dense-sweeps`, the rough paths are measured again. Only
+When a specialized run requires remeasurement, it repeats the rough paths. Only
 the profiled observations enter the refinement fit. Autocal checks each eligible
 anchor estimate against the original constant-force paths. Two successive fits
 that predict those paths worse can stop collection and retain a previous fit.
@@ -219,7 +227,7 @@ new measurements and agree within 2 mm in every anchor coordinate. The stop reas
 is `good-fit`. HP5 and HP5r can also stop with `stable-estimate` when two
 successive new sweeps meet the same coverage and rank checks, range RMS is at
 most 0.12 mm, sweep jackknife is at most 2 mm, and every anchor coordinate moves
-by at most `--precision` (default `medium` = 1 mm; `low` = 5 mm, `high` = 0.5 mm, or a numeric distance in mm; aliases `--thoroughness` and `--stable-step-mm`) on each update. These checks measure consistency
+by at most `--precision` (default `medium` = 1 mm; `low` = 5 mm, `high` = 0.5 mm, or a numeric distance in mm) on each update. These checks measure consistency
 and observability. `--precision 0` disables both early stops.
 
 `--fit-home-offsets` is enabled by default. It estimates the non-translational
@@ -237,7 +245,7 @@ amplitude and phase per motor. If the period or improvement fails validation
 across sweeps, autocal uses the ordinary home-offset fit. The correction applies
 to the fit's ranges and leaves the recorded forces and configured stiffness intact.
 
-The dense point fit (`pose_fit.py`) works on every Hangprinter. It uses all
+The specialized point fit (`pose_fit.py`) supports all Hangprinters. It uses all
 ranges, including HP5's extra ones, and the force-aware stretch model, and it
 does not need sweeps of any particular shape. It tolerates disturbed data: a
 bounded loss limits each point's pull, and points whose misfit exceeds
@@ -544,10 +552,16 @@ If everything went well you should see something like this:
 
 The default working dataset is `autocal/data/default_dataset.json`.
 Missing datasets are bootstrapped. Joint recordings replay both files in full.
-Dense profiled recordings bind the checked rough paths and
-refined prefix in the completion marker. Replay starts from that prefix.
-Older recordings use the first three sweeps and the original stopping checks.
-After dense replay, the loop can collect new sweeps into the original dataset.
+Older equal-strain Hangprinter recordings with zero buildup, positive
+configured stiffness, encoder readings and sensor commands also use the
+joint estimator during offline replay. It includes the checked rough paths
+only when the completion marker binds them. A standalone file supplies its
+own geometry seed and each point enters the fit once. A nearby rough file
+alone is insufficient. Use `--research-replay` to prevent firmware writes.
+
+Resuming collection on an earlier remeasurement session preserves its
+original acquisition sequence and prefix checks. Specialized fits can
+still stop at a selected prefix.
 
 To fit stored data without starting firmware or collecting new sweeps, use an
 existing dataset:
@@ -559,7 +573,6 @@ existing dataset:
   --dataset autocal/data/default_dataset.json
 ```
 
-For dense runs, patience or a stop threshold can end replay before all stored sweeps are used.
 `--no-collect` requires an existing dataset.
 
 To inspect residuals from the default anchor-only fit, add:
@@ -611,7 +624,7 @@ to override saved settings, for example `{"candidate_count": 21}` when planning.
 
 Dense runs use `fit_stage.fit_ellipse_dataset` and
 `planning_pass.plan_ellipse_sweep`. Both replay operations take a fit
-snapshot such as `fit-001-default.json`. The dense planner writes a suggested
+snapshot such as `fit-001-default.json`. The remeasurement planner writes a suggested
 configuration beside the result. Stage timings exclude interpreter startup
 and artifact I/O.
 
@@ -637,10 +650,10 @@ Remove `--sim` and `--speedup` to use a real machine:
   --machine-type slideprinter
 ```
 
-The dense loop checks whether the estimate has stopped moving. For this stop, two consecutive sweeps, each the
+The remeasurement loop checks whether the estimate has stopped moving. For this stop, two consecutive sweeps, each the
 planner's most informative candidate, must each move every anchor coordinate by
 at most `--precision` (`low` = 5 mm, `medium` = 1 mm default, `high` = 0.5 mm,
-or a numeric distance in mm; `0` disables; aliases `--thoroughness`, `--stable-step-mm`). Fit cost is not a progress
+or a numeric distance in mm; `0` disables). Fit cost is not a progress
 measure here, because it rises as sweeps reach harder poses, and expected
 information gain shrinks like 1/n without ever reaching a plateau. Stability is
 not accuracy: a systematic bias moves no estimate. Three iterations
@@ -671,7 +684,7 @@ fixed-anchor slip, stalled clocks and transport errors remain failures.
 On acceptance, RRF receives M669 for the selected anchors.
 Fitted M666 spool settings are printed but are not sent automatically.
 Klipper skips the M669 send.
-In the dense loop, reaching `--max-steps` can apply the best available calibration.
+In the remeasurement loop, reaching `--max-steps` can apply the best available calibration.
 The headless manifest records a budget stop. Joint runs require validation
 before any write, even on the last attempt.
 
@@ -758,8 +771,8 @@ variants and supervisor settings. Remove both flags from existing commands.
 
 Default-valued old stage snapshots (`scale_fix=[3]`, `spool_inner_iters=30`) remain
 replayable. Snapshots requesting removed nondefault policies are rejected rather
-than replayed with changed semantics. Outer budgets, priors and objective schedules
-remain available because their investigations are mixed or incomplete.
+than replayed with changed semantics. Outer budgets and priors remain available. Spool refinement uses the pointwise
+objective throughout. Remove `--objective-schedule` from old commands.
 See [validation and integration evidence](../research/archive/autocal-spool-lane03-integration.md).
 
 ### Planning controls
@@ -778,7 +791,7 @@ research overrides. `--regularization` keeps its 1e-6 default and requires a
 finite positive value; the resulting covariance is not calibrated uncertainty.
 
 `--stop-cost` and `--stop-std-mm` are removed. Patience stays at 3 as a fallback
-to the `--precision` (`--thoroughness` / `--stable-step-mm`) stop.
+to the `--precision` stop.
 
 ### Ellipsoid autocal (sphere meshes)
 

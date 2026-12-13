@@ -9,17 +9,24 @@ flag audit.
 Fresh standard HP3, HP4 and HP5 calibrations with `M666 Q0` and positive
 `M666 S` now use four settled positions per direction. Reeved HP5 uses six.
 The CLI checks these settings before collection. Layered machines continue
-to use dense calibration unless explicitly run with `--joint-sweeps` for
+to use remeasurement unless explicitly run with `--joint-sweeps` for
 analysis only. Joint runs allow up to eight profiled attempts after startup. Every
 accepted fit must pass the checks that omit one whole path at a time. Running
-out of attempts leaves the machine unchanged. Use `--dense-sweeps` for the
-previous procedure or `--joint-sweeps` to require joint validation.
+out of attempts leaves the machine unchanged. Use `--joint-sweeps` to require joint validation.
+`--dense-sweeps` sets ten positions per direction. `--sweep-points` overrides it.
+Both settings leave the path budget and estimator unchanged.
 
-Existing recordings retain their procedure. Keep the paired rough file and
+Replace `--stable-step-mm` and `--thoroughness` with `--precision`.
+Remove `--objective-schedule` from spool searches. All passes now use the
+pointwise objective. The standalone `calibrate.py point` command with assumed
+line tensions has been removed. Use `autocal.py --research-replay` on recorded
+sweeps.
+
+Older profiled recordings with compatible inputs now replay jointly. Keep the paired rough file and
 completion marker with a joint recording. Use `--research-replay` for offline
 analysis. The [calibration guide](README.md#sparse-joint-calibration) covers
 probe and reversal support, the limits on nonzero buildup, and the commands
-that still use dense collection.
+that still require remeasurement.
 
 ## Investigation, 2026-10-22
 
@@ -105,8 +112,7 @@ Patience remains 3, and sparse recovery remains opt-in.
 
 ### Stable-estimate stop
 
-`--precision` (default `medium` = 1 mm, 0 disables; `--stable-step-mm` is a legacy
-alias) stops collection once two consecutive sweeps each move every anchor
+`--precision` (default `medium` = 1 mm, 0 disables) stops collection once two consecutive sweeps each move every anchor
 coordinate by at most that distance.
 HP5 and HP5r add range coverage, uncertainty and residual requirements when
 using spare sensor ranges. [HP5 stopping rules](README.md#hp5-stopping-rules).

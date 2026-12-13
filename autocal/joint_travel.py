@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from autocal.pose_observations import dataset_line_lengths
+from autocal.spool_model import linear_travel_mm, payout_mm
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,7 @@ class JointTravel:
         k = self.curvature if axes is None else self.curvature[axes]
         if np.any(2 * k * x >= 1):
             raise ValueError("Encoder travel exceeds the available spool radius")
-        return x * (1 - k * x)
+        return payout_mm(x, k)
 
     def collector(self, lengths, axis):
         """Stable inverse for force table abscissae, including near zero."""
@@ -54,7 +55,7 @@ class JointTravel:
         radicand = 1 - 4 * self.curvature[axis] * lengths
         if not np.all(radicand > 0):
             raise ValueError("Force profile exceeds the available spool radius")
-        return 2 * lengths / (1 + np.sqrt(radicand))
+        return linear_travel_mm(lengths, self.curvature[axis])
 
     def place(self, cfg):
         if self.curvature is None:

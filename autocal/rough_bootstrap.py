@@ -13,7 +13,7 @@ from pathlib import Path
 from autocal.json_schema import validate_payload, write_json_file
 from autocal.observations import hardware_observations, load_observations
 
-from autocal.active_learning import dataset_sweep_configs, generate_candidate_sweeps
+from autocal.active_learning import available_sweeps, generate_candidate_sweeps
 from autocal.anchor_seed import build_anchor_initial_guess
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM, consistency_residuals, dataset_line_lengths,
@@ -35,6 +35,31 @@ def recorded_joint_strategy(path):
     """Call after validating the bootstrap marker for this dataset."""
     marker = Path(path).with_suffix(".bootstrap_state.json")
     return marker.is_file() and json.loads(marker.read_text()).get("strategy") == JOINT_SWEEPS
+
+
+def supports_joint_replay(path, *, research_replay=False, allow_buildup=False):
+    """Select an estimator from recorded inputs, never from a fit outcome."""
+    from autocal.dataset_roles import is_equal_strain, mesh_metadata
+    from autocal.sweep_strategy import MIN_PROFILED_PATHS
+
+    profiles = load_observations(path)
+    config = profiles.get("config") or {}
+    line = config.get("m666_before_data_collection") or {}
+    try:
+        stiffness = float(line.get("S", 0))
+        mid = float((config.get("force_tuning") or {}).get("force_mid_n", 0))
+        buildup = float(line.get("Q", 0))
+    except (ValueError, TypeError):
+        return False
+    if not (0 < stiffness < np.inf and 0 < mid < np.inf
+            and (buildup == 0 or (allow_buildup and 0 < buildup < np.inf))
+            and len(profiles["sweeps"]) >= MIN_PROFILED_PATHS and is_equal_strain(profiles)):
+        return False
+    rough, _ = recorded_validation_paths(path, research_replay=research_replay)
+    return all(mesh_metadata(sweep) is None and all(
+        p.get("sensor_force_n") is not None and p.get("raw_angles_deg") is not None
+        for p in sweep["data_points"])
+        for data in (rough, profiles) if data is not None for sweep in data["sweeps"])
 
 
 def _prefix_hash(sweeps):
@@ -214,17 +239,13 @@ def next_rough_sweep(dataset, fit, *, joint=False):
     model = fit["physical_model"]
     from autocal.workspace import exploration_grid, joint_grid
     deltas, bounds = (joint_grid if joint else exploration_grid)(dataset, 9)
-    observed = dataset_sweep_configs(dataset)
-    if joint:
-        observed.extend(dataset_sweep_configs({"sweeps": dataset.get("acquisition_rejections", [])}))
-    seen = {cfg.normalized_key(tol_mm=1.0) for cfg in observed}
     candidates = generate_candidate_sweeps(
         num_anchors=int(dataset["num_anchors"]), dimensions=int(dataset["dimensions"]),
         fixed_delta_values_mm=deltas,
         machine_type=dataset["machine_type"], fixed_delta_bounds_by_anchor=bounds,
     )
     travel = JointTravel.from_dataset(dataset) if joint else JointTravel()
-    placed = {travel.place(cfg): cfg for cfg in candidates if cfg.normalized_key(tol_mm=1.0) not in seen}
+    placed = {travel.place(cfg): cfg for cfg in available_sweeps(dataset, candidates, tolerance_mm=1.)}
     lengths = dataset_line_lengths(dataset, use_noise_mean=model.use_noise_mean)["lengths_mm"]
     ranked = rank_candidates_pose_information(
         fit["anchors"], machine_type=dataset["machine_type"],

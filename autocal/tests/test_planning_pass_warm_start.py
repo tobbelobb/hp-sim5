@@ -114,7 +114,6 @@ def test_plan_next_ellipse_sweep_uses_explicit_warm_start_seeds(monkeypatch, tmp
     monkeypatch.setattr(fs, "total_information_matrix", lambda *args, **kwargs: np.eye(6, dtype=float))
     monkeypatch.setattr(fs, "_evaluate_cost_at_anchors", lambda *args, **kwargs: 1.0)
     monkeypatch.setattr(pp, "generate_candidate_sweeps", lambda *args, **kwargs: [])
-    monkeypatch.setattr(pp, "_filter_candidates_by_spacing", lambda candidates, *_args, **_kwargs: candidates)
     monkeypatch.setattr(pp, "rank_candidates_d_optimal", lambda *args, **kwargs: [])
 
     plan = pp.plan_next_ellipse_sweep(

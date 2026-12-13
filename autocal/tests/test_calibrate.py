@@ -1,8 +1,9 @@
 import numpy as np
 import json
 
+from autocal.anchor_seed import build_anchor_initial_guess
 from autocal.slideprinter_2d import calibrate as calibrate_module
-from autocal.slideprinter_2d.calibrate import _extract_motor_samples_from_sweep_dataset, calibrate_elliptical, main
+from autocal.slideprinter_2d.calibrate import calibrate_elliptical, main
 from autocal.json_schema import write_json_file
 
 
@@ -153,7 +154,7 @@ def test_build_anchor_initial_guess_slideprinter_uses_raw_angle_travel():
             }
         ],
     }
-    guess = calibrate_module.build_anchor_initial_guess(dataset)
+    guess = build_anchor_initial_guess(dataset)
     assert isinstance(guess, np.ndarray)
     assert guess.shape == (3, 2)
 
@@ -187,7 +188,7 @@ def test_build_anchor_initial_guess_hangprinter_5_layout():
         },
         "sweeps": [{"data_points": [{"raw_angles_deg": [-90.0, -5.0, -4.0, -3.0, -2.0]}]}],
     }
-    guess = calibrate_module.build_anchor_initial_guess(dataset)
+    guess = build_anchor_initial_guess(dataset)
     assert isinstance(guess, np.ndarray)
     assert guess.shape == (5, 3)
 
@@ -265,29 +266,3 @@ def test_cli_subcommand_does_not_collide_with_optimizer_flag(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "M669" in out or "Anchors" in out
-
-
-def test_extract_motor_samples_from_sweep_dataset():
-    dataset = {
-        "version": "1.0",
-        "machine_type": "slideprinter",
-        "num_anchors": 3,
-        "dimensions": 2,
-        "sweeps": [
-            {
-                "id": "sweep_001",
-                "fixed_anchors": [0],
-                "fixed_lengths": [0.0],
-                "drive_anchor": 1,
-                "sensor_anchor": 2,
-                "data_points": [
-                    {"l_drive": 0.0, "l_sensor": 0.0, "raw_angles_deg": [0.0, 0.0, 0.0]},
-                    {"l_drive": 1.0, "l_sensor": 2.0, "raw_angles_deg": [10.0, 20.0, 30.0]},
-                    {"l_drive": 2.0, "l_sensor": 3.0, "raw_angles_deg": [20.0, 40.0, 60.0]},
-                ],
-            }
-        ],
-    }
-    motor_samp, dims = _extract_motor_samples_from_sweep_dataset(dataset, max_samples=2)
-    assert dims == 2
-    assert motor_samp.shape == (2, 3)
