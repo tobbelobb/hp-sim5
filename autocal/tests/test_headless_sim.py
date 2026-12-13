@@ -28,7 +28,7 @@ def test_headless_implies_sim_and_keeps_fitting_options(tmp_path, monkeypatch):
 
     monkeypatch.setattr(ac, '_run_full_auto', run)
     dataset = tmp_path / 'sweeps.json'
-    dataset.write_text('{}')
+    dataset.write_text(json.dumps(dict(version="2.0", machine_type="hangprinter_3", sweeps=[])))
     assert ac.main(['--headless-sim', '--machine-type', 'hangprinter_3', '--no-collect',
                     '--dataset', str(dataset), '--find-radii', 'global',
                     '--base-radii', '30', '--r0-bounds', '39,40']) == 0
