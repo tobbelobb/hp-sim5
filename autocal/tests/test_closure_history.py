@@ -67,8 +67,9 @@ def test_retention_uses_elapsed_time_and_strand_load_on_a_common_clock():
                         [-1700., 950., -280.], [0., 0., 2000.]])
     line = dict(S=20000., X=40., U=2., N=3., Y=400., W=.08)
     config = dict(mm_per_degree=[1.] * 4, m666_before_data_collection=line)
-    points = [dict(sensor_force_n=6., spool_trace_session=name, spool_trace_reads=1)
-              for name in ("first", "second")]
+    points = [dict(sensor_force_n=6., spool_trace_session=name, spool_trace_reads=1,
+                   clock_source="simulation", clock_time_ms=t)
+              for name, t in (("first", 0.), ("second", 1000.))]
     segments = [dict(session_id=name, read_count=1, read=[0], angles_deg=[[0.]] * 4,
                      forces_n=[[6.], [6.], [6.], [60.]], clock="shared", time_ms=[t],
                      mm_per_degree=config["mm_per_degree"])
@@ -91,6 +92,43 @@ def test_retention_uses_elapsed_time_and_strand_load_on_a_common_clock():
     assert history().retained_mm is None
     segments[1].pop("time_ms")
     assert history().retained_mm is None
+    segments[1]["time_ms"] = [1000.]
+    points[1].pop("clock_time_ms")
+    assert history().retained_mm is None
+
+
+def test_retention_reaches_a_measurement_after_a_compacted_stationary_dwell():
+    # The load changes at 1 ms. The collector then reads a stationary machine
+    # at 0.5 s and samples it from 1.8 s to 2.2 s. The trace keeps neither
+    # read, so the measurement is 2 s after its last stored row.
+    anchors = np.array([[0., -1900., -270.], [1700., 950., -250.],
+                        [-1700., 950., -280.], [0., 0., 2000.]])
+    line = dict(S=20000., X=40., U=2., N=3., Y=400., W=.08)
+    config = dict(mm_per_degree=[1.] * 4, m666_before_data_collection=line)
+    point = dict(sensor_force_n=6., spool_trace_session="only", spool_trace_reads=4,
+                 clock_source="simulation", clock_time_ms=1800.,
+                 noise_clock_start_ms=1800., noise_clock_end_ms=2200.)
+
+    def retained(reads, times, start_ms=1800., end_ms=2200.):
+        loads = [None] + [6.] * (len(reads) - 1)
+        segment = dict(session_id="only", read_count=4, read=reads, time_ms=times, clock="headless",
+                       angles_deg=[[0.] * len(reads)] * 4, mm_per_degree=config["mm_per_degree"],
+                       forces_n=[loads, loads, loads, [None] + [60.] * (len(reads) - 1)])
+        data = dict(config=config, machine_type="hangprinter_3", num_anchors=4, dimensions=3,
+                    sweeps=[dict(sensor_anchor=1, drive_anchor=0, data_points=[
+                        dict(point, noise_clock_start_ms=start_ms, noise_clock_end_ms=end_ms)])],
+                    spool_trace=[segment])
+        stretch = dataset_stretch(data, require_pose_evidence=False)
+        return ClosureHistory.from_dataset(data, anchors, stretch, use_noise_mean=True).retained_mm[0]
+
+    compacted = retained([0, 1], [0., 1.])
+    np.testing.assert_allclose(compacted, retained([0, 1, 2, 3], [0., 1., 500., 2000.]), rtol=1e-12)
+    settled = retained([0, 1], [0., 1.], 1e7, 1e7)
+    settled_fraction = 1 - (np.exp(-1999 / 250) + np.exp(-2000 / 250)) / 2
+    np.testing.assert_allclose(compacted, settled * settled_fraction, rtol=1e-9)
+    # The last stored row alone would report almost none of this response.
+    np.testing.assert_allclose(retained([0, 1], [0., 1.], 1., 1.), settled * -np.expm1(-1 / 250) / 2,
+                               rtol=1e-9)
 
 
 @pytest.fixture(scope="module")

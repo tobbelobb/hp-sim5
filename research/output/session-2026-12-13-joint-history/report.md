@@ -74,6 +74,8 @@ Error uses the largest absolute coordinate difference across all anchors after t
 
 For the first 16 cases the early history implementation ran closed loop. Its estimator lacked the two restrictions described above. Only cases 4 and 5 encountered acquisition rejections. We reran both with the restrictions and the revised planner. Cases 10 and 11 used those revisions from the start. The table uses the revised planner wherever it could change a choice. The [final replay](evidence/verified.jsonl) checked all 28 new firmware outcomes, including the eight controls and two superseded attempts. For all 20 candidate recordings the final estimator reproduced the first accepted path count and exact rounded command or the refusal. The replay stops at the first acceptance on the recorded paths. It does not simulate alternative acquisitions.
 
+A review found that the delayed-strain term was read at the last stored encoder row. The trace skips reads while the machine is still, so a settled measurement can come up to about 2 s later. The fit now holds the load from that row until the middle of the measurement's sampling window. A [replay of the same recordings](evidence/timing-replay.jsonl) with this fix made the same accept or refuse decision at the same path count in all 20 candidate recordings. Saved anchors moved by at most 0.06 mm. Worst-coordinate errors changed by −0.02 to +0.03 mm. The closed-loop results above predate this fix.
+
 ### A second failure had a different cause
 
 Case 4 rejected five of eight proposed paths at the same upper line change of −1359.4 mm. Changing the other fixed line kept asking for insufficient coupled travel. Both earlier fits exhausted their budget. The first history fit had only three usable profiled paths left and missed both deletion limits (2.39 mm shift and 0.186 mm omitted error).
@@ -120,7 +122,7 @@ tar -xJf "$p/evidence/joint.tar.xz" -C "$root"
 .venv/bin/python "$s/compare.py"
 ```
 
-[Verification](verify.py) rescores the firmware saves in all new runs and replays the candidate decisions from the third profiled path up to first acceptance. [Comparison](compare.py) reads the archived results, checks pair identities and prints the table and totals. CPU timings vary. The two unguarded studies use the history patch. The restricted ablation and static runs use the supported patch. Sensitivity and verification use the final patch.
+[Verification](verify.py) rescores the firmware saves in all new runs and replays the candidate decisions from the third profiled path up to first acceptance. [Comparison](compare.py) reads the archived results, checks pair identities and prints the table and totals. CPU timings vary. The two unguarded studies use the history patch. The restricted ablation and static runs use the supported patch. Sensitivity and verification use the final patch before the timing fix. The timing replay uses the current code.
 
 For new measurements use a new output directory per arm. Pass an absolute path for `s` if testing a base tree without the new research scripts.
 
