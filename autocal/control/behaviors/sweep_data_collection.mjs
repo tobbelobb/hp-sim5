@@ -495,6 +495,13 @@ function validateSweepCollectionInput(context) {
   }
   const maxSweeps = parseOptionalNumber(args.maxSweeps, 'maxSweeps', { integer: true });
   const feed = parseOptionalNumber(args.feed, 'feed');
+  const returnFeed = args.returnFeed == null ? null : Number(args.returnFeed);
+  if (returnFeed !== null && (!(returnFeed > 0) || !Number.isFinite(returnFeed))) {
+    throw new Error('--return-feed must be a positive number in mm/min.');
+  }
+  if (returnFeed !== null && String(args.firmware || 'rrf').toLowerCase() !== 'rrf') {
+    throw new Error('--return-feed requires RRF coordinated moves.');
+  }
   const settleMs = parseOptionalNumber(args.settleMs, 'settleMs');
   const forceLow = parseOptionalNumber(args.forceLow, 'force-low');
   const forceMid = parseOptionalNumber(args.forceMid, 'force-mid');
@@ -545,6 +552,7 @@ function validateSweepCollectionInput(context) {
     sweepPoints,
     maxSweeps,
     feed,
+    returnFeed,
     settleMs,
     forceLow,
     forceMid,
@@ -2149,6 +2157,7 @@ export async function collectSweepData(send, context) {
     sweepPoints,
     maxSweepCount,
     feed,
+    returnFeed,
     settleMs,
     noiseSampleCount,
     noiseSampleRateHz,
@@ -2295,6 +2304,7 @@ export async function collectSweepData(send, context) {
         motorIds,
         mmPerDeg,
         feed,
+        returnFeed,
         speedup,
         forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
         forceLow,
@@ -2402,6 +2412,7 @@ export async function collectSweepData(send, context) {
         axes: machineConfig.axes,
         mmPerDeg,
         feed,
+        returnFeed,
         speedup,
         midForce: forceLow,
         forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
@@ -2645,6 +2656,7 @@ export async function collectSweepData(send, context) {
         axes: machineConfig.axes,
         mmPerDeg,
         feed,
+        returnFeed,
         speedup,
         ...(machineConfig.numAnchors > machineConfig.dimensions + 1 ? {
           midForce: forceLow, forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
@@ -2729,6 +2741,7 @@ export async function collectSweepData(send, context) {
       axes: machineConfig.axes,
       mmPerDeg,
       feed,
+      returnFeed,
       speedup,
       ...(machineConfig.numAnchors > machineConfig.dimensions + 1 ? {
         midForce: forceLow, forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),

@@ -44,6 +44,15 @@ Both procedures need a known encoder scale. Start with a new dataset.
   --dataset output/joint/sweeps.json
 ```
 
+On RRF, put `--collector-args --return-feed <mm/min>` last to set a separate
+speed for planned coordinated returns to the encoder origin. This controls
+the fastest motor. It defaults to the collection feed (1,400 mm/min).
+Positioning, measurement, corrective moves and slip recovery keep the
+ordinary feed. Returns include the move after successful force tuning.
+Use only a speed already verified on your machine. The
+[machine time trials](../research/output/session-2026-12-13-autocal-machine-time/report.md)
+used simulated machines. They do not establish safe hardware speeds.
+
 Choose acquisition density with `--sweep-points N` (at least three for joint
 collection). The `--dense-sweeps` preset means ten positions per direction.
 An explicit count takes precedence. Neither changes the estimator, validation
