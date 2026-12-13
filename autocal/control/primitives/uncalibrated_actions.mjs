@@ -805,8 +805,10 @@ export async function returnMotorsToOrigin(sendFn, options = {}) {
     && lengths.length === motorIds.length
     && lengths.every((len, idx) => Number.isFinite(len) && Math.abs(len / mmPerDeg[idx]) <= toleranceDeg)
   );
+  // Only the planned transit uses the optional return feed. Keep corrections
+  // and sequential recovery at the ordinary collection feed.
   let lengths = await returnMotorsToOriginAllAtOnce(sendFn, {
-    motorIds, axes, mmPerDeg, feed, speedup, delayFn, settleOptions,
+    motorIds, axes, mmPerDeg, feed: options.returnFeed ?? feed, speedup, delayFn, settleOptions,
   });
   if (withinOrigin(lengths)) {
     return lengths;

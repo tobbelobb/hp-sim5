@@ -136,7 +136,7 @@ describe('returnMotorsToOriginAllAtOnce', () => {
 });
 
 describe('returnMotorsToOrigin', () => {
-  test('completes in one coordinated move on RRF and corrects stale firmware positions', async () => {
+  test.each([undefined, 4200])('corrects stale positions at ordinary feed with return feed %s', async returnFeed => {
     const sent = [];
     const angles = [0, -100, 120];
     const commands = [0, -110, 120]; // motor 1 has a 10 mm stale offset from saturation
@@ -159,11 +159,15 @@ describe('returnMotorsToOrigin', () => {
       motorIds: ['40.0', '41.0', '42.0'],
       axes: ['X', 'Y', 'Z'],
       mmPerDeg: [1, 1, 1],
-      feed: 1400,
+      feed: 1400, returnFeed,
     });
     expect(lengths).toEqual([0, 0, 0]);
     // First coordinated move lands at [0, -10, 0], second coordinated move corrects Y to 0.
-    expect(sent.filter((line) => line.startsWith('G1 H2'))).toHaveLength(2);
+    const moves = sent.filter(line => line.startsWith('G1 H2'));
+    expect(moves).toHaveLength(2);
+    const firstFeed = Number(moves[0].split(' F')[1]);
+    expect(firstFeed * 120 / Math.hypot(100, 120)).toBeCloseTo(returnFeed ?? 1400, 3);
+    expect(moves[1]).toBe('G1 H2 Y10.000 F1400');
   });
 
   test('routes Klipper returns to one-at-a-time sequential moves', async () => {
