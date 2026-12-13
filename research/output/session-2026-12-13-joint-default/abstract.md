@@ -1,0 +1,1 @@
+Joint Autocal reuses early paths and checks the fit by leaving out one path at a time. Paired simulations compare saved anchors, machine time, controller time and repeatability. Separate runs cover probes, changing pulls, reeved pulleys and nonzero spool buildup.

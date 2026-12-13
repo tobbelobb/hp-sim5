@@ -201,6 +201,7 @@ def test_completed_joint_replay_is_paired_and_cannot_append(tmp_path, capsys):
 
 
 def test_joint_budget_and_stop_do_not_mark_a_recording_complete(tmp_path, monkeypatch):
+    from autocal.tools.autocal_benchmark import scoring_recording
     rough, profiles = measurements()
     path = tmp_path / "sweeps.json"
     stop = tmp_path / "stop"
@@ -221,6 +222,8 @@ def test_joint_budget_and_stop_do_not_mark_a_recording_complete(tmp_path, monkey
     assert "Incomplete" in bootstrap_state_error(path)
     path.with_suffix(".bootstrap_state.json").unlink()
     assert "Missing joint calibration state" in bootstrap_state_error(path)
+    with pytest.raises(ValueError, match="Missing joint calibration state"):
+        scoring_recording(path)
     stop.touch()
     with pytest.raises(ValueError, match="interrupted"):
         run()
@@ -228,6 +231,7 @@ def test_joint_budget_and_stop_do_not_mark_a_recording_complete(tmp_path, monkey
 
 
 @pytest.mark.parametrize("invalid", [["--no-equal-strain"], ["--matched-pairs"], ["--sweep-points", "2"],
+                                      ["--max-steps", "2"], ["--delta-min", "15", "--delta-max", "10"],
                                       ["--base-radii", "29"], ["--buildup-factor", "0.01"],
                                       ["--collector-args", "--forceBaseRadii=29"],
                                       ["--collector-args", "--force-buildup-factor", "0.01"],
@@ -238,13 +242,56 @@ def test_joint_mode_rejects_incompatible_acquisition(invalid, tmp_path, monkeypa
         cli.main(["--joint-sweeps", "--machine-type", "hangprinter_3", "--dataset", str(tmp_path / "a.json"), *invalid])
 
 @pytest.mark.parametrize(("extra", "budget", "points"), [
-    ([], 20, None), (["--joint-sweeps"], 8, 3),
+    ([], 8, 4), (["--dense-sweeps"], 20, None), (["--joint-sweeps"], 8, 4),
+    (["--sweep-points", "3"], 8, 3),
     (["--joint-sweeps", "--max-steps", "12", "--sweep-points", "5"], 12, 5),
 ])
 def test_budget_and_density_are_strategy_specific(tmp_path, monkeypatch, extra, budget, points):
     monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: (args.max_steps, args.sweep_points))
     args = ["--machine-type", "hangprinter_3", "--dataset", str(tmp_path / "new.json"), *extra]
     assert cli.main(args) == (budget, points)
+
+
+@pytest.mark.parametrize("reply, extra, joint, points", [
+    ("M666 A1 Q0.6366 K0 V0\nS20000.00", [], False, None),
+    ("M666 Q0.6366 S20000", ["--headless-sim"], False, None),
+    ("M666 Q0.6366 S20000", ["--sweep-points", "7", "--max-steps", "2"], False, "7"),
+    ("M666 A1 Q0.0000 K0.015 V1\nS20000.00", [], True, "4"),
+    ("M666 Q0 S0", [], False, None),
+    (None, ["--joint-sweeps"], True, "4"),
+    (None, ["--dense-sweeps"], False, None),
+])
+def test_firmware_selects_strategy_before_first_sweep(tmp_path, monkeypatch, reply, extra, joint, points):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from autocal import headless_sim
+
+    path = tmp_path / "new.json"
+    server = "http://127.0.0.1:12345"
+    calls = []
+    headless = "--headless-sim" in extra
+    if headless:
+        service = SimpleNamespace(directory=tmp_path, simulated_seconds=lambda: 0.,
+                                  manifest={"firmware_initial": {"M666": reply}})
+        monkeypatch.setattr(headless_sim, "HeadlessSimulation", lambda *_: nullcontext(service))
+
+    def read(self, target, command):
+        assert not path.with_suffix(".bootstrap_state.json").exists()
+        calls.append((target, command))
+        return reply
+
+    def collect(self, command):
+        assert calls == ([(server, "M666")] if reply and not headless else [])
+        assert ("--joint-sweeps" in command) == joint
+        assert cli._arg_value(command, "--sweepPoints") == points
+        raise cli.subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", read)
+    monkeypatch.setattr(cli.BrowserCollector, "collect", collect)
+    assert cli.main(["--sim", "--machine-type", "hp3", "--dataset", str(path),
+                     *extra, "--collector-args", "--server", server]) == 2
+    assert path.with_suffix(".bootstrap_state.json").exists()
+    assert "Sweep strategy: " + ("joint" if joint else "dense") in path.with_suffix(".full_auto.log").read_text()
 
 
 def test_missing_force_scale_prevents_validation():
@@ -254,10 +301,220 @@ def test_missing_force_scale_prevents_validation():
         solve(rough, profiles)
 
 
-def test_joint_constant_scale_required_in_bootstrap_and_replay():
+def test_joint_buildup_needs_recorded_line_counts():
     rough, profiles = measurements()
     rough["config"]["m666_before_data_collection"]["Q"] = .01
-    with pytest.raises(ValueError, match="zero spool buildup"):
+    with pytest.raises(ValueError, match="positive R, U and O"):
         assess_rough_geometry(rough, joint=True)
-    with pytest.raises(ValueError, match="zero spool buildup"):
+    with pytest.raises(ValueError, match="positive R, U and O"):
         solve(rough, profiles)
+
+
+def test_known_buildup_uses_firmware_curve_for_both_estimation_and_planning(tmp_path, monkeypatch, capsys):
+    import json
+    from autocal.joint_travel import JointTravel
+    from autocal.spool_model import WinchSpoolModel
+    from autocal.equal_strain import sensor_force_profiles, force_planning_parameters
+
+    rough, profiles = measurements()
+    config = rough["config"]
+    config["m666_before_data_collection"].update(Q=.35, O=[1]*4)
+    spool = WinchSpoolModel.from_firmware(base_radius=30., buildup_factor=.35,
+                                         spool_to_motor_gearing_factor=1., mechanical_advantage=1., lines_per_spool=1.)
+    scale = config["mm_per_degree"][0]
+    for sweep in rough["sweeps"] + profiles["sweeps"]:
+        sweep["fixed_lengths"] = [spool.linepos_mm_to_theta_deg(d) * scale for d in sweep["fixed_lengths"]]
+        for point in sweep["data_points"]:
+            angles = [spool.linepos_mm_to_theta_deg(a * scale) for a in point["raw_angles_deg"]]
+            point.update(raw_angles_deg=angles, l_drive=angles[sweep["drive_anchor"]] * scale,
+                         l_sensor=angles[sweep["sensor_anchor"]] * scale)
+    fit, report = assess_rough_geometry(rough, joint=True)
+    assert report["ready"]
+    np.testing.assert_allclose(fit["anchors"], ANCHORS, atol=1e-4)
+    plan, checks = solve(rough, profiles)
+    assert checks["accepted"] and cli._m666_from_plan(plan) is None
+    np.testing.assert_allclose(plan["anchors"], ANCHORS, atol=1e-4)
+    path = tmp_path / "sweeps.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    cli._write_json(path, profiles)
+    cli._write_json(initial, rough)
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", lambda *a: pytest.fail("unexpected write"))
+    assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path), "--sim", "--no-collect",
+                     "--collector-args", "--server", "http://127.0.0.1:12345"]) == 0
+    assert "nonzero spool buildup is report-only" in capsys.readouterr().out
+
+    profile = tmp_path / "forces.json"
+    cfg = design_profile(rough, ANCHORS, profile, 3)
+    params = force_planning_parameters(rough)
+    params.pop("target_recorded")
+    params.pop("extra_sensor_force_n")
+    physical = sensor_force_profiles(ANCHORS, JointTravel.from_dataset(rough).place(cfg), **params)
+    for row, expected in zip(json.loads(profile.read_text()), physical, strict=True):
+        assert tuple(row["fixed_lengths"]) == cfg.fixed_deltas_mm
+        np.testing.assert_allclose([spool.theta_deg_to_linepos_mm(x / scale) for x in row["drive_mm"]],
+                                   expected["drive_mm"], atol=1e-8)
+        np.testing.assert_allclose(row["force_n"], expected["force_n"])
+
+
+@pytest.mark.parametrize("machine", ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"])
+def test_new_standard_hangprinters_use_joint_but_specialized_modes_keep_their_fit(tmp_path, monkeypatch, machine):
+    monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.joint_sweeps)
+    args = ["--machine-type", machine, "--dataset", str(tmp_path / "new.json")]
+    assert cli.main(args) is True
+    assert cli.main(args + ["--force-contrast", "--compliance-probe"]) is True
+    if machine == "hangprinter_5_pulley_reduced":
+        assert cli.main(args + ["--matched-pairs"]) is True
+        monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.sweep_points)
+        assert cli.main(args) == 6
+        assert cli.main(args + ["--sweep-points", "4"]) == 4
+        monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.joint_sweeps)
+    for extra in (["--find-radii", "global"], ["--find-buildup-factor"], ["--ellipse-fit"],
+                  ["--solve-optimizer", "trf"], ["--no-pointwise-filtering"],
+                  ["--precision", "0"], ["--no-equal-strain"], ["--dense-sweeps"],
+                  ["--collector-args", "--line-layering"]):
+        assert cli.main(args + extra) is False
+
+
+def test_replay_stage_and_benchmark_cover_both_files(tmp_path, monkeypatch):
+    import json
+    from autocal.tools import autocal_benchmark as benchmark, replay_stage
+    from autocal.stage_artifacts import read_stage_artifact
+
+    rough, profiles = measurements()
+    for i, sweep in enumerate(rough["sweeps"] + profiles["sweeps"]):
+        for j, point in enumerate(sweep["data_points"]):
+            point.update(step_index=j, clock_time_ms=i * 1000 + j)
+    path = tmp_path / "sweeps.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    cli._write_json(path, profiles)
+    cli._write_json(initial, rough)
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
+    args = ["--machine-type", "hangprinter_3", "--dataset", str(path)]
+    with pytest.raises(SystemExit):
+        cli.main(args + ["--dense-sweeps"])
+    assert cli.main(args + ["--research-replay", "--stage-artifacts", str(tmp_path/"stages"),
+                            "--report", "--residuals-csv", str(tmp_path/"residuals.csv")]) == 0
+    assert len((tmp_path/"residuals.csv").read_text().splitlines()) == 73
+    assert (tmp_path/"sweeps_report.png").is_file()
+    data, options = benchmark.scoring_recording(path)
+    assert len(data["sweeps"]) == 9
+    assert benchmark.split_fit_difference_mm(data, ANCHORS, joint_options=options) < .001
+    rows = [json.loads(row) for row in path.with_suffix(".full_auto_log.jsonl").read_text().splitlines()]
+    assert benchmark._convergence_sim_s(data, rows, ANCHORS) == pytest.approx(8.007)
+    rows[0]["checks"]["accepted"] = False
+    assert benchmark._convergence_sim_s(data, rows, ANCHORS) is None
+
+    path.unlink()
+    initial.unlink()
+    result = tmp_path / "result.json"
+    assert replay_stage.main(["fit", str(tmp_path/"stages/joint_004.fit.json"), "--output", str(result)]) == 0
+    replayed = read_stage_artifact(result, expected_kind="joint_result")["payload"]
+    assert replayed["checks"]["accepted"]
+    np.testing.assert_allclose(replayed["anchors"], ANCHORS, atol=1e-4)
+
+
+def test_repeated_rejections_move_inside_measured_range_and_respect_planning_limits(tmp_path):
+    rough, _ = measurements()
+    rough["acquisition_rejections"] = [
+        dict(fixed_anchors=[1, 3], fixed_lengths=[490., upper], drive_anchor=0, sensor_anchor=2)
+        for upper in [-880., -680., -580.]
+    ]
+    assert _joint_grid(rough)[1][3][0] == -360.
+    cfg = design_profile(rough, ANCHORS, tmp_path / "profile.json", 3, candidate_count=9,
+                         delta_min=-310., delta_max=455., min_fixed_delta_spacing_mm=12.)
+    assert all(-310. <= value <= 455. for value in cfg.fixed_deltas_mm)
+    for axis, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm):
+        for observed in dataset_sweep_configs(rough):
+            if axis in observed.fixed_anchors:
+                assert abs(delta - observed.fixed_deltas_mm[observed.fixed_anchors.index(axis)]) >= 12.
+
+
+@pytest.mark.parametrize("kind", ["effective", "intrinsic", "known"])
+def test_probe_refit_and_writes_agree_on_material_model(monkeypatch, kind):
+    from autocal import design
+
+    rough, profiles = measurements()
+    profiles["sweeps"][0]["metadata"]["compliance_probes"] = [{"levels": [{}, {}]}]
+    material = dict(source="compliance_probe", spring_k_multiplier=.95,
+                    structural_compliance_mm_per_n=[0.] * 4, intrinsic_rope_stiffness_n=1.e13,
+                    export_m666_s=kind == "intrinsic", export_m666_1_c=kind != "effective")
+    monkeypatch.setattr(design, "resolve_measured_stiffness", lambda *args, **kwargs: material)
+    models = []
+
+    def record(*args, **kwargs):
+        models.append(kwargs["physical_model"])
+        return fit_closures(*args, **kwargs)
+
+    monkeypatch.setattr(design, "fit_closures", record)
+    plan, checks = solve(rough, profiles)
+    assert checks["accepted"] and len(models) == 2 and models[-1] is plan["physical_model"]
+    assert models[0].winding_anchors == models[1].winding_anchors
+    assert models[-1].spring_k_multiplier == (.95 if kind == "effective" else 1.)
+    assert models[-1].rope_stiffness_n == (1.e13 if kind == "intrinsic" else None)
+    assert bool(cli._m666_from_plan(plan)) == (kind == "intrinsic")
+    assert bool(cli._m666_1_from_plan(plan)) == (kind != "effective")
+
+    def fail_correction(*args, **kwargs):
+        if kwargs["physical_model"].stiffness_estimated:
+            raise RecoverableFitError("failed corrective fit")
+        return fit_closures(*args, **kwargs)
+
+    monkeypatch.setattr(design, "fit_closures", fail_correction)
+    with pytest.raises(RecoverableFitError, match="failed corrective"):
+        solve(rough, profiles)
+
+
+def test_one_encoder_epoch_and_bound_replay_options(tmp_path, monkeypatch):
+    import json
+    from autocal.tools.autocal_benchmark import scoring_recording
+
+    rough, profiles = measurements()
+    with pytest.raises(ValueError, match="changed mm_per_degree"):
+        solve(rough, dict(profiles, config=dict(profiles["config"], mm_per_degree=[9.] * 4)))
+    path = tmp_path / "sweeps.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    cli._write_json(path, profiles)
+    cli._write_json(initial, rough)
+    options = dict(precision_mm=.6, use_noise_mean=False, compliance_estimator="continued", stiffness_provenance=None)
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS, joint_options=options)
+    monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args)
+    args = ["--machine-type", "hangprinter_3", "--dataset", str(path), "--research-replay"]
+    saved = cli.main(args)
+    assert saved.stable_step_mm == .6 and not saved.use_noise_mean and saved.compliance_estimator == "continued"
+    override = cli.main(args + ["--precision", ".5", "--use-noise-mean"])
+    assert override.stable_step_mm == .5 and override.use_noise_mean
+    marker = path.with_suffix(".bootstrap_state.json")
+    state = json.loads(marker.read_text())
+    state["joint_options"]["stiffness_provenance"] = "intrinsic_known"
+    marker.write_text(json.dumps(state))
+    with pytest.raises(ValueError, match="no longer matches"):
+        scoring_recording(path)
+    with pytest.raises(SystemExit):
+        cli.main(args)
+
+
+def test_joint_planning_snapshot_replays_order_and_profile(tmp_path):
+    import json
+    from autocal.stage_artifacts import read_stage_artifact
+    from autocal.tools.replay_stage import main
+
+    rough, _ = measurements()
+    path = tmp_path / "sweeps.json"
+    calls = []
+
+    def collect(cfg, tag, **kwargs):
+        calls.append(cfg)
+        assert kwargs["probe_anchors"] is ANCHORS
+        return dict(rough, sweeps=[ideal_sweep(cfg, 6, profiled=True, count=6, min_share=.18)])
+
+    with pytest.raises(ValueError, match="budget"):
+        collect_joint_paths(rough, ANCHORS, path, collect=collect, count=3, max_steps=1, precision_mm=1.,
+                            use_noise_mean=True, stop_file=tmp_path / "stop", log=lambda _: None, announce=lambda _: None,
+                            stage_artifacts=tmp_path, probe_decision=lambda data, index: index == 1,
+                            planning_options={"candidate_count": 5})
+    result = tmp_path / "plan.json"
+    assert main(["plan", str(tmp_path / "joint_001.plan.json"), "--output", str(result)]) == 0
+    payload = read_stage_artifact(result, expected_kind="joint_plan_result")["payload"]
+    assert payload["plan"] == calls[0]
+    assert payload["force_profile"] == json.loads(path.with_suffix(".joint_force_1.json").read_text())

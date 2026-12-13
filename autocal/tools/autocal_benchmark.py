@@ -20,20 +20,45 @@ import re
 import numpy as np
 
 from autocal.dataset_roles import measurement_groups, normalize_dataset_point_roles
+from autocal.observations import hardware_observations
 from autocal.pose_fit import fit_pose_least_squares, shift_dataset_home_offsets, HOME_OFFSET_PRIOR_SIGMA_MM
+from autocal.rough_bootstrap import (
+    JOINT_PATH_PREFIX, bootstrap_state_error, recorded_joint_options, recorded_joint_strategy, recorded_validation_paths,
+)
 from autocal.tools.anchor_errors import anchor_errors
 
 CONVERGED_MM = 2.0
 
 
-def split_fit_difference_mm(data, seed):
+def scoring_recording(path):
+    """Use exactly the paths that entered estimation, with their original trace."""
+    data = hardware_observations(json.loads(path.read_text()))
+    if not recorded_joint_strategy(path):
+        if any(str(s.get('id', '')).startswith(JOINT_PATH_PREFIX) for s in data['sweeps']):
+            raise ValueError("Missing joint calibration state for scoring")
+        return data, None
+    if error := bootstrap_state_error(path, research_replay=True):
+        raise ValueError(error)
+    rough, _ = recorded_validation_paths(path, research_replay=True)
+    options = recorded_joint_options(path)
+    options.pop("precision_mm", None)
+    return dict(data, sweeps=rough['sweeps'] + data['sweeps']), options
+
+
+def split_fit_difference_mm(data, seed, *, joint_options=None):
     """Refit disjoint alternating points from a common seed; largest anchor disagreement."""
-    normalize_dataset_point_roles(data)
+    if joint_options is None:
+        normalize_dataset_point_roles(data)
     estimates = []
     options = dict(home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM)
     for parity in (0, 1):
         subset = dict(data, sweeps=[dict(s, data_points=[p for p in s['data_points']
                               if p['step_index'] % 2 == parity]) for s in data['sweeps']])
+        if joint_options is not None:
+            from autocal.design import fit_joint_model
+            fit, _ = fit_joint_model(subset, seed, **joint_options)
+            estimates.append(fit['anchors'])
+            continue
         first = fit_pose_least_squares(subset, seed, fit_home_offsets=True, **options)
         shifted = shift_dataset_home_offsets(subset, first['home_offsets_mm'])
         fit = fit_pose_least_squares(shifted, first['anchors'], fit_home_offsets=False, **options)
@@ -82,11 +107,26 @@ def _config_m669(path):
                 if re.match(r'M669\s+A', line))
 
 
+def fit_iterations(rows):
+    """Present joint proposals and previously selected dense estimates in log order."""
+    for row in rows:
+        if row.get('event') == 'joint_fit':
+            checks = row['checks']
+            yield dict(iteration=checks['profiled_paths'], num_sweeps=checks['sweeps'],
+                       sim_s=row.get('sim_s'), decision='accept' if checks['accepted'] else 'collect',
+                       accepted=checks['accepted'], anchor_uncertainty_mm=checks['max_std_mm']), dict(
+                           pose_fit_anchors=row['anchors'], pose_fit_rms_mm=checks['rms_mm'],
+                           max_std_mm=checks['max_std_mm'])
+        elif 'selected_run' in row:
+            run = next(r for r in row['runs'] if r['id'] == row['selected_run'])
+            yield row, run['metrics']
+
+
 def _convergence_sim_s(data, rows, truth, *, use_convention_frame=False):
     """Simulated time when the first selected fit reached CONVERGED_MM. num_sweeps counts
     collection units (sweeps or whole sphere meshes); older logs lack it, and each later
     iteration then follows exactly one newly collected unit."""
-    fits = [r for r in rows if 'selected_run' in r]
+    fits = [(row, metrics) for row, metrics in fit_iterations(rows) if row.get('accepted', True)]
     if not fits:
         return None
     if use_convention_frame:
@@ -94,10 +134,9 @@ def _convergence_sim_s(data, rows, truth, *, use_convention_frame=False):
         truth_ref = convention_frame(truth)[0]
     else:
         truth_ref = truth
-    last = fits[-1]['iteration']
-    for row in fits:
-        run = next(r for r in row['runs'] if r['id'] == row['selected_run'])
-        anchors = run['metrics'].get('pose_fit_anchors')
+    last = fits[-1][0]['iteration']
+    for row, metrics in fits:
+        anchors = metrics.get('pose_fit_anchors')
         if anchors is None:
             return None
         cand = convention_frame(anchors)[0] if use_convention_frame else np.asarray(anchors)
@@ -113,7 +152,7 @@ def _convergence_sim_s(data, rows, truth, *, use_convention_frame=False):
 
 
 def benchmark_metrics(dataset, repo_root, *, truth_mm=None, scene=None):
-    data = json.loads(dataset.read_text())
+    data, joint = scoring_recording(dataset)
     manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
     rows = [json.loads(line) for line in
             dataset.with_suffix('.full_auto_log.jsonl').read_text().splitlines()]
@@ -136,7 +175,7 @@ def benchmark_metrics(dataset, repo_root, *, truth_mm=None, scene=None):
         accuracy_mm = error['max_abs_coordinate_mm']
         conv_s = _convergence_sim_s(data, rows, truth_arr)
     try:
-        precision = split_fit_difference_mm(data, fitted)
+        precision = split_fit_difference_mm(data, fitted, joint_options=joint)
     except (KeyError, ValueError, np.linalg.LinAlgError):
         precision = None
     stiffness = scene_stiffness_n(Path(scene).read_text()) if scene is not None else None
@@ -144,5 +183,6 @@ def benchmark_metrics(dataset, repo_root, *, truth_mm=None, scene=None):
                                   applied=manifest.get('applied_parameters'), truth_stiffness_n=stiffness)
     return dict(total_sim_s=manifest.get('simulated_s'), convergence_sim_s=conv_s,
                 precision_mm=precision, accuracy_mm=accuracy_mm,
-                sweeps=len(measurement_groups(data)), stop_reason=manifest.get('stop_reason'),
+                sweeps=len(measurement_groups(data)), points=sum(len(s['data_points']) for s in data['sweeps']),
+                sweep_strategy='joint' if joint is not None else 'dense', stop_reason=manifest.get('stop_reason'),
                 wall_s=manifest.get('wall_s'), **parameters)

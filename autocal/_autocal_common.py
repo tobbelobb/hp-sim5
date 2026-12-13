@@ -41,7 +41,9 @@ DEFAULT_LAYER_LINE_WIDTH_MM = 1.0
 FULL_AUTO_STOP_REASON_PATIENCE = "patience"
 STABLE_STOP_REASON = "stable-estimate"
 BOOTSTRAP_VALIDATION_STOP_REASON = "bootstrap-validation"
-NORMAL_STOP_REASONS = (FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON, "good-fit", "workspace-exhausted", BOOTSTRAP_VALIDATION_STOP_REASON)
+JOINT_VALIDATION_STOP_REASON = "joint-validation"
+NORMAL_STOP_REASONS = (FULL_AUTO_STOP_REASON_PATIENCE, STABLE_STOP_REASON, "good-fit", "workspace-exhausted",
+                       BOOTSTRAP_VALIDATION_STOP_REASON, JOINT_VALIDATION_STOP_REASON)
 _MIN_RADIUS_SCALE = 0.2
 _MAX_RADIUS_SCALE = 5.0
 _DEFAULT_B_BOUNDS = (0.0, 1.0)
@@ -3541,7 +3543,7 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
     )
     fits = parser.add_mutually_exclusive_group()
     fits.add_argument("--point-fit", dest="fit", action="store_const", const="point", default=None,
-                      help="Fit anchors to every point (pose_fit.py); accepts any data shape. "
+                      help="Fit anchors using the line measurements at each position. "
                            "The default for --ellipse-shape.")
     fits.add_argument("--ellipse-fit", dest="fit", action="store_const", const="ellipse",
                       help="Fit Hangprinter anchors to each sweep's predicted ellipses (ellipse_fit.py); "
@@ -3574,8 +3576,8 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
              "stiffness M666 S after a checked encoder bootstrap (default: off).",
     )
     parser.add_argument("--force-contrast", action=argparse.BooleanOptionalAction, default=False,
-                        help="Let the Schur-complement Ds-optimal planner schedule sweeps at both low and high "
-                             "sensor force levels to collapse the top-anchor height vs stretch-scale ridge.")
+                        help="Vary sensor force across sweeps to separate stretch from anchor height. "
+                             "Joint acquisition alternates nominal and higher feasible targets.")
     parser.add_argument(
         "--r0-bounds",
         type=str,
@@ -3718,7 +3720,7 @@ def _positive_finite_float(value: str) -> float:
 
 
 def _add_candidate_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--candidate-count", type=int, default=41, help="Number of fixed-delta grid values (default: 41)")
+    parser.add_argument("--candidate-count", type=int, default=41, help="Fixed-delta grid size (7 joint, 41 dense)")
     parser.add_argument("--delta-min", type=float, default=None)
     parser.add_argument("--delta-max", type=float, default=None)
     parser.add_argument(
@@ -3974,10 +3976,10 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
         "--sweep-points",
         type=int,
         default=None,
-        help="Points per sub-sweep (passed to the collector).",
+        help="Settled points per direction. Joint calibration uses 4 by default, or 6 on reeved HP5.",
     )
     parser.add_argument("--max-steps", type=int, default=20,
-                        help="Maximum fit/collect iterations (default 20, or 8 profiled attempts with --joint-sweeps)")
+                        help="Maximum profiled attempts after startup (joint default 8) or dense iterations (default 20).")
     parser.add_argument(
         "--full-auto-run",
         action="append",
@@ -3991,7 +3993,7 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage-artifacts", type=Path, default=None,
-        help="Save frozen fit/history JSON artifacts for independent stage experiments (opt-in).",
+        help="Save fit and planning snapshots for independent stage experiments.",
     )
     parser.add_argument(
         "--full-auto-log",
@@ -4008,14 +4010,15 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
         "--patience",
         type=int,
         default=3,
-        help="Number of non-improving full-auto iterations to allow (default: 3).",
+        help="Number of non-improving dense iterations to allow (default: 3).",
     )
     parser.add_argument(
         "--precision",
         "--thoroughness",
         dest="precision",
         default=None,
-        help="Convergence target: low (5 mm), medium (1 mm, default), high (0.5 mm), or a distance in mm (0 disables).",
+        help="Joint uncertainty or dense stability target in mm. Low is 5, medium is 1 (default), high is 0.5. "
+             "Zero selects dense collection without a stability stop.",
     )
     parser.add_argument(
         "--stable-step-mm",

@@ -409,8 +409,7 @@ def autocal_charts(rows):
         chart("robustness-autocal-anchors", "Full autocal with injected unmodelled physics: anchor error", "mm",
               menu="Unmodelled physics: anchor positions", points_by_series=
               _per_machine(rows, scenario_machines, lambda r: r.get("accuracy_mm")),
-              note="Largest anchor coordinate error on test machines with physics autocal doesn't model: slightly softer "
-                   "lines, line memory (hysteresis), extra motor friction and stick-slip, and bearing friction on HP5r."),
+              note="These machines have softer lines, lingering stretch and extra friction. The reeved machine also has bearing friction."),
         chart("robustness-autocal-stiffness", "Full autocal with injected unmodelled physics: M666 S error", "%",
               menu="Unmodelled physics: line stiffness (M666 S)", points_by_series=
               _per_machine(rows, scenario_machines, _stiffness, _stiffness_missing), direction="Toward zero",
@@ -431,7 +430,10 @@ def autocal_charts(rows):
                    "anywhere on the chart."),
         chart("speed-sweeps", "Measurement sweeps per calibration", "sweeps", menu="Measurement sweeps",
               points_by_series=_per_machine(rows, MACHINES, lambda row: row.get("sweeps")),
-              note="A sweep is a path for measuring cable lengths. This counts sweeps kept in the final data."),
+              note="A sweep is a path for measuring cable lengths. This counts paths used in the fit, including initial paths when reused."),
+        chart("speed-points", "Measured positions used in each calibration", "positions", menu="Measured positions",
+              points_by_series=_per_machine(rows, MACHINES, lambda row: row.get("points")),
+              note="A path can contain many readings or just a few. Each settled position counts once, even when several cables are measured there."),
     ]
     for spec in (*accuracy, *robustness, *speed):
         changes = protocol_events(spec["series"], {})

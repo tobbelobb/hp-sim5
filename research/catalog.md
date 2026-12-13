@@ -56,6 +56,7 @@ The following comparisons use simulated machines and datasets.
   [One-drum sweep and logo prints](output/session-2026-12-11-ex7-position-mode-bound/report.md)
 - **Sparse joint calibration.** Reusing the startup paths reduces settled measurements. The accuracy tradeoff varies by machine. [Headless runs and synthetic faults](output/session-2026-12-12-autocal-design/report.md)
 - **Load history in joint calibration.** Accounting for changes in free cable length recovered the reeved HP5 stress case. [Path predictions, simulated readback and fault tests](output/session-2026-12-13-joint-history/report.md)
+- **Joint calibration as the default.** [Paired readback, repeatability, probe and reversal tests, and layered-spool limits](output/session-2026-12-13-joint-default/report.md)
 - **Calibration under trajectory disturbances.** Paired closed-loop runs and recorded encoder perturbations test sweep selection, independent prediction checks and verified firmware application. [Results and reproduction](output/session-2026-12-11-autocal-path-validation/report.md)
 
 - **Pulley force transfer on reversal.** Matched native loads retain opposite

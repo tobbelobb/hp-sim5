@@ -34,3 +34,40 @@ def exploration_grid(dataset: dict, count: int):
     grid = np.unique(np.r_[np.linspace(min(edges), max(edges), max(3, int(count))),
                            0.0, edges])
     return grid.tolist(), bounds
+
+
+def joint_grid(dataset, count=7):
+    """Bisect an unsuccessful extension of the shared upper-line range.
+
+    All the joint paths hold the upper line. Shortening it too far can
+    leave too little coupled travel across several choices of lower line.
+    Keep probing between the last success and the closest failed excursion.
+    A rejection inside the measured range says nothing about either edge.
+    """
+    deltas, bounds = exploration_grid(dataset, count)
+    top = int(dataset["num_anchors"]) - 1
+
+    def upper_lengths(rows):
+        return [float(length) for row in rows
+                for axis, length in zip(row["fixed_anchors"], row["fixed_lengths"]) if axis == top]
+
+    observed = [0., *upper_lengths(s for s in dataset["sweeps"] if s.get("data_points"))]
+    shortest, longest = min(observed), max(observed)
+    rejected = upper_lengths(dataset.get("acquisition_rejections", []))
+    low, high = bounds[top]
+    for value in rejected:
+        if value < shortest:
+            low = max(low, (shortest + value) / 2)
+        if value > longest:
+            high = min(high, (longest + value) / 2)
+    # A sequence of failed bisections can consume every remaining attempt.
+    # After three, reserve the rest of the budget for the interior. An
+    # extreme reached at constant force may itself fail under a profile.
+    if sum(value < shortest for value in rejected) >= 3:
+        low = shortest * .75
+    if sum(value > longest for value in rejected) >= 3:
+        high = longest * .75
+    if (low, high) != bounds[top]:
+        bounds[top] = low, high
+        deltas = sorted({*deltas, low, high})
+    return deltas, bounds

@@ -220,7 +220,7 @@ def test_headless_recording_modes_preserve_events_resets_and_finalization(tmp_pa
     assert all('wall_time' in chunk.timeline_names for chunk in clocks)
 
 
-@pytest.mark.parametrize('stop_reason', ['patience', 'stable-estimate'])
+@pytest.mark.parametrize('stop_reason', ['patience', 'stable-estimate', 'joint-validation'])
 def test_every_automatic_stop_reason_is_a_normal_completion(tmp_path, stop_reason):
     """The loop's early consensus stop is as normal a completion as patience."""
     from argparse import Namespace
@@ -233,14 +233,15 @@ def test_every_automatic_stop_reason_is_a_normal_completion(tmp_path, stop_reaso
     assert service.manifest['status'] == 'complete' and service.manifest['normal_completion']
 
 
-def test_unapplied_run_is_not_a_normal_completion(tmp_path):
+@pytest.mark.parametrize('stop_reason', ['stable-estimate', 'joint-validation'])
+def test_unapplied_run_is_not_a_normal_completion(tmp_path, stop_reason):
     """A stop reason alone is not acceptance evidence; applied parameters are."""
     from argparse import Namespace
     args = Namespace(machine_type='hangprinter_3', find_radii='off', find_buildup_factor='off',
                      rrf_config=None, config=None, dataset=tmp_path / 'sweeps.json',
                      keep_sim_alive=False)
     service = HeadlessSimulation(args, [])
-    service.manifest.update(stop_reason='stable-estimate')
+    service.manifest.update(stop_reason=stop_reason)
     service.__exit__(None, None, None)
     assert not service.manifest['normal_completion']
 

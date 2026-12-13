@@ -12,7 +12,7 @@ from scipy.optimize import least_squares
 
 from autocal.closure_history import ClosureHistory
 from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, PosePhysicalModel
-from autocal.pose_observations import dataset_line_lengths, dataset_stretch
+from autocal.joint_travel import joint_ranges
 from autocal.range_information import geometric_jacobian, project_pose_orthogonal
 from autocal.range_model import fit_point_positions, load_response
 from autocal.stretch_varpro import PRIOR_K_SIGMA
@@ -26,14 +26,6 @@ class RecoverableFitError(ValueError):
     """The current measurements cannot support a fit. A new path may help."""
 
 
-def _check_scale(dataset):
-    # This estimator consumes constant mm/degree ranges. With nonzero Q
-    # they would have to be transformed before both planning and fitting.
-    config = dataset["config"].get("m666_before_data_collection") or {}
-    if np.any(np.asarray(config.get("Q", 0.), dtype=float) != 0.):
-        raise ValueError("Joint calibration requires zero spool buildup (M666 Q)")
-
-
 def fit_seed(dataset, seed, *, use_noise_mean):
     """Bounded pose-eliminated bootstrap, without home or force nuisances.
 
@@ -41,10 +33,9 @@ def fit_seed(dataset, seed, *, use_noise_mean):
     winding loads once from the first elastic solution, then hold them fixed.
     The rough check independently differences the full corrected distances.
     """
-    _check_scale(dataset)
     machine = dataset["machine_type"]
     n, d = seed.shape
-    lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
+    lengths = joint_ranges(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     measured = np.isfinite(lengths)
     if not len(lengths) or np.any(measured.sum(axis=1) <= d):
         raise ValueError("Too few measured lines to check the initial geometry")
@@ -106,15 +97,15 @@ def closure_system(anchors, offsets, lengths, stretch, machine, force_sigma, his
     return residual, jacobian, covariance
 
 
-def fit_closures(dataset, seed, *, use_noise_mean=True):
+def fit_closures(dataset, seed, *, use_noise_mean=True, physical_model=None):
     """Refine a checked seed. Condition the result on encoder scale and winding priors."""
-    _check_scale(dataset)
     machine = dataset["machine_type"]
     if not np.all(np.isfinite(seed)):
         raise ValueError("Joint calibration requires a finite geometry seed")
-    ranges = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)
+    ranges = joint_ranges(dataset, use_noise_mean=use_noise_mean)
     lengths, groups = ranges["lengths_mm"], ranges["sweep_index"]
-    stretch = dataset_stretch(dataset, require_pose_evidence=False, winding_anchors=seed)
+    model = physical_model or PosePhysicalModel(use_noise_mean=use_noise_mean, winding_anchors=tuple(map(tuple, seed)))
+    stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
     if stretch is None:
         raise ValueError("Joint calibration requires configured compliance and recorded commands")
     tuning = dataset["config"].get("force_tuning") or {}
@@ -124,7 +115,8 @@ def fit_closures(dataset, seed, *, use_noise_mean=True):
         raise ValueError("Missing force scale or spare ranges")
     if not np.all(np.isfinite([stretch["weight"], stretch["passive"]])):
         raise ValueError("Joint calibration requires finite gravity and passive force inputs")
-    history = ClosureHistory.from_dataset(dataset, seed, stretch, use_noise_mean=use_noise_mean)
+    history = ClosureHistory.from_dataset(dataset, np.asarray(model.winding_anchors), stretch,
+                                          use_noise_mean=use_noise_mean)
     # Only numerical failures of the fit can be retried. Reconstructing the
     # winding history and validating the observations must succeed first.
     try:
@@ -195,6 +187,8 @@ def _solve_closures(machine, seed, lengths, groups, stretch, force_sigma, histor
                   max_shift_mm=max(shifts), max_path_error_mm=max(errors),
                   effective_extension_scale=float(1 + x[g]), extension_scale_std=float(std[g]),
                   rms_mm=float(np.sqrt(np.mean(np.sum(residual**2, axis=1)))),
+                  point_errors_mm=np.linalg.norm(residual, axis=1).tolist(),
+                  point_errors_sigma=np.sqrt(np.maximum(0., squared)).tolist(),
                   inlier_fraction=float(np.mean(squared <= 5**2)),
                   points=len(groups), sweeps=len(shifts))
     if history.retained_mm is not None:

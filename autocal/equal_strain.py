@@ -268,6 +268,7 @@ def _resolved_profile_params(
     *,
     strand_tension_scale: float = 1.0,
     allow_force_contrast: bool = False,
+    travel=None,
 ):
     """Resolve effective (capped) equal-strain parameters and achieved scale ratio, or None."""
     params = force_planning_parameters(
@@ -279,7 +280,10 @@ def _resolved_profile_params(
     target_recorded = params.pop("target_recorded")
     if not target_recorded:
         # The first profiles fix the dataset's target; plan it for the rough sweeps too.
-        params["strand_tension_n"] = _capped_strand_tension(anchors, [*dataset_sweep_configs(dataset), *cfgs], params)
+        previous = dataset_sweep_configs(dataset)
+        if travel is not None:
+            previous = [travel.place(cfg) for cfg in previous]
+        params["strand_tension_n"] = _capped_strand_tension(anchors, [*previous, *cfgs], params)
     base_target = float(params["strand_tension_n"])
     if strand_tension_scale != 1.0:
         scaled = base_target * float(strand_tension_scale)
@@ -330,16 +334,25 @@ def write_sensor_force_profile(
     *,
     strand_tension_scale: float = 1.0,
     allow_force_contrast: bool = False,
+    travel=None,
 ) -> bool:
     """Write the collector's force table for the sweeps. Needs the firmware's line description and tuned forces."""
+    placed = [travel.place(cfg) for cfg in cfgs] if travel is not None else cfgs
     resolved = _resolved_profile_params(
-        dataset, anchors, cfgs,
+        dataset, anchors, placed, travel=travel,
         strand_tension_scale=strand_tension_scale, allow_force_contrast=allow_force_contrast,
     )
     if resolved is None:
         return False
     params, extra_force, _ = resolved
-    profiles = [profile for cfg in cfgs for profile in sensor_force_profiles(anchors, cfg, **params)]
+    profiles = []
+    for cfg, physical in zip(cfgs, placed):
+        for profile in sensor_force_profiles(anchors, physical, **params):
+            if travel is not None and travel.curvature is not None:
+                # The collector matches and interpolates profiles in motor travel.
+                profile["fixed_lengths"] = list(cfg.fixed_deltas_mm)
+                profile["drive_mm"] = travel.collector(profile["drive_mm"], profile["drive_anchor"]).tolist()
+            profiles.append(profile)
     if extra_force is not None:
         for profile in profiles:
             profile["extra_sensor_force_n"] = extra_force
