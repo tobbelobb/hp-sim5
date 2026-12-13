@@ -5,11 +5,8 @@ export class UnmeasurableSweepError extends Error {
 }
 
 export async function probeSpoolInterval(moveAndSample, {
-  start, away, toward, driveAnchor, sensorAnchor, mmPerDeg, sigmaFloorDeg, driveToleranceMm = 0,
+  startSample, start, away, toward, driveAnchor, sensorAnchor, mmPerDeg, sigmaFloorDeg, driveToleranceMm = 0,
 }) {
-  const base = await moveAndSample(start);
-  const farther = await moveAndSample(away);
-  const returned = await moveAndSample(start);
   const threshold = (a, b, axis) => 5 * Math.hypot(
     Math.max(sigmaFloorDeg, a.sigmaByMotorDeg[axis]),
     Math.max(sigmaFloorDeg, b.sigmaByMotorDeg[axis]),
@@ -21,6 +18,11 @@ export async function probeSpoolInterval(moveAndSample, {
     Number.isFinite(a.muByMotorDeg[axis]) && Number.isFinite(b.muByMotorDeg[axis])
     && Math.abs(a.muByMotorDeg[axis] - b.muByMotorDeg[axis]) <= Math.max(threshold(a, b, axis),
       axis === driveAnchor ? driveToleranceMm / mmPerDeg[axis] : 0));
+  // The reserve decision just sampled this target at the probe force.
+  // Keep the original repositioning if the tighter probe tolerance needs it.
+  const base = startSample && tracks(startSample, start) ? startSample : await moveAndSample(start);
+  const farther = await moveAndSample(away);
+  const returned = await moveAndSample(start);
   const outward = farther.muByMotorDeg[sensorAnchor] - base.muByMotorDeg[sensorAnchor];
   if (!recovers(base, returned, [driveAnchor])) throw new Error('Spool probe did not restore the held drive');
   if (!recovers(base, returned)) return { accepted: false, reason: 'hysteretic sensor return' };

@@ -1,0 +1,1 @@
+Six full simulated calibrations took 6.3% less machine time after removing repeated waits and correcting clock rounding. The largest saved coordinate error fell from 1.74 to 1.60 mm, though alternating fits disagreed more on stressed HP3. A faster pilot saved 53.1% across four stock machines and lost accuracy on all four, so it remains experimental.
