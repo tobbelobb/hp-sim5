@@ -49,7 +49,9 @@ speed for planned coordinated returns to the encoder origin. This controls
 the fastest motor. It defaults to the collection feed (1,400 mm/min).
 Positioning, measurement, corrective moves and slip recovery keep the
 ordinary feed. Returns include the move after successful force tuning.
-Use only a speed already verified on your machine. The
+Increasing return speed can change the fitted geometry. In one stress test,
+the largest error rose from 1.74 to 2.32 mm. Use only a speed already
+verified on your machine. The
 [machine time trials](../research/output/session-2026-12-13-autocal-machine-time/report.md)
 used simulated machines. They do not establish safe hardware speeds.
 
