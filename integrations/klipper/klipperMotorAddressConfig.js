@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { mapStepperNameToAnchorIndex, mapStepperNameToAxis } from './klipperMotionCore.js';
+import { mapStepperNameToAnchorIndex, mapStepperNameToAxis } from './klipperFirmwareModel.js';
 
 function stripComment(line) {
   const commentIndex = line.search(/[#;]/);

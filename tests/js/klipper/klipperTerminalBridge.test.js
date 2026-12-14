@@ -34,12 +34,12 @@ function createTempKlipperConfig(contents) {
 
 describe('createKlipperTerminalBridge', () => {
   let createKlipperTerminalBridge;
-  let mcuClockHzKlipperHost;
+  let stepAngleRad;
 
   beforeEach(async () => {
     jest.resetModules();
     ({ createKlipperTerminalBridge } = await import('../../../integrations/klipper/klipperTerminalBridge.js'));
-    ({ MCU_CLOCK_HZ_KLIPPER_HOST: mcuClockHzKlipperHost } = await import('../../../integrations/klipper/klipperFirmwareModel.js'));
+    ({ STEP_ANGLE_RAD: stepAngleRad } = await import('../../../integrations/klipper/klipperFirmwareModel.js'));
   });
 
   function createHarness(options = {}) {
@@ -221,47 +221,18 @@ rotation_distance: 246.20
         printedLiveOutput: true,
       });
 
-      expect(payloads).toHaveLength(5);
+      expect(payloads).toHaveLength(2);
       expect(payloads[0]).toEqual({
-        type: 'klipper_api_session_start',
+        type: 'commands',
         session: expect.stringMatching(/:1$/),
         gcode: 'G1 A1 B1',
-        clock_hz: mcuClockHzKlipperHost,
+        commands: expect.any(Array),
       });
+      const finalMove = payloads[0].commands.at(-1);
+      expect(finalMove.type).toBe('Move');
+      expect(finalMove.A / stepAngleRad).toBeCloseTo(2, 8);
+      expect(finalMove.B / stepAngleRad).toBeCloseTo(2, 8);
       expect(payloads[1]).toEqual({
-        type: 'klipper_api_stepper_batch',
-        session: expect.stringMatching(/:1$/),
-        gcode: 'G1 A1 B1',
-        batch: {
-          name: 'stepper_a',
-          first_clock: 0,
-          first_time: null,
-          last_clock: undefined,
-          last_time: null,
-          start_mcu_position: 0,
-          data: [[60000, 2, 0]],
-        },
-      });
-      expect(payloads[2]).toEqual({
-        type: 'klipper_api_stepper_batch',
-        session: expect.stringMatching(/:1$/),
-        gcode: 'G1 A1 B1',
-        batch: {
-          name: 'stepper_b',
-          first_clock: 0,
-          first_time: null,
-          last_clock: undefined,
-          last_time: null,
-          start_mcu_position: 0,
-          data: [[60000, 2, 0]],
-        },
-      });
-      expect(payloads[3]).toEqual({
-        type: 'klipper_api_session_end',
-        session: expect.stringMatching(/:1$/),
-        gcode: 'G1 A1 B1',
-      });
-      expect(payloads[4]).toEqual({
         type: 'reply',
         gcode: 'G1 A1 B1',
         reply: 'ok move',
@@ -297,10 +268,12 @@ rotation_distance: 246.20
         bridge.handleGcodeOutput('ok\n');
       });
 
-      const starts = payloads
-        .filter((payload) => payload.type === 'klipper_api_stepper_batch')
-        .map(({ batch: { name, start_mcu_position } }) => [name, start_mcu_position]);
-      expect(starts).toEqual([['stepper_a', 0], ['stepper_a', 2], ['stepper_a', 4], ['stepper_b', 0]]);
+      const cmdPayloads = payloads.filter((payload) => payload.type === 'commands');
+      expect(cmdPayloads).toHaveLength(2);
+      expect(cmdPayloads[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(4, 8);
+      expect(cmdPayloads[0].commands.at(-1).B).toBeUndefined();
+      expect(cmdPayloads[1].commands.at(-1).A / stepAngleRad).toBeCloseTo(6, 8);
+      expect(cmdPayloads[1].commands.at(-1).B / stepAngleRad).toBeCloseTo(2, 8);
     } finally {
       bridge.close();
     }
@@ -336,13 +309,11 @@ m569_address: 41.0
         handlersByStepper.get('stepper_b')({ first_clock: 0, start_mcu_position: 7, data: [[60000, 2, 0]] });
         bridge.handleGcodeOutput('ok\n');
       });
-      const batches = payloads.filter((payload) => payload.type === 'klipper_api_stepper_batch')
-        .map(({ batch: { name, start_mcu_position, data } }) => [name, start_mcu_position, data]);
-      expect(batches).toEqual([
-        ['stepper_a', 0, [[60000, -2, 0]]],
-        ['stepper_a', -2, [[60000, 3, 0]]],
-        ['stepper_b', 0, [[60000, 2, 0]]],
-      ]);
+      const cmdPayloads = payloads.filter((payload) => payload.type === 'commands');
+      expect(cmdPayloads).toHaveLength(1);
+      // stepper_a has invertDir: +2 logical -> -2 physical, then -3 logical -> +3 physical => net +1 step.
+      expect(cmdPayloads[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(1, 8);
+      expect(cmdPayloads[0].commands.at(-1).B / stepAngleRad).toBeCloseTo(2, 8);
       const result = await bridge.runGcodeCommand('M569.3 P40.0:41.0', async () => {
         bridge.handleGcodeOutput('Error: M569.3: Message not received\n');
       });
@@ -379,10 +350,11 @@ m569_address: 41.0
         bridge.handleGcodeOutput('ok\n');
       });
 
-      const starts = payloads
-        .filter((payload) => payload.type === 'klipper_api_stepper_batch' && payload.session === nextSession)
-        .map(({ batch: { start_mcu_position } }) => start_mcu_position);
-      expect(starts).toEqual([0]);
+      const nextCmds = payloads
+        .filter((payload) => payload.type === 'commands' && payload.session === nextSession);
+      expect(nextCmds).toHaveLength(1);
+      // Starts from 0 in the new session, moving by +2 steps (not +12 from the stale 520 batch).
+      expect(nextCmds[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(2, 8);
     } finally {
       bridge.close();
     }
@@ -412,22 +384,19 @@ m569_address: 41.0
         });
         stepperHandler({
           first_clock: 0,
+          first_time: 1.005,
           start_mcu_position: 0,
           data: [[60000, 1, 0]],
         });
       });
 
-      expect(payloads).toEqual(expect.arrayContaining([
-        {
-          type: 'klipper_api_trapq_batch',
-          session: expect.stringMatching(/:1$/),
-          gcode: 'G1 X100',
-          batch: {
-            name: 'toolhead',
-            data: [[1, 0.5, 0, 0, [0, 0, 0], [1, 0, 0]]],
-          },
-        },
-      ]));
+      const cmdPayload = payloads.find((payload) => payload.type === 'commands');
+      expect(cmdPayload).toMatchObject({
+        type: 'commands',
+        gcode: 'G1 X100',
+      });
+      // Step lands 5ms after trapq start (2.5 buckets -> buckets 0..2), preceded by no wall-clock pacer.
+      expect(cmdPayload.commands.at(-1).A / stepAngleRad).toBeCloseTo(1, 8);
     } finally {
       bridge.close();
     }

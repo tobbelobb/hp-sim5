@@ -14,9 +14,7 @@ import { createExternalCommandController } from '../../../hp-sim-3d/app/external
 import { SpoolStateComponent, SpoolTagComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { MachineTagComponent, World } from '../../../src/js/cable_joints_3d/ecs.js';
-import { createKlipperRawBridge } from '../../../integrations/klipper/klipperSimulatorBridge.js';
 import { createKlipperTerminalBridge } from '../../../integrations/klipper/klipperTerminalBridge.js';
-import { KlipperBucketedMotionCore } from '../../../integrations/klipper/klipperMotionCore.js';
 import { STEP_ANGLE_RAD } from '../../../integrations/klipper/klipperFirmwareModel.js';
 import { scheduleFirmwareRecording } from '../../../integrations/shared/scheduleFirmwareRecording.js';
 import { scheduledPrefix, scheduledStepCount } from '../../../integrations/shared/scheduledCommands.js';
@@ -24,7 +22,6 @@ import { createResearchControls } from '../../../hp-sim-3d/app/researchControls.
 import { RrfCanPlayer } from '../../../integrations/rrf/rrfCanPlayer.js';
 import { workerSink } from '../../../integrations/shared/firmwarePlayerWorker.js';
 
-jest.mock('../../../integrations/klipper/klipperSimulatorBridge.js', () => ({ createKlipperRawBridge: jest.fn() }));
 jest.mock('../../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../integrations/rrf/rrfCanPlayer.js?worker&url', () => '', { virtual: true });
 jest.mock('../../../hp-sim-3d/app/workers/simulationClock.js?worker&url', () => '', { virtual: true });
@@ -265,22 +262,18 @@ test('a failed worker fails the whole job and restores one stream for all machin
 
 test('external live traffic cannot fill or replace a waiting single-stream or split file job, while live sessions step freely', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
-  createKlipperRawBridge.mockReturnValue(fakeBridge);
 
-  // 1. Split-stream preset drops external commands and refuses Klipper API bridge; dropped commands are not replayed.
+  // 1. Split-stream preset drops external commands; dropped commands are not replayed.
   const { world, remote, workers, commands, step, angles } = setupTwoStreams();
   const socket = createExternalCommandController({ world, commands, logger: { info() {}, log() {}, warn() {} } });
   socket.handlePayload({ type: 'command', command: { type: 'Move', A: 1 } });
-  expect(commands.ensureExternalKlipperApiBridge()).toBeNull();
   workers.resetRemoteQueue();
   expect(remote.getQueueLength()).toBe(0);
 
-  // 2. Single-stream file upload waiting on step 0 also blocks pushExternalCommands and ensureExternalKlipperApiBridge.
+  // 2. Single-stream file upload waiting on step 0 also blocks pushExternalCommands.
   await commands.queueCommandFile({ name: 'upload.txt' });
   const fileWorker = remote.worker;
   expect(commands.pushExternalCommands([{ type: 'Move', A: 99 }])).toBe('rejected');
-  expect(commands.ensureExternalKlipperApiBridge()).toBeNull();
   expect(remote.worker).toBe(fileWorker);
   expect(remote.getQueueLength()).toBe(0);
   expect(step()).toBe(false);
@@ -289,7 +282,6 @@ test('external live traffic cannot fill or replace a waiting single-stream or sp
   // Once the file job drains, live traffic works and steps freely with empty queues.
   fileWorker.receive({ type: 'done' });
   expect(remote.isDrained()).toBe(true);
-  expect(commands.ensureExternalKlipperApiBridge()).toBe(fakeBridge);
   expect(step()).toBe(true);
   expect(commands.pushExternalCommands([{ type: 'Move', A: 7 }])).toBe('accepted');
   expect(step()).toBe(true);
@@ -484,92 +476,6 @@ function connectBridge(world, commands) {
   return socket;
 }
 
-test('a Klipper API session refused during a file job stays refused through its end, and the sender is told once', async () => {
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
-  createKlipperRawBridge.mockReturnValue(fakeBridge);
-  const { world, remote, workers, commands } = setupTwoStreams();
-  workers.resetRemoteQueue();
-  const socket = connectBridge(world, commands);
-  const apiMessages = () => fakeBridge.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
-  const rejections = () => BridgeSocket.last.sent.filter((message) => ['commands_rejected', 'motion_session_invalidated'].includes(message.type));
-  const batch = { name: 'stepper_a', data: [[1, 1, 0]] };
-
-  await commands.queueCommandFile({ name: 'upload.txt' });
-  const fileWorker = remote.worker;
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k7:1' });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k7:1' });
-  fileWorker.receive({ type: 'done' });
-  expect(remote.hasActiveFileJob()).toBe(false);
-  // Ownership is free again, but the rest of the refused session must not run as a suffix.
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k7:1' });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k7:1' });
-  expect(apiMessages()).toEqual([]);
-  expect(rejections()).toEqual([{ type: 'commands_rejected', reason: 'file_job_owns_playback', session: 'k7:1', kind: 'klipper_api_session' }]);
-
-  // A batch whose session start never arrived is refused too. Each new sender resets first.
-  socket.handlePayload({ type: 'reset', session: 'k8:1' });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k8:1' });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k8:1' });
-  expect(rejections().at(-1)).toMatchObject({ reason: 'klipper_api_session_not_started', session: 'k8:1' });
-  expect(apiMessages()).toEqual([]);
-
-  socket.handlePayload({ type: 'reset', session: 'k9:1' });
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k9:1' });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k9:1' });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k9:1' });
-  expect(apiMessages()).toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
-  expect(rejections()).toHaveLength(2);
-
-  // A file job that starts and drains between two batches of an accepted session ends that session.
-  fakeBridge.postMessage.mockClear();
-  socket.handlePayload({ type: 'reset', session: 'k10:1' });
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 'k10:1' });
-  await commands.queueCommandFile({ name: 'upload.txt' });
-  remote.worker.receive({ type: 'done' });
-  expect(remote.hasActiveFileJob()).toBe(false);
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 'k10:1' });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 'k10:1' });
-  expect(apiMessages()).toEqual(['api_motion_start']);
-  expect(rejections().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 'k10:1' });
-  expect(rejections()).toHaveLength(3);
-});
-
-test('an accepted Klipper API session is bound to the worker that started it, and never continues on a replacement', async () => {
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  jest.spyOn(console, 'error').mockImplementation(() => {});
-  const first = { postMessage: jest.fn(), terminate: jest.fn() };
-  const replacement = { postMessage: jest.fn(), terminate: jest.fn() };
-  createKlipperRawBridge.mockReturnValueOnce(first).mockReturnValue(replacement);
-  const { world, remote, workers, commands } = setupTwoStreams();
-  workers.resetRemoteQueue();
-  const socket = connectBridge(world, commands);
-  const batch = { name: 'stepper_a', data: [[1, 1, 0]] };
-  const types = (worker) => worker.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
-
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 's:1' });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 's:1' });
-  // The playing worker fails; ownership is free again, with no file job involved.
-  createKlipperRawBridge.mock.calls.at(-1)[1].onWorkerError('worker crashed');
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 's:1' });
-  socket.handlePayload({ type: 'klipper_api_session_end', session: 's:1' });
-  expect(types(first)).toEqual(['api_motion_start', 'api_motion_batch']);
-  expect(types(replacement)).toEqual([]);
-  expect(BridgeSocket.last.sent.filter((message) => message.type !== 'encoder_response')).toEqual([
-    { type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:1' },
-  ]);
-
-  // Handing playback to another worker without any reset invalidates the session too.
-  socket.handlePayload({ type: 'reset', session: 's:2' });
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session: 's:2' });
-  expect(types(replacement)).toEqual(['api_motion_start']);
-  remote.worker = first;
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch, session: 's:2' });
-  expect(types(replacement)).toEqual(['api_motion_start']);
-  expect(types(first)).toEqual(['api_motion_start', 'api_motion_batch']);
-  expect(BridgeSocket.last.sent.at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:2' });
-});
-
 test('a session invalidated by a world change it did not request moves and observes nothing until an acknowledged reset', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
@@ -629,94 +535,6 @@ test('a session invalidated by a world change it did not request moves and obser
   move(90);
   expect(target()).toBe(afterFile + 4);
   expect(notices().at(-1)).toEqual({ type: 'motion_session_invalidated', reason: 'world_or_ownership_changed', session: 's:2' });
-});
-
-test('Klipper streams separated by a normal tail drain keep their session; a swap before the tail drains ends it', async () => {
-  jest.spyOn(console, 'log').mockImplementation(() => {});
-  const bridges = [];
-  createKlipperRawBridge.mockImplementation(() => {
-    const bridge = { postMessage: jest.fn(), terminate: jest.fn() };
-    bridges.push(bridge);
-    return bridge;
-  });
-  const { world, remote, workers, commands, step } = setupTwoStreams();
-  workers.resetRemoteQueue();
-  const socket = connectBridge(world, commands);
-  const session = 'k:1';
-  const stream = (A) => {
-    socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-    socket.handlePayload({ type: 'klipper_api_stepper_batch', batch: { name: 'stepper_a', data: [] }, session });
-    socket.handlePayload({ type: 'klipper_api_session_end', session });
-    // The bridge worker plays its tail, then reports done, as in production.
-    const [emit, { onDone }] = createKlipperRawBridge.mock.calls.at(-1);
-    emit({ type: 'Move', A });
-    onDone();
-  };
-  const clock = () => {
-    socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
-    return BridgeSocket.last.sent.at(-1);
-  };
-
-  stream(1);
-  while (remote.getQueueLength() > 0 && step());
-  commands.finishJob();
-  expect(clock().sessionError).toBeUndefined();
-  stream(2);
-  expect(bridges).toHaveLength(2);
-  expect(bridges[1].postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_')))
-    .toEqual(['api_motion_start', 'api_motion_batch', 'api_motion_finish']);
-  expect(clock().sessionError).toBeUndefined();
-
-  // Another worker takes over before the tail has drained.
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-  socket.handlePayload({ type: 'klipper_api_session_end', session });
-  remote.worker = { postMessage() {} };
-  expect(clock().sessionError).toBe('world_or_ownership_changed');
-});
-
-test('a Klipper stream that starts while the previous one still plays its tail waits for it', async () => {
-  jest.spyOn(console, 'log').mockImplementation(() => {});
-  const bridges = [];
-  createKlipperRawBridge.mockImplementation(() => {
-    const bridge = { postMessage: jest.fn(), terminate: jest.fn() };
-    bridges.push(bridge);
-    return bridge;
-  });
-  const { world, workers, commands } = setupTwoStreams();
-  workers.resetRemoteQueue();
-  const socket = connectBridge(world, commands);
-  const types = (bridge) => bridge.postMessage.mock.calls.map(([message]) => message.type).filter((type) => type.startsWith('api_'));
-  const session = 'q:1';
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-  socket.handlePayload({ type: 'klipper_api_session_end', session });
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-  socket.handlePayload({ type: 'klipper_api_stepper_batch', batch: { name: 'stepper_a', data: [] }, session });
-  // Reads, pacing and resets stay answerable while the stream waits.
-  const read = await socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session });
-  expect(read).toEqual([expect.objectContaining({ type: 'encoder_response' })]);
-  expect(read[0].sessionError).toBeUndefined();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(bridges).toHaveLength(1);
-  expect(types(bridges[0])).toEqual(['api_motion_start', 'api_motion_finish']);
-  // The first worker plays its tail and reports done; only then does the next stream start, in order.
-  createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(types(bridges[1])).toEqual(['api_motion_start', 'api_motion_batch']);
-
-  // A third stream queued behind the second waits for the second's worker in turn.
-  socket.handlePayload({ type: 'klipper_api_session_end', session });
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-  socket.handlePayload({ type: 'klipper_api_session_end', session });
-  socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(bridges).toHaveLength(2);
-  createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(bridges).toHaveLength(3);
-  expect(types(bridges[2])).toEqual(['api_motion_start', 'api_motion_finish']);
-  createKlipperRawBridge.mock.calls.at(-1)[1].onDone();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(types(bridges[3])).toEqual(['api_motion_start']);
 });
 
 test('a socket payload with a null session is not anonymous', async () => {
@@ -914,50 +732,8 @@ test('research commands and bounded steps wait for a file job to finish its tail
   expect(remote.getQueueLength()).toBe(1);
 });
 
-test('a Klipper session\'s first move after a reset reaches its full target, also behind a torque-mode reply', () => {
-  const fakeBridge = { postMessage: jest.fn(), terminate: jest.fn() };
-  createKlipperRawBridge.mockReturnValue(fakeBridge);
-  const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
-  workers.resetRemoteQueue();
-  const socket = connectBridge(world, commands);
-  const target = () => steppers.m1.commandedAngle - steppers.m1.deltaAngle;
-  // The pacer worker plays each bucket as a Move in the bridge's count since the reset.
-  const play = (A, session) => {
-    socket.handlePayload({ type: 'klipper_api_session_start', clock_hz: 1e6, session });
-    createKlipperRawBridge.mock.calls.at(-1)[0]({ type: 'Move', A });
-    while (remote.getQueueLength() > 0 && step());
-  };
-
-  play(50, 'k:1');
-  expect(target()).toBe(50);
-  socket.handlePayload({ type: 'reset', session: 'k:2' });
-  play(3, 'k:2');
-  expect(target()).toBe(53);
-  // A torque-mode reply may carry the session's origin before its first move.
-  socket.handlePayload({ type: 'reset', session: 'k:3' });
-  socket.handlePayload({ type: 'command', command: { type: 'SetPositionMode', axis: 'A' }, session: 'k:3' });
-  play(2, 'k:3');
-  expect(target()).toBe(55);
-});
-
-test('Klipper bridge to page: each command moves by its own steps, across commands moving different axes and a reset', async () => {
-  // The pacer worker's decoder, without its real-time pacing: it plays a stream when it ends.
-  createKlipperRawBridge.mockImplementation((onCommand, { onDone }) => {
-    const core = new KlipperBucketedMotionCore();
-    return {
-      terminate() {},
-      postMessage({ type, batch }) {
-        if (type === 'api_motion_start') core.reset();
-        if (type === 'api_motion_batch') {
-          core.consumeStepperBatch({ stepperName: batch.name, firstClock: batch.first_clock, startMcuPosition: batch.start_mcu_position, data: batch.data });
-        }
-        if (type === 'api_motion_finish') {
-          core.flushCommands({ force: true }).forEach(onCommand);
-          onDone();
-        }
-      },
-    };
-  });
+test('Klipper bridge to page: each command moves by its own steps across axes, resets, and mid-playback world rebuilds', async () => {
+  let layeringEnabled = false;
   const { world, remote, workers, commands, step, steppers } = setupTwoStreams();
   const spoolB = world.createEntity();
   world.addComponent(spoolB, new SpoolTagComponent());
@@ -967,7 +743,31 @@ test('Klipper bridge to page: each command moves by its own steps, across comman
   world.addComponent(spoolB, stepperB);
   workers.resetRemoteQueue();
   remote.resetAxisMapping();
-  const page = connectBridge(world, commands);
+  const page = createExternalCommandController({
+    world,
+    url: 'ws://bridge',
+    WebSocketCtor: BridgeSocket,
+    logger: quietLogger,
+    featureFlags: {
+      get lineLayeringEnabled() { return layeringEnabled; },
+      setLineLayeringEnabledState(enabled) { layeringEnabled = enabled; return true; },
+      setPhysicsSubstepsState() {},
+      setClosedLoopMotorsEnabledState() {},
+    },
+    commands: {
+      ...commands,
+      handleUserReset() {
+        // Rebuilding the world clears queued motion and zeroes motors, as in the browser.
+        workers.resetRemoteQueue();
+        steppers.m1.commandedAngle = 0;
+        steppers.m1.deltaAngle = 0;
+        stepperB.commandedAngle = 0;
+        stepperB.deltaAngle = 0;
+      },
+    },
+  });
+  page.connect();
+  BridgeSocket.last.open();
   const steps = (stepper) => (stepper.commandedAngle - stepper.deltaAngle) / STEP_ANGLE_RAD;
 
   const client = { subscribe: jest.fn(async () => ({ header: ['interval', 'count', 'add'] })), unsubscribe: jest.fn() };
@@ -988,25 +788,39 @@ test('Klipper bridge to page: each command moves by its own steps, across comman
     await new Promise((resolve) => setTimeout(resolve, 0));
     const handlers = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
     // Klipper's MCU positions are absolute since its own start: two steps per command.
-    const command = async (name, startMcuPosition) => {
+    const command = async (name, startMcuPosition, { drain = true } = {}) => {
       await klipper.runGcodeCommand(`G1 ${name}`, async () => {
         handlers.get(name)({ first_clock: 0, start_mcu_position: startMcuPosition, data: [[60000, 2, 0]] });
         klipper.handleGcodeOutput('ok\n');
       });
       await Promise.all(delivered);
-      while (remote.getQueueLength() > 0 && step());
+      if (drain) while (remote.getQueueLength() > 0 && step());
       return [steps(steppers.m1), steps(stepperB)];
     };
 
     expect(await command('stepper_a', 500)).toEqual([2, 0]);
     expect(await command('stepper_b', -70)).toEqual([2, 2]);
     expect(await command('stepper_a', 502)).toEqual([4, 2]);
+
+    // A setting that rebuilds the world while a Klipper command still plays leaves
+    // the next command moving by only its own steps (no dropped pacer-worker drift).
+    await command('stepper_a', 504, { drain: false });
+    expect(remote.getQueueLength()).toBeGreaterThan(0);
+    await page.handlePayload({ type: 'simulation_settings', lineLayeringEnabled: true, session: klipper.motionGuard.session });
+    const [afterRebuildA, afterRebuildB] = await command('stepper_a', 506);
+    expect(afterRebuildA).toBeCloseTo(2, 10);
+    expect(afterRebuildB).toBeCloseTo(0, 10);
+
     const reset = klipper.resetSimulation({ timeoutMs: 1000 });
     await Promise.all(delivered);
     klipper.motionGuard.observe(BridgeSocket.last.sent.find((reply) => reply.type === 'reset_ack'));
     await reset;
-    expect(await command('stepper_b', -68)).toEqual([4, 4]);
-    expect(await command('stepper_a', 504)).toEqual([6, 4]);
+    const [afterResetB_A, afterResetB_B] = await command('stepper_b', -68);
+    expect(afterResetB_A).toBeCloseTo(0, 10);
+    expect(afterResetB_B).toBeCloseTo(2, 10);
+    const [afterResetA_A, afterResetA_B] = await command('stepper_a', 508);
+    expect(afterResetA_A).toBeCloseTo(2, 10);
+    expect(afterResetA_B).toBeCloseTo(2, 10);
   } finally {
     klipper.close();
   }
