@@ -455,6 +455,20 @@ def test_compliance_estimators_take_traced_probes_from_the_shared_replay():
     assert joint["num_traced_steps"] == joint["num_steps"] > 0
 
 
+def test_joint_intrinsic_ea_replays_storage_with_legacy_firmware_v0():
+    from autocal.tests.test_compliance import HP3_ANCHORS
+
+    dataset = _stored_probe_dataset(600.0, 300.0)
+    m666 = dataset["config"]["m666_before_data_collection"]
+    m666["Q"] = 0.0
+    expected = compliance.estimate_rope_and_structural_compliance(dataset, HP3_ANCHORS)
+    m666["V"] = 0
+    joint = compliance.estimate_rope_and_structural_compliance(dataset, HP3_ANCHORS)
+    assert joint["num_traced_steps"] == expected["num_traced_steps"] > 0
+    assert joint["rope_stiffness_n"] == pytest.approx(expected["rope_stiffness_n"], abs=1e-10)
+    assert joint["structural_compliance_mm_per_n"] == pytest.approx(expected["structural_compliance_mm_per_n"])
+
+
 def test_no_autocal_payout_consumer_converts_storage_outside_the_replay():
     """A14 reopens if a consumer bypasses `replay_spool_material`: only flex.py may call rho directly."""
     import re

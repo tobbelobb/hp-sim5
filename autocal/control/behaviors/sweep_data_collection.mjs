@@ -426,7 +426,7 @@ export function buildM666AdjustmentCommand({ forcedBaseRadii = null, forcedBuild
   }
   if (Number.isFinite(forcedBuildupFactor)) {
     fields.push(`Q${formatM666Number(Number(forcedBuildupFactor))}`);
-    // Buildup replaces spool flattening and strained storage; RRF rejects them together.
+    // RRF cannot yet combine buildup with tension-dependent storage.
     if (Number(forcedBuildupFactor) !== 0) {
       fields.push('K0', 'V0');
     }

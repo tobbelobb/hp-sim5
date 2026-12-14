@@ -265,10 +265,13 @@ def dataset_stretch(
     num_anchors = int(dataset["num_anchors"])
     config = dataset.get("config") or {}
     m666 = config.get("m666_before_data_collection") or {}
-    model = FlexModel.from_m666(m666, num_axes=num_anchors, spring_k_multiplier=spring_k_multiplier)
+    has_intrinsic_fit = (rope_stiffness_n is not None and np.isfinite(rope_stiffness_n)
+                         and float(rope_stiffness_n) > 0.0)
+    model = FlexModel.from_m666(m666, num_axes=num_anchors, spring_k_multiplier=spring_k_multiplier,
+                               use_intrinsic_storage=has_intrinsic_fit and bool(dataset.get("spool_trace")))
     if model is None:
         return None
-    if rope_stiffness_n is not None and np.isfinite(rope_stiffness_n) and float(rope_stiffness_n) > 0.0:
+    if has_intrinsic_fit:
         model = model.with_rope_stiffness(float(rope_stiffness_n))
     if structural_compliance_mm_per_n is not None:
         model = model.with_structural_compliance(structural_compliance_mm_per_n)
