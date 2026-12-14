@@ -20,7 +20,11 @@ from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _enable_calibrated_flex, _gcode_reply_error
 from autocal.firmware_apply import apply_calibration
 from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
-from autocal.compliance import assess_compliance_probe_sufficiency, with_known_rope_storage
+from autocal.compliance import (
+    EXPORTABLE_M666_S_PROVENANCES,
+    assess_compliance_probe_sufficiency,
+    with_known_rope_storage,
+)
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import (
     profile_policy_error,
@@ -461,12 +465,16 @@ def _full_auto_loop(
             _log_console(f"Structural compliance (M666.1): {m666_1}")
         if isinstance(measured_stiffness, dict):
             cfg_prov = str(measured_stiffness.get("configured_stiffness_provenance", "unverified"))
-            if bool(measured_stiffness.get("export_m666_s", False)) and measured_stiffness.get("stiffness_n") is not None:
-                s_val = float(measured_stiffness.get("intrinsic_rope_stiffness_n", measured_stiffness["stiffness_n"]))
+            if (
+                bool(measured_stiffness.get("export_m666_s", False))
+                and measured_stiffness.get("stiffness_provenance") in EXPORTABLE_M666_S_PROVENANCES
+                and measured_stiffness.get("intrinsic_rope_stiffness_n") is not None
+            ):
+                s_val = float(measured_stiffness["intrinsic_rope_stiffness_n"])
                 _log_console(
                     f"Intrinsic rope stiffness (M666 S): S{s_val:.1f} N "
                     f"(source={measured_stiffness.get('source', 'measured')}, "
-                    f"provenance={measured_stiffness.get('stiffness_provenance', 'joint_identified')}, "
+                    f"provenance={measured_stiffness['stiffness_provenance']}, "
                     f"k={float(measured_stiffness.get('k_hat', 1.0)):.4f})"
                 )
             elif bool(measured_stiffness.get("export_m666_1_c", False)):

@@ -3,22 +3,27 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import random
 import re
 import sys
 
-ABLATION = Path(sys.argv[1])
-RUNS = ABLATION / "runs"
-GRADES = ABLATION / "grades"
+OUT_ROOT = Path(sys.argv[1])
+EVIDENCE_DIR = Path(__file__).resolve().parents[1]
+TASKS_DIR = (OUT_ROOT / "tasks") if (OUT_ROOT / "tasks").is_dir() else (EVIDENCE_DIR / "tasks")
+RUNS = OUT_ROOT / "runs"
+GRADES = OUT_ROOT / "grades"
 PACKETS = GRADES / "packets"
 PACKETS.mkdir(parents=True, exist_ok=True)
+WT_ROOT = os.environ.get("ABLATION_WT_ROOT", "")
 
 
 def sanitize(text: str) -> str:
-    # Remove any worktree path or run ID that could reveal arm assignment.
-    text = re.sub(r"/home/torbjorn/repos/hp-sim5-ablation-wt/run-[A-Za-z0-9_-]+", "<WORKTREE>", text)
-    text = re.sub(r"run-T\d+-[PFM]\b", "run-<BLIND>", text)
+    if WT_ROOT:
+        text = re.sub(re.escape(WT_ROOT.rstrip("/")) + r"/run-[A-Za-z0-9_-]+", "<WORKTREE>", text)
+    text = re.sub(r"[^\s'\"`]+/hp-sim5-ablation-wt/run-[A-Za-z0-9_-]+", "<WORKTREE>", text)
+    text = re.sub(r"\brun-T\d+-[PFM]\b", "run-<BLIND>", text)
     return text
 
 
@@ -62,7 +67,7 @@ def main():
     for task, dirs in sorted(by_task.items()):
         shuffled = list(dirs)
         rng.shuffle(shuffled)
-        prompt = (ABLATION / "tasks" / f"{task}.txt").read_text().strip()
+        prompt = (TASKS_DIR / f"{task}.txt").read_text().strip()
         lines = [
             f"# Blind Grading Packet: {task}",
             "",
@@ -81,7 +86,9 @@ def main():
             diff_text = sanitize((run_dir / "diff.patch").read_text() if (run_dir / "diff.patch").is_file() else "")
             status_text = sanitize((run_dir / "status.txt").read_text() if (run_dir / "status.txt").is_file() else "")
             exit_text = (run_dir / "exit.txt").read_text() if (run_dir / "exit.txt").is_file() else ""
-            if task == "T2" and "REVIEW_CLEAN=true" in exit_text:
+            if "DIFF_CAPTURE_OK=false" in exit_text:
+                diff_text = "(ERROR: diff capture failed during run; inspect diff.stderr.txt)"
+            elif task == "T2" and "REVIEW_CLEAN=true" in exit_text:
                 diff_text = "(no files modified beyond the planted patch)"
             if len(diff_text) > 12000:
                 diff_text = diff_text[:12000] + "\n... [diff truncated at 12000 chars] ...\n"
