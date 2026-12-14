@@ -230,6 +230,8 @@ def test_impaired_benchmark_scenarios_prepare_fingerprint_and_score(tmp_path):
         assert scene_path is not None and scene_path.is_file()
         txt = scene_path.read_text()
         assert 'cablePath:hysteresisFraction = 0.35' in txt
+        slope = json.loads((history.ROOT / history.STRESS_SPOOL_FIXTURE).read_text())[scenario]
+        assert f'cablePath:spoolRadialFlattening = {slope:.17g}' in txt
         assert 'cablePath:hysteresisRecoveryTime = 90' in txt
         assert 'stepper:stictionTorque' in txt
         assert 'stepper:stictionSpeed = 0.25' in txt

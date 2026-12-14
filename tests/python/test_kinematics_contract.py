@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import subprocess
+from textwrap import dedent
 
 import numpy as np
 import pytest
@@ -107,6 +108,34 @@ def test_forward_cli_freezes_contact_state_through_pose_queries(tmp_path):
         np.testing.assert_allclose(np.array(fields[:3], dtype=float), pos, atol=.001)
     malformed = subprocess.run([executable], input=cfg + ' B1 0 1\n', text=True, capture_output=True)
     assert malformed.returncode != 0
+
+
+def test_standalone_storage_defaults_keep_legacy_model(tmp_path):
+    flex = ROOT / 'flex-compensation-dev/hangprinter-flex-compensation'
+    forward = ROOT / 'forward-transform-dev/hangprinter-forward-transform'
+    executable = tmp_path / 'spool_defaults'
+    source = dedent("""\
+        #include <cassert>
+        #include <sstream>
+        #include "spool_snapshot.hpp"
+
+        int main() {
+            FlexConfig config;
+            assert(config.spoolBuildupFactor == 0.043003F);
+            assert(config.spoolFlattening == 0.0F && !config.strainedSpoolStorage);
+            assert(config.initialStorageTension[0] == 0.0F);
+            assert(config.structuralCompliance[0] == 0.0F);
+            config.spoolBuildupFactor = 0.0F;
+            config.homeTension[0] = 60.0F;
+            assert(config.initialStorageTension[0] == 0.0F);
+            std::istringstream payload("0 1 60 0 0 0 0");
+            assert(parseSpoolPayload(payload, config, 1));
+            assert(config.physicsState.active_flags & HP_PHYSICS_FLAG_SPOOL_HISTORY);
+        }
+    """)
+    subprocess.run(['c++', '-std=c++20', '-I', flex, '-I', forward, '-x', 'c++', '-', '-o', executable],
+                   input=source, text=True, check=True)
+    subprocess.run([executable], check=True)
 
 
 def test_spool_history_reference_contract_across_layers(tmp_path):

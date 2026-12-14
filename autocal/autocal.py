@@ -17,9 +17,10 @@ if str(REPO_ROOT) not in sys.path:
 from autocal.observations import load_observations
 from autocal.sweep_strategy import DENSE_POINTS, JOINT_ATTEMPTS, JOINT_MACHINES, JOINT_POINTS, MIN_PROFILED_PATHS, JointBudgetExhausted
 from autocal._autocal_common import *  # noqa: F401,F403
-from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
+from autocal._autocal_common import _enable_calibrated_flex, _gcode_reply_error
+from autocal.firmware_apply import apply_calibration
 from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
-from autocal.compliance import assess_compliance_probe_sufficiency
+from autocal.compliance import assess_compliance_probe_sufficiency, with_known_rope_storage
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
 from autocal.equal_strain import (
     profile_policy_error,
@@ -382,6 +383,25 @@ def _full_auto_loop(
         m666 = _m666_from_plan(best_plan)
         m666_1 = _m666_1_from_plan(best_plan)
         measured_stiffness = best_plan.get("measured_stiffness")
+        model = best_plan.get("physical_model")
+        continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
+                     or getattr(model, "compliance_estimator", None) == "continued")
+        recorded_m666 = (dataset_now.get("config") or {}).get("m666_before_data_collection")
+        if (not no_collect and firmware == "rrf" and not continued and (recorded_m666 or m666 or m666_1)
+                and not (summary_meta or {}).get("buildup_report_only")):
+            try:
+                fitted_dataset = best_plan.get("dataset") or dataset_now
+                fitted_m666 = (fitted_dataset.get("config") or {}).get("m666_before_data_collection") or {}
+                known_ea = (_float_or_none(fitted_m666.get("S"))
+                            if getattr(model, "stiffness_provenance", None) == "intrinsic_known" else None)
+                reply = _calibration_gcode("M666")
+                m666 = _enable_calibrated_flex(
+                    m666, reply, known_rope_ea=known_ea,
+                    fitted_storage=(bool(fitted_dataset.get("spool_trace")) and fitted_m666.get("V") == 1),
+                )
+            except Exception as exc:
+                _log_console(f"; could not check current flex mode: {exc}")
+                return _finalize(1)
         anchors = best_plan.get("anchors")
         sheave_delta = float(getattr(best_plan.get("physical_model"), "sheave_friction_n", 0.0))
         # Firmware and transforms take D per axis (N per line); no target reads it yet.
@@ -493,14 +513,11 @@ def _full_auto_loop(
             label = best_flags or best_run or "default"
             _log_console(f"Selected variant/flag setup: {label}")
 
-        model = best_plan.get("physical_model")
         if joint_sweeps and meta_for_summary.get("buildup_report_only"):
             _log_console("; Joint calibration with nonzero spool buildup is report-only. No settings applied.")
             if headless_sim is not None:
                 headless_sim.manifest["stop_reason"] = "joint-buildup-report-only"
             return _finalize(0)
-        continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
-                     or getattr(model, "compliance_estimator", None) == "continued")
         if continued:
             _log_console("; continued-loading calibration is report-only")
             return _finalize(0)
@@ -514,6 +531,8 @@ def _full_auto_loop(
                 headless_sim.apply_parameters([m669, m666, m666_1])
             except Exception as exc:
                 _log_console(f"; failed to apply parameters: {exc}")
+                for note in getattr(exc, "__notes__", ()):
+                    _log_console(f"; {note}")
                 return _finalize(1)
             return _finalize(0)
         commands_to_send = [
@@ -528,49 +547,17 @@ def _full_auto_loop(
                 _log_console("; --firmware klipper set; skipping M669/M666/M666.1 send.")
             else:
                 applying_solution = True
-                for name, cmd in commands_to_send:
-                    _log_console(f"Sending {cmd} to {rrf_server}")
-                    try:
-                        reply = provider.send_gcode(rrf_server, cmd)
-                    except Exception as exc:
-                        _log_console(f"; failed to send {name}: {exc}")
-                        return _finalize(1)
-                    reply = reply.strip()
-                    if reply:
-                        _log_line(f"; {name} reply: {reply}")
-                    err = _gcode_reply_error(reply)
-                    if err:
-                        _log_console(f"; firmware rejected {name}: {err}")
-                        return _finalize(1)
-                readbacks: Dict[str, str] = {}
-                for query in [name for name, _ in commands_to_send]:
-                    try:
-                        readbacks[query] = provider.send_gcode(rrf_server, query).strip()
-                    except Exception as exc:
-                        _log_console(f"; failed to verify {query} readback: {exc}")
-                        return _finalize(1)
+
+                def send_for_application(command):
+                    _log_console(f"Sending {command} to {rrf_server}")
+                    return provider.send_gcode(rrf_server, command)
+
                 try:
-                    _verify_applied_firmware_parameters(
-                        [cmd for _, cmd in commands_to_send],
-                        m669_reply=readbacks.get("M669"),
-                        m666_reply=readbacks.get("M666"),
-                        m666_1_reply=readbacks.get("M666.1"),
-                    )
+                    apply_calibration(send_for_application, [cmd for _, cmd in commands_to_send], {})
                 except Exception as exc:
-                    _log_console(f"; firmware verification failed before M500: {exc}")
-                    return _finalize(1)
-                _log_console(f"Sending M500 to {rrf_server}")
-                try:
-                    save_reply = provider.send_gcode(rrf_server, "M500")
-                except Exception as exc:
-                    _log_console(f"; failed to send M500: {exc}")
-                    return _finalize(1)
-                save_reply = save_reply.strip()
-                if save_reply:
-                    _log_line(f"; M500 reply: {save_reply}")
-                save_err = _gcode_reply_error(save_reply)
-                if save_err:
-                    _log_console(f"; M500 failed: {save_err}")
+                    _log_console(f"; failed to apply parameters: {exc}")
+                    for note in getattr(exc, "__notes__", ()):
+                        _log_console(f"; {note}")
                     return _finalize(1)
         else:
             _log_console("Sending M669 skipped (no command available)")
@@ -678,6 +665,13 @@ def _full_auto_loop(
         if not keep_sim_alive:
             resources.callback(_stop_process, sim_process)
         provider.wait_for_ready(f"http://localhost:{target_port}")
+
+    def _calibration_gcode(command: str) -> str:
+        reply = (headless_sim.request("gcode", line=command)["result"].get("reply", "")
+                 if headless_sim is not None else provider.send_gcode(rrf_server, command))
+        if error := _gcode_reply_error(reply):
+            raise RuntimeError(error)
+        return reply
 
     # The configured machine may differ from the stock simulator config.
     # Decide once, before issuing any collection command or writing a marker.
@@ -808,6 +802,9 @@ def _full_auto_loop(
     ) -> Tuple[bool, Optional[Dict[str, object]]]:
         if compliance_probe_schedule != "adaptive" or _arg_has_flag(collector_args_eff, "--no-compliance-probe"):
             return True, None
+        provenance = getattr(physical_model, "stiffness_provenance", None) or stiffness_provenance
+        if dataset is not None:
+            dataset = with_known_rope_storage(dataset, provenance)
         decision = assess_compliance_probe_sufficiency(
             dataset, anchors, home_offsets_mm, estimator=compliance_estimator,
             winding_anchors=getattr(physical_model, "winding_anchors", None),
@@ -1934,9 +1931,11 @@ def _full_auto_loop(
                 frozen = {**plan, "dataset": merged}
                 options = {**selected["planning_options"], "collector_output": collector_output}
                 plan = plan_ellipse_sweep(frozen, work_path, **options)
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as exc:
         if applying_solution:
-            _log_console("; application interrupted; firmware outcome is unknown, stopping without retry")
+            _log_console("; application interrupted; stopping without retry")
+            for note in getattr(exc, "__notes__", ()):
+                _log_console(f"; {note}")
             if headless_sim is not None:
                 headless_sim.manifest["stop_reason"] = "apply-interrupted"
             return _finalize(130)
@@ -2085,8 +2084,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--compliance-estimator", choices=("settled", "transient", "continued"),
                         help="Compliance probe stiffness estimator: settled (default), transient decomposition, or continued loading after a preload (experimental bearing probe).")
     parser.add_argument("--known-rope-ea", action="store_true",
-                        help="Declare that the machine's configured M666 S is an independently measured intrinsic rope EA "
-                             "(bench/datasheet). Preserves M666 S and identifies L3 structural compliance (M666.1 C) from probes.")
+                        help="Declare that configured M666 S is independently known intrinsic rope EA. "
+                             "Keeps M666 S, enables strained storage on supported constant-radius drums, "
+                             "and allows probes to identify structural compliance (M666.1 C).")
     args = parser.parse_args(argv)
     args.default_precision = args.precision is None
     if args.research_replay:

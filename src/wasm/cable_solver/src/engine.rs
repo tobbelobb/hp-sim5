@@ -409,22 +409,10 @@ impl SpoolEnd {
     }
 }
 
-/// Default radial compliance of rope on a drum, k_r·R in m²/N. A rope pressed onto a drum of
-/// radius R carries line load F/R, so its centreline sinks by F/(R·E_t) whatever its diameter.
-/// An effective E_t ≈ 67 MPa follows from k_r = 0.299 µm/N (physical cable Newtons, F_true = √2·f_logged
-/// for the 90° SW-G3.1 carriage-pulley sensor) on the R = 50.18 mm DaRUS-5171 D-Pro rig. Stored
-/// negated in `Cable::spool_config` so explicit per-cable k_r (m/N, >= 0) stays distinct.
-const DEFAULT_SPOOL_RADIAL_COMPLIANCE: f64 = 0.299e-6 * 0.05018;
-
-/// Running-radius contraction per newton at radius `r` (negative `k_r` is a compliance in m²/N).
-fn flattening_at(k_r: f64, r: f64) -> f64 {
-    if k_r < 0.0 { -k_r / r } else { k_r }
-}
-
 fn spool_rho(radius: f64, k_r: f64, cpl: f64, strained: bool, tension: f64) -> f64 {
     let f = tension.max(0.0);
     let r_scale = if k_r.is_finite() && k_r != 0.0 && radius > EPS {
-        ((radius - flattening_at(k_r, radius) * f) / radius).max(0.5)
+        ((radius - k_r * f) / radius).max(0.5)
     } else {
         1.0
     };
@@ -600,7 +588,7 @@ impl Cable {
     }
     fn spool_config(&self) -> (f64, bool, f64) {
         let elastic = self.data[path::COMPLIANCE_PER_LENGTH].is_finite() && self.data[path::COMPLIANCE_PER_LENGTH] > EPS;
-        let k_r = self.radial_flattening.unwrap_or(if elastic { -DEFAULT_SPOOL_RADIAL_COMPLIANCE } else { 0.0 });
+        let k_r = self.radial_flattening.unwrap_or(0.0);
         let strained = self.strained_spool.unwrap_or(elastic);
         let init_f = if self.init_storage_tension.is_finite() && self.init_storage_tension > 0.0 {
             self.init_storage_tension
@@ -3198,7 +3186,7 @@ impl PhysicsWorld {
                                         // coil unwinding: error is O(F/EA + k_r*|F_L - F_S|/R) (<0.3%
                                         // for braided Dyneema/Vectran in the linear-elastic regime).
                                         let force = segment_tension(c, i, &self.entities, self.options[opt::LAYERING] != 0.0);
-                                        r_eff = (r - flattening_at(k_r, r) * force).max(0.5 * r);
+                                        r_eff = (r - k_r * force).max(0.5 * r);
                                     }
                                 }
                                 stored = (if c.cw(li, side == 0) { 1.0 } else { -1.0 }) * r_eff;

@@ -74,6 +74,7 @@ from autocal.active_learning import (
     total_information_matrix,
 )
 from autocal.anchor_seed import build_anchor_initial_guess, _expand_to_num_axes, _extract_m666
+from autocal.flex import supports_strained_storage
 from autocal.slideprinter_2d.calibrate import calibrate_elliptical
 from autocal.dataset_roles import normalize_dataset_point_roles as _normalize_dataset_point_roles
 from autocal.slideprinter_2d.ellipse_cost import EllipseCostFunction
@@ -684,7 +685,7 @@ def _format_m666_from_length_model(
         parts.append(f"R{radii_spec}")
     if q_spec is not None:
         parts.append(f"Q{q_spec}")
-        # Buildup replaces spool flattening and strained storage; RRF rejects them together.
+        # RRF cannot yet combine buildup with tension-dependent storage.
         if np.any(buildup_vals != 0):
             parts.extend(("K0", "V0"))
     if s_spec is not None:
@@ -693,10 +694,16 @@ def _format_m666_from_length_model(
 
 
 def _m666_from_plan(plan: Dict[str, object]) -> Optional[str]:
-    return _format_m666_from_length_model(
+    command = _format_m666_from_length_model(
         plan.get("length_model"),
         measured_stiffness=plan.get("measured_stiffness"),
     )
+    dataset = plan.get("dataset") or {}
+    m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
+    if (command and dataset.get("spool_trace") and (_read_m666_value(command, "S") or 0) > 0
+            and _read_m666_value(command, "V") is None and supports_strained_storage(m666)):
+        return command + " V1"
+    return command
 
 
 def _format_m666_1_from_measured_stiffness(measured_stiffness: object) -> Optional[str]:
@@ -731,6 +738,29 @@ def _gcode_reply_error(reply: object) -> Optional[str]:
     if text and _GCODE_ERROR_RE.search(text):
         return text
     return None
+
+
+def _read_m666_value(reply: str, letter: str) -> Optional[float]:
+    match = re.search(rf"\b{letter}([-+\d.eE]+)(?=\s|$)", reply)
+    return _float_or_none(match[1]) if match else None
+
+
+def _enable_calibrated_flex(
+    command: Optional[str], reply: str, *, known_rope_ea: Optional[float], fitted_storage: bool
+) -> Optional[str]:
+    """Apply supported compensation only after selecting the fit."""
+    intrinsic_export = (_read_m666_value(command or "", "S") or 0) > 0
+    live_ea = _read_m666_value(reply, "S")
+    known_configured_ea = live_ea is not None and live_ea > 0 and live_ea == known_rope_ea
+    if not (intrinsic_export or known_configured_ea):
+        return command
+    parts = [command or "M666"]
+    if (fitted_storage and _read_m666_value(reply, "Q") == 0
+            and _read_m666_value(reply, "V") == 0 and _read_m666_value(command or "", "V") is None):
+        parts.append("V1")
+    if _read_m666_value(reply, "F") == 0:
+        parts.append("F1")
+    return " ".join(parts) if command or len(parts) > 1 else None
 
 
 def _verify_applied_firmware_parameters(
@@ -826,6 +856,18 @@ def _verify_applied_firmware_parameters(
                     and abs(float(reported_s.group(1)) - float(wanted_s.group(1)))
                     <= max(1.0, 1e-3 * abs(float(wanted_s.group(1))))
                 ):
+                    raise RuntimeError(f"Firmware did not accept {command}: {m666_text}")
+            for flag in "KVF":
+                wanted = _read_m666_value(command, flag)
+                if wanted is None:
+                    continue
+                reported = _read_m666_value(m666_text, flag)
+                # A buildup write clears both storage options on current RRF.
+                # Older firmware has neither setting to report.
+                if flag in "KV" and wanted == 0 and reported is None:
+                    continue
+                tolerance = 0.00005 if flag == "K" else 0
+                if reported is None or abs(reported - wanted) > tolerance:
                     raise RuntimeError(f"Firmware did not accept {command}: {m666_text}")
 
 

@@ -933,7 +933,7 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     assert!((r2 / g2 - r1 / g1).abs() < 1e-4, "dt=2ms vs 1ms diverged: {} vs {}", r2 / g2, r1 / g1);
     assert!((r1 / g1 - r05 / g05).abs() < 5e-5, "dt=1ms vs 0.5ms diverged: {} vs {}", r1 / g1, r05 / g05);
 
-    // (d) Unconfigured elastic spools match explicit D-Pro reference parameters.
+    // (d) Elastic spools default to strained storage with zero flattening and zero prewind.
     let make_default = || {
         let test = wheel(0, [-1.0, 0.0, 0.0], r, 0.5, 1e6, None);
         let load = wheel(1, [1.0, 0.0, 0.0], r, 0.5, 1e6, None);
@@ -944,14 +944,15 @@ fn per_cable_params_hysteresis_capstan_timestep_convergence_and_legacy_parity() 
     };
     let mut wa = make_default();
     let mut wb = make_default();
-    wb.set_cable_spool_params(0, 0.299e-6 * 0.05018 / r, true, 0.0);
-    for _ in 0..100 {
+    wb.set_cable_spool_params(0, 0.0, true, 0.0);
+    for speed in [20.0; 100].into_iter().chain([-20.0; 50]) {
         for ww in [&mut wa, &mut wb] {
-            ww.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -20.0]);
-            ww.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, -20.0]);
+            ww.entities[0][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, speed]);
+            ww.entities[1][ent::ANGULAR_VELOCITY..ent::ANGULAR_VELOCITY + 3].copy_from_slice(&[0.0, 0.0, speed]);
             ww.step(0.001).unwrap();
         }
     }
+    assert!(wa.spool_coil_count(0, 0) > 0);
     assert!(
         wa.path_data(0).iter().zip(wb.path_data(0)).all(|(a, b)| a.to_bits() == b.to_bits()),
         "default path_data must match bit-for-bit"

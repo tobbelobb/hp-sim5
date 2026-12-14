@@ -121,6 +121,7 @@ def test_legacy_recording_cannot_change_fit_plan_stop_or_applied_firmware(tmp_pa
         before = dataset.read_bytes()
         sent.clear()
         commands.clear()
+        commands["M669"] = "M669 A9:2:3 B6:1:0 C0:5:0 D0:0:8"
         fit_parameters.clear()
         plans.clear()
         decisions.clear()
@@ -131,7 +132,7 @@ def test_legacy_recording_cannot_change_fit_plan_stop_or_applied_firmware(tmp_pa
         assert dataset.read_bytes() == before
         assert any(cfg is not None for cfg in plans)
         assert decisions and fit_parameters
-        assert sent[0].startswith("M669 ") and sent[-1] == "M500"
+        assert sent[0] == "M669" and sent[1].startswith("M669 ") and sent[-1] == "M500"
         log = dataset.with_suffix(".full_auto_log.jsonl")
         [summary] = [row for line in log.read_text().splitlines()
                      if (row := json.loads(line)).get("event") == "summary"]

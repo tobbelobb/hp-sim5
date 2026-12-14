@@ -29,16 +29,14 @@ braided Dyneema (typically 0.5–1.5 mm, multi-layer ungrooved spools).** Each m
 
 - Elastic spools store material at its winding strain by default, using the cable's configured
   axial stiffness. This needs no new parameter.
-- Elastic spools also contract their running radius with tension by default. A rope pressed onto a
-  drum of radius `R` carries line load `F/R`, so its centreline sinks by `F/(R·E_t)` independently of
-  rope diameter. The default `k_r = 1.50e-8 m²/N / R` (effective `E_t ≈ 67 MPa`) reproduces the
-  identified `0.299 µm/N` (in physical Newtons, `F_true = √2 · f_logged`) on the `R = 50.18 mm`
-  D-Pro rig and gives `0.306 µm/N` on COPacabana's 49 mm drums. Coil-on-coil bedding of thin line
-  on multi-layer spools is unmeasured; identify it on Hangprinter hardware before trusting absolute
-  flattening there.
+- Radius contraction defaults to zero. The D-Pro rig measured `k_r = 0.299 µm/N`
+  at a drum radius of 50.18 mm (physical tension `F_true = √2 · f_logged`).
+  Its equivalent firmware coefficient is `K = k_r · R ≈ 0.015 mm²/N`.
+  The lab replay supplies the identified coefficient for each rope. Coil-on-coil
+  bedding of thin line on Hangprinter drums is still unmeasured.
 - Opt out with `strainedSpoolStorage = false` and `spoolRadialFlattening = 0` (world resources or
-  `cablePath:` attributes) to isolate effects or reproduce legacy controls. A `cablePath:` value
-  `>= 0` in m/N overrides the default per cable.
+  `cablePath:` attributes) to isolate effects or reproduce legacy controls. Supply a
+  machine-specific `cablePath:spoolRadialFlattening` in m/N when justified.
 
 ## File formats
 
