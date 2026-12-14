@@ -636,13 +636,15 @@ test('preloaded hybrid drums retain their cable and tension on the first station
   try {
     const paths = world.query([CablePathComponent]).map(id => world.getComponent(id, CablePathComponent));
     const stored = paths.map(path => path.stored[0]);
-    assert.equal(paths.length, 8);
+    const homeSpanLoads = [90.51, 84.99, 90.51, 84.15, 40.16, 34.93, 35.64, 30.83];
+    assert.equal(paths.length, homeSpanLoads.length);
     world.update(dt);
     paths.forEach((path, i) => {
-      assert.equal(path.spoolRadialFlattening, null); // Inherits the radius-scaled solver default.
+      assert.equal(path.spoolRadialFlattening, 0.299e-6 * 0.05018 / 0.049);
+      assert.ok(path.initialStorageTension > 0);
       assert.ok(Math.abs(path.stored[0] - stored[i]) < 1e-6);
       const span = world.getComponent(path.jointEntities.at(-1), CableJointComponent);
-      assert.ok(Math.abs(span.constraintForceMagnitude - path.initialStorageTension) < 1);
+      assert.ok(Math.abs(span.constraintForceMagnitude - homeSpanLoads[i]) < 1);
     });
   } finally {
     world.getResource('cableSolverBackend').dispose();

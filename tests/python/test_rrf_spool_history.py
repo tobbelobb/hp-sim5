@@ -40,6 +40,44 @@ def _run_gcode(binary, code, config='config_hp4.g', *, expect_error=False):
 
 
 @pytest.mark.slow
+def test_rrf_storage_defaults_follow_the_machine_profile(firmware_simulator):
+    binary = firmware_simulator
+    bare = 'M669 K0\nM669 K6\nM666\n'
+    _, _, output = _run_gcode(binary, bare)
+    assert 'Q0.0070 K0.0000 V0' in output
+    assert 'F0 B0 P0' in output
+
+    _, _, output = _run_gcode(binary, 'M666 T40:40:40:40\nM666\nM666.1\nM409 K"move.kinematics"\n')
+    assert 'Q0.0000 K0.0000 V1' in output
+    assert 'T40.00:40.00:40.00:40.00' in output
+    assert 'Z0.00:0.00:0.00:0.00' in output
+    assert 'M666.1 C0.000000:0.000000:0.000000:0.000000' in output
+    assert 'F1 B0 P0' in output
+    assert '"spoolUncertain":true' in output
+
+    _, _, output = _run_gcode(binary, 'M666\nM666 V1\n', config='config_hp4_w_line_layers.g',
+                              expect_error=True)
+    assert 'Q0.6366 K0.0000 V0' in output
+    assert 'F1 B0 P0' in output
+    assert 'Q cannot be combined' in output
+
+
+@pytest.mark.slow
+def test_rrf_storage_mode_changes_and_rollback_preserve_uncertainty(firmware_simulator):
+    _, _, output = _run_gcode(
+        firmware_simulator,
+        'M666 Q0 K0 V0 F0 D1\n'
+        'M409 K"move.kinematics"\n'
+        'G1 H2 X5 F600\nM400\n'
+        'M666 V1 F1\nM409 K"move.kinematics"\n'
+        'M666 V0 F0\nM409 K"move.kinematics"\n',
+    )
+    states = [json.loads(line)['result'] for line in output.splitlines()
+              if line.startswith('{"key":"move.kinematics"')]
+    assert [state['spoolUncertain'] for state in states] == [False, True, True]
+
+
+@pytest.mark.slow
 @pytest.mark.skipif(bool(os.environ.get('HP_SIM5_RRF_BINARY')),
                     reason='Relinking requires objects from the local RRF test build')
 def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):

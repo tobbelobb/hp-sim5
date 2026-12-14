@@ -134,7 +134,6 @@
         "EX6"
       ],
       "open_gaps": [
-        "A7",
         "A5",
         "A13",
         "A15"
@@ -157,6 +156,7 @@
         "spool-lab",
         "s5-s6-contract",
         "s5-s6-unified",
+        "s5-s6-defaults",
         "semantic-counterexamples",
         "home-reference-audit",
         "a14-material-payout"
@@ -217,8 +217,8 @@
         },
         {
           "id": "default-decision",
-          "title": "Decide which default settings every layer should ship with",
-          "state": "open",
+          "title": "Choose defaults for simulation, firmware and calibrated machines",
+          "state": "done",
           "decision": true,
           "gaps": [
             "A7"
@@ -226,16 +226,17 @@
         },
         {
           "id": "default-gates",
-          "title": "Document drum buildup units and test every layer's defaults",
-          "state": "open",
+          "title": "Apply supported rope corrections during normal operation",
+          "state": "done",
           "gaps": [
             "A5",
             "A7"
           ],
           "touches": [
+            "src/wasm/cable_solver/src/engine.rs",
             "autocal/flex.py",
-            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
-            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "autocal/autocal.py",
+            "RRF/run/vsd/sys",
             "klipper/klippy/kinematics/winch.py"
           ],
           "needs": [
@@ -243,6 +244,26 @@
               "milestone": "default-decision",
               "provides": "Recorded default settings for every layer"
             }
+          ]
+        },
+        {
+          "id": "combined-buildup",
+          "title": "Verify drum buildup and rope storage together",
+          "state": "open",
+          "gaps": [
+            "A5"
+          ],
+          "needs": [
+            {
+              "milestone": "default-gates",
+              "provides": "Compatible settings and documented drum buildup units"
+            }
+          ],
+          "touches": [
+            "autocal/flex.py",
+            "flex-compensation-dev/hangprinter-flex-compensation/flex.cpp",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
+            "klipper/klippy/chelper/kin_winch.c"
           ]
         },
         {
@@ -857,8 +878,7 @@
       "exceptions": [
         "EX2",
         "EX3",
-        "EX4",
-        "EX5"
+        "EX4"
       ],
       "open_gaps": [
         "A8",
@@ -923,8 +943,8 @@
         },
         {
           "id": "ex5-decision",
-          "title": "Decide whether calibration may use the lab value for drum flattening",
-          "state": "open",
+          "title": "Use a machine-specific value for drum flattening when known",
+          "state": "done",
           "decision": true,
           "gaps": [
             "EX5"
@@ -971,9 +991,9 @@
     },
     {
       "id": "A5",
-      "title": "Drum buildup settings mean different things in different layers",
+      "title": "Drum buildup and rope storage still need a combined model",
       "importance": 3,
-      "why": "The units of the buildup setting differ between layers, so a configuration can't safely move between them."
+      "why": "Firmware can account for buildup or tension-dependent storage. Real drums can have both effects at the same time."
     },
     {
       "id": "A6",
@@ -983,9 +1003,8 @@
     },
     {
       "id": "A7",
-      "title": "Default settings differ between layers",
-      "importance": 5,
-      "why": "Firmware ships with stretch compensation off, while calibration exports settings that only work with it on. A normal setup can silently ignore them."
+      "title": "Calibrated machines use known rope properties automatically",
+      "why": "Bare firmware keeps conservative defaults. Standard operation uses the rope properties that are known for the machine."
     },
     {
       "id": "A8",
@@ -1069,9 +1088,8 @@
     },
     {
       "id": "EX5",
-      "title": "Calibration uses a lab value for drum flattening",
-      "importance": 1,
-      "why": "Calibration takes drum flattening from lab data instead of fitting it. This needs a recorded decision."
+      "title": "Unknown drum flattening starts at zero",
+      "why": "Lab measurements supply values for the tested rope and drum. A machine can use its own value when known."
     },
     {
       "id": "EX6",

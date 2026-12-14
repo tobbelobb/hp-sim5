@@ -109,6 +109,12 @@
       "scope": "Lab rope and drum validation constrains storage physics. It provides indirect support for Hangprinter winding history."
     },
     {
+      "id": "s5-s6-defaults",
+      "kind": "maintainer decision and regression tests",
+      "path": "physics/work_packages/S5-S6.md",
+      "scope": "Simulation and configured firmware defaults, legacy migration, Autocal save and rollback tests, and documented squared-radius buildup units. The six paired Autocal runs separate stock defaults from controlled stress inputs. COPacabana reference metrics match main. A combined buildup and winding model still needs verification."
+    },
+    {
       "id": "s5-s6-contract",
       "kind": "synthetic reference",
       "path": "tests/fixtures/kinematics/spool_history.json",

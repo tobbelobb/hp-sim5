@@ -86,7 +86,7 @@ class FlexModePositionTest(unittest.TestCase):
         for machine in ('hp5', 'hp5_pulley_reduced'):
             with self.subTest(machine=machine):
                 positions, counts, motion, output = self.run_gcode(
-                    'G28\nM669\nM666 F1\nG1 X300 Y-200 Z50 F1200\nM400\nM114\n'
+                    'M666 F0\nG28\nM669\nM666 F1\nG1 X300 Y-200 Z50 F1200\nM400\nM114\n'
                     'M666 F2\nM114\nG1 X-200 Y300 Z100\nM400\nM114\n', f'config_{machine}.g')
                 self.assertEqual(len(positions), 3, output)
                 self.assert_same_pose(positions[0], positions[1])
@@ -111,7 +111,9 @@ class FlexModePositionTest(unittest.TestCase):
         self.assertEqual(replies, ['Q0.0000 K0.0150 V1'] * 2 + ['Q0.0070 K0.0000 V0'], output)
         self.assertIn('R30.00:30.00:30.00:30.00', output.split('M666 A1')[1])
         # Another invalid value in the same command also keeps the spool model.
-        _, _, _, output = self.run_gcode('M666 K0 V0 Q0.007 F3\nM666\nM666 K0 V0 S0 F3\nM666\n', expect_error=True)
+        _, _, _, output = self.run_gcode(
+            'M666 Q0 K0.015 V1 S20000\nM666 K0 V0 Q0.007 F3\nM666\nM666 K0 V0 S0 F3\nM666\n',
+            expect_error=True)
         self.assertEqual(re.findall(r'^M666 A1 (Q\S+ K\S+ V\d)$', output, re.M), ['Q0.0000 K0.0150 V1'] * 2, output)
         self.assertEqual(re.findall(r'^S(\S+)$', output, re.M), ['20000.00'] * 2, output)
 
@@ -166,14 +168,16 @@ class FlexModePositionTest(unittest.TestCase):
             for layers in ('', '_w_line_layers'):
                 config = f'config_{machine}{layers}.g'
                 with self.subTest(config=config):
-                    positions, counts, motion, output = self.run_gcode('G28\nM400\nM114\nM666 F1\nM400\nM114', config)
+                    positions, counts, motion, output = self.run_gcode(
+                        'M666 F0\nG28\nM400\nM114\nM666 F1\nM400\nM114', config)
                     self.assertEqual(len(positions), 2, output)
                     self.assert_same_pose(*positions)
                     self.assertEqual(counts[0], counts[1], 'M666 must not rebase motor counters')
                     self.assertEqual(motion, [], 'M666 must not queue motion')
 
     def test_disable_and_algorithm_changes_preserve_position(self):
-        positions, _, motion, output = self.run_gcode('''G28
+        positions, _, motion, output = self.run_gcode('''M666 F0
+G28
 M114
 M666 F1
 M400
@@ -191,7 +195,7 @@ M114
         self.assertEqual(motion, [])
 
     def test_repeated_invalid_and_zero_length_moves_preserve_pending_position(self):
-        code = 'G28\nM666 F1\nM400\nM114\n'
+        code = 'M666 F0\nG28\nM666 F1\nM400\nM114\n'
         code += 'M666 F1\nM400\nM114\n' * 5
         code += 'M666 F3\nG1 X0 Y0 Z0 F60\nM400\nM114\n'
         positions, counts, motion, output = self.run_gcode(code, expect_error=True)
@@ -201,7 +205,8 @@ M114
         self.assertEqual(motion, [])
 
     def test_changes_away_from_home_preserve_position_and_extruder(self):
-        positions, _, motion, output = self.run_gcode('''G28
+        positions, _, motion, output = self.run_gcode('''M666 F0
+G28
 G1 X100 Y-50 Z25 F1200
 M400
 G92 E7
@@ -221,11 +226,12 @@ M114
             self.assert_same_pose(before, after)
         self.assertEqual(output.count('E:7.000'), 4, output)
         self.assertTrue(motion, 'the setup travel must produce real motion')
-        reference = self.run_gcode('G28\nG1 X100 Y-50 Z25 F1200\nM400')[2]
+        reference = self.run_gcode('M666 F0\nG28\nG1 X100 Y-50 Z25 F1200\nM400')[2]
         self.assertEqual(motion, reference, 'flex-mode changes must not add motion')
 
     def test_next_xy_move_keeps_z_and_emits_motion(self):
-        positions, counts, motion, output = self.run_gcode('''G28
+        positions, counts, motion, output = self.run_gcode('''M666 F0
+G28
 M666 F1
 M400
 M114
@@ -264,10 +270,10 @@ M114
         self.assertTrue(motion)
 
     def test_geometry_changes_invalidate_saved_position(self):
-        for command in ('M666 S20000', 'M669 P1500'):
+        for command in ('M666 S30000', 'M669 P1400'):
             with self.subTest(command=command):
                 positions, _, motion, output = self.run_gcode(
-                    f'G28\nM666 F1\nM400\nM114\n{command}\nM400\nM114')
+                    f'M666 F0\nG28\nM666 F1\nM400\nM114\n{command}\nM400\nM114')
                 self.assertEqual(len(positions), 2, output)
                 self.assertEqual(positions[0][2], 0)
                 self.assertGreater(positions[-1][2], 0.1)
@@ -283,12 +289,15 @@ M114
         anchors = [(1284.9 * x / 200.0, 1284.9 * y / 200.0, 1900.0 if z > 0.0 else -280.0) for x, y, z in corners]
         distances = [math.dist(anchor, target) for anchor in anchors]
         move = 'G1 X%g Y%g Z%g F6000\nM400\nM114' % target
-        geometric = self.run_gcode(f'G28\n{move}', 'config_cubecorners.g')[1][-1]
+        # Isolate span flex so the change in motor counts measures rope stretch.
+        rigid_setup = 'M666 F0 V0\n'
+        geometric = self.run_gcode(f'{rigid_setup}G28\n{move}', 'config_cubecorners.g')[1][-1]
         steps_per_mm = [steps / (distance - math.dist(anchor, (0.0, 0.0, 0.0)))
                         for steps, distance, anchor in zip(geometric, distances, anchors)]
 
         def moment(extra_config):
-            counts = self.run_gcode(f'M666 S{spring}\n{extra_config}G28\nM666 F1\n{move}', 'config_cubecorners.g')[1][-1]
+            counts = self.run_gcode(
+                f'{rigid_setup}M666 S{spring}\n{extra_config}G28\nM666 F1\n{move}', 'config_cubecorners.g')[1][-1]
             force = [0.0, 0.0, -weight]
             moment = [0.0, 0.0, 0.0]
             for i in range(8):
@@ -312,14 +321,15 @@ M114
 
     def test_invisible_anchor_preserves_position(self):
         positions, counts, motion, output = self.run_gcode(
-            'G28\nM114\nM666 F1\nM400\nM114', hidden_anchor=True)
+            'M666 F0\nG28\nM114\nM666 F1\nM400\nM114', hidden_anchor=True)
         self.assertEqual(len(positions), 2, output)
         self.assertEqual(positions[0], positions[1])
         self.assertEqual(counts[0], counts[1])
         self.assertEqual(motion, [])
 
     def test_return_to_old_motor_steps_uses_new_model_after_moving(self):
-        positions, _, motion, output = self.run_gcode('''G28
+        positions, _, motion, output = self.run_gcode('''M666 F0
+G28
 M666 F1
 M400
 M114

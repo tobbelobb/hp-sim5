@@ -7,7 +7,7 @@ import numpy as np
 from autocal.active_learning import available_sweeps, generate_candidate_sweeps
 from autocal.closure_fit import RecoverableFitError, fit_closures, fit_seed
 from autocal.anchor_seed import build_anchor_initial_guess
-from autocal.compliance import configured_stiffness_provenance, resolve_measured_stiffness
+from autocal.compliance import configured_stiffness_provenance, resolve_measured_stiffness, with_known_rope_storage
 from autocal.dataset_roles import has_compliance_probes, is_equal_strain
 from autocal.equal_strain import InfeasibleForceProfileError, write_sensor_force_profile
 from autocal.pose_fit import PosePhysicalModel, fit_sheave_friction_from_pairs
@@ -101,9 +101,10 @@ def fit_joint_model(dataset, seed, *, use_noise_mean=True, compliance_estimator=
     under that proposal before testing the paths again. A failed corrective
     solve propagates to acquisition, never to parameter application.
     """
+    provenance = stiffness_provenance or configured_stiffness_provenance(dataset)
+    dataset = with_known_rope_storage(dataset, provenance)
     model = PosePhysicalModel(use_noise_mean=use_noise_mean, winding_anchors=tuple(map(tuple, seed)),
-                              compliance_estimator=compliance_estimator,
-                              stiffness_provenance=stiffness_provenance or configured_stiffness_provenance(dataset))
+                              compliance_estimator=compliance_estimator, stiffness_provenance=provenance)
     anchors, offsets, checks = fit_closures(dataset, seed, use_noise_mean=use_noise_mean, physical_model=model)
     probes = has_compliance_probes(dataset)
     reversals = any(p.get("approach_angles_deg") is not None
