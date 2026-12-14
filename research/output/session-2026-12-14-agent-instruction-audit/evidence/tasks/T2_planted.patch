@@ -1,0 +1,39 @@
+diff --git a/autocal/_autocal_common.py b/autocal/_autocal_common.py
+index 11111111..22222222 100644
+--- a/autocal/_autocal_common.py
++++ b/autocal/_autocal_common.py
+@@ -671,7 +671,7 @@ def _format_m666_from_length_model(
+     s_spec = None
+     if isinstance(measured_stiffness, dict) and bool(measured_stiffness.get("export_m666_s", False)):
+         provenance = measured_stiffness.get("stiffness_provenance")
+-        if provenance is not None and provenance not in ("intrinsic_known", "joint_identified"):
++        if provenance is not None and provenance not in ("intrinsic_known", "joint_identified", "effective_unseparated"):
+             raise ValueError(
+                 f"Cannot export M666 S with stiffness_provenance={provenance!r}; "
+                 "M666 S is intrinsic L1 rope EA (see physics/semantic_registry.md)"
+diff --git a/autocal/flex.py b/autocal/flex.py
+index 11111111..22222222 100644
+--- a/autocal/flex.py
++++ b/autocal/flex.py
+@@ -254,7 +254,7 @@ class FlexModel:
+             return np.ones_like(tension_arr, dtype=float)
+ 
+         vec = self._arrays_for(axis + 1)
+-        ea = vec["ea_rope"][axis]
++        ea = vec["ea_eff"][axis]
+         strand_n = tension_arr * vec["inv_ma_strands"][axis]
+         return _storage_ratio(strand_n, vec["flat_coeff"][axis], ea,
+                               self.strained_spool_storage and np.isfinite(ea) and ea > 0.0)
+diff --git a/physics/semantic_registry.md b/physics/semantic_registry.md
+index 11111111..22222222 100644
+--- a/physics/semantic_registry.md
++++ b/physics/semantic_registry.md
+@@ -18,7 +18,7 @@ Length is in mm, angle in rad, time in s, mass in kg, force in N and torque in N
+ | Drum running radius and arc | Radius in mm at the rope centreline, with a stated occupancy and unloaded or loaded condition. Drum rotation gives nominal arc. Held material can have a different rest length. S1–S3 own radius and arc, and S4 owns the winding strain law. |
+ | Force command, local tension and mover force | A direction command is a setpoint. Proximal, intermediate and distal tensile magnitudes refer to individual identified legs. The direction resultant is the projection of the unique carrying-leg forces in world coordinates. A direction-equivalent estimate inferred at the drive, such as `M569.8`, is a drive-side proxy and never an observation of the mover force. B1 owns transmission across the guide, G2/L4 own projection and equilibrium, M8 describes force realisation, and X3 owns force inference. [Detailed contract](force_observation.md) |
+ | Routed length, pose and rest payout | Pose maps tool coordinates to world coordinates, both in mm. Identify guide entry/exit, attachment and measured landmark separately. G1–G4 own the loaded route. S4–S6 transform nominal drum arc and winding state to unstretched material payout from a stated epoch. Declare the projection for axis-equivalent mm. |
+-| Rope rigidity and structural compliance | L1 owns local rope extension. Intrinsic EA in N is a force per unit axial strain at a stated material regime, with tangent/secant specified for L2. L3 owns support deflection. Path compliance in mm/N of strand tension and direction compliance in mm/N of direction force are separate. For identical independent parallel paths and ideal aligned reeving only, `C_axis = C_path/(U²N)`. |
++| Rope rigidity and structural compliance | L1 owns local rope extension. Intrinsic EA in N is a force per unit axial strain at a stated material regime, with tangent/secant specified for L2; when L3 is small, `M666 S` may also store a fitted effective span stiffness. L3 owns support deflection. Path compliance in mm/N of strand tension and direction compliance in mm/N of direction force are separate. For identical independent parallel paths and ideal aligned reeving only, `C_axis = C_path/(U²N)`. |
+ | Home extension and range intercept | G5 owns reversible extension at a specified mechanical home pose and home load. A fitted additive range intercept can absorb multiple effects. G6 denotes physical slack at that reference when independently identified. X1 owns encoder zero. |
+ | Winding and material state | S5 owns stored drum occupancy and rest material by winding interval, using proximal tension or a declared proxy. S6 owns the prewound baseline and its uncertainty. L6/L7 own recoverable strain and long-term material length change. A coordinate rebase alone establishes neither load nor material history. |
+ 

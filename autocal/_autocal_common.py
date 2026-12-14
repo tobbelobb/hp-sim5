@@ -30,6 +30,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from autocal.compliance import EXPORTABLE_M666_S_PROVENANCES
+
 DEFAULT_RRF_PORT = 8081
 RRF_SIM_VSD_PATH = "RRF/run/vsd"
 RRF_SIM_DEFAULT_CONFIG = "sys/config_slideprinter.g"
@@ -671,11 +673,20 @@ def _format_m666_from_length_model(
 
     s_spec = None
     if isinstance(measured_stiffness, dict) and bool(measured_stiffness.get("export_m666_s", False)):
-        s_val = _float_or_none(
-            measured_stiffness.get("intrinsic_rope_stiffness_n", measured_stiffness.get("stiffness_n"))
-        )
-        if s_val is not None and s_val > 0.0:
-            s_spec = f"{s_val:.1f}"
+        provenance = measured_stiffness.get("stiffness_provenance")
+        if provenance not in EXPORTABLE_M666_S_PROVENANCES:
+            raise ValueError(
+                f"Cannot export M666 S with stiffness_provenance={provenance!r}; "
+                f"expected one of {sorted(EXPORTABLE_M666_S_PROVENANCES)} "
+                "(M666 S is intrinsic L1 rope EA; see physics/semantic_registry.md)"
+            )
+        s_val = _float_or_none(measured_stiffness.get("intrinsic_rope_stiffness_n"))
+        if s_val is None or s_val <= 0.0:
+            raise ValueError(
+                "Cannot export M666 S without a positive finite intrinsic_rope_stiffness_n "
+                "(no fallback to ambiguous stiffness_n; see physics/semantic_registry.md)"
+            )
+        s_spec = f"{s_val:.1f}"
 
     if radii_spec is None and q_spec is None and s_spec is None:
         return None

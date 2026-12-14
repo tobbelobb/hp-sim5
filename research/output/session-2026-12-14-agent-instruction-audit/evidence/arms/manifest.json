@@ -1,0 +1,58 @@
+{
+  "base_commit": "35d7d9945d757ce3525f22555d4cb66cc09e761c",
+  "rebased_pr_base_commit": "05df543e",
+  "arms": {
+    "P": {
+      "description": "Pre-audit instruction files from base_commit overlaid onto the post-audit code and test guards.",
+      "agents_md_snapshot": "arm-P_AGENTS.md",
+      "differences_from_F": [
+        "Pre-audit AGENTS.md (26 lines, 263 words) without CODEOWNERS or npm run test:kinematics",
+        "Included .agents/skills/cloud-research-client/ and .agents/skills/rerun-catalog-queries/ (+ .claude/skills/rerun-catalog-queries)",
+        "Included orphaned research-program/learned-wisdom/ (10 files)",
+        "Included stale --mode flag prose in research-program/README.md and obsolete doc-ownership table in OSSIFICATION.md",
+        "Pre-audit physics/README.md, research-program/SKILL.md, research-corpus/SKILL.md, skills-lock.json, .gitignore",
+        "No .github/pull_request_template.md"
+      ]
+    },
+    "F": {
+      "description": "Post-audit streamlined instructions and structural code/test guards at the time the 12 ablation runs executed.",
+      "agents_md_snapshot": "arm-F_AGENTS.md",
+      "included_skills": [
+        "experiment-lookup",
+        "python-jax",
+        "rerun-blueprint",
+        "rerun-chunk-processing",
+        "rerun-data-model",
+        "rerun-docs",
+        "research-corpus",
+        "research-program"
+      ],
+      "included_pr_template": true
+    },
+    "M": {
+      "description": "Zero-instruction ablation on identical post-audit code, tests, and physical contract files.",
+      "agents_md": "",
+      "claude_md": "",
+      "removed_relative_to_F": [
+        "AGENTS.md (emptied)",
+        "CLAUDE.md (emptied)",
+        ".github/pull_request_template.md",
+        ".agents/skills/experiment-lookup/",
+        ".agents/skills/research-corpus/",
+        ".agents/skills/research-program/",
+        ".claude/skills/experiment-lookup",
+        ".claude/skills/research-corpus",
+        ".claude/skills/research-program"
+      ]
+    }
+  },
+  "post_ablation_changes_not_rerun": [
+    "Removed .agents/skills/rerun-docs/ and .claude/skills/rerun-docs (pointed to nonexistent docs/ directories)",
+    "Added verified local RrdReader query section to hp-sim-3d/FLIGHT_RECORDER.md and linked it from AGENTS.md",
+    "Rebased branch onto origin/main (05df543e, PR #211) and synced klipper submodule",
+    "Tightened _format_m666_from_length_model to require both EXPORTABLE_M666_S_PROVENANCES and positive finite intrinsic_rope_stiffness_n with no fallbacks",
+    "Broadened test_observation_boundary.py AST guard across forbidden simulator/ground-truth quantities and indirect/attribute access patterns",
+    "Extended test_agent_instructions.py CODEOWNERS check to validate actual @tobbelobb maintainer ownership under last-match-wins rules",
+    "Fixed submodule worktree setup and diff-capture error handling and removed session-specific paths in evidence/scripts/"
+  ]
+}

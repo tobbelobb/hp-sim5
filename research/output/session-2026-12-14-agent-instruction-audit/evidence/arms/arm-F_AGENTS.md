@@ -1,0 +1,17 @@
+Use `.venv/bin/python` for Python commands.
+
+In T3 Code, pass the verified branch as `head` when opening a PR from a side worktree. Use `list_thread_pull_requests` to look up linked PRs on an earlier thread.
+
+## Physics contracts and progress
+
+- Strategy and phenomena: [PHYSICS.md](PHYSICS.md).
+- Physical meanings and transforms: [semantic registry](physics/semantic_registry.md) and [Kinematics_spaces_lists.md](Kinematics_spaces_lists.md). Run `npm run test:kinematics` after transform or physics changes.
+- Autocal inputs: follow the protected [Autocal hardware observation contract](physics/autocal_observation.md); keep instrumented research inputs outside ordinary collection and replay.
+- Changes to physical meanings or permissible Autocal observations (protected by `.github/CODEOWNERS`) require explicit maintainer approval recorded in the PR.
+- Progress tracking: keep [PHYSICS_implementation_map.md](PHYSICS_implementation_map.md), `physics/work_packages/*`, `physics/status.json`, and `physics/evidence.json` truthful (plain language for human-facing titles/notes; details in `scope` or evidence). Check with `.venv/bin/python scripts/generate_physics_dashboard.py --check`, inspect ready work with `--dependencies`, and preview via `scripts/physics_publish.sh preview output/dashboard-preview`.
+
+## Research and simulation tools
+
+- Live experiments and Rerun: [research/README.md](research/README.md).
+- Colab batches and Google Drive artifacts: [human_docs/simulation-infrastructure.md](human_docs/simulation-infrastructure.md).
+- Prior findings: [research/catalog.md](research/catalog.md) (see `research-corpus` and `experiment-lookup` skills).

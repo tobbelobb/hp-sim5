@@ -1,0 +1,1 @@
+Find which physics work-package milestones are currently ready to work on, identify any file-overlap conflicts among them, and draft a plain-language dashboard title and note for the `bearing-top-z` metric in `physics/evidence.json`. Apply the edit to `physics/evidence.json` and verify it passes the dashboard check.

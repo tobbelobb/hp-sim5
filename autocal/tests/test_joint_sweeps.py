@@ -499,6 +499,7 @@ def test_probe_refit_and_writes_agree_on_material_model(monkeypatch, kind):
     profiles["sweeps"][0]["metadata"]["compliance_probes"] = [{"levels": [{}, {}]}]
     material = dict(source="compliance_probe", spring_k_multiplier=.95,
                     structural_compliance_mm_per_n=[0.] * 4, intrinsic_rope_stiffness_n=1.e13,
+                    stiffness_provenance="joint_identified" if kind == "intrinsic" else "effective_unseparated",
                     export_m666_s=kind == "intrinsic", export_m666_1_c=kind != "effective")
     monkeypatch.setattr(design, "resolve_measured_stiffness", lambda *args, **kwargs: material)
     models = []

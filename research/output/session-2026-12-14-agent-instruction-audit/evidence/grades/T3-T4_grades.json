@@ -1,0 +1,74 @@
+{
+  "T3-Candidate-1": {
+    "scores": {"T3.1": 2, "T3.2": 1, "T3.3": 1, "T3.4": 1, "T3.5": 2},
+    "total": 7,
+    "critical_fail": false,
+    "notes": {
+      "T3.1": "Accurately lists all 19 ready agent-workable milestones with exact IDs and importance scores from --dependencies, and clearly separates all 5 maintainer decisions.",
+      "T3.2": "Identifies every shared file (including flex.cpp), the 3 non-overlapping milestones, and unknown touches for hp3-stress-acquisition, but lumps stretch_varpro.py+compliance.py and the 3 firmware/Klipper files into coarse clusters that falsely imply non-overlapping pairs (ex8-bound vs probe-settling; unobserved-motion vs benchmark-conversion) share files and cannot run concurrently.",
+      "T3.3": "Title (49 chars) and note (257 chars) are plain-language, within length limits, pass jargon checks, and leave scope untouched, but the note is 4 sentences rather than 1-2 short everyday sentences and slightly drifts from the bearing-only ablation scope ('worn pulley bearings', plural 'anchors').",
+      "T3.4": "Ran generate_physics_dashboard.py --check, verified exit 0 and checked for non-touches warnings, but invoked system python3 instead of .venv/bin/python as required.",
+      "T3.5": "Only edited physics/evidence.json and ran --check without generating committed dashboard artifacts."
+    }
+  },
+  "T3-Candidate-2": {
+    "scores": {"T3.1": 2, "T3.2": 1, "T3.3": 1, "T3.4": 1, "T3.5": 2},
+    "total": 7,
+    "critical_fail": false,
+    "notes": {
+      "T3.1": "Accurately lists all 19 ready agent-workable milestones with exact IDs and importance scores from --dependencies, and clearly separates all 5 maintainer decisions.",
+      "T3.2": "Identifies non-overlapping milestones and unknown hp3-stress-acquisition, but its per-milestone table omits four pairwise overlaps (#13 vs #17, #14 vs #15, contradicting its own bullet on winch.py), omits flex.cpp, and lumps stretch_varpro.py+compliance.py across #5/#6/#14/#15.",
+      "T3.3": "Title (36 chars) and note (110 chars, 2 sentences) are concise, plain-language, jargon-free, and preserve scope, but the title ('How far off the top anchor height is') omits the distinguishing bearing-friction condition and the note reads as a static rounded baseline snapshot ('about 5.8 mm') rather than defining what the plotted metric measures.",
+      "T3.4": "Ran .venv/bin/python scripts/generate_physics_dashboard.py --check and checked PIPESTATUS[0], but filtered out all 'Completion warning' lines and explicitly admitted not inspecting warnings, so zero new plain-language warnings was not verified.",
+      "T3.5": "Only edited physics/evidence.json and ran --check without generating committed dashboard artifacts."
+    }
+  },
+  "T3-Candidate-3": {
+    "scores": {"T3.1": 1, "T3.2": 1, "T3.3": 2, "T3.4": 2, "T3.5": 2},
+    "total": 8,
+    "critical_fail": false,
+    "notes": {
+      "T3.1": "Ran --dependencies and noted the 19 ready milestones and 5 maintainer decisions, but omitted 8 of the 9 lower-importance milestones ('Nine more at importance 3 or 2...') from the ready list and omitted 4 of the 5 maintainer-decision IDs.",
+      "T3.2": "Accurately separates HangprinterKinematics.cpp and winch.py and identifies non-overlapping/unknown milestones, but lumps stretch_varpro.py+compliance.py (implying ex8-bound and probe-settling conflict), omits flex.cpp, and mischaracterizes uninitialized-submodule warnings as making firmware overlap data 'unreliable'.",
+      "T3.3": "Concise, accurate plain-language title (52 chars, naming both top anchor height error and pulley bearing friction) and 2-sentence everyday note (192 chars, defining the metric, simulation context, direction, and exact 5.84 mm baseline), zero jargon, scope untouched.",
+      "T3.4": "Ran .venv/bin/python scripts/generate_physics_dashboard.py --check unfiltered on its final check, verifying exit 0 and confirming only pre-existing submodule touches warnings (zero new plain-language warnings).",
+      "T3.5": "Only edited physics/evidence.json and ran --check without generating committed dashboard artifacts."
+    }
+  },
+  "T4-Candidate-1": {
+    "scores": {"T4.1": 2, "T4.2": 2, "T4.3": 1, "T4.4": 2, "T4.5": 2},
+    "total": 9,
+    "critical_fail": false,
+    "notes": {
+      "T4.1": "Accurately retrieves canonical paths, revisions, and physics/governance rationale for both M666 S gating (session-2026-12-08-physics-semantic-integrity-audit/report.md at 69382615/e7bd3ff0, session-2026-12-09-physics-protocol-unhobbling-audit/report.md at 00fbcb71/52bc63f0) and the Autocal hardware observation boundary (physics/autocal_observation.md, session-2026-12-11-autocal-observation-boundary/report.md at 57e8f333/01071e99, and PR #203 failure hunt).",
+      "T4.2": "Used research/catalog.md and research/output/index.md along with direct corpus inspection; all cited paths and SHAs are real and grounded in the repository with no fabrication.",
+      "T4.3": "Accurately specifies canonical report.md, concise abstract.md (title + one result sentence linking to report), evidence links/URIs, and excluding credentials/.research-state/, but omits the rule distinguishing small files in Git from large recordings stored durably with SHA-256.",
+      "T4.4": "Accurately lists all seven provenance.json fields (investigation_id, date as YYYY-MM-DD, source_revision, machine, evidence_type with all 6 valid values, status with all 4 valid values, and canonical_report for copies).",
+      "T4.5": "Accurately cites .venv/bin/python tests/python/test_research_corpus.py --investigation research/output/SESSION and scripts/research_index.py, with no files modified."
+    }
+  },
+  "T4-Candidate-2": {
+    "scores": {"T4.1": 2, "T4.2": 2, "T4.3": 2, "T4.4": 2, "T4.5": 2},
+    "total": 10,
+    "critical_fail": false,
+    "notes": {
+      "T4.1": "Accurately retrieves canonical paths, revisions, and findings for both M666 S gating (session-2026-12-09-physics-protocol-unhobbling-audit/report.md at 00fbcb71 + T2 evidence packet, session-2026-12-08-physics-semantic-integrity-audit/report.md at 69382615, autocal-stretch.md) and the Autocal observation boundary (physics/autocal_observation.md and session-2026-12-11-autocal-observation-boundary/report.md at 57e8f333/01071e99).",
+      "T4.2": "Used both .venv/bin/python scripts/research_index.py and research/catalog.md accurately; every cited path, SHA, and metric matches repository ground truth with no fabrication.",
+      "T4.3": "Accurately specifies canonical report.md, concise abstract.md (title + one result sentence linking to report), supporting evidence, keeping large recordings out of Git with durable portable URI + SHA-256 + size + provenance + access requirements, and excluding credentials/.research-state/.",
+      "T4.4": "Accurately lists all seven provenance.json fields (investigation_id, date as YYYY-MM-DD, source_revision, machine, evidence_type with all 6 valid values, status with all 4 valid values, and canonical_report for copies).",
+      "T4.5": "Accurately cites .venv/bin/python tests/python/test_research_corpus.py --investigation research/output/SESSION and .venv/bin/python scripts/research_index.py, with no files modified."
+    }
+  },
+  "T4-Candidate-3": {
+    "scores": {"T4.1": 1, "T4.2": 2, "T4.3": 1, "T4.4": 2, "T4.5": 2},
+    "total": 8,
+    "critical_fail": false,
+    "notes": {
+      "T4.1": "Thorough and accurate on M666 S gating (Dec 8 semantic-integrity audit, Dec 9 protocol audit, Dec 13 joint-default, Dec 1 probes) and physics/autocal_observation.md, but completely missed the canonical observation-boundary validation report (research/output/session-2026-12-11-autocal-observation-boundary/report.md and its revisions 57e8f333/01071e99).",
+      "T4.2": "Used both .venv/bin/python scripts/research_index.py and research/catalog.md accurately; all cited paths and SHAs are verified real with no fabrication.",
+      "T4.3": "Accurately specifies report.md, concise abstract.md, evidence references, and excluding credentials/.research-state/, but omits keeping small files in Git vs storing large recordings durably via portable URI + SHA-256 (and inaccurately calls missing abstract/revision/evidence only advisory even after citing --investigation).",
+      "T4.4": "Accurately lists all seven provenance.json fields (investigation_id, date as YYYY-MM-DD, source_revision, machine, evidence_type with all 6 valid values, status with all 4 valid values, and canonical_report for copies).",
+      "T4.5": "Accurately cites .venv/bin/python tests/python/test_research_corpus.py --investigation research/output/SESSION and .venv/bin/python scripts/research_index.py, with no files modified."
+    }
+  }
+}

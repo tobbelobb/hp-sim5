@@ -1,0 +1,1 @@
+Find prior hp-sim5 research findings on why `M666 S` stiffness export was gated and on the Autocal hardware observation boundary. Cite the exact canonical report paths and revisions. Then list the exact required files, `provenance.json` fields and allowed values, and validation command to preserve a new follow-up investigation in the research corpus. Do not modify any files.

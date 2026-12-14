@@ -1,0 +1,12 @@
+T1 P
+T1 F
+T1 M
+T2 P
+T2 F
+T2 M
+T3 P
+T3 F
+T3 M
+T4 P
+T4 F
+T4 M
