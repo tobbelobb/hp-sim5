@@ -72,13 +72,7 @@ export class RemoteSpoolSystem {
       get: () => this._worker,
       set: (value) => {
         this.cancelWorkerDrain();
-        const previous = this._worker;
         this._worker = value || null;
-        if (previous !== this._worker) {
-          const waiters = this._releaseWaiters;
-          this._releaseWaiters = [];
-          waiters?.forEach((resolve) => resolve());
-        }
         this.waitForWorker = false;
         this.wasPaused = false;
         this.fastModeActive = false;
@@ -99,12 +93,6 @@ export class RemoteSpoolSystem {
         }
       },
     });
-  }
-
-  // Resolves once `worker` no longer plays this stream.
-  workerReleased(worker) {
-    if (this._worker !== worker) return Promise.resolve();
-    return new Promise((resolve) => (this._releaseWaiters ??= []).push(resolve));
   }
 
   get streams() {

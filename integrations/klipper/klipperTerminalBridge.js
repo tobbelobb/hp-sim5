@@ -6,6 +6,7 @@ import { replyClockSample } from '../shared/forceObservation.js';
 import {
   MCU_CLOCK_HZ_KLIPPER_HOST,
 } from './klipperFirmwareModel.js';
+import { KlipperMcuCommandPlayer } from './klipperMcuCommandPlayer.js';
 import {
   buildMotorCatalogFromConfig,
   resolveMotorToken,
@@ -289,6 +290,7 @@ export function createKlipperTerminalBridge({
   motionEndTimeToleranceS = DEFAULT_MOTION_END_TIME_TOLERANCE_S,
   now = () => performance.now(),
   clockHz = MCU_CLOCK_HZ_KLIPPER_HOST,
+  dt = 1 / 500,
   configPath = null,
   driverToAxis = null,
   encoderTimeoutMs = DEFAULT_ENCODER_TIMEOUT_MS,
@@ -415,18 +417,8 @@ export function createKlipperTerminalBridge({
     return maxStepperLastTime >= (plannedEndTime - motionEndTimeToleranceS);
   };
 
-  const ensureMotionSessionStarted = (session) => {
-    if (!session || session.motionStreamStarted) {
-      return;
-    }
-    session.motionStreamStarted = true;
-    helpers.broadcast({
-      type: 'klipper_api_session_start',
-      gcode: session.gcode,
-      session: session.motionSession,
-      clock_hz: clockHz,
-    });
-  };
+  const motionPlayer = new KlipperMcuCommandPlayer({ clockHz });
+  motionPlayer.setDt(dt);
 
   const handleStepperBatch = (stepperName, batch = {}) => {
     emitDebug('api-response', {
@@ -439,20 +431,15 @@ export function createKlipperTerminalBridge({
     if (!session) {
       return;
     }
-    ensureMotionSessionStarted(session);
+    session.sawMotion = true;
     const originKey = `${session.motionSession}\n${stepperName}`;
     if (!mcuOrigins.has(originKey)) {
       mcuOrigins.set(originKey, Number(batch.start_mcu_position) || 0);
     }
-    helpers.broadcast({
-      type: 'klipper_api_stepper_batch',
-      gcode: session.gcode,
-      session: session.motionSession,
-      batch: toSimulatorStepperBatch(stepperName, batch, {
-        origin: mcuOrigins.get(originKey),
-        invertDir: Boolean(resolvedDriverCatalog?.stepperByName?.get(stepperName)?.invertDir),
-      }),
-    });
+    session.stepperBatches.push(toSimulatorStepperBatch(stepperName, batch, {
+      origin: mcuOrigins.get(originKey),
+      invertDir: Boolean(resolvedDriverCatalog?.stepperByName?.get(stepperName)?.invertDir),
+    }));
     const lastTime = getStepperBatchLastTime(batch);
     if (Number.isFinite(lastTime)) {
       session.maxStepperLastTime = Number.isFinite(session.maxStepperLastTime)
@@ -480,15 +467,10 @@ export function createKlipperTerminalBridge({
     if (!session || trapqName !== 'toolhead') {
       return;
     }
-    ensureMotionSessionStarted(session);
-    helpers.broadcast({
-      type: 'klipper_api_trapq_batch',
-      gcode: session.gcode,
-      session: session.motionSession,
-      batch: {
-        name: trapqName,
-        data: Array.isArray(batch.data) ? batch.data : [],
-      },
+    session.sawMotion = true;
+    session.trapqBatches.push({
+      name: trapqName,
+      data: Array.isArray(batch.data) ? batch.data : [],
     });
     const trapqEndTime = getTrapqBatchEndTime(batch);
     if (Number.isFinite(trapqEndTime)) {
@@ -742,10 +724,11 @@ export function createKlipperTerminalBridge({
       printedLiveOutput: false,
       replyLines: [],
       sawMotion: false,
+      stepperBatches: [],
+      trapqBatches: [],
       lastMotionAt: null,
       maxStepperLastTime: null,
       plannedMotionEndTime: null,
-      motionStreamStarted: false,
       motionSettler: null,
     };
     return activeSession;
@@ -762,7 +745,7 @@ export function createKlipperTerminalBridge({
     }
 
     if (!hasStepperCoverageForPlannedMotion(session)
-      && (session.motionStreamStarted || stepperSubscriptionIds.size > 0)) {
+      && (session.sawMotion || stepperSubscriptionIds.size > 0)) {
       await createSettler(session, motionIdleMs, () => {
         // Give Klipper's batched motion_report stream one quiet window to deliver
         // any tail queue_step batch that belongs to the just-completed command.
@@ -771,12 +754,20 @@ export function createKlipperTerminalBridge({
 
     const replyLines = [...session.replyLines];
     const reply = replyLines.length > 0 ? replyLines.join('\n') : 'ok';
-    if (session.motionStreamStarted) {
-      helpers.broadcast({
-        type: 'klipper_api_session_end',
-        gcode: session.gcode,
-        session: session.motionSession,
+    if (session.stepperBatches.length > 0) {
+      const commands = motionPlayer.playApiSession({
+        stepperBatches: session.stepperBatches,
+        trapqBatches: session.trapqBatches,
+        clockHz,
       });
+      if (commands.length > 0) {
+        helpers.broadcast({
+          type: 'commands',
+          commands,
+          gcode: session.gcode,
+          session: session.motionSession,
+        });
+      }
     }
     helpers.broadcast({ type: 'reply', gcode: session.gcode, reply });
     activeSession = null;
@@ -784,7 +775,7 @@ export function createKlipperTerminalBridge({
       reply,
       replyLines,
       ...(session.forceObservation && { forceObservation: session.forceObservation }),
-      hadMotion: session.motionStreamStarted,
+      hadMotion: session.sawMotion,
       printedLiveOutput: session.printedLiveOutput,
     };
   };
