@@ -332,6 +332,8 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     ])
     assert rc == 0
     assert sent == [
+        "M669",
+        "M666",
         "M669 A0.00:0.00:0.00 B1.00:0.00:0.00 C0.00:1.00:0.00",
         "M666 S16250.0",
         "M669",
@@ -1103,7 +1105,7 @@ def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing
         monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
         monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
         monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
-        monkeypatch.setattr(ac, "_verify_applied_firmware_parameters", lambda *a, **kw: None)
+        monkeypatch.setattr(ac, "apply_calibration", lambda *a, **kw: None)
 
         rc = ac.main([
             "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
@@ -1190,7 +1192,7 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
         monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
         monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
         monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
-        monkeypatch.setattr(ac, "_verify_applied_firmware_parameters", lambda *a, **kw: None)
+        monkeypatch.setattr(ac, "apply_calibration", lambda *a, **kw: None)
 
         rc = ac.main([
             "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),

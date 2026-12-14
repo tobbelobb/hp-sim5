@@ -52,6 +52,7 @@ SCORER_ENTRY = 'autocal/tools/autocal_benchmark.py'
 EXECUTION_INPUTS = ('autocal/tests/test_autocal_benchmark.py', 'scripts/build_test_artifacts.py', 'package.json', '.github/workflows/nodejs.yml',
                     'scripts/autocal_benchmark_ci.py', 'autocal/tools/benchmark_history.py')
 CATALOG = 'machines/catalog.json'
+STRESS_SPOOL_FIXTURE = 'tests/fixtures/kinematics/autocal-stress-spools.json'
 LEGACY_TRANSFORM = 'autocal/auto-calibration-simulation-for-hangprinter'
 DEPENDENCY_INPUTS = ('package-lock.json', 'requirements.txt', 'autocal/requirements-jax-cpu.txt')
 
@@ -198,6 +199,16 @@ def prepare_benchmark_scene(machine, directory, repo=ROOT):
         scene = with_cable_hysteresis(scene, scenario['hysteresis_fraction'], scenario.get('hysteresis_recovery_s', 0.0))
     if scenario.get('bearing_friction'):
         scene = with_wheel_bearing_friction(scene, scenario['bearing_friction'])
+    spool_fixture = Path(repo) / STRESS_SPOOL_FIXTURE
+    if spool_fixture.is_file():
+        # Keep the existing plant inputs on these two fixed-radius stress rigs.
+        # Backfills from revisions preceding the fixture use their own defaults.
+        slope = json.loads(spool_fixture.read_text())[machine]
+        scene = re.sub(
+            r'(?m)^([ \t]*)(custom double cablePath:stiffnessPerUnitLength = [^\n]+)$',
+            lambda m: f'{m[0]}\n{m[1]}custom double cablePath:spoolRadialFlattening = {slope:.17g}',
+            scene,
+        )
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     scene_path = directory / 'input-scene.usda'
@@ -222,6 +233,8 @@ def fingerprint(commit, machine, version=FINGERPRINT_VERSION):
     if machine in BENCHMARK_SCENARIOS:
         if 'autocal/tools/imperfect_machine.py' in blobs:
             items.append(('autocal/tools/imperfect_machine.py', blobs['autocal/tools/imperfect_machine.py']))
+        if version == 2 and STRESS_SPOOL_FIXTURE in blobs:
+            items.append((STRESS_SPOOL_FIXTURE, blobs[STRESS_SPOOL_FIXTURE]))
         items.append(('__scenario__', json.dumps(BENCHMARK_SCENARIOS[machine], sort_keys=True)))
     return hashlib.sha256(json.dumps(items).encode()).hexdigest()[:20]
 

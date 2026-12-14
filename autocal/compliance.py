@@ -1196,6 +1196,18 @@ def assess_compliance_probe_sufficiency(
 VALID_STIFFNESS_PROVENANCES = ("intrinsic_known", "legacy_effective", "unverified")
 
 
+def with_known_rope_storage(dataset: dict, provenance: Optional[str]) -> dict:
+    """Model the rope's winding strain without changing the recorded firmware configuration."""
+    if provenance != "intrinsic_known" or not dataset.get("spool_trace"):
+        return dataset
+    config = dataset.get("config") or {}
+    m666 = config.get("m666_before_data_collection") or {}
+    model = FlexModel.from_m666(m666, num_axes=int(dataset["num_anchors"]), use_intrinsic_storage=True)
+    if model is None or not model.strained_spool_storage or m666.get("V") != 0:
+        return dataset
+    return {**dataset, "config": {**config, "m666_before_data_collection": {**m666, "V": 1}}}
+
+
 def configured_stiffness_provenance(dataset: dict) -> str:
     """Return the declared provenance of the machine's configured `M666 S` value.
 

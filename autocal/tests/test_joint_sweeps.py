@@ -284,6 +284,7 @@ def test_density_does_not_change_joint_budget(tmp_path, monkeypatch, extra, budg
     ("M666 Q0.6366 S20000", ["--headless-sim"], False, None),
     ("M666 Q0.6366 S20000", ["--sweep-points", "7", "--max-steps", "2"], False, "7"),
     ("M666 A1 Q0.0000 K0.015 V1\nS20000.00", [], True, "4"),
+    ("M666 Q0 K0 V0 S20000 F0", ["--known-rope-ea"], True, "4"),
     ("M666 Q0 S0", [], False, None),
     (None, ["--joint-sweeps"], True, "4"),
     ("M666 Q0 S20000", ["--dense-sweeps"], True, "10"),

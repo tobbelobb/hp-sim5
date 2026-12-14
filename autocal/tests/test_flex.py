@@ -4,7 +4,7 @@ import pytest
 
 from autocal.flex import FlexModel, SpoolStack, spool_trace_corrections
 from autocal._autocal_common import (
-    _enable_calibrated_flex, _known_ea_storage_command, _m666_from_plan,
+    _enable_calibrated_flex, _m666_from_plan,
     _verify_applied_firmware_parameters,
 )
 
@@ -34,17 +34,17 @@ def test_calibrated_storage_uses_intrinsic_ea_and_preserves_compatibility():
 
 def test_one_click_rrf_compensation_preserves_selected_solver_and_checks_writes():
     bare = "M666 Q0.0000 K0.0000 V0\nS20000.00\nT40.00\nZ0.00\nF0 B0 P0"
-    assert _known_ea_storage_command(bare) == "M666 V1"
-    assert _known_ea_storage_command(bare.replace("Q0.0000", "Q0.0070")) is None
-    assert _known_ea_storage_command(bare.replace(" V0", "")) is None
-    assert _enable_calibrated_flex(None, bare, known_rope_ea=False, identified_compliance=False) is None
+    assert _enable_calibrated_flex(None, bare, known_rope_ea=None, fitted_storage=False) is None
     storage_on = bare.replace("V0", "V1")
-    assert _enable_calibrated_flex(None, storage_on, known_rope_ea=False,
-                                   identified_compliance=False) == "M666 F1"
-    assert _enable_calibrated_flex(None, storage_on.replace("F0", "F2"), known_rope_ea=True,
-                                   identified_compliance=False) is None
-    command = _enable_calibrated_flex("M666 S21500.0 V1", bare, known_rope_ea=False,
-                                      identified_compliance=False)
+    assert _enable_calibrated_flex(None, storage_on, known_rope_ea=None, fitted_storage=True) is None
+    assert _enable_calibrated_flex(None, bare, known_rope_ea=20000., fitted_storage=True) == "M666 V1 F1"
+    assert _enable_calibrated_flex(None, bare, known_rope_ea=18000., fitted_storage=True) is None
+    assert _enable_calibrated_flex(None, storage_on, known_rope_ea=20000., fitted_storage=True) == "M666 F1"
+    assert _enable_calibrated_flex(None, bare.replace("F0", "F2"), known_rope_ea=20000.,
+                                   fitted_storage=True) == "M666 V1"
+    assert _enable_calibrated_flex(None, bare.replace("Q0.0000", "Q0.0070"), known_rope_ea=20000.,
+                                   fitted_storage=True) == "M666 F1"
+    command = _enable_calibrated_flex("M666 S21500.0 V1", bare, known_rope_ea=None, fitted_storage=True)
     assert command == "M666 S21500.0 V1 F1"
     written = storage_on.replace("S20000.00", "S21500.00").replace("F0", "F1")
     _verify_applied_firmware_parameters([command], m666_reply=written)

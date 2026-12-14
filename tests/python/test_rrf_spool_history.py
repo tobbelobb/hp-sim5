@@ -63,6 +63,21 @@ def test_rrf_storage_defaults_follow_the_machine_profile(firmware_simulator):
 
 
 @pytest.mark.slow
+def test_rrf_storage_mode_changes_and_rollback_preserve_uncertainty(firmware_simulator):
+    _, _, output = _run_gcode(
+        firmware_simulator,
+        'M666 Q0 K0 V0 F0 D1\n'
+        'M409 K"move.kinematics"\n'
+        'G1 H2 X5 F600\nM400\n'
+        'M666 V1 F1\nM409 K"move.kinematics"\n'
+        'M666 V0 F0\nM409 K"move.kinematics"\n',
+    )
+    states = [json.loads(line)['result'] for line in output.splitlines()
+              if line.startswith('{"key":"move.kinematics"')]
+    assert [state['spoolUncertain'] for state in states] == [False, True, True]
+
+
+@pytest.mark.slow
 @pytest.mark.skipif(bool(os.environ.get('HP_SIM5_RRF_BINARY')),
                     reason='Relinking requires objects from the local RRF test build')
 def test_rrf_spool_history_state_lifecycle_and_cost(tmp_path):

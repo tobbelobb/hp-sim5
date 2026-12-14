@@ -339,8 +339,8 @@ For specialized point fits, the VarPro refinement in [stretch_varpro.py](autocal
 - Autocal uses a configured machine value with positive finite S, positive radius and Q = 0. It has no estimator for K. RRF and Klipper currently require a positive finite EA to configure K, even when V is off. [EX5](#ex5)
 
 **S4 Strained storage.**
-- The simulator uses the configured intrinsic rope EA. The standalone transforms retain their explicit V setting. Standard RRF profiles use `V1` on constant-radius drums with known EA, and Klipper enables it by default under those same physical conditions.
-- Autocal honors the configured winding model. A fresh calibration can enable storage with independently known EA. A traced fit that identifies intrinsic EA replays winding with its candidate EA before saving updated geometry. Effective span stiffness and structural compliance stay out of the storage law. [A7](#a7)
+- The simulator uses the configured intrinsic rope EA. The standalone transforms retain their explicit V setting. Standard RRF profiles use `V1` on constant-radius drums with known EA, and Klipper enables it when its existing spring setting explicitly declares intrinsic EA. Legacy numeric settings keep their previous startup behavior.
+- Autocal honors the configured winding model. Autocal enables storage when applying an accepted fit that used independently known EA. A traced fit that identifies intrinsic EA replays winding with its candidate EA before saving updated geometry. Effective span stiffness and structural compliance stay out of the storage law. [A7](#a7)
 - Tests: `spool_physics.rs` (including `structural_series_compliance_extends_span_without_winding_onto_spool`), `darus3600_rig.rs`, `darus5171_ropes.rs` (blind held-out 158/155 ppm), `test_spool_storage_pays_out_strained_flattened_line`, `test_line_transforms.py`, `test_flex.py`, `test_rrf_spool_history.py`, `test_swivel_pulleys.py`, `test_winch.py`, Fwd `test_forward.py`.
 - Benefit: Print Squares HP4 RRF 85.9 → 95.2 and COPacabana 45.2 → 67.1 (PR #132).
 
@@ -366,7 +366,7 @@ For specialized point fits, the VarPro refinement in [stretch_varpro.py](autocal
 
 **S6 Initial storage tension.**
 - Simulator: `cablePath:initialStorageTension` per strand (default `0 N`, independent of `cablePath:initialTension`).
-- Flex, Forward, RRF, Klipper, and Autocal derive `rho_init` (`one_minus_rho_init` in `spool_history.h`, defaulting to `0 N`) strictly from `FlexConfig::initialStorageTension` / RRF `M666 Z` / Klipper `winch_initial_storage_tension` / Autocal `M666 Z` divided by `U·N` (or `spool_snapshot.hpp` `<omr_init>`) when flex + K/V are enabled, completely independent of G5 `M666 T` / `homeTension` / `winch_home_tension` (the standard COPacabana profile supplies home-span loads and leaves storage tension at 0 N). Tested by `spool_history.json`, `motor_cases.json` (`drum-storage-decoupled`), `spool_physics.rs`, `test_kinematics_contract.py`, `test_rrf_spool_history.py`, and `test_winch.py`; default gating tracked in [A7](#a7).
+- Flex, Forward, RRF, Klipper, and Autocal derive `rho_init` (`one_minus_rho_init` in `spool_history.h`, defaulting to `0 N`) strictly from `FlexConfig::initialStorageTension` / RRF `M666 Z` / Klipper `winch_initial_storage_tension` / Autocal `M666 Z` divided by `U·N` (or `spool_snapshot.hpp` `<omr_init>`) when flex + K/V are enabled, completely independent of G5 `M666 T` / `homeTension` / `winch_home_tension` (the historical COPacabana reference supplies its own home loads and prewind explicitly). Tested by `spool_history.json`, `motor_cases.json` (`drum-storage-decoupled`), `spool_physics.rs`, `test_kinematics_contract.py`, `test_rrf_spool_history.py`, and `test_winch.py`; default gating tracked in [A7](#a7).
 
 **S7–S10 Dynamic slip, rope-on-drum friction, radial crushing, fleet-angle drag.**
 - Not modelled at any level: P4, P3, P5, P5.

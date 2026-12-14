@@ -455,6 +455,17 @@ def test_compliance_estimators_take_traced_probes_from_the_shared_replay():
     assert joint["num_traced_steps"] == joint["num_steps"] > 0
 
 
+def test_known_intrinsic_ea_changes_the_fit_model_without_rewriting_observations():
+    dataset = _stored_probe_dataset(300.0, 300.0)
+    recorded = dataset["config"]["m666_before_data_collection"]
+    recorded.update(V=0, Q=0.0)
+    assert compliance.with_known_rope_storage(dataset, "legacy_effective") is dataset
+    model_input = compliance.with_known_rope_storage(dataset, "intrinsic_known")
+    assert model_input["config"]["m666_before_data_collection"]["V"] == 1
+    assert recorded["V"] == 0
+    assert model_input["spool_trace"] is dataset["spool_trace"]
+
+
 def test_joint_intrinsic_ea_replays_storage_with_legacy_firmware_v0():
     from autocal.tests.test_compliance import HP3_ANCHORS
 
