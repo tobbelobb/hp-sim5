@@ -26,6 +26,9 @@ OPTIONAL_PACKAGE_FIELDS = set()
 # The overview lines at the top of each work package file. They are rendered on the dashboard card.
 SUMMARY_FIELDS = ("Established", "Remaining")
 SUMMARY_LENGTH = 160
+PLOT_TITLE_LENGTH = 80
+PLOT_NOTE_LENGTH = 280
+PLAIN_PLOT_TERMS = frozenset({"CI", "ISO", "PlaneA"})
 EVIDENCE_LABELS = ("with real-data evidence", "with literature evidence only", "without physical evidence")
 VALIDATION_LABELS = {"analytic_reference": "analytic reference", "cross_layer_parity": "cross-layer parity",
                      "physical_evidence": "physical evidence", "held_out_validation": "held-out validation"}
@@ -76,10 +79,21 @@ def check_plain_words(data, phenomenon_names, warnings):
     known = set(terms) | {gap["id"] for gap in data["dependencies"]["gaps"]}
     texts = [(f"{p['id']}/{m['id']} title", m["title"]) for p in data["packages"] for m in p["milestones"]]
     texts += [(f"gap {gap['id']} title", gap["title"]) for gap in data["gaps"]]
+    plot_known = known | PLAIN_PLOT_TERMS
     for where, text in texts:
         unexplained = physics_dependencies.jargon(text, known)
         if unexplained:
             warnings.append(f"{where} uses {unexplained}; consider plain words or a status.json glossary entry")
+    for metric in data["metrics"]:
+        items = [(f"metric {metric['id']}", metric)] + [
+            (f"view {metric['id']}/{view['id']}", view) for view in metric.get("views", [])
+        ]
+        for where, obj in items:
+            title = obj.get("title")
+            if title is not None:
+                unexplained = physics_dependencies.jargon(title, plot_known)
+                if unexplained:
+                    warnings.append(f"{where} title uses {unexplained}; consider plain words or a status.json glossary entry")
     return terms
 
 
@@ -168,6 +182,18 @@ def load_registry(root, additional=None):
                     f"{row['id']} has missing or unknown {field}: {row[field]}")
     for metric in metrics.values():
         require(metric.get("track") in (None, *physics_progress.TRACKS), f"{metric['id']} unknown track")
+        for where, obj in [(metric["id"], metric)] + [
+            (f"{metric['id']}/{view['id']}", view) for view in metric.get("views", [])
+        ]:
+            if obj.get("title") is not None:
+                title = str(obj["title"]).strip()
+                require(0 < len(title) <= PLOT_TITLE_LENGTH,
+                        f"{where} title has {len(title)} characters; keep human-facing plot titles to 1-{PLOT_TITLE_LENGTH}")
+            if obj.get("note") is not None:
+                note = str(obj["note"]).strip()
+                require(0 < len(note) <= PLOT_NOTE_LENGTH,
+                        f"{where} note has {len(note)} characters; keep human-facing plot notes to 1-{PLOT_NOTE_LENGTH} "
+                        "(put technical detail in scope)")
     for p in packages.values():
         fields = set(p)
         require(PACKAGE_FIELDS <= fields, f"{p['id']} missing fields {sorted(PACKAGE_FIELDS - fields)}")

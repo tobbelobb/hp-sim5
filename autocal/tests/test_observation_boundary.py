@@ -1,4 +1,5 @@
 """The production CLI sees hardware observations, even when replaying an instrumented archive."""
+import ast
 import copy
 import json
 import lzma
@@ -182,6 +183,97 @@ def test_production_autocal_cannot_import_research_instrumentation():
             if dependency in research_modules or dependency.startswith(("autocal/tools/", "research/")):
                 violations.append(f"{name} imports {dependency}")
     assert not violations, "\n".join(violations)
+
+
+FORBIDDEN_SIMULATOR_FIELDS = frozenset({
+    "force_observation",
+    "force_readings",
+    "force_observation_sidecar",
+    "commanded_torque_nm",
+    "realized_motor_torque_nm",
+    "realized_torque_nm",
+    "drum_stored_rest_m",
+    "measured_forces_n",
+    "true_pose",
+    "true_anchors",
+    "true_payout_mm",
+    "true_rest_mm",
+    ".simulator-forces.json",
+})
+
+
+def _find_forbidden_field_references(source: str, filename: str) -> list[str]:
+    """Scan Python AST for references to forbidden simulator/ground-truth quantities.
+
+    `autocal/observations.py` (`hardware_observations` / `load_observations`) is the primary
+    runtime boundary. This lightweight static check catches common access patterns in production
+    code: direct subscripts, `.get()` / keyword args, `in` checks, attribute access, `getattr` /
+    `itemgetter`, key variables, f-string fragments, and sidecar path literals.
+    """
+    tree = ast.parse(source, filename=filename)
+    docstring_ids: set[int] = set()
+    raise_const_ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if (
+                node.body
+                and isinstance(node.body[0], ast.Expr)
+                and isinstance(node.body[0].value, ast.Constant)
+                and isinstance(node.body[0].value.value, str)
+            ):
+                docstring_ids.add(id(node.body[0].value))
+        elif isinstance(node, ast.Raise):
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                    raise_const_ids.add(id(sub))
+
+    hits: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_SIMULATOR_FIELDS:
+            hits.append(f"{filename}:{node.lineno} accesses attribute .{node.attr}")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in docstring_ids or id(node) in raise_const_ids:
+                continue
+            val = node.value
+            for key in FORBIDDEN_SIMULATOR_FIELDS:
+                if val == key or key in val:
+                    hits.append(f"{filename}:{node.lineno} references forbidden field {key!r} in {val!r}")
+                    break
+    return hits
+
+
+def test_production_autocal_cannot_access_simulator_or_ground_truth_fields():
+    """Defense-in-depth AST guard behind the primary hardware_observations allowlist."""
+    research_modules = {
+        "autocal/contact_observation.py",
+        "autocal/merge_sweep_datasets.py",
+        "autocal/spool_trace_readings.py",
+        "autocal/slideprinter_2d/ellipse_visualization.py",
+    }
+    research_dirs = {
+        "auto-calibration-simulation-for-hangprinter",
+        "tests",
+        "tools",
+    }
+    violations = []
+    for path in sorted((ROOT / "autocal").rglob("*.py")):
+        relative = path.relative_to(ROOT)
+        name = relative.as_posix()
+        if relative.parts[1] in research_dirs or name in research_modules:
+            continue
+        violations.extend(_find_forbidden_field_references(path.read_text(), name))
+    assert not violations, "\n".join(violations)
+
+    # Self-check common bypass patterns so the lightweight guard cannot silently regress.
+    for snippet in (
+        'x = row["force_observation"]',
+        'x = row.get(key="force_readings")',
+        'k = "drum_stored_rest_m"; x = row[k]',
+        'x = getattr(snap, "realized_motor_torque_nm")',
+        'x = snap.commanded_torque_nm',
+        'p = f"{base}.simulator-forces.json"',
+    ):
+        assert _find_forbidden_field_references(snippet, "<snippet>"), f"missed bypass: {snippet}"
 
 
 def test_research_replay_accepts_a_legacy_marker_without_applying_firmware(tmp_path, monkeypatch):

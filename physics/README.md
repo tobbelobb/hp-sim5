@@ -111,6 +111,7 @@ The repository is the only source of these dependencies. Do not mirror them as G
 
 Coverage counts the phenomena each layer models. The dashboard splits every count by the physical evidence for the phenomenon in the overview matrix's Evid. column: real data (M or R), literature (L), or no physical evidence (S or none). Simulation alone is not physical evidence. This is evidence that the effect exists and matters, not validation of each layer's implementation; the package validation states record that. Aim for modelled effects with real-data evidence, not coverage alone.
 
+<a id="progress-and-benchmark-history"></a>
 ## Progress measurements
 
 | Track | Data source |

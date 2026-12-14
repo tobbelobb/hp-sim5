@@ -1,0 +1,11 @@
+{
+  "investigation_id": "session-2026-12-14-agent-instruction-audit",
+  "date": "2026-12-14",
+  "source_revision": "35d7d9945d757ce3525f22555d4cb66cc09e761c",
+  "machine": "all",
+  "evidence_type": [
+    "synthetic",
+    "theoretical"
+  ],
+  "status": "exploratory"
+}

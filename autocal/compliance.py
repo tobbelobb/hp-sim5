@@ -20,7 +20,7 @@ least-squares estimate of k and the measured axial stiffness EA_meas = EA_cfg / 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Literal, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -1193,7 +1193,14 @@ def assess_compliance_probe_sufficiency(
     }
 
 
-VALID_STIFFNESS_PROVENANCES = ("intrinsic_known", "legacy_effective", "unverified")
+ConfiguredStiffnessProvenance = Literal["intrinsic_known", "legacy_effective", "unverified"]
+ResolvedStiffnessProvenance = Literal["intrinsic_known", "joint_identified", "effective_unseparated"]
+VALID_STIFFNESS_PROVENANCES: Tuple[ConfiguredStiffnessProvenance, ...] = (
+    "intrinsic_known",
+    "legacy_effective",
+    "unverified",
+)
+EXPORTABLE_M666_S_PROVENANCES = frozenset({"intrinsic_known", "joint_identified"})
 
 
 def with_known_rope_storage(dataset: dict, provenance: Optional[str]) -> dict:
@@ -1208,7 +1215,7 @@ def with_known_rope_storage(dataset: dict, provenance: Optional[str]) -> dict:
     return {**dataset, "config": {**config, "m666_before_data_collection": {**m666, "V": 1}}}
 
 
-def configured_stiffness_provenance(dataset: dict) -> str:
+def configured_stiffness_provenance(dataset: dict) -> ConfiguredStiffnessProvenance:
     """Return the declared provenance of the machine's configured `M666 S` value.
 
     - `"intrinsic_known"`: independently measured/supplied intrinsic rope `EA` (e.g. bench tensile test).
