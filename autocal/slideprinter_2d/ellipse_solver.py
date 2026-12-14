@@ -4,18 +4,16 @@ from __future__ import annotations
 
 import concurrent.futures
 import csv
-from pathlib import Path
 import os
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 import numpy as np
-
-from autocal.anchor_format import format_anchor_matrix_plain, format_anchors_gcode
 from scipy.optimize import OptimizeResult, differential_evolution, least_squares, minimize
 
-from autocal.slideprinter_2d.ellipse_cost import CostResult, EllipseCostFunction
+from autocal.anchor_format import format_anchor_matrix_plain, format_anchors_gcode
+from autocal.slideprinter_2d.ellipse_cost import CostResult, EllipseCostFunction, _dataset_metadata as _cost_dataset_metadata
 from autocal.slideprinter_2d.ellipse_objective_jax import build_compiled_objective, build_compiled_value_and_grad
-from autocal.sweep_types import MachineConfig, MachineType
 from autocal.theoretical_ellipse import (
     anchor_opt_vec_to_matrix,
     anchor_opt_vector_size,
@@ -29,55 +27,39 @@ _ANCHOR_LSQ_METHODS = ("trf", "lm")
 _LBFGSB_TRF_FALLBACK_METHOD = "lbfgsb+trf-fallback"
 
 
-
 def _jax_objective_enabled() -> bool:
-    disable_jax = str(os.environ.get("AUTOCAL_DISABLE_JAX_OBJECTIVE", "")).strip().lower()
-    return disable_jax not in ("1", "true", "yes", "on")
+    return str(os.environ.get("AUTOCAL_DISABLE_JAX_OBJECTIVE", "")).strip().lower() not in ("1", "true", "yes", "on")
 
 
 def _lbfgsb_jax_mode() -> str:
-    """Return objective mode for L-BFGS-B: 'jac' (exact) or 'fun' (SciPy finite diff)."""
     raw = str(os.environ.get("AUTOCAL_JAX_LBFGSB_MODE", "")).strip().lower()
-    if raw in ("fun", "fd", "finite-diff", "finite_diff", "value-only", "value_only", "legacy"):
-        return "fun"
-    return "jac"
+    return "fun" if raw in ("fun", "fd", "finite-diff", "finite_diff", "value-only", "value_only", "legacy") else "jac"
+
+
+def _freeze_filter_masks_enabled() -> bool:
+    return str(os.environ.get("AUTOCAL_FREEZE_FILTER_MASKS", "1")).strip().lower() not in ("0", "false", "no", "off")
 
 
 def _normalize_anchor_optimizer_method(method: object) -> str:
-    method_norm = str(method or "L-BFGS-B").strip().replace("_", "-").lower()
-    if method_norm in (
-        "slsqp", "sqp", "l-bfgs-b", "lbfgsb", _LBFGSB_TRF_FALLBACK_METHOD,
-    ):
+    norm = str(method or "L-BFGS-B").strip().replace("_", "-").lower()
+    if norm in ("slsqp", "sqp", "l-bfgs-b", "lbfgsb", _LBFGSB_TRF_FALLBACK_METHOD):
         return "lbfgsb"
-    if method_norm in _ANCHOR_LSQ_METHODS:
-        return method_norm
-    return method_norm
+    return norm
 
 
 def _method_uses_trf_fallback(method: object) -> bool:
     return str(method or "").strip().replace("_", "-").lower() == _LBFGSB_TRF_FALLBACK_METHOD
 
 
-def _optimizer_result_is_finite(result: OptimizeResult, expected_size: int) -> bool:
-    try:
-        x = np.asarray(result.x, dtype=float).reshape(-1)
-        return bool(
-            x.size == int(expected_size)
-            and np.all(np.isfinite(x))
-            and np.isfinite(float(result.fun))
-        )
-    except Exception:
-        return False
+def _dataset_metadata(dataset: Union[dict, "SweepDataset"]) -> Tuple[str, int, int]:
+    mt, na, dims, _sweeps = _cost_dataset_metadata(dataset)
+    return mt, na, dims
 
 
-def _optimizer_result_is_usable(
-    result: OptimizeResult,
-    expected_size: int,
-    cost_fn: EllipseCostFunction,
-) -> bool:
+def _optimizer_result_is_usable(result: OptimizeResult, expected_size: int, cost_fn: EllipseCostFunction) -> bool:
     try:
         x = np.asarray(result.x, dtype=float).reshape(-1)
-        if not _optimizer_result_is_finite(result, expected_size):
+        if x.size != int(expected_size) or not np.all(np.isfinite(x)) or not np.isfinite(float(result.fun)):
             return False
         details = cost_fn.evaluate_detailed(x)
         return bool(details.num_valid_sweeps > 0 and np.isfinite(float(details.total_cost)))
@@ -85,113 +67,25 @@ def _optimizer_result_is_usable(
         return False
 
 
-def _run_lbfgsb_with_fallback(
-    cost_fn: EllipseCostFunction,
-    x0: np.ndarray,
-    *,
-    lb: np.ndarray,
-    ub: np.ndarray,
-    bounds: list,
-    max_iterations: int,
-    callback: Optional[Callable[[np.ndarray], None]] = None,
-    enabled: bool = False,
-) -> OptimizeResult:
-    """Run L-BFGS-B and retry failed restarts with bounded trust-region least squares."""
-    x0_arr = np.asarray(x0, dtype=float).reshape(-1)
-    try:
-        primary = _run_lbfgsb_minimize(
-            cost_fn, x0_arr, lb=lb, ub=ub, bounds=bounds,
-            max_iterations=max_iterations, callback=callback,
-        )
-    except Exception as exc:
-        primary = OptimizeResult(
-            x=x0_arr, fun=float("inf"), success=False,
-            message=f"L-BFGS-B raised {type(exc).__name__}: {exc}",
-        )
-
-    if not enabled or (
-        bool(getattr(primary, "success", False))
-        and _optimizer_result_is_usable(primary, x0_arr.size, cost_fn)
-    ):
-        primary["trf_fallback_attempted"] = False
-        primary["trf_fallback_used"] = False
-        return primary
-
-    print(f"[solver] L-BFGS-B failed ({getattr(primary, 'message', 'invalid result')}); retrying with trf.")
-    try:
-        fallback = _run_anchor_least_squares(
-            cost_fn, x0_arr, lb=lb, ub=ub,
-            max_iterations=max_iterations, method="trf",
-        )
-    except Exception as exc:
-        fallback = OptimizeResult(
-            x=x0_arr, fun=float("inf"), success=False,
-            message=f"trf fallback raised {type(exc).__name__}: {exc}",
-        )
-
-    fallback_ok = _optimizer_result_is_usable(fallback, x0_arr.size, cost_fn)
-    primary_ok = _optimizer_result_is_usable(primary, x0_arr.size, cost_fn)
-    primary["trf_fallback_attempted"] = True
-    fallback["trf_fallback_attempted"] = True
-    if fallback_ok and (bool(getattr(fallback, "success", False)) or not primary_ok):
-        chosen = fallback
-        chosen["trf_fallback_used"] = True
-        chosen["message"] = f"trf fallback after L-BFGS-B failure: {getattr(primary, 'message', '')}"
-        return chosen
-    if primary_ok and (not fallback_ok or float(primary.fun) <= float(fallback.fun)):
-        primary["trf_fallback_used"] = False
-        return primary
-    fallback["trf_fallback_used"] = True
-    return fallback
-
-
 def _build_lbfgsb_objective_with_jac(
-    cost_fn: EllipseCostFunction,
-    lb: np.ndarray,
-    ub: np.ndarray,
+    cost_fn: EllipseCostFunction, lb: np.ndarray, ub: np.ndarray
 ) -> Callable[[np.ndarray], Tuple[float, np.ndarray]]:
-    """Return a callable that emits (objective, gradient) for SciPy L-BFGS-B."""
-    use_jax = _jax_objective_enabled()
-    jax_value_and_grad = build_compiled_value_and_grad(cost_fn, lb, ub) if use_jax else None
+    jax_vg = build_compiled_value_and_grad(cost_fn, lb, ub) if _jax_objective_enabled() else None
 
-    def _value_and_grad(x: np.ndarray) -> Tuple[float, np.ndarray]:
-        x_clipped = np.clip(np.asarray(x, dtype=float).reshape(-1), lb, ub)
-        if jax_value_and_grad is not None:
+    def _val_and_grad(x: np.ndarray) -> Tuple[float, np.ndarray]:
+        xc = np.clip(np.asarray(x, dtype=float).reshape(-1), lb, ub)
+        if jax_vg is not None:
             try:
-                value, grad = jax_value_and_grad(x_clipped)
-                value_f = float(value)
-                grad_arr = np.asarray(grad, dtype=float).reshape(-1)
-                if np.isfinite(value_f) and np.all(np.isfinite(grad_arr)):
-                    return value_f, grad_arr
+                val, grad = jax_vg(xc)
+                vf, ga = float(val), np.asarray(grad, dtype=float).reshape(-1)
+                if np.isfinite(vf) and np.all(np.isfinite(ga)):
+                    return vf, ga
             except Exception:
                 pass
+        val = float(cost_fn.evaluate(xc))
+        return val, np.asarray(cost_fn.gradient_numerical(xc, f0=val), dtype=float).reshape(-1)
 
-        value = float(cost_fn.evaluate(x_clipped))
-        grad = np.asarray(cost_fn.gradient_numerical(x_clipped, f0=value), dtype=float).reshape(-1)
-        return value, grad
-
-    return _value_and_grad
-
-
-def _build_lbfgsb_objective_value_only(
-    cost_fn: EllipseCostFunction,
-    lb: np.ndarray,
-    ub: np.ndarray,
-) -> Callable[[np.ndarray], float]:
-    """Return objective callable for SciPy to finite-difference itself."""
-    use_jax = _jax_objective_enabled()
-    jax_objective = build_compiled_objective(cost_fn, lb, ub) if use_jax else None
-
-    def _value_only(x: np.ndarray) -> float:
-        x_clipped = np.clip(np.asarray(x, dtype=float).reshape(-1), lb, ub)
-        if jax_objective is not None:
-            try:
-                return float(jax_objective(x_clipped))
-            except Exception:
-                pass
-        return float(cost_fn.evaluate(x_clipped))
-
-    return _value_only
+    return _val_and_grad
 
 
 def _run_lbfgsb_minimize(
@@ -205,10 +99,8 @@ def _run_lbfgsb_minimize(
     callback: Optional[Callable[[np.ndarray], None]] = None,
 ) -> OptimizeResult:
     x0_clipped = np.clip(np.asarray(x0, dtype=float).reshape(-1), lb, ub)
-    # Frozen masks can leave too few eligible sweeps for any anchor geometry.
-    # That objective is identically the sentinel; avoid compiling/differentiating it.
     if isinstance(cost_fn, EllipseCostFunction) and cost_fn.sweeps:
-        eligible = sum(sweep.l_drive.size >= cost_fn.min_points for sweep in cost_fn._packed_sweeps)
+        eligible = sum(s.l_drive.size >= cost_fn.min_points for s in cost_fn._packed_sweeps)
         if eligible < cost_fn._min_sweeps_after_trim:
             return OptimizeResult(
                 x=x0_clipped, fun=float(cost_fn.evaluate(x0_clipped)),
@@ -216,27 +108,24 @@ def _run_lbfgsb_minimize(
                 jac=np.zeros_like(x0_clipped),
                 message="CONVERGENCE: constant underconstrained objective (too few retained sweeps)",
             )
-    mode = _lbfgsb_jax_mode()
-    if mode == "fun":
-        objective = _build_lbfgsb_objective_value_only(cost_fn, lb, ub)
-        return minimize(
-            objective,
-            x0_clipped,
-            method="L-BFGS-B",
-            bounds=bounds,
-            callback=callback,
-            options={"maxiter": int(max_iterations), "ftol": 1e-12, "maxls": 40},
-        )
+    opts = {"maxiter": int(max_iterations), "ftol": 1e-12, "maxls": 40}
+    if _lbfgsb_jax_mode() == "fun":
+        jax_obj = build_compiled_objective(cost_fn, lb, ub) if _jax_objective_enabled() else None
 
-    value_and_grad = _build_lbfgsb_objective_with_jac(cost_fn, lb, ub)
+        def _val_only(x: np.ndarray) -> float:
+            xc = np.clip(np.asarray(x, dtype=float).reshape(-1), lb, ub)
+            if jax_obj is not None:
+                try:
+                    return float(jax_obj(xc))
+                except Exception:
+                    pass
+            return float(cost_fn.evaluate(xc))
+
+        return minimize(_val_only, x0_clipped, method="L-BFGS-B", bounds=bounds, callback=callback, options=opts)
+
     return minimize(
-        value_and_grad,
-        x0_clipped,
-        method="L-BFGS-B",
-        jac=True,
-        bounds=bounds,
-        callback=callback,
-        options={"maxiter": int(max_iterations), "ftol": 1e-12, "maxls": 40},
+        _build_lbfgsb_objective_with_jac(cost_fn, lb, ub),
+        x0_clipped, method="L-BFGS-B", jac=True, bounds=bounds, callback=callback, options=opts,
     )
 
 
@@ -251,40 +140,33 @@ def _run_anchor_least_squares(
 ) -> OptimizeResult:
     method_norm = _normalize_anchor_optimizer_method(method)
     if method_norm not in _ANCHOR_LSQ_METHODS:
-        raise ValueError(
-            f"least_squares anchor solver only supports {_ANCHOR_LSQ_METHODS}, got {method!r}"
-        )
+        raise ValueError(f"least_squares anchor solver only supports {_ANCHOR_LSQ_METHODS}, got {method!r}")
 
-    x0_arr = np.asarray(x0, dtype=float).reshape(-1)
-    x0_start = np.clip(x0_arr, lb, ub)
-    expected_size: Optional[int] = None
+    x0_start = np.clip(np.asarray(x0, dtype=float).reshape(-1), lb, ub)
+    residual_fn = getattr(cost_fn, "residual_vector", None)
+    if not callable(residual_fn):
+        residual_fn = cost_fn.anchor_residual_vector
 
-    def _clean_residual_vector(vec: np.ndarray, *, size: Optional[int]) -> np.ndarray:
+    def _clean(vec: np.ndarray, size: Optional[int] = None) -> np.ndarray:
         arr = np.asarray(vec, dtype=float).reshape(-1)
         if arr.size == 0:
             arr = np.zeros(1, dtype=float)
         arr = np.where(np.isfinite(arr), arr, 1e6).astype(float)
-        if size is None or arr.size == int(size):
+        if size is None or arr.size == size:
             return arr
-        fixed = np.full(int(size), 1e6, dtype=float)
-        n = min(int(size), int(arr.size))
+        fixed = np.full(size, 1e6, dtype=float)
+        n = min(size, arr.size)
         if n > 0:
             fixed[:n] = arr[:n]
         return fixed
 
-    residual_fn = getattr(cost_fn, "residual_vector", None)
-    if not callable(residual_fn):
-        residual_fn = getattr(cost_fn, "anchor_residual_vector")
+    def _raw(x: np.ndarray) -> np.ndarray:
+        xe = np.asarray(x, dtype=float).reshape(-1)
+        return residual_fn(np.clip(xe, lb, ub) if method_norm == "trf" else xe)
 
-    def _raw_residual(anchor_vec: np.ndarray) -> np.ndarray:
-        x_eval = np.asarray(anchor_vec, dtype=float).reshape(-1)
-        if method_norm == "trf":
-            x_eval = np.clip(x_eval, lb, ub)
-        return residual_fn(x_eval)
-
-    r0 = _clean_residual_vector(_raw_residual(x0_start), size=None)
+    r0 = _clean(_raw(x0_start))
     expected_size = int(r0.size)
-    if method_norm == "lm" and expected_size < int(x0_start.size):
+    if method_norm == "lm" and expected_size < x0_start.size:
         try:
             fun0 = float(cost_fn.evaluate(x0_start))
         except Exception:
@@ -292,31 +174,19 @@ def _run_anchor_least_squares(
         if not np.isfinite(fun0):
             fun0 = float(0.5 * np.dot(r0, r0))
         return OptimizeResult(
-            x=np.asarray(x0_start, dtype=float),
-            fun=float(fun0),
-            success=False,
-            message=(
-                "least_squares method='lm' requires at least as many residuals "
-                "as variables"
-            ),
-            nit=0,
-            nfev=1,
-            lsq_cost=float(0.5 * np.dot(r0, r0)),
-            optimality=float("nan"),
-            active_mask=np.zeros_like(x0_start, dtype=int),
+            x=x0_start, fun=fun0, success=False,
+            message="least_squares method='lm' requires at least as many residuals as variables",
+            nit=0, nfev=1, lsq_cost=float(0.5 * np.dot(r0, r0)),
+            optimality=float("nan"), active_mask=np.zeros_like(x0_start, dtype=int),
         )
 
-    def _residual(anchor_vec: np.ndarray) -> np.ndarray:
+    def _residual(x: np.ndarray) -> np.ndarray:
         try:
-            return _clean_residual_vector(_raw_residual(anchor_vec), size=expected_size)
+            return _clean(_raw(x), expected_size)
         except Exception:
-            return np.full(int(expected_size or 1), 1e6, dtype=float)
+            return np.full(max(expected_size, 1), 1e6, dtype=float)
 
-    kwargs: Dict[str, object] = {
-        "method": str(method_norm),
-        "x_scale": "jac",
-        "max_nfev": int(max(1, max_iterations)),
-    }
+    kwargs: Dict[str, object] = {"method": method_norm, "x_scale": "jac", "max_nfev": max(1, int(max_iterations))}
     if method_norm == "trf":
         kwargs["bounds"] = (lb, ub)
     result = least_squares(_residual, x0_start, **kwargs)
@@ -324,32 +194,69 @@ def _run_anchor_least_squares(
     if method_norm == "trf":
         x = np.clip(x, lb, ub)
     if x.size != x0_start.size or not np.all(np.isfinite(x)):
-        x = np.asarray(x0_start, dtype=float)
+        x = x0_start
     try:
         fun = float(cost_fn.evaluate(x))
     except Exception:
         fun = float("inf")
     if not np.isfinite(fun):
-        lsq_cost = getattr(result, "cost", float("nan"))
         try:
-            fun = float(lsq_cost)
+            fun = float(getattr(result, "cost", float("inf")))
         except (TypeError, ValueError):
             fun = float("inf")
     return OptimizeResult(
-        x=x,
-        fun=fun,
-        success=bool(getattr(result, "success", False)),
+        x=x, fun=fun, success=bool(getattr(result, "success", False)),
         message=str(getattr(result, "message", "")),
-        nit=int(getattr(result, "njev", 0) or 0),
-        nfev=int(getattr(result, "nfev", 0) or 0),
+        nit=int(getattr(result, "njev", 0) or 0), nfev=int(getattr(result, "nfev", 0) or 0),
         lsq_cost=float(getattr(result, "cost", float("nan"))),
         optimality=float(getattr(result, "optimality", float("nan"))),
         active_mask=np.asarray(getattr(result, "active_mask", []), dtype=int),
     )
 
 
-def _run_restart(cost_fn, start, method, lb, ub, max_iterations, callback=None):
-    """Use identical objectives, bounds and fallback rules in local and worker restarts."""
+def _run_lbfgsb_with_fallback(
+    cost_fn: EllipseCostFunction,
+    x0: np.ndarray,
+    *,
+    lb: np.ndarray,
+    ub: np.ndarray,
+    bounds: list,
+    max_iterations: int,
+    callback: Optional[Callable[[np.ndarray], None]] = None,
+    enabled: bool = False,
+) -> OptimizeResult:
+    x0_arr = np.asarray(x0, dtype=float).reshape(-1)
+    try:
+        primary = _run_lbfgsb_minimize(cost_fn, x0_arr, lb=lb, ub=ub, bounds=bounds, max_iterations=max_iterations, callback=callback)
+    except Exception as exc:
+        primary = OptimizeResult(x=x0_arr, fun=float("inf"), success=False, message=f"L-BFGS-B raised {type(exc).__name__}: {exc}")
+
+    if not enabled or (bool(getattr(primary, "success", False)) and _optimizer_result_is_usable(primary, x0_arr.size, cost_fn)):
+        primary["trf_fallback_attempted"] = False
+        primary["trf_fallback_used"] = False
+        return primary
+
+    print(f"[solver] L-BFGS-B failed ({getattr(primary, 'message', 'invalid result')}); retrying with trf.")
+    try:
+        fallback = _run_anchor_least_squares(cost_fn, x0_arr, lb=lb, ub=ub, max_iterations=max_iterations, method="trf")
+    except Exception as exc:
+        fallback = OptimizeResult(x=x0_arr, fun=float("inf"), success=False, message=f"trf fallback raised {type(exc).__name__}: {exc}")
+
+    fb_ok = _optimizer_result_is_usable(fallback, x0_arr.size, cost_fn)
+    pr_ok = _optimizer_result_is_usable(primary, x0_arr.size, cost_fn)
+    primary["trf_fallback_attempted"] = fallback["trf_fallback_attempted"] = True
+    if fb_ok and (bool(getattr(fallback, "success", False)) or not pr_ok):
+        fallback["trf_fallback_used"] = True
+        fallback["message"] = f"trf fallback after L-BFGS-B failure: {getattr(primary, 'message', '')}"
+        return fallback
+    if pr_ok and (not fb_ok or float(primary.fun) <= float(fallback.fun)):
+        primary["trf_fallback_used"] = False
+        return primary
+    fallback["trf_fallback_used"] = True
+    return fallback
+
+
+def _run_restart(cost_fn, start, method, lb, ub, max_iterations, callback=None) -> OptimizeResult:
     name = _normalize_anchor_optimizer_method(method)
     bounds = list(zip(lb, ub))
     if name in _ANCHOR_LSQ_METHODS:
@@ -360,296 +267,139 @@ def _run_restart(cost_fn, start, method, lb, ub, max_iterations, callback=None):
             callback=callback, enabled=_method_uses_trf_fallback(method),
         )
     if name == "differential-evolution":
-        return differential_evolution(cost_fn.evaluate, bounds=bounds, maxiter=max_iterations,
-                                      polish=True, updating="deferred", callback=callback)
+        return differential_evolution(cost_fn.evaluate, bounds=bounds, maxiter=max_iterations, polish=True, updating="deferred", callback=callback)
     hybrid = name in ("hybrid", "nm+lbfgsb", "nelder-mead+lbfgsb")
     if hybrid or name in ("nelder-mead", "neldermead"):
         def bounded(x):
-            clipped = np.clip(x, lb, ub)
-            return cost_fn.evaluate(clipped) + _BOUND_PENALTY_WEIGHT * np.dot(x - clipped, x - clipped)
+            c = np.clip(x, lb, ub)
+            return cost_fn.evaluate(c) + _BOUND_PENALTY_WEIGHT * np.dot(x - c, x - c)
 
-        result = minimize(bounded, start, method="Nelder-Mead", callback=None if hybrid else callback,
-                          options=dict(maxiter=max(200, max_iterations // 2) if hybrid else max_iterations,
-                                       xatol=1e-3 if hybrid else 1e-4, fatol=1e-6 if hybrid else 1e-8, adaptive=True))
-        result.x = np.clip(result.x, lb, ub)
+        res = minimize(
+            bounded, start, method="Nelder-Mead", callback=None if hybrid else callback,
+            options=dict(maxiter=max(200, max_iterations // 2) if hybrid else max_iterations, xatol=1e-3 if hybrid else 1e-4, fatol=1e-6 if hybrid else 1e-8, adaptive=True),
+        )
+        res.x = np.clip(res.x, lb, ub)
         if hybrid:
-            return _run_lbfgsb_minimize(cost_fn, result.x, lb=lb, ub=ub, bounds=bounds,
-                                        max_iterations=max_iterations, callback=callback)
-        result.fun = float(cost_fn.evaluate(result.x))
-        return result
+            return _run_lbfgsb_minimize(cost_fn, res.x, lb=lb, ub=ub, bounds=bounds, max_iterations=max_iterations, callback=callback)
+        res.fun = float(cost_fn.evaluate(res.x))
+        return res
     options = dict(maxiter=max_iterations)
     if name == "powell":
         options.update(xtol=1e-4, ftol=1e-8)
     return minimize(cost_fn.evaluate, start, method=method, bounds=bounds, callback=callback, options=options)
 
 
-def _optimize_restart_worker(payload: dict) -> dict:
-    """Run a single restart in a separate process; returns an OptimizeResult-compatible dict."""
-    dataset = payload["dataset"]
-    x0_clipped = np.asarray(payload["x0"], dtype=float)
-    method_raw = str(payload["method"])
-    max_iterations = int(payload["max_iterations"])
-    pointwise_residual_mode = str(payload.get("pointwise_residual_mode", "sampson"))
-    invalid_sweep_penalty = float(payload["invalid_sweep_penalty"])
-    robust_loss = bool(payload.get("robust_loss", False))
-    huber_delta = float(payload.get("huber_delta", 1.0))
-    pointwise_filtering = bool(payload.get("pointwise_filtering", True))
-    pointwise_global_mad = bool(payload.get("pointwise_global_mad", True))
-    sweep_wise_filtering = bool(payload.get("sweep_wise_filtering", True))
-    sweep_metric = str(payload.get("sweep_metric", "outlier_ratio"))
-    pointwise_filter_stage = payload.get("pointwise_filter_stage", 0)
-    use_noise_mean = bool(payload.get("use_noise_mean", True))
-    noise_normalized = bool(payload.get("noise_normalized", True))
-    sigma_source = str(payload.get("sigma_source", "auto"))
-
-    machine_type_raw = dataset.get("machine_type", "hangprinter_4")
-    machine_type = machine_type_raw.value if isinstance(machine_type_raw, MachineType) else str(machine_type_raw)
-    num_anchors = int(dataset.get("num_anchors", 4))
-    dimensions = int(dataset.get("dimensions", 3))
-    lb, ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-
-    cost_fn, _dataset_eff, _flags = _build_restart_cost_fn(
-        dataset,
-        x0_clipped,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=float(invalid_sweep_penalty),
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(pointwise_filtering),
-        pointwise_global_mad=bool(pointwise_global_mad),
-        sweep_wise_filtering=bool(sweep_wise_filtering),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
-    )
-
-    result = _run_restart(cost_fn, x0_clipped, method_raw, lb, ub, max_iterations)
-    best = OptimizeResult(
-        x=np.asarray(result.x, dtype=float),
-        fun=float(result.fun),
-        success=bool(getattr(result, "success", True)),
-        message=str(getattr(result, "message", "")),
-        nit=int(getattr(result, "nit", 0) or 0),
-        nfev=int(getattr(result, "nfev", 0) or 0),
-        trf_fallback_attempted=bool(getattr(result, "trf_fallback_attempted", False)),
-        trf_fallback_used=bool(getattr(result, "trf_fallback_used", False)),
-    )
-    return dict(best)
-
-
-def _dataset_metadata(dataset: Union[dict, "SweepDataset"]) -> Tuple[str, int, int]:
-    """Extract (machine_type, num_anchors, dimensions) from datasets or dicts."""
-    if hasattr(dataset, "machine_config"):
-        cfg: MachineConfig = dataset.machine_config  # type: ignore[assignment]
-        return cfg.machine_type.value, cfg.num_anchors, cfg.dimensions
-
-    machine_type_raw = dataset.get("machine_type", "hangprinter_4")  # type: ignore[index]
-    machine_type = (
-        machine_type_raw.value if isinstance(machine_type_raw, MachineType) else str(machine_type_raw)
-    )
-    num_anchors = int(dataset.get("num_anchors", 4))  # type: ignore[index]
-    dimensions = int(dataset.get("dimensions", 3))  # type: ignore[index]
-    return machine_type, num_anchors, dimensions
-
-
-def _freeze_filter_masks_enabled() -> bool:
-    raw = str(os.environ.get("AUTOCAL_FREEZE_FILTER_MASKS", "1")).strip().lower()
-    return raw not in ("0", "false", "no", "off")
-
-
-def _build_cost_fn(
-    dataset: Union[dict, "SweepDataset"],
+def _cost_kwargs_from(
     *,
-    pointwise_residual_mode: str,
-    invalid_sweep_penalty: float,
-    robust_loss: bool,
-    huber_delta: float,
-    pointwise_filtering: bool,
-    pointwise_global_mad: bool,
-    sweep_wise_filtering: bool,
-    sweep_metric: str,
-    pointwise_filter_stage: Optional[int],
-    use_noise_mean: bool,
-    noise_normalized: bool,
-    sigma_source: str,
-) -> EllipseCostFunction:
-    return EllipseCostFunction(
-        dataset,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=invalid_sweep_penalty,
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(pointwise_filtering),
-        pointwise_global_mad=bool(pointwise_global_mad),
-        sweep_wise_filtering=bool(sweep_wise_filtering),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
-    )
-
-
-def _prepare_frozen_dataset_and_flags(
-    dataset: Union[dict, "SweepDataset"],
-    x0: np.ndarray,
-    *,
-    pointwise_residual_mode: str,
-    invalid_sweep_penalty: float,
-    robust_loss: bool,
-    huber_delta: float,
-    pointwise_filtering: bool,
-    pointwise_global_mad: bool,
-    sweep_wise_filtering: bool,
-    sweep_metric: str,
-    pointwise_filter_stage: Optional[int],
-    use_noise_mean: bool,
-    noise_normalized: bool,
-    sigma_source: str,
-) -> Tuple[Union[dict, "SweepDataset"], Dict[str, Any]]:
-    stage_idx = int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0
-    flags: Dict[str, Any] = {
+    pointwise_residual_mode: str = "sampson",
+    invalid_sweep_penalty: float = 1e6,
+    robust_loss: bool = False,
+    huber_delta: float = 1.0,
+    pointwise_filtering: bool = True,
+    pointwise_global_mad: bool = True,
+    sweep_wise_filtering: bool = True,
+    sweep_metric: str = "outlier_ratio",
+    pointwise_filter_stage: Optional[int] = 0,
+    use_noise_mean: bool = True,
+    noise_normalized: bool = True,
+    sigma_source: str = "auto",
+) -> Dict[str, Any]:
+    return {
+        "pointwise_residual_mode": str(pointwise_residual_mode),
+        "invalid_sweep_penalty": float(invalid_sweep_penalty),
+        "robust_loss": bool(robust_loss),
+        "huber_delta": float(huber_delta),
         "pointwise_filtering": bool(pointwise_filtering),
         "pointwise_global_mad": bool(pointwise_global_mad),
         "sweep_wise_filtering": bool(sweep_wise_filtering),
-        "pointwise_filter_stage": int(stage_idx),
+        "sweep_metric": str(sweep_metric),
+        "pointwise_filter_stage": int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
+        "use_noise_mean": bool(use_noise_mean),
+        "noise_normalized": bool(noise_normalized),
+        "sigma_source": str(sigma_source),
     }
-    if (not _freeze_filter_masks_enabled()) or (not isinstance(dataset, dict)):
-        return dataset, flags
-    if (not bool(pointwise_filtering)) and (not bool(sweep_wise_filtering)):
-        return dataset, flags
 
+
+def _build_cost_fn(dataset: Union[dict, "SweepDataset"], **kwargs) -> EllipseCostFunction:
+    return EllipseCostFunction(dataset, **_cost_kwargs_from(**kwargs))
+
+
+def _prepare_frozen_dataset_and_flags(dataset: Union[dict, "SweepDataset"], x0: np.ndarray, **kwargs) -> Tuple[Union[dict, "SweepDataset"], Dict[str, Any]]:
+    cfg = _cost_kwargs_from(**kwargs)
+    stage_idx = int(cfg["pointwise_filter_stage"])
+    flags = {k: cfg[k] for k in ("pointwise_filtering", "pointwise_global_mad", "sweep_wise_filtering", "pointwise_filter_stage")}
+    if not _freeze_filter_masks_enabled() or not isinstance(dataset, dict):
+        return dataset, flags
+    if not (cfg["pointwise_filtering"] or cfg["sweep_wise_filtering"]):
+        return dataset, flags
     sweeps = dataset.get("sweeps")
     if not isinstance(sweeps, list) or not sweeps:
         return dataset, flags
 
     try:
-        machine_type, num_anchors, dimensions = _dataset_metadata(dataset)
-        lb, ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-        x0_matrix = anchor_opt_vec_to_matrix(
-            np.asarray(x0, dtype=float).reshape(-1),
-            machine_type,
-            int(num_anchors),
-            int(dimensions),
-        )
-        x0_clipped = np.clip(anchors_matrix_to_opt_vec(x0_matrix, machine_type), lb, ub)
-        anchors = anchor_opt_vec_to_matrix(x0_clipped, machine_type, int(num_anchors), int(dimensions))
+        mt, na, dims = _dataset_metadata(dataset)
+        lb, ub = get_anchor_opt_bounds(mt, na, dims)
+        x0_mat = anchor_opt_vec_to_matrix(np.asarray(x0, dtype=float).reshape(-1), mt, na, dims)
+        anchors = anchor_opt_vec_to_matrix(np.clip(anchors_matrix_to_opt_vec(x0_mat, mt), lb, ub), mt, na, dims)
+        probe = _build_cost_fn(dataset, **cfg)
+        entries, _ = probe._pointwise_entries(anchors)
+        keep_mask, _, _ = probe._sweep_wise_keep_mask([float(e.get("sweep_metric", float("inf"))) for e in entries])
     except Exception:
         return dataset, flags
 
-    probe_cost_fn = _build_cost_fn(
-        dataset,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=float(invalid_sweep_penalty),
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(pointwise_filtering),
-        pointwise_global_mad=bool(pointwise_global_mad),
-        sweep_wise_filtering=bool(sweep_wise_filtering),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=int(stage_idx),
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
-    )
-
-    try:
-        entries, _global_scale = probe_cost_fn._pointwise_entries(anchors)  # type: ignore[attr-defined]
-        sweep_metrics = [float(e.get("sweep_metric", float("inf"))) for e in entries]
-        keep_mask, _threshold, _reason = probe_cost_fn._sweep_wise_keep_mask(sweep_metrics)  # type: ignore[attr-defined]
-    except Exception:
-        return dataset, flags
-
-    filtered_sweeps = []
+    filtered = []
     for idx, sweep in enumerate(sweeps):
-        if not isinstance(sweep, dict):
+        if not isinstance(sweep, dict) or (keep_mask is not None and (idx >= len(keep_mask) or not bool(keep_mask[idx]))):
             continue
-        if keep_mask is not None:
-            if idx >= len(keep_mask) or not bool(keep_mask[idx]):
-                continue
-
         sweep_out = dict(sweep)
         points = sweep.get("data_points")
         if isinstance(points, list):
-            kept_points = list(points)
-            if bool(pointwise_filtering) and int(stage_idx) >= 2 and idx < len(entries):
+            kept = list(points)
+            if cfg["pointwise_filtering"] and stage_idx >= 2 and idx < len(entries):
                 entry = entries[idx]
-                inlier_mask = entry.get("_inlier_mask")
-                num_inliers_raw = entry.get("num_inliers")
-                num_inliers = int(num_inliers_raw) if isinstance(num_inliers_raw, (int, float)) else 0
-                if isinstance(inlier_mask, np.ndarray):
-                    point_mask = np.asarray(inlier_mask, dtype=bool).reshape(-1)
-                    if point_mask.size == len(points) and num_inliers >= 3:
-                        kept_points = [p for p, keep in zip(points, point_mask) if bool(keep)]
-            sweep_out["data_points"] = kept_points
-        filtered_sweeps.append(sweep_out)
-
-    if not filtered_sweeps:
+                mask = entry.get("_inlier_mask")
+                n_in = entry.get("num_inliers")
+                if isinstance(mask, np.ndarray) and mask.size == len(points) and isinstance(n_in, (int, float)) and int(n_in) >= 3:
+                    kept = [p for p, k in zip(points, mask.ravel()) if bool(k)]
+            sweep_out["data_points"] = kept
+        filtered.append(sweep_out)
+    if not filtered:
         return dataset, flags
 
-    dataset_out = dict(dataset)
-    dataset_out["sweeps"] = filtered_sweeps
-
     frozen_flags = dict(flags)
-    if bool(sweep_wise_filtering):
+    if cfg["sweep_wise_filtering"]:
         frozen_flags["sweep_wise_filtering"] = False
-    if bool(pointwise_filtering) and int(stage_idx) >= 2:
+    if cfg["pointwise_filtering"] and stage_idx >= 2:
         frozen_flags["pointwise_filtering"] = False
         frozen_flags["pointwise_filter_stage"] = 1
-    return dataset_out, frozen_flags
+    return {**dataset, "sweeps": filtered}, frozen_flags
 
 
-def _build_restart_cost_fn(
-    dataset: Union[dict, "SweepDataset"],
-    x0: np.ndarray,
-    *,
-    pointwise_residual_mode: str,
-    invalid_sweep_penalty: float,
-    robust_loss: bool,
-    huber_delta: float,
-    pointwise_filtering: bool,
-    pointwise_global_mad: bool,
-    sweep_wise_filtering: bool,
-    sweep_metric: str,
-    pointwise_filter_stage: Optional[int],
-    use_noise_mean: bool,
-    noise_normalized: bool,
-    sigma_source: str,
-) -> Tuple[EllipseCostFunction, Union[dict, "SweepDataset"], Dict[str, Any]]:
-    dataset_eff, flags = _prepare_frozen_dataset_and_flags(
-        dataset,
-        x0,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=float(invalid_sweep_penalty),
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(pointwise_filtering),
-        pointwise_global_mad=bool(pointwise_global_mad),
-        sweep_wise_filtering=bool(sweep_wise_filtering),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=pointwise_filter_stage,
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
+def _build_restart_cost_fn(dataset: Union[dict, "SweepDataset"], x0: np.ndarray, **kwargs) -> Tuple[EllipseCostFunction, Union[dict, "SweepDataset"], Dict[str, Any]]:
+    cfg = _cost_kwargs_from(**kwargs)
+    dataset_eff, flags = _prepare_frozen_dataset_and_flags(dataset, x0, **cfg)
+    return _build_cost_fn(dataset_eff, **{**cfg, **flags}), dataset_eff, flags
+
+
+def _optimize_restart_worker(payload: dict) -> dict:
+    dataset = payload["dataset"]
+    x0_clipped = np.asarray(payload["x0"], dtype=float)
+    mt, na, dims = _dataset_metadata(dataset)
+    lb, ub = get_anchor_opt_bounds(mt, na, dims)
+    cost_fn, _, _ = _build_restart_cost_fn(dataset, x0_clipped, **payload["cost_kwargs"])
+    res = _run_restart(cost_fn, x0_clipped, str(payload["method"]), lb, ub, int(payload["max_iterations"]))
+    return dict(
+        OptimizeResult(
+            x=np.asarray(res.x, dtype=float),
+            fun=float(res.fun),
+            success=bool(getattr(res, "success", True)),
+            message=str(getattr(res, "message", "")),
+            nit=int(getattr(res, "nit", 0) or 0),
+            nfev=int(getattr(res, "nfev", 0) or 0),
+            trf_fallback_attempted=bool(getattr(res, "trf_fallback_attempted", False)),
+            trf_fallback_used=bool(getattr(res, "trf_fallback_used", False)),
+        )
     )
-    cost_fn = _build_cost_fn(
-        dataset_eff,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=float(invalid_sweep_penalty),
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(flags["pointwise_filtering"]),
-        pointwise_global_mad=bool(flags["pointwise_global_mad"]),
-        sweep_wise_filtering=bool(flags["sweep_wise_filtering"]),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=int(flags["pointwise_filter_stage"]),
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
-    )
-    return cost_fn, dataset_eff, flags
 
 
 def solve_anchor_proposal_lsq(
@@ -672,58 +422,91 @@ def solve_anchor_proposal_lsq(
     sigma_source: str = "auto",
 ) -> Dict[str, object]:
     """Solve one bounded anchor proposal with scipy least_squares."""
-    machine_type, num_anchors, dimensions = _dataset_metadata(dataset)
-    lb, ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-    guess_matrix = anchor_opt_vec_to_matrix(
-        np.asarray(initial_guess, dtype=float),
-        machine_type,
-        int(num_anchors),
-        int(dimensions),
+    mt, na, dims = _dataset_metadata(dataset)
+    lb, ub = get_anchor_opt_bounds(mt, na, dims)
+    x0 = np.clip(anchors_matrix_to_opt_vec(anchor_opt_vec_to_matrix(np.asarray(initial_guess, dtype=float), mt, na, dims), mt), lb, ub)
+    cost_fn, _, _ = _build_restart_cost_fn(
+        dataset, x0,
+        pointwise_residual_mode=pointwise_residual_mode, invalid_sweep_penalty=invalid_sweep_penalty,
+        robust_loss=robust_loss, huber_delta=huber_delta, pointwise_filtering=pointwise_filtering,
+        pointwise_global_mad=pointwise_global_mad, sweep_wise_filtering=sweep_wise_filtering,
+        sweep_metric=sweep_metric, pointwise_filter_stage=pointwise_filter_stage,
+        use_noise_mean=use_noise_mean, noise_normalized=noise_normalized, sigma_source=sigma_source,
     )
-    x0 = np.clip(
-        anchors_matrix_to_opt_vec(guess_matrix, machine_type),
-        lb,
-        ub,
-    )
-    cost_fn, _dataset_eff, _flags = _build_restart_cost_fn(
-        dataset,
-        x0,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=float(invalid_sweep_penalty),
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(pointwise_filtering),
-        pointwise_global_mad=bool(pointwise_global_mad),
-        sweep_wise_filtering=bool(sweep_wise_filtering),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
-    )
-    result = _run_anchor_least_squares(
-        cost_fn,
-        x0,
-        lb=lb,
-        ub=ub,
-        max_iterations=int(max_iterations),
-        method=str(method),
-    )
-    anchors_matrix = anchor_opt_vec_to_matrix(
-        np.asarray(result.x, dtype=float),
-        machine_type,
-        int(num_anchors),
-        int(dimensions),
-    )
-    detailed = cost_fn.evaluate_detailed(np.asarray(result.x, dtype=float))
+    res = _run_anchor_least_squares(cost_fn, x0, lb=lb, ub=ub, max_iterations=int(max_iterations), method=str(method))
+    rx = np.asarray(res.x, dtype=float)
     return {
-        "anchors": anchors_matrix,
-        "cost": float(result.fun),
-        "success": bool(getattr(result, "success", True)),
-        "details": detailed,
-        "raw_result": result,
+        "anchors": anchor_opt_vec_to_matrix(rx, mt, na, dims),
+        "cost": float(res.fun),
+        "success": bool(getattr(res, "success", True)),
+        "details": cost_fn.evaluate_detailed(rx),
+        "raw_result": res,
         "solver": f"least_squares_{_normalize_anchor_optimizer_method(method)}",
     }
+
+
+def _fmt_diag(value: object, fmt: str = ".3g") -> str:
+    if value is None:
+        return "n/a"
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return "n/a"
+    return f"{v:{fmt}}" if np.isfinite(v) else "n/a"
+
+
+def _print_robust_diagnostics(cost_fn: EllipseCostFunction, x: np.ndarray) -> None:
+    diag = cost_fn.robustness_diagnostics(x, top_n=5)
+    pw = diag.get("pointwise_filtering") if isinstance(diag, dict) else None
+    sw = diag.get("sweep_wise_filtering") if isinstance(diag, dict) else None
+    if isinstance(pw, dict):
+        counts = pw.get("sigma_source_counts")
+        if isinstance(counts, dict):
+            c_str = " ".join(f"{k}={int(counts[k])}" for k in ("point", "origin", "min", "mixed") if k in counts)
+            t_str = f"total={int(counts['total'])}" if isinstance(counts.get("total"), (int, float)) else "total=n/a"
+            print(f"[robust] pointwise sigma_source: mode={pw.get('sigma_source') or 'auto'} {c_str} {t_str}")
+        else:
+            print(f"[robust] pointwise sigma_source: mode={pw.get('sigma_source') or 'auto'}")
+        print(f"[robust] pointwise: enabled={bool(pw.get('enabled'))} stage={pw.get('stage')} ({pw.get('stage_name')}) hard_cut={bool(pw.get('hard_cut'))} huber_mult={float(pw.get('huber_multiplier', 0.0)):.3g}")
+        if pw.get("scale_source"):
+            print(f"[robust] pointwise scale: source={pw['scale_source']} global={_fmt_diag(pw.get('scale_global'))} floor={_fmt_diag(pw.get('scale_floor'))} floor_mm={_fmt_diag(pw.get('scale_floor_mm'))}")
+        floor_fields = [
+            ("origin", "sigma_noise_mm", ".6g"), ("mult", "sigma_mult", ".3g"), ("scaled", "sigma_scaled_mm", ".6g"),
+            ("min", "sigma_min_mm", ".6g"), ("model", "sigma_model_mm", ".6g"), ("used", "sigma_used_mm", ".6g"),
+            ("floor", "sigma_floor_mm", ".6g"), ("floor_deg", "sigma_floor_deg", ".6g"),
+        ]
+        if any(pw.get(k) is not None for _, k, _ in floor_fields):
+            parts = [f"{lbl}={_fmt_diag(pw.get(k), fmt)}" for lbl, k, fmt in floor_fields]
+            parts.append(f"source={pw.get('sigma_floor_source') or 'n/a'}")
+            print("[robust] pointwise sigma_floor_mm: " + " ".join(parts))
+        comp_fields = [
+            ("encoder", "sigma_encoder_mm"), ("friction_cogging", "sigma_friction_cogging_mm"), ("flex", "sigma_flex_mm"),
+            ("floor", "sigma_floor_term_mm"), ("non_layered", "sigma_non_layered_mm"), ("layer_changes", "sigma_layer_changes_mm"),
+            ("mode_add", "sigma_mode_addition_mm"), ("total", "sigma_total_mm"), ("model", "sigma_model_mm"), ("used", "sigma_used_mm"),
+        ]
+        extra_keys = ("sigma_solver_mode", "sigma_solver_mode_factor", "sigma_line_width_mm", "sigma_base_radius_mm", "sigma_layered_enabled", "sigma_used_override_mm")
+        if any(pw.get(k) is not None for _, k in comp_fields) or any(pw.get(k) is not None for k in extra_keys):
+            layered = "true" if pw.get("sigma_layered_enabled") is True else ("false" if pw.get("sigma_layered_enabled") is False else "n/a")
+            parts = [f"{lbl}={_fmt_diag(pw.get(k))}" for lbl, k in comp_fields]
+            parts += [
+                f"layered={layered}", f"mode={pw.get('sigma_solver_mode') or 'n/a'}",
+                f"mode_factor={_fmt_diag(pw.get('sigma_solver_mode_factor'))}",
+                f"line_width={_fmt_diag(pw.get('sigma_line_width_mm'))}",
+                f"base_radius={_fmt_diag(pw.get('sigma_base_radius_mm'))}",
+                f"used_override={_fmt_diag(pw.get('sigma_used_override_mm'))}",
+            ]
+            print("[robust] pointwise sigma_components_mm: " + " ".join(parts))
+        if isinstance(pw.get("inlier_ratio_stats"), dict):
+            st = pw["inlier_ratio_stats"]
+            print(f"[robust] pointwise inlier_ratio: min={float(st.get('min', 0.0)):.3g} med={float(st.get('median', 0.0)):.3g} max={float(st.get('max', 0.0)):.3g}")
+        worst = [i for i in (pw.get("worst_inliers") or []) if isinstance(i, dict)]
+        if worst:
+            print("[robust] pointwise worst: " + ", ".join(f"{i.get('sweep_id', '')} {i.get('num_inliers')}/{i.get('num_points')} ({_fmt_diag(i.get('inlier_ratio'))})" for i in worst))
+    if isinstance(sw, dict) and sw.get("status") not in (None, "", "disabled"):
+        print(f"[robust] sweep-wise: enabled={bool(sw.get('enabled'))} status={sw['status']} metric={sw.get('metric_mode') or 'n/a'} threshold={_fmt_diag(sw.get('threshold'))} rejected={int(sw.get('rejected', 0))}")
+        worst_sw = [i for i in (sw.get("worst_sweeps") or []) if isinstance(i, dict)]
+        if worst_sw:
+            print("[robust] sweep-wise worst: " + ", ".join(f"{i.get('sweep_id', '')} m={float(i.get('metric', float('nan'))):.3g} {'keep' if i.get('keep', True) else 'drop'}" for i in worst_sw))
 
 
 def solve_anchors(
@@ -752,412 +535,72 @@ def solve_anchors(
     cost_callback: Optional[callable] = None,
     verbose: bool = False,
 ) -> Dict[str, object]:
-    """
-    Optimize anchor positions to match observed ellipses.
-
-    Returns a dict with anchors (matrix), cost, success flag, detailed cost info,
-    and the raw scipy result from the best restart.
-    """
-    machine_type, num_anchors, dimensions = _dataset_metadata(dataset)
-    lb, ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-
-    expected_len = anchor_opt_vector_size(machine_type, num_anchors, dimensions)
+    """Optimize anchor positions to match observed ellipses."""
+    mt, na, dims = _dataset_metadata(dataset)
+    lb, ub = get_anchor_opt_bounds(mt, na, dims)
+    expected_len = anchor_opt_vector_size(mt, na, dims)
     if lb.size != expected_len or ub.size != expected_len:
-        raise ValueError(
-            f"Bounds size mismatch for {machine_type}: expected {expected_len}, got {lb.size}"
-        )
+        raise ValueError(f"Bounds size mismatch for {mt}: expected {expected_len}, got {lb.size}")
 
-    rng = np.random.default_rng(0)
+    base_cost_kwargs = _cost_kwargs_from(
+        pointwise_residual_mode=pointwise_residual_mode, invalid_sweep_penalty=invalid_sweep_penalty,
+        robust_loss=robust_loss, huber_delta=huber_delta, pointwise_filtering=pointwise_filtering,
+        pointwise_global_mad=pointwise_global_mad, sweep_wise_filtering=sweep_wise_filtering,
+        sweep_metric=sweep_metric, pointwise_filter_stage=pointwise_filter_stage,
+        use_noise_mean=use_noise_mean, noise_normalized=noise_normalized, sigma_source=sigma_source,
+    )
 
     if pointwise_filter_stage is None and bool(pointwise_filtering):
-        stages = [
-            {"stage": 0, "restarts": int(max(num_restarts, 1)), "iter_factor": 1.0, "label": "wide-huber"},
-            {"stage": 1, "restarts": 1, "iter_factor": 0.6, "label": "tight-huber"},
-            {"stage": 2, "restarts": 1, "iter_factor": 0.4, "label": "trim"},
-        ]
-        current_guess = initial_guess
+        stages = [(0, max(int(num_restarts), 1), 1.0, "wide-huber"), (1, 1, 0.6, "tight-huber"), (2, 1, 0.4, "trim")]
+        guess = initial_guess
         final_result: Optional[Dict[str, object]] = None
-        trf_fallback_used = False
-        optimizer_runs = []
-        for idx, stage in enumerate(stages):
-            stage_iters = int(max(1, round(max_iterations * stage["iter_factor"])))
-            stage_restarts = int(stage["restarts"])
+        trf_used = False
+        all_runs = []
+        for idx, (st_id, st_restarts, factor, label) in enumerate(stages):
+            st_iters = max(1, round(max_iterations * factor))
             if verbose or robust_debug:
-                print(f"[gnc] stage {idx + 1}/{len(stages)}: {stage['label']} maxiter={stage_iters}")
+                print(f"[gnc] stage {idx + 1}/{len(stages)}: {label} maxiter={st_iters}")
+            is_last = idx == len(stages) - 1
             final_result = solve_anchors(
-                dataset,
-                initial_guess=current_guess,
-                method=method,
-                max_iterations=stage_iters,
-                num_restarts=stage_restarts,
-                use_parallel=bool(use_parallel) and stage_restarts > 1,
-                max_workers=max_workers,
-                progress_every=progress_every,
-                pointwise_residual_mode=pointwise_residual_mode,
-                invalid_sweep_penalty=invalid_sweep_penalty,
-                robust_loss=robust_loss,
-                huber_delta=huber_delta,
-                pointwise_filtering=pointwise_filtering,
-                pointwise_global_mad=pointwise_global_mad,
-                sweep_wise_filtering=sweep_wise_filtering,
-                sweep_metric=sweep_metric,
-                pointwise_filter_stage=int(stage["stage"]),
-                robust_debug=bool(robust_debug) if idx == len(stages) - 1 else False,
-                residuals_csv=residuals_csv if idx == len(stages) - 1 else None,
-                use_noise_mean=use_noise_mean,
-                noise_normalized=noise_normalized,
-                sigma_source=sigma_source,
-                cost_callback=cost_callback if idx == len(stages) - 1 else None,
-                verbose=verbose,
+                dataset, initial_guess=guess, method=method, max_iterations=st_iters, num_restarts=st_restarts,
+                use_parallel=bool(use_parallel) and st_restarts > 1, max_workers=max_workers, progress_every=progress_every,
+                robust_debug=bool(robust_debug) if is_last else False, residuals_csv=residuals_csv if is_last else None,
+                cost_callback=cost_callback if is_last else None, verbose=verbose,
+                **{**base_cost_kwargs, "pointwise_filter_stage": st_id},
             )
             if final_result is None:
                 break
-            trf_fallback_used = trf_fallback_used or bool(final_result.get("trf_fallback_used", False))
-            optimizer_runs.extend(final_result.get("optimizer_runs", []))
-            anchors_out = final_result.get("anchors")
-            if anchors_out is not None:
-                current_guess = np.asarray(anchors_out, dtype=float)
+            trf_used = trf_used or bool(final_result.get("trf_fallback_used", False))
+            all_runs.extend(final_result.get("optimizer_runs", []))
+            if final_result.get("anchors") is not None:
+                guess = np.asarray(final_result["anchors"], dtype=float)
         if final_result is not None:
-            final_result["trf_fallback_used"] = trf_fallback_used
-            final_result["optimizer_runs"] = optimizer_runs
+            final_result["trf_fallback_used"] = trf_used
+            final_result["optimizer_runs"] = all_runs
             return final_result
 
-    cost_fn = _build_cost_fn(
-        dataset,
-        pointwise_residual_mode=str(pointwise_residual_mode),
-        invalid_sweep_penalty=float(invalid_sweep_penalty),
-        robust_loss=bool(robust_loss),
-        huber_delta=float(huber_delta),
-        pointwise_filtering=bool(pointwise_filtering),
-        pointwise_global_mad=bool(pointwise_global_mad),
-        sweep_wise_filtering=bool(sweep_wise_filtering),
-        sweep_metric=str(sweep_metric),
-        pointwise_filter_stage=int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
-        use_noise_mean=bool(use_noise_mean),
-        noise_normalized=bool(noise_normalized),
-        sigma_source=str(sigma_source),
-    )
-
+    rng = np.random.default_rng(0)
     method_raw = str(method or "L-BFGS-B")
     method_norm = _normalize_anchor_optimizer_method(method_raw)
-    if str(method_raw).strip().replace("_", "-").lower() in ("slsqp", "sqp"):
-        # SLSQP has repeatedly shown immediate termination for this objective (often status=4).
-        # Keep the CLI/API stable by treating it as an alias for a bounded quasi-Newton method.
-        if verbose:
-            print("[solver] Mapping method SLSQP -> L-BFGS-B for robustness.")
-        method_norm = "lbfgsb"
-
-    def _summarize_cost(tag: str, x: np.ndarray, *, include_details: bool = True) -> None:
-        detailed: CostResult = cost_fn.evaluate_detailed(np.asarray(x, dtype=float))
-        costs = detailed.per_sweep_costs
-        worst = sorted(costs.items(), key=lambda kv: kv[1], reverse=True)[:3]
-        worst_str = ", ".join(f"{sid}={c:.3g}" for sid, c in worst)
-        print(
-            f"[{tag}] cost={detailed.total_cost:.6g} valid={detailed.num_valid_sweeps} invalid={detailed.num_invalid_sweeps}"
-            + (f" worst: {worst_str}" if worst_str else "")
-        )
-        if not include_details or not worst:
-            return
-
-        try:
-            anchors = anchor_opt_vec_to_matrix(
-                np.asarray(x, dtype=float),
-                machine_type,
-                num_anchors,
-                dimensions,
-            )
-            norms = np.linalg.norm(anchors, axis=1)
-            norms_str = ", ".join(f"{v:.3f}" for v in norms.tolist())
-            print(f"  anchor norms: [{norms_str}]")
-            if anchors.shape == (3, 2):
-                d01 = float(np.linalg.norm(anchors[0] - anchors[1]))
-                d02 = float(np.linalg.norm(anchors[0] - anchors[2]))
-                d12 = float(np.linalg.norm(anchors[1] - anchors[2]))
-                print(f"  pairwise dists: d01={d01:.3f} d02={d02:.3f} d12={d12:.3f}")
-            for sid, _ in worst[:2]:
-                sweep = next((s for s in cost_fn.sweeps if (s.get("id", "") if isinstance(s, dict) else s.id) == sid), None)
-                if sweep is None:
-                    continue
-                try:
-                    p_cost, p_rms, p_max, _p_viol, _p_sid = cost_fn._pointwise_predicted_cost(sweep, anchors)  # type: ignore[attr-defined]
-                    if np.isfinite(p_cost):
-                        resid_kind = "Sampson"
-                        if str(pointwise_residual_mode or "").strip().lower() in ("euclidean", "exact", "distance"):
-                            resid_kind = "Euclidean"
-                        print(f"  [{sid}] pred {resid_kind} rms={p_rms:.3g} max={p_max:.3g}")
-                except Exception:
-                    pass
-        except Exception:
-            # Debug printing must never derail the solver.
-            return
-
-    def _print_robust_diagnostics() -> None:
-        diag = cost_fn.robustness_diagnostics(best_result.x, top_n=5)
-        pw = diag.get("pointwise_filtering") if isinstance(diag, dict) else None
-        sw = diag.get("sweep_wise_filtering") if isinstance(diag, dict) else None
-        if isinstance(pw, dict):
-            def _fmt_float(value: object) -> str:
-                if value is None:
-                    return "n/a"
-                try:
-                    val = float(value)
-                except (TypeError, ValueError):
-                    return "n/a"
-                return f"{val:.3g}" if np.isfinite(val) else "n/a"
-
-            sigma_source_mode = str(pw.get("sigma_source") or "auto")
-            sigma_counts = pw.get("sigma_source_counts")
-            if isinstance(sigma_counts, dict):
-                total = sigma_counts.get("total", 0)
-                counts_str = " ".join(
-                    f"{k}={int(sigma_counts.get(k, 0))}"
-                    for k in ("point", "origin", "min", "mixed")
-                    if k in sigma_counts
-                )
-                total_str = f"total={int(total)}" if isinstance(total, (int, float)) else "total=n/a"
-                print(f"[robust] pointwise sigma_source: mode={sigma_source_mode} {counts_str} {total_str}")
-            else:
-                print(f"[robust] pointwise sigma_source: mode={sigma_source_mode}")
-
-            print(
-                "[robust] pointwise:"
-                f" enabled={bool(pw.get('enabled'))}"
-                f" stage={pw.get('stage')} ({pw.get('stage_name')})"
-                f" hard_cut={bool(pw.get('hard_cut'))}"
-                f" huber_mult={float(pw.get('huber_multiplier', 0.0)):.3g}"
-            )
-            scale_source = pw.get("scale_source")
-            if scale_source:
-                scale_global = pw.get("scale_global")
-                scale_floor = pw.get("scale_floor")
-                scale_floor_mm = pw.get("scale_floor_mm")
-                global_str = _fmt_float(scale_global)
-                floor_str = _fmt_float(scale_floor)
-                floor_mm_str = _fmt_float(scale_floor_mm)
-                print(
-                    "[robust] pointwise scale:"
-                    f" source={scale_source} global={global_str}"
-                    f" floor={floor_str} floor_mm={floor_mm_str}"
-                )
-            sigma_noise = pw.get("sigma_noise_mm")
-            sigma_mult = pw.get("sigma_mult")
-            sigma_scaled = pw.get("sigma_scaled_mm")
-            sigma_min = pw.get("sigma_min_mm")
-            sigma_model = pw.get("sigma_model_mm")
-            sigma_used = pw.get("sigma_used_mm")
-            sigma_floor = pw.get("sigma_floor_mm")
-            sigma_source = pw.get("sigma_floor_source")
-            sigma_floor_deg = pw.get("sigma_floor_deg")
-            if (
-                sigma_noise is not None
-                or sigma_scaled is not None
-                or sigma_min is not None
-                or sigma_model is not None
-                or sigma_used is not None
-                or sigma_floor is not None
-                or sigma_floor_deg is not None
-            ):
-                noise_str = (
-                    f"{float(sigma_noise):.6g}"
-                    if sigma_noise is not None and np.isfinite(sigma_noise)
-                    else "n/a"
-                )
-                mult_str = (
-                    f"{float(sigma_mult):.3g}"
-                    if sigma_mult is not None and np.isfinite(sigma_mult)
-                    else "n/a"
-                )
-                scaled_str = (
-                    f"{float(sigma_scaled):.6g}"
-                    if sigma_scaled is not None and np.isfinite(sigma_scaled)
-                    else "n/a"
-                )
-                min_str = (
-                    f"{float(sigma_min):.6g}"
-                    if sigma_min is not None and np.isfinite(sigma_min)
-                    else "n/a"
-                )
-                model_str = (
-                    f"{float(sigma_model):.6g}"
-                    if sigma_model is not None and np.isfinite(sigma_model)
-                    else "n/a"
-                )
-                used_sigma_str = (
-                    f"{float(sigma_used):.6g}"
-                    if sigma_used is not None and np.isfinite(sigma_used)
-                    else "n/a"
-                )
-                used_str = (
-                    f"{float(sigma_floor):.6g}"
-                    if sigma_floor is not None and np.isfinite(sigma_floor)
-                    else "n/a"
-                )
-                floor_deg_str = (
-                    f"{float(sigma_floor_deg):.6g}"
-                    if sigma_floor_deg is not None and np.isfinite(sigma_floor_deg)
-                    else "n/a"
-                )
-                source_str = str(sigma_source or "n/a")
-                print(
-                    "[robust] pointwise sigma_floor_mm:"
-                    f" origin={noise_str}"
-                    f" mult={mult_str}"
-                    f" scaled={scaled_str}"
-                    f" min={min_str}"
-                    f" model={model_str}"
-                    f" used={used_sigma_str}"
-                    f" floor={used_str}"
-                    f" floor_deg={floor_deg_str}"
-                    f" source={source_str}"
-                )
-            sigma_encoder = pw.get("sigma_encoder_mm")
-            sigma_friction = pw.get("sigma_friction_cogging_mm")
-            sigma_flex = pw.get("sigma_flex_mm")
-            sigma_floor_term = pw.get("sigma_floor_term_mm")
-            sigma_non_layered = pw.get("sigma_non_layered_mm")
-            sigma_layer_changes = pw.get("sigma_layer_changes_mm")
-            sigma_mode_add = pw.get("sigma_mode_addition_mm")
-            sigma_total = pw.get("sigma_total_mm")
-            sigma_model2 = pw.get("sigma_model_mm")
-            sigma_used2 = pw.get("sigma_used_mm")
-            sigma_mode = pw.get("sigma_solver_mode")
-            sigma_mode_factor = pw.get("sigma_solver_mode_factor")
-            sigma_line_width = pw.get("sigma_line_width_mm")
-            sigma_base_radius = pw.get("sigma_base_radius_mm")
-            sigma_layered = pw.get("sigma_layered_enabled")
-            sigma_used_override = pw.get("sigma_used_override_mm")
-            if any(
-                val is not None
-                for val in (
-                    sigma_encoder,
-                    sigma_friction,
-                    sigma_flex,
-                    sigma_floor_term,
-                    sigma_non_layered,
-                    sigma_layer_changes,
-                    sigma_mode_add,
-                    sigma_total,
-                    sigma_model2,
-                    sigma_used2,
-                    sigma_mode,
-                    sigma_mode_factor,
-                    sigma_line_width,
-                    sigma_base_radius,
-                    sigma_layered,
-                    sigma_used_override,
-                )
-            ):
-                layered_str = "n/a"
-                if isinstance(sigma_layered, bool):
-                    layered_str = "true" if sigma_layered else "false"
-                mode_str = str(sigma_mode) if sigma_mode is not None else "n/a"
-                print(
-                    "[robust] pointwise sigma_components_mm:"
-                    f" encoder={_fmt_float(sigma_encoder)}"
-                    f" friction_cogging={_fmt_float(sigma_friction)}"
-                    f" flex={_fmt_float(sigma_flex)}"
-                    f" floor={_fmt_float(sigma_floor_term)}"
-                    f" non_layered={_fmt_float(sigma_non_layered)}"
-                    f" layer_changes={_fmt_float(sigma_layer_changes)}"
-                    f" mode_add={_fmt_float(sigma_mode_add)}"
-                    f" total={_fmt_float(sigma_total)}"
-                    f" model={_fmt_float(sigma_model2)}"
-                    f" used={_fmt_float(sigma_used2)}"
-                    f" layered={layered_str}"
-                    f" mode={mode_str}"
-                    f" mode_factor={_fmt_float(sigma_mode_factor)}"
-                    f" line_width={_fmt_float(sigma_line_width)}"
-                    f" base_radius={_fmt_float(sigma_base_radius)}"
-                    f" used_override={_fmt_float(sigma_used_override)}"
-                )
-            stats = pw.get("inlier_ratio_stats")
-            if isinstance(stats, dict):
-                stat_str = (
-                    f"min={float(stats.get('min', 0.0)):.3g}"
-                    f" med={float(stats.get('median', 0.0)):.3g}"
-                    f" max={float(stats.get('max', 0.0)):.3g}"
-                )
-                print(f"[robust] pointwise inlier_ratio: {stat_str}")
-            worst = pw.get("worst_inliers")
-            if isinstance(worst, list) and worst:
-                entries = []
-                for item in worst:
-                    if not isinstance(item, dict):
-                        continue
-                    sid = str(item.get("sweep_id", ""))
-                    nin = item.get("num_inliers")
-                    npt = item.get("num_points")
-                    ratio = item.get("inlier_ratio")
-                    if ratio is not None and np.isfinite(ratio):
-                        ratio_str = f"{float(ratio):.3g}"
-                    else:
-                        ratio_str = "n/a"
-                    entries.append(f"{sid} {nin}/{npt} ({ratio_str})")
-                if entries:
-                    print("[robust] pointwise worst: " + ", ".join(entries))
-
-        if isinstance(sw, dict):
-            status = str(sw.get("status", ""))
-            if status and status != "disabled":
-                threshold = sw.get("threshold")
-                if threshold is None or not np.isfinite(threshold):
-                    thresh_str = "n/a"
-                else:
-                    thresh_str = f"{float(threshold):.3g}"
-                metric_mode = sw.get("metric_mode")
-                metric_str = str(metric_mode) if metric_mode else "n/a"
-                print(
-                    "[robust] sweep-wise:"
-                    f" enabled={bool(sw.get('enabled'))}"
-                    f" status={status}"
-                    f" metric={metric_str}"
-                    f" threshold={thresh_str}"
-                    f" rejected={int(sw.get('rejected', 0))}"
-                )
-                worst = sw.get("worst_sweeps")
-                if isinstance(worst, list) and worst:
-                    entries = []
-                    for item in worst:
-                        if not isinstance(item, dict):
-                            continue
-                        sid = str(item.get("sweep_id", ""))
-                        dist = float(item.get("metric", float("nan")))
-                        keep = bool(item.get("keep", True))
-                        entries.append(f"{sid} m={dist:.3g} {'keep' if keep else 'drop'}")
-                    if entries:
-                        print("[robust] sweep-wise worst: " + ", ".join(entries))
+    if verbose and method_raw.strip().replace("_", "-").lower() in ("slsqp", "sqp"):
+        print("[solver] Mapping method SLSQP -> L-BFGS-B for robustness.")
 
     initial_guesses = []
     if initial_guess is not None:
-        guess_matrix = anchor_opt_vec_to_matrix(
-            np.asarray(initial_guess, dtype=float),
-            machine_type,
-            num_anchors,
-            dimensions,
-        )
-        guess = anchors_matrix_to_opt_vec(guess_matrix, machine_type)
-        initial_guesses.append(np.clip(guess, lb, ub))
-
+        g_mat = anchor_opt_vec_to_matrix(np.asarray(initial_guess, dtype=float), mt, na, dims)
+        initial_guesses.append(np.clip(anchors_matrix_to_opt_vec(g_mat, mt), lb, ub))
     while len(initial_guesses) < max(num_restarts, 1):
-        if expected_len < int(num_anchors * dimensions):
-            full_lb, full_ub = get_anchor_bounds(machine_type)
-            full_guess = rng.uniform(full_lb, full_ub)
-            guess = anchors_matrix_to_opt_vec(
-                anchor_opt_vec_to_matrix(full_guess, machine_type, num_anchors, dimensions),
-                machine_type,
-            )
+        if expected_len < na * dims:
+            full_lb, full_ub = get_anchor_bounds(mt)
+            g = anchors_matrix_to_opt_vec(anchor_opt_vec_to_matrix(rng.uniform(full_lb, full_ub), mt, na, dims), mt)
         else:
-            guess = rng.uniform(lb, ub)
-        initial_guesses.append(guess)
+            g = rng.uniform(lb, ub)
+        initial_guesses.append(g)
 
-    best_result = None
-    best_cost = np.inf
-    best_restart_idx: Optional[int] = None
-    best_cost_fn: Optional[EllipseCostFunction] = None
+    best_result, best_cost, best_restart_idx, best_cost_fn = None, np.inf, None, None
     optimizer_runs = []
 
     def _record_restart(index: int, result: OptimizeResult) -> None:
-        # Keep termination evidence even for losing restarts and earlier GNC stages.
         optimizer_runs.append({
             "stage": int(pointwise_filter_stage or 0),
             "restart": int(index),
@@ -1173,213 +616,94 @@ def solve_anchors(
         })
 
     run_parallel = (
-        bool(use_parallel)
-        and not bool(verbose)
-        and cost_callback is None
-        and method_norm != "differential-evolution"
-        and method_norm not in _ANCHOR_LSQ_METHODS
-        and isinstance(dataset, dict)
-        and len(initial_guesses) > 1
+        bool(use_parallel) and not verbose and cost_callback is None
+        and method_norm not in ("differential-evolution", *_ANCHOR_LSQ_METHODS)
+        and isinstance(dataset, dict) and len(initial_guesses) > 1
     )
 
     if run_parallel:
         payloads = [
-            {
-                "dataset": dataset,
-                "x0": np.clip(np.asarray(x0, dtype=float), lb, ub),
-                "method": method_raw,
-                "max_iterations": int(max_iterations),
-                "pointwise_residual_mode": str(pointwise_residual_mode),
-                "invalid_sweep_penalty": float(invalid_sweep_penalty),
-                "robust_loss": bool(robust_loss),
-                "huber_delta": float(huber_delta),
-                "pointwise_filtering": bool(pointwise_filtering),
-                "pointwise_global_mad": bool(pointwise_global_mad),
-                "sweep_wise_filtering": bool(sweep_wise_filtering),
-                "sweep_metric": str(sweep_metric),
-                "pointwise_filter_stage": (
-                    int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0
-                ),
-                "use_noise_mean": bool(use_noise_mean),
-                "noise_normalized": bool(noise_normalized),
-                "sigma_source": str(sigma_source),
-            }
+            {"dataset": dataset, "x0": np.clip(np.asarray(x0, dtype=float), lb, ub), "method": method_raw, "max_iterations": int(max_iterations), "cost_kwargs": base_cost_kwargs}
             for x0 in initial_guesses
         ]
-        parallel_exc: Optional[BaseException] = None
-        try:
-            with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
-                for idx, out in enumerate(executor.map(_optimize_restart_worker, payloads), start=1):
-                    result = OptimizeResult(out)
-                    _record_restart(idx - 1, result)
-                    if verbose:
-                        print(
-                            f"[restart {idx} done] fun={float(result.fun):.6g} success={bool(getattr(result,'success',True))} "
-                            f"nit={getattr(result,'nit',None)} nfev={getattr(result,'nfev',None)} msg={getattr(result,'message','')}"
-                        )
-                    if float(result.fun) < best_cost:
-                        best_cost = float(result.fun)
-                        best_result = result
-                        best_restart_idx = idx - 1
-        except BaseException as exc:
-            parallel_exc = exc
-
-        if parallel_exc is not None:
-            # Some sandboxed environments disallow creating multiprocessing primitives; fall back to threads.
-            if verbose:
-                print(f"[solver] Parallel restarts unavailable ({parallel_exc}); falling back to threads.")
-            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
-                for idx, out in enumerate(executor.map(_optimize_restart_worker, payloads), start=1):
-                    result = OptimizeResult(out)
-                    _record_restart(idx - 1, result)
-                    if float(result.fun) < best_cost:
-                        best_cost = float(result.fun)
-                        best_result = result
-                        best_restart_idx = idx - 1
+        results_iter = None
+        for pool_cls in (concurrent.futures.ProcessPoolExecutor, concurrent.futures.ThreadPoolExecutor):
+            try:
+                with pool_cls(max_workers=max_workers) as executor:
+                    results_iter = list(executor.map(_optimize_restart_worker, payloads))
+                break
+            except BaseException:
+                if pool_cls is concurrent.futures.ThreadPoolExecutor:
+                    raise
+        for idx, out in enumerate(results_iter or []):
+            result = OptimizeResult(out)
+            _record_restart(idx, result)
+            if float(result.fun) < best_cost:
+                best_cost, best_result, best_restart_idx = float(result.fun), result, idx
     else:
         for idx, x0 in enumerate(initial_guesses):
             x0_clipped = np.clip(x0, lb, ub)
-            cost_fn, _dataset_eff, _flags = _build_restart_cost_fn(
-                dataset,
-                x0_clipped,
-                pointwise_residual_mode=str(pointwise_residual_mode),
-                invalid_sweep_penalty=float(invalid_sweep_penalty),
-                robust_loss=bool(robust_loss),
-                huber_delta=float(huber_delta),
-                pointwise_filtering=bool(pointwise_filtering),
-                pointwise_global_mad=bool(pointwise_global_mad),
-                sweep_wise_filtering=bool(sweep_wise_filtering),
-                sweep_metric=str(sweep_metric),
-                pointwise_filter_stage=int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
-                use_noise_mean=bool(use_noise_mean),
-                noise_normalized=bool(noise_normalized),
-                sigma_source=str(sigma_source),
-            )
+            cost_fn, _, _ = _build_restart_cost_fn(dataset, x0_clipped, **base_cost_kwargs)
             if verbose:
-                print(f"Starting optimization {idx + 1}/{len(initial_guesses)}...")
-                _summarize_cost(f"restart {idx + 1} init", x0_clipped, include_details=True)
+                det = cost_fn.evaluate_detailed(x0_clipped)
+                print(f"Starting optimization {idx + 1}/{len(initial_guesses)}... [init] cost={det.total_cost:.6g} valid={det.num_valid_sweeps} invalid={det.num_invalid_sweeps}")
+            stride = int(progress_every) if verbose and int(progress_every) > 0 else 0
+            state = {"iter": 0}
 
-            progress_stride = int(progress_every) if verbose else 0
-            if progress_stride <= 0:
-                progress_stride = 0
-            details_stride = 10 if verbose else 0
-            progress_state = {"iter": 0}
-
-            def _progress_callback(xk: np.ndarray, _convergence: Optional[float] = None) -> None:
+            def _cb(xk: np.ndarray, _conv: Optional[float] = None) -> None:
                 if cost_callback is not None:
                     try:
-                        cost_callback(np.asarray(xk, dtype=float), _convergence)
+                        cost_callback(np.asarray(xk, dtype=float), _conv)
                     except TypeError:
                         cost_callback(np.asarray(xk, dtype=float))
+                if stride > 0:
+                    state["iter"] += 1
+                    if state["iter"] % stride == 0:
+                        d = cost_fn.evaluate_detailed(np.asarray(xk, dtype=float))
+                        print(f"[restart {idx + 1} iter {state['iter']}] cost={d.total_cost:.6g} valid={d.num_valid_sweeps} invalid={d.num_invalid_sweeps}")
 
-                if progress_stride <= 0:
-                    return
-                progress_state["iter"] += 1
-                if progress_state["iter"] % progress_stride != 0:
-                    return
-                include_details = bool(details_stride and (progress_state["iter"] % details_stride == 0))
-                _summarize_cost(
-                    f"restart {idx + 1} iter {progress_state['iter']}",
-                    np.asarray(xk, dtype=float),
-                    include_details=include_details,
-                )
-
-            result = _run_restart(cost_fn, x0_clipped, method_raw, lb, ub, max_iterations, _progress_callback)
+            result = _run_restart(cost_fn, x0_clipped, method_raw, lb, ub, max_iterations, _cb)
             if verbose:
-                try:
-                    print(
-                        f"[restart {idx + 1} done] fun={float(result.fun):.6g} success={bool(getattr(result,'success',True))} "
-                        f"nit={getattr(result,'nit',None)} nfev={getattr(result,'nfev',None)} msg={getattr(result,'message','')}"
-                    )
-                except Exception:
-                    pass
-
+                print(f"[restart {idx + 1} done] fun={float(result.fun):.6g} success={bool(getattr(result, 'success', True))} nit={getattr(result, 'nit', None)} nfev={getattr(result, 'nfev', None)} msg={getattr(result, 'message', '')}")
             _record_restart(idx, result)
             if result.fun < best_cost:
-                best_cost = float(result.fun)
-                best_result = result
-                best_restart_idx = idx
-                best_cost_fn = cost_fn
+                best_cost, best_result, best_restart_idx, best_cost_fn = float(result.fun), result, idx, cost_fn
 
     if best_result is None:
-        return {
-            "anchors": None,
-            "cost": np.inf,
-            "success": False,
-            "details": None,
-            "raw_result": None,
-            "optimizer_runs": optimizer_runs,
-        }
+        return {"anchors": None, "cost": np.inf, "success": False, "details": None, "raw_result": None, "optimizer_runs": optimizer_runs}
 
     for run in optimizer_runs:
         run["selected"] = run["restart"] == best_restart_idx
 
     if best_cost_fn is None:
-        if best_restart_idx is not None and 0 <= int(best_restart_idx) < len(initial_guesses):
-            best_x0 = np.clip(np.asarray(initial_guesses[int(best_restart_idx)], dtype=float), lb, ub)
-        else:
-            best_x0 = np.clip(np.asarray(best_result.x, dtype=float), lb, ub)
-        best_cost_fn, _dataset_eff, _flags = _build_restart_cost_fn(
-            dataset,
-            best_x0,
-            pointwise_residual_mode=str(pointwise_residual_mode),
-            invalid_sweep_penalty=float(invalid_sweep_penalty),
-            robust_loss=bool(robust_loss),
-            huber_delta=float(huber_delta),
-            pointwise_filtering=bool(pointwise_filtering),
-            pointwise_global_mad=bool(pointwise_global_mad),
-            sweep_wise_filtering=bool(sweep_wise_filtering),
-            sweep_metric=str(sweep_metric),
-            pointwise_filter_stage=int(pointwise_filter_stage) if pointwise_filter_stage is not None else 0,
-            use_noise_mean=bool(use_noise_mean),
-            noise_normalized=bool(noise_normalized),
-            sigma_source=str(sigma_source),
-        )
+        ref_x0 = initial_guesses[best_restart_idx] if best_restart_idx is not None and 0 <= best_restart_idx < len(initial_guesses) else best_result.x
+        best_cost_fn, _, _ = _build_restart_cost_fn(dataset, np.clip(np.asarray(ref_x0, dtype=float), lb, ub), **base_cost_kwargs)
 
-    cost_fn = best_cost_fn
-    anchors_matrix = anchor_opt_vec_to_matrix(best_result.x, machine_type, num_anchors, dimensions)
+    anchors_matrix = anchor_opt_vec_to_matrix(best_result.x, mt, na, dims)
     detailed: CostResult = best_cost_fn.evaluate_detailed(best_result.x)
 
     if verbose:
-        print("Optimization complete.")
-        print(f"  Best cost: {best_cost:.6e}")
-        print(f"  Valid sweeps: {detailed.num_valid_sweeps}")
-        print(f"  Invalid sweeps: {detailed.num_invalid_sweeps}")
+        print(f"Optimization complete.\n  Best cost: {best_cost:.6e}\n  Valid sweeps: {detailed.num_valid_sweeps}\n  Invalid sweeps: {detailed.num_invalid_sweeps}")
     if robust_debug:
         try:
-            _print_robust_diagnostics()
+            _print_robust_diagnostics(best_cost_fn, best_result.x)
         except Exception as exc:
             print(f"[robust] diagnostics failed: {exc}")
-
     if residuals_csv is not None:
         try:
             path = Path(residuals_csv)
-            rows = cost_fn.pointwise_residual_rows(best_result.x)
+            rows = best_cost_fn.pointwise_residual_rows(best_result.x)
             if not rows:
                 print(f"[residuals] no pointwise residuals to write for {path}")
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
+                fieldnames = [
+                    "sweep_id", "point_idx", "drive_anchor", "sensor_anchor", "l_drive_mm", "l_sensor_mm",
+                    "residual_l2", "residual_mm", "cutoff_mm", "sigma_noise_mm", "sigma_mult",
+                    "sigma_scaled_mm", "sigma_min_mm", "sigma_floor_mm", "sigma_floor_source",
+                ]
                 with path.open("w", encoding="utf-8", newline="") as f:
-                    writer = csv.DictWriter(
-                        f,
-                        fieldnames=[
-                            "sweep_id",
-                            "point_idx",
-                            "drive_anchor",
-                            "sensor_anchor",
-                            "l_drive_mm",
-                            "l_sensor_mm",
-                            "residual_l2",
-                            "residual_mm",
-                            "cutoff_mm",
-                            "sigma_noise_mm",
-                            "sigma_mult",
-                            "sigma_scaled_mm",
-                            "sigma_min_mm",
-                            "sigma_floor_mm",
-                            "sigma_floor_source",
-                        ],
-                    )
+                    writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
                     writer.writeheader()
                     writer.writerows(rows)
                 print(f"[residuals] wrote {len(rows)} points to {path}")
@@ -1396,5 +720,3 @@ def solve_anchors(
         "optimizer_runs": optimizer_runs,
         "trf_fallback_used": bool(getattr(best_result, "trf_fallback_used", False)),
     }
-
-
