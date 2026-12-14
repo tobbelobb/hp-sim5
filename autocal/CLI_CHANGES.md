@@ -4,10 +4,16 @@ Run `.venv/bin/python autocal/autocal.py --help` for the everyday options and
 `--help-research` for the full option list. The notes below record changes from the
 flag audit.
 
+## Joint collection speed, 2026-12-13
+
+The collector now rejects `--return-feed`. Use the existing `--feed` for drive
+moves and planned returns together. The [collection guide](README.md#sparse-joint-calibration)
+lists the new joint RRF speeds and the limits for positioning and recovery.
+
 ## Joint Hangprinter calibration, 2026-12-13
 
-Fresh standard HP3, HP4 and HP5 calibrations with `M666 Q0` and positive
-`M666 S` now use four settled positions per direction. Reeved HP5 uses six.
+Fresh standard HP3, HP4, HP5 and reeved HP5 calibrations with `M666 Q0` and positive
+`M666 S` now use four settled positions per direction.
 The CLI checks these settings before collection. Layered machines continue
 to use remeasurement unless explicitly run with `--joint-sweeps` for
 analysis only. Joint runs allow up to eight profiled attempts after startup. Every

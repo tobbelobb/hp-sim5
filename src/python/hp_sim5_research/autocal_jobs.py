@@ -12,7 +12,7 @@ import uuid
 
 from .experiments import write_json
 import machines
-from autocal.sweep_strategy import JOINT_ATTEMPTS, JOINT_MACHINES, MIN_PROFILED_PATHS, joint_points
+from autocal.sweep_strategy import JOINT_ATTEMPTS, JOINT_MACHINES, JOINT_POINTS, MIN_PROFILED_PATHS
 
 from .configuration import LAYERED_BUILDUP, number, validate_spools, firmware_path
 from .services import register_test_process
@@ -74,7 +74,7 @@ def settings(args):
         raise ValueError('Joint jobs require a standard Hangprinter without spool or optimizer overrides')
     joint = standard
     result['sweep_strategy'] = 'joint' if joint else 'dense'
-    budgets = dict(max_steps=JOINT_ATTEMPTS if joint else 20, sweep_points=joint_points(machine_type) if joint and strategy != "dense" else 20,
+    budgets = dict(max_steps=JOINT_ATTEMPTS if joint else 20, sweep_points=JOINT_POINTS if joint and strategy != "dense" else 20,
                    wall_timeout_s=3600,
                    max_physics_steps=5_000_000, threads=1)
     supplied = args.get('budgets', {})

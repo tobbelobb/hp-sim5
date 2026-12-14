@@ -69,6 +69,8 @@ export const MOTOR_IDS_BY_MACHINE = {
 const DEFAULT_SWEEP_POINTS = 10;
 const DEFAULT_MAX_SWEEPS = 6;
 const DEFAULT_FEED = 1400;
+const JOINT_FEED = 6000;
+const FIVE_LINE_POSITIONING_FEED = 2400;
 const DEFAULT_FORCE_MID_N = 0.05;
 const DEFAULT_SETTLE_MS = 200;
 const DEFAULT_SAMPLE_RATE_HZ = 40;
@@ -100,6 +102,7 @@ export const SWEEP_DEFAULTS = {
   DEFAULT_SWEEP_POINTS,
   DEFAULT_MAX_SWEEPS,
   DEFAULT_FEED,
+  JOINT_FEED,
   DEFAULT_FORCE_MID_N,
   DEFAULT_SETTLE_MS,
   DEFAULT_SAMPLE_RATE_HZ,
@@ -494,14 +497,8 @@ function validateSweepCollectionInput(context) {
     throw new Error('sweepPoints must be at least 2');
   }
   const maxSweeps = parseOptionalNumber(args.maxSweeps, 'maxSweeps', { integer: true });
-  const feed = parseOptionalNumber(args.feed, 'feed');
-  const returnFeed = args.returnFeed == null ? null : Number(args.returnFeed);
-  if (returnFeed !== null && (!(returnFeed > 0) || !Number.isFinite(returnFeed))) {
-    throw new Error('--return-feed must be a positive number in mm/min.');
-  }
-  if (returnFeed !== null && String(args.firmware || 'rrf').toLowerCase() !== 'rrf') {
-    throw new Error('--return-feed requires RRF coordinated moves.');
-  }
+  const feed = args.feed == null ? null : Number(args.feed);
+  if (feed !== null && !(Number.isFinite(feed) && feed > 0)) throw new Error('--feed must be a positive number.');
   const settleMs = parseOptionalNumber(args.settleMs, 'settleMs');
   const forceLow = parseOptionalNumber(args.forceLow, 'force-low');
   const forceMid = parseOptionalNumber(args.forceMid, 'force-mid');
@@ -552,7 +549,6 @@ function validateSweepCollectionInput(context) {
     sweepPoints,
     maxSweeps,
     feed,
-    returnFeed,
     settleMs,
     forceLow,
     forceMid,
@@ -594,7 +590,7 @@ function validateSweepCollectionInput(context) {
 function applySweepDefaults(input) {
   const sweepPoints = input.sweepPoints ?? DEFAULT_SWEEP_POINTS;
   const maxSweepCount = Math.max(1, input.maxSweeps ?? DEFAULT_MAX_SWEEPS);
-  const feed = input.feed ?? DEFAULT_FEED;
+  const feed = input.feed ?? (input.jointSweeps && input.firmware === 'rrf' ? JOINT_FEED : DEFAULT_FEED);
   const settleMs = Math.max(0, input.settleMs ?? DEFAULT_SETTLE_MS);
   const speedup = Number.isFinite(input.speedup) && input.speedup > 0 ? input.speedup : 1;
   const forceLow = input.forceLow ?? FORCE_TUNING_DEFAULTS.DEFAULT_FORCE_LOW_N;
@@ -883,6 +879,7 @@ async function prepareSweepPositioning(sendFn, sweepConfig, options) {
     forbiddenForceAnchors = [],
     fixedTargets = [],
     feed = DEFAULT_FEED,
+    recoveryFeed = feed,
     speedup,
   } = options;
   await applyForceModeState(sendFn, {
@@ -907,7 +904,7 @@ async function prepareSweepPositioning(sendFn, sweepConfig, options) {
     });
     const parts = [...moving].map(idx => `${axes[idx]}${(targets[idx] - starts[idx]).toFixed(3)}`);
     await runMoveWithWait(sendFn, `G1 H2 ${parts.join(' ')} F${feed}`, speedup, { axes });
-    return settleOnTargets(sendFn, { motorIds, axes, mmPerDeg, targets, starts, feed, speedup });
+    return settleOnTargets(sendFn, { motorIds, axes, mmPerDeg, targets, starts, feed: recoveryFeed, speedup });
   };
   const first = new Array(motorIds.length).fill(null);
   fixedAnchors.forEach((anchor, idx) => { if (!isNaturalTarget(fixedTargets[idx])) first[anchor] = targetOf(idx); });
@@ -1171,12 +1168,38 @@ function spareRangeMoved(points, anchor, sigmaFloorDeg) {
   return resolvedStep(a, b) * resolvedStep(b, c) === 1;
 }
 
+// The pullout only locates a usable interval. Ending it during the slow
+// approach still requires a fresh hold, settle and reserve measurement.
+// Use consecutive velocities so a lone encoder spike cannot set the peak.
+export function pulloutDeceleration(driveAnchor, mmPerDeg, startMm) {
+  let previous = null;
+  let previousSpeed = 0;
+  let peak = 0;
+  let slowPolls = 0;
+  return ({ anglesDeg, timestampMs }) => {
+    const position = anglesDeg[driveAnchor] * mmPerDeg[driveAnchor];
+    const dt = timestampMs - previous?.time;
+    const speed = (previous?.position - position) * 1000 / dt;
+    previous = { position, time: timestampMs };
+    if (!Number.isFinite(speed) || dt < 400 || dt >= 1000) {
+      previousSpeed = 0;
+      slowPolls = 0;
+      return false;
+    }
+    peak = Math.max(peak, Math.min(previousSpeed, speed));
+    previousSpeed = speed;
+    slowPolls = speed >= -0.5 && speed < 0.16 * peak ? slowPolls + 1 : 0;
+    return slowPolls >= 3 && peak > 3 && startMm - position > 60;
+  };
+}
+
 export async function performForceSweep(sendFn, sweepConfig, options) {
   const {
     axes,
     motorIds,
     sweepPoints,
     feed,
+    recoveryFeed = feed,
     speedup,
     mmPerDeg,
     stepMmByAnchor = [],
@@ -1241,6 +1264,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
   const initialLengths = await getCurrentLengths(sendFn, motorIds, mmPerDeg);
   let driveStartPointMm = initialLengths[driveAnchor] ?? 0;
 
+  const decelerating = jointSweeps
+    ? pulloutDeceleration(driveAnchor, mmPerDeg, driveStartPointMm) : null;
+  const endPullout = new Error('Pullout slowed');
   const modesPullout = motorIds.map((_, idx) => {
     if (idx === driveAnchor) {
       return resolveCollectionForce({ forceMid, forceMax, preloadMultiplier: 20 });
@@ -1257,6 +1283,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     // low-speed window instead of waiting on asymptotic creep in the idle sensor line.
     await waitForStableEncoders(sendFn, motorIds, speedup, {
       ...settleOptions,
+      onSample: sample => {
+        if (decelerating?.(sample)) throw endPullout;
+      },
       watchMotorIndices: [driveAnchor],
       stableWindowMs: 2000,
       toleranceDeg: 2.0,
@@ -1265,10 +1294,12 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       onProgress: message => console.log(`; sweep pullout: ${message.replace(/^; /, '')}`),
     });
   } catch (error) {
-    if (!(error instanceof EncoderStabilityTimeoutError)) throw error;
+    if (error !== endPullout && !(error instanceof EncoderStabilityTimeoutError)) throw error;
     // Pullout searches for an endpoint; it is not a measurement. Hold the drive
     // below and require ordinary settling under preload before using that endpoint.
-    console.log('; sweep pullout reached travel time limit; holding drive before settling');
+    console.log(error === endPullout
+      ? '; sweep pullout slowed; holding drive before settling'
+      : '; sweep pullout reached travel time limit; holding drive before settling');
   }
 
   // Capture maximum payout before the stronger preload may take up loose line.
@@ -1320,9 +1351,9 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
   let reserveForceActive = null;
   const moveForReserve = async (target, sensorForce = forceAt(target)) => {
     if (reserveForceActive !== sensorForce) {
-      // The endpoint just settled under these same preload modes. Reapply
-      // them only when moving between measurement forces.
-      if (reserveForceActive !== null) {
+      // The endpoint already settled under preload. On a rising profile
+      // keep winding under tension instead of unloading between points.
+      if (reserveForceActive !== null && (!jointSweeps || sensorForce < reserveForceActive)) {
         await applyDataPointPreloadModes(sendFn, {
           motorIds, driveAnchor, sensorAnchors: measurementSensors, fixedAnchors, forbiddenForceAnchors,
           forceMax, forceMin: forceMid, forceMid, compliantForce: forceLow, sensorCollectionForce: sensorForce, speedup, settleOptions,
@@ -1334,7 +1365,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
       }) });
       reserveForceActive = sensorForce;
     }
-    await enforceFixedAnchors(sendFn, { motorIds, axes, mmPerDeg, fixedTargetByAnchor, feed, speedup });
+    await enforceFixedAnchors(sendFn, { motorIds, axes, mmPerDeg, fixedTargetByAnchor, feed: recoveryFeed, speedup });
     const current = await getCurrentLengths(sendFn, motorIds, mmPerDeg);
     const delta = target - current[driveAnchor];
     if (Math.abs(delta) > 1e-6) await runMoveWithWait(sendFn,
@@ -1349,7 +1380,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     if (Number.isFinite(correction) && Math.abs(correction) > trackingToleranceMm
         && (Math.abs(delta) <= 1e-6 || Math.abs(correction) < Math.abs(delta) * 0.5)) {
       await runMoveWithWait(sendFn,
-        `G1 H2 ${driveAxis}${correction.toFixed(3)} F${feed}`, speedup, { axes });
+        `G1 H2 ${driveAxis}${correction.toFixed(3)} F${recoveryFeed}`, speedup, { axes });
       stable = await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions);
     }
     const measuredClockMs = sendFn.simulationClock?.now() ?? Date.now();
@@ -1368,16 +1399,26 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     }
     return { ...sample, stableData: stable, measuredClockMs };
   };
+  const rewindMm = sample => sensorPayoutMm - sample.muByMotorDeg[sensorAnchor] * mmPerDeg[sensorAnchor];
+  const needsProbe = sample => {
+    const sigma = Math.max(noiseSigmaFloorDeg, sample.sigmaByMotorDeg[sensorAnchor]);
+    return rewindMm(sample) < sensorReserveMm + 5 * sigma * mmPerDeg[sensorAnchor];
+  };
   let measurementStartMm = driveEndPointMm + stepDirection * initialStepMm;
   let reserved = null;
   if (!probeSpoolReserve) {
     reserved = await moveForReserve(measurementStartMm);
-    while (sensorPayoutMm - reserved.muByMotorDeg[sensorAnchor] * mmPerDeg[sensorAnchor] < sensorReserveMm) {
+    while (rewindMm(reserved) < sensorReserveMm) {
       const remaining = stepDirection * (driveStartPointMm - measurementStartMm);
       if (remaining <= DEFAULT_FIXED_TOLERANCE_MM) {
         throw new Error('Measured sweep is too short to wind the sensor in half a spindle turn');
       }
-      measurementStartMm += stepDirection * Math.min(initialStepMm, remaining);
+      const rewind = rewindMm(reserved);
+      // Near the threshold, estimate the remaining fraction of a step to
+      // preserve the wide end of the arc. Verify the actual rewind again.
+      const advance = jointSweeps && rewind > sensorReserveMm * .5
+        ? initialStepMm * Math.max(.15, (sensorReserveMm - rewind) / rewind + .05) : initialStepMm;
+      measurementStartMm += stepDirection * Math.min(initialStepMm, advance, remaining);
       reserved = await moveForReserve(measurementStartMm);
     }
   }
@@ -1466,24 +1507,30 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     forwardRecorded = false;
     // Later sweeps probe interior points in place, at each intended preload;
     // they do not need a half-turn-long arc in order to establish coupling.
-    const target = probeSpoolReserve
+    let target = probeSpoolReserve
       ? driveEndPointMm + totalDelta * (jointSweeps ? (stepIdx - 0.5) / stepCount : stepIdx / (stepCount + 1))
       : measurementStartMm + stepDelta * (stepIdx - 1);
     const delta = target - currentDrive;
-    if (sensorForceProfile) sensorCollectionForce = sensorForceAt(sensorForceProfile, target);
+    if (sensorForceProfile) sensorCollectionForce = forceAt(target);
     let settledMeasurement = null;
     let settledNoiseStats = null;
     let approach = null;
     measurementClockMs = null;
     if (probeSpoolReserve || extraAnchors.length) {
-      const force = forceAt(target);
+      let force = forceAt(target);
       approach = reversed ? await moveForReserve(target + pairOvershootMm, force) : null;
       // The half-turn search already sampled the first target under this load.
       let sample = reserved && stepIdx === 1 && !reversed ? reserved : await moveForReserve(target, force);
       if (!reversed) reserveProbe = { accepted: false, reason: 'measured half-turn reserve' };
-      const rewind = sensorPayoutMm - sample.muByMotorDeg[sensorAnchor] * mmPerDeg[sensorAnchor];
-      const margin = 5 * Math.max(noiseSigmaFloorDeg, sample.sigmaByMotorDeg[sensorAnchor]) * mmPerDeg[sensorAnchor];
-      if (!reversed && probeSpoolReserve && rewind < sensorReserveMm + margin) {
+      // Try the inside edge of the first bin before paying for two
+      // round trips. The new force and reserve both need fresh evidence.
+      if (jointSweeps && probeSpoolReserve && !pairing && stepIdx === 1 && needsProbe(sample)) {
+        target += totalDelta * .5 / stepCount;
+        force = forceAt(target);
+        sensorCollectionForce = force;
+        sample = await moveForReserve(target, force);
+      }
+      if (!reversed && probeSpoolReserve && needsProbe(sample)) {
         const radius = Math.min(initialStepMm, Math.abs(target - driveEndPointMm), Math.abs(target - driveStartPointMm)) / 2;
         const tested = await probeSpoolInterval(value => moveForReserve(value, force), {
           startSample: sample, start: target, away: target + stepDirection * radius, toward: target - stepDirection * radius,
@@ -1524,7 +1571,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
           axes,
           mmPerDeg,
           fixedTargetByAnchor,
-          feed,
+          feed: recoveryFeed,
           speedup,
         });
       }
@@ -1633,7 +1680,7 @@ export async function performForceSweep(sendFn, sweepConfig, options) {
     driveRange: { start: driveEndPointMm, end: driveStartPointMm },
     spoolReserve: { sensor_payout_mm: sensorPayoutMm, required_sensor_rewind_mm: sensorReserveMm,
       raw_measured_drive_interval_mm: rawDriveInterval,
-      guarded_sensor_rewind_mm: reserved ? sensorPayoutMm - reserved.muByMotorDeg[sensorAnchor] * mmPerDeg[sensorAnchor] : null,
+      guarded_sensor_rewind_mm: reserved ? rewindMm(reserved) : null,
       guarded_start_drive_mm: reserved ? guardedStartMm : null,
       first_drive_mm: dataPoints[0].drive_setpoint_mm, initial_half_turn_required: !probeSpoolReserve,
       coupling_probes: couplingProbes } };
@@ -2157,7 +2204,6 @@ export async function collectSweepData(send, context) {
     sweepPoints,
     maxSweepCount,
     feed,
-    returnFeed,
     settleMs,
     noiseSampleCount,
     noiseSampleRateHz,
@@ -2175,6 +2221,12 @@ export async function collectSweepData(send, context) {
     preserveBuildupFactor,
     forceBaseRadii,
   } = options;
+  // Only planned motion uses the higher joint feed. Keep corrections, slip
+  // recovery and failed tuning cleanup at the original rate or below.
+  const recoveryFeed = options.jointSweeps ? Math.min(feed, DEFAULT_FEED) : feed;
+  // Four-line measurements were sensitive to faster initial positioning.
+  const positioningFeed = options.jointSweeps && machineConfig.numAnchors === 5
+    ? Math.min(feed, FIVE_LINE_POSITIONING_FEED) : recoveryFeed;
   let { forceLow, forceMid, forceMax, sensorCollectionForce } = options;
   const outputFile = outputFileOverride || `sweep_data_${machineType}_${Date.now()}.json`;
 
@@ -2303,8 +2355,8 @@ export async function collectSweepData(send, context) {
         axes: machineConfig.axes,
         motorIds,
         mmPerDeg,
-        feed,
-        returnFeed,
+        feed: recoveryFeed,
+        returnFeed: feed,
         speedup,
         forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
         forceLow,
@@ -2378,7 +2430,15 @@ export async function collectSweepData(send, context) {
     || (sweepConfigs.length > 0 && sweepConfigs.every(cfg => cfg.fixedTargets));
   let maxTravelMm = Number.isFinite(maxTravelOverride) ? maxTravelOverride : null;
   let sizeTunePair = null;
-  if (!useFixedTargets && maxTravelOverride === null) {
+  // The staircase already measured a one-sided excursion in this encoder
+  // epoch. Use a fraction as the initial grid step, never as a reach limit.
+  const tunedTravel = forceTuningMeta?.d_max_deg * mmPerDeg[forceTuningMeta?.active_anchor];
+  if (options.jointSweeps && !useFixedTargets && maxTravelMm === null
+      && Number.isFinite(tunedTravel) && tunedTravel > 0) {
+    maxTravelMm = tunedTravel * (machineConfig.numAnchors === 5 ? .55 : .5);
+    console.log(`; starting excursion from force tuning: ${maxTravelMm} mm`);
+  }
+  if (!useFixedTargets && maxTravelMm === null) {
     sizeTunePair = selectSizeTunePair(sweepConfigs, getForceForbiddenAnchors(machineConfig), machineConfig.numAnchors);
     if (!sizeTunePair) {
       console.log('; size-tune skipped (no force-capable anchor pair)');
@@ -2411,8 +2471,8 @@ export async function collectSweepData(send, context) {
         motorIds,
         axes: machineConfig.axes,
         mmPerDeg,
-        feed,
-        returnFeed,
+        feed: recoveryFeed,
+        returnFeed: feed,
         speedup,
         midForce: forceLow,
         forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
@@ -2435,13 +2495,14 @@ export async function collectSweepData(send, context) {
       maxTravelMm,
       machineConfig,
     );
-    // Break the single-sphere ambiguity while still measuring all three
-    // initial anchor pairs. Use the same tuned excursion on the carrying line.
-    if (options.jointSweeps && !useFixedTargets && sweepOrdinal === 3) {
+    // Vary height once to break the single-sphere ambiguity. Four-anchor
+    // machines get a longer usable arc with a smaller first lift.
+    const five = machineConfig.numAnchors === 5;
+    if (options.jointSweeps && !useFixedTargets && !sweepConfig.fixedTargets && sweepOrdinal === (five ? 3 : 1)) {
       const carrying = getMustBeInFixedSet(machineConfig);
       fixedTargets = resolveFixedTargets(sweepConfig.fixedAnchors,
         sweepConfig.fixedAnchors.map((axis, i) => (carrying.includes(axis)
-          ? -maxTravelMm : machineConfig.numAnchors === 5 ? 0 : fixedTargets[i])),
+          ? -maxTravelMm * (five ? 1 : .5) : five ? 0 : fixedTargets[i])),
         maxTravelMm, machineConfig);
     }
     const fixedDesc = useFixedTargets
@@ -2471,37 +2532,40 @@ export async function collectSweepData(send, context) {
         `  Sub-sweep ${i + 1}/${subSweeps.length}: drive ${subCfg.driveAnchor}, sensor ${subCfg.sensorAnchor}`,
       );
 
-      // Re-apply positioning for each sub-sweep to cover the full circle arc in both directions.
-      // This ensures fixed anchors are retightened before changing drive/sensor roles.
       // eslint-disable-next-line no-await-in-loop
       let sweepResult;
       try {
         sweepResult = await collectWithSlipRecovery(send, async (forces, attempt) => {
           if (attempt > 0) {
             await returnMotorsToOrigin(send, {
-              motorIds, axes: machineConfig.axes, mmPerDeg, feed, speedup,
+              motorIds, axes: machineConfig.axes, mmPerDeg, feed: recoveryFeed, speedup,
               midForce: forces.forceLow,
               forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
               returnFirstAnchors: machineConfig.numAnchors > machineConfig.dimensions + 1 ? getForceForbiddenAnchors(machineConfig) : [],
             });
           }
-          // Both directions and every retry share the lengths the first positioning held.
-          fixedTargets = await prepareSweepPositioning(send, subCfg, {
-            motorIds,
-            axes: machineConfig.axes,
-            mmPerDeg,
-            ...forces,
-            forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
-            fixedTargets,
-            feed,
-            speedup,
-          });
+          // A joint reversal starts where the forward measurements ended.
+          // Recheck the held lines in preparation, and reposition on every retry.
+          if (!options.jointSweeps || i === 0 || attempt > 0 || options.matchedPairs || complianceProbeMultiples.length) {
+            fixedTargets = await prepareSweepPositioning(send, subCfg, {
+              motorIds,
+              axes: machineConfig.axes,
+              mmPerDeg,
+              ...forces,
+              forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
+              fixedTargets,
+              feed: positioningFeed,
+              recoveryFeed,
+              speedup,
+            });
+          }
 
           return performForceSweep(send, subCfg, {
             axes: machineConfig.axes,
             motorIds,
             sweepPoints,
             feed,
+            recoveryFeed,
             speedup,
             mmPerDeg,
             stepMmByAnchor,
@@ -2573,7 +2637,7 @@ export async function collectSweepData(send, context) {
         if (!(error instanceof UnmeasurableSweepError) || options.completedSweeps < 3) throw error;
         await applyForceModeState(send, { motorIds, modes: motorIds.map(() => 'position') });
         await returnMotorsToOrigin(send, {
-          motorIds, axes: machineConfig.axes, mmPerDeg, feed, speedup, midForce: forceLow,
+          motorIds, axes: machineConfig.axes, mmPerDeg, feed: recoveryFeed, speedup, midForce: forceLow,
           forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
           returnFirstAnchors: machineConfig.numAnchors > machineConfig.dimensions + 1 ? getForceForbiddenAnchors(machineConfig) : [],
         });
@@ -2655,8 +2719,8 @@ export async function collectSweepData(send, context) {
         motorIds,
         axes: machineConfig.axes,
         mmPerDeg,
-        feed,
-        returnFeed,
+        feed: recoveryFeed,
+        returnFeed: feed,
         speedup,
         ...(machineConfig.numAnchors > machineConfig.dimensions + 1 ? {
           midForce: forceLow, forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
@@ -2740,8 +2804,8 @@ export async function collectSweepData(send, context) {
       motorIds,
       axes: machineConfig.axes,
       mmPerDeg,
-      feed,
-      returnFeed,
+      feed: recoveryFeed,
+      returnFeed: feed,
       speedup,
       ...(machineConfig.numAnchors > machineConfig.dimensions + 1 ? {
         midForce: forceLow, forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),

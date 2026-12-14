@@ -3721,7 +3721,7 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
         "--sweep-points",
         type=int,
         default=None,
-        help="Settled points per direction. Joint calibration uses 4 by default, or 6 on reeved HP5.",
+        help="Settled points per direction. Joint calibration uses 4 by default.",
     )
     parser.add_argument("--max-steps", type=int, default=20,
                         help="Maximum profiled attempts after startup (joint default 8) or dense iterations (default 20).")
