@@ -1,6 +1,18 @@
 {
   "sources": [
     {
+      "id": "autocal-holdout",
+      "kind": "simulation and firmware motion tests",
+      "path": "research/output/session-2026-12-14-autocal-holdout/report.md",
+      "scope": "Eight unseen geometries, six reference repeats and separate tests of speed and sample count. Firmware tests check speed and acceleration before homing."
+    },
+    {
+      "id": "autocal-tempo",
+      "kind": "simulation and firmware readback",
+      "path": "research/output/session-2026-12-13-autocal-tempo/report.md",
+      "scope": "Six paired full calibrations and four additional geometries used for development. Time includes rejected moves, recovery and permanent application."
+    },
+    {
       "id": "autocal-joint-consolidation",
       "kind": "archived replay and synthetic disturbance tests",
       "path": "research/output/session-2026-12-13-joint-consolidation/report.md",

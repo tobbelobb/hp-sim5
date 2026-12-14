@@ -52,8 +52,15 @@ Other procedures still default to 1,400 mm/min. The single collector option
 `--feed` sets the drive and return speed and also limits the slower moves.
 For example, append `--collector-args --feed 1200` to cap all of these
 moves at 1,200 mm/min. For coordinated returns the speed refers to the fastest
-motor. The [timing trials](../research/output/session-2026-12-13-autocal-tempo/report.md)
-used simulated machines. They do not establish safe hardware speeds.
+motor, in the firmware's configured distance units.
+
+Even before homing, RRF applies each drive's `M203` speed and `M201`
+acceleration limits to `G1 H2`. A slower drive can limit the whole return.
+The collector waits for `M400` before reading encoders or changing modes.
+These raw moves bypass Cartesian workspace checks. The limits depend on
+correct gearing and reeving, and do not bound torque-mode pullout or prove
+safe cable loads. See the [firmware checks and fresh geometry trials](../research/output/session-2026-12-14-autocal-holdout/report.md)
+and the [original timing study](../research/output/session-2026-12-13-autocal-tempo/report.md).
 
 Choose acquisition density with `--sweep-points N` (at least three for joint
 collection). The `--dense-sweeps` preset means ten positions per direction.
