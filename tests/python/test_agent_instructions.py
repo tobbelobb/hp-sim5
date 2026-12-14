@@ -1,6 +1,7 @@
 """Mechanical checks for agent-facing instructions, skills, links, and contract protection."""
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
 import os
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
+REQUIRED_MAINTAINER = "@tobbelobb"
 
 INSTRUCTION_DOCS = (
     "AGENTS.md",
@@ -161,22 +163,52 @@ def test_instruction_markdown_links_and_anchors_exist():
     assert not errors, "\n".join(errors)
 
 
+def _codeowners_match(pattern: str, rel_path: str) -> bool:
+    """Match a CODEOWNERS pattern against a repo-relative POSIX path."""
+    anchored = pattern.startswith("/")
+    norm = pattern.lstrip("/")
+    if norm.endswith("/"):
+        prefix = norm.rstrip("/")
+        if anchored:
+            return rel_path.startswith(prefix + "/")
+        return f"/{prefix}/" in f"/{rel_path}"
+    if "/" in norm:
+        return fnmatchcase(rel_path, norm)
+    return fnmatchcase(Path(rel_path).name, norm) if not anchored else fnmatchcase(rel_path, norm)
+
+
 def test_protected_physics_contracts_covered_by_codeowners():
     codeowners = ROOT / ".github/CODEOWNERS"
     assert codeowners.is_file()
-    owned: set[str] = set()
+    rules: list[tuple[str, list[str]]] = []
     missing_targets = []
-    for raw in codeowners.read_text().splitlines():
+    invalid_owners = []
+    for lineno, raw in enumerate(codeowners.read_text().splitlines(), start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        pattern = line.split()[0].lstrip("/")
-        owned.add(pattern)
-        if not any(ch in pattern for ch in "*?[") and not (ROOT / pattern).exists():
-            missing_targets.append(pattern)
+        parts = line.split()
+        pattern, owners = parts[0], parts[1:]
+        rules.append((pattern, owners))
+        stripped = pattern.lstrip("/")
+        if not any(ch in stripped for ch in "*?[") and not (ROOT / stripped).exists():
+            missing_targets.append(stripped)
+        if not owners or any(not (o.startswith("@") or "@" in o) for o in owners):
+            invalid_owners.append(f"line {lineno}: {line!r}")
     assert not missing_targets, f"CODEOWNERS lists missing paths: {missing_targets}"
-    uncovered = [path for path in PROTECTED_CONTRACTS if path not in owned]
-    assert not uncovered, f"Protected contract files missing from .github/CODEOWNERS: {uncovered}"
+    assert not invalid_owners, f"CODEOWNERS rules must declare valid owners: {invalid_owners}"
+
+    # GitHub CODEOWNERS uses last-match-wins semantics: verify each protected contract's
+    # effective owner list includes the maintainer.
+    unowned = []
+    for contract in PROTECTED_CONTRACTS:
+        effective_owners: list[str] = []
+        for pattern, owners in rules:
+            if _codeowners_match(pattern, contract):
+                effective_owners = owners
+        if REQUIRED_MAINTAINER not in effective_owners:
+            unowned.append(f"{contract} (effective owners: {effective_owners})")
+    assert not unowned, f"Protected contracts missing maintainer {REQUIRED_MAINTAINER} in .github/CODEOWNERS: {unowned}"
 
 
 def test_research_program_docs_match_cli_flags():

@@ -179,10 +179,14 @@ def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
     assert _m666_from_plan({"measured_stiffness": {"stiffness_n": 16123.45}}) is None
     assert _m666_from_plan({"measured_stiffness": {"stiffness_n": 16123.45, "export_m666_s": False}}) is None
 
-    # Structural provenance guard: even if export_m666_s is forced True, non-intrinsic provenance
-    # or an untagged effective stiffness raises ValueError instead of writing M666 S.
+    # Structural fail-closed guard: export_m666_s=True requires BOTH an exportable intrinsic
+    # provenance AND a positive finite intrinsic_rope_stiffness_n (no ambiguous fallbacks).
     for bad in (
         {"stiffness_n": 16123.45, "export_m666_s": True},
+        {"intrinsic_rope_stiffness_n": 16123.45, "export_m666_s": True},
+        {"stiffness_n": 16123.45, "export_m666_s": True, "stiffness_provenance": "joint_identified"},
+        {"stiffness_n": 16123.45, "intrinsic_rope_stiffness_n": 0.0, "export_m666_s": True, "stiffness_provenance": "joint_identified"},
+        {"stiffness_n": 16123.45, "intrinsic_rope_stiffness_n": float("nan"), "export_m666_s": True, "stiffness_provenance": "intrinsic_known"},
         {"stiffness_n": 16123.45, "intrinsic_rope_stiffness_n": 16123.45, "export_m666_s": True, "stiffness_provenance": "effective_unseparated"},
         {"stiffness_n": 16123.45, "intrinsic_rope_stiffness_n": 16123.45, "export_m666_s": True, "stiffness_provenance": "unverified"},
         {"stiffness_n": 16123.45, "intrinsic_rope_stiffness_n": 16123.45, "export_m666_s": True, "stiffness_provenance": "legacy_effective"},
@@ -190,11 +194,12 @@ def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
         with pytest.raises(ValueError, match="M666 S"):
             _m666_from_plan({"measured_stiffness": bad})
 
-    # Only an explicitly supported intrinsic rope EA emits M666 S.
+    # Only an explicitly supported intrinsic rope EA with verified provenance emits M666 S.
     standalone = _m666_from_plan({
         "measured_stiffness": {
             "stiffness_n": 16123.45,
             "intrinsic_rope_stiffness_n": 16123.45,
+            "stiffness_provenance": "joint_identified",
             "export_m666_s": True,
         }
     })
@@ -210,6 +215,7 @@ def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
         "measured_stiffness": {
             "stiffness_n": 16123.45,
             "intrinsic_rope_stiffness_n": 16123.45,
+            "stiffness_provenance": "intrinsic_known",
             "export_m666_s": True,
         },
     })
@@ -2218,6 +2224,7 @@ def test_initial_probe_refit_failure_keeps_geometry_and_friction(corrective_refi
     c = (0.08,) * len(options["initial_guess"])
     proposal = {
         "source": "compliance_probe_joint_l1_l3",
+        "stiffness_provenance": "joint_identified",
         "intrinsic_rope_stiffness_n": 50_000.0,
         "structural_compliance_mm_per_n": c,
         "export_m666_s": True,
