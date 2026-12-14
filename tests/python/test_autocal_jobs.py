@@ -9,7 +9,7 @@ import pytest
 
 from hp_sim5_research.autocal_jobs import AutocalJobs, command, settings
 from hp_sim5_research.configuration import world_configuration
-from autocal.sweep_strategy import JOINT_ATTEMPTS, joint_points
+from autocal.sweep_strategy import JOINT_ATTEMPTS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,7 +35,7 @@ def test_autocal_and_world_share_catalogued_spool_defaults(tmp_path, machine):
     else:
         assert '--joint-sweeps' in argv
         assert '--base-radii' not in argv and '--buildup-factor' not in argv
-        assert int(argv[argv.index('--sweep-points') + 1]) == joint_points(world.machine_type)
+        assert int(argv[argv.index('--sweep-points') + 1]) == 4
         assert int(argv[argv.index('--max-steps') + 1]) == JOINT_ATTEMPTS
 
 

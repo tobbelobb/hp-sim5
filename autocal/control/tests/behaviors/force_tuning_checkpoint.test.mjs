@@ -25,7 +25,7 @@ jest.mock('../../primitives/uncalibrated_actions.mjs', () => ({
 function interruptedCollection(outputFile, args = {}, interrupt = true) {
   const send = async line => {
     if (line.startsWith('M569.4') && interrupt) throw new Error('collection interrupted after tuning');
-    if (line === 'M666') return { reply: 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1' };
+    if (line === 'M666') return { reply: 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1 S20000' };
     return { reply: '' };
   };
   return collectSweepData(send, {
@@ -41,25 +41,71 @@ beforeEach(() => {
   returnMotorsToOrigin.mockReset().mockResolvedValue(undefined);
 });
 
-test.each(['', '0', '-1', 'Infinity', '4000junk'])('rejects invalid return feed %j before tuning', async returnFeed => {
-  await expect(interruptedCollection('unused', { returnFeed })).rejects.toThrow('--return-feed');
+test.each(['', '0', '-1', 'Infinity', '4000junk'])('rejects invalid feed %j before tuning', async feed => {
+  await expect(interruptedCollection('unused', { feed })).rejects.toThrow('--feed');
   expect(tuneForce).not.toHaveBeenCalled();
 });
 
-test('return feed leaves sweep feed and rejection recovery unchanged', async () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'return-feed-'));
+test.each([
+  [{ jointSweeps: true }, 6000, 1400],
+  [{ jointSweeps: true, feed: '1200' }, 1200, 1200],
+  [{}, 1400, 1400],
+])('planned returns and rejection recovery respect the collection feed for %j', async (args, planned, recovery) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'sweep-feed-'));
   const outputFile = path.join(directory, 'sweeps.json');
   tuneForce.mockResolvedValue({ forceLow: .01, forceMid: .2, forceMax: 2 });
   collectWithSlipRecovery.mockRejectedValue(new UnmeasurableSweepError('No coupled interval'));
   try {
     await interruptedCollection(outputFile, {
-      fixedTargets: '0,0', completedSweeps: 3, feed: '1200', returnFeed: '3600', returnToOrigin: true,
+      fixedTargets: '0,0', completedSweeps: 3, returnToOrigin: true, ...args,
     }, false);
-    expect(tuneForce.mock.calls[0][2]).toMatchObject({ feed: 1200, returnFeed: 3600 });
+    expect(tuneForce.mock.calls[0][2]).toMatchObject({ feed: recovery, returnFeed: planned });
     const returns = returnMotorsToOrigin.mock.calls.map(([, options]) => options);
-    expect(returns[0].feed).toBe(1200);
+    expect(returns[0].feed).toBe(recovery);
     expect(returns[0].returnFeed).toBeUndefined();
-    expect(returns[1]).toMatchObject({ feed: 1200, returnFeed: 3600 });
+    expect(returns[1]).toMatchObject({ feed: recovery, returnFeed: planned });
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test.each([
+  ['hangprinter_3', null, 1400],
+  ['hangprinter_5', null, 2400],
+  ['hangprinter_5', '900', 900],
+])('joint positioning limits the first move on %s with feed %s', async (machineType, feed, expected) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'sweep-position-'));
+  const machineConfig = MACHINE_CONFIGS[machineType];
+  const motorIds = machineConfig.axes.map((_, i) => `${40 + i}.0`);
+  const send = async line => {
+    if (line === 'M666') return { reply: `M666 R${motorIds.map(() => 30).join(':')} Q0 S20000` };
+    if (line.startsWith('G1 H2')) throw new Error(`first move: ${line}`);
+    return { reply: '' };
+  };
+  tuneForce.mockResolvedValue({ forceLow: .01, forceMid: .2, forceMax: 2 });
+  collectWithSlipRecovery.mockImplementationOnce((_, collect, forces) => collect(forces, 0));
+  try {
+    await expect(collectSweepData(send, {
+      args: { outputFile: path.join(directory, 'sweeps.json'), jointSweeps: true, feed, maxSweeps: 1,
+        maxTravelMm: 100, sensorCollectionForce: 1 },
+      machineType, machineConfig, motorIds, speedup: 1,
+    })).rejects.toThrow(new RegExp(`first move: G1 H2 .* F${expected}$`));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test.each([null, '75'])('joint startup sizes from force tuning unless travel is explicit (%s)', async maxTravelMm => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'sweep-travel-'));
+  const outputFile = path.join(directory, 'sweeps.json');
+  tuneForce.mockResolvedValue({ forceLow: .01, forceMid: .2, forceMax: 2,
+    tuningMeta: { active_anchor: 1, d_max_deg: 360 } });
+  collectWithSlipRecovery.mockResolvedValue({
+    forces: { forceLow: .01, forceMid: .2, forceMax: 2 }, dataPoints: [{ l_drive: 1, l_sensor: 2 }], recoveries: [],
+  });
+  try {
+    await interruptedCollection(outputFile, { jointSweeps: true, maxTravelMm }, false);
+    const dataset = JSON.parse(readFileSync(outputFile, 'utf8'));
+    const step = maxTravelMm ? 75 : 30 * Math.PI;
+    expect(dataset.config.max_travel_mm).toBeCloseTo(step);
+    expect(dataset.sweeps[0].fixed_lengths[1]).toBeCloseTo(-step / 2);
+    expect(returnMotorsToOrigin).not.toHaveBeenCalled();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
@@ -381,7 +427,7 @@ test('collector probe geometry is supplied by the estimator, independently of M6
       const sent = [];
       const send = async line => {
         sent.push(line);
-        if (line === 'M666') return { reply: 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1 S20000' };
+        if (line === 'M666') return { reply: 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1' };
         if (line === 'M669') return { reply: `M669 ${anchors} R0:0:0:0` };
         return { reply: '' };
       };

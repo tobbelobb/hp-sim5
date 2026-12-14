@@ -55,7 +55,7 @@ Use `commands_file` or inline `commands`. Targets persist after the last command
 
 ### Run full autocal
 
-`start_autocal` uses a separate world with its own RRF and collector. Standard Hangprinter jobs use the [joint procedure](../autocal/README.md#sparse-joint-calibration) with four positions per direction (six on reeved HP5) and up to eight profiled attempts. Use `budgets.sweep_points` to set the count. The research preset `sweep_strategy="dense"` requests 20 positions per direction and keeps joint validation. Spool or optimizer overrides select specialized collection. A validated stop alone cannot establish absolute accuracy.
+`start_autocal` uses a separate world with its own RRF and collector. Standard Hangprinter jobs use the [joint procedure](../autocal/README.md#sparse-joint-calibration) with four positions per direction and up to eight profiled attempts. Use `budgets.sweep_points` to set the count. The research preset `sweep_strategy="dense"` requests 20 positions per direction and keeps joint validation. Spool or optimizer overrides select specialized collection. A validated stop alone cannot establish absolute accuracy.
 
 | `recording_mode` | Additional Rerun evidence |
 | --- | --- |

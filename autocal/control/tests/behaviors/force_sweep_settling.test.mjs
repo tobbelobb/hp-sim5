@@ -1,9 +1,16 @@
-import { performForceSweep, sensorForceAt, sensorForceProfileFor } from '../../behaviors/sweep_data_collection.mjs';
+import { performForceSweep, pulloutDeceleration, sensorForceAt, sensorForceProfileFor } from '../../behaviors/sweep_data_collection.mjs';
 import { EncoderStabilityTimeoutError, FixedAnchorDriftError } from '../../primitives/uncalibrated_actions.mjs';
 
 // Endpoint travel may continue indefinitely under force. Measurements must still
 // settle after the drive is held, and every fixed-anchor reading stays guarded.
-function movingPullout({ jointSweeps = false, fixedDrift = false, measurementDrift = false, transportError = null, stalled = false, preparationDrift = false, sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false, pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false, sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null, firstMoveElasticRelaxMm = 0, driveScale = 1, matchedPairs = false } = {}) {
+function movingPullout({
+  feed = 1400, recoveryFeed = feed, slowAfterMm = Infinity, jointSweeps = false, fixedDrift = false,
+  measurementDrift = false, transportError = null, stalled = false, preparationDrift = false,
+  sensorForceProfile = null, sensorSpoolGearRatio = 1, probeSpoolReserve = false,
+  pulloutLimit = Infinity, sensorGain = 4, meanCrossing = false, forceLosesCoupling = false,
+  sweepPoints = 2, driveStepMm = 0, stepMmByAnchor = [], extraGain = null,
+  firstMoveElasticRelaxMm = 0, driveScale = 1, matchedPairs = false,
+} = {}) {
   let now = 0;
   let modes = preparationDrift ? [0, 2.4, 2.4, 0] : [0, 0, 0, 0];
   let preparing = preparationDrift;
@@ -42,7 +49,8 @@ function movingPullout({ jointSweeps = false, fixedDrift = false, measurementDri
       now += ms;
       if (preparing && now >= 60000) return;
       if (modes[1] > 0) {
-        const next = Math.max(-pulloutLimit, angles[1] - ms / 1000);
+        const rate = Number.isFinite(slowAfterMm) && -angles[1] < slowAfterMm ? 20 : 1;
+        const next = Math.max(-pulloutLimit, angles[1] - rate * ms / 1000);
         angles[2] -= next - angles[1];
         angles[1] = next;
         if (fixedDrift) angles[0] = 2;
@@ -57,7 +65,7 @@ function movingPullout({ jointSweeps = false, fixedDrift = false, measurementDri
   const run = () => performForceSweep(send, { driveAnchor: 1, sensorAnchor: 2 }, {
     axes: extraGain === null ? ['X', 'Y', 'Z', 'U'] : ['X', 'Y', 'Z', 'U', 'V'],
     motorIds: angles.map((_, idx) => `${40 + idx}.0`),
-    sweepPoints, feed: 1400, speedup: 1, mmPerDeg: angles.map(() => 1), datasetStartMs: 0,
+    sweepPoints, feed, recoveryFeed, speedup: 1, mmPerDeg: angles.map(() => 1), datasetStartMs: 0,
     forceLow: .01, forceMid: .23, forceMax: 2.4, fixedAnchors: [0, 3], fixedTargets: [0, 0],
     forbiddenForceAnchors: [3], baseRadiusMm: 30, projectZeroTension: false,
     noiseSampleCount: 16, noiseSampleIntervalMs: 40, noiseMinSamples: 4, noiseSigmaFloorDeg: .01,
@@ -66,6 +74,36 @@ function movingPullout({ jointSweeps = false, fixedDrift = false, measurementDri
   });
   return { run, commands, points, noiseBatches: () => noiseBatch };
 }
+
+test('early pullout shortens only the search and settles under the measurement force', async () => {
+  const options = { slowAfterMm: 100, pulloutLimit: 160 };
+  const full = await movingPullout(options).run();
+  const trial = movingPullout({ ...options, jointSweeps: true });
+  const result = await trial.run();
+  expect(full.driveRange.start).toBe(-160);
+  expect(result.driveRange.start).toBe(-101.5);
+  expect(result.dataPoints).toHaveLength(2);
+  expect(result.dataPoints[0].clock_time_ms).toBeLessThan(full.dataPoints[0].clock_time_ms - 50000);
+  expect(result.dataPoints.every(p => p.sample_count === 16)).toBe(true);
+  await expect(movingPullout({ ...options, jointSweeps: true, measurementDrift: true }).run())
+    .rejects.toBeInstanceOf(EncoderStabilityTimeoutError);
+  await expect(movingPullout({ ...options, jointSweeps: true, fixedDrift: true }).run())
+    .rejects.toBeInstanceOf(FixedAnchorDriftError);
+});
+
+test('one speed spike, short travel and gaps cannot authorize a shortened pullout', () => {
+  const stop = pulloutDeceleration(1, [1, 0.5], 0);
+  let now = 0;
+  const sample = (position, dt = 500) => stop({ timestampMs: now += dt, anglesDeg: [0, -2 * position] });
+  for (const pos of [0, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]) {
+    expect(sample(pos)).toBe(false);
+  }
+  for (const pos of [71, 81, 82, 83]) expect(sample(pos)).toBe(false);
+  expect(sample(84, 1500)).toBe(false);
+  expect(sample(85)).toBe(false);
+  expect(sample(86)).toBe(false);
+  expect(sample(87)).toBe(true);
+});
 
 test('bounds moving endpoint search, then holds and settles before recording all samples', async () => {
   const trial = movingPullout();
@@ -86,7 +124,7 @@ test('drive tracking allows the one motor step that firmware moves cannot resolv
 });
 
 test('drive tracking corrects an elastic rotor offset once without masking a stall', async () => {
-  const recovered = movingPullout({ firstMoveElasticRelaxMm: 0.13, stepMmByAnchor: [0, 0.046, 0, 0] });
+  const recovered = movingPullout({ feed: 6000, recoveryFeed: 1400, firstMoveElasticRelaxMm: 0.13, stepMmByAnchor: [0, 0.046, 0, 0] });
   const result = await recovered.run();
   expect(result.dataPoints.length).toBeGreaterThan(0);
   const driveMoves = recovered.commands
@@ -94,6 +132,9 @@ test('drive tracking corrects an elastic rotor offset once without masking a sta
     .filter(Boolean)
     .map(match => Number(match[1]));
   expect(driveMoves[1]).toBeCloseTo(0.13, 3);
+  const moves = recovered.commands.filter(({ line }) => line.startsWith('G1 H2 Y'));
+  expect(moves[0].line).toMatch(/ F6000$/);
+  expect(moves[1].line).toMatch(/ F1400$/);
 
   await expect(movingPullout({ driveScale: 0.25 }).run()).rejects.toThrow(/did not track/);
 });
@@ -109,6 +150,15 @@ test('half-turn sensor reserve follows spindle gearing, not a drive radius guess
   expect(result.dataPoints[0].raw_angles_deg[2]).toBeLessThanOrEqual(600.5 - 360);
   expect(result.spoolReserve.guarded_sensor_rewind_mm).toBeGreaterThanOrEqual(360);
   expect(result.spoolReserve.coupling_probes).toEqual([]);
+});
+
+test('joint startup keeps more of the measured arc after verifying a fractional final step', async () => {
+  const full = await movingPullout({ sensorGain: 3 }).run();
+  const joint = await movingPullout({ sensorGain: 3, jointSweeps: true }).run();
+  expect(joint.spoolReserve.guarded_sensor_rewind_mm).toBeGreaterThanOrEqual(180);
+  expect(joint.dataPoints[0].l_drive).toBeLessThan(full.dataPoints[0].l_drive);
+  expect(joint.dataPoints[0].l_sensor_mu).toBeLessThanOrEqual(600.5 - 180);
+  await expect(movingPullout({ jointSweeps: true, sensorGain: 0 }).run()).rejects.toThrow('too short');
 });
 
 test('later collection can reclaim only a reversibly tested part of the reserved interval', async () => {
@@ -152,6 +202,19 @@ test('probe approval cannot authorize later samples outside its preload and inte
     sensorForceProfile: { drive_mm: [-600, 0], force_n: [1, 3] } });
   await expect(trial.run()).rejects.toThrow('Insufficient coupled measurement points');
   expect(trial.points.every(point => point.sensor_force_n < 2.5)).toBe(true);
+});
+
+test.each([
+  [[1, 3], 1],
+  [[3, 1], 4],
+])('joint profile %j settles every point and preloads again on a decrease', async (forces, count) => {
+  const trial = movingPullout({ jointSweeps: true, probeSpoolReserve: true, pulloutLimit: 400,
+    sensorGain: 6, sweepPoints: 4, sensorForceProfile: { drive_mm: [-400, 0], force_n: forces } });
+  const result = await trial.run();
+  expect(trial.commands.filter(({ line }) => line.endsWith(' T0.0:0.0:0.46:0.0'))).toHaveLength(count);
+  expect(result.dataPoints).toHaveLength(4);
+  expect(result.dataPoints.every(point => point.sample_count === 16)).toBe(true);
+  expect(trial.noiseBatches()).toBe(4);
 });
 
 test('settles preload once and uses the initial noise batch for each local probe', async () => {
@@ -319,4 +382,27 @@ test('sparse startup keeps the first half turn and rejects fixed cable drift', a
   expect(trial.dataPoints[0].spool_reserve_method).toBe('half_turn');
   expect(trial.dataPoints.at(-1).drive_setpoint_mm).toBeLessThan(trial.driveRange.end);
   await expect(movingPullout({ jointSweeps: true, fixedDrift: true }).run()).rejects.toThrow(FixedAnchorDriftError);
+});
+
+test('joint acquisition recomputes the profile and verifies rewind after moving inside the first bin', async () => {
+  const profile = { drive_mm: [-400, 0], force_n: [1, 3] };
+  const trial = movingPullout({ jointSweeps: true, sweepPoints: 4, probeSpoolReserve: true,
+    sensorForceProfile: profile, pulloutLimit: 400, sensorGain: 2 });
+  const result = await trial.run();
+  expect(result.dataPoints.map(p => p.drive_setpoint_mm)).toEqual([-300, -250, -150, -50]);
+  expect(result.dataPoints[0].spool_reserve_method).toBe('half_turn');
+  expect(result.dataPoints[0].sensor_force_n).toBe(1.5);
+  expect(result.dataPoints[0].l_sensor_mu).toBeLessThanOrEqual(400 - 180);
+  expect(result.spoolReserve.coupling_probes).toHaveLength(0);
+});
+
+test('a short joint interval still needs a reversible probe at the new force', async () => {
+  const profile = { drive_mm: [-120, 0], force_n: [1, 3] };
+  const trial = movingPullout({ jointSweeps: true, sweepPoints: 4, probeSpoolReserve: true,
+    sensorForceProfile: profile, pulloutLimit: 120, sensorGain: 2 });
+  const result = await trial.run();
+  expect(result.spoolReserve.coupling_probes[0]).toMatchObject({ accepted: true, sensor_force_n: 1.5 });
+  expect(result.dataPoints[0].spool_reserve_method).toBe('local_encoder_coupling');
+  expect(result.dataPoints[0].sensor_force_n).toBe(1.5);
+  expect(result.dataPoints[0].sample_count).toBe(16);
 });

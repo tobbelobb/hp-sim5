@@ -443,7 +443,9 @@
         "autocal/tests/test_spool_trace_merge.py",
         "autocal/tests/test_observation_boundary.py",
         "autocal/tests/test_joint_sweeps.py",
-        "autocal/tests/test_closure_history.py"
+        "autocal/tests/test_closure_history.py",
+        "autocal/control/tests/behaviors/joint_reversal.test.mjs",
+        "tests/python/test_rrf_raw_motion_limits.py"
       ],
       "evidence": [
         "probe",
@@ -464,7 +466,9 @@
         "autocal-joint-sweeps",
         "autocal-joint-history",
         "autocal-joint-default",
-        "autocal-joint-consolidation"
+        "autocal-joint-consolidation",
+        "autocal-tempo",
+        "autocal-holdout"
       ],
       "work_package": "physics/work_packages/M8-X3.md",
       "milestones": [

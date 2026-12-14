@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from autocal.observations import load_observations
-from autocal.sweep_strategy import DENSE_POINTS, JOINT_ATTEMPTS, JOINT_MACHINES, MIN_PROFILED_PATHS, JointBudgetExhausted, joint_points
+from autocal.sweep_strategy import DENSE_POINTS, JOINT_ATTEMPTS, JOINT_MACHINES, JOINT_POINTS, MIN_PROFILED_PATHS, JointBudgetExhausted
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
 from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
@@ -294,7 +294,7 @@ def _full_auto_loop(
         print("; A joint calibration requires its own paired recording and strategy.")
         return 2
     if joint_sweeps and sweep_points is None:
-        sweep_points = joint_points(machine_type)
+        sweep_points = JOINT_POINTS
     if dataset_path.exists() and not no_collect:
         existing = load_observations(dataset_path)
         if error := (untraced_history_error(existing)
@@ -2038,7 +2038,7 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
         if not compatible:
             parser.error("--joint-sweeps needs the standard Hangprinter anchor fit and positive precision")
         if args.sweep_points is None:
-            args.sweep_points = joint_points(machine_type)
+            args.sweep_points = JOINT_POINTS
         if args.sweep_points < 3 and not args.no_collect:
             parser.error("--joint-sweeps needs at least three points per direction")
         if args.max_steps is None:

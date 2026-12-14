@@ -301,10 +301,10 @@ export function parseBridgeArgs(argv) {
       args.dx = argv[++i] || null;
     } else if (arg === '--dy') {
       args.dy = argv[++i] || null;
-    } else if (arg === '--return-feed') {
-      args.returnFeed = argv[++i] ?? '';
-    } else if (arg === '--feed' || arg === '-f') {
-      args.feed = argv[++i] || null;
+    } else if (arg === '--return-feed' || arg.startsWith('--return-feed=')) {
+      throw new Error('--return-feed was retired. Use --feed to limit all planned moves.');
+    } else if (arg === '--feed' || arg === '-f' || arg.startsWith('--feed=')) {
+      args.feed = arg.startsWith('--feed=') ? arg.slice('--feed='.length) : (argv[++i] ?? '');
     } else if (arg === '--wait-ws') {
       args.waitWs = argv[++i] || null;
     } else if (arg === '--timeout') {
@@ -460,8 +460,7 @@ Options:
   --fixed-targets <csv>      Fixed-anchor target deltas in mm (comma-separated)
   --max-travel-mm <mm>       Fixed-anchor delta applied to all fixed anchors
   --maxSweeps <count>        Max sweeps when auto-generating configs (default: ${SWEEP_DEFAULTS.DEFAULT_MAX_SWEEPS})
-  --return-feed <mm/min>     RRF coordinated returns only (defaults to --feed)
-  --feed <mm/min>            Feed rate for drive moves (default: ${SWEEP_DEFAULTS.DEFAULT_FEED})
+  --feed <mm/min>            Drive and return feed (joint RRF ${SWEEP_DEFAULTS.JOINT_FEED}, otherwise ${SWEEP_DEFAULTS.DEFAULT_FEED})
   --sensor-force <N>         Alias for --sensor-collection-force
   --settleMs <ms>            Deprecated (was fixed settle time; now waits for encoder stability)
   --speedup <scale>          hp-sim speed scale (default: 1)

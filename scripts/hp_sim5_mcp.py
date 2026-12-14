@@ -178,7 +178,7 @@ def start_autocal(machine: str | None = None,
     (lbfgsb/trf), solve_iterations, solve_restarts, spool_outer_iters,
     r0_bounds_mm and b_bounds (two-element lists). The auto strategy uses joint calibration
     on standard Hangprinters. Spool overrides, layering and optimizer settings select dense.
-    Joint jobs use 4 points per direction (6 on reeved HP5) and up to 8 profiled attempts. Dense jobs default
+    Joint jobs use 4 points per direction and up to 8 profiled attempts. Dense jobs default
     to 20 steps and 20 points per direction. Budgets also accept sweep_points,
     wall_timeout_s (3600), max_physics_steps (5000000) and threads (1).
     collection optionally supplies force_low_n, force_mid_n, force_max_n together (0.001–10 N,
