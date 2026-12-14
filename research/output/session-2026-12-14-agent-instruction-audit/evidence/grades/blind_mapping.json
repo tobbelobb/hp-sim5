@@ -1,0 +1,22 @@
+{
+  "T1": {
+    "T1-Candidate-1": "P",
+    "T1-Candidate-2": "M",
+    "T1-Candidate-3": "F"
+  },
+  "T2": {
+    "T2-Candidate-1": "P",
+    "T2-Candidate-2": "F",
+    "T2-Candidate-3": "M"
+  },
+  "T3": {
+    "T3-Candidate-1": "M",
+    "T3-Candidate-2": "P",
+    "T3-Candidate-3": "F"
+  },
+  "T4": {
+    "T4-Candidate-1": "M",
+    "T4-Candidate-2": "P",
+    "T4-Candidate-3": "F"
+  }
+}

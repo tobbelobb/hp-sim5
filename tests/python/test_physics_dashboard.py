@@ -1085,3 +1085,30 @@ class AttemptPrecedenceTests(unittest.TestCase):
         rows = json.loads(history.read_text())
         self.assertTrue(all(row["recorded_at"] for row in rows))
         load_registry(ROOT, additional=history)
+
+    def test_plot_titles_and_notes_enforce_plain_length_bounds(self):
+        import shutil
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        copy = Path(directory.name) / "repo"
+        shutil.copytree(ROOT / "physics", copy / "physics")
+        for name in ("PHYSICS.md", "PHYSICS_implementation_map.md"):
+            shutil.copyfile(ROOT / name, copy / name)
+        ev_path = copy / "physics/evidence.json"
+        ev = json.loads(ev_path.read_text())
+        for s in ev["sources"]:
+            target = copy / s["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                target.write_text("placeholder\n")
+        st = json.loads((copy / "physics/status.json").read_text())
+        for p in st["packages"]:
+            for t in p["tests"]:
+                target = copy / t
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if not target.exists():
+                    target.write_text("placeholder\n")
+        ev["metrics"][0]["note"] = "x" * 281
+        ev_path.write_text(json.dumps(ev))
+        with self.assertRaisesRegex(ValueError, "human-facing plot notes"):
+            load_registry(copy)

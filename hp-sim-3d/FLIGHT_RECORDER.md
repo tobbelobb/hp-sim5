@@ -221,6 +221,25 @@ when the receiver is busy. Recording can therefore reduce simulation speed.
 No timesteps are decimated. A disconnect ends the recording and releases the
 simulation to continue; reconnecting starts a new recording at time zero.
 
+## Querying saved recordings from Python
+
+Read local `.rrd` files directly with `rerun.chunk.RrdReader` and PyArrow (`datafusion` / Rerun Cloud `CatalogClient` are not installed or used in `hp-sim5`). Filter by entity glob and component, iterate chunks lazily (avoid `.to_chunks()` on multi-GB recordings), and cast nanosecond `sim_time` durations to `int64` instead of calling `batch.to_pydict()`:
+
+```python
+import pyarrow as pa
+from rerun.chunk import RrdReader
+
+for chunk in RrdReader("recording.rrd").stream().filter(
+    content="/cable_forces/**", components="Scalars:scalars"
+):
+    batch = chunk.to_record_batch()
+    steps = batch.column("sim_step").to_pylist()
+    sim_s = [ns * 1e-9 for ns in batch.column("sim_time").cast(pa.int64()).to_pylist()]
+    values = batch.column("Scalars:scalars").to_pylist()
+```
+
+Common components are `Scalars:scalars` (lengths, forces, motors, encoders, clocks), `Transform3D:translation` (frames and anchors), `LineStrips3D:strips` (cable spans), and `event_json` (`/autocal/**`). Inspect `batch.schema.names` on an unfiltered stream chunk to discover entity paths and component names in a recording. See the `rerun-chunk-processing`, `rerun-blueprint`, and `rerun-data-model` skills for chunk streams, viewer layouts, and archetype modeling.
+
 ## Implementation
 
 `app/flightRecorder.js` owns the connection, timeline, and backpressure.

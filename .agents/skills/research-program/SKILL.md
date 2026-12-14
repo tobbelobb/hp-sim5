@@ -4,14 +4,8 @@ description: Run or resume an hp-sim5 research program using the current coding 
 disable-model-invocation: true
 ---
 
-Investigate the human's research question by coordinating independent researchers. Maintain a living agenda of hypotheses, evidence, uncertainties and promising directions.
+Coordinate independent researchers using the coding platform's native agent capabilities, while `hp-sim5-research-program` tracks the durable agenda and investigation identities (`research-program/README.md`). Manager, researcher, and reviewer responsibilities come from `research-program/roles/`.
 
-Give researchers consequential questions and freedom to choose their methods. Encourage competing explanations and independent thinking. Redirect effort as evidence emerges, and stop when further investigation has insufficient value.
+When spawning agents for independent research, experiments, or adversarial review, prefer fresh context (`fork_turns="none"` where supported). Supply a self-contained task, relevant work package, and evidence paths; inherit conversation history only when the task benefits from it.
 
-Use the coding platform's native agent capabilities. Researchers may use simulations, mathematics, existing measurements or experimental implementations as appropriate.
-
-Preserve reproducible evidence and useful findings in the research corpus.
-
-The research-program CLI provides persistent agendas and investigation identities. Independent simulation runtimes and other research tools are available when needed. See `research-program/README.md` for usage.
-
-When spawning agents for independent research, experiments, or adversarial review, prefer fresh context (`fork_turns="none"` where supported). Supply a self-contained task, relevant work package and evidence paths. Inherit conversation history only when the task benefits from it.
+Preserve reproducible evidence and useful findings in the research corpus (`research-corpus` skill).

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -597,8 +597,10 @@ class SpoolStack:
         return self.material_mm - self.length_mm
 
 
-SPOOL_FORCE_STATIONS = ("direction_force", "proximal_strand")
-SPOOL_REPLAY_STARTS = ("prewound", "unknown")
+ForceStation = Literal["direction_force", "proximal_strand"]
+ReplayStart = Literal["prewound", "unknown"]
+SPOOL_FORCE_STATIONS: Tuple[ForceStation, ...] = ("direction_force", "proximal_strand")
+SPOOL_REPLAY_STARTS: Tuple[ReplayStart, ...] = ("prewound", "unknown")
 
 
 @dataclass(frozen=True)
@@ -633,8 +635,8 @@ def replay_spool_material(
     tensions_n: np.ndarray,
     row_ends: np.ndarray,
     *,
-    force_station: str,
-    start: str = "prewound",
+    force_station: ForceStation,
+    start: ReplayStart = "prewound",
 ) -> MaterialReplay:
     """Replay `(R, N)` encoder rows through one `SpoolStack` per axis and report material at `row_ends`.
 
@@ -715,7 +717,7 @@ def spool_trace_corrections(
     tensions_n: np.ndarray,
     row_ends: np.ndarray,
     *,
-    force_station: str,
+    force_station: ForceStation,
 ) -> np.ndarray:
     """Storage correction `material - length` (mm) on every axis after each `row_ends[q]` trace rows.
 

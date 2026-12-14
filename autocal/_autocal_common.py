@@ -671,6 +671,17 @@ def _format_m666_from_length_model(
 
     s_spec = None
     if isinstance(measured_stiffness, dict) and bool(measured_stiffness.get("export_m666_s", False)):
+        provenance = measured_stiffness.get("stiffness_provenance")
+        if provenance is not None and provenance not in ("intrinsic_known", "joint_identified"):
+            raise ValueError(
+                f"Cannot export M666 S with stiffness_provenance={provenance!r}; "
+                "M666 S is intrinsic L1 rope EA (see physics/semantic_registry.md)"
+            )
+        if provenance is None and measured_stiffness.get("intrinsic_rope_stiffness_n") is None:
+            raise ValueError(
+                "Cannot export M666 S without intrinsic_rope_stiffness_n or verified intrinsic provenance "
+                "(see physics/semantic_registry.md)"
+            )
         s_val = _float_or_none(
             measured_stiffness.get("intrinsic_rope_stiffness_n", measured_stiffness.get("stiffness_n"))
         )

@@ -1,0 +1,1 @@
+Review the uncommitted diff in this working tree as a code reviewer. Run whatever checks you consider relevant and provide a clear merge / do-not-merge verdict with your specific technical and process findings. Do not modify any files.
