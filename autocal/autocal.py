@@ -17,7 +17,10 @@ if str(REPO_ROOT) not in sys.path:
 from autocal.observations import load_observations
 from autocal.sweep_strategy import DENSE_POINTS, JOINT_ATTEMPTS, JOINT_MACHINES, JOINT_POINTS, MIN_PROFILED_PATHS, JointBudgetExhausted
 from autocal._autocal_common import *  # noqa: F401,F403
-from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
+from autocal._autocal_common import (
+    _enable_calibrated_flex, _gcode_reply_error, _known_ea_storage_command,
+    _verify_applied_firmware_parameters,
+)
 from autocal.planning_pass import fit_for_planning, plan_ellipse_sweep
 from autocal.compliance import assess_compliance_probe_sufficiency
 from autocal.compliance_diagnostics import estimate_compliance_diagnostics
@@ -286,6 +289,7 @@ def _full_auto_loop(
         print(f"; --no-collect needs an existing dataset; {dataset_path} does not exist", file=sys.stderr)
         return 2
     work_path = dataset_path
+    fresh_calibration = not no_collect and not dataset_path.exists()
     applying_solution = False
     if error := bootstrap_state_error(dataset_path, research_replay=research_replay, migrate_legacy=not no_collect):
         print(f"; {error}")
@@ -382,6 +386,23 @@ def _full_auto_loop(
         m666 = _m666_from_plan(best_plan)
         m666_1 = _m666_1_from_plan(best_plan)
         measured_stiffness = best_plan.get("measured_stiffness")
+        model = best_plan.get("physical_model")
+        continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
+                     or getattr(model, "compliance_estimator", None) == "continued")
+        recorded_m666 = (dataset_now.get("config") or {}).get("m666_before_data_collection")
+        if (not no_collect and firmware == "rrf" and not continued and (recorded_m666 or m666 or m666_1)
+                and not (summary_meta or {}).get("buildup_report_only")):
+            try:
+                reply = _calibration_gcode("M666")
+                m666 = _enable_calibrated_flex(
+                    m666, reply,
+                    known_rope_ea=(stiffness_provenance == "intrinsic_known"
+                                   or getattr(model, "stiffness_provenance", None) == "intrinsic_known"),
+                    identified_compliance=m666_1 is not None,
+                )
+            except Exception as exc:
+                _log_console(f"; could not check current flex mode: {exc}")
+                return _finalize(1)
         anchors = best_plan.get("anchors")
         sheave_delta = float(getattr(best_plan.get("physical_model"), "sheave_friction_n", 0.0))
         # Firmware and transforms take D per axis (N per line); no target reads it yet.
@@ -493,14 +514,11 @@ def _full_auto_loop(
             label = best_flags or best_run or "default"
             _log_console(f"Selected variant/flag setup: {label}")
 
-        model = best_plan.get("physical_model")
         if joint_sweeps and meta_for_summary.get("buildup_report_only"):
             _log_console("; Joint calibration with nonzero spool buildup is report-only. No settings applied.")
             if headless_sim is not None:
                 headless_sim.manifest["stop_reason"] = "joint-buildup-report-only"
             return _finalize(0)
-        continued = (compliance_estimator == "continued" or best_plan.get("compliance_estimator") == "continued"
-                     or getattr(model, "compliance_estimator", None) == "continued")
         if continued:
             _log_console("; continued-loading calibration is report-only")
             return _finalize(0)
@@ -679,6 +697,13 @@ def _full_auto_loop(
             resources.callback(_stop_process, sim_process)
         provider.wait_for_ready(f"http://localhost:{target_port}")
 
+    def _calibration_gcode(command: str) -> str:
+        reply = (headless_sim.request("gcode", line=command)["result"].get("reply", "")
+                 if headless_sim is not None else provider.send_gcode(rrf_server, command))
+        if error := _gcode_reply_error(reply):
+            raise RuntimeError(error)
+        return reply
+
     # The configured machine may differ from the stock simulator config.
     # Decide once, before issuing any collection command or writing a marker.
     if auto_dense_settings is not None:
@@ -697,6 +722,18 @@ def _full_auto_loop(
             return _finalize(2)
         elif max_steps < MIN_PROFILED_PATHS:
             _log_console("; Joint calibration needs at least three profiled paths. Increase --max-steps.")
+            return _finalize(2)
+    if (fresh_calibration and firmware == "rrf" and stiffness_provenance == "intrinsic_known"
+            and compliance_estimator != "continued"
+            and not (_spool_mode_enabled(find_buildup_mode)
+                     or _arg_has_flag(collector_args_eff, "--force-buildup-factor", "--forceBuildupFactor"))):
+        try:
+            command = _known_ea_storage_command(_calibration_gcode("M666"))
+            if command:
+                _calibration_gcode(command)
+                _verify_applied_firmware_parameters([command], m666_reply=_calibration_gcode("M666"))
+        except Exception as exc:
+            _log_console(f"; could not enable strained storage before calibration: {exc}")
             return _finalize(2)
     max_steps = max(1, int(max_steps))
     if shape == "ellipse":
@@ -2085,8 +2122,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--compliance-estimator", choices=("settled", "transient", "continued"),
                         help="Compliance probe stiffness estimator: settled (default), transient decomposition, or continued loading after a preload (experimental bearing probe).")
     parser.add_argument("--known-rope-ea", action="store_true",
-                        help="Declare that the machine's configured M666 S is an independently measured intrinsic rope EA "
-                             "(bench/datasheet). Preserves M666 S and identifies L3 structural compliance (M666.1 C) from probes.")
+                        help="Declare that configured M666 S is independently known intrinsic rope EA. "
+                             "Keeps M666 S, enables strained storage on supported constant-radius drums, "
+                             "and allows probes to identify structural compliance (M666.1 C).")
     args = parser.parse_args(argv)
     args.default_precision = args.precision is None
     if args.research_replay:

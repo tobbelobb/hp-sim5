@@ -21,6 +21,16 @@ The current interface is a terminal call to a Python script. Autocal can reject
 inconsistent observations, but smooth mechanical biases can survive with small
 fit residuals. The validation report below records measured accuracy and its limits.
 
+On a new RRF calibration, Autocal applies supported compensation when it saves
+the selected fit. A configured winding model or independently established rope
+EA enables flex, and known intrinsic EA enables strained storage on
+constant-radius drums. The shipped simulator configurations already supply
+their rope EA. The existing `--known-rope-ea` option records independent knowledge
+of a physical machine's configured EA when needed. A fit of effective span
+stiffness alone supplies no intrinsic EA. The winding model starts with 0 N of
+prewind unless the machine has a separate prewind value. An uncertain history
+still allows calibration and normal motion.
+
 It does not retract to the anchors in order to find a stable reference point, as this is often highly impractical with huge CDPRs and heavy, expensive effectors.
 The wiggling happens inside the machine's comfortably reachable volume.
 Calibration starts by tuning forces and measuring encoder noise. Current
@@ -87,9 +97,10 @@ stretch at each measurement's sampling time, which can come after the last
 stored encoder read. Without a measurement time on the history clock, the
 term is left out. With motor step
 counts it can also estimate periodic force errors from the encoder angles.
-The fit drops unsupported corrections before checking paths. By default
-only validated anchors go to firmware. The shared multiplier, motor phase,
-slow recovery and estimated pulley loss stay in the fit.
+The fit drops unsupported corrections before checking paths. Standard
+calibration saves the validated anchors and can enable supported firmware
+compensation. The shared multiplier, motor phase, slow recovery and
+estimated pulley loss stay in the fit.
 
 After at least three profiled paths, Autocal estimates how much the anchors
 would move if it lost each path in turn. It also checks the omitted cable

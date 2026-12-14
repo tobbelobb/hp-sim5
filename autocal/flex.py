@@ -35,6 +35,13 @@ def _scalar_value(value: Any, default: float) -> float:
     return parsed if np.isfinite(parsed) else float(default)
 
 
+def supports_strained_storage(m666: dict) -> bool:
+    """Only enable storage automatically on a reported constant-radius model."""
+    q = m666.get("Q")
+    buildup = q if isinstance(q, (list, tuple)) else (q,)
+    return "V" in m666 and bool(buildup) and all(value == 0 for value in buildup)
+
+
 def _rope_compliance(distance_mm, advantage, guy_mm, stiffness_times_advantage):
     """Axis mm per direction N for the free span and fixed guy together."""
     return (distance_mm * advantage + guy_mm) / stiffness_times_advantage
@@ -101,6 +108,7 @@ class FlexModel:
         num_axes: int,
         spring_k_multiplier: Union[float, Sequence[float]] = 1.0,
         structural_compliance_mm_per_n: Optional[Union[float, Sequence[float]]] = None,
+        use_intrinsic_storage: bool = False,
     ) -> Optional["FlexModel"]:
         if not isinstance(m666, dict):
             return None
@@ -120,9 +128,12 @@ class FlexModel:
         spool_radii = [_axis_value(m666.get("R"), i, 0.0) for i in range(num_axes)]
         spool_flattening = max(_scalar_value(m666.get("K"), 0.0), 0.0)
         strained_spool_storage = _scalar_value(m666.get("V"), 0.0) != 0.0
+        if use_intrinsic_storage and supports_strained_storage(m666):
+            strained_spool_storage = True
         # Buildup (Q != 0) is a separate drum model in RRF and excludes K/V.
-        buildup = _scalar_value(m666.get("Q"), 0.0)
-        if abs(buildup) > 1e-12:
+        q = m666.get("Q")
+        buildup = q if isinstance(q, (list, tuple)) else (q,)
+        if any(_scalar_value(value, 0.0) != 0.0 for value in buildup):
             spool_flattening = 0.0
             strained_spool_storage = False
         raw_t = m666.get("T")

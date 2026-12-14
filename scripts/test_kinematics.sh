@@ -29,6 +29,8 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   tests/python/test_swivel_pulleys.py::test_reference_payouts_against_independent_wrap_solver \
   tests/python/test_swivel_pulleys.py::test_klipper_against_plane_a_controller_targets \
   tests/python/test_swivel_pulleys.py::test_autocal_drum_storage_replays_prewound_and_new_material \
+  autocal/tests/test_flex.py::test_calibrated_storage_uses_intrinsic_ea_and_preserves_compatibility \
+  autocal/tests/test_flex.py::test_one_click_rrf_compensation_preserves_selected_solver_and_checks_writes \
   autocal/tests/test_flex.py::test_spool_trace_corrections_require_a_force_station \
   autocal/tests/test_pose_fit.py::test_winding_replays_each_force_at_its_station \
   autocal/tests/test_pose_fit.py::test_untyped_legacy_readings_are_not_replayed \

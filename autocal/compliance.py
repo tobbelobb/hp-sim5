@@ -1540,11 +1540,13 @@ def estimate_rope_and_structural_compliance(
     """
     num_anchors = np.asarray(anchors).shape[0]
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
-    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
+    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors,
+                                    use_intrinsic_storage=bool(dataset.get("spool_trace")))
     probe_material = ProbeMaterial(dataset, anchors=winding_anchors)
     kwargs = dict(swivel=swivel, fixed_rope_ea=fixed_rope_ea, estimator=estimator, probe_material=probe_material)
     result = _rope_and_structural_compliance_at(dataset, anchors, home_offsets_mm, **kwargs)
-    iterate = (str(estimator or "").strip().lower() == "transient" and flex_model.has_spool_physics
+    iterate = (str(estimator or "").strip().lower() == "transient" and flex_model is not None
+               and flex_model.has_spool_physics
                and not fixed_rope_ea)
     if result is None or not iterate:
         return None if result is None else {**result, "material_ea_iterations": 0, "material_ea_converged": True}
@@ -1609,7 +1611,8 @@ def _rope_and_structural_compliance_at(
         m669 = (dataset.get("config") or {}).get("m669")
         swivel = swivel_geometry_from_m669(m669, num_anchors)
     m666_cfg = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
-    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors)
+    flex_model = FlexModel.from_m666(m666_cfg, num_axes=num_anchors,
+                                    use_intrinsic_storage=bool(dataset.get("spool_trace")))
     if transient_model is None:
         transient_model = flex_model
     structural_compliance_cfg = _structural_compliance_array(dataset, num_anchors)
