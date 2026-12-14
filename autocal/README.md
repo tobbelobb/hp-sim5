@@ -44,15 +44,15 @@ Both procedures need a known encoder scale. Start with a new dataset.
   --dataset output/joint/sweeps.json
 ```
 
-On RRF, put `--collector-args --return-feed <mm/min>` last to set a separate
-speed for planned coordinated returns to the encoder origin. This controls
-the fastest motor. It defaults to the collection feed (1,400 mm/min).
-Positioning, measurement, corrective moves and slip recovery keep the
-ordinary feed. Returns include the move after successful force tuning.
-Increasing return speed can change the fitted geometry. In one stress test,
-the largest error rose from 1.74 to 2.32 mm. Use only a speed already
-verified on your machine. The
-[machine time trials](../research/output/session-2026-12-13-autocal-machine-time/report.md)
+Joint RRF collection requests 6,000 mm/min for drive moves and coordinated
+returns, including the return after successful force tuning. It limits initial
+positioning to 1,400 mm/min on four-line machines and 2,400 mm/min on
+five-line machines. Corrections and recovery stay at or below 1,400 mm/min.
+Other procedures still default to 1,400 mm/min. The single collector option
+`--feed` sets the drive and return speed and also limits the slower moves.
+For example, append `--collector-args --feed 1200` to cap all of these
+moves at 1,200 mm/min. For coordinated returns the speed refers to the fastest
+motor. The [timing trials](../research/output/session-2026-12-13-autocal-tempo/report.md)
 used simulated machines. They do not establish safe hardware speeds.
 
 Choose acquisition density with `--sweep-points N` (at least three for joint
@@ -67,8 +67,8 @@ Slideprinter still use specialized procedures. Solver and filter options for
 the ellipse fit cannot tune joint validation.
 
 The mode retains the constant-force paths and adds new paths with varying
-sensor force. It uses four settled positions per direction on HP3, HP4 and
-HP5, and six on reeved HP5. This gives each half of an alternating-point
+sensor force. It uses four settled positions per direction on HP3, HP4,
+HP5 and reeved HP5. This gives each half of an alternating-point
 repeatability check at least two readings in each direction.
 Use `--sweep-points 3` for the sparser design.
 Every proposed path needs a feasible force table. The fitter accounts for
@@ -188,8 +188,15 @@ selected iteration. `--precision 0` disables this stopping check.
 Resuming constant-force data
 keeps constant-force collection so the two measurement models are never mixed.
 
+Joint startup uses the largest encoder excursion from force tuning to size
+the first moves. It uses half that distance with four anchors and 55% with
+five. Without a usable excursion it still measures one separately. On HP3
+and HP4 the first path takes in half a step on the carrying line to vary the
+measurement height. The profiled planner keeps at least 50% of that line's
+estimated home span to leave room for the lower lines to move.
+
 Automatic HP3/HP4 planning expands each successfully measured fixed-target range
-by one size-tuned excursion. The initial `max_travel_mm` no longer imposes a
+by one initial excursion. The initial `max_travel_mm` no longer imposes a
 permanent travel ceiling or a sum-of-fixed-deltas budget. Planning uses measured
 sweeps and fitted geometry. Carrying D remains fixed, and force feasibility,
 position tracking, slip and stability checks still apply. Explicit delta bounds
@@ -200,6 +207,12 @@ The first three nonempty sweeps require measured sensor rewind of half a spindle
 turn before taking data. Later points may use a smaller reserve only after a
 reversible local encoder-coupling test at their intended measurement force.
 Both raw readings and noise means must satisfy the reserve or the tested interval.
+On later joint sweeps, if the first point is near the payout limit, the
+collector tries half a bin farther in and measures again under the new force.
+It maintains tension as the requested force rises and reapplies preload when
+the force drops. Ordinary joint sweeps reverse directly from the last point
+and check the fixed lines again. Retries, matched pairs and compliance probes
+still reposition.
 Unmeasurable later sweeps return to origin and record boundary evidence so planning
 can try another configuration without refitting unchanged data. Rejections consume
 the overall budget, not convergence patience. Failed movement or recovery stops
@@ -683,14 +696,16 @@ For spool fits it also holds the fitted radii fixed, so it misses radius uncerta
 See `anchor_uncertainty.py` for the evidence.
 With `--find-radii` or `--find-buildup-factor`, adding sweeps does not reliably improve the fit, so those runs instead score every saved fit, frozen, on the sweeps that arrived after it, and apply the consensus of the best-predicting fits (`history_selection.py`). A failed or diverged jackknife (above 3 mm and 10 times the lowest so far) is never applied.
 
-Collection checks the latest 1.5 seconds of encoder readings for quiet settling,
+Collection checks the latest second of encoder readings for quiet settling,
 with a range limit scaled to the longer 5-second vibration window's drift allowance.
 It retains that longer history for the existing vibration check. This reduces
 waiting after transients while keeping point counts and automatic stopping.
-Sweep pullout searches for an endpoint for up to 120 seconds. If travel has not
-settled by then, collection holds the drive and applies sensor preload. The
-endpoint and every measurement still require the ordinary settling check;
-fixed-anchor slip, stalled clocks and transport errors remain failures.
+Sweep pullout searches for an endpoint for up to 600 seconds. Joint collection
+can end the search early after more than 60 mm of travel if drive speed stays
+below 16% of its sustained peak for three polls. The collector then holds the
+drive and applies sensor preload. The endpoint and every measurement still
+require ordinary settling. Fixed-anchor slip, stalled clocks and transport
+errors remain failures.
 
 On acceptance, RRF receives M669 for the selected anchors.
 Fitted M666 spool settings are printed but are not sent automatically.

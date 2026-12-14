@@ -46,6 +46,16 @@ def design_profile(dataset, anchors, profile, count, excluded=(), *, candidate_c
     # A finite search scale only regularizes ranking, never acceptance.
     ridge = np.eye(len(base)) * regularization
     deltas, bounds = _joint_grid(dataset, candidate_count)
+    if n == 4:
+        # Near the top, the two lower lines have little coupled travel
+        # left under the profile. Keep 50% of the estimated home span on
+        # four-line machines, or more if a rejection tightened the bracket.
+        top = n - 1
+        low, high = bounds[top]
+        limit = travel.collector(-.50 * np.linalg.norm(anchors[top]), top)
+        low = max(low, float(limit))
+        bounds[top] = low, high
+        deltas = sorted({*deltas, low})
     if delta_min is not None or delta_max is not None:
         lo = min(deltas) if delta_min is None else delta_min
         hi = max(deltas) if delta_max is None else delta_max
