@@ -290,24 +290,27 @@ export async function runMoveWithWait(sendFn, gcode, speedup = 1, {
   }
 
   const result = await sendFn(gcode);
+  const rawRrf = sendFn.firmware === 'rrf' && /\bH2\b/i.test(gcode);
+  if (rawRrf && /^\s*Error:/im.test(result?.reply)) throw new Error(result.reply);
   const durationSeconds = motionDurationSeconds(result);
   if (Number.isFinite(durationSeconds) && durationSeconds > 0) {
-    await delayFn((durationSeconds * 1000));
+    await delayFn(durationSeconds * 1000);
+  } else if (sendFn.firmware === 'klipper' && result?.hadMotion) {
     return;
-  }
-  if (sendFn?.firmware === 'klipper' && result?.hadMotion) {
-    return;
-  }
-  const feedMatch = gcode.match(/\bF([0-9]+(?:\.[0-9]+)?)/i);
-  const feed = feedMatch ? parseFloat(feedMatch[1]) : defaultFeed;
-  const isKlipperSequentialRelative = sendFn?.firmware === 'klipper' && /\bH2\b/i.test(gcode);
-  const dist = isKlipperSequentialRelative
-    ? estimateMoveLengthMmManhattan(gcode, axes)
-    : estimateMoveLengthMm(gcode, axes);
-  if (Number.isFinite(feed) && feed > 0 && Number.isFinite(dist)) {
-    await delayFn((((dist / (feed / 60)) + 0.1) * 1000));
   } else {
-    await delayFn(500);
+    const feedMatch = gcode.match(/\bF([0-9]+(?:\.[0-9]+)?)/i);
+    const feed = feedMatch ? parseFloat(feedMatch[1]) : defaultFeed;
+    const dist = sendFn.firmware === 'klipper' && /\bH2\b/i.test(gcode)
+      ? estimateMoveLengthMmManhattan(gcode, axes)
+      : estimateMoveLengthMm(gcode, axes);
+    await delayFn(Number.isFinite(feed) && feed > 0 && Number.isFinite(dist)
+      ? (dist / (feed / 60) + 0.1) * 1000 : 500);
+  }
+  // The wait advances the collector clock. M203/M201 can make a raw move
+  // take longer, and M569.3 and M569.4 don't wait for motion to finish.
+  if (rawRrf) {
+    const done = await sendFn('M400');
+    if (/^\s*Error:/im.test(done?.reply)) throw new Error(done.reply);
   }
 }
 

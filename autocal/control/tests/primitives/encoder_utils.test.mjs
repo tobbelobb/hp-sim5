@@ -26,6 +26,23 @@ test('scientific encoder values near zero remain one value per motor', () => {
 });
 
 describe('runMoveWithWait', () => {
+  test('raw RRF motion waits for standstill after the nominal travel time', async () => {
+    const calls = [];
+    const send = async line => { calls.push(line); return { reply: '' }; };
+    send.firmware = 'rrf';
+    await runMoveWithWait(send, 'G1 H2 U40 F6000', 1, {
+      axes: ['U'], delayFn: async ms => calls.push(ms),
+    });
+    expect(calls).toEqual(['G1 H2 U40 F6000', 500, 'M400']);
+  });
+
+  test.each(['G1 H2 U40 F6000', 'M400'])('stops on an RRF error from %s', async failed => {
+    const send = async line => ({ reply: line === failed ? 'Error: motion failed' : '' });
+    send.firmware = 'rrf';
+    await expect(runMoveWithWait(send, 'G1 H2 U40 F6000', 1, { delayFn: async () => {} }))
+      .rejects.toThrow('motion failed');
+  });
+
   test('skips fallback delay for klipper motion commands that already waited in the bridge', async () => {
     const delays = [];
     const send = async () => ({ hadMotion: true });
