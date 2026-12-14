@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 35d7d9945d | v2 67d9605c6bde60125987 | 2026-12-14T09:46 | 1/1 | 0.67 | 0.54 | 957 | 966 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 2550aedcabca098dddf9 | 2026-12-13T23:17 | 1/1 | 0.52 | 0.78 | 1983 | 2023 | 8 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
 | afb32c6951 | v2 2c04e5b42fee289ef0b2 | 2026-12-13T18:20 | 1/1 | 0.55 | 0.87 | 2194 | 2234 | 8 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 e299214a9cb70bef26aa | 2026-12-13T17:14 | 1/1 | 0.55 | 0.87 | 2194 | 2234 | 8 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
@@ -142,6 +143,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 35d7d9945d | v2 241b1429f1ca28b651d5 | 2026-12-14T09:46 | 1/1 | 1.31 | 0.71 | 996 | 1006 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 99f1f7b1cb3ebc692e87 | 2026-12-13T23:17 | 1/1 | 0.74 | 0.50 | 2298 | 2328 | 8 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
 | afb32c6951 | v2 458f85da4c90ad00b8fa | 2026-12-13T18:20 | 1/1 | 0.60 | 0.76 | 2436 | 2468 | 8 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 4d1667e443168742d9af | 2026-12-13T17:14 | 1/1 | 0.60 | 0.76 | 2436 | 2468 | 8 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
@@ -276,6 +278,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 35d7d9945d | v2 b1131da41c3f75556deb | 2026-12-14T09:46 | 1/1 | 0.68 | 0.37 | 727 | 737 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 ffac51b929c90cfc5d4a | 2026-12-13T23:17 | 1/1 | 0.56 | 0.81 | 1460 | 1494 | 7 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
 | afb32c6951 | v2 27b9fec9934d8e8a7908 | 2026-12-13T18:20 | 1/1 | 0.59 | 0.92 | 1548 | 1584 | 7 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 1e640f5ab954bc225bda | 2026-12-13T17:14 | 1/1 | 0.59 | 0.92 | 1548 | 1584 | 7 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
@@ -410,6 +413,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 35d7d9945d | v2 e0e28b63b4767c57e308 | 2026-12-14T09:46 | 1/1 | 0.74 | 1.12 | 746 | 757 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 b87f133b8fe7aa379482 | 2026-12-13T23:17 | 1/1 | 0.48 | 0.13 | 1535 | 1575 | 7 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
 | afb32c6951 | v2 36e4cb754ae5d558216d | 2026-12-13T18:20 | 1/1 | 0.54 | 0.16 | 1655 | 1695 | 7 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 7224d8fe507d1227b3f8 | 2026-12-13T17:14 | 1/1 | 0.54 | 0.16 | 1655 | 1695 | 7 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
@@ -544,6 +548,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 35d7d9945d | v2 25bd3d726b41d13490f1 | 2026-12-14T09:46 | 1/1 | 0.64 | 1.17 | 1056 | 1064 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 2f82862c8e53455be9c7 | 2026-12-13T23:17 | 1/1 | 0.46 | **3.95 ▲** | 2162 | 2168 | 8 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
 | afb32c6951 | v2 26feeb10f04db214a657 | 2026-12-13T18:20 | 1/1 | 0.67 | 1.55 | 2206 | 2242 | 8 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 0210744e9997516cda53 | 2026-12-13T17:14 | 1/1 | 0.67 | 1.55 | 2206 | 2242 | 8 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
@@ -600,6 +605,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 35d7d9945d | v2 6c580b7ce3cec0e4c6be | 2026-12-14T09:46 | 1/1 | 1.37 | 1.13 | 658 | 669 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 238ca08bdc187501ad20 | 2026-12-13T23:17 | 1/1 | 1.17 | 0.50 | 1490 | 1530 | 7 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
 | afb32c6951 | v2 0a65709dc52ab8240693 | 2026-12-13T18:20 | 1/1 | 1.16 | 0.55 | 1606 | 1646 | 7 | joint-validation | ok | Merge pull request #208 from tobbelobb/autocal/joint-consolidation |
 | 75f4ee368d | v2 64d0b06245505626e97b | 2026-12-13T17:14 | 1/1 | 1.16 | 0.55 | 1606 | 1646 | 7 | joint-validation | ok | Merge pull request #207 from tobbelobb/autocal/joint-default |
