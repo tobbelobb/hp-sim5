@@ -112,7 +112,7 @@
       "id": "s5-s6-defaults",
       "kind": "maintainer decision and regression tests",
       "path": "physics/work_packages/S5-S6.md",
-      "scope": "Simulation and configured firmware default gates, legacy standalone transform defaults, Autocal application and firmware readback, and documented squared-radius buildup units. A combined buildup and winding model still needs verification."
+      "scope": "Simulation and configured firmware defaults, legacy migration, Autocal save and rollback tests, and documented squared-radius buildup units. The six paired Autocal runs separate stock defaults from controlled stress inputs. COPacabana reference metrics match main. A combined buildup and winding model still needs verification."
     },
     {
       "id": "s5-s6-contract",

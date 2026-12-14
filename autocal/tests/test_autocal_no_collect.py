@@ -131,6 +131,7 @@ def test_resolved_boundary_replans_without_refitting_but_transport_failure_abort
         assert len(data['sweeps']) == 3
     else:
         assert code == 0 and [call[2] for call in sent] == [
+            'M669',
             'M669 A0.00:0.00:0.00 B1.00:0.00:0.00 C0.00:1.00:0.00',
             'M669',
             'M500',
@@ -230,7 +231,7 @@ def test_final_application_does_not_retry_and_preserves_stop_reason(tmp_path, mo
         assert code == 130
         assert "stopping without retry" in output
     else:
-        assert sent == ["M669 A0.00:0.00:0.00 B1.00:0.00:0.00 C0.00:1.00:0.00", "M669", "M500"]
+        assert sent == ["M669", "M669 A0.00:0.00:0.00 B1.00:0.00:0.00 C0.00:1.00:0.00", "M669", "M500"]
         output = capsys.readouterr().out
         assert code == 0
         assert "stop requested (stop-file)" in output

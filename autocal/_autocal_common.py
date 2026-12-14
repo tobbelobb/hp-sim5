@@ -745,26 +745,22 @@ def _read_m666_value(reply: str, letter: str) -> Optional[float]:
     return _float_or_none(match[1]) if match else None
 
 
-def _known_ea_storage_command(reply: str) -> Optional[str]:
-    """Set up material tracking before a new calibration's first encoder read."""
-    if (_read_m666_value(reply, "V") == 0 and _read_m666_value(reply, "Q") == 0
-            and (_read_m666_value(reply, "S") or 0) > 0):
-        return "M666 V1"
-    return None
-
-
 def _enable_calibrated_flex(
-    command: Optional[str], reply: str, *, known_rope_ea: bool, identified_compliance: bool
+    command: Optional[str], reply: str, *, known_rope_ea: Optional[float], fitted_storage: bool
 ) -> Optional[str]:
-    """Enable the supported compensation on application, preserving an active solver."""
-    if _read_m666_value(reply, "F") != 0:
-        return command
+    """Apply supported compensation only after selecting the fit."""
     intrinsic_export = (_read_m666_value(command or "", "S") or 0) > 0
-    configured_storage = _read_m666_value(reply, "V") == 1 or (_read_m666_value(reply, "K") or 0) > 0
-    configured_ea = (_read_m666_value(reply, "S") or 0) > 0
-    if intrinsic_export or (configured_ea and (known_rope_ea or configured_storage or identified_compliance)):
-        return (command or "M666") + " F1"
-    return command
+    live_ea = _read_m666_value(reply, "S")
+    known_configured_ea = live_ea is not None and live_ea > 0 and live_ea == known_rope_ea
+    if not (intrinsic_export or known_configured_ea):
+        return command
+    parts = [command or "M666"]
+    if (fitted_storage and _read_m666_value(reply, "Q") == 0
+            and _read_m666_value(reply, "V") == 0 and _read_m666_value(command or "", "V") is None):
+        parts.append("V1")
+    if _read_m666_value(reply, "F") == 0:
+        parts.append("F1")
+    return " ".join(parts) if command or len(parts) > 1 else None
 
 
 def _verify_applied_firmware_parameters(
@@ -861,14 +857,17 @@ def _verify_applied_firmware_parameters(
                     <= max(1.0, 1e-3 * abs(float(wanted_s.group(1))))
                 ):
                     raise RuntimeError(f"Firmware did not accept {command}: {m666_text}")
-            for flag in "VF":
+            for flag in "KVF":
                 wanted = _read_m666_value(command, flag)
-                reported = _read_m666_value(m666_text, flag)
-                # Older firmware does not report V. A buildup write still
-                # includes V0 so the same command works on current firmware.
-                if flag == "V" and wanted == 0 and reported is None:
+                if wanted is None:
                     continue
-                if wanted is not None and reported != wanted:
+                reported = _read_m666_value(m666_text, flag)
+                # A buildup write clears both storage options on current RRF.
+                # Older firmware has neither setting to report.
+                if flag in "KV" and wanted == 0 and reported is None:
+                    continue
+                tolerance = 0.00005 if flag == "K" else 0
+                if reported is None or abs(reported - wanted) > tolerance:
                     raise RuntimeError(f"Firmware did not accept {command}: {m666_text}")
 
 

@@ -7,6 +7,7 @@ from autocal.observations import load_observations
 from autocal._autocal_common import *  # noqa: F401,F403
 from autocal.compliance import (
     configured_stiffness_provenance,
+    with_known_rope_storage,
     has_compliance_probes,
     resolve_measured_stiffness,
 )
@@ -174,6 +175,8 @@ def fit_ellipse_dataset(
         if isinstance(stiffness_provenance, str) and stiffness_provenance.strip()
         else configured_stiffness_provenance(dataset)
     )
+    if point_model and not (search_radii or search_buildup or prefer_zero_tension_angles):
+        dataset = with_known_rope_storage(dataset, resolved_provenance)
     sheave_friction = None
     sheave_friction_n = 0.0
     offset_fit: Optional[Dict[str, object]] = None

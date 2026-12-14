@@ -37,6 +37,7 @@ jobs:
         run: >-
           .venv/bin/python -m pytest -q
           autocal/tests/test_observation_boundary.py
+          autocal/tests/test_firmware_apply.py
           autocal/tests/test_autocal_no_collect.py::test_live_collection_after_replay_preserves_the_original_recording
           autocal/tests/test_rough_bootstrap.py
           autocal/tests/test_joint_sweeps.py

@@ -324,44 +324,17 @@ class HeadlessSimulation:
         raise KeyboardInterrupt(f"Signal {signum}")
 
     def apply_parameters(self, commands):
-        from autocal._autocal_common import _gcode_reply_error, _verify_applied_firmware_parameters
+        from autocal.firmware_apply import apply_calibration
 
-        applied = [command for command in commands if command]
-        apply_replies = {}
-        for command in applied:
-            reply = self.request("gcode", line=command)["result"].get("reply", "")
-            apply_replies[command] = reply
-            err = _gcode_reply_error(reply)
-            if err:
-                self.manifest["applied_parameters"] = applied
-                self.manifest["apply_parameter_replies"] = apply_replies
-                raise RuntimeError(f"Firmware rejected {command}: {err}")
-        self.manifest["applied_parameters"] = applied
-        self.manifest["apply_parameter_replies"] = apply_replies
-        self.manifest["firmware_final"] = {command: self.request("gcode", line=command)["result"].get("reply", "")
-                                           for command in ("M669", "M666")}
-        m666_1_reply = None
-        if any(command.startswith("M666.1") for command in applied):
-            m666_1_reply = self.request("gcode", line="M666.1")["result"].get("reply", "")
-            self.manifest["firmware_final"]["M666.1"] = m666_1_reply
-        # Verify firmware accepted every sent parameter BEFORE persisting with M500.
-        _verify_applied_firmware_parameters(
-            applied,
-            m669_reply=self.manifest["firmware_final"]["M669"],
-            m666_reply=self.manifest["firmware_final"]["M666"],
-            m666_1_reply=m666_1_reply,
-        )
-        if applied:
-            save_reply = self.request("gcode", line="M500")["result"].get("reply", "")
-            self.manifest["save_parameters_reply"] = save_reply
-            save_err = _gcode_reply_error(save_reply)
-            override = getattr(self, "directory", None)
-            has_vsd_sys = override is not None and (override / "vsd" / "sys").is_dir()
-            override_written = override is not None and (override / "vsd" / "sys" / "config-override.g").is_file()
-            if override_written:
-                self.manifest["config_override_file"] = "vsd/sys/config-override.g"
-            saved_ok = save_err is None and (not has_vsd_sys or override_written)
-            self.manifest["saved_parameters_permanent"] = saved_ok
-            if not saved_ok:
-                reason = save_err or "vsd/sys/config-override.g was not written"
-                raise RuntimeError(f"Firmware failed to persist parameters with M500: {reason}")
+        def send(command):
+            return self.request("gcode", line=command)["result"].get("reply", "")
+
+        def check_saved():
+            directory = getattr(self, "directory", None)
+            if directory is not None and (directory / "vsd" / "sys").is_dir():
+                name = "vsd/sys/config-override.g"
+                if not (directory / name).is_file():
+                    raise RuntimeError(f"Firmware failed to persist parameters with M500: {name} was not written")
+                self.manifest["config_override_file"] = name
+
+        apply_calibration(send, commands, self.manifest, extra_readback=("M669", "M666"), check_saved=check_saved)

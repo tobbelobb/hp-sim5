@@ -21,15 +21,15 @@ The current interface is a terminal call to a Python script. Autocal can reject
 inconsistent observations, but smooth mechanical biases can survive with small
 fit residuals. The validation report below records measured accuracy and its limits.
 
-On a new RRF calibration, Autocal applies supported compensation when it saves
-the selected fit. A configured winding model or independently established rope
-EA enables flex, and known intrinsic EA enables strained storage on
-constant-radius drums. The shipped simulator configurations already supply
-their rope EA. The existing `--known-rope-ea` option records independent knowledge
-of a physical machine's configured EA when needed. A fit of effective span
-stiffness alone supplies no intrinsic EA. The winding model starts with 0 N of
-prewind unless the machine has a separate prewind value. An uncertain history
-still allows calibration and normal motion.
+Autocal can enable flex with independently known or identified intrinsic rope
+EA. Constant-radius drums can use strained storage with that same EA. Autocal
+replays recorded winding during the fit and applies the firmware settings only
+after selecting the calibration. The existing `--known-rope-ea` option declares
+independent knowledge of a physical machine's configured EA when needed.
+A legacy approximation or an effective span stiffness can inform a fit.
+Neither authorizes automatic firmware compensation. The winding model starts
+with 0 N of prewind unless the machine has a separate prewind value.
+An uncertain winding history still allows calibration and normal motion.
 
 It does not retract to the anchors in order to find a stable reference point, as this is often highly impractical with huge CDPRs and heavy, expensive effectors.
 The wiggling happens inside the machine's comfortably reachable volume.
