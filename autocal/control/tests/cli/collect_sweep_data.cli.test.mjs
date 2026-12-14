@@ -26,6 +26,12 @@ import {
 import { parseBridgeArgs } from '../../cli/collect_sweep_data.mjs';
 
 describe('collect_sweep_data CLI helpers', () => {
+  test('retired return feed cannot silently select a faster default', () => {
+    expect(() => parseBridgeArgs(['--return-feed', '900'])).toThrow('retired');
+    expect(() => parseBridgeArgs(['--return-feed=900'])).toThrow('retired');
+    expect(parseBridgeArgs(['--feed=900']).feed).toBe('900');
+  });
+
   test('open-loop motors are opt-in', () => {
     expect(parseBridgeArgs([]).openLoopMotors).toBe(false);
     expect(parseBridgeArgs(['--sim', '--open-loop-motors']).openLoopMotors).toBe(true);

@@ -94,6 +94,28 @@ def test_repeated_paths_cannot_hide_a_lost_direction():
         fit_closures(repeated, ANCHORS)
 
 
+@pytest.mark.parametrize("buildup", [0., .08])
+def test_profile_limits_upper_travel_in_physical_range_units(tmp_path, monkeypatch, buildup):
+    from autocal.joint_travel import JointTravel
+    from autocal import design
+
+    rough, _ = measurements()
+    rough["config"]["max_travel_mm"] = 700.
+    rough["config"]["m666_before_data_collection"].update(Q=buildup, O=[1] * 4)
+    travel = JointTravel.from_dataset(rough)
+    considered = []
+    predict = design.predict_sweep_positions
+
+    def observe(anchors, cfg, *args):
+        considered.append(cfg.fixed_deltas_mm[cfg.fixed_anchors.index(3)])
+        return predict(anchors, cfg, *args)
+
+    monkeypatch.setattr(design, "predict_sweep_positions", observe)
+    planned = design_profile(rough, ANCHORS, tmp_path / "profile.json", 4)
+    assert min(considered) == pytest.approx(-.50 * np.linalg.norm(ANCHORS[3]))
+    assert travel.place(planned).fixed_deltas_mm[planned.fixed_anchors.index(3)] >= min(considered)
+
+
 def test_rejected_upper_excursion_brackets_other_lower_line_choices(tmp_path):
     rough, _ = measurements()
     full_grid = _joint_grid(rough)
@@ -406,14 +428,13 @@ def test_new_standard_hangprinters_use_joint_but_specialized_modes_keep_their_fi
             cli.main(args + ["--joint-sweeps", *extra])
     if machine == "hangprinter_5_pulley_reduced":
         assert cli.main(args + ["--matched-pairs"]) is True
-        monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.sweep_points)
-        assert cli.main(args) == 6
-        assert cli.main(args + ["--sweep-points", "4"]) == 4
-        monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.joint_sweeps)
     for extra in (["--find-radii", "global"], ["--find-buildup-factor"], ["--ellipse-fit"],
                   ["--precision", "0"], ["--no-equal-strain"],
                   ["--collector-args", "--line-layering"]):
         assert cli.main(args + extra) is False
+    monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.sweep_points)
+    assert cli.main(args) == 4
+    assert cli.main(args + ["--sweep-points", "6"]) == 6
 
 
 def test_replay_stage_and_benchmark_cover_both_files(tmp_path, monkeypatch):
