@@ -247,8 +247,9 @@ def test_input_shaping_standstill_and_parallel_determinism(shaper_cmd, firmware_
 
 def test_gcode_queue_overflow_correctness_and_parallel_determinism(firmware_simulator):
     m106s = "\n".join(f"M106 P0 S{(i + 1) / 40.0:.3f}" for i in range(40))
+    # Disable flex before zeroing so the out-and-back moves must cancel in motor steps.
     gcode = (
-        "G21\nG90\nG92 X0 Y0 Z0\n"
+        "G21\nG90\nM666 F0\nG92 X0 Y0 Z0\n"
         "G1 X100 Y0 F1200\n"
         f"{m106s}\n"
         "G1 X0 Y0 F1200\n"
