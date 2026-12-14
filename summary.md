@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38b7c3709b | v2 0bc74bf3a8d6c7863896 | 2026-12-14T21:53 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 e2ca3a7da50c94bc778d | 2026-12-14T16:24 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
 | 35d7d9945d | v2 67d9605c6bde60125987 | 2026-12-14T09:46 | 1/1 | 0.67 | 0.54 | 957 | 966 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 2550aedcabca098dddf9 | 2026-12-13T23:17 | 1/1 | 0.52 | 0.78 | 1983 | 2023 | 8 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
@@ -144,6 +145,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38b7c3709b | v2 bdd12fd751c3d94619c2 | 2026-12-14T21:53 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 bde73f7e58e92dd86cdb | 2026-12-14T16:24 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
 | 35d7d9945d | v2 241b1429f1ca28b651d5 | 2026-12-14T09:46 | 1/1 | 1.31 | 0.71 | 996 | 1006 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 99f1f7b1cb3ebc692e87 | 2026-12-13T23:17 | 1/1 | 0.74 | 0.50 | 2298 | 2328 | 8 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
@@ -280,6 +282,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38b7c3709b | v2 a09646721e0010450fc6 | 2026-12-14T21:53 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 d0ba1ac56d1dd250f41a | 2026-12-14T16:24 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
 | 35d7d9945d | v2 b1131da41c3f75556deb | 2026-12-14T09:46 | 1/1 | 0.68 | 0.37 | 727 | 737 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 ffac51b929c90cfc5d4a | 2026-12-13T23:17 | 1/1 | 0.56 | 0.81 | 1460 | 1494 | 7 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
@@ -416,6 +419,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38b7c3709b | v2 f615c2b60779c57f6df2 | 2026-12-14T21:53 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 9cc54665715185c11004 | 2026-12-14T16:24 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
 | 35d7d9945d | v2 e0e28b63b4767c57e308 | 2026-12-14T09:46 | 1/1 | 0.74 | 1.12 | 746 | 757 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 b87f133b8fe7aa379482 | 2026-12-13T23:17 | 1/1 | 0.48 | 0.13 | 1535 | 1575 | 7 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
@@ -552,6 +556,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38b7c3709b | v2 0a67325c0eb85d62074e | 2026-12-14T21:53 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 0e3f66910d209ac72843 | 2026-12-14T16:24 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
 | 35d7d9945d | v2 25bd3d726b41d13490f1 | 2026-12-14T09:46 | 1/1 | 0.64 | 1.17 | 1056 | 1064 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 2f82862c8e53455be9c7 | 2026-12-13T23:17 | 1/1 | 0.46 | **3.95 ▲** | 2162 | 2168 | 8 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
@@ -610,6 +615,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 38b7c3709b | v2 af3c98bab22d6973459a | 2026-12-14T21:53 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 add808ee3476188ce190 | 2026-12-14T16:24 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
 | 35d7d9945d | v2 6c580b7ce3cec0e4c6be | 2026-12-14T09:46 | 1/1 | 1.37 | 1.13 | 658 | 669 | 7 | joint-validation | ok | Merge pull request #210 from tobbelobb/autocal/halve-joint-calibration-time |
 | 46c711ccc6 | v2 238ca08bdc187501ad20 | 2026-12-13T23:17 | 1/1 | 1.17 | 0.50 | 1490 | 1530 | 7 | joint-validation | ok | Merge pull request #209 from tobbelobb/autocal/machine-time |
