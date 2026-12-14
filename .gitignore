@@ -41,7 +41,6 @@ autocal/old_data
 /.agents/*
 !/.agents/skills/
 /.agents/skills/*
-!/.agents/skills/cloud-research-client/
 !/.agents/skills/research-program/
 !/.agents/skills/research-corpus/
 !/.agents/skills/experiment-lookup/

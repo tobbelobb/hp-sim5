@@ -1,4 +1,5 @@
 """The production CLI sees hardware observations, even when replaying an instrumented archive."""
+import ast
 import copy
 import json
 import lzma
@@ -181,6 +182,62 @@ def test_production_autocal_cannot_import_research_instrumentation():
         for dependency in sorted(set(dependencies)):
             if dependency in research_modules or dependency.startswith(("autocal/tools/", "research/")):
                 violations.append(f"{name} imports {dependency}")
+    assert not violations, "\n".join(violations)
+
+
+def test_production_autocal_cannot_access_simulator_or_ground_truth_fields():
+    """Static AST guard: production Autocal must not read simulator/ground-truth keys or sidecars."""
+    research_modules = {
+        "autocal/contact_observation.py",
+        "autocal/merge_sweep_datasets.py",
+        "autocal/spool_trace_readings.py",
+        "autocal/slideprinter_2d/ellipse_visualization.py",
+    }
+    research_dirs = {
+        "auto-calibration-simulation-for-hangprinter",
+        "tests",
+        "tools",
+    }
+    forbidden_keys = frozenset({
+        "force_observation",
+        "force_readings",
+        "true_pose",
+        "true_anchors",
+        "drum_stored_rest_m",
+        "realized_motor_torque_nm",
+        "measured_forces_n",
+        ".simulator-forces.json",
+    })
+    violations = []
+    for path in sorted((ROOT / "autocal").rglob("*.py")):
+        relative = path.relative_to(ROOT)
+        name = relative.as_posix()
+        if relative.parts[1] in research_dirs or name in research_modules:
+            continue
+        tree = ast.parse(path.read_text(), filename=name)
+        for node in ast.walk(tree):
+            # Subscript: obj["force_observation"]
+            if isinstance(node, ast.Subscript):
+                sl = node.slice
+                if isinstance(sl, ast.Constant) and isinstance(sl.value, str) and sl.value in forbidden_keys:
+                    violations.append(f"{name}:{node.lineno} subscripts forbidden key {sl.value!r}")
+            # Dict access or path construction: obj.get("force_readings"), Path("...simulator-forces.json")
+            elif isinstance(node, ast.Call):
+                func_name = node.func.attr if isinstance(node.func, ast.Attribute) else (
+                    node.func.id if isinstance(node.func, ast.Name) else ""
+                )
+                if func_name in {"get", "pop", "setdefault", "open", "Path", "with_suffix", "with_name"}:
+                    for arg in node.args:
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                            for key in forbidden_keys:
+                                if arg.value == key or key in arg.value and key.startswith("."):
+                                    violations.append(f"{name}:{node.lineno} calls {func_name}({arg.value!r})")
+            # Membership check: "force_readings" in segment
+            elif isinstance(node, ast.Compare):
+                if any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops):
+                    for operand in (node.left, *node.comparators):
+                        if isinstance(operand, ast.Constant) and isinstance(operand.value, str) and operand.value in forbidden_keys:
+                            violations.append(f"{name}:{node.lineno} checks membership of forbidden key {operand.value!r}")
     assert not violations, "\n".join(violations)
 
 

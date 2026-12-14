@@ -20,7 +20,7 @@ One investigation has a canonical `report.md`, a short `abstract.md` (title and 
 Preserve the revision, actual inputs (including dirty source or patch if relevant), settings, commands, seeds, environment and measurements needed to reproduce the result. New investigations can record structured `provenance.json` beside the abstract or in the existing manifest:
 
 - `investigation_id`, `date` (YYYY-MM-DD), `source_revision` (Git SHA)
-- `machine`, `evidence_type` (hardware, simulation, synthetic, theoretical, imported)
+- `machine`, `evidence_type` (hardware, simulation, synthetic, theoretical, imported, replay)
 - `status` (exploratory, reproduced, contradicted, superseded)
 
 Use applicable fields; machine and evidence type may be lists. Keep IDs stable. Evidence copies of existing reports identify the original with `canonical_report` (relative path). Completing a run does not establish a finding status.

@@ -24,7 +24,8 @@ def test_calibrated_storage_uses_intrinsic_ea_and_preserves_compatibility():
     assert FlexModel.from_m666({**m666, "S": 0.0}, num_axes=1, use_intrinsic_storage=True) is None
 
     plan = {"dataset": {"config": {"m666_before_data_collection": m666}, "spool_trace": [{}]},
-            "measured_stiffness": {"stiffness_n": 21500.0, "export_m666_s": True}}
+            "measured_stiffness": {"stiffness_n": 21500.0, "intrinsic_rope_stiffness_n": 21500.0,
+                                   "stiffness_provenance": "joint_identified", "export_m666_s": True}}
     assert _m666_from_plan(plan) == "M666 S21500.0 V1"
     plan["dataset"].pop("spool_trace")
     assert _m666_from_plan(plan) == "M666 S21500.0"

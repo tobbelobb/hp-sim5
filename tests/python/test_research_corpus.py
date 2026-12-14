@@ -22,6 +22,10 @@ REVISION = re.compile(
     re.I,
 )
 ARTIFACT_URI = re.compile(r'(?:gdrive|s3|gs)://[^\s`)>]+|https://(?:drive\.google\.com|dataverse[^/\s]*)/\S+')
+ISO_DATE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+PROVENANCE_STATUSES = frozenset({'exploratory', 'reproduced', 'contradicted', 'superseded'})
+PROVENANCE_EVIDENCE_TYPES = frozenset({'hardware', 'simulation', 'synthetic', 'theoretical', 'imported', 'replay'})
+FORBIDDEN_CORPUS_NAMES = frozenset({'attachment.json', 'connection.json', '.env'})
 
 
 def links(markdown):
@@ -72,6 +76,35 @@ def has_evidence(document, markdown, files):
     return False
 
 
+def validate_provenance(root, path, files, errors):
+    relative = path.relative_to(root)
+    try:
+        data = json.loads(path.read_text())
+    except (ValueError, OSError) as exc:
+        errors.append(f'{relative}: invalid JSON ({exc})')
+        return
+    if not isinstance(data, dict):
+        errors.append(f'{relative}: provenance.json must be a JSON object')
+        return
+    if 'date' in data and (not isinstance(data['date'], str) or not ISO_DATE.fullmatch(data['date'])):
+        errors.append(f'{relative}: date must be YYYY-MM-DD (got {data["date"]!r})')
+    if 'status' in data and data['status'] not in PROVENANCE_STATUSES:
+        errors.append(f'{relative}: unknown status {data["status"]!r}; expected one of {sorted(PROVENANCE_STATUSES)}')
+    if 'evidence_type' in data:
+        raw = data['evidence_type']
+        items = raw if isinstance(raw, list) else [raw]
+        if not items or any(not isinstance(item, str) or item not in PROVENANCE_EVIDENCE_TYPES for item in items):
+            errors.append(f'{relative}: invalid evidence_type {raw!r}; expected values in {sorted(PROVENANCE_EVIDENCE_TYPES)}')
+    if 'canonical_report' in data:
+        target_rel = data['canonical_report']
+        if not isinstance(target_rel, str) or Path(target_rel).is_absolute():
+            errors.append(f'{relative}: canonical_report must be a relative path (got {target_rel!r})')
+        else:
+            target = (path.parent / target_rel).resolve()
+            if not target.is_relative_to(root.resolve()) or target not in files:
+                errors.append(f'{relative}: broken canonical_report {target_rel}')
+
+
 def audit_corpus(root, files, investigation=None):
     errors, gaps = [], []
     identities = defaultdict(set)
@@ -79,6 +112,10 @@ def audit_corpus(root, files, investigation=None):
         name = path.name.lower()
         if name in INVESTIGATION_DOCUMENTS and path.name != name:
             errors.append(f'{path.relative_to(root)}: expected filename {name}')
+        if '.research-state' in path.parts or name in FORBIDDEN_CORPUS_NAMES:
+            errors.append(f'{path.relative_to(root)}: runtime state or credential file must not live in research/')
+        if path.name == 'provenance.json':
+            validate_provenance(root, path, files, errors)
     investigations = investigation_documents(root / 'research/output', files)
 
     for catalog in (root / 'research/catalog.md', root / 'research/archive/README.md'):
@@ -224,6 +261,32 @@ def test_nested_investigation_passes_audit_and_appears_in_index(tmp_path):
     assert '[Worker replay](program-example/workers/attempt-original/report.md)' in index
     assert 'replay-copy' not in index
     assert 'replay-copy' not in render_index(output)
+
+
+def test_corpus_audit_rejects_bad_provenance_and_runtime_files(tmp_path):
+    documents = {
+        tmp_path / 'research/catalog.md': '',
+        tmp_path / 'research/archive/README.md': '',
+        tmp_path / 'research/output/session-bad/report.md': 'Source revision: 123abcd\n',
+        tmp_path / 'research/output/session-bad/abstract.md': '# Bad\n\nSummary.\n',
+        tmp_path / 'research/output/session-bad/provenance.json': json.dumps({
+            'date': '12/14/2026',
+            'status': 'final',
+            'evidence_type': 'guesswork',
+            'canonical_report': '../missing/report.md',
+        }),
+        tmp_path / 'research/output/session-bad/attachment.json': '{"token": "secret"}',
+    }
+    for path, content in documents.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    errors, _ = audit_corpus(tmp_path, set(documents))
+    assert any('date must be YYYY-MM-DD' in e for e in errors)
+    assert any('unknown status' in e for e in errors)
+    assert any('invalid evidence_type' in e for e in errors)
+    assert any('broken canonical_report' in e for e in errors)
+    assert any('runtime state or credential file' in e for e in errors)
 
 
 if __name__ == '__main__':
