@@ -2547,17 +2547,23 @@ export async function collectSweepData(send, context) {
           // A joint reversal starts where the forward measurements ended.
           // Recheck the held lines in preparation, and reposition on every retry.
           if (!options.jointSweeps || i === 0 || attempt > 0 || options.matchedPairs || complianceProbeMultiples.length) {
-            fixedTargets = await prepareSweepPositioning(send, subCfg, {
+            const positioned = await prepareSweepPositioning(send, subCfg, {
               motorIds,
               axes: machineConfig.axes,
               mmPerDeg,
               ...forces,
               forbiddenForceAnchors: getForceForbiddenAnchors(machineConfig),
               fixedTargets,
-              feed: positioningFeed,
+              feed: attempt > 0 ? recoveryFeed : positioningFeed,
               recoveryFeed,
               speedup,
             });
+            // Both directions share one set of fixed lengths. A saturation
+            // backoff on retry would invalidate the forward measurements.
+            if (i > 0 && positioned.some((value, j) => Math.abs(value - fixedTargets[j]) > 1e-6)) {
+              throw new UnmeasurableSweepError('Reversal could not restore the original fixed lengths');
+            }
+            fixedTargets = positioned;
           }
 
           return performForceSweep(send, subCfg, {
