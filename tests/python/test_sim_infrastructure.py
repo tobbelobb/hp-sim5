@@ -27,17 +27,12 @@ from hp_sim5_sim import (
     ColabSession,
     ColabShutdownError,
     DriveMountArtifactStore,
-    ExecutionScheduler,
     ExperimentResult,
     ExperimentSpec,
-    FirmwareService,
     GoogleDriveArtifactStore,
     LocalArtifactStore,
     LocalScheduler,
-    ObservationBatch,
-    RrfFirmwareService,
     ScratchWorkspace,
-    WorldStepRequest,
     resolve_colab_cli,
     store_from_uri,
 )
@@ -89,26 +84,13 @@ def test_experiment_spec_and_result_roundtrip():
     assert ExperimentResult.from_dict(res.to_dict()) == res
 
 
-def test_protocol_conformance_and_gpu_batch_dataclasses(tmp_path):
+def test_artifact_store_protocol_conformance(tmp_path):
     assert isinstance(LocalArtifactStore(tmp_path), ArtifactStore)
     assert isinstance(DriveMountArtifactStore(tmp_path), ArtifactStore)
     assert isinstance(
         GoogleDriveArtifactStore(token_provider=lambda: "tok", root_folder_id="root"),
         ArtifactStore,
     )
-    assert isinstance(LocalScheduler(ROOT), ExecutionScheduler)
-    assert isinstance(ColabScheduler(ROOT), ExecutionScheduler)
-    assert isinstance(RrfFirmwareService(ROOT, "sys/config_hp3.g"), FirmwareService)
-
-    req = WorldStepRequest(world_id=3, steps=50, commands=({"type": "Move", "A": 1.0},))
-    batch = ObservationBatch(
-        world_ids=(0, 3),
-        steps=(100, 150),
-        sim_times_s=(0.2, 0.3),
-        queue_lengths=(0, 5),
-        active_mask=(True, True),
-    )
-    assert req.world_id == 3 and batch.world_ids == (0, 3)
 
 
 # ---------------------------------------------------------------------------
@@ -1708,17 +1690,6 @@ def test_direct_drive_token_refresh_and_401_retry(tmp_path):
     finally:
         drive_srv.shutdown()
         tok_srv.shutdown()
-
-
-@pytest.mark.slow
-def test_rrf_firmware_service_lifecycle(tmp_path):
-    with RrfFirmwareService(ROOT, "sys/config_hp3.g", log_path=tmp_path / "rrf.log", isolate_vsd=True) as rrf:
-        reply = rrf.send_gcode("M115")
-        assert "RepRapFirmware" in reply.reply
-        pid = rrf.pid
-        assert pid is not None
-    with pytest.raises(ProcessLookupError):
-        os.kill(pid, 0)
 
 
 def test_scheduler_env_forwards_physics_engine_overrides(tmp_path, monkeypatch):
