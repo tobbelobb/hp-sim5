@@ -85,3 +85,28 @@ def test_fixed_pose_information_matches_range_perturbations_after_fitting_out_po
         shift = np.linalg.lstsq(directions, slopes[i, mask], rcond=None)[0]
         residual = slopes[i, mask] - directions @ shift
         assert step @ info[i] @ step == pytest.approx(residual @ residual / .2**2, abs=1e-8)
+
+
+@pytest.mark.parametrize("dimensions, axes", [(2, 3), (3, 4), (3, 5)])
+def test_static_solve_matches_augmented_system(dimensions, axes):
+    rng = np.random.default_rng(42)
+    directions = rng.normal(size=(12, axes, dimensions))
+    directions /= np.linalg.norm(directions, axis=2, keepdims=True)
+    known = rng.uniform(0., 25., (12, axes))
+    known[:, :dimensions] = np.nan
+    known[0, -1] = 0.
+    weights = np.linspace(3., 12., len(known))
+    selectors = np.eye(axes) * np.isfinite(known)[:, :, None]
+    matrix = np.concatenate([directions.transpose(0, 2, 1), selectors], axis=1)
+    transposed = matrix.transpose(0, 2, 1)
+    gravity = np.zeros((len(known), dimensions))
+    gravity[:, -1] = weights
+    load = np.concatenate([gravity, np.nan_to_num(known)], axis=1)
+    for ridge in (1e-12, 1e-9):
+        normal = transposed @ matrix + ridge * np.eye(axes)
+        balance = StaticEquilibrium.from_forces(known, weights, dimensions, ridge=ridge)
+        np.testing.assert_allclose(balance.solve(directions),
+                                   np.linalg.solve(normal, transposed @ load[:, :, None])[:, :, 0],
+                                   rtol=1e-11, atol=1e-11)
+        np.testing.assert_allclose(balance.response(directions), np.linalg.solve(normal, transposed),
+                                   rtol=1e-11, atol=1e-11)
