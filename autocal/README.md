@@ -78,10 +78,9 @@ An explicit count takes precedence. Neither changes the estimator, validation
 or default path budget. Use `--joint-sweeps` to require joint validation.
 A failed joint fit stops without switching procedures.
 
-Spool searches and overrides, constant-force collection, ellipse reference
-fits, disabled home offsets, zero precision, multiple fit variants and the
-Slideprinter still use specialized procedures. Solver and filter options for
-the ellipse fit cannot tune joint validation.
+Spool searches and overrides, constant-force collection, disabled home offsets,
+zero precision and multiple fit variants use specialized procedures. Joint
+validation has its own solver and filtering settings.
 
 The mode retains the constant-force paths and adds new paths with varying
 sensor force. It uses four settled positions per direction on HP3, HP4,
@@ -280,13 +279,6 @@ anchor onto its bound. With the first three HP3/HP4 sweeps, which all hold D,
 D's offset trades against D's height and is skipped.
 Use `--no-fit-home-offsets` and `--no-equal-strain` for ablation comparisons.
 
-On HP3, `--fit-force-ripple` tries a periodic sensor-force correction when the
-point fit has enough equal-strain sweeps with fitted home offsets and encoder
-angles. It uses a single frequency shared by the sensor motors, with a separate
-amplitude and phase per motor. If the period or improvement fails validation
-across sweeps, autocal uses the ordinary home-offset fit. The correction applies
-to the fit's ranges and leaves the recorded forces and configured stiffness intact.
-
 The specialized point fit (`pose_fit.py`) supports all Hangprinters. It uses all
 ranges, including HP5's extra ones, and the force-aware stretch model, and it
 does not need sweeps of any particular shape. It tolerates disturbed data: a
@@ -307,22 +299,14 @@ The point fit and sweep planner use the same physical parameters. Start at the b
 
 One fit prepares its winding correction at the current intrinsic rope stiffness. Offset trials and radius searches reuse it. A new stiffness estimate requires a new material replay. Geometry, force balance and span extension are evaluated together at each trial pose. The choice to apply a fitted parameter to firmware belongs to the fit stage and its export checks.
 
-`--ellipse-fit` fits the anchors with `ellipse_fit.py` instead: each
-point's distance in mm to its sweep's predicted drive/sensor ellipse and, on HP5,
-to one drive/extra-range ellipse per accepted extra range, after the same stretch
-correction, robust loss and point rejection. It needs sweeps with two held lines,
-takes held lines at their commanded lengths, and is a reference: the point fit
-runs beside it and their difference is logged. Accuracy is within about 0.5 mm of
-the point fit on recorded benchmark sweeps, but worse with encoder noise on held
-lines, which the ellipse model cannot attribute.
-
 Spool searches (`--find-radii`, `--find-buildup-factor`) on Hangprinters use the
 point fit too (`spool_fit.py`): every length is recomputed from the recorded motor
 angle with the firmware spool formula, a global radius is profiled on a grid with
 the anchors refitted at each value, then radii and anchors are refined jointly.
 
-The 2D slideprinter and retired projected-angle datasets use the legacy ellipse
-autocal in `autocal/slideprinter_2d/`, including its own spool search. Each 2D
+The joint estimator also supports the 2D Slideprinter. Slideprinter spool
+searches and historical projected-angle replays use the legacy ellipse
+calibration in `autocal/slideprinter_2d/`. Each 2D
 sweep holds one line, so its circle in the plane constrains the geometry more than
 a 3D sweep's circle does; the point fit was clearly worse on the six recorded
 slideprinter spool datasets (28-64 vs 5-27 mm summed anchor and radius error on
@@ -366,34 +350,10 @@ sufficiency checks, or `--compliance-probe-placement sweep-end` (default
 also reports an experimental `force_dependent_stiffness` (`EA(F)`) diagnostic comparing `[1x->2x]` and
 `[2x->3x]` loading increments.
 
-For full simulation sanity checks, run `python -m autocal.tools.sanity_battery
-OUTPUT --machine hangprinter_3` with `.venv/bin/python`. Use `--stiffness 12000`
-or `--scene public/usd_scenes/hp4_worn_bearings.usda` for controlled variants.
-It retains provenance and both absolute and translation-aligned anchor errors,
-and fails unless normal completion meets `--max-error-mm` (default 1 mm).
-The default scorer uses the catalog firmware geometry as the simulated reference. When the scene or initial firmware coordinates differ, supply an independently verified scene reference.
-
 The [workspace validation report](../research/output/program-2026-11-15-review-and-harden-stretch-insensitive-autocal-robust-bootstrap-h-3fa9855a/validation/workspace-expansion/report.md)
 preserves the current full-path trials, actual sampled coverage, recorded-data
 ablations and negative results. Passing the coordinate gate in one simulated case
 does not establish a hardware accuracy guarantee.
-
-For fast same-data comparisons, use `python -m autocal.tools.compare_fit_replays
-FIT_STAGE OUTPUT OPTIONS.json... --reference-m669 REFERENCE.txt --joint`.
-Each options file is an explicit JSON override such as
-`{"fit_home_offsets":false}` or `{"fit_home_offsets":true}`. Results include
-the ellipse fit and production point fit; `--joint` additionally fits raw data
-with its own offsets and explicit position variables. It shares neither the
-ellipse's length-offset estimates nor its filtering, and is an offline baseline,
-not a replacement for production sweep rejection. Frozen historical log
-regressions remain in `tools/regress_calibration_logs.py` with their original
-no-offset model; matching those references alone does not establish accuracy.
-
-The archived terminal-validation pilot is replayable with
-`tools/replay_stage.py terminal`. Its live collection/application option was
-removed after mixed accuracy results and review findings about output overrides,
-firmware state and interruptions. Offline comparison does not prove physical
-accuracy or the freshness of a supplied recording.
 
 ## Everyday and research options
 
@@ -670,19 +630,6 @@ snapshot such as `fit-001-default.json`. The remeasurement planner writes a sugg
 configuration beside the result. Stage timings exclude interpreter startup
 and artifact I/O.
 
-For an inexpensive fixture check, use:
-
-```bash
-.venv/bin/python autocal/tools/regress_calibration_logs.py \
-  --jobs 2 --dataset-name ten_points_bigger_deltas
-```
-
-Then run the full matrix with `--jobs 2`. This bounds concurrency for reproducible
-research; the default concurrency and regression acceptance rules are unchanged.
-Compare returned parameters and each intermediate fit, not only the aggregate
-score. Lower prediction or history scores can still choose worse physical
-parameters. These stage boundaries preserve the existing selection policy.
-
 ## Typical workflow (real machine)
 
 Remove `--sim` and `--speedup` to use a real machine:
@@ -798,8 +745,8 @@ threshold in `calibrate.py ellipse` is removed too. Remove these options from
 commands and Python fit calls. Old fit-stage artifacts remain replayable: their
 saved obsolete options and sigma override metadata are ignored, while explicitly
 requesting a removed replay override is rejected. Computed `sigma_used_mm`
-diagnostics remain available. The standalone ellipse-fitting API and
-`scripts/run_ellipse_calibration_debug.py` retain their working validity threshold.
+diagnostics remain available. The Slideprinter debugging script
+`scripts/run_ellipse_calibration_debug.py` retains its validity threshold.
 
 See [Lane 02 integration evidence](../research/archive/autocal-filtering-lane02-integration.md)
 for the bounded checks and remaining model/normalization questions.
@@ -836,85 +783,6 @@ finite positive value; the resulting covariance is not calibrated uncertainty.
 
 `--stop-cost` and `--stop-std-mm` are removed. Patience stays at 3 as a fallback
 to the `--precision` stop.
-
-### Ellipsoid autocal (sphere meshes)
-
-`--ellipsoid-shape` runs a separate Hangprinter autocal, `ellipsoid_autocal.py`.
-It fits with `--ellipsoid-fit` by default; `--point-fit` (or `--no-ellipsoid-fit`)
-fits the same data with the point fit. The default `--ellipse-shape` collects
-planned flat sweeps and fits them with `--point-fit` or `--ellipse-fit`. An
-ellipsoid fit needs ellipsoid data; the ellipse fit of ellipsoid data is not
-implemented.
-
-An ellipsoid sweep holds one line (D, or the top line on HP5) at one length, so
-the effector stays on a sphere around that anchor. It has one row per free line;
-a row also holds that free line, the level line, and is an ordinary force sweep
-with five points per direction. The heights:
-
-1. the bootstrap rows, with the held line at home (the lowest sphere);
-2. half way up to the highest feasible sphere whose rows all keep a usable
-   coupled arc (bisected with `predict_sweep_positions` and backed off by 10%
-   for anchor-estimate margin), by the fit of the first;
-3. that highest feasible sphere, by the fit of the first two;
-4. further ellipsoids split the largest gap between the held lengths so far,
-   tried ones included, up to six.
-
-From the second on, each level line first settles with every free line idling
-(the effector hangs below the held anchor), then shortens half way to the
-shortest it can be on that sphere (`fixed=n-184,-850` in the sweep config). Left
-at its idle length a level line is nearly slack, which biased HP5 by 3 mm;
-shortened all the way, a row's circle shrinks to a point and the row is
-unmeasurable.
-
-The collector checks every positioning move against the encoders. A relative
-move lands on the firmware's command, and a saturated motor leaves its command
-ahead of its encoder, so one correction from the encoders follows each move and
-each return to origin. A held motor still short after it is saturated: its
-command is backed off past the reached length (three times the miss, at most a
-quarter of the move) and the length it holds is recorded. A row whose drive then
-finds no measurable interval is rejected and the run goes on.
-
-The fit estimates home offsets, corrects line stretch at the recorded constant
-forces (also on HP3/HP4) and starts from the blind seed at 1x, 2x and 4x scale.
-From the third ellipsoid on, the run stops when the last ellipsoid moved no
-anchor coordinate by more than `--precision` (default 1 mm) and leaving out any one row
-moves none by more than twice that. The reported uncertainty is that row
-jackknife. `--no-collect` replays a dataset ellipsoid by ellipsoid.
-
-Live headless runs, 2026-11-20, one per machine. Each machine scores max anchor
-coordinate error x simulated time: twice the time costs as much as twice the
-accuracy gains. The disturbed score uses the geometric mean of the clean error
-and the mean error under pulls with outliers, 0.05 mm and 0.2 mm encoder noise, and
-both together (offline refits, `autocal/tools/disturb_dataset.py`). The last row is
-the geometric mean over the machines.
-
-| Machine | Sweeps, point fit (default) | Earlier fixed schedule | Planned heights |
-| --- | --- | --- | --- |
-| HP3 | 0.97 mm, 4587 s | 0.29 mm, 5177 s | 2.60 mm, 6068 s |
-| HP4 | 0.74 mm, 4924 s | 0.31 mm, 6491 s | 0.46 mm, 4622 s |
-| HP5 | 1.04 mm, 3778 s | 0.56 mm, 8326 s | 1.27 mm, 6094 s |
-| HP5 pulley-reduced | 0.93 mm, 4686 s | 1.16 mm, 8347 s | 2.90 mm, 6495 s |
-| Clean / disturbed score | 4077 / 7623 | 3421 / 8910 | 8350 / 12105 |
-
-Sweeps with the point fit win once disturbances count, and stay the default.
-The earlier fixed schedule wins on clean data only, with the old open-loop
-collector. On the closed-loop collector the same schedule scores 7447 / 12892:
-data that differs by at most 0.12 mm in three held lengths moves HP3 from 0.29
-to 1.11 mm.
-
-That sensitivity has one cause. The held anchor's height trades exactly against
-the scale of the free lines' stretch correction. Scaling it by 10% moves that
-height about 0.85 mm, and the fit rms does not change. The errors above vanish
-at about 0.9x on HP4 and 1.2x on HP5, so the stretch correction's tensions or
-compliance are off, not the plan. See
-`research/output/session-2026-11-20-ellipsoid-autocal/report.md`.
-
-Until 2026-11-20 a sweep recorded each held line's length from an encoder read
-after the sweep, while each point's fixed error angle refers to the positioning
-target. The fit adds the two, which counted the line's drift twice (up to 0.05 mm
-in the sweep benchmark, 0.35 mm in some ellipsoid runs). Datasets now record the
-target. The sweep and planned-height columns are live runs of this code; the
-fixed schedule column is its own commit, `140dcbf4`.
 
 ## Headless benchmark history
 
