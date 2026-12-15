@@ -109,10 +109,6 @@ def catalogued_machine(machine_type: str) -> dict:
     return machines.machine(_normalize_machine_type(machine_type))
 
 
-def _load_json(path: Path) -> dict:
-    return load_json_file(path, schema="sweep_dataset")
-
-
 def _write_json(path: Path, payload: dict) -> None:
     write_json_file(path, payload, schema="sweep_dataset")
 
@@ -141,11 +137,6 @@ def _float_or_none(value: object) -> Optional[float]:
     except (TypeError, ValueError):
         return None
     return num if np.isfinite(num) else None
-
-
-def _fmt_float(value: object) -> str:
-    num = _float_or_none(value)
-    return "n/a" if num is None else f"{num:.6g}"
 
 
 def _positive_finite_float(value: str) -> float:

@@ -1,71 +1,30 @@
 from __future__ import annotations
 
-from itertools import combinations
 from typing import Dict, List
 
+from autocal.active_learning import generate_candidate_sweeps
 from autocal.sweep_types import MachineConfig
-
-
-def _canonical_drive_sensor_pair(
-    anchor_a: int, anchor_b: int, forbidden_sensor_anchors: List[int] | None = None
-) -> tuple[int, int] | None:
-    forbidden = set(forbidden_sensor_anchors or [])
-    if anchor_a in forbidden and anchor_b in forbidden:
-        return None
-    if anchor_a in forbidden and anchor_b not in forbidden:
-        return int(anchor_a), int(anchor_b)
-    if anchor_b in forbidden and anchor_a not in forbidden:
-        return int(anchor_b), int(anchor_a)
-    if anchor_a <= anchor_b:
-        return int(anchor_a), int(anchor_b)
-    return int(anchor_b), int(anchor_a)
 
 
 def generate_sweep_configs(
     config: MachineConfig, forbidden_sensor_anchors: List[int] | None = None
 ) -> List[Dict[str, List[int] | int]]:
-    """
-    Generate all valid sweep configurations for a machine type.
-
-    Returns list of dicts with keys:
-      - fixed_anchors: List[int]
-      - drive_anchor: int
-      - sensor_anchor: int
-    """
-    n = config.num_anchors
-    k = config.constraints_for_1dof
-    if k < 0 or k >= n:
-        return []
-
-    sensor_block = list(
-        forbidden_sensor_anchors if forbidden_sensor_anchors is not None else (config.carrying_anchors or [])
+    """Generate all valid sweep configurations for a machine type."""
+    sensor_block = (
+        list(forbidden_sensor_anchors) if forbidden_sensor_anchors is not None else list(config.carrying_anchors or [])
     )
-    must_be_fixed = set(config.must_be_fixed_anchors or [])
-    if len(must_be_fixed) > k:
-        return []
-    all_configs: List[Dict[str, List[int] | int]] = []
-
-    for fixed in combinations(range(n), k):
-        if must_be_fixed and not must_be_fixed.issubset(fixed):
-            continue
-        fixed_set = set(fixed)
-        free_anchors = [i for i in range(n) if i not in fixed_set]
-        for anchor_a, anchor_b in combinations(free_anchors, 2):
-            canonical = _canonical_drive_sensor_pair(anchor_a, anchor_b, sensor_block)
-            if canonical is None:
-                continue
-            drive, sensor = canonical
-            if sensor in sensor_block or not config.sweep_pair_allowed(fixed, drive, sensor):
-                continue
-            all_configs.append(
-                {
-                    "fixed_anchors": list(fixed),
-                    "drive_anchor": int(drive),
-                    "sensor_anchor": int(sensor),
-                }
-            )
-
-    return all_configs
+    candidates = generate_candidate_sweeps(
+        num_anchors=config.num_anchors,
+        dimensions=config.dimensions,
+        fixed_delta_values_mm=(0.0,),
+        forbidden_sensors=sensor_block,
+        must_be_fixed_anchors=config.must_be_fixed_anchors,
+    )
+    return [
+        {"fixed_anchors": list(cfg.fixed_anchors), "drive_anchor": int(cfg.drive_anchor), "sensor_anchor": int(cfg.sensor_anchor)}
+        for cfg in candidates
+        if config.sweep_pair_allowed(cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor)
+    ]
 
 
 def select_representative_configs(

@@ -56,8 +56,6 @@ class PosePhysicalModel:
     home_offset_prior_sigma_mm: float = HOME_OFFSET_PRIOR_SIGMA_MM
     sheave_friction_n: float = 0.0
     use_noise_mean: bool = True
-    fit_stretch_varpro: bool = False
-    varpro_fixed_ripple_period: Optional[int] = None
     stiffness_estimated: bool = False
     compliance_estimator: str = "settled"
     structural_compliance_mm_per_n: Optional[Tuple[float, ...]] = None
@@ -222,9 +220,6 @@ def fit_pose_least_squares(
     home_offset_prior_sigma_mm: float,
     use_noise_mean: bool = True,
     extra_initial_anchors: Sequence[np.ndarray] = (),
-    fit_stretch_varpro: bool = False,
-    varpro_allow_ripple: bool = True,
-    varpro_fixed_ripple_period: Optional[int] = None,
     spring_k_multiplier: float = 1.0,
     sheave_friction_n: float = 0.0,
     structural_compliance_mm_per_n: Optional[Sequence[float]] = None,
@@ -256,15 +251,12 @@ def fit_pose_least_squares(
     winding_anchors = winding_model.winding_anchors if winding_model is not None else None
 
     def _attach_model(result: Dict[str, object]) -> Dict[str, object]:
-        varpro = result.get("varpro")
         model = PosePhysicalModel(
             spring_k_multiplier=float(spring_k_multiplier),
             fit_home_offsets=bool(result.get("fit_home_offsets", False)) and not result.get("home_offsets_skipped"),
             home_offset_prior_sigma_mm=float(home_offset_prior_sigma_mm),
             sheave_friction_n=float(result.get("sheave_friction_n", 0.0)),
             use_noise_mean=bool(use_noise_mean),
-            fit_stretch_varpro=isinstance(varpro, dict),
-            varpro_fixed_ripple_period=(varpro.get("ripple_period") if isinstance(varpro, dict) else varpro_fixed_ripple_period),
             structural_compliance_mm_per_n=struct_tuple,
             rope_stiffness_n=rope_ea_opt,
             winding_anchors=winding_anchors,
@@ -328,12 +320,8 @@ def _fit_points(
     home_offset_prior_sigma_mm: float,
     extra_initial_anchors: Sequence[np.ndarray],
     home_strain=None,
-    spool=None,
 ) -> Dict[str, object]:
     """Fit anchors, and optionally home length offsets, to all points of a sweep dataset.
-
-    `spool` (spool_fit.SpoolTerms) adds spool parameters that regenerate every length
-    from the recorded motor angles, with their own Gaussian priors.
 
     A soft-L1 pass sets the residual scale. A bounded arctan pass at three times that
     scale follows, so no bad point can pull harder than a fixed amount. Points whose
@@ -349,11 +337,8 @@ def _fit_points(
         raise ValueError("Point fit requires finite measurements on at least one point")
     num_offsets = num_anchors - dimensions if fit_home_offsets else 0
     offset_lines = list(range(num_anchors - num_offsets, num_anchors))
-    num_spool = 0 if spool is None else spool.start.size
-    num_prior = num_offsets + (0 if spool is None else spool.num_prior)
-
-    num_anchor_params = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)[0].size
-    spool_idx = num_anchor_params + num_offsets
+    anchor_lb, anchor_ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
+    num_anchor_params = anchor_lb.size
 
     def unpack(x: np.ndarray):
         anchors = anchor_opt_vec_to_matrix(x[:num_anchor_params], machine_type, num_anchors, dimensions)
@@ -361,14 +346,12 @@ def _fit_points(
         if home_strain is not None:
             strain, extra_length = home_strain
             offsets[:3] = strain * (home_line_lengths(anchors[:3], swivel=None) + extra_length)
-        offsets[offset_lines] = x[num_anchor_params:spool_idx]
+        offsets[offset_lines] = x[num_anchor_params:]
         return anchors, offsets
 
     def residuals(x: np.ndarray, prior_scale: float, correct_stretch: bool = True, kept=None) -> np.ndarray:
         anchors, offsets = unpack(x)
-        spool_x = x[spool_idx:]
-        raw_used = lengths if spool is None else spool.lengths(spool_x)
-        used = raw_used if kept is None else np.where(kept[:, None], raw_used, np.nan)
+        used = lengths if kept is None else np.where(kept[:, None], lengths, np.nan)
         offset_prior_weight = prior_scale / home_offset_prior_sigma_mm
         return np.concatenate([
             consistency_residuals(
@@ -377,38 +360,28 @@ def _fit_points(
                 swivel=swivel,
             ).ravel(),
             offsets[offset_lines] * offset_prior_weight,
-            *([] if spool is None else [spool.prior(spool_x)]),
         ])
 
     def point_misfit(x: np.ndarray) -> np.ndarray:
         return np.linalg.norm(residuals(x, 0.0)[: lengths.size].reshape(lengths.shape), axis=1)
 
-    # The same anchor bounds as the ellipse fit: they exclude mirrored layouts that
-    # fit a small set of sweeps equally well.
-    anchor_lb, anchor_ub = get_anchor_opt_bounds(machine_type, num_anchors, dimensions)
-    spool_lb, spool_ub = (np.zeros(0), np.zeros(0)) if spool is None else (spool.lower, spool.upper)
-    bounds = (np.concatenate([anchor_lb, np.full(num_offsets, -np.inf), spool_lb]),
-              np.concatenate([anchor_ub, np.full(num_offsets, np.inf), spool_ub]))
+    bounds = (np.concatenate([anchor_lb, np.full(num_offsets, -np.inf)]),
+              np.concatenate([anchor_ub, np.full(num_offsets, np.inf)]))
 
     def solve(start_anchors: np.ndarray):
         anchor_start = ((anchor_lb + anchor_ub) / 2.0 if start_anchors is None else
                         anchors_matrix_to_opt_vec(np.asarray(start_anchors, dtype=float), machine_type))
-        start = np.concatenate([
-            np.clip(anchor_start, anchor_lb, anchor_ub),
-            np.zeros(num_offsets),
-            *([] if spool is None else [np.clip(spool.start, spool_lb, spool_ub)]),
-        ])
-        x_scale = np.concatenate([np.full(num_anchor_params, 100.0), np.ones(num_offsets),
-                                  *([] if spool is None else [spool.x_scale])])
+        start = np.concatenate([np.clip(anchor_start, anchor_lb, anchor_ub), np.zeros(num_offsets)])
+        x_scale = np.concatenate([np.full(num_anchor_params, 100.0), np.ones(num_offsets)])
         if stretch is not None:
             # Far trial geometries can have singular static force systems. First
             # solve the well-behaved rigid problem, then refine its nearby fit.
             rigid = least_squares(residuals, start,
                 args=(MIN_RANGE_SCALE_MM, False),
-                bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_prior), f_scale=1.0)
+                bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_offsets), f_scale=1.0)
             start = rigid.x
         first = least_squares(residuals, start, args=(MIN_RANGE_SCALE_MM,),
-                              bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_prior), f_scale=1.0)
+                              bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_offsets), f_scale=1.0)
         kept = np.ones(len(lengths), dtype=bool)
         fit = first
         for _ in range(_REJECT_ROUNDS):
@@ -417,7 +390,7 @@ def _fit_points(
             line_residuals = fit.fun[: lengths.size].reshape(lengths.shape)[kept][np.isfinite(lengths[kept])]
             scale = max(1.4826 * float(np.median(np.abs(line_residuals - np.median(line_residuals)))), MIN_RANGE_SCALE_MM)
             fit = least_squares(residuals, fit.x, args=(scale, True, kept),
-                                bounds=bounds, x_scale=x_scale, loss=robust_loss("arctan", num_prior), f_scale=3.0 * scale)
+                                bounds=bounds, x_scale=x_scale, loss=robust_loss("arctan", num_offsets), f_scale=3.0 * scale)
             within = point_misfit(fit.x) <= REJECT_SCALES * scale
             # Too few points left means the fit, not the data, is bad.
             if np.array_equal(within, kept) or within.mean() < 0.5:
@@ -432,14 +405,13 @@ def _fit_points(
     # rejecting more points.
     def common_cost(solution):
         values = residuals(solution[0].x, scale)
-        return float(np.sum(robust_loss("arctan", num_prior)((values / (3.0 * scale)) ** 2)[0]))
+        return float(np.sum(robust_loss("arctan", num_offsets)((values / (3.0 * scale)) ** 2)[0]))
     converged = [solution for solution in solutions if solution[0].success]
     best, _, kept = min(converged or solutions, key=common_cost)
     anchors, offsets = unpack(best.x)
     per_point = point_misfit(best.x)
     return {
         "anchors": anchors,
-        "spool_x": best.x[spool_idx:],
         "home_offsets_mm": offsets,
         "sheave_friction_n": stretch["sheave_friction_n"] if stretch is not None else 0.0,
         "rms_mm": float(np.sqrt(np.mean(per_point[kept] ** 2))),
