@@ -13,7 +13,6 @@ from autocal.compliance import (
 )
 from autocal.slideprinter_2d.filter_pass import estimate_effective_radii_with_spool_model
 from autocal.equal_strain import is_equal_strain
-from autocal.force_ripple import correct_hp3_force_ripple
 from autocal.pose_fit import (
     HOME_OFFSET_PRIOR_SIGMA_MM,
     PosePhysicalModel,
@@ -24,7 +23,6 @@ from autocal.pose_fit import (
     shift_dataset_home_offsets,
 )
 from autocal.projection_mode import resolve_projection_mode
-from autocal.ellipse_fit import fit_ellipses
 from autocal.spool_fit import fit_spools
 from autocal.range_information import pose_jacobian, sheave_friction_jacobian, with_fixed_estimate_uncertainty
 from autocal.stiffness_acceptance import CORRECTIVE_REFIT_FAILED, StiffnessAcceptance
@@ -70,11 +68,9 @@ def fit_ellipse_dataset(
     regularization: float,
     collector_args: Sequence[str],
     fit_home_offsets: bool = True,
-    fit_force_ripple: bool = False,
     fit_stretch_varpro: bool = True,
     compliance_estimator: str = "settled",
     stiffness_provenance: Optional[str] = None,
-    ellipse_reference_fit: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
     initial_guess: Optional[np.ndarray] = None,
     initial_radii_mm: Optional[np.ndarray] = None,
@@ -167,7 +163,6 @@ def fit_ellipse_dataset(
     length_model: Optional[Dict[str, object]] = None
     spool_params: Optional[SpoolModelParams] = None
     home_offsets_mm = np.zeros(int(num_anchors))
-    force_ripple = None
     stretch_varpro = None
     stiffness = StiffnessAcceptance()
     resolved_provenance = (
@@ -257,7 +252,7 @@ def fit_ellipse_dataset(
             radii_fit = {"method": "point_fit", "rejected_points": int(len(spool["rejected_points"]))}
             k_summary = float(np.median(fitted_buildup))
             sweep_configs_for_info = sweep_configs_with_modeled_lengths(sweep_configs_for_info, spool_params)
-            primary_pose_fit = primary_fit = spool
+            primary_pose_fit = spool
             cal = {"anchors": spool["anchors"], "cost": 0., "details": {}}
         else:
             # Legacy 2D slideprinter autocal: the ellipse spool pipeline.
@@ -363,7 +358,7 @@ def fit_ellipse_dataset(
         # A single provisional solve fixes winding geometry. Test a probe
         # proposal and the corresponding reversal loss together, whether or
         # not this fit has free home intercepts.
-        want_varpro = point_model and fit_stretch_varpro and not ellipse_reference_fit
+        want_varpro = point_model and fit_stretch_varpro
         if fit_home_offsets or point_model:
             has_probes = point_model and has_compliance_probes(dataset)
             options = dict(fit_home_offsets=fit_home_offsets, use_noise_mean=use_noise_mean,
@@ -417,21 +412,7 @@ def fit_ellipse_dataset(
                 if not primary_pose_fit["success"]:
                     raise ValueError("Point fit did not converge: " + primary_pose_fit["message"])
                 stretch_varpro = primary_pose_fit.get("varpro")
-            if (fit_force_ripple and fit_home_offsets and not ellipse_reference_fit and not stiffness.refit_failed
-                    and not offset_fit.get("home_offsets_skipped")):
-                correction = _refit_force_ripple(
-                    dataset, primary_pose_fit, home_offsets_mm, bool(use_noise_mean),
-                    sheave_friction_n=sheave_friction_n, **stiffness.fit_options,
-                )
-                if correction is not None:
-                    primary_pose_fit, offset_fit, range_dataset, dataset_for_estimation, force_ripple = correction
-                    home_offsets_mm = offset_fit["home_offsets_mm"]
-                    stretch_varpro = primary_pose_fit.get("varpro")
-                    sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
-            primary_fit = primary_pose_fit
-            if ellipse_reference_fit:
-                primary_fit = fit_ellipses(dataset_for_estimation, primary_pose_fit["anchors"], use_noise_mean=bool(use_noise_mean))
-            cal = {"anchors": primary_fit["anchors"], "cost": 0., "details": {}}
+            cal = {"anchors": primary_pose_fit["anchors"], "cost": 0., "details": {}}
         else:
             cal = ellipse_calibration(dataset_for_estimation, anchor_initial_guess)
 
@@ -457,7 +438,7 @@ def fit_ellipse_dataset(
                 fit_home_offsets=bool(fit_home_offsets),
                 home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
                 use_noise_mean=bool(use_noise_mean),
-                fit_stretch_varpro=bool(fit_stretch_varpro and not ellipse_reference_fit),
+                fit_stretch_varpro=bool(fit_stretch_varpro),
                 sheave_friction_n=cand_sheave_friction_n, winding_model=winding_model,
                 **proposal.fit_options,
             )
@@ -472,12 +453,7 @@ def fit_ellipse_dataset(
                     sweep_configs_for_info = dataset_sweep_configs(dataset_for_estimation)
                 primary_pose_fit = final_refit
                 stretch_varpro = final_refit.get("varpro")
-                primary_fit = (
-                    fit_ellipses(dataset_for_estimation, primary_pose_fit["anchors"], use_noise_mean=bool(use_noise_mean))
-                    if ellipse_reference_fit
-                    else primary_pose_fit
-                )
-                cal = {"anchors": primary_fit["anchors"], "cost": 0.0, "details": {}}
+                cal = {"anchors": primary_pose_fit["anchors"], "cost": 0.0, "details": {}}
                 anchors = np.asarray(cal["anchors"], dtype=float)
             else:
                 stiffness = stiffness.reject(proposal, CORRECTIVE_REFIT_FAILED)
@@ -548,7 +524,7 @@ def fit_ellipse_dataset(
         )
     if point_model:
         lengths = dataset_line_lengths(dataset_for_estimation, use_noise_mean=bool(use_noise_mean))["lengths_mm"]
-        sigma = float(primary_fit["robust_scale_mm"])
+        sigma = float(primary_pose_fit["robust_scale_mm"])
         base_stretch = physical_model.stretch_inputs(dataset_for_estimation)
         home_offsets_active = bool(physical_model.fit_home_offsets)
         jacobian = pose_jacobian(anchors, lengths, machine_type=machine_type, stretch=base_stretch, swivel=swivel)
@@ -568,7 +544,7 @@ def fit_ellipse_dataset(
         total_params = int(info_obs.shape[0])
         observations = int(np.isfinite(lengths).sum())
         residual_dof = observations - dimensions * len(lengths)
-        cost_raw = float(primary_fit["rms_mm"]**2 * len(lengths) / residual_dof)
+        cost_raw = float(primary_pose_fit["rms_mm"]**2 * len(lengths) / residual_dof)
         cost = cost_raw / sigma**2
         cal["cost"] = cost
         cal["details"]["noise_metrics"] = {
@@ -679,10 +655,8 @@ def fit_ellipse_dataset(
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
         "dataset_for_estimation": dataset_for_estimation,
         "pose_fit": pose_fit,
-        "fit_model": ("point" if point_model and (search_radii or search_buildup or not ellipse_reference_fit)
-                      else "ellipse"),
+        "fit_model": ("point" if point_model else "ellipse"),
         "home_offsets_mm": home_offsets_mm,
-        "force_ripple": force_ripple,
         "stretch_varpro": stretch_varpro,
         "measured_stiffness": stiffness.report(),
         "compliance_estimator": str(compliance_estimator),
@@ -692,32 +666,3 @@ def fit_ellipse_dataset(
         "home_offsets_fitted": bool(physical_model.fit_home_offsets),
         "use_noise_mean": bool(use_noise_mean),
     }
-
-
-def _refit_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean, **model_options):
-    if dataset["machine_type"] != "hangprinter_3" or _at_far_bound(baseline["anchors"], dataset):
-        return None
-    try:
-        correction = correct_hp3_force_ripple(dataset, baseline, home_offsets_mm, use_noise_mean=use_noise_mean)
-        if correction is None:
-            return None
-        corrected, diagnostics = correction
-        options = dict(home_offset_prior_sigma_mm=HOME_OFFSET_PRIOR_SIGMA_MM,
-                       use_noise_mean=use_noise_mean, winding_model=baseline.get("physical_model"), **model_options)
-        offsets = fit_pose_least_squares(corrected, baseline["anchors"], fit_home_offsets=True, **options)
-        if not offsets["success"] or offsets.get("home_offsets_skipped"):
-            return None
-        home = offsets["home_offsets_mm"]
-        shifted = shift_dataset_home_offsets(corrected, home)
-        trial = fit_pose_least_squares(shifted, offsets["anchors"], fit_home_offsets=False, **options)
-    except (IndexError, KeyError, TypeError, ValueError, np.linalg.LinAlgError):
-        return None
-    kept = np.ones(baseline["num_points"], dtype=bool)
-    kept[baseline["rejected_points"]] = False
-    previous = np.linalg.norm(baseline["point_residuals_mm"][kept])
-    current = np.linalg.norm(trial["point_residuals_mm"][kept])
-    if (not trial["success"] or _at_far_bound(trial["anchors"], dataset)
-            or np.any(kept[trial["rejected_points"]])
-            or not current < 0.5 * previous):
-        return None
-    return trial, offsets, corrected, shifted, diagnostics

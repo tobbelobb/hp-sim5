@@ -296,8 +296,6 @@ def main(argv=None):
     parser.add_argument('--hysteresis-fraction', type=float, help='cable elongation hysteresis fraction of elastic strain')
     parser.add_argument('--hysteresis-recovery-s', type=float, default=0.0, help='cable hysteresis unloading recovery time (s; 0 = permanent)')
     parser.add_argument('--bearing-friction', type=float, help='wheel bearing friction torque (Nm)')
-    parser.add_argument('--ellipsoid-shape', action='store_true', help='collect and fit the opt-in ellipsoid shape')
-    parser.add_argument('--point-fit', action='store_true', help='use point fit (with --ellipsoid-shape)')
     parser.add_argument('--force-contrast', action='store_true', help='enable Ds-optimal multi-force contrast sweeps')
     parser.add_argument('--no-stretch-varpro', action='store_true', help='disable VarPro stretch/nuisance fitting')
     parser.add_argument('--timeout-s', type=float, default=55 * 60)
@@ -328,7 +326,7 @@ def main(argv=None):
     imperfection.update(machine=args.machine, source_scene=str(source.relative_to(REPO_ROOT)),
                         moved_prims=moved, truth_mm=truth, nominal_mm=nominal_anchors(args.machine),
                         overrides=dict(low_dz_mm=args.low_dz_mm, top_offset_mm=args.top_offset_mm,
-                                       stiffness_scale=args.stiffness_scale), ellipsoid_shape=args.ellipsoid_shape,
+                                       stiffness_scale=args.stiffness_scale),
                         cogging_scale=args.cogging_scale, cogging_freq=args.cogging_freq,
                         friction_scale=args.friction_scale, stiction_speed=args.stiction_speed,
                         hysteresis_fraction=args.hysteresis_fraction,
@@ -341,10 +339,6 @@ def main(argv=None):
         print(json.dumps(imperfection, indent=2))
         return 0
     extra_args = []
-    if args.ellipsoid_shape:
-        extra_args.append('--ellipsoid-shape')
-    if args.point_fit:
-        extra_args.append('--point-fit')
     if args.force_contrast:
         extra_args.append('--force-contrast')
     if args.no_stretch_varpro:

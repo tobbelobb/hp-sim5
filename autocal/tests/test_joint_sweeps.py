@@ -429,7 +429,7 @@ def test_new_standard_hangprinters_use_joint_but_specialized_modes_keep_their_fi
             cli.main(args + ["--joint-sweeps", *extra])
     if machine == "hangprinter_5_pulley_reduced":
         assert cli.main(args + ["--matched-pairs"]) is True
-    for extra in (["--find-radii", "global"], ["--find-buildup-factor"], ["--ellipse-fit"],
+    for extra in (["--find-radii", "global"], ["--find-buildup-factor"],
                   ["--precision", "0"], ["--no-equal-strain"],
                   ["--collector-args", "--line-layering"]):
         assert cli.main(args + extra) is False

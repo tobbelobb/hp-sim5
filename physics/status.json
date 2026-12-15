@@ -321,7 +321,6 @@
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
         "tests/benchmark/open_loop_torque_balance.test.mjs",
-        "autocal/tests/test_force_ripple.py",
         "src/wasm/cable_solver/tests/solver.rs",
         "src/wasm/cable_solver/tests/position_mode_bound.rs"
       ],
@@ -377,7 +376,7 @@
             }
           ],
           "touches": [
-            "autocal/force_ripple.py"
+            "autocal/closure_fit.py"
           ]
         },
         {
