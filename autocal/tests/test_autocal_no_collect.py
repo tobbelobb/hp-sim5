@@ -1,8 +1,11 @@
 """No-collect, bootstrap interrupt, stop-file, and sweep-config invariants for joint autocal."""
+import json
+
 import numpy as np
 import pytest
 
 import autocal.autocal as ac
+from autocal import headless_sim
 from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
 from autocal.sweep_types import DataPoint, MachineConfig, MachineType, Sweep
 
@@ -60,6 +63,39 @@ def test_no_collect_sim_without_explicit_server_skips_firmware_writes(tmp_path, 
     rc = ac.full_auto_loop(work_dataset=dataset, machine_type="slideprinter", sim=True, no_collect=True)
     assert rc == 0
     assert sent == []
+
+
+def test_joint_replay_and_refused_append_preserve_original_recordings(tmp_path, monkeypatch):
+    from autocal.equal_strain import PROFILE_STRAIN_MODEL
+    from autocal.tests.test_joint_sweeps import measurements
+
+    path = tmp_path / "sweeps.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    rough, profiles = measurements()
+    for sweep in profiles["sweeps"]:
+        sweep["metadata"]["sensor_force_profile_model"] = PROFILE_STRAIN_MODEL
+    originals = {}
+    for file, recording in ((path, profiles), (initial, rough)):
+        recording["sweeps"][0]["data_points"][0]["force_observation"] = {"source": "simulator"}
+        originals[file] = json.dumps(recording, indent=4).encode()
+        file.write_bytes(originals[file])
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
+    marker = path.with_suffix(".bootstrap_state.json")
+    originals[marker] = marker.read_bytes()
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("unexpected collection or firmware write")
+
+    monkeypatch.setattr(ac.BrowserCollector, "collect", unexpected)
+    monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", unexpected)
+    monkeypatch.setattr(headless_sim, "HeadlessSimulation", unexpected)
+    args = ["--machine-type", "hangprinter_3", "--dataset", str(path)]
+    assert ac.main(["--research-replay", *args]) == 0
+    with pytest.raises(SystemExit) as error:
+        ac.main(["--headless-sim", *args])
+    assert error.value.code == 2
+    for file, original in originals.items():
+        assert file.read_bytes() == original
 
 
 def test_stop_file_aborts_without_applying_firmware(tmp_path, monkeypatch, capsys):
