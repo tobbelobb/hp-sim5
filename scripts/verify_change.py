@@ -61,7 +61,11 @@ def latest(rows, commit, source):
     matches = [r for r in rows if r["commit"] == commit and r["source"] == source]
     if not matches:
         return {}
-    attempt = max(matches, key=lambda r: (r["recorded_at"], r["attempt"]))["attempt"]
+    # The archive appends attempts. Use that order when timestamps are missing or tied.
+    latest_row = matches[-1]
+    if all(row.get("recorded_at") for row in matches):
+        latest_row = max(reversed(matches), key=lambda row: row["recorded_at"])
+    attempt = latest_row["attempt"]
     selected = {}
     for row in matches:
         if row["attempt"] == attempt:
