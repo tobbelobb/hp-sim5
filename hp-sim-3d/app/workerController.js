@@ -1,4 +1,3 @@
-import { createKlipperRawBridge } from '../../integrations/klipper/klipperSimulatorBridge.js';
 import { scheduledCommandFromMessage } from '../../integrations/shared/scheduledCommands.js';
 
 // Keep these as Vite worker URL imports. Reverting to new URL(workerSource, import.meta.url)
@@ -33,23 +32,15 @@ export function startSimulationClock(onTick, onError) {
   return stop;
 }
 
-export const KLIPPER_UPLOAD_PIPELINE = 'player';
-
-export function shouldUseRawKlipperUploadPipeline(pipeline = KLIPPER_UPLOAD_PIPELINE) {
-  return pipeline === 'raw';
-}
-
 export function createWorkerController({
   state,
   getDtSec = null,
   getRemoteSystem,
   onWorkerDrained = () => {},
   onWorkerError = () => {},
-  klipperPacerDiagnosticsEnabled = false,
   WorkerCtor = globalThis.Worker,
 } = {}) {
   let klipperMcuCommandPlayerWorker = null;
-  let klipperRawUploadBridge = null;
   // One RRF worker per command stream, so machines can play different files.
   let rrfCanPlayerWorkers = [];
 
@@ -130,53 +121,6 @@ export function createWorkerController({
     return klipperMcuCommandPlayerWorker;
   }
 
-  function terminateKlipperRawUploadBridge() {
-    if (!klipperRawUploadBridge) {
-      return;
-    }
-    try {
-      klipperRawUploadBridge.terminate();
-    } catch (err) {
-      console.warn('hp-sim-3d: unable to terminate raw Klipper upload bridge cleanly.', err);
-    }
-    klipperRawUploadBridge = null;
-  }
-
-  function createKlipperRawUploadBridge() {
-    terminateKlipperRawUploadBridge();
-    const bridge = createKlipperRawBridge((command) => {
-      const remoteSystem = getRemoteSystem();
-      if (remoteSystem && remoteSystem.worker === bridge) {
-        remoteSystem.addCommand(command);
-      }
-    }, {
-      debugDiagnostics: klipperPacerDiagnosticsEnabled,
-      onDone: () => {
-        const remoteSystem = getRemoteSystem();
-        if (remoteSystem && remoteSystem.worker === bridge) {
-          remoteSystem.finishWorker(() => onWorkerDrained(bridge));
-        }
-        if (klipperRawUploadBridge === bridge) {
-          terminateKlipperRawUploadBridge();
-        }
-      },
-      onWorkerError: (message) => {
-        console.error('hp-sim-3d: raw Klipper upload bridge failed:', message);
-        const remoteSystem = getRemoteSystem();
-        if (remoteSystem && remoteSystem.worker === bridge) {
-          remoteSystem.worker = null;
-          onWorkerError(bridge, message);
-        }
-        if (klipperRawUploadBridge === bridge) {
-          terminateKlipperRawUploadBridge();
-        }
-      },
-    });
-    klipperRawUploadBridge = bridge;
-    postTiming(bridge);
-    return bridge;
-  }
-
   function ensureRrfWorkers(count) {
     while (rrfCanPlayerWorkers.length < count) {
       rrfCanPlayerWorkers.push(createModuleWorker(rrfCanPlayerWorkerUrl, 'RRF'));
@@ -189,9 +133,6 @@ export function createWorkerController({
       if (worker && !activeWorkers.includes(worker)) {
         worker.postMessage({ type: 'pause' });
       }
-    }
-    if (klipperRawUploadBridge && !activeWorkers.includes(klipperRawUploadBridge)) {
-      terminateKlipperRawUploadBridge();
     }
   }
 
@@ -207,9 +148,7 @@ export function createWorkerController({
       const worker = streamSpec?.worker ?? null;
       stream.clearPlaybackState();
       stream.worker = worker;
-      stream.waitForWorker = Boolean(
-        worker && streamSpec?.waitForWorker !== false && worker !== klipperRawUploadBridge
-      );
+      stream.waitForWorker = Boolean(worker && streamSpec?.waitForWorker !== false);
     });
   }
 
@@ -228,26 +167,22 @@ export function createWorkerController({
     }
     klipperMcuCommandPlayerWorker = null;
     rrfCanPlayerWorkers = [];
-    terminateKlipperRawUploadBridge();
   }
 
   function applyTimeScale(scale) {
     const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1.0;
-    for (const worker of [klipperMcuCommandPlayerWorker, klipperRawUploadBridge, ...rrfCanPlayerWorkers]) {
+    for (const worker of [klipperMcuCommandPlayerWorker, ...rrfCanPlayerWorkers]) {
       worker?.postMessage?.({ type: 'set_speed_scale', value: safeScale });
     }
   }
 
   return {
     ensureKlipperMcuCommandPlayerWorker,
-    createKlipperRawUploadBridge,
     ensureRrfWorkers,
     stopInactiveWorkers,
     resetRemoteQueue,
     stopAndClearWorkers,
     applyTimeScale,
-    terminateKlipperRawUploadBridge,
-    getKlipperRawUploadBridge: () => klipperRawUploadBridge,
     getSimDtSec,
   };
 }

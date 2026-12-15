@@ -15,7 +15,6 @@ import {
 import { buildRepositoryFileUrl } from './machineCatalog.js';
 import { setKinematicMotorMode } from './hangprinter_runtime.js';
 import { RemoteSpoolSystem } from './remoteSpoolSystem.js';
-import { KLIPPER_UPLOAD_PIPELINE, shouldUseRawKlipperUploadPipeline } from './workerController.js';
 import { classifyGuidedUpload, createUploadGuideController, describeGuideMachine } from './uploadGuide.js';
 import { findUploadedReference } from './uploadPresetConfig.js';
 
@@ -409,14 +408,9 @@ export function createCommandJobController({
       },
       streams: [{ machineIds: null, rrfConfig: isRrfFormat(format) ? resolveActiveRrfConfigPath() : null }],
       loadReference: () => loadReferenceForUpload(file),
-      createWorkers: () => {
-        if (!isKlipperFormat(format)) {
-          return workers.ensureRrfWorkers(1);
-        }
-        return [shouldUseRawKlipperUploadPipeline(KLIPPER_UPLOAD_PIPELINE)
-          ? workers.createKlipperRawUploadBridge()
-          : workers.ensureKlipperMcuCommandPlayerWorker()];
-      },
+      createWorkers: () => (isKlipperFormat(format)
+        ? [workers.ensureKlipperMcuCommandPlayerWorker()]
+        : workers.ensureRrfWorkers(1)),
       playMessage: () => ({ type: 'filename_upload', filename: file, format }),
     });
   }
@@ -703,24 +697,6 @@ export function createCommandJobController({
     return asapState.finishingPromise;
   }
 
-  function ensureExternalKlipperApiBridge() {
-    const remoteSystem = getRemoteSystem();
-    if (!remoteSystem) {
-      return null;
-    }
-    if (remoteSystem.hasActiveFileJob()) {
-      console.warn('hp-sim-3d: external Klipper bridge ignored while a file job owns playback.');
-      return null;
-    }
-    const bridge = workers.getKlipperRawUploadBridge() || workers.createKlipperRawUploadBridge();
-    if (remoteSystem.worker !== bridge) {
-      remoteSystem.worker = bridge;
-    }
-    setPrintActive(true);
-    maybeResumeFromPause();
-    return bridge;
-  }
-
   // Returns 'accepted', 'not_ready' (no simulator yet) or 'rejected': file jobs
   // own their streams (single- or multi-stream) until they drain.
   function pushExternalCommands(commands) {
@@ -822,7 +798,6 @@ export function createCommandJobController({
     handleRuntimeTimeScaleChange,
     applyTimeScaleChange,
     getRemoteSystem,
-    ensureExternalKlipperApiBridge,
     pushExternalCommands,
     setReferenceVisibilityForReset,
     getJobLabel: () => getJobLabel(state.currentJobDescriptor),

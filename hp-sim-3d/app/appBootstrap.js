@@ -202,7 +202,6 @@ export function createHpSimApp({
     getRemoteSystem: () => controllers.commands?.getRemoteSystem?.() || null,
     onWorkerDrained: () => controllers.commands?.finishJob?.(),
     onWorkerError: () => controllers.commands?.handleWorkerError?.(),
-    klipperPacerDiagnosticsEnabled: parseBooleanParam(urlParams, 'klipper_pacer_debug'),
   });
   controllers.machineMenu = createMachineMenuController({
     document: ownerDocument,
