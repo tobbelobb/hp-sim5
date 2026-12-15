@@ -42,6 +42,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        # Keep the measured PlaneA commands. Registry and publishing jobs
+        # still need the complete evidence tree, including research/output.
+        with: &measurement-checkout
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/ai_docs/
+            !/hangprinter-org/
+            !/public/mcu_commands/
+            !/public/RRF_CAN_commands/Hangprinter_logo*
+            !/research/output/
       - name: Blind COPacabana payload sag (L1-L4 package metric)
         env:
           PHYSICS_SAG_RESULT: ${{ runner.temp }}/result/sag.json
@@ -61,6 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: *measurement-checkout
       - uses: ./.github/actions/setup-node-lts
       - run: npm ci
       - uses: dtolnay/rust-toolchain@stable
@@ -88,6 +100,7 @@ jobs:
       OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
+        with: *measurement-checkout
       # The runner's Python, as in the Node.js CI lanes; newer setup-python releases can lack usd-core wheels.
       - name: Install Python dependencies
         run: |

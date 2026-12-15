@@ -410,3 +410,103 @@ def test_robustness_cases_match_benchmark_truth():
     for variant in robustness_cases.VARIANTS:
         for machine in robustness_cases.ROBUSTNESS_MACHINES:
             assert (robustness_benchmark.REFERENCES / f'{robustness_benchmark.dataset_name(variant, machine)}.json').is_file()
+
+
+def test_import_cache_resolves_each_tree_and_relative_path(monkeypatch):
+    source = """def load():
+    try:
+        from . import sibling
+    except ImportError:
+        match value:
+            case 1:
+                import fallback
+"""
+    import hashlib
+    blob = hashlib.sha1(source.encode()).hexdigest()
+    trees = {
+        'before': {'left/entry.py': blob},
+        'after': {'left/entry.py': blob, 'left/sibling.py': 'other', 'fallback.py': 'other'},
+        'moved': {'right/entry.py': blob, 'right/sibling.py': 'other', 'left/sibling.py': 'other'},
+    }
+    monkeypatch.setattr(history, 'ENTRY_POINTS', ('left/entry.py', 'right/entry.py'))
+    monkeypatch.setattr(history, 'git', lambda *args: '\n'.join(
+        f'100644 blob {digest}\t{path}' for path, digest in trees[args[-1]].items()))
+    monkeypatch.setattr(history, 'blob_text', lambda digest: source if digest == blob else '')
+    for rev, tree in trees.items():
+        files, _ = history.runtime_files(rev, 2)
+        assert set(files) == set(tree) - ({'left/sibling.py'} if rev == 'moved' else set())
+
+
+@pytest.mark.parametrize('event,branch,expected', [
+    ('push', 'main', set(history.MACHINES)),
+    ('push', 'topic', set(history.MACHINES) - {ci.HP5R_STRESS}),
+    ('schedule', 'main', {ci.HP5R_STRESS}),
+    ('workflow_dispatch', 'main', {ci.HP5R_STRESS}),
+])
+def test_ci_groups_keep_machine_coverage(monkeypatch, event, branch, expected):
+    workflow = (history.ROOT / '.github/workflows/nodejs.yml').read_text()
+    groups = [line.split()[1:] for line in workflow.splitlines() if line.strip().startswith('machines:')]
+    assert all(1 <= len(group) <= 4 for group in groups)
+    monkeypatch.setenv('GITHUB_EVENT_NAME', event)
+    monkeypatch.setenv('GITHUB_REF_NAME', branch)
+    monkeypatch.setenv('DEFAULT_BRANCH', 'main')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '1')
+    monkeypatch.setattr(ci, 'remote_history', lambda: (None, []))
+    monkeypatch.setattr(ci, 'measurement', lambda *args, **kwargs: {})
+    monkeypatch.setattr(ci, 'should_run', lambda *args: True)
+    assert sorted(m for group in groups for m in ci.plan(group)) == sorted(expected)
+
+
+def test_group_preserves_independent_failures_and_reviews(tmp_path, monkeypatch):
+    machines = ['hangprinter_3', 'hangprinter_5', ci.HP5R_STRESS]
+    summary = tmp_path / 'summary'
+    monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(summary))
+    monkeypatch.setenv('HP5R_SMOKE_OUTCOME', 'success')
+    monkeypatch.setenv('BUILD_OUTCOME', 'success')
+    monkeypatch.setattr(ci, 'remote_history', lambda: (None, []))
+    monkeypatch.setattr(ci, 'git', lambda *args: 'abc')
+    monkeypatch.setattr(ci, 'measurement', lambda commit, machine, ci: dict(commit=commit, machine=machine))
+
+    def pytest_run(command, cwd, env):
+        machine = command[-1].split('::test_benchmark_')[1]
+        assert env['AUTOCAL_BENCHMARK_PREBUILT'] == '1'
+        assert env['AUTOCAL_BENCHMARK_OUTPUT'] == str(tmp_path / machine)
+        if machine != machines[0]:
+            row = dict(machine=machine, commit='abc', status='ok' if machine == machines[-1] else 'timeout')
+            history.write_results(tmp_path / machine / f'{machine}.jsonl', [row])
+        return subprocess.CompletedProcess(command, int(machine != machines[-1]))
+
+    monkeypatch.setattr(ci.subprocess, 'run', pytest_run)
+    assert ci.run_group(machines, tmp_path) == 1
+    assert [history.read_results(tmp_path / m / f'{m}.jsonl')[0]['status'] for m in machines] == [
+        'setup-failed', 'timeout', 'ok']
+    assert summary.read_text().count('### Autocal') == 3
+    assert summary.read_text().count('HP5r replay and smoke') == 1
+
+
+def test_group_setup_failure_records_every_machine(tmp_path, monkeypatch):
+    monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(tmp_path / 'summary'))
+    monkeypatch.setenv('BUILD_OUTCOME', 'skipped')
+    monkeypatch.setattr(ci, 'measurement', lambda commit, machine, ci: dict(commit=commit, machine=machine))
+    machines = ['slideprinter', 'hangprinter_4']
+    assert ci.run_group(machines, tmp_path) == 1
+    for machine in machines:
+        row, = history.read_results(tmp_path / machine / f'{machine}.jsonl')
+        assert row['machine'] == machine and row['status'] == 'setup-failed'
+
+
+def test_group_selects_only_changed_machines_and_forces_retry(tmp_path, monkeypatch):
+    monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(tmp_path / 'summary'))
+    monkeypatch.setenv('GITHUB_EVENT_NAME', 'push')
+    monkeypatch.setenv('GITHUB_REF_NAME', 'main')
+    monkeypatch.setenv('DEFAULT_BRANCH', 'main')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '1')
+    snapshots = []
+    monkeypatch.setattr(ci, 'remote_history', lambda: (snapshots.append(True), []))
+    monkeypatch.setattr(ci, 'measurement', lambda commit, machine, ci: machine)
+    monkeypatch.setattr(ci, 'should_run', lambda machine, rows, parent: machine == 'slideprinter')
+    machines = ['hangprinter_3', 'slideprinter', 'hangprinter_4']
+    assert ci.plan(machines) == ['slideprinter']
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '2')
+    assert ci.plan(machines) == machines
+    assert len(snapshots) == 1

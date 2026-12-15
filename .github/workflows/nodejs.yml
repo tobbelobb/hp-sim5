@@ -17,7 +17,7 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: ${{ matrix.suite == 'benchmark' && 300 || 75 }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,27 +26,14 @@ jobs:
             suite: fast
           - name: Slow integration
             suite: slow
-          - name: Autocal Slideprinter
+          # Keep each group serial so the live firmware and simulator have the
+          # runner to themselves. Four slots per group are uploaded below.
+          - name: Autocal A
             suite: benchmark
-            machine: slideprinter
-          - name: Autocal HP3
+            machines: hangprinter_4 hangprinter_5_pulley_reduced hangprinter_3_hyst_stickslip slideprinter
+          - name: Autocal B
             suite: benchmark
-            machine: hangprinter_3
-          - name: Autocal HP4
-            suite: benchmark
-            machine: hangprinter_4
-          - name: Autocal HP5
-            suite: benchmark
-            machine: hangprinter_5
-          - name: Autocal HP5 reduced
-            suite: benchmark
-            machine: hangprinter_5_pulley_reduced
-          - name: Autocal HP3 hyst+stickslip
-            suite: benchmark
-            machine: hangprinter_3_hyst_stickslip
-          - name: Autocal HP5 reduced hyst+stickslip
-            suite: benchmark
-            machine: hangprinter_5_pulley_reduced_hyst_stickslip
+            machines: hangprinter_3 hangprinter_5 hangprinter_5_pulley_reduced_hyst_stickslip
     env:
       CI: true
       CARGO_BUILD_JOBS: "2"
@@ -54,32 +41,33 @@ jobs:
       OMP_NUM_THREADS: "1"
       RUN_RRF_HTTP_ENDPOINT_TESTS: "1"
     steps:
-      - name: Select CI lane
-        id: lane
-        env:
-          MACHINE: ${{ matrix.machine }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == push && "$MACHINE" != hangprinter_5_pulley_reduced_hyst_stickslip ]] ||
-             [[ "$MACHINE" == hangprinter_5_pulley_reduced_hyst_stickslip &&
-                ( "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ) ]]; then
-            echo "selected=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            echo "The full HP5r stick-slip benchmark runs on changed default-branch inputs, the monthly schedule, or manual dispatch." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - uses: actions/checkout@v5
-        if: steps.lane.outputs.selected == 'true'
+        if: github.event_name == 'push' && matrix.suite != 'benchmark'
+      - uses: actions/checkout@v5
+        id: benchmark-checkout
+        if: matrix.suite == 'benchmark' && (github.event_name == 'push' || contains(matrix.machines, 'hangprinter_5_pulley_reduced_hyst_stickslip'))
         with:
-          # Benchmark review walks first-parent history to select a comparable baseline.
-          fetch-depth: ${{ matrix.suite != 'benchmark' && 1 || 0 }}
+          # Keep the first-parent graph for reviews and fetch historical blobs on demand.
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/ai_docs/
+            !/hangprinter-org/
+            !/public/mcu_commands/
+            !/public/RRF_CAN_commands/
+            !/research/output/
       - name: Check benchmark inputs
-        if: matrix.suite == 'benchmark' && steps.lane.outputs.selected == 'true'
+        if: steps.benchmark-checkout.outcome == 'success'
         id: benchmark
         env:
-          MACHINE: ${{ matrix.machine }}
-        run: python3 scripts/autocal_benchmark_ci.py check "$MACHINE"
+          MACHINES: ${{ matrix.machines }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          read -ra machines <<< "$MACHINES"
+          python3 scripts/autocal_benchmark_ci.py plan "${machines[@]}"
       - name: Fetch required submodules (https)
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
+        if: (github.event_name == 'push' && matrix.suite != 'benchmark') || steps.benchmark.outputs.run == 'true'
         run: |
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
@@ -93,7 +81,7 @@ jobs:
             forward-transform-dev/hangprinter-forward-transform \
             flex-compensation-dev/hangprinter-flex-compensation
       - name: Verify shared firmware/core physics header parity
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite == 'fast' || matrix.suite == 'slow')
+        if: github.event_name == 'push' && (matrix.suite == 'fast' || matrix.suite == 'slow')
         run: |
           cmp -s flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h
           cmp -s flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h klipper/klippy/chelper/swivel_pulley.h
@@ -102,20 +90,20 @@ jobs:
             cmp -s "flex-compensation-dev/hangprinter-flex-compensation/$hdr" "klipper/klippy/chelper/$hdr"
           done
       - name: Use latest Node.js LTS
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
+        if: (github.event_name == 'push' && matrix.suite != 'benchmark') || steps.benchmark.outputs.run == 'true'
         uses: ./.github/actions/setup-node-lts
         with:
           check-latest: 'true'
       - name: Install dependencies
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
+        if: (github.event_name == 'push' && matrix.suite != 'benchmark') || steps.benchmark.outputs.run == 'true'
         run: npm ci
       - name: Install Rust for native and Wasm builds
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
+        if: (github.event_name == 'push' && matrix.suite != 'benchmark') || steps.benchmark.outputs.run == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
       - name: Install Python test dependencies
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
+        if: (github.event_name == 'push' && matrix.suite != 'benchmark') || steps.benchmark.outputs.run == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y python3 python3-pip python3-venv build-essential cmake
@@ -126,23 +114,23 @@ jobs:
           python -m pip install -r autocal/requirements-jax-cpu.txt
       - name: Prepare simulator artifacts before timing live tests
         id: build
-        if: steps.lane.outputs.selected == 'true' && (matrix.suite == 'slow' || steps.benchmark.outputs.run == 'true')
+        if: (github.event_name == 'push' && matrix.suite == 'slow') || steps.benchmark.outputs.run == 'true'
         run: .venv/bin/python scripts/build_test_artifacts.py rrf native
       - name: Build Wasm physics for slow integration tests
         id: wasm
-        if: steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
+        if: github.event_name == 'push' && matrix.suite == 'slow'
         run: npm run build:wasm
       - name: Measured COPacabana circular paths against the rebuilt simulator
         if: steps.wasm.outcome == 'success' && matrix.suite == 'slow'
         run: node --test tests/benchmark/copacabana_circpath.test.mjs
       - name: Autocal fit checks under the Sandy Bridge OpenBLAS kernel
-        if: steps.lane.outputs.selected == 'true' && matrix.suite == 'fast'
+        if: github.event_name == 'push' && matrix.suite == 'fast'
         env:
           OPENBLAS_CORETYPE: Sandybridge
           OPENBLAS_VERBOSE: "2"
         run: .venv/bin/python -m pytest -sv autocal/tests/test_rough_bootstrap.py::test_only_equally_good_restarts_count_as_rival_geometries autocal/tests/test_sheave_friction.py::test_joint_closures_use_sheave_friction_in_strand_tensions autocal/tests/test_hp5r_autocal.py::test_hp5r_fit_on_recorded_sweeps
       - name: Fast tests
-        if: steps.lane.outputs.selected == 'true' && matrix.suite == 'fast'
+        if: github.event_name == 'push' && matrix.suite == 'fast'
         run: scripts/run_ci_tests.sh
       - name: HP5r stick-slip acquisition and firmware checks
         if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
@@ -151,7 +139,7 @@ jobs:
         if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
         run: .venv/bin/python -m pytest -v --durations=10 -o faulthandler_timeout=60 -m "slow and not heavy" --ignore=autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/slow-integration"
       - name: Upload simulator startup logs
-        if: failure() && steps.lane.outputs.selected == 'true' && matrix.suite == 'slow'
+        if: failure() && github.event_name == 'push' && matrix.suite == 'slow'
         uses: actions/upload-artifact@v6
         with:
           name: slow-integration-startup-logs
@@ -163,33 +151,42 @@ jobs:
             ${{ runner.temp }}/hp5r-smoke/**/encoder-samples.json
       - name: HP5r replay and smoke on the full benchmark revision
         id: hp5r-smoke
-        if: steps.benchmark.outputs.run == 'true' && matrix.machine == 'hangprinter_5_pulley_reduced_hyst_stickslip'
-        run: .venv/bin/python -m pytest -v --durations=2 -m "not heavy" autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/autocal-benchmark/hp5r-smoke"
-      - name: Autocal benchmark
-        if: "!cancelled() && steps.build.outcome == 'success' && steps.benchmark.outputs.run == 'true'"
-        env:
-          MACHINE: ${{ matrix.machine }}
-          AUTOCAL_BENCHMARK_OUTPUT: ${{ runner.temp }}/autocal-benchmark
-        run: .venv/bin/python -m pytest -s -m heavy "autocal/tests/test_autocal_benchmark.py::test_benchmark_$MACHINE"
-      - name: Record benchmark setup failure
-        if: failure() && steps.benchmark.outputs.run == 'true'
-        env:
-          MACHINE: ${{ matrix.machine }}
-          AUTOCAL_BENCHMARK_OUTPUT: ${{ runner.temp }}/autocal-benchmark
-        run: python3 scripts/autocal_benchmark_ci.py missing "$MACHINE" "$AUTOCAL_BENCHMARK_OUTPUT"
-      - name: Review benchmark against history
+        if: steps.benchmark.outputs.smoke == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/autocal-benchmark/hangprinter_5_pulley_reduced_hyst_stickslip"
+          .venv/bin/python -m pytest -v --durations=2 -m "not heavy" autocal/tests/test_hp5r_autocal.py --basetemp="$RUNNER_TEMP/autocal-benchmark/hangprinter_5_pulley_reduced_hyst_stickslip/hp5r-smoke"
+      - name: Run and review each selected benchmark
         if: "!cancelled() && steps.benchmark.outputs.run == 'true'"
         env:
-          MACHINE: ${{ matrix.machine }}
-          AUTOCAL_BENCHMARK_OUTPUT: ${{ runner.temp }}/autocal-benchmark
+          MACHINES: ${{ steps.benchmark.outputs.machines }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
           HP5R_SMOKE_OUTCOME: ${{ steps.hp5r-smoke.outcome }}
-        run: python3 scripts/autocal_benchmark_ci.py review "$AUTOCAL_BENCHMARK_OUTPUT/$MACHINE.jsonl"
-      - name: Upload benchmark results, logs, and sweeps
-        if: "!cancelled() && steps.benchmark.outputs.run == 'true'"
-        uses: actions/upload-artifact@v6
+        run: |
+          read -ra machines <<< "$MACHINES"
+          python3 scripts/autocal_benchmark_ci.py run "$RUNNER_TEMP/autocal-benchmark" "${machines[@]}"
+      - uses: actions/upload-artifact@v6
+        if: "!cancelled() && steps.benchmark.outputs.slot1 != ''"
         with:
-          name: benchmark-${{ matrix.machine }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/autocal-benchmark/
+          name: benchmark-${{ steps.benchmark.outputs.slot1 }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot1 }}/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: "!cancelled() && steps.benchmark.outputs.slot2 != ''"
+        with:
+          name: benchmark-${{ steps.benchmark.outputs.slot2 }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot2 }}/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: "!cancelled() && steps.benchmark.outputs.slot3 != ''"
+        with:
+          name: benchmark-${{ steps.benchmark.outputs.slot3 }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot3 }}/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: "!cancelled() && steps.benchmark.outputs.slot4 != ''"
+        with:
+          name: benchmark-${{ steps.benchmark.outputs.slot4 }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot4 }}/
           if-no-files-found: error
 
   collect-benchmark-history:
