@@ -3,7 +3,7 @@
 import math
 import re
 
-from autocal.anchor_format import RRF_ANCHOR_LETTERS
+from autocal.anchor_format import RRF_ANCHOR_LETTERS, m669_anchor_labels
 
 
 def parse_anchor_coordinates(text):
@@ -18,7 +18,7 @@ def parse_anchor_coordinates(text):
 
 def anchor_errors(initial, final):
     truth, fitted = parse_anchor_coordinates(initial), parse_anchor_coordinates(final)
-    if len(truth) < 4 or truth.keys() != fitted.keys():
+    if len(truth) < 3 or list(truth) != m669_anchor_labels(len(truth)) or truth.keys() != fitted.keys():
         raise ValueError("missing anchor: initial and final firmware must contain the same complete anchor set")
     names = list(truth)
     truth, fitted = list(truth.values()), list(fitted.values())

@@ -27,18 +27,21 @@ SWEEP_PRETENSION_SHARE = 0.25
 ANCHOR_CLEARANCE_SHARE = 0.10
 
 
-def _fixed_length_circle(anchors: np.ndarray, cfg: SweepConfig) -> np.ndarray:
+def _fixed_length_circle(anchors: np.ndarray, cfg: SweepConfig, angles: Optional[np.ndarray] = None) -> np.ndarray:
     """Positions that keep the sweep's fixed lines at their lengths, as a closed curve."""
     dimensions = anchors.shape[1]
     centres = anchors[list(cfg.fixed_anchors)]
     radii = np.linalg.norm(centres, axis=1) + np.asarray(cfg.fixed_deltas_mm, dtype=float)
-    angles = np.linspace(-np.pi, np.pi, _CIRCLE_SAMPLES, endpoint=False)
+    if angles is None:
+        angles = np.linspace(-np.pi, np.pi, _CIRCLE_SAMPLES, endpoint=False)
     if dimensions == 2:
         if radii[0] <= 0.0:
             return np.zeros((0, 2))
         return centres[0] + radii[0] * np.stack([np.cos(angles), np.sin(angles)], axis=1)
     between = centres[1] - centres[0]
     distance = float(np.linalg.norm(between))
+    if distance == 0.0:
+        return np.zeros((0, 3))
     axis = between / distance
     along = (distance ** 2 + radii[0] ** 2 - radii[1] ** 2) / (2.0 * distance)
     radius_squared = radii[0] ** 2 - along ** 2
@@ -51,6 +54,20 @@ def _fixed_length_circle(anchors: np.ndarray, cfg: SweepConfig) -> np.ndarray:
             + np.sqrt(radius_squared) * (np.cos(angles)[:, None] * first + np.sin(angles)[:, None] * second))
 
 
+def _reachable_positions(anchors, cfg, curve, min_pretension_share):
+    to_anchor = anchors[None, :, :] - curve[:, None, :]
+    clearance = np.linalg.norm(to_anchor, axis=2)
+    lines = [*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor]
+    reachable = np.all(clearance >= ANCHOR_CLEARANCE_SHARE * np.linalg.norm(anchors, axis=1), axis=1)
+    reachable &= np.all(clearance[:, lines] > 0.0, axis=1)
+    directions = to_anchor[reachable][:, lines] / clearance[reachable][:, lines, None]
+    # The pretension is the one combination of line pulls that cancels out.
+    pretension = np.linalg.svd(np.transpose(directions, (0, 2, 1)))[2][:, -1, :]
+    pretension *= np.sign(np.sum(pretension, axis=1))[:, None]
+    reachable[reachable] = np.min(pretension, axis=1) > min_pretension_share * np.max(pretension, axis=1)
+    return reachable
+
+
 def predict_sweep_positions(
     anchors: np.ndarray, cfg: SweepConfig, points: int, min_pretension_share: float,
 ) -> np.ndarray:
@@ -59,15 +76,7 @@ def predict_sweep_positions(
     curve = _fixed_length_circle(anchors, cfg)
     if curve.shape[0] == 0:
         return curve
-    lines = [*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor]
-    to_anchor = anchors[lines][None, :, :] - curve[:, None, :]
-    directions = to_anchor / np.linalg.norm(to_anchor, axis=2)[:, :, None]
-    # The pretension is the one combination of line pulls that cancels out.
-    pretension = np.linalg.svd(np.transpose(directions, (0, 2, 1)))[2][:, -1, :]
-    pretension *= np.sign(np.sum(pretension, axis=1))[:, None]
-    reachable = np.min(pretension, axis=1) > min_pretension_share * np.max(pretension, axis=1)
-    clearance = np.linalg.norm(anchors[None, :, :] - curve[:, None, :], axis=2)
-    reachable &= np.all(clearance >= ANCHOR_CLEARANCE_SHARE * np.linalg.norm(anchors, axis=1), axis=1)
+    reachable = _reachable_positions(anchors, cfg, curve, min_pretension_share)
     # Start in the reachable stretch nearest home and stay on it.
     order = np.roll(np.arange(curve.shape[0]), -int(np.argmin(np.where(reachable, np.inf, 0.0))))
     reachable_ordered = reachable[order]
@@ -81,8 +90,17 @@ def predict_sweep_positions(
     while end < reachable_ordered.size - 1 and reachable_ordered[end + 1]:
         end += 1
     stretch = order[start:end + 1]
-    if stretch.size < points:
+    if stretch.size < 2:
         return np.zeros((0, anchors.shape[1]))
+    if stretch.size < points:
+        step_rad = 2.0 * np.pi / _CIRCLE_SAMPLES
+        start_rad = -np.pi + stretch[0] * step_rad
+        end_rad = start_rad + (stretch.size - 1) * step_rad
+        resampled = _fixed_length_circle(anchors, cfg, np.linspace(start_rad, end_rad, points))
+        if not np.all(_reachable_positions(anchors, cfg, resampled, min_pretension_share)):
+            # Reject the arc rather than joining points across a newly detected gap.
+            return curve[:0]
+        return resampled
     return curve[stretch[np.round(np.linspace(0, stretch.size - 1, points)).astype(int)]]
 
 

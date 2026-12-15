@@ -32,9 +32,9 @@ import traceback
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from autocal.tools.benchmark_history import (  # noqa: E402
-    BACKFILL_DIR, FINGERPRINT_VERSION, LEGACY_TRANSFORM, MACHINES, MAX_PHYSICS_STEPS, dependency_environment,
+    BACKFILL_DIR, BENCHMARK_SCENARIOS, FINGERPRINT_VERSION, LEGACY_TRANSFORM, MACHINES, MAX_PHYSICS_STEPS, dependency_environment,
     fingerprint, git, markdown_summary, measurement,
-    merge_results, prepare_benchmark_scene, protocol, read_results, run_autocal, settings, scorer_fingerprint, write_results,
+    merge_results, prepare_benchmark_scene, protocol, read_results, run_autocal, runtime_files, settings, scorer_fingerprint, write_results,
 )
 
 SUBMODULES = ('RRF/ReprapFirmware', 'RRF/RRFLibraries', 'RRF/CANlib', LEGACY_TRANSFORM)
@@ -215,8 +215,13 @@ def run_backfill(args, out):
     known = {(row['machine'], row['fingerprint']) for row in read_results(out / 'results.jsonl')
              if row['status'] not in {'retry', 'timeout', 'interrupted', 'setup-failed'}
              and row.get('fingerprint_version') == FINGERPRINT_VERSION and protocol(row) == protocol(current)}
-    selection = [(c, m, fingerprint(c, m)) for c in dict.fromkeys(select_commits(args))
-                 for m in dict.fromkeys(args.machines)]
+    selection = []
+    for commit in dict.fromkeys(select_commits(args)):
+        _, blobs = runtime_files(commit, FINGERPRINT_VERSION)
+        for machine in dict.fromkeys(args.machines):
+            scene = BENCHMARK_SCENARIOS.get(machine, {}).get('planar_scene')
+            if scene is None or scene in blobs:
+                selection.append((commit, machine, fingerprint(commit, machine)))
     if args.stride > 1:
         keep = set(known)
         for machine in args.machines:
