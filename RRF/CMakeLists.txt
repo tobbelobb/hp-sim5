@@ -54,7 +54,6 @@ target_sources(rrf_simulator PRIVATE
     #${SIM_ROOT_DIR}/can/CanMotionHost.cpp
     ${SIM_ROOT_DIR}/storage/MassStorageHost.cpp
     ${SIM_ROOT_DIR}/storage/FileStoreHost.cpp
-    #${SIM_ROOT_DIR}/src/devices_stub.cpp
     ${SIM_ROOT_DIR}/src/HostIdle.cpp
     ${SIM_ROOT_DIR}/networking/HostNetworkConfig.cpp
     ${SIM_ROOT_DIR}/networking/NetworkInterfaceHost.cpp
