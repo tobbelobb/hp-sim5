@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import fs from 'node:fs';
-import readline from 'node:readline';
+import {
+  PROMPT_DISCONNECTED,
+  PROMPT_READY,
+  RESET_COMMAND,
+  createInteractiveReadline,
+  createSerialQueue,
+  registerTerminalSignals,
+  renderPrompt,
+  takeOptionValue,
+} from '../shared/firmwareTerminal.mjs';
 import { createGcodeBridge } from './rrfSimulatorBridge.mjs';
 import { parseRrfMotorAxisMapFromConfigText } from './rrfFirmwareModel.js';
 import { waitForRrfSimulator } from '../../autocal/control/primitives/encoder_utils.mjs';
@@ -34,60 +43,26 @@ Options:
   --help, -h               Show this help`);
 }
 
-function takeValue(argv, index, optionName) {
-  const value = argv[index + 1];
-  if (!value) {
-    throw new Error(`${optionName} requires an argument`);
-  }
-  return value;
-}
-
-function normalizeLineLayerSuffix(lineLayerArg) {
-  return lineLayerArg === '--buildup' || lineLayerArg === '--line-layers'
-    ? '_w_line_layers'
-    : '';
-}
-
 function resolveRrfConfigPath(configValue) {
-  if (!configValue) {
-    return null;
-  }
-  const candidates = [];
-  if (path.isAbsolute(configValue)) {
-    candidates.push(configValue);
-  } else {
-    candidates.push(path.resolve(process.cwd(), configValue));
-    candidates.push(path.resolve(process.cwd(), 'RRF/run/vsd/sys', configValue));
-    candidates.push(path.resolve(process.cwd(), 'RRF/run/vsd', configValue));
-  }
-  return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0] || null;
-}
-
-function readDriverToAxisFromConfig(configPath) {
-  if (!configPath) {
-    return null;
-  }
-  try {
-    const configText = fs.readFileSync(configPath, 'utf8');
-    const driverToAxis = parseRrfMotorAxisMapFromConfigText(configText);
-    return driverToAxis.size > 0 ? driverToAxis : null;
-  } catch (err) {
-    if (!args?.quiet) {
-      console.warn(`rrf_terminal.mjs: unable to read RRF motor map from ${configPath}: ${err.message}`);
-    }
-    return null;
-  }
+  if (!configValue) return null;
+  const candidates = path.isAbsolute(configValue)
+    ? [configValue]
+    : [
+      path.resolve(process.cwd(), configValue),
+      path.resolve(process.cwd(), 'RRF/run/vsd/sys', configValue),
+      path.resolve(process.cwd(), 'RRF/run/vsd', configValue),
+    ];
+  return candidates.find((c) => fs.existsSync(c)) || candidates[0] || null;
 }
 
 export function parseArgs(argv) {
-  const envServer = process.env.RRF_SERVER_URL;
   const hasCustomStartScript = Boolean(process.env.RRF_HTTP_BRIDGE_START_SCRIPT);
   let simulatorConfig = null;
   let machineType = 'hp3';
   let lineLayerArg = '--line-layers';
   let hasAutostartOption = false;
   const args = {
-    server: envServer || 'http://localhost:8080',
+    server: process.env.RRF_SERVER_URL || 'http://localhost:8080',
     wsPort: 8790,
     noWs: false,
     command: null,
@@ -100,43 +75,20 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--server' || arg === '--rrf') {
-      args.server = takeValue(argv, i, arg);
-      i += 1;
+      args.server = takeOptionValue(argv, i++, arg);
       args.serverExplicit = true;
     } else if (arg === '--ws-port') {
-      const value = parseInt(takeValue(argv, i, arg), 10);
-      i += 1;
-      if (Number.isFinite(value) && value > 0) {
-        args.wsPort = value;
-      } else {
-        args.wsPort = 0;
-      }
+      const value = parseInt(takeOptionValue(argv, i++, arg), 10);
+      args.wsPort = Number.isFinite(value) && value > 0 ? value : 0;
     } else if (arg === '--cmd') {
-      args.command = takeValue(argv, i, arg);
-      i += 1;
-    } else if (arg === '-c' || arg === '--config') {
-      simulatorConfig = takeValue(argv, i, arg);
+      args.command = takeOptionValue(argv, i++, arg);
+    } else if (arg === '-c' || arg === '--config' || arg.startsWith('--config=')) {
+      simulatorConfig = arg.startsWith('--config=') ? arg.slice('--config='.length) : takeOptionValue(argv, i++, arg);
       hasAutostartOption = true;
-      i += 1;
-    } else if (arg.startsWith('--config=')) {
-      simulatorConfig = arg.slice('--config='.length);
+    } else if (arg === '-m' || arg === '--machineType' || arg.startsWith('--machineType=')) {
+      machineType = arg.startsWith('--machineType=') ? arg.slice('--machineType='.length) : takeOptionValue(argv, i++, arg);
       hasAutostartOption = true;
-    } else if (arg === '-m' || arg === '--machineType') {
-      machineType = takeValue(argv, i, arg);
-      hasAutostartOption = true;
-      i += 1;
-    } else if (arg.startsWith('--machineType=')) {
-      machineType = arg.slice('--machineType='.length);
-      hasAutostartOption = true;
-    } else if (arg === '--buildup' || arg === '--line-layers') {
-      lineLayerArg = arg;
-      hasAutostartOption = true;
-    } else if (
-      arg === '--no-buildup'
-      || arg === '--no_buildup'
-      || arg === 'no_buildup'
-      || arg === '--no-line-layers'
-    ) {
+    } else if (['--buildup', '--line-layers', '--no-buildup', '--no_buildup', 'no_buildup', '--no-line-layers'].includes(arg)) {
       lineLayerArg = arg;
       hasAutostartOption = true;
     } else if (arg === '--no-ws') {
@@ -154,73 +106,44 @@ export function parseArgs(argv) {
     args.startScriptArgs = ['-c', simulatorConfig];
     args.configPath = resolveRrfConfigPath(simulatorConfig);
   } else if (hasAutostartOption || !hasCustomStartScript) {
+    const suffix = lineLayerArg === '--buildup' || lineLayerArg === '--line-layers' ? '_w_line_layers' : '';
     args.startScriptArgs = ['-m', machineType, lineLayerArg];
-    args.configPath = resolveRrfConfigPath(`config_${machineType}${normalizeLineLayerSuffix(lineLayerArg)}.g`);
+    args.configPath = resolveRrfConfigPath(`config_${machineType}${suffix}.g`);
   }
-
   return args;
 }
 
-const PROMPT_CONNECTED = 'gcode> ';
-const PROMPT_DISCONNECTED = '\x1b[90mdisconnected>\x1b[0m ';
 let args = null;
 let bridgeContext = null;
 let promptConnectedState = true;
-let promptEverRendered = false;
-
+const promptState = { promptEverRendered: false };
 let managedRrfServer = null;
 let autoStartInFlight = null;
 let shuttingDown = false;
-
-const sendQueue = [];
-let processingQueue = false;
 let rl = null;
+const enqueue = createSerialQueue((err) => console.error('Unexpected error while processing queue:', err));
 
 const interactivePromptEnabled = () => rl && process.stdin.isTTY && !args.quiet;
 
 function updatePromptForConnectionState(connected, { forcePrompt = false } = {}) {
   promptConnectedState = connected;
-  if (!interactivePromptEnabled()) {
-    return;
-  }
-  const targetPrompt = connected ? PROMPT_CONNECTED : PROMPT_DISCONNECTED;
-  if (rl.getPrompt() !== targetPrompt) {
-    rl.setPrompt(targetPrompt);
-  }
-  if (forcePrompt || !promptEverRendered) {
-    promptEverRendered = true;
-    rl.prompt();
-  } else {
-    rl.prompt(true);
-  }
+  if (!interactivePromptEnabled()) return;
+  renderPrompt(rl, connected ? PROMPT_READY : PROMPT_DISCONNECTED, promptState, { forcePrompt });
 }
 
-const promptIfInteractive = () => {
-  if (interactivePromptEnabled()) {
-    promptEverRendered = true;
-    rl.prompt();
-  }
-};
-
 async function ensureRrfServerReady({ forceStart = false } = {}) {
-  if (autoStartInFlight) {
-    return autoStartInFlight;
-  }
+  if (autoStartInFlight) return autoStartInFlight;
   autoStartInFlight = (async () => {
     if (!forceStart) {
       try {
         await waitForRrfSimulator(args.server, 600);
         return managedRrfServer;
-      } catch (_err) {
-        // Fall through to autostart.
-      }
+      } catch (_) {}
     }
     if (!managedRrfServer) {
       managedRrfServer = await ensureRrfHttpBridgeServer({
-        serverUrl: args.server,
-        startScript: args.startScript,
-        startScriptArgs: args.startScriptArgs,
-        onInfo: args.quiet ? null : (message) => console.log(message),
+        serverUrl: args.server, startScript: args.startScript, startScriptArgs: args.startScriptArgs,
+        onInfo: args.quiet ? null : (msg) => console.log(msg),
       });
       return managedRrfServer;
     }
@@ -234,31 +157,16 @@ async function ensureRrfServerReady({ forceStart = false } = {}) {
   }
 }
 
-async function processQueue() {
-  if (processingQueue) {
-    return;
-  }
-  processingQueue = true;
-  while (sendQueue.length > 0) {
-    const next = sendQueue.shift();
-    // eslint-disable-next-line no-await-in-loop
-    await next();
-  }
-  processingQueue = false;
-}
-
-// Not G-code: resets hp-sim and starts a new motion session (see motionDeliveryGuard.js).
-const RESET_COMMAND = 'HPSIM_RESET';
-
 async function handleGcodeLine(line) {
   const trimmed = line.trim();
-  if (trimmed.length === 0) {
-    promptIfInteractive();
+  if (!trimmed) {
+    if (interactivePromptEnabled()) {
+      promptState.promptEverRendered = true;
+      rl.prompt();
+    }
     return;
   }
-  if (!args.quiet) {
-    console.log(`> ${trimmed}`);
-  }
+  if (!args.quiet) console.log(`> ${trimmed}`);
   try {
     if (trimmed.toUpperCase() === RESET_COMMAND) {
       await bridgeContext.resetSimulation();
@@ -269,9 +177,7 @@ async function handleGcodeLine(line) {
     try {
       result = await bridgeContext.sendGcodeLine(trimmed);
     } catch (err) {
-      if (!isRrfServerUnavailableError(err)) {
-        throw err;
-      }
+      if (!isRrfServerUnavailableError(err)) throw err;
       await ensureRrfServerReady({ forceStart: true });
       result = await bridgeContext.sendGcodeLine(trimmed);
     }
@@ -279,70 +185,22 @@ async function handleGcodeLine(line) {
   } catch (err) {
     console.error(`Error sending "${trimmed}": ${err.message}`);
   } finally {
-    promptIfInteractive();
+    if (interactivePromptEnabled()) {
+      promptState.promptEverRendered = true;
+      rl.prompt();
+    }
   }
-}
-
-function enqueueLine(line) {
-  sendQueue.push(() => handleGcodeLine(line));
-  processQueue().catch((err) => {
-    console.error('Unexpected error while processing queue:', err);
-  });
-}
-
-async function runOneShot() {
-  await ensureRrfServerReady();
-  await bridgeContext.waitForHpSimConnection();
-  await handleGcodeLine(args.command);
-  shutdown(0);
 }
 
 function shutdown(exitCode = 0) {
-  if (shuttingDown) {
-    return;
-  }
+  if (shuttingDown) return;
   shuttingDown = true;
-  try {
-    bridgeContext.close();
-  } catch (_err) {
-    // Ignore shutdown errors.
-  }
+  try { bridgeContext?.close(); } catch (_) {}
   if (managedRrfServer) {
     stopRrfHttpBridgeServer(managedRrfServer);
     managedRrfServer = null;
   }
   process.exit(exitCode);
-}
-
-async function main() {
-  if (args.command) {
-    await runOneShot();
-    return;
-  }
-
-  await ensureRrfServerReady();
-  rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-    terminal: process.stdin.isTTY,
-  });
-
-  if (process.stdin.isTTY && !args.quiet) {
-    updatePromptForConnectionState(promptConnectedState, { forcePrompt: true });
-  }
-
-  rl.on('line', (line) => {
-    enqueueLine(line);
-  });
-
-  rl.on('close', () => {
-    shutdown(0);
-  });
-
-  if (bridgeContext.wss && !args.quiet) {
-    console.log(`WebSocket feed ready on ws://localhost:${args.wsPort}`);
-    console.log(`Open hp-sim with ${buildRrfHttpBridgeWsHint(args.wsPort)} to follow along.`);
-  }
 }
 
 export async function runCli(argv = process.argv.slice(2)) {
@@ -358,33 +216,48 @@ export async function runCli(argv = process.argv.slice(2)) {
     return 0;
   }
 
+  let driverToAxis = null;
+  if (args.configPath) {
+    try {
+      const map = parseRrfMotorAxisMapFromConfigText(fs.readFileSync(args.configPath, 'utf8'));
+      if (map.size > 0) driverToAxis = map;
+    } catch (err) {
+      if (!args.quiet) console.warn(`rrf_terminal.mjs: unable to read RRF motor map from ${args.configPath}: ${err.message}`);
+    }
+  }
+
   bridgeContext = createGcodeBridge({
-    server: args.server,
-    wsPort: args.noWs ? 0 : args.wsPort,
-    quiet: args.quiet,
+    server: args.server, wsPort: args.noWs ? 0 : args.wsPort, quiet: args.quiet,
     onClientChange: (connected) => updatePromptForConnectionState(connected),
-    driverToAxis: readDriverToAxisFromConfig(args.configPath),
+    driverToAxis,
   });
   promptConnectedState = !bridgeContext.wss;
-  await main();
+
+  if (args.command) {
+    await ensureRrfServerReady();
+    await bridgeContext.waitForHpSimConnection();
+    await handleGcodeLine(args.command);
+    shutdown(0);
+    return 0;
+  }
+
+  await ensureRrfServerReady();
+  rl = createInteractiveReadline({ onLine: (line) => enqueue(() => handleGcodeLine(line)), onClose: () => shutdown(0) });
+  if (process.stdin.isTTY && !args.quiet) updatePromptForConnectionState(promptConnectedState, { forcePrompt: true });
+  if (bridgeContext.wss && !args.quiet) {
+    console.log(`WebSocket feed ready on ws://localhost:${args.wsPort}`);
+    console.log(`Open hp-sim with ${buildRrfHttpBridgeWsHint(args.wsPort)} to follow along.`);
+  }
   return 0;
 }
 
-const isMain = path.basename(process.argv[1] || '') === 'rrf_terminal.mjs';
-
-if (isMain) {
+if (path.basename(process.argv[1] || '') === 'rrf_terminal.mjs') {
   runCli()
-    .then((exitCode) => {
-      if (Number.isInteger(exitCode) && exitCode !== 0) {
-        process.exitCode = exitCode;
-      }
-    })
+    .then((exitCode) => { if (Number.isInteger(exitCode) && exitCode !== 0) process.exitCode = exitCode; })
     .catch((err) => {
       console.error(`Failed to start rrf_command_prompt: ${err.message}`);
       shutdown(1);
     });
 }
 
-process.on('SIGINT', () => shutdown(130));
-process.on('SIGTERM', () => shutdown(143));
-process.on('SIGHUP', () => shutdown(129));
+registerTerminalSignals(shutdown);

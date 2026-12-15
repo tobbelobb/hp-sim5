@@ -1,34 +1,29 @@
 import {
-  STEP_ANGLE_RAD,
-  EXTRUDER_MM_PER_STEP_RRF,
-  DEFAULT_AXIS_ORDER,
-  MOTOR_AXIS_MAP,
-  computeTicksPerBucket,
-  parseRrfDriveSpecifier,
-  rrfMotorId,
+    STEP_ANGLE_RAD,
+    EXTRUDER_MM_PER_STEP_RRF,
+    DEFAULT_AXIS_ORDER,
+    MOTOR_AXIS_MAP,
+    computeTicksPerBucket,
+    parseRrfDriveSpecifier,
+    rrfMotorId,
 } from './rrfFirmwareModel.js';
 import { parseCanMotionRow, parseRrfDirectionRow } from './rrfCanCsv.js';
-
 import { detectFileFormat, FileFormat, isRrfFormat } from '../shared/fileFormatUtils.js';
-import { PlaybackPacer } from '../shared/playbackPacer.js';
 import { isWorkerScope, serveFirmwarePlayer, workerSink } from '../shared/firmwarePlayerWorker.js';
-import {
-    createMotionProfile,
-    distributeEvenly,
-    distributeWithProfile,
-} from '../shared/motionUtils.js';
-
+import { StepBucketPlayer } from '../shared/stepBucketPlayer.js';
+import { createMotionProfile, distributeEvenly, distributeWithProfile } from '../shared/motionUtils.js';
 
 const UINT32_MULTIPLIER = 0x1_0000_0000;
 
 function readUint64LEAsNumber(view, offset) {
-    const lower = view.getUint32(offset, true);
-    const upper = view.getUint32(offset + 4, true);
-    const value = upper * UINT32_MULTIPLIER + lower;
-    if (!Number.isSafeInteger(value)) {
-        throw new Error('CAN timestamp exceeds supported precision');
-    }
+    const value = view.getUint32(offset + 4, true) * UINT32_MULTIPLIER + view.getUint32(offset, true);
+    if (!Number.isSafeInteger(value)) throw new Error('CAN timestamp exceeds supported precision');
     return value;
+}
+
+function toEntries(input) {
+    if (input instanceof Map) return Array.from(input.entries());
+    return Array.isArray(input) ? input : Object.entries(input || {});
 }
 
 async function readStreamText(stream) {
@@ -36,113 +31,71 @@ async function readStreamText(stream) {
     const chunks = [];
     while (true) {
         const { value, done } = await reader.read();
-        if (done) {
-            return chunks.join('');
-        }
+        if (done) return chunks.join('');
         chunks.push(value);
     }
 }
 
-function* linesOf(text) {
-    let start = 0;
-    while (start < text.length) {
-        let end = text.indexOf('\n', start);
-        if (end < 0) {
-            end = text.length;
+async function readStreamArrayBuffer(stream) {
+    if (!stream?.getReader) return new ArrayBuffer(0);
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            const chunk = value instanceof Uint8Array ? value : (value instanceof ArrayBuffer ? new Uint8Array(value) : null);
+            if (!chunk) continue;
+            chunks.push(chunk);
+            total += chunk.byteLength;
         }
-        yield text.slice(start, end);
-        start = end + 1;
+    } finally {
+        reader.releaseLock?.();
     }
+    if (chunks.length === 0) return new ArrayBuffer(0);
+    if (chunks.length === 1 && chunks[0].byteOffset === 0 && chunks[0].byteLength === chunks[0].buffer.byteLength) {
+        return chunks[0].buffer;
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.byteLength;
+    }
+    return merged.buffer;
 }
 
-// Decodes RRF CAN motion into one scheduled entry per physics step, delivered through
-// its pacer to `sink` (see playbackPacer.js): a capture file with run(), or live
-// firmware replies with playReply().
-export class RrfCanPlayer {
+export class RrfCanPlayer extends StepBucketPlayer {
     constructor({ sink } = {}) {
-        this.pacer = new PlaybackPacer(sink);
+        super({ sink, stepAngleRad: STEP_ANGLE_RAD });
         this.ticksPerBucket = computeTicksPerBucket(this.pacer.dt);
         this.axisByMotorId = new Map();
         this.driverToAxis = new Map(MOTOR_AXIS_MAP);
-        // The player stands in for the remote boards, which apply M569 S to the logical steps
-        // the main board sends over CAN when they start each move: a reversed driver turns its
-        // motor the other way, and a change also reaches moves sent earlier that start later.
-        // Torque rows already carry RRF's direction handling and play unchanged. Changing
-        // direction keeps the motors' positions.
-        // Motor id -> "runs forwards", declared for recordings (setDriverDirections).
         this.declaredDirections = new Map();
-        // Motor id -> [{ when, forwards }] in firmware ticks for the unit being played (see
-        // _playCsvUnit), from its direction rows after any declared directions.
         this.directionTimeline = new Map();
-        // Live replies must state every driver's direction; recordings fall back to RRF's
-        // default (forwards) for drivers their config never sets.
         this.requireFirmwareDirections = false;
         this.baselineEmitted = false;
         this._resetState();
     }
 
-    // Declares a recording's directions, e.g. from its config's M569 S lines (see
-    // rrfFirmwareModel.js): motor id -> "runs forwards". Direction rows in the recording
-    // still apply from their time on. Live replies ignore these.
     setDriverDirections(driverDirections) {
         this.declaredDirections = new Map();
-        const entries = driverDirections instanceof Map
-            ? Array.from(driverDirections.entries())
-            : Array.isArray(driverDirections) ? driverDirections : Object.entries(driverDirections || {});
-        for (const [driver, forwards] of entries) {
-            const descriptor = parseRrfDriveSpecifier(driver);
-            if (descriptor) {
-                this.declaredDirections.set(rrfMotorId(descriptor.canAddress, descriptor.driver), forwards !== false);
-            }
+        for (const [driver, forwards] of toEntries(driverDirections)) {
+            const d = parseRrfDriveSpecifier(driver);
+            if (d) this.declaredDirections.set(rrfMotorId(d.canAddress, d.driver), forwards !== false);
         }
     }
 
-    _recordDirection({ motorId, driver, forwards, when }) {
-        let timeline = this.directionTimeline.get(motorId);
-        if (!timeline) {
-            timeline = [];
-            this.directionTimeline.set(motorId, timeline);
+    setDriverToAxis(driverToAxis) {
+        const next = new Map();
+        for (const [driver, axis] of toEntries(driverToAxis)) {
+            const d = parseRrfDriveSpecifier(driver);
+            const axisName = typeof axis === 'string' ? axis.toUpperCase() : '';
+            if (d && axisName) next.set(rrfMotorId(d.canAddress, d.driver), axisName);
         }
-        // The firmware stamps a direction row with the time it changed, so one unit's rows
-        // come in time order; anything else would make the direction of a move ambiguous.
-        if (timeline.length > 0 && timeline[timeline.length - 1].when > when) {
-            throw new Error(`RRF driver ${driver} changed direction at tick ${when}, before its previous change at tick ${timeline[timeline.length - 1].when}`);
-        }
-        timeline.push({ when, forwards });
-    }
-
-    // The direction a driver uses for a move starting at firmware tick `when`.
-    _directionAt(motorId, when) {
-        const timeline = this.directionTimeline.get(motorId);
-        let index = timeline ? timeline.length - 1 : -1;
-        while (index >= 0 && timeline[index].when > when) {
-            index -= 1;
-        }
-        if (index >= 0) {
-            return timeline[index].forwards;
-        }
-        if (this.requireFirmwareDirections) {
-            throw new Error(`The firmware reported no direction for RRF driver ${typeof motorId === 'number' ? `${motorId}.0` : motorId} before tick ${when}`);
-        }
-        return true;
-    }
-
-    // Plays one unit of firmware motion: a live reply or a whole recording. A direction row
-    // can follow moves that were sent before it but start after it, so the unit's direction
-    // rows are all read before its moves are decoded. `readLines()` yields the unit's lines
-    // afresh on each call. The unit starts from `declared` directions only.
-    async _playCsvUnit(readLines, declared) {
-        this.directionTimeline = new Map();
-        for (const [motorId, forwards] of declared) {
-            this.directionTimeline.set(motorId, [{ when: -Infinity, forwards }]);
-        }
-        for (const line of readLines()) {
-            const direction = parseRrfDirectionRow(typeof line === 'string' ? line.trim() : '');
-            if (direction) {
-                this._recordDirection(direction);
-            }
-        }
-        await this._consumeCsvLines(readLines());
+        this.driverToAxis = next.size > 0 ? next : new Map(MOTOR_AXIS_MAP);
+        this._resetState();
     }
 
     setDt(dt) {
@@ -151,578 +104,234 @@ export class RrfCanPlayer {
     }
 
     _resetState() {
-        this.axisStates = new Map();
-        this.spoolAxisOrder = [];
-        this.axisAngles = new Map();
-        this.bucketSteps = new Map();
-        this.bucketExtrusion = new Map();
+        this._resetBaseState();
         this.bucketControls = new Map();
-        this.nextBucketToEmit = 0;
-        this.maxBucketSeen = -1;
-        // Shifts firmware ticks onto the playback timeline (see playReply).
         this.tickShift = 0;
         this.anchorPending = false;
-        this.pacer.reset();
         this.activeAxes = new Set();
-        this.usedAxes = new Set();
         this.axisByMotorId.clear();
         this.baselineEmitted = false;
     }
 
-    setDriverToAxis(driverToAxis) {
-        const entries = driverToAxis instanceof Map
-            ? Array.from(driverToAxis.entries())
-            : Array.isArray(driverToAxis)
-                ? driverToAxis
-                : Object.entries(driverToAxis || {});
-        const next = new Map();
-        for (const [driver, axis] of entries) {
-            const descriptor = parseRrfDriveSpecifier(driver);
-            const axisName = typeof axis === 'string' ? axis.toUpperCase() : '';
-            if (descriptor && axisName) {
-                next.set(rrfMotorId(descriptor.canAddress, descriptor.driver), axisName);
-            }
+    _recordDirection({ motorId, driver, forwards, when }) {
+        let timeline = this.directionTimeline.get(motorId);
+        if (!timeline) this.directionTimeline.set(motorId, (timeline = []));
+        if (timeline.length > 0 && timeline[timeline.length - 1].when > when) {
+            throw new Error(`RRF driver ${driver} changed direction at tick ${when}, before its previous change at tick ${timeline[timeline.length - 1].when}`);
         }
-        this.driverToAxis = next.size > 0 ? next : new Map(MOTOR_AXIS_MAP);
-        this._resetState();
+        timeline.push({ when, forwards });
+    }
+
+    _directionAt(motorId, when) {
+        const timeline = this.directionTimeline.get(motorId);
+        let idx = timeline ? timeline.length - 1 : -1;
+        while (idx >= 0 && timeline[idx].when > when) idx -= 1;
+        if (idx >= 0) return timeline[idx].forwards;
+        if (this.requireFirmwareDirections) {
+            throw new Error(`The firmware reported no direction for RRF driver ${typeof motorId === 'number' ? `${motorId}.0` : motorId} before tick ${when}`);
+        }
+        return true;
+    }
+
+    async _playCsvUnit(readLines, declared) {
+        this.directionTimeline = new Map();
+        for (const [motorId, forwards] of declared) {
+            this.directionTimeline.set(motorId, [{ when: -Infinity, forwards }]);
+        }
+        for (const line of readLines()) {
+            const direction = parseRrfDirectionRow(typeof line === 'string' ? line.trim() : '');
+            if (direction) this._recordDirection(direction);
+        }
+        await this._consumeCsvLines(readLines());
     }
 
     _ensureAxisState(axis) {
-        if (!axis) {
-            return null;
-        }
+        if (!axis) return null;
         let state = this.axisStates.get(axis);
-        if (!state) {
-            state = {
-                lastTick: 0,
-                active: false,
-                hasSteps: false,
-            };
-            this.axisStates.set(axis, state);
-        }
+        if (!state) this.axisStates.set(axis, (state = { lastTick: 0, active: false, hasSteps: false }));
         return state;
     }
 
-    _ensureBucketMap(axis) {
-        let map = this.bucketSteps.get(axis);
-        if (!map) {
-            map = new Map();
-            this.bucketSteps.set(axis, map);
-        }
-        return map;
-    }
-
     _assignAxisName(motorId) {
-        if (this.axisByMotorId.has(motorId)) {
-            return this.axisByMotorId.get(motorId);
-        }
-        // A configured motor keeps its axis; an unconfigured one takes an axis no
-        // configured motor claims, so the order motors appear in never remaps them.
+        if (this.axisByMotorId.has(motorId)) return this.axisByMotorId.get(motorId);
         const configured = new Set(this.driverToAxis.values());
         let axis = this.driverToAxis.get(motorId);
         if (!axis || this.usedAxes.has(axis)) {
-            axis = DEFAULT_AXIS_ORDER.find(candidate => !this.usedAxes.has(candidate) && !configured.has(candidate));
-        }
-        if (!axis) {
-            axis = `M${motorId}`;
+            axis = DEFAULT_AXIS_ORDER.find((c) => !this.usedAxes.has(c) && !configured.has(c)) || `M${motorId}`;
         }
         this.axisByMotorId.set(motorId, axis);
         this.usedAxes.add(axis);
-        if (axis !== 'E' && !this.spoolAxisOrder.includes(axis)) {
-            this.spoolAxisOrder.push(axis);
-        }
+        if (axis !== 'E' && !this.spoolAxisOrder.includes(axis)) this.spoolAxisOrder.push(axis);
         this._ensureAxisState(axis);
         return axis;
     }
 
-    _markAxisActive(axis) {
-        const state = this._ensureAxisState(axis);
-        if (!state) {
-            return;
-        }
-        state.active = true;
-        this.activeAxes.add(axis);
-        if (!this.axisAngles.has(axis)) {
-            this.axisAngles.set(axis, 0);
-        }
-    }
-
     _readyBucketThreshold(force = false) {
-        if (force) {
-            return this.maxBucketSeen + 1;
-        }
-        if (this.maxBucketSeen < 0 || this.activeAxes.size === 0) {
-            return null;
-        }
+        if (force) return this.maxBucketSeen + 1;
+        if (this.maxBucketSeen < 0 || this.activeAxes.size === 0) return null;
         let minBucket = Infinity;
-        let hasBlockingAxis = false;
+        let hasBlocking = false;
         for (const axis of this.activeAxes) {
             const state = this.axisStates.get(axis);
-            if (!state) {
-                continue;
-            }
-            if (!state.hasSteps && state.lastTick === 0) {
-                continue;
-            }
-            hasBlockingAxis = true;
-            const bucket = Math.floor(state.lastTick / this.ticksPerBucket);
-            minBucket = Math.min(minBucket, bucket);
+            if (!state || (!state.hasSteps && state.lastTick === 0)) continue;
+            hasBlocking = true;
+            minBucket = Math.min(minBucket, Math.floor(state.lastTick / this.ticksPerBucket));
         }
-        if (!hasBlockingAxis) {
-            return this.maxBucketSeen + 1;
-        }
-        return minBucket;
+        return hasBlocking ? minBucket : this.maxBucketSeen + 1;
     }
 
-    async _flushReadyBuckets(force = false) {
-        const threshold = this._readyBucketThreshold(force);
-        if (threshold == null) {
-            return;
-        }
-        const upperBound = Math.min(threshold, this.maxBucketSeen + 1);
-        while (this.nextBucketToEmit < upperBound) {
-            await this._emitBucket(this.nextBucketToEmit);
-            this.nextBucketToEmit += 1;
-        }
-        await this.pacer.flushIdle();
+    _takeBucketPrefixCommands(bucketIdx) {
+        const controls = this.bucketControls.get(bucketIdx);
+        if (!controls) return [];
+        this.bucketControls.delete(bucketIdx);
+        return [...controls];
     }
 
     async _emitBucket(bucketIdx) {
         await this.pacer.beginStep();
-
-        const bucketCommands = [];
-        const controls = this.bucketControls.get(bucketIdx);
-        if (controls) {
-            for (const control of controls) {
-                bucketCommands.push(control);
-            }
-            this.bucketControls.delete(bucketIdx);
-        }
-
-        let changed = false;
-        const moveCmd = { type: 'Move' };
-
-        for (const axis of this.spoolAxisOrder) {
-            const state = this.axisStates.get(axis);
-            if (!this.axisAngles.has(axis)) {
-                this.axisAngles.set(axis, state?.baseAngle || 0);
-            }
-            const axisMap = this.bucketSteps.get(axis);
-            const deltaSteps = axisMap ? axisMap.get(bucketIdx) || 0 : 0;
-            if (deltaSteps !== 0) {
-                const current = this.axisAngles.get(axis) || 0;
-                const newAngle = current + deltaSteps * STEP_ANGLE_RAD;
-                this.axisAngles.set(axis, newAngle);
-                changed = true;
-            }
-            moveCmd[axis] = this.axisAngles.get(axis) || 0;
-            if (axisMap) {
-                axisMap.delete(bucketIdx);
-                if (axisMap.size === 0) {
-                    this.bucketSteps.delete(axis);
-                }
-            }
-        }
-
-        const extrusionDelta = this.bucketExtrusion.get(bucketIdx) || 0;
-        if (extrusionDelta !== 0) {
-            moveCmd.E = extrusionDelta;
-            changed = true;
-        }
-        if (this.bucketExtrusion.has(bucketIdx)) {
-            this.bucketExtrusion.delete(bucketIdx);
-        }
-
-        if (!changed && bucketIdx === 0) {
-            for (const axis of this.spoolAxisOrder) {
-                if ((this.axisAngles.get(axis) || 0) !== 0) {
-                    changed = true;
-                    break;
-                }
-            }
-        }
-
-        // If nothing has been emitted yet, ensure we send an explicit baseline at bucket 0
-        if (!changed && bucketCommands.length === 0 && bucketIdx === 0 && !this.baselineEmitted) {
-            changed = true;
-        }
-
-        if (changed || this.preserveTiming) {
-            bucketCommands.push(moveCmd);
-        }
-
-        if (bucketIdx === 0 && bucketCommands.length > 0) {
-            this.baselineEmitted = true;
-        }
-
-        await this.pacer.endStep(bucketCommands.length > 1
-            ? { type: 'Frame', commands: bucketCommands }
-            : bucketCommands[0] ?? null);
-    }
-
-    _recordBucketSteps(axis, bucketIdx, delta) {
-        if (!Number.isFinite(delta) || delta === 0) {
-            return;
-        }
-        const axisMap = this._ensureBucketMap(axis);
-        axisMap.set(bucketIdx, (axisMap.get(bucketIdx) || 0) + delta);
-        this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-    }
-
-    _recordBucketExtrusion(bucketIdx, delta) {
-        if (!Number.isFinite(delta) || delta === 0) {
-            return;
-        }
-        this.bucketExtrusion.set(bucketIdx, (this.bucketExtrusion.get(bucketIdx) || 0) + delta);
-        this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-    }
-
-    _distributeEvenly(startTick, durationTicks, totalValue, accumulate) {
-        distributeEvenly({
-            startTick,
-            durationTicks,
-            totalValue,
-            bucketSize: this.ticksPerBucket,
-            accumulate,
-            setMaxBucket: (bucketIdx) => {
-                this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-            },
+        const needsBaseline = bucketIdx === 0 && !this.baselineEmitted && !this.bucketControls.has(bucketIdx);
+        const entry = this._buildBucketCommand(bucketIdx, {
+            emitInitialNonZero: true,
+            forceEmitMove: Boolean(this.preserveTiming || needsBaseline),
         });
-    }
-
-    _createMotionProfile(row) {
-        return createMotionProfile(row);
-    }
-
-    _distributeWithProfile(startTick, profile, accumulateNormalized) {
-        distributeWithProfile({
-            startTick,
-            profile,
-            bucketSize: this.ticksPerBucket,
-            accumulateNormalized,
-            setMaxBucket: (bucket) => {
-                this.maxBucketSeen = Math.max(this.maxBucketSeen, bucket);
-            },
-        });
+        if (bucketIdx === 0 && entry) this.baselineEmitted = true;
+        await this.pacer.endStep(entry);
     }
 
     _handleMovement(row) {
         if (this.anchorPending) {
-            // A live reply starts at the timeline's frontier, keeping its phase within a bucket.
             this.anchorPending = false;
             this.tickShift = (this.nextBucketToEmit - Math.floor(row.whenToExecute / this.ticksPerBucket)) * this.ticksPerBucket;
         }
-        const whenToExecute = row.whenToExecute + this.tickShift;
-        const {
-            motorId,
-            accelTicks,
-            steadyTicks,
-            decelTicks,
-            steps: logicalSteps,
-            isExtruder,
-        } = row;
+        const startTick = row.whenToExecute + this.tickShift;
+        const { motorId, accelTicks, steadyTicks, decelTicks, steps: logicalSteps, isExtruder } = row;
         const steps = logicalSteps !== 0 && !this._directionAt(motorId, row.whenToExecute) ? -logicalSteps : logicalSteps;
-
         const axis = this._assignAxisName(motorId);
         const totalTicks = accelTicks + steadyTicks + decelTicks;
         if (totalTicks > 0) {
-            const endBucket = Math.ceil((whenToExecute + totalTicks) / this.ticksPerBucket) - 1;
-            this.maxBucketSeen = Math.max(this.maxBucketSeen, endBucket);
+            this.maxBucketSeen = Math.max(this.maxBucketSeen, Math.ceil((startTick + totalTicks) / this.ticksPerBucket) - 1);
         }
         const state = this._ensureAxisState(axis);
         if (state) {
-            state.lastTick = Math.max(state.lastTick, whenToExecute + totalTicks);
+            state.lastTick = Math.max(state.lastTick, startTick + totalTicks);
+            if (steps !== 0) state.hasSteps = true;
+            state.active = true;
         }
-
         const extrudes = axis === 'E' || isExtruder;
-        const startTick = whenToExecute;
-        const profile = this._createMotionProfile(row);
-        const useProfile = profile && profile.totalTicks > 0;
-        const distribute = (bucketIdx, normalizedDelta) => {
-            const deltaValue = steps * normalizedDelta;
-            if (extrudes) {
-                this._recordBucketExtrusion(bucketIdx, deltaValue * EXTRUDER_MM_PER_STEP_RRF);
-            } else {
-                this._recordBucketSteps(axis, bucketIdx, deltaValue);
-            }
-        };
-        if (useProfile) {
-            this._distributeWithProfile(startTick, profile, distribute);
-        } else if (extrudes) {
-            const extrusionMm = steps * EXTRUDER_MM_PER_STEP_RRF;
-            this._distributeEvenly(startTick, totalTicks, extrusionMm, (bucketIdx, delta) => {
-                this._recordBucketExtrusion(bucketIdx, delta);
+        const profile = createMotionProfile(row);
+        const setMaxBucket = (b) => { this.maxBucketSeen = Math.max(this.maxBucketSeen, b); };
+        if (profile && profile.totalTicks > 0) {
+            distributeWithProfile({
+                startTick, profile, bucketSize: this.ticksPerBucket, setMaxBucket,
+                accumulateNormalized: (b, frac) => (extrudes
+                    ? this._recordBucketExtrusion(b, steps * frac * EXTRUDER_MM_PER_STEP_RRF)
+                    : this._recordBucketSteps(axis, b, steps * frac)),
             });
         } else {
-            this._distributeEvenly(startTick, totalTicks, steps, (bucketIdx, delta) => {
-                this._recordBucketSteps(axis, bucketIdx, delta);
+            distributeEvenly({
+                startTick, durationTicks: totalTicks, bucketSize: this.ticksPerBucket, setMaxBucket,
+                totalValue: extrudes ? steps * EXTRUDER_MM_PER_STEP_RRF : steps,
+                accumulate: (b, delta) => (extrudes ? this._recordBucketExtrusion(b, delta) : this._recordBucketSteps(axis, b, delta)),
             });
         }
-
-        if (state && steps !== 0) {
-            state.hasSteps = true;
-        }
-        this._markAxisActive(axis);
+        this.activeAxes.add(axis);
+        if (!this.axisAngles.has(axis)) this.axisAngles.set(axis, 0);
     }
 
-    _parseTorqueRow(line) {
-        if (!line || !line.startsWith('T,')) {
-            return null;
-        }
+    _handleTorque(line) {
+        if (!line.startsWith('T,')) return false;
         const parts = line.split(',');
-        if (parts.length < 3) {
-            return null;
-        }
-        const descriptor = parseRrfDriveSpecifier(parts[1]);
-        const torqueNm = Number(parts[2]);
-        if (!descriptor || !Number.isFinite(torqueNm)) {
-            return null;
-        }
-        return { motorId: rrfMotorId(descriptor.canAddress, descriptor.driver), torqueNm };
-    }
-
-    // Untimestamped CSV torque/position rows flush completed buckets and attach
-    // in order to the frontier bucket (nextBucketToEmit) so they apply before
-    // any co-timed Move in one physics step without shifting firmware buckets.
-    _handleTorque(row) {
-        const { motorId, torqueNm } = row;
+        const d = parts.length >= 3 ? parseRrfDriveSpecifier(parts[1]) : null;
+        const torqueNm = parts.length >= 3 ? Number(parts[2]) : NaN;
+        if (!d || !Number.isFinite(torqueNm)) return false;
+        const motorId = rrfMotorId(d.canAddress, d.driver);
         const axis = this._assignAxisName(motorId);
-        if (!axis) {
-            return;
-        }
-        const isPositionMode = Math.abs(torqueNm) < 1e-9;
-        const command = isPositionMode
+        if (!axis) return true;
+        const cmd = Math.abs(torqueNm) < 1e-9
             ? { type: 'SetPositionMode', axis, driver: motorId }
             : { type: 'SetTorqueMode', axis, driver: motorId, torqueNm };
         const bucketIdx = this.nextBucketToEmit;
-        let controls = this.bucketControls.get(bucketIdx);
-        if (!controls) {
-            controls = [];
-            this.bucketControls.set(bucketIdx, controls);
-        }
-        controls.push(command);
+        const controls = this.bucketControls.get(bucketIdx) || [];
+        controls.push(cmd);
+        this.bucketControls.set(bucketIdx, controls);
         this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
+        return true;
     }
 
     async _consumeCsvLines(lineIterable) {
         let metadataHandled = false;
         let lastWhen = null;
-
         for await (const rawLine of lineIterable) {
             const line = typeof rawLine === 'string' ? rawLine.trim() : '';
-            if (!line) {
-                continue;
-            }
+            if (!line) continue;
             if (!metadataHandled && line.startsWith('{')) {
                 metadataHandled = true;
                 continue;
             }
             metadataHandled = true;
-
-            if (parseRrfDirectionRow(line)) {
-                continue;
-            }
-
-            const torque = this._parseTorqueRow(line);
-            if (torque) {
+            if (parseRrfDirectionRow(line)) continue;
+            if (line.startsWith('T,')) {
                 await this._flushReadyBuckets();
                 await this.pacer.waitWhilePaused();
-                this._handleTorque(torque);
+                this._handleTorque(line);
                 await this.pacer.yieldForControls();
                 continue;
             }
-
             const movements = parseCanMotionRow(line);
-            if (movements.length === 0) {
-                continue;
-            }
+            if (movements.length === 0) continue;
             const { whenToExecute } = movements[0];
-            if (lastWhen !== null && whenToExecute !== lastWhen) {
-                await this._flushReadyBuckets();
-            }
-            for (const movement of movements) {
-                if (movements.length === 1 || movement.steps !== 0 || this.driverToAxis.has(movement.motorId)) {
-                    this._handleMovement(movement);
-                }
+            if (lastWhen !== null && whenToExecute !== lastWhen) await this._flushReadyBuckets();
+            for (const m of movements) {
+                if (movements.length === 1 || m.steps !== 0 || this.driverToAxis.has(m.motorId)) this._handleMovement(m);
             }
             lastWhen = whenToExecute;
         }
         await this._flushReadyBuckets(true);
     }
 
-    async _parseCsvStream(stream) {
-        // Held in memory: a direction row late in the file can reverse moves sent before it.
-        const text = await readStreamText(stream);
-        await this._playCsvUnit(() => linesOf(text), this.declaredDirections);
-    }
-
-    async _readStreamToArrayBuffer(stream) {
-        if (!stream || typeof stream.getReader !== 'function') {
-            return new ArrayBuffer(0);
-        }
-        const reader = stream.getReader();
-        const chunks = [];
-        let totalLength = 0;
-        try {
-            while (true) {
-                const { value, done } = await reader.read();
-                if (done) {
-                    break;
-                }
-                if (value == null) {
-                    continue;
-                }
-                let chunk;
-                if (value instanceof Uint8Array) {
-                    chunk = value;
-                } else if (value instanceof ArrayBuffer) {
-                    chunk = new Uint8Array(value);
-                } else {
-                    continue;
-                }
-                chunks.push(chunk);
-                totalLength += chunk.byteLength;
-            }
-        } finally {
-            if (reader.releaseLock) {
-                reader.releaseLock();
-            }
-        }
-        if (chunks.length === 0) {
-            return new ArrayBuffer(0);
-        }
-        if (chunks.length === 1) {
-            const [single] = chunks;
-            if (single.byteOffset === 0 && single.byteLength === single.buffer.byteLength) {
-                return single.buffer;
-            }
-        }
-        const merged = new Uint8Array(totalLength);
-        let offset = 0;
-        for (const chunk of chunks) {
-            merged.set(chunk, offset);
-            offset += chunk.byteLength;
-        }
-        return merged.buffer;
-    }
-
     async _parseBinaryStream(stream) {
-        const buffer = await this._readStreamToArrayBuffer(stream);
-        if (!buffer || buffer.byteLength === 0) {
-            return;
-        }
+        const buffer = await readStreamArrayBuffer(stream);
+        if (!buffer.byteLength) return;
         const view = new DataView(buffer);
-        const totalLength = view.byteLength;
+        const total = view.byteLength;
         let offset = 0;
-
-        const ensureAvailable = (size) => {
-            if (offset + size > totalLength) {
-                throw new Error('Unexpected end of CAN data');
-            }
+        const take = (n) => {
+            if (offset + n > total) throw new Error('Unexpected end of CAN data');
+            const pos = offset;
+            offset += n;
+            return pos;
         };
-
-        let ctxTime = 0;
-        let ctxCol3 = 0;
-        let ctxCol4 = 0;
-        let ctxCol5 = 0;
-        let ctxAccel = 0.0;
-        let ctxDecel = 0.0;
-        let lastWhen = null;
-
-        while (offset < totalLength) {
-            ensureAvailable(2);
-            const mask = view.getUint8(offset++);
-            const count = view.getUint8(offset++);
-            // Bit 6 selects the extended address, driver and type header
-            // written by csv2can.py. Legacy items always target driver zero.
-            const extendedMotorId = (mask & 0x40) !== 0;
-
-            if (mask & 1) {
-                ensureAvailable(8);
-                ctxTime = readUint64LEAsNumber(view, offset);
-                offset += 8;
-            }
-            if (mask & 2) {
-                ensureAvailable(4);
-                ctxCol3 = view.getInt32(offset, true);
-                offset += 4;
-            }
-            if (mask & 4) {
-                ensureAvailable(4);
-                ctxCol4 = view.getInt32(offset, true);
-                offset += 4;
-            }
-            if (mask & 8) {
-                ensureAvailable(4);
-                ctxCol5 = view.getInt32(offset, true);
-                offset += 4;
-            }
-            if (mask & 16) {
-                ensureAvailable(4);
-                ctxAccel = view.getFloat32(offset, true);
-                offset += 4;
-            }
-            if (mask & 32) {
-                ensureAvailable(4);
-                ctxDecel = view.getFloat32(offset, true);
-                offset += 4;
-            }
-
+        let ctxTime = 0, ctxCol3 = 0, ctxCol4 = 0, ctxCol5 = 0, ctxAccel = 0, ctxDecel = 0, lastWhen = null;
+        while (offset < total) {
+            const mask = view.getUint8(take(1));
+            const count = view.getUint8(take(1));
+            const extended = (mask & 0x40) !== 0;
+            if (mask & 1) ctxTime = readUint64LEAsNumber(view, take(8));
+            if (mask & 2) ctxCol3 = view.getInt32(take(4), true);
+            if (mask & 4) ctxCol4 = view.getInt32(take(4), true);
+            if (mask & 8) ctxCol5 = view.getInt32(take(4), true);
+            if (mask & 16) ctxAccel = view.getFloat32(take(4), true);
+            if (mask & 32) ctxDecel = view.getFloat32(take(4), true);
             for (let i = 0; i < count; i += 1) {
-                const headerSize = extendedMotorId ? 2 : 1;
-                ensureAvailable(headerSize);
-                const header = extendedMotorId ? view.getUint16(offset, true) : view.getUint8(offset);
-                offset += headerSize;
-                const typeCode = extendedMotorId ? (header >> 10) & 0x03 : header >> 6;
-                const canAddress = header & (extendedMotorId ? 0x7F : 0x3F);
-                const driver = extendedMotorId ? (header >> 7) & 0x07 : 0;
+                const header = extended ? view.getUint16(take(2), true) : view.getUint8(take(1));
+                const typeCode = extended ? (header >> 10) & 0x03 : header >> 6;
+                const canAddress = header & (extended ? 0x7F : 0x3F);
+                const driver = extended ? (header >> 7) & 0x07 : 0;
                 const motorId = rrfMotorId(canAddress, driver);
-                let value;
-                switch (typeCode) {
-                    case 0:
-                        ensureAvailable(1);
-                        value = view.getInt8(offset);
-                        offset += 1;
-                        break;
-                    case 1:
-                        ensureAvailable(2);
-                        value = view.getInt16(offset, true);
-                        offset += 2;
-                        break;
-                    case 2:
-                        ensureAvailable(4);
-                        value = view.getInt32(offset, true);
-                        offset += 4;
-                        break;
-                    case 3:
-                        ensureAvailable(4);
-                        value = view.getFloat32(offset, true);
-                        offset += 4;
-                        break;
-                    default:
-                        throw new Error(`Unsupported CAN type code: ${typeCode}`);
+                const value = typeCode === 0 ? view.getInt8(take(1))
+                    : typeCode === 1 ? view.getInt16(take(2), true)
+                    : typeCode === 2 ? view.getInt32(take(4), true)
+                    : typeCode === 3 ? view.getFloat32(take(4), true)
+                    : (() => { throw new Error(`Unsupported CAN type code: ${typeCode}`); })();
+                if (lastWhen !== null && ctxTime !== lastWhen) await this._flushReadyBuckets();
+                if (!extended || value !== 0 || this.driverToAxis.has(motorId)) {
+                    this._handleMovement({
+                        motorId, canAddress, driver, whenToExecute: ctxTime,
+                        accelTicks: ctxCol3, steadyTicks: ctxCol4, decelTicks: ctxCol5,
+                        steps: value, isExtruder: typeCode === 3, acceleration: ctxAccel, deceleration: ctxDecel,
+                    });
                 }
-                const whenToExecute = ctxTime;
-                if (lastWhen !== null && whenToExecute !== lastWhen) {
-                    await this._flushReadyBuckets();
-                }
-                const movement = {
-                    motorId,
-                    canAddress,
-                    driver,
-                    whenToExecute,
-                    accelTicks: ctxCol3,
-                    steadyTicks: ctxCol4,
-                    decelTicks: ctxCol5,
-                    steps: value,
-                    isExtruder: typeCode === 3,
-                    acceleration: ctxAccel,
-                    deceleration: ctxDecel,
-                };
-                if (!extendedMotorId || value !== 0 || this.driverToAxis.has(motorId)) {
-                    this._handleMovement(movement);
-                }
-                lastWhen = whenToExecute;
+                lastWhen = ctxTime;
             }
         }
         await this._flushReadyBuckets(true);
@@ -735,21 +344,14 @@ export class RrfCanPlayer {
         if (format === FileFormat.RRF_CAN_BINARY) {
             await this._parseBinaryStream(stream);
         } else {
-            await this._parseCsvStream(stream);
+            const text = await readStreamText(stream);
+            const lines = text.split('\n');
+            await this._playCsvUnit(() => lines, this.declaredDirections);
         }
         await this._flushReadyBuckets(true);
         await this.pacer.flushIdle();
     }
 
-    // Plays one live firmware reply's motion rows (CAN CSV) after the previous reply.
-    // The firmware time between replies passes as free simulator steps while the
-    // host waits, so a reply starts at the frontier; its own idle gaps, co-timed rows
-    // and torque rows play exactly as they would from a capture.
-    // A reply is the complete capture of one G-code and the authority on its directions: the
-    // firmware states every remote driver's direction at its start and when an M569 S
-    // changes one. Nothing carries over from earlier replies or declared directions, so
-    // a move whose driver's direction the reply does not state is refused. The host
-    // replies only once all motion has finished, so no move spans two replies.
     async playReply(lines) {
         this.anchorPending = true;
         this.requireFirmwareDirections = true;
@@ -761,20 +363,17 @@ export class RrfCanPlayer {
     handleMessage(data) {
         if (data.type === 'set_driver_to_axis') {
             this.setDriverToAxis(data.driverToAxis);
-            // A reused worker never keeps the previous machine's directions.
             this.setDriverDirections(data.driverDirections);
         }
     }
 }
 
-// The worker entry: serves a player over the worker message protocol.
 export function serveRrfCanPlayer(scope) {
     serveFirmwarePlayer(scope, new RrfCanPlayer({ sink: workerSink(scope) }), {
         label: 'RrfCanPlayer',
         formatFor: (name, { fetched }) => {
             const format = detectFileFormat(name);
-            if (isRrfFormat(format)) return format;
-            return fetched ? FileFormat.RRF_CAN : null;
+            return isRrfFormat(format) ? format : (fetched ? FileFormat.RRF_CAN : null);
         },
     });
 }
