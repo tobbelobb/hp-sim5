@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 e3ce044affc989d00234 | 2026-12-15T21:35 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 e3ce044affc989d00234 | 2026-12-15T21:33 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 e3ce044affc989d00234 | 2026-12-15T21:29 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 0001b59b7d33a2c8228c | 2026-12-15T21:06 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
@@ -158,6 +159,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 598a5ca3c21a5537823d | 2026-12-15T21:35 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 598a5ca3c21a5537823d | 2026-12-15T21:33 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 598a5ca3c21a5537823d | 2026-12-15T21:29 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 fcdb50f6bcbe502a3403 | 2026-12-15T21:06 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
@@ -308,6 +310,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:35 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:33 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:29 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 35e31d3047f1d3747540 | 2026-12-15T21:06 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
@@ -458,6 +461,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 d1e016b43273af7d8617 | 2026-12-15T21:35 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 d1e016b43273af7d8617 | 2026-12-15T21:33 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 d1e016b43273af7d8617 | 2026-12-15T21:29 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 44a2fa5a13048de7994e | 2026-12-15T21:06 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
@@ -608,6 +612,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 82202637795d383a9623 | 2026-12-15T21:35 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 82202637795d383a9623 | 2026-12-15T21:33 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 82202637795d383a9623 | 2026-12-15T21:29 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 f45a513daafb8b4349df | 2026-12-15T21:06 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
@@ -680,6 +685,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 252330bc2f7263ba6dfc | 2026-12-15T21:35 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 252330bc2f7263ba6dfc | 2026-12-15T21:33 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 252330bc2f7263ba6dfc | 2026-12-15T21:29 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 cf139a5b4083f5a8dd8d | 2026-12-15T21:06 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
@@ -752,6 +758,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| ae6b00229e | v2 50245029376ae7e4dc85 | 2026-12-15T21:35 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 50245029376ae7e4dc85 | 2026-12-15T21:33 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 50245029376ae7e4dc85 | 2026-12-15T21:29 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 59ba9656e1f7d16ae760 | 2026-12-15T21:06 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
