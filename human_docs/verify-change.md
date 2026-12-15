@@ -11,6 +11,8 @@ git fetch origin main physics-benchmark-history
 
 The recorded suite fits every clean, disturbed and noisy dataset. The physics suite runs the Rust sag test and rebuilds the tracked Wasm binary before replaying the measured paths. That build may change the working tree. Fresh measurements exercise the current checkout including local edits. The report lists the initial Git status and HEAD revision. Commit changes before running for reproducible provenance. Keep the normal integration tests and live Autocal benchmarks for changes affecting collection, firmware or convergence.
 
+The recorded suite divides the machines between two scorer processes. The combined suite runs one scorer alongside the sag and Wasm checks. The two Cargo commands run in sequence. In `comparison.json`, `elapsed_s` measures wall time through comparison, including history lookup. The per-producer durations in `seconds` can overlap. Use the shell's `time` command to include interpreter startup and writing the final report.
+
 To review two previously measured revisions without rebuilding or replaying anything, use their exact revisions. For example, this compares the physics measurements on two consecutive main commits.
 
 ```bash

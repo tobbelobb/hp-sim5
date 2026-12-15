@@ -90,3 +90,54 @@ def test_crashed_measurement_keeps_log_and_error_rows(monkeypatch, tmp_path):
     assert "compiler failed" in (tmp_path / "sag.log").read_text()
     rows = json.loads((tmp_path / "measurements.json").read_text())
     assert len(rows) == 2 and compare(rows)["failed"]
+
+
+@pytest.mark.parametrize("failure", [None, "crash", "truncated", "wrong-machine"])
+def test_split_fits_cover_each_recording_once_and_propagate_failures(tmp_path, monkeypatch, failure):
+    from autocal.tools.robustness_cases import ROBUSTNESS_MACHINES, VARIANTS
+
+    calls = []
+
+    def fit(command, **kwargs):
+        assert command[1] == verify.metrics.ROBUSTNESS_SOURCE
+        machines = command[4::2]
+        calls.extend(machines)
+        data = {m: {v: {"max_anchor_error_mm": 1.0, "accepted": True} for v in VARIANTS} for m in machines}
+        inject = ROBUSTNESS_MACHINES[0] in machines
+        if inject and failure == "wrong-machine":
+            data["other"] = data.pop(machines[0])
+        command[2].write_text("{" if inject and failure == "truncated" else json.dumps(data))
+        return subprocess.CompletedProcess(command, 1 if inject and failure == "crash" else 0)
+
+    monkeypatch.setattr(verify.subprocess, "run", fit)
+    monkeypatch.setattr(verify.metrics, "commit_date", lambda *args: None)
+    verify.measure_suite(verify.SUITES["recorded"], tmp_path, "head")
+    assert sorted(calls) == sorted(ROBUSTNESS_MACHINES)
+    rows = json.loads((tmp_path / "measurements.json").read_text())
+    assert len(rows) == len(ROBUSTNESS_MACHINES) * len(VARIANTS)
+    assert all(verify.usable(row) for row in rows) == (failure is None)
+    assert all(row["exit_code"] != 0 for row in rows) == (failure is not None)
+    assert (tmp_path / "robustness.1.json").exists()
+
+
+def test_combined_suite_overlaps_independent_fits_and_keeps_failed_attempts(monkeypatch, tmp_path):
+    import threading
+
+    barrier = threading.Barrier(2)
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command[0])
+        if command[0] in ("cargo", verify.sys.executable):
+            barrier.wait(timeout=5)
+        return subprocess.CompletedProcess(command, 1)
+
+    monkeypatch.setattr(verify.subprocess, "run", run)
+    monkeypatch.setattr(verify.metrics, "commit_date", lambda *args: None)
+    kinds = verify.SUITES["all"]
+    times = verify.measure_suite(kinds, tmp_path, "head")
+    assert set(times) == set(kinds)
+    assert calls[-1] == "npm"  # Never replay a stale Wasm after a failed build.
+    rows = json.loads((tmp_path / "measurements.json").read_text())
+    assert len(rows) == sum(len(list(verify.metrics.PRODUCERS[k]({}, verify.ROOT))) for k in kinds)
+    assert all(row["status"] == "error" for row in rows)

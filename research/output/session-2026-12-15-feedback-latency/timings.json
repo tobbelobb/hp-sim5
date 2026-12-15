@@ -1,0 +1,267 @@
+{
+  "recorded": [
+    {
+      "trial": "local-base",
+      "attempt": "1350bba2c11d4fffb9fc0cba703d2769",
+      "head": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+      "history": "102f3905dc13ab649b916aab6a72bfa9ec2399e2",
+      "changes": "",
+      "elapsed_s": 9.171,
+      "producer_s": {
+        "robustness": 7.5746384910307825
+      },
+      "series": 20,
+      "observations_sha256": "b22a5b282837c85b9cfdd44cd2bf0f4d9d48617597a577e929baa38e4f9338df"
+    },
+    {
+      "trial": "after-recorded",
+      "attempt": "4b8bd2d34a294b5dbd30d5cff813cf38",
+      "head": "d2d22554c6bffe0408e62528a263418d8b0df844",
+      "history": "102f3905dc13ab649b916aab6a72bfa9ec2399e2",
+      "changes": "",
+      "elapsed_s": 4.989,
+      "producer_s": {
+        "robustness": 3.9613398858346045
+      },
+      "series": 20,
+      "observations_sha256": "b22a5b282837c85b9cfdd44cd2bf0f4d9d48617597a577e929baa38e4f9338df"
+    }
+  ],
+  "all": [
+    {
+      "trial": "warm-all",
+      "attempt": "0d20a3da4178491dbc11df7c5210f0e2",
+      "head": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+      "history": "102f3905dc13ab649b916aab6a72bfa9ec2399e2",
+      "changes": "M .github/workflows/nodejs.yml\n M scripts/run_ci_tests.sh",
+      "elapsed_s": 14.167,
+      "producer_s": {
+        "robustness": 5.188300200738013,
+        "sag": 0.4363560117781162,
+        "iso9283": 7.998262386769056
+      },
+      "series": 40,
+      "observations_sha256": "7e5ecc9bae611084743d9707f2316457395f6c398ec7f1c124fe24e7635f0ed8"
+    },
+    {
+      "trial": "after-all",
+      "attempt": "255161a85fb74f6f8708d8fe4b6b3620",
+      "head": "d2d22554c6bffe0408e62528a263418d8b0df844",
+      "history": "102f3905dc13ab649b916aab6a72bfa9ec2399e2",
+      "changes": "",
+      "elapsed_s": 10.496,
+      "producer_s": {
+        "sag": 0.33137029921635985,
+        "iso9283": 9.57640526490286,
+        "robustness": 7.464183096773922
+      },
+      "series": 40,
+      "observations_sha256": "7e5ecc9bae611084743d9707f2316457395f6c398ec7f1c124fe24e7635f0ed8"
+    }
+  ],
+  "cold": {
+    "workflow": 49641434510,
+    "attempt": 1,
+    "commit": "9377aaa0bfd8dc2775f3bc91623773d853c8e609",
+    "jobs": [
+      {
+        "name": "Autocal B",
+        "job": 152889117810,
+        "start": "2026-12-15T20:36:20Z",
+        "end": "2026-12-15T20:40:33Z",
+        "status": "success"
+      },
+      {
+        "name": "Fast tests",
+        "job": 152889118398,
+        "start": "2026-12-15T20:36:20Z",
+        "end": "2026-12-15T20:43:46Z",
+        "status": "success"
+      },
+      {
+        "name": "Slow integration",
+        "job": 152889118419,
+        "start": "2026-12-15T20:36:20Z",
+        "end": "2026-12-15T20:47:21Z",
+        "status": "success"
+      },
+      {
+        "name": "Autocal A",
+        "job": 152889118453,
+        "start": "2026-12-15T20:36:20Z",
+        "end": "2026-12-15T20:43:46Z",
+        "status": "success"
+      }
+    ],
+    "slow_ccache_hits": 0,
+    "slow_ccache_calls": 119
+  },
+  "warm": {
+    "workflow": 49643743028,
+    "attempt": 1,
+    "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+    "jobs": [
+      {
+        "name": "Fast tests",
+        "job": 152897369465,
+        "start": "2026-12-15T20:47:54Z",
+        "end": "2026-12-15T20:53:35Z",
+        "status": "success"
+      },
+      {
+        "name": "Autocal B",
+        "job": 152897369914,
+        "start": "2026-12-15T20:47:54Z",
+        "end": "2026-12-15T20:52:44Z",
+        "status": "success"
+      },
+      {
+        "name": "Slow integration",
+        "job": 152897370018,
+        "start": "2026-12-15T20:47:55Z",
+        "end": "2026-12-15T20:58:28Z",
+        "status": "success"
+      },
+      {
+        "name": "Autocal A",
+        "job": 152897370254,
+        "start": "2026-12-15T20:47:55Z",
+        "end": "2026-12-15T20:51:22Z",
+        "status": "success"
+      },
+      {
+        "name": "collect-benchmark-history",
+        "job": 152904865740,
+        "start": "2026-12-15T20:58:31Z",
+        "end": "2026-12-15T21:00:49Z",
+        "status": "success"
+      }
+    ],
+    "slow_ccache_hits": 111,
+    "slow_ccache_calls": 119
+  },
+  "matched_autocal_b": [
+    {
+      "job": 152889117810,
+      "attempt": 1,
+      "region": "westus2",
+      "seconds": 253,
+      "prepare_s": 80,
+      "benchmark_and_upload_s": [
+        44,
+        39
+      ],
+      "ccache_hits": 0
+    },
+    {
+      "job": 152897553823,
+      "attempt": 2,
+      "region": "eastus2",
+      "seconds": 214,
+      "prepare_s": 30,
+      "benchmark_and_upload_s": [
+        46,
+        42
+      ],
+      "ccache_hits": 118
+    }
+  ],
+  "colab": [
+    {
+      "label": "base",
+      "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+      "elapsed_s": 583.1285300529562,
+      "jobs_per_hour": 12.347192135061784,
+      "bootstrap_s": 236.5,
+      "batch_exec_s": 316.02,
+      "jobs": [
+        {
+          "experiment_id": "feedback-base-0",
+          "wall_s": 313.582,
+          "steps": 324546,
+          "simulated_s": 649.092,
+          "epoch": 0,
+          "normal_completion": false,
+          "physics_engine": "rust-native",
+          "points": 20,
+          "service_wall_s": 65.634035357,
+          "sweeps": 2,
+          "firmware_compiles": 118,
+          "firmware_sha256": "1946eedf8e218b446b8bdcef68b1745809927b1bf7c9882223f82f2d00418ac4",
+          "m115": "FIRMWARE_NAME: RepRapFirmware for x86_64 (host) FIRMWARE_VERSION: 3.7.0+1 ELECTRONICS: RRF_Host FIRMWARE_DATE: 2026-12-15 21:09",
+          "scene_sha256": "7c9d154148ee80abddac0bcd73c93a74b54dc719613cf1b9ec7c2c8c951278f1",
+          "firmware_config_sha256": "8807fecd83d20862d9cc8dbaa41a5fb0ffe4c2a810846f30527b8b49bc75e79f",
+          "engine_sha256": "759ca7925a2b280fcdd66b0cc2667eb8023dc435ad35a72ce1fab1b445f5b5fa",
+          "sweeps_sha256": "31cdb57f2a94a3763269a90d1c7e4060a6a41ab512b831bd14a8594de6f6e85f"
+        },
+        {
+          "experiment_id": "feedback-base-1",
+          "wall_s": 313.566,
+          "steps": 324546,
+          "simulated_s": 649.092,
+          "epoch": 0,
+          "normal_completion": false,
+          "physics_engine": "rust-native",
+          "points": 20,
+          "service_wall_s": 65.520992751,
+          "sweeps": 2,
+          "firmware_compiles": 0,
+          "firmware_sha256": "1946eedf8e218b446b8bdcef68b1745809927b1bf7c9882223f82f2d00418ac4",
+          "m115": "FIRMWARE_NAME: RepRapFirmware for x86_64 (host) FIRMWARE_VERSION: 3.7.0+1 ELECTRONICS: RRF_Host FIRMWARE_DATE: 2026-12-15 21:09",
+          "scene_sha256": "7c9d154148ee80abddac0bcd73c93a74b54dc719613cf1b9ec7c2c8c951278f1",
+          "firmware_config_sha256": "8807fecd83d20862d9cc8dbaa41a5fb0ffe4c2a810846f30527b8b49bc75e79f",
+          "engine_sha256": "759ca7925a2b280fcdd66b0cc2667eb8023dc435ad35a72ce1fab1b445f5b5fa",
+          "sweeps_sha256": "019271efb6cd2ffef0a081ee98dcbecb7763c8b22d3c6c66e058a9b9c874ccf4"
+        }
+      ]
+    },
+    {
+      "label": "candidate",
+      "commit": "830d4507de245527befdee6dc016c0a2cc0cf737",
+      "elapsed_s": 303.8884888999164,
+      "jobs_per_hour": 23.69290138650586,
+      "bootstrap_s": 8.23,
+      "batch_exec_s": 280.85,
+      "jobs": [
+        {
+          "experiment_id": "feedback-candidate-0",
+          "wall_s": 278.606,
+          "steps": 324546,
+          "simulated_s": 649.092,
+          "epoch": 0,
+          "normal_completion": false,
+          "physics_engine": "rust-native",
+          "points": 20,
+          "service_wall_s": 53.90276793099999,
+          "sweeps": 2,
+          "firmware_compiles": 0,
+          "firmware_sha256": "4c4b22dbd3db750e898d862213104d265c045d7b91725d95f7e3f246f1ec885e",
+          "m115": "FIRMWARE_NAME: RepRapFirmware for x86_64 (host) FIRMWARE_VERSION: 3.7.0+1 ELECTRONICS: RRF_Host FIRMWARE_DATE: 2026-12-15 21:15",
+          "scene_sha256": "7c9d154148ee80abddac0bcd73c93a74b54dc719613cf1b9ec7c2c8c951278f1",
+          "firmware_config_sha256": "8807fecd83d20862d9cc8dbaa41a5fb0ffe4c2a810846f30527b8b49bc75e79f",
+          "engine_sha256": "759ca7925a2b280fcdd66b0cc2667eb8023dc435ad35a72ce1fab1b445f5b5fa",
+          "sweeps_sha256": "9bc5c192da13236fcd581765f7fcee94ab39d8d4c8a110b4d725b1d58e40168e"
+        },
+        {
+          "experiment_id": "feedback-candidate-1",
+          "wall_s": 278.352,
+          "steps": 324546,
+          "simulated_s": 649.092,
+          "epoch": 0,
+          "normal_completion": false,
+          "physics_engine": "rust-native",
+          "points": 20,
+          "service_wall_s": 54.001884863,
+          "sweeps": 2,
+          "firmware_compiles": 118,
+          "firmware_sha256": "4c4b22dbd3db750e898d862213104d265c045d7b91725d95f7e3f246f1ec885e",
+          "m115": "FIRMWARE_NAME: RepRapFirmware for x86_64 (host) FIRMWARE_VERSION: 3.7.0+1 ELECTRONICS: RRF_Host FIRMWARE_DATE: 2026-12-15 21:15",
+          "scene_sha256": "7c9d154148ee80abddac0bcd73c93a74b54dc719613cf1b9ec7c2c8c951278f1",
+          "firmware_config_sha256": "8807fecd83d20862d9cc8dbaa41a5fb0ffe4c2a810846f30527b8b49bc75e79f",
+          "engine_sha256": "759ca7925a2b280fcdd66b0cc2667eb8023dc435ad35a72ce1fab1b445f5b5fa",
+          "sweeps_sha256": "7bae77694d5834864efe3ee90c419f83d44ca049b3d8e3d16610143d753920da"
+        }
+      ]
+    }
+  ]
+}
