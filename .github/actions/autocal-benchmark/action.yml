@@ -1,0 +1,36 @@
+name: Run and upload an Autocal benchmark
+description: Run one benchmark with the shared build and upload its files before the next benchmark.
+inputs:
+  machine:
+    description: Autocal benchmark machine.
+    required: true
+  build-outcome:
+    description: Outcome of the shared simulator build.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: HP5r replay and smoke on the full benchmark revision
+      id: smoke
+      if: inputs.machine == 'hangprinter_5_pulley_reduced_hyst_stickslip' && inputs.build-outcome == 'success'
+      shell: bash
+      env:
+        MACHINE: ${{ inputs.machine }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/autocal-benchmark/$MACHINE"
+        .venv/bin/python -m pytest -v --durations=2 -m "not heavy" autocal/tests/test_hp5r_autocal.py --basetemp="$RUNNER_TEMP/autocal-benchmark/$MACHINE/hp5r-smoke"
+    - name: Run and review the benchmark
+      if: "!cancelled()"
+      shell: bash
+      env:
+        MACHINE: ${{ inputs.machine }}
+        BUILD_OUTCOME: ${{ inputs.build-outcome }}
+        HP5R_SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+      run: python3 scripts/autocal_benchmark_ci.py run "$RUNNER_TEMP/autocal-benchmark" "$MACHINE"
+    - name: Upload benchmark results, logs, and sweeps
+      if: "!cancelled()"
+      uses: actions/upload-artifact@v6
+      with:
+        name: benchmark-${{ inputs.machine }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/autocal-benchmark/${{ inputs.machine }}/
+        if-no-files-found: error
