@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f9ad17f1b4 | v2 a89c4daebec40f7a08bd | 2026-12-15T12:22 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 e6c40ac4f2722cf1cb94 | 2026-12-15T12:16 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 33c1d3a5f997c0605b46 | 2026-12-15T11:59 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 0bc74bf3a8d6c7863896 | 2026-12-14T21:53 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
@@ -147,6 +148,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f9ad17f1b4 | v2 4030422428d44d33c82f | 2026-12-15T12:22 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 9f3326a8d80364158b8a | 2026-12-15T12:16 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 68dafaca1a09f5366175 | 2026-12-15T11:59 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 bdd12fd751c3d94619c2 | 2026-12-14T21:53 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
@@ -286,6 +288,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f9ad17f1b4 | v2 df9bb1c648ff94920898 | 2026-12-15T12:22 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 714215637f6c30514a73 | 2026-12-15T12:16 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 9edeb6245b03bcfd99ca | 2026-12-15T11:59 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 a09646721e0010450fc6 | 2026-12-14T21:53 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
@@ -425,6 +428,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f9ad17f1b4 | v2 ab222a2e833a590f6664 | 2026-12-15T12:22 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 1e304374ea8cceb082d8 | 2026-12-15T12:16 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 f846b0b4a090bea78ae4 | 2026-12-15T11:59 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 f615c2b60779c57f6df2 | 2026-12-14T21:53 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
@@ -564,6 +568,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f9ad17f1b4 | v2 6719c643e793de6f3c37 | 2026-12-15T12:22 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 05e49b8629f97353cb06 | 2026-12-15T12:16 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 df3db5046ee34e6ac7b3 | 2026-12-15T11:59 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 0a67325c0eb85d62074e | 2026-12-14T21:53 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
@@ -625,6 +630,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f9ad17f1b4 | v2 cfea1875d734c992b953 | 2026-12-15T12:22 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 39108a1fe340b2c08dd7 | 2026-12-15T12:16 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 bfab0fe8616d400f852c | 2026-12-15T11:59 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 af3c98bab22d6973459a | 2026-12-14T21:53 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
