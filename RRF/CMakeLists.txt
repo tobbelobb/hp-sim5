@@ -48,6 +48,7 @@ target_sources(rrf_simulator PRIVATE
     ${SIM_ROOT_DIR}/src/HostTorqueMode.cpp
     ${SIM_ROOT_DIR}/platform/Heap.cpp
     ${SIM_ROOT_DIR}/platform/PlatformHost.cpp
+    ${SIM_ROOT_DIR}/platform/HeatHost.cpp
     ${SIM_ROOT_DIR}/platform/FirmwareUpdateHost.cpp
     ${SIM_ROOT_DIR}/can/CanCapture.cpp
     ${SIM_ROOT_DIR}/can/CanInterfaceHost.cpp
@@ -216,6 +217,7 @@ set(RRF_HEADERS_TO_USE
     GCodes/StraightProbeSettings.h
     GCodes/SimulationMode.h
     GCodes/GCodeBuffer/GCodeBuffer.h
+    Heating/HeaterCollection.h
     GCodes/GCodeBuffer/BinaryParser.h
     GCodes/GCodeBuffer/StringParser.h
     GCodes/GCodeBuffer/ExpressionParser.h
@@ -356,8 +358,6 @@ set(SHADOWING_HEADERS_TO_USE
     FreeRTOS.h
     FreeRTOSConfig.h
     task.h
-    queue.h
-    semphr.h
     RTOSIface/RTOSIface.h
     Platform/Platform.h
     Platform/Heap.h
@@ -376,7 +376,6 @@ set(SHADOWING_HEADERS_TO_USE
     Storage/MassStorage.h
     CAN/CanInterface.h
     SerialCDC.h
-    USARTClass.h
     Core.h
     Config/Features_Host.h
     CoreTypes.h
@@ -385,8 +384,6 @@ set(SHADOWING_HEADERS_TO_USE
     UniqueIdBase.h
     Stream.h
     Hardware/IoPorts.h
-    AnalogIn.h
-    AnalogOut.h
     FilamentMonitors/FilamentMonitor.h
     GCodes/GCodes.h
     AsyncSerial.h
