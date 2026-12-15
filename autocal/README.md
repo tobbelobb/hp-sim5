@@ -25,6 +25,11 @@ last. The same collector and acceptance checks run on hardware and in
 simulation. On simulation builds, `--collector-args --line-layering` selects
 a catalogued layered configuration where one exists.
 
+For `--machine-type slideprinter --headless-sim`, Autocal uses the
+[table-supported calibration scene](../public/usd_scenes/calibration/slideprinter.usda)
+with the stock Slideprinter RRF configuration. The browser demo scene uses
+onboard motors and has timed out in headless force tuning.
+
 Joint acquisition begins by tuning force and checking a geometry estimate from
 constant-force sweeps. It then plans new paths with feasible sensor force
 profiles and estimates anchors from both sets of observations. Each pose has
@@ -97,7 +102,7 @@ starting firmware.
 
 The [extended reference guide](data/references/extended-reference.md) covers
 recording options. The [headless benchmark tests](tests/test_autocal_benchmark.py)
-exercise the default four Hangprinter presets with verified application.
+exercise all five supported machine types with verified application.
 The [joint estimator tests](tests/test_joint_sweeps.py) include
 Slideprinter planning and replay and the configured-buildup fit and write.
 
@@ -113,12 +118,15 @@ cable error when predicting one omitted path.
 | Stock HP4, Q0 | Anchors saved | 0.061 mm |
 | Stock HP5, Q0 | Anchors saved | 0.037 mm |
 | Stock pulley-reduced HP5, Q0 | Anchors saved | 0.039 mm |
-| Slideprinter with out-of-plane gravity removed, Q0 | Anchors saved | 0.139 mm |
+| Table-supported Slideprinter, Q0 | Anchors saved | 0.045 mm |
 | HP3 with 0.04 mm line diameter, R30.22 and Q0.0127324 | Anchors saved, M666 readback unchanged | 0.021 mm |
 
-The Slideprinter trial used a copy of the stock scene with its gravity
-magnitude set to zero to exercise the planar model. The stock scene timed out
-at encoder settling. The fine-line HP3 trial used a copy of the HP3 scene with
+The Slideprinter Colab run `slideprinter-default-224` at `def52bc3` used the
+default table-supported fixture with stationary winches and a 150 g carriage.
+The initial firmware coordinates were up to 137 mm from the fixture coordinates.
+After three rough and three profiled paths, the saved anchors were within 0.17 mm
+of the fixture. The benchmark uses scene coordinates only to score the firmware
+readback. The fine-line HP3 trial used a copy of the HP3 scene with
 `cablePath:halfWidth = 0.00002` m and an HP3 firmware preset with R30.22 on
 each axis, Q0.0127324 and K0 V0. The stock layered HP3 and HP4 trials exhausted
 their path budgets without applying settings. An independent synthetic payout

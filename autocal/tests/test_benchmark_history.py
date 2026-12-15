@@ -337,6 +337,34 @@ def test_parameter_errors_cover_each_anchor_and_applied_stiffness():
     assert scene_stiffness_n(scene + 'custom double cablePath:stiffnessPerUnitLength = 18000\n') is None
 
 
+def test_planar_benchmark_compares_firmware_readback_with_scene_anchors(tmp_path, monkeypatch):
+    base, scene, truth = history.prepare_benchmark_scene('slideprinter', tmp_path)
+    assert base == 'slideprinter'
+    assert truth == {'A': [0, -2037], 'B': [1719, 982], 'C': [-1588, 1073]}
+    dataset = tmp_path / 'sweeps.json'
+    dataset.write_text(json.dumps({'machine_type': base, 'num_anchors': 3, 'dimensions': 2, 'sweeps': []}))
+    headless = dataset.with_suffix('.headless')
+    headless.mkdir()
+    initial = 'A:0, -1900, 0\nB:1645.45, 950, 0\nC:-1645.45, 950, 0'
+    final = 'A:0, -2037.5, 0\nB:1719.3, 982, 0\nC:-1588, 1072.6, 0'
+    (headless / 'manifest.json').write_text(json.dumps(dict(
+        simulated_s=80, wall_s=10, stop_reason='joint-validation',
+        firmware_initial={'M669': initial}, firmware_final={'M669': final},
+    )))
+    dataset.with_suffix('.full_auto_log.jsonl').write_text('')
+
+    def assert_planar_seed(data, seed, *, joint_options):
+        assert seed.shape == (3, 2)
+        return 0.1
+
+    from autocal.tools import autocal_benchmark
+    monkeypatch.setattr(autocal_benchmark, 'split_fit_difference_mm', assert_planar_seed)
+    metrics = autocal_benchmark.benchmark_metrics(dataset, history.ROOT, truth_mm=truth, scene=scene)
+    assert metrics['accuracy_mm'] == pytest.approx(0.5)
+    assert metrics['anchor_errors_mm'] == {'A': [0, -0.5], 'B': [0.3, 0], 'C': [0, -0.4]}
+    assert metrics['total_sim_s'] == 80
+
+
 def test_legacy_point_fit_reports_anchor_error_without_a_rejection_verdict(monkeypatch):
     from autocal.tools import robustness_benchmark
 

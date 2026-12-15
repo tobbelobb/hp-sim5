@@ -5,6 +5,7 @@ import {
   tangentFromSphereToPoint,
   tangentFromSphereToSphere,
 } from '../cable_joints_3d/geometry3.js';
+import { KNOT_SPAN, storedToRadiusAndTheta } from '../cable_joints_3d/cable_joints_core.js';
 import { createRigidTransformReader } from './rigid_transforms.js';
 import { getAttribute, getRelationship } from './stage.js';
 import { parseUsdaAst } from './usda_parser.js';
@@ -17,7 +18,6 @@ const AUTO_MODE = 'auto';
 const DERIVE_MISSING_POLICY = 'deriveMissing';
 const DERIVE_ALL_POLICY = 'deriveAll';
 const EPSILON = 1e-9;
-const KNOT_SPAN = Math.PI / 30.0;
 
 function cloneAst(ast) {
   if (typeof structuredClone === 'function') {
@@ -268,75 +268,7 @@ function isDerivableStoredLink(linkType) {
 
 function effectiveCW(clockwise, linkIndex, travellingFromCircle) {
   const base = Boolean(clockwise?.[linkIndex]);
-  if (linkIndex === 0 && travellingFromCircle) {
-    return !base;
-  }
-  return base;
-}
-
-function layerWrapParams(r0, dr, rampLength, layerIndex) {
-  const twoPi = 2.0 * Math.PI;
-  const rn = r0 + dr * layerIndex;
-
-  let dPhiRamp = 0.0;
-  if (rampLength > EPSILON) {
-    dPhiRamp = rampLength / (rn + 0.5 * dr);
-    if (dPhiRamp > twoPi) dPhiRamp = twoPi;
-    if (dPhiRamp < 0.0) dPhiRamp = 0.0;
-  }
-
-  const phiConst = twoPi - dPhiRamp;
-  const Lconst = rn * phiConst;
-  const Lwrap = Lconst + dPhiRamp * (rn + 0.5 * dr);
-  return { rn, dPhiRamp, phiConst, Lconst, Lwrap };
-}
-
-function storedToRadiusAndTheta(storedLength, baseRadius, halfWidth, rampLength) {
-  const stored = Math.max(0.0, storedLength ?? 0.0);
-  const twoPi = 2.0 * Math.PI;
-  const r0 = baseRadius + halfWidth;
-  const dr = 2.0 * halfWidth;
-  const LrampTarget = Math.max(0.0, rampLength ?? 0.0);
-
-  if (!(r0 > EPSILON) || !(dr > EPSILON)) {
-    const linearRadius = Number.isFinite(baseRadius) ? Math.max(baseRadius, 0.0) : 0.0;
-    const theta = linearRadius > EPSILON ? (stored / linearRadius) : 0.0;
-    return { radius: linearRadius, theta, layer: 0, phi: theta, inRamp: false };
-  }
-
-  let s = stored;
-  let thetaBase = 0.0;
-  let n = 0;
-  const MAX_LAYERS = 2048;
-
-  while (n < MAX_LAYERS) {
-    const wrap = layerWrapParams(r0, dr, LrampTarget, n);
-    if (s > wrap.Lwrap + EPSILON) {
-      s -= wrap.Lwrap;
-      thetaBase += twoPi;
-      n += 1;
-      continue;
-    }
-
-    if (s <= wrap.Lconst + EPSILON || !(wrap.dPhiRamp > EPSILON)) {
-      const phi = wrap.rn > EPSILON ? Math.min(wrap.phiConst, s / wrap.rn) : 0.0;
-      return { radius: wrap.rn, theta: thetaBase + phi, layer: n, phi, inRamp: false };
-    }
-
-    const sRamp = Math.max(0.0, s - wrap.Lconst);
-    const a = dr / (2.0 * wrap.dPhiRamp);
-    const b = wrap.rn;
-    const disc = b * b + 4.0 * a * sRamp;
-    const x = (-b + Math.sqrt(Math.max(0.0, disc))) / (2.0 * a);
-    const xClamped = Math.max(0.0, Math.min(wrap.dPhiRamp, x));
-    const alpha = xClamped / wrap.dPhiRamp;
-    const radius = wrap.rn + dr * alpha;
-    const phi = wrap.phiConst + xClamped;
-    return { radius, theta: thetaBase + phi, layer: n, phi, inRamp: true };
-  }
-
-  const rn = r0 + dr * MAX_LAYERS;
-  return { radius: rn, theta: thetaBase, layer: MAX_LAYERS, phi: 0.0, inRamp: false };
+  return linkIndex === 0 && travellingFromCircle ? !base : base;
 }
 
 function effectiveRollingRadiusForBake(body, linkType, linkIndex, pathContext) {
