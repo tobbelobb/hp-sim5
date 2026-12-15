@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 
 import numpy as np
-from autocal.projection_mode import resolve_projection_mode
 from autocal.sweep_types import MachineConfig, MachineType
 
 
@@ -171,8 +170,22 @@ def has_compliance_probes(dataset: dict) -> bool:
     return False
 
 
+def is_projected_dataset(dataset: dict) -> bool:
+    """Whether a historical dataset used retired zero-tension angle projection."""
+    if not isinstance(dataset, dict):
+        return False
+    noise = (dataset.get("config") or {}).get("noise_model")
+    if isinstance(noise, dict) and noise.get("project_zero_tension") is True:
+        return True
+    return any(
+        isinstance(p, dict) and "raw_angles_zero_tension_deg" in p
+        for s in dataset.get("sweeps", []) if isinstance(s, dict)
+        for p in s.get("data_points", [])
+    )
+
+
 def is_equal_strain(dataset: dict) -> bool:
     """Whether every tensioned sweep commanded a sensor force profile."""
     sweeps = dataset.get("sweeps", [])
-    return (resolve_projection_mode(dataset) is not True and bool(sweeps)
+    return (not is_projected_dataset(dataset) and bool(sweeps)
             and all((sweep.get("metadata") or {}).get("sensor_force_profile") for sweep in sweeps))

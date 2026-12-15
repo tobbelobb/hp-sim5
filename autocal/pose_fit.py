@@ -271,19 +271,6 @@ def fit_pose_least_squares(
         )
         return {**result, "physical_model": model}
 
-    def _maybe_varpro(result: Dict[str, object]) -> Dict[str, object]:
-        attached = _attach_model(result)
-        if not fit_stretch_varpro or not attached.get("stretch_corrected"):
-            return attached
-        from autocal.stretch_varpro import refine_pose_varpro
-        refined = refine_pose_varpro(
-            dataset,
-            attached, observations, use_noise_mean=use_noise_mean,
-            allow_ripple=varpro_allow_ripple, fixed_ripple_period=varpro_fixed_ripple_period,
-            home_offset_prior_sigma_mm=home_offset_prior_sigma_mm,
-        )
-        return attached if refined is None else _attach_model(refined)
-
     stretch_options = dict(
         spring_k_multiplier=spring_k_multiplier, sheave_friction_n=sheave_friction_n,
         structural_compliance_mm_per_n=struct_tuple, rope_stiffness_n=rope_ea_opt,
@@ -304,23 +291,23 @@ def fit_pose_least_squares(
             winding_anchors = tuple(map(tuple, estimate))
             observations, rigid = refined_obs, refined_fit
     if not fit_home_offsets:
-        return _maybe_varpro(rigid)
+        return _attach_model(rigid)
     num_offsets = int(dataset["num_anchors"]) - int(dataset["dimensions"])
     info = pose_information(rigid["anchors"], observations.lengths_mm, machine_type=observations.machine_type,
                             sigma_mm=rigid["robust_scale_mm"], stretch=observations.stretch, swivel=observations.swivel)
     info[-num_offsets:, -num_offsets:] += np.eye(num_offsets) / home_offset_prior_sigma_mm ** 2
     offset_std = np.sqrt(np.diag(np.linalg.pinv(info))[-num_offsets:])
     if np.any(offset_std > 0.5 * home_offset_prior_sigma_mm):
-        return _maybe_varpro({**rigid, "home_offsets_skipped": "undetermined"})
+        return _attach_model({**rigid, "home_offsets_skipped": "undetermined"})
     home_strain = _home_strain(dataset, spring_k_multiplier=spring_k_multiplier) if observations.stretch is None else None
     fit = _fit_points(observations, initial_anchors, fit_home_offsets=True, home_strain=home_strain,
                       extra_initial_anchors=[*extra_initial_anchors, rigid["anchors"]],
                       home_offset_prior_sigma_mm=home_offset_prior_sigma_mm)
     if np.any(np.abs(fit["home_offsets_mm"][-num_offsets:]) > 2.0 * home_offset_prior_sigma_mm):
-        return _maybe_varpro({**rigid, "home_offsets_skipped": "implausible"})
+        return _attach_model({**rigid, "home_offsets_skipped": "implausible"})
     if _at_far_bound(fit["anchors"], dataset) and not _at_far_bound(rigid["anchors"], dataset):
-        return _maybe_varpro({**rigid, "home_offsets_skipped": "anchor at bound"})
-    return _maybe_varpro({**fit, "home_offsets_skipped": None})
+        return _attach_model({**rigid, "home_offsets_skipped": "anchor at bound"})
+    return _attach_model({**fit, "home_offsets_skipped": None})
 
 
 def _at_far_bound(anchors: np.ndarray, dataset: dict) -> bool:
