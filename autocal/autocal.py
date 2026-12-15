@@ -2043,7 +2043,7 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
         if args.joint_option_error and args.auto_dense_settings is None:
             parser.error(args.joint_option_error)
         if not compatible:
-            parser.error("--joint-sweeps needs the standard Hangprinter anchor fit and positive precision")
+            parser.error("--joint-sweeps needs the standard anchor fit and positive precision")
         if args.sweep_points is None:
             args.sweep_points = JOINT_POINTS
         if args.sweep_points < 3 and not args.no_collect:

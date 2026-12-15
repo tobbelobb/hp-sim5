@@ -45,7 +45,11 @@ def joint_grid(dataset, count=7):
     A rejection inside the measured range says nothing about either edge.
     """
     deltas, bounds = exploration_grid(dataset, count)
-    top = int(dataset["num_anchors"]) - 1
+    from autocal.sweep_types import MachineConfig, MachineType
+    carrying = MachineConfig.from_type(MachineType(dataset["machine_type"])).carrying_anchors
+    if not carrying:
+        return deltas, bounds
+    top = carrying[-1]
 
     def upper_lengths(rows):
         return [float(length) for row in rows

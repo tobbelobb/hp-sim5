@@ -624,3 +624,63 @@ def test_remeasurement_replay_does_not_fall_back_after_failed_validation(tmp_pat
     assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path),
                      "--no-collect", "--dense-sweeps", "--collector-args", "--server", "http://localhost:12345"]) == 2
     assert "No settings applied" in capsys.readouterr().out
+
+
+SLIDEPRINTER_ANCHORS = np.array([[0., -1900.], [1645.45, 950.], [-1645.45, 950.]])
+
+
+def _slideprinter_measurements():
+    scale = np.pi / 6
+    sweeps = []
+    for delta in (250., -200., 450.):
+        for fixed in range(3):
+            drive, sensor = [i for i in range(3) if i != fixed]
+            cfg = SweepConfig((fixed,), (delta,), drive, sensor)
+            curve = predict_sweep_positions(SLIDEPRINTER_ANCHORS, cfg, 8, .2)
+            assert len(curve) == 8
+            rows = np.linalg.norm(SLIDEPRINTER_ANCHORS - curve[:, None], axis=2) - np.linalg.norm(SLIDEPRINTER_ANCHORS, axis=1)
+            points = [dict(l_drive=row[drive], l_sensor=row[sensor], sensor_force_n=2.0,
+                           raw_angles_deg=(row / scale).tolist()) for row in rows]
+            sweeps.append(dict(
+                id=f"sweep_{len(sweeps)}", fixed_anchors=[fixed], fixed_lengths=[delta],
+                drive_anchor=drive, sensor_anchor=sensor, data_points=points,
+                metadata={"sensor_force_profile": len(sweeps) >= 4},
+            ))
+    header = dict(version="2.0", machine_type="slideprinter", num_anchors=3, dimensions=2, config={
+        "mm_per_degree": [scale] * 3, "max_travel_mm": 400.,
+        "force_tuning": {"force_low_n": .01, "force_mid_n": .4, "force_max_n": 5.},
+        "m666_before_data_collection": {"S": 1.e14, "U": [1] * 3, "Y": [0] * 3, "R": [30] * 3,
+                                          "N": [1, 1, 1], "W": .006},
+    })
+    return dict(header, sweeps=sweeps[:4]), dict(header, sweeps=sweeps[4:])
+
+
+def test_slideprinter_joint_closure_fit_plan_and_cli_replay(tmp_path, capsys):
+    rough, profiles = _slideprinter_measurements()
+    seed, report = assess_rough_geometry(rough, joint=True)
+    assert report["ready"]
+    np.testing.assert_allclose(seed["anchors"], SLIDEPRINTER_ANCHORS, atol=1e-4)
+
+    # Plan next 2D equal-strain profile through design_profile / _joint_grid (no carrying anchors).
+    planned = design_profile(rough, seed["anchors"], tmp_path / "slide_profile.json", 4)
+    assert len(planned.fixed_anchors) == 1
+    assert (tmp_path / "slide_profile.json").is_file()
+
+    # Joint fit recovers exact 2D anchors and emits M669 A/B/C with z=0.00.
+    plan, checks = joint_fit(rough, profiles, seed["anchors"], precision_mm=1., use_noise_mean=True,
+                             log=lambda _: None, dataset_path="slideprinter_fixture")
+    assert checks["accepted"] and checks["points"] == 72
+    np.testing.assert_allclose(plan["anchors"], SLIDEPRINTER_ANCHORS, atol=1e-4)
+    assert plan["physical_model"].stretch_inputs(rough, require_pose_evidence=False)["weight"] == 0.0
+    m669 = cli._m669_from_plan(plan)
+    assert m669.startswith("M669 A0.00:-1900.00:0.00 B1645.45:950.00:0.00 C-1645.45:950.00:0.00")
+
+    # End-to-end CLI replay via autocal.py --machine-type slideprinter --joint-sweeps --no-collect.
+    path = tmp_path / "slideprinter.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    cli._write_json(path, profiles)
+    cli._write_json(initial, rough)
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
+    rc = cli.main(["--sim", "--machine-type", "slideprinter", "--dataset", str(path), "--joint-sweeps", "--no-collect"])
+    assert rc == 0
+    assert "M669 A0.00:-1900.00:0.00" in capsys.readouterr().out

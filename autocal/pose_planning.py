@@ -27,12 +27,13 @@ SWEEP_PRETENSION_SHARE = 0.25
 ANCHOR_CLEARANCE_SHARE = 0.10
 
 
-def _fixed_length_circle(anchors: np.ndarray, cfg: SweepConfig) -> np.ndarray:
+def _fixed_length_circle(anchors: np.ndarray, cfg: SweepConfig, angles: Optional[np.ndarray] = None) -> np.ndarray:
     """Positions that keep the sweep's fixed lines at their lengths, as a closed curve."""
     dimensions = anchors.shape[1]
     centres = anchors[list(cfg.fixed_anchors)]
     radii = np.linalg.norm(centres, axis=1) + np.asarray(cfg.fixed_deltas_mm, dtype=float)
-    angles = np.linspace(-np.pi, np.pi, _CIRCLE_SAMPLES, endpoint=False)
+    if angles is None:
+        angles = np.linspace(-np.pi, np.pi, _CIRCLE_SAMPLES, endpoint=False)
     if dimensions == 2:
         if radii[0] <= 0.0:
             return np.zeros((0, 2))
@@ -81,8 +82,12 @@ def predict_sweep_positions(
     while end < reachable_ordered.size - 1 and reachable_ordered[end + 1]:
         end += 1
     stretch = order[start:end + 1]
-    if stretch.size < points:
+    if stretch.size < 2:
         return np.zeros((0, anchors.shape[1]))
+    if stretch.size < points:
+        step_rad = 2.0 * np.pi / _CIRCLE_SAMPLES
+        start_rad = -np.pi + stretch[0] * step_rad
+        return _fixed_length_circle(anchors, cfg, np.linspace(start_rad, start_rad + (stretch.size - 1) * step_rad, points))
     return curve[stretch[np.round(np.linspace(0, stretch.size - 1, points)).astype(int)]]
 
 

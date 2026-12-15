@@ -295,7 +295,7 @@ def dataset_stretch(
         sensors=sensors,
         known=known,
         forces=np.array([point["sensor_force_n"] for _, point in points]),
-        weight=float(m666.get("W", 0.)) * 9.81,
+        weight=0.0 if int(dataset.get("dimensions", 3)) == 2 else float(m666.get("W", 0.)) * 9.81,
         passive=float((config.get("force_tuning") or {}).get("force_low_n", 0.)),
         spool_correction_mm=(dataset_spool_corrections(dataset, model, anchors=winding_anchors)
                              if model.has_spool_physics else None),
