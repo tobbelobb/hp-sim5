@@ -117,8 +117,17 @@ jobs:
       - name: Install Python test dependencies
         if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
         run: |
-          sudo apt-get update
-          sudo apt-get install -y python3 python3-pip python3-venv build-essential cmake ccache
+          packages=()
+          command -v cmake >/dev/null || packages+=(cmake)
+          command -v ccache >/dev/null || packages+=(ccache)
+          if ! command -v c++ >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null; then
+            packages+=(build-essential)
+          fi
+          python3 -c 'import ensurepip, venv' 2>/dev/null || packages+=(python3-venv)
+          if (( ${#packages[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          fi
           echo "CCACHE_DIR=$RUNNER_TEMP/rrf-ccache" >> "$GITHUB_ENV"
           echo "RRF_TREE=$(git rev-parse HEAD:RRF)" >> "$GITHUB_ENV"
           echo "RRF_COMPILER=$(c++ -dumpfullversion)" >> "$GITHUB_ENV"
@@ -129,10 +138,19 @@ jobs:
           echo "CCACHE_NODIRECT=1" >> "$GITHUB_ENV"
           echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
           python3 -m venv .venv
-          source .venv/bin/activate
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          python -m pip install -r autocal/requirements-jax-cpu.txt
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
+      - name: Restore Python package downloads
+        if: env.RRF_TREE != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PIP_CACHE_DIR }}
+          key: pip-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'autocal/requirements-jax-cpu.txt') }}
+      - name: Install Python packages into the fresh environment
+        if: env.RRF_TREE != ''
+        run: |
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m pip install -r autocal/requirements-jax-cpu.txt
       - name: Reuse compiled firmware objects
         if: env.RRF_TREE != ''
         uses: actions/cache@v4
