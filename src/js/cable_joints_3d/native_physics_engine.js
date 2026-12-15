@@ -68,7 +68,9 @@ export class NativePhysicsEngine extends RustPhysicsEngine {
       spoolGeomStored: (index, side) => host.spoolGeomStored(index, side),
       predictSpoolStoredAfterRotation: (index, side, deltaAngle, layering) =>
         host.predictSpoolStoredAfterRotation(index, side, deltaAngle, Boolean(layering)),
-      step: dt => host.step(dt), destroy: () => { host?.dispose(); host = null; },
+      step: dt => host.step(dt),
+      stepMany: (dt, count) => (host.stepMany ? host.stepMany(dt, count) : null),
+      destroy: () => { host?.dispose(); host = null; },
     });
     this.artifact = artifact;
     this.artifactInfo = info;

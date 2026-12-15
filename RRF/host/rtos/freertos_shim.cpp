@@ -16,6 +16,8 @@
 #include <task.h>
 #include "host_rtos.h"
 
+extern bool HostNetworkWaitForActivity(int timeoutMs) noexcept;
+
 namespace
 {
 constexpr TickType_t TicksPerSecond = 750000;
@@ -171,8 +173,21 @@ void ExitCritical() noexcept { globalCriticalMutex.unlock(); }
 void Yield() noexcept
 {
     if (!HostIdle::IsServerMode()) return;
-    if (HostIdle::IsServerIdle()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    else std::this_thread::yield();
+    if (HostIdle::IsServerIdle())
+    {
+        if (currentTask != nullptr && currentTask->name == "NETWORK")
+        {
+            (void)HostNetworkWaitForActivity(5);
+        }
+        else
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    else
+    {
+        std::this_thread::yield();
+    }
 }
 
 TaskBase* GetCurrentTaskBase() noexcept
