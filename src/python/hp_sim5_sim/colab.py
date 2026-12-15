@@ -153,7 +153,7 @@ def bundle_workspace(repo_root: Path | str, dest_tar: Path | str, *, include_por
         if rel.startswith("RRF/"):
             rrf_hash.update(rel.encode() + b"\0" + full.read_bytes())
 
-    with tarfile.open(dest, "w:gz", compresslevel=6) as tar:
+    with tarfile.open(dest, "w:gz", compresslevel=1) as tar:
         for entry in BUNDLE_TOP_LEVEL_PATHS:
             full = root / entry
             if not full.exists():
@@ -161,11 +161,18 @@ def bundle_workspace(repo_root: Path | str, dest_tar: Path | str, *, include_por
             if full.is_file():
                 _add_path(tar, full, entry)
                 continue
-            for path in sorted(full.rglob("*")):
-                if path.is_file() and not path.is_symlink():
-                    rel = path.relative_to(root).as_posix()
-                    if not _skip(rel, path.relative_to(root).parts):
-                        _add_path(tar, path, rel)
+            # Prune Cargo targets and other excluded trees before traversing
+            # them. Keep the original sorted archive and firmware hash order.
+            files = []
+            for directory, children, names in os.walk(full):
+                base = Path(directory)
+                children[:] = [name for name in children if name not in BUNDLE_EXCLUDE_PARTS
+                               and (base / name).relative_to(root).as_posix() + "/" not in BUNDLE_EXCLUDE_PREFIXES]
+                files.extend(base / name for name in names)
+            for path in sorted(files):
+                rel = path.relative_to(root)
+                if not _skip(rel.as_posix(), rel.parts) and not path.is_symlink() and path.is_file():
+                    _add_path(tar, path, rel.as_posix())
 
         # Portable remote workspaces have no .git directory.
         for key, value in provenance.items():
@@ -333,7 +340,7 @@ class ColabSession:
             self.stop()
 
 
-def _render_remote_bootstrap_script(rrf_hash: str, *, need_rerun: bool, need_usd: bool) -> str:
+def _render_remote_bootstrap_script(rrf_hash: str | None, *, need_rerun: bool, need_usd: bool) -> str:
     return textwrap.dedent(f"""\
         import json, os, shutil, subprocess, sys, tarfile, threading, time
         from pathlib import Path
@@ -376,18 +383,20 @@ def _render_remote_bootstrap_script(rrf_hash: str, *, need_rerun: bool, need_usd
                 shutil.move(str(nm_stage / "node_modules"), str(nm_cache))
             (WORK / "node_modules").symlink_to(nm_cache, target_is_directory=True)
 
-            # Reuse the firmware build for this source hash.
-            rrf_bin = CACHE / "rrf" / RRF_HASH / "rrf_simulator"
-            if not rrf_bin.is_file():
-                rrf_build = CACHE / "rrf-build" / RRF_HASH
-                rrf_build.mkdir(parents=True, exist_ok=True)
-                run(["cmake", "-S", str(WORK / "RRF"), "-B", str(rrf_build)])
-                run(["cmake", "--build", str(rrf_build), "--target", "rrf_simulator", f"-j{{os.cpu_count() or 4}}"])
-                rrf_bin.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(rrf_build / "rrf_simulator", rrf_bin)
-                shutil.rmtree(rrf_build, ignore_errors=True)
-            (WORK / "RRF/build").mkdir(parents=True, exist_ok=True)
-            shutil.copy2(rrf_bin, WORK / "RRF/build/rrf_simulator")
+            # Commands may invoke the simulator directly. Ordinary headless
+            # jobs prepare it under the scheduler's build lock instead.
+            if RRF_HASH is not None:
+                rrf_bin = CACHE / "rrf" / RRF_HASH / "rrf_simulator"
+                if not rrf_bin.is_file():
+                    rrf_build = CACHE / "rrf-build" / RRF_HASH
+                    rrf_build.mkdir(parents=True, exist_ok=True)
+                    run(["cmake", "-S", str(WORK / "RRF"), "-B", str(rrf_build)])
+                    run(["cmake", "--build", str(rrf_build), "--target", "rrf_simulator", f"-j{{os.cpu_count() or 4}}"])
+                    rrf_bin.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(rrf_build / "rrf_simulator", rrf_bin)
+                    shutil.rmtree(rrf_build, ignore_errors=True)
+                (WORK / "RRF/build").mkdir(parents=True, exist_ok=True)
+                shutil.copy2(rrf_bin, WORK / "RRF/build/rrf_simulator")
 
             required_packages = [("jsonschema", "jsonschema"), ("websockets", "websockets")]
             if NEED_RERUN:
@@ -703,7 +712,13 @@ class ColabScheduler:
             specs_json = ws_dir / "specs.json"
             specs_json.write_text(json.dumps([s.to_dict() for s in spec_list], indent=2) + "\n", encoding="utf-8")
             bootstrap_py = ws_dir / "bootstrap.py"
-            bootstrap_py.write_text(_render_remote_bootstrap_script(bundle_info["rrf_source_sha256"], need_rerun=any(s.recording_mode != "none" for s in spec_list), need_usd=False), encoding="utf-8")
+            # A copied executable has no local CMake inputs or build stamp.
+            # HeadlessSimulation would discard it and compile RRF a second time.
+            needs_prebuilt = any(s.kind == "command" for s in spec_list)
+            bootstrap_py.write_text(_render_remote_bootstrap_script(
+                bundle_info["rrf_source_sha256"] if needs_prebuilt else None,
+                need_rerun=any(s.recording_mode != "none" for s in spec_list), need_usd=False,
+            ), encoding="utf-8")
             batch_py = ws_dir / "run_batch.py"
             batch_py.write_text(_render_remote_batch_script(
                 max_workers=max_workers if max_workers is not None else self.config.remote_workers,

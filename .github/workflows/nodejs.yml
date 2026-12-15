@@ -24,16 +24,33 @@ jobs:
         include:
           - name: Fast tests
             suite: fast
+          - name: Research and firmware tests
+            suite: services
+          # Each live lane owns its simulator. The remaining suite automatically
+          # picks up new files, including new slow tests outside the collector.
           - name: Slow integration
             suite: slow
-          # Keep each group serial so the live firmware and simulator have the
-          # runner to themselves. Each slot uploads before the next one starts.
+            lane: integration
+            select: not test_native_collector
+          - name: Live Autocal collection
+            suite: slow
+            lane: collection
+            select: test_native_collector and test_real_rrf_native_collection_autocal_and_process_cleanup
+          - name: Native collector and HP5r
+            suite: slow
+            lane: native
+            select: test_native_collector and not test_real_rrf_native_collection_autocal_and_process_cleanup
+          # Separate the two longest routine machines. The stress benchmark
+          # shares a runner with the shortest pair. Run cases serially per host.
           - name: Autocal A
             suite: benchmark
-            machines: hangprinter_4 hangprinter_5_pulley_reduced hangprinter_3_hyst_stickslip slideprinter
+            machines: hangprinter_4 hangprinter_3_hyst_stickslip
           - name: Autocal B
             suite: benchmark
-            machines: hangprinter_3 hangprinter_5 hangprinter_5_pulley_reduced_hyst_stickslip
+            machines: hangprinter_5_pulley_reduced hangprinter_3
+          - name: Autocal C
+            suite: benchmark
+            machines: hangprinter_5_pulley_reduced_hyst_stickslip hangprinter_5 slideprinter
     env:
       CI: true
       CARGO_BUILD_JOBS: "2"
@@ -43,10 +60,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         if: github.event_name == 'push' && matrix.suite != 'benchmark'
+        with:
+          # Preserve the research corpus, all CAN fixtures (including directory
+          # enumeration in Jest), and both Klipper draw_squares formats.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/hangprinter-org/
+            !/ai_docs/**/*.pdf
+            !/public/mcu_commands/*/Hangprinter_logo*.txt
       - uses: actions/checkout@v5
         id: benchmark-checkout
         if: matrix.suite == 'benchmark' && (github.event_name == 'push' || contains(matrix.machines, 'hangprinter_5_pulley_reduced_hyst_stickslip'))
-        with:
+        with: &benchmark-checkout
           # Keep the first-parent graph for reviews and fetch historical blobs on demand.
           fetch-depth: 0
           sparse-checkout-cone-mode: false
@@ -72,7 +98,7 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git config --global url."https://gitlab.com/".insteadOf "git@gitlab.com:"
           git submodule sync
-          git submodule update --init \
+          git submodule update --init --jobs 2 \
             klipper \
             RRF/ReprapFirmware \
             RRF/RRFLibraries \
@@ -81,7 +107,7 @@ jobs:
             forward-transform-dev/hangprinter-forward-transform \
             flex-compensation-dev/hangprinter-flex-compensation
       - name: Verify shared firmware/core physics header parity
-        if: github.event_name == 'push' && (matrix.suite == 'fast' || matrix.suite == 'slow')
+        if: github.event_name == 'push' && matrix.suite != 'benchmark'
         run: |
           cmp -s flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h RRF/ReprapFirmware/src/Movement/Kinematics/SwivelPulley.h
           cmp -s flex-compensation-dev/hangprinter-flex-compensation/swivel_pulley.h klipper/klippy/chelper/swivel_pulley.h
@@ -113,8 +139,15 @@ jobs:
           fi
           python3 -c 'import ensurepip, venv' 2>/dev/null || packages+=(python3-venv)
           if (( ${#packages[@]} )); then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends "${packages[@]}"
+            # These packages come from Ubuntu. A failure at an unrelated
+            # vendor feed must not take down every simulator lane.
+            sources=()
+            if [[ -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
+              sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+                       -o Dir::Etc::sourceparts=-)
+            fi
+            sudo apt-get "${sources[@]}" update
+            sudo apt-get "${sources[@]}" install -y --no-install-recommends "${packages[@]}"
           fi
           echo "CCACHE_DIR=$RUNNER_TEMP/rrf-ccache" >> "$GITHUB_ENV"
           echo "RRF_COMPILER=$(c++ -dumpfullversion)" >> "$GITHUB_ENV"
@@ -140,16 +173,16 @@ jobs:
           .venv/bin/python -m pip install -r autocal/requirements-jax-cpu.txt
       - name: Restore compiled firmware objects
         id: rrf-cache
-        if: env.CCACHE_DIR != ''
+        if: env.CCACHE_DIR != '' && matrix.suite != 'fast'
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'fast' && 'fast' || 'simulator' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'fast' && 'fast' || 'simulator' }}-
+            rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-
             rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-
       - name: Reset compiler cache statistics
-        if: env.CCACHE_DIR != ''
+        if: steps.rrf-cache.outcome == 'success'
         run: ccache --zero-stats
       - name: Prepare simulator artifacts before timing live tests
         id: build
@@ -160,7 +193,7 @@ jobs:
         if: github.event_name == 'push' && matrix.suite == 'slow'
         run: npm run build:wasm
       - name: Measured COPacabana circular paths against the rebuilt simulator
-        if: steps.wasm.outcome == 'success' && matrix.suite == 'slow'
+        if: steps.wasm.outcome == 'success' && matrix.lane == 'integration'
         run: node --test tests/benchmark/copacabana_circpath.test.mjs
       - name: Autocal fit checks under the Sandy Bridge OpenBLAS kernel
         if: github.event_name == 'push' && matrix.suite == 'fast'
@@ -170,18 +203,23 @@ jobs:
         run: .venv/bin/python -m pytest -sv autocal/tests/test_rough_bootstrap.py::test_only_equally_good_restarts_count_as_rival_geometries autocal/tests/test_sheave_friction.py::test_joint_closures_use_sheave_friction_in_strand_tensions autocal/tests/test_hp5r_autocal.py::test_hp5r_fit_on_recorded_sweeps
       - name: Fast tests
         if: github.event_name == 'push' && matrix.suite == 'fast'
-        run: scripts/run_ci_tests.sh
+        run: scripts/run_ci_tests.sh core
+      - name: Research and firmware tests
+        if: github.event_name == 'push' && matrix.suite == 'services'
+        run: scripts/run_ci_tests.sh services
       - name: HP5r stick-slip acquisition and firmware checks
-        if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
+        if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.lane == 'native'"
         run: .venv/bin/python -m pytest -v --durations=2 -m slow autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/hp5r-smoke"
       - name: Slow integration tests
         if: "!cancelled() && steps.wasm.outcome == 'success' && matrix.suite == 'slow'"
-        run: .venv/bin/python -m pytest -v --durations=10 -o faulthandler_timeout=60 -m "slow and not heavy" --ignore=autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/slow-integration"
+        env:
+          SELECT: ${{ matrix.select }}
+        run: .venv/bin/python -m pytest -k "$SELECT" -v --durations=10 -o faulthandler_timeout=60 -m "slow and not heavy" --ignore=autocal/tests/test_hp5r_autocal.py --basetemp="${{ runner.temp }}/slow-integration"
       - name: Upload simulator startup logs
         if: failure() && github.event_name == 'push' && matrix.suite == 'slow'
         uses: actions/upload-artifact@v6
         with:
-          name: slow-integration-startup-logs
+          name: slow-integration-startup-logs-${{ matrix.lane }}
           path: |
             ${{ runner.temp }}/slow-integration/**/collector.log
             ${{ runner.temp }}/slow-integration/**/rrf.log
@@ -224,7 +262,7 @@ jobs:
         # On scheduled and manual runs only the selected benchmark can save it.
         if: >-
           steps.rrf-cache-stats.outputs.misses == 'true' &&
-          (matrix.suite == 'fast' || matrix.suite == 'slow' || github.event_name != 'push')
+          (matrix.suite == 'services' || matrix.lane == 'integration' || github.event_name != 'push')
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -239,6 +277,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with: *benchmark-checkout
       - name: Download benchmark results
         uses: actions/download-artifact@v7
         with:

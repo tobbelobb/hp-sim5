@@ -143,6 +143,8 @@ The following comparisons use simulated machines and datasets.
 
 ## Research tooling and historical validation
 
+- **Time to empirical feedback.** Matched CI cache trials, default local verification and two-job Colab sweep batches, with test coverage and observation comparisons. [Measurements and reproduction](output/session-2026-12-15-feedback-latency/report.md)
+
 - **Failure hunt after PR #203.** Six investigations found 21 reproducible
   defects, none fixed. Serious ones: Klipper's live path drives the extruder
   instead of anchor 5, RRF partly applies rejected M666 arrays, Autocal can't
