@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Compare fresh or archived measurements with a pinned physics history revision."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 import time
 from uuid import uuid4
 
@@ -14,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import collect_physics_measurements as metrics  # noqa: E402
 
+RECORD_LOCK = threading.Lock()
 SUITES = {"recorded": ("robustness",), "physics": ("sag", "iso9283"),
           "all": ("robustness", "sag", "iso9283")}
 
@@ -26,7 +29,45 @@ def revision(ref):
     return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
 
 
-def measure(kind, directory, commit):
+def run_commands(commands, env, log):
+    for command in commands:
+        try:
+            code = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+        except OSError as error:
+            print(error, file=log)
+            return 127
+        if code:
+            return code
+    return 0
+
+
+def recorded_fits(result, env, log):
+    """Use the unchanged scoring CLI and keep partial evidence from both workers."""
+    from autocal.tools.robustness_cases import ROBUSTNESS_MACHINES
+
+    def fit(index):
+        machines = ROBUSTNESS_MACHINES[index::2]
+        path = result.with_suffix(f".{index}.json")
+        command = [sys.executable, metrics.ROBUSTNESS_SOURCE, path]
+        for machine in machines:
+            command.extend(["--machine", machine])
+        code = run_commands([command], env, log)
+        try:
+            data = json.loads(path.read_text())
+            if not isinstance(data, dict) or set(data) != set(machines):
+                raise ValueError(f"Expected results for {machines}")
+        except (OSError, ValueError) as error:
+            print(path, error, file=log)
+            return code or 1, {}
+        return code, data
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(fit, range(2))
+    result.write_text(json.dumps({**first[1], **second[1]}, indent=2, sort_keys=True) + "\n")
+    return first[0] or second[0]
+
+
+def measure(kind, directory, commit, *, split_fits=False):
     result = directory / f"{kind}.json"
     commands = {
         "robustness": [[sys.executable, metrics.ROBUSTNESS_SOURCE, result]],
@@ -43,17 +84,30 @@ def measure(kind, directory, commit):
         result.write_text('{"wasm_source":"rebuilt"}')
     start = time.monotonic()
     with (directory / f"{kind}.log").open("w") as log:
-        for command in commands[kind]:
-            try:
-                code = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
-            except OSError as error:
-                print(error, file=log)
-                code = 127
-            if code:
-                break
-    metrics.record(kind, result, directory / "measurements.json", exit_code=code,
-                   commit=commit, attempt=directory.name)
+        if kind == "robustness" and split_fits:
+            code = recorded_fits(result, env, log)
+        else:
+            code = run_commands(commands[kind], env, log)
+    # The producers write independent logs and results. The history is a
+    # read-modify-write operation and must have just one writer at a time.
+    with RECORD_LOCK:
+        metrics.record(kind, result, directory / "measurements.json", exit_code=code,
+                       commit=commit, attempt=directory.name)
     return time.monotonic() - start
+
+
+def measure_suite(kinds, directory, commit):
+    if kinds == SUITES["recorded"]:
+        return {"robustness": measure("robustness", directory, commit, split_fits=True)}
+    # Keep both Cargo invocations serial. Recorded fits have no dependency
+    # on the Rust build or the newly produced Wasm.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        fits = (pool.submit(measure, "robustness", directory, commit)
+                if "robustness" in kinds else None)
+        elapsed = {kind: measure(kind, directory, commit) for kind in kinds if kind != "robustness"}
+        if fits is not None:
+            elapsed["robustness"] = fits.result()
+    return elapsed
 
 
 def latest(rows, commit, source):
@@ -132,8 +186,7 @@ def main():
         current = rows
     else:
         changes = git("status", "--porcelain", "--untracked-files=normal")
-        for kind in kinds:
-            elapsed[kind] = measure(kind, directory, candidate)
+        elapsed = measure_suite(kinds, directory, candidate)
         current = json.loads((directory / "measurements.json").read_text())
     report = compare(kinds, baseline, candidate, rows, current)
     report.update(history=history, archived=bool(args.archived), working_tree_changes=changes, seconds=elapsed)
