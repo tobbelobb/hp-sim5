@@ -7,269 +7,146 @@ export function createMachineMenuController({
   dom,
   isMobileLayout = () => false,
 } = {}) {
-  let machineMenuOpen = false;
-  let machineMenuHoverCloseTimeout = null;
-  let machineMenuHoverTrackingEnabled = false;
-  let machineMenuPointerInside = false;
-  let machineMenuFocusInside = false;
+  let isOpen = false;
+  let hoverCloseTimeout = null;
+  let hoverTrackingEnabled = false;
+  let pointerInside = false;
+  let focusInside = false;
+
+  const isInsideMenu = (node) => node instanceof Node && (dom.machinesMenu?.contains(node) || dom.machinesToggle?.contains(node));
 
   function clearInlinePosition() {
-    if (!dom.machinesMenu) {
-      return;
-    }
+    if (!dom.machinesMenu) return;
     dom.machinesMenu.style.left = '';
     dom.machinesMenu.style.right = '';
     dom.machinesMenu.style.transform = '';
   }
 
-  function positionForMobile() {
-    if (!dom.machinesMenu || !dom.machinesToggle || !isMobileLayout()) {
-      clearInlinePosition();
+  function syncPlacement() {
+    if (!isOpen || !isMobileLayout() || !dom.machinesMenu || !dom.machinesToggle) {
+      if (!isMobileLayout() || isOpen) clearInlinePosition();
       return;
     }
-    const parentRect = dom.machinesContainer?.getBoundingClientRect() ?? dom.machinesMenu.parentElement?.getBoundingClientRect();
+    const parentRect = (dom.machinesContainer ?? dom.machinesMenu.parentElement)?.getBoundingClientRect();
     const toggleRect = dom.machinesToggle.getBoundingClientRect();
     const menuRect = dom.machinesMenu.getBoundingClientRect();
     const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-    if (!parentRect || !menuRect || viewportWidth <= 0) {
-      return;
-    }
-    const maxTargetLeft = Math.max(MOBILE_MACHINES_MENU_MARGIN_PX, viewportWidth - menuRect.width - MOBILE_MACHINES_MENU_MARGIN_PX);
-    const targetLeft = Math.max(
-      MOBILE_MACHINES_MENU_MARGIN_PX,
-      Math.min(toggleRect.left + toggleRect.width / 2 - menuRect.width / 2, maxTargetLeft)
-    );
+    if (!parentRect || !menuRect || viewportWidth <= 0) return;
+    const maxLeft = Math.max(MOBILE_MACHINES_MENU_MARGIN_PX, viewportWidth - menuRect.width - MOBILE_MACHINES_MENU_MARGIN_PX);
+    const targetLeft = Math.max(MOBILE_MACHINES_MENU_MARGIN_PX, Math.min(toggleRect.left + toggleRect.width / 2 - menuRect.width / 2, maxLeft));
     dom.machinesMenu.style.left = `${targetLeft - (parentRect.left || 0)}px`;
     dom.machinesMenu.style.right = 'auto';
     dom.machinesMenu.style.transform = 'none';
   }
 
-  function syncPlacement() {
-    if (!machineMenuOpen) {
-      if (!isMobileLayout()) {
-        clearInlinePosition();
-      }
-      return;
-    }
-    if (isMobileLayout()) {
-      positionForMobile();
-    } else {
-      clearInlinePosition();
-    }
-  }
-
-  function schedulePlacementSync() {
-    const sync = () => syncPlacement();
-    if (typeof window.requestAnimationFrame === 'function') {
-      window.requestAnimationFrame(sync);
-    } else {
-      window.setTimeout(sync, 0);
-    }
-  }
-
   function isHoverCapableDesktop() {
-    if (!window.matchMedia) {
-      return !isMobileLayout();
-    }
     try {
-      return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    } catch (_error) {
+      return window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)').matches : !isMobileLayout();
+    } catch {
       return !isMobileLayout();
     }
-  }
-
-  function isPointerWithinMenu() {
-    for (const element of [dom.machinesMenu, dom.machinesToggle]) {
-      if (element instanceof HTMLElement && element.matches(':hover')) {
-        return true;
-      }
-    }
-    return false;
   }
 
   function clearHoverTimeout() {
-    if (machineMenuHoverCloseTimeout !== null) {
-      window.clearTimeout(machineMenuHoverCloseTimeout);
-      machineMenuHoverCloseTimeout = null;
+    if (hoverCloseTimeout !== null) {
+      window.clearTimeout(hoverCloseTimeout);
+      hoverCloseTimeout = null;
     }
   }
 
   function scheduleHoverClose() {
-    if (!machineMenuHoverTrackingEnabled) {
-      return;
-    }
+    if (!hoverTrackingEnabled) return;
     clearHoverTimeout();
-    machineMenuHoverCloseTimeout = window.setTimeout(() => {
-      machineMenuHoverCloseTimeout = null;
-      if (!machineMenuHoverTrackingEnabled || !machineMenuOpen || machineMenuPointerInside || machineMenuFocusInside) {
-        return;
-      }
+    hoverCloseTimeout = window.setTimeout(() => {
+      hoverCloseTimeout = null;
+      if (!hoverTrackingEnabled || !isOpen || pointerInside || focusInside) return;
       if (dom.machinesMenu?.contains(document.activeElement)) {
-        machineMenuFocusInside = true;
+        focusInside = true;
         return;
       }
       close();
     }, MACHINE_MENU_HOVER_CLOSE_DELAY_MS);
   }
 
-  function startHoverTracking() {
-    if (!dom.machinesContainer) {
-      machineMenuHoverTrackingEnabled = false;
-      clearHoverTimeout();
-      return;
-    }
-    machineMenuHoverTrackingEnabled = isHoverCapableDesktop();
-    if (!machineMenuHoverTrackingEnabled) {
-      clearHoverTimeout();
-      return;
-    }
-    machineMenuPointerInside = isPointerWithinMenu();
-    if (machineMenuPointerInside || machineMenuFocusInside) {
-      clearHoverTimeout();
-    } else {
-      scheduleHoverClose();
-    }
-  }
-
-  function stopHoverTracking() {
-    machineMenuHoverTrackingEnabled = false;
-    machineMenuPointerInside = false;
-    machineMenuFocusInside = false;
-    clearHoverTimeout();
-  }
-
-  function open() {
-    if (!dom.machinesMenu || !dom.machinesToggle || machineMenuOpen) {
-      return;
-    }
-    machineMenuOpen = true;
-    dom.machinesMenu.classList.remove('sim-hidden');
-    dom.machinesToggle.setAttribute('aria-expanded', 'true');
-    dom.machinesContainer?.setAttribute('data-open', 'true');
-    schedulePlacementSync();
-    const firstFocusable = dom.machinesMenu.querySelector('input, button');
-    firstFocusable?.focus?.({ preventScroll: true });
-    addOutsideListeners();
-    startHoverTracking();
-  }
-
-  function close({ focusToggle = false } = {}) {
-    if (!dom.machinesMenu || !dom.machinesToggle || !machineMenuOpen) {
-      return;
-    }
-    machineMenuOpen = false;
-    dom.machinesMenu.classList.add('sim-hidden');
-    dom.machinesToggle.setAttribute('aria-expanded', 'false');
-    dom.machinesContainer?.setAttribute('data-open', 'false');
-    clearInlinePosition();
-    removeOutsideListeners();
-    stopHoverTracking();
-    if (focusToggle) {
-      dom.machinesToggle.focus({ preventScroll: true });
-    }
-  }
-
   function handleOutsideInteraction(event) {
-    const target = event.target;
-    if (!machineMenuOpen || !(target instanceof Node)) {
-      return;
-    }
-    if (dom.machinesMenu?.contains(target) || dom.machinesToggle?.contains(target)) {
-      return;
-    }
-    close();
+    if (isOpen && event.target instanceof Node && !isInsideMenu(event.target)) close();
   }
 
   function handleKeydown(event) {
-    if (machineMenuOpen && (event.key === 'Escape' || event.key === 'Esc')) {
+    if (isOpen && (event.key === 'Escape' || event.key === 'Esc')) {
       event.preventDefault();
       close({ focusToggle: true });
     }
   }
 
-  function addOutsideListeners() {
-    document.addEventListener('mousedown', handleOutsideInteraction, true);
-    document.addEventListener('touchstart', handleOutsideInteraction, true);
-    document.addEventListener('click', handleOutsideInteraction, true);
-    document.addEventListener('keydown', handleKeydown, true);
+  function setOutsideListeners(attach) {
+    const method = attach ? 'addEventListener' : 'removeEventListener';
+    for (const evt of ['mousedown', 'touchstart', 'click']) document[method](evt, handleOutsideInteraction, true);
+    document[method]('keydown', handleKeydown, true);
   }
 
-  function removeOutsideListeners() {
-    document.removeEventListener('mousedown', handleOutsideInteraction, true);
-    document.removeEventListener('touchstart', handleOutsideInteraction, true);
-    document.removeEventListener('click', handleOutsideInteraction, true);
-    document.removeEventListener('keydown', handleKeydown, true);
+  function open() {
+    if (!dom.machinesMenu || !dom.machinesToggle || isOpen) return;
+    isOpen = true;
+    dom.machinesMenu.classList.remove('sim-hidden');
+    dom.machinesToggle.setAttribute('aria-expanded', 'true');
+    dom.machinesContainer?.setAttribute('data-open', 'true');
+    (window.requestAnimationFrame ?? ((fn) => window.setTimeout(fn, 0)))(() => syncPlacement());
+    dom.machinesMenu.querySelector('input, button')?.focus?.({ preventScroll: true });
+    setOutsideListeners(true);
+    hoverTrackingEnabled = Boolean(dom.machinesContainer) && isHoverCapableDesktop();
+    clearHoverTimeout();
+    if (hoverTrackingEnabled) {
+      pointerInside = [dom.machinesMenu, dom.machinesToggle].some((el) => el instanceof HTMLElement && el.matches(':hover'));
+      if (!pointerInside && !focusInside) scheduleHoverClose();
+    }
+  }
+
+  function close({ focusToggle = false } = {}) {
+    if (!dom.machinesMenu || !dom.machinesToggle || !isOpen) return;
+    isOpen = false;
+    dom.machinesMenu.classList.add('sim-hidden');
+    dom.machinesToggle.setAttribute('aria-expanded', 'false');
+    dom.machinesContainer?.setAttribute('data-open', 'false');
+    clearInlinePosition();
+    setOutsideListeners(false);
+    hoverTrackingEnabled = false;
+    pointerInside = false;
+    focusInside = false;
+    clearHoverTimeout();
+    if (focusToggle) dom.machinesToggle.focus({ preventScroll: true });
+  }
+
+  function bindHoverFocus(element, checkRelatedTarget) {
+    if (!element) return;
+    element.addEventListener('mouseenter', () => { pointerInside = true; clearHoverTimeout(); });
+    element.addEventListener('mouseleave', (event) => {
+      if (!hoverTrackingEnabled || (checkRelatedTarget && isInsideMenu(event?.relatedTarget))) return;
+      pointerInside = false;
+      scheduleHoverClose();
+    });
+    element.addEventListener('focusin', () => { focusInside = true; clearHoverTimeout(); });
+    element.addEventListener('focusout', (event) => {
+      if (checkRelatedTarget && isInsideMenu(event?.relatedTarget)) return;
+      focusInside = false;
+      if (hoverTrackingEnabled) scheduleHoverClose();
+    });
   }
 
   function bindUi() {
     if (dom.machinesMenu) {
       dom.machinesMenu.setAttribute('tabindex', '-1');
-      dom.machinesMenu.addEventListener('mouseenter', () => {
-        machineMenuPointerInside = true;
-        clearHoverTimeout();
-      });
-      dom.machinesMenu.addEventListener('mouseleave', (event) => {
-        if (!machineMenuHoverTrackingEnabled) {
-          return;
-        }
-        const nextTarget = event?.relatedTarget;
-        if (nextTarget instanceof Node && (dom.machinesMenu.contains(nextTarget) || dom.machinesToggle?.contains(nextTarget))) {
-          return;
-        }
-        machineMenuPointerInside = false;
-        scheduleHoverClose();
-      });
-      dom.machinesMenu.addEventListener('focusin', () => {
-        machineMenuFocusInside = true;
-        clearHoverTimeout();
-      });
-      dom.machinesMenu.addEventListener('focusout', (event) => {
-        const nextTarget = event?.relatedTarget;
-        if (nextTarget instanceof Node && (dom.machinesMenu.contains(nextTarget) || dom.machinesToggle?.contains(nextTarget))) {
-          return;
-        }
-        machineMenuFocusInside = false;
-        if (machineMenuHoverTrackingEnabled) {
-          scheduleHoverClose();
-        }
-      });
+      bindHoverFocus(dom.machinesMenu, true);
     }
     if (dom.machinesToggle) {
       dom.machinesToggle.addEventListener('click', (event) => {
         event.preventDefault();
-        if (machineMenuOpen) {
-          close();
-        } else {
-          open();
-        }
+        if (isOpen) close();
+        else open();
       });
-      dom.machinesToggle.addEventListener('mouseenter', () => {
-        machineMenuPointerInside = true;
-        clearHoverTimeout();
-      });
-      dom.machinesToggle.addEventListener('mouseleave', () => {
-        if (machineMenuHoverTrackingEnabled) {
-          machineMenuPointerInside = false;
-          scheduleHoverClose();
-        }
-      });
-      dom.machinesToggle.addEventListener('focusin', () => {
-        machineMenuFocusInside = true;
-        clearHoverTimeout();
-      });
-      dom.machinesToggle.addEventListener('focusout', () => {
-        machineMenuFocusInside = false;
-        if (machineMenuHoverTrackingEnabled) {
-          scheduleHoverClose();
-        }
-      });
+      bindHoverFocus(dom.machinesToggle, false);
     }
   }
 
-  return {
-    bindUi,
-    open,
-    close,
-    syncPlacement,
-  };
+  return { bindUi, open, close, syncPlacement };
 }
