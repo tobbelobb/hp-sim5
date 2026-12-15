@@ -60,13 +60,6 @@ def _carrying_and_pretension(anchors, position, lines, mover_weight_n, compliant
     return carrying, pretension * np.sign(np.sum(pretension)), distance
 
 
-def tensions_at_sensor_force(anchors, position, lines, *, sensor_force_n: float, mover_weight_n: float,
-                             compliant_force_n: float = 0.0) -> np.ndarray:
-    """Static tensions of the active lines when the last one (the sensor) pulls with `sensor_force_n`."""
-    carrying, pretension, _ = _carrying_and_pretension(anchors, position, list(lines), mover_weight_n, compliant_force_n)
-    return carrying + (sensor_force_n - carrying[-1]) / pretension[-1] * pretension
-
-
 def equal_strain_tensions(
     anchors: np.ndarray,
     position: np.ndarray,
@@ -302,29 +295,6 @@ def _resolved_profile_params(
     else:
         actual_scale = 1.0
     return params, extra_force, actual_scale
-
-
-def effective_strand_tension_scale(
-    dataset: dict,
-    anchors: np.ndarray,
-    cfg: SweepConfig,
-    requested_scale: float,
-    *,
-    allow_force_contrast: bool = True,
-) -> float | None:
-    """Actual feasible force scale after firmware force capping for one candidate sweep, or None if infeasible."""
-    resolved = _resolved_profile_params(
-        dataset, anchors, [cfg],
-        strand_tension_scale=requested_scale, allow_force_contrast=allow_force_contrast,
-    )
-    if resolved is None:
-        return None
-    params, _, actual_scale = resolved
-    try:
-        sensor_force_profiles(anchors, cfg, **params)
-    except InfeasibleForceProfileError:
-        return None
-    return float(actual_scale)
 
 
 def write_sensor_force_profile(
