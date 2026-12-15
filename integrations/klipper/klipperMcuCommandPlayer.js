@@ -169,6 +169,8 @@ export class KlipperMcuCommandPlayer extends StepBucketPlayer {
     _recordQueueStep(axis, state, interval, count, add, dir) {
         if (count <= 0) return;
         if (axis === 'E') {
+            // Deposition starts with the first actual MCU pulse. Distributing
+            // extrusion from the sequence's start would deposit material early.
             state.lastTick = recordAnchoredStepSequence({
                 startTick: state.lastTick,
                 intervalTicks: interval,
@@ -252,6 +254,7 @@ export class KlipperMcuCommandPlayer extends StepBucketPlayer {
         }
     }
 
+    // Rebases live API timestamps and feeds the same physics buckets as MCU logs.
     playApiSession({ stepperBatches = [], trapqBatches = [], clockHz = this.clockHz } = {}) {
         this.setClockHz(clockHz);
         this._resetState();

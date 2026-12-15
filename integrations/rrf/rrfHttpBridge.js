@@ -25,6 +25,8 @@ export class RrfHttpBridge {
     }
 
     _createPlayer() {
+        // Each world gets a fresh decoder and angle origin. A reply still
+        // decoding after a reset must stop emitting into the simulator.
         const generation = this._referenceGeneration;
         const emit = (cmd) => generation === this._referenceGeneration && this.remoteSpoolSystem?.addCommand(cmd, player.replyContext);
         const player = new RrfCanPlayer({
@@ -49,20 +51,9 @@ export class RrfHttpBridge {
             player.replyContext = context;
             return player.playReply(lines);
         });
+        // Reject this G-code to its caller while keeping the reply queue usable.
         player.replies = reply.catch(() => {});
         return reply;
-    }
-
-    _normalizeMotorDescriptor(raw) {
-        if (raw == null) return null;
-        if (typeof raw === 'object') {
-            const addr = raw.can_address ?? raw.canAddress;
-            if (Number.isFinite(addr)) return { canAddress: addr, driver: Number.isFinite(raw.driver) ? raw.driver : 0 };
-            if (raw.driver !== undefined) return this._normalizeMotorDescriptor(raw.driver);
-            if (Number.isFinite(raw.motorId)) return this._normalizeMotorDescriptor(raw.motorId);
-            return null;
-        }
-        return parseRrfDriveSpecifier(raw);
     }
 
     async sendGCode(gcode, options = {}) {
@@ -115,7 +106,7 @@ export class RrfHttpBridge {
 
     async _handleEncoderQuery(gcode, { timeout = 30000 } = {}) {
         const { tokens, setReference } = parseM569Tokens(gcode, /^M569\.3\b/i, /P([0-9:\.]+)/i);
-        const descriptors = tokens.map((p) => this._normalizeMotorDescriptor(p)).filter((d) => d && Number.isFinite(d.canAddress));
+        const descriptors = tokens.map(parseRrfDriveSpecifier).filter((d) => d && Number.isFinite(d.canAddress));
         if (descriptors.length === 0) return { reply: "Error: M569: missing parameter 'P'", motion: [], rawMotionLines: [] };
 
         const descriptorEntries = descriptors.map((descriptor) => ({
@@ -143,6 +134,8 @@ export class RrfHttpBridge {
         return { values, descriptorEntries, forceObservation: unpacked.forceObservation, motion: [], rawMotionLines: [] };
     }
 
+    // RRF's ReadODrive3Encoder uses the driver's direction at reply time.
+    // The matching firmware reply must supply it for each queried driver.
     _applyEncoderDirections(simulated, directions) {
         if (!simulated?.values) return simulated;
         const values = [];
@@ -168,7 +161,7 @@ export class RrfHttpBridge {
             if (line.startsWith('{')) continue;
             if (line.startsWith('T,')) {
                 const [, driver, torque] = line.split(',');
-                const d = this._normalizeMotorDescriptor(driver);
+                const d = parseRrfDriveSpecifier(driver);
                 if (!d) continue;
                 const torqueNm = parseFloat(torque);
                 result.motion.push({
@@ -191,17 +184,42 @@ export class RrfHttpBridge {
         if (typeof input === 'number') {
             if (!Number.isFinite(input)) return '';
             const asInt = Math.round(input);
-            return Math.abs(input - asInt) < 1e-9 && this.driverToAxis.has(asInt) ? `${asInt}.0` : `${input}`;
+            if (Math.abs(input - asInt) < 1e-9) {
+                return this.driverToAxis.has(asInt) ? `${asInt}.0` : `${asInt}`;
+            }
+            return `${input}`;
         }
         if (typeof input === 'object') {
             if (input.local === true || input.isLocal === true) {
                 const local = Number.isFinite(input.driver) ? input.driver : (Number.isFinite(input.motorId) ? input.motorId : null);
                 if (Number.isFinite(local)) return `${local}`;
             }
-            const d = this._normalizeMotorDescriptor(input);
-            if (d && Number.isFinite(d.canAddress)) return `${d.canAddress}.${Number.isFinite(d.driver) ? d.driver : 0}`;
+            const address = input.can_address ?? input.canAddress;
+            if (Number.isFinite(address)) {
+                return `${address}.${Number.isFinite(input.driver) ? input.driver : 0}`;
+            }
+            // Torque events identify their motor via driver before motorId.
+            // For a plain descriptor, an explicit motorId takes precedence.
+            const value = input.type === 'TorqueMode'
+                ? (input.driver ?? input.motorId)
+                : (Number.isFinite(input.motorId) ? input.motorId : input.driver);
+            const descriptor = typeof value === 'object' && value !== null
+                ? this._nestedDriverDescriptor(value)
+                : parseRrfDriveSpecifier(value);
+            if (Number.isFinite(descriptor?.canAddress)) {
+                return `${descriptor.canAddress}.${descriptor.driver}`;
+            }
         }
         return `${input}`;
+    }
+
+    _nestedDriverDescriptor(value) {
+        const address = value.can_address ?? value.canAddress ?? value.motorId;
+        if (Number.isFinite(address)) {
+            return { canAddress: address, driver: Number.isFinite(value.driver) ? value.driver : 0 };
+        }
+        if (Number.isFinite(value.driver)) return parseRrfDriveSpecifier(value.driver);
+        return Number.isFinite(value.motorId) ? parseRrfDriveSpecifier(value.motorId) : null;
     }
 
     async home() { return this.sendGCode('G28'); }

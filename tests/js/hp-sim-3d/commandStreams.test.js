@@ -770,7 +770,11 @@ test('Klipper bridge to page: each command moves by its own steps across axes, r
   BridgeSocket.last.open();
   const steps = (stepper) => (stepper.commandedAngle - stepper.deltaAngle) / STEP_ANGLE_RAD;
 
-  const client = { subscribe: jest.fn(async () => ({ header: ['interval', 'count', 'add'] })), unsubscribe: jest.fn() };
+  const client = {
+    request: jest.fn(async () => ({ status: { toolhead: { print_time: 0, estimated_print_time: 0 } } })),
+    subscribe: jest.fn(async () => ({ header: ['interval', 'count', 'add'] })),
+    unsubscribe: jest.fn(),
+  };
   const klippyState = Object.assign(new EventEmitter(), { getSnapshot: () => ({ motionSources: { steppers: [] } }) });
   const wsPort = await new Promise((resolve) => {
     const server = createServer().listen(0, '127.0.0.1', () => {

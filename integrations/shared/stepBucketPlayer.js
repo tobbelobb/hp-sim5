@@ -49,6 +49,8 @@ export class StepBucketPlayer {
 
     _readyBucketThreshold(force = false) {
         if (force) return this.maxBucketSeen + 1;
+        // Each configured stepper can still write to the bucket at its current
+        // clock. An idle stepper holds that boundary until another command or EOF.
         let upperBound = this.maxBucketSeen + 1;
         for (const { lastTick } of this.axisStates.values()) {
             upperBound = Math.min(upperBound, Math.floor(lastTick / this.ticksPerBucket));

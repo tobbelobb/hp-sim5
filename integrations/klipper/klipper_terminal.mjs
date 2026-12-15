@@ -354,7 +354,7 @@ function buildRuntime(args, { cliArgv = process.argv.slice(2) } = {}) {
       const rewritten = bridgeContext.rewriteGcodeLine?.(trimmed) ?? trimmed;
       const timeoutMs = bridgeContext.estimateGcodeScriptTimeoutMs?.(rewritten, client.requestTimeoutMs) ?? client.requestTimeoutMs;
       const result = await bridgeContext.runGcodeCommand(trimmed, async () => {
-        const response = await client.request('gcode/script', { script: rewritten }, { timeoutMs });
+        const response = await client.request('gcode/script', { script: rewritten }, { timeoutMs, retryOnDisconnect: false });
         debugLogger.log('api-response', { method: 'gcode/script', channel: 'command', gcode: trimmed, result: response });
         return response;
       });

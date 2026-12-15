@@ -36,6 +36,16 @@ async function readStreamText(stream) {
     }
 }
 
+function* linesOf(text) {
+    let start = 0;
+    while (start < text.length) {
+        const newline = text.indexOf('\n', start);
+        const end = newline < 0 ? text.length : newline;
+        yield text.slice(start, end);
+        start = end + 1;
+    }
+}
+
 async function readStreamArrayBuffer(stream) {
     if (!stream?.getReader) return new ArrayBuffer(0);
     const reader = stream.getReader();
@@ -138,6 +148,8 @@ export class RrfCanPlayer extends StepBucketPlayer {
         for (const [motorId, forwards] of declared) {
             this.directionTimeline.set(motorId, [{ when: -Infinity, forwards }]);
         }
+        // Remote drivers apply M569 S at move execution time. A direction row
+        // later in the capture can affect a move that was queued earlier.
         for (const line of readLines()) {
             const direction = parseRrfDirectionRow(typeof line === 'string' ? line.trim() : '');
             if (direction) this._recordDirection(direction);
@@ -154,6 +166,7 @@ export class RrfCanPlayer extends StepBucketPlayer {
 
     _assignAxisName(motorId) {
         if (this.axisByMotorId.has(motorId)) return this.axisByMotorId.get(motorId);
+        // Reserve configured axes even when their motors have not appeared yet.
         const configured = new Set(this.driverToAxis.values());
         let axis = this.driverToAxis.get(motorId);
         if (!axis || this.usedAxes.has(axis)) {
@@ -184,11 +197,13 @@ export class RrfCanPlayer extends StepBucketPlayer {
         const controls = this.bucketControls.get(bucketIdx);
         if (!controls) return [];
         this.bucketControls.delete(bucketIdx);
-        return [...controls];
+        return controls;
     }
 
     async _emitBucket(bucketIdx) {
         await this.pacer.beginStep();
+        // An empty first bucket establishes the motor angle baseline. A
+        // torque control in that bucket takes precedence over that baseline.
         const needsBaseline = bucketIdx === 0 && !this.baselineEmitted && !this.bucketControls.has(bucketIdx);
         const entry = this._buildBucketCommand(bucketIdx, {
             emitInitialNonZero: true,
@@ -200,6 +215,7 @@ export class RrfCanPlayer extends StepBucketPlayer {
 
     _handleMovement(row) {
         if (this.anchorPending) {
+            // Start the live reply at the next bucket, preserving its phase within that bucket.
             this.anchorPending = false;
             this.tickShift = (this.nextBucketToEmit - Math.floor(row.whenToExecute / this.ticksPerBucket)) * this.ticksPerBucket;
         }
@@ -238,15 +254,17 @@ export class RrfCanPlayer extends StepBucketPlayer {
         if (!this.axisAngles.has(axis)) this.axisAngles.set(axis, 0);
     }
 
-    _handleTorque(line) {
-        if (!line.startsWith('T,')) return false;
+    _parseTorqueRow(line) {
+        if (!line.startsWith('T,')) return null;
         const parts = line.split(',');
         const d = parts.length >= 3 ? parseRrfDriveSpecifier(parts[1]) : null;
         const torqueNm = parts.length >= 3 ? Number(parts[2]) : NaN;
-        if (!d || !Number.isFinite(torqueNm)) return false;
-        const motorId = rrfMotorId(d.canAddress, d.driver);
+        return d && Number.isFinite(torqueNm) ? { motorId: rrfMotorId(d.canAddress, d.driver), torqueNm } : null;
+    }
+
+    // Untimestamped controls apply in order before a Move in the same bucket.
+    _handleTorque({ motorId, torqueNm }) {
         const axis = this._assignAxisName(motorId);
-        if (!axis) return true;
         const cmd = Math.abs(torqueNm) < 1e-9
             ? { type: 'SetPositionMode', axis, driver: motorId }
             : { type: 'SetTorqueMode', axis, driver: motorId, torqueNm };
@@ -255,7 +273,6 @@ export class RrfCanPlayer extends StepBucketPlayer {
         controls.push(cmd);
         this.bucketControls.set(bucketIdx, controls);
         this.maxBucketSeen = Math.max(this.maxBucketSeen, bucketIdx);
-        return true;
     }
 
     async _consumeCsvLines(lineIterable) {
@@ -270,10 +287,11 @@ export class RrfCanPlayer extends StepBucketPlayer {
             }
             metadataHandled = true;
             if (parseRrfDirectionRow(line)) continue;
-            if (line.startsWith('T,')) {
+            const torque = this._parseTorqueRow(line);
+            if (torque) {
                 await this._flushReadyBuckets();
                 await this.pacer.waitWhilePaused();
-                this._handleTorque(line);
+                this._handleTorque(torque);
                 await this.pacer.yieldForControls();
                 continue;
             }
@@ -305,6 +323,8 @@ export class RrfCanPlayer extends StepBucketPlayer {
         while (offset < total) {
             const mask = view.getUint8(take(1));
             const count = view.getUint8(take(1));
+            // Bit 6 selects the extended address, driver and type header.
+            // Legacy captures address driver zero.
             const extended = (mask & 0x40) !== 0;
             if (mask & 1) ctxTime = readUint64LEAsNumber(view, take(8));
             if (mask & 2) ctxCol3 = view.getInt32(take(4), true);
@@ -318,11 +338,14 @@ export class RrfCanPlayer extends StepBucketPlayer {
                 const canAddress = header & (extended ? 0x7F : 0x3F);
                 const driver = extended ? (header >> 7) & 0x07 : 0;
                 const motorId = rrfMotorId(canAddress, driver);
-                const value = typeCode === 0 ? view.getInt8(take(1))
-                    : typeCode === 1 ? view.getInt16(take(2), true)
-                    : typeCode === 2 ? view.getInt32(take(4), true)
-                    : typeCode === 3 ? view.getFloat32(take(4), true)
-                    : (() => { throw new Error(`Unsupported CAN type code: ${typeCode}`); })();
+                // The two-bit type encodes signed step counts or a float for extrusion.
+                let value;
+                switch (typeCode) {
+                    case 0: value = view.getInt8(take(1)); break;
+                    case 1: value = view.getInt16(take(2), true); break;
+                    case 2: value = view.getInt32(take(4), true); break;
+                    case 3: value = view.getFloat32(take(4), true); break;
+                }
                 if (lastWhen !== null && ctxTime !== lastWhen) await this._flushReadyBuckets();
                 if (!extended || value !== 0 || this.driverToAxis.has(motorId)) {
                     this._handleMovement({
@@ -344,18 +367,20 @@ export class RrfCanPlayer extends StepBucketPlayer {
         if (format === FileFormat.RRF_CAN_BINARY) {
             await this._parseBinaryStream(stream);
         } else {
+            // Keep the text for the direction prepass and playback, slicing one line at a time.
             const text = await readStreamText(stream);
-            const lines = text.split('\n');
-            await this._playCsvUnit(() => lines, this.declaredDirections);
+            await this._playCsvUnit(() => linesOf(text), this.declaredDirections);
         }
         await this._flushReadyBuckets(true);
         await this.pacer.flushIdle();
     }
 
+    // The host replies after all motion finishes. Every reply carries its own
+    // driver directions, and its internal idle gaps and torque rows are replayed.
     async playReply(lines) {
         this.anchorPending = true;
         this.requireFirmwareDirections = true;
-        const rows = Array.from(lines);
+        const rows = Array.isArray(lines) ? lines : Array.from(lines);
         await this._playCsvUnit(() => rows, new Map());
         await this.pacer.flushIdle();
     }
