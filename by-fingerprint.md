@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5bbc0e3c9b | v2 92383f400ecbfaafa533 | 2026-12-15T16:36 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 62407a8496552f190693 | 2026-12-15T12:43 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 37674ef946254fe4c8b8 | 2026-12-15T12:36 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 e74a55fdbb13db432963 | 2026-12-15T12:26 | 2/2 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
@@ -137,6 +138,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5bbc0e3c9b | v2 77dc65d2f8c228490f5a | 2026-12-15T16:36 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 d4ee04afcc97775d0a9f | 2026-12-15T12:43 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 5699bf6cc7df79b551d8 | 2026-12-15T12:36 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 34ed95134e6aa65110a0 | 2026-12-15T12:26 | 2/2 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
@@ -266,6 +268,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5bbc0e3c9b | v2 f4c66f09cf88a4c4ab39 | 2026-12-15T16:36 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 90e5dd4736d9ec4a9aa9 | 2026-12-15T12:43 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 f22c86ae2167d3b56b27 | 2026-12-15T12:36 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 5ecf100d6d1be00b55c0 | 2026-12-15T12:26 | 2/2 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
@@ -395,6 +398,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5bbc0e3c9b | v2 9056b8d43c6d5cecdca7 | 2026-12-15T16:36 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 fcc06c9acdfdd81c84b9 | 2026-12-15T12:43 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 16bd7cb3eb742f7e4163 | 2026-12-15T12:36 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 9fa36534386aa49f6ad7 | 2026-12-15T12:26 | 2/2 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
@@ -524,6 +528,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5bbc0e3c9b | v2 93e6d9029cf4f98ab896 | 2026-12-15T16:36 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 c1c705287ab87fd39c1f | 2026-12-15T12:43 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 b234042448e9cf918b6c | 2026-12-15T12:36 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 49df6021f1161ac0922d | 2026-12-15T12:26 | 2/2 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
@@ -578,6 +583,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 5bbc0e3c9b | v2 c87e0ae10b30195b90c2 | 2026-12-15T16:36 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 43f57d4d3777a256a4b6 | 2026-12-15T12:43 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 2d48d04bd70201a4078c | 2026-12-15T12:36 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 1df0013678b2381a0ec7 | 2026-12-15T12:26 | 2/2 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
