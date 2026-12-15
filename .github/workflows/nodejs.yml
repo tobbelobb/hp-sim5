@@ -139,8 +139,15 @@ jobs:
           fi
           python3 -c 'import ensurepip, venv' 2>/dev/null || packages+=(python3-venv)
           if (( ${#packages[@]} )); then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends "${packages[@]}"
+            # These packages come from Ubuntu. A failure at an unrelated
+            # vendor feed must not take down every simulator lane.
+            sources=()
+            if [[ -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
+              sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+                       -o Dir::Etc::sourceparts=-)
+            fi
+            sudo apt-get "${sources[@]}" update
+            sudo apt-get "${sources[@]}" install -y --no-install-recommends "${packages[@]}"
           fi
           echo "CCACHE_DIR=$RUNNER_TEMP/rrf-ccache" >> "$GITHUB_ENV"
           echo "RRF_COMPILER=$(c++ -dumpfullversion)" >> "$GITHUB_ENV"
