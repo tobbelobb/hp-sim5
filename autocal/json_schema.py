@@ -64,19 +64,15 @@ def parse_jsonl_line(line: str, *, schema: Optional[SchemaName] = None, source: 
 def validate_payload(payload: Any, *, schema: Optional[SchemaName], source: str = "<payload>") -> None:
     if schema is None:
         return
-    if schema == "sweep_dataset":
-        _validate_sweep_dataset(payload, source=source)
-        return
-    if schema == "calibration_result":
-        _validate_calibration_result(payload, source=source)
-        return
-    if schema == "full_auto_log_entry":
-        _validate_full_auto_log_entry(payload, source=source)
-        return
-    if schema == "synthetic_dataset_entry":
-        _validate_synthetic_dataset_entry(payload, source=source)
-        return
-    raise ValueError(f"Unknown schema: {schema}")
+    validators = {
+        "sweep_dataset": _validate_sweep_dataset,
+        "calibration_result": _validate_calibration_result,
+        "full_auto_log_entry": _validate_full_auto_log_entry,
+        "synthetic_dataset_entry": _validate_synthetic_dataset_entry,
+    }
+    if schema not in validators:
+        raise ValueError(f"Unknown schema: {schema}")
+    validators[schema](payload, source=source)
 
 
 def _is_number(value: Any) -> bool:
@@ -88,71 +84,46 @@ def _require(cond: bool, source: str, message: str) -> None:
         raise ValueError(f"{source}: {message}")
 
 
-def _require_keys(obj: dict[str, Any], keys: Iterable[str], source: str) -> None:
-    for key in keys:
+def _require_fields(obj: Any, schema_label: str, required: dict[str, tuple[type, str]], source: str) -> None:
+    _require(isinstance(obj, dict), source, f"{schema_label} must be an object")
+    for key, (expected_type, type_name) in required.items():
         _require(key in obj, source, f"missing required key '{key}'")
+        _require(isinstance(obj[key], expected_type), source, f"{key} must be {type_name}")
 
 
 def _validate_sweep_dataset(payload: Any, *, source: str) -> None:
-    _require(isinstance(payload, dict), source, "sweep_dataset must be an object")
-    _require_keys(payload, ("version", "machine_type", "sweeps"), source)
-    _require(isinstance(payload["version"], str), source, "version must be a string")
-    _require(isinstance(payload["machine_type"], str), source, "machine_type must be a string")
-    _require(isinstance(payload["sweeps"], list), source, "sweeps must be a list")
-
+    _require_fields(payload, "sweep_dataset", {
+        "version": (str, "a string"), "machine_type": (str, "a string"), "sweeps": (list, "a list"),
+    }, source)
     try:
         machine_type = MachineType(str(payload["machine_type"]))
     except ValueError as exc:
         raise ValueError(f"{source}: unsupported machine_type '{payload['machine_type']}'") from exc
     config = MachineConfig.from_type(machine_type)
-
-    if "num_anchors" in payload:
-        _require(
-            isinstance(payload["num_anchors"], int) and payload["num_anchors"] == config.num_anchors,
-            source,
-            f"num_anchors must be {config.num_anchors} for {machine_type.value}",
-        )
-    if "dimensions" in payload:
-        _require(
-            isinstance(payload["dimensions"], int) and payload["dimensions"] == config.dimensions,
-            source,
-            f"dimensions must be {config.dimensions} for {machine_type.value}",
-        )
+    for field, expected in (("num_anchors", config.num_anchors), ("dimensions", config.dimensions)):
+        if field in payload:
+            _require(isinstance(payload[field], int) and payload[field] == expected, source,
+                     f"{field} must be {expected} for {machine_type.value}")
 
     for idx, sweep in enumerate(payload["sweeps"]):
         label = f"{source}: sweeps[{idx}]"
-        _require(isinstance(sweep, dict), label, "must be an object")
-        _require_keys(
-            sweep,
-            ("id", "fixed_anchors", "fixed_lengths", "drive_anchor", "sensor_anchor", "data_points"),
-            label,
-        )
-        _require(isinstance(sweep["id"], str), label, "id must be a string")
-        _require(isinstance(sweep["fixed_anchors"], list), label, "fixed_anchors must be a list")
-        _require(isinstance(sweep["fixed_lengths"], list), label, "fixed_lengths must be a list")
+        _require_fields(sweep, "sweep", {
+            "id": (str, "a string"), "fixed_anchors": (list, "a list"), "fixed_lengths": (list, "a list"),
+            "drive_anchor": (int, "an integer"), "sensor_anchor": (int, "an integer"), "data_points": (list, "a list"),
+        }, label)
         _require(len(sweep["fixed_anchors"]) == len(sweep["fixed_lengths"]), label, "fixed lengths count mismatch")
-        _require(isinstance(sweep["data_points"], list), label, "data_points must be a list")
-        _require(isinstance(sweep["drive_anchor"], int), label, "drive_anchor must be an integer")
-        _require(isinstance(sweep["sensor_anchor"], int), label, "sensor_anchor must be an integer")
-
-        all_roles: list[int] = []
         for anchor_idx in sweep["fixed_anchors"]:
             _require(isinstance(anchor_idx, int) and anchor_idx >= 0, label, "fixed_anchors must be non-negative integers")
             _require(anchor_idx < config.num_anchors, label, "fixed_anchors out of range")
-            all_roles.append(anchor_idx)
-
         for length in sweep["fixed_lengths"]:
             _require(_is_number(length), label, "fixed_lengths must be finite numbers")
-
-        drive_anchor = sweep["drive_anchor"]
-        sensor_anchor = sweep["sensor_anchor"]
+        drive_anchor, sensor_anchor = sweep["drive_anchor"], sweep["sensor_anchor"]
         _require(0 <= drive_anchor < config.num_anchors, label, "drive_anchor out of range")
         _require(0 <= sensor_anchor < config.num_anchors, label, "sensor_anchor out of range")
-        all_roles.extend([drive_anchor, sensor_anchor])
+        all_roles = [*sweep["fixed_anchors"], drive_anchor, sensor_anchor]
         _require(len(set(all_roles)) == len(all_roles), label, "duplicate anchor roles in sweep")
         if config.carrying_anchors:
             _require(sensor_anchor not in config.carrying_anchors, label, "carrying anchors cannot be sensor")
-
         for jdx, point in enumerate(sweep["data_points"]):
             plabel = f"{label}: data_points[{jdx}]"
             _require(isinstance(point, dict), plabel, "must be an object")
@@ -162,18 +133,11 @@ def _validate_sweep_dataset(payload: Any, *, source: str) -> None:
 
 
 def _validate_calibration_result(payload: Any, *, source: str) -> None:
-    _require(isinstance(payload, dict), source, "calibration_result must be an object")
-    _require_keys(payload, ("machine_type", "anchors", "cost", "success", "gcode"), source)
-    _require(isinstance(payload["machine_type"], str), source, "machine_type must be a string")
-    _require(isinstance(payload["anchors"], list), source, "anchors must be a list")
-    _require(isinstance(payload["success"], bool), source, "success must be a boolean")
-    _require(isinstance(payload["gcode"], str), source, "gcode must be a string")
-    _require(
-        isinstance(payload["cost"], (int, float)) and not isinstance(payload["cost"], bool),
-        source,
-        "cost must be numeric",
-    )
-
+    _require_fields(payload, "calibration_result", {
+        "machine_type": (str, "a string"), "anchors": (list, "a list"),
+        "cost": (object, "numeric"), "success": (bool, "a boolean"), "gcode": (str, "a string"),
+    }, source)
+    _require(isinstance(payload["cost"], (int, float)) and not isinstance(payload["cost"], bool), source, "cost must be numeric")
     for idx, anchor in enumerate(payload["anchors"]):
         label = f"{source}: anchors[{idx}]"
         _require(isinstance(anchor, list), label, "anchor must be a list")
@@ -183,10 +147,7 @@ def _validate_calibration_result(payload: Any, *, source: str) -> None:
 
 
 def _validate_full_auto_log_entry(payload: Any, *, source: str) -> None:
-    _require(isinstance(payload, dict), source, "full_auto_log_entry must be an object")
-    _require_keys(payload, ("timestamp", "dataset"), source)
-    _require(isinstance(payload["timestamp"], str), source, "timestamp must be a string")
-    _require(isinstance(payload["dataset"], str), source, "dataset must be a string")
+    _require_fields(payload, "full_auto_log_entry", {"timestamp": (str, "a string"), "dataset": (str, "a string")}, source)
     if "event" in payload:
         _require(isinstance(payload["event"], str), source, "event must be a string")
     if "iteration" in payload:
@@ -196,13 +157,10 @@ def _validate_full_auto_log_entry(payload: Any, *, source: str) -> None:
 
 
 def _validate_synthetic_dataset_entry(payload: Any, *, source: str) -> None:
-    _require(isinstance(payload, dict), source, "synthetic_dataset_entry must be an object")
-    _require_keys(payload, ("dataset", "geometry", "anchors", "real_xyz", "motor_samples"), source)
-    _require(isinstance(payload["dataset"], str), source, "dataset must be a string")
-    _require(isinstance(payload["geometry"], str), source, "geometry must be a string")
-    _require(isinstance(payload["anchors"], list), source, "anchors must be a list")
-    _require(isinstance(payload["real_xyz"], list), source, "real_xyz must be a list")
-    _require(isinstance(payload["motor_samples"], list), source, "motor_samples must be a list")
+    _require_fields(payload, "synthetic_dataset_entry", {
+        "dataset": (str, "a string"), "geometry": (str, "a string"),
+        "anchors": (list, "a list"), "real_xyz": (list, "a list"), "motor_samples": (list, "a list"),
+    }, source)
     if "anchor_set" in payload:
         _require(isinstance(payload["anchor_set"], int) and payload["anchor_set"] >= 0, source, "anchor_set must be a non-negative integer")
     for key in ("anchors", "real_xyz"):

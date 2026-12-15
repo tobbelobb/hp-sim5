@@ -109,6 +109,31 @@ def compliance_basis_components(dist, basis):
     return rope, structural, rope + structural
 
 
+def _robust_mad_scale(values: np.ndarray, floor: float) -> float:
+    return max(1.4826 * float(np.median(np.abs(values - np.median(values)))), floor)
+
+
+def _posterior_cov(
+    j_geom_m: np.ndarray,
+    x_nuis_m: np.ndarray,
+    row_sqrt_w: Optional[np.ndarray],
+    sigma: float,
+    num_anchor_params: int,
+    num_offsets: int,
+    nuis_prior_inv: Sequence[float],
+) -> np.ndarray:
+    jac = np.hstack([j_geom_m, -x_nuis_m])
+    if row_sqrt_w is not None:
+        jac = jac * row_sqrt_w[:, None]
+    info = (jac.T @ jac) / (sigma ** 2)
+    prior = np.r_[
+        np.full(num_anchor_params, 1e-6),
+        np.full(num_offsets, 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2),
+        np.asarray(nuis_prior_inv, dtype=float) ** 2,
+    ]
+    return np.linalg.pinv(info + np.diag(prior))
+
+
 def _detect_ripple_period(
     r0: np.ndarray,
     j_geom: np.ndarray,
@@ -125,15 +150,10 @@ def _detect_ripple_period(
     """Fast blind spatial-harmonic scan (1..400 periods/turn) validated by leave-one-sweep-out CV."""
     num_points, n = measured.shape
     num_motors = len(sensor_motors)
-    if num_motors == 0 or not np.all(np.isfinite(angles[kept][:, sensor_motors])):
-        return None
-    if len(np.unique(groups[kept])) < 4:
+    if num_motors == 0 or not np.all(np.isfinite(angles[kept][:, sensor_motors])) or len(np.unique(groups[kept])) < 4:
         return None
 
-    b_force = np.stack(
-        [t_unit[:, :, m] * np.isfinite(known[:, m])[:, None] * g for m in sensor_motors],
-        axis=2,
-    )
+    b_force = np.stack([t_unit[:, :, m] * np.isfinite(known[:, m])[:, None] * g for m in sensor_motors], axis=2)
     a_force = project_pose_orthogonal(direction, measured, b_force)
     mask = (kept[:, None] & measured).ravel()
     y = r0.ravel()[mask]
@@ -142,70 +162,56 @@ def _detect_ripple_period(
     pt_idx = np.repeat(np.arange(num_points), n)[mask]
     grp = groups[pt_idx]
     theta = (angles[pt_idx][:, sensor_motors]) % (2.0 * np.pi)
-
-    mad = float(np.median(np.abs(y - np.median(y))))
-    sc = max(1.4826 * mad, _MIN_ROBUST_SCALE_MM)
+    sc = _robust_mad_scale(y, _MIN_ROBUST_SCALE_MM)
     w = 1.0 / np.sqrt(1.0 + (y / (3.0 * sc)) ** 2)
 
-    def scan_candidates(sel: np.ndarray, cand_periods: np.ndarray) -> np.ndarray:
-        gw = g_mat[sel] * w[sel, None]
-        yw = y[sel] * w[sel]
+    def scan_candidates(sel: np.ndarray, cand_periods: np.ndarray) -> Tuple[np.ndarray, float]:
+        gw, yw = g_mat[sel] * w[sel, None], y[sel] * w[sel]
         u, sv, _ = np.linalg.svd(gw, full_matrices=False)
         u = u[:, sv > 1e-6 * sv[0]] if sv.size else u
         yr = yw - u @ (u.T @ yw)
-        af_w = a_f[sel] * w[sel, None]
-        th_s = theta[sel]
+        af_w, th_s = a_f[sel] * w[sel, None], theta[sel]
         gains = np.empty(len(cand_periods))
         for start in range(0, len(cand_periods), 50):
             ps = cand_periods[start:start + 50]
             ph = th_s[:, :, None] * ps[None, None, :]
-            h_blk = np.concatenate(
-                [af_w[:, :, None] * np.sin(ph), af_w[:, :, None] * np.cos(ph)],
-                axis=1,
-            ).transpose(0, 2, 1)
+            h_blk = np.concatenate([af_w[:, :, None] * np.sin(ph), af_w[:, :, None] * np.cos(ph)], axis=1).transpose(0, 2, 1)
             flat = h_blk.reshape(len(yr), -1)
-            flat = flat - u @ (u.T @ flat)
-            proj = flat.reshape(h_blk.shape)
+            proj = (flat - u @ (u.T @ flat)).reshape(h_blk.shape)
             lhs = np.einsum("rhi,rhj->hij", proj, proj) + 1e-6 * np.eye(2 * num_motors)
             rhs = np.einsum("rhi,r->hi", proj, yr)
             beta = np.linalg.solve(lhs, rhs[..., None])[..., 0]
             gains[start:start + 50] = np.einsum("hi,hi->h", rhs, beta)
         return gains, float(yr @ yr)
 
-    all_sel = np.ones(len(y), dtype=bool)
-    scores_all, denom_all = scan_candidates(all_sel, _PERIODS)
+    scores_all, denom_all = scan_candidates(np.ones(len(y), dtype=bool), _PERIODS)
     top_idx = np.argsort(scores_all)[-8:][::-1]
     full_period = int(_PERIODS[top_idx[0]])
-    train_r2 = float(scores_all[top_idx[0]]) / max(denom_all, 1e-12)
-    if train_r2 < 0.35:
+    if float(scores_all[top_idx[0]]) / max(denom_all, 1e-12) < 0.35:
         return None
 
     top_cands = _PERIODS[top_idx]
     uniq = np.unique(grp)
     ph_full = theta * full_period
     h_full = np.concatenate([a_f * np.sin(ph_full), a_f * np.cos(ph_full)], axis=1)
+    reg = np.r_[np.full(g_mat.shape[1], 1e-10), np.full(2 * num_motors, 1e-5)]
     base_sse = corr_sse = 0.0
     agree = 0
     for g_id in uniq:
         tr = grp != g_id
         te = ~tr
         fold_gains, _ = scan_candidates(tr, top_cands)
-        if int(top_cands[int(np.argmax(fold_gains))]) == full_period:
-            agree += 1
-        gw = g_mat[tr] * w[tr, None]
-        yw = y[tr] * w[tr]
+        agree += int(int(top_cands[int(np.argmax(fold_gains))]) == full_period)
+        gw, yw = g_mat[tr] * w[tr, None], y[tr] * w[tr]
         b0 = np.linalg.lstsq(gw, yw, rcond=1e-6)[0]
         x_tr = np.hstack([g_mat[tr], h_full[tr]]) * w[tr, None]
-        reg = np.r_[np.full(g_mat.shape[1], 1e-10), np.full(2 * num_motors, 1e-5)]
         b1 = np.linalg.solve(x_tr.T @ x_tr + np.diag(reg), x_tr.T @ yw)
         base_sse += float(np.sum((y[te] - g_mat[te] @ b0) ** 2))
         corr_sse += float(np.sum((y[te] - np.hstack([g_mat[te], h_full[te]]) @ b1) ** 2))
 
     cv_gain = 1.0 - corr_sse / max(base_sse, 1e-12)
     required_agree = len(uniq) if len(uniq) <= 10 else max(len(uniq) - 1, int(np.ceil(0.85 * len(uniq))))
-    if agree >= required_agree and cv_gain >= 0.65:
-        return full_period, float(cv_gain)
-    return None
+    return (full_period, float(cv_gain)) if (agree >= required_agree and cv_gain >= 0.65) else None
 
 
 def stretch_identifiability_diagnostics(
@@ -226,77 +232,46 @@ def stretch_identifiability_diagnostics(
     split_alpha: bool = True,
     lev_weights: Optional[np.ndarray] = None,
 ) -> Dict[str, object]:
-    """Diagnose whether true EA (via gravity mg) separated from motor force scale alpha.
-
-    Specifically checks the config.g transfer trap: multiplying alpha_i, F_{0,i}, c_i, and EA
-    together leaves every sensor-force stretch term invariant; only gravity mg fixes absolute EA.
-    `ea_estimated_n` is derived strictly from the gravity compliance `k_grav_hat` when the
-    gravity-vs-sensor split is active, never from the sensor-force scale `k_sensor_hat`.
-    """
+    """Diagnose whether true EA (via gravity mg) separated from motor force scale alpha."""
     sigma = max(float(sigma_mm), _MIN_NUIS_SCALE_MM)
     mask_pts = np.ones(len(positions), dtype=bool) if kept is None else np.asarray(kept, dtype=bool)
     mask = (mask_pts[:, None] & measured).ravel()
     row_sqrt_w = (
         np.repeat(np.sqrt(np.maximum(np.asarray(lev_weights, dtype=float), 0.0)), anchors.shape[0])[mask]
-        if lev_weights is not None
-        else None
+        if lev_weights is not None else None
     )
 
     loads = load_response(anchors, positions, measured, basis)
-    t_grav, t_nom = loads.gravity_n, loads.nominal_n
-    g_rope, g_total = loads.rope_mm_per_n, loads.total_mm_per_n
-    dirs_to_a = loads.directions
-    direction = -dirs_to_a * measured[:, :, None]
+    direction = -loads.directions * measured[:, :, None]
     j_geom, _ = geometric_jacobian(
         anchors, positions, measured, machine_type, num_offsets, swivel=basis.get("swivel")
     )
     num_geom = j_geom.shape[2]
     num_anchor_params = num_geom - num_offsets
+    j_geom_m = j_geom.reshape(-1, num_geom)[mask]
 
-    # Gravity-vs-sensor split matrix: column 0 = dk_grav (rope 1/EA via gravity, strictly on g_rope),
-    # column 1 = dalpha_sensor (commanded force scale acting on total series compliance g_total).
-    pos_mask = (t_nom > 0.0).astype(float)
-    t_grav_eff = t_grav * pos_mask
-    t_cmd_eff = (t_nom - t_grav) * pos_mask
-    b_split = np.stack([g_rope * t_grav_eff, g_total * t_cmd_eff], axis=2) * measured[:, :, None]
-    a_split = project_pose_orthogonal(direction, measured, b_split)
-
-    j_split = np.hstack([j_geom.reshape(-1, num_geom)[mask], -a_split.reshape(-1, 2)[mask]])
-    if row_sqrt_w is not None:
-        j_split = j_split * row_sqrt_w[:, None]
-    i_split = (j_split.T @ j_split) / (sigma ** 2)
-    prior_split = np.r_[
-        np.full(num_anchor_params, 1e-6),
-        np.full(num_offsets, 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2),
-        1.0 / PRIOR_K_SIGMA ** 2,
-        1.0 / PRIOR_ALPHA_SPLIT_SIGMA ** 2,
-    ]
-    cov_split = np.linalg.pinv(i_split + np.diag(prior_split))
+    # Gravity-vs-sensor split: col 0 = dk_grav (rope 1/EA via gravity), col 1 = dalpha_sensor (on total compliance).
+    pos_mask = (loads.nominal_n > 0.0).astype(float)
+    b_split = np.stack([
+        loads.rope_mm_per_n * loads.gravity_n * pos_mask,
+        loads.total_mm_per_n * (loads.nominal_n - loads.gravity_n) * pos_mask,
+    ], axis=2) * measured[:, :, None]
+    a_split_m = project_pose_orthogonal(direction, measured, b_split).reshape(-1, 2)[mask]
+    cov_split = _posterior_cov(
+        j_geom_m, a_split_m, row_sqrt_w, sigma, num_anchor_params, num_offsets,
+        (1.0 / PRIOR_K_SIGMA, 1.0 / PRIOR_ALPHA_SPLIT_SIGMA),
+    )
     ea_grav_std = float(np.sqrt(max(cov_split[num_geom, num_geom], 0.0)))
     alpha_sensor_std = float(np.sqrt(max(cov_split[num_geom + 1, num_geom + 1], 0.0)))
 
-    # Joint posterior uncertainty of the active fitted stretch basis on kept measurements.
     if active_a is not None and active_a.shape[2] > 0:
         x_nuis = active_a.reshape(-1, active_a.shape[2])[mask]
-        j_act = np.hstack([j_geom.reshape(-1, num_geom)[mask], -x_nuis])
-        if row_sqrt_w is not None:
-            j_act = j_act * row_sqrt_w[:, None]
-        i_act = (j_act.T @ j_act) / (sigma ** 2)
-        p_inv = np.asarray(active_prior_inv, dtype=float)
-        prior_act = np.r_[
-            np.full(num_anchor_params, 1e-6),
-            np.full(num_offsets, 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2),
-            p_inv ** 2,
-        ]
-        cov_act = np.linalg.pinv(i_act + np.diag(prior_act))
+        cov_act = _posterior_cov(
+            j_geom_m, x_nuis, row_sqrt_w, sigma, num_anchor_params, num_offsets, active_prior_inv,
+        )
         if split_alpha and has_gravity and active_a.shape[2] >= 2:
-            # Active columns 0, 1 are [dk_grav, dalpha_scale] where k_sensor = 1 + dk_grav + dalpha_scale.
             c_grav = cov_act[num_geom, num_geom]
-            c_sens = (
-                cov_act[num_geom, num_geom]
-                + cov_act[num_geom + 1, num_geom + 1]
-                + 2.0 * cov_act[num_geom, num_geom + 1]
-            )
+            c_sens = c_grav + cov_act[num_geom + 1, num_geom + 1] + 2.0 * cov_act[num_geom, num_geom + 1]
             ea_grav_std = max(ea_grav_std, float(np.sqrt(max(c_grav, 0.0))))
             k_joint_std = float(np.sqrt(max(c_sens, 0.0)))
         else:
@@ -304,26 +279,18 @@ def stretch_identifiability_diagnostics(
         svals = np.linalg.svd(x_nuis, compute_uv=False).tolist()
     else:
         k_joint_std = alpha_sensor_std
-        svals = np.linalg.svd(a_split.reshape(-1, 2)[mask], compute_uv=False).tolist()
+        svals = np.linalg.svd(a_split_m, compute_uv=False).tolist()
 
     k_sensor_eff = float(1.0 if (k_sensor_hat is None and k_grav_hat is None) else (k_grav_hat if k_sensor_hat is None else k_sensor_hat))
-    # True EA is separated for config.g only when the gravity-vs-sensor split is active and gravity
-    # shrinks the 1/EA posterior std well below both the prior and the 10% transfer threshold.
     ea_separated = bool(split_alpha and has_gravity and ea_grav_std < min(0.5 * PRIOR_K_SIGMA, 0.10))
     k_grav_out = float(k_grav_hat) if (split_alpha and has_gravity and k_grav_hat is not None) else None
     ea_estimated_n = float(basis["model"].effective_stiffness_n(0) / k_grav_out) if (k_grav_out is not None and k_grav_out > 0.0) else None
     alpha_hat = float(k_sensor_eff / k_grav_out) if (k_grav_out is not None and k_grav_out > 0.0) else None
     return {
-        "k_hat": k_sensor_eff,
-        "k_grav_hat": k_grav_out,
-        "k_sensor_hat": k_sensor_eff,
-        "alpha_hat": alpha_hat,
-        "k_joint_std": k_joint_std,
-        "ea_estimated_n": ea_estimated_n,
-        "ea_grav_std": ea_grav_std,
-        "alpha_sensor_std": alpha_sensor_std,
-        "ea_separated_for_config_g": ea_separated,
-        "nuisance_singular_values": [float(v) for v in svals],
+        "k_hat": k_sensor_eff, "k_grav_hat": k_grav_out, "k_sensor_hat": k_sensor_eff,
+        "alpha_hat": alpha_hat, "k_joint_std": k_joint_std, "ea_estimated_n": ea_estimated_n,
+        "ea_grav_std": ea_grav_std, "alpha_sensor_std": alpha_sensor_std,
+        "ea_separated_for_config_g": ea_separated, "nuisance_singular_values": [float(v) for v in svals],
     }
 
 
@@ -453,137 +420,99 @@ def refine_pose_varpro(dataset, baseline, observations: PoseObservations, *, use
     if rejected_base is not None and len(rejected_base):
         kept_init[np.asarray(rejected_base, dtype=int)] = False
 
-    a0 = np.asarray(baseline["anchors"], dtype=float)
-    o0 = np.asarray(baseline["home_offsets_mm"], dtype=float)
+    a0, o0 = np.asarray(baseline["anchors"], dtype=float), np.asarray(baseline["home_offsets_mm"], dtype=float)
     pos0, abs0 = fit_point_positions(a0, lengths, o0, stretch=basis)
     loads0 = load_response(a0, pos0, measured, basis)
-    t_grav0, t_nom0 = loads0.gravity_n, loads0.nominal_n
-    g_rope0, g_total0 = loads0.rope_mm_per_n, loads0.total_mm_per_n
     r0_base = np.where(measured, loads0.distances_mm - abs0, 0.0)
     j_geom0, dir0 = geometric_jacobian(a0, pos0, measured, machine_type, num_offsets, swivel=basis.get("swivel"))
-    has_gravity = bool(basis["weight"] > 0.0 and np.max(np.abs(t_grav0)) > 1e-6)
-    pos_mask0 = (t_nom0 > 0.0).astype(float)
-    if has_gravity:
-        b_k0 = np.stack([g_rope0 * t_nom0 * pos_mask0, g_total0 * (t_nom0 - t_grav0) * pos_mask0], axis=2) * measured[:, :, None]
-    else:
-        b_k0 = (g_rope0 * np.maximum(t_nom0, 0.0) * measured)[:, :, None]
-    a_k0 = project_pose_orthogonal(dir0, measured, b_k0)
-    j_geom_k0 = np.concatenate([j_geom0, -a_k0], axis=2)
-
-    ripple_period: Optional[int] = fixed_ripple_period
-    ripple_cv_gain: Optional[float] = None
-    if ripple_period is None and allow_ripple:
-        detected = _detect_ripple_period(
-            r0_base, j_geom_k0, loads0.per_command, loads0.known_n, g_total0,
-            angles, dir0, measured, sweep_idx, kept_init, sensor_motors,
-        )
-        if detected is not None:
-            ripple_period, ripple_cv_gain = detected
+    has_gravity = bool(basis["weight"] > 0.0 and np.max(np.abs(loads0.gravity_n)) > 1e-6)
 
     def build_blocks(anchors: np.ndarray, offsets: np.ndarray, kept_mask: Optional[np.ndarray], active_blocks: Tuple[str, ...]):
         used = lengths if kept_mask is None else np.where(kept_mask[:, None], lengths, np.nan)
         meas = np.isfinite(used)
-        positions, abs_corr = fit_point_positions(
-            anchors, used, offsets, stretch=basis
-        )
+        positions, abs_corr = fit_point_positions(anchors, used, offsets, stretch=basis)
         loads = load_response(anchors, positions, meas, basis)
         t_grav, t_nom = loads.gravity_n, loads.nominal_n
         g_rope, g_total = loads.rope_mm_per_n, loads.total_mm_per_n
-        t_unit, known = loads.per_command, loads.known_n
         direction = -loads.directions * meas[:, :, None]
         r0 = np.where(meas, loads.distances_mm - abs_corr, 0.0)
-
-        t_sens = t_unit[np.arange(num_points), :, basis["sensors"]]
-        sens_perp = project_pose_orthogonal(direction, meas, (t_sens * g_total * meas)[:, :, None])[:, :, 0]
-        leverage = np.linalg.norm(sens_perp, axis=1)
+        t_sens = loads.per_command[np.arange(num_points), :, basis["sensors"]]
+        leverage = np.linalg.norm(
+            project_pose_orthogonal(direction, meas, (t_sens * g_total * meas)[:, :, None])[:, :, 0], axis=1
+        )
 
         cols, p_inv, names = [], [], []
+        def add_col(col, prior_sigma, name):
+            cols.append(col)
+            p_inv.append(1.0 / prior_sigma)
+            names.append(name)
+
         if "k" in active_blocks:
             pos_mask = (t_nom > 0.0).astype(float)
             if has_gravity and "alpha_split" in active_blocks:
-                # Hierarchical split: dk_grav scales rope compliance g_rope only (leaving L3 C_struct fixed),
-                # while dalpha_scale scales commanded motor force across total series compliance g_total.
-                cols.append(g_rope * t_nom * pos_mask)
-                p_inv.append(1.0 / PRIOR_K_SIGMA)
-                names.append("dk_grav")
-                cols.append(g_total * (t_nom - t_grav) * pos_mask)
-                p_inv.append(1.0 / PRIOR_ALPHA_SPLIT_SIGMA)
-                names.append("dalpha_scale")
+                add_col(g_rope * t_nom * pos_mask, PRIOR_K_SIGMA, "dk_grav")
+                add_col(g_total * (t_nom - t_grav) * pos_mask, PRIOR_ALPHA_SPLIT_SIGMA, "dalpha_scale")
             else:
-                cols.append(g_rope * np.maximum(t_nom, 0.0))
-                p_inv.append(1.0 / PRIOR_K_SIGMA)
-                names.append("dk_common")
+                add_col(g_rope * np.maximum(t_nom, 0.0), PRIOR_K_SIGMA, "dk_common")
         if "ripple" in active_blocks and ripple_period is not None:
             ph = (angles % (2.0 * np.pi)) * ripple_period
             for m in sensor_motors:
-                act = np.isfinite(known[:, m]).astype(float)
-                base_col = t_unit[:, :, m] * act[:, None] * g_total
-                cols.append(base_col * np.sin(ph[:, m])[:, None])
-                p_inv.append(1.0 / PRIOR_RIPPLE_N_SIGMA)
-                names.append(f"rip_s_m{m}")
-                cols.append(base_col * np.cos(ph[:, m])[:, None])
-                p_inv.append(1.0 / PRIOR_RIPPLE_N_SIGMA)
-                names.append(f"rip_c_m{m}")
+                base_col = loads.per_command[:, :, m] * np.isfinite(loads.known_n[:, m]).astype(float)[:, None] * g_total
+                add_col(base_col * np.sin(ph[:, m])[:, None], PRIOR_RIPPLE_N_SIGMA, f"rip_s_m{m}")
+                add_col(base_col * np.cos(ph[:, m])[:, None], PRIOR_RIPPLE_N_SIGMA, f"rip_c_m{m}")
         if "hyst" in active_blocks:
-            # Rope hysteresis acts strictly on rope compliance g_rope, never on structural compliance C_struct.
             t_pos = np.maximum(t_nom, 0.0)
-            t_peak = np.maximum.accumulate(t_pos, axis=0)
-            cols.append(g_rope * (t_peak - t_pos))
-            p_inv.append(1.0 / PRIOR_HYST_SIGMA)
-            names.append("dhyst_ret")
+            add_col(g_rope * (np.maximum.accumulate(t_pos, axis=0) - t_pos), PRIOR_HYST_SIGMA, "dhyst_ret")
 
         if not cols:
             return r0, np.zeros((num_points, n, 0)), np.zeros(0), names, positions, meas, leverage
-        b_mat = np.stack(cols, axis=2) * meas[:, :, None]
-        a_mat = project_pose_orthogonal(direction, meas, b_mat)
+        a_mat = project_pose_orthogonal(direction, meas, np.stack(cols, axis=2) * meas[:, :, None])
         return r0, a_mat, np.asarray(p_inv, dtype=float), names, positions, meas, leverage
 
-    active_list = ["k"]
-    if ripple_period is not None:
-        active_list.append("ripple")
+    ripple_period: Optional[int] = fixed_ripple_period
+    ripple_cv_gain: Optional[float] = None
+    if ripple_period is None and allow_ripple:
+        _, a_k0, _, _, _, _, _ = build_blocks(a0, o0, None, ("k", "alpha_split") if has_gravity else ("k",))
+        detected = _detect_ripple_period(
+            r0_base, np.concatenate([j_geom0, -a_k0], axis=2), loads0.per_command, loads0.known_n,
+            loads0.total_mm_per_n, angles, dir0, measured, sweep_idx, kept_init, sensor_motors,
+        )
+        if detected is not None:
+            ripple_period, ripple_cv_gain = detected
 
+    active_list = ["k"] + (["ripple"] if ripple_period is not None else [])
     mask_f = (kept_init[:, None] & measured).ravel()
     y_lin = r0_base.ravel()[mask_f]
     g_lin = j_geom0.reshape(-1, j_geom0.shape[2])[mask_f]
-    sc0 = max(1.4826 * float(np.median(np.abs(y_lin - np.median(y_lin)))), _MIN_ROBUST_SCALE_MM)
+    sc0 = _robust_mad_scale(y_lin, _MIN_ROBUST_SCALE_MM)
 
     def _lin_fit(blocks: Sequence[str]) -> Tuple[float, float, np.ndarray]:
         _, a_c, p_c, _, _, _, _ = build_blocks(a0, o0, None, tuple(blocks))
-        ac_m = a_c.reshape(-1, a_c.shape[2])[mask_f]
-        x_mat = np.hstack([g_lin, ac_m])
+        x_mat = np.hstack([g_lin, a_c.reshape(-1, a_c.shape[2])[mask_f]])
         reg = np.r_[np.full(g_lin.shape[1], 1e-10), (sc0 * p_c) ** 2]
-        beta = np.linalg.solve(x_mat.T @ x_mat + np.diag(reg), x_mat.T @ y_lin)
-        res = y_lin - x_mat @ beta
+        res = y_lin - x_mat @ np.linalg.solve(x_mat.T @ x_mat + np.diag(reg), x_mat.T @ y_lin)
         sse = float(np.sum(res ** 2))
         return float(np.sqrt(sse / max(int(np.sum(kept_init)), 1))), sse, res
 
-    # Gate retained-load hysteresis strictly on a residual above the noise floor that the
-    # linearized fit with it drops materially.
     if allow_real_world_nuisance and num_sweeps >= 4:
         cur_rms, cur_sse, _ = _lin_fit(active_list)
         if cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM and cur_sse > 0.0:
-            _, cand_sse, _ = _lin_fit([*active_list, "hyst"])
-            if 1.0 - cand_sse / cur_sse >= 0.25:
+            if 1.0 - _lin_fit([*active_list, "hyst"])[1] / cur_sse >= 0.25:
                 active_list.append("hyst")
 
-    # Gate the gravity-vs-sensor split (`dk_grav` vs `dalpha_scale`) on either gravity identifiability
-    # or strong direct residual evidence of alpha != 1, avoiding weak-gravity collinearity on single-force runs.
     ea_sep_threshold = min(0.5 * PRIOR_K_SIGMA, 0.10)
     if has_gravity:
         cur_rms, cur_sse, res_lin = _lin_fit(active_list)
-        mad_lin = 1.4826 * float(np.median(np.abs(res_lin - np.median(res_lin))))
-        sigma_lin = max(mad_lin, _MIN_NUIS_SCALE_MM)
         diag0 = stretch_identifiability_diagnostics(
-            a0, pos0, measured, basis,
-            machine_type=machine_type, num_offsets=num_offsets,
-            sigma_mm=sigma_lin, kept=kept_init, has_gravity=True, split_alpha=True,
+            a0, pos0, measured, basis, machine_type=machine_type, num_offsets=num_offsets,
+            sigma_mm=_robust_mad_scale(res_lin, _MIN_NUIS_SCALE_MM), kept=kept_init, has_gravity=True, split_alpha=True,
         )
-        split_identifiable = bool(diag0["ea_grav_std"] < ea_sep_threshold)
-        split_needed = False
-        if not split_identifiable and cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM and cur_sse > 0.0:
-            _, split_sse, _ = _lin_fit([*active_list, "alpha_split"])
-            split_needed = (1.0 - split_sse / cur_sse) >= 0.25
-        if split_identifiable or split_needed:
+        split_needed = (
+            diag0["ea_grav_std"] < ea_sep_threshold
+            or (cur_rms > _EXTRA_NUISANCE_RMS_FLOOR_MM and cur_sse > 0.0
+                and 1.0 - _lin_fit([*active_list, "alpha_split"])[1] / cur_sse >= 0.25)
+        )
+        if split_needed:
             active_list.append("alpha_split")
 
     active_blocks = tuple(active_list)
@@ -606,101 +535,67 @@ def refine_pose_varpro(dataset, baseline, observations: PoseObservations, *, use
         num_prior = num_offsets + len(c_names)
         split_alpha = bool(has_gravity and "alpha_split" in blocks)
 
+        def _weighted_inner(r0, a_mat, p_inv, nuis_scale, pt_weights, lev_weights):
+            w_in = pt_weights if lev_weights is None else (lev_weights if pt_weights is None else pt_weights * lev_weights)
+            r_corr, psi, prior_res = _solve_varpro_inner(r0, a_mat, p_inv, nuis_scale, w_pt=w_in)
+            eff_r = r_corr * np.sqrt(lev_weights)[:, None] if lev_weights is not None else r_corr
+            return r_corr, eff_r, psi, prior_res
+
         def residuals_fn(x, prior_weight, nuis_scale, kept=None, pt_weights=None, lev_weights=None):
             anchors, offsets = unpack(x)
             r0, a_mat, p_inv, _, _, _, _ = build_blocks(anchors, offsets, kept, blocks)
-            w_in = pt_weights
-            if lev_weights is not None:
-                w_in = lev_weights if w_in is None else w_in * lev_weights
-            r_corr, _, prior_res = _solve_varpro_inner(r0, a_mat, p_inv, nuis_scale, w_pt=w_in)
-            r_out = r_corr * np.sqrt(lev_weights)[:, None] if lev_weights is not None else r_corr
-            return np.concatenate([r_out.ravel(), offsets[offset_lines] * prior_weight, prior_res])
+            _, eff_r, _, prior_res = _weighted_inner(r0, a_mat, p_inv, nuis_scale, pt_weights, lev_weights)
+            return np.concatenate([eff_r.ravel(), offsets[offset_lines] * prior_weight, prior_res])
 
         fit_res = least_squares(
-            residuals_fn,
-            x_start,
-            args=(_MIN_ROBUST_SCALE_MM / home_offset_prior_sigma_mm, 0.05),
-            bounds=bounds,
-            x_scale=x_scale,
-            loss=robust_loss("soft_l1", num_prior),
-            f_scale=1.0,
-            max_nfev=80,
+            residuals_fn, x_start, args=(_MIN_ROBUST_SCALE_MM / home_offset_prior_sigma_mm, 0.05),
+            bounds=bounds, x_scale=x_scale, loss=robust_loss("soft_l1", num_prior), f_scale=1.0, max_nfev=80,
         )
 
-        kept = np.ones(num_points, dtype=bool)
-        scale = 0.05
-        nuis_scale = 0.05
-        pt_weights = np.ones(num_points)
-        lev_weights: Optional[np.ndarray] = None
+        kept, scale, nuis_scale = np.ones(num_points, dtype=bool), 0.05, 0.05
+        pt_weights, lev_weights = np.ones(num_points), None
         for _ in range(3):
-            ac, oc = unpack(fit_res.x)
-            r0, a_mat, p_inv, _, _, _, lev = build_blocks(ac, oc, kept, blocks)
-            r_corr, _, _ = _solve_varpro_inner(r0, a_mat, p_inv, nuis_scale, w_pt=pt_weights * kept)
+            r0, a_mat, p_inv, _, _, _, lev = build_blocks(*unpack(fit_res.x), kept, blocks)
+            r_corr, _, _, _ = _weighted_inner(r0, a_mat, p_inv, nuis_scale, pt_weights * kept, None)
             lev_weights = _estimate_force_leverage_weights(r_corr, lev, kept) if allow_real_world_nuisance else None
             eff_r = r_corr * np.sqrt(lev_weights)[:, None] if lev_weights is not None else r_corr
             lr = eff_r[kept][measured[kept]]
-            mad = 1.4826 * float(np.median(np.abs(lr - np.median(lr))))
-            scale = max(mad, _MIN_ROBUST_SCALE_MM)
-            nuis_scale = max(mad, _MIN_NUIS_SCALE_MM)
-            eff_pt = np.linalg.norm(eff_r, axis=1)
-            pt_weights = 1.0 / (1.0 + (eff_pt / (3.0 * scale)) ** 2)
+            mad = _robust_mad_scale(lr, 0.0)
+            scale, nuis_scale = max(mad, _MIN_ROBUST_SCALE_MM), max(mad, _MIN_NUIS_SCALE_MM)
+            pt_weights = 1.0 / (1.0 + (np.linalg.norm(eff_r, axis=1) / (3.0 * scale)) ** 2)
             fit_res = least_squares(
-                residuals_fn,
-                fit_res.x,
+                residuals_fn, fit_res.x,
                 args=(scale / home_offset_prior_sigma_mm, nuis_scale, kept, pt_weights * kept, lev_weights),
-                bounds=bounds,
-                x_scale=x_scale,
-                loss=robust_loss("arctan", num_prior),
-                f_scale=3.0 * scale,
-                max_nfev=60,
+                bounds=bounds, x_scale=x_scale, loss=robust_loss("arctan", num_prior), f_scale=3.0 * scale, max_nfev=60,
             )
-            ac, oc = unpack(fit_res.x)
-            r0, a_mat, p_inv, _, _, _, _ = build_blocks(ac, oc, None, blocks)
-            w_in = pt_weights * kept * (lev_weights if lev_weights is not None else 1.0)
-            r_corr, _, _ = _solve_varpro_inner(r0, a_mat, p_inv, nuis_scale, w_pt=w_in)
-            eff_pt = np.linalg.norm(r_corr * (np.sqrt(lev_weights)[:, None] if lev_weights is not None else 1.0), axis=1)
-            within = eff_pt <= REJECT_SCALES * scale
+            r0, a_mat, p_inv, _, _, _, _ = build_blocks(*unpack(fit_res.x), None, blocks)
+            _, eff_r, _, _ = _weighted_inner(r0, a_mat, p_inv, nuis_scale, pt_weights * kept, lev_weights)
+            within = np.linalg.norm(eff_r, axis=1) <= REJECT_SCALES * scale
             if np.array_equal(within, kept) or within.mean() < 0.5:
                 break
             kept = within
 
         anchors_final, offsets_final = unpack(fit_res.x)
         r0, a_mat, p_inv, col_names, pos_f, meas_f, _ = build_blocks(anchors_final, offsets_final, None, blocks)
-        w_in = pt_weights * kept * (lev_weights if lev_weights is not None else 1.0)
-        r_corr, psi, _ = _solve_varpro_inner(r0, a_mat, p_inv, nuis_scale, w_pt=w_in)
+        r_corr, _, psi, _ = _weighted_inner(r0, a_mat, p_inv, nuis_scale, pt_weights * kept, lev_weights)
         per_point = np.linalg.norm(r_corr, axis=1)
         rms_vp = float(np.sqrt(np.mean(per_point[kept] ** 2)))
         psi_dict = dict(zip(col_names, psi.tolist()))
-        if split_alpha:
-            k_grav_hat: Optional[float] = 1.0 + float(psi_dict.get("dk_grav", 0.0))
-            k_sensor_hat = float(k_grav_hat) + float(psi_dict.get("dalpha_scale", 0.0))
-        else:
-            k_grav_hat = None
-            k_sensor_hat = 1.0 + float(psi_dict.get("dk_common", 0.0))
+        k_grav_hat = 1.0 + float(psi_dict.get("dk_grav", 0.0)) if split_alpha else None
+        k_sensor_hat = (
+            float(k_grav_hat) + float(psi_dict.get("dalpha_scale", 0.0))
+            if split_alpha else 1.0 + float(psi_dict.get("dk_common", 0.0))
+        )
 
         diag = stretch_identifiability_diagnostics(
-            anchors_final,
-            pos_f,
-            meas_f,
-            basis,
-            machine_type=machine_type,
-            num_offsets=num_offsets,
-            sigma_mm=nuis_scale,
-            kept=kept,
-            active_a=a_mat,
-            active_prior_inv=p_inv,
-            k_grav_hat=k_grav_hat,
-            k_sensor_hat=k_sensor_hat,
-            has_gravity=has_gravity,
-            split_alpha=split_alpha,
-            lev_weights=lev_weights,
+            anchors_final, pos_f, meas_f, basis, machine_type=machine_type, num_offsets=num_offsets,
+            sigma_mm=nuis_scale, kept=kept, active_a=a_mat, active_prior_inv=p_inv,
+            k_grav_hat=k_grav_hat, k_sensor_hat=k_sensor_hat,
+            has_gravity=has_gravity, split_alpha=split_alpha, lev_weights=lev_weights,
         )
         diag.update({
-            "active_blocks": list(blocks),
-            "ripple_period": ripple_period,
-            "ripple_cv_gain": ripple_cv_gain,
-            "force_leverage_weighted": lev_weights is not None,
-            "psi": psi_dict,
+            "active_blocks": list(blocks), "ripple_period": ripple_period,
+            "ripple_cv_gain": ripple_cv_gain, "force_leverage_weighted": lev_weights is not None, "psi": psi_dict,
         })
         ok = not (
             not fit_res.success

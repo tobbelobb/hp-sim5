@@ -59,31 +59,24 @@ class WinchSpoolModel:
         mechanical_advantage: float,
         lines_per_spool: float,
     ) -> "WinchSpoolModel":
-        r = float(base_radius)
-        gear = float(spool_to_motor_gearing_factor)
-        ma = float(mechanical_advantage)
-        lines = float(lines_per_spool)
+        r, gear, ma, lines = (
+            float(base_radius), float(spool_to_motor_gearing_factor),
+            float(mechanical_advantage), float(lines_per_spool),
+        )
         if not np.isfinite(r) or r <= 0.0:
             raise ValueError("base_radius must be finite and > 0")
-        if not np.isfinite(gear) or abs(gear) <= _EPS:
-            raise ValueError("spool_to_motor_gearing_factor must be finite and non-zero")
-        if not np.isfinite(ma) or abs(ma) <= _EPS:
-            raise ValueError("mechanical_advantage must be finite and non-zero")
-        if not np.isfinite(lines) or abs(lines) <= _EPS:
-            raise ValueError("lines_per_spool must be finite and non-zero")
-
-        # Match firmware: lines_per_spool affects k2 (buildup slope), not the base mm/deg factor.
+        for name, val in (("spool_to_motor_gearing_factor", gear), ("mechanical_advantage", ma), ("lines_per_spool", lines)):
+            if not np.isfinite(val) or abs(val) <= _EPS:
+                raise ValueError(f"{name} must be finite and non-zero")
         degrees_per_unit_times_r = (gear * ma * 360.0) / (2.0 * np.pi)
         if not np.isfinite(degrees_per_unit_times_r) or abs(degrees_per_unit_times_r) <= _EPS:
             raise ValueError("invalid degrees_per_unit_times_r")
-
         k2 = -(ma * lines) * float(buildup_factor)
         if not np.isfinite(k2):
             raise ValueError("buildup_factor must be finite")
-        if abs(k2) <= _EPS:
-            k2 = 0.
-        k0 = 2. * degrees_per_unit_times_r / k2 if k2 else 0.
-        return cls(r, degrees_per_unit_times_r, k0, r * r, k2, k2 == 0.)
+        k2 = 0.0 if abs(k2) <= _EPS else k2
+        k0 = 2.0 * degrees_per_unit_times_r / k2 if k2 else 0.0
+        return cls(r, degrees_per_unit_times_r, k0, r * r, k2, k2 == 0.0)
 
     @property
     def curvature(self):
@@ -209,87 +202,52 @@ def _infer_theta0_deg(
         raise ValueError("base_models length mismatch")
 
     theta0_samples: List[List[float]] = [[] for _ in range(num_anchors)]
+    prefer_zt = bool(prefer_zero_tension_angles)
+
+    def _record(axis: int, raw: List[float], base_len: Optional[float]) -> None:
+        if base_len is None:
+            return
+        theta_delta = base_models[axis].linepos_mm_to_theta_deg(base_len)
+        if np.isfinite(theta_delta):
+            theta0_samples[axis].append(float(raw[axis] - theta_delta))
 
     for sweep in sweeps:
-        if not isinstance(sweep, dict):
+        if not isinstance(sweep, dict) or not isinstance(sweep.get("data_points"), list):
             continue
-        drive_idx = int(sweep.get("drive_anchor", 0))
-        sensor_idx = int(sweep.get("sensor_anchor", 0))
-        fixed_anchors = [int(v) for v in (sweep.get("fixed_anchors", []) or [])]
-        fixed_lengths = [float(v) for v in (sweep.get("fixed_lengths", []) or [])]
-        points = sweep.get("data_points")
-        if not isinstance(points, list):
-            continue
-        for point in points:
+        drive_idx, sensor_idx = int(sweep.get("drive_anchor", 0)), int(sweep.get("sensor_anchor", 0))
+        fixed_pairs = list(zip((int(v) for v in (sweep.get("fixed_anchors") or [])),
+                               (float(v) for v in (sweep.get("fixed_lengths") or []))))
+        for point in sweep["data_points"]:
             if not isinstance(point, dict):
                 continue
-            raw = _extract_raw_angles(
-                point,
-                num_anchors,
-                prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-            )
-
-            drive_base = _point_len_base(
-                point,
-                "l_drive",
-                "l_drive_mu",
-                prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-            )
-            if drive_base is not None:
-                theta_delta = base_models[drive_idx].linepos_mm_to_theta_deg(drive_base)
-                if np.isfinite(theta_delta):
-                    theta0_samples[drive_idx].append(float(raw[drive_idx] - theta_delta))
-
-            sensor_base = _point_len_base(
-                point,
-                "l_sensor",
-                "l_sensor_mu",
-                prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-            )
-            if sensor_base is not None:
-                theta_delta = base_models[sensor_idx].linepos_mm_to_theta_deg(sensor_base)
-                if np.isfinite(theta_delta):
-                    theta0_samples[sensor_idx].append(float(raw[sensor_idx] - theta_delta))
-
-            for axis, fixed_delta in zip(fixed_anchors, fixed_lengths):
-                theta_delta = base_models[axis].linepos_mm_to_theta_deg(float(fixed_delta))
-                if np.isfinite(theta_delta):
-                    theta0_samples[axis].append(float(raw[axis] - theta_delta))
+            raw = _extract_raw_angles(point, num_anchors, prefer_zero_tension_angles=prefer_zt)
+            _record(drive_idx, raw, _point_len_base(point, "l_drive", "l_drive_mu", prefer_zero_tension_angles=prefer_zt))
+            _record(sensor_idx, raw, _point_len_base(point, "l_sensor", "l_sensor_mu", prefer_zero_tension_angles=prefer_zt))
+            for axis, fixed_delta in fixed_pairs:
+                _record(axis, raw, fixed_delta)
 
     out: List[float] = []
     for axis, vals in enumerate(theta0_samples):
         arr = np.asarray(vals, dtype=float)
         arr = arr[np.isfinite(arr)]
         if arr.size == 0:
-            raise ValueError(
-                f"Could not infer theta0 for axis {axis}; raw_angles_deg and base lengths are required."
-            )
+            raise ValueError(f"Could not infer theta0 for axis {axis}; raw_angles_deg and base lengths are required.")
         out.append(float(np.median(arr)))
     return tuple(out)
 
 
 def _resolve_theta0_deg(
-    dataset: dict,
-    *,
-    mode: str,
-    base_models: Sequence[WinchSpoolModel],
-    prefer_zero_tension_angles: bool = False,
+    dataset: dict, *, mode: str, base_models: Sequence[WinchSpoolModel], prefer_zero_tension_angles: bool = False,
 ) -> Tuple[float, ...]:
     num_anchors = int(dataset.get("num_anchors", 0))
     if num_anchors <= 0:
         raise ValueError("Dataset missing num_anchors")
     text = str(mode).strip().lower()
     if text not in _THETA0_MODE_CHOICES:
-        raise ValueError(
-            f"invalid theta0_mode '{mode}', expected one of: {', '.join(_THETA0_MODE_CHOICES)}"
-        )
+        raise ValueError(f"invalid theta0_mode '{mode}', expected one of: {', '.join(_THETA0_MODE_CHOICES)}")
     if text == "zero":
-        return tuple(0.0 for _ in range(num_anchors))
-    return _infer_theta0_deg(
-        dataset,
-        base_models,
-        prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-    )
+        return (0.0,) * num_anchors
+    return _infer_theta0_deg(dataset, base_models, prefer_zero_tension_angles=bool(prefer_zero_tension_angles))
 
 
 def build_spool_model_params(
@@ -308,60 +266,33 @@ def build_spool_model_params(
     num_anchors = int(dataset.get("num_anchors", 0))
     if num_anchors <= 0:
         raise ValueError("Dataset missing num_anchors")
-
-    base_r = np.asarray(base_radii_mm, dtype=float).reshape(-1)
-    modeled_r = np.asarray(modeled_radii_mm, dtype=float).reshape(-1)
-    modeled_b = np.asarray(modeled_buildup_factor, dtype=float).reshape(-1)
-    spool_to_motor = np.asarray(spool_to_motor_gearing_factor, dtype=float).reshape(-1)
-    mech_adv = np.asarray(mechanical_advantage, dtype=float).reshape(-1)
-    lines = np.asarray(lines_per_spool, dtype=float).reshape(-1)
-
-    if any(v.size != num_anchors for v in (base_r, modeled_r, modeled_b, spool_to_motor, mech_adv, lines)):
+    vecs = [np.asarray(v, dtype=float).reshape(-1) for v in (
+        base_radii_mm, modeled_radii_mm, modeled_buildup_factor,
+        spool_to_motor_gearing_factor, mechanical_advantage, lines_per_spool,
+    )]
+    if any(v.size != num_anchors for v in vecs):
         raise ValueError("spool parameter array length mismatch")
+    base_r, modeled_r, modeled_b, spool_to_motor, mech_adv, lines = vecs
+    base_b = np.zeros(num_anchors, dtype=float) if base_buildup_factor is None else np.asarray(base_buildup_factor, dtype=float).reshape(-1)
+    if base_b.size != num_anchors:
+        raise ValueError("base_buildup_factor length mismatch")
 
-    if base_buildup_factor is None:
-        base_b = np.zeros(num_anchors, dtype=float)
-    else:
-        base_b = np.asarray(base_buildup_factor, dtype=float).reshape(-1)
-        if base_b.size != num_anchors:
-            raise ValueError("base_buildup_factor length mismatch")
-
-    base_models = tuple(
-        WinchSpoolModel.from_firmware(
-            base_radius=float(base_r[i]),
-            buildup_factor=float(base_b[i]),
-            spool_to_motor_gearing_factor=float(spool_to_motor[i]),
-            mechanical_advantage=float(mech_adv[i]),
-            lines_per_spool=float(lines[i]),
+    def _build_models(radii, buildup):
+        return tuple(
+            WinchSpoolModel.from_firmware(
+                base_radius=float(radii[i]), buildup_factor=float(buildup[i]),
+                spool_to_motor_gearing_factor=float(spool_to_motor[i]),
+                mechanical_advantage=float(mech_adv[i]), lines_per_spool=float(lines[i]),
+            )
+            for i in range(num_anchors)
         )
-        for i in range(num_anchors)
-    )
-    modeled_models = tuple(
-        WinchSpoolModel.from_firmware(
-            base_radius=float(modeled_r[i]),
-            buildup_factor=float(modeled_b[i]),
-            spool_to_motor_gearing_factor=float(spool_to_motor[i]),
-            mechanical_advantage=float(mech_adv[i]),
-            lines_per_spool=float(lines[i]),
-        )
-        for i in range(num_anchors)
-    )
 
-    validate_dataset_has_raw_angles(
-        dataset,
-        prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-    )
-    theta0 = _resolve_theta0_deg(
-        dataset,
-        mode=theta0_mode,
-        base_models=base_models,
-        prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-    )
-    return SpoolModelParams(
-        base_models=base_models,
-        modeled_models=modeled_models,
-        theta0_deg=theta0,
-    )
+    base_models = _build_models(base_r, base_b)
+    modeled_models = _build_models(modeled_r, modeled_b)
+    prefer_zt = bool(prefer_zero_tension_angles)
+    validate_dataset_has_raw_angles(dataset, prefer_zero_tension_angles=prefer_zt)
+    theta0 = _resolve_theta0_deg(dataset, mode=theta0_mode, base_models=base_models, prefer_zero_tension_angles=prefer_zt)
+    return SpoolModelParams(base_models=base_models, modeled_models=modeled_models, theta0_deg=theta0)
 
 
 def dataset_with_modeled_lengths(
@@ -371,112 +302,75 @@ def dataset_with_modeled_lengths(
     prefer_zero_tension_angles: bool = False,
     copy_metadata: bool = True,
 ) -> dict:
-    """Rewrite lengths without modifying input records.
-
-    Full metadata isolation is the default. Fitting can borrow unmodified
-    metadata with copy_metadata=False: record dictionaries and config are still
-    copied, but nested encoder/noise metadata must then be treated as read-only.
-    """
+    """Rewrite lengths without modifying input records."""
     if copy_metadata:
         out = copy.deepcopy(dataset)
     else:
         out = dict(dataset)
         if "config" in out:
             out["config"] = copy.deepcopy(out["config"])
-        sweeps = out.get("sweeps")
-        if isinstance(sweeps, list):
-            out["sweeps"] = []
-            for sweep in sweeps:
-                if not isinstance(sweep, dict):
-                    out["sweeps"].append(sweep)
-                    continue
-                cloned = dict(sweep)
-                points = cloned.get("data_points")
-                if isinstance(points, list):
-                    cloned["data_points"] = [dict(point) if isinstance(point, dict) else point for point in points]
-                out["sweeps"].append(cloned)
+        if isinstance(out.get("sweeps"), list):
+            out["sweeps"] = [
+                {**s, "data_points": [dict(p) if isinstance(p, dict) else p for p in s["data_points"]]}
+                if isinstance(s, dict) and isinstance(s.get("data_points"), list)
+                else (dict(s) if isinstance(s, dict) else s)
+                for s in out["sweeps"]
+            ]
     num_anchors = int(out.get("num_anchors", 0))
     sweeps = out.get("sweeps")
     if num_anchors <= 0 or not isinstance(sweeps, list):
         raise ValueError("Dataset missing num_anchors/sweeps for modeled length rewrite")
 
+    prefer_zt = bool(prefer_zero_tension_angles)
     for sweep in sweeps:
         if not isinstance(sweep, dict):
             continue
-        drive_idx = int(sweep.get("drive_anchor", 0))
-        sensor_idx = int(sweep.get("sensor_anchor", 0))
-        fixed_anchors = [int(v) for v in (sweep.get("fixed_anchors", []) or [])]
-        fixed_lengths_base = [float(v) for v in (sweep.get("fixed_lengths", []) or [])]
-        sweep["fixed_lengths_base"] = list(fixed_lengths_base)
-
+        drive_idx, sensor_idx = int(sweep.get("drive_anchor", 0)), int(sweep.get("sensor_anchor", 0))
+        fixed_anchors = [int(v) for v in (sweep.get("fixed_anchors") or [])]
+        sweep["fixed_lengths_base"] = [float(v) for v in (sweep.get("fixed_lengths") or [])]
         points = sweep.get("data_points")
         if not isinstance(points, list):
             continue
 
+        raw_rows = [
+            (point, _extract_raw_angles(point, num_anchors, prefer_zero_tension_angles=prefer_zt))
+            for point in points if isinstance(point, dict)
+        ]
         fixed_modeled: List[float] = []
-        for axis, _fixed_delta_base in zip(fixed_anchors, fixed_lengths_base):
-            vals: List[float] = []
-            for point in points:
-                if not isinstance(point, dict):
-                    continue
-                raw = _extract_raw_angles(
-                    point,
-                    num_anchors,
-                    prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-                )
-                vals.append(spool_params.modeled_delta_from_theta(axis, raw[axis]))
-            arr = np.asarray(vals, dtype=float)
+        for axis in fixed_anchors[: len(sweep["fixed_lengths_base"])]:
+            arr = np.asarray([spool_params.modeled_delta_from_theta(axis, raw[axis]) for _, raw in raw_rows], dtype=float)
             arr = arr[np.isfinite(arr)]
             if arr.size == 0:
                 raise ValueError(f"Could not model fixed length for axis {axis}")
             fixed_modeled.append(float(np.median(arr)))
         sweep["fixed_lengths"] = fixed_modeled
 
-        for point in points:
-            if not isinstance(point, dict):
-                continue
-            raw = _extract_raw_angles(
-                point,
-                num_anchors,
-                prefer_zero_tension_angles=bool(prefer_zero_tension_angles),
-            )
-
-            if "l_drive" in point:
-                point["l_drive_base"] = point.get("l_drive")
-            if "l_sensor" in point:
-                point["l_sensor_base"] = point.get("l_sensor")
-            if "l_drive_mu" in point:
-                point["l_drive_mu_base"] = point.get("l_drive_mu")
-            if "l_sensor_mu" in point:
-                point["l_sensor_mu_base"] = point.get("l_sensor_mu")
-
-            drive_modeled = spool_params.modeled_delta_from_theta(drive_idx, raw[drive_idx])
-            sensor_modeled = spool_params.modeled_delta_from_theta(sensor_idx, raw[sensor_idx])
-            point["l_drive"] = float(drive_modeled)
-            point["l_sensor"] = float(sensor_modeled)
+        for point, raw in raw_rows:
+            for key in ("l_drive", "l_sensor", "l_drive_mu", "l_sensor_mu"):
+                if key in point:
+                    point[f"{key}_base"] = point[key]
+            drive_m = float(spool_params.modeled_delta_from_theta(drive_idx, raw[drive_idx]))
+            sensor_m = float(spool_params.modeled_delta_from_theta(sensor_idx, raw[sensor_idx]))
+            point["l_drive"], point["l_sensor"] = drive_m, sensor_m
             if "l_drive_mu_base" in point or "l_drive_mu" in point:
-                point["l_drive_mu"] = float(drive_modeled)
+                point["l_drive_mu"] = drive_m
             if "l_sensor_mu_base" in point or "l_sensor_mu" in point:
-                point["l_sensor_mu"] = float(sensor_modeled)
-
+                point["l_sensor_mu"] = sensor_m
     return out
 
 
 def sweep_configs_with_modeled_lengths(
     sweep_configs: Sequence[SweepConfig], spool_params: SpoolModelParams
 ) -> List[SweepConfig]:
-    out: List[SweepConfig] = []
-    for cfg in sweep_configs:
-        modeled_fixed = [
-            float(spool_params.modeled_delta_from_base_delta(axis, delta))
-            for axis, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm)
-        ]
-        out.append(
-            SweepConfig(
-                fixed_anchors=tuple(int(v) for v in cfg.fixed_anchors),
-                fixed_deltas_mm=tuple(float(v) for v in modeled_fixed),
-                drive_anchor=int(cfg.drive_anchor),
-                sensor_anchor=int(cfg.sensor_anchor),
-            )
+    return [
+        SweepConfig(
+            fixed_anchors=tuple(int(v) for v in cfg.fixed_anchors),
+            fixed_deltas_mm=tuple(
+                float(spool_params.modeled_delta_from_base_delta(axis, delta))
+                for axis, delta in zip(cfg.fixed_anchors, cfg.fixed_deltas_mm)
+            ),
+            drive_anchor=int(cfg.drive_anchor),
+            sensor_anchor=int(cfg.sensor_anchor),
         )
-    return out
+        for cfg in sweep_configs
+    ]

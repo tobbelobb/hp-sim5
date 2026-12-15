@@ -8,24 +8,18 @@ import numpy as np
 
 
 def _axis_value(values: Any, axis: int, default: float) -> float:
-    if values is None:
+    raw = values[axis] if isinstance(values, (list, tuple)) and axis < len(values) else (
+        values if isinstance(values, (int, float)) else None
+    )
+    if raw is None:
         return float(default)
-    if isinstance(values, (int, float)):
-        try:
-            return float(values)
-        except Exception:
-            return float(default)
-    if isinstance(values, (list, tuple)) and axis < len(values):
-        try:
-            return float(values[axis])
-        except Exception:
-            return float(default)
-    return float(default)
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return float(default)
 
 
 def _scalar_value(value: Any, default: float) -> float:
-    if value is None:
-        return float(default)
     if isinstance(value, (list, tuple)):
         return _axis_value(value, 0, default)
     try:
@@ -33,6 +27,11 @@ def _scalar_value(value: Any, default: float) -> float:
     except (TypeError, ValueError):
         return float(default)
     return parsed if np.isfinite(parsed) else float(default)
+
+
+def _axis_array(values: Any, num_axes: int, default: float, *, min_val: Optional[float] = None) -> np.ndarray:
+    arr = np.array([_axis_value(values, a, default) if values is not None else float(default) for a in range(num_axes)], dtype=float)
+    return np.maximum(arr, min_val) if min_val is not None else arr
 
 
 def supports_strained_storage(m666: dict) -> bool:
@@ -110,73 +109,51 @@ class FlexModel:
         structural_compliance_mm_per_n: Optional[Union[float, Sequence[float]]] = None,
         use_intrinsic_storage: bool = False,
     ) -> Optional["FlexModel"]:
-        if not isinstance(m666, dict):
+        if not isinstance(m666, dict) or num_axes <= 0:
             return None
-        if num_axes <= 0:
-            return None
-
-        s = m666.get("S")
-        u = m666.get("U")
-        y = m666.get("Y")
-
-        spring_k_per_unit_length = _axis_value(s, 0, np.nan)
+        spring_k_per_unit_length = _axis_value(m666.get("S"), 0, np.nan)
         if not np.isfinite(spring_k_per_unit_length) or spring_k_per_unit_length <= 0:
             return None
 
-        mechanical_advantage = [_axis_value(u, i, 1.0) for i in range(num_axes)]
-        guy_wire_lengths = [_axis_value(y, i, 0.0) for i in range(num_axes)]
-        spool_radii = [_axis_value(m666.get("R"), i, 0.0) for i in range(num_axes)]
         spool_flattening = max(_scalar_value(m666.get("K"), 0.0), 0.0)
-        strained_spool_storage = _scalar_value(m666.get("V"), 0.0) != 0.0
-        if use_intrinsic_storage and supports_strained_storage(m666):
-            strained_spool_storage = True
+        strained_spool_storage = _scalar_value(m666.get("V"), 0.0) != 0.0 or (
+            use_intrinsic_storage and supports_strained_storage(m666)
+        )
         # Buildup (Q != 0) is a separate drum model in RRF and excludes K/V.
         q = m666.get("Q")
         buildup = q if isinstance(q, (list, tuple)) else (q,)
         if any(_scalar_value(value, 0.0) != 0.0 for value in buildup):
-            spool_flattening = 0.0
-            strained_spool_storage = False
-        raw_t = m666.get("T")
-        home_tension = (
-            [max(_axis_value(raw_t, i, 0.0), 0.0) for i in range(num_axes)]
-            if raw_t is not None
-            else ()
-        )
-        raw_z = m666.get("Z")
-        initial_storage_tension = (
-            [max(_axis_value(raw_z, i, 0.0), 0.0) for i in range(num_axes)]
-            if raw_z is not None
-            else ()
-        )
+            spool_flattening, strained_spool_storage = 0.0, False
+
+        def _nonneg_axes(raw: Any) -> Sequence[float]:
+            return [max(_axis_value(raw, i, 0.0), 0.0) for i in range(num_axes)] if raw is not None else ()
+
         raw_struct = (
             structural_compliance_mm_per_n
             if structural_compliance_mm_per_n is not None
             else m666.get("structural_compliance")
         )
+        structural_compliance: Sequence[float] = ()
         if raw_struct is not None:
             parsed_struct: List[float] = []
             for i in range(num_axes):
                 val = _axis_value(raw_struct, i, np.nan)
                 if not np.isfinite(val) or val < 0.0:
-                    raise ValueError(
-                        f"structural_compliance must be finite and >= 0 (got {val!r} on axis {i})"
-                    )
+                    raise ValueError(f"structural_compliance must be finite and >= 0 (got {val!r} on axis {i})")
                 parsed_struct.append(float(val))
-            structural_compliance: Sequence[float] = parsed_struct
-        else:
-            structural_compliance = ()
+            structural_compliance = parsed_struct
         return cls(
             spring_k_per_unit_length=float(spring_k_per_unit_length),
-            mechanical_advantage=mechanical_advantage,
-            guy_wire_lengths=guy_wire_lengths,
+            mechanical_advantage=[_axis_value(m666.get("U"), i, 1.0) for i in range(num_axes)],
+            guy_wire_lengths=[_axis_value(m666.get("Y"), i, 0.0) for i in range(num_axes)],
             lines_per_axis=[_axis_value(m666.get("N"), i, 1.0) for i in range(num_axes)],
             spring_k_multiplier=spring_k_multiplier,
             structural_compliance_mm_per_n=structural_compliance,
-            spool_radii_mm=spool_radii,
+            spool_radii_mm=[_axis_value(m666.get("R"), i, 0.0) for i in range(num_axes)],
             spool_flattening=float(spool_flattening),
             strained_spool_storage=bool(strained_spool_storage),
-            home_tension_n=home_tension,
-            initial_storage_tension_n=initial_storage_tension,
+            home_tension_n=_nonneg_axes(m666.get("T")),
+            initial_storage_tension_n=_nonneg_axes(m666.get("Z")),
         )
 
     @property
@@ -308,57 +285,34 @@ class FlexModel:
         cached = self._vec_cache.get(num_axes)
         if cached is not None:
             return cached
-        ma = np.array([max(_axis_value(self.mechanical_advantage, a, 1.0), 1e-9) for a in range(num_axes)], dtype=float)
-        strands = np.array([max(_axis_value(self.lines_per_axis, a, 1.0), 1e-9) for a in range(num_axes)], dtype=float)
-        guy = np.array([_axis_value(self.guy_wire_lengths, a, 0.0) for a in range(num_axes)], dtype=float)
-        ea_rope = np.array([self.rope_stiffness_n(a) for a in range(num_axes)], dtype=float)
+        ma = _axis_array(self.mechanical_advantage, num_axes, 1.0, min_val=1e-9)
+        strands = _axis_array(self.lines_per_axis, num_axes, 1.0, min_val=1e-9)
+        guy = _axis_array(self.guy_wire_lengths, num_axes, 0.0)
+        ea_rope = np.full(num_axes, float(self.spring_k_per_unit_length), dtype=float)
         ea_eff = np.array([self.effective_stiffness_n(a) for a in range(num_axes)], dtype=float)
         c_struct = np.array([self.structural_compliance(a) for a in range(num_axes)], dtype=float)
         s_eff = ea_eff * ma * strands
         inv_ma_strands = 1.0 / (ma * strands)
-        radii = np.array(
-            [_axis_value(self.spool_radii_mm, a, 0.0) if self.spool_radii_mm else 0.0 for a in range(num_axes)],
-            dtype=float,
-        )
+        radii = _axis_array(self.spool_radii_mm or None, num_axes, 0.0)
         flat_coeff = np.where(
             (self.spool_flattening > 0.0) & np.isfinite(radii) & (radii > 1e-9),
             self.spool_flattening / np.maximum(radii * radii, 1e-18),
             0.0,
         )
-        t_home_raw = np.array(
-            [_axis_value(self.home_tension_n, a, 0.0) if self.home_tension_n else 0.0 for a in range(num_axes)],
-            dtype=float,
-        )
+        t_home_raw = _axis_array(self.home_tension_n or None, num_axes, 0.0)
         t_home = np.where(np.isfinite(t_home_raw) & (t_home_raw > 0.0), t_home_raw, 0.0)
-        t_storage_raw = np.array(
-            [
-                _axis_value(self.initial_storage_tension_n, a, 0.0)
-                if self.initial_storage_tension_n
-                else 0.0
-                for a in range(num_axes)
-            ],
-            dtype=float,
-        )
+        t_storage_raw = _axis_array(self.initial_storage_tension_n or None, num_axes, 0.0)
         t_storage = np.where(np.isfinite(t_storage_raw) & (t_storage_raw > 0.0), t_storage_raw, 0.0)
+        rho_init = (
+            _storage_ratio(t_storage * inv_ma_strands, flat_coeff, ea_rope, self.strained_spool_storage)
+            if self.has_spool_physics else np.ones(num_axes, dtype=float)
+        )
         vec = {
-            "ma": ma,
-            "strands": strands,
-            "guy": guy,
-            "ea_rope": ea_rope,
-            "ea_eff": ea_eff,
-            "c_struct": c_struct,
-            "s_eff": s_eff,
-            "s_eff_ma": s_eff * ma,
-            "inv_ma_strands": inv_ma_strands,
-            "flat_coeff": flat_coeff,
-            "t_home": t_home,
-            "t_initial_storage": t_storage,
+            "ma": ma, "strands": strands, "guy": guy, "ea_rope": ea_rope, "ea_eff": ea_eff,
+            "c_struct": c_struct, "s_eff": s_eff, "s_eff_ma": s_eff * ma,
+            "inv_ma_strands": inv_ma_strands, "flat_coeff": flat_coeff,
+            "t_home": t_home, "t_initial_storage": t_storage, "rho_init": rho_init,
         }
-        if self.has_spool_physics:
-            vec["rho_init"] = _storage_ratio(t_storage * inv_ma_strands, flat_coeff, ea_rope,
-                                              self.strained_spool_storage)
-        else:
-            vec["rho_init"] = np.ones(num_axes, dtype=float)
         self._vec_cache[num_axes] = vec
         return vec
 
@@ -442,101 +396,66 @@ class SpoolStack:
         self.length_mm = 0.0
         self.material_mm = 0.0
 
+    def _merge_pair(self, idx: int, add_geom: float, rho: float) -> None:
+        arc, coil_rho = self.coils[idx]
+        total = arc + add_geom
+        self.coils[idx] = [total, (arc * coil_rho + add_geom * rho) / total if total > 0.0 else coil_rho]
+
     def _push_wind(self, add_geom: float, rho: float) -> None:
-        add_geom = float(add_geom)
-        rho = _clamp_rho(rho)
+        add_geom, rho = float(add_geom), _clamp_rho(rho)
         if not math.isfinite(add_geom) or not math.isfinite(rho) or not (add_geom > 0.0):
             return
         if self.coils and abs(self.coils[-1][1] - rho) <= SPOOL_COIL_MERGE_TOL:
-            arc, coil_rho = self.coils[-1]
-            total = arc + add_geom
-            self.coils[-1] = [total, (arc * coil_rho + add_geom * rho) / total]
+            self._merge_pair(-1, add_geom, rho)
             return
         if self.max_coils is None or len(self.coils) < self.max_coils:
             self.coils.append([add_geom, rho])
             return
         cap = len(self.coils)
-        best = 0
-        best_diff = float("inf")
-        for k in range(cap - 1):
-            diff = abs(self.coils[k][1] - self.coils[k + 1][1])
-            if diff < best_diff:
-                best_diff = diff
-                best = k
-        top_diff = abs(self.coils[cap - 1][1] - rho)
-        if top_diff < best_diff:
-            best = cap - 1
-        if best + 1 == cap:
-            arc, coil_rho = self.coils[cap - 1]
-            total = arc + add_geom
-            self.coils[cap - 1] = [total, (arc * coil_rho + add_geom * rho) / total]
+        diffs = [abs(self.coils[k][1] - self.coils[k + 1][1]) for k in range(cap - 1)]
+        diffs.append(abs(self.coils[cap - 1][1] - rho))
+        best = min(range(cap), key=diffs.__getitem__)
+        if best == cap - 1:
+            self._merge_pair(-1, add_geom, rho)
         else:
-            a0, r0 = self.coils[best]
-            a1, r1 = self.coils[best + 1]
-            total = a0 + a1
-            self.coils[best] = [total, (a0 * r0 + a1 * r1) / total if total > 0.0 else r0]
-            del self.coils[best + 1]
+            a1, r1 = self.coils.pop(best + 1)
+            self._merge_pair(best, a1, r1)
             self.coils.append([add_geom, rho])
+
+    def _unwind_preview(self, delta: float, rho_now: float, *, from_rest: bool) -> float:
+        if delta == 0.0:
+            return 0.0
+        if delta < 0.0:
+            return delta / rho_now if from_rest else delta * rho_now
+        rem, out = delta, 0.0
+        for arc, coil_rho in reversed(self.coils):
+            cap = arc * coil_rho if from_rest else arc
+            if not (cap > 0.0) or not (arc > 0.0):
+                continue
+            if rem <= cap:
+                out += (arc * (rem / cap)) if from_rest else (rem * coil_rho)
+                return out
+            out += arc if from_rest else arc * coil_rho
+            rem -= cap
+        return out + (rem / self.rho_init if from_rest else rem * self.rho_init)
 
     def preview_enc(self, target_rest_mm: float, rho_now: float) -> float:
         """Return encoder position for `target_rest_mm` without mutating stack."""
-        target_rest = float(target_rest_mm)
-        rho_now = _clamp_rho(rho_now)
+        target_rest, rho_now = float(target_rest_mm), _clamp_rho(rho_now)
         if not math.isfinite(target_rest) or not math.isfinite(rho_now):
             return float("nan")
-        d_rest = target_rest - self.material_mm
-        if d_rest == 0.0:
-            return self.length_mm
-        if d_rest < 0.0:
-            return self.length_mm + d_rest / rho_now
-        rem = d_rest
-        d_enc = 0.0
-        for arc, coil_rho in reversed(self.coils):
-            rest_cap = arc * coil_rho
-            if not (rest_cap > 0.0) or not (arc > 0.0):
-                continue
-            if rem <= rest_cap:
-                d_enc += arc * (rem / rest_cap)
-                rem = 0.0
-                break
-            d_enc += arc
-            rem -= rest_cap
-        if rem > 0.0:
-            d_enc += rem / self.rho_init
-        return self.length_mm + d_enc
+        return self.length_mm + self._unwind_preview(target_rest - self.material_mm, rho_now, from_rest=True)
 
     def preview_rest(self, target_enc_mm: float, rho_now: float) -> float:
         """Return rest material position for `target_enc_mm` without mutating stack."""
-        target_enc = float(target_enc_mm)
-        rho_now = _clamp_rho(rho_now)
+        target_enc, rho_now = float(target_enc_mm), _clamp_rho(rho_now)
         if not math.isfinite(target_enc) or not math.isfinite(rho_now):
             return float("nan")
-        d_enc = target_enc - self.length_mm
-        if d_enc == 0.0:
-            return self.material_mm
-        if d_enc < 0.0:
-            return self.material_mm + d_enc * rho_now
-        rem = d_enc
-        d_rest = 0.0
-        for arc, coil_rho in reversed(self.coils):
-            if not (arc > 0.0):
-                continue
-            if rem <= arc:
-                d_rest += rem * coil_rho
-                rem = 0.0
-                break
-            d_rest += arc * coil_rho
-            rem -= arc
-        if rem > 0.0:
-            d_rest += rem * self.rho_init
-        return self.material_mm + d_rest
+        return self.material_mm + self._unwind_preview(target_enc - self.length_mm, rho_now, from_rest=False)
 
     def commit_rest(self, target_rest_mm: float, rho_now: float) -> float:
         """Commit a step to `target_rest_mm` at current `rho_now` and return `target_enc_mm`."""
-        target_rest = float(target_rest_mm)
-        rho_now = _clamp_rho(rho_now)
-        if not math.isfinite(target_rest) or not math.isfinite(rho_now):
-            return float("nan")
+        target_rest, rho_now = float(target_rest_mm), _clamp_rho(rho_now)
         target_enc = self.preview_enc(target_rest, rho_now)
         if not math.isfinite(target_enc):
             return float("nan")
@@ -548,30 +467,22 @@ class SpoolStack:
             while rem > 0.0 and self.coils:
                 arc, coil_rho = self.coils[-1]
                 rest_cap = arc * coil_rho
-                if not (rest_cap > 0.0) or not (arc > 0.0):
+                if not (rest_cap > 0.0) or not (arc > 0.0) or rem >= rest_cap:
+                    rem -= max(rest_cap, 0.0) if (rest_cap > 0.0 and arc > 0.0) else 0.0
                     self.coils.pop()
-                    continue
-                if rem < rest_cap:
-                    frac = (rest_cap - rem) / rest_cap
-                    new_arc = arc * frac
+                else:
+                    new_arc = arc * ((rest_cap - rem) / rest_cap)
                     if new_arc > 0.0:
                         self.coils[-1][0] = new_arc
                     else:
                         self.coils.pop()
                     rem = 0.0
-                else:
-                    rem -= rest_cap
-                    self.coils.pop()
-        self.length_mm = target_enc
-        self.material_mm = target_rest
+        self.length_mm, self.material_mm = target_enc, target_rest
         return target_enc
 
     def move(self, length_mm: float, rho: float) -> None:
         """Move the encoder to `length_mm`, winding any take-up at `rho`."""
-        target_enc = float(length_mm)
-        rho = _clamp_rho(rho)
-        if not math.isfinite(target_enc) or not math.isfinite(rho):
-            return
+        target_enc, rho = float(length_mm), _clamp_rho(rho)
         target_rest = self.preview_rest(target_enc, rho)
         if not math.isfinite(target_rest):
             return
@@ -582,14 +493,13 @@ class SpoolStack:
             rem = step
             while rem > 0.0 and self.coils:
                 arc, _ = self.coils[-1]
-                taken = min(rem, arc)
-                rem -= taken
-                if taken < arc:
-                    self.coils[-1][0] = arc - taken
+                if rem < arc:
+                    self.coils[-1][0] = arc - rem
+                    rem = 0.0
                 else:
+                    rem -= arc
                     self.coils.pop()
-        self.length_mm = target_enc
-        self.material_mm = target_rest
+        self.length_mm, self.material_mm = target_enc, target_rest
 
     @property
     def correction_mm(self) -> float:

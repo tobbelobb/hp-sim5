@@ -53,19 +53,26 @@ def l2_scale_for_machine(machine_type: str, num_anchors: int, dimensions: int) -
     return float((2.0 * max_anchor_norm) ** 2)
 
 
+def _finite_float(value) -> Optional[float]:
+    if value is None:
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if np.isfinite(parsed) else None
+
+
 def _canonical_drive_sensor_pair(
     anchor_a: int, anchor_b: int, forbidden_sensors: Iterable[int]
 ) -> Optional[Tuple[int, int]]:
-    forbidden = set(int(x) for x in forbidden_sensors or [])
-    if anchor_a in forbidden and anchor_b in forbidden:
+    forbidden = {int(x) for x in (forbidden_sensors or ())}
+    a, b = int(anchor_a), int(anchor_b)
+    if a in forbidden and b in forbidden:
         return None
-    if anchor_a in forbidden and anchor_b not in forbidden:
-        return int(anchor_a), int(anchor_b)
-    if anchor_b in forbidden and anchor_a not in forbidden:
-        return int(anchor_b), int(anchor_a)
-    if anchor_a <= anchor_b:
-        return int(anchor_a), int(anchor_b)
-    return int(anchor_b), int(anchor_a)
+    if b in forbidden or (a not in forbidden and b < a):
+        return b, a
+    return a, b
 
 
 def _normalize_fixed_delta_bounds(
@@ -79,48 +86,25 @@ def _normalize_fixed_delta_bounds(
             idx = int(raw_idx)
         except (TypeError, ValueError):
             continue
-        lo: Optional[float] = None
-        hi: Optional[float] = None
         if isinstance(raw_pair, dict):
-            raw_lo = raw_pair.get("minFixed")
-            raw_hi = raw_pair.get("maxFixed")
+            raw_lo, raw_hi = raw_pair.get("minFixed"), raw_pair.get("maxFixed")
         elif isinstance(raw_pair, (list, tuple)) and len(raw_pair) >= 2:
             raw_lo, raw_hi = raw_pair[0], raw_pair[1]
         else:
             continue
-        if raw_lo is not None:
-            try:
-                val = float(raw_lo)
-            except (TypeError, ValueError):
-                val = float("nan")
-            if np.isfinite(val):
-                lo = float(val)
-        if raw_hi is not None:
-            try:
-                val = float(raw_hi)
-            except (TypeError, ValueError):
-                val = float("nan")
-            if np.isfinite(val):
-                hi = float(val)
-        out[idx] = (lo, hi)
+        out[idx] = (_finite_float(raw_lo), _finite_float(raw_hi))
     return out
 
 
 def _fixed_delta_within_bounds(
-    anchor_idx: int,
-    delta_mm: float,
-    bounds_by_anchor: Dict[int, Tuple[Optional[float], Optional[float]]],
+    anchor_idx: int, delta_mm: float, bounds_by_anchor: Dict[int, Tuple[Optional[float], Optional[float]]],
 ) -> bool:
     bounds = bounds_by_anchor.get(int(anchor_idx))
     if bounds is None:
         return True
     lo, hi = bounds
-    value = float(delta_mm)
-    if lo is not None and value < float(lo) - 1e-9:
-        return False
-    if hi is not None and value > float(hi) + 1e-9:
-        return False
-    return True
+    val = float(delta_mm)
+    return (lo is None or val >= float(lo) - 1e-9) and (hi is None or val <= float(hi) + 1e-9)
 
 
 def dataset_sweep_configs(dataset: Dict[str, object]) -> List[SweepConfig]:
@@ -131,24 +115,11 @@ def dataset_sweep_configs(dataset: Dict[str, object]) -> List[SweepConfig]:
     for sweep in sweeps:
         if not isinstance(sweep, dict):
             continue
-        fixed = tuple(int(x) for x in sweep.get("fixed_anchors", []) or [])
-        fixed_deltas = tuple(float(x) for x in sweep.get("fixed_lengths", []) or [])
-        drive_raw = sweep.get("drive_anchor")
-        sensor_raw = sweep.get("sensor_anchor")
-        if drive_raw is None or sensor_raw is None:
-            continue
-        drive = int(drive_raw)
-        sensor = int(sensor_raw)
-        if len(fixed) != len(fixed_deltas):
-            continue
-        out.append(
-            SweepConfig(
-                fixed_anchors=fixed,
-                fixed_deltas_mm=fixed_deltas,
-                drive_anchor=drive,
-                sensor_anchor=sensor,
-            )
-        )
+        fixed = tuple(int(x) for x in (sweep.get("fixed_anchors") or ()))
+        fixed_deltas = tuple(float(x) for x in (sweep.get("fixed_lengths") or ()))
+        drive_raw, sensor_raw = sweep.get("drive_anchor"), sweep.get("sensor_anchor")
+        if drive_raw is not None and sensor_raw is not None and len(fixed) == len(fixed_deltas):
+            out.append(SweepConfig(fixed, fixed_deltas, int(drive_raw), int(sensor_raw)))
     return out
 
 
@@ -312,24 +283,16 @@ def total_information_matrix(
     fd_eps_mm: float = 1.0,
 ) -> np.ndarray:
     anchors = np.asarray(anchors, dtype=float)
-    x0 = anchors_matrix_to_vec(anchors)
-    out = np.zeros((int(x0.size), int(x0.size)), dtype=float)
+    n_params = int(anchors_matrix_to_vec(anchors).size)
+    out = np.zeros((n_params, n_params), dtype=float)
     for cfg in sweep_configs:
         info = sweep_information_matrix(
-            anchors,
-            cfg,
-            machine_type=machine_type,
-            num_anchors=num_anchors,
-            dimensions=dimensions,
-            l2_scale=l2_scale,
-            geometry_weights=geometry_weights,
-            fd_eps_mm=fd_eps_mm,
+            anchors, cfg, machine_type=machine_type, num_anchors=num_anchors,
+            dimensions=dimensions, l2_scale=l2_scale, geometry_weights=geometry_weights, fd_eps_mm=fd_eps_mm,
         )
-        if info is None:
-            continue
-        out += info
-    out = 0.5 * (out + out.T)
-    return out
+        if info is not None:
+            out += info
+    return 0.5 * (out + out.T)
 
 
 def generate_candidate_sweeps(
@@ -342,31 +305,21 @@ def generate_candidate_sweeps(
     must_be_fixed_anchors: Optional[Sequence[int]] = None,
     fixed_delta_bounds_by_anchor: Optional[Dict[int, Tuple[Optional[float], Optional[float]]]] = None,
 ) -> List[SweepConfig]:
-    """
-    Generate sweep candidates compatible with position sweep collection.
-
-    Drive/sensor are emitted in a canonical order that keeps sensor anchors out of
-    the forbidden set (carrying anchors). This matches autocal/control/cli/collect_sweep_data.mjs sweep output.
-    """
-    n = int(num_anchors)
-    dims = int(dimensions)
+    """Generate sweep candidates compatible with position sweep collection."""
+    n, dims = int(num_anchors), int(dimensions)
     fixed_count = max(0, dims - 1)
     if fixed_count <= 0:
         return []
-
     cfg = None
-    forbidden = set(int(x) for x in (forbidden_sensors or []))
-    must_be_fixed = set(int(x) for x in (must_be_fixed_anchors or []))
+    forbidden = {int(x) for x in (forbidden_sensors or ())}
+    must_be_fixed = {int(x) for x in (must_be_fixed_anchors or ())}
     fixed_delta_bounds = _normalize_fixed_delta_bounds(fixed_delta_bounds_by_anchor)
     if machine_type is not None:
         try:
-            mt = MachineType(machine_type)
-            cfg = MachineConfig.from_type(mt)
-            forbidden.update(int(x) for x in cfg.carrying_anchors or [])
-            must_be_fixed.update(int(x) for x in getattr(cfg, "must_be_fixed_anchors", []) or [])
-            for anchor, physical in _normalize_fixed_delta_bounds(
-                getattr(cfg, "fixed_anchor_delta_bounds", {})
-            ).items():
+            cfg = MachineConfig.from_type(MachineType(machine_type))
+            forbidden.update(int(x) for x in (cfg.carrying_anchors or ()))
+            must_be_fixed.update(int(x) for x in (getattr(cfg, "must_be_fixed_anchors", ()) or ()))
+            for anchor, physical in _normalize_fixed_delta_bounds(getattr(cfg, "fixed_anchor_delta_bounds", {})).items():
                 requested = fixed_delta_bounds.get(anchor, (None, None))
                 lows = [v for v in (physical[0], requested[0]) if v is not None]
                 highs = [v for v in (physical[1], requested[1]) if v is not None]
@@ -374,49 +327,32 @@ def generate_candidate_sweeps(
         except ValueError:
             pass
 
-    deltas = [float(v) for v in fixed_delta_values_mm]
-    deltas = [v for v in deltas if np.isfinite(v)]
-    if not deltas:
-        return []
-    if len(must_be_fixed) > fixed_count:
+    deltas = [float(v) for v in fixed_delta_values_mm if np.isfinite(float(v))]
+    if not deltas or len(must_be_fixed) > fixed_count:
         return []
 
     indices = list(range(n))
     out: List[SweepConfig] = []
     for fixed in combinations(indices, fixed_count):
-        fixed = tuple(int(x) for x in fixed)
         if must_be_fixed and not must_be_fixed.issubset(fixed):
             continue
         free = [idx for idx in indices if idx not in fixed]
         for pair in combinations(free, 2):
-            canonical = _canonical_drive_sensor_pair(int(pair[0]), int(pair[1]), forbidden)
+            canonical = _canonical_drive_sensor_pair(pair[0], pair[1], forbidden)
             if canonical is None:
                 continue
             drive, sensor = canonical
             if sensor in forbidden or (cfg is not None and not cfg.sweep_pair_allowed(fixed, drive, sensor)):
                 continue
             for fixed_deltas in product(deltas, repeat=fixed_count):
-                if not all(
-                    _fixed_delta_within_bounds(anchor_idx, delta_mm, fixed_delta_bounds)
-                    for anchor_idx, delta_mm in zip(fixed, fixed_deltas)
-                ):
-                    continue
-                out.append(
-                    SweepConfig(
-                        fixed_anchors=fixed,
-                        fixed_deltas_mm=tuple(float(x) for x in fixed_deltas),
-                        drive_anchor=int(drive),
-                        sensor_anchor=int(sensor),
-                    )
-                )
+                if all(_fixed_delta_within_bounds(a, d, fixed_delta_bounds) for a, d in zip(fixed, fixed_deltas)):
+                    out.append(SweepConfig(fixed, tuple(float(x) for x in fixed_deltas), drive, sensor))
     return out
 
 
 def _safe_logdet(matrix: np.ndarray) -> float:
     sign, logdet = np.linalg.slogdet(np.asarray(matrix, dtype=float))
-    if sign <= 0 or not np.isfinite(logdet):
-        return float("-inf")
-    return float(logdet)
+    return float(logdet) if sign > 0 and np.isfinite(logdet) else float("-inf")
 
 
 def rank_candidates_d_optimal(
@@ -437,56 +373,31 @@ def rank_candidates_d_optimal(
     observed_information: Optional[np.ndarray] = None,
 ) -> List[Tuple[float, SweepConfig]]:
     anchors = np.asarray(anchors, dtype=float)
+    info_kw = dict(
+        machine_type=machine_type, num_anchors=num_anchors, dimensions=dimensions,
+        l2_scale=l2_scale, geometry_weights=geometry_weights, fd_eps_mm=fd_eps_mm,
+    )
     if observed_information is None:
-        base_info = total_information_matrix(
-            anchors,
-            observed,
-            machine_type=machine_type,
-            num_anchors=num_anchors,
-            dimensions=dimensions,
-            l2_scale=l2_scale,
-            geometry_weights=geometry_weights,
-            fd_eps_mm=fd_eps_mm,
-        )
+        base_info = total_information_matrix(anchors, observed, **info_kw)
     else:
         base_info = np.asarray(observed_information, dtype=float)
         if base_info.shape != (anchors.size, anchors.size):
             raise ValueError("observed_information must match the anchor parameter count")
-    reg = float(regularization)
-    if not np.isfinite(reg) or reg < 0.0:
-        reg = 0.0
+    reg = float(regularization) if np.isfinite(float(regularization)) and float(regularization) >= 0.0 else 0.0
     if reg:
         base_info = base_info + reg * np.eye(base_info.shape[0], dtype=float)
     base_logdet = _safe_logdet(base_info)
-
-    existing = set()
-    if exclude_existing:
-        for cfg in observed:
-            existing.add(cfg.normalized_key(tol_mm=existing_tol_mm))
+    existing = {cfg.normalized_key(tol_mm=existing_tol_mm) for cfg in observed} if exclude_existing else set()
 
     scored: List[Tuple[float, SweepConfig]] = []
     for cfg in candidates:
         if exclude_existing and cfg.normalized_key(tol_mm=existing_tol_mm) in existing:
             continue
-        info = sweep_information_matrix(
-            anchors,
-            cfg,
-            machine_type=machine_type,
-            num_anchors=num_anchors,
-            dimensions=dimensions,
-            l2_scale=l2_scale,
-            geometry_weights=geometry_weights,
-            fd_eps_mm=fd_eps_mm,
-        )
+        info = sweep_information_matrix(anchors, cfg, **info_kw)
         if info is None:
             continue
-        trial = base_info + info
-        score = _safe_logdet(trial) - base_logdet
-        if not np.isfinite(score):
-            continue
-        scored.append((float(score), cfg))
-
+        score = _safe_logdet(base_info + info) - base_logdet
+        if np.isfinite(score):
+            scored.append((float(score), cfg))
     scored.sort(key=lambda item: item[0], reverse=True)
-    if top_k and len(scored) > int(top_k):
-        return scored[: int(top_k)]
-    return scored
+    return scored[: int(top_k)] if top_k and len(scored) > int(top_k) else scored

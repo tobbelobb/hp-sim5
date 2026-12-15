@@ -247,59 +247,62 @@ def rank_candidates_force_aware(
         verified.sort(key=lambda item: (round(item[0], 6), -item[2]), reverse=True)
         return verified[:top_k]
 
+    def _geom_prior(n_geom: int) -> np.ndarray:
+        prior = np.full(n_geom, float(regularization))
+        prior[n_geom - num_offsets:] += 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2
+        return np.diag(prior)
+
+    def _candidate_geometry(cfg: SweepConfig) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        positions = predict_sweep_positions(anchors, cfg, points_per_sweep, SWEEP_PRETENSION_SHARE)
+        if positions.shape[0] == 0:
+            return None
+        lengths = np.linalg.norm(anchors[None, :, :] - positions[:, None, :], axis=2) - home_lengths
+        if not measure_extra_ranges:
+            active = {*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor}
+            lengths[:, [axis for axis in range(num_anchors) if axis not in active]] = np.nan
+        return positions, lengths
+
+    sort_key = lambda item: (round(item[0], 6), -item[2])
+    geom_cache = {id(cfg): geom for cfg in candidates if (geom := _candidate_geometry(cfg)) is not None}
+
     if not isinstance(basis, dict) or basis.get("model") is None:
         base = pose_information(anchors, observed_lengths_mm, stretch=observed_stretch, **options)
-        prior = np.full(base.shape[0], float(regularization))
-        prior[base.shape[0] - num_offsets:] += 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2
-        base = base + np.diag(prior)
-        base_logdet = np.linalg.slogdet(base)[1]
+        base = base + _geom_prior(base.shape[0])
+        base_logdet = float(np.linalg.slogdet(base)[1])
         gain_by_cfg: dict[int, float] = {}
         scored: List[Tuple[float, SweepConfig, float]] = []
         for cfg in candidates:
-            positions = predict_sweep_positions(anchors, cfg, points_per_sweep, SWEEP_PRETENSION_SHARE)
-            if positions.shape[0] == 0:
+            if id(cfg) not in geom_cache:
                 continue
-            lengths = np.linalg.norm(anchors[None, :, :] - positions[:, None, :], axis=2) - home_lengths
-            active = [*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor]
-            if not measure_extra_ranges:
-                lengths[:, [axis for axis in range(num_anchors) if axis not in active]] = np.nan
+            positions, lengths = geom_cache[id(cfg)]
             info_c = pose_information(anchors, lengths, positions=positions, **options)
             gain = float(np.linalg.slogdet(base + info_c)[1] - base_logdet)
             if np.isfinite(gain):
                 gain_by_cfg[id(cfg)] = gain
-                for scale in force_scales:
-                    scored.append((gain, cfg, scale))
-        scored.sort(key=lambda item: (round(item[0], 6), -item[2]), reverse=True)
+                scored.extend((gain, cfg, scale) for scale in force_scales)
+        scored.sort(key=sort_key, reverse=True)
         return _resolve_lazy(scored, lambda cfg, _s: gain_by_cfg.get(id(cfg)))
 
-    # Joint observed information over (anchors, home_offsets, dk_grav, dalpha_sensor).
-    obs_positions, _ = fit_point_positions(
-        anchors, observed_lengths_mm, np.zeros(num_anchors), stretch=observed_stretch,
-    )
+    obs_positions, _ = fit_point_positions(anchors, observed_lengths_mm, np.zeros(num_anchors), stretch=observed_stretch)
     base_joint = point_joint_stretch_information(
-        anchors, observed_lengths_mm, obs_positions,
-        machine_type=machine_type, sigma_mm=sigma_mm, stretch_basis=basis,
+        anchors, observed_lengths_mm, obs_positions, machine_type=machine_type, sigma_mm=sigma_mm, stretch_basis=basis,
     )
     num_geom = base_joint.shape[0] - 2
-    prior_geom = np.full(num_geom, float(regularization))
-    prior_geom[num_geom - num_offsets:] += 1.0 / HOME_OFFSET_PRIOR_SIGMA_MM ** 2
-    base_joint[:num_geom, :num_geom] += np.diag(prior_geom)
+    base_joint[:num_geom, :num_geom] += _geom_prior(num_geom)
     nuis_prior = [1.0 / (float(s) ** 2) for s in nuisance_prior_sigma]
-    base_eff = schur_anchor_information(base_joint, num_geom, nuis_prior)
-    base_logdet = float(np.linalg.slogdet(base_eff)[1])
+    base_logdet = float(np.linalg.slogdet(schur_anchor_information(base_joint, num_geom, nuis_prior))[1])
 
-    recorded_extra = np.asarray(basis["known"], dtype=float)
-    extra_known = recorded_extra[np.isfinite(recorded_extra)]
-    if base_extra_force_n is not None:
-        extra_force = float(base_extra_force_n) if measure_extra_ranges else None
-    else:
-        extra_force = float(np.median(extra_known)) if (measure_extra_ranges and extra_known.size) else None
-    if base_sensor_force_n is not None:
-        base_sensor_force: float | np.ndarray = base_sensor_force_n
-    else:
-        base_sensor_force = float(np.min(basis["forces"])) if len(basis["forces"]) else 2.0
-
-    geom_cache: dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+    extra_known = np.asarray(basis["known"], dtype=float)
+    extra_known = extra_known[np.isfinite(extra_known)]
+    extra_force = (
+        (float(base_extra_force_n) if measure_extra_ranges else None)
+        if base_extra_force_n is not None
+        else (float(np.median(extra_known)) if (measure_extra_ranges and extra_known.size) else None)
+    )
+    base_sensor_force: float | np.ndarray = (
+        base_sensor_force_n if base_sensor_force_n is not None
+        else (float(np.min(basis["forces"])) if len(basis["forces"]) else 2.0)
+    )
 
     def _score_candidate(cfg: SweepConfig, scale: float) -> Optional[float]:
         cached = geom_cache.get(id(cfg))
@@ -307,36 +310,22 @@ def rank_candidates_force_aware(
             return None
         positions, lengths = cached
         cand_basis = _candidate_stretch_basis(
-            basis, cfg, positions.shape[0], num_anchors,
-            force_scale=scale,
-            base_sensor_force_n=base_sensor_force,
-            extra_sensor_force_n=extra_force,
-            max_extra_force_n=max_extra_force_n,
+            basis, cfg, positions.shape[0], num_anchors, force_scale=scale,
+            base_sensor_force_n=base_sensor_force, extra_sensor_force_n=extra_force, max_extra_force_n=max_extra_force_n,
         )
         info_c = point_joint_stretch_information(
-            anchors, lengths, positions,
-            machine_type=machine_type, sigma_mm=sigma_mm, stretch_basis=cand_basis,
+            anchors, lengths, positions, machine_type=machine_type, sigma_mm=sigma_mm, stretch_basis=cand_basis,
         )
-        eff = schur_anchor_information(base_joint + info_c, num_geom, nuis_prior)
-        gain = float(np.linalg.slogdet(eff)[1] - base_logdet)
+        gain = float(np.linalg.slogdet(schur_anchor_information(base_joint + info_c, num_geom, nuis_prior))[1] - base_logdet)
         return gain if np.isfinite(gain) else None
 
-    scored = []
-    for cfg in candidates:
-        positions = predict_sweep_positions(anchors, cfg, points_per_sweep, SWEEP_PRETENSION_SHARE)
-        if positions.shape[0] == 0:
-            continue
-        lengths = np.linalg.norm(anchors[None, :, :] - positions[:, None, :], axis=2) - home_lengths
-        active = [*cfg.fixed_anchors, cfg.drive_anchor, cfg.sensor_anchor]
-        if not measure_extra_ranges:
-            lengths[:, [axis for axis in range(num_anchors) if axis not in active]] = np.nan
-        geom_cache[id(cfg)] = (positions, lengths)
-        for scale in force_scales:
-            gain = _score_candidate(cfg, scale)
-            if gain is not None:
-                scored.append((gain, cfg, scale))
+    scored = [
+        (gain, cfg, scale)
+        for cfg in candidates if id(cfg) in geom_cache
+        for scale in force_scales if (gain := _score_candidate(cfg, scale)) is not None
+    ]
     # Prefer lower force on near-ties so hysteresis does not pre-stretch lines unnecessarily.
-    scored.sort(key=lambda item: (round(item[0], 6), -item[2]), reverse=True)
+    scored.sort(key=sort_key, reverse=True)
     return _resolve_lazy(scored, _score_candidate)
 
 
