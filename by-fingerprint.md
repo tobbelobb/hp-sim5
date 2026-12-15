@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bb6898003a | v2 e6c40ac4f2722cf1cb94 | 2026-12-15T12:16 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 33c1d3a5f997c0605b46 | 2026-12-15T11:59 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 0bc74bf3a8d6c7863896 | 2026-12-14T21:53 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 e2ca3a7da50c94bc778d | 2026-12-14T16:24 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
@@ -132,6 +133,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bb6898003a | v2 9f3326a8d80364158b8a | 2026-12-15T12:16 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 68dafaca1a09f5366175 | 2026-12-15T11:59 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 bdd12fd751c3d94619c2 | 2026-12-14T21:53 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 bde73f7e58e92dd86cdb | 2026-12-14T16:24 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
@@ -256,6 +258,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bb6898003a | v2 714215637f6c30514a73 | 2026-12-15T12:16 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 9edeb6245b03bcfd99ca | 2026-12-15T11:59 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 a09646721e0010450fc6 | 2026-12-14T21:53 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 d0ba1ac56d1dd250f41a | 2026-12-14T16:24 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
@@ -380,6 +383,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bb6898003a | v2 1e304374ea8cceb082d8 | 2026-12-15T12:16 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 f846b0b4a090bea78ae4 | 2026-12-15T11:59 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 f615c2b60779c57f6df2 | 2026-12-14T21:53 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 9cc54665715185c11004 | 2026-12-14T16:24 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
@@ -504,6 +508,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bb6898003a | v2 05e49b8629f97353cb06 | 2026-12-15T12:16 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 df3db5046ee34e6ac7b3 | 2026-12-15T11:59 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 0a67325c0eb85d62074e | 2026-12-14T21:53 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 0e3f66910d209ac72843 | 2026-12-14T16:24 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
@@ -553,6 +558,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| bb6898003a | v2 39108a1fe340b2c08dd7 | 2026-12-15T12:16 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
 | 69a56b3201 | v2 bfab0fe8616d400f852c | 2026-12-15T11:59 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #214 from tobbelobb/simplify/src-js-dead-physics-and-render |
 | 38b7c3709b | v2 af3c98bab22d6973459a | 2026-12-14T21:53 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #212 from tobbelobb/audit/agent-instructions-and-guards |
 | 05df543e35 | v2 add808ee3476188ce190 | 2026-12-14T16:24 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #211 from tobbelobb/codex/spool-default-gates |
