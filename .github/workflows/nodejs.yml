@@ -117,13 +117,52 @@ jobs:
       - name: Install Python test dependencies
         if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
         run: |
-          sudo apt-get update
-          sudo apt-get install -y python3 python3-pip python3-venv build-essential cmake
+          packages=()
+          command -v cmake >/dev/null || packages+=(cmake)
+          command -v ccache >/dev/null || packages+=(ccache)
+          if ! command -v c++ >/dev/null || ! command -v cc >/dev/null || ! command -v make >/dev/null; then
+            packages+=(build-essential)
+          fi
+          python3 -c 'import ensurepip, venv' 2>/dev/null || packages+=(python3-venv)
+          if (( ${#packages[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          fi
+          echo "CCACHE_DIR=$RUNNER_TEMP/rrf-ccache" >> "$GITHUB_ENV"
+          echo "RRF_COMPILER=$(c++ -dumpfullversion)" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          # Resolve generated and shadowing headers on every compile. Compare
+          # actual compiler contents across runner image updates.
+          echo "CCACHE_NODIRECT=1" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
           python3 -m venv .venv
-          source .venv/bin/activate
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          python -m pip install -r autocal/requirements-jax-cpu.txt
+          echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache" >> "$GITHUB_ENV"
+      - name: Restore Python package downloads
+        if: env.CCACHE_DIR != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PIP_CACHE_DIR }}
+          key: pip-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'autocal/requirements-jax-cpu.txt') }}
+      - name: Install Python packages into the fresh environment
+        if: env.CCACHE_DIR != ''
+        run: |
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m pip install -r autocal/requirements-jax-cpu.txt
+      - name: Restore compiled firmware objects
+        id: rrf-cache
+        if: env.CCACHE_DIR != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'fast' && 'fast' || 'simulator' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'fast' && 'fast' || 'simulator' }}-
+            rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-
+      - name: Reset compiler cache statistics
+        if: env.CCACHE_DIR != ''
+        run: ccache --zero-stats
       - name: Prepare simulator artifacts before timing live tests
         id: build
         if: steps.lane.outputs.selected == 'true' && (matrix.suite == 'slow' || steps.benchmark.outputs.run == 'true')
@@ -191,6 +230,23 @@ jobs:
           name: benchmark-${{ matrix.machine }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/autocal-benchmark/
           if-no-files-found: error
+
+      - name: Report compiler cache use
+        id: rrf-cache-stats
+        if: "!cancelled() && steps.rrf-cache.outcome == 'success'"
+        run: |
+          ccache --show-stats
+          ccache --print-stats | awk '$1 == "cache_miss" && $2 > 0 { print "misses=true" }' >> "$GITHUB_OUTPUT"
+      - name: Save compiled firmware objects
+        # Slow integration shares its firmware build with the benchmarks.
+        # On scheduled and manual runs only the selected benchmark can save it.
+        if: >-
+          steps.rrf-cache-stats.outputs.misses == 'true' &&
+          (matrix.suite == 'fast' || matrix.suite == 'slow' || github.event_name != 'push')
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.rrf-cache.outputs.cache-primary-key }}
 
   collect-benchmark-history:
     if: "!cancelled() && github.ref_name == github.event.repository.default_branch"
