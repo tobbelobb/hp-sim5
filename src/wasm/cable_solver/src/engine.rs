@@ -952,6 +952,11 @@ pub struct PhysicsWorld {
     snapshot: Vec<Entity>,
     // Closed-loop motors whose step is re-run at this signed current limit.
     saturated: Vec<(usize, f64)>,
+    // Reusable per-step scratch buffers for constraints().
+    firsts: Vec<usize>,
+    weights: Vec<f64>,
+    kinematic: Vec<bool>,
+    members: Vec<Vec<usize>>,
 }
 impl PhysicsWorld {
     /// Entity records and path records are prepared once by the scene adapter.
@@ -1014,6 +1019,10 @@ impl PhysicsWorld {
             topology_version: 0,
             snapshot: Vec::new(),
             saturated: Vec::new(),
+            firsts: Vec::new(),
+            weights: Vec::new(),
+            kinematic: Vec::new(),
+            members: Vec::new(),
         }
     }
     /// Deep copy of all persistent state, for comparing solver variants from identical states.
@@ -1032,6 +1041,10 @@ impl PhysicsWorld {
             topology_version: self.topology_version,
             snapshot: self.snapshot.clone(),
             saturated: self.saturated.clone(),
+            firsts: Vec::new(),
+            weights: Vec::new(),
+            kinematic: Vec::new(),
+            members: Vec::new(),
         }
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
@@ -3088,26 +3101,33 @@ impl PhysicsWorld {
         if frictional {
             self.snapshot.clone_from(&self.entities);
         }
-        let mut firsts = Vec::with_capacity(self.cables.len());
+        let mut firsts = std::mem::take(&mut self.firsts);
+        firsts.reserve(self.cables.len());
         let (mut solves, mut refines) = (0, 0);
-        loop {
+        let result = loop {
             self.joints.clear();
             self.rows.clear();
             firsts.clear();
-            for c in self.cables.iter_mut() {
+            for p in 0..self.cables.len() {
                 let first = self.joints.len();
                 firsts.push(first);
-                let count = c.count();
+                let count = self.cables[p].count();
                 // Row boundaries and each segment's share of its row tension.
-                let mut weights = vec![1.0; count];
-                for i in 1..count {
-                    weights[i] = match c.slip[i] {
-                        FREE => weights[i - 1],
-                        RIGHT => weights[i - 1] * c.ratio[i],
-                        LEFT => weights[i - 1] / c.ratio[i],
-                        _ => 1.0,
-                    };
+                self.weights.clear();
+                self.weights.resize(count, 1.0);
+                {
+                    let c = &self.cables[p];
+                    for i in 1..count {
+                        self.weights[i] = match c.slip[i] {
+                            FREE => self.weights[i - 1],
+                            RIGHT => self.weights[i - 1] * c.ratio[i],
+                            LEFT => self.weights[i - 1] / c.ratio[i],
+                            _ => 1.0,
+                        };
+                    }
                 }
+                let c = &mut self.cables[p];
+                let weights = &self.weights;
                 let total_spans: f64 = (0..count).map(|i| c.span(i)).sum();
                 let mut start = 0;
                 for end in 1..=count {
@@ -3210,17 +3230,20 @@ impl PhysicsWorld {
                     self.joints.push(j);
                 }
             }
-            let mut kinematic = vec![false; self.entities.len()];
+            self.kinematic.clear();
+            self.kinematic.resize(self.entities.len(), false);
             for c in &self.cables {
                 for li in 1..c.count() {
                     let id = c.entity(li - 1, 1);
                     if passive_wheel(c, li, &self.entities) {
-                        kinematic[id] = true;
+                        self.kinematic[id] = true;
                     }
                 }
             }
-            let members = rotor_members(&self.entities, &kinematic);
-            solver::solve(&mut self.entities, &mut self.joints, &members, &self.rows, &mut self.solver)?;
+            fill_rotor_members(&self.entities, &self.kinematic, &mut self.members);
+            if let Err(err) = solver::solve(&mut self.entities, &mut self.joints, &self.members, &self.rows, &mut self.solver) {
+                break Err(err);
+            }
             finalize_force_transfers(&mut self.joints);
             for (p, c) in self.cables.iter_mut().enumerate() {
                 c.reaction_valid.resize(c.count(), true);
@@ -3235,30 +3258,34 @@ impl PhysicsWorld {
                     put_v(&mut c.data, jo + seg::FORCE, v(j, joint::FORCE));
                 }
             }
-            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES)? {
-                Repeat::Done => break,
-                Repeat::States => solves += 1,
-                Repeat::Ratios => refines += 1,
+            match self.transport(&firsts, !frictional || solves + 1 == SOLVES, refines < REFINES) {
+                Ok(Repeat::Done) => break Ok(()),
+                Ok(Repeat::States) => solves += 1,
+                Ok(Repeat::Ratios) => refines += 1,
+                Err(err) => break Err(err),
             }
             self.entities.clone_from(&self.snapshot);
-        }
-        for owners in &self.shared {
-            let mut result = [0.0; 6];
-            let mut transfer: f64 = 0.0;
-            for &(p, i) in owners {
-                let j = &self.joints[firsts[p] + i];
-                transfer = transfer.max(j[joint::TRANSFER]);
-                if j[joint::FLAGS] != 0.0 {
-                    result = [j[joint::LAMBDA], j[joint::TENSION], j[joint::TRANSFER], j[joint::FORCE], j[joint::FORCE + 1], j[joint::FORCE + 2]];
+        };
+        if result.is_ok() {
+            for owners in &self.shared {
+                let mut result = [0.0; 6];
+                let mut transfer: f64 = 0.0;
+                for &(p, i) in owners {
+                    let j = &self.joints[firsts[p] + i];
+                    transfer = transfer.max(j[joint::TRANSFER]);
+                    if j[joint::FLAGS] != 0.0 {
+                        result = [j[joint::LAMBDA], j[joint::TENSION], j[joint::TRANSFER], j[joint::FORCE], j[joint::FORCE + 1], j[joint::FORCE + 2]];
+                    }
+                }
+                result[2] = transfer;
+                for &(p, i) in owners {
+                    let o = self.cables[p].jo(i);
+                    self.cables[p].data[o + seg::LAMBDA..o + seg::LEN].copy_from_slice(&result);
                 }
             }
-            result[2] = transfer;
-            for &(p, i) in owners {
-                let o = self.cables[p].jo(i);
-                self.cables[p].data[o + seg::LAMBDA..o + seg::LEN].copy_from_slice(&result);
-            }
         }
-        Ok(())
+        self.firsts = firsts;
+        result
     }
     /// Viscoelastic / retained elongation hysteresis when `options[opt::HYSTERESIS_FRACTION] > 0`.
     /// Active spans develop additional hysteretic strain toward `h * eps_el` on loading

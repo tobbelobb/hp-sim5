@@ -61,6 +61,7 @@ export class RemoteSpoolSystem {
     this.lowWaterMark = this.baseLowWaterMark;
     this.fastModeActive = false;
     this.history = [];
+    this.recordHistory = true;
     this.onCommandExecuted = null;
     this.onExtrusion = null;
     this.playbackMode = 'linear';
@@ -343,8 +344,9 @@ export class RemoteSpoolSystem {
     if (!command) {
       return;
     }
-    const { recordHistory = true, emitEvents = true } = options;
-    const recordedCommand = { ...command };
+    const { recordHistory = this.recordHistory, emitEvents = true } = options;
+    const needClone = recordHistory || (emitEvents && this.onCommandExecuted);
+    const recordedCommand = needClone ? { ...command } : null;
     if (recordHistory) {
       this.history.push(recordedCommand);
     }
@@ -669,14 +671,56 @@ export class RemoteSpoolSystem {
       if (command.type === 'Frame') {
         if (Array.isArray(command.commands)) {
           for (const subCommand of command.commands) {
-            this._processCommand(world, subCommand, { recordHistory: true, emitEvents: true });
+            this._processCommand(world, subCommand, { recordHistory: this.recordHistory, emitEvents: true });
           }
         }
         return;
       }
-      this._processCommand(world, command, { recordHistory: true, emitEvents: true });
+      this._processCommand(world, command, { recordHistory: this.recordHistory, emitEvents: true });
       return;
     }
     this._compactCommands(true);
+  }
+
+  // Consume up to `maxSteps` consecutive idle steps (either empty queue or head Idle entry)
+  // so a headless runner can advance physics in one Rust batch call.
+  consumeIdleRun(maxSteps) {
+    if (maxSteps <= 0 || this.extraStreams.length > 0 || this.worker || this.onWorkerDrained) {
+      return 0;
+    }
+    while (this.commandHead < this._commands.length) {
+      const command = this._commands[this.commandHead];
+      if (command === undefined) {
+        this._compactCommands(true);
+        return maxSteps;
+      }
+      if (command.type !== 'Idle') {
+        return 0;
+      }
+      const steps = commandSteps(command);
+      if (steps === 0) {
+        this._commands[this.commandHead] = undefined;
+        this.commandHead += 1;
+        this._idleExtraSteps += 1;
+        this._compactCommands();
+        continue;
+      }
+      const available = steps - this._headIdleSteps;
+      const take = Math.min(maxSteps, available);
+      if (take < available) {
+        this._headIdleSteps += take;
+        this._idleExtraSteps -= take;
+      } else {
+        this._commands[this.commandHead] = undefined;
+        this.commandHead += 1;
+        this._headIdleSteps = 0;
+        this._idleExtraSteps -= (available - 1);
+        this._compactCommands();
+      }
+      this.commandStepPending = false;
+      return take;
+    }
+    this._compactCommands(true);
+    return maxSteps;
   }
 }

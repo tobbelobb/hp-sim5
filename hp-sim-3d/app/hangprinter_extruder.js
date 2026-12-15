@@ -53,31 +53,54 @@ function quaternionFromRotationMatrix(m) {
   return new Quaternion((m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s).normalize();
 }
 
+const _refTriangleCache = new WeakMap();
+function getReferenceTriangleAndFrame(referenceOffsets) {
+  let cached = _refTriangleCache.get(referenceOffsets);
+  if (cached !== undefined) return cached;
+  const triangle = chooseReferenceTriangle(referenceOffsets);
+  if (!triangle) {
+    cached = null;
+  } else {
+    const [i, j, k] = triangle;
+    const rest = buildOrthonormalFrame(referenceOffsets[i], referenceOffsets[j], referenceOffsets[k]);
+    cached = rest ? { i, j, k, rest } : null;
+  }
+  _refTriangleCache.set(referenceOffsets, cached);
+  return cached;
+}
+
 export function estimateEffectorRotation(referenceOffsets, currentCenter, entityIds, world) {
   if (!Array.isArray(referenceOffsets) || referenceOffsets.length < 3 || !isFiniteVec(currentCenter)) {
     return new Quaternion();
   }
-  const currentOffsets = entityIds.map((id) => {
-    const pos = getEntityWorldPosition(world, id);
-    return pos ? pos.clone().subtract(currentCenter) : null;
-  });
-  if (currentOffsets.length !== referenceOffsets.length || currentOffsets.some((o) => !isFiniteVec(o))) {
+  if (entityIds.length !== referenceOffsets.length) {
     return new Quaternion();
   }
-  const triangle = chooseReferenceTriangle(referenceOffsets);
-  if (!triangle) return new Quaternion();
-  const [i, j, k] = triangle;
-  const rest = buildOrthonormalFrame(referenceOffsets[i], referenceOffsets[j], referenceOffsets[k]);
-  const curr = buildOrthonormalFrame(currentOffsets[i], currentOffsets[j], currentOffsets[k]);
-  if (!rest || !curr) return new Quaternion();
-
-  const axes = ['x', 'y', 'z'];
-  const m = [];
-  for (const r of axes) {
-    for (const c of axes) {
-      m.push(curr[0][r] * rest[0][c] + curr[1][r] * rest[1][c] + curr[2][r] * rest[2][c]);
-    }
+  const ref = getReferenceTriangleAndFrame(referenceOffsets);
+  if (!ref) return new Quaternion();
+  const pi = getEntityWorldPosition(world, entityIds[ref.i]);
+  const pj = getEntityWorldPosition(world, entityIds[ref.j]);
+  const pk = getEntityWorldPosition(world, entityIds[ref.k]);
+  if (!isFiniteVec(pi) || !isFiniteVec(pj) || !isFiniteVec(pk)) {
+    return new Quaternion();
   }
+  const ci = pi.clone().subtract(currentCenter);
+  const cj = pj.clone().subtract(currentCenter);
+  const ck = pk.clone().subtract(currentCenter);
+  const curr = buildOrthonormalFrame(ci, cj, ck);
+  if (!curr) return new Quaternion();
+  const rest = ref.rest;
+  const m = [
+    curr[0].x * rest[0].x + curr[1].x * rest[1].x + curr[2].x * rest[2].x,
+    curr[0].x * rest[0].y + curr[1].x * rest[1].y + curr[2].x * rest[2].y,
+    curr[0].x * rest[0].z + curr[1].x * rest[1].z + curr[2].x * rest[2].z,
+    curr[0].y * rest[0].x + curr[1].y * rest[1].x + curr[2].y * rest[2].x,
+    curr[0].y * rest[0].y + curr[1].y * rest[1].y + curr[2].y * rest[2].y,
+    curr[0].y * rest[0].z + curr[1].y * rest[1].z + curr[2].y * rest[2].z,
+    curr[0].z * rest[0].x + curr[1].z * rest[1].x + curr[2].z * rest[2].x,
+    curr[0].z * rest[0].y + curr[1].z * rest[1].y + curr[2].z * rest[2].y,
+    curr[0].z * rest[0].z + curr[1].z * rest[1].z + curr[2].z * rest[2].z,
+  ];
   return quaternionFromRotationMatrix(m);
 }
 
@@ -101,22 +124,46 @@ export class ExtruderComponent {
 }
 
 export class ExtruderSystem {
-  update(world, dt) {
+  constructor() {
+    this._cachedVersion = -1;
+    this._cachedWorld = null;
+    this._extruderComp = null;
+    this._spoolEntities = null;
+    this._spoolMachineIds = null;
+  }
+
+  _syncCache(world) {
+    if (this._cachedWorld === world && this._cachedVersion === world.structureVersion) return;
+    this._cachedWorld = world;
+    this._cachedVersion = world.structureVersion;
     const entity = world.query([ExtruderComponent])[0];
-    const extruderComp = entity !== undefined ? world.getComponent(entity, ExtruderComponent) : null;
+    this._extruderComp = entity !== undefined ? world.getComponent(entity, ExtruderComponent) : null;
+    if (!this._extruderComp) {
+      this._spoolEntities = null;
+      this._spoolMachineIds = null;
+      return;
+    }
+    const spools = world.query([SpoolTagComponent, PositionComponent]);
+    this._spoolEntities = spools;
+    this._spoolMachineIds = spools.map((id) => world.getComponent(id, MachineTagComponent)?.id || 'default');
+  }
+
+  update(world, dt) {
+    this._syncCache(world);
+    const extruderComp = this._extruderComp;
     if (!extruderComp) return;
 
-    const spoolEntities = world.query([SpoolTagComponent, PositionComponent]);
-    const spoolMachineId = (id) => world.getComponent(id, MachineTagComponent)?.id || 'default';
+    const spoolEntities = this._spoolEntities;
+    const spoolMachineIds = this._spoolMachineIds;
     let spoolSums = null;
     const getSpoolSums = () => {
       if (spoolSums) return spoolSums;
       const sumByMachine = {};
       const countByMachine = {};
-      for (const id of spoolEntities) {
-        const pos = getEntityWorldPosition(world, id);
+      for (let idx = 0; idx < spoolEntities.length; idx += 1) {
+        const pos = getEntityWorldPosition(world, spoolEntities[idx]);
         if (!pos) continue;
-        const machineId = spoolMachineId(id);
+        const machineId = spoolMachineIds[idx];
         sumByMachine[machineId] = (sumByMachine[machineId] ?? new Vector3()).add(pos);
         countByMachine[machineId] = (countByMachine[machineId] ?? 0) + 1;
       }
@@ -179,7 +226,16 @@ export class ExtruderSystem {
       }
     }
 
-    if (sourceMachineIds.length === 0 || spoolEntities.some((id) => !machineCenters[spoolMachineId(id)])) {
+    let missingSpoolMachine = sourceMachineIds.length === 0;
+    if (!missingSpoolMachine) {
+      for (let idx = 0; idx < spoolMachineIds.length; idx += 1) {
+        if (!machineCenters[spoolMachineIds[idx]]) {
+          missingSpoolMachine = true;
+          break;
+        }
+      }
+    }
+    if (missingSpoolMachine) {
       const { sumByMachine, countByMachine } = getSpoolSums();
       for (const machineId of Object.keys(sumByMachine)) {
         if (!machineCenters[machineId] && countByMachine[machineId] > 0) {

@@ -133,7 +133,7 @@ class HeadlessSimulation:
                 except OSError:
                     if self.recorder.poll() is not None or time.monotonic() > deadline:
                         raise RuntimeError(f'Reference recorder did not start; see {self.directory / "recorder.log"}') from None
-                    time.sleep(.1)
+                    time.sleep(.02)
             os.environ['AUTOCAL_REFERENCE_WS'] = self.reference_url
         except Exception as error:
             self.manifest['recording_error'] = f'Reference recorder did not start: {error}'
@@ -213,7 +213,7 @@ class HeadlessSimulation:
                 except OSError:
                     if service.poll() is not None or time.monotonic() > deadline:
                         raise RuntimeError(f"Headless service did not start; see {self.directory / 'physics.log'}") from None
-                    time.sleep(.1)
+                    time.sleep(.02)
             self.collector_args.extend(["--server", rrf_url, "--headless-url", self.url, "--no-spawn-rrf-simulator"])
             self.manifest["baked_scene_sha256"] = hashlib.sha256((self.directory / "baked-scene.usda").read_bytes()).hexdigest()
             self.manifest['initial_baked_scene_sha256'] = self.manifest['baked_scene_sha256']

@@ -5,6 +5,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "Building rrf_simulator..."
 "$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
+export RRF_SIM_PREBUILT=1
+source "$ROOT/tests/rrf_http_endpoint/_wait_ready.sh"
 
 echo ""
 echo "Running end-to-end tests..."
@@ -56,7 +58,10 @@ if command -v node &> /dev/null; then
         kill "$SERVER_PID" 2>/dev/null || true
     }
     trap cleanup_js EXIT
-    sleep 3
+    wait_for_rrf_http_ready "http://localhost:${SERVER_PORT}/machine/code" "$SERVER_PID" || {
+        echo "FAIL: rrf_simulator did not become ready on port ${SERVER_PORT}"
+        exit 1
+    }
 
     if RRF_SERVER_URL="http://localhost:${SERVER_PORT}" node --experimental-modules "$ROOT/tests/rrf_http_endpoint/test_04_js_integration.mjs"; then
         PASSED=$((PASSED + 1))

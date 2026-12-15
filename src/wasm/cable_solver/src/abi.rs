@@ -45,6 +45,50 @@ pub unsafe extern "C" fn engine_step(world: *mut PhysicsWorld, dt: f64) -> isize
         Err(StepError::Unconverged) => -2,
     }
 }
+/// Advances up to `count` identical steps, stopping immediately on an error or a
+/// topology version change so the host can resynchronize path views. Writes the
+/// number of completed steps to `completed` (if non-null) and returns 0 on success
+/// or the same error code as `engine_step`.
+/// # Safety
+/// `world` must be live and exclusively owned. Views must not be used during step.
+#[no_mangle]
+pub unsafe extern "C" fn engine_step_n(
+    world: *mut PhysicsWorld,
+    dt: f64,
+    count: usize,
+    completed: *mut usize,
+) -> isize {
+    let w = &mut *world;
+    let initial_topology = w.topology_version;
+    let mut done = 0usize;
+    let mut status = 0isize;
+    while done < count {
+        match w.step(dt) {
+            Ok(()) => {
+                done += 1;
+                if w.topology_version != initial_topology {
+                    break;
+                }
+            }
+            Err(StepError::InvalidPosition { row }) => {
+                status = row as isize + 1;
+                break;
+            }
+            Err(StepError::NonFinite) => {
+                status = -1;
+                break;
+            }
+            Err(StepError::Unconverged) => {
+                status = -2;
+                break;
+            }
+        }
+    }
+    if !completed.is_null() {
+        *completed = done;
+    }
+    status
+}
 /// # Safety
 /// `world` must be live. The view lasts until engine_destroy.
 #[no_mangle]
