@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 d02750f624887e0c8f6b | 2026-12-15T17:09 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 ea24b673f4bfe59e84d3 | 2026-12-15T16:55 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 92383f400ecbfaafa533 | 2026-12-15T16:36 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 62407a8496552f190693 | 2026-12-15T12:43 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
@@ -154,6 +155,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 dfdb01ae12d505bcde75 | 2026-12-15T17:09 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 4bb072bb0993d981c81c | 2026-12-15T16:55 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 77dc65d2f8c228490f5a | 2026-12-15T16:36 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 d4ee04afcc97775d0a9f | 2026-12-15T12:43 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
@@ -300,6 +302,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 6509d1987eb37d24cd78 | 2026-12-15T17:09 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 d2dcbb6bb6281ac7de6e | 2026-12-15T16:55 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 f4c66f09cf88a4c4ab39 | 2026-12-15T16:36 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 90e5dd4736d9ec4a9aa9 | 2026-12-15T12:43 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
@@ -446,6 +449,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 e39092c82a7107046a74 | 2026-12-15T17:09 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 db1443a4bfad02a5f86a | 2026-12-15T16:55 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 9056b8d43c6d5cecdca7 | 2026-12-15T16:36 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 fcc06c9acdfdd81c84b9 | 2026-12-15T12:43 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
@@ -592,6 +596,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 51fbccdb69d864e25f0d | 2026-12-15T17:09 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 3fc512f8d2800ece92dd | 2026-12-15T16:55 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 93e6d9029cf4f98ab896 | 2026-12-15T16:36 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 c1c705287ab87fd39c1f | 2026-12-15T12:43 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
@@ -660,6 +665,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 151f7dc0766771b893e1 | 2026-12-15T17:09 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 72132e762945d6f1dcca | 2026-12-15T16:55 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 c87e0ae10b30195b90c2 | 2026-12-15T16:36 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 43f57d4d3777a256a4b6 | 2026-12-15T12:43 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
@@ -728,4 +734,5 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 3e1d633867 | v2 ff73fce5e105e488118e | 2026-12-15T17:09 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 4a5eb4d1396e2c46c18f | 2026-12-15T16:55 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
