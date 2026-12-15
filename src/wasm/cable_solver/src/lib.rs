@@ -560,14 +560,16 @@ fn spin(es: &[Entity], joint: &Joint, side: usize, point: V, grad: V, known: &Fr
 /// Rotor members (spools/rollers mounted on a body) of each body. They
 /// counter-spin when a cable turns their carrier, so they enter its mass
 /// matrix. Wheels turned by the material passing them this step are excluded.
-pub(crate) fn rotor_members(es: &[Entity], kinematic: &[bool]) -> Vec<Vec<usize>> {
-    let mut members = vec![Vec::new(); es.len()];
+pub(crate) fn fill_rotor_members(es: &[Entity], kinematic: &[bool], members: &mut Vec<Vec<usize>>) {
+    members.resize_with(es.len(), Vec::new);
+    for m in members.iter_mut() {
+        m.clear();
+    }
     for id in 0..es.len() {
         if !kinematic[id] && rotor(es, id).is_some() {
             members[es[id][ent::PARENT] as usize].push(id);
         }
     }
-    members
 }
 fn rotor(es: &[Entity], id: usize) -> Option<(V, V, f64)> {
     let e = &es[id];

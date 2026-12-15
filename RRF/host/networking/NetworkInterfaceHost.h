@@ -47,6 +47,9 @@ public:
     }
     void TerminateDataPort() noexcept override {}
 
+    // Block briefly until a listening or client HTTP socket becomes readable.
+    static bool WaitForActivity(int timeoutMs) noexcept;
+
 protected:
     void IfaceShutdownProtocol(NetworkProtocol protocol,
                                bool permanent) noexcept override;

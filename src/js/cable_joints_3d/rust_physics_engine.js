@@ -21,6 +21,8 @@ export class RustPhysicsEngine {
     this.regions = [];
     this.revision = -1;
     this.dirty = false;
+    this._spoolParamCache = null;
+    this._lazyResourcesInstalled = false;
   }
   refreshMemory() { this.transport.refresh?.(this.regions); }
   region(data, read) {
@@ -139,18 +141,29 @@ export class RustPhysicsEngine {
     const worldKrRaw = world.getResource('spoolRadialFlattening');
     const worldKr = Number.isFinite(worldKrRaw) && worldKrRaw >= 0 ? worldKrRaw : -1;
     const worldStrained = world.getResource('strainedSpoolStorage');
-    for (const [p, id] of this.pathIds.entries()) {
-      const path = world.getComponent(id, CablePathComponent);
+    const cache = this._spoolParamCache ?? (this._spoolParamCache = []);
+    const shapes = this.pathShapes;
+    const count = this.pathIds.length;
+    for (let p = 0; p < count; p++) {
+      const path = shapes?.[p]?.path ?? world.getComponent(this.pathIds[p], CablePathComponent);
       if (!path) continue;
       const kr = Number.isFinite(path.spoolRadialFlattening) && path.spoolRadialFlattening >= 0
         ? path.spoolRadialFlattening : worldKr;
-      const strained = path.strainedSpoolStorage ?? worldStrained ?? -1;
+      const strained = +(path.strainedSpoolStorage ?? worldStrained ?? -1);
       const initF = Number.isFinite(path.initialStorageTension) && path.initialStorageTension > 0
         ? path.initialStorageTension : 0;
-      this.transport.setCableSpoolParams(p, kr, +strained, initF);
       const seriesCompliance = Number.isFinite(path.seriesCompliance) && path.seriesCompliance > 0
         ? path.seriesCompliance : 0;
-      this.transport.setCableSeriesCompliance?.(p, seriesCompliance);
+      const prev = cache[p];
+      if (!prev || prev[0] !== kr || prev[1] !== strained || prev[2] !== initF) {
+        this.transport.setCableSpoolParams(p, kr, strained, initF);
+        if (prev) { prev[0] = kr; prev[1] = strained; prev[2] = initF; }
+        else cache[p] = [kr, strained, initF, NaN];
+      }
+      if (cache[p][3] !== seriesCompliance) {
+        this.transport.setCableSeriesCompliance?.(p, seriesCompliance);
+        cache[p][3] = seriesCompliance;
+      }
     }
   }
   dispose() {
@@ -158,6 +171,7 @@ export class RustPhysicsEngine {
     this.unbind();
     this.transport.destroy();
     this.regions = []; this.revision = -1; this.world = null; this.pathIds = []; this.pathIndices = new WeakMap();
+    this._spoolParamCache = null; this._lazyResourcesInstalled = false;
   }
   prepare(world) {
     this.dispose(); this.world = world;
@@ -370,45 +384,55 @@ export class RustPhysicsEngine {
       }
     }
   }
-  stepPhysics(world, dt) {
+  _prepareStepOptions(world) {
     let shapeChanged = false;
-    for (const shape of this.pathShapes ?? []) {
-      const { path, arrays, count } = shape;
-      if (path.jointEntities !== arrays[0] || path.jointEntities.length !== count
-          || path.linkTypes !== arrays[1] || path.linkTypes.length !== count + 1
-          || path.cw !== arrays[2] || path.cw.length !== count + 1
-          || path.stored !== arrays[3] || path.stored.length !== count + 1) { shapeChanged = true; break; }
+    const shapes = this.pathShapes;
+    if (shapes) {
+      for (let i = 0; i < shapes.length; i++) {
+        const shape = shapes[i];
+        const { path, arrays, count } = shape;
+        if (path.jointEntities !== arrays[0] || path.jointEntities.length !== count
+            || path.linkTypes !== arrays[1] || path.linkTypes.length !== count + 1
+            || path.cw !== arrays[2] || path.cw.length !== count + 1
+            || path.stored !== arrays[3] || path.stored.length !== count + 1) { shapeChanged = true; break; }
+      }
     }
     if (this.world !== world || this.revision !== world.structureVersion || this.dirty || shapeChanged) this.prepare(world);
     this.refreshMemory();
-    const data = this.optionsRegion.data, o = 0;
-    const flag = (key, fallback) => typeof world.getResource(key) === 'boolean' ? world.getResource(key) : fallback;
-    const finite = (key, fallback) => Number.isFinite(world.getResource(key)) ? world.getResource(key) : fallback;
-    putV(data, o, world.getResource('gravity') ?? { x: 0, y: 0, z: 0 });
+    const data = this.optionsRegion.data;
+    const res = world.resources;
+    const g = res.gravity;
+    if (g) { data[0] = g.x; data[1] = g.y; data[2] = g.z; } else { data[0] = 0; data[1] = 0; data[2] = 0; }
     let hystFrac = 0, hystRec = 0;
-    for (const shape of this.pathShapes ?? []) {
-      const f = shape.path.hysteresisFraction;
-      if (Number.isFinite(f) && f > hystFrac) {
-        hystFrac = f;
-        hystRec = Number.isFinite(shape.path.hysteresisRecoveryTime) ? Math.max(0, shape.path.hysteresisRecoveryTime) : 0;
+    if (this.pathShapes) {
+      for (let i = 0; i < this.pathShapes.length; i++) {
+        const path = this.pathShapes[i].path;
+        const f = path.hysteresisFraction;
+        if (Number.isFinite(f) && f > hystFrac) {
+          hystFrac = f;
+          hystRec = Number.isFinite(path.hysteresisRecoveryTime) ? Math.max(0, path.hysteresisRecoveryTime) : 0;
+        }
       }
     }
-    data.set([+flag('enableLayering', true), +flag('layeringAttachmentUpdatePoints', true),
-      +flag('layeringClampJointRestLength', true), +flag('layeringMergeJoints', false), +flag('layeringSplitJoints', false),
-      +flag('layeringHybridLinkStates', true), -1 /* reserved: a grabbed body stays dynamic */, world.nextEntityId,
-      hystFrac, hystRec,
-      finite('openLoopStepperHoldingTorqueScale', 1), +flag('closedLoopMotorsEnabled', false)], o + 3);
-    putV(data, o + 16, world.getResource('defaultPlaneNormal') ?? { x: 0, y: 0, z: 1 });
-    data[o + 15] = world.getResource('dt') ?? -1;
+    data[3] = typeof res.enableLayering === 'boolean' ? +res.enableLayering : 1;
+    data[4] = typeof res.layeringAttachmentUpdatePoints === 'boolean' ? +res.layeringAttachmentUpdatePoints : 1;
+    data[5] = typeof res.layeringClampJointRestLength === 'boolean' ? +res.layeringClampJointRestLength : 1;
+    data[6] = typeof res.layeringMergeJoints === 'boolean' ? +res.layeringMergeJoints : 0;
+    data[7] = typeof res.layeringSplitJoints === 'boolean' ? +res.layeringSplitJoints : 0;
+    data[8] = typeof res.layeringHybridLinkStates === 'boolean' ? +res.layeringHybridLinkStates : 1;
+    data[9] = -1; // reserved: a grabbed body stays dynamic
+    data[10] = world.nextEntityId;
+    data[11] = hystFrac;
+    data[12] = hystRec;
+    data[13] = Number.isFinite(res.openLoopStepperHoldingTorqueScale) ? res.openLoopStepperHoldingTorqueScale : 1;
+    data[14] = typeof res.closedLoopMotorsEnabled === 'boolean' ? +res.closedLoopMotorsEnabled : 0;
+    data[15] = res.dt ?? -1;
+    const dpn = res.defaultPlaneNormal;
+    if (dpn) { data[16] = dpn.x; data[17] = dpn.y; data[18] = dpn.z; } else { data[16] = 0; data[17] = 0; data[18] = 1; }
     this.applyCableSpoolParams(world);
-    const topology = this.transport.step(dt);
-    this.observationVersion = (this.observationVersion ?? 0) + 1;
-    this.refreshMemory();
-    if (topology !== this.topologyVersion) {
-      this.syncPaths(world); this.topologyVersion = topology; this.revision = world.structureVersion;
-      world.nextEntityId = Math.max(world.nextEntityId, this.optionsRegion.data[o + 10]);
-    }
-    world.setResource('cableHybridTransitionStep', (world.getResource('cableHybridTransitionStep') ?? 0) + 1);
+  }
+  _ensureLazyResources(world) {
+    if (this._lazyResourcesInstalled) return;
     // Maps are observations, assembled lazily when explicitly requested.
     for (const [key, slot, mask] of [['torqueModeCableLoadTorques', 59, 1], ['torqueModeCableLoadStiffnesses', 60, 2], ['torqueModeCableLoadDampings', 58, 4]]) {
       if (!Object.getOwnPropertyDescriptor(world.resources, key)?.get) {
@@ -425,6 +449,49 @@ export class RustPhysicsEngine {
         });
       }
     }
+    this._lazyResourcesInstalled = true;
+  }
+  stepPhysics(world, dt) {
+    this._prepareStepOptions(world);
+    const topology = this.transport.step(dt);
+    this.observationVersion = (this.observationVersion ?? 0) + 1;
+    this.refreshMemory();
+    if (topology !== this.topologyVersion) {
+      this.syncPaths(world); this.topologyVersion = topology; this.revision = world.structureVersion;
+      world.nextEntityId = Math.max(world.nextEntityId, this.optionsRegion.data[10]);
+    }
+    world.resources.cableHybridTransitionStep = (world.resources.cableHybridTransitionStep ?? 0) + 1;
+    this._ensureLazyResources(world);
+  }
+  stepBatch(world, dt, count) {
+    if (count <= 0) return 0;
+    if (count === 1 || !this.transport.stepMany) {
+      for (let i = 0; i < count; i++) this.stepPhysics(world, dt);
+      return count;
+    }
+    let remaining = count;
+    let totalDone = 0;
+    while (remaining > 0) {
+      this._prepareStepOptions(world);
+      const batchResult = this.transport.stepMany(dt, remaining);
+      if (!batchResult) {
+        for (let i = 0; i < remaining; i++) this.stepPhysics(world, dt);
+        return totalDone + remaining;
+      }
+      const { steps, topology } = batchResult;
+      totalDone += steps;
+      remaining -= steps;
+      this.observationVersion = (this.observationVersion ?? 0) + steps;
+      this.refreshMemory();
+      if (topology !== this.topologyVersion) {
+        this.syncPaths(world); this.topologyVersion = topology; this.revision = world.structureVersion;
+        world.nextEntityId = Math.max(world.nextEntityId, this.optionsRegion.data[10]);
+      }
+      world.resources.cableHybridTransitionStep = (world.resources.cableHybridTransitionStep ?? 0) + steps;
+      if (steps === 0) break;
+    }
+    this._ensureLazyResources(world);
+    return totalDone;
   }
 }
 

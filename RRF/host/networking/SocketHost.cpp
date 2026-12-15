@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -24,6 +25,8 @@ SocketHost::SocketHost(NetworkInterface* iface, int fdIn, TcpPort listenPort,
     {
         fcntl(fd, F_SETFL, currentFlags | O_NONBLOCK);
     }
+    int noDelay = 1;
+    (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &noDelay, sizeof(noDelay));
 }
 
 SocketHost::~SocketHost() noexcept
@@ -123,6 +126,7 @@ size_t SocketHost::Send(const uint8_t* data, size_t length) noexcept
 
     if (ret > 0)
     {
+        HostIdle::NotifyActivity();
         return static_cast<size_t>(ret);
     }
 
@@ -169,7 +173,7 @@ bool SocketHost::FillBuffer() noexcept
         {
             writePos += static_cast<size_t>(ret);
             readAny = true;
-            HostIdle::SetServerIdle(false);
+            HostIdle::NotifyActivity();
             continue;
         }
         else if (ret == 0)

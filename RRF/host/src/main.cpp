@@ -9,6 +9,7 @@
 #include <Heating/Heat.h>
 #include <Movement/Move.h>
 #include <Networking/Network.h>
+#include <Networking/NetworkResponder.h>
 #include <Platform/RepRap.h>
 #include <PrintMonitor/PrintMonitor.h>
 #undef protected
@@ -22,6 +23,7 @@
 #include <HostTorqueMode.h>
 #include "GCodeInjector.h"
 #include <networking/HostNetworkConfig.h>
+#include <networking/NetworkInterfaceHost.h>
 
 #include <algorithm>
 #include <atomic>
@@ -63,7 +65,6 @@ struct CommandLineOptions
 
 constexpr unsigned int kDefaultCanBuffers = 64;
 constexpr std::chrono::minutes kPrintTimeout{30};
-constexpr auto kServerSpinSleep = std::chrono::milliseconds(1);
 std::atomic<bool> gServerShutdown{false};
 
 void HandleServerSignal(int) noexcept
@@ -659,7 +660,22 @@ bool RunServerLoop() noexcept
         GCodeBuffer* const httpBuffer = reprap.GetGCodes().HttpGCode();
         const bool httpIdle = (httpBuffer == nullptr) ? true : httpBuffer->IsCompletelyIdle();
         const bool printing = reprap.GetPrintMonitor().IsPrinting();
-        return moveIdle && httpIdle && !printing;
+        if (!moveIdle || !httpIdle || printing)
+        {
+            return false;
+        }
+#if HAS_RESPONDERS
+        for (NetworkResponder* r = reprap.GetNetwork().responders; r != nullptr; r = r->GetNext())
+        {
+            const auto st = r->responderState;
+            if (st != NetworkResponder::ResponderState::free &&
+                st != NetworkResponder::ResponderState::reading)
+            {
+                return false;
+            }
+        }
+#endif
+        return true;
     };
 
     std::thread spinThread([&isServerIdle]() {
@@ -667,19 +683,23 @@ bool RunServerLoop() noexcept
         unsigned int idleSpins = 0;
         while (!gServerShutdown.load())
         {
+            const uint64_t seqBefore = HostIdle::GetActivitySeq();
             GCodeInjector::Instance().ProcessPending();
             reprap.Spin();
-            if (isServerIdle())
+            if (isServerIdle() && HostIdle::GetActivitySeq() == seqBefore)
             {
-                if (idleSpins < 2)
+                if (idleSpins < 16)
                 {
                     ++idleSpins;
                     std::this_thread::yield();
                 }
                 else
                 {
-                    HostIdle::SetServerIdle(true);
-                    std::this_thread::sleep_for(kServerSpinSleep);
+                    HostIdle::WaitWhileIdle(seqBefore, 5);
+                    if (HostIdle::GetActivitySeq() != seqBefore)
+                    {
+                        idleSpins = 0;
+                    }
                 }
             }
             else
@@ -693,7 +713,7 @@ bool RunServerLoop() noexcept
 
     while (!gServerShutdown.load())
     {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
         if (reprap.IsStopped())
         {
             gServerShutdown.store(true);
@@ -701,6 +721,7 @@ bool RunServerLoop() noexcept
     }
 
     gServerShutdown.store(true);
+    HostIdle::NotifyActivity();
     spinThread.join();
     HostIdle::SetServerMode(false);
     HostIdle::SetServerIdle(false);

@@ -33,12 +33,17 @@ if (solverChoice === 'wasm') {
 
 let step = 0, epoch = 0, totalSteps = 0, speed = 1, collectorTime = 0, stopped = false, failure = null;
 let lineLayeringEnabled = initialLayering === 'true', closedLoopMotorsEnabled = false, physicsSubsteps;
-let world, remote, dt, bakedScene, bakedSceneFile, bakedSceneHash;
+let world, remote, dt, bakedScene, bakedSceneFile, bakedSceneHash, physicsBackend, physicsSystem, extruderSystem, researchClock;
+const fullEventsLog = recordingMode !== 'none' || process.env.HP_SIM5_KEEP_EVENTS_LOG === '1';
 function buildWorld() {
   const cableSolverBackend = wasmModule ? new WasmPhysicsEngine(wasmModule) : undefined;
   ({ world, remote, dt, bakedScene } = createHeadlessWorld(sceneText, {
     lineLayeringEnabled, closedLoopMotorsEnabled, physicsSubsteps, cableSolverBackend,
   }));
+  remote.recordHistory = false;
+  physicsBackend = world.getResource('cableSolverBackend');
+  physicsSystem = world.systems.find(system => system.physicsSubstep === true) ?? null;
+  extruderSystem = world.systems.find(system => system.constructor?.name === 'ExtruderSystem') ?? null;
   if (wasmArtifact) world.setResource('physicsArtifact', wasmArtifact);
   bakedSceneFile = `baked-scene${epoch ? `-${epoch}` : ''}.usda`;
   fs.writeFileSync(`${directory}/${bakedSceneFile}`, bakedScene);
@@ -59,7 +64,8 @@ function disableRecorder(error) {
 }
 function attachRecorder() {
   world.setResource('sceneGeneration', epoch);
-  world.setResource('researchClock', { generation: epoch, step: 0, time: 0, source: 'headless.researchClock' });
+  researchClock = { generation: epoch, step: 0, time: 0, source: 'headless.researchClock' };
+  world.setResource('researchClock', researchClock);
   world.setResource('timeScale', speed);
   if (!recorder) return;
   recorder.world = world;
@@ -95,26 +101,29 @@ function event(type, values = {}) {
   if (eventBufferBytes >= EVENT_FLUSH_BYTES) flushEvents();
 }
 
-function status() {
-  return { backend: 'headless-js', physics_engine: world.getResource('physicsEngine'), physics_artifact: world.getResource('physicsArtifact'), step, epoch, total_steps: totalSteps, dt_s: dt,
+function status({ includeArtifact = true } = {}) {
+  const base = { backend: 'headless-js', physics_engine: world.getResource('physicsEngine'), step, epoch, total_steps: totalSteps, dt_s: dt,
     simulated_s: totalSteps * dt, collector_time_s: collectorTime, wall_s: (performance.now() - started) / 1000,
     queue_length: remote.getQueueLength(), error: failure, recording_drained: recordingDrained,
     recording_error: recordingError,
     baked_scene_file: bakedSceneFile, baked_scene_sha256: bakedSceneHash,
     settings: { enableLayering: world.getResource('enableLayering') === true,
       closedLoopMotorsEnabled: world.getResource('closedLoopMotorsEnabled') === true, physicsSubsteps: world.getResource('physicsSubsteps'), timeScale: speed } };
+  if (includeArtifact) base.physics_artifact = world.getResource('physicsArtifact');
+  return base;
 }
 let lastClockWriteMs = 0;
-function writeClock(state = status(), { force = false } = {}) {
+function writeClock(state = null, { force = false } = {}) {
   const now = performance.now();
-  if (!force && now - lastClockWriteMs < 150) return;
+  if (!force && now - lastClockWriteMs < 250) return;
   lastClockWriteMs = now;
+  const snapshot = state ?? status({ includeArtifact: false });
   // Readers poll this file while physics is advancing. Publish a complete snapshot.
   const temporary = `${clockPath}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(state));
+  fs.writeFileSync(temporary, JSON.stringify(snapshot));
   fs.renameSync(temporary, clockPath);
 }
-writeClock(status(), { force: true });
+writeClock(null, { force: true });
 
 async function advance(seconds = 0, drain = false) {
   if (!Number.isFinite(seconds) || seconds < 0) throw new Error('Advance seconds must be finite and nonnegative');
@@ -122,11 +131,46 @@ async function advance(seconds = 0, drain = false) {
   // headless world already steps as fast as possible; playback speed must not
   // lengthen force trials or change their polling and settling windows.
   const count = Math.max(Math.ceil(seconds / dt - 1e-9), drain ? remote.getQueueLength() : 0);
-  for (let i = 0; i < count; i++) {
+  if (count <= 0) return;
+  const canFastBatch = !recorder && Boolean(physicsBackend?.stepBatch)
+    && !world.getResource('pauseState')?.paused && !world.getResource('errorState')?.hasError;
+  let remaining = count;
+  let batchedAny = false;
+  let lastYieldMs = performance.now();
+  while (remaining > 0) {
     if (stopped || failure) throw new Error(failure ?? 'Simulation stopped');
     if (totalSteps >= maxPhysicsSteps) {
       failure = 'Physics step budget exhausted';
       throw new Error(failure);
+    }
+    const budgetLeft = Number.isFinite(maxPhysicsSteps) ? maxPhysicsSteps - totalSteps : remaining;
+    if (canFastBatch) {
+      const idleRun = remote.consumeIdleRun(Math.min(remaining, budgetLeft, 1000));
+      if (idleRun > 0) {
+        const substeps = physicsSystem?.physicsSubsteps?.(world) ?? world.getResource('physicsSubsteps') ?? 1;
+        const savedDt = world.getResource('dt');
+        const stepDt = dt / substeps;
+        try {
+          world.setResource('dt', stepDt);
+          physicsBackend.stepBatch(world, stepDt, idleRun * substeps);
+        } finally {
+          world.setResource('dt', savedDt);
+        }
+        step += idleRun;
+        totalSteps += idleRun;
+        collectorTime += idleRun * dt;
+        remaining -= idleRun;
+        batchedAny = true;
+        researchClock.step = step;
+        researchClock.time = step * dt;
+        const now = performance.now();
+        if (now - lastClockWriteMs >= 250) writeClock();
+        if (remaining > 0 && now - lastYieldMs >= 20) {
+          lastYieldMs = now;
+          await yieldStep();
+        }
+        continue;
+      }
     }
     if (recorder) {
       try {
@@ -134,10 +178,24 @@ async function advance(seconds = 0, drain = false) {
         if (!recorder.readyForStep()) await recorder.drain(10000, { all: false });
       } catch (error) { disableRecorder(error); }
     }
-    world.update(dt); step++; totalSteps++; collectorTime += dt;
-    world.setResource('researchClock', { generation: epoch, step, time: step * dt, source: 'headless.researchClock' });
-    if (totalSteps % 1000 === 0) writeClock(status(), { force: true });
-    if (i % 50 === 49) await yieldStep();
+    world.update(dt);
+    step++;
+    totalSteps++;
+    collectorTime += dt;
+    remaining--;
+    researchClock.step = step;
+    researchClock.time = step * dt;
+    if (totalSteps % 1000 === 0) writeClock();
+    if (remaining > 0 && (step & 255) === 0) {
+      const now = performance.now();
+      if (now - lastYieldMs >= 20) {
+        lastYieldMs = now;
+        await yieldStep();
+      }
+    }
+  }
+  if (batchedAny) {
+    extruderSystem?.update(world, dt);
   }
 }
 
@@ -188,7 +246,7 @@ const FAULT_REPLIES = new Set(['commands_rejected', 'motion_session_invalidated'
 
 // Applies a payload; resolves with its replies, and fails on any the simulator refused.
 async function applyPayload(payload) {
-  event('bridge_payload', { payload });
+  if (fullEventsLog) event('bridge_payload', { payload });
   const replies = await controller.handlePayload(payload);
   const refused = replies.find(message => FAULT_REPLIES.has(message.type)
     || (message.type === 'encoder_response' && message.sessionError));
@@ -259,7 +317,7 @@ const server = http.createServer(async (request, reply) => {
       // Drain outside RRF's short encoder resolver timeout before its M569.3 query.
       if (/^M569\.3\b/i.test(args.line)) await advance(0, true);
       result = await sendGcodeLine(args.line, { timeout: 120000 });
-      event('gcode_reply', { command_id: commandId, result });
+      event('gcode_reply', fullEventsLog ? { command_id: commandId, result } : { command_id: commandId, reply: result?.reply });
       if (/^Error:/im.test(result?.reply ?? '')) throw new Error(result.reply);
       recorder?.recordEvent('service_gcode_reply', { commandId, result });
     } else if (request.url === '/advance') {
@@ -271,8 +329,8 @@ const server = http.createServer(async (request, reply) => {
       replies = await dispatchPayload(args.payload);
       result = await dispatchPayload({ type: 'encoder_request', requestId: encoderRequestSeq++, axes: [] });
     } else if (request.url !== '/status') throw new Error('Unknown operation');
-    const state = status();
-    writeClock(state);
+    const state = status({ includeArtifact: request.url === '/status' });
+    writeClock(request.url === '/status' ? null : state);
     reply.end(JSON.stringify({ ...state, result, replies }));
   } catch (error) {
     reply.writeHead(500).end(JSON.stringify({ error: error.message }));
@@ -292,7 +350,7 @@ async function close() {
       } catch (error) { disableRecorder(error); }
     }
   } catch (error) { failure = error.message; }
-  writeClock(status(), { force: true });
+  writeClock(status({ includeArtifact: false }), { force: true });
   event('service_stopped');
   flushEvents();
   fs.closeSync(events);
