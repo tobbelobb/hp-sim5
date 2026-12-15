@@ -1090,6 +1090,9 @@ export function computeSafeProbeMaxForceN({
   const maxIdx = Math.max(sensorAnchor, ...heldAnchors, ...(constantForceAnchors ?? []));
   if (!Array.isArray(anchors) || !Array.isArray(lengthsMm) || anchors.length <= maxIdx || lengthsMm.length <= maxIdx) return null;
   const dims = Array.isArray(anchors[0]) ? anchors[0].length : 0;
+  // The probe cap needs the absolute held-line tensions. With more held cables
+  // than dimensions, different prestress distributions can satisfy the same
+  // equilibrium, so the baseline tensions cannot be inferred.
   if (dims < 2 || heldAnchors.length !== dims) return null;
   if (![sensorAnchor, ...heldAnchors, ...constantForceAnchors].every((idx) => Array.isArray(anchors[idx]) && anchors[idx].length === dims && anchors[idx].every(Number.isFinite) && Math.hypot(...anchors[idx]) > 1e-3)) return null;
 
@@ -1416,9 +1419,10 @@ export async function collectSweepData(send, context) {
 
   const forbiddenForceAnchors = getMustBeInFixedSet(machineConfig);
   const overconstrained = machineConfig.numAnchors > machineConfig.dimensions + 1;
-  const returnOrigin = (midForce, { useReturnFeed = true } = {}) => returnMotorsToOrigin(send, {
-    motorIds, axes: machineConfig.axes, mmPerDeg, feed: recoveryFeed, ...(useReturnFeed ? { returnFeed: feed } : {}),
-    speedup, ...(overconstrained ? { midForce, forbiddenForceAnchors, returnFirstAnchors: forbiddenForceAnchors } : { midForce }),
+  // Redundant layouts use the tuned low force. Other layouts use the 1 N sequential default.
+  const returnOrigin = (midForce) => returnMotorsToOrigin(send, {
+    motorIds, axes: machineConfig.axes, mmPerDeg, feed: recoveryFeed, returnFeed: feed, speedup,
+    ...(overconstrained ? { midForce, forbiddenForceAnchors, returnFirstAnchors: forbiddenForceAnchors } : {}),
   });
 
   let forceTuningMeta = null;

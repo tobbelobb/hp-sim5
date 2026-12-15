@@ -37,6 +37,8 @@ function meanFinite(values) {
   for (const v of values) {
     if (!Number.isFinite(v)) continue;
     if (count === 0) origin = v;
+    // Sum small deviations to avoid accumulating rounding error from large
+    // unwrapped angles, even when all observations are identical.
     sum += v - origin;
     count += 1;
   }

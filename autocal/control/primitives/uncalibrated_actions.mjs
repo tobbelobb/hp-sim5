@@ -5,6 +5,8 @@ import { projectSimulationWallDeadline, simulationHardWallDeadline } from './sim
 
 const CLOCK_EPSILON_MS = 1e-6;
 const DEFAULT_STABILITY_POLL_MS = 500;
+// In E07, replaying 817 recorded waits with a 1000 ms window instead of 1500 ms
+// saved 490 of 6756 s (7.3%). The p99 change in sampled angle was at most 0.04 deg.
 const DEFAULT_STABILITY_WINDOW_MS = 1000;
 const DEFAULT_STABILITY_TOLERANCE_DEG = 1.5;
 const DEFAULT_VIBRATION_WINDOW_MS = 5000;
@@ -446,6 +448,11 @@ export async function returnMotorsToOriginAllAtOnce(sendFn, options = {}) {
   return anglesToLengths((await waitForStableEncoders(sendFn, motorIds, speedup, settleOptions)).anglesDeg, mmPerDeg);
 }
 
+// Moving the winches together can reduce excess payout on lines that would otherwise
+// wait their turn during a sequential return. Even with ideal straight cables,
+// interpolated cable lengths can exceed the geometric distance. Stretch, friction,
+// spool buildup and tracking error further affect tension. The encoder checks
+// verify return position and trigger correction or fallback if needed.
 export async function returnMotorsToOrigin(sendFn, options = {}) {
   const { motorIds, axes, mmPerDeg, feed, speedup, delayFn, settleOptions = {} } = options;
   if (!Array.isArray(motorIds) || motorIds.length === 0) return [];
