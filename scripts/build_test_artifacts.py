@@ -15,7 +15,34 @@ RRF_BINARY = ROOT / 'RRF/build/rrf_simulator'
 RRF_SUBMODULES = ('RRF/ReprapFirmware', 'RRF/RRFLibraries', 'RRF/CANlib')
 
 
+ARTIFACT_PATHS = {
+    'rrf': RRF_BINARY,
+    'native': ROOT / 'src/wasm/cable_solver/target/native/physics.node',
+    'wasm': ROOT / 'public/wasm/cable_solver.wasm',
+}
+
+
 def build(artifact, *, stdout=None):
+    """Share successful builds only within a single scheduler invocation."""
+    directory = os.environ.get('HP_SIM5_BATCH_BUILD_DIR')
+    if not directory or artifact not in ARTIFACT_PATHS:
+        return _build(artifact, stdout=stdout)
+    path = ARTIFACT_PATHS[artifact]
+    # The scheduler creates a fresh private directory for each batch. Waiters
+    # retry after a failed build or a replaced output, never after a stale stamp.
+    with (Path(directory) / f'{artifact}.lock').open('a+') as stamp:
+        fcntl.flock(stamp, fcntl.LOCK_EX)
+        stamp.seek(0)
+        digest = stamp.read()
+        if digest and path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+            return
+        stamp.seek(0)
+        stamp.truncate()
+        _build(artifact, stdout=stdout)
+        stamp.write(hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def _build(artifact, *, stdout=None):
     if artifact == 'native':
         subprocess.run(['node', 'scripts/build_native_physics.mjs', '--ensure'], cwd=ROOT, check=True, stdout=stdout, stderr=stdout)
         return

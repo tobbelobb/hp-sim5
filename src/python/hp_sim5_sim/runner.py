@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Sequence
 
@@ -220,6 +222,7 @@ def run_experiment_spec(
     python_exe: str | None = None,
     backend_label: str = "local-cpu",
     raise_on_upload_error: bool = True,
+    batch_build_dir: str | None = None,
 ) -> ExperimentResult:
     """Execute one ExperimentSpec on local scratch, then sync artifacts to store if given.
 
@@ -237,6 +240,9 @@ def run_experiment_spec(
         assert ws.path is not None
         scratch = ws.path
         env = _build_env(spec, scratch)
+        env.pop("HP_SIM5_BATCH_BUILD_DIR", None)
+        if batch_build_dir:
+            env["HP_SIM5_BATCH_BUILD_DIR"] = batch_build_dir
         cmd = _build_command(root, spec, scratch, py)
         (scratch / "spec.json").write_text(json.dumps(spec.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -403,6 +409,7 @@ class LocalScheduler:
         store: ArtifactStore | None = None,
         keep_scratch: bool = False,
         raise_on_upload_error: bool = True,
+        batch_build_dir: str | None = None,
     ) -> ExperimentResult:
         return run_experiment_spec(
             self.repo_root,
@@ -413,6 +420,7 @@ class LocalScheduler:
             python_exe=self.python_exe,
             backend_label=self._backend_label,
             raise_on_upload_error=raise_on_upload_error,
+            batch_build_dir=batch_build_dir,
         )
 
     def run_batch(
@@ -441,32 +449,31 @@ class LocalScheduler:
         else:
             max_workers = max(1, min(len(spec_list), int(max_workers)))
 
-        if max_workers == 1:
-            return [
-                self.run(s, store=store, keep_scratch=keep_scratch, raise_on_upload_error=raise_on_upload_error)
-                for s in spec_list
-            ]
+        # Commands can mutate the checkout. Different build environments must
+        # also retain their own preparation. Never persist this path in spec.json.
+        share = len(spec_list) > 1 and all(
+            spec.kind in ("autocal", "sweep_collection") and spec.env == spec_list[0].env
+            for spec in spec_list
+        )
+        batch = tempfile.TemporaryDirectory(prefix="hp-sim5-build-") if share else nullcontext()
+        with batch as directory:
+            options = dict(store=store, keep_scratch=keep_scratch, raise_on_upload_error=raise_on_upload_error)
+            if share:
+                options["batch_build_dir"] = directory
+            if max_workers == 1:
+                return [self.run(spec, **options) for spec in spec_list]
 
-        results_by_index: dict[int, ExperimentResult] = {}
-        first_error: Exception | None = None
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = {
-                pool.submit(
-                    self.run,
-                    spec,
-                    store=store,
-                    keep_scratch=keep_scratch,
-                    raise_on_upload_error=raise_on_upload_error,
-                ): idx
-                for idx, spec in enumerate(spec_list)
-            }
-            for fut in as_completed(futures):
-                idx = futures[fut]
-                try:
-                    results_by_index[idx] = fut.result()
-                except Exception as err:
-                    if first_error is None:
-                        first_error = err
+            results_by_index: dict[int, ExperimentResult] = {}
+            first_error: Exception | None = None
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futures = {pool.submit(self.run, spec, **options): idx for idx, spec in enumerate(spec_list)}
+                for fut in as_completed(futures):
+                    idx = futures[fut]
+                    try:
+                        results_by_index[idx] = fut.result()
+                    except Exception as err:
+                        if first_error is None:
+                            first_error = err
         if first_error is not None:
             raise first_error
         return [results_by_index[i] for i in range(len(spec_list))]
