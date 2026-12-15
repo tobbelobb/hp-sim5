@@ -88,17 +88,38 @@ const events = fs.openSync(`${directory}/events.jsonl`, 'a');
 const EVENT_FLUSH_BYTES = 65536;
 let eventBuffer = [];
 let eventBufferBytes = 0;
+let firmwareCommandEvent = null;
 function flushEvents() {
   if (!eventBuffer.length) return;
   fs.writeSync(events, eventBuffer.join(''));
   eventBuffer = [];
   eventBufferBytes = 0;
 }
-function event(type, values = {}) {
-  const line = JSON.stringify({ type, epoch, step, sim_time_s: step * dt, ...values }) + '\n';
+function bufferEvent(record) {
+  const line = JSON.stringify(record) + '\n';
   eventBuffer.push(line);
   eventBufferBytes += line.length;
   if (eventBufferBytes >= EVENT_FLUSH_BYTES) flushEvents();
+}
+function flushFirmwareCommands() {
+  if (!firmwareCommandEvent) return;
+  bufferEvent(firmwareCommandEvent);
+  firmwareCommandEvent = null;
+}
+function event(type, values = {}) {
+  flushFirmwareCommands();
+  bufferEvent({ type, epoch, step, sim_time_s: step * dt, ...values });
+}
+function traceFirmwareCommand(command) {
+  // The replay tools accept both individual commands and FIFO command arrays.
+  // Group only firmware commands arriving at the same clock boundary.
+  if (!firmwareCommandEvent || firmwareCommandEvent.step !== step || firmwareCommandEvent.epoch !== epoch
+      || firmwareCommandEvent.payload.commands.length >= 256) {
+    flushFirmwareCommands();
+    firmwareCommandEvent = { type: 'bridge_payload', epoch, step, sim_time_s: step * dt,
+      payload: { type: 'commands', commands: [] } };
+  }
+  firmwareCommandEvent.payload.commands.push(command);
 }
 
 function status({ includeArtifact = true } = {}) {
@@ -152,7 +173,15 @@ async function advance(seconds = 0, drain = false) {
         const stepDt = dt / substeps;
         try {
           world.setResource('dt', stepDt);
-          physicsBackend.stepBatch(world, stepDt, idleRun * substeps);
+          const expected = idleRun * substeps;
+          if (physicsBackend.stepBatch(world, stepDt, expected) !== expected) {
+            throw new Error('Physics backend returned an incomplete batch');
+          }
+        } catch (error) {
+          // Both the queue and the solver may have moved past the published clock.
+          failure = `Physics batch failed: ${error.message}`;
+          writeClock(null, { force: true });
+          throw new Error(failure, { cause: error });
         } finally {
           world.setResource('dt', savedDt);
         }
@@ -245,8 +274,13 @@ let encoderRequestSeq = 1;
 const FAULT_REPLIES = new Set(['commands_rejected', 'motion_session_invalidated', 'reset_rejected']);
 
 // Applies a payload; resolves with its replies, and fails on any the simulator refused.
-async function applyPayload(payload) {
-  if (fullEventsLog) event('bridge_payload', { payload });
+async function applyPayload(payload, fromFirmware = false) {
+  if (!fullEventsLog && fromFirmware && payload.type === 'command') {
+    traceFirmwareCommand(payload.command);
+  } else if (fullEventsLog || (!(fromFirmware && payload.type === 'reply')
+      && (payload.type !== 'encoder_request' || payload.axes?.length))) {
+    event('bridge_payload', { payload });
+  }
   const replies = await controller.handlePayload(payload);
   const refused = replies.find(message => FAULT_REPLIES.has(message.type)
     || (message.type === 'encoder_response' && message.sessionError));
@@ -260,13 +294,15 @@ async function dispatchPayload(payload) {
   if (payload.type !== 'encoder_request') return replies;
   const response = replies.find(message => message.type === 'encoder_response' && message.requestId === payload.requestId);
   if (response.anglesDeg.some(value => !Number.isFinite(value))) throw new Error('Non-finite encoder observation');
-  event('encoder_response', { request_id: payload.requestId, axes: payload.axes, angles_deg: response.anglesDeg });
+  if (fullEventsLog || payload.axes.length) {
+    event('encoder_response', { request_id: payload.requestId, axes: payload.axes, angles_deg: response.anglesDeg });
+  }
   return response;
 }
 
 // Firmware output arrives synchronously while RRF replies; a refusal fails the service.
 function dispatchFirmwareOutput(payload) {
-  applyPayload(payload).catch(error => { failure ??= error.message; });
+  applyPayload(payload, true).catch(error => { failure ??= error.message; });
 }
 
 const rrfBridge = new RrfHttpBridge({
@@ -329,6 +365,7 @@ const server = http.createServer(async (request, reply) => {
       replies = await dispatchPayload(args.payload);
       result = await dispatchPayload({ type: 'encoder_request', requestId: encoderRequestSeq++, axes: [] });
     } else if (request.url !== '/status') throw new Error('Unknown operation');
+    if (failure) throw new Error(failure);
     const state = status({ includeArtifact: request.url === '/status' });
     writeClock(request.url === '/status' ? null : state);
     reply.end(JSON.stringify({ ...state, result, replies }));
@@ -351,7 +388,7 @@ async function close() {
     }
   } catch (error) { failure = error.message; }
   writeClock(status({ includeArtifact: false }), { force: true });
-  event('service_stopped');
+  event('service_stopped', failure ? { error: failure } : {});
   flushEvents();
   fs.closeSync(events);
   server.close();

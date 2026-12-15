@@ -10,6 +10,7 @@ namespace
 {
 std::atomic<bool> serverMode{false};
 std::atomic<bool> serverIdle{false};
+std::atomic<bool> networkIdle{false};
 std::atomic<uint64_t> activitySeq{0};
 std::mutex idleMutex;
 std::condition_variable idleCv;
@@ -45,6 +46,23 @@ bool IsServerIdle() noexcept
            serverIdle.load(std::memory_order_acquire);
 }
 
+void PublishNetworkIdle(bool idle) noexcept
+{
+    if (idle != IsNetworkIdle())
+    {
+        networkIdle.store(idle, std::memory_order_release);
+        if (!idle)
+        {
+            NotifyActivity();
+        }
+    }
+}
+
+bool IsNetworkIdle() noexcept
+{
+    return networkIdle.load(std::memory_order_acquire);
+}
+
 uint64_t GetActivitySeq() noexcept
 {
     return activitySeq.load(std::memory_order_acquire);
@@ -64,6 +82,7 @@ void WaitWhileIdle(uint64_t observedSeq, int timeoutMs) noexcept
 {
     std::unique_lock<std::mutex> lock(idleMutex);
     if (!serverMode.load(std::memory_order_acquire) ||
+        !IsNetworkIdle() ||
         activitySeq.load(std::memory_order_acquire) != observedSeq)
     {
         serverIdle.store(false, std::memory_order_release);
