@@ -73,6 +73,8 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         default = catalogued_machine(base).get('autocal_scene')
         use_default_scene = default and scene == ROOT / default
         override = {'scene': scene} if scene is not None and not use_default_scene else {}
+        if os.environ.get('AUTOCAL_BENCHMARK_PREBUILT') == '1':
+            override['prebuilt'] = True
         result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, **override)
         assert result == 0, log.read_text(errors='replace')[-4000:]
         verify(dataset)

@@ -81,7 +81,13 @@ JS_PATH_IN_PY = re.compile(r"""['"]([\w./-]+\.(?:m?js|json|g|usda))['"]""")
 def python_imports(path, text, exists):
     """Find local modules and package initializers imported by Python source."""
     package = path.split('/')[:-1]
-    for node in ast.walk(ast.parse(text, filename=path)):
+    pending = [ast.parse(text, filename=path)]
+    while pending:
+        node = pending.pop()
+        # Imports are statements. Expressions cannot contain them, even inside
+        # lambdas and comprehensions. Keep walking all other nodes (handlers,
+        # match cases, nested definitions, etc.).
+        pending.extend(child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.expr))
         if isinstance(node, ast.ImportFrom):
             prefix = package[:len(package) - node.level + 1] if node.level else []
             module = prefix + (node.module.split('.') if node.module else [])
@@ -102,23 +108,38 @@ def python_imports(path, text, exists):
                 yield module_file
 
 
+@lru_cache(maxsize=2048)
+def import_candidates(path, blob):
+    """Parse immutable source once, resolving paths against each revision separately.
+
+    An unchanged import can start resolving when a module or package initializer
+    appears in a later tree. Relative imports also depend on the importing path.
+    """
+    text = blob_text(blob)
+    if path.endswith('.py'):
+        return (*python_imports(path, text, lambda _: True), *JS_PATH_IN_PY.findall(text))
+    return tuple(os.path.normpath(os.path.join(os.path.dirname(path), spec.split('?')[0]))
+                 for spec in JS_IMPORT.findall(text))
+
+
 @lru_cache(maxsize=16)
 def runtime_files(commit, version):
     """Repository files the headless run can load at this commit: the Python and
     JavaScript import closures from the entry points, plus DATA_PREFIXES."""
-    tree = dict(line.split('\t', 1)[::-1] for line in git('ls-tree', '-r', commit).splitlines())
-    blobs = {path: entry.split()[2] for path, entry in tree.items()}
+    blobs = {}
+    for line in git('ls-tree', '-r', commit).splitlines():
+        entry, path = line.split('\t', 1)
+        blobs[path] = entry.rsplit(' ', 1)[1]
     seen, todo = set(), [p for p in ENTRY_POINTS if p in blobs]
     while todo:
         path = todo.pop()
         if path in seen:
             continue
         seen.add(path)
-        text = blob_text(blobs[path])
-        if path.endswith('.py') and version == 2:
-            todo.extend(python_imports(path, text, blobs.__contains__))
-            todo.extend(p for p in JS_PATH_IN_PY.findall(text) if p in blobs)
+        if path.endswith(('.js', '.mjs')) or (path.endswith('.py') and version == 2):
+            todo.extend(p for p in import_candidates(path, blobs[path]) if p in blobs)
         elif path.endswith('.py'):
+            text = blob_text(blobs[path])
             here = path.rsplit('/', 1)[0]
             for base, names, plain in PY_IMPORT.findall(text):
                 modules = [m.strip() for m in plain.split(',')] if plain else [base]
@@ -135,11 +156,6 @@ def runtime_files(commit, version):
                             if candidate in blobs:
                                 todo.append(candidate)
             todo += [p for p in JS_PATH_IN_PY.findall(text) if p in blobs]
-        elif path.endswith(('.js', '.mjs')):
-            for spec in JS_IMPORT.findall(text):
-                candidate = os.path.normpath(os.path.join(os.path.dirname(path), spec.split('?')[0]))
-                if candidate in blobs:
-                    todo.append(candidate)
     data = {p for p in blobs if p.startswith(DATA_PREFIXES) and not DATA_EXCLUDED.search(p)}
     return {p: blobs[p] for p in seen | data}, blobs
 
@@ -147,7 +163,7 @@ def runtime_files(commit, version):
 @lru_cache(maxsize=None)
 def blob_text(blob):
     return subprocess.run(['git', 'cat-file', 'blob', blob], cwd=ROOT, capture_output=True,
-                          text=True, errors='replace').stdout
+                          text=True, errors='replace', check=True).stdout
 
 
 def catalog_inputs(blobs, machine):
@@ -253,6 +269,10 @@ def execution_fingerprint(commit):
     """Hash the CI benchmark harness separately from simulated runtime inputs."""
     _, blobs = runtime_files(commit, FINGERPRINT_VERSION)
     inputs = [(path, blobs.get(path)) for path in EXECUTION_INPUTS]
+    action = '.github/actions/autocal-benchmark/action.yml'
+    # Keep execution hashes for commits before the composite action was introduced.
+    if action in blobs:
+        inputs.append((action, blobs[action]))
     return hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
 
 

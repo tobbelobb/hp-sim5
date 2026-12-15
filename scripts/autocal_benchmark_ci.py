@@ -143,51 +143,83 @@ def collect(artifacts):
         parent = next_parent
 
 
+HP5R_STRESS = 'hangprinter_5_pulley_reduced_hyst_stickslip'
+
+
+def plan(machines):
+    """Select the same cases as independent lanes, sharing one history snapshot."""
+    event = os.environ['GITHUB_EVENT_NAME']
+    if event != 'push':
+        machines = [m for m in machines if m == HP5R_STRESS]
+    elif os.environ['GITHUB_REF_NAME'] != os.environ['DEFAULT_BRANCH']:
+        machines = [m for m in machines if m != HP5R_STRESS]
+    if not machines or event == 'workflow_dispatch' or os.environ.get('GITHUB_RUN_ATTEMPT', '1') != '1':
+        return machines
+    commit = git('rev-parse', 'HEAD')
+    parent = git('rev-list', '--parents', '-n', '1', commit).split()[1:2]
+    rows = remote_history()[1]
+    selected = []
+    for machine in machines:
+        if should_run(measurement(commit, machine, ci=True), rows, parent[0] if parent else None):
+            selected.append(machine)
+        else:
+            with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
+                print(f'{machine}: an earlier CI run measured the unchanged inputs.', file=output)
+    return selected
+
+
+def run_benchmark(machine, directory):
+    """Run and review one machine using the shared simulator build."""
+    output = directory / machine
+    output.mkdir(parents=True, exist_ok=True)
+    built = os.environ['BUILD_OUTCOME'] == 'success'
+    failed = not built
+    if built:
+        result = subprocess.run(
+            ['.venv/bin/python', '-m', 'pytest', '-s', '-m', 'heavy',
+             f'autocal/tests/test_autocal_benchmark.py::test_benchmark_{machine}'],
+            cwd=ROOT, env=dict(os.environ, AUTOCAL_BENCHMARK_OUTPUT=str(output),
+                               AUTOCAL_BENCHMARK_PREBUILT='1'))
+        failed = result.returncode != 0
+    path = output / f'{machine}.jsonl'
+    if not path.exists():
+        row = measurement(git('rev-parse', 'HEAD'), machine, ci=True)
+        row.update(status='setup-failed', reason='Benchmark job failed before recording a result')
+        path.write_text(results_text([row]))
+    current, = read_results(path)
+    failed |= current['status'] != 'ok'
+    rows = remote_history()[1] if current['status'] == 'ok' else []
+    smoke = os.environ.get('HP5R_SMOKE_OUTCOME') if machine == HP5R_STRESS else None
+    summary = review_measurement(current, rows, smoke=smoke)
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output_file:
+        output_file.write('\n'.join(summary) + '\n')
+    return int(failed)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest='action', required=True)
-    check = actions.add_parser('check')
-    check.add_argument('machine', choices=MACHINES)
-    missing = actions.add_parser('missing')
-    missing.add_argument('machine', choices=MACHINES)
-    missing.add_argument('output', type=Path)
-    review = actions.add_parser('review')
-    review.add_argument('result', type=Path)
+    select = actions.add_parser('plan')
+    select.add_argument('machines', nargs='+', choices=MACHINES)
+    run = actions.add_parser('run')
+    run.add_argument('output', type=Path)
+    run.add_argument('machine', choices=MACHINES)
     merge = actions.add_parser('collect')
     merge.add_argument('artifacts', type=Path)
     args = parser.parse_args()
     if args.action == 'collect':
         collect(args.artifacts)
         return
-    if args.action == 'review':
-        current, = read_results(args.result)
-        rows = remote_history()[1] if current['status'] == 'ok' else []
-        summary = review_measurement(current, rows, smoke=os.environ.get('HP5R_SMOKE_OUTCOME'))
-        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
-            output.write('\n'.join(summary) + '\n')
-        return
-    commit = git('rev-parse', 'HEAD')
-    row = measurement(commit, args.machine, ci=True)
-    if args.action == 'check':
-        parent = git('rev-list', '--parents', '-n', '1', commit).split()[1:2]
-        run = (os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
-               or os.environ.get('GITHUB_RUN_ATTEMPT', '1') != '1'
-               or should_run(row, remote_history()[1], parent[0] if parent else None))
-        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-            output.write(f'run={str(run).lower()}\n')
-        if not run:
-            message = f'{args.machine}: an earlier CI run measured the unchanged inputs.'
-            print(message)
-            if summary_path := os.environ.get('GITHUB_STEP_SUMMARY'):
-                with open(summary_path, 'a') as output:
-                    output.write(message + '\n')
-    else:
-        path = args.output / f'{args.machine}.jsonl'
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            row.update(status='setup-failed', reason='Benchmark job failed before recording a result')
-            path.write_text(results_text([row]))
+    if args.action == 'run':
+        return run_benchmark(args.machine, args.output)
+    if len(args.machines) > 4:
+        parser.error('Each CI group has four artifact upload slots')
+    selected = plan(args.machines)
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+        print(f'run={str(bool(selected)).lower()}', file=output)
+        for slot, machine in enumerate(selected, 1):
+            print(f'slot{slot}={machine}', file=output)
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
