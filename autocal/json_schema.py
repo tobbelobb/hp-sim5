@@ -12,16 +12,8 @@ SchemaName = str
 
 SCHEMA_FILES = {
     "sweep_dataset": "sweep_dataset.schema.json",
-    "calibration_result": "calibration_result.schema.json",
     "full_auto_log_entry": "full_auto_log_entry.schema.json",
-    "synthetic_dataset_entry": "synthetic_dataset_entry.schema.json",
 }
-
-
-def schema_path(schema: SchemaName) -> Path:
-    if schema not in SCHEMA_FILES:
-        raise ValueError(f"Unknown schema: {schema}")
-    return Path(__file__).resolve().parent / "schemas" / SCHEMA_FILES[schema]
 
 
 def load_json_file(path: Path, *, schema: Optional[SchemaName] = None) -> Any:
@@ -55,26 +47,14 @@ def append_jsonl_line(path: Path, payload: Any, *, schema: Optional[SchemaName] 
         fh.write(json.dumps(payload, separators=(",", ":")) + "\n")
 
 
-def parse_jsonl_line(line: str, *, schema: Optional[SchemaName] = None, source: str = "<jsonl>") -> Any:
-    payload = json.loads(line)
-    validate_payload(payload, schema=schema, source=source)
-    return payload
-
-
 def validate_payload(payload: Any, *, schema: Optional[SchemaName], source: str = "<payload>") -> None:
     if schema is None:
         return
     if schema == "sweep_dataset":
         _validate_sweep_dataset(payload, source=source)
         return
-    if schema == "calibration_result":
-        _validate_calibration_result(payload, source=source)
-        return
     if schema == "full_auto_log_entry":
         _validate_full_auto_log_entry(payload, source=source)
-        return
-    if schema == "synthetic_dataset_entry":
-        _validate_synthetic_dataset_entry(payload, source=source)
         return
     raise ValueError(f"Unknown schema: {schema}")
 
@@ -161,27 +141,6 @@ def _validate_sweep_dataset(payload: Any, *, source: str) -> None:
             _require(_is_number(point["l_sensor"]), plabel, "l_sensor must be a finite number")
 
 
-def _validate_calibration_result(payload: Any, *, source: str) -> None:
-    _require(isinstance(payload, dict), source, "calibration_result must be an object")
-    _require_keys(payload, ("machine_type", "anchors", "cost", "success", "gcode"), source)
-    _require(isinstance(payload["machine_type"], str), source, "machine_type must be a string")
-    _require(isinstance(payload["anchors"], list), source, "anchors must be a list")
-    _require(isinstance(payload["success"], bool), source, "success must be a boolean")
-    _require(isinstance(payload["gcode"], str), source, "gcode must be a string")
-    _require(
-        isinstance(payload["cost"], (int, float)) and not isinstance(payload["cost"], bool),
-        source,
-        "cost must be numeric",
-    )
-
-    for idx, anchor in enumerate(payload["anchors"]):
-        label = f"{source}: anchors[{idx}]"
-        _require(isinstance(anchor, list), label, "anchor must be a list")
-        _require(len(anchor) in (2, 3), label, "anchor must have 2 or 3 components")
-        for value in anchor:
-            _require(_is_number(value), label, "anchor values must be finite numbers")
-
-
 def _validate_full_auto_log_entry(payload: Any, *, source: str) -> None:
     _require(isinstance(payload, dict), source, "full_auto_log_entry must be an object")
     _require_keys(payload, ("timestamp", "dataset"), source)
@@ -193,26 +152,3 @@ def _validate_full_auto_log_entry(payload: Any, *, source: str) -> None:
         _require(isinstance(payload["iteration"], int) and payload["iteration"] >= 0, source, "iteration must be a non-negative integer")
     if "runs" in payload:
         _require(isinstance(payload["runs"], list), source, "runs must be a list")
-
-
-def _validate_synthetic_dataset_entry(payload: Any, *, source: str) -> None:
-    _require(isinstance(payload, dict), source, "synthetic_dataset_entry must be an object")
-    _require_keys(payload, ("dataset", "geometry", "anchors", "real_xyz", "motor_samples"), source)
-    _require(isinstance(payload["dataset"], str), source, "dataset must be a string")
-    _require(isinstance(payload["geometry"], str), source, "geometry must be a string")
-    _require(isinstance(payload["anchors"], list), source, "anchors must be a list")
-    _require(isinstance(payload["real_xyz"], list), source, "real_xyz must be a list")
-    _require(isinstance(payload["motor_samples"], list), source, "motor_samples must be a list")
-    if "anchor_set" in payload:
-        _require(isinstance(payload["anchor_set"], int) and payload["anchor_set"] >= 0, source, "anchor_set must be a non-negative integer")
-    for key in ("anchors", "real_xyz"):
-        for idx, point in enumerate(payload[key]):
-            label = f"{source}: {key}[{idx}]"
-            _require(isinstance(point, list) and len(point) == 3, label, "point must be [x, y, z]")
-            for value in point:
-                _require(_is_number(value), label, "point coordinates must be finite numbers")
-    for idx, sample in enumerate(payload["motor_samples"]):
-        label = f"{source}: motor_samples[{idx}]"
-        _require(isinstance(sample, list), label, "sample must be a list")
-        for value in sample:
-            _require(_is_number(value), label, "sample values must be finite numbers")

@@ -16,9 +16,9 @@ import numpy as np
 
 from autocal import extended_reference
 from autocal.active_learning import SweepConfig
-from autocal.spool_model import SpoolModelParams, WinchSpoolModel
+from autocal.spool_model import WinchSpoolModel
 
-_VALUE_TYPES = {cls.__name__: cls for cls in (SweepConfig, SpoolModelParams, WinchSpoolModel)}
+_VALUE_TYPES = {cls.__name__: cls for cls in (SweepConfig, WinchSpoolModel)}
 
 
 def _encode(value):
