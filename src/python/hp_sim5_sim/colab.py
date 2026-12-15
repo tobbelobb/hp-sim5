@@ -135,7 +135,9 @@ def bundle_workspace(repo_root: Path | str, dest_tar: Path | str, *, include_por
     """Create a compact `.tar.gz` containing everything needed for headless simulation on Colab."""
     root, dest = Path(repo_root).resolve(), Path(dest_tar).resolve()
     dest.parent.mkdir(parents=True, exist_ok=True)
-    file_count, rrf_hash = 0, hashlib.sha256()
+    file_count = 0
+    rrf_hash = hashlib.sha256()
+    provenance = git_provenance(root)
 
     def _skip(rel: str, parts: tuple[str, ...]) -> bool:
         return (
@@ -165,7 +167,8 @@ def bundle_workspace(repo_root: Path | str, dest_tar: Path | str, *, include_por
                     if not _skip(rel, path.relative_to(root).parts):
                         _add_path(tar, path, rel)
 
-        for key, value in git_provenance(root).items():
+        # Portable remote workspaces have no .git directory.
+        for key, value in provenance.items():
             data = (str(value).lower() if isinstance(value, bool) else str(value)).encode("utf-8")
             info = tarfile.TarInfo(name=f".hp_sim5_{key}")
             info.size = len(data)
@@ -181,6 +184,10 @@ def bundle_workspace(repo_root: Path | str, dest_tar: Path | str, *, include_por
                 tar.add(Path(f"{portable}.json"), arcname="src/wasm/cable_solver/target/native/physics.node.json", recursive=False)
                 included_native = True
                 file_count += 2
+
+    if git_provenance(root)["git_revision"] != provenance["git_revision"]:
+        dest.unlink()
+        raise RuntimeError("Git revision changed while creating the Colab workspace bundle. Retry bundling.")
 
     return {
         "tar_path": str(dest), "size_bytes": dest.stat().st_size, "file_count": file_count,
@@ -332,37 +339,67 @@ def _render_remote_bootstrap_script(rrf_hash: str, *, need_rerun: bool, need_usd
         from pathlib import Path
         WORK, CACHE, BUNDLE = Path("/content/hp_sim5_work"), Path("/content/hp_sim5_cache"), Path("/content/hp_sim5_bundle.tar.gz")
         RRF_HASH, NEED_RERUN, NEED_USD = {rrf_hash!r}, {need_rerun!r}, {need_usd!r}
-        _done, _t0 = threading.Event(), time.monotonic()
-        _hb = threading.Thread(target=lambda: [print(f"BOOTSTRAP_HEARTBEAT: elapsed={{time.monotonic()-_t0:.1f}}s", flush=True) for _ in iter(lambda: _done.wait(15.0), True)], daemon=True)
-        _hb.start()
+        done_event = threading.Event()
+        started_at = time.monotonic()
+
+        def heartbeat():
+            while not done_event.wait(15.0):
+                print(f"BOOTSTRAP_HEARTBEAT: elapsed={{time.monotonic() - started_at:.1f}}s", flush=True)
+
+        heartbeat_thread = threading.Thread(target=heartbeat, daemon=True)
+        heartbeat_thread.start()
+
         def run(cmd, cwd=None):
             print("$", " ".join(map(str, cmd)), flush=True)
             p = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True)
-            if p.stdout: print(p.stdout[-2000:], flush=True)
-            if p.stderr: print(p.stderr[-2000:], file=sys.stderr, flush=True)
-            if p.returncode != 0: raise RuntimeError(f"Command failed ({{p.returncode}}): {{cmd}}")
+            if p.stdout:
+                print(p.stdout[-2000:], flush=True)
+            if p.stderr:
+                print(p.stderr[-2000:], file=sys.stderr, flush=True)
+            if p.returncode != 0:
+                raise RuntimeError(f"Command failed ({{p.returncode}}): {{cmd}}")
+
         try:
-            shutil.rmtree(WORK, ignore_errors=True); WORK.mkdir(parents=True)
-            with tarfile.open(BUNDLE, "r:gz") as tar: tar.extractall(WORK, filter="data")
+            shutil.rmtree(WORK, ignore_errors=True)
+            WORK.mkdir(parents=True)
+            with tarfile.open(BUNDLE, "r:gz") as tar:
+                tar.extractall(WORK, filter="data")
+
+            # Cache the minimal headless JavaScript dependencies across runs.
             nm_cache = CACHE / "node_modules"
             if not (nm_cache / "@kroxilon/usda-parser").is_dir() or not (nm_cache / "ws").is_dir():
-                nm_stage = CACHE / "npm_stage"; nm_stage.mkdir(parents=True, exist_ok=True)
+                nm_stage = CACHE / "npm_stage"
+                nm_stage.mkdir(parents=True, exist_ok=True)
                 (nm_stage / "package.json").write_text('{{"name":"hp-sim5-colab-deps","private":true}}\\n')
                 run(["npm", "install", "--no-audit", "--no-fund", "@kroxilon/usda-parser@^0.0.4", "ws@^8.18.0"], cwd=nm_stage)
-                shutil.rmtree(nm_cache, ignore_errors=True); shutil.move(str(nm_stage / "node_modules"), str(nm_cache))
+                shutil.rmtree(nm_cache, ignore_errors=True)
+                shutil.move(str(nm_stage / "node_modules"), str(nm_cache))
             (WORK / "node_modules").symlink_to(nm_cache, target_is_directory=True)
+
+            # Reuse the firmware build for this source hash.
             rrf_bin = CACHE / "rrf" / RRF_HASH / "rrf_simulator"
             if not rrf_bin.is_file():
-                rrf_build = CACHE / "rrf-build" / RRF_HASH; rrf_build.mkdir(parents=True, exist_ok=True)
+                rrf_build = CACHE / "rrf-build" / RRF_HASH
+                rrf_build.mkdir(parents=True, exist_ok=True)
                 run(["cmake", "-S", str(WORK / "RRF"), "-B", str(rrf_build)])
                 run(["cmake", "--build", str(rrf_build), "--target", "rrf_simulator", f"-j{{os.cpu_count() or 4}}"])
-                rrf_bin.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(rrf_build / "rrf_simulator", rrf_bin); shutil.rmtree(rrf_build, ignore_errors=True)
-            (WORK / "RRF/build").mkdir(parents=True, exist_ok=True); shutil.copy2(rrf_bin, WORK / "RRF/build/rrf_simulator")
-            want = [("jsonschema", "jsonschema"), ("websockets", "websockets")] + ([("rerun", "rerun-sdk>=0.38.1,<0.39")] if NEED_RERUN else []) + ([("pxr", "usd-core>=26.3")] if NEED_USD else [])
+                rrf_bin.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(rrf_build / "rrf_simulator", rrf_bin)
+                shutil.rmtree(rrf_build, ignore_errors=True)
+            (WORK / "RRF/build").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(rrf_bin, WORK / "RRF/build/rrf_simulator")
+
+            required_packages = [("jsonschema", "jsonschema"), ("websockets", "websockets")]
+            if NEED_RERUN:
+                required_packages.append(("rerun", "rerun-sdk>=0.38.1,<0.39"))
+            if NEED_USD:
+                required_packages.append(("pxr", "usd-core>=26.3"))
             missing = []
-            for mod, pkg in want:
-                try: __import__(mod)
-                except ImportError: missing.append(pkg)
+            for module, package in required_packages:
+                try:
+                    __import__(module)
+                except ImportError:
+                    missing.append(package)
             if missing:
                 run((["uv", "pip", "install", "--system"] if shutil.which("uv") else [sys.executable, "-m", "pip", "install"]) + missing)
             probe = subprocess.run(["node", "--input-type=module", "-e", "import {{ loadNativePhysicsAddon }} from './src/js/cable_joints_3d/native_physics_engine.js'; loadNativePhysicsAddon(); console.log('NATIVE_OK');"], cwd=WORK, capture_output=True, text=True)
@@ -371,7 +408,8 @@ def _render_remote_bootstrap_script(rrf_hash: str, *, need_rerun: bool, need_usd
             Path("/content/hp_sim5_bootstrap.json").write_text(json.dumps(info, indent=2) + "\\n")
             print("BOOTSTRAP_INFO:", json.dumps(info), flush=True)
         finally:
-            _done.set(); _hb.join(timeout=2.0)
+            done_event.set()
+            heartbeat_thread.join(timeout=2.0)
     """)
 
 
@@ -386,31 +424,44 @@ def _render_remote_batch_script(*, max_workers: int | None, remote_store_uri: st
         from hp_sim5_sim.interfaces import ExperimentSpec
         from hp_sim5_sim.runner import LocalScheduler
         from hp_sim5_sim.storage import GoogleDriveArtifactStore, LocalArtifactStore, store_from_uri
-        shutil.rmtree(SCRATCH, ignore_errors=True); SCRATCH.mkdir(parents=True)
+        shutil.rmtree(SCRATCH, ignore_errors=True)
+        SCRATCH.mkdir(parents=True)
         specs = [ExperimentSpec.from_dict(item) for item in json.loads(Path("/content/hp_sim5_specs.json").read_text())]
         for s in specs:
             if s.solver == "native" and not BOOTSTRAP.get("native_physics_ok"):
                 raise RuntimeError(f"Native Rust physics addon failed to load on Colab VM ({{BOOTSTRAP.get('native_physics_error')}}). Pass solver='wasm' or rebuild portable native physics.")
         if BOOTSTRAP.get("native_physics_ok"):
+            # Run the shipped addon that bootstrap verified. Colab lacks the Rust toolchain.
             os.environ.setdefault("HP_SIM5_NATIVE_ENGINE", str(WORK / "src/wasm/cable_solver/target/native/physics.node"))
         remote_store_uri = {remote_store_uri!r}
         direct_drive_cfg = {direct_drive_config!r}
-        stage_store_dir = Path("/content/hp_sim5_stage_store"); shutil.rmtree(stage_store_dir, ignore_errors=True)
+        stage_store_dir = Path("/content/hp_sim5_stage_store")
+        shutil.rmtree(stage_store_dir, ignore_errors=True)
         token_path = None
         if direct_drive_cfg is not None:
+            # Delete the short-lived bearer token handoff before starting experiment subprocesses.
+            # Later Drive requests consume refreshed tokens from the same path.
             token_path = Path(direct_drive_cfg["token_remote_path"])
-            try: token_payload = json.loads(token_path.read_text(encoding="utf-8"))
-            finally: token_path.unlink(missing_ok=True)
-            _tok_lock, _tok_state = threading.Lock(), {{"token": str(token_payload["access_token"])}}
+            try:
+                token_payload = json.loads(token_path.read_text(encoding="utf-8"))
+            finally:
+                token_path.unlink(missing_ok=True)
+            token_lock = threading.Lock()
+            token_state = {{"access_token": str(token_payload["access_token"])}}
+
             def _read_latest_token() -> str:
-                with _tok_lock:
+                with token_lock:
                     if token_path.is_file():
                         try:
-                            tok = (json.loads(token_path.read_text(encoding="utf-8")) or {{}}).get("access_token")
-                            if isinstance(tok, str) and tok.strip(): _tok_state["token"] = tok
-                        except (OSError, ValueError): pass
-                        finally: token_path.unlink(missing_ok=True)
-                    return _tok_state["token"]
+                            payload = json.loads(token_path.read_text(encoding="utf-8"))
+                            token = payload.get("access_token") if isinstance(payload, dict) else None
+                            if isinstance(token, str) and token.strip():
+                                token_state["access_token"] = token
+                        except (OSError, ValueError):
+                            pass
+                        finally:
+                            token_path.unlink(missing_ok=True)
+                    return token_state["access_token"]
             store = GoogleDriveArtifactStore(
                 root_folder=direct_drive_cfg["root_folder"], root_folder_id=direct_drive_cfg.get("root_folder_id"),
                 experiments_folder_id=direct_drive_cfg.get("experiments_folder_id"), token_provider=_read_latest_token,
@@ -425,35 +476,58 @@ def _render_remote_batch_script(*, max_workers: int | None, remote_store_uri: st
         cpus = os.cpu_count() or 2
         workers = {str(max_workers) if max_workers is not None else "max(1, min(len(specs), cpus))"}
         print(f"COLAB_BATCH_START: specs={{len(specs)}} workers={{workers}} cpus={{cpus}} direct_persist={{direct_persist}}", flush=True)
-        done_event, started_t = threading.Event(), time.monotonic()
-        hb = threading.Thread(target=lambda: [print(f"COLAB_BATCH_HEARTBEAT: elapsed={{time.monotonic()-started_t:.1f}}s", flush=True) for _ in iter(lambda: done_event.wait(15.0), True)], daemon=True)
-        hb.start()
+        done_event = threading.Event()
+        started_at = time.monotonic()
+
+        def heartbeat():
+            while not done_event.wait(15.0):
+                print(f"COLAB_BATCH_HEARTBEAT: elapsed={{time.monotonic() - started_at:.1f}}s", flush=True)
+
+        heartbeat_thread = threading.Thread(target=heartbeat, daemon=True)
+        heartbeat_thread.start()
         try:
             scheduler = LocalScheduler(WORK, scratch_base=SCRATCH, python_exe=sys.executable, backend_label=f"colab-cpu-{{cpus}}c")
             results = scheduler.run_batch(specs, max_workers=workers, store=store, keep_scratch=False, raise_on_upload_error=False)
         finally:
-            done_event.set(); hb.join(timeout=2.0)
-            if token_path is not None: token_path.unlink(missing_ok=True)
+            done_event.set()
+            heartbeat_thread.join(timeout=2.0)
+            if token_path is not None:
+                token_path.unlink(missing_ok=True)
         rescue_dirs = {{}}
-        for r in results:
-            if direct_persist and r.status == "upload_failed" and r.scratch_dir:
-                if Path(r.scratch_dir).is_dir(): rescue_dirs[r.experiment_id] = Path(r.scratch_dir)
-                r.scratch_dir = None
+        for result in results:
+            if direct_persist and result.status == "upload_failed" and result.scratch_dir:
+                scratch_dir = Path(result.scratch_dir)
+                if scratch_dir.is_dir():
+                    rescue_dirs[result.experiment_id] = scratch_dir
+                result.scratch_dir = None
             elif not direct_persist:
-                r.artifact_uri = r.scratch_dir = None
-                if r.manifest and str(r.manifest.get("store_uri", "")).startswith("local:///content/"):
-                    r.manifest["store_uri"] = None
-        summary = {{"cpus": cpus, "workers": workers, "native_physics_ok": BOOTSTRAP.get("native_physics_ok"), "remote_store_uri": remote_store_uri, "direct_drive_upload": direct_drive_cfg is not None, "rescued_experiments": sorted(rescue_dirs), "results": [r.to_dict() for r in results]}}
-        summary_path = Path("/content/hp_sim5_batch_summary.json"); summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\\n")
+                # The host cannot use paths on the Colab VM.
+                result.artifact_uri = None
+                result.scratch_dir = None
+                if result.manifest and str(result.manifest.get("store_uri", "")).startswith("local:///content/"):
+                    result.manifest["store_uri"] = None
+        summary = {{
+            "cpus": cpus,
+            "workers": workers,
+            "native_physics_ok": BOOTSTRAP.get("native_physics_ok"),
+            "remote_store_uri": remote_store_uri,
+            "direct_drive_upload": direct_drive_cfg is not None,
+            "rescued_experiments": sorted(rescue_dirs),
+            "results": [result.to_dict() for result in results],
+        }}
+        summary_path = Path("/content/hp_sim5_batch_summary.json")
+        summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\\n")
         pending_tar = OUT_TAR.with_suffix(".gz.partial")
         with tarfile.open(pending_tar, "w:gz", compresslevel=5) as tar:
             tar.add(summary_path, arcname="batch_summary.json")
             if not direct_persist and stage_store_dir.exists():
                 for p in sorted(stage_store_dir.rglob("*")):
-                    if p.is_file(): tar.add(p, arcname="store/" + p.relative_to(stage_store_dir).as_posix())
+                    if p.is_file():
+                        tar.add(p, arcname="store/" + p.relative_to(stage_store_dir).as_posix())
             for exp_id, rdir in sorted(rescue_dirs.items()):
                 for p in sorted(rdir.rglob("*")):
-                    if p.is_file(): tar.add(p, arcname=f"rescue/{{exp_id}}/" + p.relative_to(rdir).as_posix())
+                    if p.is_file():
+                        tar.add(p, arcname=f"rescue/{{exp_id}}/" + p.relative_to(rdir).as_posix())
         pending_tar.replace(OUT_TAR)
         print("COLAB_BATCH_DONE:", json.dumps({{"count": len(results), "statuses": [r.status for r in results], "rescued": sorted(rescue_dirs), "archive_bytes": OUT_TAR.stat().st_size}}), flush=True)
     """)
@@ -465,16 +539,26 @@ def _render_remote_rescue_script() -> str:
         import json, tarfile
         from pathlib import Path
         Path("/content/.hp_sim5_drive_token.json").unlink(missing_ok=True)
-        RESCUE_TAR = Path("/content/hp_sim5_rescue.tar.gz"); RESCUE_TAR.unlink(missing_ok=True)
-        completed, partial, pending_tar = [], [], RESCUE_TAR.with_suffix(".gz.partial")
+        RESCUE_TAR = Path("/content/hp_sim5_rescue.tar.gz")
+        RESCUE_TAR.unlink(missing_ok=True)
+        completed = []
+        partial = []
+        rescue_roots = (
+            (Path("/content/hp_sim5_stage_store/experiments"), "store/experiments", completed),
+            (Path("/content/hp_sim5_scratch"), "partial_scratch", partial),
+        )
+        pending_tar = RESCUE_TAR.with_suffix(".gz.partial")
         with tarfile.open(pending_tar, "w:gz", compresslevel=5) as tar:
-            for root, prefix, bucket in ((Path("/content/hp_sim5_stage_store/experiments"), "store/experiments", completed), (Path("/content/hp_sim5_scratch"), "partial_scratch", partial)):
-                if not root.is_dir(): continue
-                for sub in sorted(p for p in root.iterdir() if p.is_dir()):
-                    files = [p for p in sorted(sub.rglob("*")) if p.is_file() and not p.is_symlink()]
-                    if not files: continue
-                    bucket.append(sub.name)
-                    for p in files: tar.add(p, arcname=f"{prefix}/{sub.name}/" + p.relative_to(sub).as_posix())
+            for root, prefix, recovered_names in rescue_roots:
+                if not root.is_dir():
+                    continue
+                for directory in sorted(path for path in root.iterdir() if path.is_dir()):
+                    files = [path for path in sorted(directory.rglob("*")) if path.is_file() and not path.is_symlink()]
+                    if not files:
+                        continue
+                    recovered_names.append(directory.name)
+                    for path in files:
+                        tar.add(path, arcname=f"{prefix}/{directory.name}/{path.relative_to(directory).as_posix()}")
             index_path = Path("/content/hp_sim5_rescue_index.json")
             index_path.write_text(json.dumps({"completed_experiments": completed, "partial_scratch_dirs": partial}, indent=2) + "\\n")
             tar.add(index_path, arcname="rescue_index.json")
@@ -513,16 +597,35 @@ class ColabScheduler:
             exps_root = rescue_extract / "store/experiments"
             if exps_root.is_dir():
                 for exp_dir in sorted(p for p in exps_root.iterdir() if p.is_dir()):
+                    if effective_store is None:
+                        local_ws.preserve()
+                        recovered["preserved_local"].append(str(exp_dir))
+                        continue
+
                     meta = directory_metadata(exp_dir)
-                    if effective_store is not None:
+                    try:
+                        effective_store.put_directory(exp_dir.name, exp_dir, metadata=meta)
+                    except Exception as upload_error:
+                        # The artifacts must survive even if writing the retry metadata fails.
+                        local_ws.preserve()
+                        recovered["preserved_local"].append(str(exp_dir))
                         try:
-                            effective_store.put_directory(exp_dir.name, exp_dir, metadata=meta)
-                            recovered["persisted"].append(f"{effective_store.uri}/experiments/{exp_dir.name}")
-                            continue
-                        except Exception as err:
-                            write_upload_pending(exp_dir, experiment_id=exp_dir.name, store_uri=effective_store.uri, metadata=meta, error=f"{type(err).__name__}: {err}")
-                    local_ws.preserve()
-                    recovered["preserved_local"].append(str(exp_dir))
+                            write_upload_pending(
+                                exp_dir,
+                                experiment_id=exp_dir.name,
+                                store_uri=effective_store.uri,
+                                metadata=meta,
+                                error=f"{type(upload_error).__name__}: {upload_error}",
+                            )
+                        except Exception as metadata_error:
+                            print(
+                                f"[hp_sim5_sim] WARNING: Could not write upload retry metadata for "
+                                f"{exp_dir}: {metadata_error}",
+                                file=sys.stderr,
+                                flush=True,
+                            )
+                    else:
+                        recovered["persisted"].append(f"{effective_store.uri}/experiments/{exp_dir.name}")
 
             partial_root = rescue_extract / "partial_scratch"
             if partial_root.is_dir():

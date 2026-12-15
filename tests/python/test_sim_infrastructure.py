@@ -527,6 +527,15 @@ def test_google_drive_store_reports_clear_scope_error():
         server.shutdown()
 
 
+def test_google_drive_put_directory_validates_source_before_accessing_drive(tmp_path):
+    def unexpected_drive_access():
+        pytest.fail("Drive was accessed before validating the source directory")
+
+    store = GoogleDriveArtifactStore(token_provider=unexpected_drive_access)
+    with pytest.raises(FileNotFoundError, match="Artifact source directory not found"):
+        store.put_directory("missing-experiment", tmp_path / "missing")
+
+
 @pytest.mark.parametrize("contents", ["not json", '{"type": "authorized_user"}'])
 def test_malformed_adc_reports_drive_auth_error(tmp_path, contents):
     credentials = tmp_path / "adc.json"
@@ -953,6 +962,29 @@ def test_bundle_workspace_excludes_heavy_artifacts(tmp_path):
     assert "RRF/CMakeLists.txt" in names
     assert "public/wasm/cable_solver.wasm" in names
     assert not any(n.startswith("node_modules/") or "/.git/" in n or n.startswith("autocal/data/references/") for n in names)
+
+
+def test_bundle_workspace_rejects_revision_change_while_archiving(tmp_path, monkeypatch):
+    from hp_sim5_sim import colab
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "package.json").write_text("{}")
+    tar_path = tmp_path / "bundle.tar.gz"
+    revision = "original"
+    original_add = tarfile.TarFile.add
+
+    def add_then_change_revision(self, *args, **kwargs):
+        nonlocal revision
+        original_add(self, *args, **kwargs)
+        revision = "new"
+
+    monkeypatch.setattr(tarfile.TarFile, "add", add_then_change_revision)
+    monkeypatch.setattr(colab, "git_provenance", lambda root: {"git_revision": revision, "git_dirty": False})
+
+    with pytest.raises(RuntimeError, match="Git revision changed"):
+        bundle_workspace(repo, tar_path, include_portable_native=False)
+    assert not tar_path.exists()
 
 
 def test_colab_scheduler_lifecycle_and_guaranteed_stop(tmp_path):
@@ -1585,6 +1617,43 @@ def test_colab_best_effort_rescue_on_remote_exec_failure(tmp_path, capsys):
     assert subcommands[-1] == "stop"
     assert "download" in subcommands  # rescue.tar.gz was downloaded before stop
     assert subcommands.index("download") < len(subcommands) - 1
+
+
+def test_colab_rescue_preserves_artifacts_when_pending_metadata_write_fails(tmp_path, monkeypatch, capsys):
+    from hp_sim5_sim import colab
+
+    source = tmp_path / "sweeps.json"
+    source.write_text('{"sweeps":[1,2,3]}\n')
+
+    class RescueSession:
+        def exec_file(self, script, *, timeout_s):
+            pass
+
+        def download(self, remote, destination, *, timeout_s):
+            with tarfile.open(destination, "w:gz") as archive:
+                archive.add(source, arcname="store/experiments/completed/sweeps.json")
+
+    class UnavailableStore(LocalArtifactStore):
+        def put_directory(self, *args, **kwargs):
+            raise OSError("artifact store unavailable")
+
+    def fail_metadata_write(*args, **kwargs):
+        raise OSError("retry metadata unavailable")
+
+    monkeypatch.setattr(colab, "write_upload_pending", fail_metadata_write)
+    scheduler = ColabScheduler(tmp_path)
+    with ScratchWorkspace("colab-rescue", base_dir=tmp_path) as workspace:
+        recovered = scheduler._best_effort_rescue(
+            session=RescueSession(),
+            ws_dir=workspace.path,
+            local_ws=workspace,
+            effective_store=UnavailableStore(tmp_path / "store"),
+        )
+
+    rescued_dir = workspace.path / "rescued/store/experiments/completed"
+    assert (rescued_dir / "sweeps.json").read_bytes() == source.read_bytes()
+    assert recovered["preserved_local"] == [str(rescued_dir)]
+    assert "retry metadata unavailable" in capsys.readouterr().err
 
 
 def test_direct_drive_token_refresh_and_401_retry(tmp_path):

@@ -224,25 +224,38 @@ def cmd_find(args: argparse.Namespace) -> int:
             error = True
     if session_dir := os.environ.get("HP_SIM5_SESSION_DIR"):
         roots.append(Path(session_dir))
-    skip = {m.parent.resolve() for s in stores if isinstance(s, LocalArtifactStore) for m in s.experiments_dir.glob(f"*/{MANIFEST_NAME}")}
+    # Scan loose runs in the same directory as packaged runs while skipping packages already listed.
+    skip = {
+        manifest.parent.resolve()
+        for store in stores if isinstance(store, LocalArtifactStore)
+        for manifest in store.experiments_dir.glob(f"*/{MANIFEST_NAME}")
+    }
     seen_paths = set()
-    for root in dict.fromkeys(p.resolve() for p in roots):
+    for root in dict.fromkeys(path.resolve() for path in roots):
         for row in local_runs(root, skip=skip):
-            if row.get("kind") == "recorded_experiment" and row["experiment_id"] in native_runs and Path(row["metadata_path"]).parent.parent.resolve() != canonical:
+            metadata_path = Path(row["metadata_path"])
+            if (row.get("kind") == "recorded_experiment" and row["experiment_id"] in native_runs
+                    and metadata_path.parent.parent.resolve() != canonical):
                 continue
             if row["metadata_path"] not in seen_paths:
                 rows.append(row)
                 seen_paths.add(row["metadata_path"])
 
-    terms = [t.casefold() for t in args.terms]
-    matches = [
-        row for row in rows
-        if not any(v and row.get(k) != v for k, v in (("kind", args.kind), ("machine", args.machine), ("status", args.status)))
-        and set(args.tag).issubset(row.get("tags") or [])
-        and (not args.revision or (row.get("git_revision") or "").startswith(args.revision.lower()))
-        and all(t in " ".join(str(v) for v in row.values() if v is not None).casefold() for t in terms)
-    ]
-    matches.sort(key=lambda r: r.get("finished_at") or r.get("stored_at") or r.get("modified_at", ""), reverse=True)
+    terms = [term.casefold() for term in args.terms]
+    matches = []
+    for row in rows:
+        if any(value and row.get(key) != value
+               for key, value in (("kind", args.kind), ("machine", args.machine), ("status", args.status))):
+            continue
+        if not set(args.tag).issubset(row.get("tags") or []):
+            continue
+        if args.revision and not (row.get("git_revision") or "").startswith(args.revision.lower()):
+            continue
+        searchable = " ".join(str(value) for value in row.values() if value is not None).casefold()
+        if all(term in searchable for term in terms):
+            matches.append(row)
+    matches.sort(key=lambda row: row.get("finished_at") or row.get("stored_at") or row.get("modified_at", ""),
+                 reverse=True)
     print(json.dumps(matches[:args.limit], indent=2, sort_keys=True))
     return int(error)
 
@@ -306,7 +319,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--backend", choices=("local", "colab"), default="local")
         p.add_argument("--store", help="Artifact store URI (local://..., gdrive://..., drivemount://...)")
         p.add_argument("--remote-store", help="Optional store URI writable directly from Colab (e.g. drivemount://...)")
-        p.add_argument("--direct-drive", action=argparse.BooleanOptionalAction, default=False, help="Upload directly from Colab using a short-lived access token")
+        p.add_argument(
+            "--direct-drive",
+            action=argparse.BooleanOptionalAction,
+            default=False,
+            help="For Colab + gdrive://, upload directly from Colab using a short-lived access token (default: stage via this host)",
+        )
         p.add_argument("--gpu", help="Colab GPU type (T4, L4, A100, H100)")
         p.add_argument("--tpu", help="Colab TPU type (v5e1, v6e1)")
         p.add_argument("--high-mem", action=argparse.BooleanOptionalAction, default=True, help="Request high-RAM Colab VM")
@@ -337,10 +355,10 @@ def build_parser() -> argparse.ArgumentParser:
     batch_p.add_argument("manifest", help="Path to JSON list or {experiments: [...]} file")
     batch_p.add_argument("--workers", type=int, help="Parallel worker count")
     batch_p.add_argument("--output", type=Path, help="Write full JSON results to this path and summarize on stdout")
-    fmt = batch_p.add_mutually_exclusive_group()
-    fmt.add_argument("--summary", action="store_true", help="Print batch counts, timings, anchor errors and failed IDs")
-    fmt.add_argument("--quiet", action="store_true", help="Suppress result output on stdout")
-    fmt.add_argument("--full", action="store_true", help="Print full JSON even with --output")
+    batch_format = batch_p.add_mutually_exclusive_group()
+    batch_format.add_argument("--summary", action="store_true", help="Print batch counts, timings, anchor errors and failed IDs")
+    batch_format.add_argument("--quiet", action="store_true", help="Suppress result output on stdout")
+    batch_format.add_argument("--full", action="store_true", help="Print full JSON even with --output")
     batch_p.set_defaults(func=cmd_batch)
 
     art_p = sub.add_parser("artifacts", help="Manage artifacts in local or Google Drive storage")
@@ -348,11 +366,13 @@ def build_parser() -> argparse.ArgumentParser:
     art_sub = art_p.add_subparsers(dest="action", required=True)
     find_p = art_sub.add_parser("find", help="Search saved and loose runs without downloading artifacts")
     find_p.add_argument("terms", nargs="*", help="Case-insensitive terms (all must match)")
-    find_p.add_argument("--also-store", action="append", default=[])
-    find_p.add_argument("--local-only", action="store_true")
-    find_p.add_argument("--path", action="append", default=[], type=Path)
-    for flag in ("--kind", "--machine", "--status", "--revision"):
-        find_p.add_argument(flag)
+    find_p.add_argument("--also-store", action="append", default=[], help="Additional store URI (repeatable)")
+    find_p.add_argument("--local-only", action="store_true", help="Search local files and explicit local stores only")
+    find_p.add_argument("--path", action="append", default=[], type=Path, help="Additional local run tree")
+    find_p.add_argument("--kind")
+    find_p.add_argument("--machine")
+    find_p.add_argument("--status")
+    find_p.add_argument("--revision", help="Git revision or prefix")
     find_p.add_argument("--tag", action="append", default=[])
     find_p.add_argument("--limit", type=int, default=20)
     find_p.set_defaults(func=cmd_find)
@@ -362,27 +382,29 @@ def build_parser() -> argparse.ArgumentParser:
     ls_p.add_argument("--limit", type=int, default=50)
     man_p = art_sub.add_parser("manifest")
     man_p.add_argument("experiment_id")
-    man_p.add_argument("--summary", action="store_true")
+    man_p.add_argument("--summary", action="store_true", help="Show run metadata, totals, and up to 10 file paths")
     push_p = art_sub.add_parser("push")
     push_p.add_argument("experiment_id")
     push_p.add_argument("source")
-    for flag in ("--kind", "--machine", "--summary"):
-        push_p.add_argument(flag)
+    push_p.add_argument("--kind")
+    push_p.add_argument("--machine")
     push_p.add_argument("--tag", action="append", default=[])
+    push_p.add_argument("--summary", help="Short note on the question, result, or limitations")
     get_p = art_sub.add_parser("get")
     get_p.add_argument("experiment_id")
     get_p.add_argument("dest")
-    get_p.add_argument("--file", action="append", default=[])
+    get_p.add_argument("--file", action="append", default=[], help="Optional relative file(s) to fetch")
     art_p.set_defaults(func=cmd_artifacts)
 
-    dl_p = sub.add_parser("colab-download", help="Download a Colab file when it is published")
-    dl_p.add_argument("-s", "--session", help="Existing Colab session name")
-    dl_p.add_argument("--config", type=Path, help="Colab CLI session config")
-    dl_p.add_argument("remote", nargs="?", help="Remote file path. Omit to resume.")
-    dl_p.add_argument("output", type=Path, help="Local destination file")
-    dl_p.set_defaults(func=cmd_colab_download)
+    download_p = sub.add_parser("colab-download", help="Download a Colab file when it is published")
+    download_p.add_argument("-s", "--session", help="Existing Colab session name")
+    download_p.add_argument("--config", type=Path, help="Colab CLI session config (default: the CLI default)")
+    download_p.add_argument("remote", nargs="?", help="Remote file path. Omit to resume an interrupted download.")
+    download_p.add_argument("output", type=Path, help="Local destination file")
+    download_p.set_defaults(func=cmd_colab_download)
 
-    sub.add_parser("doctor", help="Inspect local tools, Colab auth, and Google Drive auth").set_defaults(func=cmd_doctor)
+    doc_p = sub.add_parser("doctor", help="Inspect local tools, Colab auth, and Google Drive auth")
+    doc_p.set_defaults(func=cmd_doctor)
     return parser
 
 
