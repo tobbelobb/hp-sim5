@@ -38,32 +38,40 @@ class StretchInputs(TypedDict, total=False):
 class StaticEquilibrium:
     """Fixed constraints for a batch of poses. A NaN force is an unknown."""
 
-    selectors: np.ndarray
-    load: np.ndarray
-    ridge: np.ndarray
+    constrained: np.ndarray
+    commanded: np.ndarray
+    weight_n: np.ndarray
+    dimensions: int
+    ridge: float
 
     @classmethod
     def from_forces(cls, known_n, weight_n, dimensions, *, ridge=1e-12):
-        points, axes = known_n.shape
-        selectors = np.eye(axes)[None, :, :] * np.isfinite(known_n)[:, :, None]
-        gravity = np.zeros((points, dimensions))
-        gravity[:, -1] = weight_n
-        load = np.concatenate([gravity, np.nan_to_num(known_n)], axis=1)
-        return cls(selectors, load[:, :, None], ridge * np.eye(axes))
+        constrained = np.isfinite(known_n)
+        weight = np.broadcast_to(np.asarray(weight_n, dtype=float), (len(known_n),)).copy()
+        return cls(constrained, np.where(constrained, known_n, 0.), weight, dimensions, ridge)
 
     def _normal_system(self, directions):
-        matrix = np.concatenate([directions.transpose(0, 2, 1), self.selectors], axis=1)
-        transpose = matrix.transpose(0, 2, 1)
-        return transpose @ matrix + self.ridge, transpose
+        # The augmented design is [D.T; S], where S is a diagonal 0/1
+        # selector. S.T @ S adds one only to each constrained diagonal.
+        directions = np.asarray(directions, dtype=float)
+        if directions.shape != (*self.constrained.shape, self.dimensions):
+            raise ValueError("Expected one direction per pose and axis")
+        normal = directions @ directions.transpose(0, 2, 1)
+        diagonal = np.einsum("pii->pi", normal)  # writable view
+        diagonal += self.constrained
+        diagonal += self.ridge
+        return normal
 
     def solve(self, directions):
-        normal, transpose = self._normal_system(directions)
-        return np.linalg.solve(normal, transpose @ self.load)[:, :, 0]
+        normal = self._normal_system(directions)
+        rhs = directions[:, :, -1] * self.weight_n[:, None] + self.commanded
+        return np.linalg.solve(normal, rhs[:, :, None])[:, :, 0]
 
     def response(self, directions):
         """Columns give axis forces per unit of Cartesian load or constrained axis force."""
-        normal, transpose = self._normal_system(directions)
-        return np.linalg.solve(normal, transpose)
+        normal = self._normal_system(directions)
+        selectors = np.eye(normal.shape[1]) * self.constrained[:, :, None]
+        return np.linalg.solve(normal, np.concatenate([directions, selectors], axis=2))
 
 
 def with_sheave_friction(stretch: dict | None, sheave_friction_n: float) -> dict | None:
