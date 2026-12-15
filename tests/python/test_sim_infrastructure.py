@@ -969,7 +969,8 @@ def test_bundle_workspace_rejects_revision_change_while_archiving(tmp_path, monk
     assert not tar_path.exists()
 
 
-def test_colab_scheduler_lifecycle_and_guaranteed_stop(tmp_path):
+@pytest.mark.parametrize("second_kind", ["sweep_collection", "command"])
+def test_colab_scheduler_lifecycle_and_guaranteed_stop(tmp_path, second_kind):
     """Verify ColabScheduler invokes new -> upload -> exec -> download -> stop and stores artifacts."""
     log_file = tmp_path / "colab_calls.jsonl"
     fake_remote = tmp_path / "fake_remote"
@@ -1005,6 +1006,8 @@ if cmd == "upload":
 elif cmd == "exec":
     # On batch script execution, synthesize a results archive.
     script_path = Path(rest[rest.index("-f") + 1])
+    if script_path.name == "bootstrap.py":
+        shutil.copy2(script_path, remote / script_path.name)
     if script_path.name == "run_batch.py":
         specs = json.loads((remote / "hp_sim5_specs.json").read_text())
         out_dir = remote / "out"
@@ -1037,11 +1040,31 @@ elif cmd == "download":
     scheduler = ColabScheduler(ROOT, config=cfg)
     specs = [
         ExperimentSpec(experiment_id="c-1", kind="autocal", machine="hangprinter_3", solver="wasm", tags=["colab"]),
-        ExperimentSpec(experiment_id="c-2", kind="autocal", machine="hangprinter_4", solver="wasm", tags=["colab"]),
+        ExperimentSpec(experiment_id="c-2", kind=second_kind, machine="hangprinter_4", solver="wasm", tags=["colab"]),
     ]
     results = scheduler.run_batch(specs, max_workers=2, store=store)
     assert [r.status for r in results] == ["ok", "ok"]
     assert all(store.exists(r.experiment_id, "sweeps.json") for r in results)
+
+    # Execute just the firmware preparation against a fake build. Only a
+    # command batch should need the standalone executable before scheduling.
+    import textwrap
+    bootstrap = (fake_remote / "bootstrap.py").read_text()
+    compile(bootstrap, "bootstrap.py", "exec")
+    work = tmp_path / "work"
+    commands = []
+
+    def build(argv):
+        commands.append(argv)
+        if "--build" in argv:
+            (Path(argv[2]) / "rrf_simulator").write_bytes(b"firmware")
+
+    namespace = dict(WORK=work, CACHE=tmp_path / "cache", run=build, shutil=shutil, os=os)
+    exec(next(line for line in bootstrap.splitlines() if line.startswith("RRF_HASH,")), namespace)
+    start = bootstrap.index("    if RRF_HASH is not None:")
+    exec(textwrap.dedent(bootstrap[start:bootstrap.index("    required_packages", start)]), namespace)
+    assert len(commands) == (2 if second_kind == "command" else 0)
+    assert (work / "RRF/build/rrf_simulator").exists() == (second_kind == "command")
 
     calls = [json.loads(line) for line in log_file.read_text().splitlines()]
     subcommands = []
