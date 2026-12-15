@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 ea24b673f4bfe59e84d3 | 2026-12-15T16:55 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 92383f400ecbfaafa533 | 2026-12-15T16:36 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 62407a8496552f190693 | 2026-12-15T12:43 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 37674ef946254fe4c8b8 | 2026-12-15T12:36 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
@@ -138,6 +139,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 4bb072bb0993d981c81c | 2026-12-15T16:55 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 77dc65d2f8c228490f5a | 2026-12-15T16:36 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 d4ee04afcc97775d0a9f | 2026-12-15T12:43 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 5699bf6cc7df79b551d8 | 2026-12-15T12:36 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
@@ -268,6 +270,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 d2dcbb6bb6281ac7de6e | 2026-12-15T16:55 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 f4c66f09cf88a4c4ab39 | 2026-12-15T16:36 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 90e5dd4736d9ec4a9aa9 | 2026-12-15T12:43 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 f22c86ae2167d3b56b27 | 2026-12-15T12:36 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
@@ -398,6 +401,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 db1443a4bfad02a5f86a | 2026-12-15T16:55 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 9056b8d43c6d5cecdca7 | 2026-12-15T16:36 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 fcc06c9acdfdd81c84b9 | 2026-12-15T12:43 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 16bd7cb3eb742f7e4163 | 2026-12-15T12:36 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
@@ -528,6 +532,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 3fc512f8d2800ece92dd | 2026-12-15T16:55 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 93e6d9029cf4f98ab896 | 2026-12-15T16:36 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 c1c705287ab87fd39c1f | 2026-12-15T12:43 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 b234042448e9cf918b6c | 2026-12-15T12:36 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
@@ -583,6 +588,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 72132e762945d6f1dcca | 2026-12-15T16:55 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
 | 5bbc0e3c9b | v2 c87e0ae10b30195b90c2 | 2026-12-15T16:36 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #227 from tobbelobb/simplify/rrf-host-stubs-and-shims |
 | f49b13cc1d | v2 43f57d4d3777a256a4b6 | 2026-12-15T12:43 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #220 from tobbelobb/simplify/integrations-shared-layers |
 | 01de6fefb1 | v2 2d48d04bd70201a4078c | 2026-12-15T12:36 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
@@ -633,3 +639,9 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 | ba8da22b6e | v2 8e4c8038f15178865c96 | 2026-12-02T07:03 | 1/1 | 2.98 | 0.93 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #146 from tobbelobb/autocal/timeseries-compliance-sysid |
 | a935e89fe7 | v2 9079d3978ed551c9941e | 2026-12-01T09:08 | 2/2 | 2.39 | 1.26 | unavailable | 3752 | 8 | good-fit, stable-estimate | ok | Merge pull request #143 from tobbelobb/autocal/compliance-feedback |
 | 262171dfab | v2 6ae36ec9a61e93745068 | 2026-11-30T19:52 | 1/1 | 2.78 | 0.80 | unavailable | 3031 | 6 | good-fit | ok | Merge pull request #142 from tobbelobb/fix/hp5-profiled-bootstrap |
+
+## slideprinter
+
+| Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a41186c6b0 | v2 4a5eb4d1396e2c46c18f | 2026-12-15T16:55 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
