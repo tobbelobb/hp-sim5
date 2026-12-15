@@ -46,7 +46,7 @@ public:
 
     GCodeResult DiagnosticTest(GCodeBuffer&, const StringRef&, OutputBuffer* _ecv_null&, unsigned int)
     {
-        return GCodeResult::ok;
+        return GCodeResult::warningNotSupported;
     }
     static constexpr unsigned int NumPlatformDiagnosticParts = 7;
     static bool SetDebugBufferSize(unsigned int) noexcept { return true; }
@@ -100,11 +100,7 @@ public:
     void AppendWebDir(const StringRef& path) const noexcept { path.cat(webDir.c_str()); }
     GCodeResult SetWebDir(const char* _ecv_array dir, const StringRef& reply) noexcept;
 
-    GCodeResult ConfigureLogging(GCodeBuffer&, const StringRef& reply) noexcept
-    {
-        reply.copy("Event logging is disabled");
-        return GCodeResult::ok;
-    }
+    GCodeResult ConfigureLogging(GCodeBuffer&, const StringRef& reply) THROWS(GCodeException);
     void StopLogging() noexcept {}
     const char* GetLogLevel() const noexcept { return "off"; }
     const char* GetLogFileName() const noexcept { return nullptr; }
@@ -112,11 +108,11 @@ public:
     bool GetAtxPowerState() const noexcept { return true; }
     bool IsAtxPowerControlled() const noexcept { return false; }
     bool IsDeferredPowerDown() const noexcept { return false; }
-    GCodeResult HandleM80(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
-    GCodeResult HandleM81(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
-    GCodeResult HandleM575(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
-    GCodeResult SendI2cOrModbus(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
-    GCodeResult ReceiveI2cOrModbus(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
+    GCodeResult HandleM80(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
+    GCodeResult HandleM81(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
+    GCodeResult HandleM575(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
+    GCodeResult SendI2cOrModbus(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
+    GCodeResult ReceiveI2cOrModbus(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
 
     float GetFilamentWidth() const noexcept { return filamentWidth; }
     void SetFilamentWidth(float width) noexcept { filamentWidth = width; }
@@ -129,7 +125,7 @@ public:
     void SetGateWay(IPAddress) noexcept {}
     IPAddress GateWay() const noexcept { return IPAddress(); }
 
-    GCodeResult SetBuzzerPort(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
+    GCodeResult SetBuzzerPort(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
     bool Beep(unsigned int, unsigned int) noexcept { return false; }
     bool IsChanEnabled(size_t) const noexcept { return false; }
     bool IsChanRaw(size_t) const noexcept { return false; }
@@ -165,9 +161,9 @@ public:
     void ExtrudeOn() noexcept {}
     void ExtrudeOff() noexcept {}
 
-    GCodeResult GetSetAncillaryPwm(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
+    GCodeResult GetSetAncillaryPwm(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
     Spindle& AccessSpindle(size_t slot) noexcept { return spindles[slot]; }
-    GCodeResult ConfigurePort(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
+    GCodeResult ConfigurePort(GCodeBuffer&, const StringRef&) THROWS(GCodeException);
 
     GpOutputPort stubbedGpoutPort;
     GpOutputPort& GetGpOutPort(size_t) noexcept { return stubbedGpoutPort; }

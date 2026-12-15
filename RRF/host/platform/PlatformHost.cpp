@@ -1,4 +1,6 @@
+#include <GCodes/GCodeBuffer/GCodeBuffer.h>
 #include <General/SafeVsnprintf.h>
+#include <Heating/Heat.h>
 #include <HostTiming.h>
 #include <Platform/OutputMemory.h>
 #include <Platform/Platform.h>
@@ -12,6 +14,7 @@
 #include <ctime>
 #include <mutex>
 #include <string>
+#include <string_view>
 
 namespace
 {
@@ -106,6 +109,40 @@ bool Platform::FileExists(const char* folder, const char* filename) const noexce
     String<MaxFilenameLength> fullPath;
     return MassStorage::CombineName(fullPath.GetRef(), folder, filename) &&
            MassStorage::FileExists(fullPath.c_str());
+}
+
+GCodeResult Platform::ConfigureLogging(GCodeBuffer& gb, const StringRef& reply) THROWS(GCodeException)
+{
+    if (gb.Seen('S'))
+    {
+        return gb.GetUIValue() == 0 ? GCodeResult::ok : GCodeResult::warningNotSupported;
+    }
+    reply.copy("Event logging is disabled");
+    return GCodeResult::ok;
+}
+
+GCodeResult Platform::ConfigurePort(GCodeBuffer& gb, const StringRef& reply) THROWS(GCodeException)
+{
+    char kind = 0;
+    for (const char c : std::string_view("DEFHJPRS"))
+    {
+        if (!gb.Seen(c)) continue;
+        if (kind != 0)
+        {
+            reply.copy("Exactly one of DEFHJPRS must be given");
+            return GCodeResult::error;
+        }
+        kind = c;
+    }
+    switch (kind)
+    {
+    case 'H': return reprap.GetHeat().ConfigureHeater(gb, reply);
+    case 'F': return reprap.GetFansManager().ConfigureFanPort(gb, reply);
+    case 0:
+        reply.copy("Exactly one of DEFHJPRS must be given");
+        return GCodeResult::error;
+    default: return GCodeResult::warningNotSupported;
+    }
 }
 
 GCodeResult Platform::ConfigureDirectory(String<MaxFilenameLength>& target,
