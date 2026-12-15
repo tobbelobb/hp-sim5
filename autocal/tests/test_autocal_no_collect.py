@@ -65,7 +65,7 @@ def test_no_collect_sim_without_explicit_server_skips_firmware_writes(tmp_path, 
     assert sent == []
 
 
-def test_joint_replay_and_refused_append_preserve_original_recordings(tmp_path, monkeypatch):
+def test_joint_replay_and_refused_append_preserve_original_recordings(tmp_path, monkeypatch, capsys):
     from autocal.equal_strain import PROFILE_STRAIN_MODEL
     from autocal.tests.test_joint_sweeps import measurements
 
@@ -76,6 +76,7 @@ def test_joint_replay_and_refused_append_preserve_original_recordings(tmp_path, 
         sweep["metadata"]["sensor_force_profile_model"] = PROFILE_STRAIN_MODEL
     originals = {}
     for file, recording in ((path, profiles), (initial, rough)):
+        recording["spool_trace"] = []
         recording["sweeps"][0]["data_points"][0]["force_observation"] = {"source": "simulator"}
         originals[file] = json.dumps(recording, indent=4).encode()
         file.write_bytes(originals[file])
@@ -83,9 +84,17 @@ def test_joint_replay_and_refused_append_preserve_original_recordings(tmp_path, 
     marker = path.with_suffix(".bootstrap_state.json")
     originals[marker] = marker.read_bytes()
 
+    joint_fit = ac.joint_fit
+
+    def check_replay(rough, profiles, seed, **kwargs):
+        for recording in (rough, profiles):
+            assert "force_observation" not in recording["sweeps"][0]["data_points"][0]
+        return joint_fit(rough, profiles, seed, **kwargs)
+
     def unexpected(*args, **kwargs):
         pytest.fail("unexpected collection or firmware write")
 
+    monkeypatch.setattr(ac, "joint_fit", check_replay)
     monkeypatch.setattr(ac.BrowserCollector, "collect", unexpected)
     monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", unexpected)
     monkeypatch.setattr(headless_sim, "HeadlessSimulation", unexpected)
@@ -94,6 +103,9 @@ def test_joint_replay_and_refused_append_preserve_original_recordings(tmp_path, 
     with pytest.raises(SystemExit) as error:
         ac.main(["--headless-sim", *args])
     assert error.value.code == 2
+    output = capsys.readouterr()
+    assert "research replay is report-only" in output.out
+    assert "needs a fresh dataset path" in output.err
     for file, original in originals.items():
         assert file.read_bytes() == original
 

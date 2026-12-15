@@ -482,11 +482,14 @@ def test_probe_refit_and_writes_agree_on_material_model(monkeypatch, kind):
     assert bool(cli._m666_1_from_plan(plan)) == (kind != "effective")
 
 
-def test_failed_joint_probe_refit_cannot_apply_geometry_or_material(tmp_path, monkeypatch, capsys):
+def test_failed_joint_probe_refit_cannot_apply_geometry_material_or_friction(tmp_path, monkeypatch, capsys):
     from autocal import design
 
     rough, profiles = measurements()
-    profiles["sweeps"][0]["metadata"]["compliance_probes"] = [{"levels": [{}, {}]}]
+    sweep = profiles["sweeps"][0]
+    sweep["metadata"]["compliance_probes"] = [{"levels": [{}, {}]}]
+    point = sweep["data_points"][0]
+    point["approach_angles_deg"] = point["raw_angles_deg"][:]
     path = tmp_path / "sweeps.json"
     initial = path.with_suffix(".rough_bootstrap.json")
     cli._write_json(path, profiles)
@@ -497,6 +500,7 @@ def test_failed_joint_probe_refit_cannot_apply_geometry_or_material(tmp_path, mo
         structural_compliance_mm_per_n=[.08] * 4, stiffness_provenance="joint_identified",
         export_m666_s=True, export_m666_1_c=True,
     ))
+    monkeypatch.setattr(design, "fit_sheave_friction_from_pairs", lambda *args, **kwargs: {"sheave_friction_n": .4})
     models = []
 
     def fail_correction(*args, **kwargs):
@@ -511,8 +515,11 @@ def test_failed_joint_probe_refit_cannot_apply_geometry_or_material(tmp_path, mo
     assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path), "--no-collect",
                      "--collector-args", "--server", "http://127.0.0.1:12345"]) == 2
     assert "failed corrective fit" in capsys.readouterr().out
-    assert len(models) == 2
-    assert models[0].winding_anchors == models[1].winding_anchors
+    baseline, correction = models
+    assert correction.winding_anchors == baseline.winding_anchors
+    assert correction.rope_stiffness_n == 50000.
+    assert correction.structural_compliance_mm_per_n == (.08,) * 4
+    assert correction.sheave_friction_n == .4
 
 
 def test_one_encoder_epoch_and_bound_replay_options(tmp_path, monkeypatch):
