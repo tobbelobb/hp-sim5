@@ -8,7 +8,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -39,38 +38,23 @@ std::vector<std::unique_ptr<FileStore>>& OpenFiles() noexcept
     return files;
 }
 
-std::vector<FileWriteBuffer*>& BufferPool() noexcept
-{
-    static std::vector<FileWriteBuffer*> pool;
-    return pool;
-}
-
 std::optional<fs::path>& ConfigOverridePath() noexcept
 {
     static std::optional<fs::path> overridePath;
     return overridePath;
 }
 
-fs::path SysConfigPath() noexcept
-{
-    return (RootPath() / fs::path("sys/config.g")).lexically_normal();
-}
-
 bool IsSysConfigPath(const fs::path& candidate) noexcept
 {
-    return candidate.lexically_normal() == SysConfigPath();
+    return candidate.lexically_normal() == (RootPath() / "sys/config.g").lexically_normal();
 }
 
 bool PathWithinRoot(const fs::path& candidate) noexcept
 {
     auto candIt = candidate.begin();
-    for (auto rootIt = RootPath().begin(); rootIt != RootPath().end(); ++rootIt)
+    for (auto rootIt = RootPath().begin(); rootIt != RootPath().end(); ++rootIt, ++candIt)
     {
-        if (candIt == candidate.end() || *candIt != *rootIt)
-        {
-            return false;
-        }
-        ++candIt;
+        if (candIt == candidate.end() || *candIt != *rootIt) return false;
     }
     return true;
 }
@@ -79,7 +63,6 @@ struct DirectoryIteratorState
 {
     fs::directory_iterator iter;
     fs::directory_iterator end;
-    fs::path directory;
     bool active{false};
 };
 
@@ -89,77 +72,34 @@ DirectoryIteratorState& DirState() noexcept
     return state;
 }
 
-constexpr const char* MonthNames[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-
-bool ValidateVolumePrefix(std::string& path) noexcept
-{
-    if (path.size() >= 3 && std::isdigit(static_cast<unsigned char>(path[0])) &&
-        path[1] == ':' && (path[2] == '/' || path[2] == '\\'))
-    {
-        if (path[0] != '0')
-        {
-            return false;
-        }
-        path.erase(0, 3);
-    }
-    return true;
-}
-
 bool ResolvePath(const char* rrfPath, fs::path& resolved) noexcept
 {
-    fs::path root = RootPath();
-    if (!rrfPath || rrfPath[0] == '\0')
-    {
-        resolved = root;
-        return true;
-    }
+    const fs::path& root = RootPath();
+    if (!rrfPath || rrfPath[0] == '\0') { resolved = root; return true; }
 
     fs::path candidate(rrfPath);
     if (candidate.is_absolute())
     {
         candidate = candidate.lexically_normal();
-        if (!PathWithinRoot(candidate))
-        {
-            return false;
-        }
+        if (!PathWithinRoot(candidate)) return false;
         resolved = candidate;
         return true;
     }
 
     std::string path(rrfPath);
-    for (char& c : path)
+    for (char& c : path) if (c == '\\') c = '/';
+    if (path.size() >= 3 && std::isdigit(static_cast<unsigned char>(path[0])) &&
+        path[1] == ':' && path[2] == '/')
     {
-        if (c == '\\')
-        {
-            c = '/';
-        }
+        if (path[0] != '0') return false;
+        path.erase(0, 3);
     }
+    while (!path.empty() && path.front() == '/') path.erase(path.begin());
 
-    if (!ValidateVolumePrefix(path))
-    {
-        return false;
-    }
-
-    while (!path.empty() && path.front() == '/')
-    {
-        path.erase(path.begin());
-    }
-
-    fs::path combined = root / fs::path(path);
-    fs::path normalised = combined.lexically_normal();
-
-    auto rootStr = root.string();
-    auto normalisedStr = normalised.string();
-    if (normalisedStr.size() >= rootStr.size())
-    {
-        if (normalisedStr.compare(0, rootStr.size(), rootStr) == 0)
-        {
-            resolved = normalised;
-            return true;
-        }
-    }
-    return false;
+    fs::path normalised = (root / fs::path(path)).lexically_normal();
+    if (!PathWithinRoot(normalised)) return false;
+    resolved = normalised;
+    return true;
 }
 
 bool EnsureParentPath(const fs::path& p) noexcept
@@ -177,45 +117,31 @@ time_t ToTimeT(const fs::file_time_type& ft) noexcept
     return system_clock::to_time_t(sctp);
 }
 
-bool FillFileInfo(const fs::directory_entry& entry, FileInfo& info) noexcept
+void FillFileInfo(const fs::directory_entry& entry, FileInfo& info) noexcept
 {
     info.fileName.copy(entry.path().filename().string().c_str());
     info.isDirectory = entry.is_directory();
     std::error_code ec;
     info.size = entry.is_directory() ? 0 : static_cast<uint32_t>(entry.file_size(ec));
-    if (ec)
-    {
-        info.size = 0;
-    }
+    if (ec) info.size = 0;
     info.lastModified = ToTimeT(entry.last_write_time(ec));
-    return true;
 }
 
 FileStore* GetFreeFileStore() noexcept
 {
     auto& files = OpenFiles();
-    for (auto& file : files)
-    {
-        if (file->IsFree())
-        {
-            return file.get();
-        }
-    }
+    for (auto& file : files) if (file->IsFree()) return file.get();
     files.emplace_back(std::make_unique<FileStore>());
     return files.back().get();
 }
 
 bool EnsureRootSubdirs() noexcept
 {
-    static constexpr const char* kSubDirs[] = {"sys", "gcodes", "firmware"};
     std::error_code ec;
-    for (const char* sub : kSubDirs)
+    for (const char* sub : {"sys", "gcodes", "firmware"})
     {
         fs::create_directories(RootPath() / sub, ec);
-        if (ec)
-        {
-            return false;
-        }
+        if (ec) return false;
     }
     return true;
 }
@@ -224,8 +150,7 @@ bool EnsureRootSubdirs() noexcept
 void MassStorage::SetHostRoot(const std::string& absolutePath) noexcept
 {
     std::lock_guard<std::mutex> lock(FilesMutex());
-    fs::path newRoot = fs::absolute(absolutePath);
-    RootPath() = newRoot;
+    RootPath() = fs::absolute(absolutePath);
     RootString() = RootPath().string();
     EnsureRootSubdirs();
 }
@@ -233,19 +158,10 @@ void MassStorage::SetHostRoot(const std::string& absolutePath) noexcept
 void MassStorage::SetSysConfigOverride(const std::string& absolutePath) noexcept
 {
     std::lock_guard<std::mutex> lock(FilesMutex());
-    if (absolutePath.empty())
-    {
-        ConfigOverridePath().reset();
-        return;
-    }
-
+    if (absolutePath.empty()) { ConfigOverridePath().reset(); return; }
     std::error_code ec;
     fs::path resolved = fs::absolute(absolutePath, ec);
-    if (ec)
-    {
-        resolved = fs::path(absolutePath);
-    }
-    ConfigOverridePath() = resolved.lexically_normal();
+    ConfigOverridePath() = (ec ? fs::path(absolutePath) : resolved).lexically_normal();
 }
 
 void MassStorage::ClearSysConfigOverride() noexcept
@@ -254,29 +170,13 @@ void MassStorage::ClearSysConfigOverride() noexcept
     ConfigOverridePath().reset();
 }
 
-const std::string& MassStorage::GetHostRoot() noexcept
-{
-    return RootString();
-}
-
 bool MassStorage::CombineName(const StringRef& outbuf, const char* directory,
                               const char* fileName) noexcept
 {
     fs::path base;
-    if (!ResolvePath(directory, base))
-    {
-        return false;
-    }
-
-    fs::path combined = base / (fileName ? fileName : "");
-    combined = combined.lexically_normal();
-    outbuf.copy(combined.string().c_str());
+    if (!ResolvePath(directory, base)) return false;
+    outbuf.copy((base / (fileName ? fileName : "")).lexically_normal().string().c_str());
     return true;
-}
-
-const char* MassStorage::GetMonthName(uint8_t month) noexcept
-{
-    return (month >= 1 && month <= 12) ? MonthNames[month - 1] : "";
 }
 
 void MassStorage::Init() noexcept
@@ -290,161 +190,64 @@ FileStore* MassStorage::OpenFile(const char* filePath, OpenMode mode,
 {
     std::lock_guard<std::mutex> lock(FilesMutex());
 
-    fs::path hostPath(filePath);
-    if (hostPath.is_absolute())
-    {
-        hostPath = hostPath.lexically_normal();
-        if (!PathWithinRoot(hostPath))
-        {
-            return nullptr;
-        }
-    }
-    else if (!ResolvePath(filePath, hostPath))
-    {
-        return nullptr;
-    }
+    fs::path hostPath;
+    if (!ResolvePath(filePath, hostPath)) return nullptr;
 
-    const bool isReadMode = (mode == OpenMode::read);
-    if (isReadMode)
+    if (mode == OpenMode::read)
     {
-        const auto& overridePath = ConfigOverridePath();
-        if (overridePath && IsSysConfigPath(hostPath))
+        if (const auto& overridePath = ConfigOverridePath(); overridePath && IsSysConfigPath(hostPath))
         {
             hostPath = *overridePath;
         }
     }
-
-    if ((mode == OpenMode::write || mode == OpenMode::writeWithCrc ||
-         mode == OpenMode::append) &&
-        !EnsureParentPath(hostPath))
+    else if (!EnsureParentPath(hostPath))
     {
         return nullptr;
     }
 
     FileStore* store = GetFreeFileStore();
-    if (store != nullptr && store->Open(hostPath.string().c_str(), mode, preAllocSize))
-    {
-        return store;
-    }
-    return nullptr;
+    return (store != nullptr && store->Open(hostPath.string().c_str(), mode, preAllocSize))
+               ? store
+               : nullptr;
 }
 
 FileStore* MassStorage::DuplicateOpenHandle(const FileStore* f) noexcept
 {
-    if (f == nullptr || !f->IsOpen())
-    {
-        return nullptr;
-    }
-
+    if (f == nullptr || !f->IsOpen()) return nullptr;
     std::lock_guard<std::mutex> lock(FilesMutex());
-    for (auto& file : OpenFiles())
-    {
-        if (file->IsFree() && file->CopyFrom(f))
-        {
-            return file.get();
-        }
-    }
-
-    auto newStore = std::make_unique<FileStore>();
-    if (newStore->CopyFrom(f))
-    {
-        FileStore* raw = newStore.get();
-        OpenFiles().emplace_back(std::move(newStore));
-        return raw;
-    }
-
-    return nullptr;
+    FileStore* store = GetFreeFileStore();
+    return (store != nullptr && store->CopyFrom(f)) ? store : nullptr;
 }
 
 bool MassStorage::FileExists(const char* filePath) noexcept
 {
     fs::path hostPath;
-    if (!ResolvePath(filePath, hostPath))
-    {
-        return false;
-    }
-
-    const auto& overridePath = ConfigOverridePath();
-    if (overridePath && IsSysConfigPath(hostPath))
+    if (!ResolvePath(filePath, hostPath)) return false;
+    if (const auto& overridePath = ConfigOverridePath(); overridePath && IsSysConfigPath(hostPath))
     {
         std::error_code ec;
-        const bool exists = fs::exists(*overridePath, ec);
-        return exists && !ec;
+        return fs::exists(*overridePath, ec) && !ec;
     }
-
     return fs::exists(hostPath);
 }
 
 void MassStorage::CloseAllFiles() noexcept
 {
     std::lock_guard<std::mutex> lock(FilesMutex());
-    for (auto& file : OpenFiles())
-    {
-        file->ForceClose();
-    }
+    for (auto& file : OpenFiles()) file->ForceClose();
 }
 
-void MassStorage::Spin() noexcept
-{
-}
+void MassStorage::Spin() noexcept {}
+size_t MassStorage::GetNumVolumes() noexcept { return 1; }
 
-size_t MassStorage::GetNumVolumes() noexcept
+bool MassStorage::Delete(const StringRef& filePath, ErrorMessageMode, bool recursive) noexcept
 {
-    return 1;
-}
-
-FileWriteBuffer* MassStorage::AllocateWriteBuffer() noexcept
-{
-    std::lock_guard<std::mutex> lock(FilesMutex());
-    auto& pool = BufferPool();
-    if (!pool.empty())
-    {
-        FileWriteBuffer* buf = pool.back();
-        pool.pop_back();
-        return buf;
-    }
-    return new FileWriteBuffer();
-}
-
-size_t MassStorage::GetFileWriteBufferLength() noexcept
-{
-    return FileWriteBufLen;
-}
-
-void MassStorage::ReleaseWriteBuffer(FileWriteBuffer* buffer) noexcept
-{
-    if (buffer == nullptr)
-    {
-        return;
-    }
-    std::lock_guard<std::mutex> lock(FilesMutex());
-    BufferPool().push_back(buffer);
-}
-
-bool MassStorage::Delete(const StringRef& filePath, ErrorMessageMode errorMessageMode,
-                         bool recursive) noexcept
-{
-    (void)errorMessageMode;
     fs::path hostPath;
-    if (!ResolvePath(filePath.c_str(), hostPath))
-    {
-        return false;
-    }
+    if (!ResolvePath(filePath.c_str(), hostPath)) return false;
     std::error_code ec;
-    if (recursive)
-    {
-        fs::remove_all(hostPath, ec);
-    }
-    else
-    {
-        fs::remove(hostPath, ec);
-    }
+    if (recursive) fs::remove_all(hostPath, ec);
+    else fs::remove(hostPath, ec);
     return !ec;
-}
-
-bool MassStorage::DirectoryExists(const StringRef& path) noexcept
-{
-    return DirectoryExists(path.c_str());
 }
 
 bool MassStorage::DirectoryExists(const char* path) noexcept
@@ -453,84 +256,42 @@ bool MassStorage::DirectoryExists(const char* path) noexcept
     return ResolvePath(path, hostPath) && fs::is_directory(hostPath);
 }
 
-unsigned int MassStorage::GetNumFreeFiles() noexcept
-{
-    return 1024;
-}
-
-bool MassStorage::IsDriveMounted(size_t) noexcept
-{
-    return true;
-}
-
 bool MassStorage::FindFirst(const char* directory, FileInfo& file_info) noexcept
 {
-    DirectoryIteratorState& state = DirState();
+    auto& state = DirState();
     fs::path hostPath;
-    if (!ResolvePath(directory, hostPath))
-    {
-        state.active = false;
-        return false;
-    }
+    if (!ResolvePath(directory, hostPath)) { state.active = false; return false; }
 
     std::error_code ec;
     state.iter = fs::directory_iterator(hostPath, ec);
     state.end = fs::directory_iterator();
-    state.directory = hostPath;
-    state.active = !ec;
-
-    if (!state.active || state.iter == state.end)
-    {
-        state.active = false;
-        return false;
-    }
-
+    state.active = !ec && state.iter != state.end;
+    if (!state.active) return false;
     FillFileInfo(*state.iter, file_info);
     return true;
 }
 
 bool MassStorage::FindNext(FileInfo& file_info) noexcept
 {
-    DirectoryIteratorState& state = DirState();
-    if (!state.active)
-    {
-        return false;
-    }
-
-    ++state.iter;
-    if (state.iter == state.end)
-    {
-        state.active = false;
-        return false;
-    }
-
+    auto& state = DirState();
+    if (!state.active) return false;
+    if (++state.iter == state.end) { state.active = false; return false; }
     FillFileInfo(*state.iter, file_info);
     return true;
 }
 
-void MassStorage::AbandonFindNext() noexcept
-{
-    DirState().active = false;
-}
+void MassStorage::AbandonFindNext() noexcept { DirState().active = false; }
 
 GCodeResult MassStorage::GetFileInfo(const char* filePath, GCodeFileInfo& info,
-                                     bool quitEarly, GlobalVariables* customVars) noexcept
+                                     bool quitEarly, GlobalVariables*) noexcept
 {
-    (void)customVars;
     info.Init();
-
     fs::path hostPath;
-    if (!ResolvePath(filePath, hostPath) || !fs::exists(hostPath))
-    {
-        return GCodeResult::warning;
-    }
+    if (!ResolvePath(filePath, hostPath) || !fs::exists(hostPath)) return GCodeResult::warning;
 
     std::error_code ec;
     info.fileSize = static_cast<FilePosition>(fs::file_size(hostPath, ec));
-    if (ec)
-    {
-        return GCodeResult::warning;
-    }
+    if (ec) return GCodeResult::warning;
 
     info.lastModifiedTime = ToTimeT(fs::last_write_time(hostPath, ec));
     info.isValid = true;
@@ -539,44 +300,28 @@ GCodeResult MassStorage::GetFileInfo(const char* filePath, GCodeFileInfo& info,
 
     if (!quitEarly)
     {
-        std::ifstream in(hostPath, std::ios::binary);
-        if (in)
+        if (std::ifstream in(hostPath, std::ios::binary); in)
         {
             std::vector<char> buffer(8192);
             CRC32 crc;
-            while (in)
+            while (in.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) || in.gcount() > 0)
             {
-                in.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-                const size_t bytesRead = static_cast<size_t>(in.gcount());
-                if (bytesRead == 0)
-                {
-                    break;
-                }
-                crc.Update(buffer.data(), bytesRead);
+                crc.Update(buffer.data(), static_cast<size_t>(in.gcount()));
             }
             info.generatedBy.catf(" crc:%08X", crc.Get());
         }
     }
-
     return GCodeResult::ok;
 }
 
-GCodeResult MassStorage::Mount(size_t, const StringRef& reply,
-                               bool reportSuccess) noexcept
+GCodeResult MassStorage::Mount(size_t, const StringRef& reply, bool reportSuccess) noexcept
 {
     if (!EnsureRootSubdirs())
     {
-        if (reportSuccess)
-        {
-            reply.cat("Failed to prepare host VSD");
-        }
+        if (reportSuccess) reply.cat("Failed to prepare host VSD");
         return GCodeResult::error;
     }
-
-    if (reportSuccess)
-    {
-        reply.cat("Virtual SD mounted");
-    }
+    if (reportSuccess) reply.cat("Virtual SD mounted");
     return GCodeResult::ok;
 }
 
@@ -591,154 +336,68 @@ void MassStorage::Diagnostics(const StringRef& reply) noexcept
     reply.catf("Host VSD root: %s", RootString().c_str());
 }
 
-bool MassStorage::EnsurePath(const char* filePath, bool messageIfFailed) noexcept
+bool MassStorage::EnsurePath(const char* filePath, bool) noexcept
 {
-    (void)messageIfFailed;
     fs::path hostPath;
-    if (!ResolvePath(filePath, hostPath))
-    {
-        return false;
-    }
-    return EnsureParentPath(hostPath);
+    return ResolvePath(filePath, hostPath) && EnsureParentPath(hostPath);
 }
 
-bool MassStorage::MakeDirectory(const char* directory, bool messageIfFailed) noexcept
+bool MassStorage::MakeDirectory(const char* directory, bool) noexcept
 {
-    (void)messageIfFailed;
     fs::path hostPath;
-    if (!ResolvePath(directory, hostPath))
-    {
-        return false;
-    }
+    if (!ResolvePath(directory, hostPath)) return false;
     std::error_code ec;
     fs::create_directories(hostPath, ec);
     return !ec;
 }
 
 bool MassStorage::Rename(const char* oldFilePath, const char* newFilePath,
-                         bool deleteExisting, bool messageIfFailed) noexcept
+                         bool deleteExisting, bool) noexcept
 {
-    (void)messageIfFailed;
-    fs::path oldPath;
-    fs::path newPath;
-    if (!ResolvePath(oldFilePath, oldPath) || !ResolvePath(newFilePath, newPath))
-    {
-        return false;
-    }
-
+    fs::path oldPath, newPath;
+    if (!ResolvePath(oldFilePath, oldPath) || !ResolvePath(newFilePath, newPath)) return false;
     std::error_code ec;
     if (deleteExisting && fs::exists(newPath))
     {
         fs::remove(newPath, ec);
-        if (ec)
-        {
-            return false;
-        }
+        if (ec) return false;
     }
-
     fs::rename(oldPath, newPath, ec);
     return !ec;
-}
-
-time_t MassStorage::GetLastModifiedTime(const char* filePath) noexcept
-{
-    fs::path hostPath;
-    if (!ResolvePath(filePath, hostPath))
-    {
-        return 0;
-    }
-    std::error_code ec;
-    return ToTimeT(fs::last_write_time(hostPath, ec));
 }
 
 bool MassStorage::SetLastModifiedTime(const char* file, time_t t) noexcept
 {
     fs::path hostPath;
-    if (!ResolvePath(file, hostPath))
-    {
-        return false;
-    }
+    if (!ResolvePath(file, hostPath)) return false;
     std::error_code ec;
-    const auto tp = std::chrono::system_clock::from_time_t(t);
-    const auto ftime =
-        fs::file_time_type::clock::now() + (tp - std::chrono::system_clock::now());
+    const auto ftime = fs::file_time_type::clock::now() +
+                       (std::chrono::system_clock::from_time_t(t) - std::chrono::system_clock::now());
     fs::last_write_time(hostPath, ftime, ec);
     return !ec;
 }
 
-bool MassStorage::CheckDriveMounted(const char* path) noexcept
-{
-    (void)path;
-    return true;
-}
+bool MassStorage::CheckDriveMounted(const char*) noexcept { return true; }
 
-bool MassStorage::IsCardDetected(size_t card) noexcept
-{
-    (void)card;
-    return true;
-}
-
-unsigned int MassStorage::InvalidateFiles(const void*) noexcept
-{
-    return 0;
-}
-
-bool MassStorage::AnyFileOpen(const void*) noexcept
-{
-    return false;
-}
-
-void MassStorage::RecordSimulationTime(const char* printingFilePath,
-                                       uint32_t simSeconds) noexcept
+void MassStorage::RecordSimulationTime(const char* printingFilePath, uint32_t simSeconds) noexcept
 {
     fs::path hostPath;
-    if (!ResolvePath(printingFilePath, hostPath))
+    if (!ResolvePath(printingFilePath, hostPath)) return;
+    if (std::ofstream out(hostPath, std::ios::app); out)
     {
-        return;
+        out << "\n; Simulated printing time (s): " << simSeconds << '\n';
     }
-
-    std::ofstream out(hostPath, std::ios::app);
-    if (!out)
-    {
-        return;
-    }
-
-    out << "\n; Simulated printing time (s): " << simSeconds << '\n';
 }
 
-uint16_t MassStorage::GetVolumeSeq(unsigned int volume) noexcept
-{
-    (void)volume;
-    return 1;
-}
+uint16_t MassStorage::GetVolumeSeq(unsigned int) noexcept { return 1; }
 
-MassStorage::InfoResult MassStorage::GetCardInfo(
-    size_t, SdCardReturnedInfo& returnedInfo) noexcept
+MassStorage::InfoResult MassStorage::GetCardInfo(size_t, SdCardReturnedInfo& returnedInfo) noexcept
 {
     std::error_code ec;
     const auto capacity = fs::space(RootPath(), ec);
-    if (ec)
-    {
-        return InfoResult::noCard;
-    }
-
-    returnedInfo.cardCapacity = capacity.capacity;
-    returnedInfo.partitionSize = capacity.capacity;
-    returnedInfo.freeSpace = capacity.available;
-    returnedInfo.clSize = 4096;
-    returnedInfo.speed = 0;
+    if (ec) return InfoResult::noCard;
+    returnedInfo = {capacity.capacity, capacity.capacity, capacity.available, 4096, 0};
     return InfoResult::ok;
 }
 
-GCodeResult MassStorage::ConfigureSdCard(GCodeBuffer& gb,
-                                         const StringRef& reply) noexcept(false)
-{
-    (void)gb;
-    reply.cat("Configuring SD slots not supported in host build");
-    return GCodeResult::warningNotSupported;
-}
-
-const ObjectModel* MassStorage::GetVolume(size_t) noexcept
-{
-    return nullptr;
-}
+const ObjectModel* MassStorage::GetVolume(size_t) noexcept { return nullptr; }
