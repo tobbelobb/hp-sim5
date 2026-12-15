@@ -7,8 +7,20 @@ import numpy as np
 
 from autocal.joint_travel import JointTravel
 from autocal.spool_replay import _trace_force_context
-from autocal.stretch_varpro import _encoder_phases
 from autocal.swivel_pulley import home_line_lengths
+
+
+def _encoder_phases(dataset, use_noise_mean):
+    n = int(dataset["num_anchors"])
+    rows = [(i, point) for i, sweep in enumerate(dataset.get("sweeps", [])) for point in sweep.get("data_points", [])]
+    angles = np.full((len(rows), n), np.nan)
+    for row, (_, point) in enumerate(rows):
+        raw = point.get("mu") if use_noise_mean else None
+        if raw is None:
+            raw = point.get("raw_angles_deg")
+        if raw is not None and len(raw) == n:
+            angles[row] = np.deg2rad(np.asarray(raw, dtype=float))
+    return angles, np.array([i for i, _ in rows], dtype=int)
 
 
 LOADING_S = .25

@@ -43,19 +43,14 @@ def test_bootstrap_and_planner_keep_the_top_fixed_and_opposing_held_low_complian
 
 
 @pytest.mark.parametrize('machine', ['hangprinter_5', 'hangprinter_5_pulley_reduced'])
-def test_numpy_and_jax_reduced_anchor_layouts_agree(machine):
-    from autocal.slideprinter_2d.ellipse_objective_jax import _anchors_from_opt_vec
-    from autocal.theoretical_ellipse import anchor_opt_constraint_mode
-    import jax.numpy as jnp
+def test_reduced_anchor_layouts_roundtrip(machine):
     uneven = ANCHORS + [[0., 0., 3.], [0., 0., -2.], [0., 0., 5.], [0., 0., 0.], [0., 0., 0.]]
     vector = anchors_matrix_to_opt_vec(uneven, machine)
     assert len(vector) == 12
     lb, ub = get_anchor_opt_bounds(machine, 5, 3)
+    assert len(lb) == len(ub) == 12
     restored = anchor_opt_vec_to_matrix(vector, machine, 5, 3)
     np.testing.assert_allclose(restored, uneven, atol=1e-10)
-    compiled = _anchors_from_opt_vec(jnp.asarray(vector), jnp.asarray(lb), jnp.asarray(ub), num_anchors=5,
-        dimensions=3, constraint_mode=anchor_opt_constraint_mode(machine, 5, 3))
-    np.testing.assert_allclose(compiled, restored, atol=1e-8)
 
 
 @pytest.mark.parametrize('machine', ['hangprinter_5', 'hangprinter_5_pulley_reduced'])

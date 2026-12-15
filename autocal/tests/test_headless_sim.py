@@ -21,19 +21,28 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_headless_implies_sim_and_keeps_fitting_options(tmp_path, monkeypatch):
     captured = {}
 
-    def run(args, spool_opts, machine_type, full_auto_runs, collector_args, headless):
-        captured.update(sim=args.sim, machine=machine_type, radii=spool_opts['find_radii'],
-                        bounds=spool_opts['r0_bounds'], no_collect=args.no_collect, headless=headless)
+    def run(args, machine_type, collector_args, headless):
+        captured.update(sim=args.sim, machine=machine_type, precision=args.stable_step_mm,
+                        force_contrast=args.force_contrast, no_collect=args.no_collect, headless=headless)
         return 0
 
     monkeypatch.setattr(ac, '_run_full_auto', run)
     dataset = tmp_path / 'sweeps.json'
-    dataset.write_text(json.dumps(dict(version="2.0", machine_type="hangprinter_3", sweeps=[])))
+    rough = dataset.with_suffix('.rough_bootstrap.json')
+    payload = json.dumps(dict(
+        version="2.0", machine_type="hangprinter_3", num_anchors=4, dimensions=3,
+        sweeps=[dict(id="joint_profile_001", fixed_anchors=[0, 3], fixed_lengths=[0., 0.],
+                     drive_anchor=1, sensor_anchor=2, metadata={"sensor_force_profile": True},
+                     data_points=[dict(l_drive=0., l_sensor=0.)])],
+    ))
+    dataset.write_text(payload)
+    rough.write_text(payload)
+    from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
+    write_bootstrap_state(dataset, "complete", checked_rough_path=rough, strategy=JOINT_SWEEPS)
     assert ac.main(['--headless-sim', '--machine-type', 'hangprinter_3', '--no-collect',
-                    '--dataset', str(dataset), '--find-radii', 'global',
-                    '--base-radii', '30', '--r0-bounds', '39,40']) == 0
-    assert captured == dict(sim=True, machine='hangprinter_3', radii='global', bounds=(39., 40.),
-                            no_collect=True, headless=None)
+                    '--dataset', str(dataset), '--precision', 'high', '--force-contrast']) == 0
+    assert captured == dict(sim=True, machine='hangprinter_3', precision=0.5,
+                            force_contrast=True, no_collect=True, headless=None)
 
 
 @pytest.mark.parametrize('flags', [ ['--firmware', 'klipper'], ['--machine-type', 'unknown'] ])
@@ -485,10 +494,8 @@ def test_interrupted_bootstrap_preserves_points_and_stops_owned_services(tmp_pat
 def test_headless_config_matches_scene(tmp_path, monkeypatch, machine, stem, scene, layered):
     from argparse import Namespace
     monkeypatch.delenv("AUTOCAL_RRF_SIM_CONFIG", raising=False)
-    args = Namespace(machine_type=machine, find_radii="global" if layered else "off",
-                     find_buildup_factor="off", rrf_config=None, config=None,
-                     dataset=tmp_path / "sweeps.json")
-    service = HeadlessSimulation(args, [])
+    args = Namespace(machine_type=machine, rrf_config=None, config=None, dataset=tmp_path / "sweeps.json")
+    service = HeadlessSimulation(args, ["--line-layering"] if layered else [])
     assert service.config == f"sys/config_{stem}{'_w_line_layers' if layered else ''}.g"
     assert service.scene.name == f"{scene}.usda"
 

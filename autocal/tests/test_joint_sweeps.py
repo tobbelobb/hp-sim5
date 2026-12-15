@@ -279,73 +279,27 @@ def test_density_does_not_change_joint_budget(tmp_path, monkeypatch, extra, budg
     assert cli.main(args) == (budget, points)
 
 
-@pytest.mark.parametrize("reply, extra, joint, points", [
-    ("M666 A1 Q0.6366 K0 V0\nS20000.00", [], False, None),
-    ("M666 Q0.6366 S20000", ["--headless-sim"], False, None),
-    ("M666 Q0.6366 S20000", ["--sweep-points", "7", "--max-steps", "2"], False, "7"),
-    ("M666 A1 Q0.0000 K0.015 V1\nS20000.00", [], True, "4"),
-    ("M666 Q0 K0 V0 S20000 F0", ["--known-rope-ea"], True, "4"),
-    ("M666 Q0 S0", [], False, None),
-    (None, ["--joint-sweeps"], True, "4"),
-    ("M666 Q0 S20000", ["--dense-sweeps"], True, "10"),
+@pytest.mark.parametrize("extra, points", [
+    ([], "4"),
+    (["--known-rope-ea"], "4"),
+    (["--joint-sweeps"], "4"),
+    (["--dense-sweeps"], "10"),
+    (["--sweep-points", "7"], "7"),
 ])
-def test_firmware_selects_strategy_before_first_sweep(tmp_path, monkeypatch, reply, extra, joint, points):
-    from contextlib import nullcontext
-    from types import SimpleNamespace
-    from autocal import headless_sim
-
+def test_collection_always_runs_joint_strategy_with_requested_density(tmp_path, monkeypatch, extra, points):
     path = tmp_path / "new.json"
     server = "http://127.0.0.1:12345"
-    calls = []
-    headless = "--headless-sim" in extra
-    if headless:
-        service = SimpleNamespace(directory=tmp_path, simulated_seconds=lambda: 0.,
-                                  manifest={"firmware_initial": {"M666": reply}})
-        monkeypatch.setattr(headless_sim, "HeadlessSimulation", lambda *_: nullcontext(service))
-
-    def read(self, target, command):
-        assert not path.with_suffix(".bootstrap_state.json").exists()
-        calls.append((target, command))
-        return reply
 
     def collect(self, command):
-        assert calls == ([(server, "M666")] if reply and not headless else [])
-        assert ("--joint-sweeps" in command) == joint
+        assert "--joint-sweeps" in command
         assert cli._arg_value(command, "--sweepPoints") == points
         raise cli.subprocess.CalledProcessError(1, command)
 
-    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", read)
     monkeypatch.setattr(cli.BrowserCollector, "collect", collect)
     assert cli.main(["--sim", "--machine-type", "hp3", "--dataset", str(path),
                      *extra, "--collector-args", "--server", server]) == 2
     assert path.with_suffix(".bootstrap_state.json").exists()
-    assert "Sweep strategy: " + ("joint" if joint else "dense") in path.with_suffix(".full_auto.log").read_text()
-
-
-@pytest.mark.parametrize("extra", [["--solve-optimizer", "trf"], ["--no-pointwise-filtering"]])
-@pytest.mark.parametrize("buildup", [0., .6366])
-def test_custom_ellipse_options_follow_live_preflight(tmp_path, monkeypatch, capsys, extra, buildup):
-    path = tmp_path / "new.json"
-    server = "http://127.0.0.1:12345"
-    calls = []
-
-    def read(self, target, command):
-        calls.append((target, command))
-        return f"M666 Q{buildup} S20000"
-
-    def collect(command, **kwargs):
-        assert "--joint-sweeps" not in command
-        calls.append("collect")
-        raise cli.subprocess.CalledProcessError(1, command)
-
-    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", read)
-    monkeypatch.setattr(cli.subprocess, "Popen", collect)
-    assert cli.main(["--machine-type", "hp3", "--dataset", str(path),
-                     *extra, "--collector-args", "--server", server]) == 2
-    assert calls == [(server, "M666")] + (["collect"] if buildup else [])
-    assert path.with_suffix(".bootstrap_state.json").exists() == bool(buildup)
-    if not buildup:
-        assert "Custom ellipse settings" in capsys.readouterr().out
+    assert "Sweep strategy: joint" in path.with_suffix(".full_auto.log").read_text()
 
 
 def test_missing_force_scale_prevents_validation():
@@ -417,22 +371,19 @@ def test_known_buildup_uses_firmware_curve_for_both_estimation_and_planning(tmp_
         np.testing.assert_allclose(row["force_n"], expected["force_n"])
 
 
-@pytest.mark.parametrize("machine", ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"])
-def test_new_standard_hangprinters_use_joint_but_specialized_modes_keep_their_fit(tmp_path, monkeypatch, machine):
+@pytest.mark.parametrize("machine", ["slideprinter", "hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"])
+def test_all_supported_machines_use_joint_and_reject_retired_flags(tmp_path, monkeypatch, machine):
     monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.joint_sweeps)
     args = ["--machine-type", machine, "--dataset", str(tmp_path / "new.json")]
     assert cli.main(args) is True
     assert cli.main(args + ["--force-contrast", "--compliance-probe"]) is True
     assert cli.main(args + ["--write-sweep-config", str(tmp_path / "next.cfg")]) is True
-    for extra in (["--solve-optimizer", "trf"], ["--no-pointwise-filtering"]):
-        with pytest.raises(SystemExit):
-            cli.main(args + ["--joint-sweeps", *extra])
     if machine == "hangprinter_5_pulley_reduced":
         assert cli.main(args + ["--matched-pairs"]) is True
-    for extra in (["--find-radii", "global"], ["--find-buildup-factor"],
-                  ["--precision", "0"], ["--no-equal-strain"],
-                  ["--collector-args", "--line-layering"]):
-        assert cli.main(args + extra) is False
+    for extra in (["--solve-optimizer", "trf"], ["--no-pointwise-filtering"],
+                  ["--find-radii", "global"], ["--find-buildup-factor"], ["--precision", "0"]):
+        with pytest.raises(SystemExit):
+            cli.main(args + extra)
     monkeypatch.setattr(cli, "_run_full_auto", lambda args, *_: args.sweep_points)
     assert cli.main(args) == 4
     assert cli.main(args + ["--sweep-points", "6"]) == 6
@@ -619,7 +570,6 @@ def test_remeasurement_replay_does_not_fall_back_after_failed_validation(tmp_pat
     def unexpected(*args, **kwargs):
         pytest.fail("A failed joint validation must stop before any fallback or firmware write")
 
-    monkeypatch.setattr(cli, "fit_for_planning", unexpected)
     monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", unexpected)
     assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path),
                      "--no-collect", "--dense-sweeps", "--collector-args", "--server", "http://localhost:12345"]) == 2
