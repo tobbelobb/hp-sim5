@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from autocal.tools.benchmark_history import (  # noqa: E402
@@ -169,42 +168,31 @@ def plan(machines):
     return selected
 
 
-def run_group(machines, directory):
-    """Keep process isolation and continue the other cases after a failure."""
+def run_benchmark(machine, directory):
+    """Run and review one machine using the shared simulator build."""
+    output = directory / machine
+    output.mkdir(parents=True, exist_ok=True)
     built = os.environ['BUILD_OUTCOME'] == 'success'
     failed = not built
-    rows = None
-    for machine in machines:
-        output = directory / machine
-        print(f'::group::Autocal {machine}', flush=True)
-        try:
-            output.mkdir(parents=True, exist_ok=True)
-            if built:
-                result = subprocess.run(
-                    ['.venv/bin/python', '-m', 'pytest', '-s', '-m', 'heavy',
-                     f'autocal/tests/test_autocal_benchmark.py::test_benchmark_{machine}'],
-                    cwd=ROOT, env=dict(os.environ, AUTOCAL_BENCHMARK_OUTPUT=str(output),
-                                       AUTOCAL_BENCHMARK_PREBUILT='1'))
-                failed |= result.returncode != 0
-            path = output / f'{machine}.jsonl'
-            if not path.exists():
-                failed = True
-                row = measurement(git('rev-parse', 'HEAD'), machine, ci=True)
-                row.update(status='setup-failed', reason='Benchmark job failed before recording a result')
-                path.write_text(results_text([row]))
-            current, = read_results(path)
-            failed |= current['status'] != 'ok'
-            if current['status'] == 'ok' and rows is None:
-                rows = remote_history()[1]
-            smoke = os.environ.get('HP5R_SMOKE_OUTCOME') if machine == HP5R_STRESS else None
-            summary = review_measurement(current, rows or [], smoke=smoke)
-            with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output_file:
-                output_file.write('\n'.join(summary) + '\n')
-        except Exception:
-            traceback.print_exc()
-            failed = True
-        finally:
-            print('::endgroup::', flush=True)
+    if built:
+        result = subprocess.run(
+            ['.venv/bin/python', '-m', 'pytest', '-s', '-m', 'heavy',
+             f'autocal/tests/test_autocal_benchmark.py::test_benchmark_{machine}'],
+            cwd=ROOT, env=dict(os.environ, AUTOCAL_BENCHMARK_OUTPUT=str(output),
+                               AUTOCAL_BENCHMARK_PREBUILT='1'))
+        failed = result.returncode != 0
+    path = output / f'{machine}.jsonl'
+    if not path.exists():
+        row = measurement(git('rev-parse', 'HEAD'), machine, ci=True)
+        row.update(status='setup-failed', reason='Benchmark job failed before recording a result')
+        path.write_text(results_text([row]))
+    current, = read_results(path)
+    failed |= current['status'] != 'ok'
+    rows = remote_history()[1] if current['status'] == 'ok' else []
+    smoke = os.environ.get('HP5R_SMOKE_OUTCOME') if machine == HP5R_STRESS else None
+    summary = review_measurement(current, rows, smoke=smoke)
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output_file:
+        output_file.write('\n'.join(summary) + '\n')
     return int(failed)
 
 
@@ -215,7 +203,7 @@ def main():
     select.add_argument('machines', nargs='+', choices=MACHINES)
     run = actions.add_parser('run')
     run.add_argument('output', type=Path)
-    run.add_argument('machines', nargs='+', choices=MACHINES)
+    run.add_argument('machine', choices=MACHINES)
     merge = actions.add_parser('collect')
     merge.add_argument('artifacts', type=Path)
     args = parser.parse_args()
@@ -223,14 +211,12 @@ def main():
         collect(args.artifacts)
         return
     if args.action == 'run':
-        return run_group(args.machines, args.output)
+        return run_benchmark(args.machine, args.output)
     if len(args.machines) > 4:
         parser.error('Each CI group has four artifact upload slots')
     selected = plan(args.machines)
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
         print(f'run={str(bool(selected)).lower()}', file=output)
-        print(f'smoke={str(HP5R_STRESS in selected).lower()}', file=output)
-        print('machines=' + ' '.join(selected), file=output)
         for slot, machine in enumerate(selected, 1):
             print(f'slot{slot}={machine}', file=output)
 
