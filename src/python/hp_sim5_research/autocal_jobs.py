@@ -39,49 +39,28 @@ def settings(args):
     if result['recording_mode'] not in ('none', 'events', 'sampled', 'full'):
         raise ValueError('recording_mode must be none, events, sampled or full')
     for key in ('find_radii', 'find_buildup_factor'):
-        if result[key] not in ('off', 'global', 'per-anchor'):
-            raise ValueError(f'{key} must be off, global or per-anchor')
-    if not result['layering'] and (result['buildup_factor'] != 0 or result['find_buildup_factor'] != 'off'):
-        raise ValueError('Nonzero or fitted buildup requires layering')
-    optimizer = dict(mode='fast', solver='lbfgsb', solve_iterations=400, solve_restarts=4,
-                     spool_outer_iters=3)
-    supplied = args.get('optimizer', {})
-    if not isinstance(supplied, dict) or set(supplied) - (set(optimizer) | {'r0_bounds_mm', 'b_bounds'}):
-        raise ValueError('Unknown optimizer setting')
-    optimizer.update(supplied)
-    if optimizer['mode'] not in ('fast', 'fast-fd', 'legacy') or optimizer['solver'] not in ('lbfgsb', 'trf'):
-        raise ValueError('Unknown optimizer mode or solver')
-    for key, high in [('solve_iterations', 2000), ('solve_restarts', 16),
-                      ('spool_outer_iters', 20)]:
-        number(key, optimizer[key], 1, high, integer=True)
-    for key, low, high in [('r0_bounds_mm', 1, 200), ('b_bounds', 0, 2)]:
-        if key in optimizer:
-            bounds = optimizer[key]
-            if not isinstance(bounds, list) or len(bounds) != 2:
-                raise ValueError(f'{key} must contain two bounds')
-            for value in bounds:
-                number(key, value, low, high)
-            if bounds[0] >= bounds[1]:
-                raise ValueError(f'{key} must be increasing')
+        if result[key] != 'off':
+            raise ValueError(f'{key} is retired; joint calibration uses configured spool parameters')
+    if not result['layering'] and result['buildup_factor'] != 0:
+        raise ValueError('Nonzero buildup requires layering')
+    if args.get('optimizer'):
+        raise ValueError('optimizer overrides are retired; joint calibration uses the unified estimator')
     strategy = args.get('sweep_strategy', 'auto')
     if strategy not in ('auto', 'joint', 'dense'):
         raise ValueError('sweep_strategy must be auto, joint or dense')
     machine_type = machines.scene(machine)['machine_type']
-    standard = (machine_type in JOINT_MACHINES and not result['layering']
-                and 'base_radii_mm' not in args and 'buildup_factor' not in args and not args.get('optimizer')
-                and result['find_radii'] == result['find_buildup_factor'] == 'off')
-    if strategy == 'joint' and not standard:
-        raise ValueError('Joint jobs require a standard Hangprinter without spool or optimizer overrides')
-    joint = standard
-    result['sweep_strategy'] = 'joint' if joint else 'dense'
-    budgets = dict(max_steps=JOINT_ATTEMPTS if joint else 20, sweep_points=JOINT_POINTS if joint and strategy != "dense" else 20,
-                   wall_timeout_s=3600,
-                   max_physics_steps=5_000_000, threads=1)
+    if machine_type not in JOINT_MACHINES:
+        raise ValueError(f'{machine["name"]} ({machine_type}) is not supported by joint calibration')
+    if 'base_radii_mm' in args or 'buildup_factor' in args:
+        raise ValueError('Joint jobs use the configured spool settings without M666 overrides')
+    result['sweep_strategy'] = 'dense' if strategy == 'dense' else 'joint'
+    budgets = dict(max_steps=JOINT_ATTEMPTS, sweep_points=20 if strategy == 'dense' else JOINT_POINTS,
+                   wall_timeout_s=3600, max_physics_steps=5_000_000, threads=1)
     supplied = args.get('budgets', {})
     if not isinstance(supplied, dict) or set(supplied) - set(budgets):
         raise ValueError('Unknown budget setting')
     budgets.update(supplied)
-    for key, low, high in [('max_steps', MIN_PROFILED_PATHS if joint else 1, 100), ('sweep_points', 3, 100),
+    for key, low, high in [('max_steps', MIN_PROFILED_PATHS, 100), ('sweep_points', 3, 100),
                            ('wall_timeout_s', 1, 14400), ('max_physics_steps', 1, 10_000_000), ('threads', 1, 8)]:
         number(key, budgets[key], low, high, integer=True)
     collection = args.get('collection', {})
@@ -97,29 +76,20 @@ def settings(args):
             raise ValueError('Collection forces must satisfy low < mid <= max')
     if 'sensor_collection_force_n' in collection:
         number('sensor_collection_force_n', collection['sensor_collection_force_n'], .001, 10)
-    result.update(optimizer=optimizer, budgets=budgets, collection=dict(collection))
+    result.update(budgets=budgets, collection=dict(collection))
     return result
 
 
 def command(root, directory, config):
-    opt, budget = config['optimizer'], config['budgets']
+    budget = config['budgets']
     machine = machines.machine(config['machine'])
     argv = [str(root / '.venv/bin/python'), 'autocal/autocal.py', '--headless-sim',
             '--recording-mode', config['recording_mode'],
             '--machine-type', machines.scene(machine)['machine_type'], '--dataset', str(directory / 'sweeps.json'),
-            '--rrf-config', firmware_path(machine), '--stage-artifacts', str(directory / 'sweeps.stages')]
-    if config['sweep_strategy'] == 'joint':
-        argv.append('--joint-sweeps')
-    else:
-        argv += ['--dense-sweeps', '--base-radii', ','.join(map(str, config['base_radii_mm'])),
-                 '--buildup-factor', str(config['buildup_factor']), '--find-radii', config['find_radii'],
-                 '--find-buildup-factor', config['find_buildup_factor'], '--optimizer-mode', opt['mode'],
-                 '--solve-optimizer', opt['solver']]
-        for key in ('solve_iterations', 'solve_restarts', 'spool_outer_iters'):
-            argv += ['--' + key.replace('_', '-'), str(opt[key])]
-        for key, flag in [('r0_bounds_mm', '--r0-bounds'), ('b_bounds', '--b-bounds')]:
-            if key in opt:
-                argv += [flag, ','.join(map(str, opt[key]))]
+            '--rrf-config', firmware_path(machine), '--stage-artifacts', str(directory / 'sweeps.stages'),
+            '--joint-sweeps']
+    if config['sweep_strategy'] == 'dense':
+        argv.append('--dense-sweeps')
     for key in ('max_steps', 'sweep_points'):
         argv += ['--' + key.replace('_', '-'), str(budget[key])]
     collector = ['--line-layering'] if config['layering'] else []

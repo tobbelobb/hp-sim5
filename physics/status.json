@@ -210,7 +210,7 @@
           ],
           "touches": [
             "autocal/pose_fit.py",
-            "autocal/stretch_varpro.py",
+            "autocal/closure_fit.py",
             "autocal/compliance.py",
             "autocal/range_model.py"
           ]
@@ -583,7 +583,7 @@
             "A1"
           ],
           "touches": [
-            "autocal/stretch_varpro.py"
+            "autocal/closure_fit.py"
           ]
         },
         {
@@ -595,7 +595,7 @@
           ],
           "touches": [
             "autocal/compliance.py",
-            "autocal/stretch_varpro.py"
+            "autocal/closure_fit.py"
           ]
         },
         {
@@ -662,8 +662,7 @@
             "A22"
           ],
           "touches": [
-            "autocal/bootstrap_validation.py",
-            "autocal/planning_pass.py"
+            "autocal/design.py"
           ]
         },
         {

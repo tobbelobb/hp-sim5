@@ -46,9 +46,9 @@ def source_hash(directories=("src/js", "hp-sim-3d/app", "src/wasm/cable_solver/s
 class HeadlessSimulation:
     def __init__(self, args, collector_args):
         self.config = _resolve_sim_config(
-            machine_type=args.machine_type, find_radii_mode=args.find_radii,
-            find_buildup_mode=args.find_buildup_factor, rrf_config=args.rrf_config,
-            config=args.config, layering=_arg_has_flag(collector_args, "--line-layering") or bool(getattr(args, "buildup_factor", None)),
+            machine_type=args.machine_type, rrf_config=args.rrf_config,
+            config=args.config,
+            layering=_arg_has_flag(collector_args, "--line-layering") or bool(getattr(args, "buildup_factor", None)),
         )
         self.scene = Path(os.environ.get("HP_SIM5_AUTOCAL_SCENE") or
                           REPO_ROOT / catalogued_machine(args.machine_type)["scene"]).resolve()

@@ -16,10 +16,9 @@ from typing import Dict, List, Sequence
 
 import numpy as np
 
-from autocal.dataset_roles import is_equal_strain
+from autocal.dataset_roles import is_equal_strain, is_projected_dataset
 from autocal.active_learning import SweepConfig, dataset_sweep_configs
 from autocal.pose_planning import predict_sweep_positions
-from autocal.projection_mode import resolve_projection_mode
 
 GRAVITY_M_PER_S2 = 9.81
 # Predict a broad arc; collection is restricted to the resulting feasible table.
@@ -365,7 +364,7 @@ def write_sensor_force_profile(
 def profile_policy_error(dataset: dict, *, allow_force_contrast: bool = False):
     """Refuse continuation across incompatible force-table policies."""
     flags = [(sweep.get("metadata") or {}).get("sensor_force_profile", False) for sweep in dataset.get("sweeps", [])]
-    if not any(flags) or resolve_projection_mode(dataset) is True:
+    if not any(flags) or is_projected_dataset(dataset):
         return None
     if not all(flags):
         return "Cannot continue mixed profiled and constant-force measurement data"
