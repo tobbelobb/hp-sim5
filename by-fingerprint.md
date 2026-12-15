@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 01de6fefb1 | v2 37674ef946254fe4c8b8 | 2026-12-15T12:36 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 e74a55fdbb13db432963 | 2026-12-15T12:26 | 2/2 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
 | f9ad17f1b4 | v2 a89c4daebec40f7a08bd | 2026-12-15T12:22 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 e6c40ac4f2722cf1cb94 | 2026-12-15T12:16 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
@@ -135,6 +136,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 01de6fefb1 | v2 5699bf6cc7df79b551d8 | 2026-12-15T12:36 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 34ed95134e6aa65110a0 | 2026-12-15T12:26 | 2/2 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
 | f9ad17f1b4 | v2 4030422428d44d33c82f | 2026-12-15T12:22 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 9f3326a8d80364158b8a | 2026-12-15T12:16 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
@@ -262,6 +264,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 01de6fefb1 | v2 f22c86ae2167d3b56b27 | 2026-12-15T12:36 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 5ecf100d6d1be00b55c0 | 2026-12-15T12:26 | 2/2 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
 | f9ad17f1b4 | v2 df9bb1c648ff94920898 | 2026-12-15T12:22 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 714215637f6c30514a73 | 2026-12-15T12:16 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
@@ -389,6 +392,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 01de6fefb1 | v2 16bd7cb3eb742f7e4163 | 2026-12-15T12:36 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 9fa36534386aa49f6ad7 | 2026-12-15T12:26 | 2/2 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
 | f9ad17f1b4 | v2 ab222a2e833a590f6664 | 2026-12-15T12:22 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 1e304374ea8cceb082d8 | 2026-12-15T12:16 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
@@ -516,6 +520,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 01de6fefb1 | v2 b234042448e9cf918b6c | 2026-12-15T12:36 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 49df6021f1161ac0922d | 2026-12-15T12:26 | 2/2 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
 | f9ad17f1b4 | v2 6719c643e793de6f3c37 | 2026-12-15T12:22 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 05e49b8629f97353cb06 | 2026-12-15T12:16 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
@@ -568,6 +573,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 01de6fefb1 | v2 2d48d04bd70201a4078c | 2026-12-15T12:36 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #222 from tobbelobb/simplify/autocal-control-js |
 | d42dd07dc8 | v2 1df0013678b2381a0ec7 | 2026-12-15T12:26 | 2/2 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #213 from tobbelobb/simplify/klipper-unified-playback |
 | f9ad17f1b4 | v2 cfea1875d734c992b953 | 2026-12-15T12:22 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #217 from tobbelobb/simplify/hp-sim-3d-app-and-scene-loader |
 | bb6898003a | v2 39108a1fe340b2c08dd7 | 2026-12-15T12:16 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #216 from tobbelobb/simplify/scripts-python-and-rrf-host-dead |
