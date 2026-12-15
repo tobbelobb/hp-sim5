@@ -1,15 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createSimulatorTransport } from '../shared/simulatorTransport.mjs';
-import { replyClockSample } from '../shared/forceObservation.js';
 import {
-  MCU_CLOCK_HZ_KLIPPER_HOST,
-} from './klipperFirmwareModel.js';
+  computeRelativeEncoderValues,
+  formatEncoderReply,
+  isEncoderQuery,
+  parseM569Tokens,
+  splitTerminalLines,
+  unpackEncoderResolverResult,
+} from '../shared/firmwareBridgeUtils.js';
+import { MCU_CLOCK_HZ_KLIPPER_HOST } from './klipperFirmwareModel.js';
 import { KlipperMcuCommandPlayer } from './klipperMcuCommandPlayer.js';
-import {
-  buildMotorCatalogFromConfig,
-  resolveMotorToken,
-} from './klipperMotorAddressConfig.js';
+import { buildMotorCatalogFromConfig, resolveMotorToken } from './klipperMotorAddressConfig.js';
 
 const DEFAULT_MOTION_IDLE_MS = 650;
 const DEFAULT_MOTION_END_TIME_TOLERANCE_S = 0.010;
@@ -20,182 +22,77 @@ const GCODE_SCRIPT_TIMEOUT_MARGIN_MS = 5_000;
 // lookahead and for the periodic motion_report callbacks to run.
 const MAX_MOTION_HISTORY_WINDOW_S = 25;
 
-function splitTerminalLines(response) {
-  return String(response)
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd())
-    .filter((line) => line.length > 0);
-}
-
-function parseMotorTokens(gcode) {
-  if (typeof gcode !== 'string' || !/^M569\.3\b/i.test(gcode.trim())) {
-    return { tokens: [], setReference: false };
-  }
-  const pMatch = gcode.match(/P([A-Za-z0-9_:\.]+)/i);
-  const tokens = pMatch ? pMatch[1].split(':').map((value) => value.trim()).filter(Boolean) : [];
-  const setReference = /\bS(?:\s|$|-?[0-9])/i.test(gcode);
-  return { tokens, setReference };
-}
-
-function isEncoderQuery(gcode) {
-  return typeof gcode === 'string' && /^M569\.3\b/i.test(gcode.trim());
-}
-
-function parseForceModeCommand(gcode) {
-  if (typeof gcode !== 'string' || !/^M569\.4\b/i.test(gcode.trim())) {
-    return { tokens: [] };
-  }
-  const pMatch = gcode.match(/P([A-Za-z0-9_:\.]+)/i);
-  const tokens = pMatch ? pMatch[1].split(':').map((value) => value.trim()).filter(Boolean) : [];
-  return { tokens };
-}
-
-function parseForceModeReplyTokens(replyText) {
-  return String(replyText || '')
-    .split(',')
-    .map((token) => token.trim())
-    .filter((token) => token.length > 0);
-}
-
-// Autocal sends raw motor moves (G1 H2) with RRF's Hangprinter axis letters:
-// anchor i is the i-th of X Y Z U V W A B. Klipper names the same anchor
-// stepper_<a + i>, so the letters must be translated by anchor index.
-const GCODE_AXIS_TO_ANCHOR_INDEX = new Map([...'XYZUVWAB'].map((letter, index) => [letter, index]));
-
-function normalizeAnchorIndexForGcode(gcodeAxis) {
-  const upper = String(gcodeAxis || '').trim().toUpperCase();
-  return GCODE_AXIS_TO_ANCHOR_INDEX.has(upper) ? GCODE_AXIS_TO_ANCHOR_INDEX.get(upper) : null;
-}
+// Autocal G1 H2 uses RRF axis letters. Klipper names the same motors
+// stepper_a, stepper_b, and so on by anchor index.
+const GCODE_AXIS_TO_ANCHOR_INDEX = new Map([...'XYZUVWAB'].map((letter, idx) => [letter, idx]));
 
 function parseRelativeForceMoveGcode(gcode) {
   const text = String(gcode || '').trim();
-  if (!/^G0?1\b/i.test(text) || !/\bH2\b/i.test(text)) {
-    return null;
-  }
+  if (!/^G0?1\b/i.test(text) || !/\bH2\b/i.test(text)) return null;
   const feedMatch = text.match(/\bF(-?[0-9]+(?:\.[0-9]+)?)/i);
-  const feedMmPerMin = feedMatch ? Number.parseFloat(feedMatch[1]) : null;
-  const velocityMmPerS = Number.isFinite(feedMmPerMin) && feedMmPerMin > 0
-    ? feedMmPerMin / 60
-    : 1;
-
+  const feed = feedMatch ? Number.parseFloat(feedMatch[1]) : null;
+  const velocityMmPerS = Number.isFinite(feed) && feed > 0 ? feed / 60 : 1;
   const axisMoves = [];
-  const axisPattern = /\b([A-Za-z])(-?[0-9]+(?:\.[0-9]+)?)/g;
-  let match = axisPattern.exec(text);
-  while (match) {
-    const axis = String(match[1]).toUpperCase();
-    if (axis !== 'G' && axis !== 'H' && axis !== 'F') {
-      const distanceMm = Number.parseFloat(match[2]);
-      if (Number.isFinite(distanceMm)) {
-        axisMoves.push({ axis, distanceMm });
-      }
-    }
-    match = axisPattern.exec(text);
+  for (const [, rawAxis, rawDist] of text.matchAll(/\b([A-Za-z])(-?[0-9]+(?:\.[0-9]+)?)/g)) {
+    const axis = rawAxis.toUpperCase();
+    if (axis === 'G' || axis === 'H' || axis === 'F') continue;
+    const distanceMm = Number.parseFloat(rawDist);
+    if (Number.isFinite(distanceMm)) axisMoves.push({ axis, distanceMm });
   }
-
-  if (axisMoves.length === 0) {
-    return null;
-  }
-
-  return {
-    axisMoves,
-    velocityMmPerS,
-  };
+  return axisMoves.length > 0 ? { axisMoves, velocityMmPerS } : null;
 }
 
 function estimateForceMoveDurationSeconds(distanceMm, velocityMmPerS, accelMmPerS2 = 0) {
-  const distance = Math.abs(Number(distanceMm));
-  const velocity = Number(velocityMmPerS);
-  const accel = Math.max(0, Number(accelMmPerS2));
-  if (!Number.isFinite(distance) || !Number.isFinite(velocity) || velocity <= 0) {
-    return null;
-  }
-  if (!Number.isFinite(accel) || accel <= 0 || distance === 0) {
-    return distance / velocity;
-  }
-  let cruiseVelocity = velocity;
-  const maxCruiseV2 = distance * accel;
-  if (maxCruiseV2 < (cruiseVelocity ** 2)) {
-    cruiseVelocity = Math.sqrt(maxCruiseV2);
-  }
-  const accelTime = cruiseVelocity / accel;
-  const accelDecelDistance = accelTime * cruiseVelocity;
-  const cruiseTime = Math.max(0, (distance - accelDecelDistance) / cruiseVelocity);
-  return accelTime + cruiseTime + accelTime;
+  const dist = Math.abs(Number(distanceMm));
+  const vel = Number(velocityMmPerS);
+  const acc = Math.max(0, Number(accelMmPerS2));
+  if (!Number.isFinite(dist) || !Number.isFinite(vel) || vel <= 0) return null;
+  if (!Number.isFinite(acc) || acc <= 0 || dist === 0) return dist / vel;
+  const cruiseV = Math.min(vel, Math.sqrt(dist * acc));
+  const tAcc = cruiseV / acc;
+  return 2 * tAcc + Math.max(0, (dist - tAcc * cruiseV) / cruiseV);
 }
 
 function estimateForceMoveScriptDurationSeconds(gcode) {
-  const lines = String(gcode || '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length === 0) {
-    return null;
-  }
-  let totalDurationSeconds = 0;
-  let sawForceMove = false;
+  const lines = String(gcode || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+  let total = 0;
   for (const line of lines) {
-    if (!/^FORCE_MOVE\b/i.test(line)) {
-      return null;
-    }
-    const distanceMatch = line.match(/\bDISTANCE=(-?[0-9]+(?:\.[0-9]+)?)/i);
-    const velocityMatch = line.match(/\bVELOCITY=(-?[0-9]+(?:\.[0-9]+)?)/i);
-    const accelMatch = line.match(/\bACCEL=(-?[0-9]+(?:\.[0-9]+)?)/i);
-    const durationSeconds = estimateForceMoveDurationSeconds(
-      distanceMatch ? Number.parseFloat(distanceMatch[1]) : null,
-      velocityMatch ? Number.parseFloat(velocityMatch[1]) : null,
-      accelMatch ? Number.parseFloat(accelMatch[1]) : 0,
-    );
-    if (!Number.isFinite(durationSeconds)) {
-      return null;
-    }
-    totalDurationSeconds += durationSeconds;
-    sawForceMove = true;
+    if (!/^FORCE_MOVE\b/i.test(line)) return null;
+    const dist = line.match(/\bDISTANCE=(-?[0-9]+(?:\.[0-9]+)?)/i);
+    const vel = line.match(/\bVELOCITY=(-?[0-9]+(?:\.[0-9]+)?)/i);
+    const acc = line.match(/\bACCEL=(-?[0-9]+(?:\.[0-9]+)?)/i);
+    const dur = estimateForceMoveDurationSeconds(dist?.[1] ?? null, vel?.[1] ?? null, acc?.[1] ?? 0);
+    if (!Number.isFinite(dur)) return null;
+    total += dur;
   }
-  return sawForceMove ? totalDurationSeconds : null;
+  return total;
 }
 
-function buildDriverLookupCatalog({
-  configPath = null,
-  driverToAxis = null,
-} = {}) {
-  if (driverToAxis && typeof driverToAxis === 'object' && driverToAxis.stepperDescriptors) {
-    return driverToAxis;
-  }
-  if (typeof configPath !== 'string' || configPath.trim().length === 0) {
-    return buildMotorCatalogFromConfig(null);
-  }
-  const resolvedConfigPath = path.resolve(configPath);
-  return fs.existsSync(resolvedConfigPath)
-    ? buildMotorCatalogFromConfig(resolvedConfigPath)
-    : buildMotorCatalogFromConfig(null);
+function buildDriverLookupCatalog({ configPath = null, driverToAxis = null } = {}) {
+  if (driverToAxis?.stepperDescriptors) return driverToAxis;
+  const resolved = typeof configPath === 'string' && configPath.trim() ? path.resolve(configPath) : null;
+  return buildMotorCatalogFromConfig(resolved && fs.existsSync(resolved) ? resolved : null);
 }
 
 function resolveMotorTokens(tokens, catalog) {
   const resolved = [];
   for (const token of tokens) {
     const entry = resolveMotorToken(token, catalog);
-    if (entry.error) {
-      return { error: entry.error };
-    }
+    if (entry.error) return { error: entry.error };
     resolved.push(entry.resolved);
   }
   return { resolved };
 }
 
-// The live API streams Klipper's logical step counts (dump_stepper). The simulator stands
-// in for the MCU and the motor, which see the physical direction signal, so an inverted
-// stepper (`dir_pin: !...`) turns the other way, exactly as its compiled .serial does.
-// `origin` is the session's MCU position for this stepper (see mcuOrigins).
+// dump_stepper reports logical steps. The simulator follows the physical
+// direction signal, including dir_pin inversion, just like a .serial capture.
 export function toSimulatorStepperBatch(stepperName, batch = {}, { origin = 0, invertDir = false } = {}) {
-  const position = Number(batch.start_mcu_position) || 0;
-  const flip = (entry) => {
-    if (!invertDir) {
-      return entry;
-    }
-    if (Array.isArray(entry)) {
-      return [entry[0], -(Number(entry[1]) || 0), ...entry.slice(2)];
-    }
-    return entry && typeof entry === 'object' ? { ...entry, count: -(Number(entry.count) || 0) } : entry;
+  const pos = Number(batch.start_mcu_position) || 0;
+  const flip = (e) => {
+    if (!invertDir) return e;
+    if (Array.isArray(e)) return [e[0], -(Number(e[1]) || 0), ...e.slice(2)];
+    return e && typeof e === 'object' ? { ...e, count: -(Number(e.count) || 0) } : e;
   };
   return {
     name: stepperName,
@@ -203,22 +100,9 @@ export function toSimulatorStepperBatch(stepperName, batch = {}, { origin = 0, i
     first_time: batch.first_time ?? batch.first_step_time ?? null,
     last_clock: batch.last_clock,
     last_time: batch.last_time ?? batch.last_step_time ?? null,
-    start_mcu_position: invertDir ? origin - position : position - origin,
+    start_mcu_position: invertDir ? origin - pos : pos - origin,
     data: Array.isArray(batch.data) ? batch.data.map(flip) : [],
   };
-}
-
-function formatEncoderReply(values) {
-  if (!Array.isArray(values) || values.length === 0) {
-    return '[ ]';
-  }
-  const formatValue = (value) => {
-    if (!Number.isFinite(value)) {
-      return 'nan';
-    }
-    return value.toFixed(2);
-  };
-  return `[${values.map((value) => formatValue(value)).join(', ')}, ]`;
 }
 
 function createSettler(session, motionIdleMs) {
@@ -229,49 +113,29 @@ function createSettler(session, motionIdleMs) {
         clearTimeout(timer);
         timer = null;
       }
+      session.motionSettler = null;
       resolve();
     };
     const arm = () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
+      if (timer) clearTimeout(timer);
       timer = setTimeout(finish, motionIdleMs);
     };
-    session.motionSettler = {
-      arm,
-      finish,
-    };
+    session.motionSettler = { arm, finish };
     arm();
   });
 }
 
-function normalizeMotionTime(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function getStepperBatchLastTime(batch = {}) {
-  return normalizeMotionTime(batch.last_time ?? batch.last_step_time);
-}
-
 function getTrapqBatchEndTime(batch = {}) {
-  const data = Array.isArray(batch.data) ? batch.data : [];
-  let maxEndTime = null;
-  for (const entry of data) {
-    if (!Array.isArray(entry)) {
-      continue;
-    }
-    const startTime = normalizeMotionTime(entry[0]);
-    const duration = normalizeMotionTime(entry[1]) ?? 0;
-    if (!Number.isFinite(startTime)) {
-      continue;
-    }
-    const endTime = startTime + duration;
-    maxEndTime = Number.isFinite(maxEndTime)
-      ? Math.max(maxEndTime, endTime)
-      : endTime;
+  let maxEnd = null;
+  for (const entry of Array.isArray(batch.data) ? batch.data : []) {
+    if (!Array.isArray(entry)) continue;
+    const start = Number(entry[0]);
+    const dur = Number(entry[1]);
+    if (!Number.isFinite(start)) continue;
+    const end = start + (Number.isFinite(dur) ? dur : 0);
+    maxEnd = Number.isFinite(maxEnd) ? Math.max(maxEnd, end) : end;
   }
-  return maxEndTime;
+  return maxEnd;
 }
 
 export function buildKlippyBridgeWsHint(wsPort, { host = 'localhost' } = {}) {
@@ -296,63 +160,41 @@ export function createKlipperTerminalBridge({
   encoderTimeoutMs = DEFAULT_ENCODER_TIMEOUT_MS,
   encoderResolver = null,
 } = {}) {
-  if (!client) {
-    throw new Error('createKlipperTerminalBridge() requires a KlippyApiClient instance.');
-  }
+  if (!client) throw new Error('createKlipperTerminalBridge() requires a KlippyApiClient instance.');
 
+  const encoderReferences = new Map();
+  // Each simulator session starts at the first reported MCU position for each
+  // stepper, independent of how far Klipper has moved since its own startup.
+  const mcuOrigins = new Map();
+  const stepperTailClocks = new Map();
   const helpers = createSimulatorTransport({
-    // A reset world counts encoder and motor angles from a new zero.
     onReset: () => {
       encoderReferences.clear();
       mcuOrigins.clear();
       stepperTailClocks.clear();
     },
-    wsPort,
-    quiet,
-    onClientChange,
-    onBroadcast,
+    wsPort, quiet, onClientChange, onBroadcast,
   });
 
-  const resolvedDriverCatalog = buildDriverLookupCatalog({
-    configPath,
-    driverToAxis,
-  });
-
-  const resolveStepperByAnchorIndex = (() => {
-    const byAnchorIndex = new Map();
-    const descriptors = Array.isArray(resolvedDriverCatalog?.stepperDescriptors)
-      ? resolvedDriverCatalog.stepperDescriptors
-      : [];
-    for (const descriptor of descriptors) {
-      const anchorIndex = descriptor?.anchorIndex;
-      if (!Number.isInteger(anchorIndex) || byAnchorIndex.has(anchorIndex)) {
-        continue;
-      }
-      byAnchorIndex.set(anchorIndex, descriptor);
+  const catalog = buildDriverLookupCatalog({ configPath, driverToAxis });
+  const byAnchorIndex = new Map();
+  for (const desc of catalog?.stepperDescriptors || []) {
+    if (Number.isInteger(desc?.anchorIndex) && !byAnchorIndex.has(desc.anchorIndex)) {
+      byAnchorIndex.set(desc.anchorIndex, desc);
     }
-    return (anchorIndex) => byAnchorIndex.get(anchorIndex) || null;
-  })();
+  }
 
   const rewriteGcodeLine = (gcode) => {
     const parsed = parseRelativeForceMoveGcode(gcode);
-    if (!parsed) {
-      return gcode;
-    }
-    const forceMoveLines = [];
+    if (!parsed) return gcode;
+    const lines = [];
     for (const move of parsed.axisMoves) {
-      const anchorIndex = normalizeAnchorIndexForGcode(move.axis);
-      const descriptor = anchorIndex === null ? null : resolveStepperByAnchorIndex(anchorIndex);
-      if (!descriptor?.stepperName) {
-        return gcode;
-      }
-      forceMoveLines.push(
-        `FORCE_MOVE STEPPER=${descriptor.stepperName} DISTANCE=${move.distanceMm} VELOCITY=${parsed.velocityMmPerS} ACCEL=500`,
-      );
+      const idx = GCODE_AXIS_TO_ANCHOR_INDEX.get(move.axis);
+      const desc = idx != null ? byAnchorIndex.get(idx) : null;
+      if (!desc?.stepperName) return gcode;
+      lines.push(`FORCE_MOVE STEPPER=${desc.stepperName} DISTANCE=${move.distanceMm} VELOCITY=${parsed.velocityMmPerS} ACCEL=500`);
     }
-    if (forceMoveLines.length === 0) {
-      return gcode;
-    }
-    return forceMoveLines.join('\n');
+    return lines.length > 0 ? lines.join('\n') : gcode;
   };
 
   const estimateGcodeScriptTimeoutMs = (gcode, fallbackMs = DEFAULT_GCODE_SCRIPT_TIMEOUT_MS) => {
@@ -368,15 +210,8 @@ export function createKlipperTerminalBridge({
     return Math.min(maxTimeoutMs, Math.max(baseTimeoutMs, moveTimeoutMs));
   };
 
-  const stepperSubscriptionIds = new Map();
-  const trapqSubscriptionIds = new Map();
-  const encoderReferences = new Map();
-  // Klipper counts MCU positions from its own start. The simulator counts a session's
-  // motor angles from where each stepper stood when the session began: the start of
-  // its first batch in that session. A late batch from an earlier session sets only
-  // its own session's origin.
-  const mcuOrigins = new Map();
-  const stepperTailClocks = new Map();
+  const stepperSubs = new Map();
+  const trapqSubs = new Map();
   let activeSession = null;
   let resetting = false;
   let needsFirmwareDrain = false;
@@ -389,44 +224,21 @@ export function createKlipperTerminalBridge({
     if (hasRunCommand) invalidateMotion('Klippy disconnected during the motion session');
   };
   client.on?.('disconnected', onDisconnect);
-  const logDebug = typeof debugLog === 'function' ? debugLog : null;
+  const emitDebug = typeof debugLog === 'function' ? debugLog : () => {};
   const resolveEncoderAngles = typeof encoderResolver === 'function'
     ? encoderResolver
     : helpers.wss
       ? async ({ axes, timeoutMs }) => {
-        const response = await helpers.sendEncoderRequest(
-          axes,
-          Number.isFinite(timeoutMs)
-            ? Math.max(1, Math.min(timeoutMs, 5000))
-            : encoderTimeoutMs,
-        );
-        if (Array.isArray(response?.anglesDeg)) {
-          return response;
-        }
-        if (Array.isArray(response?.angles)) {
-          return response.angles;
-        }
-        return [];
+        const res = await helpers.sendEncoderRequest(axes, Number.isFinite(timeoutMs) ? Math.max(1, Math.min(timeoutMs, 5000)) : encoderTimeoutMs);
+        return Array.isArray(res?.anglesDeg) ? res : (Array.isArray(res?.angles) ? res.angles : []);
       }
       : null;
 
-  const emitDebug = (event, payload = {}) => {
-    if (!logDebug) {
-      return;
-    }
-    logDebug(event, payload);
-  };
-
   const hasStepperCoverageForPlannedMotion = (session) => {
-    if (!session) {
-      return false;
-    }
-    const plannedEndTime = session.plannedMotionEndTime;
-    const maxStepperLastTime = session.maxStepperLastTime;
-    if (!Number.isFinite(plannedEndTime) || !Number.isFinite(maxStepperLastTime)) {
-      return false;
-    }
-    return maxStepperLastTime >= (plannedEndTime - motionEndTimeToleranceS);
+    const { plannedMotionEndTime, maxStepperLastTime } = session;
+    return Number.isFinite(plannedMotionEndTime)
+      && Number.isFinite(maxStepperLastTime)
+      && maxStepperLastTime >= plannedMotionEndTime - motionEndTimeToleranceS;
   };
 
   const motionPlayer = new KlipperMcuCommandPlayer({ clockHz });
@@ -477,277 +289,127 @@ export function createKlipperTerminalBridge({
     }
     session.stepperBatches.push(toSimulatorStepperBatch(stepperName, batch, {
       origin: mcuOrigins.get(originKey),
-      invertDir: Boolean(resolvedDriverCatalog?.stepperByName?.get(stepperName)?.invertDir),
+      invertDir: Boolean(catalog?.stepperByName?.get(stepperName)?.invertDir),
     }));
-    const lastTime = getStepperBatchLastTime(batch);
+    const lastTime = Number(batch.last_time ?? batch.last_step_time);
     if (Number.isFinite(lastTime)) {
-      session.maxStepperLastTime = Number.isFinite(session.maxStepperLastTime)
-        ? Math.max(session.maxStepperLastTime, lastTime)
-        : lastTime;
+      session.maxStepperLastTime = Number.isFinite(session.maxStepperLastTime) ? Math.max(session.maxStepperLastTime, lastTime) : lastTime;
     }
     if (session.motionSettler) {
-      if (!session.failed && hasStepperCoverageForPlannedMotion(session)) {
-        session.motionSettler.finish();
-        return;
-      }
-      session.motionSettler.arm();
+      if (!session.failed && hasStepperCoverageForPlannedMotion(session)) session.motionSettler.finish();
+      else session.motionSettler.arm();
     }
   };
 
-  const handleTrapqBatch = (trapqName, batch = {}) => {
-    emitDebug('api-response', {
-      method: 'motion_report/dump_trapq',
-      channel: 'async',
-      name: trapqName,
-      params: batch,
-    });
+  const handleTrapqBatch = (name, batch = {}) => {
+    emitDebug('api-response', { method: 'motion_report/dump_trapq', channel: 'async', name, params: batch });
     const session = activeSession;
-    if (!session || trapqName !== 'toolhead') {
-      return;
-    }
+    if (!session || name !== 'toolhead') return;
     session.sawMotion = true;
-    session.trapqBatches.push({
-      name: trapqName,
-      data: Array.isArray(batch.data) ? batch.data : [],
-    });
-    const trapqEndTime = getTrapqBatchEndTime(batch);
-    if (Number.isFinite(trapqEndTime)) {
-      session.plannedMotionEndTime = Number.isFinite(session.plannedMotionEndTime)
-        ? Math.max(session.plannedMotionEndTime, trapqEndTime)
-        : trapqEndTime;
+    session.trapqBatches.push({ name, data: Array.isArray(batch.data) ? batch.data : [] });
+    const endTime = getTrapqBatchEndTime(batch);
+    if (Number.isFinite(endTime)) {
+      session.plannedMotionEndTime = Number.isFinite(session.plannedMotionEndTime) ? Math.max(session.plannedMotionEndTime, endTime) : endTime;
     }
     if (session.motionSettler && !session.failed && hasStepperCoverageForPlannedMotion(session)) {
       session.motionSettler.finish();
     }
   };
 
-  const syncMotionSources = async (stepperNames = [], trapqNames = []) => {
-    const normalized = Array.from(new Set(
-      (Array.isArray(stepperNames) ? stepperNames : [])
-        .filter((name) => typeof name === 'string' && name.trim().length > 0)
-        .map((name) => name.trim()),
-    )).sort();
-    const nextNames = new Set(normalized);
-    const normalizedTrapq = Array.from(new Set(
-      (Array.isArray(trapqNames) ? trapqNames : [])
-        .filter((name) => typeof name === 'string' && name.trim().length > 0)
-        .map((name) => name.trim()),
-    )).sort();
-
-    for (const [stepperName, subscriptionId] of stepperSubscriptionIds.entries()) {
-      if (nextNames.has(stepperName)) {
-        continue;
+  const syncSubMap = async (names, subMap, method, idPrefix, handler) => {
+    const clean = Array.from(new Set((Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim()))).sort();
+    const keep = new Set(clean);
+    for (const [name, id] of subMap.entries()) {
+      if (!keep.has(name)) {
+        client.unsubscribe(id);
+        subMap.delete(name);
       }
-      client.unsubscribe(subscriptionId);
-      stepperSubscriptionIds.delete(stepperName);
     }
-
-    for (const stepperName of normalized) {
-      if (stepperSubscriptionIds.has(stepperName)) {
-        continue;
-      }
-      const subscriptionId = `sub:motion:stepper:${stepperName}`;
-      await client.subscribe(
-        'motion_report/dump_stepper',
-        { name: stepperName },
-        (params) => handleStepperBatch(stepperName, params),
-        {
-          id: subscriptionId,
-          onResponse: (result) => {
-            emitDebug('api-response', {
-              method: 'motion_report/dump_stepper',
-              channel: 'initial',
-              name: stepperName,
-              result,
-            });
-          },
-        },
-      );
-      stepperSubscriptionIds.set(stepperName, subscriptionId);
+    for (const name of clean) {
+      if (subMap.has(name)) continue;
+      const id = `${idPrefix}:${name}`;
+      await client.subscribe(method, { name }, (params) => handler(name, params), {
+        id,
+        onResponse: (result) => emitDebug('api-response', { method, channel: 'initial', name, result }),
+      });
+      subMap.set(name, id);
     }
+  };
 
-    const subscribedTrapq = debugTrapq
-      ? normalizedTrapq
-      : normalizedTrapq.filter((name) => name === 'toolhead');
-    const subscribedTrapqNames = new Set(subscribedTrapq);
-
-    if (subscribedTrapq.length === 0) {
-      for (const [trapqName, subscriptionId] of trapqSubscriptionIds.entries()) {
-        client.unsubscribe(subscriptionId);
-        trapqSubscriptionIds.delete(trapqName);
-      }
-      return;
-    }
-
-    for (const [trapqName, subscriptionId] of trapqSubscriptionIds.entries()) {
-      if (subscribedTrapqNames.has(trapqName)) {
-        continue;
-      }
-      client.unsubscribe(subscriptionId);
-      trapqSubscriptionIds.delete(trapqName);
-    }
-
-    for (const trapqName of subscribedTrapq) {
-      if (trapqSubscriptionIds.has(trapqName)) {
-        continue;
-      }
-      const subscriptionId = `sub:motion:trapq:${trapqName}`;
-      await client.subscribe(
-        'motion_report/dump_trapq',
-        { name: trapqName },
-        (params) => handleTrapqBatch(trapqName, params),
-        {
-          id: subscriptionId,
-          onResponse: (result) => {
-            emitDebug('api-response', {
-              method: 'motion_report/dump_trapq',
-              channel: 'initial',
-              name: trapqName,
-              result,
-            });
-          },
-        },
-      );
-      trapqSubscriptionIds.set(trapqName, subscriptionId);
-    }
+  const syncMotionSources = async (steppers = [], trapq = []) => {
+    await syncSubMap(steppers, stepperSubs, 'motion_report/dump_stepper', 'sub:motion:stepper', handleStepperBatch);
+    const trapqTargets = debugTrapq ? trapq : (Array.isArray(trapq) ? trapq.filter((n) => typeof n === 'string' && n.trim() === 'toolhead') : []);
+    await syncSubMap(trapqTargets, trapqSubs, 'motion_report/dump_trapq', 'sub:motion:trapq', handleTrapqBatch);
   };
 
   const handleGcodeOutput = (response) => {
     const lines = splitTerminalLines(response);
-    const session = activeSession;
-    if (!session) {
-      return lines;
-    }
-    for (const line of lines) {
-      session.replyLines.push(line);
-    }
-    if (session.deferLiveOutput) {
-      return [];
-    }
-    if (lines.length > 0) {
-      session.printedLiveOutput = true;
-    }
+    if (!activeSession) return lines;
+    for (const line of lines) activeSession.replyLines.push(line);
+    if (activeSession.deferLiveOutput) return [];
+    if (lines.length > 0) activeSession.printedLiveOutput = true;
     return lines;
   };
 
   const maybeOverrideEncoderReply = async (session) => {
-    if (!session?.isEncoderQuery || typeof resolveEncoderAngles !== 'function') {
-      return null;
-    }
-    const { tokens, setReference } = parseMotorTokens(session.gcode);
-    if (tokens.length === 0) {
-      return null;
-    }
+    if (!session?.isEncoderQuery || typeof resolveEncoderAngles !== 'function') return null;
+    const { tokens, setReference } = parseM569Tokens(session.gcode, /^M569\.3\b/i);
+    if (tokens.length === 0) return null;
+    const resolvedTokens = resolveMotorTokens(tokens, catalog);
+    if (resolvedTokens.error) return resolvedTokens.error;
+    const entries = resolvedTokens.resolved.map((desc) => ({
+      axis: desc?.axis,
+      key: desc?.addressKey || desc?.stepperName || null,
+      invertDir: Boolean(desc?.invertDir),
+    }));
+    const axesForQuery = entries.map((e) => e.axis).filter(Boolean);
+    if (axesForQuery.length === 0) return null;
 
-    const resolvedTokens = resolveMotorTokens(tokens, resolvedDriverCatalog);
-    if (resolvedTokens.error) {
-      return resolvedTokens.error;
-    }
-    const axesForQuery = resolvedTokens.resolved
-      .map((descriptor) => descriptor?.axis)
-      .filter(Boolean);
-    if (axesForQuery.length === 0) {
-      return null;
-    }
-
-    let anglesDeg = null;
+    let unpacked;
     try {
-      const resolverResult = await resolveEncoderAngles({
-        axes: axesForQuery,
-        timeoutMs: encoderTimeoutMs,
-        gcode: session.gcode,
+      const result = await resolveEncoderAngles({ axes: axesForQuery, timeoutMs: encoderTimeoutMs, gcode: session.gcode });
+      unpacked = unpackEncoderResolverResult(result, {
+        setReference,
+        expectedCount: tokens.length,
+        channels: axesForQuery.map((axis, i) => ({ driver: tokens[i], axis })),
       });
-      if (Array.isArray(resolverResult)) {
-        anglesDeg = resolverResult;
-      } else if (resolverResult && Array.isArray(resolverResult.anglesDeg)) {
-        anglesDeg = resolverResult.anglesDeg;
-        if (resolverResult.forceObservation && !setReference && !resolverResult.sessionError
-            && axesForQuery.length === tokens.length && anglesDeg.length === tokens.length
-            && anglesDeg.every(Number.isFinite)) {
-          const clockSample = replyClockSample(resolverResult.simulationClock);
-          session.forceObservation = { ...resolverResult.forceObservation,
-            encoder_channels: axesForQuery.map((axis, i) => ({ driver: tokens[i], axis })),
-            ...(clockSample && { clock_sample: clockSample }) };
-        }
-      }
-    } catch (error) {
-      // Motion that did not run as sent fails the command. An unanswered query never
-      // passes Klipper's own placeholder value off as a reading.
+    } catch (_) {
+      // An unanswered query must not report Klipper's placeholder as a measurement.
       if (helpers.motionGuard.fault) throw helpers.motionGuard.fault;
       return 'Error: M569.3: Message not received';
     }
-    if (!anglesDeg || anglesDeg.length === 0) {
-      return null;
-    }
-
-    const values = [];
-    let encoderIdx = 0;
-    for (const descriptor of resolvedTokens.resolved) {
-      const rawValue = anglesDeg[encoderIdx++];
-      const referenceKey = descriptor?.addressKey || descriptor?.stepperName || null;
-      if (setReference && referenceKey && Number.isFinite(rawValue)) {
-        encoderReferences.set(referenceKey, rawValue);
-      }
-      const reference = referenceKey && encoderReferences.has(referenceKey)
-        ? encoderReferences.get(referenceKey)
-        : 0;
-      const relative = Number.isFinite(rawValue) ? rawValue - reference : null;
-      // Like RRF for a reversed driver, the reply reads in logical (firmware) direction.
-      values.push(Number.isFinite(relative) ? (descriptor?.invertDir ? -relative : relative) : null);
-    }
-    return formatEncoderReply(values);
+    if (!unpacked.anglesDeg?.length) return null;
+    if (unpacked.forceObservation) session.forceObservation = unpacked.forceObservation;
+    // The encoder reply uses the firmware's logical direction.
+    return formatEncoderReply(computeRelativeEncoderValues(entries, unpacked.anglesDeg, encoderReferences, {
+      setReference,
+      invert: (e) => e.invertDir,
+    }));
   };
 
   const maybeBroadcastForceModeReply = (session) => {
-    const { tokens: descriptorTokens } = parseForceModeCommand(session?.gcode);
-    if (!descriptorTokens.length) {
-      return;
-    }
-    const resolved = resolveMotorTokens(descriptorTokens, resolvedDriverCatalog);
-    if (resolved.error) {
-      return;
-    }
-    const replyTokens = parseForceModeReplyTokens(session.replyLines.join('\n'));
-    if (replyTokens.length !== resolved.resolved.length) {
-      return;
-    }
+    const { tokens } = parseM569Tokens(session?.gcode, /^M569\.4\b/i);
+    if (!tokens.length) return;
+    const resolved = resolveMotorTokens(tokens, catalog);
+    if (resolved.error) return;
+    const replyTokens = session.replyLines.join('\n').split(',').map((t) => t.trim()).filter(Boolean);
+    if (replyTokens.length !== resolved.resolved.length) return;
     const commands = [];
-    for (let index = 0; index < resolved.resolved.length; index += 1) {
-      const descriptor = resolved.resolved[index];
-      const axis = descriptor?.axis;
-      const token = replyTokens[index];
-      if (!axis || !token) {
-        return;
-      }
+    for (let i = 0; i < resolved.resolved.length; i += 1) {
+      const desc = resolved.resolved[i];
+      const token = replyTokens[i];
+      if (!desc?.axis || !token) return;
+      const driver = desc.addressKey || desc.stepperName;
       if (/^pos_mode$/i.test(token)) {
-        commands.push({
-          type: 'SetPositionMode',
-          axis,
-          driver: descriptor.addressKey || descriptor.stepperName,
-          torqueNm: 0,
-          timestamp: Date.now(),
-        });
-        continue;
+        commands.push({ type: 'SetPositionMode', axis: desc.axis, driver, torqueNm: 0, timestamp: Date.now() });
+      } else {
+        const m = token.match(/^(-?\d+(?:\.\d+)?)\s*Nm$/i);
+        if (!m) return;
+        commands.push({ type: 'SetTorqueMode', axis: desc.axis, driver, torqueNm: Number.parseFloat(m[1]), timestamp: Date.now() });
       }
-      const torqueMatch = token.match(/^(-?\d+(?:\.\d+)?)\s*Nm$/i);
-      if (!torqueMatch) {
-        return;
-      }
-      commands.push({
-        type: 'SetTorqueMode',
-        axis,
-        driver: descriptor.addressKey || descriptor.stepperName,
-        torqueNm: Number.parseFloat(torqueMatch[1]),
-        timestamp: Date.now(),
-      });
     }
     for (const command of commands) {
-      helpers.broadcast({
-        type: 'command',
-        command,
-        gcode: session.gcode,
-        session: session.motionSession,
-      });
+      helpers.broadcast({ type: 'command', command, gcode: session.gcode, session: session.motionSession });
     }
   };
 
@@ -755,7 +417,6 @@ export function createKlipperTerminalBridge({
     const encoderQuery = isEncoderQuery(gcode);
     activeSession = {
       gcode,
-      // Klipper's output for this command belongs to the motion session it was sent in.
       motionSession: helpers.motionGuard.session,
       deferLiveOutput: encoderQuery,
       isEncoderQuery: encoderQuery,
@@ -772,8 +433,10 @@ export function createKlipperTerminalBridge({
   };
 
   const finalizeCommandSession = async (session) => {
+    // A failed script can still have late step batches on axes that are not
+    // represented by the toolhead trapq. Give them a full quiet window.
     if ((session.failed || !hasStepperCoverageForPlannedMotion(session))
-      && (session.sawMotion || stepperSubscriptionIds.size > 0)) {
+      && (session.sawMotion || stepperSubs.size > 0)) {
       await createSettler(session, motionIdleMs);
     }
     // Both samples come from Klippy. Wall time alone misses fast file output,
@@ -884,37 +547,23 @@ export function createKlipperTerminalBridge({
   };
 
   if (klippyState) {
+    const onSubError = (prefix) => (err) => { if (!quiet) console.error(`${prefix}: ${err.message}`); };
     klippyState.on('motion-sources-changed', ({ steppers, trapq }) => {
-      syncMotionSources(steppers, trapq).catch((error) => {
-        if (!quiet) {
-          console.error(`Failed to subscribe to Klipper motion streams: ${error.message}`);
-        }
-      });
+      syncMotionSources(steppers, trapq).catch(onSubError('Failed to subscribe to Klipper motion streams'));
     });
-    const initialMotionSources = klippyState.getSnapshot?.()?.motionSources || {};
-    const initialSteppers = initialMotionSources.steppers;
-    const initialTrapq = initialMotionSources.trapq;
-    if ((Array.isArray(initialSteppers) && initialSteppers.length > 0)
-      || (debugTrapq && Array.isArray(initialTrapq) && initialTrapq.length > 0)) {
-      syncMotionSources(initialSteppers, initialTrapq).catch((error) => {
-        if (!quiet) {
-          console.error(`Failed to subscribe to initial Klipper motion streams: ${error.message}`);
-        }
-      });
+    const init = klippyState.getSnapshot?.()?.motionSources || {};
+    if ((init.steppers?.length > 0) || (debugTrapq && init.trapq?.length > 0)) {
+      syncMotionSources(init.steppers, init.trapq).catch(onSubError('Failed to subscribe to initial Klipper motion streams'));
     }
   }
 
   const close = () => {
     abortCommandSession();
     client.off?.('disconnected', onDisconnect);
-    for (const subscriptionId of stepperSubscriptionIds.values()) {
-      client.unsubscribe(subscriptionId);
+    for (const subMap of [stepperSubs, trapqSubs]) {
+      for (const id of subMap.values()) client.unsubscribe(id);
+      subMap.clear();
     }
-    stepperSubscriptionIds.clear();
-    for (const subscriptionId of trapqSubscriptionIds.values()) {
-      client.unsubscribe(subscriptionId);
-    }
-    trapqSubscriptionIds.clear();
     helpers.close();
   };
 

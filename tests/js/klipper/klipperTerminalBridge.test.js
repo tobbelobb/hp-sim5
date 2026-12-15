@@ -51,7 +51,7 @@ describe('createKlipperTerminalBridge', () => {
     } = options;
     const readMotionTime = jest.fn(() => ({ print_time: 0, estimated_print_time: 0 }));
     const drain = jest.fn(async () => ({}));
-    const client = {
+    const client = Object.assign(new EventEmitter(), {
       request: jest.fn(async (method) => (method === 'objects/query'
         ? { status: { toolhead: readMotionTime() } }
         : drain())),
@@ -63,7 +63,7 @@ describe('createKlipperTerminalBridge', () => {
         return result;
       }),
       unsubscribe: jest.fn(),
-    };
+    });
     const klippyState = new EventEmitter();
     klippyState.getSnapshot = () => ({
       motionSources: {
@@ -266,7 +266,8 @@ rotation_distance: 246.20
       drain.mockImplementationOnce(async () => {
         steps('stepper_a', 501, 1.01);
         // The API delivers each stepper separately, even after M400 replies.
-        setTimeout(() => steps('stepper_b', 4, 1.01), 5);
+        setTimeout(() => report.get('toolhead')({ data: [[1.005, 0.005]] }), 5);
+        setTimeout(() => steps('stepper_b', 4, 1.01), 10);
       });
       await expect(bridge.runGcodeCommand('G1 X1\nG1 X2 F-1', async () => {
         report.get('toolhead')({ data: [[1, 0.01]] });
@@ -325,6 +326,25 @@ rotation_distance: 246.20
     } finally {
       bridge.close();
     }
+  });
+
+  test('a disconnect invalidates buffered motion and blocks subsequent commands', async () => {
+    const { client, bridge, payloads } = createHarness();
+    try {
+      await bridge.syncMotionSources(['stepper_a']);
+      const report = client.subscribe.mock.calls[0][2];
+      await expect(bridge.runGcodeCommand('G1 X1', async () => {
+        report({ start_mcu_position: 20, data: [[60_000, 2, 0]] });
+        client.emit('disconnected');
+      })).rejects.toThrow('Klippy disconnected');
+      expect(payloads).toEqual([]);
+      const execute = jest.fn();
+      await expect(bridge.runGcodeCommand('G1 X2', execute)).rejects.toThrow('Klippy disconnected');
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      bridge.close();
+    }
+    expect(client.listenerCount('disconnected')).toBe(0);
   });
 
   test('a rejected Klippy script delivers the same physics inputs as its paired MCU recording', async () => {
