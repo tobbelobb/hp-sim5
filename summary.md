@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 d53bce2e4fc3bf0ce7f9 | 2026-12-15T21:45 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 e3ce044affc989d00234 | 2026-12-15T21:35 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 e3ce044affc989d00234 | 2026-12-15T21:33 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 e3ce044affc989d00234 | 2026-12-15T21:29 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
@@ -159,6 +160,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 e55aa01adc3c096d0214 | 2026-12-15T21:45 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 598a5ca3c21a5537823d | 2026-12-15T21:35 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 598a5ca3c21a5537823d | 2026-12-15T21:33 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 598a5ca3c21a5537823d | 2026-12-15T21:29 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
@@ -310,6 +312,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 53d19b941332860327f2 | 2026-12-15T21:45 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:35 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:33 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:29 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
@@ -461,6 +464,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 59236d79e278baf33717 | 2026-12-15T21:45 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 d1e016b43273af7d8617 | 2026-12-15T21:35 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 d1e016b43273af7d8617 | 2026-12-15T21:33 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 d1e016b43273af7d8617 | 2026-12-15T21:29 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
@@ -612,6 +616,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 4efca89a3af7db7fff05 | 2026-12-15T21:45 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 82202637795d383a9623 | 2026-12-15T21:35 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 82202637795d383a9623 | 2026-12-15T21:33 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 82202637795d383a9623 | 2026-12-15T21:29 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
@@ -685,6 +690,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 3c336549fc8db57d19e6 | 2026-12-15T21:45 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 252330bc2f7263ba6dfc | 2026-12-15T21:35 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 252330bc2f7263ba6dfc | 2026-12-15T21:33 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 252330bc2f7263ba6dfc | 2026-12-15T21:29 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
@@ -758,6 +764,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 4ae6ac7c98 | v2 f7d9ba4597f499391e63 | 2026-12-15T21:45 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
 | ae6b00229e | v2 50245029376ae7e4dc85 | 2026-12-15T21:35 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #234 from tobbelobb/perf/ci-compiler-cache |
 | 893e30203b | v2 50245029376ae7e4dc85 | 2026-12-15T21:33 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #232 from tobbelobb/perf/verification-evidence |
 | 69bf71b784 | v2 50245029376ae7e4dc85 | 2026-12-15T21:29 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
