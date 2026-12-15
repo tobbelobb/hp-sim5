@@ -1,4 +1,3 @@
-import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createSimulatorTransport } from '../shared/simulatorTransport.mjs';
@@ -219,7 +218,7 @@ function formatEncoderReply(values) {
   return `[${values.map((value) => formatValue(value)).join(', ')}, ]`;
 }
 
-function createSettler(session, motionIdleMs, finalize) {
+function createSettler(session, motionIdleMs) {
   return new Promise((resolve) => {
     let timer = null;
     const finish = () => {
@@ -227,7 +226,6 @@ function createSettler(session, motionIdleMs, finalize) {
         clearTimeout(timer);
         timer = null;
       }
-      finalize();
       resolve();
     };
     const arm = () => {
@@ -288,7 +286,6 @@ export function createKlipperTerminalBridge({
   onBroadcast = null,
   motionIdleMs = DEFAULT_MOTION_IDLE_MS,
   motionEndTimeToleranceS = DEFAULT_MOTION_END_TIME_TOLERANCE_S,
-  now = () => performance.now(),
   clockHz = MCU_CLOCK_HZ_KLIPPER_HOST,
   dt = 1 / 500,
   configPath = null,
@@ -377,6 +374,17 @@ export function createKlipperTerminalBridge({
   // its own session's origin.
   const mcuOrigins = new Map();
   let activeSession = null;
+  let resetting = false;
+  let needsFirmwareDrain = false;
+  let hasRunCommand = false;
+  const invalidateMotion = (reason) => {
+    needsFirmwareDrain = true;
+    helpers.motionGuard.fail(reason);
+  };
+  const onDisconnect = () => {
+    if (hasRunCommand) invalidateMotion('Klippy disconnected during the motion session');
+  };
+  client.on?.('disconnected', onDisconnect);
   const logDebug = typeof debugLog === 'function' ? debugLog : null;
   const resolveEncoderAngles = typeof encoderResolver === 'function'
     ? encoderResolver
@@ -429,6 +437,9 @@ export function createKlipperTerminalBridge({
     });
     const session = activeSession;
     if (!session) {
+      if (hasRunCommand && !needsFirmwareDrain && batch.data?.some((entry) => (entry?.count ?? entry?.[1]))) {
+        invalidateMotion('Klipper reported steps outside a G-code command');
+      }
       return;
     }
     session.sawMotion = true;
@@ -446,9 +457,8 @@ export function createKlipperTerminalBridge({
         ? Math.max(session.maxStepperLastTime, lastTime)
         : lastTime;
     }
-    session.lastMotionAt = now();
     if (session.motionSettler) {
-      if (hasStepperCoverageForPlannedMotion(session)) {
+      if (!session.failed && hasStepperCoverageForPlannedMotion(session)) {
         session.motionSettler.finish();
         return;
       }
@@ -478,7 +488,7 @@ export function createKlipperTerminalBridge({
         ? Math.max(session.plannedMotionEndTime, trapqEndTime)
         : trapqEndTime;
     }
-    if (session.motionSettler && hasStepperCoverageForPlannedMotion(session)) {
+    if (session.motionSettler && !session.failed && hasStepperCoverageForPlannedMotion(session)) {
       session.motionSettler.finish();
     }
   };
@@ -726,7 +736,6 @@ export function createKlipperTerminalBridge({
       sawMotion: false,
       stepperBatches: [],
       trapqBatches: [],
-      lastMotionAt: null,
       maxStepperLastTime: null,
       plannedMotionEndTime: null,
       motionSettler: null,
@@ -735,25 +744,15 @@ export function createKlipperTerminalBridge({
   };
 
   const finalizeCommandSession = async (session) => {
-    if (!session || activeSession !== session) {
-      return {
-        reply: 'ok',
-        replyLines: [],
-        hadMotion: false,
-        printedLiveOutput: false,
-      };
-    }
-
-    if (!hasStepperCoverageForPlannedMotion(session)
+    if ((session.failed || !hasStepperCoverageForPlannedMotion(session))
       && (session.sawMotion || stepperSubscriptionIds.size > 0)) {
-      await createSettler(session, motionIdleMs, () => {
-        // Give Klipper's batched motion_report stream one quiet window to deliver
-        // any tail queue_step batch that belongs to the just-completed command.
-      });
+      await createSettler(session, motionIdleMs);
     }
+    if (activeSession !== session) throw new Error('Klipper command session closed before motion delivery');
+    helpers.motionGuard.check();
 
     const replyLines = [...session.replyLines];
-    const reply = replyLines.length > 0 ? replyLines.join('\n') : 'ok';
+    const reply = session.failed?.message ?? (replyLines.length > 0 ? replyLines.join('\n') : 'ok');
     if (session.stepperBatches.length > 0) {
       const commands = motionPlayer.playApiSession({
         stepperBatches: session.stepperBatches,
@@ -781,7 +780,28 @@ export function createKlipperTerminalBridge({
   };
 
   const abortCommandSession = () => {
+    activeSession?.motionSettler?.finish();
     activeSession = null;
+  };
+
+  // M400 is serialized behind the script by Klippy's G-code mutex. After it
+  // returns, allow motion_report to deliver the final batches from all axes.
+  const drainFirmware = () => client.request('gcode/script', { script: 'M400' }, { retryOnDisconnect: false });
+
+  const resetSimulation = async (options) => {
+    if (resetting) throw new Error('An hp-sim reset is already in progress');
+    resetting = true;
+    try {
+      if (needsFirmwareDrain) {
+        if (activeSession) throw new Error('Wait for the current Klipper command before resetting hp-sim');
+        await drainFirmware();
+        await new Promise((resolve) => setTimeout(resolve, motionIdleMs));
+      }
+      await helpers.resetSimulation(options);
+      needsFirmwareDrain = false;
+    } finally {
+      resetting = false;
+    }
   };
 
   const runGcodeCommand = async (gcode, execute) => {
@@ -791,21 +811,38 @@ export function createKlipperTerminalBridge({
     }
     // Firmware runs only in a healthy session, never while a reset is outstanding.
     await helpers.motionGuard.ready();
+    if (resetting) throw new Error('Wait for the hp-sim reset before sending Klipper G-code');
+    if (activeSession) throw new Error('A Klipper G-code command is already running');
     const session = beginCommandSession(trimmed);
+    hasRunCommand = true;
+    let result;
     try {
-      await execute();
-      const encoderReply = await maybeOverrideEncoderReply(session);
-      if (typeof encoderReply === 'string' && encoderReply.trim().length > 0) {
-        session.replyLines = [encoderReply];
+      try {
+        await execute();
+      } catch (error) {
+        if (error?.code !== 'WebRequestError') throw error;
+        // Klippy stopped the script at the error. Earlier lines can have
+        // scheduled motion, including batches yet to arrive.
+        session.failed = error;
+        await drainFirmware();
       }
-      maybeBroadcastForceModeReply(session);
-      const result = await finalizeCommandSession(session);
+      if (!session.failed) {
+        const encoderReply = await maybeOverrideEncoderReply(session);
+        if (typeof encoderReply === 'string' && encoderReply.trim().length > 0) {
+          session.replyLines = [encoderReply];
+        }
+        maybeBroadcastForceModeReply(session);
+      }
+      result = await finalizeCommandSession(session);
       helpers.motionGuard.check();
-      return result;
     } catch (error) {
-      abortCommandSession();
-      throw error;
+      invalidateMotion(`Klipper motion could not be confirmed: ${error.message}`);
+      throw helpers.motionGuard.fault;
+    } finally {
+      if (activeSession === session) abortCommandSession();
     }
+    if (session.failed) throw session.failed;
+    return result;
   };
 
   if (klippyState) {
@@ -831,6 +868,7 @@ export function createKlipperTerminalBridge({
 
   const close = () => {
     abortCommandSession();
+    client.off?.('disconnected', onDisconnect);
     for (const subscriptionId of stepperSubscriptionIds.values()) {
       client.unsubscribe(subscriptionId);
     }
@@ -844,6 +882,7 @@ export function createKlipperTerminalBridge({
 
   return {
     ...helpers,
+    resetSimulation,
     syncMotionSources,
     handleGcodeOutput,
     rewriteGcodeLine,

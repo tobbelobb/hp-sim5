@@ -414,8 +414,7 @@ export class KlipperMcuCommandPlayer {
         }
     }
 
-    // Converts a Klipper live API motion session (dump_stepper + dump_trapq) into
-    // the exact same per-step scheduled commands as an MCU log.
+    // Rebases live API timestamps and feeds the same physics buckets as MCU logs.
     playApiSession({ stepperBatches = [], trapqBatches = [], clockHz = this.clockHz } = {}) {
         this.setClockHz(clockHz);
         this._resetState();
