@@ -356,8 +356,6 @@ set(SHADOWING_HEADERS_TO_USE
     FreeRTOS.h
     FreeRTOSConfig.h
     task.h
-    queue.h
-    semphr.h
     RTOSIface/RTOSIface.h
     Platform/Platform.h
     Platform/Heap.h
@@ -376,7 +374,6 @@ set(SHADOWING_HEADERS_TO_USE
     Storage/MassStorage.h
     CAN/CanInterface.h
     SerialCDC.h
-    USARTClass.h
     Core.h
     Config/Features_Host.h
     CoreTypes.h
@@ -385,8 +382,6 @@ set(SHADOWING_HEADERS_TO_USE
     UniqueIdBase.h
     Stream.h
     Hardware/IoPorts.h
-    AnalogIn.h
-    AnalogOut.h
     FilamentMonitors/FilamentMonitor.h
     GCodes/GCodes.h
     AsyncSerial.h
