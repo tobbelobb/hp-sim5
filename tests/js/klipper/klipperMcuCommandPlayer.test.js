@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { serveKlipperMcuCommandPlayer } from '../../../integrations/klipper/klipperMcuCommandPlayer.js';
+import {
+  KlipperMcuCommandPlayer,
+  rebaseApiStepperBatch,
+  serveKlipperMcuCommandPlayer,
+} from '../../../integrations/klipper/klipperMcuCommandPlayer.js';
 import {
   EXTRUDER_MM_PER_STEP_KLIPPER,
   STEP_ANGLE_RAD,
+  mapStepperNameToAxis,
 } from '../../../integrations/klipper/klipperFirmwareModel.js';
 
 const encoder = new TextEncoder();
@@ -132,4 +137,45 @@ test('emits co-timed set_position and queue_step as one ordered Frame preserving
   expect(events[1]).toEqual({ action: 'idle', steps: 3 });
   expect(events[2].command.type).toBe('Move');
   expect(events[2].command.E / EXTRUDER_MM_PER_STEP_KLIPPER).toBeCloseTo(1, 8);
+});
+
+test('a Klipper API session and its MCU log produce identical per-step inputs', async () => {
+  const lines = [
+    stepper(0, 0), stepper(1, 3), stepper(3, 24),
+    'queue_step oid=0 interval=100000 count=8 add=0',
+    'queue_step oid=1 interval=300000 count=1 add=0',
+    'set_next_step_dir oid=1 dir=0',
+    'queue_step oid=1 interval=600000 count=1 add=0',
+    'queue_step oid=3 interval=450000 count=2 add=50000',
+    'set_next_step_dir oid=3 dir=0',
+    'queue_step oid=3 interval=160000 count=1 add=0',
+  ];
+  const { events, done } = await startUpload('parity.txt', new Blob([lines.join('\n')]).stream());
+  await done;
+  const fromLog = events.map((event) => (event.action === 'idle' ? { type: 'Idle', steps: event.steps } : event.command));
+
+  const player = new KlipperMcuCommandPlayer();
+  const fromApi = player.playApiSession({
+    stepperBatches: [
+      { name: 'stepper_a', first_clock: 0, start_mcu_position: 0, data: [[100000, 8, 0]] },
+      { name: 'stepper_b', first_clock: 0, start_mcu_position: 0, data: [[300000, 1, 0], [600000, -1, 0]] },
+      { name: 'extruder', first_clock: 0, start_mcu_position: 0, data: [[450000, 2, 50000], [160000, -1, 0]] },
+    ],
+  });
+
+  expect(fromApi).toEqual(fromLog);
+});
+
+test('rebaseApiStepperBatch aligns inter-stepper start times and maps winch stepper names', () => {
+  expect(mapStepperNameToAxis('stepper_a')).toBe('A');
+  expect(mapStepperNameToAxis('stepper_e')).toBe('I');
+  expect(mapStepperNameToAxis('extruder')).toBe('E');
+
+  const rebased = rebaseApiStepperBatch(
+    { name: 'stepper_b', first_time: 1.005, data: [[60000, 2, 0]] },
+    { sessionStartTime: 1.0, clockHz: 50_000_000, previousLastStepTick: null },
+  );
+  expect(rebased.first_clock).toBe(0);
+  expect(rebased.data).toEqual([[250000, 1, 0], [60000, 1, 0]]);
+  expect(rebased.timeline_last_tick).toBe(310000);
 });

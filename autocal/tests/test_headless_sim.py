@@ -488,7 +488,7 @@ def test_interrupted_bootstrap_preserves_points_and_stops_owned_services(tmp_pat
     ("v3", "hp3", "hp3"), ("v4", "hp4", "hp4"),
     ("four_high_anchors", "skycam", "four_high_anchors"),
     ("cube_corners", "cubecorners", "cubecorners"),
-    ("slideprinter", "slideprinter", "slideprinter"),
+    ("slideprinter", "slideprinter", "calibration/slideprinter"),
 ])
 @pytest.mark.parametrize("layered", [False, True])
 def test_headless_config_matches_scene(tmp_path, monkeypatch, machine, stem, scene, layered):
@@ -497,7 +497,7 @@ def test_headless_config_matches_scene(tmp_path, monkeypatch, machine, stem, sce
     args = Namespace(machine_type=machine, rrf_config=None, config=None, dataset=tmp_path / "sweeps.json")
     service = HeadlessSimulation(args, ["--line-layering"] if layered else [])
     assert service.config == f"sys/config_{stem}{'_w_line_layers' if layered else ''}.g"
-    assert service.scene.name == f"{scene}.usda"
+    assert service.scene.relative_to(ROOT / "public/usd_scenes").as_posix() == f"{scene}.usda"
 
 
 def test_scene_override_is_recorded(tmp_path, monkeypatch):

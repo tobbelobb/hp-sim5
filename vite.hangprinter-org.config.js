@@ -35,15 +35,6 @@ export default defineConfig(async () => {
         await fs.cp(from, to, { recursive: true });
       }));
 
-      // Copy worker helper modules that the workers import directly
-      const klipperSrc = resolve(__dirname, 'integrations/klipper');
-      const sharedSrc = resolve(__dirname, 'integrations/shared');
-      const slideprinterDist = resolve(distRoot, 'assets');
-      await fs.mkdir(slideprinterDist, { recursive: true });
-      await fs.copyFile(join(klipperSrc, 'klipperSerialDecoder.js'), join(slideprinterDist, 'klipperSerialDecoder.js'));
-      await fs.copyFile(join(sharedSrc, 'fileFormatUtils.js'), join(slideprinterDist, 'fileFormatUtils.js'));
-      await fs.copyFile(join(sharedSrc, 'motionUtils.js'), join(slideprinterDist, 'motionUtils.js'));
-
       // hp-sim-3d fetches the Wasm solver plus the public/ files the machine catalogue
       // names (scenes, preset command streams). Copying all of public/ would push the
       // site past GitLab Pages' 1 GB limit.

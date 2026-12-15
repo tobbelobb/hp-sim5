@@ -93,7 +93,8 @@ def parameter_errors(initial_m669, final_m669, *, truth_mm=None, applied=None, t
     else:
         from autocal.tools.imperfect_machine import convention_frame
         truth = np.asarray(list(truth_mm.values()) if isinstance(truth_mm, dict) else truth_mm, dtype=float)
-        diff = convention_frame(np.asarray(error['fitted_mm'], dtype=float))[0] - convention_frame(truth)[0]
+        fitted = np.asarray(error['fitted_mm'], dtype=float)[:, :truth.shape[1]]
+        diff = convention_frame(fitted)[0] - convention_frame(truth)[0]
     result = dict(anchor_errors_mm={name: [round(float(v), 4) for v in row] for name, row in zip(names, diff)})
     fitted = applied_stiffness_n(applied)
     if fitted is not None and truth_stiffness_n:
@@ -139,7 +140,8 @@ def _convergence_sim_s(data, rows, truth, *, use_convention_frame=False):
         anchors = metrics.get('pose_fit_anchors')
         if anchors is None:
             return None
-        cand = convention_frame(anchors)[0] if use_convention_frame else np.asarray(anchors)
+        anchors = np.asarray(anchors)[:, :truth_ref.shape[1]]
+        cand = convention_frame(anchors)[0] if use_convention_frame else anchors
         if np.max(np.abs(cand - truth_ref)) <= CONVERGED_MM:
             # One collection unit (sweep or sphere mesh) per iteration.
             groups = measurement_groups(data)
@@ -162,7 +164,8 @@ def benchmark_metrics(dataset, repo_root, *, truth_mm=None, scene=None):
              or next((c for c in manifest.get('applied_parameters', []) if c.startswith('M669 ')), None)
              or next(r['m669'] for r in rows if r.get('event') == 'summary'))
     error = anchor_errors(initial, final)
-    fitted = np.asarray(error['fitted_mm'], dtype=float)
+    dimensions = data['dimensions']
+    fitted = np.asarray(error['fitted_mm'], dtype=float)[:, :dimensions]
     if truth_mm is not None:
         from autocal.tools.imperfect_machine import convention_frame
         truth_arr = np.asarray(list(truth_mm.values()) if isinstance(truth_mm, dict) else truth_mm, dtype=float)
@@ -171,7 +174,7 @@ def benchmark_metrics(dataset, repo_root, *, truth_mm=None, scene=None):
         accuracy_mm = float(np.max(np.abs(fitted_frame - truth_frame)))
         conv_s = _convergence_sim_s(data, rows, truth_arr, use_convention_frame=True)
     else:
-        truth_arr = np.asarray(error['reference_mm'], dtype=float)
+        truth_arr = np.asarray(error['reference_mm'], dtype=float)[:, :dimensions]
         accuracy_mm = error['max_abs_coordinate_mm']
         conv_s = _convergence_sim_s(data, rows, truth_arr)
     try:

@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT))
 from autocal.tools.benchmark_history import BENCHMARK_SCENARIOS, MACHINES, observation_protocol  # noqa: E402
 
 TRACKS = ("iso9283", "robustness")
-LABELS = {"hangprinter_3": "HP3", "hangprinter_4": "HP4", "hangprinter_5": "HP5",
+LABELS = {"slideprinter": "Slideprinter", "hangprinter_3": "HP3", "hangprinter_4": "HP4", "hangprinter_5": "HP5",
           "hangprinter_5_pulley_reduced": "HP5r",
           "hangprinter_3_hyst_stickslip": "HP3 stress",
           "hangprinter_5_pulley_reduced_hyst_stickslip": "HP5r stress"}
@@ -387,7 +387,8 @@ CONVERGENCE_MISSING = "selected fit never reached 2 mm, or the run's log cannot 
 
 
 def autocal_charts(rows):
-    scenario_machines = tuple(BENCHMARK_SCENARIOS)
+    scenario_machines = tuple(machine for machine, scenario in BENCHMARK_SCENARIOS.items()
+                              if not scenario.get("planar_scene"))
     accuracy = []
     for machine in MACHINES:
         mine = [r for r in rows if r["machine"] == machine]

@@ -46,6 +46,26 @@ def test_unreachable_fixed_lengths_give_no_positions():
     assert predict_sweep_positions(ANCHORS, SweepConfig((0, 3), (-1500.0, -1500.0), 1, 2), 20, SWEEP_PRETENSION_SHARE).shape[0] == 0
 
 
+def test_planar_resampling_follows_the_fixed_length_circle_across_the_angle_wrap():
+    anchors = ANCHORS[:3, :2] @ np.array([[0., 1.], [-1., 0.]])
+    cfg = SweepConfig((0,), (0.0,), 1, 2)
+    coarse = predict_sweep_positions(anchors, cfg, 2, SWEEP_PRETENSION_SHARE)
+    positions = predict_sweep_positions(anchors, cfg, 80, SWEEP_PRETENSION_SHARE)
+    assert positions.shape == (80, 2)
+    np.testing.assert_allclose(positions[[0, -1]], coarse)
+    np.testing.assert_allclose(np.linalg.norm(positions - anchors[0], axis=1), 1900.)
+    assert np.all(np.linalg.norm(np.diff(positions, axis=0), axis=1) < 25.)
+
+
+def test_resampling_rejects_an_arc_that_passes_too_close_to_an_unused_anchor():
+    # This fifth anchor is just clear of both adjacent one-degree samples.
+    anchors = np.vstack([ANCHORS, [-12.3443, 402.1347, 208.5134]])
+    cfg = SweepConfig((0, 3), (390.0, -150.0), 1, 2)
+    coarse = predict_sweep_positions(anchors, cfg, 61, SWEEP_PRETENSION_SHARE)
+    assert coarse.shape == (61, 3)
+    assert predict_sweep_positions(anchors, cfg, 121, SWEEP_PRETENSION_SHARE).shape == (0, 3)
+
+
 def test_sweeps_are_not_planned_within_a_tenth_of_an_anchors_home_distance(monkeypatch):
     # D held 150 mm from its anchor (limit: 190 mm) is otherwise a reachable sweep.
     near_d = SweepConfig((0, 3), (850.0, -1750.0), 1, 2)
