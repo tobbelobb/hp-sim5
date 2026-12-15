@@ -108,15 +108,12 @@ export class KlippyApiClient extends EventEmitter {
       ? Math.max(1, options.timeoutMs)
       : this.requestTimeoutMs;
 
-    let hasAttemptedWrite = false;
     while (!this.closed) {
       await this.waitForConnection(timeoutMs);
       try {
-        const result = await this._sendRequest({ id, method, params, timeoutMs });
-        hasAttemptedWrite = true;
-        return result;
+        return await this._sendRequest({ id, method, params, timeoutMs });
       } catch (error) {
-        if (!hasAttemptedWrite && isSocketClosedError(error)) {
+        if (options.retryOnDisconnect !== false && isSocketClosedError(error)) {
           continue;
         }
         throw error;

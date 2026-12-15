@@ -46,9 +46,11 @@ describe('createKlipperTerminalBridge', () => {
     const {
       encoderResolver = null,
       configPath = null,
+      onBroadcast = null,
       ...bridgeOptions
     } = options;
     const client = {
+      request: jest.fn(async () => ({})),
       subscribe: jest.fn(async (_method, _params, _handler, subscribeOptions = {}) => {
         const result = { header: ['interval', 'count', 'add'] };
         if (typeof subscribeOptions.onResponse === 'function') {
@@ -71,7 +73,10 @@ describe('createKlipperTerminalBridge', () => {
       configPath,
       wsPort: 0,
       motionIdleMs: 5,
-      onBroadcast: (payload) => payloads.push(payload),
+      onBroadcast: (payload) => {
+        payloads.push(payload);
+        onBroadcast?.(payload);
+      },
       encoderResolver,
       ...bridgeOptions,
     });
@@ -237,6 +242,112 @@ rotation_distance: 246.20
         gcode: 'G1 A1 B1',
         reply: 'ok move',
       });
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('delivers buffered and late steps from a rejected script before reporting the error', async () => {
+    const { client, bridge, payloads } = createHarness({ motionIdleMs: 25 });
+    try {
+      await bridge.syncMotionSources(['stepper_a', 'stepper_b'], ['toolhead']);
+      const report = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
+      const steps = (name, position, time) => report.get(name)({
+        start_mcu_position: position, first_time: time, last_time: time, data: [[60_000, 1, 0]],
+      });
+      const rejected = Object.assign(new Error('Invalid speed'), { code: 'WebRequestError' });
+      client.request.mockImplementationOnce(async () => {
+        steps('stepper_a', 501, 1.01);
+        // The API delivers each stepper separately, even after M400 replies.
+        setTimeout(() => steps('stepper_b', 4, 1.01), 5);
+      });
+      await expect(bridge.runGcodeCommand('G1 X1\nG1 X2 F-1', async () => {
+        report.get('toolhead')({ data: [[1, 0.01]] });
+        steps('stepper_a', 500, 1.009);
+        throw rejected;
+      })).rejects.toBe(rejected);
+
+      expect(client.request).toHaveBeenCalledWith(
+        'gcode/script', { script: 'M400' }, { retryOnDisconnect: false },
+      );
+      expect(payloads.map(({ type }) => type)).toEqual(['commands', 'reply']);
+      expect(payloads[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(2);
+      expect(payloads[0].commands.at(-1).B / stepAngleRad).toBeCloseTo(1);
+      expect(payloads[1].reply).toBe('Invalid speed');
+
+      await bridge.runGcodeCommand('G1 X2', async () => steps('stepper_a', 502, 2));
+      expect(payloads[2].commands.at(-1).A / stepAngleRad).toBeCloseTo(3);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('an uncertain script outcome blocks later firmware execution until an acknowledged reset', async () => {
+    let resetSent;
+    const resetPayload = new Promise((resolve) => { resetSent = resolve; });
+    const { client, bridge, payloads } = createHarness({
+      wsPort: await getFreePort(),
+      onBroadcast: (payload) => {
+        if (payload.type === 'reset') resetSent(payload);
+      },
+    });
+    try {
+      await bridge.syncMotionSources(['stepper_a']);
+      const report = client.subscribe.mock.calls[0][2];
+      await expect(bridge.runGcodeCommand('G1 X1', async () => {
+        report({ start_mcu_position: 20, data: [[60_000, 2, 0]] });
+        throw Object.assign(new Error('script timed out'), { code: 'ETIMEDOUT' });
+      })).rejects.toThrow('script timed out');
+      expect(payloads).toEqual([]);
+      const next = jest.fn();
+      await expect(bridge.runGcodeCommand('G1 X2', next)).rejects.toThrow('results since then are invalid');
+      expect(next).not.toHaveBeenCalled();
+
+      client.request.mockImplementationOnce(async () => {
+        report({ start_mcu_position: 22, data: [[60_000, 8, 0]] });
+      });
+      const reset = bridge.resetSimulation({ timeoutMs: 1000 });
+      const { session } = await resetPayload;
+      bridge.motionGuard.observe({ type: 'reset_ack', session });
+      await reset;
+
+      await bridge.runGcodeCommand('G1 X2', async () => {
+        report({ start_mcu_position: 30, data: [[60_000, 2, 0]] });
+      });
+      expect(payloads[1].commands.at(-1).A / stepAngleRad).toBeCloseTo(2);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('a rejected Klippy script delivers the same physics inputs as its paired MCU recording', async () => {
+    const { playFirmwareRecording } = await import('../../../integrations/shared/scheduleFirmwareRecording.js');
+    const { FileFormat } = await import('../../../integrations/shared/fileFormatUtils.js');
+    const fixture = path.resolve(__dirname, '../../fixtures/klipper_failed_script');
+    const read = (name) => fs.readFileSync(path.join(fixture, name));
+    const batches = read('api.ndjson').toString().trim().split('\n').map((line) => JSON.parse(line));
+    const gcode = read('script.gcode').toString().trim();
+    const { client, bridge, payloads } = createHarness({ configPath: path.join(fixture, 'printer.cfg') });
+    try {
+      await bridge.syncMotionSources(['extruder', 'stepper_a', 'stepper_b', 'stepper_c'], ['toolhead']);
+      const report = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
+      client.request.mockImplementationOnce(async () => {
+        for (const { name, params } of batches) report.get(name)(params);
+      });
+      await expect(bridge.runGcodeCommand(gcode, async () => {
+        throw Object.assign(new Error("Invalid speed in 'G1 X0 F-1'"), { code: 'WebRequestError' });
+      })).rejects.toThrow('Invalid speed');
+
+      const fromLog = [];
+      await playFirmwareRecording(new Blob([read('mcu.serial')]).stream(), FileFormat.MCU_SERIAL, {
+        command: (command) => fromLog.push(command),
+        idle: (steps) => fromLog.push(...Array(steps).fill(null)),
+      }, { dt: 1 / 500 });
+      const fromApi = payloads[0].commands.flatMap((command) => (
+        command.type === 'Idle' ? Array(command.steps).fill(null) : [command]
+      ));
+      expect(fromLog).toHaveLength(486);
+      expect(fromApi).toEqual(fromLog);
     } finally {
       bridge.close();
     }
