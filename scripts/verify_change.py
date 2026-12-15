@@ -166,6 +166,7 @@ def compare(kinds, baseline, candidate, base_rows, candidate_rows):
 
 
 def main():
+    started = time.monotonic()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=SUITES, default="recorded")
     parser.add_argument("--base", default="origin/main")
@@ -189,13 +190,15 @@ def main():
         elapsed = measure_suite(kinds, directory, candidate)
         current = json.loads((directory / "measurements.json").read_text())
     report = compare(kinds, baseline, candidate, rows, current)
-    report.update(history=history, archived=bool(args.archived), working_tree_changes=changes, seconds=elapsed)
+    report.update(history=history, archived=bool(args.archived), working_tree_changes=changes,
+                  seconds=elapsed, elapsed_s=time.monotonic() - started)
     (directory / "comparison.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     for item in report["rows"]:
         row = item["candidate"] or {}
         delta = item["delta"]
         change = f"{delta:+.6g}" if delta is not None else item["comparison"]
         print(item["metric"], item["series"], row.get("status", "missing"), change)
+    print(f"Elapsed through comparison: {report['elapsed_s']:.2f} s")
     print(f"Complete comparison: {report['complete']}   Candidate failed: {report['failed']}")
     return 1 if report["failed"] else 0 if report["complete"] else 2
 
