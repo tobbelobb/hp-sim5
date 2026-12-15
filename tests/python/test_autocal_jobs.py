@@ -29,25 +29,19 @@ def test_autocal_and_world_share_catalogued_spool_defaults(tmp_path, machine):
     assert config['base_radii_mm'] * len(world.base_radii_mm) == list(world.base_radii_mm)
     argv = command(ROOT, tmp_path, config)
     assert argv[argv.index('--machine-type') + 1] == world.machine_type
-    if world.layering:
-        assert '--dense-sweeps' in argv
-        assert float(argv[argv.index('--buildup-factor') + 1]) == world.buildup_factor
-    else:
-        assert '--joint-sweeps' in argv
-        assert '--base-radii' not in argv and '--buildup-factor' not in argv
-        assert int(argv[argv.index('--sweep-points') + 1]) == 4
-        assert int(argv[argv.index('--max-steps') + 1]) == JOINT_ATTEMPTS
+    assert '--joint-sweeps' in argv
+    assert '--base-radii' not in argv and '--buildup-factor' not in argv
+    assert int(argv[argv.index('--sweep-points') + 1]) == 4
+    assert int(argv[argv.index('--max-steps') + 1]) == JOINT_ATTEMPTS
 
 
 @pytest.mark.parametrize('options', [
     {'base_radii_mm': [29]}, {'buildup_factor': 0},
     {'optimizer': {'solver': 'trf'}}, {'find_radii': 'global'},
 ])
-def test_specialized_research_jobs_preserve_their_settings(tmp_path, options):
-    cfg = settings({'machine': 'hp3', **options})
-    argv = command(ROOT, tmp_path, cfg)
-    assert '--dense-sweeps' in argv and '--base-radii' in argv
-    assert cfg['budgets']['sweep_points'] == 20
+def test_retired_legacy_research_overrides_are_rejected(options):
+    with pytest.raises(ValueError):
+        settings({'machine': 'hp3', **options})
 
 
 @pytest.mark.parametrize('args', [
@@ -69,8 +63,7 @@ def test_autocal_rejects_unbounded_or_untyped_settings(args):
 
 
 def test_autocal_command_runs_one_production_cli_with_explicit_configuration(tmp_path):
-    cfg = settings({'machine': 'hp3_w_line_layers', 'buildup_factor': .6,
-                    'find_radii': 'global', 'optimizer': {'r0_bounds_mm': [39, 40]}})
+    cfg = settings({'machine': 'hp3_w_line_layers'})
     argv = command(ROOT, tmp_path, cfg)
     assert argv[:2] == [str(ROOT / '.venv/bin/python'), 'autocal/autocal.py']
     assert argv[argv.index('--rrf-config') + 1] == 'sys/config_hp3_w_line_layers.g'
@@ -312,8 +305,10 @@ async def test_supervised_live_stop_finalizes_rrd_without_mutating_hp4(tmp_path,
         await asyncio.to_thread(service.close)
 
 
-def test_autocal_accepts_one_radius_per_firmware_anchor():
-    assert settings({'machine': 'hp5', 'base_radii_mm': [30.,31.,32.,33.,34.]})['base_radii_mm'] == [30.,31.,32.,33.,34.]
+def test_autocal_accepts_slideprinter_and_rejects_m666_overrides(tmp_path):
+    cfg = settings({'machine': 'slideprinter'})
+    argv = command(ROOT, tmp_path, cfg)
+    assert argv[argv.index('--machine-type') + 1] == 'slideprinter' and '--joint-sweeps' in argv
     with pytest.raises(ValueError):
         settings({'machine': 'hp5', 'base_radii_mm': [30.]*4})
 
