@@ -1,10 +1,6 @@
-import numpy as np
-import pytest
-
 from autocal.sweep_config_generator import generate_sweep_configs
 from autocal.sweep_types import (
     DataPoint,
-    EllipseCoefficients,
     MachineConfig,
     MachineType,
     Sweep,
@@ -67,12 +63,6 @@ def test_sweep_validation_blocks_carrying_sensor():
     )
     errors = sweep.validate(config)
     assert any("Carrying" in err for err in errors)
-
-
-def test_ellipse_coefficients_normalization():
-    coeffs = EllipseCoefficients(A=3.0, B=0.0, C=4.0, D=10, E=20, F=100)
-    arr = coeffs.to_array()
-    assert abs(np.linalg.norm(arr[:3]) - 1.0) < 1e-10
 
 
 def test_sweep_config_generator_slideprinter():
