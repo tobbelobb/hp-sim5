@@ -36,7 +36,8 @@ and simulator origins.
 For each run, the simulator commands emitted by the bridge were compared
 with the commands decoded from the MCU stream of the same Klippy process.
 The comparison expanded idle runs and compared the A, B and C targets and
-E deltas on every 2 ms physics step.
+E deltas on every 2 ms physics step. The measurements below predate the
+live bridge's 25-second history guard.
 
 | Clip | Matching physics steps | First API batch | First simulator payload | Payload JSON |
 | --- | ---: | ---: | ---: | ---: |
@@ -53,7 +54,11 @@ and extended Klippy's history retention from 30 seconds to one hour in
 the temporary copy. With default retention, the same accelerated script
 delivered only the last 15,250 of 238,433 steps through the API. Klippy
 had expired the earlier history before its first periodic API report.
-That run failed parity. These tests cover Klippy API traffic and the
+That run failed parity. Repeating it with the history guard observed
+476.62 seconds of Klippy clock advancement and faulted the session
+before sending any simulator motion.
+
+These tests cover Klippy API traffic and the
 binary MCU command stream produced by Klippy. MCU execution on hardware,
 consecutive script boundaries and world resets during live playback
 remain outside this comparison.
@@ -75,8 +80,10 @@ tail collection finishes. The compressed API batches took relatively
 little heap. The physics bucket maps, command objects and JSON copies
 dominated the long-run cost. The stress replay built about 1.1 million
 physics buckets per second and processed about 0.70 million per second
-including JSON encode and parse. The terminal uses a 15-second request
-timeout for general scripts with a duration-based extension for
-`FORCE_MOVE`. The paced test set the API client timeout to 120 seconds.
-With the terminal default, a script still running at 15 seconds enters
-the uncertain-outcome recovery path.
+including JSON encode and parse. The terminal and Autocal bridge default
+to a 15-second request timeout and extend it for `FORCE_MOVE` up to 25
+seconds. The bridge measures Klippy's motion clock around each command
+and rejects a window of 25 seconds or more, even when a script returns
+quickly in wall time. It also rejects detected gaps in consecutive
+stepper batches. The paced test used a 120-second request timeout before
+these guards were added.
