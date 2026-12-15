@@ -2,116 +2,53 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mapStepperNameToAnchorIndex, mapStepperNameToAxis } from './klipperFirmwareModel.js';
 
-function stripComment(line) {
-  const commentIndex = line.search(/[#;]/);
-  if (commentIndex < 0) {
-    return line;
-  }
-  return line.slice(0, commentIndex);
-}
-
 function parseMotorAddress(rawValue) {
-  if (rawValue == null) {
-    return null;
-  }
-  const text = String(rawValue).trim();
-  if (!text) {
-    return null;
-  }
+  const text = rawValue == null ? '' : String(rawValue).trim();
+  if (!text) return null;
   const [canPart, driverPart] = text.split('.', 2);
   const canAddress = Number.parseInt(canPart, 10);
-  if (!Number.isFinite(canAddress)) {
-    return null;
-  }
-  let driver = 0;
-  if (driverPart !== undefined && driverPart.trim().length > 0) {
-    const parsedDriver = Number.parseInt(driverPart, 10);
-    if (Number.isFinite(parsedDriver)) {
-      driver = parsedDriver;
-    }
-  }
-  return { canAddress, driver };
+  if (!Number.isFinite(canAddress)) return null;
+  const parsedDriver = driverPart?.trim() ? Number.parseInt(driverPart, 10) : 0;
+  return { canAddress, driver: Number.isFinite(parsedDriver) ? parsedDriver : 0 };
 }
 
-function motorAddressKey(address) {
-  if (!address) {
-    return null;
-  }
-  return `${address.canAddress}.${address.driver ?? 0}`;
-}
-
-function buildEmptyMotorCatalog() {
-  return {
-    stepperDescriptors: [],
-    stepperByName: new Map(),
-    stepperByAddress: new Map(),
-    hasConfiguredAddresses: false,
-    printerOptions: new Map(),
-  };
-}
-
-function parseOptionalNumber(rawValue) {
-  if (rawValue == null) {
-    return null;
-  }
-  const numeric = Number.parseFloat(String(rawValue).trim());
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function parseOptionalInteger(rawValue) {
-  if (rawValue == null) {
-    return null;
-  }
-  const numeric = Number.parseInt(String(rawValue).trim(), 10);
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function parseNumberList(rawValue) {
-  if (rawValue == null) {
-    return [];
-  }
-  return String(rawValue)
-    .split(/[,:]/)
-    .map((part) => Number.parseFloat(part.trim()))
-    .filter((value) => Number.isFinite(value));
-}
+const motorAddressKey = (addr) => (addr ? `${addr.canAddress}.${addr.driver ?? 0}` : null);
+const parseOptNum = (raw, parser) => {
+  if (raw == null) return null;
+  const n = parser(String(raw).trim());
+  return Number.isFinite(n) ? n : null;
+};
 
 function parseConfigFile(configPath, catalog, visited = new Set()) {
   const resolvedPath = path.resolve(configPath);
-  if (visited.has(resolvedPath)) {
-    return;
-  }
+  if (visited.has(resolvedPath)) return;
   visited.add(resolvedPath);
 
   let source;
   try {
     source = fs.readFileSync(resolvedPath, 'utf8');
-  } catch (_error) {
+  } catch {
     return;
   }
 
   const baseDir = path.dirname(resolvedPath);
-  let currentSection = null;
-  let currentOptions = new Map();
+  let section = null;
+  let options = new Map();
 
   const flushSection = () => {
-    if (!currentSection) {
+    if (!section) return;
+    if (section.toLowerCase() === 'printer') {
+      catalog.printerOptions = new Map(options);
       return;
     }
-    if (currentSection.toLowerCase() === 'printer') {
-      catalog.printerOptions = new Map(currentOptions);
-      return;
-    }
-    const axis = mapStepperNameToAxis(currentSection);
-    if (!axis) {
-      return;
-    }
-    const motorAddress = parseMotorAddress(currentOptions.get('m569_address'));
+    const axis = mapStepperNameToAxis(section);
+    if (!axis) return;
+    const motorAddress = parseMotorAddress(options.get('m569_address'));
     const addressKey = motorAddressKey(motorAddress);
     const descriptor = {
-      stepperName: currentSection,
+      stepperName: section,
       axis,
-      anchorIndex: mapStepperNameToAnchorIndex(currentSection),
+      anchorIndex: mapStepperNameToAnchorIndex(section),
       motorAddress,
       addressKey,
       canAddress: motorAddress?.canAddress ?? null,
@@ -119,9 +56,9 @@ function parseConfigFile(configPath, catalog, visited = new Set()) {
       hasMotorAddress: Boolean(motorAddress),
       // `dir_pin: !...` inverts the direction signal: with fixed wiring the motor turns
       // the other way for the same logical steps.
-      invertDir: /^\s*[\^~]*!/.test(currentOptions.get('dir_pin') ?? ''),
-      rotationDistanceMm: parseOptionalNumber(currentOptions.get('rotation_distance')),
-      microsteps: parseOptionalInteger(currentOptions.get('microsteps')),
+      invertDir: /^\s*[\^~]*!/.test(options.get('dir_pin') ?? ''),
+      rotationDistanceMm: parseOptNum(options.get('rotation_distance'), Number.parseFloat),
+      microsteps: parseOptNum(options.get('microsteps'), (s) => Number.parseInt(s, 10)),
       mechanicalAdvantage: 1,
     };
     catalog.stepperDescriptors.push(descriptor);
@@ -133,79 +70,56 @@ function parseConfigFile(configPath, catalog, visited = new Set()) {
   };
 
   for (const rawLine of source.split(/\r?\n/)) {
-    const line = stripComment(rawLine).trim();
-    if (!line) {
-      continue;
-    }
+    const commentIdx = rawLine.search(/[#;]/);
+    const line = (commentIdx < 0 ? rawLine : rawLine.slice(0, commentIdx)).trim();
+    if (!line) continue;
     const sectionMatch = line.match(/^\[(.+)\]$/);
     if (sectionMatch) {
       flushSection();
-      currentSection = sectionMatch[1].trim();
-      currentOptions = new Map();
-
-      const includeMatch = currentSection.match(/^include\s+(.+)$/i);
+      section = sectionMatch[1].trim();
+      options = new Map();
+      const includeMatch = section.match(/^include\s+(.+)$/i);
       if (includeMatch) {
-        currentSection = null;
-        const includeSpec = includeMatch[1].trim();
-        if (includeSpec.length > 0) {
-          parseConfigFile(path.resolve(baseDir, includeSpec), catalog, visited);
-        }
+        section = null;
+        const spec = includeMatch[1].trim();
+        if (spec) parseConfigFile(path.resolve(baseDir, spec), catalog, visited);
       }
       continue;
     }
-    if (!currentSection) {
-      continue;
-    }
-    const optionMatch = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/);
-    if (optionMatch) {
-      currentOptions.set(optionMatch[1].toLowerCase(), optionMatch[2].trim());
-    }
+    if (!section) continue;
+    const optMatch = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/);
+    if (optMatch) options.set(optMatch[1].toLowerCase(), optMatch[2].trim());
   }
 
   flushSection();
   visited.delete(resolvedPath);
 }
 
-function applyMechanicalAdvantageFromPrinterConfig(catalog) {
-  if (!catalog || !(catalog.printerOptions instanceof Map)) {
-    return;
-  }
-  const rawMechanicalAdvantage = catalog.printerOptions.get('winch_mechanical_advantage');
-  const values = parseNumberList(rawMechanicalAdvantage);
-  if (values.length === 0) {
-    return;
-  }
-  for (const descriptor of catalog.stepperDescriptors) {
-    const anchorIndex = descriptor?.anchorIndex;
-    if (!Number.isInteger(anchorIndex)) {
-      continue;
-    }
-    const value = values[anchorIndex];
-    if (Number.isFinite(value) && value > 0) {
-      descriptor.mechanicalAdvantage = value;
-    }
-  }
-}
-
 export function computeMmPerDegreeFromDescriptor(descriptor) {
   const rotationDistanceMm = Number(descriptor?.rotationDistanceMm);
-  if (!Number.isFinite(rotationDistanceMm) || rotationDistanceMm === 0) {
-    return null;
-  }
-  const mechanicalAdvantage = Number(descriptor?.mechanicalAdvantage);
-  const ma = Number.isFinite(mechanicalAdvantage) && mechanicalAdvantage > 0
-    ? mechanicalAdvantage
-    : 1;
-  return rotationDistanceMm / (360 * ma);
+  if (!Number.isFinite(rotationDistanceMm) || rotationDistanceMm === 0) return null;
+  const ma = Number(descriptor?.mechanicalAdvantage);
+  return rotationDistanceMm / (360 * (Number.isFinite(ma) && ma > 0 ? ma : 1));
 }
 
 export function buildMotorCatalogFromConfig(configPath) {
-  const catalog = buildEmptyMotorCatalog();
-  if (typeof configPath !== 'string' || configPath.trim().length === 0) {
-    return catalog;
-  }
+  const catalog = {
+    stepperDescriptors: [],
+    stepperByName: new Map(),
+    stepperByAddress: new Map(),
+    hasConfiguredAddresses: false,
+    printerOptions: new Map(),
+  };
+  if (typeof configPath !== 'string' || !configPath.trim()) return catalog;
   parseConfigFile(configPath, catalog);
-  applyMechanicalAdvantageFromPrinterConfig(catalog);
+  const rawMa = catalog.printerOptions.get('winch_mechanical_advantage');
+  const values = rawMa == null ? [] : String(rawMa).split(/[,:]/).map((p) => Number.parseFloat(p.trim())).filter(Number.isFinite);
+  if (values.length > 0) {
+    for (const d of catalog.stepperDescriptors) {
+      const value = Number.isInteger(d?.anchorIndex) ? values[d.anchorIndex] : NaN;
+      if (Number.isFinite(value) && value > 0) d.mechanicalAdvantage = value;
+    }
+  }
   return catalog;
 }
 
@@ -214,35 +128,18 @@ export function resolveMotorToken(token, catalog) {
   if (!catalog || !Array.isArray(catalog.stepperDescriptors)) {
     return { error: `${text} did not match any stepper name or m569_address.` };
   }
-
   const byName = catalog.stepperByName instanceof Map ? catalog.stepperByName : new Map();
   const byAddress = catalog.stepperByAddress instanceof Map ? catalog.stepperByAddress : new Map();
+  const addr = parseMotorAddress(text);
+  const numericMatch = addr ? (byAddress.get(motorAddressKey(addr)) || null) : null;
+  if (numericMatch) return { resolved: numericMatch, token: text };
 
   const nameMatch = byName.get(text) || null;
-  const numericMatch = (() => {
-    const motorAddress = parseMotorAddress(text);
-    if (!motorAddress) {
-      return null;
-    }
-    return byAddress.get(motorAddressKey(motorAddress)) || null;
-  })();
-
-  if (numericMatch) {
-    return {
-      resolved: numericMatch,
-      token: text,
-    };
-  }
-
   if (nameMatch) {
     if (catalog.hasConfiguredAddresses && !nameMatch.hasMotorAddress) {
       return { error: `m569_address not configured for ${nameMatch.stepperName}` };
     }
-    return {
-      resolved: nameMatch,
-      token: text,
-    };
+    return { resolved: nameMatch, token: text };
   }
-
   return { error: `${text} did not match any stepper name or m569_address.` };
 }
