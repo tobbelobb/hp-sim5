@@ -1,10 +1,9 @@
 #include <GPIO/GpOutPort.h>
 
 bool GpOutputPort::IsUnused() const noexcept { return lastPwm == 0.0f; }
-GCodeResult GpOutputPort::WriteAnalog(uint32_t, bool, float pwm, const GCodeBuffer&, const StringRef&) noexcept
+GCodeResult GpOutputPort::WriteAnalog(uint32_t, bool, float, const GCodeBuffer&, const StringRef&) noexcept
 {
-    lastPwm = pwm;
-    return GCodeResult::ok;
+    return GCodeResult::warningNotSupported;
 }
 void GpOutputPort::WriteAnalog(float pwm) noexcept { lastPwm = pwm; }
 

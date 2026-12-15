@@ -25,10 +25,10 @@ public:
     bool HomingZWithProbe() const noexcept { return false; }
 
     void GetM119report(const StringRef& reply) noexcept { reply.copy("No Endstops or zprobes on Host"); }
-    GCodeResult HandleM558(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
-    GCodeResult HandleG31(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
-    GCodeResult HandleM574(GCodeBuffer&, const StringRef&, OutputBuffer* _ecv_null&) { return GCodeResult::ok; }
-    GCodeResult ProgramZProbe(GCodeBuffer&, const StringRef&) { return GCodeResult::ok; }
+    GCodeResult HandleM558(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
+    GCodeResult HandleG31(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
+    GCodeResult HandleM574(GCodeBuffer&, const StringRef&, OutputBuffer* _ecv_null&) { return GCodeResult::warningNotSupported; }
+    GCodeResult ProgramZProbe(GCodeBuffer&, const StringRef&) { return GCodeResult::warningNotSupported; }
 
     bool Stopped(size_t) const noexcept { return true; }
     EndStopPosition GetEndStopPosition(size_t) const noexcept { return EndStopPosition::noEndStop; }

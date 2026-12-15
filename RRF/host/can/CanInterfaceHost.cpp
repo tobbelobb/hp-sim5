@@ -83,7 +83,7 @@ GCodeResult GetRemoteFirmwareDetails(uint32_t, GCodeBuffer&, const StringRef& re
 }
 GCodeResult RemoteDiagnostics(MessageType, uint32_t, unsigned int, GCodeBuffer&, const StringRef&) THROWS(GCodeException)
 {
-    return GCodeResult::ok;
+    return GCodeResult::warningNotSupported;
 }
 GCodeResult HandleM111(uint32_t, GCodeBuffer&, const StringRef&) THROWS(GCodeException) { return GCodeResult::ok; }
 void EnableRemoteDrivers(const CanDriversList&) noexcept {}
@@ -93,10 +93,9 @@ GCodeResult SetRemoteStandstillCurrentPercent(const CanDriversData<float>&, cons
 GCodeResult SetRemoteDriverCurrents(const CanDriversData<float>&, const StringRef&) noexcept { return GCodeResult::ok; }
 GCodeResult SetRemotePressureAdvance(const CanDriversData<ShortPressureAdvanceParameters>&, const StringRef&) noexcept { return GCodeResult::ok; }
 GCodeResult SetRemoteDriverStepsPerMmAndMicrostepping(const CanDriversData<StepsPerUnitAndMicrostepping>&, const StringRef&) noexcept { return GCodeResult::ok; }
-GCodeResult EnableCan(GCodeBuffer&, const StringRef& reply) THROWS(GCodeException)
+GCodeResult EnableCan(GCodeBuffer&, const StringRef&) THROWS(GCodeException)
 {
-    reply.copy("CAN unavailable on host");
-    return GCodeResult::ok;
+    return GCodeResult::warningNotSupported;
 }
 GCodeResult GetSetRemoteDriverStallParameters(const CanDriversList&, GCodeBuffer&,
                                               const StringRef&, OutputBuffer*& buf) THROWS(GCodeException)
@@ -104,13 +103,13 @@ GCodeResult GetSetRemoteDriverStallParameters(const CanDriversList&, GCodeBuffer
     buf = nullptr;
     return GCodeResult::ok;
 }
-GCodeResult ChangeAddressAndNormalTiming(GCodeBuffer&, const StringRef&) THROWS(GCodeException) { return GCodeResult::ok; }
+GCodeResult ChangeAddressAndNormalTiming(GCodeBuffer&, const StringRef&) THROWS(GCodeException) { return GCodeResult::warningNotSupported; }
 GCodeResult StartClosedLoopDataCollection(DriverId, uint16_t, uint16_t, uint16_t, uint8_t,
                                           uint8_t, const GCodeBuffer&, const StringRef&) THROWS(GCodeException)
 {
-    return GCodeResult::ok;
+    return GCodeResult::warningNotSupported;
 }
-GCodeResult ProcessM655(GCodeBuffer&, const StringRef&) THROWS(GCodeException) { return GCodeResult::ok; }
+GCodeResult ProcessM655(GCodeBuffer&, const StringRef&) THROWS(GCodeException) { return GCodeResult::warningNotSupported; }
 
 GCodeResult ConfigureRemoteDriver(DriverId driver, GCodeBuffer& gb, const StringRef& reply)
     THROWS(GCodeException)
