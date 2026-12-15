@@ -1,4 +1,3 @@
-import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createSimulatorTransport } from '../shared/simulatorTransport.mjs';
@@ -6,6 +5,7 @@ import { replyClockSample } from '../shared/forceObservation.js';
 import {
   MCU_CLOCK_HZ_KLIPPER_HOST,
 } from './klipperFirmwareModel.js';
+import { KlipperMcuCommandPlayer } from './klipperMcuCommandPlayer.js';
 import {
   buildMotorCatalogFromConfig,
   resolveMotorToken,
@@ -16,6 +16,9 @@ const DEFAULT_MOTION_END_TIME_TOLERANCE_S = 0.010;
 const DEFAULT_ENCODER_TIMEOUT_MS = 2000;
 const DEFAULT_GCODE_SCRIPT_TIMEOUT_MS = 15_000;
 const GCODE_SCRIPT_TIMEOUT_MARGIN_MS = 5_000;
+// Klippy retains 30 seconds of motion history. Leave room for flushing
+// lookahead and for the periodic motion_report callbacks to run.
+const MAX_MOTION_HISTORY_WINDOW_S = 25;
 
 function splitTerminalLines(response) {
   return String(response)
@@ -218,7 +221,7 @@ function formatEncoderReply(values) {
   return `[${values.map((value) => formatValue(value)).join(', ')}, ]`;
 }
 
-function createSettler(session, motionIdleMs, finalize) {
+function createSettler(session, motionIdleMs) {
   return new Promise((resolve) => {
     let timer = null;
     const finish = () => {
@@ -226,7 +229,6 @@ function createSettler(session, motionIdleMs, finalize) {
         clearTimeout(timer);
         timer = null;
       }
-      finalize();
       resolve();
     };
     const arm = () => {
@@ -287,8 +289,8 @@ export function createKlipperTerminalBridge({
   onBroadcast = null,
   motionIdleMs = DEFAULT_MOTION_IDLE_MS,
   motionEndTimeToleranceS = DEFAULT_MOTION_END_TIME_TOLERANCE_S,
-  now = () => performance.now(),
   clockHz = MCU_CLOCK_HZ_KLIPPER_HOST,
+  dt = 1 / 500,
   configPath = null,
   driverToAxis = null,
   encoderTimeoutMs = DEFAULT_ENCODER_TIMEOUT_MS,
@@ -303,6 +305,7 @@ export function createKlipperTerminalBridge({
     onReset: () => {
       encoderReferences.clear();
       mcuOrigins.clear();
+      stepperTailClocks.clear();
     },
     wsPort,
     quiet,
@@ -353,17 +356,16 @@ export function createKlipperTerminalBridge({
   };
 
   const estimateGcodeScriptTimeoutMs = (gcode, fallbackMs = DEFAULT_GCODE_SCRIPT_TIMEOUT_MS) => {
+    const maxTimeoutMs = MAX_MOTION_HISTORY_WINDOW_S * 1000;
     const baseTimeoutMs = Number.isFinite(fallbackMs) && fallbackMs > 0
       ? fallbackMs
       : DEFAULT_GCODE_SCRIPT_TIMEOUT_MS;
     const durationSeconds = estimateForceMoveScriptDurationSeconds(gcode);
     if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-      return baseTimeoutMs;
+      return Math.min(maxTimeoutMs, baseTimeoutMs);
     }
-    return Math.max(
-      baseTimeoutMs,
-      Math.ceil(durationSeconds * 1000) + GCODE_SCRIPT_TIMEOUT_MARGIN_MS,
-    );
+    const moveTimeoutMs = Math.ceil(durationSeconds * 1000) + GCODE_SCRIPT_TIMEOUT_MARGIN_MS;
+    return Math.min(maxTimeoutMs, Math.max(baseTimeoutMs, moveTimeoutMs));
   };
 
   const stepperSubscriptionIds = new Map();
@@ -374,7 +376,19 @@ export function createKlipperTerminalBridge({
   // its first batch in that session. A late batch from an earlier session sets only
   // its own session's origin.
   const mcuOrigins = new Map();
+  const stepperTailClocks = new Map();
   let activeSession = null;
+  let resetting = false;
+  let needsFirmwareDrain = false;
+  let hasRunCommand = false;
+  const invalidateMotion = (reason) => {
+    needsFirmwareDrain = true;
+    helpers.motionGuard.fail(reason);
+  };
+  const onDisconnect = () => {
+    if (hasRunCommand) invalidateMotion('Klippy disconnected during the motion session');
+  };
+  client.on?.('disconnected', onDisconnect);
   const logDebug = typeof debugLog === 'function' ? debugLog : null;
   const resolveEncoderAngles = typeof encoderResolver === 'function'
     ? encoderResolver
@@ -415,17 +429,18 @@ export function createKlipperTerminalBridge({
     return maxStepperLastTime >= (plannedEndTime - motionEndTimeToleranceS);
   };
 
-  const ensureMotionSessionStarted = (session) => {
-    if (!session || session.motionStreamStarted) {
-      return;
-    }
-    session.motionStreamStarted = true;
-    helpers.broadcast({
-      type: 'klipper_api_session_start',
-      gcode: session.gcode,
-      session: session.motionSession,
-      clock_hz: clockHz,
+  const motionPlayer = new KlipperMcuCommandPlayer({ clockHz });
+  motionPlayer.setDt(dt);
+
+  const readFirmwareMotionTime = async () => {
+    const response = await client.request('objects/query', {
+      objects: { toolhead: ['print_time', 'estimated_print_time'] },
     });
+    const { print_time, estimated_print_time } = response?.status?.toolhead ?? {};
+    if (!Number.isFinite(print_time) || !Number.isFinite(estimated_print_time)) {
+      throw new Error('Klipper did not report its motion clock');
+    }
+    return Math.max(print_time, estimated_print_time);
   };
 
   const handleStepperBatch = (stepperName, batch = {}) => {
@@ -437,31 +452,41 @@ export function createKlipperTerminalBridge({
     });
     const session = activeSession;
     if (!session) {
+      if (hasRunCommand && !needsFirmwareDrain && batch.data?.some((entry) => (entry?.count ?? entry?.[1]))) {
+        invalidateMotion('Klipper reported steps outside a G-code command');
+      }
       return;
     }
-    ensureMotionSessionStarted(session);
+    session.sawMotion = true;
     const originKey = `${session.motionSession}\n${stepperName}`;
+    const first = batch.data?.[0];
+    const last = batch.data?.at(-1);
+    const previousClock = stepperTailClocks.get(originKey);
+    const firstInterval = first?.interval ?? first?.[0];
+    // queue_step intervals encode the gap from the previous pulse in 32 bits.
+    if ((first?.count ?? first?.[1]) && Number.isFinite(previousClock)
+        && Number.isFinite(batch.first_clock) && Number.isFinite(firstInterval)
+        && ((batch.first_clock - firstInterval) >>> 0) !== (previousClock >>> 0)) {
+      invalidateMotion(`incomplete Klipper step history for ${stepperName}`);
+      return;
+    }
+    // A zero-count record marks a position reset, which can reset the step clock.
+    stepperTailClocks.set(originKey, (last?.count ?? last?.[1]) ? batch.last_clock : undefined);
     if (!mcuOrigins.has(originKey)) {
       mcuOrigins.set(originKey, Number(batch.start_mcu_position) || 0);
     }
-    helpers.broadcast({
-      type: 'klipper_api_stepper_batch',
-      gcode: session.gcode,
-      session: session.motionSession,
-      batch: toSimulatorStepperBatch(stepperName, batch, {
-        origin: mcuOrigins.get(originKey),
-        invertDir: Boolean(resolvedDriverCatalog?.stepperByName?.get(stepperName)?.invertDir),
-      }),
-    });
+    session.stepperBatches.push(toSimulatorStepperBatch(stepperName, batch, {
+      origin: mcuOrigins.get(originKey),
+      invertDir: Boolean(resolvedDriverCatalog?.stepperByName?.get(stepperName)?.invertDir),
+    }));
     const lastTime = getStepperBatchLastTime(batch);
     if (Number.isFinite(lastTime)) {
       session.maxStepperLastTime = Number.isFinite(session.maxStepperLastTime)
         ? Math.max(session.maxStepperLastTime, lastTime)
         : lastTime;
     }
-    session.lastMotionAt = now();
     if (session.motionSettler) {
-      if (hasStepperCoverageForPlannedMotion(session)) {
+      if (!session.failed && hasStepperCoverageForPlannedMotion(session)) {
         session.motionSettler.finish();
         return;
       }
@@ -480,15 +505,10 @@ export function createKlipperTerminalBridge({
     if (!session || trapqName !== 'toolhead') {
       return;
     }
-    ensureMotionSessionStarted(session);
-    helpers.broadcast({
-      type: 'klipper_api_trapq_batch',
-      gcode: session.gcode,
-      session: session.motionSession,
-      batch: {
-        name: trapqName,
-        data: Array.isArray(batch.data) ? batch.data : [],
-      },
+    session.sawMotion = true;
+    session.trapqBatches.push({
+      name: trapqName,
+      data: Array.isArray(batch.data) ? batch.data : [],
     });
     const trapqEndTime = getTrapqBatchEndTime(batch);
     if (Number.isFinite(trapqEndTime)) {
@@ -496,7 +516,7 @@ export function createKlipperTerminalBridge({
         ? Math.max(session.plannedMotionEndTime, trapqEndTime)
         : trapqEndTime;
     }
-    if (session.motionSettler && hasStepperCoverageForPlannedMotion(session)) {
+    if (session.motionSettler && !session.failed && hasStepperCoverageForPlannedMotion(session)) {
       session.motionSettler.finish();
     }
   };
@@ -742,41 +762,54 @@ export function createKlipperTerminalBridge({
       printedLiveOutput: false,
       replyLines: [],
       sawMotion: false,
-      lastMotionAt: null,
+      stepperBatches: [],
+      trapqBatches: [],
       maxStepperLastTime: null,
       plannedMotionEndTime: null,
-      motionStreamStarted: false,
       motionSettler: null,
     };
     return activeSession;
   };
 
   const finalizeCommandSession = async (session) => {
-    if (!session || activeSession !== session) {
-      return {
-        reply: 'ok',
-        replyLines: [],
-        hadMotion: false,
-        printedLiveOutput: false,
-      };
+    if ((session.failed || !hasStepperCoverageForPlannedMotion(session))
+      && (session.sawMotion || stepperSubscriptionIds.size > 0)) {
+      await createSettler(session, motionIdleMs);
     }
-
-    if (!hasStepperCoverageForPlannedMotion(session)
-      && (session.motionStreamStarted || stepperSubscriptionIds.size > 0)) {
-      await createSettler(session, motionIdleMs, () => {
-        // Give Klipper's batched motion_report stream one quiet window to deliver
-        // any tail queue_step batch that belongs to the just-completed command.
-      });
+    // Both samples come from Klippy. Wall time alone misses fast file output,
+    // where many minutes of motion can expire before the first API batch.
+    const firmwareEndTime = await readFirmwareMotionTime();
+    const motionElapsed = firmwareEndTime - session.firmwareStartTime;
+    if (motionElapsed < 0 || motionElapsed >= MAX_MOTION_HISTORY_WINDOW_S) {
+      throw new Error(`Klipper motion history cannot be verified across ${motionElapsed.toFixed(2)} s (limit: ${MAX_MOTION_HISTORY_WINDOW_S} s)`);
     }
+    helpers.motionGuard.check();
+    if (!session.failed) {
+      const encoderReply = await maybeOverrideEncoderReply(session);
+      if (typeof encoderReply === 'string' && encoderReply.trim().length > 0) {
+        session.replyLines = [encoderReply];
+      }
+    }
+    if (activeSession !== session) throw new Error('Klipper command session closed before motion delivery');
+    helpers.motionGuard.check();
+    if (!session.failed) maybeBroadcastForceModeReply(session);
 
     const replyLines = [...session.replyLines];
-    const reply = replyLines.length > 0 ? replyLines.join('\n') : 'ok';
-    if (session.motionStreamStarted) {
-      helpers.broadcast({
-        type: 'klipper_api_session_end',
-        gcode: session.gcode,
-        session: session.motionSession,
+    const reply = session.failed?.message ?? (replyLines.length > 0 ? replyLines.join('\n') : 'ok');
+    if (session.stepperBatches.length > 0) {
+      const commands = motionPlayer.playApiSession({
+        stepperBatches: session.stepperBatches,
+        trapqBatches: session.trapqBatches,
+        clockHz,
       });
+      if (commands.length > 0) {
+        helpers.broadcast({
+          type: 'commands',
+          commands,
+          gcode: session.gcode,
+          session: session.motionSession,
+        });
+      }
     }
     helpers.broadcast({ type: 'reply', gcode: session.gcode, reply });
     activeSession = null;
@@ -784,13 +817,34 @@ export function createKlipperTerminalBridge({
       reply,
       replyLines,
       ...(session.forceObservation && { forceObservation: session.forceObservation }),
-      hadMotion: session.motionStreamStarted,
+      hadMotion: session.sawMotion,
       printedLiveOutput: session.printedLiveOutput,
     };
   };
 
   const abortCommandSession = () => {
+    activeSession?.motionSettler?.finish();
     activeSession = null;
+  };
+
+  // M400 is serialized behind the script by Klippy's G-code mutex. After it
+  // returns, allow motion_report to deliver the final batches from all axes.
+  const drainFirmware = () => client.request('gcode/script', { script: 'M400' }, { retryOnDisconnect: false });
+
+  const resetSimulation = async (options) => {
+    if (resetting) throw new Error('An hp-sim reset is already in progress');
+    resetting = true;
+    try {
+      if (needsFirmwareDrain) {
+        if (activeSession) throw new Error('Wait for the current Klipper command before resetting hp-sim');
+        await drainFirmware();
+        await new Promise((resolve) => setTimeout(resolve, motionIdleMs));
+      }
+      await helpers.resetSimulation(options);
+      needsFirmwareDrain = false;
+    } finally {
+      resetting = false;
+    }
   };
 
   const runGcodeCommand = async (gcode, execute) => {
@@ -800,21 +854,33 @@ export function createKlipperTerminalBridge({
     }
     // Firmware runs only in a healthy session, never while a reset is outstanding.
     await helpers.motionGuard.ready();
+    if (resetting) throw new Error('Wait for the hp-sim reset before sending Klipper G-code');
+    if (activeSession) throw new Error('A Klipper G-code command is already running');
     const session = beginCommandSession(trimmed);
+    hasRunCommand = true;
+    let result;
     try {
-      await execute();
-      const encoderReply = await maybeOverrideEncoderReply(session);
-      if (typeof encoderReply === 'string' && encoderReply.trim().length > 0) {
-        session.replyLines = [encoderReply];
-      }
-      maybeBroadcastForceModeReply(session);
-      const result = await finalizeCommandSession(session);
+      session.firmwareStartTime = await readFirmwareMotionTime();
       helpers.motionGuard.check();
-      return result;
+      try {
+        await execute();
+      } catch (error) {
+        if (error?.code !== 'WebRequestError') throw error;
+        // Klippy stopped the script at the error. Earlier lines can have
+        // scheduled motion, including batches yet to arrive.
+        session.failed = error;
+        await drainFirmware();
+      }
+      result = await finalizeCommandSession(session);
+      helpers.motionGuard.check();
     } catch (error) {
-      abortCommandSession();
-      throw error;
+      invalidateMotion(`Klipper motion could not be confirmed: ${error.message}`);
+      throw helpers.motionGuard.fault;
+    } finally {
+      if (activeSession === session) abortCommandSession();
     }
+    if (session.failed) throw session.failed;
+    return result;
   };
 
   if (klippyState) {
@@ -840,6 +906,7 @@ export function createKlipperTerminalBridge({
 
   const close = () => {
     abortCommandSession();
+    client.off?.('disconnected', onDisconnect);
     for (const subscriptionId of stepperSubscriptionIds.values()) {
       client.unsubscribe(subscriptionId);
     }
@@ -853,6 +920,7 @@ export function createKlipperTerminalBridge({
 
   return {
     ...helpers,
+    resetSimulation,
     syncMotionSources,
     handleGcodeOutput,
     rewriteGcodeLine,

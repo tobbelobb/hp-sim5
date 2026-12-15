@@ -192,7 +192,7 @@ export function createExternalCommandController({
   const sessions = createMotionSessions({
     getContext() {
       const remote = getRemoteSystem();
-      return { remote, epoch: remote?.originEpoch, worker: remote?.worker ?? null };
+      return { remote, epoch: remote?.originEpoch };
     },
     notify: reply,
     newSessionsRebase: () => connected,
@@ -233,55 +233,6 @@ export function createExternalCommandController({
     }
     session.originPending = false;
     runtime?.resume?.();
-  }
-
-  // A Klipper API stream runs whole or not at all, on the worker its start claimed:
-  // a batch never acquires a replacement worker. A new stream waits until the
-  // previous one's worker has played its tail; the session's later Klipper payloads
-  // wait with it, while resets, pacing and reads stay answerable.
-  function klipperApi(payload, message, out, queued = false) {
-    const session = sessions.admit(payload);
-    if (!session) {
-      return undefined;
-    }
-    const remote = getRemoteSystem();
-    const draining = payload.type === 'klipper_api_session_start'
-      && session.workerDraining && remote?.worker === session.worker;
-    const rerun = () => withReplies(out, () => klipperApi(payload, message, out, true));
-    if (!queued && (session.klipperWait || draining)) {
-      const wait = (session.klipperWait ?? Promise.resolve()).then(rerun)
-        .catch((error) => logger.warn('hp-sim-3d: queued Klipper stream failed:', error));
-      session.klipperWait = wait;
-      wait.then(() => {
-        if (session.klipperWait === wait) session.klipperWait = null;
-      });
-      return undefined;
-    }
-    if (draining) {
-      // Queued behind the previous stream: wait for its worker before starting.
-      return remote.workerReleased(session.worker).then(rerun);
-    }
-    if (payload.type === 'klipper_api_session_start') {
-      const bridge = commands?.ensureExternalKlipperApiBridge?.();
-      if (!bridge) {
-        sessions.invalidate(session, 'file_job_owns_playback', payload, 'commands_rejected', { kind: 'klipper_api_session' });
-        return undefined;
-      }
-      sessions.claimWorker(session, bridge);
-      if (session.originPending) {
-        // The worker's moves queue behind this, counting from the session's zero.
-        getRemoteSystem().addCommand({ type: 'Rebase reference', ...session.origin });
-        session.originPending = false;
-      }
-    } else if (!session.worker || session.workerDraining) {
-      sessions.invalidate(session, 'klipper_api_session_not_started', payload, 'commands_rejected', { kind: 'klipper_api_session' });
-      return undefined;
-    }
-    session.worker.postMessage(message);
-    if (payload.type === 'klipper_api_session_end') {
-      sessions.workerFinishing(session);
-    }
-    return undefined;
   }
 
   function resolveEncoderAngles(axes = []) {
@@ -506,14 +457,6 @@ export function createExternalCommandController({
         inspectionTools?.updatePositionTraceToggleUI?.();
         return undefined;
       }
-      case 'klipper_api_session_start':
-        return klipperApi(payload, { type: 'api_motion_start', clockHz: payload.clock_hz }, out);
-      case 'klipper_api_stepper_batch':
-        return payload.batch ? klipperApi(payload, { type: 'api_motion_batch', batch: payload.batch }, out) : undefined;
-      case 'klipper_api_trapq_batch':
-        return payload.batch ? klipperApi(payload, { type: 'api_motion_trapq_batch', batch: payload.batch }, out) : undefined;
-      case 'klipper_api_session_end':
-        return klipperApi(payload, { type: 'api_motion_finish' }, out);
       default:
         break;
     }

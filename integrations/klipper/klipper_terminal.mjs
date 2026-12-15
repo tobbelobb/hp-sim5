@@ -632,7 +632,7 @@ function buildRuntime(args, { cliArgv = process.argv.slice(2) } = {}) {
           const response = await client.request(
             'gcode/script',
             { script: rewritten },
-            { timeoutMs },
+            { timeoutMs, retryOnDisconnect: false },
           );
           debugLogger.log('api-response', {
             method: 'gcode/script',
