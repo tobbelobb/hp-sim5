@@ -83,6 +83,21 @@ describe('QualityMonitor 3D extrusion scoring', () => {
     return monitor;
   }
 
+  test('skips segments with missing coordinates at either endpoint', () => {
+    const reference = [segment([0, 0, 0], [0.01, 0, 0])];
+    const monitor = createMonitor([
+      { start: [0, 0], end: [0.01, 0, 0], extrusion: 1 },
+      { start: [0, 0, 0], end: [0.01, 0], extrusion: 1 },
+      { start: [0, , 0], end: [0.01, 0, 0], extrusion: 1 },
+      ...reference,
+    ]);
+
+    const metrics = print(monitor, reference);
+    expect(metrics.progress).toBeCloseTo(1, 9);
+    expect(metrics.contourMax).toBeLessThan(1e-9);
+    expect(metrics.score).toBeCloseTo(100, 9);
+  });
+
   test('a print on the path scores 100 with zero error and full progress', () => {
     const reference = [segment([0, 0, 0], [0.05, 0, 0]), segment([0.05, 0, 0], [0.05, 0.05, 0])];
     const metrics = print(createMonitor(reference), reference);

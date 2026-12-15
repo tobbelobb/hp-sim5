@@ -2,8 +2,7 @@
 // integrations/shared/motionDeliveryGuard.js).
 //
 // A session binds to the execution context current when it starts: the remote
-// system, its origin epoch and, while a Klipper API stream runs, the worker that plays
-// it until that worker drains. Any later change of that context invalidates the
+// system and its origin epoch. Any later change of that context invalidates the
 // session for good, unless the session itself requested the change and the simulator
 // applied it. Sessions are `${sender}:${n}`. Only an unclaimed simulator lets a
 // sender's first session start with its first payload; every other session, including
@@ -31,7 +30,7 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
 
   function open(id, { invalid = null, originPending = newSessionsRebase(), resetApplied } = {}) {
     const { remote, epoch } = getContext();
-    const session = { id, invalid, context: { remote, epoch }, originPending, worker: null, workerDraining: false, resetApplied };
+    const session = { id, invalid, context: { remote, epoch }, originPending, resetApplied };
     if (id === ANONYMOUS) {
       anonymous = session;
     } else {
@@ -58,15 +57,12 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
 
   function contextHolds(session) {
     const now = getContext();
-    if (session.context.remote !== now.remote || session.context.epoch !== now.epoch) return false;
-    // A claimed worker plays the stream until it drains; only then may it leave.
-    return !session.worker || now.worker === session.worker || (session.workerDraining && now.worker == null);
+    return session.context.remote === now.remote && session.context.epoch === now.epoch;
   }
 
   function invalidate(session, reason, payload, type = 'motion_session_invalidated', extra = {}) {
     if (session.invalid) return;
     session.invalid = reason;
-    session.worker = null;
     notify({ type, reason, session: payload?.session, ...extra });
   }
 
@@ -95,7 +91,6 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
     connectionLost() {
       if (current && !current.invalid) {
         current.invalid = 'connection_lost';
-        current.worker = null;
       }
     },
     // Why a payload's session may not act, or null.
@@ -114,14 +109,6 @@ export function createMotionSessions({ getContext, notify, newSessionsRebase = (
         if (!session.originPending) session.origin = angles;
         session.originPending = true;
       }
-    },
-    // A Klipper API stream holds the worker that plays it until that worker drains.
-    claimWorker(session, worker) {
-      session.worker = worker;
-      session.workerDraining = false;
-    },
-    workerFinishing(session) {
-      session.workerDraining = true;
     },
     // How a reset proposing this payload's session may proceed: 'apply', 'repeat'
     // (already applied; acknowledge again) or a refusal reason.

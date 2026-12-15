@@ -14,59 +14,35 @@ export const ENCODER_NOISE_DEFAULTS = {
   MAD_SCALE,
 };
 
-function median(values) {
-  if (!Array.isArray(values) || values.length === 0) {
-    return NaN;
-  }
+export function median(values) {
+  if (!Array.isArray(values) || values.length === 0) return NaN;
   const sorted = values.slice().sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) {
-    return sorted[mid];
-  }
-  return 0.5 * (sorted[mid - 1] + sorted[mid]);
+  return sorted.length % 2 === 1 ? sorted[mid] : 0.5 * (sorted[mid - 1] + sorted[mid]);
 }
 
 export function robustStdMad(values) {
-  if (!Array.isArray(values)) {
-    return NaN;
-  }
-  const finite = values.filter((v) => Number.isFinite(v));
-  if (finite.length === 0) {
-    return NaN;
-  }
+  if (!Array.isArray(values)) return NaN;
+  const finite = values.filter(Number.isFinite);
+  if (finite.length === 0) return NaN;
   const med = median(finite);
-  if (!Number.isFinite(med)) {
-    return NaN;
-  }
-  const absDev = finite.map((v) => Math.abs(v - med));
-  const mad = median(absDev);
-  if (!Number.isFinite(mad)) {
-    return NaN;
-  }
-  return MAD_SCALE * mad;
+  return Number.isFinite(med) ? MAD_SCALE * median(finite.map((v) => Math.abs(v - med))) : NaN;
 }
 
 function meanFinite(values) {
-  if (!Array.isArray(values)) {
-    return NaN;
-  }
+  if (!Array.isArray(values)) return NaN;
   let sum = 0;
   let origin = 0;
   let count = 0;
   for (const v of values) {
-    if (!Number.isFinite(v)) {
-      continue;
-    }
+    if (!Number.isFinite(v)) continue;
     if (count === 0) origin = v;
-    // Sum small deviations, so a large unwrapped angle does not accumulate
-    // rounding error even when every encoder observation is identical.
+    // Sum small deviations to avoid accumulating rounding error from large
+    // unwrapped angles, even when all observations are identical.
     sum += v - origin;
     count += 1;
   }
-  if (count === 0) {
-    return NaN;
-  }
-  return origin + sum / count;
+  return count > 0 ? origin + sum / count : NaN;
 }
 
 export function applySigmaFloor(sigmas, sigmaFloor) {
@@ -75,86 +51,52 @@ export function applySigmaFloor(sigmas, sigmaFloor) {
   const belowFloor = [];
   const nonFinite = [];
   for (const s of Array.isArray(sigmas) ? sigmas : []) {
-    if (!Number.isFinite(s)) {
-      sigmaEff.push(floor);
-      belowFloor.push(true);
-      nonFinite.push(true);
-      continue;
-    }
-    if (s < floor) {
-      sigmaEff.push(floor);
-      belowFloor.push(true);
-      nonFinite.push(false);
-    } else {
-      sigmaEff.push(s);
-      belowFloor.push(false);
-      nonFinite.push(false);
-    }
+    const isBad = !Number.isFinite(s);
+    const isLow = isBad || s < floor;
+    sigmaEff.push(isLow ? floor : s);
+    belowFloor.push(isLow);
+    nonFinite.push(isBad);
   }
   return { sigmaEff, belowFloor, nonFinite, sigmaFloor: floor };
 }
 
 export function summarizeEncoderSamples(samplesByMotor, { durationMs = 0, intervalMs = 0 } = {}) {
-  const sampleCount = Array.isArray(samplesByMotor) && samplesByMotor.length > 0
-    ? samplesByMotor[0].length
-    : 0;
-  const muByMotorDeg = samplesByMotor.map((values) => meanFinite(values));
-  const sigmaByMotorDeg = samplesByMotor.map((values) => robustStdMad(values));
-  const samplingHz = durationMs > 0 ? (sampleCount / durationMs) * 1000 : null;
+  const sampleCount = Array.isArray(samplesByMotor) && samplesByMotor.length > 0 ? samplesByMotor[0].length : 0;
   return {
-    muByMotorDeg,
-    sigmaByMotorDeg,
+    muByMotorDeg: samplesByMotor.map(meanFinite),
+    sigmaByMotorDeg: samplesByMotor.map(robustStdMad),
     sampleCount,
     durationMs,
     intervalMs,
-    samplingHz,
+    samplingHz: durationMs > 0 ? (sampleCount / durationMs) * 1000 : null,
   };
 }
 
 export async function sampleEncoderNoise(sendFn, motorIds, options = {}) {
   if (!Array.isArray(motorIds) || motorIds.length === 0) {
-    return {
-      muByMotorDeg: [],
-      sigmaByMotorDeg: [],
-      sampleCount: 0,
-      durationMs: 0,
-      intervalMs: 0,
-      samplingHz: null,
-    };
+    return { muByMotorDeg: [], sigmaByMotorDeg: [], sampleCount: 0, durationMs: 0, intervalMs: 0, samplingHz: null };
   }
   const {
     sampleCount = DEFAULT_NOISE_SAMPLE_COUNT,
     sampleRateHz = DEFAULT_NOISE_SAMPLE_RATE_HZ,
     sampleIntervalMs = null,
-    speedup,
     sleepFn = sendFn.simulationClock?.sleep ?? baseSleep,
     nowFn = sendFn.simulationClock?.now ?? (() => Date.now()),
   } = options;
-
-  const intervalRaw = Number.isFinite(sampleIntervalMs)
+  const intervalMsEff = Math.max(1, Number.isFinite(sampleIntervalMs)
     ? sampleIntervalMs
-    : (1000 / Math.max(1e-6, Number.isFinite(sampleRateHz) ? sampleRateHz : DEFAULT_NOISE_SAMPLE_RATE_HZ));
-  const intervalMsEff = Math.max(1, intervalRaw);
+    : 1000 / Math.max(1e-6, Number.isFinite(sampleRateHz) ? sampleRateHz : DEFAULT_NOISE_SAMPLE_RATE_HZ));
   const targetSamples = Math.max(1, Math.floor(sampleCount));
-
   const samplesByMotor = Array.from({ length: motorIds.length }, () => []);
-  let samples = 0;
   const startMs = nowFn();
 
   for (let i = 0; i < targetSamples; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    const reply = await sendFn(`M569.3 P${motorIds.join(':')}`);
-    const angles = parseEncoderReply(reply?.reply);
-    if (angles.length === motorIds.length && angles.every((v) => Number.isFinite(v))) {
-      for (let idx = 0; idx < angles.length; idx += 1) {
-        samplesByMotor[idx].push(angles[idx]);
-      }
-      samples += 1;
+    const angles = parseEncoderReply((await sendFn(`M569.3 P${motorIds.join(':')}`))?.reply);
+    if (angles.length === motorIds.length && angles.every(Number.isFinite)) {
+      angles.forEach((v, idx) => samplesByMotor[idx].push(v));
     }
-    // eslint-disable-next-line no-await-in-loop
     await sleepFn(intervalMsEff);
   }
 
-  const durationMs = nowFn() - startMs;
-  return summarizeEncoderSamples(samplesByMotor, { durationMs, intervalMs: intervalMsEff });
+  return summarizeEncoderSamples(samplesByMotor, { durationMs: nowFn() - startMs, intervalMs: intervalMsEff });
 }

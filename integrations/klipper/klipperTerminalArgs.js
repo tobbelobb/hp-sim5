@@ -10,14 +10,7 @@ import {
   resolveKlipperConfigFromMachine,
   resolveKlipperConfigSelector,
 } from './klipperConfigResolver.js';
-
-function takeValue(argv, index, optionName) {
-  const value = argv[index + 1];
-  if (!value) {
-    throw new Error(`${optionName} requires an argument`);
-  }
-  return value;
-}
+import { takeOptionValue } from '../shared/firmwareTerminal.mjs';
 
 export function parseArgs(argv) {
   let machineType = 'hp3';
@@ -40,60 +33,39 @@ export function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--socket') {
-      args.socketPath = takeValue(argv, i, arg);
-      i += 1;
-    } else if (arg === '-c' || arg === '--config') {
-      args.configPath = resolveKlipperConfigSelector(takeValue(argv, i, arg));
-      configExplicit = true;
-      hasConfigSelectorOption = true;
-      i += 1;
+    if (arg === '--socket') args.socketPath = takeOptionValue(argv, i++, arg);
+    else if (arg === '-c' || arg === '--config') {
+      args.configPath = resolveKlipperConfigSelector(takeOptionValue(argv, i++, arg));
+      configExplicit = hasConfigSelectorOption = true;
     } else if (arg.startsWith('--config=')) {
       args.configPath = resolveKlipperConfigSelector(arg.slice('--config='.length));
-      configExplicit = true;
-      hasConfigSelectorOption = true;
+      configExplicit = hasConfigSelectorOption = true;
     } else if (arg === '-m' || arg === '--machineType') {
-      machineType = takeValue(argv, i, arg);
+      machineType = takeOptionValue(argv, i++, arg);
       hasConfigSelectorOption = true;
-      i += 1;
     } else if (arg.startsWith('--machineType=')) {
       machineType = arg.slice('--machineType='.length);
       hasConfigSelectorOption = true;
     } else if (isBuildupFlag(arg)) {
-      buildup = true;
-      hasConfigSelectorOption = true;
+      buildup = hasConfigSelectorOption = true;
     } else if (isNoBuildupFlag(arg)) {
       buildup = false;
       hasConfigSelectorOption = true;
-    } else if (arg === '--log-path') {
-      args.logPath = takeValue(argv, i, arg);
-      i += 1;
-    } else if (arg === '--start-script') {
-      args.startScript = takeValue(argv, i, arg);
-      i += 1;
-    } else if (arg === '--ws-port') {
-      const value = parseInt(takeValue(argv, i, arg), 10);
-      i += 1;
+    } else if (arg === '--log-path') args.logPath = takeOptionValue(argv, i++, arg);
+    else if (arg === '--start-script') args.startScript = takeOptionValue(argv, i++, arg);
+    else if (arg === '--ws-port') {
+      const value = parseInt(takeOptionValue(argv, i++, arg), 10);
       args.wsPort = Number.isFinite(value) && value > 0 ? value : 0;
-    } else if (arg === '--no-ws') {
-      args.noWs = true;
-    } else if (arg === '--cmd') {
-      args.command = takeValue(argv, i, arg);
-      i += 1;
-    } else if (arg === '--quiet' || arg === '-q') {
-      args.quiet = true;
-    } else if (arg === '--debug') {
-      args.debug = true;
-    } else if (arg === '--keep-alive') {
-      args.keepAlive = true;
-    } else if (arg === '--help' || arg === '-h') {
-      args.help = true;
-    }
+    } else if (arg === '--no-ws') args.noWs = true;
+    else if (arg === '--cmd') args.command = takeOptionValue(argv, i++, arg);
+    else if (arg === '--quiet' || arg === '-q') args.quiet = true;
+    else if (arg === '--debug') args.debug = true;
+    else if (arg === '--keep-alive') args.keepAlive = true;
+    else if (arg === '--help' || arg === '-h') args.help = true;
   }
 
   if (!configExplicit && (hasConfigSelectorOption || !process.env.KLIPPY_CONFIG_PATH)) {
     args.configPath = resolveKlipperConfigFromMachine(machineType, { buildup });
   }
-
   return args;
 }

@@ -40,6 +40,20 @@ recorded checkpoints. Keep repeats sequential and avoid other benchmarks or
 tests competing for CPU. The profiler uses the production headless world with a
 2 ms firmware tick, one substep, line layering and open-loop motors.
 
+For native solver revision comparisons, capture the host inputs with
+[`record_engine_replay.mjs`](../../scripts/record_engine_replay.mjs). Run
+[`replay_bench`](../../src/wasm/cable_solver/examples/replay_bench.rs) at each
+revision on the same `.hpr` file with matching `--steps` and `--every` settings.
+Keep each `--trace` binary and its adjacent `.json` sidecar, then compare them
+from the repository root.
+
+```bash
+.venv/bin/python scripts/engine_trace_compare.py reference.bin candidate.bin
+```
+
+The comparator reports physical differences in effector pose and velocity,
+cable tensions and force vectors, spool torques, and encoder angles.
+
 For complete-logo path accuracy (native, closed loop), run:
 
 ```bash
