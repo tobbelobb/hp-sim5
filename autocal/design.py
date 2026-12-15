@@ -196,9 +196,7 @@ def joint_fit(rough, profiles, seed, *, precision_mm, use_noise_mean, log, datas
     }
     checks["failed_checks"] = [name for name, passed in criteria.items() if not passed]
     checks["accepted"] = not checks["failed_checks"]
-    # The ideal firmware payout curve is tested independently. The layered
-    # machine has yet to pass a full trial with verified anchor readback.
-    checks["buildup_report_only"] = JointTravel.from_dataset(combined).curvature is not None
+    checks["configured_buildup"] = JointTravel.from_dataset(combined).curvature is not None
     log({"timestamp": datetime.now().isoformat(), "dataset": str(dataset_path),
          "event": "joint_fit", "checks": checks, "anchors": anchors.tolist()})
     return plan, checks

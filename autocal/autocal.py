@@ -232,16 +232,14 @@ def _full_auto_loop(
     if no_collect and not dataset_path.exists():
         print(f"; --no-collect needs an existing dataset; {dataset_path} does not exist", file=sys.stderr)
         return 2
-    if error := bootstrap_state_error(dataset_path, research_replay=research_replay, migrate_legacy=not no_collect):
+    if error := bootstrap_state_error(dataset_path, research_replay=research_replay):
         print(f"; {error}")
         return 2
     if sweep_points is None:
         sweep_points = JOINT_POINTS
     if dataset_path.exists() and not no_collect:
-        existing = load_observations(dataset_path)
-        if error := (untraced_history_error(existing) or profile_policy_error(existing, allow_force_contrast=force_contrast)):
-            print(f"; {error}")
-            return 2
+        print("; Joint calibration needs a fresh dataset path (or --no-collect to replay an existing recording).")
+        return 2
 
     log_path = Path(full_auto_log) if full_auto_log is not None else _unique_path(
         dataset_path.with_name(f"{dataset_path.stem}.full_auto_log.jsonl")
@@ -373,8 +371,9 @@ def _full_auto_loop(
             or getattr(model, "compliance_estimator", None) == "continued"
         )
         recorded_m666 = (dataset_now.get("config") or {}).get("m666_before_data_collection")
+        configured_buildup = summary_meta.get("configured_buildup", False)
         if (not no_collect and firmware == "rrf" and not continued and (recorded_m666 or m666 or m666_1)
-                and not summary_meta.get("buildup_report_only")):
+                and not configured_buildup):
             try:
                 fitted_m666 = (dataset_now.get("config") or {}).get("m666_before_data_collection") or {}
                 known_ea = (
@@ -413,14 +412,15 @@ def _full_auto_loop(
         _log_console(f"Maximum estimated shift when omitting one path: {summary_meta['max_shift_mm']:.2f} mm")
         _log_console(f"Effective extension scale: {summary_meta['effective_extension_scale']:.3f} (fit only, no stiffness write)")
         _log_console("These checks cannot detect a shared scale error. Accuracy depends on configured spool radii and gearing.")
+        if configured_buildup:
+            _log_console("Anchor fit uses the configured spool buildup. Calibration preserves the spool and line settings.")
         _log_console(f"A 1% length scale error could shift a coordinate by about {summary_meta['one_percent_scale_mm']:.1f} mm.")
         if m669:
             _log_console(f"Anchors (M669): {m669}")
         elif anchors is not None:
             _log_console(f"Anchors: {np.array2string(np.asarray(anchors), precision=2, separator=', ')}")
         if m666:
-            has_spool_params = any(tok.startswith(("R", "Q")) for tok in m666.split()[1:])
-            _log_console(f"{'Spools (M666)' if has_spool_params else 'Line model (M666)'}: {m666}")
+            _log_console(f"Line model (M666): {m666}")
         if m666_1:
             _log_console(f"Structural compliance (M666.1): {m666_1}")
         if isinstance(measured_stiffness, dict):
@@ -472,11 +472,6 @@ def _full_auto_loop(
         elif compliance and compliance["unloading"]:
             _log_console(f"Unloading effective stiffness: {compliance['unloading']['stiffness_n']:.1f} N")
 
-        if summary_meta.get("buildup_report_only"):
-            _log_console("; Joint calibration with nonzero spool buildup is report-only. No settings applied.")
-            if headless_sim is not None:
-                headless_sim.manifest["stop_reason"] = "joint-buildup-report-only"
-            return _finalize(0)
         if continued:
             _log_console("; continued-loading calibration is report-only")
             return _finalize(0)
@@ -805,6 +800,8 @@ def _resolve_joint_options(parser, args, recording, machine_type, collector_args
         parser.error("Joint calibration manages sensor force profiles and extra sensors internally")
 
     recorded = recorded_joint_strategy(recording)
+    if recording.exists() and not args.no_collect:
+        parser.error("Joint calibration needs a fresh dataset path (or --no-collect to replay an existing recording)")
     if recorded:
         state = recorded_joint_options(recording)
         if args.use_noise_mean is None:
