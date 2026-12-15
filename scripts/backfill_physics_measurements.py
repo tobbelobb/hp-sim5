@@ -52,7 +52,7 @@ BRANCH = "physics-benchmark-history"
 ISO_EXTRA = ("tests/fixtures/reference_data/circpath",)
 # These modules define the harness's machine list and truth. Keep the fit itself
 # on the historical revision, even if it predates the benchmark catalogue.
-ROBUSTNESS_EXTRA = ("autocal/tools/benchmark_history.py", "autocal/tools/regress_calibration_logs.py")
+ROBUSTNESS_EXTRA = ("autocal/tools/benchmark_history.py",)
 # Code a measurement depends on. A commit that changes none of it reproduces its parent's
 # value, so it is skipped unless --all-commits is given.
 RUNTIME = {

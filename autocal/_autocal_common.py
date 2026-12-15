@@ -2730,9 +2730,6 @@ def _print_ellipse_plan(
     anchor_line = f"; Anchors: {format_anchor_matrix_plain(anchors)}" if anchors.size else ""
     if anchor_line and gcode.strip() != anchor_line:
         print(anchor_line)
-    if ripple := plan.get("force_ripple"):
-        print(f"; Sensor force ripple: {ripple['periods_per_turn']} periods/turn, "
-              f"{ripple['cv_sse_gain']:.1%} lower held-out squared residual")
     if gcode:
         print(gcode)
     cost_raw_str = _fmt_float(cost_raw)
@@ -3254,22 +3251,6 @@ def _print_ellipse_plan(
         )
 
 
-# Which fits each data shape supports: an ellipsoid sweep is made of ellipse
-# sweeps, and every shape is made of points. The ellipse fit of ellipsoid data
-# is not implemented.
-SHAPE_FITS = {"ellipse": ("point", "ellipse"), "ellipsoid": ("ellipsoid", "point")}
-
-
-def resolve_fit(shape: str, fit: Optional[str]) -> str:
-    """The fit for a data shape: its first supported fit by default."""
-    if fit is None:
-        return SHAPE_FITS[shape][0]
-    if fit not in SHAPE_FITS[shape]:
-        raise ValueError(f"--{fit}-fit does not fit --{shape}-shape data; use one of "
-                         + ", ".join(f"--{option}-fit" for option in SHAPE_FITS[shape]))
-    return fit
-
-
 def _add_solver_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--solve-restarts", type=int, default=4,
@@ -3350,18 +3331,6 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
         default=True,
         help="Use a checked rough pass and per-point sensor forces on Hangprinter (default: enabled). Disable for constant-force comparisons.",
     )
-    fits = parser.add_mutually_exclusive_group()
-    fits.add_argument("--point-fit", dest="fit", action="store_const", const="point", default=None,
-                      help="Fit anchors using the line measurements at each position. "
-                           "The default for --ellipse-shape.")
-    fits.add_argument("--ellipse-fit", dest="fit", action="store_const", const="ellipse",
-                      help="Fit Hangprinter anchors to each sweep's predicted ellipses (ellipse_fit.py); "
-                           "needs --ellipse-shape. Hangprinter spool searches use raw angles.")
-    fits.add_argument("--ellipsoid-fit", dest="fit", action="store_const", const="ellipsoid",
-                      help="Fit Hangprinter anchors to each sphere mesh's ellipsoids (ellipse_fit.py); "
-                           "needs --ellipsoid-shape, where it is the default.")
-    fits.add_argument("--no-ellipsoid-fit", dest="fit", action="store_const", const="point",
-                      help="Same as --point-fit.")
     parser.add_argument(
         "--fit-home-offsets",
         action=argparse.BooleanOptionalAction,
@@ -3371,8 +3340,6 @@ def _add_solver_args(parser: argparse.ArgumentParser) -> None:
              "during measurement (default: enabled, except with --find-radii or --find-buildup-factor, "
              "which do not support them).",
     )
-    parser.add_argument("--fit-force-ripple", action=argparse.BooleanOptionalAction, default=False,
-                        help="Try a sweep-validated periodic sensor-force correction in the HP3 home-offset point fit.")
     parser.add_argument("--stretch-varpro", action=argparse.BooleanOptionalAction, default=True,
                         help="Use guarded Variable Projection (VarPro) to jointly eliminate stretch compliance, "
                              "ripple, hysteresis/creep, and friction nuisances in stretch-corrected point fits "
@@ -3819,12 +3786,6 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
     )
     _add_solver_args(parser)
     _add_candidate_args(parser)
-    shapes = parser.add_mutually_exclusive_group()
-    shapes.add_argument("--ellipse-shape", dest="shape", action="store_const", const="ellipse", default="ellipse",
-                        help="Collect planned flat sweeps, each a circle of poses (default).")
-    shapes.add_argument("--ellipsoid-shape", dest="shape", action="store_const", const="ellipsoid",
-                        help="Hangprinter ellipsoid autocal (ellipsoid_autocal.py): blind sphere meshes "
-                             "at the lowest, a middle and the highest reachable height.")
     _add_output_args(parser)
     parser.add_argument(
         "--write-sweep-config",
@@ -4005,10 +3966,6 @@ def _build_full_auto_run_override_parser() -> argparse.ArgumentParser:
     parser.add_argument("--line-width", type=float, default=None)
     parser.add_argument("--sigma-floor-mm", type=float, default=None)
     parser.add_argument("--fit-home-offsets", action=argparse.BooleanOptionalAction, default=None)
-    parser.add_argument("--fit-force-ripple", action=argparse.BooleanOptionalAction, default=None)
-    parser.add_argument("--ellipse-fit", dest="ellipse_reference_fit", action="store_true", default=None,
-                        help="Fit Hangprinter anchors to each sweep's predicted ellipses (ellipse_fit.py) "
-                             "instead of with the point fit. Hangprinter spool searches use raw angles.")
     parser.add_argument("--solve-restarts", type=int, default=None)
     parser.add_argument("--solve-iterations", type=int, default=None)
     parser.add_argument("--solve-optimizer", choices=_SOLVE_OPTIMIZER_CHOICES, default=None)

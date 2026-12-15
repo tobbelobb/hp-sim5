@@ -521,9 +521,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a
 - Evidence (S): the simulator's own 50-pole sinusoid explains 98–99% of held-out HP3 sensor-force-error variance. HP5r collection fails at 2× cogging. That evidence is about the simulator, not about hardware.
 - Injection: `--cogging-scale`, `--cogging-freq`. Approved as robustness stress-test inputs only, not physically identified Hangprinter parameters (2026-12-09, [A4](#a4)).
 - Firmware: only RRF's ODrive anticogging passthrough (`MSG_START_ANTICOGGING`).
-- Autocal:
-  - VarPro `ripple` ([gates](#varpro-selection-gates));
-  - `force_ripple.py` (`--fit-force-ripple`, opt-in, HP3 point fit, needs home-offset fitting).
+- Autocal: VarPro `ripple` ([gates](#varpro-selection-gates)).
 - Tests: `native_engine.rs`, `position_mode_bound.rs`, `open_loop_torque_balance`, `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`.
 - Provisionally approved [EX7](#ex7).
 

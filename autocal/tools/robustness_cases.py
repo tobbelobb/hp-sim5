@@ -5,7 +5,26 @@ expects one result per machine and variant so a crash still leaves a visible err
 and fingerprints each row's dataset, truth and acceptance rule.
 """
 from autocal.tools.benchmark_history import BENCHMARK_SCENARIOS, MACHINES
-from autocal.tools.regress_calibration_logs import BENCHMARK_MACHINES
+
+SIM_3D_TRUE_ANCHORS = (
+    (0.0, -1900.0, -280.0),
+    (1645.45, 950.0, -280.0),
+    (-1645.45, 950.0, -280.0),
+    (0.0, 0.0, 1900.0),
+)
+SIM_HP5_TRUE_ANCHORS = (
+    (0.0, -1900.0, -280.0),
+    (1900.0, 0.0, -280.0),
+    (0.0, 1900.0, -280.0),
+    (-1900.0, 0.0, -280.0),
+    (0.0, 0.0, 1900.0),
+)
+BENCHMARK_MACHINES = (
+    ("hangprinter_3", SIM_3D_TRUE_ANCHORS),
+    ("hangprinter_4", SIM_3D_TRUE_ANCHORS),
+    ("hangprinter_5", SIM_HP5_TRUE_ANCHORS),
+    ("hangprinter_5_pulley_reduced", SIM_HP5_TRUE_ANCHORS),
+)
 
 # The November 19 benchmark sweeps the variants were derived from.
 RECORDING = "923c2baa"

@@ -248,7 +248,6 @@ def _full_auto_loop(
     write_cfg: Optional[Path],
     collector_args: Sequence[str],
     sim: bool,
-    shape: str = "ellipse",
     keep_sim_alive: bool,
     hp_sim_reset: bool,
     sweep_points: Optional[int],
@@ -259,12 +258,10 @@ def _full_auto_loop(
     stable_step_mm: float = STABLE_STEP_MM,
     verbose: bool,
     fit_home_offsets: bool = True,
-    fit_force_ripple: bool = False,
     fit_stretch_varpro: bool = True,
     joint_sweeps: bool = False,
     auto_dense_settings: Optional[Tuple[int, Optional[int], int, float]] = None,
     joint_option_error: Optional[str] = None,
-    fit: str = "point",
     equal_strain: bool = True,
     force_contrast: bool = False,
     filter_schedule: Optional[Sequence[Any]] = None,
@@ -701,8 +698,7 @@ def _full_auto_loop(
             _log_console("; Joint calibration needs at least three profiled paths. Increase --max-steps.")
             return _finalize(2)
     max_steps = max(1, int(max_steps))
-    if shape == "ellipse":
-        _log_line("Sweep strategy: " + ("joint" if joint_sweeps else "dense"))
+    _log_line("Sweep strategy: " + ("joint" if joint_sweeps else "dense"))
 
     if sweep_points is not None:
         collector_args_eff.extend(["--sweepPoints", str(sweep_points)])
@@ -768,37 +764,6 @@ def _full_auto_loop(
                 raise subprocess.CalledProcessError(code, cmd)
         finally:
             _stop_process(process)
-
-    ellipse_reference_fit = fit == "ellipse"
-    if shape == "ellipsoid":
-        from autocal.ellipsoid_autocal import run_ellipsoid_autocal
-        owned = {"--output-file", "--output", "--out", "--machineType", "--machine-type", "--sweep-config-file",
-                 "--sweep-config", "--fixed-targets", "--fixedTargets", "--max-travel-mm", "--sweepPoints",
-                 "--sweep-points", "--completed-sweeps"}
-        mesh_args = [arg for index, arg in enumerate(collector_args_eff)
-                     if arg not in owned and (index == 0 or collector_args_eff[index - 1] not in owned)]
-        if reset_pending and "--hp-sim-reset" not in mesh_args:
-            mesh_args.append("--hp-sim-reset")
-
-        def _collect_mesh(cmd):
-            with _log_context():
-                _run_collection_command(cmd)
-
-        try:
-            accepted = run_ellipsoid_autocal(
-                dataset_path, machine_type=str(machine_type), collector_args=mesh_args,
-                run_collection=_collect_mesh, log_line=_log_line, log_console=_log_console,
-                append_log=lambda row: _append_jsonl(log_path, row), no_collect=bool(no_collect), use_noise_mean=bool(use_noise_mean),
-                stable_step_mm=float(stable_step_mm), stop_file=_full_auto_stop_path(dataset_path),
-                model=fit, fit_stretch_varpro=bool(fit_stretch_varpro))
-        except (subprocess.CalledProcessError, KeyboardInterrupt) as error:
-            _log_console(f"; ellipsoid autocal stopped: {error!r}; data so far: {dataset_path}")
-            return _finalize(130 if isinstance(error, KeyboardInterrupt) else 2)
-        if accepted is None:
-            return _finalize(2)
-        if headless_sim is not None:
-            headless_sim.manifest["stop_reason"] = accepted["reason"]
-        return _emit_summary_and_send(accepted["plan"], summary_meta=accepted["meta"])
 
     def _adaptive_compliance_probe(
         dataset: dict,
@@ -1208,10 +1173,8 @@ def _full_auto_loop(
         "line_width": float(line_width),
         "sigma_floor_mm": (None if sigma_floor_mm is None else float(sigma_floor_mm)),
         "fit_home_offsets": bool(fit_home_offsets),
-        "fit_force_ripple": bool(fit_force_ripple),
         "fit_stretch_varpro": bool(fit_stretch_varpro),
         "compliance_estimator": str(compliance_estimator),
-        "ellipse_reference_fit": bool(ellipse_reference_fit),
     }
 
     history_candidates: List[Dict[str, object]] = []
@@ -1305,7 +1268,6 @@ def _full_auto_loop(
                     and plan["measured_stiffness"].get("stiffness_n") is not None
                     else {}
                 ),
-                **({"force_ripple": plan["force_ripple"]} if plan.get("force_ripple") is not None else {}),
             }
         return {
             **pose_fit_metrics,
@@ -1435,11 +1397,9 @@ def _full_auto_loop(
                     else float(settings.get("sigma_floor_mm"))
                 ),
                 fit_home_offsets=bool(settings["fit_home_offsets"]),
-                fit_force_ripple=bool(settings["fit_force_ripple"]),
                 fit_stretch_varpro=bool(settings.get("fit_stretch_varpro", True)),
                 compliance_estimator=str(settings.get("compliance_estimator", compliance_estimator)),
                 stiffness_provenance=stiffness_provenance,
-                ellipse_reference_fit=bool(settings["ellipse_reference_fit"]),
                 fd_eps_mm=1.0,
                 regularization=float(regularization),
                 collector_args=collector_args_eff,
@@ -1996,8 +1956,8 @@ def _select_sweep_strategy(parser, args, recording, machine_type, spool_opts, co
     compatible = (
         _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                    spool_opts["find_buildup_factor"])
-        and args.shape == "ellipse" and args.fit == "point" and args.fit_home_offsets
-        and not (override or args.fit_force_ripple or full_auto_runs or args.project_zero_tension
+        and args.fit_home_offsets
+        and not (override or full_auto_runs or args.project_zero_tension
                  or args.sparse_recovery)
         and args.stretch_varpro and args.stable_step_mm > 0
         and (not paired or machine_type == "hangprinter_5_pulley_reduced")
@@ -2100,12 +2060,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.research_replay:
         args.no_collect = True
     try:
-        args.fit = resolve_fit(args.shape, args.fit)
-    except ValueError as error:
-        parser.error(str(error))
-    if args.shape == "ellipsoid" and args.compliance_estimator == "continued":
-        parser.error("--compliance-estimator continued requires --ellipse-shape")
-    try:
         args.stable_step_mm = resolve_precision_mm(args.precision)
     except ValueError as error:
         parser.error(str(error))
@@ -2165,7 +2119,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.compliance_bootstrap_sweeps is not None:
         if args.compliance_probe_schedule != "all":
             parser.error("--compliance-bootstrap-sweeps cannot be combined with --compliance-probe-schedule adaptive")
-        if (args.compliance_bootstrap_sweeps < 1 or args.no_collect or args.shape != "ellipse"
+        if (args.compliance_bootstrap_sweeps < 1 or args.no_collect
                 or not _checked_bootstrap_enabled(machine_type, args.equal_strain, spool_opts["find_radii"],
                                                   spool_opts["find_buildup_factor"])):
             parser.error("--compliance-bootstrap-sweeps requires checked equal-strain bootstrap and a positive N")
@@ -2260,12 +2214,10 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         line_width=float(spool_opts["line_width"]),
         sigma_floor_mm=(None if spool_opts.get("sigma_floor_mm") is None else float(spool_opts["sigma_floor_mm"])),
         fit_home_offsets=bool(args.fit_home_offsets),
-        fit_force_ripple=bool(args.fit_force_ripple),
         fit_stretch_varpro=bool(args.stretch_varpro),
         joint_sweeps=args.joint_sweeps,
         auto_dense_settings=args.auto_dense_settings,
         joint_option_error=args.joint_option_error,
-        fit=args.fit,
         equal_strain=bool(args.equal_strain),
         force_contrast=bool(args.force_contrast),
         candidate_count=int(args.candidate_count),
@@ -2273,7 +2225,6 @@ def _run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_arg
         delta_max=args.delta_max,
         regularization=float(args.regularization),
         min_fixed_delta_spacing_mm=float(args.min_fixed_delta_spacing_mm),
-        shape=str(args.shape),
         write_cfg=args.write_sweep_config,
         collector_args=collector_args,
         sim=bool(args.sim),

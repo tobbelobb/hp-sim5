@@ -9,7 +9,7 @@ _EVERYDAY = {
     "Calibration": {
         "help", "help_research", "machine_type", "dataset", "no_collect",
         "max_steps", "patience", "precision", "find_radii", "find_buildup_factor",
-        "base_radii", "buildup_factor", "line_width", "r0_bounds", "b_bounds", "shape", "fit", "joint_sweeps",
+        "base_radii", "buildup_factor", "line_width", "r0_bounds", "b_bounds", "joint_sweeps",
     },
     "Collection and simulation": {
         "firmware", "config", "sim", "headless_sim", "collector_args", "speedup", "sweep_points", "dense_sweeps",
@@ -24,7 +24,7 @@ _RESEARCH = {
         "trf_solver_fallback", "sparse_recovery",
     },
     "Research: spool model and objectives": {
-        "sigma_floor_mm", "fit_home_offsets", "fit_force_ripple", "stretch_varpro", "equal_strain", "force_contrast",
+        "sigma_floor_mm", "fit_home_offsets", "stretch_varpro", "equal_strain", "force_contrast",
         "r0_prior_sigma_mm", "b_prior_sigma",
         "spool_outer_iters", "theta0_mode", "filter_schedule",
     },
