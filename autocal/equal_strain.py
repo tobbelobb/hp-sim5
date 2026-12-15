@@ -16,10 +16,9 @@ from typing import Dict, List, Sequence
 
 import numpy as np
 
-from autocal.dataset_roles import is_equal_strain
+from autocal.dataset_roles import is_equal_strain, is_projected_dataset
 from autocal.active_learning import SweepConfig, dataset_sweep_configs
 from autocal.pose_planning import predict_sweep_positions
-from autocal.projection_mode import resolve_projection_mode
 
 GRAVITY_M_PER_S2 = 9.81
 # Predict a broad arc; collection is restricted to the resulting feasible table.
@@ -59,13 +58,6 @@ def _carrying_and_pretension(anchors, position, lines, mover_weight_n, compliant
     carrying = np.linalg.lstsq(directions, load, rcond=None)[0]
     pretension = np.linalg.svd(directions)[2][-1]
     return carrying, pretension * np.sign(np.sum(pretension)), distance
-
-
-def tensions_at_sensor_force(anchors, position, lines, *, sensor_force_n: float, mover_weight_n: float,
-                             compliant_force_n: float = 0.0) -> np.ndarray:
-    """Static tensions of the active lines when the last one (the sensor) pulls with `sensor_force_n`."""
-    carrying, pretension, _ = _carrying_and_pretension(anchors, position, list(lines), mover_weight_n, compliant_force_n)
-    return carrying + (sensor_force_n - carrying[-1]) / pretension[-1] * pretension
 
 
 def equal_strain_tensions(
@@ -305,29 +297,6 @@ def _resolved_profile_params(
     return params, extra_force, actual_scale
 
 
-def effective_strand_tension_scale(
-    dataset: dict,
-    anchors: np.ndarray,
-    cfg: SweepConfig,
-    requested_scale: float,
-    *,
-    allow_force_contrast: bool = True,
-) -> float | None:
-    """Actual feasible force scale after firmware force capping for one candidate sweep, or None if infeasible."""
-    resolved = _resolved_profile_params(
-        dataset, anchors, [cfg],
-        strand_tension_scale=requested_scale, allow_force_contrast=allow_force_contrast,
-    )
-    if resolved is None:
-        return None
-    params, _, actual_scale = resolved
-    try:
-        sensor_force_profiles(anchors, cfg, **params)
-    except InfeasibleForceProfileError:
-        return None
-    return float(actual_scale)
-
-
 def write_sensor_force_profile(
     path: Path,
     dataset: dict,
@@ -365,7 +334,7 @@ def write_sensor_force_profile(
 def profile_policy_error(dataset: dict, *, allow_force_contrast: bool = False):
     """Refuse continuation across incompatible force-table policies."""
     flags = [(sweep.get("metadata") or {}).get("sensor_force_profile", False) for sweep in dataset.get("sweeps", [])]
-    if not any(flags) or resolve_projection_mode(dataset) is True:
+    if not any(flags) or is_projected_dataset(dataset):
         return None
     if not all(flags):
         return "Cannot continue mixed profiled and constant-force measurement data"

@@ -12,10 +12,6 @@ __all__ = [
     "DataPoint",
     "SweepMetadata",
     "Sweep",
-    "SweepConfigSnapshot",
-    "EllipseCoefficients",
-    "FittedEllipse",
-    "SweepDataset",
 ]
 
 
@@ -158,78 +154,3 @@ class Sweep:
             errors.append("Insufficient data points for ellipse fitting (min 5)")
 
         return errors
-
-    def to_squared_arrays(self) -> Tuple[np.ndarray, np.ndarray]:
-        """Convert data points to squared length arrays for ellipse fitting."""
-        l_drive = np.array([p.l_drive for p in self.data_points])
-        l_sensor = np.array([p.l_sensor for p in self.data_points])
-        return l_drive**2, l_sensor**2
-
-
-@dataclass
-class SweepConfigSnapshot:
-    """Minimal sweep configuration needed to reconstruct the ellipse roles."""
-
-    fixed_anchors: List[int]
-    fixed_lengths: List[float]
-    drive_anchor: int
-    sensor_anchor: int
-
-    @classmethod
-    def from_sweep(cls, sweep: Sweep) -> "SweepConfigSnapshot":
-        return cls(
-            fixed_anchors=list(sweep.fixed_anchors),
-            fixed_lengths=list(sweep.fixed_lengths),
-            drive_anchor=sweep.drive_anchor,
-            sensor_anchor=sweep.sensor_anchor,
-        )
-
-
-@dataclass
-class EllipseCoefficients:
-    """Algebraic ellipse coefficients: Ax² + Bxy + Cy² + Dx + Ey + F = 0"""
-
-    A: float
-    B: float
-    C: float
-    D: float
-    E: float
-    F: float
-
-    def to_array(self) -> np.ndarray:
-        """Return normalized coefficient array."""
-        arr = np.array([self.A, self.B, self.C, self.D, self.E, self.F], dtype=float)
-        abc_norm = np.linalg.norm(arr[:3])
-        if abc_norm > 1e-10:
-            arr = arr / abc_norm
-        return arr
-
-    @classmethod
-    def from_array(cls, arr: np.ndarray) -> "EllipseCoefficients":
-        return cls(A=float(arr[0]), B=float(arr[1]), C=float(arr[2]), D=float(arr[3]), E=float(arr[4]), F=float(arr[5]))
-
-
-@dataclass
-class FittedEllipse:
-    """Result of ellipse fitting for a sweep (in-memory/debug only, not persisted)."""
-
-    sweep_id: str
-    sweep_config: SweepConfigSnapshot
-    coefficients: EllipseCoefficients
-    center: Tuple[float, float]
-    semi_axes: Tuple[float, float]  # (a, b) with a >= b
-    orientation_rad: float  # θ in radians
-    residual_rms: float
-    valid: bool
-    num_points: int
-    residual_series: Optional[List[float]] = None
-
-
-@dataclass
-class SweepDataset:
-    """Complete dataset for calibration."""
-
-    version: str
-    machine_config: MachineConfig
-    timestamp: str
-    sweeps: List[Sweep]

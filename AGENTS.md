@@ -7,6 +7,7 @@ In T3 Code, pass the verified branch as `head` when opening a PR from a side wor
 - Strategy and phenomena: [PHYSICS.md](PHYSICS.md).
 - Physical meanings and transforms: [semantic registry](physics/semantic_registry.md) and [Kinematics_spaces_lists.md](Kinematics_spaces_lists.md). Run `npm run test:kinematics` after transform or physics changes.
 - Autocal inputs: follow the protected [Autocal hardware observation contract](physics/autocal_observation.md); keep instrumented research inputs outside ordinary collection and replay.
+- [Autocal](autocal/README.md) uses joint closure. Measure spool radius and buildup independently. Validated fits with configured buildup write anchors only.
 - Changes to physical meanings or permissible Autocal observations (protected by `.github/CODEOWNERS`) require explicit maintainer approval recorded in the PR.
 - Progress tracking: keep [PHYSICS_implementation_map.md](PHYSICS_implementation_map.md), `physics/work_packages/*`, `physics/status.json`, and `physics/evidence.json` truthful (plain language for human-facing titles/notes; details in `scope` or evidence). Check with `.venv/bin/python scripts/generate_physics_dashboard.py --check`, inspect ready work with `--dependencies`, and preview via `scripts/physics_publish.sh preview output/dashboard-preview`.
 

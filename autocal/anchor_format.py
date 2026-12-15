@@ -1,7 +1,7 @@
 """Anchor matrices as plain text and as M669 G-code."""
 from __future__ import annotations
 
-from typing import Dict, List, Union
+from typing import Union
 
 import numpy as np
 
@@ -49,30 +49,3 @@ def format_anchors_gcode(anchors: np.ndarray, machine_type: Union[str, MachineTy
         return f"; Anchors: {plain_anchors}"
 
     return f"; Anchors ({machine_type_str}): {plain_anchors}"
-
-
-def _anchor_norms(anchors: np.ndarray) -> List[float]:
-    anchors = np.asarray(anchors, dtype=float)
-    if anchors.ndim != 2:
-        return []
-    return [float(v) for v in np.linalg.norm(anchors, axis=1).tolist()]
-
-
-def _pairwise_anchor_distances(anchors: np.ndarray) -> Dict[str, float]:
-    anchors = np.asarray(anchors, dtype=float)
-    if anchors.ndim != 2:
-        return {}
-    n = int(anchors.shape[0])
-    out: Dict[str, float] = {}
-    for i in range(n):
-        for j in range(i + 1, n):
-            out[f"d{i}{j}"] = float(np.linalg.norm(anchors[i] - anchors[j]))
-    return out
-
-
-def _format_anchor_stats(anchors: np.ndarray) -> str:
-    norms = _anchor_norms(anchors)
-    pairwise = _pairwise_anchor_distances(anchors)
-    norms_str = ", ".join(f"{v:.3f}" for v in norms) if norms else "n/a"
-    pair_str = ", ".join(f"{k}={v:.3f}" for k, v in sorted(pairwise.items())) if pairwise else "n/a"
-    return f"origin_norms=[{norms_str}] pairwise=[{pair_str}]"

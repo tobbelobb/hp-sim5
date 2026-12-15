@@ -210,7 +210,7 @@
           ],
           "touches": [
             "autocal/pose_fit.py",
-            "autocal/stretch_varpro.py",
+            "autocal/closure_fit.py",
             "autocal/compliance.py",
             "autocal/range_model.py"
           ]
@@ -321,7 +321,6 @@
       "tests": [
         "src/wasm/cable_solver/tests/native_engine.rs",
         "tests/benchmark/open_loop_torque_balance.test.mjs",
-        "autocal/tests/test_force_ripple.py",
         "src/wasm/cable_solver/tests/solver.rs",
         "src/wasm/cable_solver/tests/position_mode_bound.rs"
       ],
@@ -377,7 +376,7 @@
             }
           ],
           "touches": [
-            "autocal/force_ripple.py"
+            "autocal/closure_fit.py"
           ]
         },
         {
@@ -584,7 +583,7 @@
             "A1"
           ],
           "touches": [
-            "autocal/stretch_varpro.py"
+            "autocal/closure_fit.py"
           ]
         },
         {
@@ -596,7 +595,7 @@
           ],
           "touches": [
             "autocal/compliance.py",
-            "autocal/stretch_varpro.py"
+            "autocal/closure_fit.py"
           ]
         },
         {
@@ -663,8 +662,7 @@
             "A22"
           ],
           "touches": [
-            "autocal/bootstrap_validation.py",
-            "autocal/planning_pass.py"
+            "autocal/design.py"
           ]
         },
         {

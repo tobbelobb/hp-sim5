@@ -65,9 +65,7 @@ Add `--extended-reference` to a headless autocal run:
 ```bash
 .venv/bin/python autocal/autocal.py \
   --headless-sim --extended-reference --machine-type hangprinter_3 \
-  --dataset output/extended-autocal/headless-001/sweeps.json \
-  --find-radii global --base-radii 30 \
-  --buildup-factor 0.636619 --r0-bounds 39,40
+  --dataset output/extended-autocal/headless-001/sweeps.json
 ```
 
 Autocal owns the recorder, RRF and Node physics processes. It starts recording
