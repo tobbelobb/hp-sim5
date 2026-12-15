@@ -50,8 +50,11 @@ class HeadlessSimulation:
             find_buildup_mode=args.find_buildup_factor, rrf_config=args.rrf_config,
             config=args.config, layering=_arg_has_flag(collector_args, "--line-layering") or bool(getattr(args, "buildup_factor", None)),
         )
-        self.scene = Path(os.environ.get("HP_SIM5_AUTOCAL_SCENE") or
-                          REPO_ROOT / catalogued_machine(args.machine_type)["scene"]).resolve()
+        scene = os.environ.get("HP_SIM5_AUTOCAL_SCENE")
+        if not scene:
+            machine = catalogued_machine(args.machine_type)
+            scene = REPO_ROOT / machine.get("autocal_scene", machine["scene"])
+        self.scene = Path(scene).resolve()
         self.args, self.collector_args = args, collector_args
         self.processes = []
         self.physics = None

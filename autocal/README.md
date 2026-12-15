@@ -321,8 +321,9 @@ point fit too (`spool_fit.py`): every length is recomputed from the recorded mot
 angle with the firmware spool formula, a global radius is profiled on a grid with
 the anchors refitted at each value, then radii and anchors are refined jointly.
 
-The 2D slideprinter and retired projected-angle datasets use the legacy ellipse
-autocal in `autocal/slideprinter_2d/`, including its own spool search. Each 2D
+Slideprinter uses the shared joint calibration on RRF with zero spool buildup
+and positive configured rope stiffness. Older 2D recordings and Slideprinter
+spool searches can use the legacy ellipse calibration in `autocal/slideprinter_2d/`. Each 2D
 sweep holds one line, so its circle in the plane constrains the geometry more than
 a 3D sweep's circle does; the point fit was clearly worse on the six recorded
 slideprinter spool datasets (28-64 vs 5-27 mm summed anchor and radius error on
@@ -490,8 +491,13 @@ Run complete simulated full-auto calibration without a browser:
 dependencies. It starts RRF and the production JavaScript physics/collector in
 Node. `hangprinter_3`/`hp3` select the HP3 scene and firmware configuration;
 `hangprinter_4`/`hp4` select HP4; `hangprinter_5` and
-`hangprinter_5_pulley_reduced` select HP5. Slideprinter, Cubecorners and Skycam
-also have scene/config pairs. There is no headless preset for Klipper.
+`hangprinter_5_pulley_reduced` select HP5. Cubecorners and Skycam also have
+scene/config pairs. `slideprinter` uses the
+[table-supported calibration scene](../public/usd_scenes/calibration/slideprinter.usda)
+with the stock Slideprinter RRF configuration. The browser demo has onboard
+motors and unsupported out-of-plane motion. It timed out waiting for stable
+encoders during force tuning in the same headless procedure. There is no
+headless preset for Klipper.
 
 Bootstrap, force autotuning, default point counts/noise sampling, fitting,
 adaptive sweep selection and automatic stopping use the existing full-auto
@@ -544,6 +550,45 @@ selection, patience stopping, final firmware application and process cleanup.
 Automatic completion does not guarantee calibration accuracy: inspect the
 solver's reported fit quality and uncertainty.
 See [measured verification results](../research/archive/headless-autocal-verification.md).
+
+### Slideprinter firmware-in-the-loop result
+
+The calibration scene has a 150 g carriage, three stationary winches and
+elastic cables with 20,000 N axial rigidity and 528.3 mm of cable upstream of
+each guide. The table supports the carriage weight. The firmware starts with
+its stock anchor coordinates, up to 137 mm from the fixture coordinates.
+The benchmark uses the scene coordinates only to score the final firmware
+readback.
+
+Run the default procedure with a fresh dataset path.
+
+```bash
+.venv/bin/python autocal/autocal.py --headless-sim --machine-type slideprinter \
+  --dataset output/slideprinter/sweeps.json
+```
+
+In the 2026-12-15 Colab run `slideprinter-default-224` at `def52bc3`, the default joint procedure collected 24 encoder
+points on three rough paths and 24 on three profiled paths. The maximum
+leave-one-path-out prediction error was 0.045 mm and the largest anchor
+coordinate shift under path omission was 0.56 mm. RRF accepted the fitted
+`M669`, returned the same coordinates on readback, and wrote the persistent
+override with `M500`. The fitted extension scale was 0.980 and the readback
+reported the configured `M666 S20000`.
+
+| Anchor | Fixture XY (mm) | RRF readback XY (mm) | Signed XY error (mm) | Position error (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| A | (0, −2037) | (0, −2036.83) | (0.00, +0.17) | 0.17 |
+| B | (1719, 982) | (1719.00, 982.16) | (0.00, +0.16) | 0.16 |
+| C | (−1588, 1073) | (−1588.13, 1073.09) | (−0.13, +0.09) | 0.16 |
+
+The calibration took 979.34 s on the simulated clock, from acquisition through
+parameter application. The Colab run spent 34.35 s in the automatic calibration
+loop and 127.89 s including the firmware build and simulator startup. An earlier
+run selecting the same fixture explicitly produced identical readback coordinates
+and simulated time.
+
+The `Autocal Slideprinter` CI lane runs the same shared benchmark harness as
+the other machines.
 
 For continuing headless RRF research, use
 [`hp-sim5-research-agent`](../research/README.md) and its `start_collection` MCP
@@ -918,7 +963,7 @@ fixed schedule column is its own commit, `140dcbf4`.
 
 ## Headless benchmark history
 
-CI runs fast tests, slow integration tests, and the four autocal benchmarks in
+CI runs fast tests, slow integration tests, and the autocal benchmarks in
 parallel. A benchmark job skips simulator setup when its inputs match its
 parent and CI already has a successful run under the same settings, scorer,
 and benchmark harness. Changes to the benchmark test, package scripts, or CI

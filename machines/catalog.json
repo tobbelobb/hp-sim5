@@ -284,6 +284,7 @@
         "slideprinter"
       ],
       "scene": "public/usd_scenes/slideprinter.usda",
+      "autocal_scene": "public/usd_scenes/calibration/slideprinter.usda",
       "line_layering": false,
       "rrf_config": "RRF/run/vsd/sys/config_slideprinter.g",
       "klipper_config": "public/klipper/slideprinter/printer-slideprinter-linux-mcu.cfg",

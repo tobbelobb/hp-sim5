@@ -187,16 +187,24 @@ def _rotate_onto_z(anchors, vector):
         k = axis / np.linalg.norm(axis)
         K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
         anchors = anchors @ (np.eye(3) + np.sin(angle) * K + (1 - np.cos(angle)) * K @ K).T
-    turn = np.arctan2(-anchors[0, 0], -anchors[0, 1])  # then about z: first anchor at x=0, y<0
+    return _orient_first_anchor(anchors), float(np.degrees(angle))
+
+
+def _orient_first_anchor(anchors):
+    """Rotate in XY until the first anchor lies at x=0 and y<0."""
+    turn = np.arctan2(-anchors[0, 0], -anchors[0, 1])
     c, s = np.cos(turn), np.sin(turn)
-    return anchors @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]).T, float(np.degrees(angle))
+    result = anchors.copy()
+    result[:, :2] = anchors[:, :2] @ np.array([[c, -s], [s, c]]).T
+    return result
 
 
 def convention_frame(anchors):
-    """The agreed print frame: origin at home, z axis through the top anchor, first
-    anchor in the x=0 half-plane with y<0. Returns anchors in it and the tilt (deg)
-    between the top anchor's direction and the input frame's z."""
-    return _rotate_onto_z(np.asarray(anchors, dtype=float), np.asarray(anchors, dtype=float)[-1])
+    """Orient the first anchor in XY and, in 3D, align the top anchor with +Z."""
+    anchors = np.asarray(anchors, dtype=float)
+    if anchors.shape[1] == 2:
+        return _orient_first_anchor(anchors), 0.0
+    return _rotate_onto_z(anchors, anchors[-1])
 
 
 def gauge_truth(truth):

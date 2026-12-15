@@ -17,6 +17,7 @@ import sys
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
+SLIDEPRINTER_FIXTURE = 'public/usd_scenes/calibration/slideprinter.usda'
 BENCHMARK_SCENARIOS = {
     'hangprinter_3_hyst_stickslip': dict(
         base_machine='hangprinter_3',
@@ -37,6 +38,7 @@ BENCHMARK_SCENARIOS = {
         stiction_speed=0.25,
         bearing_friction=0.002,
     ),
+    'slideprinter': dict(base_machine='slideprinter', planar_scene=SLIDEPRINTER_FIXTURE),
 }
 MACHINES = (
     'hangprinter_3', 'hangprinter_4', 'hangprinter_5', 'hangprinter_5_pulley_reduced',
@@ -62,7 +64,7 @@ def git(*args, cwd=None):
                           capture_output=True, text=True).stdout.strip()
 
 
-SCENES = {'hangprinter_3': 'hp3', 'hangprinter_4': 'hp4', 'hangprinter_5': 'hp5',
+SCENES = {'slideprinter': 'slideprinter', 'hangprinter_3': 'hp3', 'hangprinter_4': 'hp4', 'hangprinter_5': 'hp5',
           'hangprinter_5_pulley_reduced': 'hp5_pulley_reduced'}
 ENTRY_POINTS = ('autocal/autocal.py', 'scripts/autocal_headless.mjs', 'autocal/control/cli/collect_sweep_data.mjs')
 # Inputs read as directories rather than through imports. Firmware is its whole
@@ -154,11 +156,11 @@ def catalog_inputs(blobs, machine):
     if CATALOG in blobs:
         catalog = json.loads(blob_text(blobs[CATALOG]))
         entries = catalog['machines']
-        scenes = {entry['scene'] for entry in entries
-                  if machine in (entry['name'].lower(), *(alias.lower() for alias in entry['nicknames']))}
-        files.update(entry['rrf_config'] for entry in entries
-                     if entry['scene'] in scenes and entry.get('rrf_config'))
-        pending = list(scenes)
+        matches = [entry for entry in entries
+                   if machine in (entry['name'].lower(), *(alias.lower() for alias in entry['nicknames']))]
+        scenes = {entry['scene'] for entry in matches}
+        files.update(entry['rrf_config'] for entry in entries if entry['scene'] in scenes and entry.get('rrf_config'))
+        pending = [*scenes, *(entry['autocal_scene'] for entry in matches if entry.get('autocal_scene'))]
         while pending:
             scene = pending.pop()
             if scene not in blobs or scene in files:
@@ -175,10 +177,17 @@ def base_machine(machine):
 
 
 def prepare_benchmark_scene(machine, directory, repo=ROOT):
-    """Prepare an impaired USDA scene and truth anchor dict for scenario benchmarks, or (machine, None, None)."""
+    """Prepare a scenario scene and its truth anchors, or use the catalog defaults."""
     scenario = BENCHMARK_SCENARIOS.get(machine)
     if scenario is None:
         return machine, None, None
+    base = scenario['base_machine']
+    if planar_scene := scenario.get('planar_scene'):
+        scene = Path(repo) / planar_scene
+        anchors = re.findall(r'def Xform "Anchor([A-Z])"[^}]*?xformOp:translate = \(([^)]+)\)', scene.read_text())
+        truth = {label: [float(value) * 1000 for value in position.split(',')[:2]]
+                 for label, position in anchors}
+        return base, scene, truth
     # Lazy import so stdlib-only CI checks (scripts/autocal_benchmark_ci.py) never require numpy.
     import numpy as np
     from autocal._autocal_common import catalogued_machine
@@ -187,7 +196,6 @@ def prepare_benchmark_scene(machine, directory, repo=ROOT):
         with_cable_hysteresis, with_wheel_bearing_friction,
     )
 
-    base = scenario['base_machine']
     imperfection = draw(base, scenario['seed'], stiffness_scale=scenario.get('stiffness_scale'))
     source = Path(repo) / catalogued_machine(base)['scene']
     scene, _ = perturbed_scene(source.read_text(), imperfection['shifts_mm'], imperfection['stiffness_scale'])
@@ -226,6 +234,8 @@ def fingerprint(commit, machine, version=FINGERPRINT_VERSION):
     base = base_machine(machine)
     scene = SCENES[base]
     paths = {f'public/usd_scenes/{scene}.usda', f'RRF/run/vsd/sys/config_{scene}.g'}
+    if planar_scene := BENCHMARK_SCENARIOS.get(machine, {}).get('planar_scene'):
+        paths.add(planar_scene)
     if version == 2:
         paths.update(catalog_inputs(blobs, base))
     files = {**files, **{p: blobs[p] for p in paths if p in blobs}}
@@ -233,7 +243,7 @@ def fingerprint(commit, machine, version=FINGERPRINT_VERSION):
     if machine in BENCHMARK_SCENARIOS:
         if 'autocal/tools/imperfect_machine.py' in blobs:
             items.append(('autocal/tools/imperfect_machine.py', blobs['autocal/tools/imperfect_machine.py']))
-        if version == 2 and STRESS_SPOOL_FIXTURE in blobs:
+        if version == 2 and not BENCHMARK_SCENARIOS[machine].get('planar_scene') and STRESS_SPOOL_FIXTURE in blobs:
             items.append((STRESS_SPOOL_FIXTURE, blobs[STRESS_SPOOL_FIXTURE]))
         items.append(('__scenario__', json.dumps(BENCHMARK_SCENARIOS[machine], sort_keys=True)))
     return hashlib.sha256(json.dumps(items).encode()).hexdigest()[:20]

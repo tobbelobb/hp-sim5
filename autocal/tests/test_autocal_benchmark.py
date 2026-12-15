@@ -56,6 +56,8 @@ def verify_applied_calibration(dataset):
     assert options is not None
     assert len(combined['sweeps']) > len(json.loads(dataset.read_text())['sweeps'])
     assert any(command.startswith('M669 ') for command in manifest['applied_parameters'])
+    assert manifest['saved_parameters_permanent']
+    assert set(manifest['firmware_final']) >= {'M669', 'M666'}
     return manifest
 
 
@@ -68,8 +70,10 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
     try:
         row['environment'] = dependency_environment((ROOT / 'node_modules').resolve())
         base, scene, truth_mm = prepare_benchmark_scene(machine, dataset.parent, ROOT)
-        result = (run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, scene=scene)
-                  if scene is not None else run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60))
+        default = catalogued_machine(base).get('autocal_scene')
+        use_default_scene = default and scene == ROOT / default
+        override = {'scene': scene} if scene is not None and not use_default_scene else {}
+        result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, **override)
         assert result == 0, log.read_text(errors='replace')[-4000:]
         verify(dataset)
         manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
@@ -139,3 +143,9 @@ def test_benchmark_hangprinter_3_hyst_stickslip(tmp_path):
 @pytest.mark.heavy
 def test_benchmark_hangprinter_5_pulley_reduced_hyst_stickslip(tmp_path):
     run_benchmark(tmp_path, 'hangprinter_5_pulley_reduced_hyst_stickslip', verify_extra_sensor_run)
+
+
+@pytest.mark.slow
+@pytest.mark.heavy
+def test_benchmark_slideprinter(tmp_path):
+    run_benchmark(tmp_path, 'slideprinter')
