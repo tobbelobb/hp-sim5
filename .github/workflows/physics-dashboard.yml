@@ -39,7 +39,7 @@ jobs:
             /*
             !/hangprinter-org/
             !/ai_docs/**/*.pdf
-            !/public/mcu_commands/*/Hangprinter_logo*
+            !/public/mcu_commands/*/Hangprinter_logo*.txt
       - run: python3 scripts/generate_physics_dashboard.py --check
       - run: python3 -m unittest discover -s tests/python -p test_physics_dashboard.py
 
