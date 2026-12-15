@@ -118,12 +118,29 @@ jobs:
         if: steps.lane.outputs.selected == 'true' && (matrix.suite != 'benchmark' || steps.benchmark.outputs.run == 'true')
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip python3-venv build-essential cmake
+          sudo apt-get install -y python3 python3-pip python3-venv build-essential cmake ccache
+          echo "CCACHE_DIR=$RUNNER_TEMP/rrf-ccache" >> "$GITHUB_ENV"
+          echo "RRF_TREE=$(git rev-parse HEAD:RRF)" >> "$GITHUB_ENV"
+          echo "RRF_COMPILER=$(c++ -dumpfullversion)" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          # Resolve generated and shadowing headers on every compile. Compare
+          # actual compiler contents across runner image updates.
+          echo "CCACHE_NODIRECT=1" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
           python3 -m venv .venv
           source .venv/bin/activate
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip install -r autocal/requirements-jax-cpu.txt
+      - name: Reuse compiled firmware objects
+        if: env.RRF_TREE != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ env.RRF_TREE }}
+          restore-keys: |
+            rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-
       - name: Prepare simulator artifacts before timing live tests
         id: build
         if: steps.lane.outputs.selected == 'true' && (matrix.suite == 'slow' || steps.benchmark.outputs.run == 'true')
@@ -191,6 +208,10 @@ jobs:
           name: benchmark-${{ matrix.machine }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/autocal-benchmark/
           if-no-files-found: error
+
+      - name: Report compiler cache use
+        if: "!cancelled() && env.RRF_TREE != ''"
+        run: ccache --show-stats
 
   collect-benchmark-history:
     if: "!cancelled() && github.ref_name == github.event.repository.default_branch"
