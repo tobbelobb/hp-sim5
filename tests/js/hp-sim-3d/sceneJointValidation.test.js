@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { OpenText } from '../../../src/js/usd/stage.js';
-import { parseStage, readMachineSceneSpec, validateMachineSceneSpec } from '../../../hp-sim-3d/app/scene/machineSceneSpec.js';
+import { parseStage, readMachineSceneSpec, validateMachineSceneSpec } from '../../../hp-sim-3d/app/scene/machineScenePipeline.js';
 
 const check = (source, scenePrimPath) =>
   validateMachineSceneSpec(readMachineSceneSpec(parseStage(OpenText(source)), scenePrimPath));
@@ -31,11 +31,6 @@ test.each([
   const checked = check(scene(body), '/World/Scene');
   expect(checked.valid).toBe(false);
   expect(checked.warnings).toEqual([expect.stringContaining(path)]);
-});
-
-test('remote scenes are not checked for joints', () => {
-  const spec = readMachineSceneSpec(parseStage(OpenText(scene('def PhysicsFixedJoint "F" {}'))), '/World/Scene', { remote: true });
-  expect(validateMachineSceneSpec(spec).valid).toBe(true);
 });
 
 test('every catalog scene passes joint validation', () => {

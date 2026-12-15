@@ -6,12 +6,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import time
 from typing import Any, Sequence
 
-from .firmware import stop_process_tree
 from .interfaces import ArtifactStore, ExperimentResult, ExperimentSpec
 from .provenance import git_provenance
 from .storage import (
@@ -26,6 +26,35 @@ from .storage import (
     utc_now_iso,
     write_upload_pending,
 )
+
+
+def stop_process_tree(process: subprocess.Popen | None, *, timeout_s: float = 5.0) -> None:
+    """Terminate a subprocess and its process group cleanly without leaving orphans."""
+    if process is None or process.poll() is not None:
+        return
+    try:
+        is_group_leader = os.getpgid(process.pid) == process.pid
+    except OSError:
+        is_group_leader = False
+    try:
+        if is_group_leader:
+            os.killpg(process.pid, signal.SIGTERM)
+        else:
+            process.terminate()
+    except ProcessLookupError:
+        process.wait()
+        return
+    try:
+        process.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        try:
+            if is_group_leader:
+                os.killpg(process.pid, signal.SIGKILL)
+            else:
+                process.kill()
+        except ProcessLookupError:
+            pass
+        process.wait()
 
 
 def _artifact_exclude_globs(spec: ExperimentSpec, status: str) -> tuple[str, ...]:

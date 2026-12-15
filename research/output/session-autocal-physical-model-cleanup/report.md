@@ -46,6 +46,9 @@ Next bounded experiment: replay one failed constrained-plane arm and one origin 
 
 ## Reproduction and provenance
 
+The [historical sweep plotter](https://github.com/tobbelobb/hp-sim5/blob/0037508355cae2276b6a58ac39d4be1f5fd7b004/scripts/plot_sweep_fits.py)
+is available at the recorded baseline revision.
+
 The small [verification script](verify.py) compares source from a pinned Git revision with the modified cost and optionally evaluates saved geometries. It runs no optimizers:
 
 ```bash
