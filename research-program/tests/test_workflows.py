@@ -248,12 +248,17 @@ def test_legacy_program_preserves_history_when_commissioning(cli, repo, capsys):
 
 @pytest.mark.parametrize('action', [['--agent', 'Subquestion'], ['--review', 'missing.json']])
 def test_rejected_backend_cannot_change_program_or_registry(cli, repo, capsys, action):
+    def working_tree_files():
+        # Git maintenance can update repository metadata independently of the CLI.
+        return {p: p.read_bytes() for p in repo.rglob('*')
+                if p.relative_to(repo).parts[0] != '.git' and p.is_file()}
+
     program = invoke(cli, capsys, '--question', 'Existing question')
-    before = {p: p.read_bytes() for p in repo.rglob('*') if p.is_file()}
+    before = working_tree_files()
     with pytest.raises(SystemExit) as error:
         cli.main(['--resume', program['program_id'], *action, '--codex'])
     assert error.value.code == 2
-    assert {p: p.read_bytes() for p in repo.rglob('*') if p.is_file()} == before
+    assert working_tree_files() == before
 
 
 def test_review_reads_committed_blobs_even_when_absent_from_checkout(cli, repo, capsys):
