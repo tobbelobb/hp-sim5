@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
 
+from autocal.closure_fit import closure_system
+from autocal.closure_history import ClosureHistory
 from autocal.pose_fit import (
-    consistency_residuals,
     dataset_line_lengths,
     dataset_stretch,
     fit_pose_least_squares,
@@ -99,14 +100,18 @@ def test_line_direction_is_the_last_resolved_motion_within_a_leg():
     assert line_motion_directions(dataset)[-1].tolist() == [-1, 0]
 
 
-def test_strand_tensions_with_sheave_friction_explain_the_lengths():
+def test_joint_closures_use_sheave_friction_in_strand_tensions():
     delta = .3
     dataset = _dataset(delta)
     lengths = dataset_line_lengths(dataset)['lengths_mm']
     stretch = dataset_stretch(dataset)
     assert np.abs(line_motion_directions(dataset)[1:, [0, 1, 3, 4]]).min(axis=1).tolist().count(0.) == 3
-    frictionless = consistency_residuals(ANCHORS, lengths, np.zeros(5), stretch=stretch)
-    modelled = consistency_residuals(ANCHORS, lengths, np.zeros(5), stretch=with_sheave_friction(stretch, delta))
+    def residual(model):
+        return closure_system(ANCHORS, np.zeros(5), lengths, model, dataset["machine_type"],
+                              force_sigma=.1, history=ClosureHistory())[0]
+
+    frictionless = residual(stretch)
+    modelled = residual(with_sheave_friction(stretch, delta))
     assert np.max(np.abs(frictionless)) > .02
     assert np.max(np.abs(modelled)) < 1e-6
 
