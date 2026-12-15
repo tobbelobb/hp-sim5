@@ -79,8 +79,8 @@ interpreting the sidecar.
 ## Replay a frozen collection
 
 Keep the recorded `scene.usda` and `events.jsonl` together in the repository.
-Use a trace from the start of one world generation with line layering enabled
-and choose a new output directory.
+Use a trace from the start of one world generation and choose a new output
+directory. The replay uses the recorded initial line layering setting when present.
 
 ```bash
 .venv/bin/python scripts/replay_collection.py PATH/scene.usda PATH/events.jsonl \

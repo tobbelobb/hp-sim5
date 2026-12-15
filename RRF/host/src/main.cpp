@@ -9,7 +9,6 @@
 #include <Heating/Heat.h>
 #include <Movement/Move.h>
 #include <Networking/Network.h>
-#include <Networking/NetworkResponder.h>
 #include <Platform/RepRap.h>
 #include <PrintMonitor/PrintMonitor.h>
 #undef protected
@@ -660,22 +659,7 @@ bool RunServerLoop() noexcept
         GCodeBuffer* const httpBuffer = reprap.GetGCodes().HttpGCode();
         const bool httpIdle = (httpBuffer == nullptr) ? true : httpBuffer->IsCompletelyIdle();
         const bool printing = reprap.GetPrintMonitor().IsPrinting();
-        if (!moveIdle || !httpIdle || printing)
-        {
-            return false;
-        }
-#if HAS_RESPONDERS
-        for (NetworkResponder* r = reprap.GetNetwork().responders; r != nullptr; r = r->GetNext())
-        {
-            const auto st = r->responderState;
-            if (st != NetworkResponder::ResponderState::free &&
-                st != NetworkResponder::ResponderState::reading)
-            {
-                return false;
-            }
-        }
-#endif
-        return true;
+        return moveIdle && httpIdle && !printing && HostIdle::IsNetworkIdle();
     };
 
     std::thread spinThread([&isServerIdle]() {

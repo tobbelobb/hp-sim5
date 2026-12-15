@@ -9,7 +9,7 @@ import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_eng
 import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText, getAttribute } from '../../src/js/usd/stage.js';
-import { runTrajectory } from '../../scripts/profile_headless.mjs';
+import { compareCheckpoints, runTrajectory } from '../../scripts/profile_headless.mjs';
 import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
 
 preparePhysicsArtifacts('native', 'wasm');
@@ -306,6 +306,34 @@ test('native topology changes detach obsolete path views', () => {
     assert(detachments > 0);
   } finally {
     backend.dispose();
+  }
+});
+
+test('native idle batches match single steps across cable path topology changes', () => {
+  const fixture = { ...JSON.parse(fs.readFileSync(new URL('topology_feature_flags.json', fixtures))), pipeline: true };
+  const count = 8;
+  const single = new NativePhysicsEngine(), batched = new NativePhysicsEngine();
+  const stepMany = batched.transport.stepMany;
+  let topologyStops = 0;
+  batched.transport.stepMany = (dt, remaining) => {
+    const result = stepMany(dt, remaining);
+    if (result.topology !== batched.topologyVersion && result.steps < remaining) topologyStops++;
+    return result;
+  };
+  batched.stepPhysics = (world, dt) => {
+    assert.equal(batched.stepBatch(world, dt, count), count);
+  };
+  try {
+    const { snapshots: expected } = runFixture({
+      ...fixture, steps: fixture.steps.flatMap(step => [step, ...Array.from({ length: count - 1 }, () => ({ dt: step.dt }))]),
+    }, { cableSolverBackend: single });
+    const { snapshots: actual } = runFixture(fixture, { cableSolverBackend: batched });
+    assert.ok(topologyStops >= 2, 'batches stop and resume after multiple topology changes');
+    compareCheckpoints(actual, expected.filter((_, index) => index % count === 0)
+      .map((snapshot, step) => ({ ...snapshot, step })), { atol: 1e-10, rtol: 1e-10 });
+  } finally {
+    single.dispose();
+    batched.dispose();
   }
 });
 

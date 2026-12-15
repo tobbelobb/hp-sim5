@@ -52,9 +52,10 @@ class JSPhysics:
             self.close()
             raise
 
-    def request(self, *, steps=0, commands=(), clear_commands=False, dt=None):
+    def request(self, *, steps=0, commands=(), clear_commands=False, dt=None, settings=None):
         self.process.stdin.write(json.dumps({'steps': steps, 'commands': commands,
-                                            'clear_commands': clear_commands, 'dt_s': dt}) + '\n')
+                                            'clear_commands': clear_commands, 'dt_s': dt,
+                                            'settings': settings}) + '\n')
         self.process.stdin.flush()
         line = self.process.stdout.readline()
         if not line:

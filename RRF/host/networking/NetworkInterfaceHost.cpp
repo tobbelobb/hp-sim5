@@ -1,6 +1,16 @@
-#include "NetworkInterfaceHost.h"
-
 #ifdef RRF_HOST_BUILD
+
+#include <memory>
+#include <vector>
+#include <General/String.h>
+#include <RepRapFirmware.h>
+#define private public
+#define protected public
+#include <Networking/Network.h>
+#include <Networking/NetworkResponder.h>
+#undef protected
+#undef private
+#include "NetworkInterfaceHost.h"
 
 #include <HostIdle.h>
 #include <arpa/inet.h>
@@ -121,6 +131,23 @@ void NetworkInterfaceHost::Exit() noexcept
 
 void NetworkInterfaceHost::Spin() noexcept
 {
+    // This runs on NETWORK, before the next responder pass. Publish the
+    // previous pass's state so SpinThread can sleep without reading responders.
+    bool idle = true;
+#if HAS_RESPONDERS
+    for (auto* responder = reprap.GetNetwork().responders; responder != nullptr; responder = responder->GetNext())
+    {
+        const auto state = responder->responderState;
+        if (state != NetworkResponder::ResponderState::free &&
+            state != NetworkResponder::ResponderState::reading)
+        {
+            idle = false;
+            break;
+        }
+    }
+#endif
+    HostIdle::PublishNetworkIdle(idle);
+
     AcceptConnections();
 
     for (auto it = connections.begin(); it != connections.end();)
