@@ -2,6 +2,7 @@ import readline from 'node:readline';
 
 export const PROMPT_READY = 'gcode> ';
 export const PROMPT_DISCONNECTED = '\x1b[90mdisconnected>\x1b[0m ';
+// The terminal handles this locally and waits for a new simulator motion session.
 export const RESET_COMMAND = 'HPSIM_RESET';
 
 export function takeOptionValue(argv, index, optionName) {

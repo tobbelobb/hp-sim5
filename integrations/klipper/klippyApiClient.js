@@ -70,16 +70,20 @@ export class KlippyApiClient extends EventEmitter {
   async request(method, params = {}, options = {}) {
     if (!method) throw new Error('KlippyApiClient.request() requires a method.');
     const id = options.id ?? `req:${this.nextRequestId++}`;
-    const timeoutMs = Number.isFinite(options.timeoutMs) ? Math.max(1, options.timeoutMs) : this.requestTimeoutMs;
-    let attempted = false;
+    const timeoutMs = Number.isFinite(options.timeoutMs)
+      ? Math.max(1, options.timeoutMs)
+      : this.requestTimeoutMs;
+
     while (!this.closed) {
       await this.waitForConnection(timeoutMs);
       try {
-        const result = await this._sendRequest({ id, method, params, timeoutMs });
-        attempted = true;
-        return result;
+        return await this._sendRequest({ id, method, params, timeoutMs });
       } catch (error) {
-        if (!attempted && isSocketClosedError(error)) continue;
+        // A socket can close after Klippy accepted a script. Motion callers
+        // opt out of retry because executing that script twice would move twice.
+        if (options.retryOnDisconnect !== false && isSocketClosedError(error)) {
+          continue;
+        }
         throw error;
       }
     }
@@ -217,11 +221,14 @@ export class KlippyApiClient extends EventEmitter {
       const frame = this.socketBuffer.subarray(0, idx);
       this.socketBuffer = this.socketBuffer.subarray(idx + 1);
       if (frame.length === 0) continue;
+      let message;
       try {
-        this._routeMessage(JSON.parse(frame.toString()));
+        message = JSON.parse(frame.toString());
       } catch (error) {
         this.emit('error', requestError('Failed to parse Klippy API response.', { cause: error, rawMessage: frame.toString() }));
+        continue;
       }
+      this._routeMessage(message);
     }
   }
 
