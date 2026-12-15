@@ -25,9 +25,40 @@ def test_failed_threshold_is_comparable_but_fails():
 
 
 def test_latest_incomplete_attempt_does_not_inherit_older_success():
-    result = compare(sag("head") + sag("head", 3., "2")[:1])
+    result = compare(sag("head", 3., "2")[:1] + sag("head"))
     assert not result["complete"] and result["failed"]
     assert [r["delta"] for r in result["rows"]] == [-2., None]
+
+
+def test_archived_comparison_accepts_legacy_history_rows():
+    base, head = "a" * 40, "b" * 40
+    rows = sag(base) + sag(head, 4.)
+    for row in rows:
+        row["attempt"] = "47357621528.1"
+        row["experiment_fingerprint"] = verify.metrics.experiment_fingerprint(row["commit"], row["protocol"])
+        del row["accepted"]
+        del row["recorded_at"]
+
+    result = verify.compare(["sag"], base, head, rows, rows)
+    assert result["complete"] and not result["failed"]
+    assert [r["delta"] for r in result["rows"]] == [-1., -1.]
+
+
+@pytest.mark.parametrize("has_timestamp", [(False, False), (False, True), (True, False), (True, True)])
+def test_latest_failed_attempt_wins_in_history_order(has_timestamp):
+    rows = sag("head")
+    failed = sag("head", None, status="error", exit_code=1)[:1]
+    for attempt_rows, attempt, timed in zip((rows, failed), ("47357621528.9", "47357621528.10"), has_timestamp):
+        for row in attempt_rows:
+            row["attempt"] = attempt
+            if timed:
+                row["recorded_at"] = "2026-01-02T00:00:00+00:00"
+            else:
+                del row["recorded_at"]
+
+    result = compare(rows + failed)
+    assert not result["complete"] and result["failed"]
+    assert [r["candidate"] for r in result["rows"]] == [failed[0], None]
 
 
 @pytest.mark.parametrize("change", [{"value": float("inf")}, {"status": "error"}, {"exit_code": 1},
