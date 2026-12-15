@@ -72,7 +72,8 @@ def run_benchmark(tmp_path, machine, verify=verify_applied_calibration):
         base, scene, truth_mm = prepare_benchmark_scene(machine, dataset.parent, ROOT)
         default = catalogued_machine(base).get('autocal_scene')
         use_default_scene = default and scene == ROOT / default
-        result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, scene=None if use_default_scene else scene)
+        override = {'scene': scene} if scene is not None and not use_default_scene else {}
+        result = run_autocal(base, dataset, ROOT, log, timeout_s=55 * 60, **override)
         assert result == 0, log.read_text(errors='replace')[-4000:]
         verify(dataset)
         manifest = json.loads(dataset.with_suffix('.headless').joinpath('manifest.json').read_text())
