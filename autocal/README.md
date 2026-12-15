@@ -798,8 +798,8 @@ threshold in `calibrate.py ellipse` is removed too. Remove these options from
 commands and Python fit calls. Old fit-stage artifacts remain replayable: their
 saved obsolete options and sigma override metadata are ignored, while explicitly
 requesting a removed replay override is rejected. Computed `sigma_used_mm`
-diagnostics remain available. The standalone ellipse-fitting API and
-`scripts/run_ellipse_calibration_debug.py` retain their working validity threshold.
+diagnostics remain available. The standalone ellipse-fitting API still accepts
+a validity threshold.
 
 See [Lane 02 integration evidence](../research/archive/autocal-filtering-lane02-integration.md)
 for the bounded checks and remaining model/normalization questions.
