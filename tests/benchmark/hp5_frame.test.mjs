@@ -7,7 +7,7 @@ import { collectRigidGroupEdges } from '../../src/js/cable_joints_3d/render_syst
 import {
   parseRenderPolyline,
   resolveRenderPolylineMembers,
-} from '../../hp-sim-3d/app/scene/usdValueReaders.js';
+} from '../../hp-sim-3d/app/scene/machineScenePipeline.js';
 
 const CORNERS = [
   '/World/HangprinterScene/CornerSW',

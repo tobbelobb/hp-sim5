@@ -15,8 +15,7 @@ export function isSessionPayload(payload) {
 }
 
 export function isMotionPayload(payload) {
-  return payload.type === 'command' || Array.isArray(payload.commands)
-    || (typeof payload.type === 'string' && payload.type.startsWith('klipper_api_'));
+  return payload.type === 'command' || Array.isArray(payload.commands);
 }
 
 function faultFor(type, reason) {

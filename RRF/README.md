@@ -115,8 +115,8 @@ For a machine/config-selecting launcher, use:
 ```
 
 `scripts/rrf_server.sh --help` lists the supported machine aliases and
-line-layering options. `scripts/rrf_server_slideprinter.sh` remains a thin
-Slideprinter shortcut.
+line-layering options. To launch HP3 with line layering, run
+`./scripts/rrf_server.sh -m hp3 --line-layers`.
 
 #### Endpoints
 

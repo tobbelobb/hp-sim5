@@ -77,7 +77,7 @@ export async function createBridge(firmware, options = {}) {
       : client.requestTimeoutMs;
     const result = await klipperBridge.runGcodeCommand(
       trimmed,
-      () => client.request('gcode/script', { script: rewritten }, { timeoutMs }),
+      () => client.request('gcode/script', { script: rewritten }, { timeoutMs, retryOnDisconnect: false }),
     );
     await simulationClock?.refresh();
     return result;

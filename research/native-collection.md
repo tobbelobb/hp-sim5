@@ -76,6 +76,23 @@ and tuning diagnostics when it reaches that stage. Later slip recovery can
 change the forces. Check the current run's effective options and events when
 interpreting the sidecar.
 
+## Replay a frozen collection
+
+Keep the recorded `scene.usda` and `events.jsonl` together in the repository.
+Use a trace from the start of one world generation with line layering enabled
+and choose a new output directory.
+
+```bash
+.venv/bin/python scripts/replay_collection.py PATH/scene.usda PATH/events.jsonl \
+  --output output/collection-replay --no-record
+```
+
+The replay advances the physics to the recorded steps and compares encoder
+reads and sampled effector and cable state. `replay.json` includes the input
+hashes and the encoder parity result. Omit `--no-record` to also write a new
+RRD. This procedure uses the original schedule without rerunning the RRF
+planner or collecting new sweeps.
+
 ## Verification
 
 For one simulated HP3 sweep pair, run `./hp-sim5-research-agent --collector-smoke output/collector-smoke`.

@@ -25,11 +25,6 @@ export function getRigidBodyMemberComponent(world, entityId) {
   return world?.getComponent?.(entityId, RigidBodyMemberComponent) || null;
 }
 
-export function getRigidBodyEntityForMember(world, entityId) {
-  const member = getRigidBodyMemberComponent(world, entityId);
-  return member?.bodyEntity ?? null;
-}
-
 // Destinations must be caller-owned, not live ECS component values.
 // Omitting the destination continues to return a detached value.
 export function getEntityWorldPosition(world, entityId, output = new Vector3()) {
