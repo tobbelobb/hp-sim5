@@ -160,7 +160,7 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ↗ `M569.4` command | ○ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
 | M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ≈ collection force is tuned above the measured breakaway | T0, T2, T3 | [A21](#a21), [EX7](#ex7) |
 | M5 | Windage | — | ● all modes | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
-| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ↗ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [EX7](#ex7) |
+| M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ↗ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)) | T0, T2, T3 | [EX7](#ex7) |
 | M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
 | M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split` | T0, T3 | [A3](#a3), [EX8](#ex8) |
 | X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
@@ -192,7 +192,6 @@ For specialized point fits, the VarPro refinement in [stretch_varpro.py](autocal
   - `creep`: the block increases the worst-anchor error in 5 of 7 replay fits, with a median change of +0.64 mm. Every replayed dataset injects *recoverable* hysteresis (90 s); none has permanent creep.
   - `alpha_split`: one fit, 1.14 → 1.24 mm.
   - `dir_fric` and `rw_creep` were removed in A1, and `creep` after this audit (2026-12-03, maintainer decision). `dir_fric` was selected once and cost 0.74 mm. `rw_creep` was never selected.
-- **Force ripple fit** (`--fit-force-ripple`, off by default, HP3) is separate from the VarPro block and needs home-offset fitting (`fit_stage.py`).
 - None of these blocks has a firmware parameter of its own. `ripple` and `alpha_split` are provisionally approved measurement-only nuisances ([EX7](#ex7), [EX8](#ex8)); `hyst` stays until a line model exists ([A12](#a12)). `resolve_measured_stiffness` treats the unseparated gravity fit as effective span stiffness. Report command-based fits as effective unless the property is independently established.
 
 ### Geometry and reeving

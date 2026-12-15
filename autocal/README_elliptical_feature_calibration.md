@@ -4,11 +4,10 @@
 It can also fit spool radii and buildup from raw encoder angles.
 Final acceptance checks saved models on sweeps absent from their training data.
 
-The legacy ellipse calibration described here now serves spool searches, the
-slideprinter and retired projected-angle datasets only. Hangprinter anchors come
-from the joint estimator in `closure_fit.py`, the specialized point fit in
-`pose_fit.py` or the ellipse reference fit in
-`ellipse_fit.py`; see [README.md](README.md).
+This guide describes the legacy ellipse workflow used for Slideprinter spool
+searches and historical projected-angle replays. The joint estimator in
+`closure_fit.py` supports both Slideprinter and Hangprinter anchor calibration.
+See the [Autocal README](README.md) for the current calibration workflows.
 
 ## Quick start
 
@@ -19,13 +18,13 @@ Then run:
 .venv/bin/python autocal/autocal.py \
   --sim \
   --machine-type slideprinter \
-  --residuals-csv autocal/data/default_dataset.residuals.csv \
+  --find-radii global \
+  --dataset output/slideprinter-spool/sweeps.json \
   --speedup 25
 ```
 
 `--speedup` is forwarded to the collector.
 Use `--collector-args` for other raw collector flags.
-The working dataset defaults to `autocal/data/default_dataset.json`.
 Remove `--sim` and `--speedup` for a real machine.
 RRF is the default firmware. `--firmware klipper` selects the Klipper API backend.
 
@@ -36,7 +35,8 @@ existing dataset:
 .venv/bin/python autocal/autocal.py \
   --sim --no-collect \
   --machine-type slideprinter \
-  --dataset autocal/data/default_dataset.json
+  --find-radii global \
+  --dataset output/slideprinter-spool/sweeps.json
 ```
 
 `--no-collect` stops before live collection. A missing dataset still triggers
@@ -212,24 +212,12 @@ of point fits that each leave out one sweep; it misses bias shared by all sweeps
 
 ## Manual utilities
 
-Plan one sweep without collecting it:
-
-```bash
-.venv/bin/python autocal/ellipse_active.py autocal/data/merged.json \
-  --collector-args --return-to-origin
-```
-
 Merge datasets:
 
 ```bash
 .venv/bin/python autocal/merge_sweep_datasets.py \
   autocal/data/base.json extra.json -o autocal/data/merged.json
 ```
-
-`tools/regress_calibration_logs.py` compares runs with stored reference logs.
-`tools/generate_reference_runs.py` generates dated reference sets from isolated
-dataset copies. It records revision, dataset hash, interpreter, and dependencies.
-It publishes the set only after all selected runs succeed.
 
 See `autocal/autocal.py --help` for CLI options.
 The [algorithm overview](optimization_algorithm_overview) describes each loop
