@@ -1,0 +1,48 @@
+diff --git a/.github/actions/setup-node-lts/action.yml b/.github/actions/setup-node-lts/action.yml
+index ba960b9a..416f0693 100644
+--- a/.github/actions/setup-node-lts/action.yml
++++ b/.github/actions/setup-node-lts/action.yml
+@@ -15,6 +15,9 @@ runs:
+         node-version: 'lts/*'
+         check-latest: ${{ inputs.check-latest }}
+         cache: npm
++        cache-dependency-path: |
++          package-lock.json
++          .github/workflows/nodejs.yml
+     - name: Retry Node.js setup
+       if: steps.setup.outcome == 'failure'
+       uses: actions/setup-node@v5
+@@ -22,3 +25,6 @@ runs:
+         node-version: 'lts/*'
+         check-latest: ${{ inputs.check-latest }}
+         cache: npm
++        cache-dependency-path: |
++          package-lock.json
++          .github/workflows/nodejs.yml
+diff --git a/.github/workflows/nodejs.yml b/.github/workflows/nodejs.yml
+index 3a307ae9..30a4fa0b 100644
+--- a/.github/workflows/nodejs.yml
++++ b/.github/workflows/nodejs.yml
+@@ -164,7 +164,7 @@ jobs:
+         uses: actions/cache@v4
+         with:
+           path: ${{ env.PIP_CACHE_DIR }}
+-          key: pip-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'autocal/requirements-jax-cpu.txt') }}
++          key: feedback-562e1a0b-pip-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'autocal/requirements-jax-cpu.txt') }}
+       - name: Install Python packages into the fresh environment
+         if: env.CCACHE_DIR != ''
+         run: |
+@@ -177,10 +177,10 @@ jobs:
+         uses: actions/cache/restore@v4
+         with:
+           path: ${{ env.CCACHE_DIR }}
+-          key: rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-${{ github.run_id }}-${{ github.run_attempt }}
++          key: feedback-562e1a0b-rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-${{ github.run_id }}-${{ github.run_attempt }}
+           restore-keys: |
+-            rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-
+-            rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-
++            feedback-562e1a0b-rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-
++            feedback-562e1a0b-rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-
+       - name: Reset compiler cache statistics
+         if: steps.rrf-cache.outcome == 'success'
+         run: ccache --zero-stats

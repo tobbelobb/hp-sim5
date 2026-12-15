@@ -1,0 +1,8 @@
+{
+  "investigation_id": "2026-12-15-feedback-latency",
+  "date": "2026-12-15",
+  "source_revision": "830d4507de245527befdee6dc016c0a2cc0cf737",
+  "machine": ["hangprinter_3", "hangprinter_4", "hangprinter_5", "hangprinter_5_pulley_reduced"],
+  "evidence_type": ["simulation", "replay"],
+  "status": "exploratory"
+}

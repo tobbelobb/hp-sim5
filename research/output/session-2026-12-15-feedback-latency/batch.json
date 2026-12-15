@@ -1,0 +1,44 @@
+[
+  {
+    "args": [],
+    "collector_args": [
+      "--sweepPoints",
+      "5",
+      "--maxSweeps",
+      "2"
+    ],
+    "command": [],
+    "env": {},
+    "experiment_id": "feedback-reproduction-0",
+    "kind": "sweep_collection",
+    "machine": "hangprinter_3",
+    "max_physics_steps": null,
+    "metadata": {},
+    "recording_mode": "none",
+    "solver": "native",
+    "tags": [],
+    "threads": 1,
+    "timeout_s": 600
+  },
+  {
+    "args": [],
+    "collector_args": [
+      "--sweepPoints",
+      "5",
+      "--maxSweeps",
+      "2"
+    ],
+    "command": [],
+    "env": {},
+    "experiment_id": "feedback-reproduction-1",
+    "kind": "sweep_collection",
+    "machine": "hangprinter_3",
+    "max_physics_steps": null,
+    "metadata": {},
+    "recording_mode": "none",
+    "solver": "native",
+    "tags": [],
+    "threads": 1,
+    "timeout_s": 600
+  }
+]

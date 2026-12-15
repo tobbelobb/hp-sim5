@@ -1,0 +1,250 @@
+{
+  "id": "49650340695",
+  "attempt": 1,
+  "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+  "conclusion": "success",
+  "created": "2026-12-15T21:21:03Z",
+  "started": "2026-12-15T21:21:03Z",
+  "end": "2026-12-15T21:27:23Z",
+  "elapsed_s": 380,
+  "jobs": [
+    {
+      "name": "Slow integration",
+      "job": 152921085133,
+      "status": "success",
+      "region": "eastus2",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:27:02Z",
+      "duration_s": 355,
+      "steps": {
+        "Run actions/checkout@v5": 32,
+        "Fetch required submodules (https)": 8,
+        "Use latest Node.js LTS": 5,
+        "Install dependencies": 20,
+        "Install Rust for native and Wasm builds": 4,
+        "Install Python test dependencies": 23,
+        "Install Python packages into the fresh environment": 36,
+        "Prepare simulator artifacts before timing live tests": 94,
+        "Build Wasm physics for slow integration tests": 5,
+        "Slow integration tests": 119
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {}
+    },
+    {
+      "name": "Autocal C",
+      "job": 152921085427,
+      "status": "success",
+      "region": "westus",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:25:30Z",
+      "duration_s": 263,
+      "steps": {
+        "Run actions/checkout@v5": 4,
+        "Fetch required submodules (https)": 12,
+        "Use latest Node.js LTS": 6,
+        "Install dependencies": 9,
+        "Install Rust for native and Wasm builds": 4,
+        "Install Python test dependencies": 20,
+        "Install Python packages into the fresh environment": 30,
+        "Prepare simulator artifacts before timing live tests": 118,
+        "Benchmark and upload hangprinter_5": 31,
+        "Benchmark and upload slideprinter": 19
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {
+        "hangprinter_5": {
+          "accuracy_mm": 0.5299999999999727,
+          "total_sim_s": 733.812
+        },
+        "slideprinter": {
+          "accuracy_mm": 0.2999999999999545,
+          "total_sim_s": 982.778
+        }
+      }
+    },
+    {
+      "name": "Research and firmware tests",
+      "job": 152921085506,
+      "status": "success",
+      "region": "northcentralus",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:24:47Z",
+      "duration_s": 220,
+      "steps": {
+        "Run actions/checkout@v5": 31,
+        "Fetch required submodules (https)": 7,
+        "Use latest Node.js LTS": 5,
+        "Install dependencies": 8,
+        "Install Python test dependencies": 12,
+        "Install Python packages into the fresh environment": 25,
+        "Research and firmware tests": 125
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {}
+    },
+    {
+      "name": "Autocal A",
+      "job": 152921085548,
+      "status": "success",
+      "region": "us-west-2",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:25:02Z",
+      "duration_s": 235,
+      "steps": {
+        "Run actions/checkout@v5": 6,
+        "Fetch required submodules (https)": 6,
+        "Use latest Node.js LTS": 4,
+        "Install dependencies": 7,
+        "Install Rust for native and Wasm builds": 4,
+        "Install Python test dependencies": 23,
+        "Install Python packages into the fresh environment": 25,
+        "Prepare simulator artifacts before timing live tests": 81,
+        "Benchmark and upload hangprinter_4": 46,
+        "Benchmark and upload hangprinter_3_hyst_stickslip": 23
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {
+        "hangprinter_4": {
+          "accuracy_mm": 0.9700000000000273,
+          "total_sim_s": 1008.054
+        },
+        "hangprinter_3_hyst_stickslip": {
+          "accuracy_mm": 1.0573211762782648,
+          "total_sim_s": 965.052
+        }
+      }
+    },
+    {
+      "name": "Fast tests",
+      "job": 152921085562,
+      "status": "success",
+      "region": "us-west-2",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:25:32Z",
+      "duration_s": 265,
+      "steps": {
+        "Set up job": 4,
+        "Run actions/checkout@v5": 43,
+        "Fetch required submodules (https)": 6,
+        "Use latest Node.js LTS": 5,
+        "Install dependencies": 8,
+        "Install Rust for native and Wasm builds": 7,
+        "Install Python test dependencies": 30,
+        "Install Python packages into the fresh environment": 24,
+        "Fast tests": 132
+      },
+      "ccache_hits": null,
+      "restored": [],
+      "benchmarks": {}
+    },
+    {
+      "name": "Live Autocal collection",
+      "job": 152921085565,
+      "status": "success",
+      "region": "westus2",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:26:42Z",
+      "duration_s": 335,
+      "steps": {
+        "Run actions/checkout@v5": 43,
+        "Fetch required submodules (https)": 6,
+        "Use latest Node.js LTS": 5,
+        "Install dependencies": 9,
+        "Install Rust for native and Wasm builds": 3,
+        "Install Python test dependencies": 25,
+        "Install Python packages into the fresh environment": 34,
+        "Prepare simulator artifacts before timing live tests": 96,
+        "Build Wasm physics for slow integration tests": 5,
+        "Slow integration tests": 98
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {}
+    },
+    {
+      "name": "Autocal B",
+      "job": 152921085593,
+      "status": "success",
+      "region": "southcentralus",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:24:19Z",
+      "duration_s": 192,
+      "steps": {
+        "Run actions/checkout@v5": 4,
+        "Fetch required submodules (https)": 6,
+        "Use latest Node.js LTS": 5,
+        "Install dependencies": 7,
+        "Install Python test dependencies": 10,
+        "Install Python packages into the fresh environment": 24,
+        "Prepare simulator artifacts before timing live tests": 64,
+        "Benchmark and upload hangprinter_5_pulley_reduced": 40,
+        "Benchmark and upload hangprinter_3": 20,
+        "Post Restore Python package downloads": 3
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {
+        "hangprinter_5_pulley_reduced": {
+          "accuracy_mm": 0.75,
+          "total_sim_s": 751.674
+        },
+        "hangprinter_3": {
+          "accuracy_mm": 0.7200000000000273,
+          "total_sim_s": 965.28
+        }
+      }
+    },
+    {
+      "name": "Native collector and HP5r",
+      "job": 152921085631,
+      "status": "success",
+      "region": "southcentralus",
+      "start": "2026-12-15T21:21:07Z",
+      "end": "2026-12-15T21:27:22Z",
+      "duration_s": 375,
+      "steps": {
+        "Run actions/checkout@v5": 31,
+        "Fetch required submodules (https)": 9,
+        "Use latest Node.js LTS": 6,
+        "Install dependencies": 9,
+        "Install Rust for native and Wasm builds": 4,
+        "Install Python test dependencies": 14,
+        "Install Python packages into the fresh environment": 36,
+        "Prepare simulator artifacts before timing live tests": 98,
+        "Build Wasm physics for slow integration tests": 5,
+        "HP5r stick-slip acquisition and firmware checks": 49,
+        "Slow integration tests": 107
+      },
+      "ccache_hits": [
+        0,
+        119
+      ],
+      "restored": [],
+      "benchmarks": {}
+    }
+  ],
+  "runner_s": 2240
+}

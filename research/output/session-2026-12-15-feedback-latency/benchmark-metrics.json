@@ -1,0 +1,149 @@
+{
+  "history": "feaf54eaa5aab434faba33ce2e6977855e87024d",
+  "metrics": {
+    "hangprinter_3": {
+      "main": {
+        "measurement_id": "ci:49643743028:1:hangprinter_3",
+        "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+        "fingerprint": "d53bce2e4fc3bf0ce7f9",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.7200000000000273,
+        "precision_mm": 1.149987605260776,
+        "convergence_sim_s": 955.5859999965905,
+        "total_sim_s": 965.28
+      },
+      "warm_branch": {
+        "measurement_id": "ci:49650340695:2:hangprinter_3",
+        "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+        "fingerprint": "d53bce2e4fc3bf0ce7f9",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.7200000000000273,
+        "precision_mm": 1.1499876052548643,
+        "convergence_sim_s": 955.5859999965905,
+        "total_sim_s": 965.28
+      }
+    },
+    "hangprinter_3_hyst_stickslip": {
+      "main": {
+        "measurement_id": "ci:49643743028:1:hangprinter_3_hyst_stickslip",
+        "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+        "fingerprint": "4efca89a3af7db7fff05",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 1.0573211762782648,
+        "precision_mm": 0.8271371650257606,
+        "convergence_sim_s": 957.8219999965578,
+        "total_sim_s": 965.052
+      },
+      "warm_branch": {
+        "measurement_id": "ci:49650340695:2:hangprinter_3_hyst_stickslip",
+        "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+        "fingerprint": "4efca89a3af7db7fff05",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 1.0573211762782648,
+        "precision_mm": 0.8271371650257606,
+        "convergence_sim_s": 957.8219999965578,
+        "total_sim_s": 965.052
+      }
+    },
+    "hangprinter_4": {
+      "main": {
+        "measurement_id": "ci:49643743028:1:hangprinter_4",
+        "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+        "fingerprint": "e55aa01adc3c096d0214",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.9700000000000273,
+        "precision_mm": 1.4291802647262557,
+        "convergence_sim_s": 998.3399999959485,
+        "total_sim_s": 1008.054
+      },
+      "warm_branch": {
+        "measurement_id": "ci:49650340695:2:hangprinter_4",
+        "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+        "fingerprint": "e55aa01adc3c096d0214",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.9700000000000273,
+        "precision_mm": 1.4291802647262557,
+        "convergence_sim_s": 998.3399999959485,
+        "total_sim_s": 1008.054
+      }
+    },
+    "hangprinter_5": {
+      "main": {
+        "measurement_id": "ci:49643743028:1:hangprinter_5",
+        "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+        "fingerprint": "53d19b941332860327f2",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.5299999999999727,
+        "precision_mm": 0.6083754434910134,
+        "convergence_sim_s": 723.9019999988809,
+        "total_sim_s": 733.812
+      },
+      "warm_branch": {
+        "measurement_id": "ci:49650340695:2:hangprinter_5",
+        "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+        "fingerprint": "53d19b941332860327f2",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.5299999999999727,
+        "precision_mm": 0.6083754435051105,
+        "convergence_sim_s": 723.9019999988809,
+        "total_sim_s": 733.812
+      }
+    },
+    "hangprinter_5_pulley_reduced": {
+      "main": {
+        "measurement_id": "ci:49643743028:1:hangprinter_5_pulley_reduced",
+        "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+        "fingerprint": "59236d79e278baf33717",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.75,
+        "precision_mm": 0.5106148364880028,
+        "convergence_sim_s": 741.0479999986901,
+        "total_sim_s": 751.674
+      },
+      "warm_branch": {
+        "measurement_id": "ci:49650340695:2:hangprinter_5_pulley_reduced",
+        "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+        "fingerprint": "59236d79e278baf33717",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.75,
+        "precision_mm": 0.5106148365018726,
+        "convergence_sim_s": 741.0479999986901,
+        "total_sim_s": 751.674
+      }
+    },
+    "slideprinter": {
+      "main": {
+        "measurement_id": "ci:49643743028:1:slideprinter",
+        "commit": "4b7fba2ed24897afe7160a749e54431b2e66aa4d",
+        "fingerprint": "f7d9ba4597f499391e63",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.2999999999999545,
+        "precision_mm": 1.8135336174805161,
+        "convergence_sim_s": 972.7539999974846,
+        "total_sim_s": 982.778
+      },
+      "warm_branch": {
+        "measurement_id": "ci:49650340695:2:slideprinter",
+        "commit": "a9af2023859c983d822a98a3a3912cbed6ef110c",
+        "fingerprint": "f7d9ba4597f499391e63",
+        "fingerprint_version": 2,
+        "observation_protocol": "hardware-v1",
+        "accuracy_mm": 0.2999999999999545,
+        "precision_mm": 1.813533617492567,
+        "convergence_sim_s": 972.7539999974846,
+        "total_sim_s": 982.778
+      }
+    }
+  }
+}
