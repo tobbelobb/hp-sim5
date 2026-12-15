@@ -40,14 +40,17 @@ jobs:
             suite: slow
             lane: native
             select: test_native_collector and not test_real_rrf_native_collection_autocal_and_process_cleanup
-          # Keep each group serial so the live firmware and simulator have the
-          # runner to themselves. Each slot uploads before the next one starts.
+          # Separate the two longest routine machines. The stress benchmark
+          # shares a runner with the shortest pair. Run cases serially per host.
           - name: Autocal A
             suite: benchmark
-            machines: hangprinter_4 hangprinter_5_pulley_reduced hangprinter_3_hyst_stickslip slideprinter
+            machines: hangprinter_4 hangprinter_3_hyst_stickslip
           - name: Autocal B
             suite: benchmark
-            machines: hangprinter_3 hangprinter_5 hangprinter_5_pulley_reduced_hyst_stickslip
+            machines: hangprinter_5_pulley_reduced hangprinter_3
+          - name: Autocal C
+            suite: benchmark
+            machines: hangprinter_5_pulley_reduced_hyst_stickslip hangprinter_5 slideprinter
     env:
       CI: true
       CARGO_BUILD_JOBS: "2"
@@ -163,7 +166,7 @@ jobs:
           .venv/bin/python -m pip install -r autocal/requirements-jax-cpu.txt
       - name: Restore compiled firmware objects
         id: rrf-cache
-        if: env.CCACHE_DIR != ''
+        if: env.CCACHE_DIR != '' && matrix.suite != 'fast'
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -172,7 +175,7 @@ jobs:
             rrf-objects-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-${{ matrix.suite == 'services' && 'fast' || 'simulator' }}-
             rrf-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.RRF_COMPILER }}-
       - name: Reset compiler cache statistics
-        if: env.CCACHE_DIR != ''
+        if: steps.rrf-cache.outcome == 'success'
         run: ccache --zero-stats
       - name: Prepare simulator artifacts before timing live tests
         id: build
