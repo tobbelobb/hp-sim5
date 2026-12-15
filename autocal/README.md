@@ -321,8 +321,9 @@ point fit too (`spool_fit.py`): every length is recomputed from the recorded mot
 angle with the firmware spool formula, a global radius is profiled on a grid with
 the anchors refitted at each value, then radii and anchors are refined jointly.
 
-The 2D slideprinter and retired projected-angle datasets use the legacy ellipse
-autocal in `autocal/slideprinter_2d/`, including its own spool search. Each 2D
+Slideprinter uses the shared joint calibration on RRF with zero spool buildup
+and positive configured rope stiffness. Older 2D recordings and Slideprinter
+spool searches can use the legacy ellipse calibration in `autocal/slideprinter_2d/`. Each 2D
 sweep holds one line, so its circle in the plane constrains the geometry more than
 a 3D sweep's circle does; the point fit was clearly worse on the six recorded
 slideprinter spool datasets (28-64 vs 5-27 mm summed anchor and radius error on
@@ -918,7 +919,7 @@ fixed schedule column is its own commit, `140dcbf4`.
 
 ## Headless benchmark history
 
-CI runs fast tests, slow integration tests, and the four autocal benchmarks in
+CI runs fast tests, slow integration tests, and the autocal benchmarks in
 parallel. A benchmark job skips simulator setup when its inputs match its
 parent and CI already has a successful run under the same settings, scorer,
 and benchmark harness. Changes to the benchmark test, package scripts, or CI
