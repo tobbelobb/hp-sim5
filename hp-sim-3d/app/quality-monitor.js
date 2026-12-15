@@ -67,7 +67,10 @@ function distancePointToSegment(px, py, pz, ax, ay, az, bx, by, bz) {
   return Math.hypot(px - (ax + t * abx), py - (ay + t * aby), pz - (az + t * abz));
 }
 
-// Each term deducts weight * (1 - exp(-value / scale)) points; weights sum to 100.
+// Shape penalties measure distortion after removing the estimated print offset.
+// A rigidly shifted print is penalized separately for placement.
+// Each term deducts weight * (1 - exp(-value / scale)) points. Weights sum to 100.
+// Scales are in metres, except for missed steps, which is a count.
 const SCORE_TERMS = Object.freeze([
   { key: 'shapeP95', label: 'Shape 95%', weight: 45, scale: 0.001 },
   { key: 'shapeRms', label: 'Shape RMS', weight: 20, scale: 0.0006 },
@@ -103,15 +106,15 @@ export class QualityMonitor {
     this.metricsDirty = true;
     this.lastHudRefreshMs = -Infinity;
 
-    // Tunable heuristics
-    this.tolerance = 0.0005;
-    this.fineTolerance = 0.00025;
-    this.penaltyHardThreshold = 0.0015;
-    this.contourSearchWindow = 0.005;
-    this.travelSyncExtrusion = 0.1;
-    this.cornerAngleThreshold = 45 * DEG_TO_RAD;
-    this.cornerWindow = 0.006;
-    this.cornerSettleWindow = 0.016;
+    // Path distances are in metres. Extrusion is in millimetres of filament.
+    this.tolerance = 0.0005; // Reporting, corner settling, and the start of extrusion tint.
+    this.fineTolerance = 0.00025; // Stricter tolerance for reporting.
+    this.penaltyHardThreshold = 0.0015; // Deviation that saturates the extrusion tint.
+    this.contourSearchWindow = 0.005; // Search distance on each side of the intended point.
+    this.travelSyncExtrusion = 0.1; // Allowed extrusion mismatch at a travel boundary.
+    this.cornerAngleThreshold = 45 * DEG_TO_RAD; // Minimum turn angle in radians.
+    this.cornerWindow = 0.006; // Path distance on either side used to measure corner deviation.
+    this.cornerSettleWindow = 0.016; // Path distance after a corner used to assess settling.
     this.hudRefreshIntervalMs = 250;
 
     this.boundHudPointerDown = (e) => this._handleHudToggle(e, false);
@@ -281,10 +284,12 @@ export class QualityMonitor {
     let arcLength = 0;
     let extrusion = 0;
     for (const seg of segments) {
+      const start = seg?.start;
+      const end = seg?.end;
       const segE = Number(seg?.extrusion);
-      if (!Array.isArray(seg?.start) || !Array.isArray(seg?.end) || !(segE > 0)) continue;
-      const s = seg.start.slice(0, 3).map(Number);
-      const e = seg.end.slice(0, 3).map(Number);
+      if (!Array.isArray(start) || !Array.isArray(end) || !(segE > 0)) continue;
+      const s = [Number(start[0]), Number(start[1]), Number(start[2])];
+      const e = [Number(end[0]), Number(end[1]), Number(end[2])];
       if (!s.every(Number.isFinite) || !e.every(Number.isFinite)) continue;
       const delta = [e[0] - s[0], e[1] - s[1], e[2] - s[2]];
       const length = Math.hypot(delta[0], delta[1], delta[2]);
@@ -358,6 +363,9 @@ export class QualityMonitor {
   }
 
   _locateIntended(x, y, z, length) {
+    // Firmware rounds extrusion to whole steps, so the extrusion cursor can
+    // lead or lag the reference at a travel move. Use the sample's position to
+    // decide which side of the travel it belongs to and resync on the new line.
     const entries = this.entries;
     const upcoming = this.extrusionCursor + 0.5 * length;
     let index = this.entryIndex;
@@ -463,6 +471,8 @@ export class QualityMonitor {
   _updateOffsetEstimate() {
     const out = this.offsetEstimate;
     if (this.sampleCount === 0) { out.fill(0); return out; }
+    // A small diagonal regularizer keeps the solve stable and leaves
+    // unconstrained directions (such as along the first straight line) at zero.
     const ridge = 1e-6 * this.sampleCount;
     const [n0, b, c, n3, e, n5] = this.offsetNormal;
     const xx = n0 + ridge, yy = n3 + ridge, zz = n5 + ridge;

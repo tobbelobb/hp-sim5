@@ -502,8 +502,10 @@ export function createViewController({
       syncCanvasDimensions();
       handleLayoutChange();
     });
-    if (mobileLayoutQuery) {
-      (mobileLayoutQuery.addEventListener ?? mobileLayoutQuery.addListener)?.call(mobileLayoutQuery, 'change', handleLayoutChange);
+    if (typeof mobileLayoutQuery?.addEventListener === 'function') {
+      mobileLayoutQuery.addEventListener('change', handleLayoutChange);
+    } else if (typeof mobileLayoutQuery?.addListener === 'function') {
+      mobileLayoutQuery.addListener(handleLayoutChange);
     }
     document.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || e.repeat) return;

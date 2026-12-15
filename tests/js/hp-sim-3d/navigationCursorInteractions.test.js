@@ -1,11 +1,34 @@
 import {
   createTapRecord,
+  createViewController,
   resolveNavigationCursorZoomAnchor,
   resolveTouchNavigationCursorTapAction,
   shouldHideNavigationCursorOnClick,
 } from '../../../hp-sim-3d/app/viewController.js';
 
 describe('hp-sim navigation cursor interactions', () => {
+  test.each(['modern', 'legacy'])('registers the mobile layout callback with the %s API', api => {
+    const query = api === 'modern'
+      ? { addEventListener: jest.fn(), addListener: jest.fn() }
+      : { addListener: jest.fn() };
+    const controller = createViewController({
+      document: { addEventListener: jest.fn() },
+      window: { addEventListener: jest.fn(), matchMedia: jest.fn().mockReturnValue(query) },
+      dom: {},
+      state: { view: { scale: 1 } },
+      runtime: { isStageReady: () => false },
+    });
+
+    controller.bindUi();
+
+    if (api === 'modern') {
+      expect(query.addEventListener).toHaveBeenCalledWith('change', controller.handleLayoutChange);
+      expect(query.addListener).not.toHaveBeenCalled();
+    } else {
+      expect(query.addListener).toHaveBeenCalledWith(controller.handleLayoutChange);
+    }
+  });
+
   test('keeps wheel zoom centered on the nav cursor when it is active', () => {
     const anchor = { x: 180, y: 240 };
 
