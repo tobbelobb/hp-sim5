@@ -2027,7 +2027,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_semi_auto_parser()
     parser.set_defaults(max_steps=None, candidate_count=None, min_fixed_delta_spacing_mm=None, use_noise_mean=None)
     parser.add_argument("--joint-sweeps", action="store_true", default=None,
-                          help="Require joint validation (default on standard RRF Hangprinters with Q0 and positive S). "
+                          help="Require joint validation (default on supported RRF machines with Q0 and positive S). "
                                "Nonzero buildup is report-only.")
     parser.add_argument("--dense-sweeps", action="store_true",
                         help=f"Collect {DENSE_POINTS} positions per direction unless --sweep-points is given. "

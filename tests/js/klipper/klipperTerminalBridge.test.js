@@ -34,21 +34,27 @@ function createTempKlipperConfig(contents) {
 
 describe('createKlipperTerminalBridge', () => {
   let createKlipperTerminalBridge;
-  let mcuClockHzKlipperHost;
+  let stepAngleRad;
 
   beforeEach(async () => {
     jest.resetModules();
     ({ createKlipperTerminalBridge } = await import('../../../integrations/klipper/klipperTerminalBridge.js'));
-    ({ MCU_CLOCK_HZ_KLIPPER_HOST: mcuClockHzKlipperHost } = await import('../../../integrations/klipper/klipperFirmwareModel.js'));
+    ({ STEP_ANGLE_RAD: stepAngleRad } = await import('../../../integrations/klipper/klipperFirmwareModel.js'));
   });
 
   function createHarness(options = {}) {
     const {
       encoderResolver = null,
       configPath = null,
+      onBroadcast = null,
       ...bridgeOptions
     } = options;
-    const client = {
+    const readMotionTime = jest.fn(() => ({ print_time: 0, estimated_print_time: 0 }));
+    const drain = jest.fn(async () => ({}));
+    const client = Object.assign(new EventEmitter(), {
+      request: jest.fn(async (method) => (method === 'objects/query'
+        ? { status: { toolhead: readMotionTime() } }
+        : drain())),
       subscribe: jest.fn(async (_method, _params, _handler, subscribeOptions = {}) => {
         const result = { header: ['interval', 'count', 'add'] };
         if (typeof subscribeOptions.onResponse === 'function') {
@@ -57,7 +63,7 @@ describe('createKlipperTerminalBridge', () => {
         return result;
       }),
       unsubscribe: jest.fn(),
-    };
+    });
     const klippyState = new EventEmitter();
     klippyState.getSnapshot = () => ({
       motionSources: {
@@ -71,12 +77,17 @@ describe('createKlipperTerminalBridge', () => {
       configPath,
       wsPort: 0,
       motionIdleMs: 5,
-      onBroadcast: (payload) => payloads.push(payload),
+      onBroadcast: (payload) => {
+        payloads.push(payload);
+        onBroadcast?.(payload);
+      },
       encoderResolver,
       ...bridgeOptions,
     });
     return {
       client,
+      readMotionTime,
+      drain,
       klippyState,
       bridge,
       payloads,
@@ -149,6 +160,7 @@ rotation_distance: 246.20
         'FORCE_MOVE STEPPER=stepper_a DISTANCE=-457.85 VELOCITY=23.333333333333332 ACCEL=500',
       );
       expect(bridge.estimateGcodeScriptTimeoutMs(rewritten, 15_000)).toBeGreaterThan(24_000);
+      expect(bridge.estimateGcodeScriptTimeoutMs('G4 P60000', 60_000)).toBe(25_000);
     } finally {
       bridge.close();
       tempConfig.cleanup();
@@ -221,51 +233,187 @@ rotation_distance: 246.20
         printedLiveOutput: true,
       });
 
-      expect(payloads).toHaveLength(5);
+      expect(payloads).toHaveLength(2);
       expect(payloads[0]).toEqual({
-        type: 'klipper_api_session_start',
+        type: 'commands',
         session: expect.stringMatching(/:1$/),
         gcode: 'G1 A1 B1',
-        clock_hz: mcuClockHzKlipperHost,
+        commands: expect.any(Array),
       });
+      const finalMove = payloads[0].commands.at(-1);
+      expect(finalMove.type).toBe('Move');
+      expect(finalMove.A / stepAngleRad).toBeCloseTo(2, 8);
+      expect(finalMove.B / stepAngleRad).toBeCloseTo(2, 8);
       expect(payloads[1]).toEqual({
-        type: 'klipper_api_stepper_batch',
-        session: expect.stringMatching(/:1$/),
-        gcode: 'G1 A1 B1',
-        batch: {
-          name: 'stepper_a',
-          first_clock: 0,
-          first_time: null,
-          last_clock: undefined,
-          last_time: null,
-          start_mcu_position: 0,
-          data: [[60000, 2, 0]],
-        },
-      });
-      expect(payloads[2]).toEqual({
-        type: 'klipper_api_stepper_batch',
-        session: expect.stringMatching(/:1$/),
-        gcode: 'G1 A1 B1',
-        batch: {
-          name: 'stepper_b',
-          first_clock: 0,
-          first_time: null,
-          last_clock: undefined,
-          last_time: null,
-          start_mcu_position: 0,
-          data: [[60000, 2, 0]],
-        },
-      });
-      expect(payloads[3]).toEqual({
-        type: 'klipper_api_session_end',
-        session: expect.stringMatching(/:1$/),
-        gcode: 'G1 A1 B1',
-      });
-      expect(payloads[4]).toEqual({
         type: 'reply',
         gcode: 'G1 A1 B1',
         reply: 'ok move',
       });
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('delivers buffered and late steps from a rejected script before reporting the error', async () => {
+    const { client, drain, bridge, payloads } = createHarness({ motionIdleMs: 25 });
+    try {
+      await bridge.syncMotionSources(['stepper_a', 'stepper_b'], ['toolhead']);
+      const report = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
+      const steps = (name, position, time) => report.get(name)({
+        start_mcu_position: position, first_time: time, last_time: time, data: [[60_000, 1, 0]],
+      });
+      const rejected = Object.assign(new Error('Invalid speed'), { code: 'WebRequestError' });
+      drain.mockImplementationOnce(async () => {
+        steps('stepper_a', 501, 1.01);
+        // The API delivers each stepper separately, even after M400 replies.
+        setTimeout(() => report.get('toolhead')({ data: [[1.005, 0.005]] }), 5);
+        setTimeout(() => steps('stepper_b', 4, 1.01), 10);
+      });
+      await expect(bridge.runGcodeCommand('G1 X1\nG1 X2 F-1', async () => {
+        report.get('toolhead')({ data: [[1, 0.01]] });
+        steps('stepper_a', 500, 1.009);
+        throw rejected;
+      })).rejects.toBe(rejected);
+
+      expect(client.request).toHaveBeenCalledWith(
+        'gcode/script', { script: 'M400' }, { retryOnDisconnect: false },
+      );
+      expect(payloads.map(({ type }) => type)).toEqual(['commands', 'reply']);
+      expect(payloads[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(2);
+      expect(payloads[0].commands.at(-1).B / stepAngleRad).toBeCloseTo(1);
+      expect(payloads[1].reply).toBe('Invalid speed');
+
+      await bridge.runGcodeCommand('G1 X2', async () => steps('stepper_a', 502, 2));
+      expect(payloads[2].commands.at(-1).A / stepAngleRad).toBeCloseTo(3);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('an uncertain script outcome blocks later firmware execution until an acknowledged reset', async () => {
+    let resetSent;
+    const resetPayload = new Promise((resolve) => { resetSent = resolve; });
+    const { client, drain, bridge, payloads } = createHarness({
+      wsPort: await getFreePort(),
+      onBroadcast: (payload) => {
+        if (payload.type === 'reset') resetSent(payload);
+      },
+    });
+    try {
+      await bridge.syncMotionSources(['stepper_a']);
+      const report = client.subscribe.mock.calls[0][2];
+      await expect(bridge.runGcodeCommand('G1 X1', async () => {
+        report({ start_mcu_position: 20, data: [[60_000, 2, 0]] });
+        throw Object.assign(new Error('script timed out'), { code: 'ETIMEDOUT' });
+      })).rejects.toThrow('script timed out');
+      expect(payloads).toEqual([]);
+      const next = jest.fn();
+      await expect(bridge.runGcodeCommand('G1 X2', next)).rejects.toThrow('results since then are invalid');
+      expect(next).not.toHaveBeenCalled();
+
+      drain.mockImplementationOnce(async () => {
+        report({ start_mcu_position: 22, data: [[60_000, 8, 0]] });
+      });
+      const reset = bridge.resetSimulation({ timeoutMs: 1000 });
+      const { session } = await resetPayload;
+      bridge.motionGuard.observe({ type: 'reset_ack', session });
+      await reset;
+
+      await bridge.runGcodeCommand('G1 X2', async () => {
+        report({ start_mcu_position: 30, data: [[60_000, 2, 0]] });
+      });
+      expect(payloads[1].commands.at(-1).A / stepAngleRad).toBeCloseTo(2);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('a disconnect invalidates buffered motion and blocks subsequent commands', async () => {
+    const { client, bridge, payloads } = createHarness();
+    try {
+      await bridge.syncMotionSources(['stepper_a']);
+      const report = client.subscribe.mock.calls[0][2];
+      await expect(bridge.runGcodeCommand('G1 X1', async () => {
+        report({ start_mcu_position: 20, data: [[60_000, 2, 0]] });
+        client.emit('disconnected');
+      })).rejects.toThrow('Klippy disconnected');
+      expect(payloads).toEqual([]);
+      const execute = jest.fn();
+      await expect(bridge.runGcodeCommand('G1 X2', execute)).rejects.toThrow('Klippy disconnected');
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      bridge.close();
+    }
+    expect(client.listenerCount('disconnected')).toBe(0);
+  });
+
+  test('a rejected Klippy script delivers the same physics inputs as its paired MCU recording', async () => {
+    const { playFirmwareRecording } = await import('../../../integrations/shared/scheduleFirmwareRecording.js');
+    const { FileFormat } = await import('../../../integrations/shared/fileFormatUtils.js');
+    const fixture = path.resolve(__dirname, '../../fixtures/klipper_failed_script');
+    const read = (name) => fs.readFileSync(path.join(fixture, name));
+    const batches = read('api.ndjson').toString().trim().split('\n').map((line) => JSON.parse(line));
+    const gcode = read('script.gcode').toString().trim();
+    const { client, drain, bridge, payloads } = createHarness({ configPath: path.join(fixture, 'printer.cfg') });
+    try {
+      await bridge.syncMotionSources(['extruder', 'stepper_a', 'stepper_b', 'stepper_c'], ['toolhead']);
+      const report = new Map(client.subscribe.mock.calls.map((call) => [call[1].name, call[2]]));
+      drain.mockImplementationOnce(async () => {
+        for (const { name, params } of batches) report.get(name)(params);
+      });
+      await expect(bridge.runGcodeCommand(gcode, async () => {
+        throw Object.assign(new Error("Invalid speed in 'G1 X0 F-1'"), { code: 'WebRequestError' });
+      })).rejects.toThrow('Invalid speed');
+
+      const fromLog = [];
+      await playFirmwareRecording(new Blob([read('mcu.serial')]).stream(), FileFormat.MCU_SERIAL, {
+        command: (command) => fromLog.push(command),
+        idle: (steps) => fromLog.push(...Array(steps).fill(null)),
+      }, { dt: 1 / 500 });
+      const fromApi = payloads[0].commands.flatMap((command) => (
+        command.type === 'Idle' ? Array(command.steps).fill(null) : [command]
+      ));
+      expect(fromLog).toHaveLength(486);
+      expect(fromApi).toEqual(fromLog);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test.each([true, false])('rejects motion history beyond the retention window (tail received: %s)', async (hasTail) => {
+    const { client, readMotionTime, bridge, payloads } = createHarness();
+    try {
+      await bridge.syncMotionSources(['stepper_a']);
+      const report = client.subscribe.mock.calls[0][2];
+      readMotionTime.mockReturnValueOnce({ print_time: 0, estimated_print_time: 0 })
+        .mockReturnValueOnce({ print_time: 476.87, estimated_print_time: 0 });
+
+      await expect(bridge.runGcodeCommand('G1 X1\nG4 P476000', async () => {
+        if (hasTail) report({
+          first_clock: 22_336_360_500, last_clock: 22_336_811_043,
+          first_step_time: 446.72721, last_step_time: 446.73622086,
+          start_mcu_position: 217, data: [[146_132, 2, 304_411]],
+        });
+      })).rejects.toThrow('Klipper motion history cannot be verified');
+      expect(payloads).toEqual([]);
+      const next = jest.fn();
+      await expect(bridge.runGcodeCommand('G1 X2', next)).rejects.toThrow('results since then are invalid');
+      expect(next).not.toHaveBeenCalled();
+    } finally {
+      bridge.close();
+    }
+  });
+
+  test('rejects a gap in step clocks even when the reported position does not change', async () => {
+    const { client, bridge, payloads } = createHarness();
+    try {
+      await bridge.syncMotionSources(['stepper_a']);
+      const report = client.subscribe.mock.calls[0][2];
+      await expect(bridge.runGcodeCommand('G1 X1', async () => {
+        report({ first_clock: 60_000, last_clock: 120_000, start_mcu_position: 0, data: [[60_000, 2, 0]] });
+        report({ first_clock: 300_000, last_clock: 300_000, start_mcu_position: 2, data: [[60_000, 1, 0]] });
+      })).rejects.toThrow('incomplete Klipper step history for stepper_a');
+      expect(payloads).toEqual([]);
     } finally {
       bridge.close();
     }
@@ -297,10 +445,12 @@ rotation_distance: 246.20
         bridge.handleGcodeOutput('ok\n');
       });
 
-      const starts = payloads
-        .filter((payload) => payload.type === 'klipper_api_stepper_batch')
-        .map(({ batch: { name, start_mcu_position } }) => [name, start_mcu_position]);
-      expect(starts).toEqual([['stepper_a', 0], ['stepper_a', 2], ['stepper_a', 4], ['stepper_b', 0]]);
+      const cmdPayloads = payloads.filter((payload) => payload.type === 'commands');
+      expect(cmdPayloads).toHaveLength(2);
+      expect(cmdPayloads[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(4, 8);
+      expect(cmdPayloads[0].commands.at(-1).B).toBeUndefined();
+      expect(cmdPayloads[1].commands.at(-1).A / stepAngleRad).toBeCloseTo(6, 8);
+      expect(cmdPayloads[1].commands.at(-1).B / stepAngleRad).toBeCloseTo(2, 8);
     } finally {
       bridge.close();
     }
@@ -336,13 +486,11 @@ m569_address: 41.0
         handlersByStepper.get('stepper_b')({ first_clock: 0, start_mcu_position: 7, data: [[60000, 2, 0]] });
         bridge.handleGcodeOutput('ok\n');
       });
-      const batches = payloads.filter((payload) => payload.type === 'klipper_api_stepper_batch')
-        .map(({ batch: { name, start_mcu_position, data } }) => [name, start_mcu_position, data]);
-      expect(batches).toEqual([
-        ['stepper_a', 0, [[60000, -2, 0]]],
-        ['stepper_a', -2, [[60000, 3, 0]]],
-        ['stepper_b', 0, [[60000, 2, 0]]],
-      ]);
+      const cmdPayloads = payloads.filter((payload) => payload.type === 'commands');
+      expect(cmdPayloads).toHaveLength(1);
+      // stepper_a has invertDir: +2 logical -> -2 physical, then -3 logical -> +3 physical => net +1 step.
+      expect(cmdPayloads[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(1, 8);
+      expect(cmdPayloads[0].commands.at(-1).B / stepAngleRad).toBeCloseTo(2, 8);
       const result = await bridge.runGcodeCommand('M569.3 P40.0:41.0', async () => {
         bridge.handleGcodeOutput('Error: M569.3: Message not received\n');
       });
@@ -379,10 +527,11 @@ m569_address: 41.0
         bridge.handleGcodeOutput('ok\n');
       });
 
-      const starts = payloads
-        .filter((payload) => payload.type === 'klipper_api_stepper_batch' && payload.session === nextSession)
-        .map(({ batch: { start_mcu_position } }) => start_mcu_position);
-      expect(starts).toEqual([0]);
+      const nextCmds = payloads
+        .filter((payload) => payload.type === 'commands' && payload.session === nextSession);
+      expect(nextCmds).toHaveLength(1);
+      // Starts from 0 in the new session, moving by +2 steps (not +12 from the stale 520 batch).
+      expect(nextCmds[0].commands.at(-1).A / stepAngleRad).toBeCloseTo(2, 8);
     } finally {
       bridge.close();
     }
@@ -412,22 +561,19 @@ m569_address: 41.0
         });
         stepperHandler({
           first_clock: 0,
+          first_time: 1.005,
           start_mcu_position: 0,
           data: [[60000, 1, 0]],
         });
       });
 
-      expect(payloads).toEqual(expect.arrayContaining([
-        {
-          type: 'klipper_api_trapq_batch',
-          session: expect.stringMatching(/:1$/),
-          gcode: 'G1 X100',
-          batch: {
-            name: 'toolhead',
-            data: [[1, 0.5, 0, 0, [0, 0, 0], [1, 0, 0]]],
-          },
-        },
-      ]));
+      const cmdPayload = payloads.find((payload) => payload.type === 'commands');
+      expect(cmdPayload).toMatchObject({
+        type: 'commands',
+        gcode: 'G1 X100',
+      });
+      // Step lands 5ms after trapq start (2.5 buckets -> buckets 0..2), preceded by no wall-clock pacer.
+      expect(cmdPayload.commands.at(-1).A / stepAngleRad).toBeCloseTo(1, 8);
     } finally {
       bridge.close();
     }

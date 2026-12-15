@@ -70,6 +70,16 @@ was not a stable-stop pass. Its last fit steps were 3.254/.535/1.288/.494/.523 m
 
 ## Reproduction
 
+To regenerate the two HP5 scene assets from the HP3 and HP4 routing templates,
+run [`generate_hp5_scenes.py`](../../scripts/generate_hp5_scenes.py) from the
+repository root. It uses `usd-core` and overwrites `hp5.usda` and
+`hp5_pulley_reduced.usda` in `public/usd_scenes/`.
+
+```bash
+.venv/bin/python scripts/generate_hp5_scenes.py
+.venv/bin/python -m pytest -q tests/python/test_hp5_geometry.py
+```
+
 Use a fresh dataset path for each run, including after interrupted bootstrap:
 
 ```bash

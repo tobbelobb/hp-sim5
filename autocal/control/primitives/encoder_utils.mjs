@@ -10,61 +10,27 @@ export const DEFAULT_RRF_SERVER = `http://localhost:${DEFAULT_RRF_PORT}`;
 export const RRF_SIM_BINARY = './RRF/build/rrf_simulator';
 export const RRF_SIM_VSD_PATH = 'RRF/run/vsd';
 
-export function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function parseValueList(value) {
-  if (value == null) {
-    return [];
-  }
-  if (Array.isArray(value)) {
-    return value.map((v) => (Number.isFinite(v) ? v : NaN));
-  }
-  if (typeof value === 'number') {
-    return [value];
-  }
-  return value
-    .split(':')
-    .map((part) => parseFloat(part))
-    .filter((v) => Number.isFinite(v));
+  if (value == null) return [];
+  if (Array.isArray(value)) return value.map((v) => (Number.isFinite(v) ? v : NaN));
+  if (typeof value === 'number') return [value];
+  return value.split(':').map((p) => parseFloat(p)).filter(Number.isFinite);
 }
 
 export function parseM666(reply) {
-  if (typeof reply !== 'string') {
-    return {};
-  }
+  if (typeof reply !== 'string') return {};
   const values = {};
-  const regex = /([A-Z])\s*([-0-9.:]+)/g;
-  let match = regex.exec(reply);
-  while (match) {
-    const key = match[1];
-    const rawVal = match[2];
-    values[key] = rawVal.includes(':')
-      ? parseValueList(rawVal)
-      : parseFloat(rawVal);
-    match = regex.exec(reply);
+  for (const [, key, raw] of reply.matchAll(/([A-Z])\s*([-0-9.:]+)/g)) {
+    values[key] = raw.includes(':') ? parseValueList(raw) : parseFloat(raw);
   }
   return values;
 }
 
 export function parseM666_1(reply) {
-  if (typeof reply !== 'string' || !/\bM666\.1\b/i.test(reply)) {
-    return {};
-  }
-  const body = reply.replace(/^.*?\bM666\.1\b/i, '');
-  const values = {};
-  const regex = /([A-Z])\s*([-0-9.:]+)/g;
-  let match = regex.exec(body);
-  while (match) {
-    const key = match[1];
-    const rawVal = match[2];
-    values[key] = rawVal.includes(':')
-      ? parseValueList(rawVal)
-      : parseFloat(rawVal);
-    match = regex.exec(body);
-  }
-  return values;
+  if (typeof reply !== 'string' || !/\bM666\.1\b/i.test(reply)) return {};
+  return parseM666(reply.replace(/^.*?\bM666\.1\b/i, ''));
 }
 
 // RRF reports "Steps/mm: X: 16.977, Y: 16.977, ...".
@@ -78,9 +44,8 @@ export function parseM92(reply) {
 
 export function parseM669(reply) {
   const values = parseM666(reply);
-  // RRF reports anchors as "A:0.00, -1900.00, -280.00", unlike M666 colon lists.
-  const number = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
-  const pattern = new RegExp(`^([A-Z]):\\s*(${number}),\\s*(${number}),\\s*(${number})\\s*$`, 'gm');
+  const num = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  const pattern = new RegExp(`^([A-Z]):\\s*(${num}),\\s*(${num}),\\s*(${num})\\s*$`, 'gm');
   for (const match of (reply ?? '').matchAll(pattern)) {
     values[match[1]] = match.slice(2).map(Number);
   }
@@ -88,144 +53,67 @@ export function parseM669(reply) {
 }
 
 export function parseEncoderReply(reply) {
-  if (typeof reply !== 'string') {
-    return [];
-  }
+  if (typeof reply !== 'string') return [];
   const matches = reply.match(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/g);
-  if (!matches) {
-    return [];
-  }
-  return matches.map((v) => parseFloat(v));
+  return matches ? matches.map(parseFloat) : [];
 }
 
-function getArrayValue(values, idx, fallback = 1) {
-  if (Array.isArray(values) && Number.isFinite(values[idx])) {
-    return values[idx];
-  }
-  if (Number.isFinite(values)) {
-    return values;
-  }
-  return fallback;
-}
+const getArrayValue = (values, idx, fallback = 1) =>
+  (Array.isArray(values) && Number.isFinite(values[idx]) ? values[idx] : (Number.isFinite(values) ? values : fallback));
 
 export function computeMmPerDegree(m666Values, axisIdx) {
-  const radii = m666Values.R;
-  const mechAdv = m666Values.U;
-  const linesPerSpool = m666Values.O;
-  const motorGear = m666Values.L;
-  const spoolGear = m666Values.H;
-
-  const r = getArrayValue(radii, axisIdx, null);
-  if (!Number.isFinite(r) || r === 0) {
-    return null;
-  }
-  const ma = Math.max(getArrayValue(mechAdv, axisIdx, 1), 1e-6);
-  const lines = Math.max(getArrayValue(linesPerSpool, axisIdx, 1), 1e-6);
-  const motorGearTeeth = Math.max(getArrayValue(motorGear, axisIdx, 1), 1e-6);
-  const spoolGearTeeth = Math.max(getArrayValue(spoolGear, axisIdx, 1), 1e-6);
-  const gearFactor = spoolGearTeeth / motorGearTeeth;
-
-  return (2 * Math.PI * r) / (gearFactor * ma * lines * 360.0);
+  const r = getArrayValue(m666Values.R, axisIdx, null);
+  if (!Number.isFinite(r) || r === 0) return null;
+  const ma = Math.max(getArrayValue(m666Values.U, axisIdx, 1), 1e-6);
+  const lines = Math.max(getArrayValue(m666Values.O, axisIdx, 1), 1e-6);
+  const motorGear = Math.max(getArrayValue(m666Values.L, axisIdx, 1), 1e-6);
+  const spoolGear = Math.max(getArrayValue(m666Values.H, axisIdx, 1), 1e-6);
+  return (2 * Math.PI * r) / ((spoolGear / motorGear) * ma * lines * 360.0);
 }
 
 export function motionDurationSeconds(parsed) {
-  if (!parsed?.motion || parsed.motion.length === 0) {
-    return null;
-  }
-  let minStart = Number.POSITIVE_INFINITY;
-  let maxEnd = Number.NEGATIVE_INFINITY;
+  if (!parsed?.motion?.length) return null;
+  let minStart = Infinity;
+  let maxEnd = -Infinity;
   for (const item of parsed.motion) {
-    if (!item || item.type !== 'Motion') {
-      continue;
-    }
+    if (!item || item.type !== 'Motion') continue;
     const start = Number.isFinite(item.timestamp) ? item.timestamp : 0;
     const end = start
       + (Number.isFinite(item.accelTicks) ? item.accelTicks : 0)
       + (Number.isFinite(item.steadyTicks) ? item.steadyTicks : 0)
       + (Number.isFinite(item.decelTicks) ? item.decelTicks : 0);
-    minStart = Math.min(minStart, start);
-    maxEnd = Math.max(maxEnd, end);
-  }
-  if (!Number.isFinite(minStart) || !Number.isFinite(maxEnd) || maxEnd < minStart) {
-    return null;
+    if (start < minStart) minStart = start;
+    if (end > maxEnd) maxEnd = end;
   }
   const totalTicks = maxEnd - minStart;
-  if (!Number.isFinite(totalTicks) || totalTicks <= 0) {
-    return null;
-  }
-  return totalTicks / STEP_CLOCK_HZ_RRF_HOST;
+  return Number.isFinite(totalTicks) && totalTicks > 0 ? totalTicks / STEP_CLOCK_HZ_RRF_HOST : null;
 }
 
-export function estimateMoveLengthMm(gcode, axes = null) {
-  if (typeof gcode !== 'string') {
-    return 0;
-  }
+function parseAxisValues(gcode, axes = null, defaultAxes = 'XYZABCDIJKL') {
+  if (typeof gcode !== 'string') return {};
   const axisChars = Array.isArray(axes) && axes.length > 0
     ? axes.map((c) => String(c).toUpperCase()).join('')
-    : 'XYZABCDIJKL';
+    : defaultAxes;
+  if (!axisChars) return {};
   const coords = {};
-  const regex = new RegExp(`\\b([${axisChars}])(-?[0-9]+(?:\\.[0-9]+)?)`, 'gi');
-  let match = regex.exec(gcode);
-  while (match) {
-    coords[match[1].toUpperCase()] = parseFloat(match[2]);
-    match = regex.exec(gcode);
-  }
-  const values = Object.values(coords);
-  if (values.length === 0) {
-    return 0;
-  }
-  const sumSquares = values.reduce((acc, val) => acc + (Number.isFinite(val) ? val * val : 0), 0);
-  return Math.sqrt(sumSquares);
-}
-
-function estimateMoveLengthMmManhattan(gcode, axes = null) {
-  if (typeof gcode !== 'string') {
-    return 0;
-  }
-  const axisChars = Array.isArray(axes) && axes.length > 0
-    ? axes.map((c) => String(c).toUpperCase()).join('')
-    : 'XYZABCDIJKL';
-  const regex = new RegExp(`\\b([${axisChars}])(-?[0-9]+(?:\\.[0-9]+)?)`, 'gi');
-  let sumAbs = 0;
-  let matched = false;
-  let match = regex.exec(gcode);
-  while (match) {
-    const value = parseFloat(match[2]);
-    if (Number.isFinite(value)) {
-      sumAbs += Math.abs(value);
-      matched = true;
-    }
-    match = regex.exec(gcode);
-  }
-  return matched ? sumAbs : 0;
-}
-
-function parseAxisValues(gcode, axes) {
-  if (typeof gcode !== 'string' || !Array.isArray(axes) || axes.length === 0) {
-    return {};
-  }
-  const axisChars = axes.map((axis) => String(axis).toUpperCase()).join('');
-  if (!axisChars) {
-    return {};
-  }
-  const coords = {};
-  const regex = new RegExp(`\\b([${axisChars}])(-?[0-9]+(?:\\.[0-9]+)?)`, 'gi');
-  let match = regex.exec(gcode);
-  while (match) {
-    coords[match[1].toUpperCase()] = parseFloat(match[2]);
-    match = regex.exec(gcode);
+  for (const [, axis, raw] of gcode.matchAll(new RegExp(`\\b([${axisChars}])(-?[0-9]+(?:\\.[0-9]+)?)`, 'gi'))) {
+    coords[axis.toUpperCase()] = parseFloat(raw);
   }
   return coords;
 }
 
-function formatForceValue(value) {
+export function estimateMoveLengthMm(gcode, axes = null) {
+  const vals = Object.values(parseAxisValues(gcode, axes)).filter(Number.isFinite);
+  return vals.length ? Math.hypot(...vals) : 0;
+}
+
+function estimateMoveLengthMmManhattan(gcode, axes = null) {
+  return Object.values(parseAxisValues(gcode, axes)).reduce((acc, v) => acc + (Number.isFinite(v) ? Math.abs(v) : 0), 0);
+}
+
+export function formatForceValue(value) {
   const num = Number(value);
-  if (!Number.isFinite(num)) {
-    return '?';
-  }
-  const rounded = Math.round(num * 1000) / 1000;
-  const asString = rounded.toFixed(3);
-  return asString.replace(/\.?0+$/, '');
+  return Number.isFinite(num) ? (Math.round(num * 1000) / 1000).toFixed(3).replace(/\.?0+$/, '') : '?';
 }
 
 export async function runMoveWithWait(sendFn, gcode, speedup = 1, {
@@ -236,57 +124,30 @@ export async function runMoveWithWait(sendFn, gcode, speedup = 1, {
   const debugState = getDebugState(sendFn);
   if (debugState?.enabled) {
     const callSite = parseCallSite(new Error().stack, { skip: 1 });
-    const axisList = Array.isArray(debugState.axes) && debugState.axes.length > 0
-      ? debugState.axes
-      : axes;
-    const axisValues = parseAxisValues(gcode, axisList);
+    const axisList = Array.isArray(debugState.axes) && debugState.axes.length > 0 ? debugState.axes : axes;
+    const axisValues = Array.isArray(axisList) && axisList.length > 0 ? parseAxisValues(gcode, axisList, '') : {};
     const lastLengths = Array.isArray(debugState.lastLengths) ? debugState.lastLengths.slice() : null;
     const lastModes = Array.isArray(debugState.lastModes) ? debugState.lastModes : [];
-    const isRelative = /\bH2\b/i.test(gcode) || /\bG91\b/i.test(gcode);
-    const labels = [];
-    let nextLengths = lastLengths ? lastLengths.slice() : null;
-
-    if (Array.isArray(axisList) && axisList.length > 0) {
-      for (let idx = 0; idx < axisList.length; idx += 1) {
-        const mode = lastModes[idx];
-        const isForce = mode !== undefined && mode !== null && mode !== 'position' && mode !== 'pos';
-        if (isForce) {
-          labels.push(`(force mode ${formatForceValue(mode)} N)`);
-          continue;
-        }
-        const axis = String(axisList[idx]).toUpperCase();
-        const deltaOrTarget = axisValues[axis];
-        const current = lastLengths ? lastLengths[idx] : null;
-        let next = null;
-        if (Number.isFinite(deltaOrTarget)) {
-          if (isRelative) {
-            next = Number.isFinite(current) ? current + deltaOrTarget : null;
-          } else {
-            next = deltaOrTarget;
-          }
-        } else if (Number.isFinite(current)) {
-          next = current;
-        }
-        if (Number.isFinite(next)) {
-          labels.push(`${next.toFixed(1)} mm`);
-          if (nextLengths) {
-            nextLengths[idx] = next;
-          }
-        } else {
-          labels.push('?');
-        }
+    const isRelative = /\b(?:H2|G91)\b/i.test(gcode);
+    const nextLengths = lastLengths ? lastLengths.slice() : null;
+    const labels = (Array.isArray(axisList) ? axisList : []).map((rawAxis, idx) => {
+      const mode = lastModes[idx];
+      if (mode != null && mode !== 'position' && mode !== 'pos') return `(force mode ${formatForceValue(mode)} N)`;
+      const deltaOrTarget = axisValues[String(rawAxis).toUpperCase()];
+      const current = lastLengths ? lastLengths[idx] : null;
+      const next = Number.isFinite(deltaOrTarget)
+        ? (isRelative ? (Number.isFinite(current) ? current + deltaOrTarget : null) : deltaOrTarget)
+        : (Number.isFinite(current) ? current : null);
+      if (Number.isFinite(next)) {
+        if (nextLengths) nextLengths[idx] = next;
+        return `${next.toFixed(1)} mm`;
       }
-    }
-
-    if (labels.length > 0) {
-      console.log(`runMoveWithWait -> [${labels.join(', ')}] from ${formatCallSite(callSite)}`);
-    } else {
-      console.log(`runMoveWithWait from ${formatCallSite(callSite)}`);
-    }
-
-    if (nextLengths && debugState) {
-      debugState.lastLengths = nextLengths;
-    }
+      return '?';
+    });
+    console.log(labels.length > 0
+      ? `runMoveWithWait -> [${labels.join(', ')}] from ${formatCallSite(callSite)}`
+      : `runMoveWithWait from ${formatCallSite(callSite)}`);
+    if (nextLengths) debugState.lastLengths = nextLengths;
   }
 
   const result = await sendFn(gcode);
@@ -303,95 +164,52 @@ export async function runMoveWithWait(sendFn, gcode, speedup = 1, {
     const dist = sendFn.firmware === 'klipper' && /\bH2\b/i.test(gcode)
       ? estimateMoveLengthMmManhattan(gcode, axes)
       : estimateMoveLengthMm(gcode, axes);
-    await delayFn(Number.isFinite(feed) && feed > 0 && Number.isFinite(dist)
-      ? (dist / (feed / 60) + 0.1) * 1000 : 500);
+    await delayFn(Number.isFinite(feed) && feed > 0 && Number.isFinite(dist) ? (dist / (feed / 60) + 0.1) * 1000 : 500);
   }
-  // The wait advances the collector clock. M203/M201 can make a raw move
-  // take longer, and M569.3 and M569.4 don't wait for motion to finish.
   if (rawRrf) {
     const done = await sendFn('M400');
     if (/^\s*Error:/im.test(done?.reply)) throw new Error(done.reply);
   }
 }
 
-export function buildRrfSimulatorArgs(
-  port,
-  {
-    machineType = 'slideprinter',
-    preferLineLayerConfig = false,
-  } = {},
-) {
-  const simConfig = resolveRrfSimulatorConfig(machineType, { preferLineLayerConfig });
-  return ['--vsd', RRF_SIM_VSD_PATH, '-c', simConfig, '--server', '-p', port.toString()];
+export function buildRrfSimulatorArgs(port, { machineType = 'slideprinter', preferLineLayerConfig = false } = {}) {
+  return ['--vsd', RRF_SIM_VSD_PATH, '-c', resolveRrfSimulatorConfig(machineType, { preferLineLayerConfig }), '--server', '-p', port.toString()];
 }
 
-export async function startRrfSimulator({
-  port = DEFAULT_RRF_PORT,
-  debug = false,
-  machineType = 'slideprinter',
-  preferLineLayerConfig = false,
-} = {}) {
+export async function startRrfSimulator({ port = DEFAULT_RRF_PORT, debug = false, machineType = 'slideprinter', preferLineLayerConfig = false } = {}) {
   const args = buildRrfSimulatorArgs(port, { machineType, preferLineLayerConfig });
   const binary = process.env.HP_SIM5_RRF_BINARY || RRF_SIM_BINARY;
   if (!process.env.HP_SIM5_RRF_BINARY) {
     execFileSync('.venv/bin/python', ['scripts/build_test_artifacts.py', 'rrf'], { stdio: ['ignore', 2, 2] });
   }
   const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-  if (debug && child?.stdout) {
-    child.stdout.on('data', (data) => {
-      process.stdout.write(`[rrf_sim] ${data}`);
-    });
-  }
-  if (child?.stderr) {
-    child.stderr.on('data', (data) => {
-      const prefix = debug ? '[rrf_sim] ' : '';
-      process.stderr.write(`${prefix}${data}`);
-    });
-  }
+  if (debug && child?.stdout) child.stdout.on('data', (d) => process.stdout.write(`[rrf_sim] ${d}`));
+  if (child?.stderr) child.stderr.on('data', (d) => process.stderr.write(`${debug ? '[rrf_sim] ' : ''}${d}`));
   return child;
 }
 
 export function stopProcess(proc) {
-  if (!proc || proc.killed) {
-    return;
-  }
-  try {
-    proc.kill('SIGTERM');
-  } catch (_err) {
-    /* best effort */
-  }
+  if (!proc || proc.killed) return;
+  try { proc.kill('SIGTERM'); } catch { /* best effort */ }
 }
 
-// Resolves once hp-sim has reset and started a new motion session.
 export async function sendHpSimReset(bridgeCtx, { quiet = false } = {}) {
-  if (!bridgeCtx?.resetSimulation) {
-    return;
-  }
+  if (!bridgeCtx?.resetSimulation) return;
   await bridgeCtx.resetSimulation();
-  if (!quiet) {
-    console.log('hp-sim reset acknowledged.');
-  }
+  if (!quiet) console.log('hp-sim reset acknowledged.');
 }
 
 export async function sendHpSimSpeedScale(bridgeCtx, scale, { quiet = false } = {}) {
-  if (!bridgeCtx?.broadcast || !Number.isFinite(scale) || scale <= 0 || scale === 1) {
-    return;
-  }
+  if (!bridgeCtx?.broadcast || !Number.isFinite(scale) || scale <= 0 || scale === 1) return;
   bridgeCtx.broadcast({ type: 'set_speed_scale', value: scale });
-  if (!quiet) {
-    console.log(`Requested hp-sim speed scale: ${scale}x`);
-  }
+  if (!quiet) console.log(`Requested hp-sim speed scale: ${scale}x`);
   await sleep(25);
 }
 
 export async function sendHpSimPositionTraceMode(bridgeCtx, enabled, { quiet = false } = {}) {
-  if (!bridgeCtx?.broadcast) {
-    return;
-  }
+  if (!bridgeCtx?.broadcast) return;
   bridgeCtx.broadcast({ type: 'position_trace_mode', enabled: Boolean(enabled) });
-  if (!quiet) {
-    console.log(`Requested hp-sim position trace mode: ${enabled ? 'on' : 'off'}.`);
-  }
+  if (!quiet) console.log(`Requested hp-sim position trace mode: ${enabled ? 'on' : 'off'}.`);
   await sleep(25);
 }
 
@@ -407,7 +225,7 @@ export async function sendHpSimSettings(bridgeCtx, settings) {
   if (applied?.settingsError) throw new Error(applied.settingsError);
   if (settings.machineType && applied?.machineType !== settings.machineType) {
     throw new Error(applied?.machineType == null
-      ? "Simulator did not acknowledge machine selection; reload the simulator page and use one simulator tab"
+      ? 'Simulator did not acknowledge machine selection; reload the simulator page and use one simulator tab'
       : `Simulator selected ${applied.machineType} instead of ${settings.machineType}`);
   }
   if (settings.physicsSubsteps !== undefined && applied?.physicsSubsteps !== settings.physicsSubsteps) {
@@ -421,7 +239,6 @@ export async function sendHpSimSettings(bridgeCtx, settings) {
   if (settings.recordingUrl && applied && (applied.recordingError || !applied.recording)) {
     throw new Error(`Rerun recording could not start: ${applied.recordingError ?? 'not connected'}`);
   }
-  // Settings can rebuild the scene while the bridge stays connected.
   if (response?.simulationClock) bridgeCtx.simulationClock?.observe?.(response.simulationClock);
   return applied;
 }

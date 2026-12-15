@@ -26,6 +26,9 @@ jobs:
             suite: fast
           - name: Slow integration
             suite: slow
+          - name: Autocal Slideprinter
+            suite: benchmark
+            machine: slideprinter
           - name: Autocal HP3
             suite: benchmark
             machine: hangprinter_3
