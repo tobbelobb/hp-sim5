@@ -134,10 +134,12 @@ class RemoteSpoolSystem:
 
     def add_command(self, command):
         self.commands.append(command)
+        # The queue counts physics steps. Idle holds the targets for the requested number of steps.
         self._queue_length += command['steps'] if command.get('type') == 'Idle' else 1
 
     def clear_command_queue(self):
-        self.commands, self._queue_length = [], 0
+        self.commands = []
+        self._queue_length = 0
 
     def set_queue_length(self, value):
         self._queue_length = int(value)
@@ -201,8 +203,14 @@ def capture_snapshot(world):
     for entity in world.query([ExtruderComponent]):
         extruder = world.get_component(entity, ExtruderComponent)
         for machine, center in getattr(extruder, 'machine_effector_centers', {}).items():
-            ori = getattr(extruder, 'machine_effector_orientations', {}).get(machine, [0., 0., 0., 1.])
-            frames.append({'path': f'world/machines/{_path_part(machine)}/effector', 'name': 'Effector', 'position': center.tolist(), 'quaternion': ori, 'kind': 'effector'})
+            orientation = getattr(extruder, 'machine_effector_orientations', {}).get(machine, [0., 0., 0., 1.])
+            frames.append({
+                'path': f'world/machines/{_path_part(machine)}/effector',
+                'name': 'Effector',
+                'position': center.tolist(),
+                'quaternion': orientation,
+                'kind': 'effector',
+            })
     cables = []
     for entity in world.query([CablePathComponent]):
         path = world.get_component(entity, CablePathComponent)

@@ -335,6 +335,7 @@ class LocalArtifactStore(_ArtifactStoreBase):
     def _update_index(self, manifest: Mapping[str, Any]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
         lock_file = self.root / ".index.lock"
+        # Serialize updates across threads and independent processes.
         with _local_index_lock(self.root), lock_file.open("a", encoding="utf-8") as lf:
             fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
             try:
@@ -714,8 +715,9 @@ class GoogleDriveArtifactStore(_ArtifactStoreBase):
                 res = json.loads(payload.decode("utf-8"))
                 self._verify_remote_checksum(res, sha256=sha256, md5=md5, label=name)
                 return res, size
-            rng = resp_headers.get("range", "")
-            return None, int(rng.split("-", 1)[1]) + 1 if rng.startswith("bytes=") else fallback
+            # A 308 response reports the last byte Drive has committed.
+            byte_range = resp_headers.get("range", "")
+            return None, int(byte_range.split("-", 1)[1]) + 1 if byte_range.startswith("bytes=") else fallback
 
         offset = 0
         with local_path.open("rb") as fh:
@@ -726,8 +728,10 @@ class GoogleDriveArtifactStore(_ArtifactStoreBase):
                 chunk_headers = {"Content-Type": mime_type, "Content-Length": str(len(chunk)), "Content-Range": f"bytes {offset}-{end}/{size}"}
                 for attempt in range(self.max_retries):
                     try:
-                        status, rh, pl = self._request("PUT", session_url, body=chunk, headers=chunk_headers, ok_statuses=(200, 201, 308))
-                        done, offset = finish_or_next_offset(status, rh, pl, end + 1)
+                        status, headers, payload = self._request(
+                            "PUT", session_url, body=chunk, headers=chunk_headers, ok_statuses=(200, 201, 308),
+                        )
+                        done, offset = finish_or_next_offset(status, headers, payload, end + 1)
                         if done is not None:
                             return done
                         break
@@ -735,8 +739,12 @@ class GoogleDriveArtifactStore(_ArtifactStoreBase):
                         if attempt + 1 >= self.max_retries:
                             raise
                         time.sleep(min(8.0, 0.25 * (2**attempt)))
-                        qs, qh, qp = self._request("PUT", session_url, body=b"", headers={"Content-Range": f"bytes */{size}"}, ok_statuses=(200, 201, 308))
-                        done, offset = finish_or_next_offset(qs, qh, qp, offset)
+                        # Query how much Drive received before sending another chunk.
+                        status, headers, payload = self._request(
+                            "PUT", session_url, body=b"", headers={"Content-Range": f"bytes */{size}"},
+                            ok_statuses=(200, 201, 308),
+                        )
+                        done, offset = finish_or_next_offset(status, headers, payload, offset)
                         if done is not None:
                             return done
                         break
@@ -768,7 +776,6 @@ class GoogleDriveArtifactStore(_ArtifactStoreBase):
         exclude_globs: Sequence[str] = DEFAULT_EXCLUDE_GLOBS,
     ) -> dict[str, Any]:
         exp_id = _validate_experiment_id(experiment_id)
-        self._ensure_path_folder(exp_id, ".")
         manifest = self._upload_directory_files(exp_id, local_dir, metadata, exclude_globs)
         with tempfile.TemporaryDirectory(prefix="hp-manifest-") as tmp:
             manifest_file = Path(tmp) / MANIFEST_NAME
