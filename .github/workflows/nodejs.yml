@@ -68,7 +68,7 @@ jobs:
             /*
             !/hangprinter-org/
             !/ai_docs/**/*.pdf
-            !/public/mcu_commands/*/Hangprinter_logo*
+            !/public/mcu_commands/*/Hangprinter_logo*.txt
       - uses: actions/checkout@v5
         id: benchmark-checkout
         if: matrix.suite == 'benchmark' && (github.event_name == 'push' || contains(matrix.machines, 'hangprinter_5_pulley_reduced_hyst_stickslip'))
