@@ -338,6 +338,60 @@ test('the dataset records RRF steps per mm, which sets the step tolerance of dri
   } finally { rmSync(directory, {recursive: true, force: true}); }
 });
 
+test.each(['klipper', 'rrf'])('HP3 planned returns preserve the sequential force on %s', async firmware => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'hp3-return-'));
+  const machineConfig = MACHINE_CONFIGS.hangprinter_3;
+  const motorIds = ['40.0', '41.0', '42.0', '43.0'];
+  const mmPerDeg = Math.PI / 6; // M666 reports a 30 mm radius and direct, single-line drives.
+  const lengths = [10, 20, 0, 0];
+  const commands = [];
+  let nowMs = 0;
+  const send = async line => {
+    commands.push(line);
+    if (line === 'M666') return { reply: 'M666 R30:30:30:30 Q0 U1:1:1:1 O1:1:1:1' };
+    if (line.startsWith('M569.3')) return { reply: lengths.map(mm => mm / mmPerDeg).join(' ') };
+    const move = line.match(/^G1 H2 ([A-Z])(-?[\d.]+) F[\d.]+$/);
+    // Let both coordinated RRF attempts fall short so the collector exercises sequential fallback.
+    if (move) lengths[machineConfig.axes.indexOf(move[1])] += Number(move[2]);
+    return { reply: '' };
+  };
+  send.firmware = firmware;
+  send.simulationClock = { now: () => nowMs, sleep: async ms => { nowMs += ms; } };
+  const returnCommands = [];
+  const actualReturn = jest.requireActual('../../primitives/uncalibrated_actions.mjs').returnMotorsToOrigin;
+  returnMotorsToOrigin.mockImplementation(async (sendFn, options) => {
+    lengths.splice(0, lengths.length, 10, 20, 0, 0);
+    const start = commands.length;
+    await actualReturn(sendFn, options);
+    returnCommands.push(commands.slice(start));
+  });
+  collectWithSlipRecovery.mockResolvedValue({
+    forces: { forceLow: .01, forceMid: .2, forceMax: 2 },
+    dataPoints: [{ l_drive: 1, l_sensor: 2 }], recoveries: [],
+  });
+  try {
+    await collectSweepData(send, {
+      args: { outputFile: path.join(directory, 'sweeps.json'), maxSweeps: 2, fixedTargets: '0,0',
+        forceLow: .01, forceMid: .2, forceMax: 2, returnToOrigin: true },
+      machineType: 'hangprinter_3', machineConfig, motorIds, speedup: 1,
+    });
+    const [x, y] = machineConfig.axes;
+    const modes = forces => `M569.4 P${motorIds.join(':')} T${forces}`;
+    const hold = modes('0.0:0.0:0.0:0.0');
+    const coordinatedMove = `G1 H2 ${x}-10.000 ${y}-20.000 F1565.248`;
+    const expected = [
+      ...(firmware === 'rrf' ? [hold, coordinatedMove, hold, hold, coordinatedMove, hold] : []),
+      hold,
+      modes('1:0.0:0.0:1'), `G1 H2 ${y}-20.000 F1400`, hold,
+      modes('0.0:0.0:1:1'), `G1 H2 ${x}-10.000 F1400`, hold,
+      modes('0.0:1:0.0:1'), hold,
+      modes('0.0:1:1:0.0'), hold,
+    ];
+    expect(returnCommands.map(trace => trace.filter(line => /^(M569\.4|G1 H2) /.test(line))))
+      .toEqual([expected, expected]);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test.each([1, 2])('redundant-machine returns keep the top held and other low winches compliant, maxSweeps=%s', async maxSweeps => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'hp5-return-'));
   collectWithSlipRecovery.mockResolvedValue({ forces: { forceLow: .01, forceMid: .2, forceMax: 2 },
