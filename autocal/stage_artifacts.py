@@ -1,7 +1,9 @@
 """Versioned JSON checkpoints for offline calibration stage experiments.
 
-Only known numeric/container types and the three calibration value classes are
+Only known numeric/container types and calibration value classes are
 reconstructed. Artifacts contain data, never executable Python or pickle.
+Version 1 checkpoints for the joint solver remain readable. Checkpoints with
+retired spool-fit parameters require the source revision that wrote them.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ from autocal import extended_reference
 from autocal.active_learning import SweepConfig
 from autocal.spool_model import WinchSpoolModel
 
+_FORMAT_VERSION = 2
 _VALUE_TYPES = {cls.__name__: cls for cls in (SweepConfig, WinchSpoolModel)}
 
 
@@ -60,6 +63,9 @@ def _decode(value):
         return float(data)
     if kind in _VALUE_TYPES:
         return _VALUE_TYPES[kind](**_decode(data))
+    if kind == "SpoolModelParams":
+        raise ValueError("Calibration artifact uses retired spool-fit parameters (SpoolModelParams). "
+                         "Replay it with the Git revision recorded in source_revision.")
     raise ValueError(f"Unknown calibration artifact type: {kind}")
 
 
@@ -75,7 +81,7 @@ def write_stage_artifact(path: Path, kind: str, payload: dict) -> None:
     root = Path(__file__).resolve().parents[1]
     sources = sorted((root / "autocal").glob("*.py")) + [root / "autocal/tools/replay_stage.py"]
     envelope = {
-        "format_version": 1, "kind": kind,
+        "format_version": _FORMAT_VERSION, "kind": kind,
         "source_revision": _git_revision(root),
         "source_sha256": {str(source.relative_to(root)): hashlib.sha256(source.read_bytes()).hexdigest() for source in sources},
         "payload": _encode(payload),
@@ -90,8 +96,9 @@ def write_stage_artifact(path: Path, kind: str, payload: dict) -> None:
 
 def read_stage_artifact(path: Path, *, expected_kind: str | None = None) -> dict:
     envelope = json.loads(Path(path).read_text(encoding="utf-8"))
-    if envelope.get("format_version") != 1:
-        raise ValueError("Unsupported calibration artifact version")
+    version = envelope.get("format_version")
+    if version not in (1, _FORMAT_VERSION):
+        raise ValueError(f"Unsupported calibration artifact version: {version}")
     if expected_kind is not None and envelope.get("kind") != expected_kind:
         raise ValueError(f"Expected {expected_kind} artifact, got {envelope.get('kind')}")
     return {**envelope, "payload": _decode(envelope["payload"])}
