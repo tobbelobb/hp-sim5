@@ -34,7 +34,7 @@ cargo test --locked --jobs 2 --manifest-path src/wasm/cable_solver/Cargo.toml \
   autocal/tests/test_flex.py::test_spool_trace_corrections_require_a_force_station \
   autocal/tests/test_flex.py::test_spool_rho_uses_intrinsic_rope_stiffness_not_effective_multiplier_or_structural_compliance \
   autocal/tests/test_compliance.py::test_compliance_separates_intrinsic_rope_stiffness_from_structural_compliance \
-  autocal/tests/test_compliance.py::test_m666_from_plan_emits_measured_stiffness_standalone_and_combined \
+  autocal/tests/test_compliance.py::test_m666_from_plan_exports_only_identified_material_settings \
   autocal/tests/test_observation_boundary.py::test_production_autocal_cannot_import_research_instrumentation \
   autocal/tests/test_observation_boundary.py::test_production_autocal_cannot_access_simulator_or_ground_truth_fields \
   autocal/tests/test_pose_fit.py::test_winding_replays_each_force_at_its_station \

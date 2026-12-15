@@ -174,7 +174,7 @@ def test_resolve_measured_stiffness_prefers_probe_and_falls_back_to_varpro():
     assert resolve_measured_stiffness(ds_no_probe, HP3_ANCHORS, varpro={**vp_good, "k_grav_identifiable": False}) is None
 
 
-def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
+def test_m666_from_plan_exports_only_identified_material_settings():
     # Fail-closed: an effective-span stiffness without export_m666_s=True must NOT emit M666 S.
     assert _m666_from_plan({"measured_stiffness": {"stiffness_n": 16123.45}}) is None
     assert _m666_from_plan({"measured_stiffness": {"stiffness_n": 16123.45, "export_m666_s": False}}) is None
@@ -204,22 +204,6 @@ def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
         }
     })
     assert standalone == "M666 S16123.5"
-
-    combined = _m666_from_plan({
-        "length_model": {
-            "find_radii_mode": "global",
-            "find_buildup_mode": "off",
-            "effective_radii_mm": [30.123, 30.123, 30.123],
-            "modeled_buildup_factor": [0.0, 0.0, 0.0],
-        },
-        "measured_stiffness": {
-            "stiffness_n": 16123.45,
-            "intrinsic_rope_stiffness_n": 16123.45,
-            "stiffness_provenance": "intrinsic_known",
-            "export_m666_s": True,
-        },
-    })
-    assert combined == "M666 R30.12:30.12:30.12 Q0 S16123.5"
 
     # M666.1 C formatting for identified L3 structural compliance.
     assert _m666_1_from_plan({"measured_stiffness": {"structural_compliance_mm_per_n": [0.08, 0.08, 0.08]}}) is None

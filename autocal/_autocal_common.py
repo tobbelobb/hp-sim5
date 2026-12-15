@@ -395,65 +395,23 @@ def _m669_from_plan(plan: Dict[str, object]) -> Optional[str]:
     return _format_m669_command(np.asarray(anchors, dtype=float), str(plan.get("machine_type", "")))
 
 
-def _format_m666_vector(values: np.ndarray, *, fmt: str = ".4g") -> Optional[str]:
-    arr = np.asarray(values, dtype=float).reshape(-1)
-    if arr.size == 0 or not np.all(np.isfinite(arr)):
-        return None
-    return ":".join(f"{float(v):{fmt}}" for v in arr.tolist())
-
-
-def _format_m666_from_length_model(length_model: object, *, measured_stiffness: object = None) -> Optional[str]:
-    radii_spec, q_spec, buildup_vals = None, None, np.zeros(0, dtype=float)
-    if isinstance(length_model, dict):
-        radii = np.asarray(length_model.get("effective_radii_mm", length_model.get("modeled_radii_mm", [])), dtype=float).reshape(-1)
-        radii_spec = _format_m666_vector(radii, fmt=".4g")
-        buildup_vals = np.asarray(length_model.get("modeled_buildup_factor", []), dtype=float).reshape(-1)
-        if buildup_vals.size == 0 or not np.all(np.isfinite(buildup_vals)):
-            k_scalar = _float_or_none(length_model.get("buildup_factor_k"))
-            buildup_vals = np.asarray([k_scalar], dtype=float) if k_scalar is not None else np.zeros(0, dtype=float)
-        if buildup_vals.size > 0 and np.all(np.isfinite(buildup_vals)):
-            if buildup_vals.size > 1 and np.max(np.abs(buildup_vals - float(buildup_vals[0]))) > 1e-9:
-                q_spec = _format_m666_vector(buildup_vals, fmt=".6g")
-            else:
-                q_spec = f"{float(buildup_vals[0]):.6g}"
-
-    s_spec = None
-    if isinstance(measured_stiffness, dict) and bool(measured_stiffness.get("export_m666_s", False)):
-        provenance = measured_stiffness.get("stiffness_provenance")
-        if provenance not in EXPORTABLE_M666_S_PROVENANCES:
-            raise ValueError(
-                f"Cannot export M666 S with stiffness_provenance={provenance!r}; "
-                f"expected one of {sorted(EXPORTABLE_M666_S_PROVENANCES)} "
-                "(M666 S is intrinsic L1 rope EA; see physics/semantic_registry.md)"
-            )
-        s_val = _float_or_none(measured_stiffness.get("intrinsic_rope_stiffness_n"))
-        if s_val is None or s_val <= 0.0:
-            raise ValueError(
-                "Cannot export M666 S without a positive finite intrinsic_rope_stiffness_n "
-                "(no fallback to ambiguous stiffness_n; see physics/semantic_registry.md)"
-            )
-        s_spec = f"{s_val:.1f}"
-
-    if radii_spec is None and q_spec is None and s_spec is None:
-        return None
-    parts = ["M666"]
-    if radii_spec is not None:
-        parts.append(f"R{radii_spec}")
-    if q_spec is not None:
-        parts.append(f"Q{q_spec}")
-        if np.any(buildup_vals != 0):
-            parts.extend(("K0", "V0"))
-    if s_spec is not None:
-        parts.append(f"S{s_spec}")
-    return " ".join(parts)
-
-
 def _m666_from_plan(plan: Dict[str, object]) -> Optional[str]:
-    command = _format_m666_from_length_model(plan.get("length_model"), measured_stiffness=plan.get("measured_stiffness"))
+    measured = plan.get("measured_stiffness")
+    if not isinstance(measured, dict) or not measured.get("export_m666_s"):
+        return None
+    provenance = measured.get("stiffness_provenance")
+    if provenance not in EXPORTABLE_M666_S_PROVENANCES:
+        raise ValueError(
+            f"Cannot export M666 S with stiffness_provenance={provenance!r}. "
+            "M666 S requires verified intrinsic rope EA."
+        )
+    stiffness = _float_or_none(measured.get("intrinsic_rope_stiffness_n"))
+    if stiffness is None or stiffness <= 0.0:
+        raise ValueError("Cannot export M666 S without a positive finite intrinsic_rope_stiffness_n")
+    command = f"M666 S{stiffness:.1f}"
     dataset = plan.get("dataset") or {}
     m666 = (dataset.get("config") or {}).get("m666_before_data_collection") or {}
-    if (command and dataset.get("spool_trace") and (_read_m666_value(command, "S") or 0) > 0
-            and _read_m666_value(command, "V") is None and supports_strained_storage(m666)):
+    if dataset.get("spool_trace") and supports_strained_storage(m666):
         return command + " V1"
     return command
 

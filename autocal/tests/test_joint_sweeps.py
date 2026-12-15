@@ -347,16 +347,29 @@ def test_known_buildup_uses_firmware_curve_for_both_estimation_and_planning(tmp_
     cli._write_json(path, profiles)
     cli._write_json(initial, rough)
     write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
-    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", lambda *a: pytest.fail("unexpected write"))
-    assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path), "--sim", "--no-collect",
-                     "--collector-args", "--server", "http://127.0.0.1:12345"]) == 0
-    assert "nonzero spool buildup is report-only" in capsys.readouterr().out
+    live_anchors = "M669 A9:2:3 B6:1:0 C0:5:0 D0:0:8"
+    commands = []
 
-    # Older remeasurement files also permit explicit analysis, never application.
+    def send(self, server, command):
+        nonlocal live_anchors
+        commands.append(command)
+        if command.startswith("M669 "):
+            live_anchors = command
+        return live_anchors if command == "M669" else ""
+
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", send)
+    args = ["--machine-type", "hangprinter_3", "--dataset", str(path), "--collector-args",
+            "--server", "http://127.0.0.1:12345"]
+    assert cli.main(["--no-collect", *args]) == 0
+    assert commands == ["M669", cli._m669_from_plan(plan), "M669", "M500"]
+    assert "configured spool buildup" in capsys.readouterr().out
+
+    # Older remeasurement files can also be replayed without applying.
+    commands.clear()
     write_bootstrap_state(path, "complete", checked_rough_path=initial)
-    assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path),
-                     "--joint-sweeps", "--no-collect"]) == 0
-    assert "nonzero spool buildup is report-only" in capsys.readouterr().out
+    assert cli.main(["--research-replay", *args]) == 0
+    assert not commands
+    assert "research replay is report-only" in capsys.readouterr().out
 
     profile = tmp_path / "forces.json"
     cfg = design_profile(rough, ANCHORS, profile, 3)
@@ -468,14 +481,45 @@ def test_probe_refit_and_writes_agree_on_material_model(monkeypatch, kind):
     assert bool(cli._m666_from_plan(plan)) == (kind == "intrinsic")
     assert bool(cli._m666_1_from_plan(plan)) == (kind != "effective")
 
+
+def test_failed_joint_probe_refit_cannot_apply_geometry_material_or_friction(tmp_path, monkeypatch, capsys):
+    from autocal import design
+
+    rough, profiles = measurements()
+    sweep = profiles["sweeps"][0]
+    sweep["metadata"]["compliance_probes"] = [{"levels": [{}, {}]}]
+    point = sweep["data_points"][0]
+    point["approach_angles_deg"] = point["raw_angles_deg"][:]
+    path = tmp_path / "sweeps.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    cli._write_json(path, profiles)
+    cli._write_json(initial, rough)
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
+    monkeypatch.setattr(design, "resolve_measured_stiffness", lambda *args, **kwargs: dict(
+        source="compliance_probe", intrinsic_rope_stiffness_n=50000.,
+        structural_compliance_mm_per_n=[.08] * 4, stiffness_provenance="joint_identified",
+        export_m666_s=True, export_m666_1_c=True,
+    ))
+    monkeypatch.setattr(design, "fit_sheave_friction_from_pairs", lambda *args, **kwargs: {"sheave_friction_n": .4})
+    models = []
+
     def fail_correction(*args, **kwargs):
-        if kwargs["physical_model"].stiffness_estimated:
+        model = kwargs["physical_model"]
+        models.append(model)
+        if model.stiffness_estimated:
             raise RecoverableFitError("failed corrective fit")
         return fit_closures(*args, **kwargs)
 
     monkeypatch.setattr(design, "fit_closures", fail_correction)
-    with pytest.raises(RecoverableFitError, match="failed corrective"):
-        solve(rough, profiles)
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", lambda *args: pytest.fail("unexpected write"))
+    assert cli.main(["--machine-type", "hangprinter_3", "--dataset", str(path), "--no-collect",
+                     "--collector-args", "--server", "http://127.0.0.1:12345"]) == 2
+    assert "failed corrective fit" in capsys.readouterr().out
+    baseline, correction = models
+    assert correction.winding_anchors == baseline.winding_anchors
+    assert correction.rope_stiffness_n == 50000.
+    assert correction.structural_compliance_mm_per_n == (.08,) * 4
+    assert correction.sheave_friction_n == .4
 
 
 def test_one_encoder_epoch_and_bound_replay_options(tmp_path, monkeypatch):
@@ -625,12 +669,12 @@ def test_slideprinter_joint_closure_fit_plan_and_cli_replay(tmp_path, capsys):
     m669 = cli._m669_from_plan(plan)
     assert m669.startswith("M669 A0.00:-1900.00:0.00 B1645.45:950.00:0.00 C-1645.45:950.00:0.00")
 
-    # End-to-end CLI replay via autocal.py --machine-type slideprinter --joint-sweeps --no-collect.
+    # Exercise the default estimator through the replay CLI.
     path = tmp_path / "slideprinter.json"
     initial = path.with_suffix(".rough_bootstrap.json")
     cli._write_json(path, profiles)
     cli._write_json(initial, rough)
     write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
-    rc = cli.main(["--sim", "--machine-type", "slideprinter", "--dataset", str(path), "--joint-sweeps", "--no-collect"])
+    rc = cli.main(["--sim", "--machine-type", "slideprinter", "--dataset", str(path), "--no-collect"])
     assert rc == 0
     assert "M669 A0.00:-1900.00:0.00" in capsys.readouterr().out
