@@ -2,6 +2,8 @@ Use `.venv/bin/python` for Python commands.
 
 In T3 Code, pass the verified branch as `head` when opening a PR from a side worktree. Use `list_thread_pull_requests` to look up linked PRs on an earlier thread.
 
+Reuse [pinned verification evidence](human_docs/verify-change.md) when it covers the revisions and checks in question. Run live tests needed to verify the change.
+
 ## Physics contracts and progress
 
 - Strategy and phenomena: [PHYSICS.md](PHYSICS.md).

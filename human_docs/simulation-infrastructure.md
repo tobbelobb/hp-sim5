@@ -4,6 +4,8 @@
 
 The native solver is the default; `HP_SIM5_PHYSICS_SOLVER=native|wasm` selects it explicitly without silent fallback. Colab runs the full experiment inside the VM, not over a per-command internet connection. Colab VMs have no Rust toolchain: the runner ships a portable `physics.node`, probes it on the VM and sets `HP_SIM5_NATIVE_ENGINE` to it, so headless runs load it instead of rebuilding. Experiments inherit `HP_SIM5_NATIVE_ENGINE` and `HP_SIM5_WASM_PATH` from the scheduler, and a spec's `env` overrides them.
 
+For a batch of Autocal or sweep jobs with identical spec environments, the first job that needs each simulator artifact builds it. Other jobs verify the output digest before reuse. This also applies to the local scheduler inside a Colab VM. Explicit artifact overrides still take precedence. Keep sources fixed during a batch. A new batch checks the build inputs again. Mixed command batches and differing environments use independent preparation.
+
 ## Run experiments
 
 ```sh

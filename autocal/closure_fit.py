@@ -49,8 +49,14 @@ def fit_seed(dataset, seed, *, use_noise_mean):
     swivel = stretch["swivel"]
 
     def evaluate(vector, *, derivatives=False):
+        nonlocal cached_vector, cached_pose
         anchors = anchor_opt_vec_to_matrix(vector, machine, n, d)
-        positions, absolute = fit_point_positions(anchors, lengths, np.zeros(n), stretch=loads, swivel=swivel)
+        # SciPy requests the residual and Jacobian separately at accepted steps.
+        # Reuse only an exact match within this load phase.
+        if cached_vector is None or not np.array_equal(vector, cached_vector):
+            cached_pose = fit_point_positions(anchors, lengths, np.zeros(n), stretch=loads, swivel=swivel)
+            cached_vector = vector.copy()
+        positions, absolute = cached_pose
         if derivatives:
             jac, _ = geometric_jacobian(anchors, positions, measured, machine, 0, swivel=swivel)
             return jac.reshape(-1, len(vector))
@@ -62,6 +68,7 @@ def fit_seed(dataset, seed, *, use_noise_mean):
             model = PosePhysicalModel(fit_home_offsets=False, use_noise_mean=use_noise_mean,
                                       winding_anchors=tuple(map(tuple, anchors)))
             stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
+        cached_vector = cached_pose = None
         loads = None if phase == "rigid" else stretch
         fit = least_squares(evaluate, x, bounds=bounds, jac=lambda v: evaluate(v, derivatives=True),
                             loss="soft_l1", f_scale=1. if loads is None else .1, max_nfev=80)
