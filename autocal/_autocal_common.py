@@ -266,7 +266,7 @@ def _wait_for_rrf_server(server: str, *, timeout_s: float = 7.0) -> None:
             _send_rrf_gcode(server, "M115", timeout_s=1.5)
             return
         except Exception:
-            time.sleep(0.25)
+            time.sleep(0.02)
     raise RuntimeError(f"rrf_simulator at {server} did not become ready in time")
 
 

@@ -12,6 +12,7 @@ import { setImmediate } from 'node:timers/promises';
 import { createHeadlessWorld } from '../hp-sim-3d/app/headlessWorld.js';
 import { captureFlightRecorderSnapshot } from '../hp-sim-3d/app/flightRecorderSnapshot.js';
 import { setClosedLoopMotorFeatureFlags } from '../hp-sim-3d/app/closed-loop-flags.js';
+import { setPhysicsSubsteps } from '../hp-sim-3d/app/physics-substeps.js';
 import { EncoderComponent, VelocityComponent, AngularVelocityComponent } from '../src/js/cable_joints_3d/ecs.js';
 import { StepperMotorComponent } from '../hp-sim-3d/app/hangprinter_stepper_motor.js';
 import { WasmPhysicsEngine } from '../src/js/cable_joints_3d/wasm_physics_engine.js';
@@ -65,7 +66,7 @@ export function compareCheckpoints(actual, expected, { atol = 1e-6, rtol = 1e-6,
 
 // Preserve arrival steps AND FIFO consumption: several commands can arrive at
 // one step; RemoteSpoolSystem consumes one on each subsequent physics update.
-export function loadWorkload(source, events = false) {
+export function loadWorkload(source, events = false, { lineLayeringEnabled = true } = {}) {
   const boundaries = [];
   if (!events) {
     const commands = JSON.parse(source);
@@ -81,14 +82,16 @@ export function loadWorkload(source, events = false) {
     previous = steps = event.step;
     const payload = event.type === 'bridge_payload' ? event.payload : null;
     if (payload?.type === 'reset') throw new Error('Replay requires one world without resets');
-    if (payload?.type === 'simulation_settings' && typeof payload.lineLayeringEnabled === 'boolean') {
-      throw new Error('Select layering via --layering and split traces containing layering changes');
-    }
     if (payload?.type === 'command' || Array.isArray(payload?.commands)) {
       const commands = payload.type === 'command' ? [payload.command] : payload.commands;
       boundaries.push({ step: event.step, commands });
-    } else if (payload?.type === 'simulation_settings' && typeof payload.closedLoopMotorsEnabled === 'boolean') {
-      boundaries.push({ step: event.step, closedLoop: payload.closedLoopMotorsEnabled });
+    } else if (payload?.type === 'simulation_settings') {
+      const { lineLayeringEnabled: layering, closedLoopMotorsEnabled, physicsSubsteps } = payload;
+      if (typeof layering === 'boolean' && layering !== lineLayeringEnabled) {
+        throw new Error('Select the recorded layering via --layering and split traces containing layering changes');
+      }
+      boundaries.push({ step: event.step, physicsSubsteps,
+        closedLoop: typeof closedLoopMotorsEnabled === 'boolean' ? closedLoopMotorsEnabled : undefined });
     } else if (event.type === 'encoder_response' && event.axes?.length) {
       boundaries.push({ step: event.step, encoderRead: { axes: event.axes, expected: event.angles_deg } });
     }
@@ -128,6 +131,7 @@ export function runTrajectory(instance, workload, steps, checkpointEvery = 1000,
       const boundary = workload.boundaries[index++];
       for (const command of boundary.commands ?? []) remote.addCommand(command);
       if (boundary.closedLoop !== undefined) setClosedLoopMotorFeatureFlags(world, boundary.closedLoop);
+      if (boundary.physicsSubsteps !== undefined) setPhysicsSubsteps(world, boundary.physicsSubsteps);
       if (observations && boundary.encoderRead) {
         const started = performance.now();
         const { axes, expected } = boundary.encoderRead;
@@ -178,7 +182,7 @@ async function main() {
     return value;
   };
   const source = fs.readFileSync(args.commands ?? args.events, 'utf8');
-  const workload = loadWorkload(source, Boolean(args.events));
+  const workload = loadWorkload(source, Boolean(args.events), { lineLayeringEnabled: args.layering === 'on' });
   const steps = numeric('steps', workload.steps);
   if (steps > workload.steps) throw new Error('Requested steps exceed workload; do not pad a trajectory silently');
   const repeats = numeric('repeats', 3), warmup = numeric('warmup', 5000, 0);

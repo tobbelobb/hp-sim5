@@ -5,7 +5,10 @@ echo "=== Test 5: Auto-Calibration Workflow ==="
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN="$ROOT/RRF/build/rrf_simulator"
-"$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
+if [[ "${RRF_SIM_PREBUILT:-0}" != "1" ]]; then
+    "$ROOT/.venv/bin/python" "$ROOT/scripts/build_test_artifacts.py" rrf
+fi
+source "$ROOT/tests/rrf_http_endpoint/_wait_ready.sh"
 VSD="$ROOT/RRF/run/vsd"
 CFG="$VSD/sys/config_slideprinter.g"
 PORT="${PORT:-8080}"
@@ -38,7 +41,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-sleep 3
+wait_for_rrf_http_ready "$ENDPOINT" "$SERVER_PID" || fail "rrf_simulator did not become ready"
 
 echo "  Setting torque mode..."
 for DRIVER in 40.0 41.0 42.0; do

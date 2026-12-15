@@ -31,6 +31,8 @@ public:
     void Send() noexcept override;
 
     bool IsClosed() const noexcept { return closed; }
+    int GetFd() const noexcept { return fd; }
+    bool HasBufferedData() const noexcept { return writePos > readPos; }
 
 private:
     bool FillBuffer() noexcept;

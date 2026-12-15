@@ -1,17 +1,78 @@
-#include "NetworkInterfaceHost.h"
-
 #ifdef RRF_HOST_BUILD
+
+#include <memory>
+#include <vector>
+#include <General/String.h>
+#include <RepRapFirmware.h>
+#define private public
+#define protected public
+#include <Networking/Network.h>
+#include <Networking/NetworkResponder.h>
+#undef protected
+#undef private
+#include "NetworkInterfaceHost.h"
 
 #include <HostIdle.h>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <Platform/Platform.h>
 #include <Platform/RepRap.h>
+
+namespace
+{
+NetworkInterfaceHost* gActiveHostInterface = nullptr;
+}  // namespace
+
+bool NetworkInterfaceHost::WaitForActivity(int timeoutMs) noexcept
+{
+    NetworkInterfaceHost* iface = gActiveHostInterface;
+    if (iface == nullptr)
+    {
+        (void)::poll(nullptr, 0, timeoutMs);
+        return false;
+    }
+
+    std::vector<pollfd> fds;
+    fds.reserve(1 + iface->connections.size());
+    if (iface->listenFd >= 0)
+    {
+        fds.push_back({iface->listenFd, POLLIN, 0});
+    }
+    for (const auto& conn : iface->connections)
+    {
+        if (conn.socket && conn.socket->CanRead())
+        {
+            if (conn.socket->HasBufferedData())
+            {
+                return true;
+            }
+            const int sockFd = conn.socket->GetFd();
+            if (sockFd >= 0)
+            {
+                fds.push_back({sockFd, POLLIN, 0});
+            }
+        }
+    }
+    if (fds.empty())
+    {
+        (void)::poll(nullptr, 0, timeoutMs);
+        return false;
+    }
+
+    const int rc = ::poll(fds.data(), static_cast<nfds_t>(fds.size()), timeoutMs);
+    return rc > 0;
+}
+
+bool HostNetworkWaitForActivity(int timeoutMs) noexcept
+{
+    return NetworkInterfaceHost::WaitForActivity(timeoutMs);
+}
 
 NetworkInterfaceHost::NetworkInterfaceHost(Platform& p) noexcept
     : platform(p),
@@ -29,6 +90,10 @@ NetworkInterfaceHost::NetworkInterfaceHost(Platform& p) noexcept
 
 NetworkInterfaceHost::~NetworkInterfaceHost() noexcept
 {
+    if (gActiveHostInterface == this)
+    {
+        gActiveHostInterface = nullptr;
+    }
     StopListening();
     CloseAllConnections();
 }
@@ -45,6 +110,7 @@ void NetworkInterfaceHost::Init() noexcept
 void NetworkInterfaceHost::Activate() noexcept
 {
     enabled = true;
+    gActiveHostInterface = this;
     listenPort = static_cast<TcpPort>(HostNetworkConfig::GetHttpPort());
     portNumbers[HttpProtocol] = listenPort;
     SetState(NetworkState::active);
@@ -53,6 +119,10 @@ void NetworkInterfaceHost::Activate() noexcept
 
 void NetworkInterfaceHost::Exit() noexcept
 {
+    if (gActiveHostInterface == this)
+    {
+        gActiveHostInterface = nullptr;
+    }
     StopListening();
     CloseAllConnections();
     enabled = false;
@@ -61,6 +131,23 @@ void NetworkInterfaceHost::Exit() noexcept
 
 void NetworkInterfaceHost::Spin() noexcept
 {
+    // This runs on NETWORK, before the next responder pass. Publish the
+    // previous pass's state so SpinThread can sleep without reading responders.
+    bool idle = true;
+#if HAS_RESPONDERS
+    for (auto* responder = reprap.GetNetwork().responders; responder != nullptr; responder = responder->GetNext())
+    {
+        const auto state = responder->responderState;
+        if (state != NetworkResponder::ResponderState::free &&
+            state != NetworkResponder::ResponderState::reading)
+        {
+            idle = false;
+            break;
+        }
+    }
+#endif
+    HostIdle::PublishNetworkIdle(idle);
+
     AcceptConnections();
 
     for (auto it = connections.begin(); it != connections.end();)
@@ -233,7 +320,7 @@ void NetworkInterfaceHost::AcceptConnections() noexcept
         connections.push_back(
             {std::make_unique<SocketHost>(this, client, listenPort, remoteIp, remotePort),
              false});
-        HostIdle::SetServerIdle(false);
+        HostIdle::NotifyActivity();
     }
 }
 

@@ -14,6 +14,7 @@ typedef struct PhysicsWorld PhysicsWorld;
 extern PhysicsWorld *engine_create(const double *, size_t, const double *, size_t);
 extern void engine_destroy(PhysicsWorld *);
 extern intptr_t engine_step(PhysicsWorld *, double);
+extern intptr_t engine_step_n(PhysicsWorld *, double, size_t, size_t *);
 extern double *engine_entities(PhysicsWorld *);
 extern double *engine_options(PhysicsWorld *);
 extern double *engine_path(PhysicsWorld *, size_t);
@@ -141,6 +142,40 @@ static napi_value step(napi_env env, napi_callback_info info) {
         }
     }
     CHECK(napi_create_uint32(env, after, &result)); return result;
+}
+static napi_value step_many(napi_env env, napi_callback_info info) {
+    size_t argc = 2; napi_value args[2], result, steps_val, topo_val;
+    Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
+    double dt, count_d;
+    if (argc != 2 || napi_get_value_double(env, args[0], &dt) != napi_ok || !isfinite(dt) || dt < 0 ||
+        napi_get_value_double(env, args[1], &count_d) != napi_ok || !isfinite(count_d) || count_d < 0 ||
+        count_d != floor(count_d) || count_d > 1e9) {
+        napi_throw_range_error(env, NULL, "Invalid native stepMany arguments"); return NULL;
+    }
+    uint32_t before = engine_topology_version(host->world);
+    size_t done = 0;
+    intptr_t status = engine_step_n(host->world, dt, (size_t)count_d, &done);
+    uint32_t after = engine_topology_version(host->world);
+    if (before != after) for (size_t i = 2; i < host->paths + 2; i++) {
+        if (!detach(env, host, i)) {
+            napi_fatal_error("native physics", NAPI_AUTO_LENGTH, "Cannot detach obsolete path view", NAPI_AUTO_LENGTH);
+        }
+    }
+    if (status < 0) {
+        napi_throw_range_error(env, NULL, status == -2 ? "Cable constraints did not converge" : "Non-finite physics step");
+        return NULL;
+    }
+    if (status > 0) {
+        char message[96];
+        snprintf(message, sizeof message, "Non-finite physics position at entity row %zu", (size_t)status - 1);
+        napi_throw_range_error(env, NULL, message); return NULL;
+    }
+    CHECK(napi_create_object(env, &result));
+    CHECK(napi_create_uint32(env, (uint32_t)done, &steps_val));
+    CHECK(napi_create_uint32(env, after, &topo_val));
+    CHECK(napi_set_named_property(env, result, "steps", steps_val));
+    CHECK(napi_set_named_property(env, result, "topology", topo_val));
+    return result;
 }
 static napi_value dispose(napi_env env, napi_callback_info info) {
     size_t argc = 0; Host *host = receiver(env, info, &argc, NULL); if (!host) return NULL;
@@ -297,6 +332,7 @@ static napi_value create(napi_env env, napi_callback_info info) {
         {"options", NULL, options, NULL, NULL, NULL, napi_default, NULL},
         {"path", NULL, path, NULL, NULL, NULL, napi_default, NULL},
         {"step", NULL, step, NULL, NULL, NULL, napi_default, NULL},
+        {"stepMany", NULL, step_many, NULL, NULL, NULL, napi_default, NULL},
         {"dispose", NULL, dispose, NULL, NULL, NULL, napi_default, NULL},
         {"setCableSpoolParams", NULL, set_cable_spool_params, NULL, NULL, NULL, napi_default, NULL},
         {"setCableSeriesCompliance", NULL, set_cable_series_compliance, NULL, NULL, NULL, napi_default, NULL},
@@ -305,7 +341,7 @@ static napi_value create(napi_env env, napi_callback_info info) {
         {"spoolGeomStored", NULL, spool_geom_stored, NULL, NULL, NULL, napi_default, NULL},
         {"predictSpoolStoredAfterRotation", NULL, predict_spool_stored_after_rotation, NULL, NULL, NULL, napi_default, NULL},
     };
-    CHECK(napi_define_properties(env, object, 11, properties)); return object;
+    CHECK(napi_define_properties(env, object, 12, properties)); return object;
 invalid:
     napi_throw_range_error(env, NULL, "Invalid prepared native cable path"); return NULL;
 }

@@ -18,9 +18,25 @@ from hp_sim5_research.experiments import sample, write_json
 from hp_sim5_research.session import NativeSession
 
 
+def recorded_layering(events):
+    with events.open() as trace:
+        for line in trace:
+            event = json.loads(line)
+            if event['step'] != 0:
+                break
+            if event['type'] != 'bridge_payload':
+                continue
+            payload = event.get('payload', {})
+            if payload.get('type') == 'simulation_settings' and isinstance(payload.get('lineLayeringEnabled'), bool):
+                return payload['lineLayeringEnabled']
+    return True
+
+
 async def replay(args):
     args.output.mkdir(parents=True, exist_ok=False)
-    session = NativeSession(ROOT, args.output, args.scene, backend=args.backend, record=not args.no_record)
+    layering = recorded_layering(args.events)
+    session = NativeSession(ROOT, args.output, args.scene, backend=args.backend, record=not args.no_record,
+                            layering=layering)
     result = {'kind': 'frozen_collection_replay', 'backend': args.backend, 'record': not args.no_record,
               'scene_sha256': hashlib.sha256(session.frozen_scene.encode()).hexdigest(),
               'events_sha256': hashlib.sha256(args.events.read_bytes()).hexdigest(),
@@ -28,16 +44,29 @@ async def replay(args):
               'max_effector_position_error_mm': 0., 'max_segment_force_error_n': 0.,
               'encoder_tolerance_deg': .01, 'schedule': 'Identical recorded commands and observation steps; no new collection'}
     started = time.monotonic()
+    epoch = None
     try:
         for line in args.events.read_text().splitlines():
             event = json.loads(line)
             delta = event['step'] - session.step
-            if delta < 0:
+            if epoch is None:
+                epoch = event.get('epoch', 0)
+            if delta < 0 or event.get('epoch', 0) != epoch:
                 raise ValueError('Trace reset/epoch change requires a separate replay')
             if delta:
                 await session.advance(delta * session.dt)
             if event['type'] == 'bridge_payload' and event['payload'].get('type') != 'encoder_request':
-                await session.handle(event['payload'])
+                payload = event['payload']
+                if payload.get('type') == 'reset':
+                    raise ValueError('Trace reset/epoch change requires a separate replay')
+                if payload.get('type') == 'simulation_settings':
+                    if payload.get('lineLayeringEnabled', layering) != layering:
+                        raise ValueError('Trace layering change requires a separate replay')
+                    settings = {key: payload[key] for key in ('closedLoopMotorsEnabled', 'physicsSubsteps')
+                                if key in payload}
+                    if settings:
+                        session.js_physics.request(settings=settings)
+                await session.handle(payload)
             elif event['type'] == 'encoder_response' and event['axes']:
                 angles = session.encoder_angles(event['axes'])
                 error = max(abs(first - second) for first, second in zip(angles, event['angles_deg']))
