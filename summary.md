@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 e3ce044affc989d00234 | 2026-12-15T21:29 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 0001b59b7d33a2c8228c | 2026-12-15T21:06 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 d02750f624887e0c8f6b | 2026-12-15T17:09 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 ea24b673f4bfe59e84d3 | 2026-12-15T16:55 | 1/1 | 0.72 | 1.16 | 958 | 968 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
@@ -156,6 +157,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 598a5ca3c21a5537823d | 2026-12-15T21:29 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 fcdb50f6bcbe502a3403 | 2026-12-15T21:06 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 dfdb01ae12d505bcde75 | 2026-12-15T17:09 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 4bb072bb0993d981c81c | 2026-12-15T16:55 | 1/1 | 0.83 | 0.86 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
@@ -304,6 +306,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 f0a0eaa73cdf8d369f60 | 2026-12-15T21:29 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 35e31d3047f1d3747540 | 2026-12-15T21:06 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 6509d1987eb37d24cd78 | 2026-12-15T17:09 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 d2dcbb6bb6281ac7de6e | 2026-12-15T16:55 | 1/1 | 0.56 | 0.64 | 732 | 742 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
@@ -452,6 +455,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 d1e016b43273af7d8617 | 2026-12-15T21:29 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 44a2fa5a13048de7994e | 2026-12-15T21:06 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 e39092c82a7107046a74 | 2026-12-15T17:09 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 db1443a4bfad02a5f86a | 2026-12-15T16:55 | 1/1 | 0.75 | 0.53 | 745 | 755 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
@@ -600,6 +604,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 82202637795d383a9623 | 2026-12-15T21:29 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 f45a513daafb8b4349df | 2026-12-15T21:06 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 51fbccdb69d864e25f0d | 2026-12-15T17:09 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 3fc512f8d2800ece92dd | 2026-12-15T16:55 | 1/1 | 0.65 | 1.15 | 1058 | 1065 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
@@ -670,6 +675,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 252330bc2f7263ba6dfc | 2026-12-15T21:29 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 cf139a5b4083f5a8dd8d | 2026-12-15T21:06 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 151f7dc0766771b893e1 | 2026-12-15T17:09 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 72132e762945d6f1dcca | 2026-12-15T16:55 | 1/1 | 1.87 | 0.78 | 659 | 670 | 7 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
@@ -740,6 +746,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 69bf71b784 | v2 50245029376ae7e4dc85 | 2026-12-15T21:29 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #233 from tobbelobb/perf/share-batch-builds |
 | 18c73761cf | v2 59ba9656e1f7d16ae760 | 2026-12-15T21:06 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #231 from tobbelobb/perf/recorded-fit-cost |
 | 3e1d633867 | v2 ff73fce5e105e488118e | 2026-12-15T17:09 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #225 from tobbelobb/consolidate/retire-ellipsoid-and-legacy-t |
 | a41186c6b0 | v2 4a5eb4d1396e2c46c18f | 2026-12-15T16:55 | 1/1 | 0.17 | 0.64 | 969 | 979 | 6 | joint-validation | ok | Merge pull request #224 from tobbelobb/consolidate/slideprinter-in-joint-closure |
