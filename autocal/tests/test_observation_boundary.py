@@ -65,15 +65,24 @@ def _inject(recording):
 
 
 def test_legacy_recording_cannot_change_fit_plan_stop_or_applied_firmware(tmp_path, monkeypatch):
-    legacy = _instrument(_archive()["data"])
-    legacy["sweeps"] = legacy["sweeps"][:4]
-    clean = hardware_observations(legacy)
-    dirty = _inject(copy.deepcopy(legacy))
-    assert any(segment.get("force_readings") for segment in legacy["spool_trace"])
+    from autocal.tests.test_joint_sweeps import measurements
+    from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
+
+    rough, profiles = measurements()
+    for ds in (rough, profiles):
+        ds.setdefault("config", {}).setdefault("m669", {})
+        ds["spool_trace"] = [{
+            "session_id": "s1", "read_count": 2, "read": [0, 1], "clock": [0, 1], "time_ms": [0.0, 1.0],
+            "mm_per_degree": ds["config"]["mm_per_degree"],
+            "angles_deg": [[0.0, 0.0] for _ in range(4)],
+        }]
+    rough_inst = _instrument(rough)
+    profiles_inst = _instrument(profiles)
+    clean_rough, clean_profiles = hardware_observations(rough_inst), hardware_observations(profiles_inst)
+    dirty_rough, dirty_profiles = _inject(copy.deepcopy(rough_inst)), _inject(copy.deepcopy(profiles_inst))
+    assert any(segment.get("force_readings") for segment in profiles_inst["spool_trace"])
     sent = []
     fit_parameters = []
-    plans = []
-    decisions = []
     commands = {}
 
     def send(self, server, gcode):
@@ -83,62 +92,52 @@ def test_legacy_recording_cannot_change_fit_plan_stop_or_applied_firmware(tmp_pa
             commands[verb] = gcode
         return commands.get(gcode, "")
 
-    real_fit = ac.fit_for_planning
-    real_plan = ac.plan_ellipse_sweep
-    real_stop = ac.StoppingPolicy.update
+    real_joint_fit = ac.joint_fit
 
-    def fit(*args, **kwargs):
-        result = real_fit(*args, **kwargs)
-        observations = result["dataset"]
-        assert "true_pose" not in observations
-        assert {"A", "B", "C", "D"}.isdisjoint(observations["config"].get("m669", {}))
-        assert all("force_readings" not in trace for trace in observations["spool_trace"])
-        assert all("force_observation" not in point for sweep in observations["sweeps"]
-                   for point in sweep["data_points"])
-        fit_parameters.append((np.asarray(result["anchors"]).tolist(), result.get("cost"),
-                               ac._m666_from_plan(result), ac._m666_1_from_plan(result)))
-        return result
-
-    def plan(*args, **kwargs):
-        result = real_plan(*args, **kwargs)
-        plans.append(result["best_cfg"])
-        return result
-
-    def stop(self, *args, **kwargs):
-        result = real_stop(self, *args, **kwargs)
-        decisions.append(result)
-        return result
+    def wrapped_joint_fit(rough_obs, profiles_obs, seed, **kwargs):
+        for observations in (rough_obs, profiles_obs):
+            if observations is None:
+                continue
+            assert "true_pose" not in observations
+            assert {"A", "B", "C", "D"}.isdisjoint(observations["config"].get("m669", {}))
+            assert all("force_readings" not in trace for trace in observations.get("spool_trace", []))
+            assert all("force_observation" not in point for sweep in observations["sweeps"]
+                       for point in sweep["data_points"])
+        plan, checks = real_joint_fit(rough_obs, profiles_obs, seed, **kwargs)
+        fit_parameters.append((
+            np.asarray(plan["anchors"]).tolist(),
+            checks["accepted"],
+            ac._m666_from_plan(plan),
+            ac._m666_1_from_plan(plan),
+        ))
+        return plan, checks
 
     monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", send)
-    monkeypatch.setattr(ac, "fit_for_planning", fit)
-    monkeypatch.setattr(ac, "plan_ellipse_sweep", plan)
-    monkeypatch.setattr(ac.StoppingPolicy, "update", stop)
+    monkeypatch.setattr(ac, "joint_fit", wrapped_joint_fit)
     results = []
-    for name, recording in (("clean", clean), ("legacy", legacy), ("corrupt", dirty)):
+    for name, pair in (("clean", (clean_rough, clean_profiles)), ("legacy", (rough_inst, profiles_inst)),
+                       ("corrupt", (dirty_rough, dirty_profiles))):
         case = tmp_path / name
         case.mkdir()
         dataset = case / "sweeps.json"
-        dataset.write_text(json.dumps(recording))
+        initial = dataset.with_suffix(".rough_bootstrap.json")
+        dataset.write_text(json.dumps(pair[1]))
+        initial.write_text(json.dumps(pair[0]))
+        write_bootstrap_state(dataset, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
         before = dataset.read_bytes()
         sent.clear()
         commands.clear()
         commands["M669"] = "M669 A9:2:3 B6:1:0 C0:5:0 D0:0:8"
         fit_parameters.clear()
-        plans.clear()
-        decisions.clear()
         assert ac.main(["--no-collect", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
-                        "--max-steps", "2", "--candidate-count", "5", "--no-stretch-varpro", "--no-fit-home-offsets",
-                        "--write-sweep-config", str(case / "next.cfg"),
                         "--collector-args", "--server", "http://127.0.0.1:12345"]) == 0
         assert dataset.read_bytes() == before
-        assert any(cfg is not None for cfg in plans)
-        assert decisions and fit_parameters
+        assert fit_parameters
         assert sent[0] == "M669" and sent[1].startswith("M669 ") and sent[-1] == "M500"
         log = dataset.with_suffix(".full_auto_log.jsonl")
         [summary] = [row for line in log.read_text().splitlines()
                      if (row := json.loads(line)).get("event") == "summary"]
-        results.append((list(fit_parameters), list(plans), list(decisions), list(sent),
-                        summary["m669"], summary.get("selected_iteration")))
+        results.append((list(fit_parameters), list(sent), summary["m669"]))
     assert results[0] == results[1] == results[2]
 
 
@@ -277,13 +276,25 @@ def test_production_autocal_cannot_access_simulator_or_ground_truth_fields():
 
 
 def test_research_replay_accepts_a_legacy_marker_without_applying_firmware(tmp_path, monkeypatch):
-    recording = _inject(_archive()["data"])
-    recording["sweeps"] = recording["sweeps"][:3]
+    from autocal.tests.test_joint_sweeps import measurements
+
+    rough, profiles = measurements()
+    profiles["sweeps"] = [
+        {**s, "metadata": {**(s.get("metadata") or {}), "sensor_force_profile": True}}
+        for s in rough["sweeps"] + profiles["sweeps"]
+    ]
+    profiles.setdefault("config", {}).setdefault("m669", {})
+    profiles["spool_trace"] = [{
+        "session_id": "s1", "read_count": 2, "read": [0, 1], "clock": [0, 1], "time_ms": [0.0, 1.0],
+        "mm_per_degree": profiles["config"]["mm_per_degree"],
+        "angles_deg": [[0.0, 0.0] for _ in range(4)],
+    }]
+    recording = _inject(profiles)
     dataset = tmp_path / "sweeps.json"
     dataset.write_text(json.dumps(recording))
     marker = dataset.with_suffix(".bootstrap_state.json")
     marker.write_text(json.dumps({
-        "stage": "complete", "bootstrap_sweeps": 3, "prefix_sha256": "stale legacy digest",
+        "stage": "complete", "bootstrap_sweeps": len(recording["sweeps"]), "prefix_sha256": "stale legacy digest",
     }))
     originals = dataset.read_bytes(), marker.read_bytes()
 
@@ -292,6 +303,5 @@ def test_research_replay_accepts_a_legacy_marker_without_applying_firmware(tmp_p
 
     monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", forbid_gcode)
     assert ac.main(["--research-replay", "--machine-type", "hangprinter_3", "--dataset", str(dataset),
-                    "--max-steps", "1", "--no-stretch-varpro", "--no-fit-home-offsets",
                     "--collector-args", "--server", "http://127.0.0.1:12345"]) == 0
     assert (dataset.read_bytes(), marker.read_bytes()) == originals

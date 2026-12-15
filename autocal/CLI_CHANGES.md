@@ -1,14 +1,23 @@
 # Autocal CLI changes
 
-Run `.venv/bin/python autocal/autocal.py --help` for the everyday options and
-`--help-research` for the full option list. The notes below record changes from the
-flag audit.
+Run `.venv/bin/python autocal/autocal.py --help` for the supported options.
+
+## Joint closure consolidation, 2026-12-15
+
+The [calibration guide](README.md) describes the current CLI. Joint closure
+handles all supported machines and collection densities. Validated fits using
+configured positive buildup can apply anchors. Radius and buildup are
+independently configured inputs. The former spool search, remeasurement and
+ellipse commands were retired. Use `--research-replay` for compatible recordings.
+
+## Earlier releases
+
+The entries below describe historical behavior and tools.
 
 ## Joint collection speed, 2026-12-13
 
 The collector now rejects `--return-feed`. Use the existing `--feed` for drive
-moves and planned returns together. The [collection guide](README.md#sparse-joint-calibration)
-lists the new joint RRF speeds and the limits for positioning and recovery.
+moves and planned returns together.
 
 ## Joint Hangprinter calibration, 2026-12-13
 
@@ -30,9 +39,7 @@ sweeps.
 
 Older profiled recordings with compatible inputs now replay jointly. Keep the paired rough file and
 completion marker with a joint recording. Use `--research-replay` for offline
-analysis. The [calibration guide](README.md#sparse-joint-calibration) covers
-probe and reversal support, the limits on nonzero buildup, and the commands
-that still require remeasurement.
+analysis.
 
 ## Investigation, 2026-10-22
 
@@ -121,7 +128,7 @@ Patience remains 3, and sparse recovery remains opt-in.
 `--precision` (default `medium` = 1 mm, 0 disables) stops collection once two consecutive sweeps each move every anchor
 coordinate by at most that distance.
 HP5 and HP5r add range coverage, uncertainty and residual requirements when
-using spare sensor ranges. [HP5 stopping rules](README.md#hp5-stopping-rules).
+using spare sensor ranges.
 The step rule replaced the `HP_SIM5_AUTOCAL_SPREAD_STOP_FRAC` agreement heuristic.
 
 ## Everyday and research help

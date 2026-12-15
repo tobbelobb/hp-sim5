@@ -140,7 +140,7 @@ jobs:
         env:
           OPENBLAS_CORETYPE: Sandybridge
           OPENBLAS_VERBOSE: "2"
-        run: .venv/bin/python -m pytest -sv autocal/tests/test_rough_bootstrap.py::test_only_equally_good_restarts_count_as_rival_geometries autocal/tests/test_sheave_friction.py::test_varpro_carries_sheave_friction autocal/tests/test_hp5r_autocal.py::test_hp5r_fit_on_recorded_sweeps
+        run: .venv/bin/python -m pytest -sv autocal/tests/test_rough_bootstrap.py::test_only_equally_good_restarts_count_as_rival_geometries autocal/tests/test_sheave_friction.py::test_joint_closures_use_sheave_friction_in_strand_tensions autocal/tests/test_hp5r_autocal.py::test_hp5r_fit_on_recorded_sweeps
       - name: Fast tests
         if: steps.lane.outputs.selected == 'true' && matrix.suite == 'fast'
         run: scripts/run_ci_tests.sh

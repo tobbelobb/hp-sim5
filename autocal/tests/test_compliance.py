@@ -174,7 +174,7 @@ def test_resolve_measured_stiffness_prefers_probe_and_falls_back_to_varpro():
     assert resolve_measured_stiffness(ds_no_probe, HP3_ANCHORS, varpro={**vp_good, "k_grav_identifiable": False}) is None
 
 
-def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
+def test_m666_from_plan_exports_only_identified_material_settings():
     # Fail-closed: an effective-span stiffness without export_m666_s=True must NOT emit M666 S.
     assert _m666_from_plan({"measured_stiffness": {"stiffness_n": 16123.45}}) is None
     assert _m666_from_plan({"measured_stiffness": {"stiffness_n": 16123.45, "export_m666_s": False}}) is None
@@ -204,22 +204,6 @@ def test_m666_from_plan_emits_measured_stiffness_standalone_and_combined():
         }
     })
     assert standalone == "M666 S16123.5"
-
-    combined = _m666_from_plan({
-        "length_model": {
-            "find_radii_mode": "global",
-            "find_buildup_mode": "off",
-            "effective_radii_mm": [30.123, 30.123, 30.123],
-            "modeled_buildup_factor": [0.0, 0.0, 0.0],
-        },
-        "measured_stiffness": {
-            "stiffness_n": 16123.45,
-            "intrinsic_rope_stiffness_n": 16123.45,
-            "stiffness_provenance": "intrinsic_known",
-            "export_m666_s": True,
-        },
-    })
-    assert combined == "M666 R30.12:30.12:30.12 Q0 S16123.5"
 
     # M666.1 C formatting for identified L3 structural compliance.
     assert _m666_1_from_plan({"measured_stiffness": {"structural_compliance_mm_per_n": [0.08, 0.08, 0.08]}}) is None
@@ -274,45 +258,46 @@ def test_headless_apply_parameters_verifies_before_m500_and_fails_on_m500_error(
     assert service.manifest["saved_parameters_permanent"] is False
 
 
-@pytest.mark.parametrize(("fit_args", "collector_args"), [
-    (["--base-radii", "30"], []),
-    (["--buildup-factor", "0"], []),
-    ([], ["--forceBaseRadii", "30"]),
-    ([], ["--force-buildup-factor=0.5"]),
+@pytest.mark.parametrize("collector_args", [
+    ["--forceBaseRadii", "30"],
+    ["--force-buildup-factor=0.5"],
 ])
 def test_external_continued_collection_rejects_spool_writes_before_probe(
-    tmp_path, monkeypatch, capsys, fit_args, collector_args,
+    tmp_path, monkeypatch, collector_args,
 ):
     def unexpected_collection(*args, **kwargs):
         pytest.fail("Started the collector with an external spool override")
 
     monkeypatch.setattr(ac.subprocess, "Popen", unexpected_collection)
-    rc = ac.main([
-        "--machine-type", "slideprinter", "--dataset", str(tmp_path / "sweeps.json"),
-        "--compliance-estimator", "continued", *fit_args,
-        "--collector-args", "--server", "http://127.0.0.1:12345", *collector_args,
-    ])
-    assert rc == 2
-    assert "write M666 before measurement" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as err:
+        ac.main([
+            "--machine-type", "slideprinter", "--dataset", str(tmp_path / "sweeps.json"),
+            "--compliance-estimator", "continued",
+            "--collector-args", "--server", "http://127.0.0.1:12345", *collector_args,
+        ])
+    assert err.value.code == 2
 
 
 def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, monkeypatch, capsys):
+    from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
+
     dataset = tmp_path / "sweeps.json"
-    dataset.write_text(
+    rough = dataset.with_suffix(".rough_bootstrap.json")
+    payload = (
         '{"version":"1.0","machine_type":"slideprinter","num_anchors":3,"dimensions":2,'
         '"sweeps":[{"id":"s1","fixed_anchors":[0],"fixed_lengths":[10],"drive_anchor":1,"sensor_anchor":2,'
-        '"data_points":[{"l_drive":1,"l_sensor":2}]}]}'
+        '"metadata":{"sensor_force_profile":true},"data_points":[{"l_drive":1,"l_sensor":2}]}]}'
     )
+    dataset.write_text(payload)
+    rough.write_text(payload)
+    write_bootstrap_state(dataset, "complete", checked_rough_path=rough, strategy=JOINT_SWEEPS)
     sent = []
 
-    def fake_plan(path, **_kwargs):
-        return {
+    def fake_joint_fit(rough, profiles, seed, **_kwargs):
+        plan = {
             "anchors": np.asarray([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]], dtype=float),
             "machine_type": "slideprinter",
-            "cost": 1.0,
-            "cost_noise_normalized": 1.0,
-            "covariance_scaled": np.eye(6, dtype=float),
-            "dataset": ac._load_json(path),
+            "dataset": profiles,
             "measured_stiffness": {
                 "source": "compliance_probe_joint_l1_l3",
                 "interpretation": "intrinsic_rope_ea",
@@ -325,6 +310,11 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
                 "num_steps": 6,
             },
         }
+        checks = {
+            "accepted": True, "failed_checks": [], "max_shift_mm": 0.1,
+            "effective_extension_scale": 1.0, "one_percent_scale_mm": 10.0,
+        }
+        return plan, checks
 
     replies = {
         "M669": "A:0.00, 0.00, 0.00\nB:1.00, 0.00, 0.00\nC:0.00, 1.00, 0.00",
@@ -336,16 +326,13 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
         sent.append(cmd)
         return replies.get(cmd, "")
 
-    from autocal.stopping import StopDecision
-    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
-    monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
-    monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
-    monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
+    monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: ({"anchors": np.zeros((3, 2))}, {"ready": True}))
+    monkeypatch.setattr(ac, "joint_fit", fake_joint_fit)
     monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", fake_send)
 
     rc = ac.main([
         "--sim", "--no-collect", "--machine-type", "slideprinter", "--dataset", str(dataset),
-        "--max-steps", "2", "--collector-args", "--server", "http://127.0.0.1:12345",
+        "--collector-args", "--server", "http://127.0.0.1:12345",
     ])
     assert rc == 0
     assert sent == [
@@ -383,11 +370,12 @@ def test_full_auto_prints_and_persists_measured_stiffness_with_m500(tmp_path, mo
     recorded = json.loads(dataset.read_text())
     recorded["spool_trace"] = []
     dataset.write_text(json.dumps(recorded))
+    write_bootstrap_state(dataset, "complete", checked_rough_path=rough, strategy=JOINT_SWEEPS)
     for owned in (False, True):
         service.manifest = {"owned_rrf": owned}
         assert ac.main([
-            "--headless-sim", "--machine-type", "slideprinter", "--dataset", str(dataset),
-            "--compliance-estimator", "continued", "--max-steps", "2",
+            "--headless-sim", "--no-collect", "--machine-type", "slideprinter", "--dataset", str(dataset),
+            "--compliance-estimator", "continued",
             "--collector-args", "--server", "http://127.0.0.1:12345", "--preserve-buildup-factor",
         ]) == 0
         service.apply_parameters.assert_not_called()
@@ -603,13 +591,21 @@ def test_experimental_bootstrap_cadence_rejects_disabled_probes(tmp_path):
 
 
 def test_python_cli_compliance_probe_flag_forwarding(tmp_path, monkeypatch):
+    from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
+
     dataset = tmp_path / "sweeps.json"
-    dataset.write_text(
-        '{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,"sweeps":[]}'
+    rough = dataset.with_suffix(".rough_bootstrap.json")
+    payload = (
+        '{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,'
+        '"sweeps":[{"id":"s1","fixed_anchors":[0,3],"fixed_lengths":[0,0],"drive_anchor":1,"sensor_anchor":2,'
+        '"metadata":{"sensor_force_profile":true},"data_points":[{"l_drive":0,"l_sensor":0}]}]}'
     )
+    dataset.write_text(payload)
+    rough.write_text(payload)
+    write_bootstrap_state(dataset, "complete", checked_rough_path=rough, strategy=JOINT_SWEEPS)
     seen_collector_args = []
 
-    def fake_run_full_auto(args, spool_opts, machine_type, full_auto_runs, collector_args, headless):
+    def fake_run_full_auto(args, machine_type, collector_args, headless):
         seen_collector_args.append((args.compliance_probe, list(collector_args)))
         return 0
 
@@ -1011,8 +1007,18 @@ def test_with_compliance_probe_helper_and_cli_validation(tmp_path, monkeypatch):
         "--no-compliance-probe"
     ]
 
+    from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
+
     dataset = tmp_path / "sweeps.json"
-    dataset.write_text('{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,"sweeps":[]}')
+    rough = dataset.with_suffix(".rough_bootstrap.json")
+    payload = (
+        '{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,'
+        '"sweeps":[{"id":"s1","fixed_anchors":[0,3],"fixed_lengths":[0,0],"drive_anchor":1,"sensor_anchor":2,'
+        '"metadata":{"sensor_force_profile":true},"data_points":[{"l_drive":0,"l_sensor":0}]}]}'
+    )
+    dataset.write_text(payload)
+    rough.write_text(payload)
+    write_bootstrap_state(dataset, "complete", checked_rough_path=rough, strategy=JOINT_SWEEPS)
     captured = []
     monkeypatch.setattr(ac, "full_auto_loop", lambda **kw: captured.append(kw) or 0)
 
@@ -1046,109 +1052,19 @@ def test_with_compliance_probe_helper_and_cli_validation(tmp_path, monkeypatch):
     assert err.value.code == 2
 
 
-def test_adaptive_probe_schedule_skips_after_sufficiency_and_recovers_on_missing_probes(tmp_path, monkeypatch):
+def test_adaptive_probe_schedule_during_joint_collection(tmp_path, monkeypatch):
     import json
-    from autocal.stopping import StopDecision
+    from autocal import design
+    from autocal.active_learning import SweepConfig
 
     full_ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
     sweep1, sweep2 = full_ds["sweeps"]
-    sweep_no_probe = {**sweep1, "id": "sweep_noprobe", "metadata": {}}
+    sweep3_clean = {**sweep1, "id": "sweep_003", "metadata": {"sensor_force_profile": True}}
+    profiled_s1 = {**sweep1, "metadata": {**sweep1["metadata"], "sensor_force_profile": True}}
+    profiled_s2 = {**sweep2, "metadata": {**sweep2["metadata"], "sensor_force_profile": True}}
+    profiled_empty = {**sweep1, "id": "sweep_001", "metadata": {"sensor_force_profile": True}}
 
-    def _run_scenario(initial_sweeps, collected_sequence):
-        dataset_path = tmp_path / f"ds_{len(initial_sweeps)}_{len(collected_sequence)}.json"
-        init_ds = {**full_ds, "sweeps": list(initial_sweeps), "spool_trace": []}
-        dataset_path.write_text(json.dumps(init_ds))
-        collected_cmds = []
-        seq = iter(collected_sequence)
-
-        def fake_plan(path, **kwargs):
-            ds_now = ac._load_json(path)
-            return {
-                "anchors": HP3_ANCHORS.copy(),
-                "home_offsets_mm": np.zeros(4),
-                "machine_type": "hangprinter_3",
-                "cost": 1.0,
-                "cost_noise_normalized": 1.0,
-                "covariance_scaled": np.eye(12, dtype=float),
-                "dataset": ds_now,
-            }
-
-        def plan_collection(fit, path, **options):
-            return {**fit, "collect_command": [
-                "node", "autocal/control/cli/collect_sweep_data.mjs",
-                "--output-file", str(options["collector_output"]), "--compliance-probe", "2,3,1",
-            ]}
-
-        monkeypatch.setattr(ac, "plan_ellipse_sweep", plan_collection)
-
-        def fake_popen(cmd, **_kwargs):
-            collected_cmds.append(list(cmd))
-            out_idx = cmd.index("--output-file") + 1
-            out_file = ac.Path(cmd[out_idx])
-            next_sw = next(seq)
-            out_file.write_text(json.dumps({**full_ds, "sweeps": [next_sw]}))
-
-            class _Proc:
-                def __init__(self):
-                    import io
-                    self.stdout = io.BytesIO(b"")
-
-                def wait(self, timeout=None):
-                    return 0
-
-                def poll(self):
-                    return 0
-
-            return _Proc()
-
-        decisions = iter([
-            StopDecision(1, True, False, None, "collect"),
-            StopDecision(1, True, False, None, "collect"),
-            StopDecision(1, True, False, None, "accept"),
-        ])
-        monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
-        monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
-        monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
-        monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda *a, **kw: {"uncertainty_mm": 0.5, "single_unit_coordinates": [], "uncertainty_scope": "fixed_stiffness"})
-        monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: next(decisions))
-        monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
-        monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
-        monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
-        monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", lambda *a, **kw: "")
-        monkeypatch.setattr(ac, "apply_calibration", lambda *a, **kw: None)
-
-        rc = ac.main([
-            "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
-            "--max-steps", "5", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
-        ])
-        assert rc == 0
-        return collected_cmds
-
-    cmds = _run_scenario([sweep1], [sweep2, {**sweep_no_probe, "id": "sweep_003"}])
-    assert len(cmds) == 2
-    assert "--no-compliance-probe" not in cmds[0]
-    assert "--compliance-probe" in cmds[0]
-    assert "--no-compliance-probe" in cmds[1]
-    assert "--compliance-probe" not in cmds[1]
-
-    cmds_recover = _run_scenario([sweep_no_probe], [sweep_no_probe, sweep1])
-    assert len(cmds_recover) == 2
-    assert "--no-compliance-probe" not in cmds_recover[0]
-    assert "--no-compliance-probe" not in cmds_recover[1]
-
-
-def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch):
-    import json
-    from autocal.stopping import StopDecision
-
-    full_ds = _two_direction_probe_sweeps(HP3_ANCHORS, ea_true=16000.0)
-    sweep1, sweep2 = full_ds["sweeps"]
-    sweep3_clean = {**sweep1, "id": "sweep_003", "metadata": {"sensor_force_profile": {"points": [1]}}}
-    profiled_s1 = {**sweep1, "metadata": {**sweep1["metadata"], "sensor_force_profile": {"points": [1]}}}
-    profiled_s2 = {**sweep2, "metadata": {**sweep2["metadata"], "sensor_force_profile": {"points": [1]}}}
-    profiled_empty = {**sweep1, "id": "sweep_001", "metadata": {"sensor_force_profile": {"points": [1]}}}
-
-    def _run_bootstrap(remeasure_outputs, name):
+    def _run_joint(profile_outputs, name):
         dataset_path = tmp_path / f"{name}.json"
         rough_ds = {
             **full_ds,
@@ -1159,7 +1075,7 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
             ],
         }
         cmds = []
-        seq = iter(remeasure_outputs)
+        seq = iter(profile_outputs)
 
         def fake_popen(cmd, **_kwargs):
             cmds.append(list(cmd))
@@ -1173,31 +1089,20 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
                 def __init__(self):
                     import io
                     self.stdout = io.BytesIO(b"")
-
-                def wait(self, timeout=None):
-                    return 0
-
-                def poll(self):
-                    return 0
+                def wait(self, timeout=None): return 0
+                def poll(self): return 0
 
             return _Proc()
 
         monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: ({"anchors": HP3_ANCHORS.copy()}, {"ready": True}))
-        monkeypatch.setattr(ac, "write_sensor_force_profile", lambda p, *_a, **_kw: (p.write_text("{}") or True))
-        monkeypatch.setattr(ac, "write_bootstrap_state", lambda *_a, **_kw: None)
-        monkeypatch.setattr(ac, "fit_for_planning", lambda path, **_kw: {
-            "anchors": HP3_ANCHORS.copy(),
-            "home_offsets_mm": np.zeros(4),
-            "machine_type": "hangprinter_3",
-            "cost": 1.0,
-            "cost_noise_normalized": 1.0,
-            "covariance_scaled": np.eye(12, dtype=float),
-            "dataset": ac._load_json(path),
-        })
-        monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
-        monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
-        monkeypatch.setattr(ac, "plan_anchor_uncertainty_details", lambda *a, **kw: {"uncertainty_mm": 0.5, "single_unit_coordinates": [], "uncertainty_scope": "fixed_stiffness"})
-        monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
+        monkeypatch.setattr(design, "design_profile", lambda _ds, _anc, profile, *_a, **_kw: (
+            profile.write_text("{}"), SweepConfig((0, 3), (0.0, 0.0), 1, 2)
+        )[1])
+        monkeypatch.setattr(design, "joint_fit", lambda rough, profiles, seed, **_kw: (
+            {"anchors": HP3_ANCHORS.copy(), "machine_type": "hangprinter_3", "dataset": profiles},
+            {"accepted": True, "failed_checks": [], "points": 12, "max_shift_mm": 0.1,
+             "max_path_error_mm": 0.01, "effective_extension_scale": 1.0, "one_percent_scale_mm": 10.0},
+        ))
         monkeypatch.setattr(ac.subprocess, "Popen", fake_popen)
         monkeypatch.setattr(ac, "_collector_output_lines", lambda _stream: iter(()))
         monkeypatch.setattr(ac, "_stop_process", lambda _p: None)
@@ -1206,19 +1111,19 @@ def test_adaptive_probe_schedule_during_checked_bootstrap(tmp_path, monkeypatch)
 
         rc = ac.main([
             "--machine-type", "hangprinter_3", "--dataset", str(dataset_path),
-            "--no-stretch-varpro", "--max-steps", "2", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
+            "--max-steps", "3", "--compliance-probe", "--compliance-probe-schedule", "adaptive",
         ])
         assert rc == 0
         return cmds
 
-    cmds_ok = _run_bootstrap([profiled_s1, profiled_s2, sweep3_clean], "boot_ok")
+    cmds_ok = _run_joint([profiled_s1, profiled_s2, sweep3_clean], "joint_ok")
     assert len(cmds_ok) == 4
     assert "--no-compliance-probe" in cmds_ok[0]
     assert "--no-compliance-probe" not in cmds_ok[1]
     assert "--no-compliance-probe" not in cmds_ok[2]
     assert "--no-compliance-probe" in cmds_ok[3]
 
-    cmds_miss = _run_bootstrap([profiled_empty, profiled_s2, profiled_s1], "boot_miss")
+    cmds_miss = _run_joint([profiled_empty, profiled_s2, profiled_s1], "joint_miss")
     assert len(cmds_miss) == 4
     assert "--no-compliance-probe" in cmds_miss[0]
     assert "--no-compliance-probe" not in cmds_miss[1]
@@ -1498,26 +1403,28 @@ def test_finding1_and_finding5_export_gate_preserves_intrinsic_ea_and_tracks_pro
     assert m666_1_cmd is not None and m666_1_cmd.startswith("M666.1 C0.0800")
 
     # 3. End-to-end autocal CLI with --known-rope-ea sends M669 + M666.1 (NOT M666 S) and verifies M666.1 before M500.
+    from autocal.rough_bootstrap import JOINT_SWEEPS, write_bootstrap_state
+
     ds_path = tmp_path / "known_ea_sweeps.json"
-    ds_path.write_text(
+    rough_path = ds_path.with_suffix(".rough_bootstrap.json")
+    payload = (
         '{"version":"1.0","machine_type":"hangprinter_3","num_anchors":4,"dimensions":3,'
         '"sweeps":[{"id":"s1","fixed_anchors":[0,3],"fixed_lengths":[10,10],"drive_anchor":1,"sensor_anchor":2,'
-        '"data_points":[{"l_drive":1,"l_sensor":2}]}]}'
+        '"metadata":{"sensor_force_profile":true},"data_points":[{"l_drive":1,"l_sensor":2}]}]}'
     )
+    ds_path.write_text(payload)
+    rough_path.write_text(payload)
+    write_bootstrap_state(ds_path, "complete", checked_rough_path=rough_path, strategy=JOINT_SWEEPS)
     sent = []
     captured_prov = {}
 
-    def fake_plan(path, **kwargs):
+    def fake_joint_fit(rough, profiles, seed, **kwargs):
         captured_prov["val"] = kwargs.get("stiffness_provenance")
-        return {
-            "anchors": anchors,
-            "machine_type": "hangprinter_3",
-            "cost": 1.0,
-            "cost_noise_normalized": 1.0,
-            "covariance_scaled": np.eye(9, dtype=float),
-            "dataset": ac._load_json(path),
-            "measured_stiffness": res_known,
-        }
+        return (
+            {"anchors": anchors, "machine_type": "hangprinter_3", "dataset": profiles, "measured_stiffness": res_known},
+            {"accepted": True, "failed_checks": [], "max_shift_mm": 0.1,
+             "effective_extension_scale": 1.0, "one_percent_scale_mm": 10.0},
+        )
 
     replies = {
         "M669": "\n".join(f"{ch}:{a[0]:.2f}, {a[1]:.2f}, {a[2]:.2f}" for ch, a in zip("ABCD", anchors)),
@@ -1529,16 +1436,13 @@ def test_finding1_and_finding5_export_gate_preserves_intrinsic_ea_and_tracks_pro
         sent.append(cmd)
         return replies.get(cmd, "")
 
-    from autocal.stopping import StopDecision
-    monkeypatch.setattr(ac, "fit_for_planning", fake_plan)
-    monkeypatch.setattr(ac, "_print_ellipse_plan", lambda *a, **kw: None)
-    monkeypatch.setattr(ac, "_plan_hits_underconstrained_penalty", lambda *a: False)
-    monkeypatch.setattr(ac.StoppingPolicy, "update", lambda *a, **kw: StopDecision(1, True, False, None, "accept"))
+    monkeypatch.setattr(ac, "assess_rough_geometry", lambda *_a, **_kw: ({"anchors": anchors}, {"ready": True}))
+    monkeypatch.setattr(ac, "joint_fit", fake_joint_fit)
     monkeypatch.setattr(ac.RRFFirmwareProvider, "send_gcode", fake_send)
 
     rc = ac.main([
         "--sim", "--no-collect", "--known-rope-ea", "--machine-type", "hangprinter_3",
-        "--dataset", str(ds_path), "--max-steps", "2", "--collector-args", "--server", "http://127.0.0.1:12345",
+        "--dataset", str(ds_path), "--collector-args", "--server", "http://127.0.0.1:12345",
     ])
     assert rc == 0
     assert captured_prov["val"] == "intrinsic_known"
@@ -1699,220 +1603,6 @@ def test_finding4_joint_l1_l3_reevaluates_s4_at_candidate_ea():
     assert resolved["export_m666_1_c"] is True
     assert resolved["intrinsic_rope_stiffness_n"] == pytest.approx(ea_true, rel=1e-3)
     assert resolved["structural_compliance_scalar_mm_per_n"] == pytest.approx(c_struct_true, abs=1e-4)
-
-
-def test_remaining1_end_to_end_fit_stage_uses_exported_l1_l3_model_without_mocking(tmp_path):
-    """Remaining finding 1: real unmocked fit_ellipse_dataset / plan_next_ellipse_sweep fits, evaluates covariance,
-    jackknife, and plans using the exact same L1/L3 physical model that is exported to firmware."""
-    import json
-    from autocal.anchor_uncertainty import plan_anchor_uncertainty_details
-    from autocal.flex import FlexModel
-    from autocal.planning_pass import plan_next_ellipse_sweep
-    from autocal.pose_fit import dataset_stretch, fit_point_positions, stretch_corrected_lengths
-    from autocal.active_learning import SweepConfig
-    from autocal.pose_planning import predict_sweep_positions
-
-    anchors = np.asarray(HP3_ANCHORS, dtype=float)
-    n = anchors.shape[0]
-    ea_true = 100_000.0
-    c_struct_true = 0.08  # mm/N; ~4x larger than rope compliance at ~2000 mm spans
-    ma = np.ones(n)
-    strands = np.ones(n)
-    guy = np.full(n, 200.0)
-    radius = 30.0
-    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
-    home_dist = np.linalg.norm(anchors, axis=1)
-
-    true_model = FlexModel.from_m666({
-        "S": ea_true, "W": 1.0, "U": ma.tolist(), "N": strands.tolist(), "Y": guy.tolist(),
-        "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
-        "structural_compliance": [c_struct_true] * n,
-    }, num_axes=n)
-    assert true_model is not None
-
-    sweep_cfgs = [
-        SweepConfig((0, 3), (250.0, -150.0), 1, 2),
-        SweepConfig((1, 3), (250.0, -150.0), 2, 0),
-        SweepConfig((2, 3), (250.0, -150.0), 0, 1),
-        SweepConfig((0, 1), (-120.0, 200.0), 3, 2),
-    ]
-    sweeps = []
-    for sw_idx, cfg in enumerate(sweep_cfgs):
-        # Synthesize exact physically consistent sweep points: fixed anchors hold constant encoder
-        # lengths while tension-dependent L1+L3 compliance stretches the spans.
-        nom_positions = predict_sweep_positions(anchors, cfg, 10, 0.35)
-        f_sensor = 8.0 if sw_idx % 2 == 0 else 18.0
-        fixed_enc_rel = [float(d) for d in cfg.fixed_deltas_mm]
-        drive_nom_rel = np.linalg.norm(anchors[cfg.drive_anchor] - nom_positions, axis=1) - home_dist[cfg.drive_anchor]
-        data_points = []
-        solved_positions = []
-        for p_idx in range(len(nom_positions)):
-            pos = nom_positions[p_idx].copy()
-            # Fixed-point solve for exact effector pose under constant fixed/drive encoder lengths + L1+L3 stretch.
-            for _ in range(15):
-                dist = np.linalg.norm(anchors - pos[None, :], axis=1)
-                dirs = (anchors - pos[None, :]) / dist[:, None]
-                known = np.full(n, np.nan)
-                known[cfg.sensor_anchor] = f_sensor
-                sel = np.eye(n) * np.isfinite(known)[:, None]
-                mat = np.vstack([dirs.T, sel])
-                rhs = np.concatenate([[0.0, 0.0, 9.81], np.nan_to_num(known)])
-                tensions = np.linalg.solve(mat.T @ mat + 1e-12 * np.eye(n), mat.T @ rhs)
-                c_tot = np.array([float(true_model.total_span_compliance_mm_per_n(dist[a], axis=a)) for a in range(n)])
-                # Geometric distance targets for the 3 position-controlled lines (fixed_anchors + drive_anchor):
-                ctrl_idx = [*cfg.fixed_anchors, cfg.drive_anchor]
-                ctrl_enc_rel = [*fixed_enc_rel, float(drive_nom_rel[p_idx])]
-                target_dist = np.array([home_dist[a] + rel + tensions[a] * c_tot[a] for a, rel in zip(ctrl_idx, ctrl_enc_rel)])
-                # Gauss-Newton update on pos from the 3 controlled lines:
-                jac = -dirs[ctrl_idx]
-                step = np.linalg.solve(jac.T @ jac + 1e-9 * np.eye(3), jac.T @ (target_dist - dist[ctrl_idx]))
-                pos += step
-                if np.linalg.norm(step) < 1e-10:
-                    break
-            dist = np.linalg.norm(anchors - pos[None, :], axis=1)
-            dirs = (anchors - pos[None, :]) / dist[:, None]
-            known = np.full(n, np.nan)
-            known[cfg.sensor_anchor] = f_sensor
-            sel = np.eye(n) * np.isfinite(known)[:, None]
-            mat = np.vstack([dirs.T, sel])
-            rhs = np.concatenate([[0.0, 0.0, 9.81], np.nan_to_num(known)])
-            tensions = np.linalg.solve(mat.T @ mat + 1e-12 * np.eye(n), mat.T @ rhs)
-            c_tot = np.array([float(true_model.total_span_compliance_mm_per_n(dist[a], axis=a)) for a in range(n)])
-            rel_p = dist - tensions * c_tot - home_dist
-            solved_positions.append(pos)
-            data_points.append({
-                "l_drive": float(rel_p[cfg.drive_anchor]),
-                "l_sensor": float(rel_p[cfg.sensor_anchor]),
-                "raw_angles_deg": (rel_p / mm_per_deg).tolist(),
-                "sensor_force_n": float(f_sensor),
-            })
-        # Build a compliance probe at the sweep's midpoint using the same true L1+L3 compliance.
-        mid_pos = solved_positions[len(solved_positions) // 2]
-        mid_dist = np.linalg.norm(anchors - mid_pos[None, :], axis=1)
-        mid_unit = (anchors - mid_pos[None, :]) / mid_dist[:, None]
-        mid_held = [a for a in range(n) if a != cfg.sensor_anchor]
-        c_mid = np.array([float(true_model.total_span_compliance_mm_per_n(mid_dist[a], axis=a)) for a in range(n)])
-        k_sys = (mid_unit[mid_held].T * (1.0 / c_mid[mid_held])[None, :]) @ mid_unit[mid_held]
-        base_len = mid_dist - home_dist
-        levels = []
-        f0 = 2.0
-        for f_val in (f0, 12.0, 22.0):
-            df = f_val - f0
-            dp = np.linalg.solve(k_sys, df * mid_unit[cfg.sensor_anchor])
-            dm_s = float(-mid_unit[cfg.sensor_anchor] @ dp - c_mid[cfg.sensor_anchor] * df)
-            lens = base_len.copy()
-            lens[cfg.sensor_anchor] += dm_s
-            levels.append({"force_n": float(f_val), "mu_deg": (lens / mm_per_deg).tolist()})
-        sweeps.append({
-            "id": f"s{sw_idx}",
-            "fixed_anchors": list(cfg.fixed_anchors),
-            "fixed_lengths": fixed_enc_rel,
-            "drive_anchor": int(cfg.drive_anchor),
-            "sensor_anchor": int(cfg.sensor_anchor),
-            "data_points": data_points,
-            "metadata": {
-                "sensor_force_profile": False,
-                "compliance_probes": [{
-                    "sensor_anchor": int(cfg.sensor_anchor),
-                    "drive_anchor": int(cfg.drive_anchor),
-                    "held_anchors": mid_held,
-                    "levels": levels,
-                }],
-            },
-        })
-
-    # Dataset starts with known intrinsic rope EA = 100,000 N and unconfigured L3 = 0.
-    ds = {
-        "version": "1.0",
-        "machine_type": "hangprinter_3",
-        "num_anchors": n,
-        "dimensions": 3,
-        "config": {
-            "mm_per_degree": mm_per_deg.tolist(),
-            "stiffness_provenance": "intrinsic_known",
-            "m666_before_data_collection": {
-                "S": ea_true, "W": 1.0, "U": ma.tolist(), "N": strands.tolist(), "Y": guy.tolist(),
-                "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
-            },
-            "force_tuning": {"force_low_n": 0.05, "force_mid_n": 8.0, "force_max_n": 25.0},
-        },
-        "sweeps": sweeps,
-    }
-    ds_path = tmp_path / "l3_end_to_end.json"
-    ds_path.write_text(json.dumps(ds))
-
-    # Perturbed initial anchor guess so the optimizer actually has to fit geometry.
-    guess = anchors + np.array([[0.0, 15.0, -10.0], [-12.0, 10.0, 8.0], [10.0, -12.0, 6.0], [8.0, -8.0, 15.0]])
-    plan = plan_next_ellipse_sweep(
-        ds_path,
-        solve_restarts=1,
-        solve_iterations=100,
-        solve_optimizer="L-BFGS-B",
-        pointwise_residual_mode="sampson",
-        pointwise_filtering=False,
-        pointwise_global_mad=False,
-        sweep_wise_filtering=False,
-        sweep_metric="median",
-        use_noise_mean=False,
-        sigma_source="auto",
-        robust_debug=False,
-        residuals_csv=None,
-        generate_report=False,
-        find_radii="off",
-        find_buildup_factor="off",
-        base_radii=None,
-        buildup_factor=None,
-        r0_bounds=None,
-        b_bounds=None,
-        r0_prior_sigma_mm=None,
-        b_prior_sigma=None,
-        spool_outer_iters=1,
-        theta0_mode="zero",
-        line_width=0.5,
-        sigma_floor_mm=None,
-        candidate_count=11,
-        delta_min=-300.0,
-        delta_max=300.0,
-        regularization=1e-6,
-        min_fixed_delta_spacing_mm=50.0,
-        write_cfg=None,
-        collector_output=None,
-        collector_args=(),
-        fit_home_offsets=False,
-        fit_stretch_varpro=False,
-        stiffness_provenance="intrinsic_known",
-        initial_guess=guess,
-    )
-
-    ms = plan["measured_stiffness"]
-    pm = plan["physical_model"]
-    assert ms is not None
-    assert ms["export_m666_s"] is False
-    assert ms["export_m666_1_c"] is True
-    assert ms["structural_compliance_scalar_mm_per_n"] == pytest.approx(c_struct_true, abs=1e-3)
-    assert _m666_from_plan(plan) is None
-    m666_1_cmd = _m666_1_from_plan(plan)
-    assert m666_1_cmd is not None and m666_1_cmd.startswith("M666.1 C")
-    exported_c = [float(v) for v in m666_1_cmd.split("C", 1)[1].split(":")]
-    assert exported_c == pytest.approx([c_struct_true] * n, abs=1e-3)
-
-    # Fitted physical_model MUST match the exported model (no absorbed rope-stiffness multiplier!).
-    assert pm.spring_k_multiplier == pytest.approx(1.0)
-    assert pm.rope_stiffness_n is None
-    assert pm.structural_compliance_mm_per_n is not None
-    assert list(pm.structural_compliance_mm_per_n) == pytest.approx(ms["structural_compliance_mm_per_n"], abs=1e-6)
-    assert plan["pose_fit"]["physical_model"].spring_k_multiplier == pytest.approx(1.0)
-    assert list(plan["pose_fit"]["physical_model"].structural_compliance_mm_per_n) == pytest.approx(
-        ms["structural_compliance_mm_per_n"], abs=1e-6,
-    )
-    # Anchors and residuals must reflect the coherent L1+L3 model accurately.
-    assert plan["pose_fit"]["rms_mm"] < 0.05
-    np.testing.assert_allclose(plan["anchors"], anchors, atol=2.0)
-
-    # Jackknife uncertainty also runs cleanly on the same L1+L3 physical model.
-    jk = plan_anchor_uncertainty_details(plan, reestimate_stiffness=True)
-    assert jk["uncertainty_mm"] is not None and np.isfinite(jk["uncertainty_mm"])
-    assert jk["fold_stiffness_reestimated"] == len(sweep_cfgs)
 
 
 def test_remaining2_joint_and_fixed_ea_identification_clear_stale_structural_compliance():
@@ -2126,337 +1816,3 @@ def test_remaining3_l3_automatic_export_guards_residuals_bounds_and_antiphase_pa
     assert l3_paired["export_acceptable"] is True
     assert l3_paired["structural_compliance_mm_per_n"] == pytest.approx(0.08, abs=1e-4)
     assert l3_paired["rms_mm"] < 1e-4
-
-
-@pytest.fixture
-def corrective_refit_case(tmp_path):
-    import json
-    from autocal.active_learning import SweepConfig
-    from autocal.pose_planning import predict_sweep_positions
-
-    anchors = np.asarray(HP3_ANCHORS, dtype=float)
-    n = anchors.shape[0]
-    radius = 30.0
-    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
-    home_dist = np.linalg.norm(anchors, axis=1)
-
-    sweep_cfgs = [
-        SweepConfig((0, 3), (250.0, -150.0), 1, 2),
-        SweepConfig((1, 3), (250.0, -150.0), 2, 0),
-        SweepConfig((2, 3), (250.0, -150.0), 0, 1),
-    ]
-    sweeps = []
-    for sw_idx, cfg in enumerate(sweep_cfgs):
-        pos = predict_sweep_positions(anchors, cfg, 6, 0.35)
-        rel = np.linalg.norm(anchors[None, :, :] - pos[:, None, :], axis=2) - home_dist[None, :]
-        sweeps.append({
-            "id": f"s{sw_idx}",
-            "fixed_anchors": list(cfg.fixed_anchors),
-            "fixed_lengths": [float(d) for d in cfg.fixed_deltas_mm],
-            "drive_anchor": int(cfg.drive_anchor),
-            "sensor_anchor": int(cfg.sensor_anchor),
-            "data_points": [
-                {
-                    "l_drive": float(rel[p, cfg.drive_anchor]),
-                    "l_sensor": float(rel[p, cfg.sensor_anchor]),
-                    "raw_angles_deg": (rel[p] / mm_per_deg).tolist(),
-                    "sensor_force_n": 10.0,
-                }
-                for p in range(len(pos))
-            ],
-            "metadata": {
-                "sensor_force_profile": False,
-                "compliance_probes": [{
-                    "sensor_anchor": int(cfg.sensor_anchor),
-                    "drive_anchor": int(cfg.drive_anchor),
-                    "held_anchors": [a for a in range(n) if a != cfg.sensor_anchor],
-                    "levels": [{"force_n": 2.0, "mu_deg": [0.0] * n}, {"force_n": 12.0, "mu_deg": [0.0] * n}],
-                }],
-            },
-        })
-
-    ds_path = tmp_path / "failed_corrective_refit.json"
-    ds_path.write_text(json.dumps({
-        "version": "1.0",
-        "machine_type": "hangprinter_3",
-        "num_anchors": n,
-        "dimensions": 3,
-        "config": {
-            "mm_per_degree": mm_per_deg.tolist(),
-            "stiffness_provenance": "intrinsic_known",
-            "m666_before_data_collection": {
-                "S": 100_000.0, "W": 1.0, "U": [1.0] * n, "N": [1.0] * n, "Y": [200.0] * n,
-                "R": [radius] * n, "K": 0.0, "V": 0, "Q": 0.0,
-            },
-            "force_tuning": {"force_low_n": 0.05, "force_mid_n": 10.0, "force_max_n": 25.0},
-        },
-        "sweeps": sweeps,
-    }))
-
-    common_kwargs = dict(
-        solve_restarts=1, solve_iterations=50, solve_optimizer="L-BFGS-B",
-        pointwise_residual_mode="sampson", pointwise_filtering=False, pointwise_global_mad=False,
-        sweep_wise_filtering=False, sweep_metric="median", use_noise_mean=False,
-        sigma_source="auto", robust_debug=False, residuals_csv=None, generate_report=False,
-        find_radii="off", find_buildup_factor="off", base_radii=None, buildup_factor=None,
-        r0_bounds=None, b_bounds=None, r0_prior_sigma_mm=None, b_prior_sigma=None,
-        spool_outer_iters=1, theta0_mode="zero", line_width=0.5, sigma_floor_mm=None,
-        fd_eps_mm=1.0, regularization=1e-6, collector_args=(),
-        fit_home_offsets=False, fit_stretch_varpro=False,
-        stiffness_provenance="intrinsic_known", initial_guess=anchors,
-    )
-    return ds_path, common_kwargs
-
-
-@pytest.mark.parametrize("fit_home_offsets", [False, True])
-def test_initial_probe_refit_failure_keeps_geometry_and_friction(corrective_refit_case, monkeypatch, fit_home_offsets):
-    from dataclasses import replace
-    import autocal.fit_stage as fit_stage
-
-    ds_path, options = corrective_refit_case
-    c = (0.08,) * len(options["initial_guess"])
-    proposal = {
-        "source": "compliance_probe_joint_l1_l3",
-        "stiffness_provenance": "joint_identified",
-        "intrinsic_rope_stiffness_n": 50_000.0,
-        "structural_compliance_mm_per_n": c,
-        "export_m666_s": True,
-        "export_m666_1_c": True,
-    }
-    original_fit = fit_stage.fit_pose_least_squares
-    baseline = []
-    attempts = []
-    winding_anchors = tuple(map(tuple, options["initial_guess"]))
-
-    def fit(*args, **kwargs):
-        attempts.append(kwargs["fit_home_offsets"])
-        if kwargs.get("structural_compliance_mm_per_n") == c:
-            assert kwargs["sheave_friction_n"] == 0.4
-            assert kwargs["winding_model"] is baseline[0]["physical_model"]
-            return {"success": False, "message": "synthetic initial corrective refit failure"}
-        result = original_fit(*args, **kwargs)
-        result["physical_model"] = replace(result["physical_model"], winding_anchors=winding_anchors)
-        baseline.append(result)
-        return result
-
-    def resolve(*args, **kwargs):
-        assert kwargs["winding_anchors"] == winding_anchors
-        return proposal
-
-    monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fit)
-    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", resolve)
-    monkeypatch.setattr(fit_stage, "fit_sheave_friction_from_pairs", lambda *a, **kw: {"sheave_friction_n": 0.4})
-    result = fit_stage.fit_ellipse_dataset(ds_path, **{**options, "fit_home_offsets": fit_home_offsets})
-
-    assert attempts == [fit_home_offsets, fit_home_offsets]
-    np.testing.assert_array_equal(result["anchors"], baseline[0]["anchors"])
-    np.testing.assert_array_equal(result["home_offsets_mm"], baseline[0]["home_offsets_mm"])
-    assert result["physical_model"].spring_k_multiplier == 1.0
-    assert result["physical_model"].structural_compliance_mm_per_n is None
-    assert result["physical_model"].rope_stiffness_n is None
-    assert result["physical_model"].sheave_friction_n == 0.0
-    assert result["sheave_friction"] is None
-    assert result["measured_stiffness"]["corrective_refit_failed"]
-    assert "corrective_refit_failed" in result["warnings"]
-    assert _m666_from_plan(result) is None
-    assert _m666_1_from_plan(result) is None
-
-
-def test_edge1_failed_corrective_refit_atomically_reverts_model_and_export(corrective_refit_case, monkeypatch):
-    """Keep earlier applied values after the final corrective refit fails."""
-    import autocal.fit_stage as fit_stage
-
-    ds_path, common_kwargs = corrective_refit_case
-    n = len(common_kwargs["initial_guess"])
-
-    # Subcase A: initial fit accepts c=0.08, final resolve proposes c=0.14, corrective refit fails ->
-    # must atomically keep c=0.08 in BOTH physical_model AND exported M666.1 C!
-    accepted_08 = {
-        "source": "compliance_probe_l3_fixed_ea",
-        "interpretation": "structural_compliance_given_known_rope_ea",
-        "configured_stiffness_provenance": "intrinsic_known",
-        "stiffness_provenance": "intrinsic_known",
-        "export_m666_s": False,
-        "export_m666_1_c": True,
-        "structural_compliance_mm_per_n": [0.08] * n,
-        "structural_compliance_scalar_mm_per_n": 0.08,
-    }
-    candidate_14 = {
-        **accepted_08,
-        "structural_compliance_mm_per_n": [0.14] * n,
-        "structural_compliance_scalar_mm_per_n": 0.14,
-    }
-    resolve_calls = {"n": 0}
-
-    def fake_resolve_a(*_a, **_kw):
-        resolve_calls["n"] += 1
-        return accepted_08 if resolve_calls["n"] == 1 else candidate_14
-
-    orig_fit = fit_stage.fit_pose_least_squares
-
-    def fake_fit_fail_on_14(*args, **kwargs):
-        c_arg = kwargs.get("structural_compliance_mm_per_n")
-        if c_arg is not None and abs(float(c_arg[0]) - 0.14) < 1e-6:
-            return {"success": False, "message": "synthetic corrective refit failure"}
-        return orig_fit(*args, **kwargs)
-
-    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", fake_resolve_a)
-    monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fake_fit_fail_on_14)
-
-    res_a = fit_stage.fit_ellipse_dataset(ds_path, **common_kwargs)
-    assert "corrective_refit_failed" in res_a["warnings"]
-    assert res_a["physical_model"].structural_compliance_mm_per_n == pytest.approx((0.08,) * n)
-    assert res_a["measured_stiffness"]["export_m666_1_c"] is True
-    assert res_a["measured_stiffness"]["structural_compliance_mm_per_n"] == pytest.approx([0.08] * n)
-    assert res_a["measured_stiffness"]["corrective_refit_failed"] is True
-    assert _m666_1_from_plan(res_a) == "M666.1 C0.080000:0.080000:0.080000:0.080000"
-
-    # Subcase B: initial fit accepted no L1/L3 export, final resolve proposes joint M666 S + M666.1 C,
-    # corrective refit fails -> must keep original model (None overrides) AND block both exports!
-    candidate_joint = {
-        "source": "compliance_probe_joint_l1_l3",
-        "interpretation": "intrinsic_rope_ea",
-        "configured_stiffness_provenance": "unverified",
-        "stiffness_provenance": "joint_identified",
-        "export_m666_s": True,
-        "export_m666_1_c": True,
-        "intrinsic_rope_stiffness_n": 50_000.0,
-        "stiffness_n": 50_000.0,
-        "structural_compliance_mm_per_n": [0.11] * n,
-        "structural_compliance_scalar_mm_per_n": 0.11,
-    }
-    resolve_calls["n"] = 0
-
-    def fake_resolve_b(*_a, **_kw):
-        resolve_calls["n"] += 1
-        return None if resolve_calls["n"] == 1 else candidate_joint
-
-    def fake_fit_fail_on_joint(*args, **kwargs):
-        if kwargs.get("rope_stiffness_n") is not None:
-            return {"success": False, "message": "synthetic joint corrective refit failure"}
-        return orig_fit(*args, **kwargs)
-
-    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", fake_resolve_b)
-    monkeypatch.setattr(fit_stage, "fit_pose_least_squares", fake_fit_fail_on_joint)
-
-    res_b = fit_stage.fit_ellipse_dataset(ds_path, **{**common_kwargs, "stiffness_provenance": "unverified"})
-    assert "corrective_refit_failed" in res_b["warnings"]
-    assert res_b["physical_model"].spring_k_multiplier == pytest.approx(1.0)
-    assert res_b["physical_model"].structural_compliance_mm_per_n is None
-    assert res_b["physical_model"].rope_stiffness_n is None
-    assert res_b["measured_stiffness"]["export_m666_s"] is False
-    assert res_b["measured_stiffness"]["export_m666_1_c"] is False
-    assert res_b["measured_stiffness"]["export_blocked_reason"] == "corrective_refit_failed"
-    assert _m666_from_plan(res_b) is None
-    assert _m666_1_from_plan(res_b) is None
-
-    # A proposal inside the refit tolerance must export the applied value.
-    # This difference is small enough to skip the refit, but visible in M666.1.
-    resolve_calls["n"] = 0
-    near_08 = {
-        **accepted_08,
-        "structural_compliance_mm_per_n": [0.080009] * n,
-        "structural_compliance_scalar_mm_per_n": 0.080009,
-    }
-
-    def fake_resolve_near(*_a, **_kw):
-        resolve_calls["n"] += 1
-        return accepted_08 if resolve_calls["n"] == 1 else near_08
-
-    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", fake_resolve_near)
-    res_near = fit_stage.fit_ellipse_dataset(ds_path, **common_kwargs)
-    assert res_near["physical_model"].structural_compliance_mm_per_n == (0.08,) * n
-    assert _m666_1_from_plan(res_near) == _m666_1_from_plan(res_a)
-    assert "corrective_refit_failed" not in res_near["measured_stiffness"]
-
-
-def test_edge2_spool_fitting_keeps_identified_l1_l3_diagnostic_only(tmp_path, monkeypatch):
-    """Edge case 2 (P2): spool-fitting workflows do not run the L1/L3 corrective refit,
-    so any newly identified L1/L3 parameters must remain diagnostic-only (never exported)."""
-    import json
-    import autocal.fit_stage as fit_stage
-    from autocal.active_learning import SweepConfig
-    from autocal.pose_planning import predict_sweep_positions
-
-    anchors = np.asarray(HP3_ANCHORS, dtype=float)
-    n = anchors.shape[0]
-    radius = 30.0
-    mm_per_deg = np.full(n, 2.0 * np.pi * radius / 360.0)
-    home_dist = np.linalg.norm(anchors, axis=1)
-
-    sweep_cfgs = [
-        SweepConfig((0, 3), (250.0, -150.0), 1, 2),
-        SweepConfig((1, 3), (250.0, -150.0), 2, 0),
-        SweepConfig((2, 3), (250.0, -150.0), 0, 1),
-    ]
-    sweeps = []
-    for sw_idx, cfg in enumerate(sweep_cfgs):
-        pos = predict_sweep_positions(anchors, cfg, 6, 0.35)
-        rel = np.linalg.norm(anchors[None, :, :] - pos[:, None, :], axis=2) - home_dist[None, :]
-        sweeps.append({
-            "id": f"s{sw_idx}",
-            "fixed_anchors": list(cfg.fixed_anchors),
-            "fixed_lengths": [float(d) for d in cfg.fixed_deltas_mm],
-            "drive_anchor": int(cfg.drive_anchor),
-            "sensor_anchor": int(cfg.sensor_anchor),
-            "data_points": [
-                {
-                    "l_drive": float(rel[p, cfg.drive_anchor]),
-                    "l_sensor": float(rel[p, cfg.sensor_anchor]),
-                    "raw_angles_deg": (rel[p] / mm_per_deg).tolist(),
-                    "sensor_force_n": 10.0,
-                }
-                for p in range(len(pos))
-            ],
-            "metadata": {"sensor_force_profile": False},
-        })
-
-    ds_path = tmp_path / "spool_fit_l1_l3.json"
-    ds_path.write_text(json.dumps({
-        "version": "1.0",
-        "machine_type": "hangprinter_3",
-        "num_anchors": n,
-        "dimensions": 3,
-        "config": {
-            "mm_per_degree": mm_per_deg.tolist(),
-            "m666_before_data_collection": {
-                "S": 100_000.0, "W": 1.0, "U": [1.0] * n, "N": [1.0] * n, "Y": [200.0] * n,
-                "R": [radius] * n, "O": [1] * n, "L": [20] * n, "H": [20] * n,
-                "K": 0.0, "V": 0, "Q": 0.0,
-            },
-            "force_tuning": {"force_low_n": 0.05, "force_mid_n": 10.0, "force_max_n": 25.0},
-        },
-        "sweeps": sweeps,
-    }))
-
-    monkeypatch.setattr(fit_stage, "resolve_measured_stiffness", lambda *_a, **_kw: {
-        "source": "compliance_probe_joint_l1_l3",
-        "interpretation": "intrinsic_rope_ea",
-        "configured_stiffness_provenance": "unverified",
-        "stiffness_provenance": "joint_identified",
-        "export_m666_s": True,
-        "export_m666_1_c": True,
-        "intrinsic_rope_stiffness_n": 55_000.0,
-        "stiffness_n": 55_000.0,
-        "structural_compliance_mm_per_n": [0.09] * n,
-        "structural_compliance_scalar_mm_per_n": 0.09,
-    })
-
-    fit = fit_stage.fit_ellipse_dataset(
-        ds_path,
-        solve_restarts=1, solve_iterations=50, solve_optimizer="L-BFGS-B",
-        pointwise_residual_mode="sampson", pointwise_filtering=False, pointwise_global_mad=False,
-        sweep_wise_filtering=False, sweep_metric="median", use_noise_mean=False,
-        sigma_source="auto", robust_debug=False, residuals_csv=None, generate_report=False,
-        find_radii="global", find_buildup_factor="off", base_radii=None, buildup_factor=None,
-        r0_bounds=None, b_bounds=None, r0_prior_sigma_mm=None, b_prior_sigma=None,
-        spool_outer_iters=1, theta0_mode="zero", line_width=0.5, sigma_floor_mm=None,
-        fd_eps_mm=1.0, regularization=1e-6, collector_args=(),
-        fit_home_offsets=False, fit_stretch_varpro=False, initial_guess=anchors,
-    )
-    assert fit["measured_stiffness"]["export_m666_s"] is False
-    assert fit["measured_stiffness"]["export_m666_1_c"] is False
-    assert fit["measured_stiffness"]["export_blocked_reason"] == "spool_fit_l1_l3_diagnostic_only"
-    m666_cmd = _m666_from_plan(fit)
-    assert m666_cmd is not None and "R" in m666_cmd and " S" not in m666_cmd
-    assert _m666_1_from_plan(fit) is None

@@ -15,11 +15,12 @@ from autocal.pose_fit import HOME_OFFSET_PRIOR_SIGMA_MM, MIN_RANGE_SCALE_MM, REJ
 from autocal.joint_travel import joint_ranges
 from autocal.range_information import geometric_jacobian, project_pose_orthogonal
 from autocal.range_model import fit_point_positions, load_response
-from autocal.stretch_varpro import PRIOR_K_SIGMA
 from autocal.swivel_pulley import line_geometry
 from autocal.theoretical_ellipse import (
     anchor_opt_vec_to_matrix, anchors_matrix_to_opt_vec, get_anchor_opt_bounds,
 )
+
+PRIOR_K_SIGMA = 0.35
 
 
 class RecoverableFitError(ValueError):

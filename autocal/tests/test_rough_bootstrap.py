@@ -229,24 +229,24 @@ def test_legacy_force_aware_bootstrap_can_resume_but_new_bootstraps_require_prof
     assert bootstrap.bootstrap_state_error(path)
 
 
-@pytest.mark.parametrize("reject", [None, "rough_extra_1", "equal_strain_4"])
+@pytest.mark.parametrize("reject", [None, "rough_extra_1"])
 def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reject):
+    import copy
     path = tmp_path / "sweeps.json"
     rough = _dataset()
     rough["version"] = "2.0"
+    rough["config"]["m666_before_data_collection"] = {"S": 20000., "W": 0.5, "U": [1] * 4, "N": [1] * 4, "Y": [0] * 4}
+    rough["config"]["force_tuning"] = {"force_low_n": 0.05, "force_mid_n": 0.5, "force_max_n": 5.0}
     counts = []
 
     def collect(self, command):
         output = command[command.index("--output-file") + 1]
-        measured = rough.copy()
-        if "--sensor-force-profile" in command:
-            counts.append(("profiled", int(command[command.index("--completed-sweeps") + 1])))
-            measured["sweeps"] = [{**rough["sweeps"][0], "metadata": {"sensor_force_profile": True}}]
-        elif "--fixed-targets" in command:
+        measured = copy.deepcopy(rough)
+        if "--fixed-targets" in command:
             counts.append(("rough", int(command[command.index("--completed-sweeps") + 1])))
             measured["sweeps"] = [rough["sweeps"][0].copy()]
         if reject and output.endswith(f".{reject}.json"):
-            measured.update(sweeps=[], acquisition_rejections=[{"reason": "no coupled interval"}])
+            measured["sweeps"] = []
         for index, sweep in enumerate(measured["sweeps"]):
             sweep["id"] = str(index)
         ac._write_json(output, measured)
@@ -254,29 +254,24 @@ def test_bootstrap_requires_each_planned_measurement(tmp_path, monkeypatch, reje
     def assess(dataset, **kwargs):
         return {"anchors": ANCHORS}, {"ready": len(dataset["sweeps"]) == 4}
 
-    class BootstrapComplete(Exception):
+    class JointStarted(Exception):
         pass
-
-    def write_state(dataset_path, stage, **details):
-        bootstrap.write_bootstrap_state(dataset_path, stage, **details)
-        if stage == "complete":
-            raise BootstrapComplete
 
     monkeypatch.setattr(ac.BrowserCollector, "collect", collect)
     monkeypatch.setattr(ac, "assess_rough_geometry", assess)
     monkeypatch.setattr(ac, "next_rough_sweep", lambda *args, **kwargs: ac.dataset_sweep_configs(rough)[0])
-    monkeypatch.setattr(ac, "write_sensor_force_profile", lambda *args: True)
-    monkeypatch.setattr(ac, "write_bootstrap_state", write_state)
-    argv = ["--sim", "--no-stretch-varpro", "--machine-type", rough["machine_type"], "--dataset", str(path)]
+    monkeypatch.setattr(ac, "collect_joint_paths", lambda *args, **kwargs: (_ for _ in ()).throw(JointStarted()))
+    argv = ["--sim", "--machine-type", rough["machine_type"], "--dataset", str(path),
+            "--collector-args", "--server", "http://127.0.0.1:12345"]
     if reject:
         assert ac.main(argv) == 2
         state = json.loads(path.with_suffix(".bootstrap_state.json").read_text())
         assert state["stage"] == "failed" and reject in state["reason"]
         assert bootstrap.bootstrap_state_error(path)
         return
-    with pytest.raises(BootstrapComplete):
+    with pytest.raises(JointStarted):
         ac.main(argv)
-    assert counts == [("rough", 3), *(("profiled", i) for i in range(4))]
+    assert counts == [("rough", 3)]
     assert len(json.loads(path.read_text())["sweeps"]) == 4
 
 
