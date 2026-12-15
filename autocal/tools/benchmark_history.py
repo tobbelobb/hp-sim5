@@ -269,6 +269,10 @@ def execution_fingerprint(commit):
     """Hash the CI benchmark harness separately from simulated runtime inputs."""
     _, blobs = runtime_files(commit, FINGERPRINT_VERSION)
     inputs = [(path, blobs.get(path)) for path in EXECUTION_INPUTS]
+    action = '.github/actions/autocal-benchmark/action.yml'
+    # Keep execution hashes for commits before the composite action was introduced.
+    if action in blobs:
+        inputs.append((action, blobs[action]))
     return hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
 
 

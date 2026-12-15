@@ -27,7 +27,7 @@ jobs:
           - name: Slow integration
             suite: slow
           # Keep each group serial so the live firmware and simulator have the
-          # runner to themselves. Four slots per group are uploaded below.
+          # runner to themselves. Each slot uploads before the next one starts.
           - name: Autocal A
             suite: benchmark
             machines: hangprinter_4 hangprinter_5_pulley_reduced hangprinter_3_hyst_stickslip slideprinter
@@ -149,45 +149,30 @@ jobs:
             ${{ runner.temp }}/slow-integration/**/build.log
             ${{ runner.temp }}/hp5r-smoke/**/*.log
             ${{ runner.temp }}/hp5r-smoke/**/encoder-samples.json
-      - name: HP5r replay and smoke on the full benchmark revision
-        id: hp5r-smoke
-        if: steps.benchmark.outputs.smoke == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/autocal-benchmark/hangprinter_5_pulley_reduced_hyst_stickslip"
-          .venv/bin/python -m pytest -v --durations=2 -m "not heavy" autocal/tests/test_hp5r_autocal.py --basetemp="$RUNNER_TEMP/autocal-benchmark/hangprinter_5_pulley_reduced_hyst_stickslip/hp5r-smoke"
-      - name: Run and review each selected benchmark
-        if: "!cancelled() && steps.benchmark.outputs.run == 'true'"
-        env:
-          MACHINES: ${{ steps.benchmark.outputs.machines }}
-          BUILD_OUTCOME: ${{ steps.build.outcome }}
-          HP5R_SMOKE_OUTCOME: ${{ steps.hp5r-smoke.outcome }}
-        run: |
-          read -ra machines <<< "$MACHINES"
-          python3 scripts/autocal_benchmark_ci.py run "$RUNNER_TEMP/autocal-benchmark" "${machines[@]}"
-      - uses: actions/upload-artifact@v6
+      - name: Benchmark and upload ${{ steps.benchmark.outputs.slot1 }}
         if: "!cancelled() && steps.benchmark.outputs.slot1 != ''"
+        uses: ./.github/actions/autocal-benchmark
         with:
-          name: benchmark-${{ steps.benchmark.outputs.slot1 }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot1 }}/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v6
+          machine: ${{ steps.benchmark.outputs.slot1 }}
+          build-outcome: ${{ steps.build.outcome }}
+      - name: Benchmark and upload ${{ steps.benchmark.outputs.slot2 }}
         if: "!cancelled() && steps.benchmark.outputs.slot2 != ''"
+        uses: ./.github/actions/autocal-benchmark
         with:
-          name: benchmark-${{ steps.benchmark.outputs.slot2 }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot2 }}/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v6
+          machine: ${{ steps.benchmark.outputs.slot2 }}
+          build-outcome: ${{ steps.build.outcome }}
+      - name: Benchmark and upload ${{ steps.benchmark.outputs.slot3 }}
         if: "!cancelled() && steps.benchmark.outputs.slot3 != ''"
+        uses: ./.github/actions/autocal-benchmark
         with:
-          name: benchmark-${{ steps.benchmark.outputs.slot3 }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot3 }}/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v6
+          machine: ${{ steps.benchmark.outputs.slot3 }}
+          build-outcome: ${{ steps.build.outcome }}
+      - name: Benchmark and upload ${{ steps.benchmark.outputs.slot4 }}
         if: "!cancelled() && steps.benchmark.outputs.slot4 != ''"
+        uses: ./.github/actions/autocal-benchmark
         with:
-          name: benchmark-${{ steps.benchmark.outputs.slot4 }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/autocal-benchmark/${{ steps.benchmark.outputs.slot4 }}/
-          if-no-files-found: error
+          machine: ${{ steps.benchmark.outputs.slot4 }}
+          build-outcome: ${{ steps.build.outcome }}
 
   collect-benchmark-history:
     if: "!cancelled() && github.ref_name == github.event.repository.default_branch"

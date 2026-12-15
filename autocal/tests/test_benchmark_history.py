@@ -457,7 +457,22 @@ def test_ci_groups_keep_machine_coverage(monkeypatch, event, branch, expected):
     assert sorted(m for group in groups for m in ci.plan(group)) == sorted(expected)
 
 
-def test_group_preserves_independent_failures_and_reviews(tmp_path, monkeypatch):
+def test_execution_fingerprint_tracks_benchmark_action_without_rehashing_old_revisions(monkeypatch):
+    import hashlib
+
+    blobs = dict.fromkeys(history.EXECUTION_INPUTS, 'blob')
+    monkeypatch.setattr(history, 'runtime_files', lambda *args: ({}, blobs))
+    old_inputs = [(path, blobs[path]) for path in history.EXECUTION_INPUTS]
+    assert history.execution_fingerprint('before') == hashlib.sha256(json.dumps(old_inputs).encode()).hexdigest()
+
+    action = '.github/actions/autocal-benchmark/action.yml'
+    blobs[action] = 'first definition'
+    first = history.execution_fingerprint('first')
+    blobs[action] = 'second definition'
+    assert history.execution_fingerprint('second') != first
+
+
+def test_benchmark_runs_record_independent_failures_and_reviews(tmp_path, monkeypatch):
     machines = ['hangprinter_3', 'hangprinter_5', ci.HP5R_STRESS]
     summary = tmp_path / 'summary'
     monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(summary))
@@ -477,20 +492,20 @@ def test_group_preserves_independent_failures_and_reviews(tmp_path, monkeypatch)
         return subprocess.CompletedProcess(command, int(machine != machines[-1]))
 
     monkeypatch.setattr(ci.subprocess, 'run', pytest_run)
-    assert ci.run_group(machines, tmp_path) == 1
+    assert [ci.run_benchmark(machine, tmp_path) for machine in machines] == [1, 1, 0]
     assert [history.read_results(tmp_path / m / f'{m}.jsonl')[0]['status'] for m in machines] == [
         'setup-failed', 'timeout', 'ok']
     assert summary.read_text().count('### Autocal') == 3
     assert summary.read_text().count('HP5r replay and smoke') == 1
 
 
-def test_group_setup_failure_records_every_machine(tmp_path, monkeypatch):
+def test_benchmark_setup_failure_records_each_selected_machine(tmp_path, monkeypatch):
     monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(tmp_path / 'summary'))
     monkeypatch.setenv('BUILD_OUTCOME', 'skipped')
     monkeypatch.setattr(ci, 'measurement', lambda commit, machine, ci: dict(commit=commit, machine=machine))
     machines = ['slideprinter', 'hangprinter_4']
-    assert ci.run_group(machines, tmp_path) == 1
     for machine in machines:
+        assert ci.run_benchmark(machine, tmp_path) == 1
         row, = history.read_results(tmp_path / machine / f'{machine}.jsonl')
         assert row['machine'] == machine and row['status'] == 'setup-failed'
 
