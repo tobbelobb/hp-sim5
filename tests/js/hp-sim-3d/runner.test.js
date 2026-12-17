@@ -89,6 +89,7 @@ test('hidden tabs step on the worker clock and keep tracing; visible tabs step a
   clocks[0].tick(1400);
   expect(world.update).toHaveBeenCalledTimes(beforeVisible);
   const frame = requestAnimationFrame.mock.calls[0][0];
+  performance.now.mockReturnValue(1400);
   frame(1400);
   expect(world.update.mock.calls.length - beforeVisible).toBeGreaterThanOrEqual(99);
   expect(render.update).toHaveBeenCalledTimes(1);
@@ -172,6 +173,26 @@ function wallClock(start = 1000) {
   performance.now.mockImplementation(() => clock.now);
   return clock;
 }
+
+test('print start and resume advance even if the animation timeline trails performance.now()', () => {
+  const clock = wallClock(61_000);
+  const { resources } = setup();
+  document.hidden = false;
+  const nextFrame = () => {
+    clock.now += 20;
+    requestAnimationFrame.mock.calls.at(-1)[0](clock.now - 60_000);
+  };
+  controls.reset({ autoPause: false });
+  const simulation = resources.get('researchClock');
+  nextFrame();
+  expect(simulation.time).toBeCloseTo(0.02, 2);
+  controls.pause();
+  const pausedTime = simulation.time;
+  clock.now += 1000;
+  controls.resume();
+  nextFrame();
+  expect(simulation.time - pausedTime).toBeCloseTo(0.02, 2);
+});
 
 test.each([
   ['requestAnimationFrame', () => ({ update: jest.fn(), requestRender: jest.fn() })],
