@@ -838,11 +838,15 @@ export class RenderSystem3D {
       this.extrusionPointCloud.clear();
       this.drawnExtrusionCount = 0;
     }
+    // A theme switch redraws old beads too. Their recorded colour belongs to
+    // the previous theme, while the machine's current swatch follows the new one.
+    const machineColors = world.getResource('machineColors');
     for (let i = this.drawnExtrusionCount; i < extrusions.length; i += 1) {
       const ext = extrusions[i];
       const pt = getExtrusionPoint(ext, extruderComp);
       if (pt) {
-        this.extrusionPointCloud.appendPoint(pt.x, pt.y, pt.z, ext?.qualityColor || this.colorTheme.print || ext?.color || DEFAULT_CABLE_COLOR);
+        const color = ext.qualityColor || machineColors?.get(ext.machineId)?.extrusionColor || ext.color || DEFAULT_CABLE_COLOR;
+        this.extrusionPointCloud.appendPoint(pt.x, pt.y, pt.z, color);
       }
     }
     this.extrusionPointCloud.flushUpdates();
@@ -1473,6 +1477,14 @@ class AppendOnlyPointCloud {
       fragmentShader: BEAD_FRAGMENT_SHADER,
       vertexColors: true,
       alphaToCoverage: true,
+      // Coverage already selects the samples to paint. Preserve the opaque
+      // stage alpha so the browser doesn't add the page background a second
+      // time along every bead, washing out thin trails on light themes.
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.ZeroFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
     });
     this.chunks = [];
     this.totalPoints = 0;

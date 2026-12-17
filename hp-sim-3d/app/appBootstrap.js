@@ -177,6 +177,7 @@ export function createHpSimApp({
     world,
     state,
     toggles: dom,
+    onColorThemeChanged: () => controllers.machines.updatePrintColors(),
     onLineLayeringChanged: () => controllers.commands?.handleUserReset?.(),
     canChangeLineLayering: () => !controllers.commands?.isFinishAsapActive(),
   });

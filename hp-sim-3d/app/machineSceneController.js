@@ -2,6 +2,8 @@ import { resolvePresetCommand } from './commandPresetResolver.js';
 import { OpenText as UsdOpenText, getAttribute } from '../../src/js/usd/stage.js';
 import { bakeCableSceneUsdaSource } from '../../src/js/usd/cable_scene_baker.js';
 import { buildScenePlan, setupScene } from './setupScene.js';
+import { PRESET_COLORS } from './machineColors.js';
+import { resolveColorTheme } from '../../src/js/cable_joints_3d/color_themes.js';
 import { machineForScene } from '../../machines/catalog.js';
 
 async function fetchUsdaText(url) {
@@ -104,7 +106,6 @@ export function createMachineSceneController({
   getCommands = () => null,
 } = {}) {
   const presetOptionInputs = new Map();
-  const presetOptionLabels = new Map();
   const presetOptionColorChips = new Map();
 
   const getMachines = () => state.machines;
@@ -144,61 +145,36 @@ export function createMachineSceneController({
     return entry.sourcePromise;
   }
 
-  function applyColorChipTint(chip, tintHex) {
-    if (!chip) return;
-    const hasTint = typeof tintHex === 'string' && tintHex.trim().length > 0;
-    if (hasTint) chip.style.backgroundColor = tintHex;
-    else chip.style.removeProperty('background-color');
-    chip.classList.toggle('sim-machines-option-color--empty', !hasTint);
-  }
-
-  function createColorChip(tintHex) {
+  function createColorChip(color) {
     const chip = document.createElement('span');
     chip.className = 'sim-machines-option-color';
     chip.setAttribute('aria-hidden', 'true');
-    applyColorChipTint(chip, tintHex);
+    if (color) chip.style.backgroundColor = color;
+    else chip.classList.add('sim-machines-option-color--empty');
     return chip;
   }
 
-  function applyPresetMachineTint(sourceKey, tintHex) {
-    if (sourceKey && catalog.has(sourceKey)) catalog.get(sourceKey).tintColor = tintHex ?? null;
-    for (const machine of state.machines) {
-      if (machine.sourceKey !== sourceKey) continue;
-      machine.tintColor = tintHex ?? null;
-      quality?.ensureQualityMonitorForMachine?.(machine);
-    }
-    applyColorChipTint(presetOptionColorChips.get(sourceKey), tintHex);
-    const label = presetOptionLabels.get(sourceKey);
-    if (label) {
-      if (tintHex) label.dataset.tintColor = tintHex;
-      else label.removeAttribute('data-tint-color');
-    }
+  function presetColor(key) {
+    const theme = resolveColorTheme(world.getResource('colorTheme'));
+    return PRESET_COLORS[key]?.[theme.printPalette];
   }
 
-  function loadPresetTintColor(sourceKey) {
-    const entry = sourceKey ? catalog.get(sourceKey) : null;
-    if (!entry) return Promise.resolve(null);
-    if (entry.tintColorLoaded) {
-      applyPresetMachineTint(sourceKey, entry.tintColor);
-      return Promise.resolve(entry.tintColor);
+  function updatePrintColors() {
+    for (const [key, chip] of presetOptionColorChips) {
+      chip.style.backgroundColor = presetColor(key);
     }
-    if (!entry.tintColorPromise) {
-      entry.tintColorPromise = (async () => {
-        try {
-          const stage = openBakedUsdaStage(await loadCatalogUsdaSource(sourceKey), true);
-          entry.tintColor = extractMachineColors(stage, findScenePrimPath(stage)).tintColor || null;
-        } catch (error) {
-          console.warn(`hp-sim-3d: unable to read tint color for USDA preset ${sourceKey}.`, error);
-          entry.tintColor = null;
-        } finally {
-          entry.tintColorLoaded = true;
-          entry.tintColorPromise = null;
-          applyPresetMachineTint(sourceKey, entry.tintColor);
-        }
-        return entry.tintColor;
-      })();
+    const colors = world.getResource('machineColors');
+    for (const machine of state.machines) {
+      const color = presetColor(machine.sourceKey);
+      if (!color) continue;
+      machine.tintColor = color;
+      const record = colors?.get(machine.id);
+      if (record) {
+        record.tintColor = color;
+        record.extrusionColor = color;
+      }
+      quality?.ensureQualityMonitorForMachine?.(machine);
     }
-    return entry.tintColorPromise;
   }
 
   function registerMachine(stage, { name = null, sourceKey = null, sourceUrl = null, sourceText = null } = {}) {
@@ -214,25 +190,18 @@ export function createMachineSceneController({
       throw new Error(`Unable to load USDA ${name || sourceKey || scenePrimPath}. ${error.message}`, { cause: error });
     }
     const { tintColor, extrusionColor } = extractMachineColors(stage, scenePrimPath);
+    const printColor = presetColor(sourceKey) || extrusionColor || tintColor;
     const machine = {
       id: `machine-${state.machineIdCounter++}`,
       stage,
       palette: createTintPalette(tintColor),
-      tintColor,
-      extrusionColor,
+      tintColor: printColor,
       name: name || null,
       scenePrimPath,
       sourceKey: sourceKey || null,
       sourceUrl: sourceUrl || null,
       sourceText: typeof sourceText === 'string' ? sourceText : null,
     };
-    if (sourceKey && catalog.has(sourceKey)) {
-      const entry = catalog.get(sourceKey);
-      entry.tintColor = tintColor || null;
-      entry.tintColorLoaded = true;
-      entry.tintColorPromise = null;
-      applyPresetMachineTint(sourceKey, tintColor || null);
-    }
     state.machines.push(machine);
     quality?.ensureQualityMonitorForMachine?.(machine);
     updateMachineMenuUI();
@@ -250,7 +219,7 @@ export function createMachineSceneController({
         scenePrimPath: machine.scenePrimPath,
         namespace: machine.id,
         tintColor: machine.tintColor || null,
-        extrusionColor: machine.extrusionColor || null,
+        extrusionColor: machine.tintColor || null,
       });
       isFirst = false;
     }
@@ -296,7 +265,6 @@ export function createMachineSceneController({
     if (!dom.presetMachinesList) return;
     dom.presetMachinesList.innerHTML = '';
     presetOptionInputs.clear();
-    presetOptionLabels.clear();
     presetOptionColorChips.clear();
     for (const [key, entry] of catalog.entries()) {
       const item = document.createElement('li');
@@ -309,7 +277,7 @@ export function createMachineSceneController({
       checkbox.className = 'sim-machines-checkbox';
       checkbox.dataset.sourceKey = key;
       checkbox.value = key;
-      const colorChip = createColorChip(entry.tintColor);
+      const colorChip = createColorChip(presetColor(key));
       const text = document.createElement('span');
       text.className = 'sim-machines-option-text';
       text.textContent = entry.label;
@@ -317,11 +285,7 @@ export function createMachineSceneController({
       item.append(label);
       dom.presetMachinesList.append(item);
       presetOptionInputs.set(key, checkbox);
-      presetOptionLabels.set(key, label);
       presetOptionColorChips.set(key, colorChip);
-      if (!entry.tintColorLoaded) {
-        loadPresetTintColor(key).catch((error) => console.warn(`hp-sim-3d: tint color preload failed for ${key}.`, error));
-      }
     }
   }
 
@@ -496,6 +460,7 @@ export function createMachineSceneController({
 
   return {
     bindUi,
+    updatePrintColors,
     loadDefaultMachine,
     addCatalogMachine,
     addUploadedMachine,

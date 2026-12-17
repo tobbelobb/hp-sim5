@@ -23,7 +23,10 @@ function storeColorTheme(id) {
   }
 }
 
-export function createFeatureFlagsController({ world, state, toggles = {}, onLineLayeringChanged = null, canChangeLineLayering = () => true }) {
+export function createFeatureFlagsController({
+  world, state, toggles = {}, onColorThemeChanged = null,
+  onLineLayeringChanged = null, canChangeLineLayering = () => true,
+}) {
   if (state) {
     state.lineLayeringEnabled = toggles.lineLayeringToggle ? Boolean(toggles.lineLayeringToggle.checked) : true;
     state.closedLoopMotorsEnabled = toggles.closedLoopMotorsToggle ? Boolean(toggles.closedLoopMotorsToggle.checked) : false;
@@ -48,6 +51,7 @@ export function createFeatureFlagsController({ world, state, toggles = {}, onLin
   function setColorTheme(id) {
     const themeId = Object.hasOwn(COLOR_THEMES, id) ? id : DEFAULT_COLOR_THEME;
     world.setResource('colorTheme', themeId);
+    onColorThemeChanged?.();
     if (globalThis.document?.documentElement) {
       globalThis.document.documentElement.dataset.theme = themeId;
     }
