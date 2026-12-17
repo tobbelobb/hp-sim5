@@ -1,0 +1,113 @@
+// Run with node --test tests/homepage-video-browser.mjs using Chrome with H.264 playback.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createReadStream, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { executablePath } from 'puppeteer';
+import { createServer } from 'vite';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const file = root + 'hangprinter-org/images/2_everyday-use.mp4';
+
+test('the homepage recovers a dropped video stream at the interrupted position', { timeout: 60_000 }, async t => {
+  let stream;
+  let downloads = 0;
+  let failDownload = false;
+  let failStartup = false;
+  const clips = [];
+  const server = await createServer({
+    root, logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
+    plugins: [{
+      name: 'interrupt-video',
+      configureServer(server) {
+        server.middlewares.use((request, response, next) => {
+          if (!request.url.endsWith('.mp4')) return next();
+          if (!request.url.includes('2_everyday-use')) {
+            clips.push(request.url);
+            return next();
+          }
+          // Mirror the production host's 200 response even when the browser asks for a range.
+          const media = request.headers['sec-fetch-dest'] === 'video';
+          if (!media) downloads++;
+          if (media ? failStartup : failDownload) {
+            response.writeHead(503).end();
+            return;
+          }
+          response.writeHead(200, {
+            'Content-Type': 'video/mp4', 'Content-Length': statSync(file).size, 'Cache-Control': 'no-store',
+          });
+          if (media) {
+            stream = response;
+            createReadStream(file, { end: 2_000_000 }).pipe(response, { end: false });
+          } else {
+            createReadStream(file).pipe(response);
+          }
+        });
+      },
+    }],
+  });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || executablePath() });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 900, height: 720 } });
+  page.setDefaultTimeout(22_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const req = route.request();
+    if (new URL(req.url()).hostname !== '127.0.0.1' || req.resourceType() === 'image' || req.url().endsWith('/hp-sim-3d/')) return route.abort();
+    return route.continue();
+  });
+  const url = `http://127.0.0.1:${server.httpServer.address().port}/hp-sim5/hangprinter-org/`;
+  const hero = page.locator('#FrontPageMain video');
+  const playing = () => page.waitForFunction(() => document.querySelector('#FrontPageMain video').currentTime > 0.6);
+  const recovered = () => page.waitForFunction(() => {
+    const video = document.querySelector('#FrontPageMain video');
+    return video.src.startsWith('blob:') && !video.paused && !video.seeking && video.currentTime > 0.6;
+  });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await playing();
+  assert.deepEqual(clips, []);
+  stream.destroy();
+  await page.waitForFunction(() => {
+    const video = document.querySelector('#FrontPageMain video');
+    return video.currentTime > 0 && video.readyState < video.HAVE_FUTURE_DATA;
+  });
+  const position = await hero.evaluate(video => video.currentTime);
+  await recovered();
+  assert.ok(await hero.evaluate(video => video.currentTime) >= position);
+  assert.equal(downloads, 1);
+  assert.equal(await page.locator('#videoRecovery').isVisible(), false);
+  await page.locator('video[loop]').first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('video[loop]').currentTime > 0);
+  assert.ok(clips.length > 0 && clips.length < 8);
+
+  failDownload = true;
+  failStartup = true;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url, { waitUntil: 'load' });
+  assert.equal(await hero.evaluate(video => video.paused), true);
+  await hero.evaluate(video => video.play().catch(() => {}));
+  const retry = page.getByRole('button', { name: 'Retry' });
+  await retry.waitFor();
+  assert.equal(downloads, 2);
+  failDownload = false;
+  await retry.click();
+  await recovered();
+  assert.equal(downloads, 3);
+
+  // A deliberate pause must survive even if the buffer runs out.
+  failStartup = false;
+  await page.clock.install();
+  await page.goto(url, { waitUntil: 'load' });
+  await hero.evaluate(video => video.play());
+  await playing();
+  await hero.evaluate(video => video.pause());
+  stream.destroy();
+  await page.clock.fastForward(12_000);
+  assert.equal(await hero.evaluate(video => video.paused), true);
+  assert.equal(downloads, 3);
+  assert.deepEqual(errors, []);
+});

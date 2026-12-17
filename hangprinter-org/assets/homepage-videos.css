@@ -1,0 +1,25 @@
+#videoRecovery:not([hidden]) {
+    position: absolute;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px 8px 16px;
+    border-radius: 8px;
+    background: rgb(0 0 0 / 85%);
+    color: white;
+    font: 15px Manrope, sans-serif;
+    white-space: nowrap;
+}
+
+#videoRecovery button {
+    background: var(--white);
+    color: var(--contrast);
+    border: 0;
+    border-radius: 4px;
+    padding: 10px 14px;
+    font: inherit;
+    cursor: pointer;
+}
