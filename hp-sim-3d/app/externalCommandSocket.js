@@ -420,7 +420,8 @@ export function createExternalCommandController({
     }
     const remote = getRemoteSystem();
     const epoch = remote?.originEpoch;
-    const applied = commands.handleUserReset() !== false;
+    // Only the local Reset control may interrupt a user's fast-forward.
+    const applied = !commands.isFinishAsapActive?.() && commands.handleUserReset() !== false;
     const changed = getRemoteSystem() !== remote || getRemoteSystem()?.originEpoch !== epoch;
     sessions.reset(payload, { applied, originPending: changed });
     if (applied) acknowledge();

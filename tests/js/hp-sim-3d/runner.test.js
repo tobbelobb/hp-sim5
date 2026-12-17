@@ -282,6 +282,16 @@ test('an unreachable target shows Max and limits command queues to the achieved 
   expect(speed.textContent).toBe('– / 1x');
 });
 
+function trackChannels() {
+  const channels = [];
+  global.MessageChannel = class {
+    port1 = { close: jest.fn() };
+    port2 = { postMessage: jest.fn(), close: jest.fn() };
+    constructor() { channels.push(this); }
+  };
+  return channels;
+}
+
 async function setupWorkerPrint(segments, fileName = 'print.serial') {
   jest.spyOn(console, 'log').mockImplementation(() => {});
   const clock = wallClock();
@@ -320,11 +330,25 @@ async function setupWorkerPrint(segments, fileName = 'print.serial') {
       receive(data) { this.onmessage({ data }); }
     },
   });
-  const finishAsapBtn = {
-    addEventListener: (_event, handler) => { finishAsapBtn.click = () => handler({ preventDefault() {} }); },
+  const button = () => ({
+    disabled: false,
+    addEventListener(_event, handler) {
+      this.click = () => {
+        if (!this.disabled) handler({ preventDefault() {}, stopImmediatePropagation() {} });
+      };
+    },
+  });
+  const classes = new Set(['sim-hidden']);
+  const dom = {
+    finishAsapBtn: button(), cancelAsapBtn: button(), resetBtn: button(), pauseBtn: button(),
+    asapStatusEl: { classList: {
+      add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name),
+    } },
+    asapProgress: { removeAttribute(name) { delete this[name]; } }, asapDetail: {},
   };
   commands = createCommandJobController({
-    world, state, dom: { finishAsapBtn }, machines, workers, quality,
+    world, state, dom, machines, workers, quality,
+    view: { setButtonDisabled(button, disabled) { button.disabled = disabled; } },
     runtime: {
       ...controls, isStageReady: () => true, getGameControls: () => controls,
       setTimeScale: (scale) => { controls.setTimeScale(scale); return scale; },
@@ -342,7 +366,7 @@ async function setupWorkerPrint(segments, fileName = 'print.serial') {
     for (let i = 0; i < 100 && remote.getQueueLength() > 0; i += 1) tick();
     expect(remote.getQueueLength()).toBe(0);
   };
-  return { clock, commands, drain, quality, remote, snapshots, state, worker, send, tick, world, extruder, finishAsapBtn };
+  return { clock, commands, drain, quality, remote, snapshots, state, worker, send, tick, world, extruder, ...dom };
 }
 
 const firstSegment = { start: [0, 0, 0], end: [0.001, 0, 0], extrusion: 0.01 };
@@ -409,13 +433,64 @@ test.each(['reset', 'clear queue', 'replacement', 'worker error'])('%s does not 
   expect(snapshots).toHaveLength(0);
 });
 
+test('Cancel ASAP restores a paused print and a stale poll cannot interrupt another run', async () => {
+  const channels = trackChannels();
+  const h = await setupWorkerPrint([firstSegment]);
+  h.extruder.machineTips.m1 = { x: 0.001, y: 0, z: 0 };
+  h.quality.setQualityEnabledState(true);
+  controls.setTimeScale(2);
+  controls.pause();
+  h.send({ extrusion: 0.005 });
+  h.finishAsapBtn.click();
+  expect(h.asapStatusEl.classList.contains('sim-hidden')).toBe(false);
+  expect(h.pauseBtn.disabled).toBe(true);
+  expect(h.resetBtn.disabled).toBe(false);
+  expect(h.quality.enabled).toBe(false);
+  const poll = channels[1].port1.onmessage;
+  poll();
+  expect(h.asapProgress.value).toBe(50);
+  const second = new QualityMonitor();
+  second.setReferenceSegments([firstSegment]);
+  second.recordExtrusion({ pos: firstSegment.start, length: 0.0025 });
+  h.quality.monitors.set('m2', { monitor: second });
+  h.clock.now += 100;
+  poll();
+  expect(h.asapProgress.value).toBe(25);
+  h.cancelAsapBtn.click();
+  expect(h.asapStatusEl.classList.contains('sim-hidden')).toBe(true);
+  expect(h.pauseBtn.disabled).toBe(false);
+  expect(h.state.printActive).toBe(true);
+  expect(h.quality.enabled).toBe(true);
+  expect(h.world.getResource('pauseState').paused).toBe(true);
+  expect(controls.getTimeScale()).toBe(2);
+
+  h.finishAsapBtn.click();
+  poll();
+  expect(h.commands.isFinishAsapActive()).toBe(true);
+  h.resetBtn.click();
+  expect(h.commands.isFinishAsapActive()).toBe(false);
+  expect(h.state.printActive).toBe(false);
+  expect(h.world.getResource('pauseState').paused).toBe(true);
+  expect(controls.getTimeScale()).toBe(1);
+  expect(h.remote.isDrained()).toBe(true);
+  expect(h.quality.historyRecords).toHaveLength(0);
+});
+
+test('Finish ASAP yields to input after a costly step and shows time without a reference', async () => {
+  const channels = trackChannels();
+  const h = await setupWorkerPrint([]);
+  h.world.registerSystem({ update: () => { h.clock.now += 30; } });
+  h.worker.receive({ action: 'idle', steps: 100 });
+  h.finishAsapBtn.click();
+  channels[1].port1.onmessage();
+  expect(h.world.getResource('researchClock').step).toBe(1);
+  expect(h.asapProgress.value).toBeUndefined();
+  expect(h.asapDetail.textContent).toContain('s simulated');
+  h.resetBtn.click();
+});
+
 test('Finish ASAP uses the same post-physics completion and stops at EOF', async () => {
-  const channels = [];
-  global.MessageChannel = class {
-    port1 = {};
-    port2 = { postMessage() {} };
-    constructor() { channels.push(this); }
-  };
+  const channels = trackChannels();
   const { clock, commands, finishAsapBtn, extruder, quality, snapshots, worker, send, tick, world } =
     await setupWorkerPrint([firstSegment], 'print.can');
   extruder.machineTips.m1 = { x: 0.001, y: 0, z: 0 };
@@ -461,12 +536,7 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
   ];
 
   const runSchedule = async (schedule) => {
-    const channels = [];
-    global.MessageChannel = class {
-      port1 = {};
-      port2 = { postMessage: jest.fn() };
-      constructor() { channels.push(this); }
-    };
+    const channels = trackChannels();
     const h = await setupWorkerPrint([firstSegment], 'gap.txt');
     const spool = h.world.createEntity();
     h.world.addComponent(spool, new SpoolTagComponent());
@@ -581,14 +651,10 @@ test('file replay with co-timed Frame controls and Idle gaps matches across line
 });
 
 test('Finish ASAP ends on its job\'s final step even when live motion is accepted right after EOF', async () => {
-  const channels = [];
-  global.MessageChannel = class {
-    port1 = {};
-    port2 = { postMessage: jest.fn() };
-    constructor() { channels.push(this); }
-  };
+  const channels = trackChannels();
   const h = await setupWorkerPrint([firstSegment], 'eof.txt');
   // Deliver only the ASAP iterations the runner actually scheduled.
+  h.finishAsapBtn.click();
   const [runnerChannel, pollChannel] = channels;
   let delivered = 0;
   const runScheduledIteration = () => {
@@ -605,7 +671,6 @@ test('Finish ASAP ends on its job\'s final step even when live motion is accepte
     await Promise.resolve();
     await Promise.resolve();
   };
-  h.finishAsapBtn.click();
   await pumpAsap();
   h.send(firstSegment);
   h.worker.receive({ type: 'done' });

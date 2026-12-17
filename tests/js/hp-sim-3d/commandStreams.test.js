@@ -658,7 +658,7 @@ test('a batch of any length is admitted as one batch', async () => {
 test('a reset the simulator refuses keeps the session failed and tells the sender', () => {
   const { world, workers, commands } = setupTwoStreams();
   workers.resetRemoteQueue();
-  const socket = connectBridge(world, { ...commands, handleUserReset: () => false });
+  const socket = connectBridge(world, { ...commands, isFinishAsapActive: () => true });
   socket.handlePayload({ type: 'reset', session: 's:2' });
   expect(BridgeSocket.last.sent.at(-1)).toEqual({ type: 'reset_rejected', reason: 'finish_asap_active', session: 's:2' });
   socket.handlePayload({ type: 'encoder_request', requestId: 1, axes: [], session: 's:2' });

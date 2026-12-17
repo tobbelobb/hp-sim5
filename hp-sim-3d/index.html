@@ -210,7 +210,12 @@
             </div>
             <div id="speedStatus" class="sim-speed-status sim-hidden" role="status" aria-live="polite"></div>
             <div id="printStatus" class="sim-print-status sim-hidden" role="status" aria-live="polite"></div>
-            <div id="asapStatus" class="sim-print-status sim-hidden" role="status" aria-live="polite"></div>
+            <div id="asapStatus" class="sim-hidden">
+              <strong role="status">Finishing print ASAP</strong>
+              <progress id="asapProgress" max="100" aria-label="Print progress"></progress>
+              <span id="asapDetail" aria-live="off"></span>
+              <button id="cancelAsapBtn" type="button" class="sim-secondary">Cancel ASAP</button>
+            </div>
           </div>
         </div>
       </section>
