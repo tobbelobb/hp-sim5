@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 83f3ce93317324efcf43 | 2026-12-17T21:21 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 559937621aea96fba107 | 2026-12-17T19:07 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 d53bce2e4fc3bf0ce7f9 | 2026-12-15T21:47 | 2/2 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 d53bce2e4fc3bf0ce7f9 | 2026-12-15T21:45 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
@@ -145,6 +146,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 77dd023c4aef8144bc5a | 2026-12-17T21:21 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 8d4bcc675470052800b2 | 2026-12-17T19:07 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 e55aa01adc3c096d0214 | 2026-12-15T21:47 | 2/2 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 e55aa01adc3c096d0214 | 2026-12-15T21:45 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
@@ -282,6 +284,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 299921b33b3ee903855e | 2026-12-17T21:21 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 89ee32dc7cfa861197e7 | 2026-12-17T19:07 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 53d19b941332860327f2 | 2026-12-15T21:47 | 2/2 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 53d19b941332860327f2 | 2026-12-15T21:45 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
@@ -419,6 +422,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 4fb0e7847828d00c854a | 2026-12-17T21:21 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 18a97e990f2428924355 | 2026-12-17T19:07 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 59236d79e278baf33717 | 2026-12-15T21:47 | 2/2 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 59236d79e278baf33717 | 2026-12-15T21:45 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
@@ -556,6 +560,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 ea75bc4822dc9b8a54ee | 2026-12-17T21:21 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 f3a47b21031461d4b431 | 2026-12-17T19:07 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 4efca89a3af7db7fff05 | 2026-12-15T21:47 | 2/2 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 4efca89a3af7db7fff05 | 2026-12-15T21:45 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
@@ -618,6 +623,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 66d901572b94f5d9acaa | 2026-12-17T21:21 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 04cb0adedcd37ad37281 | 2026-12-17T19:07 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 3c336549fc8db57d19e6 | 2026-12-15T21:47 | 2/2 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 3c336549fc8db57d19e6 | 2026-12-15T21:45 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
@@ -680,6 +686,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| f3650962ae | v2 c7d4087899a22d9e48f2 | 2026-12-17T21:21 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Unify Hangprinter pages, start the intro on request and pause the embedded simul |
 | 774f98d38a | v2 aa1537dbd1ea2adcea54 | 2026-12-17T19:07 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Show Finish ASAP progress and let users cancel or reset multi-machine prints |
 | 4b7fba2ed2 | v2 f7d9ba4597f499391e63 | 2026-12-15T21:47 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #230 from tobbelobb/perf/share-autocal-verification |
 | 4ae6ac7c98 | v2 f7d9ba4597f499391e63 | 2026-12-15T21:45 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #229 from tobbelobb/perf/empirical-verification-pillar1 |
