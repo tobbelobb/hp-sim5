@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { executablePath } from 'puppeteer';
 import { createServer } from 'vite';
 
-test('homepage scrolling, simulator activation and site themes', { timeout: 90_000 }, async t => {
+test('homepage scrolling, simulator activation, logo printing and site themes', { timeout: 120_000 }, async t => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
   t.after(() => server.close());
@@ -22,6 +22,20 @@ test('homepage scrolling, simulator activation and site themes', { timeout: 90_0
   page.setDefaultTimeout(15_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  // Read the real physics state through the simulator's observation tool.
+  await page.addInitScript(() => {
+    if (window === window.top) return;
+    Object.defineProperty(document, 'modelContext', { value: {
+      registerTool({ name, execute }) {
+        if (name !== 'hp_sim5_observe') return;
+        window.samplePrint = async () => {
+          const observation = await execute({});
+          const head = observation.frames.find(f => f.kind === 'effector');
+          return { time: observation.sim_time_s, xyz: head.position, paused: observation.paused };
+        };
+      },
+    } });
+  });
   await page.route('**/*', route => {
     const req = route.request();
     if (new URL(req.url()).hostname !== '127.0.0.1' || req.resourceType() === 'image' || req.url().endsWith('.mp4')) {
@@ -41,6 +55,14 @@ test('homepage scrolling, simulator activation and site themes', { timeout: 90_0
   const sim = page.frameLocator('#simulator iframe');
   await sim.locator('#machinesCurrent').filter({ hasText: 'Hangprinter version 4' }).waitFor({ state: 'attached' });
   const frame = page.frames().find(f => f.url().includes('hp-sim-3d/'));
+  await frame.waitForFunction(() => typeof window.samplePrint === 'function');
+  const sample = () => frame.evaluate(() => window.samplePrint());
+  const expectMotion = previous => frame.waitForFunction(async before => {
+    const now = await window.samplePrint();
+    // Two millimetres rules out the tiny settling motion of an idle machine.
+    return !now.paused && now.time > before.time &&
+      Math.hypot(...now.xyz.map((x, i) => x - before.xyz[i])) > 0.002;
+  }, previous, { polling: 100 });
   const checkTheme = async id => {
     await frame.waitForFunction(value => document.documentElement.dataset.theme === value, id);
     assert.equal(await sim.locator('#colorTheme').inputValue(), id);
@@ -62,22 +84,51 @@ test('homepage scrolling, simulator activation and site themes', { timeout: 90_0
   await frame.waitForFunction(() => window.zoomed);
   assert.equal(await scroll(), activeY);
   const pause = sim.locator('#pauseBtn');
+  const printLogo = sim.locator('#printLogoBtn');
+  const theme = page.locator('.theme-toggle');
   const expectPauseLabel = label => pause.filter({ hasText: label }).waitFor({ state: 'attached' });
   await expectPauseLabel('Start');
+  const initial = await sample();
   await pause.click();
   await expectPauseLabel('Pause');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await checkTheme('graphite');
+  await theme.click();
+  await checkTheme('hangprinter');
+  assert.equal(await activate.isVisible(), false);
+  await printLogo.click();
+  await expectMotion(initial);
+  await theme.click();
+  await checkTheme('graphite');
+  assert.equal(await activate.isVisible(), false);
+  await expectMotion(await sample());
+  await pause.click();
+  await expectPauseLabel('Resume');
+  const stopped = await sample();
+  assert.equal(stopped.paused, true);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await sample(), stopped);
+  await pause.click();
+  await expectMotion(stopped);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await activate.waitFor();
   await expectPauseLabel('Resume');
+  const offscreen = await sample();
   await center();
+  assert.deepEqual(await sample(), offscreen);
   await activate.click();
   await expectPauseLabel('Pause');
+  await expectMotion(offscreen);
+  await sim.locator('#resetBtn').click();
+  await expectPauseLabel('Start');
+  assert.deepEqual(await sample(), initial);
+  await printLogo.click();
+  await expectMotion(initial);
   await pause.click();
   await expectPauseLabel('Resume');
   await page.keyboard.press('Escape');
   await activate.waitFor();
 
-  await page.emulateMedia({ colorScheme: 'dark' });
   await checkTheme('graphite');
   await activate.focus();
   await page.keyboard.press('Enter');
@@ -89,7 +140,7 @@ test('homepage scrolling, simulator activation and site themes', { timeout: 90_0
   await page.waitForFunction(() => !document.fullscreenElement);
   await host.locator('.leave-simulator').click();
 
-  await page.locator('.theme-toggle').click();
+  await theme.click();
   await checkTheme('hangprinter');
   await page.setViewportSize({ width: 390, height: 820 });
   await center();

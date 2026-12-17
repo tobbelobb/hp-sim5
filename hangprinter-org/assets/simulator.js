@@ -30,12 +30,11 @@ activate.addEventListener('click', () => {
 leave.addEventListener('click', returnToPage);
 document.addEventListener('keydown', onEscape);
 frame.addEventListener('load', () => frame.contentDocument?.addEventListener('keydown', onEscape));
-document.addEventListener('pointerdown', event => {
-  if (!container.contains(event.target)) setActive(false);
-});
-document.addEventListener('focusin', event => {
-  if (!container.contains(event.target)) setActive(false);
-});
+function onPageInteraction(event) {
+  if (!container.contains(event.target) && !event.target.closest('.theme-toggle')) setActive(false);
+}
+document.addEventListener('pointerdown', onPageInteraction);
+document.addEventListener('focusin', onPageInteraction);
 new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting && !document.fullscreenElement) setActive(false);
 }).observe(frame);

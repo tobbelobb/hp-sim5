@@ -293,9 +293,11 @@ export function runGame(world, internalSetupScene, options = {}) {
     };
     stopClock = startClock((time) => { if (token === loopToken && document.hidden) tick(time); }, fail);
 
-    const step = (time) => {
+    const step = () => {
       if (token !== loopToken) return;
-      try { tick(time); } catch (error) { fail(error); return; }
+      // Use the same clock as reset, resume and background ticks. A renderer
+      // timestamp behind lastTime would leave a running print stuck at zero.
+      try { tick(performance.now()); } catch (error) { fail(error); return; }
       if (token !== loopToken) return;
       const renderSystem = getRenderSystem();
       if (!renderSystem || typeof renderSystem.setAnimationLoop === 'function') return;
