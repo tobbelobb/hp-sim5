@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { executablePath } from 'puppeteer';
 import { createServer } from 'vite';
+import { PRESET_COLORS } from '../hp-sim-3d/app/machineColors.js';
 
 test('homepage scrolling, simulator activation, logo printing and site themes', { timeout: 120_000 }, async t => {
   const root = fileURLToPath(new URL('../', import.meta.url));
@@ -73,6 +74,18 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   const checkTheme = async id => {
     await frame.waitForFunction(value => document.documentElement.dataset.theme === value, id);
     assert.equal(await sim.locator('#colorTheme').inputValue(), id);
+    const swatches = await frame.evaluate(() => {
+      const labels = document.querySelectorAll('#presetMachinesList label');
+      return Object.fromEntries([...labels].map(label => {
+        const color = getComputedStyle(label.querySelector('.sim-machines-option-color')).backgroundColor;
+        return [label.dataset.sourceKey, color];
+      }));
+    });
+    for (const [file, shades] of Object.entries(PRESET_COLORS)) {
+      const hex = id === 'hangprinter' ? shades.light : shades.dark;
+      const rgb = hex.slice(1).match(/../g).map(value => parseInt(value, 16));
+      assert.equal(swatches[file], `rgb(${rgb.join(', ')})`, file);
+    }
     assert.equal(await page.evaluate(() => localStorage.getItem('hp-sim-3d.colorTheme')), 'nord');
   };
   await checkTheme('hangprinter');

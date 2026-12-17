@@ -10,7 +10,7 @@
 //   rotor, rotorBack  bearings/spools and the half that shows their rotation
 //   eyelet            pinhole and anchor rings
 //   axes, axesOpacity z=0 crosshair colours (x, y, z)
-//   print             default printed-material colour (quality colours win)
+//   printPalette      machine colours for a light or dark background
 //   printShading      0 = flat bright beads, 1 = fully shaded round beads
 
 export const COLOR_THEMES = Object.freeze({
@@ -26,7 +26,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#c7cbe0',
     axes: ['#ddddff', '#ddddff', '#ddddff'],
     axesOpacity: 0.18,
-    print: null,
+    printPalette: 'dark',
     printShading: 0.0,
   },
   graphite: {
@@ -42,7 +42,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#dfe2e6',
     axes: ['#cd776c', '#69b27a', '#779bc9'],
     axesOpacity: 0.55,
-    print: null,
+    printPalette: 'dark',
     printShading: 1.0,
   },
   hangprinter: {
@@ -58,7 +58,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#484a43',
     axes: ['#bf4534', '#41790f', '#456e9e'],
     axesOpacity: 0.65,
-    print: '#41790f',
+    printPalette: 'light',
     printShading: 0.8,
   },
   // Warm paper and botanical accents inspired by Everforest Light.
@@ -75,7 +75,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#5b6e75',
     axes: ['#b44c42', '#52733d', '#426f9d'],
     axesOpacity: 0.7,
-    print: '#386b70',
+    printPalette: 'light',
     printShading: 0.65,
   },
   contrast: {
@@ -91,7 +91,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#c5dedb',
     axes: ['#ff8c82', '#a4d88b', '#91bfff'],
     axesOpacity: 0.8,
-    print: '#f2c76b',
+    printPalette: 'dark',
     printShading: 0.15,
   },
   // Vim palette references: folke/tokyonight.nvim, morhetz/gruvbox, shaunsingh/nord.nvim.
@@ -108,7 +108,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#c0caf5',
     axes: ['#f7768e', '#9ece6a', '#7aa2f7'],
     axesOpacity: 0.65,
-    print: '#f7768e',
+    printPalette: 'dark',
     printShading: 0.8,
   },
   'gruvbox': {
@@ -124,7 +124,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#d5c4a1',
     axes: ['#fb4934', '#b8bb26', '#83a598'],
     axesOpacity: 0.65,
-    print: '#fabd2f',
+    printPalette: 'dark',
     printShading: 0.8,
   },
   'nord': {
@@ -140,7 +140,7 @@ export const COLOR_THEMES = Object.freeze({
     eyelet: '#eceff4',
     axes: ['#bf616a', '#a3be8c', '#81a1c1'],
     axesOpacity: 0.7,
-    print: '#b48ead',
+    printPalette: 'dark',
     printShading: 0.8,
   },
 });
