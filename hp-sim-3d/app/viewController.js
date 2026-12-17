@@ -374,7 +374,10 @@ export function createViewController({
     }, { clearExtrusions: true });
   }
 
+  const fullscreenZoomOnly = window.frameElement?.dataset?.wheelZoom === 'fullscreen';
+
   function handleCanvasWheel(event) {
+    if (fullscreenZoomOnly && !state.fullscreenActive) return;
     if (!runtime.isStageReady() || machines.getMachines().length === 0) return;
     event.preventDefault();
     const scale = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1;
@@ -488,6 +491,7 @@ export function createViewController({
       if (performance.now() - lastTouchNavigationCursorFocusMs <= DOUBLE_TAP_MAX_DELAY_MS) return;
       if (focusNavigationCursorAtClientPoint(e.clientX, e.clientY)) e.preventDefault();
     });
+    if (fullscreenZoomOnly) dom.simApp?.classList.add('scroll-through');
     dom.canvas?.addEventListener('wheel', handleCanvasWheel, { passive: false });
     dom.canvas?.addEventListener('pointermove', (e) => {
       inspectionTools?.handleMeasurePointerMove?.(e);

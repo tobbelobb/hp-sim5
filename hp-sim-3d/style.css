@@ -637,6 +637,13 @@ body {
   user-select: none;
 }
 
+/* Allow vertical scrolling to continue onto the embedding page. */
+.sim-app.scroll-through:not(.is-fullscreen) .canvas-frame,
+.sim-app.scroll-through:not(.is-fullscreen) #myCanvas {
+  overscroll-behavior: auto;
+  touch-action: pan-y;
+}
+
 /* Floating controls over the viewport */
 
 .sim-secondary-toggle {
