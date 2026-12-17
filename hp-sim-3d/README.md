@@ -29,6 +29,10 @@ G-code's name (`benchy.can`, `benchy_klipper.serial` for `benchy.gcode`) uses it
 so **Show Reference Path** in Settings compares the print with the original
 G-code. The guide's **Draw it now** button draws the G-code path right away.
 **Controls** holds **Pause**, **Reset**, **Finish ASAP**, speed and view tools.
+**Finish ASAP** suspends drawing and shows simulated time. When the print has
+a reference path, the progress bar estimates completion from the least advanced
+machine's extrusion. **Cancel ASAP** keeps the print and restores its previous
+speed and pause state. **Reset** stops the print on all machines and clears it.
 **0.5x**/**2x** halve or double the target speed. When the machine cannot reach
 the target, the readout shows **Max** and the simulator runs as fast as it can.
 **Show Forces** is a rendering overlay; the recorder logs forces independently.

@@ -113,6 +113,13 @@ export function createQualityController({
     forEachQualityMonitor((monitor) => monitor.refreshHud(force));
   }
 
+  // A multi-machine print is only as far along as its least advanced machine.
+  function getPrintProgress() {
+    let progress = Infinity;
+    forEachQualityMonitor((monitor) => { progress = Math.min(progress, monitor.progress); });
+    return Number.isFinite(progress) ? progress : null;
+  }
+
   function updateQualityHistoryUI() {
     if (!historyHud || !historyToggle || !historyList) return;
     if (qualityHistoryRecords.length === 0) {
@@ -202,6 +209,7 @@ export function createQualityController({
     get monitors() { return machineQualityMonitors; },
     get historyRecords() { return qualityHistoryRecords; },
     forEachQualityMonitor,
+    getPrintProgress,
     updateQualityHudVisibility,
     ensureQualityMonitorForMachine,
     removeQualityMonitor,

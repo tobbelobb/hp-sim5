@@ -279,6 +279,11 @@ export class QualityMonitor {
     return this.metrics ? { ...this.metrics } : null;
   }
 
+  // The cursor keeps moving even while live quality reports are switched off.
+  get progress() {
+    return this.totalExtrusion > 0 ? this.extrusionCursor / this.totalExtrusion : NaN;
+  }
+
   _prepareEntries(segments) {
     this.entries = [];
     let arcLength = 0;
@@ -557,7 +562,7 @@ export class QualityMonitor {
     const c = this.cornerStats;
     return {
       samples: n,
-      progress: this.totalExtrusion > 0 ? this.extrusionCursor / this.totalExtrusion : NaN,
+      progress: this.progress,
       tolerance: this.tolerance,
       withinTolerance: n > 0 ? this.withinToleranceCount / n : NaN,
       fineTolerance: this.fineTolerance,

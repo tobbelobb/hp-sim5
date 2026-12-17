@@ -52,18 +52,7 @@ export function createCommandJobController({
 } = {}) {
   // Bumped by every reset and new job, so a job still preparing can tell it was replaced.
   let jobRequest = 0;
-  const asapState = {
-    active: false,
-    finishingPromise: null,
-    previousTimeScale: null,
-    previousQualityEnabled: null,
-    previousQualityToggleDisabled: null,
-    previousQualityToggleChecked: null,
-    previousPauseState: null,
-    prevPauseDisabled: null,
-    prevResetDisabled: null,
-    renderSuspended: false,
-  };
+  let asapState = null;
 
   function getRemoteSystem() {
     return world.systems.find((sys) => sys instanceof RemoteSpoolSystem) || null;
@@ -85,24 +74,24 @@ export function createCommandJobController({
     dom.printStatusEl.classList.add('sim-hidden');
   }
 
-  function showAsapStatus(message = 'Finishing print ASAP...') {
-    if (!dom.asapStatusEl) {
-      return;
+  function updateAsapProgress() {
+    if (!dom.asapProgress) return;
+    const seconds = world.getResource('researchClock')?.time ?? 0;
+    const progress = state.activeJobId != null ? quality?.getPrintProgress?.() : null;
+    let detail = `${seconds.toFixed(1)} s simulated`;
+    if (Number.isFinite(progress)) {
+      // Travel moves can continue after the last extrusion. Only EOF finishes the job.
+      const percent = Math.min(99, Math.floor(progress * 100));
+      dom.asapProgress.value = percent;
+      detail = `${percent}% · ${detail}`;
+    } else {
+      dom.asapProgress.removeAttribute('value');
     }
-    dom.asapStatusEl.textContent = message;
-    dom.asapStatusEl.classList.remove('sim-hidden');
-  }
-
-  function hideAsapStatus() {
-    if (!dom.asapStatusEl) {
-      return;
-    }
-    dom.asapStatusEl.textContent = '';
-    dom.asapStatusEl.classList.add('sim-hidden');
+    dom.asapDetail.textContent = detail;
   }
 
   function updateFinishAsapButtonState() {
-    view?.setButtonDisabled?.(dom.finishAsapBtn, !state.printActive || asapState.active);
+    view?.setButtonDisabled?.(dom.finishAsapBtn, !state.printActive || Boolean(asapState));
   }
 
   function setPrintActive(active) {
@@ -110,7 +99,6 @@ export function createCommandJobController({
     view?.updatePrintingState?.();
     if (!state.printActive) {
       hidePrintStatus();
-      hideAsapStatus();
     }
     updateFinishAsapButtonState();
   }
@@ -151,6 +139,7 @@ export function createCommandJobController({
 
   // Also cancels a job still preparing, which would otherwise start on a cleared world.
   function stopAndClearWorkers() {
+    finalizeAsapMode();
     jobRequest++;
     workers.stopAndClearWorkers();
   }
@@ -170,15 +159,10 @@ export function createCommandJobController({
     inspectionTools?.setVisibility?.(false);
   }
 
-  // Returns false when the reset was refused; a world with nothing to reset counts as reset.
   function handleUserReset() {
     jobRequest++;
     if (!runtime.getGameControls() || machines.getMachines().length === 0) {
       return true;
-    }
-    if (asapState.active) {
-      console.warn('hp-sim-3d: Reset ignored while Finish ASAP is active.');
-      return false;
     }
     setPrintActive(false);
     stopAndClearWorkers();
@@ -543,46 +527,10 @@ export function createCommandJobController({
     }
   }
 
-  // Hidden tabs throttle timers and stop frames; posted messages keep running.
-  const asapPollChannel = new MessageChannel();
-  function waitForNextTask() {
-    return new Promise((resolve) => {
-      asapPollChannel.port1.onmessage = () => resolve();
-      asapPollChannel.port2.postMessage(null);
-    });
-  }
-
-  // A file job is finished once its id is no longer active (completed, failed or
-  // cancelled); a live session without a job finishes when its queue drains.
-  async function runAsapFastForward(remoteSystem, jobEnded) {
-    if (!remoteSystem) {
-      return;
-    }
-    const checkIntervalMs = 25;
-    const maxDurationMs = 10 * 60 * 1000;
-    const startTime = performance.now();
-    let nextCheck = performance.now();
-    while (asapState.active) {
-      await waitForNextTask();
-      const asapError = runtime.takeAsapError();
-      if (asapError) {
-        throw asapError;
-      }
-      if (getRemoteSystem() !== remoteSystem || (jobEnded ? jobEnded() : remoteSystem.isDrained())) {
-        break;
-      }
-      if (performance.now() < nextCheck) {
-        continue;
-      }
-      nextCheck = performance.now() + checkIntervalMs;
-      if (performance.now() - startTime > maxDurationMs) {
-        console.warn('hp-sim-3d: Finish ASAP exceeded expected duration; returning to linear playback.');
-        break;
-      }
-    }
-  }
-
-  async function finalizeAsapMode() {
+  function finalizeAsapMode() {
+    if (!asapState) return;
+    asapState.channel.port1.close();
+    asapState.channel.port2.close();
     const renderSystem = world.getResource('renderSystem');
     const pauseState = world.getResource('pauseState');
     if (pauseState != null && typeof asapState.previousPauseState === 'boolean') {
@@ -596,9 +544,6 @@ export function createCommandJobController({
     }
     if (asapState.prevPauseDisabled !== null) {
       view?.setButtonDisabled?.(dom.pauseBtn, asapState.prevPauseDisabled);
-    }
-    if (asapState.prevResetDisabled !== null) {
-      view?.setButtonDisabled?.(dom.resetBtn, asapState.prevResetDisabled);
     }
     if (dom.qualityToggle) {
       dom.qualityToggle.disabled = Boolean(asapState.previousQualityToggleDisabled);
@@ -619,53 +564,35 @@ export function createCommandJobController({
       state.speedStatusArmed = false;
       applyTimeScaleChange(asapState.previousTimeScale);
     }
-    hideAsapStatus();
-    asapState.active = false;
-    asapState.finishingPromise = null;
-    asapState.previousTimeScale = null;
-    asapState.previousQualityEnabled = null;
-    asapState.previousQualityToggleDisabled = null;
-    asapState.previousQualityToggleChecked = null;
-    asapState.previousPauseState = null;
-    asapState.prevPauseDisabled = null;
-    asapState.prevResetDisabled = null;
-    asapState.renderSuspended = false;
+    dom.asapStatusEl?.classList.add('sim-hidden');
+    asapState = null;
     updateFinishAsapButtonState();
   }
 
-  async function triggerFinishAsap() {
-    if (asapState.active) {
-      return asapState.finishingPromise;
-    }
-    if (!state.printActive) {
-      showAsapStatus('Finish ASAP is available only while printing.');
-      setTimeout(() => {
-        if (!asapState.active) {
-          hideAsapStatus();
-        }
-      }, 1500);
-      return null;
-    }
+  function triggerFinishAsap() {
+    if (asapState || !state.printActive) return;
     const remoteSystem = getRemoteSystem();
     if (!remoteSystem) {
       console.warn('hp-sim-3d: Finish ASAP requested but remote system is unavailable.');
       return null;
     }
-    asapState.active = true;
-    asapState.previousTimeScale = runtime.getTimeScale();
-    asapState.previousQualityEnabled = quality?.enabled ?? false;
-    asapState.previousQualityToggleDisabled = dom.qualityToggle ? dom.qualityToggle.disabled : null;
-    asapState.previousQualityToggleChecked = dom.qualityToggle ? dom.qualityToggle.checked : null;
     const pauseState = world.getResource('pauseState');
-    asapState.previousPauseState = pauseState ? pauseState.paused : null;
-    asapState.prevPauseDisabled = dom.pauseBtn ? dom.pauseBtn.disabled : null;
-    asapState.prevResetDisabled = dom.resetBtn ? dom.resetBtn.disabled : null;
+    const run = {
+      channel: new MessageChannel(),
+      previousTimeScale: runtime.getTimeScale(),
+      previousQualityEnabled: quality?.enabled ?? false,
+      previousQualityToggleDisabled: dom.qualityToggle?.disabled,
+      previousQualityToggleChecked: dom.qualityToggle?.checked,
+      previousPauseState: pauseState?.paused,
+      prevPauseDisabled: dom.pauseBtn?.disabled ?? null,
+    };
+    asapState = run;
     if (pauseState) {
       pauseState.paused = false;
     }
     view?.setButtonDisabled?.(dom.pauseBtn, true);
-    view?.setButtonDisabled?.(dom.resetBtn, true);
-    showAsapStatus();
+    updateAsapProgress();
+    dom.asapStatusEl?.classList.remove('sim-hidden');
     quality?.setQualityEnabledState?.(false);
     if (dom.qualityToggle) {
       dom.qualityToggle.checked = false;
@@ -682,19 +609,37 @@ export function createCommandJobController({
     applyTimeScaleChange(asapScale);
     runtime.setRenderEveryNth(Number.POSITIVE_INFINITY);
     updateFinishAsapButtonState();
-    asapState.finishingPromise = (async () => {
-      try {
-        const jobId = state.activeJobId;
-        const jobEnded = jobId == null ? null : () => state.activeJobId !== jobId;
-        runtime.setAsapPlayback(true, { until: jobEnded });
-        await runAsapFastForward(remoteSystem, jobEnded);
-      } catch (error) {
+    const jobId = state.activeJobId;
+    const jobEnded = jobId == null ? null : () => state.activeJobId !== jobId;
+    const deadline = performance.now() + 10 * 60 * 1000;
+    let nextUpdate = 0;
+    // Posted messages also run in hidden tabs. Each run owns its channel so a
+    // cancelled run can never restore its settings over a new job.
+    run.channel.port1.onmessage = () => {
+      if (asapState !== run) return;
+      const error = runtime.takeAsapError();
+      const now = performance.now();
+      if (error) {
         console.error('hp-sim-3d: Finish ASAP failed.', error);
-      } finally {
-        await finalizeAsapMode();
+      } else if (now >= deadline) {
+        console.warn('hp-sim-3d: Finish ASAP exceeded expected duration; returning to linear playback.');
+      } else if (getRemoteSystem() === remoteSystem && !(jobEnded ? jobEnded() : remoteSystem.isDrained())) {
+        if (now >= nextUpdate) {
+          updateAsapProgress();
+          nextUpdate = now + 100;
+        }
+        run.channel.port2.postMessage(null);
+        return;
       }
-    })();
-    return asapState.finishingPromise;
+      finalizeAsapMode();
+    };
+    try {
+      runtime.setAsapPlayback(true, { until: jobEnded });
+      run.channel.port2.postMessage(null);
+    } catch (error) {
+      console.error('hp-sim-3d: Finish ASAP failed.', error);
+      finalizeAsapMode();
+    }
   }
 
   // Returns 'accepted', 'not_ready' (no simulator yet) or 'rejected': file jobs
@@ -740,8 +685,9 @@ export function createCommandJobController({
     }, { capture: true });
     dom.finishAsapBtn?.addEventListener('click', (event) => {
       event.preventDefault();
-      void triggerFinishAsap();
+      triggerFinishAsap();
     });
+    dom.cancelAsapBtn?.addEventListener('click', finalizeAsapMode);
     dom.speedSlowerBtn?.addEventListener('click', (event) => {
       event.preventDefault();
       if (!runtime.isStageReady() || !runtime.getGameControls()?.setTimeScale) {
@@ -787,12 +733,10 @@ export function createCommandJobController({
     resetJobTracking,
     setPrintActive,
     isPrintActive,
-    isFinishAsapActive: () => asapState.active,
+    isFinishAsapActive: () => Boolean(asapState),
     handleUserReset,
     hidePrintStatus,
     showPrintStatus,
-    showAsapStatus,
-    hideAsapStatus,
     updateFinishAsapButtonState,
     handleWorkerError,
     handleRuntimeTimeScaleChange,

@@ -6,7 +6,6 @@ const LINEAR_TICK_BUDGET_MS = 30;
 const LINEAR_MAX_LAG_S = 0.25;
 const ASAP_RENDER_STRIDE = 10;
 const ASAP_SLICE_BUDGET_MS = 28;
-const ASAP_MIN_STEPS_PER_SLICE = 64;
 const ASAP_INPUT_CHECK_MASK = 0x3f;
 const ASAP_PAUSED_DELAY_MS = 12;
 const PAUSED_POLL_DELAY_MS = 100;
@@ -268,8 +267,8 @@ export function runGame(world, internalSetupScene, options = {}) {
       stepsRun += 1;
       if (doStep) { pauseState.paused = true; doStep = false; break; }
       if (asapFinished() || pauseState.paused) break;
-      if (stepsRun >= ASAP_MIN_STEPS_PER_SLICE
-        && (performance.now() >= sliceDeadline || (checkInput && (stepsRun & ASAP_INPUT_CHECK_MASK) === 0 && checkInput()))) {
+      // Multiple machines can exhaust the time budget in just a few steps.
+      if (performance.now() >= sliceDeadline || (checkInput && (stepsRun & ASAP_INPUT_CHECK_MASK) === 0 && checkInput())) {
         break;
       }
     }
