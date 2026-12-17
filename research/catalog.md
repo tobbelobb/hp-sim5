@@ -39,7 +39,9 @@ Runners whose Autocal APIs changed after they ran are listed in
   [Report](output/session-copacabana-planea/report.md) · [Firmware and autocal handoff](output/session-copacabana-planea/autocal-handoff.md) · [DaRUS data card](../ai_docs/externally_captured_reference_data/DATA_CARD.md)
 - **Spool flattening and strained storage.** RRF and Klipper compensation
   improved simulated Print Squares scores across the tested machines, including
-  COPacabana. [Firmware validation](output/session-2026-11-26-firmware-spool-storage/report.md)
+  COPacabana. The simulator plant then used the same flattening constant, so the
+  gain shows model agreement, not hardware accuracy. Unknown flattening has
+  defaulted to zero since 2026-12-14. [Firmware validation](output/session-2026-11-26-firmware-spool-storage/report.md)
 - **Anchor layout.** [Search within a 2 m radius](archive/session-anchor-layouts/report.md)
 
 ## Autocal physics and machine geometry
