@@ -219314,6 +219314,13 @@
                   "value": 0.7200000000000273,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.7200000000000273,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -220378,6 +220385,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.8823264701911645,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.8823264701911645,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -221448,6 +221462,13 @@
                   "value": 0.5566866263886712,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.5566866263886712,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -222515,6 +222536,13 @@
                   "value": 0.30331501776206204,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.30331501776206204,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -223579,6 +223607,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.49,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.49,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -224690,6 +224725,13 @@
                   "value": 0.9700000000000273,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.9700000000000273,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -225761,6 +225803,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 1.2080149005703529,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 1.2080149005703529,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -226838,6 +226887,13 @@
                   "value": 0.9314504817756015,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.9314504817756015,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -227912,6 +227968,13 @@
                   "value": 0.6229767250869008,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.6229767250869008,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -228983,6 +229046,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.63,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.63,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -230122,6 +230192,13 @@
                   "value": 0.5299999999999727,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.5299999999999727,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -231221,6 +231298,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.45453272709454046,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.45453272709454046,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -232326,6 +232410,13 @@
                   "value": 0.2408318915758459,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.2408318915758459,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -233425,6 +233516,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.12206555615733702,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.12206555615733702,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -234530,6 +234628,13 @@
                   "value": 0.6048966853934645,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.6048966853934645,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -235629,6 +235734,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.21,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.21,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -236769,6 +236881,13 @@
                   "value": 0.75,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.75,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -237869,6 +237988,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.5110772935672255,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.5110772935672255,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -238975,6 +239101,13 @@
                   "value": 0.208806130178211,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.208806130178211,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -240075,6 +240208,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.33541019662496846,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.33541019662496846,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -241181,6 +241321,13 @@
                   "value": 0.18627936010197158,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.18627936010197158,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -242284,6 +242431,13 @@
                   "value": 0.75,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.75,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -242823,6 +242977,13 @@
                   "value": 1.0573211762782648,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.0573211762782648,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -243325,6 +243486,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.7025433011565907,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.7025433011565907,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -243833,6 +244001,13 @@
                   "value": 1.3198856844439217,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.3198856844439217,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -244338,6 +244513,13 @@
                   "value": 0.5425979082156509,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.5425979082156509,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -244840,6 +245022,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.658,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.658,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -245382,6 +245571,13 @@
                   "value": 1.9260281478493653,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.9260281478493653,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -245884,6 +246080,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.488216437658545,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.488216437658545,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -246392,6 +246595,13 @@
                   "value": 0.8128784657007467,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.8128784657007467,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -246894,6 +247104,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.9765413508909901,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.9765413508909901,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -247402,6 +247619,13 @@
                   "value": 1.2888178148985994,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.2888178148985994,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 4
@@ -247907,6 +248131,13 @@
                   "value": 1.926,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.926,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -248012,6 +248243,13 @@
                   "value": 0.2999999999999545,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.2999999999999545,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -248080,6 +248318,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.3,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.3,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -248154,6 +248399,13 @@
                   "value": 0.13341664064126335,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.13341664064126335,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -248222,6 +248474,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 0.2758622844826744,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 0.2758622844826744,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -249413,6 +249672,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -250584,6 +250851,14 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
@@ -251763,6 +252038,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -252938,6 +253221,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -253485,6 +253776,14 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
@@ -254040,6 +254339,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -254116,6 +254423,14 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
@@ -269747,6 +270062,13 @@
                   "value": 1.0573211762782648,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.0573211762782648,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -270249,6 +270571,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 1.9260281478493653,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 1.9260281478493653,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -270837,6 +271166,14 @@
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -271384,6 +271721,14 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": null,
+                  "status": "unavailable",
+                  "note": "autocal left M666 S at its configured value",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": null,
                   "status": "unavailable",
                   "note": "autocal left M666 S at its configured value",
@@ -272497,6 +272842,13 @@
                   "value": 16.088,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 16.088,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -273568,6 +273920,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 16.8009,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 16.8009,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -274670,6 +275029,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 12.2302,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 12.2302,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -275776,6 +276142,13 @@
                   "value": 12.527899999999999,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 12.527899999999999,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -276278,6 +276651,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 16.0842,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 16.0842,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -276786,6 +277166,13 @@
                   "value": 11.023066666666667,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 11.023066666666667,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -276854,6 +277241,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 16.379633333333334,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 16.379633333333334,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -277988,6 +278382,13 @@
                   "value": 15.92643333327651,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 15.92643333327651,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -279111,6 +279512,13 @@
                   "value": 16.638999999932473,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 16.638999999932473,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 1
@@ -280211,6 +280619,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 12.065033333314682,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 12.065033333314682,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -281319,6 +281734,13 @@
                   "value": 12.350799999978168,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 12.350799999978168,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -281856,6 +282278,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 15.96369999994263,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 15.96369999994263,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -282405,6 +282834,13 @@
                   "value": 10.834799999990224,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 10.834799999990224,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -282473,6 +282909,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 16.212566666624742,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 16.212566666624742,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -283626,6 +284069,13 @@
                   "value": 0.3309292027500002,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.4229002705999998,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -284740,6 +285190,13 @@
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
                   "value": 0.8394392420499998,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.6687887636166664,
                   "status": "ok",
                   "protocol": "hardware-v1"
                 }
@@ -285858,6 +286315,13 @@
                   "value": 0.2619446892000004,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.2800610804499996,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -286974,6 +287438,13 @@
                   "value": 0.7979685470999999,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.98539569955,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -287477,6 +287948,13 @@
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
                   "value": 0.3431488792833335,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.2970167285499997,
                   "status": "ok",
                   "protocol": "hardware-v1"
                 }
@@ -287984,6 +288462,13 @@
                   "value": 0.959418762783333,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 1.0717748823333337,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -288053,6 +288538,13 @@
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
                   "value": 0.15161877359999967,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 0.15950585100000012,
                   "status": "ok",
                   "protocol": "hardware-v1"
                 }
@@ -289156,6 +289648,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -290227,6 +290726,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -291329,6 +291835,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -292435,6 +292948,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -292937,6 +293457,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -293445,6 +293972,13 @@
                   "value": 7,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 7,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -293513,6 +294047,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 6,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 6,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -294727,6 +295268,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 0
@@ -295901,6 +296449,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -297081,6 +297636,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 2
@@ -298258,6 +298820,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 3
@@ -298808,6 +299377,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
@@ -299364,6 +299940,13 @@
                   "value": 56,
                   "status": "ok",
                   "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
+                  "value": 56,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
                 }
               ],
               "colour": 5
@@ -299432,6 +300015,13 @@
                 {
                   "date": "2026-12-15T22:53:36+01:00",
                   "commit": "916bbcac12ccf2d7142838445b34f7bb32707c79",
+                  "value": 48,
+                  "status": "ok",
+                  "protocol": "hardware-v1"
+                },
+                {
+                  "date": "2026-12-17T19:07:06+01:00",
+                  "commit": "774f98d38aa4f6ff2d72c84a0658a3b0a61b00dc",
                   "value": 48,
                   "status": "ok",
                   "protocol": "hardware-v1"
