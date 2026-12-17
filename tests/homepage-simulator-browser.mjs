@@ -57,12 +57,19 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   const frame = page.frames().find(f => f.url().includes('hp-sim-3d/'));
   await frame.waitForFunction(() => typeof window.samplePrint === 'function');
   const sample = () => frame.evaluate(() => window.samplePrint());
-  const expectMotion = previous => frame.waitForFunction(async before => {
-    const now = await window.samplePrint();
-    // Two millimetres rules out the tiny settling motion of an idle machine.
-    return !now.paused && now.time > before.time &&
-      Math.hypot(...now.xyz.map((x, i) => x - before.xyz[i])) > 0.002;
-  }, previous, { polling: 100 });
+  const expectMotion = async before => {
+    const deadline = Date.now() + 15_000;
+    // Await each observation explicitly. waitForFunction treats a pending
+    // promise as truthy even when it later resolves to false.
+    while (true) {
+      const now = await sample();
+      // Two millimetres rules out the tiny settling motion of an idle machine.
+      const distance = Math.hypot(...now.xyz.map((x, i) => x - before.xyz[i]));
+      if (!now.paused && now.time > before.time && distance > 0.002) return;
+      if (Date.now() >= deadline) assert.fail(`Print head did not move: ${JSON.stringify({ before, now })}`);
+      await page.waitForTimeout(100);
+    }
+  };
   const checkTheme = async id => {
     await frame.waitForFunction(value => document.documentElement.dataset.theme === value, id);
     assert.equal(await sim.locator('#colorTheme').inputValue(), id);
