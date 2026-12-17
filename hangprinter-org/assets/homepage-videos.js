@@ -1,6 +1,7 @@
 import './homepage-videos.css';
 
-const everyday = document.querySelector('#FrontPageMain video');
+const everyday = document.getElementById('intro');
+const introPlay = document.querySelector('.intro-play');
 const film = document.getElementById('hp5r');
 const playButton = document.querySelector('.film-play');
 const recovery = document.getElementById('videoRecovery');
@@ -127,9 +128,16 @@ film.addEventListener('play', () => {
   playButton.hidden = true;
 });
 film.addEventListener('pause', () => { playButton.hidden = false; });
-if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  everyday.play().catch(() => {}); // Keep the poster and controls if autoplay is blocked.
-}
+// Leave the poster up until the visitor starts the film. Without JS the
+// native controls are available from the start.
+everyday.controls = false;
+introPlay.hidden = false;
+introPlay.addEventListener('click', () => {
+  introPlay.hidden = true;
+  everyday.controls = true;
+  everyday.focus({ preventScroll: true });
+  everyday.play().catch(() => {}); // Native controls and network recovery remain available.
+});
 
 // Keep the eight looping demonstrations off the network until they approach the viewport.
 const clips = document.querySelectorAll('video[loop]');

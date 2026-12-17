@@ -53,6 +53,8 @@ export function createCommandJobController({
   // Bumped by every reset and new job, so a job still preparing can tell it was replaced.
   let jobRequest = 0;
   let asapState = null;
+  let suspendedAt = null;
+  let pausedByHost = null;
 
   function getRemoteSystem() {
     return world.systems.find((sys) => sys instanceof RemoteSpoolSystem) || null;
@@ -151,8 +153,33 @@ export function createCommandJobController({
     resetJobTracking();
   }
 
-  function maybeResumeFromPause() {
-    runtime.resume();
+  function pauseForHost() {
+    const pauseState = world.getResource('pauseState');
+    if (pauseState && !pauseState.paused) {
+      pausedByHost = pauseState;
+      runtime.getGameControls().pause();
+    }
+    getRemoteSystem()?.pauseWorkers();
+  }
+
+  function setSuspended(suspended) {
+    if (suspended === (suspendedAt !== null)) return;
+    if (suspended) {
+      suspendedAt = performance.now();
+      pauseForHost();
+      return;
+    }
+    if (asapState) {
+      asapState.deadline += performance.now() - suspendedAt;
+      if (asapState.pollStopped) {
+        asapState.pollStopped = false;
+        asapState.channel.port2.postMessage(null);
+      }
+    }
+    suspendedAt = null;
+    // Never start an untouched, manually paused or replaced scene.
+    if (pausedByHost && pausedByHost === world.getResource('pauseState')) runtime.resume();
+    pausedByHost = null;
   }
 
   function setReferenceVisibilityForReset() {
@@ -160,6 +187,7 @@ export function createCommandJobController({
   }
 
   function handleUserReset() {
+    pausedByHost = null;
     jobRequest++;
     if (!runtime.getGameControls() || machines.getMachines().length === 0) {
       return true;
@@ -216,6 +244,8 @@ export function createCommandJobController({
     hidePrintStatus();
     resetJobTracking();
     beginJob(jobDescriptor);
+    // File and reference preparation may have finished after deactivation.
+    if (suspendedAt !== null) pauseForHost();
     return true;
   }
 
@@ -579,6 +609,8 @@ export function createCommandJobController({
     const pauseState = world.getResource('pauseState');
     const run = {
       channel: new MessageChannel(),
+      deadline: performance.now() + 10 * 60 * 1000,
+      pollStopped: false,
       previousTimeScale: runtime.getTimeScale(),
       previousQualityEnabled: quality?.enabled ?? false,
       previousQualityToggleDisabled: dom.qualityToggle?.disabled,
@@ -611,17 +643,20 @@ export function createCommandJobController({
     updateFinishAsapButtonState();
     const jobId = state.activeJobId;
     const jobEnded = jobId == null ? null : () => state.activeJobId !== jobId;
-    const deadline = performance.now() + 10 * 60 * 1000;
     let nextUpdate = 0;
     // Posted messages also run in hidden tabs. Each run owns its channel so a
     // cancelled run can never restore its settings over a new job.
     run.channel.port1.onmessage = () => {
       if (asapState !== run) return;
+      if (suspendedAt !== null) {
+        run.pollStopped = true;
+        return;
+      }
       const error = runtime.takeAsapError();
       const now = performance.now();
       if (error) {
         console.error('hp-sim-3d: Finish ASAP failed.', error);
-      } else if (now >= deadline) {
+      } else if (now >= run.deadline) {
         console.warn('hp-sim-3d: Finish ASAP exceeded expected duration; returning to linear playback.');
       } else if (getRemoteSystem() === remoteSystem && !(jobEnded ? jobEnded() : remoteSystem.isDrained())) {
         if (now >= nextUpdate) {
@@ -734,6 +769,7 @@ export function createCommandJobController({
     setPrintActive,
     isPrintActive,
     isFinishAsapActive: () => Boolean(asapState),
+    setSuspended,
     handleUserReset,
     hidePrintStatus,
     showPrintStatus,

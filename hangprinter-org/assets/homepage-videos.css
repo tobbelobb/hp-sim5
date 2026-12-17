@@ -15,7 +15,7 @@
 }
 
 #videoRecovery button {
-    background: var(--white);
+    background: var(--paper);
     color: var(--contrast);
     border: 0;
     border-radius: 4px;

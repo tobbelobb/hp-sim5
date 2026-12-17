@@ -4,7 +4,7 @@
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="light dark">
   <meta name="author" content="Torbjorn Ludvigsen">
   <meta name="keywords" content="Hangprinter, open source, hardware, technology, software, Reprap, development">
   <meta name="description" content="Hangprinter">
@@ -24,7 +24,6 @@
   <link rel="manifest" href="./site.webmanifest">
   <link rel="mask-icon" href="./safari-pinned-tab.svg" color="#5bbad5">
   <meta name="msapplication-TileColor" content="#00aba9">
-  <meta name="theme-color" content="#ffffff">
   <title>Hangprinter</title>
 </head>
 
@@ -91,11 +90,12 @@
   </nav>
 
   <div id="FrontPageMain">
-    <video controls playsinline muted preload="none" src="./images/2_everyday-use.mp4"
+    <video id="intro" controls playsinline preload="none" src="./images/2_everyday-use.mp4"
       poster="./images/2_everyday-use.jpg" aria-label="Everyday use of Hangprinter"></video>
     <div class="content">
       <h1>Frameless Freeform Fabrication.</h1>
       <p>Welcome to the community.</p>
+      <button type="button" class="intro-play" aria-controls="intro" hidden>Play Intro</button>
     </div>
     <div id="videoRecovery" hidden>
       <span role="status"></span>
@@ -113,207 +113,120 @@
     </div>
   </section>
 
-  <div class="img-block left">
-    <video preload="none" playsinline loop muted src="./images/video-1.mp4"></video>
+  <div class="explainer">
+    <video preload="none" playsinline loop muted src="./images/video-1.mp4"
+      class="portrait" aria-label="An extruder laying down a rippled wall of clay"></video>
     <div class="content">
-      <!-- <span>So what is Hangprinter ?</span> -->
-      <h2>Hangprinter is an open-source precision robot. The <em>line-</em><em>driven</em> <em>design</em> makes it
+      <h2>Hangprinter is an open-source precision robot. The line-driven design makes it
         cheap, light, and scalable.
       </h2>
     </div>
   </div>
 
-  <div class="img-block right red">
-    <video class="square" preload="none" playsinline loop muted src="./images/3_basic-movement.mp4"></video>
+  <div class="explainer reverse">
+    <video preload="none" playsinline loop muted src="./images/3_basic-movement.mp4"
+      aria-label="How changing the line lengths moves the tool head"></video>
     <div class="content">
-      <h2>What Does Line-Driven Mean?</h2>
+      <h2>What Does Line‑Driven Mean?</h2>
       <p>The tool head is held in place by lines. The lines are anchored either to a light frame, a crane or a hoist
         system or directly to the ceiling and floor of a room. Precision movements are controlled by adjusting the
         lengths of the lines with tightly synchronized motors.</p>
     </div>
   </div>
 
-  <div class="featured-block">
-    <div class="block-header">
-      <h3>Hangprinter: featured</h3>
-      <a href="./resources/">
-        <span>Follow us</span>
-        <img src="./images/arrow_link.svg" alt="">
+  <section class="project-gallery" aria-label="Made with Hangprinter">
+    <div class="project-photos">
+      <a href="https://twitter.com/tobbelobb/status/937443287811620871/photo/1" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" src="./images/featured/Our_Rome_Vase.jpeg" alt="Three people holding a twisting white vase">
+        <span>Maker Faire Rome</span>
       </a>
-      <div class="divider">
-        <img src="./images/divider.svg" alt="" class="border">
-      </div>
-
+      <a href="https://youtu.be/dkQro8Z7b5k?si=RPH5wr3HhKbAcy_F&amp;t=481" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" src="./images/featured/Patorobotos_Vase_Lamp2.png" alt="A maker standing beside a tall, glowing blue lamp">
+        <span>Patorobotos’ lamp</span>
+      </a>
+      <a href="https://twitter.com/tobbelobb/status/1459456994843279360/photo/1" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" src="./images/featured/Jimmys_Art.jpeg" alt="A suspended pen drawing a red flower">
+        <span>Jimmy’s drawing</span>
+      </a>
+      <a href="https://discord.com/channels/742749488543957033/967128740754776175/1095533685287174185" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" src="./images/featured/Sogis_Rocket.png" alt="A silver model rocket underneath the print head">
+        <span>Saurabh Sogi’s rocket</span>
+      </a>
+      <a href="https://discord.com/channels/742749488543957033/967128740754776175/1107071841195003934" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" src="./images/featured/Janik_Vases.jpeg" alt="A row of faceted vases on the workbench">
+        <span>Janik’s vases</span>
+      </a>
+      <a href="https://www.facebook.com/photo/?fbid=10216434673957236&amp;set=g.176856636157837" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" src="./images/featured/Lucas_Esteban_Campas_Vase.jpg" alt="A white vase taking shape in a workshop">
+        <span>Lucas Esteban Campas’ vase</span>
+      </a>
     </div>
-
-    <div class="carousel-container">
-      <div class="featured-carousel">
-        <a href="https://youtu.be/dkQro8Z7b5k?si=RPH5wr3HhKbAcy_F" target="_blank">
-          <img src="./images/featured/Patorobotos_Vase_Lamp.png" alt="">
+    <details>
+      <summary><span>Show 20 more photos</span><span>Show fewer photos</span></summary>
+      <div class="more-photos">
+        <a href="https://twitter.com/BloftLab/status/1375513416828297217/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Attes_Vase.jpeg" alt="Atte’s clay vase on the print bed">
         </a>
-        <a href="https://youtu.be/dkQro8Z7b5k?si=RPH5wr3HhKbAcy_F&t=481" target="_blank">
-          <img src="./images/featured/Patorobotos_Vase_Lamp2.png" alt="">
+        <a href="https://twitter.com/BloftLab/status/1375513416828297217/photo/3" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Attes_Vase_2.jpeg" alt="Close-up of the clay layers">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/838823627168563204/photo/1" target="_blank">
-          <img src="./images/featured/My_Babel_Tower.jpeg" alt="">
+        <a href="https://twitter.com/E3DOnline/status/996773670184996864/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Infill_Art.jpeg" alt="Honeycomb infill inside a print">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/1674557322385915904/photo/2" target="_blank">
-          <img src="./images/featured/My_Huge_Coral.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/1674557322385915904/photo/2" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Huge_Coral.jpeg" alt="A branching coral sculpture being printed">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/1524821425303044096/photo/1" target="_blank">
-          <img src="images/featured/My_Plastic_Coffee_Table.jpeg" alt="">
+        <a href="https://twitter.com/fredhedenberg/status/1109926894714175488/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Freds_Canoe.jpeg" alt="Fred’s Hangprinter at work in a workshop">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/1384018337915572225/photo/1" target="_blank">
-          <img src="images/featured/My_Surface_Quality.jpeg" alt="">
+        <a href="https://discord.com/channels/742749488543957033/967128740754776175/987363360905506856" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Sogis_Deer.jpg" alt="Saurabh Sogi’s deer at night">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/1235466289377873920/photo/1" target="_blank">
-          <img src="images/featured/My_Chair.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/1384018337915572225/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Surface_Quality.jpeg" alt="Checking the surface of a print by hand">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/1129122437533192192/photo/1" target="_blank">
-          <img src="images/featured/My_Cylinder.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/1129122437533192192/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Cylinder.jpeg" alt="A tall silver cylinder in progress">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/999200664654897152/photo/1" target="_blank">
-          <img src="images/featured/My_Octopus.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/996317648949579776/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Chair_2.jpeg" alt="Printing the curved back of a chair">
         </a>
-        <a href="https://twitter.com/E3DOnline/status/996773670184996864/photo/1" target="_blank">
-          <img src="images/featured/My_Infill_Art.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/1235466289377873920/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Chair.jpeg" alt="The finished white chair">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/996317648949579776/photo/1" target="_blank">
-          <img src="images/featured/My_Chair_2.jpeg" alt="">
+        <a href="https://youtu.be/dkQro8Z7b5k?si=RPH5wr3HhKbAcy_F" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Patorobotos_Vase_Lamp.png" alt="Patorobotos’ lamp during printing">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/985559940298354689/photo/1" target="_blank">
-          <img src="images/featured/My_Vertical_Windmill.jpeg" alt="">
+        <a href="https://twitter.com/3Dgec/status/1078258644855201792/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Gecs_Multi_Unit.jpeg" alt="Gec’s multi-unit setup under green lights">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/937443287811620871/photo/1" target="_blank">
-          <img src="images/featured/Our_Rome_Vase.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/985559940298354689/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Vertical_Windmill.jpeg" alt="A vertical wind turbine in progress">
         </a>
-        <a href="https://twitter.com/fredhedenberg/status/1109926894714175488/photo/1" target="_blank">
-          <img src="images/featured/Freds_Canoe.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/838823627168563204/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Babel_Tower.jpeg" alt="The Babel Tower reaching the ceiling">
         </a>
-        <a href="https://twitter.com/tobbelobb/status/1459456994843279360/photo/1" target="_blank">
-          <img src="images/featured/Jimmys_Art.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/1524821425303044096/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Plastic_Coffee_Table.jpeg" alt="Printing a white coffee table">
         </a>
-        <a href="https://twitter.com/velmukelmu/status/1165345314297057281/photo/1" target="_blank">
-          <img src="images/featured/Attes_Shoe.jpeg" alt="">
+        <a href="https://twitter.com/tobbelobb/status/999200664654897152/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/My_Octopus.jpeg" alt="A black octopus print on a wooden table">
         </a>
-        <a href="https://en.bloft.fi/projects-8" target="_blank">
-          <img src="images/featured/Attes_Sara_Robot.webp" alt="">
+        <a href="https://en.bloft.fi/projects-8" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Attes_Sara_Robot.webp" alt="Atte’s Sara robot outdoors">
         </a>
-        <a href="https://twitter.com/BloftLab/status/1375513416828297217/photo/1" target="_blank">
-          <img src="images/featured/Attes_Vase.jpeg" alt="">
+        <a href="https://twitter.com/velmukelmu/status/1165345314297057281/photo/1" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Attes_Shoe.jpeg" alt="A black high heel with a red heel support">
         </a>
-        <a href="https://twitter.com/BloftLab/status/1375513416828297217/photo/3" target="_blank">
-          <img src="images/featured/Attes_Vase_2.jpeg" alt="">
+        <a href="https://www.facebook.com/photo/?fbid=2180193542263116&amp;set=g.176856636157837" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Sogis_Trex.jpg" alt="Saurabh Sogi’s T. rex skull">
         </a>
-        <a href="https://twitter.com/3Dgec/status/1078258644855201792/photo/1" target="_blank">
-          <img src="images/featured/Gecs_Multi_Unit.jpeg" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/1107071841195003934"
-          target="_blank">
-          <img src="images/featured/Janik_Vases.jpeg" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/1095533685287174185"
-          target="_blank">
-          <img src="images/featured/Sogis_Rocket.png" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/999379554395234464" target="_blank">
-          <img src="images/featured/Sogis_Surface_Quality.jpg" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/987363360905506856" target="_blank">
-          <img src="images/featured/Sogis_Deer.jpg" alt="">
-        </a>
-        <a href="https://www.facebook.com/photo/?fbid=2180193542263116&set=g.176856636157837" target="_blank">
-          <img src="images/featured/Sogis_Trex.jpg" alt="">
-        </a>
-        <a href="https://www.facebook.com/photo/?fbid=10216434673957236&set=g.176856636157837" target="_blank">
-          <img src="images/featured/Lucas_Esteban_Campas_Vase.jpg" alt="">
-        </a>
-
-        <!-- COPY OF THE BLOCKS IN THE CAROUSEL, THEY SHOULD BE IN THE SAME ORDER, ESPECIALLY THE 1ST ONE -->
-
-        <a href="https://youtu.be/dkQro8Z7b5k?si=RPH5wr3HhKbAcy_F" target="_blank">
-          <img src="./images/featured/Patorobotos_Vase_Lamp.png" alt="">
-        </a>
-        <a href="https://youtu.be/dkQro8Z7b5k?si=RPH5wr3HhKbAcy_F&t=481" target="_blank">
-          <img src="./images/featured/Patorobotos_Vase_Lamp2.png" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/838823627168563204/photo/1" target="_blank">
-          <img src="./images/featured/My_Babel_Tower.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/1674557322385915904/photo/2" target="_blank">
-          <img src="./images/featured/My_Huge_Coral.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/1524821425303044096/photo/1" target="_blank">
-          <img src="images/featured/My_Plastic_Coffee_Table.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/1384018337915572225/photo/1" target="_blank">
-          <img src="images/featured/My_Surface_Quality.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/1235466289377873920/photo/1" target="_blank">
-          <img src="images/featured/My_Chair.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/1129122437533192192/photo/1" target="_blank">
-          <img src="images/featured/My_Cylinder.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/999200664654897152/photo/1" target="_blank">
-          <img src="images/featured/My_Octopus.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/E3DOnline/status/996773670184996864/photo/1" target="_blank">
-          <img src="images/featured/My_Infill_Art.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/996317648949579776/photo/1" target="_blank">
-          <img src="images/featured/My_Chair_2.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/985559940298354689/photo/1" target="_blank">
-          <img src="images/featured/My_Vertical_Windmill.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/937443287811620871/photo/1" target="_blank">
-          <img src="images/featured/Our_Rome_Vase.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/fredhedenberg/status/1109926894714175488/photo/1" target="_blank">
-          <img src="images/featured/Freds_Canoe.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/tobbelobb/status/1459456994843279360/photo/1" target="_blank">
-          <img src="images/featured/Jimmys_Art.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/velmukelmu/status/1165345314297057281/photo/1" target="_blank">
-          <img src="images/featured/Attes_Shoe.jpeg" alt="">
-        </a>
-        <a href="https://en.bloft.fi/projects-8" target="_blank">
-          <img src="images/featured/Attes_Sara_Robot.webp" alt="">
-        </a>
-        <a href="https://twitter.com/BloftLab/status/1375513416828297217/photo/1" target="_blank">
-          <img src="images/featured/Attes_Vase.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/BloftLab/status/1375513416828297217/photo/3" target="_blank">
-          <img src="images/featured/Attes_Vase_2.jpeg" alt="">
-        </a>
-        <a href="https://twitter.com/3Dgec/status/1078258644855201792/photo/1" target="_blank">
-          <img src="images/featured/Gecs_Multi_Unit.jpeg" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/1107071841195003934"
-          target="_blank">
-          <img src="images/featured/Janik_Vases.jpeg" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/1095533685287174185"
-          target="_blank">
-          <img src="images/featured/Sogis_Rocket.png" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/999379554395234464" target="_blank">
-          <img src="images/featured/Sogis_Surface_Quality.jpg" alt="">
-        </a>
-        <a href="https://discord.com/channels/742749488543957033/967128740754776175/987363360905506856" target="_blank">
-          <img src="images/featured/Sogis_Deer.jpg" alt="">
-        </a>
-        <a href="https://www.facebook.com/photo/?fbid=2180193542263116&set=g.176856636157837" target="_blank">
-          <img src="images/featured/Sogis_Trex.jpg" alt="">
-        </a>
-        <a href="https://www.facebook.com/photo/?fbid=10216434673957236&set=g.176856636157837" target="_blank">
-          <img src="images/featured/Lucas_Esteban_Campas_Vase.jpg" alt="">
+        <a href="https://discord.com/channels/742749488543957033/967128740754776175/999379554395234464" target="_blank" rel="noopener">
+          <img loading="lazy" decoding="async" src="./images/featured/Sogis_Surface_Quality.jpg" alt="A close-up of Saurabh Sogi’s translucent print">
         </a>
       </div>
-    </div>
-  </div>
+    </details>
+  </section>
 
   <section id="slideprinter-demo" aria-labelledby="simulation-title">
     <h2 class="chapter-heading" id="simulation-title">The Hangprinter Project has very advanced simulation tools.</h2>
@@ -324,13 +237,18 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3v18l15-9z"/></svg>
       </button>
     </div>
-    <iframe src="/hp-sim-3d/" title="Hangprinter simulator" data-wheel-zoom="fullscreen" allow="fullscreen" loading="lazy"></iframe>
+    <div class="simulator" id="simulator">
+      <iframe src="%BASE_URL%hp-sim-3d/" title="Hangprinter simulator" data-site-theme="hangprinter" data-pause-when-inert allow="fullscreen" loading="lazy"></iframe>
+      <button type="button" class="activate-simulator" hidden><span>Activate simulator</span></button>
+      <button type="button" class="leave-simulator" hidden>Return to page</button>
+    </div>
   </section>
 
   <h2 class="chapter-heading">But it's not all simulation. The Hangprinter Project has lots of little things to make practical use smooth and safe.</h2>
 
-  <div class="img-block left">
-    <video class="square" preload="none" playsinline loop muted src="./images/4_position-management.mp4"></video>
+  <div class="explainer">
+    <video preload="none" playsinline loop muted src="./images/4_position-management.mp4"
+      aria-label="Tracking the tool with optical markers"></video>
     <div class="content">
       <h2 id="anchor-test">Position Management</h2>
       <p>High precision is achieved by directly measuring and compensating in software. One example is the optional computer vision system called hp-mark.
@@ -339,8 +257,9 @@
     </div>
   </div>
 
-  <div class="img-block right red">
-    <video class="square" preload="none" playsinline loop muted src="./images/5_auto-calibration.mp4"></video>
+  <div class="explainer reverse">
+    <video preload="none" playsinline loop muted src="./images/5_auto-calibration.mp4"
+      aria-label="Collecting measurements for auto-calibration"></video>
     <div class="content">
       <h2>Auto-calibration</h2>
       <p>The auto-calibration process creates configuration values and checks config quality, ensuring that the
@@ -355,36 +274,35 @@
           flexibility, and spool radii.
         </li>
       </ul>
-      </p>
     </div>
   </div>
 
-  <div class="card-block">
-    <img src="./images/card-block-background.png" alt="" class="background-img">
-    <div class="card">
-      <video preload="none" playsinline loop muted src="./images/6_flex-compensation.mp4"></video>
-      <div class="content">
-        <h2>Flex Compensation</h2>
-        <p>Even our super stiff lines extend slightly due to the gravitational pull on the extruder. If left unaccounted
-          for, this would cause sagging and precision loss. The flex compensation treats lines as if they were very
-          tight springs. It uses these “springs” and some math to apply just the right amount of pull in every direction
-          at all times.</p>
-      </div>
-    </div>
-
-    <div class="card">
-      <video preload="none" playsinline loop muted src="./images/7_line-collision-detector.mp4"></video>
-      <div class="content">
-        <h2>Line Collision Detector</h2>
-        <p>Since some lines point downward during printing, there is a risk of collision with wider prints during
-          operation. Our line collision detector performs checks to determine in advance whether such collisions will
-          occur. The detector lets operators plan and avoid surprises.</p>
-      </div>
+  <div class="explainer">
+    <video preload="none" playsinline loop muted src="./images/6_flex-compensation.mp4"
+      aria-label="Compensating for lines stretching under load"></video>
+    <div class="content">
+      <h2>Flex Compensation</h2>
+      <p>Even our super stiff lines extend slightly due to the gravitational pull on the extruder. If left unaccounted
+        for, this would cause sagging and precision loss. The flex compensation treats lines as if they were very
+        tight springs. It uses these “springs” and some math to apply just the right amount of pull in every direction
+        at all times.</p>
     </div>
   </div>
 
-  <div class="img-block left">
-    <video preload="none" playsinline loop muted src="./images/8_compatibility.mp4"></video>
+  <div class="explainer reverse">
+    <video preload="none" playsinline loop muted src="./images/7_line-collision-detector.mp4"
+      class="landscape" aria-label="Checking clearance between the lines and the print"></video>
+    <div class="content">
+      <h2>Line Collision Detector</h2>
+      <p>Since some lines point downward during printing, there is a risk of collision with wider prints during
+        operation. Our line collision detector performs checks to determine in advance whether such collisions will
+        occur. The detector lets operators plan and avoid surprises.</p>
+    </div>
+  </div>
+
+  <div class="explainer">
+    <video preload="none" playsinline loop muted src="./images/8_compatibility.mp4"
+      class="portrait" aria-label="A tool mounted on the Hangprinter"></video>
     <div class="content">
       <h2>Compatible</h2>
       <p>Hangprinter works with any slicer, extruder, sensor, print bed, or other 3D printing peripheral. It runs widely used firmwares such as ReprapFirmware and Klipper. Many experienced 3D printer operators will feel at home instantly,
@@ -392,8 +310,9 @@
     </div>
   </div>
 
-  <div class="img-block green right">
-    <video class="square" preload="none" playsinline loop muted src="./images/9_safety.mp4"></video>
+  <div class="explainer reverse">
+    <video preload="none" playsinline loop muted src="./images/9_safety.mp4"
+      aria-label="Safety mechanisms on Hangprinter version 4"></video>
     <div class="content">
       <h2>Safety (HP4)</h2>
       <p>Belts are intended to skip, and lines should slide out of their clamp if tightness gets too high. The enclosed
@@ -401,10 +320,11 @@
     </div>
   </div>
 
-  <footer>
-    <img class="logo" src="./images/hangprinter_logo.svg" alt="">
-
-    <div class="link-container">
+  <footer class="site-footer">
+    <a class="footer-mark" href="#" aria-label="Back to top">
+      <img src="./images/hangprinter_logotype.svg" alt="Hangprinter">
+    </a>
+    <div class="footer-links">
       <div class="link-column">
         <span>The Project</span>
         <a href="./donate/">Donate</a>
@@ -416,14 +336,14 @@
         <span>Follow</span>
         <a href="https://www.facebook.com/groups/hangprinter">Facebook</a>
         <a href="https://twitter.com/tobbelobb">X</a>
-        <a href="https://www.youtube.com/channel/UCw1Nz0VCw4z-dfq4WjSkFzQ">Youtube</a>
+        <a href="https://www.youtube.com/channel/UCw1Nz0VCw4z-dfq4WjSkFzQ">YouTube</a>
         <a href="https://torbjornludvigsen.com/blog">Dev Blog</a>
       </div>
 
       <div class="link-column">
         <span>Community</span>
-        <a href="https://discord.gg/KAV7x3hgRX">Discord Channel</a>
-        <a href="./resources/">Relevant Repos</a>
+        <a href="https://discord.gg/KAV7x3hgRX">Discord</a>
+        <a href="./resources/">Resources</a>
         <a href="./newsletter/">Newsletter</a>
       </div>
     </div>
@@ -491,6 +411,7 @@
     }
   </script>
   <script data-goatcounter="https://hangprinter.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+  <script src="./assets/simulator.js" type="module"></script>
   <script src="./assets/homepage-videos.js" type="module"></script>
   <script src="./assets/script.js" type="module"></script>
 </body>

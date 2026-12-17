@@ -577,6 +577,17 @@ export class RemoteSpoolSystem {
     }
   }
 
+  // Use the same backpressure as a full queue. Once stepping resumes, each
+  // worker restarts only when its stream actually needs more commands.
+  pauseWorkers() {
+    for (const stream of this.streams) {
+      if (stream.worker && !stream.wasPaused) {
+        stream.worker.postMessage({ type: 'pause' });
+        stream.wasPaused = true;
+      }
+    }
+  }
+
   readyForStep(world = null) {
     if (world) {
       this.syncWorkers(world);

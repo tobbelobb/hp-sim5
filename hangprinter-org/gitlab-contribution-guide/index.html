@@ -4,7 +4,7 @@
   <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="light dark">
     <meta name="author" content="Torbjorn Ludvigsen">
     <meta name="keywords" content="Hangprinter, open source, hardware, technology, software, Reprap, development">
     <meta name="description" content="Hangprinter">
@@ -23,7 +23,6 @@
     <link rel="manifest" href="../site.webmanifest">
     <link rel="mask-icon" href="../safari-pinned-tab.svg" color="#5bbad5">
     <meta name="msapplication-TileColor" content="#00aba9">
-    <meta name="theme-color" content="#ffffff">
 
     <link href="https://fonts.googleapis.com/css?family=Ubuntu" rel="stylesheet">
     <title>Hangprinter|Gitlab</title>
@@ -32,7 +31,7 @@
     <div class="masthead">
       <h3 class="masthead-brand">
         <a href="../" style="text-decoration:none;color:#000;">
-          <img src="../safari-pinned-tab.svg" style="height:50px;width:50px;" />
+          <img class="logotype" src="../images/hangprinter_logotype.svg" alt="Hangprinter">
         </a>
       </h3>
       <nav>
@@ -322,13 +321,15 @@
       The upside is that it scales up incredibly well, and all you need is a web browser, which is quite powerful.
     </p>
   </div>
-  <footer>
-    <img class="logo" src="../images/hangprinter_logo.svg" alt="">
+  <footer class="site-footer">
+    <a class="footer-mark" href="#" aria-label="Back to top">
+      <img src="../images/hangprinter_logotype.svg" alt="Hangprinter">
+    </a>
 
-    <div class="link-container">
+    <div class="footer-links">
       <div class="link-column">
         <span>The Project</span>
-        <a href="#">Donate</a>
+        <a href="../donate/">Donate</a>
         <a href="../doc/v3/">Hangprinter v3</a>
         <a href="../doc/v4/">Hangprinter v4</a>
       </div>

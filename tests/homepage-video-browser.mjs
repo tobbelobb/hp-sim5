@@ -62,13 +62,20 @@ test('the homepage recovers a dropped video stream at the interrupted position',
   });
   const url = `http://127.0.0.1:${server.httpServer.address().port}/hp-sim5/hangprinter-org/`;
   const hero = page.locator('#FrontPageMain video');
+  const playIntro = page.getByRole('button', { name: 'Play Intro' });
   const playing = () => page.waitForFunction(() => document.querySelector('#FrontPageMain video').currentTime > 0.6);
   const recovered = () => page.waitForFunction(() => {
     const video = document.querySelector('#FrontPageMain video');
     return video.src.startsWith('blob:') && !video.paused && !video.seeking && video.currentTime > 0.6;
   });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await playIntro.waitFor();
+  assert.equal(stream, undefined);
+  assert.equal(await hero.evaluate(video => video.paused && !video.controls && video.currentTime === 0), true);
+  await playIntro.click();
   await playing();
+  assert.equal(await playIntro.isVisible(), false);
+  assert.equal(await hero.evaluate(video => video.controls && !video.muted && video.currentTime < 5), true);
   assert.deepEqual(clips, []);
   stream.destroy();
   await page.waitForFunction(() => {
@@ -89,7 +96,7 @@ test('the homepage recovers a dropped video stream at the interrupted position',
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(url, { waitUntil: 'load' });
   assert.equal(await hero.evaluate(video => video.paused), true);
-  await hero.evaluate(video => video.play().catch(() => {}));
+  await playIntro.click();
   const retry = page.getByRole('button', { name: 'Retry' });
   await retry.waitFor();
   assert.equal(downloads, 2);
@@ -102,7 +109,7 @@ test('the homepage recovers a dropped video stream at the interrupted position',
   failStartup = false;
   await page.clock.install();
   await page.goto(url, { waitUntil: 'load' });
-  await hero.evaluate(video => video.play());
+  await playIntro.click();
   await playing();
   await hero.evaluate(video => video.pause());
   stream.destroy();

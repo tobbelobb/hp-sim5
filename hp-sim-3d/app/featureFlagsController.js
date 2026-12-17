@@ -54,7 +54,6 @@ export function createFeatureFlagsController({ world, state, toggles = {}, onLin
     if (toggles.colorThemeSelect) {
       toggles.colorThemeSelect.value = themeId;
     }
-    storeColorTheme(themeId);
     world.getResource('renderSystem')?.requestRender?.(world);
   }
 
@@ -150,10 +149,21 @@ export function createFeatureFlagsController({ world, state, toggles = {}, onLin
         option.textContent = theme.label;
         toggles.colorThemeSelect.append(option);
       }
+      // A site theme belongs to this frame only. Keep the standalone preference intact.
+      const frame = globalThis.window?.frameElement;
+      const followsSite = frame?.hasAttribute('data-site-theme');
       toggles.colorThemeSelect.addEventListener('change', () => {
         setColorTheme(toggles.colorThemeSelect.value);
+        if (!followsSite) storeColorTheme(toggles.colorThemeSelect.value);
       });
-      setColorTheme(readStoredColorTheme() ?? DEFAULT_COLOR_THEME);
+      if (followsSite) {
+        const syncTheme = () => setColorTheme(frame.dataset.siteTheme);
+        syncTheme();
+        const observer = new MutationObserver(syncTheme);
+        observer.observe(frame, { attributeFilter: ['data-site-theme'] });
+      } else {
+        setColorTheme(readStoredColorTheme() ?? DEFAULT_COLOR_THEME);
+      }
     }
     if (toggles.highlightSlackToggle) {
       toggles.highlightSlackToggle.addEventListener('change', () => {

@@ -43,6 +43,39 @@
   --viewport: #1b2b3c;
 }
 
+@font-face {
+  font-family: Manrope;
+  src: url('../hangprinter-org/assets/fonts/Manrope-VariableFont_wght.ttf');
+  font-display: swap;
+}
+
+:root[data-theme='hangprinter'] body {
+  font-family: Manrope, sans-serif;
+}
+
+/* The paper, ink and print colours of hangprinter.org. */
+:root[data-theme='hangprinter'] {
+  color-scheme: light;
+  --radius: 5px;
+  --chrome: #f2f4ed;
+  --chrome-text: #2c2c2c;
+  --chrome-muted: #565b52;
+  --control: #fafbf7;
+  --control-hover: #e2e8da;
+  --control-border: #a4ab9c;
+  --accent: #41790f;
+  --accent-hover: #325e0a;
+  --accent-text: #ffffff;
+  --focus: #195dd3;
+  --panel: #fafbf7;
+  --panel-shadow: 0 10px 24px rgb(44 44 44 / 14%);
+  --glass: rgb(250 251 247 / 95%);
+  --glass-hover: #e2e8da;
+  --glass-text: #2c2c2c;
+  --glass-border: #a4ab9c;
+  --viewport: #e2e3db;
+}
+
 /* Daylight: Everforest's warm paper and muted greens, with cool ink accents. */
 :root[data-theme='daylight'] {
   color-scheme: light;
@@ -639,13 +672,6 @@ body {
   user-select: none;
 }
 
-/* Allow vertical scrolling to continue onto the embedding page. */
-.sim-app.scroll-through:not(.is-fullscreen) .canvas-frame,
-.sim-app.scroll-through:not(.is-fullscreen) #myCanvas {
-  overscroll-behavior: auto;
-  touch-action: pan-y;
-}
-
 /* Floating controls over the viewport */
 
 .sim-secondary-toggle {
@@ -1106,16 +1132,20 @@ body {
 
 /* Narrow windows: short labels keep the bar on one row, and the speed meter
    in Controls already shows the target speed. */
+@media (max-width: 980px) {
+  .sim-machines-current {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .sim-label-long,
-  .sim-machines-current,
   .sim-speed-status {
     display: none;
   }
 }
 
-/* Phones: one row of flexible buttons with ~44 px touch targets; the
-   settings button shows a gear. */
+/* Keep touch targets usable in narrow frames. */
 @media (max-width: 600px) {
   .sim-app {
     padding: 8px;
@@ -1138,10 +1168,6 @@ body {
 
   .sim-start-buttons button {
     flex: 1;
-  }
-
-  #fullscreenBtn {
-    display: none;
   }
 
   .sim-controls .sim-buttons button {
@@ -1222,6 +1248,28 @@ body {
 
   .quality-hud__metric span:last-child {
     text-align: right;
+  }
+}
+
+@media (max-width: 460px) {
+  .sim-buttons {
+    flex-wrap: wrap;
+  }
+
+  .sim-start-buttons {
+    flex-basis: 100%;
+  }
+
+  .sim-machines,
+  .sim-machines-toggle,
+  .sim-fullscreen {
+    flex: 1;
+  }
+
+  .sim-machines-menu,
+  .sim-settings-menu {
+    max-height: calc(100dvh - 118px);
+    overflow-y: auto;
   }
 }
 
