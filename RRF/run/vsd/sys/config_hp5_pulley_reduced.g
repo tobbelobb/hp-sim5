@@ -13,7 +13,6 @@ M669 S130 T0.5                  ; Segments per second and min segment length
 ; Anchor Location
 M669 A0:-1900:-280 B1900:0:-280 C0:1900:-280 D-1900:0:-280 I0:0:1900
 M666 Q0.0 R30.0:30.0:30.0:30.0:30.0
-M666 K0.015 V1 ; Spool flattening and strained storage. Both exclude Q.
 ; Explanation:
 ; ; M669 defines the positions of the anchors, expressed as X:Y:Z distances between a line's pivot points, when the machine is homed.
 ; ; M666 sets Q=spool buildup, R=spool radii (incl buildup, when homed)
@@ -30,9 +29,8 @@ M666 H20:20:20:20:20  ; Spool gear teeth
 
 ; Flex compensation
 M666 W0.081                     ; Mover weighs X kg.
-M666 S20000.0                   ; Axial stiffness EA (rough approximation) for Garda 1.1 mm line (unit N).
-                                ; The real value is somewhere between 20k and 100k.
-                                ; Lower value gives more flex compensation.
+M666 S20000.0                   ; Intrinsic rope EA for this simulation (unit N).
+M666 V1 F1                      ; Compensate flex and strained storage with winding history.
 M666 I10.0:10.0:10.0:10.0:10.0       ; Min planned force in all directions (unit N).
 M666 X40.0:40.0:40.0:40.0:40.0       ; Max planned force in all directions (unit N)
                                 ; This is a safety limit. Will affect moves close to

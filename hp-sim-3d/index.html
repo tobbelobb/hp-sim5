@@ -10,8 +10,8 @@
     <script>
       // Apply the remembered colour theme before first paint.
       try {
-        const theme = localStorage.getItem('hp-sim-3d.colorTheme');
-        if (['classic', 'graphite', 'daylight', 'contrast', 'tokyo-night', 'gruvbox', 'nord'].includes(theme)) {
+        const theme = window.frameElement?.dataset.siteTheme ?? localStorage.getItem('hp-sim-3d.colorTheme');
+        if (['classic', 'graphite', 'hangprinter', 'daylight', 'contrast', 'tokyo-night', 'gruvbox', 'nord'].includes(theme)) {
           document.documentElement.dataset.theme = theme;
         }
       } catch {}
@@ -24,10 +24,10 @@
         }
       }
     </script>
-    <script type="module" crossorigin src="/hp-sim5/assets/hp-sim-3d/index.html-ND8vlhRl.js"></script>
+    <script type="module" crossorigin src="/hp-sim5/assets/hp-sim-3d/index.html-BWjn0jc5.js"></script>
     <link rel="modulepreload" crossorigin href="/hp-sim5/assets/modulepreload-polyfill-B5Qt9EMX.js">
-    <link rel="modulepreload" crossorigin href="/hp-sim5/assets/cable_scene_baker-Bcd9z0rv.js">
-    <link rel="stylesheet" crossorigin href="/hp-sim5/assets/index-BKFcG9-p.css">
+    <link rel="modulepreload" crossorigin href="/hp-sim5/assets/cable_scene_baker-BDIf4Vv5.js">
+    <link rel="stylesheet" crossorigin href="/hp-sim5/assets/index-DVW5BG14.css">
   </head>
   <body>
     <main class="layout">
@@ -214,7 +214,12 @@
             </div>
             <div id="speedStatus" class="sim-speed-status sim-hidden" role="status" aria-live="polite"></div>
             <div id="printStatus" class="sim-print-status sim-hidden" role="status" aria-live="polite"></div>
-            <div id="asapStatus" class="sim-print-status sim-hidden" role="status" aria-live="polite"></div>
+            <div id="asapStatus" class="sim-hidden">
+              <strong role="status">Finishing print ASAP</strong>
+              <progress id="asapProgress" max="100" aria-label="Print progress"></progress>
+              <span id="asapDetail" aria-live="off"></span>
+              <button id="cancelAsapBtn" type="button" class="sim-secondary">Cancel ASAP</button>
+            </div>
           </div>
         </div>
       </section>

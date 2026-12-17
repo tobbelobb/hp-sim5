@@ -28,9 +28,8 @@ M666 H20:20:20:20  ; Spool gear teeth
 
 ; Flex compensation
 M666 W0.108                     ; Mover weighs X kg.
-M666 S20000.0                   ; Spring constant (rough approximation) for Garda 1.1 mm line (unit N/m).
-                                ; The real value is somewhere between 20k and 100k.
-                                ; Lower value gives more flex compensation.
+M666 S20000.0                   ; Intrinsic rope EA for this simulation (unit N).
+M666 V1 F1                      ; Compensate flex and strained storage with winding history.
 M666 I3.0:3.0:3.0:3.0           ; Min planned force in all directions (unit N).
 M666 X170.0:170.0:170.0:170.0   ; Max planned force in all directions (unit N)
                                 ; This is a safety limit. Will affect moves close to

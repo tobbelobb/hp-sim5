@@ -1,4 +1,4 @@
-import"../../../modulepreload-polyfill-B5Qt9EMX.js";import{W as ve,O as Se,b as we,g as L,a as ke,V as ht,c as bt,m as Ut,d as Oe,P as D,e as Yt,R as K,M as At,G as Ae,f as Bt,A as It,h as Ft,i as Rt,j as Zt,k as Tt,C as gt,l as rt,n as Et,o as $,p as Y,q as Ot}from"../../../cable_scene_baker-Bcd9z0rv.js";const Be=`#usda 1.0
+import"../../../modulepreload-polyfill-B5Qt9EMX.js";import{W as ve,O as Se,b as we,g as L,a as ke,V as ht,c as bt,m as Ut,d as Oe,P as D,e as Yt,R as K,M as At,G as Ae,f as Bt,A as It,h as Ft,i as Rt,j as Zt,k as Tt,C as gt,l as rt,n as Et,o as $,p as Y,q as Ot}from"../../../cable_scene_baker-BDIf4Vv5.js";const Be=`#usda 1.0
 (
     doc = "A better USD scene for Flipper cable demo"
     metersPerUnit = 1
