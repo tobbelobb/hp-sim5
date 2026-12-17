@@ -311,6 +311,15 @@ export function createHpSimApp({
         onTimeScaleChange: (scale) => controllers.commands.handleRuntimeTimeScaleChange(scale),
       });
       runtime.reset({ autoPause: true });
+      // Only hosts that explicitly opt in control playback. Standalone runs
+      // and other embeds keep their normal background clock.
+      const frame = ownerWindow?.frameElement;
+      if (frame?.hasAttribute('data-pause-when-inert')) {
+        const syncPlayback = () => controllers.commands.setSuspended(frame.inert || ownerDocument.hidden);
+        new MutationObserver(syncPlayback).observe(frame, { attributeFilter: ['inert'] });
+        ownerDocument.addEventListener('visibilitychange', syncPlayback);
+        syncPlayback();
+      }
       view.resetViewStateDefaults();
       view.setNavigationCursorActive(false);
       view.resetCanvasTapTracking();

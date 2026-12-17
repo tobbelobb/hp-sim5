@@ -70,7 +70,6 @@ export function createViewController({
   const supportsMatchMedia = typeof window.matchMedia === 'function';
   const mobileLayoutQuery = supportsMatchMedia ? window.matchMedia('(max-width: 600px)') : null;
   const smallScreenQuery = supportsMatchMedia ? window.matchMedia('(max-width: 600px), (max-height: 500px)') : null;
-  const scrollThrough = window.frameElement?.dataset?.wheelZoom === 'fullscreen';
   const isMobileLayout = () => (mobileLayoutQuery ? mobileLayoutQuery.matches : window.innerWidth <= 600);
   const isSmallScreen = () => (smallScreenQuery ? smallScreenQuery.matches : isMobileLayout());
 
@@ -372,7 +371,6 @@ export function createViewController({
   }
 
   function handleCanvasWheel(event) {
-    if (scrollThrough && !state.fullscreenActive) return;
     if (!runtime.isStageReady() || machines.getMachines().length === 0) return;
     event.preventDefault();
     const scale = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1;
@@ -486,15 +484,6 @@ export function createViewController({
       if (performance.now() - lastTouchNavigationCursorFocusMs <= DOUBLE_TAP_MAX_DELAY_MS) return;
       if (focusNavigationCursorAtClientPoint(e.clientX, e.clientY)) e.preventDefault();
     });
-    if (scrollThrough) {
-      dom.simApp?.classList.add('scroll-through');
-      // Claim the gesture only when the second finger lands, before native pan starts.
-      dom.canvas?.addEventListener('touchstart', event => {
-        if (!state.fullscreenActive && event.targetTouches.length >= 2 && event.cancelable) {
-          event.preventDefault();
-        }
-      }, { passive: false });
-    }
     dom.canvas?.addEventListener('wheel', handleCanvasWheel, { passive: false });
     dom.canvas?.addEventListener('pointermove', (e) => {
       inspectionTools?.handleMeasurePointerMove?.(e);

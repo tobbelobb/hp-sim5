@@ -45,6 +45,22 @@ export const COLOR_THEMES = Object.freeze({
     print: null,
     printShading: 1.0,
   },
+  hangprinter: {
+    label: 'hangprinter.org',
+    backdrop: '#e2e3db',
+    floor: '#d3d4ca',
+    line: '#c44532',
+    slack: '#884e12',
+    frame: '#71736a',
+    frameTint: 0.2,
+    rotor: '#8a8c81',
+    rotorBack: '#41433d',
+    eyelet: '#484a43',
+    axes: ['#bf4534', '#41790f', '#456e9e'],
+    axesOpacity: 0.65,
+    print: '#41790f',
+    printShading: 0.8,
+  },
   // Warm paper and botanical accents inspired by Everforest Light.
   daylight: {
     label: 'Daylight',

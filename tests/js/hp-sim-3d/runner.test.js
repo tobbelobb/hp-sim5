@@ -433,6 +433,43 @@ test.each(['reset', 'clear queue', 'replacement', 'worker error'])('%s does not 
   expect(snapshots).toHaveLength(0);
 });
 
+test('host suspension stops ASAP polling and workers and excludes time away from the deadline', async () => {
+  const channels = trackChannels();
+  const h = await setupWorkerPrint([firstSegment]);
+  const send = jest.spyOn(h.worker, 'postMessage');
+  h.finishAsapBtn.click();
+  const poll = channels[1];
+  h.commands.setSuspended(true);
+  expect(h.world.getResource('pauseState').paused).toBe(true);
+  expect(send).toHaveBeenCalledWith({ type: 'pause' });
+  poll.port2.postMessage.mockClear();
+  poll.port1.onmessage();
+  expect(poll.port2.postMessage).not.toHaveBeenCalled();
+  h.clock.now += 11 * 60 * 1000;
+  h.commands.setSuspended(false);
+  expect(poll.port2.postMessage).toHaveBeenCalledTimes(1);
+  poll.port1.onmessage();
+  expect(h.commands.isFinishAsapActive()).toBe(true);
+  expect(h.world.getResource('pauseState').paused).toBe(false);
+  expect(send).toHaveBeenCalledWith({ type: 'resume' });
+  h.resetBtn.click();
+});
+
+test('host suspension also catches a job that finishes preparing while inactive', async () => {
+  const h = await setupWorkerPrint([firstSegment]);
+  h.resetBtn.click();
+  const preparing = h.commands.queueCommandFile({ name: 'another.serial' });
+  h.commands.setSuspended(true);
+  await preparing;
+  expect(h.state.printActive).toBe(true);
+  expect(h.world.getResource('pauseState').paused).toBe(true);
+  expect(h.remote.wasPaused).toBe(true);
+  h.commands.setSuspended(false);
+  expect(h.world.getResource('pauseState').paused).toBe(false);
+  h.tick();
+  expect(h.remote.wasPaused).toBe(false);
+});
+
 test('Cancel ASAP restores a paused print and a stale poll cannot interrupt another run', async () => {
   const channels = trackChannels();
   const h = await setupWorkerPrint([firstSegment]);
