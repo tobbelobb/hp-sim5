@@ -129,112 +129,6 @@
     </div>
   </div>
 
-  <div class="text-block">
-    <div class="text-col">
-      <h2>Benefits of No-Frame</h2>
-      <p>The lightweight, compact format makes Hangprinter easy to transport and tidy away. The setup is quick since the
-        anchors can be almost anywhere around the build volume. There are no ground preparation or alignment
-        requirements. Quick-release anchors enable economical multi-usage of space. It frees up the area for other
-        purposes as soon as the job is done.</p>
-    </div>
-    <div class="text-col">
-      <h2>How? Torque Mode</h2>
-      <p>A special motor mode lets the user set a constant pull in the lines with any desired force. It is used to
-        tighten
-        lines or wind them onto or out from the spools. When winding out, the pull is set to almost zero, allowing the
-        operator to attach the quick-release anchors. When preparing for print, torque mode ensures the optimal initial
-        line tightness. When tidying, torque mode can create a slight pull that makes the lines follow the hand
-        movements of the operator. More about winding in and out on the winch's own development page: <a href="https://refwinch.hangprinter.org">refwinch.hangprinter.org</a>.</p>
-    </div>
-  </div>
-
-  <section id="slideprinter-demo" aria-labelledby="simulation-title">
-    <div class="text-block green">
-      <div class="text-col">
-        <h2 id="simulation-title">The Hangprinter Project has very advanced simulation tools</h2>
-      </div>
-      <div class="text-col">
-        <p>Use them to get a quick overview of how a Hangprinter works.</p>
-      </div>
-    </div>
-    <video id="hp5r" controls playsinline preload="none" poster="./images/hp5r.jpg"
-      src="./images/hp5r.mp4" aria-label="Hangprinter simulation printing in clay and plastic"></video>
-    <iframe src="/hp-sim-3d/" title="Hangprinter simulator" allow="fullscreen" loading="lazy"></iframe>
-  </section>
-
-  <div class="img-block left">
-    <video class="square" autoplay playsinline loop muted src="./images/4_position-management.mp4"></video>
-    <div class="content">
-      <h2 id="anchor-test">Position Management</h2>
-      <p>High precision is achieved by directly measuring and compensating in software. The most useful measurements
-        currently come from our custom-built hp-mark computer vision system. It measures the tool's position and
-        orientation by keeping track of a set of markers.</p>
-    </div>
-  </div>
-
-  <div class="img-block right red">
-    <video class="square" autoplay playsinline loop muted src="./images/5_auto-calibration.mp4"></video>
-    <div class="content">
-      <h2>Auto-calibration</h2>
-      <p>The auto-calibration process creates configuration values and checks config quality, ensuring that the
-        software's expectations match measured physical reality. The routine is run only once and is divided into two
-        steps:</p>
-      <ul>
-        <li>
-          Gather measurement data, like line forces, tool head positions, and motor rotations.
-        </li>
-        <li>
-          Compute the remaining physical attributes of the machine, like anchor positions, cable thickness and
-          flexibility, and spool radii.
-        </li>
-      </ul>
-      </p>
-    </div>
-  </div>
-
-  <div class="card-block">
-    <img src="./images/card-block-background.png" alt="" class="background-img">
-    <div class="card">
-      <video autoplay playsinline loop muted src="./images/6_flex-compensation.mp4"></video>
-      <div class="content">
-        <h2>Flex Compensation</h2>
-        <p>Even our super stiff lines extend slightly due to the gravitational pull on the extruder. If left unaccounted
-          for, this would cause sagging and precision loss. The flex compensation treats lines as if they were very
-          tight springs. It uses these “springs” and some math to apply just the right amount of pull in every direction
-          at all times.</p>
-      </div>
-    </div>
-
-    <div class="card">
-      <video autoplay playsinline loop muted src="./images/7_line-collision-detector.mp4"></video>
-      <div class="content">
-        <h2>Line Collision Detector</h2>
-        <p>Since some lines point downward during printing, there is a risk of collision with wider prints during
-          operation. Our line collision detector performs checks to determine in advance whether such collisions will
-          occur. The detector lets operators plan and avoid surprises.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="img-block left">
-    <video autoplay playsinline loop muted src="./images/8_compatibility.mp4"></video>
-    <div class="content">
-      <h2>Compatible</h2>
-      <p>Hangprinter works with any slicer, extruder, sensor, print bed, or other 3D printing peripheral. It runs a
-        widely used firmware called ReprapFirmware. Many experienced 3D printer operators will feel at home instantly,
-        software updates are frequent and the documentation is generally good.</p>
-    </div>
-  </div>
-
-  <div class="img-block green right">
-    <video class="square" autoplay playsinline loop muted src="./images/9_safety.mp4"></video>
-    <div class="content">
-      <h2>Safety.</h2>
-      <p>Belts are intended to skip, and lines should slide out of their clamp if tightness gets too high. The enclosed
-        cassettes prevent injuries and avoid spaghetti chaos by containing the lines onto the spools.</p>
-    </div>
-  </div>
-
   <div class="featured-block">
     <div class="block-header">
       <h3>Hangprinter: featured</h3>
@@ -417,6 +311,92 @@
     </div>
   </div>
 
+  <section id="slideprinter-demo" aria-labelledby="simulation-title">
+    <h2 class="chapter-heading" id="simulation-title">The Hangprinter Project has very advanced simulation tools.</h2>
+    <div class="simulation-film">
+      <video id="hp5r" controls playsinline preload="none" poster="./images/hp5r.jpg"
+        src="./images/hp5r.mp4" aria-label="Hangprinter simulation printing in clay and plastic"></video>
+      <button type="button" class="film-play" aria-label="Play Hangprinter simulation film" aria-controls="hp5r" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3v18l15-9z"/></svg>
+      </button>
+    </div>
+    <iframe src="/hp-sim-3d/" title="Hangprinter simulator" data-wheel-zoom="fullscreen" allow="fullscreen" loading="lazy"></iframe>
+  </section>
+
+  <h2 class="chapter-heading">But it's not all simulation. The Hangprinter Project has lots of little things to make practical use smooth and safe.</h2>
+
+  <div class="img-block left">
+    <video class="square" autoplay playsinline loop muted src="./images/4_position-management.mp4"></video>
+    <div class="content">
+      <h2 id="anchor-test">Position Management</h2>
+      <p>High precision is achieved by directly measuring and compensating in software. One example is the optional computer vision system called hp-mark.
+        However, Hangprinter is fully usable with many combinations of sensors. Hangprinter's main focus is on getting the most out of the cheapest and simplest solutions hardware-wise.</p>
+      <p>hp-mark measures the tool's position and orientation by keeping track of a set of markers.</p>
+    </div>
+  </div>
+
+  <div class="img-block right red">
+    <video class="square" autoplay playsinline loop muted src="./images/5_auto-calibration.mp4"></video>
+    <div class="content">
+      <h2>Auto-calibration</h2>
+      <p>The auto-calibration process creates configuration values and checks config quality, ensuring that the
+        software's expectations match measured physical reality. The routine is run only once and is divided into two
+        steps:</p>
+      <ul>
+        <li>
+          Gather measurement data, like line forces, tool head positions, and motor rotations.
+        </li>
+        <li>
+          Compute the remaining physical attributes of the machine, like anchor positions, cable thickness and
+          flexibility, and spool radii.
+        </li>
+      </ul>
+      </p>
+    </div>
+  </div>
+
+  <div class="card-block">
+    <img src="./images/card-block-background.png" alt="" class="background-img">
+    <div class="card">
+      <video autoplay playsinline loop muted src="./images/6_flex-compensation.mp4"></video>
+      <div class="content">
+        <h2>Flex Compensation</h2>
+        <p>Even our super stiff lines extend slightly due to the gravitational pull on the extruder. If left unaccounted
+          for, this would cause sagging and precision loss. The flex compensation treats lines as if they were very
+          tight springs. It uses these “springs” and some math to apply just the right amount of pull in every direction
+          at all times.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <video autoplay playsinline loop muted src="./images/7_line-collision-detector.mp4"></video>
+      <div class="content">
+        <h2>Line Collision Detector</h2>
+        <p>Since some lines point downward during printing, there is a risk of collision with wider prints during
+          operation. Our line collision detector performs checks to determine in advance whether such collisions will
+          occur. The detector lets operators plan and avoid surprises.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="img-block left">
+    <video autoplay playsinline loop muted src="./images/8_compatibility.mp4"></video>
+    <div class="content">
+      <h2>Compatible</h2>
+      <p>Hangprinter works with any slicer, extruder, sensor, print bed, or other 3D printing peripheral. It runs widely used firmwares such as ReprapFirmware and Klipper. Many experienced 3D printer operators will feel at home instantly,
+        software updates are frequent and the documentation is generally good.</p>
+    </div>
+  </div>
+
+  <div class="img-block green right">
+    <video class="square" autoplay playsinline loop muted src="./images/9_safety.mp4"></video>
+    <div class="content">
+      <h2>Safety (HP4)</h2>
+      <p>Belts are intended to skip, and lines should slide out of their clamp if tightness gets too high. The enclosed
+        cassettes prevent injuries and avoid spaghetti chaos by containing the lines onto the spools.</p>
+    </div>
+  </div>
+
   <footer>
     <img class="logo" src="./images/hangprinter_logo.svg" alt="">
 
@@ -452,7 +432,19 @@
     const everyday = document.querySelector('#FrontPageMain video');
     everyday.addEventListener('playing', () => everyday.classList.add('started'), { once: true });
     const film = document.getElementById('hp5r');
-    film.addEventListener('play', () => everyday.pause());
+    const playButton = document.querySelector('.film-play');
+    playButton.hidden = false;
+    playButton.addEventListener('click', () => film.play());
+    film.addEventListener('click', event => {
+      event.preventDefault();
+      if (film.paused) film.play();
+      else film.pause();
+    });
+    film.addEventListener('play', () => {
+      everyday.pause();
+      playButton.hidden = true;
+    });
+    film.addEventListener('pause', () => { playButton.hidden = false; });
     everyday.addEventListener('play', () => film.pause());
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       everyday.play().catch(() => {}); // The poster and controls remain available if autoplay is blocked.

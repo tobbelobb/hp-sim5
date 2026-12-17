@@ -352,21 +352,50 @@ iframe {
     scroll-margin-top: 50px;
 }
 
-#slideprinter-demo .text-block {
-    align-items: center;
-    gap: clamp(20px, 3vw, 60px);
-    padding-block: clamp(48px, 6vw, 100px);
+.chapter-heading {
+    width: auto;
+    max-width: 24em;
+    margin: 0 auto;
+    padding: clamp(56px, 7vw, 130px) 7vw;
+    font-size: clamp(30px, 4vw, 60px);
+    line-height: 1.15;
+    text-align: center;
     text-wrap: balance;
 }
 
-#slideprinter-demo h2 {
-    width: 100%;
+.chapter-heading + .img-block.left {
+    padding-top: 0;
 }
 
-#slideprinter-demo p {
-    font-size: clamp(22px, 2.2vw, 38px);
-    line-height: 1.25;
-    margin: 0;
+.simulation-film {
+    position: relative;
+    cursor: pointer;
+}
+
+.film-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: clamp(60px, 7vw, 110px);
+    aspect-ratio: 1;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    background: rgb(0 0 0 / 55%);
+    color: white;
+    cursor: pointer;
+}
+
+.film-play svg {
+    display: block;
+    margin: auto;
+    width: 48%;
+}
+
+.film-play:hover,
+.film-play:focus-visible {
+    background: var(--contrast);
 }
 
 #slideprinter-demo iframe {
