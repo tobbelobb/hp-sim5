@@ -88,6 +88,37 @@ describe('slideprinter 3D InputSystem orbit interaction', () => {
     expect(inputSystem.isOrbiting).toBe(false);
   });
 
+  test('inline touch leaves one finger to page scrolling and uses two for orbit and zoom', () => {
+    const world = new World();
+    const rotateOrbitByPixels = jest.fn();
+    world.setResource('simHeight', 480);
+    world.setResource('renderSystem', { rotateOrbitByPixels });
+    const canvas = createCanvas({ matches: () => true });
+    const input = new InputSystem(canvas, world, null);
+    const touch = (pointerId, clientX, clientY) => createPointerEvent(canvas, {
+      pointerId, clientX, clientY, pointerType: 'touch',
+    });
+    const first = touch(1, 100, 120);
+    first.preventDefault = jest.fn();
+    input.handlePointerDown(first);
+    input.handlePointerMove(touch(1, 100, 140));
+    expect(first.preventDefault).not.toHaveBeenCalled();
+    expect(rotateOrbitByPixels).not.toHaveBeenCalled();
+    expect(input.activeGrabPointerId).toBeNull();
+    input.handlePointerCancel(first);
+
+    input.handlePointerDown(touch(2, 100, 120));
+    input.handlePointerDown(touch(3, 200, 120));
+    input.handlePointerMove(touch(3, 240, 150));
+    expect(rotateOrbitByPixels).toHaveBeenCalledWith(20, 15);
+    expect(input.scaleMultiplier).toBeCloseTo(Math.hypot(140, 30) / 100);
+    input.handlePointerUp(touch(3, 240, 150));
+    input.handlePointerMove(touch(2, 140, 140));
+    expect(rotateOrbitByPixels).toHaveBeenCalledTimes(1);
+    input.handlePointerUp(touch(2, 140, 140));
+    expect(input.activePointers.size).toBe(0);
+  });
+
   test('single-finger touch drag on empty canvas orbits the 3D render system', () => {
     const world = new World();
     const renderSystem = {

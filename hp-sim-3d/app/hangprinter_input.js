@@ -127,7 +127,6 @@ export class InputSystem {
 
     this.canvas.setAttribute('tabindex', '0');
     this.canvas.style.outline = 'none';
-    this.canvas.style.touchAction = 'none';
 
     this.preventScrollDuringGrab = (event) => {
       if (this.activeGrabPointerId !== null && event.cancelable) event.preventDefault();
@@ -285,6 +284,10 @@ export class InputSystem {
       : null;
   }
 
+  isScrollThrough() {
+    return this.canvas.matches?.('.scroll-through:not(.is-fullscreen) #myCanvas') ?? false;
+  }
+
   beginPinch() {
     if (this.pinchActive) return;
     const metrics = this.computePinchMetrics();
@@ -305,7 +308,13 @@ export class InputSystem {
     const delta = this.pinchLastDistance > 0 ? distance / this.pinchLastDistance : 0;
     if (Number.isFinite(delta) && delta > 0) {
       const nextScale = this.scaleMultiplier * delta;
-      const shift = this.computeViewPlaneShift(this.pinchLastCenterX, this.pinchLastCenterY, centerX, centerY, nextScale);
+      // In the homepage embed the midpoint drag orbits instead of panning.
+      const orbit = this.isScrollThrough() && this.interactionMode !== 'pan';
+      if (orbit) {
+        this.getRenderSystem()?.rotateOrbitByPixels?.(centerX - this.pinchLastCenterX, centerY - this.pinchLastCenterY);
+      }
+      const shift = this.computeViewPlaneShift(this.pinchLastCenterX, this.pinchLastCenterY,
+        orbit ? this.pinchLastCenterX : centerX, orbit ? this.pinchLastCenterY : centerY, nextScale);
       if (shift) {
         this.scaleMultiplier = nextScale;
         this.viewOffsetX += shift.x;
@@ -371,6 +380,11 @@ export class InputSystem {
 
   handlePointerDown(event) {
     if (event.target !== this.canvas) return;
+    if (event.pointerType === 'touch' && this.isScrollThrough()) {
+      this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.activePointers.size === 2) this.beginPinch();
+      return;
+    }
     const wantsAuxPan = event.pointerType === 'mouse' && event.button === 1;
     if (event.pointerType === 'mouse' && event.button !== 0 && !wantsAuxPan) return;
 
