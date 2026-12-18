@@ -2,6 +2,8 @@
 
 Start with five seconds at 25 fps per idea. Get feedback before a long render. Keep individual clips and a chaptered reel. The audience needs to see the work, the spans and the change in the world that the machine caused. Try watching without sound. If the operation is ambiguous, change the blocking before adding a caption.
 
+For a photographic treatment of an existing shot, use the [single-shot LTX Colab workflow](../scripts/video/ltx/README.md). Review the first frame and the I-line routing before making the look still. The runner samples at 24 fps and saves side-by-side comparisons for motion review.
+
 ## Mechanical continuity
 
 * Choose the machine independently of the setting. Moving off the dock once silently replaced the grooved sheaves, ceramic guides, cheeks, shoulder hardware, loom and winding with old geometry. Keep the hardware enabled and run the moving rim/support mesh intersection test in the Blender project. Inspect frames near maximum displacement too.
