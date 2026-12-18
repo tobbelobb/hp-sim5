@@ -1,10 +1,10 @@
 // vite.hangprinter-org.config.js
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
 import { resolve, join } from 'path';
 import { promises as fs } from 'fs';
 import fg from 'fast-glob';
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ command }) => {
   // Vite only emits pages inside its root, so build from the repo root and
   // lift the hangprinter-org pages to the site root afterwards.
   const root = resolve(__dirname, 'hangprinter-org');
@@ -20,6 +20,7 @@ export default defineConfig(async () => {
   // Copies nested ".../media" folders + slideprinter assets (parity with your main config)
   const copyExtrasPlugin = () => ({
     name: 'copy-hangprinter-org-extras',
+    apply: 'build',
     closeBundle: async () => {
       const distRoot = resolve(__dirname, 'dist-hangprinter-org');
       const builtPages = join(distRoot, 'hangprinter-org');
@@ -60,7 +61,18 @@ export default defineConfig(async () => {
     // Important bits for a standalone site at a custom domain:
     root: __dirname,
     base: '/',                   // no '/hp-sim5/' — serve from the domain root
-    publicDir: false, // copied selectively in closeBundle
+    publicDir: command === 'serve' ? 'public' : false, // copied selectively in production
+    appType: 'mpa',
+    server: {
+      watch: {
+        ignored: [
+          '**/target/**', '**/build/**', '**/dist*/**', '**/output/**',
+          '**/.venv/**', '**/__pycache__/**', '**/autocal/data/**',
+          '**/ai_docs/externally_captured_reference_data/**',
+          resolve(__dirname, 'RRF/**'), resolve(__dirname, 'klipper/**'),
+        ],
+      },
+    },
     build: {
       outDir: resolve(__dirname, 'dist-hangprinter-org'), // separate output
       emptyOutDir: true,
@@ -76,6 +88,33 @@ export default defineConfig(async () => {
       '**/*.serial',
       '**/*.txt',
     ],
-    plugins: [copyExtrasPlugin()],
+    plugins: [
+      {
+        name: 'hangprinter-site-root',
+        apply: 'serve',
+        async configureServer(server) {
+          // Mirror the production page layout without moving the simulator or its imports.
+          const entries = new Set(await fs.readdir(root));
+          server.middlewares.use((req, _res, next) => {
+            const first = req.url.slice(1).split(/[/?]/, 1)[0];
+            if (!first || entries.has(first)) req.url = '/hangprinter-org' + req.url;
+            next();
+          });
+        },
+        handleHotUpdate({ file, server }) {
+          // Use the browser's site-relative URLs for page and stylesheet updates.
+          const prefix = normalizePath(root) + '/';
+          if (!file.startsWith(prefix)) return;
+          const path = '/' + file.slice(prefix.length);
+          if (path.endsWith('.html')) {
+            server.ws.send({ type: 'full-reload', path });
+          } else if (path.endsWith('.css')) {
+            // A CSS update for /style.css also matches /hp-sim-3d/style.css in the iframe.
+            server.ws.send({ type: 'full-reload' });
+          }
+        },
+      },
+      copyExtrasPlugin(),
+    ],
   };
 });
