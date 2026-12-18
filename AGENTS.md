@@ -18,3 +18,5 @@ Reuse [pinned verification evidence](human_docs/verify-change.md) when it covers
 - Live experiments and Rerun: [research/README.md](research/README.md) (recording and querying `.rrd` files: [hp-sim-3d/FLIGHT_RECORDER.md](hp-sim-3d/FLIGHT_RECORDER.md#querying-saved-recordings-from-python)).
 - Colab batches and Google Drive artifacts: [human_docs/simulation-infrastructure.md](human_docs/simulation-infrastructure.md).
 - Prior findings: [research/catalog.md](research/catalog.md) (see `research-corpus` and `experiment-lookup` skills).
+
+For animation and video work, see [film notes and geometry checks](human_docs/film.md).

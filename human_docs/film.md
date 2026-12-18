@@ -1,0 +1,37 @@
+# Hangprinter film notes
+
+Start with five seconds at 25 fps per idea. Get feedback before a long render. Keep individual clips and a chaptered reel. The audience needs to see the work, the spans and the change in the world that the machine caused. Try watching without sound. If the operation is ambiguous, change the blocking before adding a caption.
+
+## Mechanical continuity
+
+* Choose the machine independently of the setting. Moving off the dock once silently replaced the grooved sheaves, ceramic guides, cheeks, shoulder hardware, loom and winding with old geometry. Keep the hardware enabled and run the moving rim/support mesh intersection test in the Blender project. Inspect frames near maximum displacement too.
+* Use a common clock for all bodies, endpoints and the tip. Interpolate rotations with SLERP and translations at the same sample time. Apply the residual tip translation to every rigid member and the corresponding cable endpoints. Pairing 50 Hz nearest poses with a 500 Hz tip displaced wheels by up to 3 mm in the original Nocturne. Check all frames in the tool frame. Keep the final tip sample when decimating the print trail.
+* Orient each overhead span by the lower wheel's identity. A previous parity error sent the line up, down and up through the same eye. Clearance at the guide center alone missed this. Check the sequence of points and the cord radius along the segments. A straight line may pass freely. A loaded turn should approach the inner lip. Never fatten a cord at the guide to help a wide shot.
+* For moving beds, check every free span against the platform in its current rotated frame. Use exterior lugs for intended attachments. Check the complete sweep, including reversals. Also inspect the workpiece, support arms and cable pairs. A clear platform alone says nothing about these.
+* Halving both drag terms in the first-mode display estimate gave the lines life. This is a visual treatment. Keep it separate from the mechanical solver. Label kinematic sketches and reduced models honestly.
+
+## Running the checks
+
+The old film assets are local, ignored by Git. With the Nocturne HP5r pier rig and its matching JSON restored, run from the repository root
+
+```sh
+.venv/bin/python -m pytest -q tests/python/test_film_checks.py
+OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/film_checks.py output/nocturne2/rig.npz output/wild/hp5r.json --lines /tmp/checked-lines.npy
+```
+
+Omit the last option for a dry run. The optional file must be new. Pass the saved array to the renderer in place of its original lines array, before posing any frames. Use the same rig and shot indices. The adapter assumes the pier's 68 spans, 25 samples per span, 0.78 mm cord radius and first-mode displacement. It repairs the two guide samples from the endpoints and midpoint. Do not feed it arbitrary higher-mode shapes. It checks all 24 moving wheel centers and axes and the nominal paths through 16 lateral and 28 overhead bores. It cannot certify mesh clearances, real friction, cable forces or safe physical operation.
+
+For a new scene use `check_box(start, end, center, rotation, half_size, radius)` from `scripts/film_checks.py` on the same coordinates sent to the renderer. Rotation maps local to world. All lengths use the same units. The expanded box is conservative near corners.
+
+## Picture and sound
+
+* Log the actual device. A sandbox may show no GPU even on a host with an RTX 3070 Ti. Check EGL's GL_RENDERER or Cycles devices and request GPU access when needed. A software preview can still check composition. Never silently start a long CPU render.
+* For sketches, native 1280 × 720, four-sample MSAA and a 2048-pixel shadow map worked well. For mechanical close-ups, try 1440 × 810 reduced to 720p, OptiX, adaptive threshold 0.055, 12 samples maximum, denoising and deep focus. Inspect the top nut at both ends of a camera move. The previous 1152 × 480 enlargement, shallow focus and diffusion lost detail. Skip artificial grain and halation during review.
+* Compare the same motion and crop before and after cleanup. Align neighboring frames in both directions, reject occlusions and stop at cuts. Check narrow lines in motion for ghosts. A three-frame brightness residual includes real motion, framing and compression. Do not report it as noise reduction alone.
+* Preserve audio from the source mix. For the muffled Nocturne preview try −2.2 dB at 238 Hz, +3 dB at 2.6 kHz and a +4.5 dB shelf at 4.9 kHz. Compare at matched loudness. Check peak level, duration and full decode of every export.
+
+## First sketch review
+
+The strongest reactions came from changing the viewer's idea of the workspace. The orbital loop earned 8. Foam on open water, the cat, the orbital column and the suspended bed earned 7. Keep the hearts. Show how the machine drives the trampoline, preferably with recorded motion. The bed needs visible clearance. A moving chassis is most convincing when the tool also sweeps a wide area.
+
+The field rover, cheese and slicing, glazed ceramic, inverted printer and balloon anchor earned 6. The glaze and the changing geometry matter. The construction reveal, elastic lines, self-building workforce and shared heart earned 5. Show a completed robot making the next one to explain the loop. The pull and harp earned 4. The torso, pancake cart, voxel printer and bike earned 3. The paper spiral earned 2. A plausible way to make a useful large part matters more than a finished object appearing by magic.
