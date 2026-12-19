@@ -2,8 +2,7 @@ import './homepage-videos.css';
 
 const everyday = document.getElementById('intro');
 const introPlay = document.querySelector('.intro-play');
-const film = document.getElementById('hp5r');
-const playButton = document.querySelector('.film-play');
+const films = [...document.querySelectorAll('.simulation-film video')];
 const recovery = document.getElementById('videoRecovery');
 const status = recovery.querySelector('[role="status"]');
 const retry = recovery.querySelector('button');
@@ -14,6 +13,12 @@ let resumeAt = 0;
 let rate = 1;
 let wantsPlayback = false;
 let waitingTimer;
+
+function pauseFilms(except) {
+  for (const film of films) {
+    if (film !== except) film.pause();
+  }
+}
 
 function offerRetry() {
   download = null;
@@ -55,7 +60,7 @@ function recoverVideo() {
     everyday.addEventListener('loadedmetadata', () => {
       everyday.currentTime = resumeAt;
       everyday.playbackRate = rate;
-      if (wantsPlayback && film.paused) everyday.play().catch(() => {});
+      if (wantsPlayback && films.every(film => film.paused)) everyday.play().catch(() => {});
     }, { once: true });
     everyday.load();
   };
@@ -71,7 +76,7 @@ function interruptStream() {
   // Stop native retries before starting a separate download.
   everyday.removeAttribute('src');
   everyday.load();
-  if (wantsPlayback && film.paused) recoverVideo();
+  if (wantsPlayback && films.every(film => film.paused)) recoverVideo();
   else offerRetry();
 }
 
@@ -100,34 +105,38 @@ retry.addEventListener('click', () => {
     download.abort();
   } else {
     wantsPlayback = true;
-    film.pause();
+    pauseFilms();
     recoverVideo();
   }
 });
 everyday.addEventListener('playing', () => everyday.classList.add('started'), { once: true });
 everyday.addEventListener('play', () => {
   wantsPlayback = true;
-  film.pause();
+  pauseFilms();
 });
 everyday.addEventListener('pause', () => {
   clearTimeout(waitingTimer);
   if (everyday.src === source && !everyday.error) wantsPlayback = false;
 });
 
-playButton.hidden = false;
-playButton.addEventListener('click', () => film.play());
-film.addEventListener('click', event => {
-  event.preventDefault();
-  if (film.paused) film.play();
-  else film.pause();
-});
-film.addEventListener('play', () => {
-  wantsPlayback = false;
-  download?.abort();
-  everyday.pause();
-  playButton.hidden = true;
-});
-film.addEventListener('pause', () => { playButton.hidden = false; });
+for (const film of films) {
+  const playButton = film.closest('.simulation-film').querySelector('.film-play');
+  playButton.hidden = false;
+  playButton.addEventListener('click', () => film.play());
+  film.addEventListener('click', event => {
+    event.preventDefault();
+    if (film.paused) film.play();
+    else film.pause();
+  });
+  film.addEventListener('play', () => {
+    wantsPlayback = false;
+    download?.abort();
+    everyday.pause();
+    pauseFilms(film);
+    playButton.hidden = true;
+  });
+  film.addEventListener('pause', () => { playButton.hidden = false; });
+}
 // Leave the poster up until the visitor starts the film. Without JS the
 // native controls are available from the start.
 everyday.controls = false;
