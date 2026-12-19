@@ -10,7 +10,7 @@ import { createServer } from 'vite';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const file = root + 'hangprinter-org/images/2_everyday-use.mp4';
 
-test('the homepage recovers a dropped video stream at the interrupted position', { timeout: 60_000 }, async t => {
+test('homepage films take turns playing and the intro resumes after a dropped stream', { timeout: 60_000 }, async t => {
   let stream;
   let downloads = 0;
   let failDownload = false;
@@ -90,6 +90,30 @@ test('the homepage recovers a dropped video stream at the interrupted position',
   await page.locator('video[loop]').first().scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector('video[loop]').currentTime > 0);
   assert.ok(clips.length > 0 && clips.length < 8);
+
+  const films = page.locator('.simulation-film video');
+  assert.deepEqual(await films.evaluateAll(items => items.map(v => v.id)), ['hp5r', 'where-the-lines-meet']);
+  assert.ok(await films.evaluateAll(items => items.every(v => v.preload === 'none' && v.paused)));
+  assert.ok(!clips.some(url => /hp5r|where-the-lines-meet/.test(url)));
+  const playFilm = async id => {
+    const start = await page.locator(`#${id}`).evaluate(video => video.currentTime);
+    await page.locator(`.film-play[aria-controls="${id}"]`).click();
+    await page.waitForFunction(({ id, start }) => {
+      const current = document.getElementById(id);
+      return !current.paused && !current.muted && current.currentTime > start + 0.1;
+    }, { id, start });
+    assert.equal(await page.locator('video:not([loop])').evaluateAll(items =>
+      items.filter(v => !v.paused).length), 1);
+  };
+  await playFilm('hp5r');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await playFilm('where-the-lines-meet');
+  const box = await films.last().boundingBox();
+  assert.ok(box.width <= 390 && Math.abs(box.width / box.height - 16 / 9) < 0.01);
+  await playFilm('hp5r');
+  await page.setViewportSize({ width: 900, height: 720 });
+  await hero.evaluate(video => video.play());
+  assert.ok(await films.evaluateAll(items => items.every(v => v.paused)));
 
   failDownload = true;
   failStartup = true;
