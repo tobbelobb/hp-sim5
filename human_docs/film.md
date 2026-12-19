@@ -30,6 +30,21 @@ For a new scene use `check_box(start, end, center, rotation, half_size, radius)`
 
 ## Picture and sound
 
+### Clay on the pier
+
+The homepage uses the telemetry export from `output/cobalt-hour`. The two studio archives are `output/cobalt/studio10.zip` and `output/cobalt-hour/Cobalt-source.zip`. Unpack both at the repository root and run `bash output/cobalt-hour/resume.sh` to rebuild. The HP5r take keeps the machine and motor clocks. Use the complete extrusion history when calculating settling, including the hours skipped in the edit.
+
+```sh
+.venv/bin/python scripts/video/cycles/settle.py output/cobalt/chair/take.npz output/cobalt-hour/settle
+.venv/bin/python -m pytest -q tests/python/test_clay_settling.py
+```
+
+The model tracks how much each wet course compresses as new clay arrives above it. Neighbouring columns have slightly different viscosities, fixed across shots. Each patch loses mobility over one hour after deposition. Its surface lightens on the same clock. A separate short relaxation rounds the bead behind the tip. Use the final joined skin for the time-lapse so the very last strands move with the rim. Apply firing shrinkage to the settled mesh before turning it upright.
+
+The marker at 0:26 follows one projected vertex. It shows the drop since the end of printing, excluding the settlement during the print. Check its motion against detail in the clean frames with `check_clay.py` from the archive. The drying time and viscosity are visual assumptions. They do not affect the cable solver or predict whether real clay will support this print.
+
+### Finishing
+
 * Log the actual device. A sandbox may show no GPU even on a host with an RTX 3070 Ti. Check EGL's GL_RENDERER or Cycles devices and request GPU access when needed. A software preview can still check composition. Never silently start a long CPU render.
 * For sketches, native 1280 × 720, four-sample MSAA and a 2048-pixel shadow map worked well. For mechanical close-ups, try 1440 × 810 reduced to 720p, OptiX, adaptive threshold 0.055, 12 samples maximum, denoising and deep focus. Inspect the top nut at both ends of a camera move. The previous 1152 × 480 enlargement, shallow focus and diffusion lost detail. Skip artificial grain and halation during review.
 * Compare the same motion and crop before and after cleanup. Align neighboring frames in both directions, reject occlusions and stop at cuts. Check narrow lines in motion for ghosts. A three-frame brightness residual includes real motion, framing and compression. Do not report it as noise reduction alone.
