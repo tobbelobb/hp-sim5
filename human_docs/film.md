@@ -30,6 +30,12 @@ For a new scene use `check_box(start, end, center, rotation, half_size, radius)`
 
 ## Picture and sound
 
+### Where the lines meet
+
+The homepage cut under **What if?** is `output/span-next/Where-the-lines-meet-lunar.mp4`. Its eleven chapters start with the Earth house, lunar pods and seat 18. The older orbital cut in `output/span-720/` supplies the nine retained picture tracks. Keep its assets and takes alongside the new production. The local `output/span-next/Source.zip` contains the new Blender scripts, reference boards, prompts and finishing steps. Run `bash output/span-next/rebuild.sh` with that directory restored.
+
+Check the lunar bead at the pressure door, especially frame 125. The previous course should have a solid end above the lintel. In the stadium, check the winch sightline through the floodlight supports, then the socket positions on approach. The follow shot uses a short shutter between frames 101 and 149. Keep the gripper closed until seat 18 rests on the mounting plate.
+
 ### Clay on the pier
 
 The homepage uses the telemetry export from `output/cobalt-hour`. The two studio archives are `output/cobalt/studio10.zip` and `output/cobalt-hour/Cobalt-source.zip`. Unpack both at the repository root and run `bash output/cobalt-hour/resume.sh` to rebuild. The HP5r take keeps the machine and motor clocks. Use the complete extrusion history when calculating settling, including the hours skipped in the edit.
