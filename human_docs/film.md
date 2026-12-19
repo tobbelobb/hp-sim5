@@ -4,11 +4,14 @@ Start with five seconds at 25 fps per idea. Get feedback before a long render. K
 
 For a photographic treatment of an existing shot, use the [single-shot LTX Colab workflow](../scripts/video/ltx/README.md). Review the first frame and the I-line routing before making the look still. The runner samples at 24 fps and saves side-by-side comparisons for motion review.
 
+For visible cord travel and sheave rotation, use the [Running gear Cycles workflow](../scripts/video/cycles/README.md). The first LTX trial followed the bracket closely while the texture on the cord appeared stationary. A good match of the cord centerline cannot verify sliding. Follow a mark on the braid through an eye and back and a mark on the rim past a stationary axle bolt.
+
 ## Mechanical continuity
 
 * Choose the machine independently of the setting. Moving off the dock once silently replaced the grooved sheaves, ceramic guides, cheeks, shoulder hardware, loom and winding with old geometry. Keep the hardware enabled and run the moving rim/support mesh intersection test in the Blender project. Inspect frames near maximum displacement too.
 * Use a common clock for all bodies, endpoints and the tip. Interpolate rotations with SLERP and translations at the same sample time. Apply the residual tip translation to every rigid member and the corresponding cable endpoints. Pairing 50 Hz nearest poses with a 500 Hz tip displaced wheels by up to 3 mm in the original Nocturne. Check all frames in the tool frame. Keep the final tip sample when decimating the print trail.
 * Orient each overhead span by the lower wheel's identity. A previous parity error sent the line up, down and up through the same eye. Clearance at the guide center alone missed this. Check the sequence of points and the cord radius along the segments. A straight line may pass freely. A loaded turn should approach the inner lip. Never fatten a cord at the guide to help a wide shot.
+* Check the vertical return between the side pulleys against the diagonal braces. On the southwest corner two braces crossed the returns even with clear rims and bores. Carry the brace past the rope plane before turning inwards. Test the final swept meshes including raised fibres. Lay the fibres down in the grooves.
 * For moving beds, check every free span against the platform in its current rotated frame. Use exterior lugs for intended attachments. Check the complete sweep, including reversals. Also inspect the workpiece, support arms and cable pairs. A clear platform alone says nothing about these.
 * Halving both drag terms in the first-mode display estimate gave the lines life. This is a visual treatment. Keep it separate from the mechanical solver. Label kinematic sketches and reduced models honestly.
 
