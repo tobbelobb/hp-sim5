@@ -132,3 +132,6 @@ Coral1_front_medium.jpeg
 public/HP_clay_nice_background_w_logo.png
 public/gcode/clay_chair.gcode
 scripts/hpfilm/
+
+# Local homepage films are deployed separately from the source history.
+/hangprinter-org/images/*.mp4
