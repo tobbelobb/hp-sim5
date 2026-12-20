@@ -49,7 +49,7 @@ test('homepage films take turns playing and the intro resumes after a dropped st
   });
   t.after(() => server.close());
   await server.listen();
-  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || executablePath() });
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || await executablePath() });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 900, height: 720 } });
   page.setDefaultTimeout(22_000);
@@ -92,9 +92,9 @@ test('homepage films take turns playing and the intro resumes after a dropped st
   assert.ok(clips.length > 0 && clips.length < 8);
 
   const films = page.locator('.simulation-film video');
-  assert.deepEqual(await films.evaluateAll(items => items.map(v => v.id)), ['hp5r', 'where-the-lines-meet']);
+  assert.deepEqual(await films.evaluateAll(items => items.map(v => v.id)), ['hp5r', 'where-the-lines-meet', 'makers']);
   assert.ok(await films.evaluateAll(items => items.every(v => v.preload === 'none' && v.paused)));
-  assert.ok(!clips.some(url => /hp5r|where-the-lines-meet/.test(url)));
+  assert.ok(!clips.some(url => /hp5r|where-the-lines-meet|makers/.test(url)));
   const playFilm = async id => {
     const start = await page.locator(`#${id}`).evaluate(video => video.currentTime);
     await page.locator(`.film-play[aria-controls="${id}"]`).click();
@@ -108,7 +108,16 @@ test('homepage films take turns playing and the intro resumes after a dropped st
   await playFilm('hp5r');
   await page.setViewportSize({ width: 390, height: 844 });
   await playFilm('where-the-lines-meet');
-  const box = await films.last().boundingBox();
+  const makers = page.locator('#what-if + .simulation-film + .simulation-film #makers');
+  assert.equal(await makers.count(), 1);
+  assert.ok(!clips.some(url => url.includes('makers.mp4')));
+  await playFilm('makers');
+  assert.deepEqual(await makers.evaluate(v => [v.videoWidth, v.videoHeight, v.duration]), [1280, 720, 130]);
+  const captions = makers.locator('track[kind="captions"][srclang="en"]');
+  await captions.evaluate(el => { el.track.mode = 'showing'; });
+  await page.waitForFunction(() => document.querySelector('#makers track').readyState === 2);
+  assert.ok(await captions.evaluate(el => el.track.cues.length > 0 && el.track.cues[0].startTime === 0));
+  const box = await makers.boundingBox();
   assert.ok(box.width <= 390 && Math.abs(box.width / box.height - 16 / 9) < 0.01);
   await playFilm('hp5r');
   await page.setViewportSize({ width: 900, height: 720 });
