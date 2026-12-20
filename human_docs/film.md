@@ -30,9 +30,23 @@ For a new scene use `check_box(start, end, center, rotation, half_size, radius)`
 
 ## Picture and sound
 
+### Makers
+
+The 17 Hangprinter use cases in `output/makers/` run for ten seconds each at 720p25. Open `index.html` beside `clips/` and `machine/` to grade the original encodes, or take the self-contained `Review.html` offline. Press **T** to add the current Blender frame to a note, **S** to shortlist and **A** to compare the sound with and without music. Export feedback before moving the file. `Makers.mp4` has chapters in the same order.
+
+The Eevee pass shows selected layers and skips assembly between shots. Keep a distinctive colour and camera angle across a cut to connect a printed part with the working object. The motor preview follows the animated drum and belt travel. Recompute it from recorded motion on approved shots, keeping the controller clock, nozzle, wound line and sound aligned through speed changes. Use the approved framing to make look references before refining the geometry, material settling and Cycles lighting.
+
+The local `Makers-source.zip` restores the scripts, assets and motion tables at the repository root. `Makers-scenes.zip` holds the packed Blender projects. See `output/makers/NOTES.md` for the rebuild steps and geometry checks. Motion tables start at frame 0 and Blender starts at 1.
+
+The 13 approved films retain their original numbers in `output/makers-cycles/`. The 2:10 cut is `Makers-Cycles.mp4`. Open `Makers-Cycles-edit.blend` beside `clips/` and `stems/` to move a film with its motor and location sound. The score has its own strip. In the local review page, **D** switches between the draft and final at the same time and **H** toggles half speed.
+
+The Cycles pass uses the host RRF planner in virtual drum coordinates and a reduced model of the five drives and translating carriage. Read the Rerun recording on the `edit` timeline to match the picture. Read signed shaft speed on that same timeline to preserve process pitch across time compression. The recorded motion and synthesized sound describe the model. The bead relaxes separately against the existing courses. To repeat the checks, see `output/makers-cycles/NOTES.md` and `Motion.md`. To assemble verified takes with a continuous mix, run `bash output/makers-cycles/source/rebuild.sh reel`. It copies the picture streams without another Cycles render.
+
+The [homepage player](https://hangprinter.org/#makers) sits below *Where the lines meet* under **What if?**. After assembling the reel, run `bash output/makers-cycles/source/rebuild.sh web` to make the web video, windmill poster and English captions in `output/makers-cycles/web/`. The web encode uses the original frames and copies the master audio and chapters. Its check compares every frame against the film and verifies the audio stream. Copy `makers.mp4`, `makers.jpg` and `makers.en.vtt` to `hangprinter-org/images/` and run `node --test tests/homepage-video-browser.mjs` before deploying.
+
 ### Where the lines meet
 
-The homepage cut under **What if?** is `output/span-next/Where-the-lines-meet-lunar.mp4`. Its eleven chapters start with the Earth house, lunar pods and seat 18. The older orbital cut in `output/span-720/` supplies the nine retained picture tracks. Keep its assets and takes alongside the new production. The local `output/span-next/Source.zip` contains the new Blender scripts, reference boards, prompts and finishing steps. Run `bash output/span-next/rebuild.sh` with that directory restored.
+The first film under **What if?** is `output/span-next/Where-the-lines-meet-lunar.mp4`. Its eleven chapters start with the Earth house, lunar pods and seat 18. The older orbital cut in `output/span-720/` supplies the nine retained picture tracks. Keep its assets and takes alongside the new production. The local `output/span-next/Source.zip` contains the new Blender scripts, reference boards, prompts and finishing steps. Run `bash output/span-next/rebuild.sh` with that directory restored.
 
 Check the lunar bead at the pressure door, especially frame 125. The previous course should have a solid end above the lintel. In the stadium, check the winch sightline through the floodlight supports, then the socket positions on approach. The follow shot uses a short shutter between frames 101 and 149. Keep the gripper closed until seat 18 rests on the mounting plate.
 

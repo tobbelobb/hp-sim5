@@ -1,3 +1,7 @@
+.simulation-film + .simulation-film {
+    margin-top: clamp(24px, 3vw, 48px);
+}
+
 #videoRecovery:not([hidden]) {
     position: absolute;
     bottom: 56px;
