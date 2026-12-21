@@ -561,12 +561,28 @@ pub(crate) fn solve(
     // The unilateral point contacts share the cable solve and its predicted
     // pose. Even a positive gap may close under the other rows' impulses.
     let mut reactions = Vec::new();
-    for (id, e) in es.iter().enumerate() {
-        if e[ent::NOZZLE_ACTIVE] == 0.0 || dt <= EPS {
+    for e in es.iter_mut() {
+        e[ent::CONTACT_LOAD] = 0.0;
+    }
+    for (index, member) in es.iter().enumerate() {
+        let radius = member[ent::BED_RADIUS];
+        let probe = radius > 0.0 && member[ent::PARENT] >= 0.0;
+        if (!probe && member[ent::NOZZLE_ACTIVE] == 0.0) || dt <= EPS {
             continue;
         }
-        let offset = rotate(q(e, ent::ORIENTATION), v(e, ent::TIP_LOCAL));
-        let z = e[ent::POSITION + 2] + offset[2];
+        let (id, local) = if probe {
+            (member[ent::PARENT] as usize, v(member, ent::LOCAL_POSITION))
+        } else {
+            (index, v(member, ent::TIP_LOCAL))
+        };
+        let e = &es[id];
+        let offset = rotate(q(e, ent::ORIENTATION), local);
+        let z = e[ent::POSITION + 2] + offset[2] - radius;
+        // The nozzle is always included. Cull frame points well outside
+        // contact range to keep the common level-print solve small.
+        if probe && z > 0.005 {
+            continue;
+        }
         let normal = [0.0, 0.0, 1.0];
         let torque = cross(offset, normal);
         for (slot, top, compliance) in [
@@ -574,7 +590,7 @@ pub(crate) fn solve(
             (ent::MATERIAL_FORCE, e[ent::MATERIAL_TOP], e[ent::MATERIAL_COMPLIANCE]),
             (ent::MATERIAL_FORCE, e[ent::BACKING_TOP], e[ent::BACKING_COMPLIANCE]),
         ] {
-            if slot == ent::MATERIAL_FORCE && (top <= 0.0 || compliance <= 0.0) {
+            if slot == ent::MATERIAL_FORCE && (probe || top <= 0.0 || compliance <= 0.0) {
                 continue;
             }
             let mut st = RowState::default();
@@ -589,7 +605,7 @@ pub(crate) fn solve(
             st.compliance = compliance / (dt * dt);
             ws.rhs.push(z - top);
             ws.states.push(st);
-            reactions.push((id, slot));
+            reactions.push((id, slot, index));
         }
     }
     solve_multipliers(ws)?;
@@ -672,14 +688,14 @@ pub(crate) fn solve(
             j[joint::FLAGS] = st.joint_flags[i] as f64;
         }
     }
-    for (i, &(id, slot)) in reactions.iter().enumerate() {
-        let force = -ws.lambda[n + i] / (dt * dt);
-        if slot == ent::BED_FORCE {
-            es[id][ent::MATERIAL_FORCE] = 0.0;
-            es[id][slot] = force;
-        } else {
-            es[id][slot] += force;
-        }
+    for &(id, _, _) in &reactions {
+        es[id][ent::BED_FORCE] = 0.0;
+        es[id][ent::MATERIAL_FORCE] = 0.0;
+    }
+    for (i, &(id, slot, index)) in reactions.iter().enumerate() {
+        let load = -ws.lambda[n + i] / (dt * dt);
+        es[id][slot] += load;
+        es[index][ent::CONTACT_LOAD] += load;
     }
     for (k, (j, r)) in bounds.into_iter().enumerate() {
         let reaction = ws.lambda[n + reactions.len() + k];
@@ -724,6 +740,45 @@ pub(crate) fn solve(
     Ok(())
 }
 
+/// One Coulomb impulse per loaded contact, after velocity reconstruction.
+/// The effective mass includes the lever arm. Limit to the impulse that
+/// arrests slip so friction cannot accelerate a slow point backwards.
+pub(crate) fn contact_friction(es: &mut [Entity], dt: f64) {
+    const MU: f64 = 0.2;
+    for index in 0..es.len() {
+        let probe = &es[index];
+        let normal = probe[ent::CONTACT_LOAD];
+        if normal <= 0.0 {
+            continue;
+        }
+        let radius = probe[ent::BED_RADIUS];
+        let (id, local) = if radius > 0.0 {
+            (probe[ent::PARENT] as usize, v(probe, ent::LOCAL_POSITION))
+        } else {
+            (index, v(probe, ent::TIP_LOCAL))
+        };
+        let e = &mut es[id];
+        let mut arm = rotate(q(e, ent::ORIENTATION), local);
+        arm[2] -= radius;
+        let velocity = v(e, ent::VELOCITY);
+        let omega = v(e, ent::ANGULAR_VELOCITY);
+        let mut slip = add(velocity, cross(omega, arm));
+        slip[2] = 0.0;
+        let speed = length(slip);
+        if speed <= EPS || e[ent::INV_MASS] <= 0.0 {
+            continue;
+        }
+        let direction = scale(slip, 1.0 / speed);
+        let torque = cross(arm, direction);
+        let angular = if e[ent::ROTATES] != 0.0 { world_inverse(e, torque) } else { [0.0; 3] };
+        let inverse_mass = e[ent::INV_MASS];
+        let stop = speed / (inverse_mass + dot(torque, angular));
+        let impulse = (MU * normal * dt).min(stop);
+        put_v(e, ent::VELOCITY, sub(velocity, scale(direction, inverse_mass * impulse)));
+        put_v(e, ent::ANGULAR_VELOCITY, sub(omega, scale(angular, impulse)));
+    }
+}
+
 #[cfg(test)]
 mod contact_tests {
     use super::*;
@@ -745,6 +800,25 @@ mod contact_tests {
         let mut entities = [e];
         solve(&mut entities, &mut [], &[vec![]], &[], 0.002, &mut Workspace::default()).unwrap();
         entities[0]
+    }
+
+    #[test]
+    fn loaded_tip_opposes_sliding_without_reversing_or_damping_normal_motion() {
+        let mut free = tool(0.002, 0.001, 0.0);
+        put_v(&mut free, ent::VELOCITY, [1.0, 0.0, 0.2]);
+        contact_friction(std::slice::from_mut(&mut free), 0.002);
+        assert_eq!(free[ent::VELOCITY], 1.0);
+        let mut hit = tool(-0.001, 0.001, 0.0);
+        put_v(&mut hit, ent::VELOCITY, [1.0, 0.0, 0.2]);
+        contact_friction(std::slice::from_mut(&mut hit), 0.002);
+        assert!((hit[ent::VELOCITY] - 0.9).abs() < 1e-6);
+        assert!(hit[ent::ANGULAR_VELOCITY + 1] > 0.0);
+        assert_eq!(hit[ent::VELOCITY + 2], 0.2);
+        hit[ent::ROTATES] = 0.0;
+        hit[ent::VELOCITY] = 0.001;
+        hit[ent::ANGULAR_VELOCITY + 1] = 0.0;
+        contact_friction(std::slice::from_mut(&mut hit), 0.002);
+        assert!(hit[ent::VELOCITY].abs() < 1e-12);
     }
 
     #[test]

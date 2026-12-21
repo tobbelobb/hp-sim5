@@ -163,7 +163,7 @@ export class Deposits extends StrandBatch {
   overview(cloud, pt, event, color, bead) {
     if (pt) {
       const last = this.coarseHeads.get(event.machineId);
-      const spacing = (bead?.width || .0008) * .6;
+      const spacing = Math.min(event.beadWidth || bead?.width || .0008, .0008) * .6;
       if (!last || color !== last.color ||
           (pt.x-last.x)**2 + (pt.y-last.y)**2 + (pt.z-last.z)**2 >= spacing**2) {
         cloud.appendPoint(pt.x, pt.y, pt.z, color);
@@ -181,8 +181,9 @@ export class Deposits extends StrandBatch {
     const key = event.machineId;
     const last = this.heads.get(key);
     const distance = last && Math.hypot(pt.x-last.x, pt.y-last.y, pt.z-last.z);
-    const gap = last && event.step - last.step > 1;
-    if (!last || distance > .003 || (gap && distance > .00016)) {
+    // Sparse positive E pulses can skip ticks on a continuous perimeter.
+    const gap = last && event.step - last.step > 2;
+    if (!last || distance > .003 || (gap && distance > Math.min(.0005, width * .4))) {
       this.heads.set(key, { ...pt, step: event.step });
     } else {
       last.step = event.step;

@@ -14,6 +14,7 @@ import { createMachineMenuController } from './machineMenuController.js';
 import { createMachineSceneController } from './machineSceneController.js';
 import { createCommandJobController } from './commandJobController.js';
 import { createExternalCommandController, normalizeWsUrl } from './externalCommandSocket.js';
+import { PrintContact } from './printContact.js';
 import { bindPrintReview } from './printReview.js';
 import { FlightRecorder } from './flightRecorder.js';
 import { createResearchControls, attachResearchControls } from './researchControls.js';
@@ -83,6 +84,7 @@ function collectDomRefs(ownerDocument, canvasArg, controlsRootArg) {
     highlightSlackToggle: ownerDocument.getElementById('highlightSlackToggle'),
     visualStyle: ownerDocument.getElementById('visualStyle'),
     colorThemeSelect: ownerDocument.getElementById('colorTheme'),
+    collisionsToggle: ownerDocument.getElementById('collisionsToggle'),
     lineLayeringToggle: ownerDocument.getElementById('lineLayeringToggle'),
     closedLoopMotorsToggle: ownerDocument.getElementById('closedLoopMotorsToggle'),
     motorStrength: ownerDocument.getElementById('motorStrength'),
@@ -270,7 +272,7 @@ export function createHpSimApp({
     machines: controllers.machines.getMachines().map(({ id, sourceKey, sourceUrl, sourceText }) =>
       ({ id, sourceKey, sourceUrl, sourceText })),
     settings: Object.fromEntries(['gravity', 'dt', 'timeScale', 'enableLayering', 'layeringFrictionEffectiveRadius',
-      'closedLoopMotorsEnabled', 'motorStrength', 'physicsSubsteps', 'pauseState']
+      'closedLoopMotorsEnabled', 'collisionsEnabled', 'motorStrength', 'physicsSubsteps', 'pauseState']
       .map(key => [key, world.getResource(key)])),
     inspection: inspectionTools.getState(),
   });
@@ -311,7 +313,14 @@ export function createHpSimApp({
       }
       started = true;
       await loadDefaultScene();
-      runtime.start(() => controllers.machines.rebuildScene(), {
+      // A manual grab can start the solver without ever starting a job.
+      // Keep externally driven experiments on their own contact policy.
+      const interactive = !['research_ws', 'gcode_ws', 'rrf_ws'].some(key => urlParams?.get(key))
+        && !flightRecorder.extendedReference;
+      runtime.start(() => {
+        controllers.machines.rebuildScene();
+        if (interactive) world.setResource('printContact', new PrintContact(world));
+      }, {
         onTimeScaleChange: (scale) => controllers.commands.handleRuntimeTimeScaleChange(scale),
       });
       runtime.reset({ autoPause: true });

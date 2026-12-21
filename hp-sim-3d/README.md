@@ -48,7 +48,9 @@ is local to this browser. The workshop loads on demand. On slower hardware
 you can run the job in Simple, use Finish ASAP, then switch to Realistic.
 Use **View** at the bottom left to frame the installation, carriage, print,
 nozzle, pulley or winch. The carriage, nozzle and pulley views follow their
-subject. Choose Print or Installation to return to a fixed target. The presets
+subject. Selecting **Follow nozzle** before starting a job keeps the camera
+on the nozzle as the machine resets for printing. Reset clears the selection.
+Choose Print or Installation to return to a fixed target. The presets
 use the first matching part in a multi-machine scene. Drag to orbit and scroll
 to zoom. Settings still controls the reference path, force labels and slack
 highlighting.
@@ -78,25 +80,38 @@ data. Ink marks advance with material along free spans and intermediate
 wraps. Wound turns show occupancy without tracking individual ink marks.
 At a distance, lines have a minimum screen width and the print uses spaced
 points. Close views use raised strands. Explicit millimetre widths and heights
-in a matching PrusaSlicer reference set the nominal strand dimensions,
-otherwise the width defaults to 0.8 mm and height to 0.4 mm. Software
+in a matching PrusaSlicer reference set the nominal strand dimensions.
+When a standalone CAN file lacks these dimensions, the contact model estimates
+the height from the first positive feed at 0.1–1.5 mm above the bed, rounded
+to 0.05 mm, and assumes a width of 3.5 times that height. Tool deflection can
+bias this estimate. Otherwise it uses 0.8 mm wide by 0.4 mm high. Software
 rasterizers skip the dynamic shadow map.
 
 ### Bed and material contact
 
-Browser print jobs with a rigid effector use contact in both visual styles.
-The bed is a horizontal plane at Z = 0. Each machine has its own surface.
-The solver adds a unilateral normal row at the rigid tool tip alongside the
-cable rows. The tip lever arm couples contact to body rotation, so loads can
-change the motion and print quality. The normal force is the impulse-like
-position multiplier divided by the squared substep duration. See
+**Settings → Simulation → Collisions** is on by default for interactive
+rigid effectors, including manual grabs before printing. Switch it off in
+either visual style to disable bed contact, material pushback and sliding
+friction. New strands then follow the unconstrained tool path. Switching
+back on preserves the deposition history.
+
+The bed is a horizontal plane at Z = 0. Each machine has its own print surface.
+The solver handles contact at the rigid tool tip alongside the cable constraints.
+Small spheres at wheels, guides and attachments also support a tilted frame
+against the bed. Only the tip probes printed material. Contact loads affect
+both translation and rotation. The normal force is the position multiplier
+magnitude divided by the squared substep duration. After velocity reconstruction,
+each loaded contact receives a Coulomb friction impulse (coefficient 0.2)
+limited to the impulse needed to arrest slip. See
 [Müller et al. on rigid body XPBD](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
 
 Positive extrusion deposits a circular footprint on a sparse height grid.
-A column can receive a new course after two bead widths of travel since its
-last hit. The vertical gap sets the retained thickness, from 40% to 100% of
-the nominal layer height. The rendered centre is stored as `landedPos`.
-The original tool observation stays in `pos`.
+An overhanging wall can rest on the edge of the previous course. A continuous
+strand can carry that support across gaps. After a travel move, an unsupported
+strand drops onto the surface below. The nozzle gap limits the retained
+thickness. Repeated samples on the same pass and crossings at the same height
+share a layer. The rendered centre is stored as `landedPos`. The original
+tool observation stays in `pos`.
 
 Fresh material compresses against the tip. Effective stiffness increases from
 1,000 to 50,000 N/m over three simulated seconds, following a smooth cubic.
@@ -105,7 +120,7 @@ The values are illustrative. Time-dependent stiffness is a simplification
 inspired by [early-age extrusion experiments](https://link.springer.com/article/10.1617/s11527-021-01800-z).
 There is no calibrated thermal or rheological model. The point probe samples
 XY at substep start. Fast travel can skip fine features. Landing is immediate
-and vertical, with no bridging, friction, volume conservation or lateral flow.
+and vertical. The model omits sag, volume conservation and lateral flow.
 
 Headless JS callers opt in with `createHeadlessWorld(scene, { printContact: true })`
 or supply `printContact: { bead: { width, height, firstWidth, firstHeight },

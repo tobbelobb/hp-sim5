@@ -530,7 +530,7 @@ export class RemoteSpoolSystem {
             machineId,
             color,
           };
-          world.getResource('printContact')?.deposit(extrusionEvent);
+          world.getResource('printContact')?.deposit(extrusionEvent, world.getResource('collisionsEnabled') !== false);
           extruderComp.extrusions.push(extrusionEvent);
           if (emitEvents && this.onExtrusion) {
             try {
