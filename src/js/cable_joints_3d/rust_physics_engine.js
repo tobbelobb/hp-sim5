@@ -9,6 +9,19 @@ import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_steppe
 // properties become per-row XPBD compliance and damping.
 // Packed record layouts (entity, path header, link, segment): src/wasm/cable_solver/src/layout.rs.
 const E = 160, H = 9, L = 5, J = 16;
+export const CONTACT_LAYOUT = Object.freeze({
+  CONTACT_FRICTION: 61,
+  NOZZLE_ACTIVE: 148,
+  TIP_LOCAL: 149,
+  MATERIAL_TOP: 152,
+  MATERIAL_COMPLIANCE: 153,
+  BED_FORCE: 154,
+  MATERIAL_FORCE: 155,
+  BACKING_TOP: 156,
+  BACKING_COMPLIANCE: 157,
+  BED_RADIUS: 158,
+  CONTACT_LOAD: 159,
+});
 const kinds = ['attachment', 'rolling', 'pinhole', 'hybrid', 'hybrid-attachment'];
 const putV = (a, o, v) => { if (v) a.set([v.x, v.y, v.z], o); };
 const putQ = (a, o, q) => { if (q) a.set([q.x, q.y, q.z, q.w], o); };
@@ -452,38 +465,56 @@ export class RustPhysicsEngine {
     }
     this._lazyResourcesInstalled = true;
   }
+  _syncActiveContact(contact) {
+    if (contact === this.activeContact) return;
+    const data = this.entityRegion.data;
+    for (const tool of this.activeContact?.tools.values() ?? []) {
+      tool.bedN = tool.materialN = 0;
+      const index = this.index.get(tool.body);
+      if (index != null) {
+        data[index * E + CONTACT_LAYOUT.NOZZLE_ACTIVE] = 0;
+        data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = 0;
+      }
+    }
+    for (const id of this.activeContact?.bedProbes.keys() ?? []) {
+      const index = this.index.get(id);
+      if (index != null) {
+        data[index * E + CONTACT_LAYOUT.BED_RADIUS] = 0;
+        data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = 0;
+      }
+    }
+    const bedFriction = Number.isFinite(contact?.bedFriction) ? contact.bedFriction : 0.2;
+    for (const [id, radius] of contact?.bedProbes ?? []) {
+      const index = this.index.get(id);
+      if (index != null) {
+        data[index * E + CONTACT_LAYOUT.BED_RADIUS] = radius;
+        data[index * E + CONTACT_LAYOUT.CONTACT_FRICTION] = bedFriction;
+      }
+    }
+    this.activeContact = contact;
+  }
   stepPhysics(world, dt) {
     this._prepareStepOptions(world);
-    // Optional tool rows use the reserved tail of the packed entity (layout.rs).
+    // Optional tool rows use the contact slots of the packed entity (layout.rs).
     const model = world.resources.printContact;
     const contact = world.resources.collisionsEnabled === false ? null : model;
-    if (contact !== this.activeContact) {
-      for (const tool of this.activeContact?.tools.values() ?? []) {
-        tool.bedN = tool.materialN = 0;
-        const index = this.index.get(tool.body);
-        if (index != null) this.entityRegion.data[index * E + 148] = 0;
-      }
-      for (const id of this.activeContact?.bedProbes.keys() ?? []) {
-        this.entityRegion.data[this.index.get(id) * E + 158] = 0;
-      }
-      for (const [id, radius] of contact?.bedProbes ?? []) {
-        this.entityRegion.data[this.index.get(id) * E + 158] = radius;
-      }
-      this.activeContact = contact;
-    }
+    this._syncActiveContact(contact);
     if (contact) {
       contact.prepare();
       const data = this.entityRegion.data;
       for (const tool of contact.tools.values()) {
-        const o = this.index.get(tool.body) * E;
-        data[o + 148] = 1;
-        data[o + 149] = tool.local.x;
-        data[o + 150] = tool.local.y;
-        data[o + 151] = tool.local.z;
-        data[o + 152] = tool.top;
-        data[o + 153] = tool.compliance;
-        data[o + 156] = tool.base;
-        data[o + 157] = tool.backingCompliance;
+        const index = this.index.get(tool.body);
+        if (index == null) continue;
+        const o = index * E;
+        data[o + CONTACT_LAYOUT.NOZZLE_ACTIVE] = 1;
+        data[o + CONTACT_LAYOUT.TIP_LOCAL] = tool.local.x;
+        data[o + CONTACT_LAYOUT.TIP_LOCAL + 1] = tool.local.y;
+        data[o + CONTACT_LAYOUT.TIP_LOCAL + 2] = tool.local.z;
+        data[o + CONTACT_LAYOUT.MATERIAL_TOP] = tool.top;
+        data[o + CONTACT_LAYOUT.MATERIAL_COMPLIANCE] = tool.compliance;
+        data[o + CONTACT_LAYOUT.BACKING_TOP] = tool.base;
+        data[o + CONTACT_LAYOUT.BACKING_COMPLIANCE] = tool.backingCompliance;
+        data[o + CONTACT_LAYOUT.CONTACT_FRICTION] = Number.isFinite(tool.friction) ? tool.friction : 0.2;
       }
     }
     const topology = this.transport.step(dt);
@@ -491,9 +522,11 @@ export class RustPhysicsEngine {
     this.refreshMemory();
     if (contact) {
       for (const tool of contact.tools.values()) {
-        const o = this.index.get(tool.body) * E;
-        tool.bedN = this.entityRegion.data[o + 154];
-        tool.materialN = this.entityRegion.data[o + 155];
+        const index = this.index.get(tool.body);
+        if (index == null) continue;
+        const o = index * E;
+        tool.bedN = this.entityRegion.data[o + CONTACT_LAYOUT.BED_FORCE];
+        tool.materialN = this.entityRegion.data[o + CONTACT_LAYOUT.MATERIAL_FORCE];
       }
     }
     model?.advance(dt);
@@ -506,7 +539,10 @@ export class RustPhysicsEngine {
   }
   stepBatch(world, dt, count) {
     if (count <= 0) return 0;
-    if (count === 1 || this.activeContact || world.resources.printContact || !this.transport.stepMany) {
+    const model = world.resources.printContact;
+    const contact = world.resources.collisionsEnabled === false ? null : model;
+    const contactActive = Boolean(contact && (contact.tools.size > 0 || contact.bedProbes.size > 0));
+    if (count === 1 || contactActive || !this.transport.stepMany) {
       for (let i = 0; i < count; i++) this.stepPhysics(world, dt);
       return count;
     }
@@ -514,6 +550,7 @@ export class RustPhysicsEngine {
     let totalDone = 0;
     while (remaining > 0) {
       this._prepareStepOptions(world);
+      if (this.activeContact) this._syncActiveContact(null);
       const batchResult = this.transport.stepMany(dt, remaining);
       if (!batchResult) {
         for (let i = 0; i < remaining; i++) this.stepPhysics(world, dt);
@@ -524,6 +561,7 @@ export class RustPhysicsEngine {
       remaining -= steps;
       this.observationVersion = (this.observationVersion ?? 0) + steps;
       this.refreshMemory();
+      model?.advance(dt * steps);
       if (topology !== this.topologyVersion) {
         this.syncPaths(world); this.topologyVersion = topology; this.revision = world.structureVersion;
         world.nextEntityId = Math.max(world.nextEntityId, this.optionsRegion.data[10]);

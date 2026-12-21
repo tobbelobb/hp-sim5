@@ -22,7 +22,7 @@ out=output/makers-hp5r/turn
 The example produced 1,907 consecutive states including a 500-step lead-in and a 200-step tail. The following cut samples 70 frames at real speed. Without `--blender` the command still prepares all motion, sound and diagnostics.
 
 ```bash
-BLENDER="$HOME/Downloads/blender-5.3.1-linux-x64/blender"
+BLENDER="${BLENDER:-blender}"
 .venv/bin/python -m scripts.video.hp5r bake "$out/take.rrd" "$out/edit" \
   --shot 500:1900:20 --blender "$BLENDER"
 ```

@@ -72,6 +72,7 @@ export class StrandBatch {
     this.capacity = bead ? 8192 : 4096;
     this.base = new THREE.CylinderGeometry(1, 1, 1, bead ? 6 : 8, 1, true);
     this.color = new THREE.Color();
+    this.colorCache = new Map();
     this.chunks = [];
     this.count = 0;
   }
@@ -103,7 +104,13 @@ export class StrandBatch {
     const i = local * STRIDE, a = chunk.buffer.array;
     a[i] = x; a[i+1] = y; a[i+2] = z; a[i+3] = s;
     a[i+4] = X; a[i+5] = Y; a[i+6] = Z; a[i+7] = e;
-    this.color.set(color).toArray(a, i + 8);
+    let rgb = this.colorCache.get(color);
+    if (!rgb) {
+      this.color.set(color);
+      rgb = [this.color.r, this.color.g, this.color.b];
+      this.colorCache.set(color, rgb);
+    }
+    a[i+8] = rgb[0]; a[i+9] = rgb[1]; a[i+10] = rgb[2];
     a[i+11] = radius;
     chunk.dirty = Math.min(chunk.dirty, local);
   }

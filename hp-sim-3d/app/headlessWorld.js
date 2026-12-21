@@ -1,4 +1,5 @@
 import { PrintContact } from './printContact.js';
+import { RustPhysicsEngine } from '../../src/js/cable_joints_3d/rust_physics_engine.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { World } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText } from '../../src/js/usd/stage.js';
@@ -31,7 +32,11 @@ export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, clo
   registerSimulationSystems(world, { cableSolverBackend });
   setKinematicMotorMode(world, kinematicMotors);
   if (printContact && !kinematicMotors) {
-    world.setResource('printContact', new PrintContact(world, printContact.bead, printContact.material));
+    if (world.getResource('cableSolverBackend') instanceof RustPhysicsEngine) {
+      world.setResource('printContact', new PrintContact(world, printContact.bead, printContact.material));
+    } else {
+      console.warn('hp-sim-3d: printContact requires RustPhysicsEngine; skipping contact installation.');
+    }
   }
   const remote = world.systems.find(system => system instanceof RemoteSpoolSystem);
   remote._ensureAxisMapping(world);

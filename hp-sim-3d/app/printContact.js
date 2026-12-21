@@ -1,9 +1,10 @@
 import { OrientationComponent, PositionComponent, RadiusComponent, RigidBodyComponent, RigidBodyMemberComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { ExtruderComponent, ExtruderSystem } from './hangprinter_extruder.js';
 
-// Effective normal stiffness of one nozzle footprint. These are illustrative
-// parameters, in N/m and seconds, independent of render and playback rates.
-export const defaultMaterial = { hot: 1000, solid: 50000, setTime: 3 };
+// Effective normal stiffness and Coulomb sliding friction of one nozzle
+// footprint. These are illustrative, unvalidated parameters in N/m, s and
+// dimensionless μ, independent of render and playback rates.
+export const defaultMaterial = { hot: 1000, solid: 50000, setTime: 3, friction: 0.2, bedFriction: 0.2 };
 
 export class PrintSurface {
   constructor(bead = {}, material = defaultMaterial) {
@@ -102,6 +103,7 @@ export class PrintContact {
     this.time = 0;
     this.tools = new Map();
     this.bedProbes = new Map();
+    this.bedFriction = Number.isFinite(material?.bedFriction) ? material.bedFriction : defaultMaterial.bedFriction;
     this.stats = { peakBedN: 0, peakMaterialN: 0 };
     // At job reset the extruder system may not have had its first tick yet.
     new ExtruderSystem().update(world);
@@ -125,9 +127,11 @@ export class PrintContact {
             this.bedProbes.set(id, radius || .004);
           }
         }
+        const surface = new PrintSurface(bead, material);
+        this.primarySurface ??= surface;
         this.tools.set(machine, {
-          body, local, position, orientation, surface: new PrintSurface(bead, material),
-          bedN: 0, materialN: 0,
+          body, local, position, orientation, surface,
+          bedN: 0, materialN: 0, friction: this.bedFriction, contactLayer: null,
         });
       }
     }
@@ -141,14 +145,45 @@ export class PrintContact {
     for (const tool of this.tools.values()) {
       const tip = tool.orientation.transformVector(tool.local).add(tool.position);
       const layer = tool.surface.at(tip.x, tip.y);
-      tool.top = layer?.top || 0;
-      tool.base = layer?.base || 0;
-      const k = layer ? tool.surface.stiffness(layer.time, this.time) : 0;
-      tool.compliance = k ? 1 / k : 0;
+      if (!layer) {
+        tool.top = tool.base = tool.compliance = tool.backingCompliance = 0;
+        tool.contactLayer = null;
+        tool.friction = this.bedFriction;
+        continue;
+      }
+      const k = tool.surface.stiffness(layer.time, this.time);
       // Once the fresh course is compressed to its base, the slope becomes
       // the older course's stiffness. Only add the difference in parallel.
-      const backing = layer?.previousTime != null ? tool.surface.stiffness(layer.previousTime, this.time) - k : 0;
+      const backing = layer.previousTime != null
+        ? Math.max(0, tool.surface.stiffness(layer.previousTime, this.time) - k) : 0;
+      if (layer.effectiveTop === undefined) {
+        layer.effectiveTop = layer.top;
+        layer.effectiveBase = layer.base;
+        layer.lastK = k;
+        layer.lastBacking = backing;
+      }
+      // Curing stiffens only new compression: keep the resting force constant
+      // when k increases while the nozzle is already indenting this column.
+      if (tool.contactLayer === layer && tip.z < layer.effectiveTop && (k > layer.lastK || backing > layer.lastBacking)) {
+        const prevForce = layer.lastK * Math.max(0, layer.effectiveTop - tip.z)
+          + layer.lastBacking * Math.max(0, layer.effectiveBase - tip.z);
+        if (tip.z < layer.effectiveBase && backing > layer.lastBacking && backing > 0) {
+          layer.effectiveBase = tip.z + (layer.effectiveBase - tip.z) * (layer.lastBacking / backing);
+        }
+        const backingForce = backing * Math.max(0, layer.effectiveBase - tip.z);
+        layer.effectiveTop = Math.min(
+          layer.effectiveTop,
+          tip.z + (k > 0 ? Math.max(0, prevForce - backingForce) / k : 0),
+        );
+      }
+      layer.lastK = k;
+      layer.lastBacking = backing;
+      tool.contactLayer = tip.z < layer.effectiveTop ? layer : null;
+      tool.top = layer.effectiveTop;
+      tool.base = layer.effectiveBase;
+      tool.compliance = k ? 1 / k : 0;
       tool.backingCompliance = backing > 0 ? 1 / backing : 0;
+      tool.friction = tip.z <= 0 ? this.bedFriction : tool.surface.material.friction;
     }
   }
 

@@ -5,12 +5,28 @@ This 1:1, 200-full-step drive model reuses the timbre of Makers. The machine
 resonances and bearings are illustrative. No microphone recording is implied.
 """
 
+import csv
+from pathlib import Path
 import numpy as np
 from scipy.integrate import cumulative_trapezoid
 from scipy.signal import butter, sosfilt
 
 RATE = 48000
 DRUMS = tuple("Spool" + k for k in "ABCDI")
+FRAME_COLUMNS = ("frame", "sim_step", "recording_s", "sample", *(f"{k}_rev_s" for k in DRUMS))
+
+
+def write_frames_csv(path, steps, dt, rps, *, fps=25, extra_columns=(), extra_rows=None):
+    """Write the shared per-frame timing and shaft-speed table."""
+    if not fps or fps < 1 or RATE % fps:
+        raise ValueError(f"Frame rate {fps} must evenly divide {RATE}")
+    stride = RATE // fps
+    with Path(path).open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow([*FRAME_COLUMNS, *extra_columns])
+        for i, step in enumerate(steps):
+            tail = extra_rows[i] if extra_rows is not None else ()
+            writer.writerow([i + 1, int(step), int(step) * dt, i * stride, *rps[i], *tail])
 
 
 def drives(meta, data):

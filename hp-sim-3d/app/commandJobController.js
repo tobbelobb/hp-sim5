@@ -1,4 +1,5 @@
 import { PrintContact } from './printContact.js';
+import { RustPhysicsEngine } from '../../src/js/cable_joints_3d/rust_physics_engine.js';
 import { SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { detectFileFormat, FileFormat, isKlipperFormat, isRrfFormat } from '../../integrations/shared/fileFormatUtils.js';
 import {
@@ -241,7 +242,12 @@ export function createCommandJobController({
     }
     setKinematicMotorMode(world, Boolean(jobDescriptor?.kinematicMotors));
     if (world.query) {
-      world.setResource('printContact', jobDescriptor?.kinematicMotors ? null
+      const backend = world.getResource?.('cableSolverBackend');
+      const supportsContact = !backend || backend instanceof RustPhysicsEngine;
+      if (!supportsContact && !jobDescriptor?.kinematicMotors) {
+        console.warn('hp-sim-3d: printContact requires RustPhysicsEngine; skipping contact installation.');
+      }
+      world.setResource('printContact', jobDescriptor?.kinematicMotors || !supportsContact ? null
         : new PrintContact(world, inspectionTools?.getState?.()?.metadata?.bead));
     }
     const renderer = world.getResource('renderSystem');
@@ -534,8 +540,12 @@ export function createCommandJobController({
       return;
     }
     if (/\.(rrd|hp5\.json)$/i.test(file.name)) {
-      const { inspectRecording } = await import('./recordingPreview.js');
-      await inspectRecording(file);
+      try {
+        const { inspectRecording } = await import('./recordingPreview.js');
+        await inspectRecording(file);
+      } catch (error) {
+        console.error('hp-sim-3d: unable to open recording preview.', error);
+      }
       return;
     }
     const guidedKind = classifyGuidedUpload(file.name);
@@ -714,6 +724,16 @@ export function createCommandJobController({
     dom.printLogoBtn?.addEventListener('click', () => runPreset('hangprinterLogo'));
     dom.printSquareBtn?.addEventListener('click', () => runPreset('straightMoves'));
     if (dom.uploadBtn && dom.gcodeInput) {
+      const localHttp = typeof location !== 'undefined' && location.protocol === 'http:'
+        && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      if (!localHttp) {
+        if (typeof dom.gcodeInput.accept === 'string') {
+          dom.gcodeInput.accept = dom.gcodeInput.accept.split(',').filter(ext => ext.trim() !== '.rrd').join(',');
+        }
+        if (typeof dom.uploadBtn.title === 'string') {
+          dom.uploadBtn.title = dom.uploadBtn.title.replace('.rrd or .hp5.json', '.hp5.json');
+        }
+      }
       dom.uploadBtn.addEventListener('click', () => dom.gcodeInput.click());
       dom.gcodeInput.addEventListener('change', (event) => {
         const file = event.target.files?.[0];

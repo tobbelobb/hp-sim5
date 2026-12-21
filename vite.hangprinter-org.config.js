@@ -108,9 +108,11 @@ export default defineConfig(async ({ command }) => {
           const path = '/' + file.slice(prefix.length);
           if (path.endsWith('.html')) {
             server.ws.send({ type: 'full-reload', path });
+            return [];
           } else if (path.endsWith('.css')) {
             // A CSS update for /style.css also matches /hp-sim-3d/style.css in the iframe.
             server.ws.send({ type: 'full-reload' });
+            return [];
           }
         },
       },
