@@ -276,6 +276,24 @@
       "kind": "simulation",
       "path": "research/output/session-2026-12-11-ex7-position-mode-bound/report.md",
       "scope": "One-drum position-mode sweep (900 cases) with slip and current-limit counters, and HP3/HP4 logo prints paired step by step with lossless prints. Friction and cogging error against the torque-balance bound, effector displacement, and what happens without torque to spare."
+    },
+    {
+      "id": "raised-installation",
+      "kind": "simulation geometry regression",
+      "path": "tests/js/hp-sim-3d/printInstallation.test.js",
+      "scope": "At 65b18a366 all 12 scenes in both winding modes retain tip home, relative span endpoints and cable rest lengths. A straight-span calculation clears 10 mm over a 1.6 m square bed for level travel up to 600 mm per horizontal axis. No dynamics, bead geometry, line radius or sag."
+    },
+    {
+      "id": "logo-crossings",
+      "kind": "geometric examples",
+      "path": "hp-sim-3d/CABLE_CLEARANCE.md",
+      "scope": "Two original level poses on HP4 and HP5 pulley reduced put a straight span at bed height on an earlier Logo extrusion. These are commanded positions, with no measured motion or collision response."
+    },
+    {
+      "id": "print-contact-tests",
+      "kind": "solver regression",
+      "path": "src/wasm/cable_solver/tests/contact.rs",
+      "scope": "Isolated contact and sliding friction checks. They do not measure extended tool inertia, the moment on a tilted carriage or hardware contact parameters."
     }
   ],
   "metrics": [

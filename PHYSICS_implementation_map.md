@@ -122,7 +122,7 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 
 | ID | Phenomenon | Evid. | Sim | Flex | Fwd | RRF | Klip. | Autocal | Tests | Link |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G1 | Anchor and attachment geometry | M | ● | ● | ● | ● | ● | ● fit anchors, cfg attachments, exp | T0–T3 | — |
+| G1 | Anchor and attachment geometry | M | ● | ● | ● | ● | ● | ● fit anchors, cfg attachments, exp | T0–T3, [print installation](tests/js/hp-sim-3d/printInstallation.test.js) | [A25](#a25) |
 | G2 | Reeving (U O N) | M | ● geometry | ● | ● | ● | ● | ● cfg | T0, T3 | — |
 | G3 | Guy wires and spring length (Y) | S | ● geometry | ● | ● | ● | ● | ● cfg | T0 | [A11](#a11) |
 | G4 | Swivel pulleys | R DaRUS-4614 | ◐ `SWIVEL` flag from `swivel:axis`, COPacabana only | ◐ radius > 0, valid axis | ◐ same | ◐ same | ◐ same | ◐ cfg | T0, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | — |
@@ -136,7 +136,7 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
 | L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A12](#a12), [A4](#a4) |
 | L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ○ VarPro `creep` removed (made anchors worse) | T0, T3 | [A12](#a12), [A4](#a4) |
-| L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1) |
+| L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1), [A25](#a25) |
 | L9 | Thermal elongation | L | ○ | ○ | ○ | ○ | ○ | ○ | — | [EX2](#ex2)? |
 | S1 | Spool radius and gearing | M | ● | ● | ● | ● | ● | ● configured input | T0–T3 | — |
 | S2 | Buildup and layering (Q) | — | ◐ layering, see S2; combines with K/V | ◐ Q ≠ 0, excludes K/V | ◐ same as Flex | ◐ Q ≠ 0, excludes K/V | ◐ same | ◐ configured Q with O1 and K0 V0, anchor writes only | T0, T1 [winch motor coordinates](klipper/test/klippy/test_winch.py) | [A5](#a5) |
@@ -152,10 +152,10 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
 | B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
-| E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
-| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ≈ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A8](#a8) |
-| E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
-| E4 | Bed and deposited-bead contact with Coulomb sliding friction | — | ◐ `printContact` (`collisionsEnabled`, illustrative unvalidated parameters) | ○ | ○ | ○ | ○ | ○ | T0 (`contact.rs`, `printContact.test.js`, `headlessWorld.test.js`) | [A23](#a23) |
+| E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7), [A24](#a24) |
+| E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ≈ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A8](#a8), [A24](#a24), [A25](#a25) |
+| E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)?, [A24](#a24) |
+| E4 | Bed and deposited-bead contact with Coulomb sliding friction | — | ◐ `printContact` (`collisionsEnabled`, illustrative unvalidated parameters) | ○ | ○ | ○ | ○ | ○ | T0 (`contact.rs`, `printContact.test.js`, `headlessWorld.test.js`) | [A23](#a23), [A24](#a24), [A25](#a25) |
 | M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ≈ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
 | M3 | Torque-mode electromechanics | — | ◐ `torqueMode` | — | — | ↗ `M569.4` command | ○ `M569.4` placeholder | ◇ VarPro `alpha_split` | T0, T2 | — |
@@ -305,7 +305,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
 - Autocal: none. VarPro `creep` (one linear drift per anchor across sweeps) was removed on 2026-12-03: on the recorded runs it mostly absorbed recoverable hysteresis and made anchors worse ([gates](#varpro-selection-gates)). No run has injected permanent creep yet.
 - No firmware term. Creep is a line property that acts while printing. ⚠ [A12](#a12).
 
-**L8 Catenary sag.** Approved exception [EX1](#ex1). What matters is the payout (length) error ΔL ≈ w²L³/(24H²), not the transverse sag. The bound is in EX1.
+**L8 Catenary sag.** The approved [EX1](#ex1) bound concerns payout error ΔL ≈ w²L³/(24H²). Print clearance depends on transverse displacement. [A25](#a25) needs a separate bound even inside the payout envelope.
 
 **L9 Thermal elongation.** Proposed [EX2](#ex2), which is reopened:
 - The cited evidence bounds *operational heating*: ≤ 9 K at 5 m/s and 180 N, with negligible slip impact (Reichenbach 2026).
@@ -443,10 +443,10 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
   - HP4 **before `8aa519dc`**: median roll 0.097°, maximum 0.27°, about 0.21°/m off-centre. HP3 median roll is 0.003°.
   - After `8aa519dc` removed the chiral top-line reeving: about 0.008°/m on HP4 and 0.003°/m on HP5r.
   - No hardware measurement.
-- The roll itself is harmless. It matters through G7. A "negligible rotation" exception needs a current-scene bound on slack incidence and anchor error first. ⚠ [A8](#a8).
+- Roll affects strand sharing through G7. [A8](#a8) needs a current-scene bound on slack incidence and anchor error. During printing, rotation also displaces the tip directly and moves the cable endpoints. See [A24](#a24) and [A25](#a25).
 
 **E3 Effector inertia.**
-- Simulator only.
+- The simulator uses rigid-body mass and inertia. The [raised print installation](hp-sim-3d/app/printInstallation.js) retains those values while extending the local tip offset. Added weight, balance, inertia and possible tool bending remain unbounded ([A24](#a24)).
 - Klipper's `flex_pretension_accel` is a ramp limit, not a force model.
 - Proposed [EX4](#ex4). It covers the static transforms and autocal's fitting models; collection settling and the transient estimator are dynamic and stay in scope.
 
@@ -594,6 +594,8 @@ Ordered by impact. *Owner* is the level expected to move first; the other levels
 | <a id="a21"></a>A21 | **Torque-mode friction can speed up a shaft.** A 2 ms explicit drag step reversed a free shaft and raised its speed from 0.001 to 0.398 rad/s. An end-speed drag prototype removed the steady-hold oscillation. | Sim · [M4/M6 package](physics/work_packages/M4-M6.md#torque-mode-drag) | Verify that torque-mode drag dissipates energy on a free shaft and agrees with a refined-step reference under load. |
 | <a id="a22"></a>A22 | **HP3 stress calibration takes more sweeps and ends with worse anchor estimates.** With the same commands, three pullouts in bootstrap sweeps three and four stopped about 3.76 mm farther along the driven line after #196. Swapping recorded sweeps traced the first missed stop to the bootstrap data. The post-merge fit reached 2.054 mm error at sweep eight and ended at 5.738 mm at sweep 16. A [paired calibration study](research/output/session-2026-12-11-autocal-path-validation/report.md) tested diverse held pairs and checking independent paths. The cause of the different pullout endpoints and the later bias remains open. | Sim and Autocal · [M8/X3 package](physics/work_packages/M8-X3.md#hp3-stress-calibration) | Trace the different pullouts and representative later sweeps at physics-step resolution. Explain the changed measurements and later fit degradation, then verify any correction on HP3 stress, ordinary HP3 and HP5r stress with the existing benchmark conditions. |
 | <a id="a23"></a>A23 | **Bed and deposited-bead contact with Coulomb sliding friction (E4) is simulator-only with illustrative parameters.** Unilateral nozzle/frame–bed contact, curing bead compliance and Coulomb sliding friction are active only when `printContact` is installed and `collisionsEnabled` is not false. Parameters (`hot = 1000 N/m`, `solid = 50000 N/m`, `setTime = 3 s`, `μ = 0.2`) are illustrative and unvalidated; recorded `tools[].forces` stays diagnostic only and outside Autocal. | Sim · [Omissions package](physics/work_packages/omissions.md) | Decide whether contact remains simulator-only for interactive print preview or requires hardware-validated parameters and a recorded exception. |
+| <a id="a24"></a>A24 | **A longer tool changes the effect of tilt and contact on printing.** The rigid offset changes tip travel and contact torque. Home tests leave tracking error and the effect of the unchanged mass distribution open. | Sim · [Tool mechanics](physics/work_packages/tool-mechanics.md) | Verify the lever arm and bound tracking, settling and load sensitivity on held-out moves against declared print tolerances. Test a correction or narrow the claimed range where limits fail. |
+| <a id="a25"></a>A25 | **Level bed clearance leaves moving cables and earlier layers unchecked.** Nozzle and frame probes do not check spans. The sag payout bound cannot establish clearance. | Sim · [Print clearance](physics/work_packages/print-clearance.md) | Show positive minimum separation after uncertainty for the stated motions and loads, including radius, tilt, slack, sag and deposited material. Verify the selected lift also meets the A24 accuracy limits. |
 
 ## Explicit exceptions
 

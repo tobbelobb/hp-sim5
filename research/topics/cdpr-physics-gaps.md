@@ -89,6 +89,10 @@ Tasks are recorded separately so they can be investigated, validated, and merged
   - **Thermal drift:** Explicitly tested by Reichenbach (2026 Ch. 4.3.4, Hypothesis 5): continuous `5 m/s, 180 N` operation produces `≤ 9 K` heating with negligible slip impact; low priority for Hangprinter loads/speeds.
   - **Cable catenary sag:** For ~1 mm Dyneema at `2 N`, transverse sag is roughly 2 mm over 2 m and 7.5 mm over 4 m. The resulting line-length (payout) error stays below 0.1 mm (`8s²/3L` ≈ 0.005–0.04 mm). The payout error grows as `w²L³/(24H²)` and reaches 0.1 mm at about 5.6 m span at `2 N`, or at about `1.2 N` on a 4 m span. It is low priority inside that envelope ([EX1](../../PHYSICS_implementation_map.md#ex1)).
 
+## Raised print installations
+
+The [tool mechanics study](../../physics/work_packages/tool-mechanics.md) tests whether the longer nozzle amplifies tilt and contact enough to affect tracking. The [clearance study](../../physics/work_packages/print-clearance.md) uses the same motions to check for interference with the bed and earlier layers. The small payout error under EX1 does not bound the vertical drop relevant to clearance. Start with the existing [level geometry checks](../../hp-sim-3d/CABLE_CLEARANCE.md). The [physics dashboard](../../physics/README.md) tracks the work and its dependencies.
+
 ## Future Hangprinter hardware validation
 
 Deferred by the maintainer. Proceed with confirmed software fixes using the
