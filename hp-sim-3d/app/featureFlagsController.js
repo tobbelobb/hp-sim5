@@ -149,7 +149,7 @@ export function createFeatureFlagsController({
     if (toggles.visualStyle) {
       const input = toggles.visualStyle;
       const key = 'hp-sim-3d.visualStyle';
-      const applyStyle = async () => {
+      const applyStyle = async ({ remember = true } = {}) => {
         let Workshop = null;
         if (input.value === 'realistic') {
           try {
@@ -161,15 +161,19 @@ export function createFeatureFlagsController({
           if (input.value !== 'realistic' && Workshop) return;
         }
         world.getResource('renderSystem')?.setWorkshop?.(Workshop);
-        try { globalThis.localStorage?.setItem(key, input.value); } catch {}
+        if (remember) try { globalThis.localStorage?.setItem(key, input.value); } catch {}
       };
-      input.addEventListener('change', applyStyle);
-      try {
-        if (globalThis.localStorage?.getItem(key) === 'realistic') {
-          input.value = 'realistic';
-          applyStyle();
-        }
-      } catch {}
+      input.addEventListener('change', () => applyStyle());
+      // A stored choice wins. Otherwise an embedding page may choose the start style.
+      let start = null;
+      try { start = globalThis.localStorage?.getItem(key); } catch {}
+      if (!start) {
+        try { start = globalThis.window?.frameElement?.dataset?.visualStyle; } catch {}
+      }
+      if (start === 'realistic') {
+        input.value = 'realistic';
+        applyStyle({ remember: false });
+      }
     }
     if (toggles.colorThemeSelect) {
       for (const [id, theme] of Object.entries(COLOR_THEMES)) {
