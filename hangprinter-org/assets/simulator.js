@@ -23,9 +23,33 @@ function onEscape(event) {
 }
 
 setActive(false);
-activate.addEventListener('click', () => {
+// Controls that the first click should reach. The canvas is left out: a
+// click there only activates, so it cannot start an accidental drag.
+const CONTROLS = 'button, a[href], summary, label, select, input, textarea, [role="button"], [role="menuitem"]';
+const TYPING = 'input:not([type="button"], [type="checkbox"], [type="radio"], [type="reset"], [type="submit"]), textarea';
+
+function controlUnder(event) {
+  // Keyboard activation reports no pointer position.
+  if (event.detail === 0) return null;
+  const rect = frame.getBoundingClientRect();
+  const hit = frame.contentDocument?.elementFromPoint(
+    event.clientX - rect.left - frame.clientLeft, event.clientY - rect.top - frame.clientTop);
+  const control = hit?.closest(CONTROLS);
+  return control && !control.disabled ? control : null;
+}
+
+activate.addEventListener('click', event => {
   setActive(true);
   frame.focus({ preventScroll: true });
+  // Pass the click on, so a visitor who presses Print gets a print.
+  const control = controlUnder(event);
+  if (!control) return;
+  control.focus({ preventScroll: true });
+  if (control.matches('select')) {
+    try { control.showPicker(); } catch {}
+  } else if (!control.matches(TYPING)) {
+    control.click();
+  }
 });
 leave.addEventListener('click', returnToPage);
 document.addEventListener('keydown', onEscape);

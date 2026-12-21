@@ -239,7 +239,12 @@
     </div>
     <div class="simulator" id="simulator">
       <iframe src="%BASE_URL%hp-sim-3d/" title="Hangprinter simulator" data-site-theme="hangprinter" data-visual-style="realistic" data-pause-when-inert allow="fullscreen" loading="lazy"></iframe>
-      <button type="button" class="activate-simulator" hidden><span>Activate simulator</span></button>
+      <button type="button" class="activate-simulator" hidden>
+        <span class="activate-hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/></svg>
+          <span><span class="hint-pointer">Click</span><span class="hint-touch">Tap</span> to use the simulator</span>
+        </span>
+      </button>
       <button type="button" class="leave-simulator" hidden>Return to page</button>
     </div>
     <h2 class="chapter-heading" id="what-if">What if?</h2>

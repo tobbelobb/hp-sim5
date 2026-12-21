@@ -468,28 +468,102 @@ iframe {
     cursor: pointer;
 }
 
+/* The overlay keeps wheel and touch scrolling on the page. Its first click or
+   tap also reaches the simulator control underneath (see simulator.js). */
 .activate-simulator {
     position: absolute;
     inset: 0;
     width: 100%;
     background: transparent;
+    transition: background-color 0.2s, backdrop-filter 0.2s;
 }
 
-.activate-simulator span {
+.activate-hint {
     position: absolute;
-    top: 32%;
     left: 50%;
-    transform: translate(-50%, -50%);
+    top: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px 12px 16px;
+    border-radius: 999px;
     white-space: nowrap;
-    background: var(--green);
-    color: var(--paper);
-    padding: 12px 20px;
-    border-radius: 5px;
+    color: #fff;
+    background: rgb(22 25 28 / 0.82);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px));
+    transition: opacity 0.2s, transform 0.2s;
 }
 
-.activate-simulator:hover span {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+.activate-hint svg {
+    width: 20px;
+    height: 20px;
+    color: var(--green);
+}
+
+.hint-touch {
+    display: none;
+}
+
+.activate-simulator:hover,
+.activate-simulator:focus-visible {
+    background: rgb(20 22 24 / 0.32);
+    backdrop-filter: grayscale(0.75);
+}
+
+.activate-simulator:hover .activate-hint,
+.activate-simulator:focus-visible .activate-hint {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+}
+
+.activate-simulator:focus-visible {
+    outline: 3px solid var(--green);
+    outline-offset: 3px;
+}
+
+/* Touch screens cannot hover, so the hint stays visible under the frame,
+   where "Return to page" appears once the simulator is in use. */
+@media not ((hover: hover) and (pointer: fine)) {
+    .hint-pointer {
+        display: none;
+    }
+
+    .hint-touch {
+        display: inline;
+    }
+
+    .activate-hint {
+        top: 100%;
+        gap: 8px;
+        padding: 12px 0;
+        font-size: 14px;
+        color: var(--grey);
+        background: none;
+        box-shadow: none;
+        opacity: 1;
+        transform: translateX(-50%);
+    }
+
+    .activate-hint svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .activate-simulator:hover,
+    .activate-simulator:active {
+        background: transparent;
+        backdrop-filter: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .activate-simulator,
+    .activate-hint {
+        transition: none;
+    }
 }
 
 .leave-simulator {
