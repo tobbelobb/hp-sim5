@@ -308,7 +308,12 @@ export class RrfCanPlayer extends StepBucketPlayer {
     }
 
     async _parseBinaryStream(stream) {
-        const buffer = await readStreamArrayBuffer(stream);
+        let buffer = await readStreamArrayBuffer(stream);
+        // A static host can serve a .can.gz as-is or with Content-Encoding:
+        // gzip. In the latter case fetch has already decompressed the file.
+        if (buffer.byteLength >= 2 && new DataView(buffer).getUint16(0) === 0x1f8b) {
+            buffer = await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        }
         if (!buffer.byteLength) return;
         const view = new DataView(buffer);
         const total = view.byteLength;
@@ -397,7 +402,7 @@ export function serveRrfCanPlayer(scope) {
     serveFirmwarePlayer(scope, new RrfCanPlayer({ sink: workerSink(scope) }), {
         label: 'RrfCanPlayer',
         formatFor: (name, { fetched }) => {
-            const format = detectFileFormat(name);
+            const format = detectFileFormat(fetched ? name.replace(/\.can\.gz$/, '.can') : name);
             return isRrfFormat(format) ? format : (fetched ? FileFormat.RRF_CAN : null);
         },
     });

@@ -216,6 +216,7 @@ export class QualityMonitor {
     if (!keepReference) {
       this.entries = [];
       this.corners = [];
+      this.referenceArrays = null;
       this.totalExtrusion = 0;
     }
     this.refreshHud();
@@ -233,14 +234,26 @@ export class QualityMonitor {
     this.reset({ keepReference: false });
   }
 
-  setReferenceSegments(segments) {
+  // Machines following the same print can share the read-only path index.
+  // Each monitor still keeps its own cursor, active corners and scores.
+  setReferenceSegments(segments, prepared = null) {
     if (!Array.isArray(segments) || segments.length === 0) {
       this.clearReference();
       return;
     }
-    this._prepareEntries(segments);
-    this._prepareCorners();
+    if (prepared) {
+      this.entries = prepared.entries;
+      this.corners = prepared.corners;
+      this.referenceArrays = prepared.referenceArrays;
+      this.totalExtrusion = prepared.totalExtrusion;
+    } else {
+      this._prepareEntries(segments);
+      this._prepareCorners();
+      const { entries, corners, referenceArrays, totalExtrusion } = this;
+      prepared = { entries, corners, referenceArrays, totalExtrusion };
+    }
     this.reset({ keepReference: true });
+    return prepared;
   }
 
   recordExtrusion(event) {

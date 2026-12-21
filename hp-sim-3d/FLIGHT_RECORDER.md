@@ -81,7 +81,7 @@ series identities.
    connection to the local data server; opening port 9090 without that query opens
    Rerun's welcome screen.
 4. In hp-sim-3d, click **Reset**, then switch on **Settings → Rerun Recorder**;
-   wait for **● Recording**, then click **Print Logo**. Connecting alone
+   wait for **● Recording**, then choose **Logo** from the arrow beside **Print**. Connecting alone
    does not start a print. Watch the receiver's `Recording: output/rerun/...rrd`
    line: it identifies the file being written.
 5. Try **Pause** and resume, or **Finish ASAP**. The recorder captures every

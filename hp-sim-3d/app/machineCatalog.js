@@ -29,5 +29,6 @@ export function buildPublicProjectUrl(relativePath, { baseUrl = PUBLIC_BASE_URL 
 
 // Catalogue paths are repository-relative; files under public/ are served from the base URL.
 export function buildRepositoryFileUrl(repositoryPath, options) {
-  return buildPublicProjectUrl(repositoryPath.replace(/^public\//, ''), options);
+  const suffix = import.meta.env.GZIP_CAN && repositoryPath.endsWith('.can') ? '.gz' : '';
+  return buildPublicProjectUrl(repositoryPath.replace(/^public\//, '') + suffix, options);
 }

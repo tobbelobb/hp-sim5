@@ -1,4 +1,5 @@
 import { FileFormat } from '../../../integrations/shared/fileFormatUtils.js';
+import { MACHINES } from '../../../machines/catalog.js';
 import { resolvePresetCommand } from '../../../hp-sim-3d/app/commandPresetResolver.js';
 
 const HP3_USDA_KEY = 'hp3.usda';
@@ -81,16 +82,34 @@ describe('hp-sim-3d preset selection', () => {
   });
 });
 
+test.each(MACHINES.map(m => [m.nicknames[0], m]))('%s runs Benchy against the matching G-code', (_, machine) => {
+  const scene = machine.scene.split('/').pop();
+  const preset = resolvePresetCommand('benchy', machine.line_layering, [scene]);
+  const logo = resolvePresetCommand('hangprinterLogo', machine.line_layering, [scene]);
+  expect(preset).toEqual({
+    path: logo.path.replace('Hangprinter_logo6', '3DBenchy_364x188x291_mm'),
+    rrfConfig: machine.rrf_config,
+    referencePresetKey: 'benchy',
+    format: FileFormat.RRF_CAN_BINARY,
+  });
+});
+
 for (const name of ['hp5', 'hp5_pulley_reduced']) {
   test(`${name} selects its own five-axis compilations`, () => {
     for (const layering of [false, true]) {
+      const suffix = layering ? 'w_line_layers' : 'no_buildup';
       expect(resolvePresetCommand('hangprinterLogo', layering, [`${name}.usda`]).path)
-        .toContain(`Hangprinter_logo6_${name}_no_buildup.can`);
+        .toContain(`Hangprinter_logo6_${name}_${suffix}.can`);
       expect(resolvePresetCommand('straightMoves', layering, [`${name}.usda`]).path)
-        .toContain(`draw_squares_bigger_${name}_no_buildup.can`);
+        .toContain(`draw_squares_bigger_${name}_${suffix}.can`);
     }
   });
 }
+
+test('COPacabana keeps the same lab drum model with either global toggle setting', () => {
+  const scene = ['copacabana.usda'];
+  expect(resolvePresetCommand('benchy', true, scene)).toEqual(resolvePresetCommand('benchy', false, scene));
+});
 
 test.each(['planeATargets', 'planeAEncoders'])('%s replays the selected experiment alone', key => {
   const scene = 'copacabana.usda';

@@ -106,13 +106,16 @@ export function parseGcodeText(text, { includeTravel = false } = {}) {
 }
 
 function scaleParsedGcode(parsed, scale = GCODE_MM_TO_SIM_SCALE) {
-  const segments = (parsed?.segments ?? []).map((s) => ({
-    start: s.start.map((v) => v * scale),
-    end: s.end.map((v) => v * scale),
-    extrusion: s.extrusion,
-    feedRate: s.feedRate,
-    length: s.length * scale,
-  }));
+  // The parser owns these arrays. Convert in place so a large reference
+  // like Benchy never needs a second copy of half a million segments.
+  const { segments } = parsed;
+  for (const segment of segments) {
+    for (let i = 0; i < 3; i++) {
+      segment.start[i] *= scale;
+      segment.end[i] *= scale;
+    }
+    segment.length *= scale;
+  }
   const b = parsed?.bounds;
   const bounds = b
     ? { minX: b.minX * scale, minY: b.minY * scale, minZ: b.minZ * scale, maxX: b.maxX * scale, maxY: b.maxY * scale, maxZ: b.maxZ * scale }
@@ -161,7 +164,10 @@ export function createInspectionToolsController({ world, state, dom, quality } =
     overlay.dirty = true;
     if (!overlay.segments) overlay.visible = false;
     updateReferenceToggleUI();
-    quality?.forEachQualityMonitor?.((monitor) => monitor.setReferenceSegments(overlay.segments));
+    let prepared;
+    quality?.forEachQualityMonitor?.((monitor) => {
+      prepared = monitor.setReferenceSegments(overlay.segments, prepared);
+    });
     syncToRenderSystem({ force: true });
   }
 
@@ -188,10 +194,10 @@ export function createInspectionToolsController({ world, state, dom, quality } =
     if (!record) {
       const text = await loader();
       const parsed = parseGcodeText(text, { includeTravel });
-      const converted = scaleParsedGcode(parsed);
       let totalLengthMm = 0;
       let totalExtrusionMm = 0;
       for (const s of parsed.segments) { totalLengthMm += s.length; totalExtrusionMm += s.extrusion; }
+      const converted = scaleParsedGcode(parsed);
       const metadata = {
         ...metadataOverrides,
         bounds: converted.bounds,

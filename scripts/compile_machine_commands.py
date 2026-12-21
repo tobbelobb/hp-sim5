@@ -16,7 +16,7 @@ def compile_machine(name):
     machine = machines.machine(name)
     for gcode, outputs in machine['compiled_commands'].items():
         if 'rrf' in outputs:
-            compile_rrf(ROOT / gcode, machine['rrf_config'], ROOT / outputs['rrf'])
+            compile_rrf(ROOT / gcode, machine['rrf_config'], ROOT / outputs['rrf'], preheat=True)
         if 'klipper' in outputs:
             target = ROOT / outputs['klipper']
             if target.suffix != '.serial':

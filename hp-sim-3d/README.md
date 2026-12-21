@@ -17,8 +17,9 @@ files for replay.
 ## Start here
 
 From the repository root, run `npx vite` and open
-<http://localhost:5173/hp-sim5/hp-sim-3d/>. The default is Hangprinter v4. Use
-**Print Logo** or **Print Squares** for a built-in print, **Upload File** for
+<http://localhost:5173/hp-sim5/hp-sim-3d/>. The default is Hangprinter v4.
+**Print** starts Squares. Its arrow opens **Squares**, **Logo** and **Benchy**.
+Choosing a print starts it immediately. Use **Upload File** for
 firmware output (`.can`, `.serial`, `.csv`, `.txt`) or an authored USDA, and
 **Machines** to add/remove presets. The app does not plan G-code itself: uploading
 `.gcode` or `.stl` opens a guide to compiling it with
@@ -170,10 +171,25 @@ replays saved state; it does not run or record another simulation.
 [`machines/catalog.json`](../machines/catalog.json) lists the scenes and, for each
 scene with and without line layering, the machine that pairs it with its RRF and
 Klipper configs and the commands compiled for it. The browser lists the
-catalogue's scenes by name; **Print Logo** and **Print Squares** play the active
-machine's compiled commands, and the RRF motor map comes from its RRF config.
+catalogue's scenes by name. Each built-in print uses the active machine's
+compiled commands and reads its motor map from the matching RRF config.
+Scenes with identical firmware settings share a stream. COPacabana's PlaneA
+drums have zero winding width in the scene and use flattening and strained
+storage. Both toggle positions therefore use its single zero-buildup compilation.
 Hangprinter version 4 (`public/usd_scenes/hp4.usda`) loads by default. The
 scene's default root is used automatically; `--scene-prim` overrides it.
+
+Benchy uses the [original slicer file](../RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode)
+for the reference overlay, bead dimensions, progress and quality scoring.
+It spans 486 layers and takes about four hours of simulated time. Slideprinters
+are planar, so expect vertical error against the 3D reference. The quality
+score measures tool tracking. It cannot certify [cable clearance](CABLE_CLEARANCE.md).
+
+To rebuild a machine's presets, run
+`.venv/bin/python scripts/compile_machine_commands.py --machine hp4_w_line_layers`.
+The catalogue compiler preheats the temporary RRF host's virtual tool because
+the example jobs assume a hot nozzle. The hangprinter.org build compresses
+CAN streams for hosting. Local development uses the original `.can` files.
 
 Initial-construction differentials cover these catalog scenes. The complete
 machine timestep suite specifically covers HP3, HP4, single-pinhole Slideprinter

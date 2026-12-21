@@ -7,6 +7,7 @@ import {
   parseRrfMotorAxisMapFromConfigText,
 } from '../../integrations/rrf/rrfFirmwareModel.js';
 import { DEFAULT_PRESET_KEY } from './appState.js';
+import { createMachineMenuController } from './machineMenuController.js';
 import {
   PRESET_GCODE_MAP,
   describeSelectedPresetFile,
@@ -199,6 +200,7 @@ export function createCommandJobController({
     setPrintActive(false);
     stopAndClearWorkers();
     resetJobTracking();
+    machines.setReferenceReplay?.(false);
     runtime.reset({ autoPause: true });
     setKinematicMotorMode(world, false);
     runtime.setTimeScale(1.0);
@@ -237,6 +239,7 @@ export function createCommandJobController({
       worker.postMessage({ type: 'set_speed_scale', value: state.currentTimeScale });
     }
     if (runtime.getGameControls()) {
+      machines.setReferenceReplay?.(Boolean(jobDescriptor?.referenceReplay));
       runtime.reset({ autoPause: false, keepFollow: true });
       view?.reapplyViewState?.({ clearExtrusions: true });
     }
@@ -379,6 +382,7 @@ export function createCommandJobController({
         key: presetKey,
         label: PRESET_GCODE_MAP[referencePresetKey]?.label || presetKey,
         kinematicMotors: Boolean(kinematicMotors),
+        referenceReplay: Boolean(traceEntity),
       },
       streams: presets,
       loadReference: () => inspectionTools?.loadForPreset?.(referencePresetKey, { setActive: true, makeVisible: preserveTiming }),
@@ -721,8 +725,25 @@ export function createCommandJobController({
   function bindUi() {
     dom.referenceReplayBtn?.addEventListener('click', () => runPreset('planeATargets'));
     dom.encoderReplayBtn?.addEventListener('click', () => runPreset('planeAEncoders'));
-    dom.printLogoBtn?.addEventListener('click', () => runPreset('hangprinterLogo'));
-    dom.printSquareBtn?.addEventListener('click', () => runPreset('straightMoves'));
+    dom.printBtn?.addEventListener('click', () => runPreset('straightMoves'));
+    if (dom.printMenu) {
+      const menu = createMachineMenuController({
+        document: dom.printMenu.ownerDocument,
+        window,
+        dom: {
+          machinesContainer: dom.printMenu.parentElement,
+          machinesToggle: dom.printToggle,
+          machinesMenu: dom.printMenu,
+        },
+      });
+      menu.bindUi();
+      for (const button of dom.printMenu.querySelectorAll('[data-preset]')) {
+        button.addEventListener('click', () => {
+          menu.close({ focusToggle: true });
+          runPreset(button.dataset.preset);
+        });
+      }
+    }
     if (dom.uploadBtn && dom.gcodeInput) {
       const localHttp = typeof location !== 'undefined' && location.protocol === 'http:'
         && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);

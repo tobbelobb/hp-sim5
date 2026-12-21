@@ -138,6 +138,8 @@ export function createViewController({
 
   function updatePrintingState() {
     dom.simButtons?.classList.toggle('is-printing', Boolean(state.printActive));
+    if (dom.printBtn) dom.printBtn.disabled = state.printActive;
+    if (dom.printToggle) dom.printToggle.disabled = state.printActive;
     secondaryControlsAutoActive = machines.getMachines().length > 0 && !isSmallScreen();
     applySecondaryControlsVisibility();
     if (state.printActive) dismissWelcomeHint();

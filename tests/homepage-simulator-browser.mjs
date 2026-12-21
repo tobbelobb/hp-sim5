@@ -104,11 +104,15 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   await frame.waitForFunction(() => window.zoomed);
   assert.equal(await scroll(), activeY);
   const pause = sim.locator('#pauseBtn');
-  const printLogo = sim.locator('#printLogoBtn');
+  const printLogo = async () => {
+    await sim.locator('#printToggle').click();
+    await sim.locator('#printLogoBtn').click();
+  };
   const theme = page.locator('.theme-toggle');
   const expectPauseLabel = label => pause.filter({ hasText: label }).waitFor({ state: 'attached' });
   await expectPauseLabel('Start');
   const initial = await sample();
+  assert.equal(initial.xyz[2], 0.25, 'homepage HP4 carriage should clear the bed');
   await pause.click();
   await expectPauseLabel('Pause');
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -116,7 +120,7 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   await theme.click();
   await checkTheme('hangprinter');
   assert.equal(await activate.isVisible(), false);
-  await printLogo.click();
+  await printLogo();
   await expectMotion(initial);
   await theme.click();
   await checkTheme('graphite');
@@ -142,7 +146,7 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   await sim.locator('#resetBtn').click();
   await expectPauseLabel('Start');
   assert.deepEqual(await sample(), initial);
-  await printLogo.click();
+  await printLogo();
   await expectMotion(initial);
   await pause.click();
   await expectPauseLabel('Resume');

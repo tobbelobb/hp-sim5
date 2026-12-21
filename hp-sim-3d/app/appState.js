@@ -1,4 +1,4 @@
-export const DEFAULT_PRESET_KEY = 'hangprinterLogo';
+export const DEFAULT_PRESET_KEY = 'straightMovesBigger';
 export const DEFAULT_VIEW_SCALE = 0.6;
 
 export function createAppState({
