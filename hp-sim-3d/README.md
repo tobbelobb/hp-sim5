@@ -43,8 +43,9 @@ same when comparing runs; quality checks and reference paths aid inspection.
 ## Inspect a print
 
 **Settings → Visual Style** switches between **Simple** (default) and
-**Realistic** during a print, while paused, or during replay. The preference
-is local to this browser. The workshop loads on demand. On slower hardware
+**Realistic** during a print, while paused, or during replay. The simulator
+embedded on hangprinter.org starts in Realistic. A style you choose is kept
+in this browser and overrides either default. The workshop loads on demand. On slower hardware
 you can run the job in Simple, use Finish ASAP, then switch to Realistic.
 Use **View** at the bottom left to frame the installation, carriage, print,
 nozzle, pulley or winch. The carriage, nozzle and pulley views follow their
