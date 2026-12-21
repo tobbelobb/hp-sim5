@@ -1,4 +1,5 @@
 export const DEFAULT_UPLOAD_PRESET_MATCHES = Object.freeze([
+  { substring: '3DBenchy_364x188x291_mm', presetKey: 'benchy' },
   { substring: 'Hangprinter_logo6', presetKey: 'hangprinterLogo' },
   { substring: 'draw_squares_bigger', presetKey: 'straightMovesBigger' },
   { substring: 'draw_squares', presetKey: 'straightMoves' },

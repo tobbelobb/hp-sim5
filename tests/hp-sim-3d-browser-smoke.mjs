@@ -32,7 +32,14 @@ test('switch machines, upload USDA, zoom and drag, then print with quality repor
   await preset('hp3').check();
   await machineSummary('2 loaded').waitFor();
   await menu.click();
-  await page.getByRole('button', { name: 'Print Squares' }).click();
+  const choosePrint = page.getByRole('button', { name: 'Choose a print' });
+  await choosePrint.click();
+  assert.deepEqual(await page.locator('#printMenu button').allTextContents(), ['Squares', 'Logo', 'Benchy']);
+  await page.keyboard.press('Escape');
+  assert.equal(await choosePrint.getAttribute('aria-expanded'), 'false');
+  const squares = page.waitForRequest(/draw_squares_bigger_hp4_w_line_layers\.can$/);
+  await page.getByRole('button', { name: 'Print', exact: true }).click();
+  await squares;
   const finish = page.getByRole('button', { name: 'Finish ASAP', exact: true });
   const cancel = page.getByRole('button', { name: 'Cancel ASAP' });
   await finish.click();
@@ -125,7 +132,15 @@ test('switch machines, upload USDA, zoom and drag, then print with quality repor
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('#qualityToggle').check();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Print Squares' }).click();
+  await choosePrint.click();
+  const benchy = page.waitForRequest(/3DBenchy_364x188x291_mm_hp4_w_line_layers\.can$/);
+  await page.getByRole('button', { name: 'Benchy' }).click();
+  await benchy;
+  assert.equal(await choosePrint.getAttribute('aria-expanded'), 'false');
+  await page.locator('#settingsToggle').click();
+  await page.locator('#referenceToggle').check();
+  assert.match(await page.locator('#referenceToggleWrapper').getAttribute('title'), /3DBenchy/);
+  await page.locator('#settingsToggle').click();
   await page.waitForFunction(() => !document.getElementById('finishAsapBtn').disabled);
   await page.locator('#qualityHud .quality-hud__summary--primary strong').filter({ hasText: /^\d+$/ })
     .waitFor({ timeout: 45_000 });

@@ -33,10 +33,11 @@ function collectDomRefs(ownerDocument, canvasArg, controlsRootArg) {
     controlsRoot,
     simApp,
     simButtons,
-    printLogoBtn: ownerDocument.getElementById('printLogoBtn'),
+    printBtn: ownerDocument.getElementById('printBtn'),
+    printToggle: ownerDocument.getElementById('printToggle'),
+    printMenu: ownerDocument.getElementById('printMenu'),
     encoderReplayBtn: ownerDocument.getElementById('encoderReplayBtn'),
     referenceReplayBtn: ownerDocument.getElementById('referenceReplayBtn'),
-    printSquareBtn: ownerDocument.getElementById('printSquareBtn'),
     uploadBtn: ownerDocument.getElementById('uploadBtn'),
     gcodeInput: ownerDocument.getElementById('gcodeFile'),
     uploadGuide: ownerDocument.getElementById('uploadGuide'),
@@ -137,6 +138,8 @@ export function createHpSimApp({
     nonFatal: true,
   });
   flightRecorder.extendedReference = parseBooleanParam(urlParams, 'extended_autocal');
+  const interactive = !['research_ws', 'gcode_ws', 'rrf_ws'].some(key => urlParams?.get(key))
+    && !flightRecorder.extendedReference;
   world.setResource('flightRecorder', flightRecorder);
   ownerWindow?.addEventListener?.('pagehide', () => flightRecorder.disconnect());
   world.setResource('performanceMonitor', new PerformanceMonitor({
@@ -236,6 +239,7 @@ export function createHpSimApp({
     dom,
     catalog,
     defaultSourceKey: HP4_USDA_KEY,
+    printInstallationEnabled: interactive && urlParams?.get('installation') !== 'original',
     sceneQueue,
     featureFlags,
     quality,
@@ -316,8 +320,6 @@ export function createHpSimApp({
       await loadDefaultScene();
       // A manual grab can start the solver without ever starting a job.
       // Keep externally driven experiments on their own contact policy.
-      const interactive = !['research_ws', 'gcode_ws', 'rrf_ws'].some(key => urlParams?.get(key))
-        && !flightRecorder.extendedReference;
       runtime.start(() => {
         controllers.machines.rebuildScene();
         if (interactive) {

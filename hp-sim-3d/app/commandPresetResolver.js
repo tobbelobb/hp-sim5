@@ -3,6 +3,7 @@ import { machineForScene } from '../../machines/catalog.js';
 
 // Each preset plays the active machine's RRF compilation of one G-code file.
 const COMMAND_PRESETS = Object.freeze({
+  benchy: Object.freeze({ gcode: 'RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode', referencePresetKey: 'benchy' }),
   hangprinterLogo: Object.freeze({ gcode: 'public/gcode/Hangprinter_logo6.gcode', referencePresetKey: 'hangprinterLogo' }),
   straightMoves: Object.freeze({ gcode: 'public/gcode/draw_squares_bigger.gcode', referencePresetKey: 'straightMovesBigger' }),
 });
@@ -16,6 +17,11 @@ export function machineForSourceKey(sourceKey, lineLayering) {
 }
 
 export const PRESET_GCODE_MAP = Object.freeze({
+  benchy: {
+    url: new URL('../../RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode', import.meta.url).href,
+    label: '3DBenchy (G-code)',
+    color: '#67c7c0',
+  },
   hangprinterLogo: {
     url: new URL('../../public/gcode/Hangprinter_logo6.gcode', import.meta.url).href,
     label: 'Hangprinter Logo (G-code)',
@@ -83,6 +89,9 @@ export function resolvePresetStreams(presetKey, lineLayeringEnabled, machines) {
 }
 
 export function getPresetActionLabel(presetKey) {
+  if (presetKey === 'benchy') {
+    return 'Print Benchy';
+  }
   if (presetKey === 'hangprinterLogo') {
     return 'Print Logo';
   }

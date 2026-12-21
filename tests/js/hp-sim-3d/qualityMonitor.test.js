@@ -83,6 +83,20 @@ describe('QualityMonitor 3D extrusion scoring', () => {
     return monitor;
   }
 
+  test('machines share a large reference while measuring progress independently', () => {
+    const path = [segment([0, 0, 0], [1, 0, 0]), segment([1, 0, 0], [1, 1, 0])];
+    const first = new QualityMonitor();
+    const second = new QualityMonitor();
+    second.setReferenceSegments(path, first.setReferenceSegments(path));
+    expect(second.referenceArrays).toBe(first.referenceArrays);
+    first.recordExtrusion({ pos: [0, 0, 0], length: 1 });
+    expect(first.progress).toBe(0.5);
+    expect(second.progress).toBe(0);
+    first.clearReference();
+    second.recordExtrusion({ pos: [0, 0, 0], length: 0.5 });
+    expect(second.progress).toBe(0.25);
+  });
+
   test('skips segments with missing coordinates at either endpoint', () => {
     const reference = [segment([0, 0, 0], [0.01, 0, 0])];
     const monitor = createMonitor([

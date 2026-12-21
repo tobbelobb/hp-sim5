@@ -134,7 +134,7 @@ configs and compiled commands. Choose a workflow for your experiment:
 
 | Goal | Workflow |
 | --- | --- |
-| Print a logo, play your own print or interact with machines | Open the 3D browser app and use **Print Logo**, **Print Squares**, **Upload File** or **Machines**. Compile G-code first with `scripts/compile_gcode.py`; uploading `.gcode` shows how. |
+| Print a test piece, play your own print or interact with machines | **Print** starts Squares. Its arrow offers Squares, Logo and Benchy. **Upload File** accepts firmware output and **Machines** selects scenes. Uploading `.gcode` shows how to compile it with `scripts/compile_gcode.py`. |
 | Inspect a browser print step by step | Run the Python flight-recorder receiver, then connect with **Settings → Rerun Recorder** in the browser. The browser's Wasm core still runs the physics. |
 | Run machine physics without a browser or firmware | Use the native Rust headless worker with the same USDA and a JSON sequence of motor commands. |
 | Check numerical agreement between Wasm and native | Run the headless differential tests; visual inspection alone does not establish parity. |
@@ -148,7 +148,7 @@ after installing the [Python dependencies](#python-dependencies):
 
 Open the **viewer URL printed by that process**. In the simulator, click **Reset**,
 then in **Settings** click **Rerun Recorder**'s **Off** button, wait for
-**● Recording**, then **Print Logo**. Click it again to finish. The receiver prints the saved `.rrd` path.
+**● Recording**, then choose **Logo** from the arrow beside **Print**. Click the recorder button again to finish. The receiver prints the saved `.rrd` path.
 Opening that file with `.venv/bin/rerun PATH.rrd` replays it; it does not start
 another simulation or recording.
 

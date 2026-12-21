@@ -32,10 +32,18 @@
           <div id="controls" class="sim-controls">
             <div class="sim-buttons">
               <div class="sim-start-buttons">
-                <button id="printLogoBtn" type="button" class="sim-play sim-start"><span class="sim-label-long">Print </span>Logo</button>
+                <div class="sim-print" role="group" aria-label="Test prints">
+                  <button id="printBtn" type="button" class="sim-play sim-start" title="Print Squares">Print</button>
+                  <button id="printToggle" type="button" class="sim-play sim-start" aria-label="Choose a print"
+                    aria-expanded="false" aria-controls="printMenu" title="Choose a print"></button>
+                  <div id="printMenu" class="sim-print-menu sim-hidden" role="group" aria-labelledby="printToggle">
+                    <button id="printSquareBtn" type="button" class="sim-start" data-preset="straightMoves">Squares</button>
+                    <button id="printLogoBtn" type="button" class="sim-start" data-preset="hangprinterLogo">Logo</button>
+                    <button id="printBenchyBtn" type="button" class="sim-start" data-preset="benchy">Benchy</button>
+                  </div>
+                </div>
                 <button id="referenceReplayBtn" type="button" class="sim-start" title="Replay PlaneA cable-position targets" hidden>Replay targets</button>
                 <button id="encoderReplayBtn" type="button" class="sim-start" title="Replay PlaneA measured encoder positions" hidden>Replay encoders</button>
-                <button id="printSquareBtn" type="button" class="sim-start"><span class="sim-label-long">Print </span>Squares</button>
                 <button id="uploadBtn" type="button" title="Open a print, machine or recorded flight (.rrd or .hp5.json)" class="sim-upload sim-start">Upload<span class="sim-label-long"> File</span></button>
               </div>
               <div class="sim-machines" data-open="false">
@@ -159,7 +167,6 @@
               type="file"
               id="gcodeFile"
               accept=".can,.serial,.csv,.txt,.usda,.gcode,.gc,.stl,.3mf,.obj,.rrd,.hp5.json,.json"
-              data-reference-presets="Hangprinter_logo6=hangprinterLogo,draw_squares_bigger=straightMovesBigger,draw_squares=straightMoves"
               data-reference-extensions=".txt,.serial,.csv,.can"
               hidden
             >
@@ -170,8 +177,8 @@
             <div id="welcomeHint" class="sim-welcome sim-hidden" role="note">
               <p>
                 <strong>Watch a simulated Hangprinter print.</strong>
-                Press <b>Logo</b> or <b>Squares</b> for a test print, or <b>Upload</b> your own print.
-                <b>Machines</b> picks the printer; <b>Controls</b> pauses, changes speed and measures.
+                Press <b>Print</b> for Squares, use the arrow for Logo or Benchy, or <b>Upload</b> your own print.
+                <b>Machines</b> picks the printer. <b>Controls</b> pauses, changes speed and measures.
               </p>
               <button id="welcomeHintDismiss" type="button" class="sim-welcome-dismiss" aria-label="Dismiss hint">×</button>
             </div>

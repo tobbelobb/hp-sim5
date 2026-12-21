@@ -896,6 +896,17 @@ function setupReferenceUploads(machines = { getMachines: () => [{ id: 'm1', sour
   return { ...setup, inspectionTools, gcode, release, isConfig, fetchFails, reference, onReset, played, play };
 }
 
+test('a Benchy CAN upload gets the full 3D reference and slicer bead dimensions', async () => {
+  const { state, reference, play } = setupReferenceUploads();
+  await play({ name: '3DBenchy_364x188x291_mm_hp3_w_line_layers.can' });
+  expect(reference()).toBe('3DBenchy (G-code)');
+  const { metadata } = state.referenceOverlay;
+  expect(metadata.bounds.minZ).toBeCloseTo(0.0006, 6);
+  expect(metadata.bounds.maxZ).toBeCloseTo(0.2916, 6);
+  expect(metadata.bead.width).toBeCloseTo(0.00225, 6);
+  expect(metadata.totals.extrusion).toBeCloseTo(263015.6, 2);
+});
+
 test('a compiled upload plays only once its G-code reference is ready, also when that outlasts the reset', async () => {
   const { commands, state, gcode, release, reference, onReset, played } = setupReferenceUploads();
   // A print is running, so the G-code is remembered but not activated yet.

@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import {
   EXTRUDER_MM_PER_STEP_RRF,
   STEP_ANGLE_RAD,
@@ -144,6 +145,7 @@ test('RRF CSV and compressed .can encode the same 13-step timestamp gap, angles 
   const csvMessages = await runRrfFixture(csv, FileFormat.RRF_CAN);
   const binMessages = await runRrfFixture(encodeCsvToCanBinary(csv), FileFormat.RRF_CAN_BINARY);
 
+  expect(await runRrfFixture(gzipSync(encodeCsvToCanBinary(csv)), FileFormat.RRF_CAN_BINARY)).toEqual(binMessages);
   expect(binMessages).toEqual(csvMessages);
   expect(countSteps(csvMessages)).toBe(13);
   expect(csvMessages.map((m) => (m.action === 'idle' ? ['idle', m.steps] : m.action === 'gcode' ? ['gcode', m.command.type] : [m.type]))).toEqual([

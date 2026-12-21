@@ -1,7 +1,10 @@
 // vite.hangprinter-org.config.js
 import { defineConfig, normalizePath } from 'vite';
-import { resolve, join } from 'path';
+import { dirname, resolve, join } from 'path';
 import { promises as fs } from 'fs';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
 import fg from 'fast-glob';
 
 export default defineConfig(async ({ command }) => {
@@ -42,9 +45,16 @@ export default defineConfig(async ({ command }) => {
       const catalogText = await fs.readFile(resolve(__dirname, 'machines/catalog.json'), 'utf8');
       const publicFiles = new Set(catalogText.match(/public\/[^"]+/g));
       publicFiles.add('public/wasm/cable_solver.wasm');
-      await Promise.all([...publicFiles].map((file) => (
-        fs.cp(resolve(__dirname, file), join(distRoot, file.slice('public/'.length)))
-      )));
+      await Promise.all([...publicFiles].map(async (file) => {
+        const source = resolve(__dirname, file);
+        const target = join(distRoot, file.slice('public/'.length));
+        if (file.endsWith('.can')) {
+          await fs.mkdir(dirname(target), { recursive: true });
+          await pipeline(createReadStream(source), createGzip(), createWriteStream(target + '.gz'));
+        } else {
+          await fs.cp(source, target);
+        }
+      }));
 
       // hp-sim-3d fetches these config files at runtime to map RRF drivers to axes.
       const rrfConfigSrc = resolve(__dirname, 'RRF/run/vsd/sys');
@@ -61,6 +71,7 @@ export default defineConfig(async ({ command }) => {
     // Important bits for a standalone site at a custom domain:
     root: __dirname,
     base: '/',                   // no '/hp-sim5/' — serve from the domain root
+    define: { 'import.meta.env.GZIP_CAN': JSON.stringify(command === 'build') },
     publicDir: command === 'serve' ? 'public' : false, // copied selectively in production
     appType: 'mpa',
     server: {
@@ -76,7 +87,17 @@ export default defineConfig(async ({ command }) => {
     build: {
       outDir: resolve(__dirname, 'dist-hangprinter-org'), // separate output
       emptyOutDir: true,
-      rollupOptions: { input: inputs },
+      rollupOptions: {
+        input: inputs,
+        output: {
+          // Keep doc media at its original URL. The copy above would otherwise
+          // duplicate the same videos under hashed asset names (~82 MiB).
+          assetFileNames(asset) {
+            const media = asset.originalFileNames.find(name => /^hangprinter-org\/doc\/.*\/media\//.test(name));
+            return media ? media.slice('hangprinter-org/'.length) : 'assets/[name]-[hash][extname]';
+          },
+        },
+      },
       assetsDir: 'assets'
     },
     // Keep your special formats working:

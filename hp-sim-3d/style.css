@@ -313,8 +313,35 @@ body {
   pointer-events: none;
 }
 
-/* Popovers (machines and settings) */
+/* Split print button and popovers */
 
+#printBtn {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+#printToggle {
+  flex: 0 0 34px;
+  padding: 0;
+  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+#printToggle::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-bottom: 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+#printToggle[aria-expanded='true']::before {
+  transform: translateY(3px) rotate(225deg);
+}
+
+.sim-print,
 .sim-machines,
 .sim-settings {
   position: relative;
@@ -328,6 +355,7 @@ body {
   border-color: #5a5f66;
 }
 
+.sim-print-menu,
 .sim-machines-menu,
 .sim-settings-menu {
   position: absolute;
@@ -343,6 +371,19 @@ body {
   display: flex;
   flex-direction: column;
   z-index: 20;
+}
+
+.sim-print-menu {
+  left: 0;
+  right: auto;
+  min-width: max(100%, 130px);
+  padding: 5px;
+}
+
+.sim-print-menu button {
+  background: transparent;
+  border: none;
+  text-align: left;
 }
 
 .sim-machines-menu {
@@ -1247,8 +1288,14 @@ body {
     gap: 6px;
   }
 
-  .sim-start-buttons button {
+  .sim-start-buttons > button,
+  .sim-print,
+  #printBtn {
     flex: 1;
+  }
+
+  .sim-print {
+    min-width: 86px;
   }
 
   .sim-controls .sim-buttons button {

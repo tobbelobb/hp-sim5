@@ -67,6 +67,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp4_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp4_no_buildup.can"
         }
       }
     },
@@ -86,6 +89,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp4_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp4_w_line_layers.can"
         }
       }
     },
@@ -105,6 +111,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp4_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp4_no_buildup.can"
         }
       }
     },
@@ -124,6 +133,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp4_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp4_w_line_layers.can"
         }
       }
     },
@@ -145,6 +157,9 @@
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp3_no_buildup.can",
           "klipper": "public/mcu_commands/hp3/draw_squares_bigger_no_buildup.serial"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp3_no_buildup.can"
         }
       }
     },
@@ -165,6 +180,9 @@
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp3_w_line_layers.can",
           "klipper": "public/mcu_commands/hp3/draw_squares_bigger_buildup.serial"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp3_w_line_layers.can"
         }
       }
     },
@@ -184,6 +202,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_skycam_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_skycam_no_buildup.can"
         }
       }
     },
@@ -203,6 +224,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_skycam_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_skycam_w_line_layers.can"
         }
       }
     },
@@ -221,6 +245,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_cubecorners_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_cubecorners_no_buildup.can"
         }
       }
     },
@@ -239,6 +266,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_cubecorners_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_cubecorners_w_line_layers.can"
         }
       }
     },
@@ -257,6 +287,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_no_buildup.can"
         }
       }
     },
@@ -275,6 +308,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_w_line_layers.can"
         }
       }
     },
@@ -294,6 +330,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_no_buildup.can"
         }
       }
     },
@@ -313,6 +352,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_w_line_layers.can"
         }
       }
     },
@@ -331,6 +373,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_no_buildup.can"
         }
       }
     },
@@ -349,6 +394,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_w_line_layers.can"
         }
       }
     },
@@ -367,6 +415,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_no_buildup.can"
         }
       }
     },
@@ -385,6 +436,9 @@
         },
         "public/gcode/draw_squares_bigger.gcode": {
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_slideprinter_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_slideprinter_w_line_layers.can"
         }
       }
     },
@@ -406,6 +460,31 @@
         "public/gcode/draw_squares_bigger.gcode": {
           "klipper": "public/mcu_commands/hp5/draw_squares_bigger_no_buildup.serial",
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp5_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_no_buildup.can"
+        }
+      }
+    },
+    {
+      "name": "Hangprinter version 5 with line layering",
+      "nicknames": [
+        "hp5_w_line_layers",
+        "hangprinter_5_w_line_layers"
+      ],
+      "scene": "public/usd_scenes/hp5.usda",
+      "line_layering": true,
+      "rrf_config": "RRF/run/vsd/sys/config_hp5_w_line_layers.g",
+      "klipper_config": "public/klipper/hp5/printer-hp5-linux-mcu-with-buildup.cfg",
+      "compiled_commands": {
+        "public/gcode/Hangprinter_logo6.gcode": {
+          "rrf": "public/RRF_CAN_commands/Hangprinter_logo6_hp5_w_line_layers.can"
+        },
+        "public/gcode/draw_squares_bigger.gcode": {
+          "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp5_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_w_line_layers.can"
         }
       }
     },
@@ -427,6 +506,31 @@
         "public/gcode/draw_squares_bigger.gcode": {
           "klipper": "public/mcu_commands/hp5_pulley_reduced/draw_squares_bigger_no_buildup.serial",
           "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp5_pulley_reduced_no_buildup.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_pulley_reduced_no_buildup.can"
+        }
+      }
+    },
+    {
+      "name": "Hangprinter version 5 pulley reduced with line layering",
+      "nicknames": [
+        "hp5_pulley_reduced_w_line_layers",
+        "hangprinter_5_pulley_reduced_w_line_layers"
+      ],
+      "scene": "public/usd_scenes/hp5_pulley_reduced.usda",
+      "line_layering": true,
+      "rrf_config": "RRF/run/vsd/sys/config_hp5_pulley_reduced_w_line_layers.g",
+      "klipper_config": "public/klipper/hp5_pulley_reduced/printer-hp5_pulley_reduced-linux-mcu-with-buildup.cfg",
+      "compiled_commands": {
+        "public/gcode/Hangprinter_logo6.gcode": {
+          "rrf": "public/RRF_CAN_commands/Hangprinter_logo6_hp5_pulley_reduced_w_line_layers.can"
+        },
+        "public/gcode/draw_squares_bigger.gcode": {
+          "rrf": "public/RRF_CAN_commands/draw_squares_bigger_hp5_pulley_reduced_w_line_layers.can"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_hp5_pulley_reduced_w_line_layers.can"
         }
       }
     },
@@ -451,6 +555,9 @@
         "public/gcode/copacabana_planeA.gcode": {
           "rrf": "public/RRF_CAN_commands/copacabana_planeA_copacabana.can",
           "klipper": "public/mcu_commands/copacabana_planeA.serial"
+        },
+        "RRF/run/vsd/gcodes/3DBenchy_364x188x291_mm.gcode": {
+          "rrf": "public/RRF_CAN_commands/3DBenchy_364x188x291_mm_copacabana.can"
         }
       },
       "reference_replay": {
