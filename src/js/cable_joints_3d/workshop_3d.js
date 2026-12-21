@@ -88,6 +88,8 @@ export class Workshop3D {
     this.tool = nozzle();
     this.beam = new RoundedBoxGeometry(1,1,1,1,.09);
     this.mounts = new WorkshopMounts(this.group, this.beam);
+    this.ceramic = new THREE.MeshStandardMaterial({ color: 0xfff1cf, metalness: .03, roughness: .22 });
+    this.ring = new THREE.TorusGeometry(.00278,.00118,14,32);
     this.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .33, metalness: .7 });
     this.aluminium = new THREE.MeshStandardMaterial({ color: 0xb8bec2, metalness: .74, roughness: .37 });
     this.parts = [];
@@ -163,7 +165,10 @@ export class Workshop3D {
     this.deposits.material.uniforms.pixelScale.value = px*.92;
     this.lines.count = 0;
     this.floor.position.z = r.stage.floor.position.z - .006;
-    this.mounts.update(world,r,this.floor.position.z);
+    this.mounts.update(world,this.floor.position.z);
+    const eye = r.machineDetails.pools.eyelet.mesh;
+    eye.material = this.ceramic;
+    eye.geometry = this.ring;
     const b = r.referenceMetadata?.bounds;
     this.bed.scale.x = b ? Math.max(.38, 2*Math.max(Math.abs(b.maxX),Math.abs(b.minX))+.15) : 1.6;
     this.bed.scale.y = b ? Math.max(.24, 2*Math.max(Math.abs(b.maxY),Math.abs(b.minY))+.15) : 1.6;
@@ -202,6 +207,11 @@ export class Workshop3D {
     r.stage.group.visible = r.axes.visible = r.cableLines.object.visible = true;
     for (const {mesh} of Object.values(r.machineDetails.pools)) mesh.castShadow = false;
     this.group.removeFromParent();
+    const eye = r.machineDetails.pools.eyelet;
+    eye.mesh.geometry = eye.geometry;
+    eye.mesh.material = eye.material;
+    this.ring.dispose();
+    this.ceramic.dispose();
     this.mounts.dispose();
     this.lines.dispose();
     this.deposits.dispose();

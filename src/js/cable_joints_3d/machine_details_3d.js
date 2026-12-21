@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 import {
   PositionComponent,
+  OrientationComponent,
+  RigidBodyMemberComponent,
   RenderableComponent,
   RigidBodyComponent,
   SceneEntityInfoComponent,
@@ -119,6 +121,7 @@ export class MachineDetails3D {
     this.theme = null;
     this._lineDirections = new Map();
     this._eyeletOrientations = new Map();
+    this._carrierRotation = new THREE.Quaternion();
     this._handled = new Set();
   }
 
@@ -260,7 +263,11 @@ export class MachineDetails3D {
       this._handled.add(entityId);
       const pos = world.getComponent(entityId, PositionComponent).pos;
       // The torus lies in its XY plane: its hole faces +Z, along the line.
-      // The orientation is taken once, so rings never snap as lines move.
+      // Capture the bore in the carrier frame. Follow only body motion,
+      // never the instantaneous direction of an oscillating line.
+      const parent = world.getComponent(entityId, RigidBodyMemberComponent)?.bodyEntity;
+      const rotation = parent == null ? null : world.getComponent(parent, OrientationComponent)?.quaternion;
+      if (rotation) this._carrierRotation.copy(rotation);
       let orientation = this._eyeletOrientations.get(entityId);
       if (!orientation) {
         if (!directionsCollected) {
@@ -271,10 +278,12 @@ export class MachineDetails3D {
         const direction = this._lineDirections.get(entityId);
         if (direction && direction.lengthSq() > 1e-12) {
           orientation.setFromUnitVectors(Z_AXIS, this._d.copy(direction).normalize());
+          if (rotation) orientation.premultiply(this._carrierRotation.clone().invert());
           this._eyeletOrientations.set(entityId, orientation);
         }
       }
       this._quaternion.copy(orientation);
+      if (rotation) this._quaternion.premultiply(this._carrierRotation);
       this._position.set(pos.x, pos.y, pos.z);
       this._matrix.compose(this._position, this._quaternion, this._scale.setScalar(1));
       (anchor ? this.pools.anchorEyelet : this.pools.eyelet).add(this._matrix);
