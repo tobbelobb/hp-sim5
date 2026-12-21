@@ -108,6 +108,11 @@
                   </label>
                   <span class="sim-menu-section-title">Simulation</span>
                   <p class="sim-menu-note">These change the physics. Keep them the same when comparing runs.</p>
+                  <label class="sim-toggle" for="collisionsToggle">
+                    <input id="collisionsToggle" aria-describedby="collisionsHelp" type="checkbox" checked>
+                    <span>Collisions</span>
+                    <span id="collisionsHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Enable bed contact, printed material pushback and sliding friction. Switch off to see the unconstrained tool path.</span>
+                  </label>
                   <label id="lineLayeringToggleWrapper" class="sim-toggle" for="lineLayeringToggle">
                     <input id="lineLayeringToggle" aria-describedby="lineLayeringToggleHelp" type="checkbox" checked>
                     <span>Line Layering</span>

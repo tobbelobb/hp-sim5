@@ -257,7 +257,7 @@ export class FlightRecorder {
 
   printSamples(world) {
     const tools = new Map();
-    const contact = world.getResource('printContact');
+    const contact = world.getResource('collisionsEnabled') === false ? null : world.getResource('printContact');
     for (const id of world.query([ExtruderComponent])) {
       const ext = world.getComponent(id, ExtruderComponent);
       for (const [machine, tip] of Object.entries(ext.machineTips)) {

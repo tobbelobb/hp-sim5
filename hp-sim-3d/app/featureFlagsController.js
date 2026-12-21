@@ -200,6 +200,11 @@ export function createFeatureFlagsController({
       });
       setHighlightSlackLines(toggles.highlightSlackToggle.checked);
     }
+    if (toggles.collisionsToggle) {
+      const syncContact = () => world.setResource('collisionsEnabled', toggles.collisionsToggle.checked);
+      toggles.collisionsToggle.addEventListener('change', syncContact);
+      syncContact();
+    }
     if (toggles.lineLayeringToggle) {
       toggles.lineLayeringToggle.addEventListener('change', () => {
         setLineLayeringEnabledState(toggles.lineLayeringToggle.checked, { fromToggle: true });

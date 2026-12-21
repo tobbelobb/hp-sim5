@@ -26,3 +26,31 @@ test('overlapping samples never build a tower and a second pass adds a layer', (
   expect(next.landedPos[2]).toBe(.0015);
   expect(bed.at(.001, 0).top).toBe(.002);
 });
+
+test('a standalone CAN wall overhangs its last course without dropping to the bed', () => {
+  const bed = new PrintSurface();
+  let time = 0;
+  for (let course = 1; course <= 50; course++) {
+    // At 0.6 mm per course, each new perimeter moves its centre just
+    // beyond the previous footprint, but the two strands still overlap.
+    for (let i = 0; i <= 80; i++) {
+      const e = { pos: [i * .00035, course * .0014, course * .0006] };
+      bed.deposit(e, time += .002);
+      expect(e.landedPos[2]).toBeCloseTo(e.pos[2] - .0003, 7);
+    }
+  }
+  expect(bed.height).toBeCloseTo(.0006, 8);
+});
+
+test('same-height crossings do not stack and raising the nozzle still adds a course', () => {
+  const bed = new PrintSurface({ width: .002, height: .0006 });
+  const pass = z => {
+    for (let i = 0; i < 10; i++) {
+      bed.deposit({ pos: [i * .001, 0, z] }, i * .002);
+    }
+  };
+  for (let i = 0; i < 40; i++) pass(.0006);
+  expect(bed.at(0,0).top).toBeCloseTo(.0006, 9);
+  pass(.0012);
+  expect(bed.at(0,0).top).toBeCloseTo(.0012, 9);
+});

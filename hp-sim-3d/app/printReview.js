@@ -7,9 +7,26 @@ function timestamp(seconds) {
   return Math.floor(ticks/6000) + ':' + ((ticks%6000)/100).toFixed(2).padStart(5,'0');
 }
 
+// Standalone CAN jobs have no reference bounds. Measure the visible prefix
+// only when Print is selected, so scrubbing and live frames stay cheap.
+function depositedBounds(events = [], count = events.length) {
+  let minX = Infinity, minY = Infinity, minZ = 0;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = 0;
+  for (let i = 0; i < count; ++i) {
+    const event = events[i];
+    const p = event?.landedPos ?? event?.pos;
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) continue;
+    minX = Math.min(minX,p[0]); maxX = Math.max(maxX,p[0]);
+    minY = Math.min(minY,p[1]); maxY = Math.max(maxY,p[1]);
+    minZ = Math.min(minZ,p[2]); maxZ = Math.max(maxZ,p[2]);
+  }
+  return minX <= maxX ? { minX, minY, minZ, maxX, maxY, maxZ } : null;
+}
+
 export function bindPrintReview({ document, world, runtime, view }) {
   const byId = id => document.getElementById(id);
   const record = byId('keepReplay');
+  const focus = byId('focusView');
   if (!record) return;
   const slider = byId('replayTime'), play = byId('replayPlay'), speed = byId('replaySpeed');
   const bar = byId('replayBar'), clock = byId('replayClock'), live = byId('replayLive');
@@ -36,9 +53,12 @@ export function bindPrintReview({ document, world, runtime, view }) {
     live.hidden = true;
   }
 
-  function reset() {
+  function reset({ keepFollow = false } = {}) {
     exit(false);
-    if (renderer()) renderer().followPart = null;
+    if (!keepFollow) {
+      if (renderer()) renderer().followPart = null;
+      focus.selectedIndex = 0;
+    }
     bar.hidden = true;
     world.setResource('activePrintTrack', null);
     track = null;
@@ -46,7 +66,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
   }
 
   function start() {
-    reset();
+    reset({ keepFollow: true });
     record.disabled = true;
     const recorder = world.getResource('flightRecorder');
     if (!record.checked && recorder?.socket?.readyState !== 1) return;
@@ -112,36 +132,38 @@ export function bindPrintReview({ document, world, runtime, view }) {
     clock.textContent = timestamp(track.frames.at(-1).time);
     slider.setAttribute('aria-valuetext',clock.textContent);
   });
-  const focus = byId('focusView');
   focus.addEventListener('change',() => {
     const r = renderer();
     if (!r) return;
     const display = r.replayWorld ?? world;
     const ext = display.getComponent(display.query([ExtruderComponent])[0],ExtruderComponent);
     const target = focus.value;
-    focus.selectedIndex = 0;
+    const follow = ['nozzle', 'Wheel', 'carriage'].includes(target);
+    if (!follow) focus.selectedIndex = 0;
     r.followPart = null;
     const part = display.query([SceneEntityInfoComponent,PositionComponent])
       .find(id => display.getComponent(id,SceneEntityInfoComponent).tags.includes(target));
     const pos = display.getComponent(part,PositionComponent)?.pos;
-    const bounds = r.referenceMetadata?.bounds;
-    const size = bounds ? Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY) : .45;
+    const bounds = r.referenceMetadata?.bounds ?? (target === 'print'
+      ? depositedBounds(ext?.extrusions, display.visibleExtrusions) : null);
+    const minZ = Math.min(0, bounds?.minZ ?? 0);
+    // Fit the bounding sphere even when orbiting around a tall print.
+    const size = bounds ? Math.hypot(bounds.maxX-bounds.minX, bounds.maxY-bounds.minY, bounds.maxZ-minZ) : .45;
     const subjects = {
       installation: [{ x:0, y:0, z:.5 }, r.stage.floor.scale.x/6 * 2.8],
       carriage: [ext?.effectorCenterPos,1.35],
-      print: [bounds ? { x:(bounds.minX+bounds.maxX)/2, y:(bounds.minY+bounds.maxY)/2, z:bounds.maxZ/2 } : {x:0,y:0,z:0}, Math.max(.08,size*1.35)],
+      print: [bounds ? { x:(bounds.minX+bounds.maxX)/2, y:(bounds.minY+bounds.maxY)/2, z:(minZ+bounds.maxZ)/2 } : {x:0,y:0,z:0}, Math.max(.08,size*1.35)],
       nozzle: [ext?.tipPos,.095],
       Wheel: [pos,.12],
       Spool: [pos,.32],
     };
     const [point,distance] = subjects[target] ?? [];
-    if (!point) return;
-    if (target === 'nozzle' || target === 'Wheel' || target === 'carriage') {
+    if (!point) { focus.selectedIndex = 0; return; }
+    if (follow) {
       let x = point.x, y = point.y, z = point.z;
-      const tool = display.query([ExtruderComponent])[0];
       r.followPart = scene => {
         const current = target === 'Wheel' ? scene.getComponent(part,PositionComponent)?.pos :
-          scene.getComponent(tool,ExtruderComponent)?.[target === 'nozzle' ? 'tipPos' : 'effectorCenterPos'];
+          scene.getComponent(scene.query([ExtruderComponent])[0],ExtruderComponent)?.[target === 'nozzle' ? 'tipPos' : 'effectorCenterPos'];
         if (!current || (current.x === x && current.y === y && current.z === z)) return;
         // Apply only the translation since the last frame. Preserve user pan and orbit.
         view.shiftView(current.x-x,current.y-y,current.z-z);

@@ -236,7 +236,7 @@ export function createCommandJobController({
       worker.postMessage({ type: 'set_speed_scale', value: state.currentTimeScale });
     }
     if (runtime.getGameControls()) {
-      runtime.reset({ autoPause: false });
+      runtime.reset({ autoPause: false, keepFollow: true });
       view?.reapplyViewState?.({ clearExtrusions: true });
     }
     setKinematicMotorMode(world, Boolean(jobDescriptor?.kinematicMotors));

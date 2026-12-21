@@ -1488,6 +1488,7 @@ impl PhysicsWorld {
         self.elongation_hysteresis(solver_dt);
         self.sync_bodies(true);
         self.velocities(dt);
+        solver::contact_friction(&mut self.entities, dt);
         self.motors(dt, true);
         self.readback(dt);
         self.encoders();

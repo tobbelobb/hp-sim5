@@ -151,6 +151,10 @@ pub mod entity {
     pub const MATERIAL_FORCE: usize = 155;
     pub const BACKING_TOP: usize = 156;
     pub const BACKING_COMPLIANCE: usize = 157;
+    /// Optional spherical bed probe on a rigid member (metres, zero disables).
+    pub const BED_RADIUS: usize = 158;
+    /// Total normal force at this probe only, for the tangential impulse.
+    pub const CONTACT_LOAD: usize = 159;
     pub const LEN: usize = 160;
 }
 

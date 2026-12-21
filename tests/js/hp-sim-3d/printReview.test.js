@@ -4,8 +4,65 @@ import Vector3 from '../../../src/js/cable_joints_3d/vector3.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
 import { readBeadDimensions } from '../../../hp-sim-3d/app/inspectionToolsController.js';
+import { bindPrintReview } from '../../../hp-sim-3d/app/printReview.js';
 import { PrintTrack } from '../../../hp-sim-3d/app/printTrack.js';
 import { Deposits } from '../../../src/js/cable_joints_3d/strand_batch.js';
+
+test('Follow nozzle survives the print rebuild and tracks the replacement tool until Reset', () => {
+  const world = new World();
+  const addTool = x => {
+    const tool = new ExtruderComponent();
+    tool.tipPos = new Vector3(x, 0, 0);
+    world.addComponent(world.createEntity(), tool);
+  };
+  addTool(1);
+  const elements = new Map();
+  const document = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { addEventListener(name, fn) { this[name] = fn; } });
+      return elements.get(id);
+    },
+  };
+  const renderer = { stage: { floor: { scale: { x: 1 } } }, camera: { aspect: 1 }, _baseCameraDistance: 2 };
+  world.setResource('renderSystem', renderer);
+  const shifts = [];
+  let camera;
+  const view = { shiftView(...delta) { shifts.push(delta); }, applyViewStateFromController(state) { camera = state; } };
+  bindPrintReview({ document, world, view });
+  const focus = document.getElementById('focusView');
+  focus.value = 'nozzle';
+  focus.selectedIndex = 3;
+  focus.change();
+  const review = world.getResource('printReview');
+  review.reset({ keepFollow: true });
+  world.clear();
+  world.createEntity(); // A rebuild can assign a different tool ID.
+  addTool(2);
+  review.start();
+  renderer.followPart(world);
+  expect(shifts).toEqual([[1, 0, 0]]);
+  expect(focus.selectedIndex).toBe(3);
+  review.reset();
+  expect(renderer.followPart).toBeNull();
+  expect(focus.selectedIndex).toBe(0);
+
+  // The CAN job has no G-code bounds. Frame the actual tall print.
+  const tool = world.getComponent(world.query([ExtruderComponent])[0], ExtruderComponent);
+  tool.extrusions.push({pos:[0,0,0]}, {pos:[.1,.2,.6], landedPos:[.1,.2,.5]});
+  focus.value = 'print';
+  focus.change();
+  expect(camera).toMatchObject({offsetX:.05, offsetY:.1, offsetZ:.25});
+  expect(camera.scale).toBeLessThan(2 / .65);
+});
+
+test('sparse extrusion pulses still draw the perimeter without joining travel moves', () => {
+  const batch = new Deposits(new Group());
+  for (const [step,x] of [[1,0],[3,.0006],[5,.0012],[20,.003]]) {
+    batch.append({x,y:0,z:.0003},{machineId:'a',step,beadWidth:.0021},'#ff0000');
+  }
+  expect(batch.ends).toEqual([0,1,2,2]);
+  batch.dispose();
+});
 
 test('scrubbing restores display poses, material, forces and prefix without advancing or writing to the live world', () => {
   const w = new World();

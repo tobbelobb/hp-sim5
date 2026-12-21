@@ -340,9 +340,9 @@ export function runGame(world, internalSetupScene, options = {}) {
     else startLinearLoop(loopToken);
   };
 
-  const resetGame = ({ autoPause = true } = {}) => {
+  const resetGame = ({ autoPause = true, keepFollow = false } = {}) => {
     getRemoteSystem()?.streams.forEach((stream) => stream.cancelWorkerDrain());
-    world.getResource('printReview')?.reset();
+    world.getResource('printReview')?.reset({ keepFollow });
     internalSetupScene();
     world.setResource('researchClock', { generation: world.getResource('sceneGeneration'), step: 0, time: 0 });
     for (const system of world.systems) {

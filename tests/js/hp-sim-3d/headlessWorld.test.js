@@ -85,3 +85,23 @@ test.each(['hp3', 'hp4', 'hp5'])('%s rigid tip contacts the bed through the nati
   expect(contact.stats.peakBedN).toBeGreaterThan(0);
   expect(contact.time).toBeCloseTo(dt, 10);
 });
+
+test('switching collisions clears loaded contacts and restores them on the same backend', () => {
+  const { world, dt } = createHeadlessWorld(fs.readFileSync('public/usd_scenes/hp4.usda','utf8'),
+    { printContact: true });
+  const contact = world.getResource('printContact');
+  const tool = [...contact.tools.values()][0];
+  const tip = () => tool.orientation.transformVector(tool.local).add(tool.position);
+  for (const enabled of [true, false, true]) {
+    world.setResource('collisionsEnabled', enabled);
+    tool.position.z -= tip().z + .0005;
+    world.update(dt);
+    if (enabled) {
+      expect(tip().z).toBeGreaterThanOrEqual(-1e-8);
+      expect(tool.bedN).toBeGreaterThan(0);
+    } else {
+      expect(tool.bedN + tool.materialN).toBe(0);
+      expect(tip().z).toBeLessThan(0);
+    }
+  }
+});

@@ -455,11 +455,19 @@ export class RustPhysicsEngine {
   stepPhysics(world, dt) {
     this._prepareStepOptions(world);
     // Optional tool rows use the reserved tail of the packed entity (layout.rs).
-    const contact = world.resources.printContact;
+    const model = world.resources.printContact;
+    const contact = world.resources.collisionsEnabled === false ? null : model;
     if (contact !== this.activeContact) {
       for (const tool of this.activeContact?.tools.values() ?? []) {
+        tool.bedN = tool.materialN = 0;
         const index = this.index.get(tool.body);
         if (index != null) this.entityRegion.data[index * E + 148] = 0;
+      }
+      for (const id of this.activeContact?.bedProbes.keys() ?? []) {
+        this.entityRegion.data[this.index.get(id) * E + 158] = 0;
+      }
+      for (const [id, radius] of contact?.bedProbes ?? []) {
+        this.entityRegion.data[this.index.get(id) * E + 158] = radius;
       }
       this.activeContact = contact;
     }
@@ -487,8 +495,8 @@ export class RustPhysicsEngine {
         tool.bedN = this.entityRegion.data[o + 154];
         tool.materialN = this.entityRegion.data[o + 155];
       }
-      contact.advance(dt);
     }
+    model?.advance(dt);
     if (topology !== this.topologyVersion) {
       this.syncPaths(world); this.topologyVersion = topology; this.revision = world.structureVersion;
       world.nextEntityId = Math.max(world.nextEntityId, this.optionsRegion.data[10]);
@@ -498,7 +506,7 @@ export class RustPhysicsEngine {
   }
   stepBatch(world, dt, count) {
     if (count <= 0) return 0;
-    if (count === 1 || world.resources.printContact || !this.transport.stepMany) {
+    if (count === 1 || this.activeContact || world.resources.printContact || !this.transport.stepMany) {
       for (let i = 0; i < count; i++) this.stepPhysics(world, dt);
       return count;
     }

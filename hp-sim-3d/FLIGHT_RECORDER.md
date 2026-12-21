@@ -284,6 +284,8 @@ machine key as the effector. All fields are ordinary component data.
 | New deposits since previous sample | `world/machines/<id>/extrusions/deposits` | Points3D positions | Landed bead centres, world XYZ, m |
 | Latest solver substep | `contact/<id>` | Scalars scalars | Bed and material normal reactions, in that order, N |
 
-Contact channels are present only for a participating tool. The deposit stream
+Contact samples are emitted only for a participating tool with collisions enabled.
+The bed reaction sums the tip and frame contacts. The material reaction measures
+normal load at the tip. Neither channel includes sliding friction. The deposit stream
 is incremental and preserves every landed point between recorder samples. A
 sampled force trace can miss impacts between samples.
