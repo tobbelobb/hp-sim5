@@ -106,6 +106,9 @@ export default defineConfig(async () => {
 
   return {
     base: '/hp-sim5/',
+    // Discover the optional workshop upfront so the first style change
+    // cannot trigger a dependency reload halfway through a print.
+    optimizeDeps: { include: ['three/addons/geometries/RoundedBoxGeometry.js'] },
     build: { rollupOptions: { input: inputs } },
     server: {
       watch: {

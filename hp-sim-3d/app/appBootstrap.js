@@ -14,6 +14,7 @@ import { createMachineMenuController } from './machineMenuController.js';
 import { createMachineSceneController } from './machineSceneController.js';
 import { createCommandJobController } from './commandJobController.js';
 import { createExternalCommandController, normalizeWsUrl } from './externalCommandSocket.js';
+import { bindPrintReview } from './printReview.js';
 import { FlightRecorder } from './flightRecorder.js';
 import { createResearchControls, attachResearchControls } from './researchControls.js';
 
@@ -80,6 +81,7 @@ function collectDomRefs(ownerDocument, canvasArg, controlsRootArg) {
     qualityToggle: ownerDocument.getElementById('qualityToggle'),
     showForcesToggle: ownerDocument.getElementById('showForcesToggle'),
     highlightSlackToggle: ownerDocument.getElementById('highlightSlackToggle'),
+    visualStyle: ownerDocument.getElementById('visualStyle'),
     colorThemeSelect: ownerDocument.getElementById('colorTheme'),
     lineLayeringToggle: ownerDocument.getElementById('lineLayeringToggle'),
     closedLoopMotorsToggle: ownerDocument.getElementById('closedLoopMotorsToggle'),
@@ -294,6 +296,7 @@ export function createHpSimApp({
       }
       bound = true;
       quality.bindUi();
+      bindPrintReview({ document: ownerDocument, world, runtime, view });
       featureFlags.bindUi();
       inspectionTools.bindUi();
       view.bindUi();

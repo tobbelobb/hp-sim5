@@ -231,6 +231,7 @@ export function createMachineSceneController({
 
   async function resetAfterMachineListChange({ resetView = false } = {}) {
     const commands = getCommands();
+    world.getResource('printReview')?.reset();
     if (state.machines.length === 0) {
       commands?.setReferenceVisibilityForReset?.();
       quality?.clearQualityMonitors?.();

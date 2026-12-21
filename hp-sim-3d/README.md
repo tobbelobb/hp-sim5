@@ -40,6 +40,52 @@ the target, the readout shows **Max** and the simulator runs as fast as it can.
 **Closed Loop Motors** changes position-drive behavior. Keep these settings the
 same when comparing runs; quality checks and reference paths aid inspection.
 
+## Inspect a print
+
+**Settings → Visual Style** switches between **Simple** (default) and
+**Realistic** during a print, while paused, or during replay. The preference
+is local to this browser. The workshop loads on demand. On slower hardware
+you can run the job in Simple, use Finish ASAP, then switch to Realistic.
+Use **View** at the bottom left to frame the installation, carriage, print,
+nozzle, pulley or winch. The carriage, nozzle and pulley views follow their
+subject. Choose Print or Installation to return to a fixed target. The presets
+use the first matching part in a multi-machine scene. Drag to orbit and scroll
+to zoom. Settings still controls the reference path, force labels and slack
+highlighting.
+
+**Settings → Keep Print Replay** captures a preset or uploaded command job
+in this tab. Enable it before starting the job. A connected **Rerun Recorder**
+also enables the local capture when the job starts. The local option on its
+own requires no receiver. On completion, press **Replay**, drag the timeline
+or focus it and use the arrow keys to step through samples. Choose a speed
+from ¼× to 24×. **Exit replay** restores the live view and prior pause state.
+Quality and missed-step summaries represent the finished job. Reset, a new
+job, changing machines or reloading the page discards the replay.
+
+The replay samples simulated time at up to 25 Hz, including during Finish
+ASAP. It uses a separate display copy of poses, tool locations, cable contacts,
+forces and stored lengths. A count selects the visible prefix of the original
+extrusion events. To keep the whole duration, sample density halves when the
+pose buffer reaches its approximate budget (112 MiB, 32 MiB for coarse
+pointers). The extrusion log and rendering buffers are separate. The browser
+does not import saved `.rrd` files. Use Rerun for those. The browser flight
+recorder's geometry stream lacks the full deposition and material histories
+needed to reproduce this view from that file alone.
+
+### What the picture represents
+
+The mounts, workshop, finishes and bead cross sections are illustrative.
+Line endpoints, wraps, slack and tool motion use the simulator's display
+data. Ink marks advance with material along free spans and intermediate
+wraps. Wound turns show occupancy without tracking individual ink marks.
+At a distance, lines have a minimum screen width and the print uses spaced
+points. Close views use raised strands. Explicit millimetre widths and heights
+in a matching PrusaSlicer reference set the nominal strand dimensions,
+otherwise the width defaults to 0.8 mm. No material flow or new collisions
+are simulated. Software rasterizers skip the dynamic shadow map.
+
+## Simulation settings
+
 Physics defaults come from each scene in `machines/catalog.json`. Catalogued
 machines run one substep per 2 ms firmware tick. Authored roots
 identify their catalogue entry with `machine:catalog`.

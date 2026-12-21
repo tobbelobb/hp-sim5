@@ -167,7 +167,8 @@ export function createViewController({
     renderSystem.setNavigationCursorVisible?.(state.navigationCursorActive);
     inspectionTools?.syncToRenderSystem?.({ force: true });
     if (clearExtrusions) {
-      renderSystem.clearExtrusions?.();
+      // Camera changes do not invalidate world-space deposits.
+      if (!renderSystem.workshop && !renderSystem.replayWorld) renderSystem.clearExtrusions?.();
       renderSystem.clearPositionTrace?.({ keepMarkers: true });
     }
   }
@@ -539,6 +540,15 @@ export function createViewController({
     showSpeedStatus,
     handleLayoutChange,
     syncCanvasDimensions,
+    applyViewStateFromController,
+    shiftView(dx,dy,dz) {
+      state.view.offsetX += dx;
+      state.view.offsetY += dy;
+      state.view.offsetZ += dz;
+      const transform = currentViewTransform();
+      getInputSystem()?.setViewTransform?.(transform);
+      world.getResource('renderSystem')?.setViewTransform(transform);
+    },
     reapplyViewState,
     resetViewStateDefaults,
     setNavigationCursorActive,

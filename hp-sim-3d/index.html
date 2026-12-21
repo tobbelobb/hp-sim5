@@ -74,6 +74,14 @@
                 </button>
                 <div id="settingsMenu" class="sim-settings-menu sim-hidden" aria-labelledby="settingsToggle">
                   <span class="sim-menu-section-title">View</span>
+                  <label class="sim-toggle sim-select" for="visualStyle">
+                    <span>Visual Style</span>
+                    <select id="visualStyle" aria-describedby="visualStyleHelp">
+                      <option value="simple">Simple</option>
+                      <option value="realistic">Realistic</option>
+                    </select>
+                    <span id="visualStyleHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Adds metalwork, braided lines and raised print paths. Uses more graphics power. Physics stays the same.</span>
+                  </label>
                   <label class="sim-toggle sim-select" for="colorTheme">
                     <span>Color Theme</span>
                     <select id="colorTheme" aria-describedby="colorThemeHelp"></select>
@@ -128,6 +136,11 @@
                     <span id="physicsSubstepsHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Splits each simulation timestep into smaller physics steps. More substeps improve stability but use more CPU.</span>
                   </label>
                   <span class="sim-menu-section-title">Recording</span>
+                  <label class="sim-toggle" for="keepReplay">
+                    <input type="checkbox" id="keepReplay" aria-describedby="keepReplayHelp">
+                    <span>Keep Print Replay</span>
+                    <span id="keepReplayHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Enable before printing to scrub the finished job in this tab. Reset or a new job clears it. Also enabled while recording to Rerun.</span>
+                  </label>
                   <label class="sim-toggle sim-select" for="rerunBtn">
                     <span>Rerun Recorder</span>
                     <button id="rerunBtn" type="button" class="sim-tertiary sim-rerun" aria-pressed="false" aria-describedby="rerunHelp">Off</button>
@@ -206,6 +219,28 @@
                   <span class="sim-speed-text">2x</span>
                 </button>
                 <span id="speed" class="sim-speed-achieved" title="Achieved speed / target speed (simulated seconds per real second)">– / 1x</span>
+              </div>
+            </div>
+            <div class="sim-review" aria-live="off">
+              <select id="focusView" aria-label="Frame a part" title="Frame a part, then drag to orbit">
+                <option value="" disabled selected>View</option>
+                <option value="installation">Installation</option>
+                <option value="carriage">Carriage</option>
+                <option value="print">Print</option>
+                <option value="nozzle">Follow nozzle</option>
+                <option value="Wheel">Follow pulley</option>
+                <option value="Spool">Winch</option>
+              </select>
+              <div id="replayBar" role="group" aria-label="Print replay" hidden>
+                <button id="replayPlay" type="button">Replay</button>
+                <input id="replayTime" type="range" min="0" step="1" aria-label="Print replay position">
+                <output id="replayClock" for="replayTime"></output>
+                <select id="replaySpeed" aria-label="Replay speed">
+                  <option value="0.25">¼×</option><option value="0.5">½×</option>
+                  <option value="1" selected>1×</option><option value="2">2×</option>
+                  <option value="8">8×</option><option value="24">24×</option>
+                </select>
+                <button id="replayLive" type="button" hidden>Exit replay</button>
               </div>
             </div>
             <div id="speedStatus" class="sim-speed-status sim-hidden" role="status" aria-live="polite"></div>

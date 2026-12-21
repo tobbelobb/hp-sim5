@@ -146,6 +146,31 @@ export function createFeatureFlagsController({
     } else {
       setShowConstraintForcesState(false);
     }
+    if (toggles.visualStyle) {
+      const input = toggles.visualStyle;
+      const key = 'hp-sim-3d.visualStyle';
+      const applyStyle = async () => {
+        let Workshop = null;
+        if (input.value === 'realistic') {
+          try {
+            ({ Workshop3D: Workshop } = await import('../../src/js/cable_joints_3d/workshop_3d.js'));
+          } catch (error) {
+            input.value = 'simple';
+            console.warn('Could not load realistic rendering', error);
+          }
+          if (input.value !== 'realistic' && Workshop) return;
+        }
+        world.getResource('renderSystem')?.setWorkshop?.(Workshop);
+        try { globalThis.localStorage?.setItem(key, input.value); } catch {}
+      };
+      input.addEventListener('change', applyStyle);
+      try {
+        if (globalThis.localStorage?.getItem(key) === 'realistic') {
+          input.value = 'realistic';
+          applyStyle();
+        }
+      } catch {}
+    }
     if (toggles.colorThemeSelect) {
       for (const [id, theme] of Object.entries(COLOR_THEMES)) {
         const option = toggles.colorThemeSelect.ownerDocument.createElement('option');
