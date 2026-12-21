@@ -383,3 +383,38 @@ def test_live_recorder_rejects_invalid_batches_without_acknowledging(tmp_path, e
     manifest = json.loads(next(tmp_path.glob('*.json')).read_text())
     assert manifest['rejected_messages']
     assert manifest['event_count'] == 0
+
+
+def test_print_preview_preserves_sparse_deposits_and_contact(tmp_path):
+    from scripts.preview_print_rrd import preview
+
+    recording = FlightRecording(tmp_path, None, sample(), .01)
+    try:
+        for i in range(3):
+            frame = sample(i)
+            frame["tools"] = [dict(machine="test", tip=[i, 0, .001],
+                                   deposits=[[.2, 0, .0003], [.3, 0, .0003]] if i == 1 else [],
+                                   forces=[0, i * .5])]
+            recording.log_sample(frame)
+    finally:
+        recording.close()
+    track, = preview(recording.path)["tracks"]
+    assert track["kind"] == "tip"
+    assert track["path"][-1] == [.02, 2, 0, .001]
+    assert track["contact"] == [[0, 0, 0], [.01, 0, .5], [.02, 0, 1]]
+    assert np.allclose(track["deposits"], [[.01, .2, 0, .0003], [.01, .3, 0, .0003]])
+
+
+def test_print_preview_identifies_legacy_effector(tmp_path):
+    from scripts.preview_print_rrd import preview
+
+    recording = FlightRecording(tmp_path, None, sample(), .01)
+    try:
+        frame = sample()
+        frame["frames"][0]["path"] = "world/machines/test/effector"
+        recording.log_sample(frame)
+    finally:
+        recording.close()
+    track, = preview(recording.path)["tracks"]
+    assert track["kind"] == "effector"
+    assert not track["contact"] and not track["deposits"]

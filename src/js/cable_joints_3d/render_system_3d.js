@@ -1479,6 +1479,10 @@ function getExtrusionPoint(extrusion, extruderComp = null) {
   const tip = extrusion.machineId
     ? extruderComp?.machineTips?.[extrusion.machineId] || extruderComp?.machineCenters?.[extrusion.machineId]
     : extruderComp?.tipPos || extruderComp?.centerPos;
+  if (extrusion.landedPos) {
+    const [x, y, z] = extrusion.landedPos;
+    return { x, y, z };
+  }
   if (Array.isArray(extrusion.pos) && extrusion.pos.length >= 2) {
     return {
       x: finiteOr(extrusion.pos[0], finiteOr(tip?.x, 0.0)),

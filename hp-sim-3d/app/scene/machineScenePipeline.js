@@ -639,6 +639,7 @@ function applySceneResources(world, resources) {
   if (!resources.append) {
     world.getResource('renderSystem')?.resetVisuals?.();
     world.clear();
+    world.setResource('printContact', null);
     for (const key of ['torqueModeCableLoadTorques', 'torqueModeCableLoadStiffnesses', 'torqueModeCableLoadDampings']) {
       world.setResource(key, new Map());
     }

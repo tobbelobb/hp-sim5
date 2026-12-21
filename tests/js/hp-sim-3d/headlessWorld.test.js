@@ -71,3 +71,17 @@ test.each(['hp3', 'hp4'])('%s profiling covers every production system without c
     expect(read(profiled)).toEqual(read(plain));
   }
 });
+
+test.each(['hp3', 'hp4', 'hp5'])('%s rigid tip contacts the bed through the native solver', machine => {
+  const scene = fs.readFileSync(`public/usd_scenes/${machine}.usda`, 'utf8');
+  const { world, dt } = createHeadlessWorld(scene, { printContact: true, physicsSubsteps: 2 });
+  const contact = world.getResource('printContact');
+  expect(contact.tools.size).toBe(1);
+  const tool = [...contact.tools.values()][0];
+  const tip = () => tool.orientation.transformVector(tool.local).add(tool.position);
+  tool.position.z -= tip().z + .00025;
+  world.update(dt);
+  expect(tip().z).toBeGreaterThanOrEqual(-1e-8);
+  expect(contact.stats.peakBedN).toBeGreaterThan(0);
+  expect(contact.time).toBeCloseTo(dt, 10);
+});

@@ -1,0 +1,42 @@
+.rr-preview {
+  width: min(940px, 92vw);
+  background: #21272d;
+  border: 1px solid #48525d;
+  color: #eef4fa;
+  border-radius: 12px;
+  padding: 16px;
+  font: 14px/1.5 system-ui, sans-serif;
+  color-scheme: dark;
+}
+.rr-preview::backdrop { background: #080e14bf; }
+.rr-preview header, .rr-preview footer, .rr-preview .rr-jumps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rr-preview header strong { margin-right: auto; overflow-wrap: anywhere; }
+.rr-preview canvas {
+  display: block;
+  width: 100%;
+  height: min(51vh, 500px);
+  border-radius: 6px;
+  margin: 12px 0 6px;
+}
+.rr-preview .rr-key { color: #b7c8d6; font-size: 13px; }
+.rr-preview output {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  margin: 8px 0;
+}
+.rr-preview .rr-jumps { flex-wrap: wrap; margin-bottom: 12px; }
+.rr-preview button, .rr-preview select {
+  color: inherit;
+  background: #323c45;
+  border: 1px solid #4e5e6b;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.rr-preview button:hover { background: #445160; }
+.rr-preview input { flex: 1; min-width: 40px; accent-color: #ff9560; }

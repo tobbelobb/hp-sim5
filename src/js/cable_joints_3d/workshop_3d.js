@@ -105,7 +105,7 @@ export class Workshop3D {
     };
     this.floor = surface(0x928779, this.texture, new THREE.PlaneGeometry(48,48));
     this.bed = surface(0xe4d2b7, this.bedMap, new RoundedBoxGeometry(1,1,.022,2,.002));
-    this.bed.position.z = -.0111;
+    this.bed.position.z = -.011;
     this.bed.castShadow = true;
     // Broad window light on the work surface. Keep it in world coordinates
     // so the pattern stays fixed while orbiting or changing the print bounds.

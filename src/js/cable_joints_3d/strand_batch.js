@@ -175,9 +175,9 @@ export class Deposits extends StrandBatch {
 
   append(pt, event, color, bead) {
     const first = pt.z <= (bead?.firstHeight || bead?.height || 0) + .00008;
-    const width = (first && bead?.firstWidth) || bead?.width || .0008;
-    const height = (first && bead?.firstHeight) || bead?.height || width*.58;
-    const offset = bead?.height ? height*.5 : 0;
+    const width = event.beadWidth || (first && bead?.firstWidth) || bead?.width || .0008;
+    const height = event.beadHeight || (first && bead?.firstHeight) || bead?.height || width*.58;
+    const offset = !event.landedPos && bead?.height ? height*.5 : 0;
     const key = event.machineId;
     const last = this.heads.get(key);
     const distance = last && Math.hypot(pt.x-last.x, pt.y-last.y, pt.z-last.z);

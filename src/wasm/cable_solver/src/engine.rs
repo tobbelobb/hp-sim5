@@ -3241,7 +3241,7 @@ impl PhysicsWorld {
                 }
             }
             fill_rotor_members(&self.entities, &self.kinematic, &mut self.members);
-            if let Err(err) = solver::solve(&mut self.entities, &mut self.joints, &self.members, &self.rows, &mut self.solver) {
+            if let Err(err) = solver::solve(&mut self.entities, &mut self.joints, &self.members, &self.rows, dt, &mut self.solver) {
                 break Err(err);
             }
             finalize_force_transfers(&mut self.joints);

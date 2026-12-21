@@ -499,6 +499,7 @@ pub(crate) fn solve(
     js: &mut [Joint],
     members: &[Vec<usize>],
     rows: &[Row],
+    dt: f64,
     ws: &mut Workspace,
 ) -> Result<(), StepError> {
     let n = rows.len();
@@ -555,6 +556,40 @@ pub(crate) fn solve(
             st.compliance = 1.0;
         } else {
             st.compliance = compliance;
+        }
+    }
+    // The unilateral point contacts share the cable solve and its predicted
+    // pose. Even a positive gap may close under the other rows' impulses.
+    let mut reactions = Vec::new();
+    for (id, e) in es.iter().enumerate() {
+        if e[ent::NOZZLE_ACTIVE] == 0.0 || dt <= EPS {
+            continue;
+        }
+        let offset = rotate(q(e, ent::ORIENTATION), v(e, ent::TIP_LOCAL));
+        let z = e[ent::POSITION + 2] + offset[2];
+        let normal = [0.0, 0.0, 1.0];
+        let torque = cross(offset, normal);
+        for (slot, top, compliance) in [
+            (ent::BED_FORCE, 0.0, 0.0),
+            (ent::MATERIAL_FORCE, e[ent::MATERIAL_TOP], e[ent::MATERIAL_COMPLIANCE]),
+            (ent::MATERIAL_FORCE, e[ent::BACKING_TOP], e[ent::BACKING_COMPLIANCE]),
+        ] {
+            if slot == ent::MATERIAL_FORCE && (top <= 0.0 || compliance <= 0.0) {
+                continue;
+            }
+            let mut st = RowState::default();
+            st.bodies.push(Body {
+                id, gc: normal, gf: normal, ac: torque, af: torque, arm: torque, coupled: false,
+            });
+            angular_response(
+                es, members, &mut st.bodies, &st.spins, &mut st.groups,
+                &mut st.rotors, &mut st.response,
+            );
+            linearize(es, &mut st);
+            st.compliance = compliance / (dt * dt);
+            ws.rhs.push(z - top);
+            ws.states.push(st);
+            reactions.push((id, slot));
         }
     }
     solve_multipliers(ws)?;
@@ -637,8 +672,17 @@ pub(crate) fn solve(
             j[joint::FLAGS] = st.joint_flags[i] as f64;
         }
     }
+    for (i, &(id, slot)) in reactions.iter().enumerate() {
+        let force = -ws.lambda[n + i] / (dt * dt);
+        if slot == ent::BED_FORCE {
+            es[id][ent::MATERIAL_FORCE] = 0.0;
+            es[id][slot] = force;
+        } else {
+            es[id][slot] += force;
+        }
+    }
     for (k, (j, r)) in bounds.into_iter().enumerate() {
-        let reaction = ws.lambda[n + k];
+        let reaction = ws.lambda[n + reactions.len() + k];
         let share = js[j][joint::LAMBDA] - reaction;
         let direction = ws.states[r].directions[j - rows[r].start];
         js[j][joint::LAMBDA] = share;
@@ -678,4 +722,49 @@ pub(crate) fn solve(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod contact_tests {
+    use super::*;
+
+    fn tool(z: f64, compliance: f64, x: f64) -> Entity {
+        let mut e = [0.0; E];
+        e[ent::NOZZLE_ACTIVE] = 1.0;
+        e[ent::INV_MASS] = 1.0;
+        e[ent::PARENT] = -1.0;
+        e[ent::HAS_ORIENTATION] = 1.0;
+        e[ent::ROTATES] = 1.0;
+        e[ent::ORIENTATION + 3] = 1.0;
+        e[ent::INV_INERTIA + 4] = 1.0;
+        e[ent::TIP_LOCAL] = x;
+        e[ent::TIP_LOCAL + 2] = -0.1;
+        e[ent::POSITION + 2] = z + 0.1;
+        e[ent::MATERIAL_TOP] = 0.001;
+        e[ent::MATERIAL_COMPLIANCE] = compliance;
+        let mut entities = [e];
+        solve(&mut entities, &mut [], &[vec![]], &[], 0.002, &mut Workspace::default()).unwrap();
+        entities[0]
+    }
+
+    #[test]
+    fn unilateral_bed_and_soft_layer_share_the_load() {
+        let free = tool(0.002, 0.001, 0.0);
+        assert_eq!(free[ent::BED_FORCE] + free[ent::MATERIAL_FORCE], 0.0);
+        let hit = tool(-0.001, 0.001, 0.0);
+        assert!((hit[ent::POSITION + 2] - 0.1).abs() < 1e-10);
+        assert!((hit[ent::MATERIAL_FORCE] - 1.0).abs() < 1e-6);
+        assert!((hit[ent::BED_FORCE] - 249.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn stiffening_increases_lift_and_an_offset_hit_applies_torque() {
+        let soft = tool(0.0005, 0.001, 0.0);
+        let hard = tool(0.0005, 0.000005, 0.0);
+        assert!(hard[ent::MATERIAL_FORCE] > soft[ent::MATERIAL_FORCE]);
+        assert!(hard[ent::POSITION + 2] > soft[ent::POSITION + 2]);
+        assert_eq!(hard[ent::BED_FORCE], 0.0);
+        let tilted = tool(-0.001, 0.0, 0.1);
+        assert!(tilted[ent::ORIENTATION + 1] < 0.0);
+    }
 }

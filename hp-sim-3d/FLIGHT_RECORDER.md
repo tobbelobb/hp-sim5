@@ -248,3 +248,42 @@ The recorder system runs after encoders and motor diagnostics. The Python
 receiver is `scripts/hangprinter_flight_recorder.py`; its Rerun calls use the
 0.38 API. Scene identities are retained in `SceneEntityInfoComponent` so the
 recording uses authored names rather than guessing anchors from render shapes.
+
+## Open a recorded print
+
+On the local HTTP Vite server, choose **Upload File** and select a trusted
+`.rrd`. The development server streams the file to a temporary file on this
+computer, runs the repository's Python Rerun SDK, then removes the temporary
+copy. Allow enough local disk space. Direct import accepts one recording up
+to 4 GiB, with up to 18 million relevant position, feed and force rows.
+The reader limits a request to two minutes and handles one file at a time.
+
+Orbit or zoom, drag the time slider, play at different speeds, or jump to the
+lowest Z and the largest sampled reactions. The yellow marker follows the
+recorded point. Orange marks deposits up to that time. With only positive
+feed and tip observations, orange shows feed locations. Legacy browser files
+can show the effector centre alone. The preview samples long tracks, preserving
+extrema. For the original full-resolution data and cable forces use Rerun.
+
+On a static site, first make a portable preview locally and select the
+resulting file with **Upload File**. The browser reads this JSON directly.
+
+```bash
+.venv/bin/python scripts/preview_print_rrd.py print.rrd > print.hp5.json
+```
+
+### Print contact channels
+
+The browser recorder adds the following temporal samples, indexed by the existing
+`scene_generation`, `sim_step`, `sim_time` and `wall_time`. Paths use the same
+machine key as the effector. All fields are ordinary component data.
+
+| Source | Entity | Archetype and field | Coordinates / units |
+| --- | --- | --- | --- |
+| Measured rigid tool tip | `world/machines/<id>/tool_points/tip` | Points3D positions | World XYZ, m |
+| New deposits since previous sample | `world/machines/<id>/extrusions/deposits` | Points3D positions | Landed bead centres, world XYZ, m |
+| Latest solver substep | `contact/<id>` | Scalars scalars | Bed and material normal reactions, in that order, N |
+
+Contact channels are present only for a participating tool. The deposit stream
+is incremental and preserves every landed point between recorder samples. A
+sampled force trace can miss impacts between samples.

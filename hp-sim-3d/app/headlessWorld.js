@@ -1,3 +1,4 @@
+import { PrintContact } from './printContact.js';
 import { setPhysicsSubsteps } from './physics-substeps.js';
 import { World } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText } from '../../src/js/usd/stage.js';
@@ -12,7 +13,7 @@ import { PerformanceMonitor } from './performance-monitor.js';
 
 // The same scene construction and system order used by the production app.
 export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, closedLoopMotorsEnabled = false, kinematicMotors = false, physicsSubsteps = undefined, profiling = {}, cableSolverBackend = undefined,
-  scenePrimPath, requireRrfTimestep = true } = {}) {
+  printContact = false, scenePrimPath, requireRrfTimestep = true } = {}) {
   const sceneName = sceneText.match(/defaultPrim\s*=\s*"([^"]+)"/)?.[1];
   if (!sceneName && !scenePrimPath) throw new Error('Scene has no defaultPrim');
   // Match the browser bake: changing only runtime flags leaves layered initial
@@ -29,6 +30,9 @@ export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, clo
   if (physicsSubsteps !== undefined) setPhysicsSubsteps(world, physicsSubsteps);
   registerSimulationSystems(world, { cableSolverBackend });
   setKinematicMotorMode(world, kinematicMotors);
+  if (printContact && !kinematicMotors) {
+    world.setResource('printContact', new PrintContact(world, printContact.bead, printContact.material));
+  }
   const remote = world.systems.find(system => system instanceof RemoteSpoolSystem);
   remote._ensureAxisMapping(world);
   const dt = world.getResource('dt');

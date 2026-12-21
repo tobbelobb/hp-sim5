@@ -1,3 +1,4 @@
+import { ExtruderComponent } from './hangprinter_extruder.js';
 import { captureFlightRecorderSnapshot } from './flightRecorderSnapshot.js';
 
 const MAX_PENDING_STEPS = 32;
@@ -254,12 +255,37 @@ export class FlightRecorder {
     }
   }
 
+  printSamples(world) {
+    const tools = new Map();
+    const contact = world.getResource('printContact');
+    for (const id of world.query([ExtruderComponent])) {
+      const ext = world.getComponent(id, ExtruderComponent);
+      for (const [machine, tip] of Object.entries(ext.machineTips)) {
+        const tool = contact?.tools.get(machine);
+        tools.set(machine, {
+          machine: machine.replace(/[^a-zA-Z0-9_.-]/g, '_'),
+          tip: [tip.x, tip.y, tip.z], deposits: [],
+          forces: tool && [tool.bedN, tool.materialN],
+        });
+      }
+      const events = ext.extrusions;
+      const start = this.depositCounts.get(events) ?? (this.step === 0 ? events.length : 0);
+      for (let i = start; i < events.length; i++) {
+        const event = events[i];
+        if (event.landedPos) tools.get(event.machineId)?.deposits.push(event.landedPos);
+      }
+      this.depositCounts.set(events, events.length);
+    }
+    return [...tools.values()];
+  }
+
   update(world, dt) {
     if (this.stopping || this.error) return;
     if (!this.socket || this.socket.readyState !== 1) return;
     const generation = world.getResource('sceneGeneration') || 0;
     if (generation !== this.generation) {
       this.generation = generation;
+      this.depositCounts = new WeakMap();
       this.step = 0;
       this.time = 0;
       this.lastSentStep = null;
@@ -280,6 +306,7 @@ export class FlightRecorder {
         research_clock: world.getResource('researchClock') || null,
         wall_time_ms: Date.now(), speed_scale: world.getResource('timeScale') || 1,
         version: 1, session: this.session, generation, step: this.step, time: this.time, dt,
+        tools: this.printSamples(world),
         ...captureFlightRecorderSnapshot(world, { geometryDetail: this.geometryDetail }),
       }));
       this.pending += 1;

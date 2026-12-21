@@ -1,3 +1,4 @@
+import { PrintContact } from './printContact.js';
 import { SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { detectFileFormat, FileFormat, isKlipperFormat, isRrfFormat } from '../../integrations/shared/fileFormatUtils.js';
 import {
@@ -239,6 +240,10 @@ export function createCommandJobController({
       view?.reapplyViewState?.({ clearExtrusions: true });
     }
     setKinematicMotorMode(world, Boolean(jobDescriptor?.kinematicMotors));
+    if (world.query) {
+      world.setResource('printContact', jobDescriptor?.kinematicMotors ? null
+        : new PrintContact(world, inspectionTools?.getState?.()?.metadata?.bead));
+    }
     const renderer = world.getResource('renderSystem');
     if (renderer) renderer.positionTraceEntity = null;
     quality?.resetQualityMonitors?.({ keepReference: true });
@@ -526,6 +531,11 @@ export function createCommandJobController({
   // G-code and 3D models need real firmware first; the guide explains how to compile them.
   async function handleUpload(file) {
     if (!file) {
+      return;
+    }
+    if (/\.(rrd|hp5\.json)$/i.test(file.name)) {
+      const { inspectRecording } = await import('./recordingPreview.js');
+      await inspectRecording(file);
       return;
     }
     const guidedKind = classifyGuidedUpload(file.name);

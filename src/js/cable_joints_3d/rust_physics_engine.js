@@ -170,6 +170,7 @@ export class RustPhysicsEngine {
     this.syncSpoolHistory(this.world);
     this.unbind();
     this.transport.destroy();
+    this.activeContact = null;
     this.regions = []; this.revision = -1; this.world = null; this.pathIds = []; this.pathIndices = new WeakMap();
     this._spoolParamCache = null; this._lazyResourcesInstalled = false;
   }
@@ -453,9 +454,41 @@ export class RustPhysicsEngine {
   }
   stepPhysics(world, dt) {
     this._prepareStepOptions(world);
+    // Optional tool rows use the reserved tail of the packed entity (layout.rs).
+    const contact = world.resources.printContact;
+    if (contact !== this.activeContact) {
+      for (const tool of this.activeContact?.tools.values() ?? []) {
+        const index = this.index.get(tool.body);
+        if (index != null) this.entityRegion.data[index * E + 148] = 0;
+      }
+      this.activeContact = contact;
+    }
+    if (contact) {
+      contact.prepare();
+      const data = this.entityRegion.data;
+      for (const tool of contact.tools.values()) {
+        const o = this.index.get(tool.body) * E;
+        data[o + 148] = 1;
+        data[o + 149] = tool.local.x;
+        data[o + 150] = tool.local.y;
+        data[o + 151] = tool.local.z;
+        data[o + 152] = tool.top;
+        data[o + 153] = tool.compliance;
+        data[o + 156] = tool.base;
+        data[o + 157] = tool.backingCompliance;
+      }
+    }
     const topology = this.transport.step(dt);
     this.observationVersion = (this.observationVersion ?? 0) + 1;
     this.refreshMemory();
+    if (contact) {
+      for (const tool of contact.tools.values()) {
+        const o = this.index.get(tool.body) * E;
+        tool.bedN = this.entityRegion.data[o + 154];
+        tool.materialN = this.entityRegion.data[o + 155];
+      }
+      contact.advance(dt);
+    }
     if (topology !== this.topologyVersion) {
       this.syncPaths(world); this.topologyVersion = topology; this.revision = world.structureVersion;
       world.nextEntityId = Math.max(world.nextEntityId, this.optionsRegion.data[10]);
@@ -465,7 +498,7 @@ export class RustPhysicsEngine {
   }
   stepBatch(world, dt, count) {
     if (count <= 0) return 0;
-    if (count === 1 || !this.transport.stepMany) {
+    if (count === 1 || world.resources.printContact || !this.transport.stepMany) {
       for (let i = 0; i < count; i++) this.stepPhysics(world, dt);
       return count;
     }

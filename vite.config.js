@@ -2,6 +2,7 @@
 import { defineConfig } from 'vite';
 import { resolve, join } from 'path';
 import { promises as fs } from 'fs';
+import { rrdPreviewPlugin } from './scripts/rrd_preview_middleware.mjs';
 import fg from 'fast-glob';
 
 
@@ -108,7 +109,7 @@ export default defineConfig(async () => {
     base: '/hp-sim5/',
     // Discover the optional workshop upfront so the first style change
     // cannot trigger a dependency reload halfway through a print.
-    optimizeDeps: { include: ['three/addons/geometries/RoundedBoxGeometry.js'] },
+    optimizeDeps: { include: ['three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/controls/OrbitControls.js'] },
     build: { rollupOptions: { input: inputs } },
     server: {
       watch: {
@@ -117,7 +118,7 @@ export default defineConfig(async () => {
       },
     },
     preview: {},
-    plugins: [rootRedirectPlugin(), coiHeadersPlugin(), copyHangprinterExtrasPlugin()],
+    plugins: [rrdPreviewPlugin(__dirname), rootRedirectPlugin(), coiHeadersPlugin(), copyHangprinterExtrasPlugin()],
     assetsInclude: [
       '**/*.usda',
       '**/*.usda.txt',

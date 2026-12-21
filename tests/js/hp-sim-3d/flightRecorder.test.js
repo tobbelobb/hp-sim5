@@ -147,6 +147,30 @@ describe('flight recorder delivery', () => {
     else delete globalThis.crypto;
   });
 
+  test('a sampled recording sends each intervening deposit once, separately from the tip', () => {
+    const world = new World();
+    const extruder = new ExtruderComponent();
+    world.addComponent(world.createEntity(), extruder);
+    extruder.machineTips.hp4 = new Vector3(.1, .2, .0006);
+    world.setResource('printContact', { tools: new Map([['hp4', { bedN: 0, materialN: 2 }]]) });
+    const recorder = new FlightRecorder({ world, WebSocketClass: FakeSocket });
+    recorder.connect();
+    const socket = recorder.socket;
+    socket.readyState = 1;
+    socket.emit('open');
+    socket.emit('message', { type: 'recording_config', sample_stride: 2, geometry_detail: 'compact' });
+    for (let i = 1; i <= 4; i++) {
+      if (i <= 2) extruder.extrusions.push({ machineId: 'hp4', landedPos: [i, 0, .0003] });
+      recorder.update(world, .002);
+    }
+    expect(socket.samples[1].tools).toEqual([{
+      machine: 'hp4', tip: [.1, .2, .0006], forces: [0, 2],
+      deposits: [[1, 0, .0003], [2, 0, .0003]],
+    }]);
+    expect(socket.samples[2].tools[0].deposits).toEqual([]);
+    recorder.disconnect();
+  });
+
   test('bounds pending samples, resumes on acknowledgement, and resets clocks on a scene change', () => {
     const world = new World();
     world.setResource('sceneGeneration', 1);
