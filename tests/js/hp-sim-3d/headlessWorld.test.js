@@ -105,3 +105,112 @@ test('switching collisions clears loaded contacts and restores them on the same 
     }
   }
 });
+
+test('nozzle starting below the bed settles without rebounding on hp4', () => {
+  const scene = fs.readFileSync('public/usd_scenes/hp4.usda', 'utf8');
+  const { world, dt } = createHeadlessWorld(scene, { printContact: true, physicsSubsteps: 2 });
+  const contact = world.getResource('printContact');
+  const tool = [...contact.tools.values()][0];
+  const tip = () => tool.orientation.transformVector(tool.local).add(tool.position);
+  tool.position.z -= tip().z + .00025;
+  let maxTipZ = -Infinity;
+  for (let i = 0; i < 40; i++) {
+    world.update(dt);
+    maxTipZ = Math.max(maxTipZ, tip().z);
+  }
+  expect(tip().z).toBeGreaterThanOrEqual(-1e-6);
+  expect(maxTipZ).toBeLessThan(.0001);
+});
+
+test('curing bead does not push a resting nozzle up as stiffness rises', () => {
+  const scene = fs.readFileSync('public/usd_scenes/hp4.usda', 'utf8');
+  const { world, dt } = createHeadlessWorld(scene, { printContact: true });
+  const contact = world.getResource('printContact');
+  const [machineId, tool] = [...contact.tools.entries()][0];
+  const tip = () => tool.orientation.transformVector(tool.local).add(tool.position);
+  // Settle first with collisions off so the effector reaches its natural cable-supported
+  // equilibrium, then deposit a fresh bead whose top is 0.2 mm above the resting tip
+  // (keeping it clear of the rigid bed at z = 0).
+  world.setResource('collisionsEnabled', false);
+  for (let i = 0; i < 100; i++) world.update(dt);
+  const eqTip = tip();
+  const beadTop = Math.max(.002, eqTip.z + .0002);
+  tool.position.z += (beadTop - .0002) - eqTip.z;
+  const fresh = tip();
+  contact.deposit({ machineId, pos: [fresh.x, fresh.y, beadTop] });
+  const layer = tool.surface.at(fresh.x, fresh.y);
+  layer.top = beadTop;
+  world.setResource('collisionsEnabled', true);
+  // Let the initial hot-bead contact settle briefly.
+  for (let i = 0; i < 50; i++) world.update(dt);
+  const settledZ = tip().z;
+  const settledForce = tool.materialN;
+  expect(settledZ).toBeGreaterThan(.0002);
+  expect(tool.bedN).toBe(0);
+  expect(settledForce).toBeGreaterThan(0);
+  // Run across the full 3 s curing window (1000 -> 50000 N/m).
+  let maxRise = 0;
+  for (let i = 0; i < 1500; i++) {
+    world.update(dt);
+    maxRise = Math.max(maxRise, tip().z - settledZ);
+  }
+  expect(maxRise).toBeLessThan(1e-5);
+  expect(tool.materialN).toBeLessThan(settledForce + .05);
+  // New downward compression after curing sees the stiffer cured bead.
+  const beforePush = tool.materialN;
+  tool.position.z -= .0001;
+  world.update(dt);
+  expect(tool.materialN - beforePush).toBeGreaterThan(1.0);
+});
+
+test('WasmPhysicsEngine solves rigid tip bed contact identically to native', () => {
+  const scene = fs.readFileSync('public/usd_scenes/hp4.usda', 'utf8');
+  const backend = new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync('public/wasm/cable_solver.wasm')));
+  try {
+    const { world, dt } = createHeadlessWorld(scene, {
+      printContact: true, physicsSubsteps: 2, cableSolverBackend: backend,
+    });
+    const contact = world.getResource('printContact');
+    const tool = [...contact.tools.values()][0];
+    const tip = () => tool.orientation.transformVector(tool.local).add(tool.position);
+    tool.position.z -= tip().z + .00025;
+    world.update(dt);
+    expect(tip().z).toBeGreaterThanOrEqual(-1e-8);
+    expect(contact.stats.peakBedN).toBeGreaterThan(0);
+    expect(contact.time).toBeCloseTo(dt, 10);
+  } finally {
+    backend.dispose();
+  }
+});
+
+test('stepBatch still batches via stepMany when printContact is installed with collisions off', () => {
+  const scene = fs.readFileSync('public/usd_scenes/hp4.usda', 'utf8');
+  const { world, dt } = createHeadlessWorld(scene, { printContact: true });
+  const backend = world.getResource('cableSolverBackend');
+  const contact = world.getResource('printContact');
+  const origStepMany = backend.transport.stepMany;
+  let batchedCalls = 0;
+  backend.transport.stepMany = (stepDt, remaining) => {
+    batchedCalls++;
+    return origStepMany(stepDt, remaining);
+  };
+  try {
+    world.setResource('collisionsEnabled', false);
+    const done = backend.stepBatch(world, dt, 4);
+    expect(done).toBe(4);
+    expect(batchedCalls).toBeGreaterThan(0);
+    expect(contact.time).toBeCloseTo(4 * dt, 10);
+
+    // Turning collisions on falls back to per-step solving; turning them off again batches cleanly.
+    const callsBefore = batchedCalls;
+    world.setResource('collisionsEnabled', true);
+    backend.stepBatch(world, dt, 2);
+    expect(batchedCalls).toBe(callsBefore);
+
+    world.setResource('collisionsEnabled', false);
+    backend.stepBatch(world, dt, 4);
+    expect(batchedCalls).toBeGreaterThan(callsBefore);
+  } finally {
+    backend.dispose();
+  }
+});

@@ -11,19 +11,43 @@ from scipy.ndimage import maximum_filter1d, uniform_filter1d
 from .reel import jobs, OUT, SHOTS, ARCHIVE, SLUGS, plate_key
 from .recording import sha
 
-sys.path.insert(0, str(ARCHIVE / "source"))
-from catalog import rows, stem
-from signal_tools import R, S, load, save, roomtone, ease, gain
-from mix import loud
-
 DOCK = OUT.parent / "03-dock"
 AUDIO = OUT / "audio"
 CLIPS = OUT / "clips"
 CUT = OUT / "edit"
 FF = ["ffmpeg", "-hide_banner", "-v", "error", "-nostdin", "-y"]
-TITLE = {row[0]: row[1] for row in rows}
-assert list(TITLE) == list(SLUGS.values())
 TOTAL = 3350
+
+
+def _load_archive_tools():
+    source_dir = ARCHIVE / "source"
+    if not source_dir.is_dir():
+        raise FileNotFoundError(
+            f"Missing local Makers archive source directory: {source_dir}. "
+            "Restore output/makers-cycles/source before running assemble."
+        )
+    if str(source_dir) not in sys.path:
+        sys.path.insert(0, str(source_dir))
+    from catalog import rows, stem
+    from signal_tools import R, S, load, save, roomtone, ease, gain
+    from mix import loud
+
+    title = {row[0]: row[1] for row in rows}
+    if list(title) != list(SLUGS.values()):
+        raise ValueError("Makers archive catalog slugs do not match SLUGS")
+    return dict(
+        rows=rows,
+        stem=stem,
+        title=title,
+        R=R,
+        S=S,
+        load=load,
+        save=save,
+        roomtone=roomtone,
+        ease=ease,
+        gain=gain,
+        loud=loud,
+    )
 
 
 def shots():
@@ -58,6 +82,16 @@ def sections(slug):
 
 
 def sound():
+    tools = _load_archive_tools()
+    R, S = tools["R"], tools["S"]
+    load, save, roomtone, ease, gain, loud = (
+        tools["load"],
+        tools["save"],
+        tools["roomtone"],
+        tools["ease"],
+        tools["gain"],
+        tools["loud"],
+    )
     # Keep every mechanical sample on the 1,920-sample frame grid.
     tracks = []
     with (OUT / "sync.csv").open("w", newline="") as f:
@@ -93,7 +127,10 @@ def sound():
                             q * S,
                             row["sim_step"],
                             row["recording_s"],
-                            *[row["Spool" + k + ("_rev_s" if canoe else "")] for k in "ABCDI"],
+                            *[
+                                row.get(f"Spool{k}_rev_s", row.get(f"Spool{k}"))
+                                for k in "ABCDI"
+                            ],
                         ]
                     )
                 if canoe:
@@ -294,13 +331,15 @@ def mux(video, audio, dest, title, frames, meta=None):
     )
     assert a["sample_rate"] == "48000" and abs(float(a["duration"]) - frames / 25) < 0.001
     if meta:
-        assert len(info["chapters"]) == len(TITLE)
+        assert len(info["chapters"]) == len(SLUGS)
     tmp.replace(dest)
     print(dest.name, frames, flush=True)
     return dict(file=dest.name, frames=frames, sha256=sha(dest), seconds=frames / 25)
 
 
 def encode():
+    tools = _load_archive_tools()
+    stem, title = tools["stem"], tools["title"]
     reports = []
     chapters = [";FFMETADATA1"]
     concat = CUT / "concat.txt"
@@ -308,7 +347,7 @@ def encode():
         for slug, a, n in shots():
             video = stream(slug, n)
             reports.append(
-                mux(video, AUDIO / (slug + ".wav"), CLIPS / (stem(slug) + ".mp4"), TITLE[slug], n)
+                mux(video, AUDIO / (slug + ".wav"), CLIPS / (stem(slug) + ".mp4"), title[slug], n)
             )
             print("file " + video.name, file=f)
             chapters.extend(
@@ -317,7 +356,7 @@ def encode():
                     "TIMEBASE=1/25",
                     "START=" + str(a),
                     "END=" + str(a + n),
-                    "title=" + TITLE[slug],
+                    "title=" + title[slug],
                 ]
             )
     meta = CUT / "chapters.txt"

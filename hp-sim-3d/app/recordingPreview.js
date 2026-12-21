@@ -17,7 +17,7 @@ async function readFile(file, signal) {
 }
 
 // Last sample at or before the cursor. Never interpolate an impact.
-function indexAt(rows, time) {
+export function indexAt(rows, time) {
   let lo = 0, hi = rows.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
@@ -27,13 +27,10 @@ function indexAt(rows, time) {
   return lo - 1;
 }
 
-function trackView(dialog, track) {
+function trackView(dialog, track, renderer) {
   const { path, deposits, contact } = track;
   const get = selector => dialog.querySelector(selector);
   const canvas = get('canvas');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setClearColor(0x171d22);
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, .0001, 1000);
   camera.up.set(0, 0, 1);
@@ -91,7 +88,7 @@ function trackView(dialog, track) {
     const force = contact[indexAt(contact, time)];
     get('output').textContent = time.toFixed(3) + ' s   ·   XYZ ' + [x,y,z].map(mm).join('  ') + ' mm'
       + (force ? '   ·   Bed ' + force[1].toFixed(2) + ' N   ·   Material ' + force[2].toFixed(2) + ' N' : '');
-    bead.geometry.setDrawRange(0, indexAt(deposits, time) + 1);
+    bead.geometry.setDrawRange(0, indexAt(deposits, t) + 1);
     point.position.set(x, y, z);
     draw();
   }
@@ -143,7 +140,6 @@ function trackView(dialog, track) {
       object.geometry.dispose();
       object.material.dispose();
     }
-    renderer.dispose();
   };
 }
 
@@ -171,10 +167,13 @@ export async function inspectRecording(file) {
   dialog.querySelector('strong').textContent = file.name;
   dialog.querySelector('.rr-close').onclick = () => dialog.close();
   const controller = new AbortController();
-  let dispose;
+  let dispose, renderer;
   dialog.onclose = () => {
     controller.abort();
     dispose?.();
+    renderer?.forceContextLoss();
+    renderer?.dispose();
+    renderer = null;
     dialog.remove();
   };
   document.body.append(dialog);
@@ -189,6 +188,10 @@ export async function inspectRecording(file) {
           && row.length === (name === 'contact' ? 3 : 4) && row.every(Number.isFinite))))) {
       throw new Error('Unsupported recording preview.');
     }
+    const canvas = dialog.querySelector('canvas');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setClearColor(0x171d22);
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     const select = dialog.querySelector('.rr-track');
     for (const track of tracks) {
       select.add(new Option(track.machine + (track.generation == null ? '' : ' · Scene ' + track.generation)));
@@ -196,7 +199,7 @@ export async function inspectRecording(file) {
     select.hidden = tracks.length === 1;
     select.onchange = () => {
       dispose?.();
-      dispose = trackView(dialog, tracks[select.selectedIndex]);
+      dispose = trackView(dialog, tracks[select.selectedIndex], renderer);
     };
     dialog.querySelector('section').hidden = false;
     select.onchange();

@@ -27,7 +27,7 @@ def test_gravity_taut_rigid_and_shallow_slack():
     assert drop[4] == 0.0
     # First-mode equilibrium under uniform gravity. On a slack cord the
     # curved arc must take up the 3 mm of excess before carrying weight.
-    assert drop[0] == pytest.approx(4 * 9.81 * 0.00062 * 4 / (math.pi**3 * 18), rel=0.001)
+    assert drop[0] == pytest.approx(4 * String.gravity * 0.00062 * 4 / (math.pi**3 * 18), rel=0.001)
     assert math.pi**2 * drop[3] ** 2 / (4 * 2) > 0.003
     lines = bend(ends[-1], mode[-1])
     np.testing.assert_array_equal(lines[:, [0, -1]], ends[-1])
@@ -275,3 +275,69 @@ def test_makers_never_drives_from_animated_anchors(tmp_path):
     assert scaled["passes"][0]["ram_mm"] == pytest.approx(info["passes"][0]["ram_mm"] / 64)
     with pytest.raises(ValueError, match="scale"):
         plan(tmp_path, "chair", rig, {"model_scale": 0})
+
+
+def test_machine_parses_base_defaults_from_scene_and_config():
+    stage = Usd.Stage.Open(str(machine.BASE))
+    defaults = machine.parse_base_defaults(stage, machine.CONFIG.read_text())
+    assert defaults["gravity"] == pytest.approx(9.82, rel=1e-6)
+    assert defaults["base_mass"] == pytest.approx(0.081, abs=1e-6)
+    assert defaults["corner_count"] == 4
+    assert defaults["base_tool"] == pytest.approx(0.1, abs=1e-9)
+    assert defaults["base_rail"] == pytest.approx(-0.18, abs=1e-9)
+    assert defaults["base_reach"] == pytest.approx(1.9, abs=1e-9)
+    assert defaults["base_crown"] == pytest.approx(2.0, abs=1e-9)
+    assert defaults["lateral_guy_wires"] == ["429.1"] * 4
+    assert defaults["i_preload"] == "10.0"
+
+
+def test_shared_frames_csv_writer_and_lazy_assemble_import(tmp_path):
+    import csv
+    from scripts.video.hp5r import assemble
+
+    csv_path = tmp_path / "frames.csv"
+    rps = np.array([[1.0, 2.0, 3.0, 4.0, 5.0], [-1.0, 0.0, 0.5, 0.25, -0.5]])
+    drives.write_frames_csv(
+        csv_path, [10, 30], 0.002, rps, fps=25, extra_columns=("pass",), extra_rows=[(0,), (1,)]
+    )
+    with csv_path.open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 2
+    assert list(rows[0].keys()) == [*drives.FRAME_COLUMNS, "pass"]
+    assert rows[1]["sample"] == "1920"
+    assert rows[1]["SpoolA_rev_s"] == "-1.0"
+    assert rows[1]["pass"] == "1"
+    if not (assemble.ARCHIVE / "source").is_dir():
+        with pytest.raises(FileNotFoundError, match="makers-cycles/source"):
+            assemble._load_archive_tools()
+
+
+def test_preview_print_rrd_cleans_up_temp_file_on_sigterm(tmp_path):
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    env = {**os.environ, "TMPDIR": str(tmp_path)}
+    proc = subprocess.Popen(
+        [sys.executable, "scripts/preview_print_rrd.py", "-"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+    )
+    try:
+        proc.stdin.write(b"partial-rrd-payload")
+        proc.stdin.flush()
+        deadline = time.monotonic() + 5.0
+        while not list(tmp_path.glob("*.rrd")) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert list(tmp_path.glob("*.rrd")), "expected temp .rrd file to be created"
+        proc.send_signal(signal.SIGTERM)
+        proc.wait(timeout=5)
+        assert list(tmp_path.glob("*.rrd")) == []
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)

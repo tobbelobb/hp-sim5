@@ -12,6 +12,8 @@ This package covers effects that some layers leave out, mostly ones only the sim
 
 **Guide friction and air drag** ([A10](../../PHYSICS_implementation_map.md#a10), B2, M5). Only the simulator models capstan friction at eyelets and rollers, and windage. Default scenes set eyelet friction to zero, and windage has no evidence. Bound each effect against the error budget, implement a validated model where needed, or retire the mechanism.
 
+**Bed and bead contact** ([A23](../../PHYSICS_implementation_map.md#a23), E4). Unilateral nozzle/frame–bed contact, curing bead compliance and Coulomb sliding friction are simulator-only with illustrative, unvalidated parameters (`hot = 1000 N/m`, `solid = 50000 N/m`, `setTime = 3 s`, `μ = 0.2`) and stay outside Autocal.
+
 **Ambient thermal drift** ([EX2](../../PHYSICS_implementation_map.md#ex2), L9). The cited evidence bounds heating during printing (≤ 9 K, negligible slip). It does not bound room temperature drift. A literature value of about −10 ppm/K for HMPE gives roughly −0.15 mm on 3 m per 5 K; it is not verified in the repository. Find a measured or literature bound and compare it with the Hangprinter error budget before EX2 is decided.
 
 **Exception decisions** ([EX3](../../PHYSICS_implementation_map.md#ex3), [EX4](../../PHYSICS_implementation_map.md#ex4), [EX5](../../PHYSICS_implementation_map.md#ex5)).

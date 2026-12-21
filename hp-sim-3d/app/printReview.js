@@ -2,9 +2,14 @@ import { PrintTrack } from './printTrack.js';
 import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { ExtruderComponent } from './hangprinter_extruder.js';
 
-function timestamp(seconds) {
+export function timestamp(seconds) {
   const ticks = Math.round(seconds * 100);
-  return Math.floor(ticks/6000) + ':' + ((ticks%6000)/100).toFixed(2).padStart(5,'0');
+  const hours = Math.floor(ticks / 360000);
+  const minutes = Math.floor((ticks % 360000) / 6000);
+  const secs = ((ticks % 6000) / 100).toFixed(2).padStart(5, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}`
+    : `${minutes}:${secs}`;
 }
 
 // Standalone CAN jobs have no reference bounds. Measure the visible prefix
@@ -68,8 +73,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
   function start() {
     reset({ keepFollow: true });
     record.disabled = true;
-    const recorder = world.getResource('flightRecorder');
-    if (!record.checked && recorder?.socket?.readyState !== 1) return;
+    if (!record.checked) return;
     const mobile = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
     track = new PrintTrack(world, mobile ? 32 * 1024 * 1024 : undefined);
     world.setResource('activePrintTrack',track);

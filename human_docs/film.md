@@ -95,6 +95,6 @@ The marker at 0:26 follows one projected vertex. It shows the drop since the end
 
 ## First sketch review
 
-The strongest reactions came from changing the viewer's idea of the workspace. The orbital loop earned 8. Foam on open water, the cat, the orbital column and the suspended bed earned 7. Keep the hearts. Show how the machine drives the trampoline, preferably with recorded motion. The bed needs visible clearance. A moving chassis is most convincing when the tool also sweeps a wide area.
+The strongest reactions came from changing the viewer's idea of the workspace. See the [per-clip feedback notes](film-clip-feedback.md) for the full round-by-round breakdown. The orbital loop earned 8. Foam on open water, the cat, the orbital column and the suspended bed earned 7. Keep the hearts. Show how the machine drives the trampoline, preferably with recorded motion. The bed needs visible clearance. A moving chassis is most convincing when the tool also sweeps a wide area.
 
 The field rover, cheese and slicing, glazed ceramic, inverted printer and balloon anchor earned 6. The glaze and the changing geometry matter. The construction reveal, elastic lines, self-building workforce and shared heart earned 5. Show a completed robot making the next one to explain the loop. The pull and harp earned 4. The torso, pancake cart, voxel printer and bike earned 3. The paper spiral earned 2. A plausible way to make a useful large part matters more than a finished object appearing by magic.
