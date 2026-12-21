@@ -4,6 +4,22 @@ const GCODE_MM_TO_SIM_SCALE = 0.001;
 const GCODE_EXTRUSION_EPSILON = 1e-6;
 const GCODE_INLINE_COMMENT_RE = /\(.*?\)/g;
 
+// Use explicit PrusaSlicer millimetres only. Percentages, auto widths
+// and missing metadata fall back to the renderer's nominal bead.
+export function readBeadDimensions(text) {
+  const mm = pattern => {
+    const n = Number(pattern.exec(text)?.[1]);
+    return n > 0 && n <= 50 ? n / 1000 : null;
+  };
+  return {
+    width: mm(/^; perimeters extrusion width = ([\d.]+)mm\s*$/m) ??
+      mm(/^; extrusion_width = ([\d.]+)\s*$/m),
+    firstWidth: mm(/^; first layer extrusion width = ([\d.]+)mm\s*$/m),
+    height: mm(/^; layer_height = ([\d.]+)\s*$/m),
+    firstHeight: mm(/^; first_layer_height = ([\d.]+)\s*$/m),
+  };
+}
+
 export function parseGcodeText(text, { includeTravel = false } = {}) {
   if (typeof text !== 'string' || text.length === 0) return { segments: [], bounds: null };
   const bounds = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
@@ -170,7 +186,8 @@ export function createInspectionToolsController({ world, state, dom, quality } =
     const load = setActive ? ++activeLoad : null;
     let record = cacheKey ? referencePathCache.get(cacheKey) : null;
     if (!record) {
-      const parsed = parseGcodeText(await loader(), { includeTravel });
+      const text = await loader();
+      const parsed = parseGcodeText(text, { includeTravel });
       const converted = scaleParsedGcode(parsed);
       let totalLengthMm = 0;
       let totalExtrusionMm = 0;
@@ -179,6 +196,7 @@ export function createInspectionToolsController({ world, state, dom, quality } =
         ...metadataOverrides,
         bounds: converted.bounds,
         originalBounds: parsed.bounds,
+        bead: readBeadDimensions(text),
         segmentCount: converted.segments.length,
         units: { source: 'mm', simulation: 'm', scale: GCODE_MM_TO_SIM_SCALE },
         totals: { lengthSim: totalLengthMm * GCODE_MM_TO_SIM_SCALE, extrusion: totalExtrusionMm },

@@ -697,7 +697,16 @@ export class RenderSystem3D {
 
   clearPositionTracePreview() { this.setPositionTracePreview(null); }
 
+  setWorkshop(Workshop) {
+    if (Boolean(Workshop) === Boolean(this.workshop)) return;
+    this.workshop?.dispose();
+    this.workshop = Workshop ? new Workshop(this) : null;
+    this._applyColorTheme(this.colorThemeId);
+  }
+
   clearExtrusions() {
+    this.workshop?.deposits.clear();
+    this.visibleExtrusions = null;
     this.extrusionPointCloud.clear();
     this.drawnExtrusionCount = 0;
     this.requestRender();
@@ -832,24 +841,44 @@ export class RenderSystem3D {
     }
     const extruderComp = world.getComponent(extruderEntities[0], ExtruderComponent);
     const extrusions = Array.isArray(extruderComp?.extrusions) ? extruderComp.extrusions : [];
-    if (extrusions.length === this.drawnExtrusionCount) return;
+    const visible = world.visibleExtrusions ?? extrusions.length;
+    const deposits = this.workshop?.deposits;
+    // At room scale the round bead is subpixel. Keep using the cheap
+    // point shader there and build raised strands only for inspection.
+    const bead = this.referenceMetadata?.bead;
+    const detailed = deposits && this.getViewPlaneMetrics().worldUnitsPerPixel < (bead?.width || .0008) * 1.25;
+    if (extrusions.length === this.drawnExtrusionCount && this.visibleExtrusions === visible &&
+        detailed === this.detailedPrint) return;
+    this.detailedPrint = detailed;
+    this.visibleExtrusions = visible;
 
     if (this.drawnExtrusionCount > extrusions.length) {
+      deposits?.clear();
       this.extrusionPointCloud.clear();
       this.drawnExtrusionCount = 0;
     }
     // A theme switch redraws old beads too. Their recorded colour belongs to
     // the previous theme, while the machine's current swatch follows the new one.
     const machineColors = world.getResource('machineColors');
-    for (let i = this.drawnExtrusionCount; i < extrusions.length; i += 1) {
+    const begin = detailed ? deposits.ends.length : this.drawnExtrusionCount;
+    for (let i = begin; i < extrusions.length; ++i) {
       const ext = extrusions[i];
       const pt = getExtrusionPoint(ext, extruderComp);
-      if (pt) {
-        const color = ext.qualityColor || machineColors?.get(ext.machineId)?.extrusionColor || ext.color || DEFAULT_CABLE_COLOR;
-        this.extrusionPointCloud.appendPoint(pt.x, pt.y, pt.z, color);
-      }
+      const color = ext?.qualityColor || (deposits && !(machineColors?.size > 1) ? '#af4c2b'
+        : machineColors?.get(ext?.machineId)?.extrusionColor || ext?.color || DEFAULT_CABLE_COLOR);
+      if (deposits) {
+        if (i >= this.drawnExtrusionCount) deposits.overview(this.extrusionPointCloud, pt, ext, color, bead);
+        if (detailed) {
+          if (pt) deposits.append(pt, ext, color, bead);
+          else deposits.ends.push(deposits.count);
+        }
+      } else if (pt) this.extrusionPointCloud.appendPoint(pt.x, pt.y, pt.z, color);
     }
+    deposits?.flush(detailed ? deposits.ends[visible - 1] ?? 0 : 0);
     this.extrusionPointCloud.flushUpdates();
+    const points = deposits ? deposits.pointEnds[visible - 1] ?? 0 : visible;
+    if (deposits || this.replayWorld || this.wasReplaying) this.extrusionPointCloud.showPrefix(detailed ? 0 : points);
+    this.wasReplaying = Boolean(this.replayWorld);
     this.drawnExtrusionCount = extrusions.length;
   }
 
@@ -969,7 +998,7 @@ export class RenderSystem3D {
     this.colorThemeId = themeId;
     const theme = resolveColorTheme(themeId);
     this.colorTheme = theme;
-    this.stage.setColors(theme.backdrop, theme.floor);
+    this.stage.setColors(this.workshop ? 0xbfb8ab : theme.backdrop, theme.floor);
     const axisColors = this.axes.geometry.attributes.color;
     const color = new THREE.Color();
     theme.axes.forEach((hex, axis) => {
@@ -979,7 +1008,8 @@ export class RenderSystem3D {
     });
     axisColors.needsUpdate = true;
     this.axes.material.opacity = theme.axesOpacity;
-    this.machineDetails.setTheme(theme);
+    this.machineDetails.setTheme(this.workshop
+      ? { frame: '#c4c6c6', frameTint: .05, eyelet: '#dcdbd6' } : theme);
     const contrast = themeId === 'contrast';
     this.orientedSphereMaterial.roughness = contrast ? 0.85 : 0.3;
     this.orientedSphereMaterial.metalness = contrast ? 0 : 0.65;
@@ -1009,16 +1039,22 @@ export class RenderSystem3D {
     }
     if (this.drawingSuspended || (!this.renderOnSimulationStep && Number.isFinite(dt) && dt > 0)) return;
 
+    world = this.replayWorld ?? world;
+    this.followPart?.(world);
     this.measureRenderBlock(world, '_syncStage', () => this._syncStage(world));
     this.measureRenderBlock(world, '_syncMachineDetails', () => this.machineDetails.update(world));
     this.measureRenderBlock(world, '_syncCircles', () => this._syncCircles(world));
-    this.cableLines.begin();
-    this.measureRenderBlock(world, '_syncExtruder', () => this._syncExtruder(world));
+    this.workshop?.update(world);
+    if (!this.workshop) {
+      this.cableLines.begin();
+      this.measureRenderBlock(world, '_syncExtruder', () => this._syncExtruder(world));
+    }
     this.measureRenderBlock(world, '_syncCable', () => this._syncCable(world));
-    this.cableLines.end();
+    if (this.workshop) this.workshop.lines.flush();
+    else this.cableLines.end();
     this.measureRenderBlock(world, '_syncReferencePaths', () => this._syncReferencePaths());
     this.measureRenderBlock(world, '_syncExtrusions', () => this._syncExtrusions(world));
-    this.measureRenderBlock(world, '_syncPositionTrace', () => this._syncPositionTrace(world));
+    if (!this.replayWorld) this.measureRenderBlock(world, '_syncPositionTrace', () => this._syncPositionTrace(world));
     this.measureRenderBlock(world, '_syncPositionTraceMarkers', () => this._syncPositionTraceMarkers());
     this.measureRenderBlock(world, '_syncPositionTracePreview', () => this._syncPositionTracePreview());
     this.measureRenderBlock(world, 'the_rest', () => {
@@ -1057,6 +1093,7 @@ export class RenderSystem3D {
     this.knotMarkerMaterial.dispose();
     this.sharedSphereGeometry.dispose();
     this.sharedCylinderGeometry.dispose();
+    this.workshop?.dispose();
     this.stage.dispose();
     this.cableLines.dispose();
     this.machineDetails.dispose();
@@ -1115,12 +1152,13 @@ export class RenderSystem3D {
       const spoolState = world.getComponent(entityId, SpoolStateComponent);
       const q = world.getComponent(entityId, OrientationComponent)?.quaternion;
       const isCylinder = renderComp.shape === 'cylinder';
-      const geometry = isCylinder
+      const detailed = isCylinder && this.workshop;
+      const geometry = detailed ? detailed.wheel : isCylinder
         ? this._getCachedDualGeometry(this.orientedCylinderGeometryCache, this.sharedCylinderGeometry, this.colorTheme.rotor ?? renderComp.color, this.colorTheme.rotorBack)
         : q
           ? this._getCachedDualGeometry(this.orientedSphereGeometryCache, this.sharedSphereGeometry, renderComp.color, ORIENTATION_BACK_COLOR)
           : this.sharedSphereGeometry;
-      const material = (isCylinder || q) ? this.orientedSphereMaterial : this._getSphereMaterial(renderComp.color);
+      const material = detailed ? detailed.metal : (isCylinder || q) ? this.orientedSphereMaterial : this._getSphereMaterial(renderComp.color);
 
       let mesh = this.circleMeshes.get(entityId);
       if (!mesh) {
@@ -1132,6 +1170,7 @@ export class RenderSystem3D {
         if (mesh.material !== material) mesh.material = material;
       }
 
+      mesh.castShadow = Boolean(this.workshop);
       mesh.position.set(pos.x, pos.y, pos.z);
       const height = Number.isFinite(renderComp.height) && renderComp.height > 0 ? renderComp.height : radius;
       mesh.scale.set(radius, isCylinder ? height : radius, radius);
@@ -1173,7 +1212,8 @@ export class RenderSystem3D {
     const showForceSigns = world.getResource('showConstraintForces') !== false;
     const highlightSlack = world.getResource('highlightSlackLines') === true;
     const theme = this.colorTheme;
-    const lineColor = (entityId) => theme.line ?? world.getComponent(entityId, RenderableComponent)?.color ?? DEFAULT_CABLE_COLOR;
+    const lines = this.workshop?.lines ?? this.cableLines;
+    const lineColor = (entityId) => this.workshop ? '#c8934d' : theme.line ?? world.getComponent(entityId, RenderableComponent)?.color ?? DEFAULT_CABLE_COLOR;
     const upDirection = getUpDirection(world);
 
     const jointSpecs = [], arcSpecs = [], knotSpecs = [], forceSignSpecs = [];
@@ -1182,11 +1222,24 @@ export class RenderSystem3D {
       const path = world.getComponent(pathId, CablePathComponent);
       if (!path || !Array.isArray(path.jointEntities) || path.jointEntities.length === 0) continue;
 
-      for (const jointId of path.jointEntities) {
+      const radiusOnLine = path.cableHalfWidth;
+      let material = path.stored?.[0] || 0;
+      const guideStarts = this.workshop ? [] : null;
+      for (let index = 0; index < path.jointEntities.length; ++index) {
+        const jointId = path.jointEntities[index];
         const joint = world.getComponent(jointId, CableJointComponent);
         if (!joint) continue;
         const taut = joint.attachmentPointA_world.distanceTo(joint.attachmentPointB_world) > joint.restLength + 1e-6;
-        jointSpecs.push({ joint, color: taut || !highlightSlack ? lineColor(jointId) : theme.slack, taut });
+        const spec = { joint, color: taut || !highlightSlack ? lineColor(jointId) : theme.slack, taut };
+        jointSpecs.push(spec);
+        if (guideStarts) {
+          spec.radiusOnLine = radiusOnLine;
+          spec.start = material;
+          material += joint.restLength;
+          spec.end = material;
+          guideStarts[index + 1] = material;
+          material += path.stored[index + 1] || 0;
+        }
         if (showForceSigns) {
           forceSignSpecs.push({ joint, text: formatConstraintForce(totalConstraintForceMagnitude(joint)), upDirection });
         }
@@ -1206,7 +1259,7 @@ export class RenderSystem3D {
         const tautBoth = prevJoint.attachmentPointA_world.distanceTo(prevJoint.attachmentPointB_world) > prevJoint.restLength + 1e-6
           && nextJoint.attachmentPointA_world.distanceTo(nextJoint.attachmentPointB_world) > nextJoint.restLength + 1e-6;
         arcSpecs.push({
-          center, radius, basis,
+          center, radius, basis, radiusOnLine, start: guideStarts?.[i], end: guideStarts ? guideStarts[i] + path.stored[i] : 0,
           startAngle: angleOnPlane(prevJoint.attachmentPointB_world, center, basis),
           endAngle: angleOnPlane(nextJoint.attachmentPointA_world, center, basis),
           cw: Boolean(path.cw[i]),
@@ -1227,7 +1280,16 @@ export class RenderSystem3D {
             const bodyRadius = world.getComponent(rollerId, RadiusComponent)?.radius;
             if (center && Number.isFinite(bodyRadius) && bodyRadius > EPSILON) {
               const basis = buildPlaneBasis(getRenderPlaneNormal(world, rollerId, this.defaultPlaneNormal));
+              const first = arcSpecs.length;
               appendStoredWrapArcSpecs(world, arcSpecs, path, endIdx, center, bodyRadius, isStart ? joint.attachmentPointA_world : joint.attachmentPointB_world, basis, lineColor(jointId), layering);
+              if (this.workshop) {
+                for (let j = first; j < arcSpecs.length; ++j) {
+                  const arc = arcSpecs[j];
+                  arc.radiusOnLine = radiusOnLine;
+                  // Wound turns have geometry but no per-turn material coordinates.
+                  arc.start = arc.end = .08;
+                }
+              }
             }
           }
         }
@@ -1255,11 +1317,11 @@ export class RenderSystem3D {
     for (const spec of jointSpecs) {
       const segments = spec.taut ? 1 : JOINT_LINE_SEGMENTS;
       writeSlackCablePositions(positions, spec.joint.attachmentPointA_world, spec.joint.attachmentPointB_world, spec.joint.restLength, upDirection, segments);
-      this.cableLines.addPolyline(positions, segments + 1, spec.color);
+      lines.addPolyline(positions, segments + 1, spec.color, spec.radiusOnLine, spec.start, spec.end);
     }
     for (const spec of arcSpecs) {
       const count = writeArcPositions(positions, spec.center, spec.radius, spec.basis, spec.startAngle, spec.endAngle, spec.cw);
-      this.cableLines.addPolyline(positions, count, spec.color);
+      lines.addPolyline(positions, count, spec.color, spec.radiusOnLine, spec.start, spec.end);
     }
     for (let i = 0; i < this.knotMarkers.length; i += 1) {
       const marker = this.knotMarkers[i], spec = knotSpecs[i];
@@ -1525,6 +1587,14 @@ class AppendOnlyPointCloud {
     chunk.geometry.setDrawRange(0, chunk.count);
     chunk.dirtyStart = Math.min(chunk.dirtyStart, base);
     chunk.dirtyEnd = Math.max(chunk.dirtyEnd, base + 3);
+  }
+
+  showPrefix(count) {
+    for (const chunk of this.chunks) {
+      chunk.points.visible = count > 0;
+      chunk.geometry.setDrawRange(0, Math.max(0, Math.min(chunk.count, count)));
+      count -= chunk.count;
+    }
   }
 
   flushUpdates() {

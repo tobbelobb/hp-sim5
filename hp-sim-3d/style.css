@@ -525,7 +525,7 @@ body {
   transition-delay: 0s;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 730px) {
   .sim-toggle .sim-setting-help {
     right: 0;
     top: auto;
@@ -539,12 +539,14 @@ body {
     right: 18px;
   }
 
+  .sim-toggle[for='visualStyle'] .sim-setting-help,
   .sim-toggle[for='colorTheme'] .sim-setting-help,
   .sim-toggle[for='referenceToggle'] .sim-setting-help {
     top: calc(100% + 8px);
     bottom: auto;
   }
 
+  .sim-toggle[for='visualStyle'] .sim-setting-help::after,
   .sim-toggle[for='colorTheme'] .sim-setting-help::after,
   .sim-toggle[for='referenceToggle'] .sim-setting-help::after {
     top: -5px;
@@ -887,6 +889,60 @@ body {
   background: var(--accent-hover);
 }
 
+.sim-review, #replayBar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sim-review {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 5px;
+  background: var(--glass);
+  color: var(--glass-text);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-review button, .sim-review select {
+  border-radius: 5px;
+  background: var(--control);
+  color: var(--chrome-text);
+  border: 1px solid var(--control-border);
+  height: 30px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+#replayTime {
+  width: min(32vw, 430px);
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+#replayPlay {
+  width: 65px;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.canvas-frame:has(.sim-welcome:not(.sim-hidden)) .sim-review,
+.canvas-frame:has(#asapStatus:not(.sim-hidden)) .sim-review {
+  display: none;
+}
+
+@media (max-height: 730px) {
+  .sim-settings-menu {
+    max-height: calc(100dvh - 75px);
+    overflow-y: auto;
+  }
+}
+
 .sim-welcome {
   position: absolute;
   left: 12px;
@@ -1122,12 +1178,37 @@ body {
 }
 
 @media (max-width: 900px) {
+  .canvas-frame:has(#replayBar:not([hidden])) .quality-history {
+    bottom: 66px;
+  }
+
   .quality-history {
     top: auto;
     bottom: 12px;
     left: auto;
     right: 12px;
   }
+}
+
+@media (max-width: 640px) {
+  .canvas-frame:has(#replayBar:not([hidden])) .quality-history {
+    bottom: 102px;
+  }
+
+  .sim-review:has(#replayBar:not([hidden])) {
+    width: calc(100% - 24px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  #replayBar:not([hidden]) { display: contents; }
+  #focusView { min-width: 0; }
+  #replayTime { grid-column: 1 / 3; grid-row: 2; width: 100%; }
+  #replayClock { grid-column: 3; grid-row: 2; }
+  #replayLive { grid-column: 4; grid-row: 1; }
+  #replaySpeed { grid-column: 3; grid-row: 1; }
+  #replayPlay { grid-column: 2; grid-row: 1; }
+  .sim-review button, .sim-review select { padding: 0 4px; font-size: 12px; }
 }
 
 /* Narrow windows: short labels keep the bar on one row, and the speed meter

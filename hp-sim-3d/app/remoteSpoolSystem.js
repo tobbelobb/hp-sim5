@@ -526,6 +526,7 @@ export class RemoteSpoolSystem {
           const extrusionEvent = {
             pos: [tip.x, tip.y, Number.isFinite(tip.z) ? tip.z : 0],
             length: command.E,
+            step: world.getResource('researchClock')?.step,
             machineId,
             color,
           };

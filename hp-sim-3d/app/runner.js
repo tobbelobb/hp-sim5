@@ -167,6 +167,7 @@ export function runGame(world, internalSetupScene, options = {}) {
     clock.step += 1;
     clock.time += dt;
     world.setResource('researchClock', clock);
+    world.getResource('activePrintTrack')?.capture(clock.time);
     getRemoteSystem()?.afterPhysicsStep();
   };
 
@@ -341,6 +342,7 @@ export function runGame(world, internalSetupScene, options = {}) {
 
   const resetGame = ({ autoPause = true } = {}) => {
     getRemoteSystem()?.streams.forEach((stream) => stream.cancelWorkerDrain());
+    world.getResource('printReview')?.reset();
     internalSetupScene();
     world.setResource('researchClock', { generation: world.getResource('sceneGeneration'), step: 0, time: 0 });
     for (const system of world.systems) {

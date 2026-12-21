@@ -137,6 +137,7 @@ export function createCommandJobController({
     getRemoteSystem()?.setStreams();
     setPrintActive(false);
     recordFinalQualityAndResetJob();
+    world.getResource('printReview')?.finish();
   }
 
   // Also cancels a job still preparing, which would otherwise start on a cleared world.
@@ -148,6 +149,7 @@ export function createCommandJobController({
 
   // A failed worker fails the whole job, so no machine keeps printing a partial job.
   function handleWorkerError() {
+    world.getResource('printReview')?.reset();
     stopAndClearWorkers();
     setPrintActive(false);
     resetJobTracking();
@@ -244,6 +246,7 @@ export function createCommandJobController({
     hidePrintStatus();
     resetJobTracking();
     beginJob(jobDescriptor);
+    world.getResource('printReview')?.start();
     // File and reference preparation may have finished after deactivation.
     if (suspendedAt !== null) pauseForHost();
     return true;
