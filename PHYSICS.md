@@ -76,6 +76,7 @@ Add a phenomenon here and a row in the map together.
 - E1 Gravity and mover weight (`M666 W`, `winch_mover_weight`)
 - E2 Effector rotation (the platform is a 6-DOF rigid body)
 - E3 Effector inertia, i.e. dynamic forces during accelerations
+- E4 Bed and deposited-bead contact with Coulomb sliding friction (nozzle tip and rigid-frame probes; simulator-only, illustrative unvalidated parameters)
 
 ## Motor and drive
 - M1 Open-loop stepper: detent torque, missed steps

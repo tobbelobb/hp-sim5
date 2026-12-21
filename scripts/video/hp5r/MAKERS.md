@@ -7,7 +7,7 @@ For an existing Makers film, start with the saved nozzle curves, cameras, materi
 Use the repository Python environment, the current host RRF and native solver, Blender 5.3.1, ImageMagick and FFmpeg. The archived paths and Blender sets are local under `output/makers-cycles/{paths,scenes}`. Restore `output/makers-hp5r/studio/Machine.blend` from the canoe source bundle or let the builder extract it from the original Cobalt logo and Running gear projects. For missing binaries run `.venv/bin/python scripts/build_test_artifacts.py rrf native`.
 
 ```bash
-export BLENDER="$HOME/Downloads/blender-5.3.1-linux-x64/blender"
+export BLENDER="${BLENDER:-blender}"
 export OPENBLAS_NUM_THREADS=1
 .venv/bin/python -m scripts.video.hp5r.makers all
 .venv/bin/python -m scripts.video.hp5r.makers chair --studio --blender "$BLENDER"
@@ -66,7 +66,7 @@ Run these commands from the repository root with the archived scenes, paths, rev
 
 ```bash
 export OPENBLAS_NUM_THREADS=1
-b="$HOME/Downloads/blender-5.3.1-linux-x64/blender"
+b="${BLENDER:-blender}"
 .venv/bin/python -m scripts.video.hp5r.reel studio --blender "$b" -j 2
 .venv/bin/python -m scripts.video.hp5r.reel proof --blender "$b"
 .venv/bin/python -m scripts.video.hp5r.reel render --blender "$b"

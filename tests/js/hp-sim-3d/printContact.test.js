@@ -1,4 +1,15 @@
+import fs from 'node:fs';
 import { PrintSurface } from '../../../hp-sim-3d/app/printContact.js';
+import { CONTACT_LAYOUT } from '../../../src/js/cable_joints_3d/rust_physics_engine.js';
+
+test('JS contact layout offsets match Rust layout.rs', () => {
+  const layout = fs.readFileSync('src/wasm/cable_solver/src/layout.rs', 'utf8');
+  for (const [name, offset] of Object.entries(CONTACT_LAYOUT)) {
+    const match = layout.match(new RegExp(`pub const ${name}:\\s*usize\\s*=\\s*(\\d+);`));
+    expect(match).not.toBeNull();
+    expect(Number(match[1])).toBe(offset);
+  }
+});
 
 test('a strand lands on the surface, preserves raw tool coordinates and sets in simulation time', () => {
   const bed = new PrintSurface({ firstHeight: .0006 });

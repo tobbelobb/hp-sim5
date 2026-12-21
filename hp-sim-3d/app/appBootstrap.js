@@ -15,6 +15,7 @@ import { createMachineSceneController } from './machineSceneController.js';
 import { createCommandJobController } from './commandJobController.js';
 import { createExternalCommandController, normalizeWsUrl } from './externalCommandSocket.js';
 import { PrintContact } from './printContact.js';
+import { RustPhysicsEngine } from '../../src/js/cable_joints_3d/rust_physics_engine.js';
 import { bindPrintReview } from './printReview.js';
 import { FlightRecorder } from './flightRecorder.js';
 import { createResearchControls, attachResearchControls } from './researchControls.js';
@@ -319,7 +320,14 @@ export function createHpSimApp({
         && !flightRecorder.extendedReference;
       runtime.start(() => {
         controllers.machines.rebuildScene();
-        if (interactive) world.setResource('printContact', new PrintContact(world));
+        if (interactive) {
+          const backend = world.getResource('cableSolverBackend');
+          if (!backend || backend instanceof RustPhysicsEngine) {
+            world.setResource('printContact', new PrintContact(world));
+          } else {
+            console.warn('hp-sim-3d: printContact requires RustPhysicsEngine; skipping contact installation.');
+          }
+        }
       }, {
         onTimeScaleChange: (scale) => controllers.commands.handleRuntimeTimeScaleChange(scale),
       });

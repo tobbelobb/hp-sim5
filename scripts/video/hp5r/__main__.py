@@ -1,7 +1,6 @@
 """Run a K6 job in isolation or bake selected steps of an existing take."""
 
 from argparse import ArgumentParser, ArgumentTypeError
-import csv
 from pathlib import Path
 import subprocess
 import shutil
@@ -12,7 +11,7 @@ from scipy.io.wavfile import write
 from .recording import capture
 from .machine import compile_job, fixed_machine
 from .motion import bake
-from .drives import drives, synthesize, RATE, DRUMS
+from .drives import drives, synthesize, write_frames_csv, RATE
 from .sag import String
 
 
@@ -60,13 +59,7 @@ def edit(args):
         y *= 0.65 / max(abs(y).max(), 1.0e-9)
         write(directory / "motors.wav", RATE, y.astype("f"))
         layout.update(cuts=cuts, fps=args.fps)
-        with (directory / "frames.csv").open("w", newline="") as f:
-            writer = csv.writer(f)
-            writer.writerow(
-                ["frame", "sim_step", "recording_s", "audio_sample"] + [k + "_rev_s" for k in DRUMS]
-            )
-            for i, k in enumerate(steps):
-                writer.writerow([i + 1, k, k * meta["dt"], i * (RATE // args.fps), *frame_rates[i]])
+        write_frames_csv(directory / "frames.csv", steps, meta["dt"], frame_rates, fps=args.fps)
 
     model = String(density=args.density, drag=args.drag, quadratic_drag=args.quadratic_drag)
     bake(args.recording, steps, directory, model, extra=sound)

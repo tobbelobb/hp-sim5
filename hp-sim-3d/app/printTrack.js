@@ -8,12 +8,16 @@ import { ExtruderComponent } from './hangprinter_extruder.js';
 // extrusion list stay in the current scene. Never seek the solver itself.
 export class PrintTrack {
   constructor(world, budget = 112 * 1024 * 1024) {
+    this.world = world;
+    this.structureVersion = world.structureVersion;
+    this.stopped = false;
     this.frames = [];
     this.interval = .04;
     const copies = new Map(), bindings = [];
+    const snapshotIds = new Set(world.entities.keys());
     this.display = {
       structureVersion: world.structureVersion,
-      query: types => world.query(types),
+      query: types => world.query(types).filter(id => snapshotIds.has(id)),
       getComponent: (id, type) => copies.get(type)?.get(id) ?? world.getComponent(id,type),
       getResource: key => key === 'cableSolverBackend' ? this.backend : world.getResource(key),
       visibleExtrusions: 0,
@@ -73,16 +77,22 @@ export class PrintTrack {
     });
     this.bindings = bindings;
     this.limit = Math.max(4, Math.floor(budget / (4*bindings.length + 128)));
-    this.capture(0);
+    this.capture(world.getResource?.('researchClock')?.time ?? 0);
   }
 
   capture(time, final = false) {
+    if (this.stopped || this.world.structureVersion !== this.structureVersion) {
+      this.stopped = true;
+      return;
+    }
     const previous = this.frames.at(-1);
     if (previous && (time <= previous.time || (!final && time - previous.time < this.interval - 1e-8))) return;
     if (this.frames.length >= this.limit) {
       // Preserve the entire time span on long jobs by halving sample density.
       this.frames = this.frames.filter((_,i) => i % 2 === 0);
       this.interval *= 2;
+      const kept = this.frames.at(-1);
+      if (kept && !final && time - kept.time < this.interval - 1e-8) return;
     }
     const data = new Float32Array(this.bindings.length);
     for (let i=0; i<data.length; ++i) data[i] = this.bindings[i][0]();

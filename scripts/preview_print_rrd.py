@@ -3,6 +3,7 @@ import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
+import signal
 import sys
 import tempfile
 
@@ -107,7 +108,13 @@ def preview(path):
     return dict(version=1, tracks=tracks)
 
 
+def _handle_termination(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
 if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, _handle_termination)
+    signal.signal(signal.SIGINT, _handle_termination)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('recording', help='Local .rrd file or - for stdin')
     args = parser.parse_args()

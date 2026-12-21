@@ -1,12 +1,13 @@
-import { Group } from 'three';
-import { World, PositionComponent, OrientationComponent } from '../../../src/js/cable_joints_3d/ecs.js';
+import { BoxGeometry, Group } from 'three';
+import { World, PositionComponent, OrientationComponent, SceneEntityInfoComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 import Vector3 from '../../../src/js/cable_joints_3d/vector3.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
 import { readBeadDimensions } from '../../../hp-sim-3d/app/inspectionToolsController.js';
-import { bindPrintReview } from '../../../hp-sim-3d/app/printReview.js';
+import { bindPrintReview, timestamp } from '../../../hp-sim-3d/app/printReview.js';
 import { PrintTrack } from '../../../hp-sim-3d/app/printTrack.js';
 import { Deposits } from '../../../src/js/cable_joints_3d/strand_batch.js';
+import { WorkshopMounts } from '../../../src/js/cable_joints_3d/workshop_mounts.js';
 
 test('Follow nozzle survives the print rebuild and tracks the replacement tool until Reset', () => {
   const world = new World();
@@ -156,4 +157,58 @@ test('the overview samples each machine independently and maps every event to a 
   expect(batch.pointEnds).toEqual([]);
   expect(batch.coarseHeads.size).toBe(0);
   batch.dispose();
+});
+
+test('timestamp includes hours above one hour and printReview respects keepReplay even with open Rerun socket', () => {
+  expect(timestamp(65.25)).toBe('1:05.25');
+  expect(timestamp(3661.5)).toBe('1:01:01.50');
+
+  const world = new World();
+  world.setResource('flightRecorder', { socket: { readyState: 1 } });
+  const elements = new Map();
+  const document = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { checked: false, addEventListener(name, fn) { this[name] = fn; } });
+      return elements.get(id);
+    },
+  };
+  bindPrintReview({ document, world, runtime: { getGameControls: () => ({ pause() {} }) }, view: {} });
+  const review = world.getResource('printReview');
+  review.start();
+  expect(world.getResource('activePrintTrack')).toBeNull();
+  document.getElementById('keepReplay').checked = true;
+  review.start();
+  expect(world.getResource('activePrintTrack')).toBeInstanceOf(PrintTrack);
+});
+
+test('PrintTrack uses clock start time, stops capturing on topology changes and keeps even spacing after halving', () => {
+  const world = new World();
+  world.setResource('researchClock', { time: 1.25 });
+  const track = new PrintTrack(world, 640);
+  expect(track.frames[0].time).toBe(1.25);
+  for (let i = 1; i <= 12; i++) track.capture(1.25 + i * .04);
+  for (let i = 1; i < track.frames.length; i++) {
+    expect(track.frames[i].time - track.frames[i - 1].time).toBeCloseTo(track.interval, 8);
+  }
+  const before = track.frames.length;
+  world.structureVersion += 1;
+  track.capture(10, true);
+  expect(track.stopped).toBe(true);
+  expect(track.frames.length).toBe(before);
+});
+
+test('WorkshopMounts rebuilds on structureVersion change and skips missing positions without throwing', () => {
+  const world = new World();
+  world.setResource('sceneGeneration', 1);
+  const anchor = world.createEntity();
+  world.addComponent(anchor, new SceneEntityInfoComponent('AnchorA', ['Anchor']));
+  world.addComponent(anchor, new PositionComponent(0, 0, .2));
+  const mounts = new WorkshopMounts(new Group(), new BoxGeometry(1, 1, 1));
+  mounts.update(world, 0);
+  expect(mounts.stations).toHaveLength(1);
+  // Remove PositionComponent without changing sceneGeneration or bodyCount.
+  world.removeComponent(anchor, PositionComponent);
+  expect(() => mounts.update(world, 0)).not.toThrow();
+  expect(mounts.stations).toHaveLength(0);
+  mounts.dispose();
 });
