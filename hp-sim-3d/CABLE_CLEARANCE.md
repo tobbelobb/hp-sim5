@@ -57,6 +57,11 @@ radii and contact with earlier layers. A longer tool increases tip displacement
 under tilt and changes the lever arm for contact forces. The simulation
 retains the original mass and inertia.
 
+## Open physics work
+
+- [Tool mechanics](../physics/work_packages/tool-mechanics.md) measures the cost of the longer lever arm, including tilt, contact and possible changes to mass and stiffness.
+- [Print clearance](../physics/work_packages/print-clearance.md) checks moving spans against the bed and earlier layers, then compares candidate lifts with the tracking results.
+
 ## Historical runs
 
 Use `?installation=original` for the authored installation in the web UI.
