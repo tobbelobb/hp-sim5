@@ -1,7 +1,6 @@
 """Plan HP5r passes from the archived Makers curves, or run one cached take."""
 
 import argparse
-import csv
 import json
 from pathlib import Path
 import subprocess
@@ -194,43 +193,40 @@ def prepare(rrd, out, info, paths, stretch):
         write(out / "motors.wav", drives.RATE, audio.astype("f"))
         report["pass_errors_mm"] = []
         pose = Rotation.from_euler("z", info["yaw"], degrees=True)
-        with (out / "frames.csv").open("w", newline="") as f:
-            log = csv.writer(f)
-            log.writerow(
-                [
-                    "frame",
-                    "pass",
-                    "source_frame",
-                    "sim_step",
-                    "recording_s",
-                    "sample",
-                    *drives.DRUMS,
-                ]
+        extra_rows = []
+        for i, (p, g) in enumerate(zip(info["passes"], groups)):
+            a, b = cuts[i : i + 2]
+            path = paths[f"path{i}"]
+            length = np.r_[0, np.cumsum(motion.norm(np.diff(path, axis=0)))]
+            progress = data[recording.FEED].ravel()[g].cumsum() / p["ram_mm"]
+            expected = np.column_stack(
+                [np.interp(progress * length[-1], length, v) for v in path.T]
             )
-            for i, (p, g) in enumerate(zip(info["passes"], groups)):
-                a, b = cuts[i : i + 2]
-                path = paths[f"path{i}"]
-                length = np.r_[0, np.cumsum(motion.norm(np.diff(path, axis=0)))]
-                progress = data[recording.FEED].ravel()[g].cumsum() / p["ram_mm"]
-                expected = np.column_stack(
-                    [np.interp(progress * length[-1], length, v) for v in path.T]
+            error = 1000 * motion.norm(data[recording.POINT][g] - expected).max()
+            report["pass_errors_mm"].append(float(error))
+            if error > max(2.0, p["radius_m"] * 500):
+                raise ValueError(
+                    f"Pass {i} deviates by {error:.2f} mm. Check the fixed layout or reduce speed."
                 )
-                error = 1000 * motion.norm(data[recording.POINT][g] - expected).max()
-                report["pass_errors_mm"].append(float(error))
-                if error > max(2.0, p["radius_m"] * 500):
-                    raise ValueError(
-                        f"Pass {i} deviates by {error:.2f} mm. Check the fixed layout or reduce speed."
-                    )
-                nodes = np.unique(np.r_[np.arange(g[0], g[-1], 5), steps[a:b], g[-1]])
-                tracks[f"course{i}"] = (
-                    pose.apply(data[recording.POINT][nodes]) * info.get("model_scale", 1.0)
-                    + info["origin_m"]
-                    - [0, 0, p["lead_m"]]
-                )
-                tracks[f"time{i}"] = nodes * meta["dt"]
-                tracks[f"sample{i}"] = np.searchsorted(nodes, steps[a:b])
-                for j, q in enumerate(np.linspace(p["start"], p["stop"] - 1, b - a), a):
-                    log.writerow([j + 1, i, q, steps[j], steps[j] * meta["dt"], 1920 * j, *rps[j]])
+            nodes = np.unique(np.r_[np.arange(g[0], g[-1], 5), steps[a:b], g[-1]])
+            tracks[f"course{i}"] = (
+                pose.apply(data[recording.POINT][nodes]) * info.get("model_scale", 1.0)
+                + info["origin_m"]
+                - [0, 0, p["lead_m"]]
+            )
+            tracks[f"time{i}"] = nodes * meta["dt"]
+            tracks[f"sample{i}"] = np.searchsorted(nodes, steps[a:b])
+            for q in np.linspace(p["start"], p["stop"] - 1, b - a):
+                extra_rows.append((i, q))
+        drives.write_frames_csv(
+            out / "frames.csv",
+            steps,
+            meta["dt"],
+            rps,
+            fps=25,
+            extra_columns=("pass", "source_frame"),
+            extra_rows=extra_rows,
+        )
         if any(report["missed_steps"].values()):
             raise ValueError("Missed steps. Check the profile before rendering.")
 
@@ -288,7 +284,9 @@ def run(args, slug, rig):
     identities["revision"] = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
     ).strip()
-    if args.fresh or not (
+    dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()
+    identities["dirty"] = bool(dirty)
+    if args.fresh or dirty or not (
         stamp.exists()
         and take.exists()
         and can.exists()

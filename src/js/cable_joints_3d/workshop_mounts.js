@@ -28,6 +28,7 @@ export class WorkshopMounts {
 
   _build(world) {
     this.version = world.getResource('sceneGeneration');
+    this.structureVersion = world.structureVersion;
     this.bodyCount = world.query([RigidBodyComponent]).length;
     this._clearHolders();
     this.stations = [];
@@ -74,15 +75,21 @@ export class WorkshopMounts {
 
   update(world,floor) {
     if (!this.mesh || this.version !== world.getResource('sceneGeneration')
+        || this.structureVersion !== world.structureVersion
         || this.bodyCount !== world.query([RigidBodyComponent]).length) this._build(world);
     this.mesh.count = 0;
-    const pos = id => world.getComponent(id,PositionComponent).pos;
+    const pos = id => world.getComponent(id,PositionComponent)?.pos;
     for (const [id,mesh] of this.holders) {
-      mesh.position.copy(pos(id));
-      mesh.quaternion.copy(world.getComponent(id,OrientationComponent).quaternion);
+      const p = pos(id);
+      const q = world.getComponent(id,OrientationComponent)?.quaternion;
+      if (!p || !q) continue;
+      mesh.position.copy(p);
+      mesh.quaternion.copy(q);
     }
     for (const [id,spool] of this.stations) {
-      const p = pos(id), h = p.z-floor;
+      const p = pos(id);
+      if (!p) continue;
+      const h = p.z-floor;
       // Leave high returns unobstructed. A floor stand would cross the work.
       if (h < .015 || h > .6) continue;
       const r = world.getComponent(id,RadiusComponent)?.radius || .01;

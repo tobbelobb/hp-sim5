@@ -108,7 +108,7 @@ complete schema implementation. Entity fields are:
 | 44–46 | Local cable-plane normal |
 | 47–48 | Motor stiffness and stiffness·dt² for the cable solve (Rust) |
 | 49–57 | Local member flags, parent body index, presence flags for position, quaternion, previous position, previous quaternion, angular update, spin, torque mode |
-| 58–68 | Cable damping, torque and stiffness on the spool; 61 reserved; spin and dirty flags; encoder angle and presence; load mask (Rust) |
+| 58–68 | Cable damping, torque and stiffness on the spool; 61 `CONTACT_FRICTION` (Coulomb sliding friction μ, dimensionless, ≤ 0 disables); spin and dirty flags; encoder angle and presence; load mask (Rust) |
 | 69–74 | Linear velocity, angular velocity |
 | 75 | Flags: velocity 1, angular velocity 2, gravity 4, spool 8, motor 16, body 32, inertia 64, mass 128, cable link 256, local cable axis 512, radius 1024, bearing friction 2048, swivel pulley 4096 |
 | 76–89 | Spool local axis/reference quaternion, body synced position/quaternion |
@@ -119,7 +119,7 @@ complete schema implementation. Entity fields are:
 | 128–136 | Public ID, machine index, servo integral torque, member order, servo error, knot presence, drive torque, count of path-specific knots, servo engaged |
 | 137–143 | Bearing friction torque, swivel entry point and axis |
 | 144–147 | Swivel feed entity, motor passive damping, drive stiffness and start speed (Rust) |
-| 148–159 | Reserved |
+| 148–159 | Optional tool/frame contact: 148 `NOZZLE_ACTIVE` (flag), 149–151 `TIP_LOCAL` (tip offset in carrier frame, m), 152 `MATERIAL_TOP` (bead effective top height, world m), 153 `MATERIAL_COMPLIANCE` (bead normal compliance, m/N), 154 `BED_FORCE` (output normal bed load, N), 155 `MATERIAL_FORCE` (output normal bead load, N), 156 `BACKING_TOP` (underlying course effective top height, world m), 157 `BACKING_COMPLIANCE` (backing incremental normal compliance, m/N), 158 `BED_RADIUS` (spherical bed-probe radius on a rigid member, m; 0 disables), 159 `CONTACT_LOAD` (output total normal load on this probe for tangential friction, N) |
 
 Optional motor friction parameters and absent missed-step reference offsets use
 NaN sentinels internally; these are not non-finite physical observations.
@@ -186,6 +186,18 @@ The engine sums the resulting translations and angular impulses before moving ea
 or shaft. Position motors that exceed their final drive limit are saturated and the step
 is retried from its initial state, retaining passive losses. Fixed-guide radial spans
 with an independent point mass are limited by the distance to the guide.
+
+Optional unilateral contact rows (`solver.rs`) share the same complementarity solve as
+the cable rows: each active nozzle (`NOZZLE_ACTIVE != 0`) adds a rigid bed row at
+`z = 0` (`BED_FORCE`) and, when configured, compliant bead and backing rows
+(`MATERIAL_TOP`/`MATERIAL_COMPLIANCE`, `BACKING_TOP`/`BACKING_COMPLIANCE`, reporting
+`MATERIAL_FORCE`), while rigid-frame members with `BED_RADIUS > 0` and `PARENT >= 0`
+add culled rigid bed-probe rows. Contact rows with no mobile degrees of freedom are
+skipped. After velocity reconstruction, active rigid bed contacts arrest upward
+separation velocity (`arrest_bed_rebound`) so pre-existing penetration does not launch
+the effector, and each loaded contact with `CONTACT_FRICTION > 0` applies one
+clamped Coulomb tangential friction impulse (`contact_friction`) without reversing
+slip or damping normal motion.
 
 `tests/solver.rs` checks analytic stretch and damping, passive energy, net torque
 on a shared drum, and the original HP3/HP4 order-sensitive steps. To time a recorded

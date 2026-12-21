@@ -16,7 +16,7 @@ class String:
     density: float = 0.00062  # kg / m, film estimate
     drag: float = 18.0  # s^-1
     quadratic_drag: float = 85.0  # m^-1
-    gravity: float = 9.81  # m / s^2
+    gravity: float = 9.82  # m / s^2
     minimum_span: float = 0.35  # m, short internal runs use their contact geometry
 
 

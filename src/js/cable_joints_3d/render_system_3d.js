@@ -845,7 +845,7 @@ export class RenderSystem3D {
     const deposits = this.workshop?.deposits;
     // At room scale the round bead is subpixel. Keep using the cheap
     // point shader there and build raised strands only for inspection.
-    const bead = this.referenceMetadata?.bead ?? world.getResource('printContact')?.tools.values().next().value?.surface;
+    const bead = this.referenceMetadata?.bead ?? world.getResource('printContact')?.primarySurface;
     const detailed = deposits && this.getViewPlaneMetrics().worldUnitsPerPixel < (bead?.width || .0008) * 1.25;
     if (extrusions.length === this.drawnExtrusionCount && this.visibleExtrusions === visible &&
         detailed === this.detailedPrint) return;

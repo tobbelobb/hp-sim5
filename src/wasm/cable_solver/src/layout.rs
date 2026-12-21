@@ -55,7 +55,9 @@ pub mod entity {
     pub const CABLE_LOAD_DAMPING: usize = 58;
     pub const CABLE_LOAD_TORQUE: usize = 59;
     pub const CABLE_LOAD_STIFFNESS: usize = 60;
-    // Slot 61 is unused.
+    /// Coulomb sliding friction coefficient μ for bed/material contact at this
+    /// probe or tool (dimensionless, ≤ 0 disables tangential friction).
+    pub const CONTACT_FRICTION: usize = 61;
     /// Whether `SPIN_REFERENCE` holds a step-start orientation.
     pub const HAS_SPIN_REFERENCE: usize = 62;
     /// Set when the cable solve moved, rotated or re-posed the member.
