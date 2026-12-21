@@ -36,7 +36,7 @@
                 <button id="referenceReplayBtn" type="button" class="sim-start" title="Replay PlaneA cable-position targets" hidden>Replay targets</button>
                 <button id="encoderReplayBtn" type="button" class="sim-start" title="Replay PlaneA measured encoder positions" hidden>Replay encoders</button>
                 <button id="printSquareBtn" type="button" class="sim-start"><span class="sim-label-long">Print </span>Squares</button>
-                <button id="uploadBtn" type="button" class="sim-upload sim-start">Upload<span class="sim-label-long"> File</span></button>
+                <button id="uploadBtn" type="button" title="Open a print, machine or recorded flight (.rrd or .hp5.json)" class="sim-upload sim-start">Upload<span class="sim-label-long"> File</span></button>
               </div>
               <div class="sim-machines" data-open="false">
                 <button
@@ -153,7 +153,7 @@
             <input
               type="file"
               id="gcodeFile"
-              accept=".can,.serial,.csv,.txt,.usda,.gcode,.gc,.stl,.3mf,.obj"
+              accept=".can,.serial,.csv,.txt,.usda,.gcode,.gc,.stl,.3mf,.obj,.rrd,.hp5.json"
               data-reference-presets="Hangprinter_logo6=hangprinterLogo,draw_squares_bigger=straightMovesBigger,draw_squares=straightMoves"
               data-reference-extensions=".txt,.serial,.csv,.can"
               hidden

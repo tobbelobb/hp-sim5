@@ -141,6 +141,16 @@ pub mod entity {
     pub const DRIVE_STIFFNESS: usize = 146;
     /// A position motor's speed when its step starts.
     pub const START_SPEED: usize = 147;
+    /// Optional point tool in the carrier frame. Surface heights in world metres,
+    /// normal compliance in m/N, output reactions in N.
+    pub const NOZZLE_ACTIVE: usize = 148;
+    pub const TIP_LOCAL: usize = 149;
+    pub const MATERIAL_TOP: usize = 152;
+    pub const MATERIAL_COMPLIANCE: usize = 153;
+    pub const BED_FORCE: usize = 154;
+    pub const MATERIAL_FORCE: usize = 155;
+    pub const BACKING_TOP: usize = 156;
+    pub const BACKING_COMPLIANCE: usize = 157;
     pub const LEN: usize = 160;
 }
 

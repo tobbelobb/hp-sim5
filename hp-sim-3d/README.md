@@ -67,10 +67,8 @@ ASAP. It uses a separate display copy of poses, tool locations, cable contacts,
 forces and stored lengths. A count selects the visible prefix of the original
 extrusion events. To keep the whole duration, sample density halves when the
 pose buffer reaches its approximate budget (112 MiB, 32 MiB for coarse
-pointers). The extrusion log and rendering buffers are separate. The browser
-does not import saved `.rrd` files. Use Rerun for those. The browser flight
-recorder's geometry stream lacks the full deposition and material histories
-needed to reproduce this view from that file alone.
+pointers). The extrusion log and rendering buffers are separate. For saved flights, see
+[Open a recorded print](FLIGHT_RECORDER.md#open-a-recorded-print).
 
 ### What the picture represents
 
@@ -81,8 +79,39 @@ wraps. Wound turns show occupancy without tracking individual ink marks.
 At a distance, lines have a minimum screen width and the print uses spaced
 points. Close views use raised strands. Explicit millimetre widths and heights
 in a matching PrusaSlicer reference set the nominal strand dimensions,
-otherwise the width defaults to 0.8 mm. No material flow or new collisions
-are simulated. Software rasterizers skip the dynamic shadow map.
+otherwise the width defaults to 0.8 mm and height to 0.4 mm. Software
+rasterizers skip the dynamic shadow map.
+
+### Bed and material contact
+
+Browser print jobs with a rigid effector use contact in both visual styles.
+The bed is a horizontal plane at Z = 0. Each machine has its own surface.
+The solver adds a unilateral normal row at the rigid tool tip alongside the
+cable rows. The tip lever arm couples contact to body rotation, so loads can
+change the motion and print quality. The normal force is the impulse-like
+position multiplier divided by the squared substep duration. See
+[Müller et al. on rigid body XPBD](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
+
+Positive extrusion deposits a circular footprint on a sparse height grid.
+A column can receive a new course after two bead widths of travel since its
+last hit. The vertical gap sets the retained thickness, from 40% to 100% of
+the nominal layer height. The rendered centre is stored as `landedPos`.
+The original tool observation stays in `pos`.
+
+Fresh material compresses against the tip. Effective stiffness increases from
+1,000 to 50,000 N/m over three simulated seconds, following a smooth cubic.
+A second contact adds the older layer's extra stiffness below the new course.
+The values are illustrative. Time-dependent stiffness is a simplification
+inspired by [early-age extrusion experiments](https://link.springer.com/article/10.1617/s11527-021-01800-z).
+There is no calibrated thermal or rheological model. The point probe samples
+XY at substep start. Fast travel can skip fine features. Landing is immediate
+and vertical, with no bridging, friction, volume conservation or lateral flow.
+
+Headless JS callers opt in with `createHeadlessWorld(scene, { printContact: true })`
+or supply `printContact: { bead: { width, height, firstWidth, firstHeight },
+material: { hot, solid, setTime } }` in metres, N/m and seconds. Use a single
+rigid body per tool with authored centre sources. Kinematic reference playback
+and ordinary calibration runs omit this model.
 
 ## Simulation settings
 

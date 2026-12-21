@@ -254,6 +254,21 @@ class FlightRecording:
                 self.styles[path] = names
             columns(path, rr.Scalars, scalars=values)
 
+        for tool in sample.get("tools", []):
+            machine = tool["machine"]
+            root = f"world/machines/{machine}"
+            columns(f"{root}/tool_points/tip", rr.Points3D, positions=[tool["tip"]],
+                    colors=[[255, 180, 40]], radii=[.003])
+            path = f"{root}/extrusions/deposits"
+            deposits = tool["deposits"]
+            if deposits:
+                columns(path, rr.Points3D, positions=deposits,
+                        colors=[[200, 80, 30]] * len(deposits), radii=[.001] * len(deposits))
+            elif path in self.paths:
+                current_paths.add(path)
+            if "forces" in tool:
+                series(f"contact/{machine}", ["Bed (N)", "Material (N)"], tool["forces"])
+
         for frame in sample["frames"]:
             path = frame["path"]
             if path not in self.paths:
