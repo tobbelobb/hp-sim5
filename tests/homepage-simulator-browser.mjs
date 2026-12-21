@@ -97,7 +97,21 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   await page.mouse.wheel(0, 120);
   await page.waitForFunction(y => scrollY > y, initialY);
   await center();
-  await activate.click();
+  // Pointing at the idle simulator shows the hint, and the first click both
+  // activates it and reaches the control underneath.
+  const hint = host.locator('.activate-hint');
+  const toggle = await sim.locator('#printToggle').boundingBox();
+  await page.mouse.move(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+  await hint.evaluate(el => new Promise(resolve => {
+    const check = () => getComputedStyle(el).opacity === '1' ? resolve() : requestAnimationFrame(check);
+    check();
+  }));
+  await page.mouse.click(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+  await sim.locator('#printToggle[aria-expanded="true"]').waitFor({ state: 'attached' });
+  assert.equal(await activate.isVisible(), false);
+  await sim.locator('#printToggle').click();
+  await sim.locator('#printToggle[aria-expanded="false"]').waitFor({ state: 'attached' });
+  await host.hover();
   await frame.evaluate(() => document.addEventListener('wheel', e => { window.zoomed = e.defaultPrevented; }, { once: true }));
   const activeY = await scroll();
   await page.mouse.wheel(0, -100);
