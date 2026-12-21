@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {
-  PositionComponent, RadiusComponent, RigidBodyComponent, SceneEntityInfoComponent,
+  OrientationComponent, PositionComponent, RadiusComponent, RigidBodyComponent, SceneEntityInfoComponent,
 } from './ecs.js';
 
-const Y = new THREE.Vector3(0,1,0);
+import { bearingHolders } from './bearing_holders.js';
 
 // Visual mounting stock, not simulated colliders. Stay within one rigid body
 // when finding the corner that carries a wheel or line guide.
@@ -14,32 +14,35 @@ export class WorkshopMounts {
     this.material = new THREE.MeshStandardMaterial({ roughness: .41, metalness: .58 });
     this.pose = new THREE.Object3D();
     this.color = new THREE.Color();
-    this.dir = new THREE.Vector3();
-    this.a = new THREE.Vector3();
-    this.b = new THREE.Vector3();
+    this.holders = new Map();
+    this.stock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .62 });
+  }
+
+  _clearHolders() {
+    for (const mesh of this.holders.values()) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+    }
+    this.holders.clear();
   }
 
   _build(world) {
-    this.version = world.structureVersion;
-    this.supports = [];
+    this.version = world.getResource('sceneGeneration');
+    this.bodyCount = world.query([RigidBodyComponent]).length;
+    this._clearHolders();
     this.stations = [];
     const tags = id => world.getComponent(id,SceneEntityInfoComponent)?.tags ?? [];
-    const pos = id => world.getComponent(id,PositionComponent)?.pos;
     const moving = new Set();
     for (const id of world.query([RigidBodyComponent])) {
       const members = world.getComponent(id,RigidBodyComponent).members;
-      const corners = members.filter(i => tags(i).includes('Attachment') && pos(i));
-      for (const i of members) {
-        moving.add(i);
-        const point = pos(i);
-        if (!point || !tags(i).some(t => t === 'Wheel' || t === 'Pinhole')) continue;
-        let best = .12, owner;
-        for (const j of corners) {
-          const dist = point.distanceTo(pos(j));
-          if (dist < best) { best = dist; owner = j; }
-        }
-        if (owner != null) this.supports.push([i,owner]);
-      }
+      for (const child of members) moving.add(child);
+      const geometry = bearingHolders(world, members);
+      if (!geometry) continue;
+      const mesh = new THREE.Mesh(geometry, this.stock);
+      mesh.name = 'Bearing holders';
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.holders.set(id, mesh);
+      this.parent.add(mesh);
     }
     for (const i of world.query([SceneEntityInfoComponent,PositionComponent])) {
       if (moving.has(i)) continue;
@@ -48,7 +51,7 @@ export class WorkshopMounts {
     }
     this.mesh?.removeFromParent();
     this.mesh?.dispose();
-    const capacity = this.supports.length*2 + this.stations.length*8 + 4;
+    const capacity = this.stations.length*8 + 4;
     this.mesh = new THREE.InstancedMesh(this.geometry,this.material,capacity);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -69,31 +72,14 @@ export class WorkshopMounts {
     this.mesh.setColorAt(this.mesh.count++,this.color.set(tint));
   }
 
-  _bar(a,b,width,tint) {
-    const length = this.dir.subVectors(b,a).length();
-    if (length < 1e-6) return;
-    this.pose.quaternion.setFromUnitVectors(Y,this.dir.divideScalar(length));
-    this.pose.position.addVectors(a,b).multiplyScalar(.5);
-    this.pose.scale.set(width,length,width);
-    this._add(tint);
-  }
-
-  update(world,render,floor) {
-    if (!this.mesh || this.version !== world.structureVersion) this._build(world);
+  update(world,floor) {
+    if (!this.mesh || this.version !== world.getResource('sceneGeneration')
+        || this.bodyCount !== world.query([RigidBodyComponent]).length) this._build(world);
     this.mesh.count = 0;
     const pos = id => world.getComponent(id,PositionComponent).pos;
-    for (const [id,corner] of this.supports) {
-      const p = pos(id), c = pos(corner), wheel = render.circleMeshes.get(id);
-      this.a.copy(p);
-      if (wheel?.geometry === render.workshop.wheel) {
-        this.dir.copy(Y).applyQuaternion(wheel.quaternion);
-        this.b.subVectors(c,p);
-        this.a.addScaledVector(this.dir, (this.dir.dot(this.b)<0 ? -1 : 1) * (wheel.scale.y*.7+.0025));
-        this._bar(p,this.a,.002,0xb5b6b2);
-      } else {
-        this.a.lerp(c, Math.min(1,.0035/Math.max(.00001,this.a.distanceTo(c))));
-      }
-      this._bar(this.a,c,wheel ? .0038 : .002,0x354352);
+    for (const [id,mesh] of this.holders) {
+      mesh.position.copy(pos(id));
+      mesh.quaternion.copy(world.getComponent(id,OrientationComponent).quaternion);
     }
     for (const [id,spool] of this.stations) {
       const p = pos(id), h = p.z-floor;
@@ -118,6 +104,8 @@ export class WorkshopMounts {
   }
 
   dispose() {
+    this._clearHolders();
+    this.stock.dispose();
     this.mesh?.dispose();
     this.material.dispose();
   }
