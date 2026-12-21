@@ -14,6 +14,13 @@ For a photographic treatment of an existing shot, use the [single-shot LTX Colab
 
 For an earlier example of visible cord travel and sheave rotation, see the [Running gear Cycles workflow](../scripts/video/cycles/README.md). The first LTX trial followed the bracket closely while the texture on the cord appeared stationary. A good match of the cord centerline cannot verify sliding. Follow a mark on the braid through an eye and back and a mark on the rim past a stationary axle bolt.
 
+## Homepage videos
+
+Keep the exported films outside Git. Before building the homepage for deployment,
+place `hp5r.mp4`, `where-the-lines-meet.mp4` and `makers.mp4` in
+`hangprinter-org/images/`. A clean checkout builds without the exports, but
+visitors need the video files at those paths for playback.
+
 ## Mechanical continuity
 
 * Choose the machine independently of the setting. Moving off the dock once silently replaced the grooved sheaves, ceramic guides, cheeks, shoulder hardware, loom and winding with old geometry. Keep the hardware enabled and run the moving rim/support mesh intersection test in the Blender project. Inspect frames near maximum displacement too.
