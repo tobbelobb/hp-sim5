@@ -1,4 +1,6 @@
+import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -97,3 +99,28 @@ def test_rrf_interrupted_output_copy_preserves_previous_job(tmp_path, firmware_s
     assert compile_gcode.main([str(source)]) == 1
     assert target.read_bytes() == b'previous job'
     assert set(tmp_path.iterdir()) == {source, target}
+
+
+@pytest.mark.parametrize('motion,seconds', [
+    ('G4 P95000', 95),
+    ('G4 P200000', 200),
+    ('G1 X190 F120', 95),  # Only the extruder waits for the entire travel.
+])
+def test_klipper_preserves_long_idle_before_extrusion(tmp_path, motion, seconds):
+    problem = compile_gcode.missing_prerequisite('klipper')
+    if problem or not shutil.which('node'):
+        pytest.skip(problem or 'Playback needs Node')
+    job = tmp_path / 'idle.gcode'
+    job.write_text(f'M109 S200\nM83\nG28\nG1 Z50 F6000\nG1 E1 F600\n{motion}\nG1 Y100 F3000 E20\n')
+    assert compile_gcode.main([str(job), '--machine', 'hp4', '--firmware', 'klipper']) == 0
+    schedule = tmp_path / 'schedule.json'
+    subprocess.run(['node', 'scripts/headless_commands.mjs', str(job.with_suffix('.serial')),
+                    str(schedule), '0.002'], cwd=ROOT, check=True)
+    tick = 0
+    extrusion = []
+    for entry in json.loads(schedule.read_text()):
+        if any(move.get('E', 0) > 0 for move in entry.get('commands', [entry])):
+            extrusion.append(tick * 0.002)
+        tick += entry['steps'] if entry['type'] == 'Idle' else 1
+    assert tick * 0.002 == pytest.approx(seconds + 3, abs=0.3)
+    assert max(b - a for a, b in zip(extrusion, extrusion[1:])) == pytest.approx(seconds, abs=0.2)
