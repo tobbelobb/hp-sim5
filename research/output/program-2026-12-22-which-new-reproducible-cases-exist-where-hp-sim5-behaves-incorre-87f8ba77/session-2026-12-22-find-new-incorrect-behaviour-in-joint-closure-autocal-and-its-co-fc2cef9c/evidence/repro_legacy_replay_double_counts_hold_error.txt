@@ -1,0 +1,13 @@
+benchmark_923c2baa_hangprinter_3
+  as recorded                        held range vs encoder: max 0.0387 mm (tolerance 0.001) FAIL | accepted True, anchor error 0.88 mm, omitted path error 0.058 mm
+  control: errors rebased to target  held range vs encoder: max 0.0000 mm (tolerance 0.001) PASS | accepted True, anchor error 0.13 mm, omitted path error 0.003 mm
+mesh_benchmark_ac9000fe_hangprinter_4
+  as recorded                        held range vs encoder: max 0.0288 mm (tolerance 0.001) FAIL | accepted True, anchor error 0.55 mm, omitted path error 0.016 mm
+  control: errors rebased to target  held range vs encoder: max 0.0000 mm (tolerance 0.001) PASS | accepted True, anchor error 0.50 mm, omitted path error 0.010 mm
+benchmark_923c2baa_hangprinter_5_pulley_reduced
+  as recorded                        held range vs encoder: max 0.0456 mm (tolerance 0.001) FAIL | accepted True, anchor error 0.99 mm, omitted path error 0.053 mm
+  control: errors rebased to target  held range vs encoder: max 0.0000 mm (tolerance 0.001) PASS | accepted True, anchor error 0.49 mm, omitted path error 0.003 mm
+mesh_benchmark_ac9000fe_hangprinter_5_pulley_reduced
+  as recorded                        held range vs encoder: max 0.0314 mm (tolerance 0.001) FAIL | accepted True, anchor error 1.26 mm, omitted path error 0.033 mm
+  control: errors rebased to target  held range vs encoder: max 0.0000 mm (tolerance 0.001) PASS | accepted True, anchor error 0.46 mm, omitted path error 0.003 mm
+exit 1

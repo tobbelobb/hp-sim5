@@ -1,0 +1,6 @@
+PASS  control, G1 X3: exit 0 (expected 0), 12 motion rows (expected > 0) 
+FAIL  G1 X{1+2}: exit -6 (expected 0), 0 motion rows (expected > 0) Software reset requested: 256
+FAIL  if true: exit -6 (expected 0), 0 motion rows (expected > 0) Software reset requested: 256
+FAIL  while: exit -6 (expected 0), 0 motion rows (expected > 0) Software reset requested: 256
+FAIL  var: exit -6 (expected 0), 0 motion rows (expected > 0) Software reset requested: 256
+FAIL  echo: exit -11 (expected 0), 0 motion rows (expected > 0) 

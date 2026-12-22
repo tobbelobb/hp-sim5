@@ -1,0 +1,12 @@
+control, no row substeps 1 spin 2->1.972 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 0.0 %, expected 0, tolerance 2 %: PASS
+control, no row substeps 1 spin 4->3.980 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 0.0 %, expected 0, tolerance 2 %: PASS
+control, no row substeps 2 spin 2->1.971 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 0.0 %, expected 0, tolerance 2 %: PASS
+control, no row substeps 2 spin 4->3.980 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 0.0 %, expected 0, tolerance 2 %: PASS
+control, no row substeps 4 spin 2->1.971 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 0.0 %, expected 0, tolerance 2 %: PASS
+control, no row substeps 4 spin 4->3.980 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 0.0 %, expected 0, tolerance 2 %: PASS
+nozzle in air   substeps 1 spin 2->1.456 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 49.4 %, expected 0, tolerance 2 %: FAIL
+nozzle in air   substeps 1 spin 4->2.942 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 49.9 %, expected 0, tolerance 2 %: FAIL
+nozzle in air   substeps 2 spin 2->0.707 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 86.5 %, expected 0, tolerance 2 %: FAIL
+nozzle in air   substeps 2 spin 4->1.438 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 87.3 %, expected 0, tolerance 2 %: FAIL
+nozzle in air   substeps 4 spin 2->0.162 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 98.0 %, expected 0, tolerance 2 %: FAIL
+nozzle in air   substeps 4 spin 4->0.337 rad/s, nozzle height 177 mm: kinetic energy lost in 2 ms 98.6 %, expected 0, tolerance 2 %: FAIL

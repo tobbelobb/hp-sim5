@@ -1,0 +1,42 @@
+mu 0 dt 0.002 worst single-step energy gain J [
+  0.000010185368959247931,
+  9,
+  32,
+  0.7286902041823001,
+  0.7287003895512594
+] fails 0 residual spin 3.0028867917337756
+mu 0 dt 0.0005 worst single-step energy gain J [
+  7.085150335317536e-7,
+  51,
+  25,
+  0.6247763517318383,
+  0.6247770602468719
+] fails 0 residual spin 2.8948217668775658
+mu 0.2 dt 0.002 worst single-step energy gain J [
+  0.000011351411085880336,
+  49,
+  18,
+  0.5971214399720992,
+  0.5971327913831851
+] fails 0 residual spin 0
+mu 0.2 dt 0.0005 worst single-step energy gain J [
+  5.429411625845759e-7,
+  31,
+  741,
+  0.5979341703349648,
+  0.5979347132761273
+] fails 0 residual spin 0
+mu 0.6 dt 0.002 worst single-step energy gain J [
+  0.00001556789343792886,
+  45,
+  13,
+  0.6418725622792302,
+  0.6418881301726681
+] fails 0 residual spin 0
+mu 0.6 dt 0.0005 worst single-step energy gain J [
+  0.0000010997490829112166,
+  9,
+  23,
+  0.6907102052846745,
+  0.6907113050337574
+] fails 0 residual spin 2.3614179498542835

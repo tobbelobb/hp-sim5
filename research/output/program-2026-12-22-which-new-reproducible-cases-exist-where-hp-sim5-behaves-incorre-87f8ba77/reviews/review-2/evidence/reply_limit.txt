@@ -1,0 +1,48 @@
+## shipped binary, shipped cold config, no E
+G1 X400 F3000: 0.120837s curl=0 header=170 body=355025 total=355195 Content-Length: 355025 rows=6066 
+G1 X-400 F2000: 0.135327s curl=0 header=170 body=368670 total=368840 Content-Length: 368670 rows=6066 
+G1 X400 F1000: 0.173899s curl=0 header=170 body=370343 total=370513 Content-Length: 370343 rows=6066 
+G1 X-400 F600: 0.259692s curl=0 header=170 body=373358 total=373528 Content-Length: 373358 rows=6066 
+M114: 0.000636s curl=0 header=167 body=261 total=428 Content-Length: 261 rows=0 X:-400.000 Y:0.000 Z:50.000 U:0.000 E:0.000 Eu:0.0 Count 1646 12170 -10877 -498 Machine -4
+server exit 0
+## shipped binary, hot, E
+M83: 0.001116s curl=0 header=167 body=121 total=288 Content-Length: 121 rows=0 
+G1 X400 F3000 E30: 0.226808s curl=18 header=170 body=393046 total=393216 Content-Length: 458169 rows=6581 
+G1 X-400 F6000 E30: 0.158952s curl=0 header=170 body=310032 total=310202 Content-Length: 310032 rows=5058 
+G1 X400 F4000 E30: 0.123547s curl=18 header=170 body=393046 total=393216 Content-Length: 458486 rows=6408 
+M114: 0.001210s curl=0 header=167 body=256 total=423 Content-Length: 256 rows=0 X:400.000 Y:0.000 Z:50.000 U:0.000 E:90.000 Eu:90.0 Count 1646 -10877 12170 -498 Machine 4
+server exit 0
+## OUTPUT_BUFFER_COUNT 4000 only
+M83: 0.000605s curl=0 header=167 body=121 total=288 Content-Length: 121 rows=0 
+G1 X400 F3000 E30: 0.247284s curl=0 header=170 body=458169 total=458339 Content-Length: 458169 rows=7666 
+G1 X-400 F1000 E30: 0.325998s curl=0 header=170 body=477484 total=477654 Content-Length: 477484 rows=7666 
+M114: 0.001250s curl=0 header=167 body=258 total=425 Content-Length: 258 rows=0 X:-400.000 Y:0.000 Z:50.000 U:0.000 E:60.000 Eu:60.0 Count 1646 12170 -10877 -498 Machine 
+server exit 0
+## buffers 4000 and capture cap 1e6
+M83: 0.001104s curl=0 header=167 body=121 total=288 Content-Length: 121 rows=0 
+G1 X400 F3000 E30: 0.205725s curl=0 header=170 body=458169 total=458339 Content-Length: 458169 rows=7666 
+G1 X-400 F1000 E30: 0.206049s curl=0 header=170 body=477484 total=477654 Content-Length: 477484 rows=7666 
+M114: 0.001107s curl=0 header=167 body=258 total=425 Content-Length: 258 rows=0 X:-400.000 Y:0.000 Z:50.000 U:0.000 E:60.000 Eu:60.0 Count 1646 12170 -10877 -498 Machine 
+server exit 0
+## HP5 shipped, cold
+G1 X400 F3000: 0.141608s curl=0 header=170 body=385736 total=385906 Content-Length: 385736 rows=6650 
+G1 X-400 F2000: 0.185898s curl=18 header=170 body=393046 total=393216 Content-Length: 401780 rows=6505 
+M114: 0.001332s curl=0 header=167 body=289 total=456 Content-Length: 289 rows=0 X:-400.000 Y:0.000 Z:50.000 U:0.000 V:0.000 E:0.000 Eu:0.0 Count 828 6839 828 -6535 -125 M
+server exit 0
+## HP5 shipped, hot
+M83: 0.001869s curl=0 header=167 body=138 total=305 Content-Length: 138 rows=0 
+G1 X400 F3000 E30: 0.215067s curl=18 header=170 body=393046 total=393216 Content-Length: 489771 rows=6636 
+G1 X-400 F6000 E30: 0.161441s curl=0 header=170 body=346504 total=346674 Content-Length: 346504 rows=5672 
+M114: 0.000665s curl=0 header=167 body=291 total=458 Content-Length: 291 rows=0 X:-400.000 Y:0.000 Z:50.000 U:0.000 V:0.000 E:60.000 Eu:60.0 Count 828 6839 828 -6535 -125
+server exit 0
+## HP3 layered (terminal default), cold
+G1 X400 F3000: 0.119848s curl=0 header=170 body=303126 total=303296 Content-Length: 303126 rows=5226 
+G1 X-400 F2000: 0.114869s curl=0 header=170 body=313633 total=313803 Content-Length: 313633 rows=5226 
+M114: 0.000751s curl=0 header=167 body=252 total=419 Content-Length: 252 rows=0 X:-400.000 Y:0.000 Z:50.000 U:0.000 E:0.000 Eu:0.0 Count 636 4848 -4030 -96 Machine -400.0
+server exit 0
+
+## second limit: capture cap of 10,000 rows, M109 typed
+## rrf_buf, 1600 mm line
+G1 X800 F3000 E30: 0.414005s curl=0 header=170 body=612015 total=612185 Content-Length: 612015 rows=10000 
+## rrf_bufcap, 1600 mm line
+G1 X800 F3000 E30: 0.231757s curl=0 header=170 body=952319 total=952489 Content-Length: 952319 rows=15662 

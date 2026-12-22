@@ -1,0 +1,10 @@
+PASS  control, G1 X3: exit 0 (expected 0), 12 motion rows (expected > 0) 
+PASS  G1 X{1+2}: exit 0 (expected 0), 12 motion rows (expected > 0) 
+PASS  if true: exit 0 (expected 0), 12 motion rows (expected > 0) 
+PASS  while: exit 0 (expected 0), 12 motion rows (expected > 0) 
+FAIL  var: exit 1 (expected 0), 0 motion rows (expected > 0) 
+FAIL  echo: exit -11 (expected 0), 0 motion rows (expected > 0) 
+
+Remaining faults after the stack-pointer patch: echo segfaults in StringRef::cat from ExpressionValue::AppendAsString (ObjectModel.cpp:49);
+var x = 3 / G1 X{var.x} stops with: line 3 column 11: G1: unknown variable 'x'.
+M291 (shipped binary) segfaults in GCodes::GetMessageBoxDevice (GCodes6.cpp:144).

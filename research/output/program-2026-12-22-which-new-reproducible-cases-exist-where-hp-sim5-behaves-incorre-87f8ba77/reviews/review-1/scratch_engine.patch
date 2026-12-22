@@ -1,0 +1,54 @@
+--- src/wasm/cable_solver/src/engine.rs	2026-12-21 14:55:13.449486855 +0100
++++ /tmp/review1/src/wasm/cable_solver/src/engine.rs	2026-12-22 09:20:04.690466997 +0100
+@@ -647,6 +647,10 @@
+ fn hybrid(kind: u32) -> bool {
+     kind == link_kind::HYBRID || kind == link_kind::HYBRID_ATTACHMENT
+ }
++pub(crate) fn mode(c: char) -> bool {
++    static M: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    M.get_or_init(|| std::env::var("HPREV").unwrap_or_default()).contains(c)
++}
+ fn rolling(kind: u32) -> bool {
+     kind == link_kind::ROLLING || kind == link_kind::HYBRID
+ }
+@@ -1951,6 +1955,11 @@
+             geom_shifts[side] = arc(old_rel, new_rel, [0.0; 3], radius, cw, normal, false);
+             // A wheel no motor turns follows the line; its rotation carries
+             // no material (the row moves it, see `transport`).
++            if hybrid(kind) && mode('S') && radius > EPS {
++                let turned = if cw { e.delta } else { -e.delta } + geom_shifts[side] / radius;
++                geom_shifts[side] = stored_delta(theta, turned, true, es[ids[side]][ent::RADIUS], half, radius);
++                continue;
++            }
+             geom_shifts[side] += if hybrid(kind) {
+                 stored_delta(theta, e.delta, cw, es[ids[side]][ent::RADIUS], half, radius)
+             } else if passive_wheel(c, i + side, es) {
+@@ -2094,7 +2103,7 @@
+                 );
+             let target_geom = theta_stored(target, base, half);
+             let delta_geom = target_geom - cur_geom;
+-            if target_geom.is_finite() && delta_geom.abs() > 1e-3 {
++            if target_geom.is_finite() && delta_geom.abs() > if mode('K') { 1e-9 } else { 1e-3 } {
+                 if is_end_spool[side] {
+                     let mut d_geom = delta_geom;
+                     if clamp {
+--- src/wasm/cable_solver/src/solver.rs	2026-12-21 14:55:13.449486855 +0100
++++ /tmp/review1/src/wasm/cable_solver/src/solver.rs	2026-12-22 09:20:04.690884522 +0100
+@@ -758,7 +758,7 @@
+             let bed_load = if is_probe {
+                 probe[ent::CONTACT_LOAD]
+             } else if probe[ent::NOZZLE_ACTIVE] != 0.0 {
+-                probe[ent::BED_FORCE]
++                if crate::engine::mode('N') { probe[ent::CONTACT_LOAD] } else { probe[ent::BED_FORCE] }
+             } else {
+                 0.0
+             };
+@@ -836,7 +836,7 @@
+         let angular = if e[ent::ROTATES] != 0.0 { world_inverse(e, torque) } else { [0.0; 3] };
+         let inverse_mass = e[ent::INV_MASS];
+         let stop = speed / (inverse_mass + dot(torque, angular));
+-        let impulse = (mu * normal * dt).min(stop);
++        let impulse = if crate::engine::mode('C') { mu * normal * dt } else { (mu * normal * dt).min(stop) };
+         put_v(e, ent::VELOCITY, sub(velocity, scale(direction, inverse_mass * impulse)));
+         put_v(e, ent::ANGULAR_VELOCITY, sub(omega, scale(angular, impulse)));
+     }

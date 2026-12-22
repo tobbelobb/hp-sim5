@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "program-2026-12-22-which-new-reproducible-cases-exist-where-hp-sim5-behaves-incorre-87f8ba77",
+  "question": "Which new, reproducible cases exist where hp-sim5 behaves incorrectly for users or produces wrong physics, beyond the 2026-12-11 failure hunt? Do not fix; give smallest reproducers and quantitative evidence.",
+  "agents": [
+    {
+      "id": "session-2026-12-22-find-new-user-visible-defects-in-the-hp-sim-3d-browser-app-versu-51986402",
+      "question": "Find new user-visible defects in the hp-sim-3d browser app versus headless physics: motion input, G-code and print sessions, pause/reset/machine switch, scene state",
+      "directory": "session-2026-12-22-find-new-user-visible-defects-in-the-hp-sim-3d-browser-app-versu-51986402"
+    },
+    {
+      "id": "session-2026-12-22-find-new-wrong-physics-cases-in-the-rust-engine-bed-bead-and-sli-2ed706e5",
+      "question": "Find new wrong-physics cases in the Rust engine: bed, bead and sliding contact, 6-DOF effectors, layered spools, motor modes, pulleys, timestep",
+      "directory": "session-2026-12-22-find-new-wrong-physics-cases-in-the-rust-engine-bed-bead-and-sli-2ed706e5"
+    },
+    {
+      "id": "session-2026-12-22-find-new-incorrect-behaviour-in-firmware-in-the-loop-use-of-rrf-e767825c",
+      "question": "Find new incorrect behaviour in firmware-in-the-loop use of RRF and Klipper: homing, zeroing, spool history, speed limits, mid-print configuration, file and live playback",
+      "directory": "session-2026-12-22-find-new-incorrect-behaviour-in-firmware-in-the-loop-use-of-rrf-e767825c"
+    },
+    {
+      "id": "session-2026-12-22-find-new-incorrect-behaviour-in-joint-closure-autocal-and-its-co-fc2cef9c",
+      "question": "Find new incorrect behaviour in joint-closure Autocal and its collection, resume, validation and application paths",
+      "directory": "session-2026-12-22-find-new-incorrect-behaviour-in-joint-closure-autocal-and-its-co-fc2cef9c"
+    }
+  ]
+}

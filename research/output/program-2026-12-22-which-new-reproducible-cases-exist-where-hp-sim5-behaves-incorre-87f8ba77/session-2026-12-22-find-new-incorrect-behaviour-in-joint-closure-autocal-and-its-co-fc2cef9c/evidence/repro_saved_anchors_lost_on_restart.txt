@@ -1,0 +1,9 @@
+control: shipped HP3 config plus a final M501 line
+  autocal exit 0, saved_parameters_permanent=True, M500 reply '---MOTION---\n{"capture_version":1}\nD,40.0,1,0\nD,41.0,1,0\nD,42.0,1,0\nD,43.0,1,0\nD,44.0,1,0', console mentions M501: False
+  stock (0.0, -1900.0, -280.0)  calibrated (0.0, -1940.0, -290.0)  after restart (0.0, -1940.0, -290.0)  largest coordinate loss 0.00 mm
+  PASS
+shipped HP3 config
+  autocal exit 0, saved_parameters_permanent=True, M500 reply 'M500: No M501 command was executed in config.g\n---MOTION---\n{"capture_version":1}\nD,40.0,1,0\nD,41.0,1,0\nD,42.0,1,0\nD,43.0,1,0\nD,44.0,1,0', console mentions M501: False
+  stock (0.0, -1900.0, -280.0)  calibrated (0.0, -1940.0, -290.0)  after restart (0.0, -1900.0, -280.0)  largest coordinate loss 120.00 mm
+  expected: calibrated anchors survive a restart (tolerance 0.05 mm): FAIL
+exit 1

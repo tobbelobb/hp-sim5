@@ -1,0 +1,5 @@
+control, principal axis, spin [0,0,5] rad/s, 1 substeps: in 1 s angular momentum changes 0.00 %, energy 0.00 %, expected 0, tolerance 2 %: PASS
+control, isotropic body, spin [5,0,5] rad/s, 1 substeps: in 1 s angular momentum changes 0.00 %, energy 0.00 %, expected 0, tolerance 2 %: PASS
+tumbling, spin [5,0,5] rad/s, 1 substeps: in 1 s angular momentum changes 63.25 %, energy 0.00 %, expected 0, tolerance 2 %: FAIL
+tumbling, spin [5,0,5] rad/s, 16 substeps: in 1 s angular momentum changes 63.25 %, energy 0.00 %, expected 0, tolerance 2 %: FAIL
+tumbling, spin [1,0,1] rad/s, 1 substeps: in 1 s angular momentum changes 41.09 %, energy 0.00 %, expected 0, tolerance 2 %: FAIL

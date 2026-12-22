@@ -1,0 +1,10 @@
+D1 as shipped: exit 0, D (-1900.0, 0.0, -280.0) -> (0.0, 0.0, 2020.0), override written True
+   console: ['Anchors (M669): M669 A0.00:-1940.00:-290.00 B1690.00:870.00:-260.00 C-1590.00:1040.00:-310.00 D0.00:0.00:2020.00', 'Sending M669 to http://127.0.0.1:33743', 'Sending M669 A0.00:-1940.00:-290.00 B1690.00:870.00:-260.00 C-1590.00:1040.00:-310.00 D0.00:0.00:2020.00 to http://127.0.0.1:33743', 'Sending M669 to http://127.0.0.1:33743']
+   after a restart with the shipped config: D (-1900.0, 0.0, -280.0) (stock again: True )
+D1 mismatch='error': ValueError /tmp/tmp0h3pnl_q/sweeps.json machine_type 'hangprinter_3' does not match --machine-type 'hangprinter_5'. Using 'hangprinter_3'. Expected one of: slideprinter | hangprinter_3 | hangprinter_4 | hangprinter_5 | hangprinter_5_pulley_reduced | cubecorners | skycam | hp3 | hp4 | hp5 | hp5_pulley_reduced | v3 | v4 | four_high_anchors | cube_corners
+D1 requested type kept, so guard at 584 sees both: exit 2, D (-1900.0, 0.0, -280.0) -> (-1900.0, 0.0, -280.0), override written False
+   console: ['; joint calibration stopped: Joint recording requires the original machine type']
+D2 config_hp3.g: exit 0; stock A (0.0, -1900.0, -280.0), calibrated (0.0, -1940.0, -290.0), after restart (0.0, -1900.0, -280.0), then M501 -> (0.0, -1940.0, -290.0) (all calibrated anchors back: True), M501 reply '---MOTION---\n{"capture_version":1}\nD,40.0,1,0\nD,41.0,1,0\nD,42.0,1,0\nD,43.0,1,0\nD,44.0,1,0'
+   'M501' on console: False  in dataset logs: False
+   console tail: ['Anchors (M669): M669 A0.00:-1940.00:-290.00 B1690.00:870.00:-260.00 C-1590.00:1040.00:-310.00 D0.00:0.00:2020.00', 'Sending M669 to http://127.0.0.1:20787', 'Sending M669 A0.00:-1940.00:-290.00 B1690.00:870.00:-260.00 C-1590.00:1040.00:-310.00 D0.00:0.00:2020.00 to http://127.0.0.1:20787', 'Sending M669 to http://127.0.0.1:20787', 'Sending M500 to http://127.0.0.1:20787']
+   override file keeps: ['M669 K6 N4', 'M669 A0.000:-1940.000:-290.000', 'M669 B1690.000:870.000:-260.000', 'M669 C-1590.000:1040.000:-310.000']

@@ -1,0 +1,6 @@
+$ node research/output/program-2026-12-22-which-new-reproducible-cases-exist-where-hp-sim5-behaves-incorre-87f8ba77/session-2026-12-22-find-new-user-visible-defects-in-the-hp-sim-3d-browser-app-versu-51986402/repro/repro_replay_truncated_by_click.mjs
+PASS  control, no press: replay end time (s): measured 4, expected 4 ± 0.041
+PASS  control, no press: extrusion events at replay end: measured 1260, expected 1260 ± 0
+FAIL  one press at 1 s: replay end time (s): measured 1, expected 4 ± 0.041
+FAIL  one press at 1 s: extrusion events at replay end: measured 0, expected 1260 ± 0
+exit 1 after 2 s

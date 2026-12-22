@@ -1,0 +1,4 @@
+A then B (report) | motion segments 0.002-1.064 2.114-2.622 | torque SetTorqueMode@0.506 SetPositionMode@0.506 | total 2.624
+only A before pulse | motion segments 0.002-0.506 1.556-2.064 | torque SetTorqueMode@0.506 SetPositionMode@0.506 | total 2.066
+all axes G1 | motion segments 0.002-1.506 2.566-3.572 | torque SetTorqueMode@1.506 SetPositionMode@1.506 | total 3.574
+pulse separated by a B move | motion segments 0.002-1.064 | torque SetTorqueMode@0.000 SetPositionMode@0.506 | total 1.066

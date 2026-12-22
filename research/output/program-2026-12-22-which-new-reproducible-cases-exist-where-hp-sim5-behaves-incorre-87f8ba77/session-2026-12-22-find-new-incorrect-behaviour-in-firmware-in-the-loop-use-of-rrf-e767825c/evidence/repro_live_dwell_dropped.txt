@@ -1,0 +1,6 @@
+PASS  G4 P0 in a macro, added time: measured 0.058 s, expected 0.000 ± 0.1 s
+PASS  G4 P0 as a live command, added time: measured 0.000 s, expected 0.000 ± 0.1 s
+PASS  G4 P1000 in a macro, added time: measured 1.058 s, expected 1.000 ± 0.1 s
+FAIL  G4 P1000 as a live command, added time: measured 0.000 s, expected 1.000 ± 0.1 s
+PASS  G4 P5000 in a macro, added time: measured 5.058 s, expected 5.000 ± 0.1 s
+FAIL  G4 P5000 as a live command, added time: measured 0.000 s, expected 5.000 ± 0.1 s

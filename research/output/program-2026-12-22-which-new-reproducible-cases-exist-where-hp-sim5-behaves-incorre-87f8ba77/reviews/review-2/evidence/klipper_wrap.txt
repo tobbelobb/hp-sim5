@@ -1,0 +1,18 @@
+== idle 80
+per-oid duration s (raw 32-bit sum): { '0': 82.853, '1': 82.96, '2': 82.96, '3': 82.88, '4': 0.895 }
+long single-step intervals (s): oid1:80.008 oid2:80.009 oid0:80.018 oid3:80.021  expected gap mod 85.899 = 80.000
+schedule path duration 82.962
+browser worker protocol duration 82.962
+with 0 x 2^32 restored 82.962
+== idle 95
+per-oid duration s (raw 32-bit sum): { '0': 11.954, '1': 12.061, '2': 12.06, '3': 11.98, '4': 0.895 }
+long single-step intervals (s): oid1:9.109 oid2:9.109 oid0:9.119 oid3:9.121  expected gap mod 85.899 = 9.101
+schedule path duration 12.062
+browser worker protocol duration 12.062
+with 1 x 2^32 restored 97.962
+== idle 200
+per-oid duration s (raw 32-bit sum): { '0': 31.055, '1': 31.161, '2': 31.161, '3': 31.081, '4': 0.895 }
+long single-step intervals (s): oid1:28.209 oid2:28.210 oid0:28.220 oid3:28.222  expected gap mod 85.899 = 28.201
+schedule path duration 31.162
+browser worker protocol duration 31.162
+with 2 x 2^32 restored 202.96200000000002

@@ -1,0 +1,6 @@
+Client aborts 'G1 X100 F1000' after 4-5 ms, 1 s pause, then M115 and a move. Unmodified host server, HP4.
+Server died with SIGSEGV (exit 139) in 1 of 3 trials and in 2 of 6 trials; alive in 1 control trial without the abort.
+Backtrace: the program counter is in heap memory, so the caller was not identified:
+/tmp/rev2-scratch/sf.so(+0x11f1) [0x7e0d9fdbc1f1]
+/usr/lib/x86_64-linux-gnu/libc.so.6(+0x45cb0) [0x7e0d9f645cb0]
+[0x7e0d90000088]

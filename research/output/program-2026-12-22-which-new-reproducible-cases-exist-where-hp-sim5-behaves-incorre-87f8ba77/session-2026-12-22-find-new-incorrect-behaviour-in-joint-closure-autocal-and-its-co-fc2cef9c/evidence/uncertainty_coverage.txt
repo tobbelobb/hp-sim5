@@ -1,0 +1,5 @@
+40 noise seeds per row. White noise of the given sigma (mm) on every range. HP3/HP4 recordings with hold errors rebased.
+"actual" = largest per-coordinate RMS deviation from the noise-free fit. "stated" = median max_std_mm. Accepted fits only, --precision 1.
+HP3 benchmark, 64 points:  .01: 40/40 .16/.57   .02: 40/40 .32/.57   .035: 40/40 .57/.58   .05: 40/40 .82/.59
+HP4 benchmark, 56 points:  .01: 40/40 .16/.72   .02: 40/40 .33/.73   .035: 38/40 .57/.73   .05: 35/40 .83/.74
+HP3 mesh, 140 points:      .01: 40/40 .14/.46   .02: 40/40 .28/.47   .035: 40/40 .49/.47   .05: 32/40 .69/.48

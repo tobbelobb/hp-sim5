@@ -1,0 +1,7 @@
+$ node research/output/program-2026-12-22-which-new-reproducible-cases-exist-where-hp-sim5-behaves-incorre-87f8ba77/session-2026-12-22-find-new-user-visible-defects-in-the-hp-sim-3d-browser-app-versu-51986402/repro/repro_layer_start_lands_low.mjs
+PASS  control, first layer: largest drop below the nozzle gap (mm): measured 0, expected 0 ± 0.001
+FAIL  0.8 x 0.4 mm bead, 10 layers: largest drop (mm): measured 0.4, expected 0 ± 0.04
+FAIL  0.8 x 0.4 mm bead: length per layer drawn one layer low (mm): measured 0.4, expected 0 ± 0.05
+FAIL  2 x 1 mm bead, 10 layers: largest drop (mm): measured 1, expected 0 ± 0.1
+FAIL  2 x 1 mm bead: length per layer drawn one layer low (mm): measured 1, expected 0 ± 0.05
+exit 1 after 0 s

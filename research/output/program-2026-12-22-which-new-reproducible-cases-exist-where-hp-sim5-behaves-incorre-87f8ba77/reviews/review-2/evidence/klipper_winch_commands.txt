@@ -1,0 +1,21 @@
+# shipped scripts
+M666 F0 before motion, F1 after moves: exit 1       5 stepcompress o=0 i=0 c=17 a=0: Invalid sequence;      2 stepcompress o=1 i=0 c=17 a=0: Invalid sequence;      6 stepcompress o=2 i=0 c=17 a=0: Invalid sequence; subprocess.Call
+M666 F1 when already on, after move: exit 0  In hp-sim-3d, keep Hangprinter version 4 selected under Machines and Line Layering off in Settings, then press Upload Fi
+M666 F0 after returning to origin: exit 1       5 stepcompress o=0 i=0 c=13 a=0: Invalid sequence;     15 stepcompress o=1 i=0 c=13 a=0: Invalid sequence;      6 stepcompress o=2 i=0 c=13 a=0: Invalid sequence; subprocess.CalledPr
+M666 F0 as last line: exit 1       2 stepcompress o=0 i=0 c=13 a=0: Invalid sequence;      6 stepcompress o=1 i=0 c=13 a=0: Invalid sequence;      2 stepcompress o=2 i=0 c=13 a=0: Invalid sequence; subprocess.CalledProcessError: C
+M666 F0 after 5 s dwell x3: exit 1       2 stepcompress o=0 i=0 c=13 a=0: Invalid sequence;      6 stepcompress o=1 i=0 c=13 a=0: Invalid sequence;      2 stepcompress o=2 i=0 c=13 a=0: Invalid sequence; subprocess.CalledProcessEr
+G92 after move: exit 0  In hp-sim-3d, keep Hangprinter version 4 selected under Machines and Line Layering off in Settings, then press Upload Fi
+M666 A1 after move: exit 0  In hp-sim-3d, keep Hangprinter version 4 selected under Machines and Line Layering off in Settings, then press Upload Fi
+arc: exit 0       1 Unknown command:"G2"; In hp-sim-3d, keep Hangprinter version 4 selected under Machines and Line Layering off in Settings, then press Upload Fi
+M600: exit 0       1 Unknown command:"M600"; In hp-sim-3d, keep Hangprinter version 4 selected under Machines and Line Layering off in Settings, then press Upload Fi
+# scratch copy of klippy, flush_step_generation() added after wait_moves()
+reset hist after X50 flush=0: exit 255 invalid=18 
+reset hist after X50 flush=1: exit 0 invalid=0 print time 2.535s)
+reset hist after Z50 X100 flush=0: exit 124 invalid=18 print time 4.813s)
+reset hist after Z50 X100 flush=1: exit 0 invalid=0 print time 4.815s)
+M666 F0 after X50 flush=0: exit 255 invalid=12 
+M666 F0 after X50 flush=1: exit 0 invalid=0 print time 2.898s)
+M666 F0 last line flush=0: exit 255 invalid=12 
+M666 F0 last line flush=1: exit 0 invalid=0 print time 1.881s)
+M666 F0 .. F1 flush=0: exit 255 invalid=18 
+M666 F0 .. F1 flush=1: exit 0 invalid=0 print time 3.267s)

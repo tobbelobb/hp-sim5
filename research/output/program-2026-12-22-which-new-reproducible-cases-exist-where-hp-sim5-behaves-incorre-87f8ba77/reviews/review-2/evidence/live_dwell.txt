@@ -1,0 +1,4 @@
+[] simulated 1.604 s; wall incl. startup 0.2 s
+["G4 P5000"] simulated 1.604 s; wall incl. startup 0.2 s
+["G4 S5"] simulated 1.604 s; wall incl. startup 0.1 s
+["M400","G4 P5000","M400"] simulated 1.604 s; wall incl. startup 0.2 s

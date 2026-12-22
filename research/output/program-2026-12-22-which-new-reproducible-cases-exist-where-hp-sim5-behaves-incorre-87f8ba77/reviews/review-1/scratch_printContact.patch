@@ -1,0 +1,29 @@
+--- /tmp/review1/pc0.mjs	2026-12-22 09:30:16.100237555 +0100
++++ /tmp/review1/pc1.mjs	2026-12-22 09:30:24.810340507 +0100
+@@ -63,7 +63,7 @@
+       for (let j = Math.ceil(v - dy); j <= v + dy; j++) {
+         const old = column.get(j);
+         if (!old) continue;
+-        const top = this.distance - old.last < 2 * width ? old.base : old.top;
++        const top = this.distance - old.last < 2 * width && z - (old.z ?? z) < .5 * nominal ? old.base : old.top;
+         supportTop = Math.max(supportTop, top);
+       }
+     }
+@@ -80,7 +80,7 @@
+         // With no room for another course, the fresh extrusion spreads
+         // alongside the existing strand. Never lift a hardened ridge on
+         // every crossing of an infill line.
+-        if (old && (this.distance - old.last < 2 * width || (collisions && z <= old.top + nominal * .2))) {
++        if (old && (this.distance - old.last < 2 * width && z - (old.z ?? z) < .5 * nominal || (collisions && z <= old.top + nominal * .2))) {
+           old.last = this.distance;
+           continue;
+         }
+@@ -88,7 +88,7 @@
+         // A tight gap spreads fresh material sideways. Retain a thin course
+         // even at zero gap, and never raise a column by more than one layer.
+         const height = Math.min(nominal, Math.max(base ? 0 : nominal * .4, z - base));
+-        column.set(j, { base, top: base + height, time, previousTime: old?.top === base ? old.time : undefined, last: this.distance });
++        column.set(j, { base, top: base + height, time, previousTime: old?.top === base ? old.time : undefined, last: this.distance, z });
+       }
+     }
+     const layer = this.at(x, y);

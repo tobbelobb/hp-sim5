@@ -1,0 +1,9 @@
+400 mm line: declared 228067 bytes, delivered 228067, 3842 rows
+500 mm line: declared 283738 bytes, delivered 283738, 4676 rows
+600 mm line: declared 347893 bytes, delivered 347893, 5675 rows
+650 mm line: declared 378393 bytes, delivered 378393, 6175 rows
+700 mm line: declared 408893 bytes, delivered 393046, 6415 rows
+750 mm line: declared 439393 bytes, delivered 393046, 6415 rows
+800 mm line: declared 469893 bytes, delivered 393046, 6415 rows
+terminal bridge: threw "terminated"
+session fault afterwards: none; next command answered: X:400.000 Y:0.000 Z:50.000 U:0.000 E:100.000 Eu:100.0 Count 1646 -10877 12170 -498 Machine 400.000 0.000 50.000 0.000 Bed comp 0.000

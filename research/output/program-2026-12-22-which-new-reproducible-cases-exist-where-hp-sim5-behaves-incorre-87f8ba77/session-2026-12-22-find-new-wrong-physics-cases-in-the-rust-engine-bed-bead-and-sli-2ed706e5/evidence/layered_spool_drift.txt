@@ -1,0 +1,20 @@
+  layering false  circle 1 (2 m): return error 0.0000 mm
+  layering false  circle 20 (38 m): return error 0.0000 mm
+  layering false  circle 40 (75 m): return error 0.0000 mm
+  layering false  circle 60 (113 m): return error 0.0000 mm
+  layering false  circle 80 (151 m): return error 0.0000 mm
+  layering false  circle 100 (188 m): return error 0.0000 mm
+  layering false  circle 120 (226 m): return error 0.0000 mm
+  layering false  circle 140 (264 m): return error 0.0000 mm
+  layering false  circle 160 (302 m): return error 0.0000 mm
+  layering true  circle 1 (2 m): return error 0.0267 mm
+  layering true  circle 20 (38 m): return error 0.1543 mm
+  layering true  circle 40 (75 m): return error 0.4535 mm
+  layering true  circle 60 (113 m): return error 0.6504 mm
+  layering true  circle 80 (151 m): return error 0.6279 mm
+  layering true  circle 100 (188 m): return error 0.7905 mm
+  layering true  circle 120 (226 m): return error 1.1420 mm
+  layering true  circle 140 (264 m): return error 1.3518 mm
+  layering true  circle 160 (302 m): return error 0.1667 mm
+control, no layering: worst return error 0.0000 mm, largest change in one circle 0.0000 mm, expected 0, tolerance 0.05 mm, missed steps 0: PASS
+line layering: worst return error 1.6962 mm, largest change in one circle 1.1768 mm, expected 0, tolerance 0.05 mm, missed steps 0: FAIL
