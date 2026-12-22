@@ -1,0 +1,118 @@
+#MainContent.homing > :is(h1, h3, p, ul, ol, table) {
+    max-width: 740px;
+    margin-inline: auto;
+}
+
+#MainContent.homing > #SiteName {
+    margin-bottom: 0.5em;
+}
+
+#MainContent.homing > .lead {
+    font-size: clamp(18px, 1.6vw, 22px);
+}
+
+#MainContent.homing > :is(ul, ol) {
+    box-sizing: border-box;
+}
+
+.homing figure video {
+    width: 100%;
+    background: #2b2f34;
+}
+
+.homing figcaption {
+    max-width: 740px;
+    margin: 0.8em auto 0;
+}
+
+.homing .notice {
+    box-sizing: border-box;
+    padding: 0.9em 1.2em;
+    border-left: 4px solid #e09a3a;
+    background: rgb(224 154 58 / 12%);
+}
+
+.homing code {
+    font-size: 0.92em;
+}
+
+.homing .steps {
+    display: grid;
+    gap: 0.7em;
+}
+
+.homing .chart {
+    display: block;
+    width: 100%;
+    margin-top: 1em;
+    font: 500 17px Manrope, sans-serif;
+}
+
+.homing .chart text {
+    fill: var(--grey);
+}
+
+.homing .chart .note {
+    fill: var(--contrast);
+    font-weight: 700;
+}
+
+.homing .chart .grid {
+    stroke: var(--rule);
+}
+
+.homing .chart .guess {
+    fill: none;
+    stroke: #2f93d8;
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+.homing .chart .poses circle {
+    fill: var(--paper);
+    stroke: var(--contrast);
+    stroke-width: 2;
+}
+
+.homing .chart .playhead {
+    stroke: #e09a3a;
+    stroke-width: 3;
+}
+
+.homing table {
+    width: 100%;
+    border-collapse: collapse;
+    font: inherit;
+}
+
+.homing table :is(td, th) {
+    display: table-cell; /* style.css stacks table cells on small screens */
+    width: auto;
+    padding: 0.6em 0.4em;
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.homing table thead th {
+    color: var(--grey);
+}
+
+.homing table :is(td, thead th) {
+    white-space: nowrap;
+}
+
+.homing table tbody th {
+    text-align: left;
+}
+
+@media (max-width: 600px) {
+    .homing .chart {
+        font-size: 28px;
+    }
+
+    .homing .chart .note {
+        font-size: 26px;
+    }
+}
