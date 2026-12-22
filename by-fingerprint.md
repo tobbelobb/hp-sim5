@@ -10,6 +10,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 682bcf9e816f824ccd31 | 2026-12-22T10:54 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 1d372a70613cba896327 | 2026-12-22T10:53 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 0ec2ebc5a91e42e1ae9c | 2026-12-22T10:53 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 afc992632da76e5441d5 | 2026-12-22T10:30 | 3/3 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 16d4a91c047b831b95ce | 2026-12-22T09:56 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 3ec472b4a16ee235ea64 | 2026-12-21T15:38 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
@@ -155,6 +156,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 688d56e002b9e44ee1d8 | 2026-12-22T10:54 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 aaa61c5cd0f628d0032f | 2026-12-22T10:53 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 ca45777b8a18e85cc094 | 2026-12-22T10:53 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:30 | 3/3 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 e41fc84a571fefeb2fc6 | 2026-12-22T09:56 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 fbbb64f6a9be3d36cc5f | 2026-12-21T15:38 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
@@ -300,6 +302,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 a06cc3dc8efc22e60551 | 2026-12-22T10:54 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 887dfa3be5a2d4b44f13 | 2026-12-22T10:53 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 bd1b47b5702d151475e9 | 2026-12-22T10:53 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 2063f467cb22ada38a7c | 2026-12-22T10:30 | 2/2 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 08b23a0714b20933ab9d | 2026-12-22T09:56 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 7812e42f52a0255065ca | 2026-12-21T15:38 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
@@ -445,6 +448,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 8f5d3acc57790a1ccbfb | 2026-12-22T10:54 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 30ada4bcbbc537ab4590 | 2026-12-22T10:53 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 1156fe97839d914ce3cd | 2026-12-22T10:53 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:30 | 3/3 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 2068432cc5ba72ef9d92 | 2026-12-22T09:56 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 e53c99fe48d6d52a3e2e | 2026-12-21T15:38 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
@@ -590,6 +594,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 58798906b6b0ce2e578d | 2026-12-22T10:54 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 7beefe9548a599bdd4bd | 2026-12-22T10:53 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 874acfbda7d8d786cac5 | 2026-12-22T10:53 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 8a202c5c41d263f26c12 | 2026-12-22T10:30 | 3/3 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 4eea55fd0e4d08e3251f | 2026-12-22T09:56 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 ef041b306dc77e9d6205 | 2026-12-21T15:38 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
@@ -660,6 +665,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 81d4697470372cb1b297 | 2026-12-22T10:54 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 f99d796f04b3adfda51a | 2026-12-22T10:53 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 5c508c6839d994dd4bc3 | 2026-12-22T10:53 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 9d213e59cd4f7e373f15 | 2026-12-22T10:30 | 2/2 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 1c5f5d5808d043ebedd5 | 2026-12-22T09:56 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 b35cc716821fdb944523 | 2026-12-21T15:38 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
@@ -730,6 +736,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
 | 1e72da72bf | v2 f543461b51652f180891 | 2026-12-22T10:54 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 dbdc15ddfffe341727eb | 2026-12-22T10:53 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
+| e9d70a725e | v2 7f80d94c0251a510e4a7 | 2026-12-22T10:53 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #241 from tobbelobb/fix/layered-spool-drift |
 | 120416e4c9 | v2 244b5ba91fbf3bd315b3 | 2026-12-22T10:30 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 5e8248a26f6a3c8591c7 | 2026-12-22T09:56 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 17769504bc10f95f5594 | 2026-12-21T15:38 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
