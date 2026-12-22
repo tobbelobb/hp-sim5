@@ -11,7 +11,7 @@
 #include <mutex>
 #include <sstream>
 #include <string>
-#include <vector>
+#include <utility>
 
 #include <CanId.h>
 #include <CanMessageBuffer.h>
@@ -28,10 +28,9 @@ bool gEnabled = false;
 std::atomic<uint64_t> gCaptureIndex{0};
 std::atomic<uint64_t> gLastExtendedWhen{0};
 std::atomic<uint64_t> gBaseMasterClock{std::numeric_limits<uint64_t>::max()};
-std::vector<std::string> gMemoryBuffer;
+std::string gMemoryBuffer;
 std::mutex gMemoryMutex;
 std::atomic<bool> gCaptureToMemory{false};
-constexpr size_t kMaxMemoryBufferSize = 10000;
 
 static_assert(StepClockRate != 0, "Step clock rate must not be zero");
 
@@ -90,8 +89,8 @@ void AppendEntry(const std::string& entry, bool flushStream = true) noexcept
     if (gCaptureToMemory.load(std::memory_order_relaxed))
     {
         std::lock_guard<std::mutex> memoryLock(gMemoryMutex);
-        if (gMemoryBuffer.size() >= kMaxMemoryBufferSize) gMemoryBuffer.erase(gMemoryBuffer.begin());
-        gMemoryBuffer.emplace_back(entry);
+        gMemoryBuffer += entry;
+        gMemoryBuffer += '\n';
     }
     if (gEnabled)
     {
@@ -243,13 +242,5 @@ void HostCanCapture::StopCapture() noexcept
 std::string HostCanCapture::FlushCapture()
 {
     std::lock_guard<std::mutex> memoryLock(gMemoryMutex);
-    std::string aggregated;
-    aggregated.reserve(gMemoryBuffer.size() * 32);
-    for (const auto& line : gMemoryBuffer)
-    {
-        aggregated += line;
-        aggregated += '\n';
-    }
-    gMemoryBuffer.clear();
-    return aggregated;
+    return std::exchange(gMemoryBuffer, {});
 }
