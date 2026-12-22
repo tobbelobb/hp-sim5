@@ -44,7 +44,7 @@ M569 P48.0 S1
 M201 X3000 Y3000 Z3000 E3000
 M203 X30000 Y30000 Z30000 E18000
 M204 P3000 T3000
-M566 X300 Y300 Z300 E1200
+M566 X1200 Y1200 Z300 E1200        ; Maximum instant speed changes mm/minute. Lower X and Y make curves of short segments stutter
 M906 E1400 I60
 M574 X0 Y0 Z0
 M308 S1 P"temp0" Y"thermistor" T100000 B3950
