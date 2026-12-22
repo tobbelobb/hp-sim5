@@ -163,7 +163,8 @@ export function createFeatureFlagsController({
         world.getResource('renderSystem')?.setWorkshop?.(Workshop);
         if (remember) try { globalThis.localStorage?.setItem(key, input.value); } catch {}
       };
-      input.addEventListener('change', () => applyStyle());
+      const reportStyleError = error => console.error('Failed to apply visual style', error);
+      input.addEventListener('change', () => applyStyle().catch(reportStyleError));
       // A stored choice wins. Otherwise an embedding page may choose the start style.
       let start = null;
       try { start = globalThis.localStorage?.getItem(key); } catch {}
@@ -172,7 +173,7 @@ export function createFeatureFlagsController({
       }
       if (start === 'realistic') {
         input.value = 'realistic';
-        applyStyle({ remember: false });
+        applyStyle({ remember: false }).catch(reportStyleError);
       }
     }
     if (toggles.colorThemeSelect) {

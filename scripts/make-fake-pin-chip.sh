@@ -76,7 +76,7 @@ create_gpio_sim() {
   CHIP_NUM="${BASH_REMATCH[1]}"
 
   # Wait briefly for /dev/gpiochipN to appear (udev)
-  for i in {1..40}; do
+  for _ in {1..40}; do
     [[ -e "/dev/$CHIP_SYM" ]] && break
     sleep 0.05
   done

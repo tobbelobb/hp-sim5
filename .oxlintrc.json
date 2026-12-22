@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "import"],
+  "categories": { "correctness": "error" },
+  "env": { "node": true },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": ["error", {
+      "args": "none",
+      "varsIgnorePattern": "^_",
+      "caughtErrorsIgnorePattern": "^_",
+      "ignoreRestSiblings": true
+    }],
+    "import/named": "error",
+    "import/default": "error",
+    "import/namespace": ["error", { "allowComputed": true }]
+  },
+  "overrides": [
+    {
+      "files": ["autocal/control/{behaviors,primitives,cli}/**", "hp-sim-3d/**", "integrations/**", "scripts/**", "src/js/**", "hangprinter-org/**"],
+      "plugins": ["eslint", "import", "typescript"],
+      "rules": { "typescript/no-floating-promises": "error" }
+    },
+    {
+      "files": ["hp-sim-3d/**", "hangprinter-org/**", "src/js/**", "integrations/**", "tests/**", "scripts/**"],
+      "env": { "browser": true, "worker": true, "node": true }
+    },
+    {
+      "files": ["tests/js/**", "autocal/control/tests/{behaviors,cli,primitives}/**"],
+      "plugins": ["eslint", "import", "jest"],
+      "rules": {
+        "jest/no-conditional-expect": "off",
+        "jest/expect-expect": "off",
+        "jest/no-focused-tests": "error",
+        "jest/valid-expect": "error",
+        "jest/valid-expect-in-promise": "error",
+        "jest/no-identical-title": "error"
+      },
+      "env": { "jest": true, "node": true, "browser": true }
+    }
+  ]
+}

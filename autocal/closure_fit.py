@@ -66,7 +66,7 @@ def fit_seed(dataset, seed, *, use_noise_mean):
     for phase in ("rigid", "elastic", "winding"):
         if phase == "winding":
             model = PosePhysicalModel(fit_home_offsets=False, use_noise_mean=use_noise_mean,
-                                      winding_anchors=tuple(map(tuple, anchors)))
+                                      winding_anchors=tuple(map(tuple, anchors)))  # noqa: F821 - assigned by the preceding elastic phase
             stretch = model.stretch_inputs(dataset, require_pose_evidence=False)
         cached_vector = cached_pose = None
         loads = None if phase == "rigid" else stretch

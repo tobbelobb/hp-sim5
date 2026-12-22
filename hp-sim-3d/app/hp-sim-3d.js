@@ -6,7 +6,7 @@ async function bootHpSim3d() {
   const app = createHpSimApp({ document, canvas, controlsRoot });
   await app.loadDefaultScene();
   app.bindUi();
-  app.start();
+  await app.start();
 }
 
 if (document.readyState === 'loading') {

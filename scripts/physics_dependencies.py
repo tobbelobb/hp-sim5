@@ -680,10 +680,10 @@ def svg(packages, view, phenomena=None):
         lanes.append((pid, y, height, name_lines, code_lines))
         y += height + 8
     total = y
-    parts = [f'<defs><marker id="dep-arrow-need" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
-             f'orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--amber)"/></marker>'
-             f'<marker id="dep-arrow-met" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" '
-             f'orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#4f7f6f"/></marker></defs>']
+    parts = ['<defs><marker id="dep-arrow-need" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+             'orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--amber)"/></marker>'
+             '<marker id="dep-arrow-met" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" '
+             'orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#4f7f6f"/></marker></defs>']
     for col, title in enumerate(columns):
         parts.append(f'<text class="colhead" x="{x(col) + 2}" y="18">{escape(title)}</text>')
     for pid, lane_top, height, name_lines, code_lines in lanes:
@@ -843,9 +843,7 @@ def ready_html(packages, view, terms, full_note):
 
 
 def html(packages, view, status_url, map_url, phenomena=None):
-    labels = {pid: package_label(p) for pid, p in packages.items()}
     nodes = {n["key"]: n for n in view["milestones"]}
-    top = max((n["importance"] for n in nodes.values()), default=0)
 
     def name(key):
         node = nodes[key]

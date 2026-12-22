@@ -1282,6 +1282,7 @@ export async function probeCompliance(sendFn, {
         stepCapture = await settleStepWithTrace(commandClockMs, prevLevel);
       } catch (restoreErr) {
         const msg = `Failed to restore compliance probe base force (${base.toFixed(2)} N) on sensor ${sensorAnchor}: ${restoreErr?.message ?? restoreErr}`;
+        // oxlint-disable-next-line no-unsafe-finally -- Restoration failure takes priority and includes the probe error.
         throw new Error(probeError ? `${msg} (after probe error: ${probeError?.message ?? probeError})` : msg, { cause: restoreErr });
       }
       if (!aborted && !probeError) aborted = !await captureLevel(base, currentForce, commandClockMs, stepCapture);
