@@ -325,3 +325,52 @@ test.each([true, false])('replay locks live controls and restores paused=%s on e
   expect(controls.map(button => button.disabled)).toEqual([false, false, false, false, true]);
   expect(pauseState.paused).toBe(paused);
 });
+
+test('replay goes on in a hidden tab, and stops its clock at the end', () => {
+  const { requestAnimationFrame, cancelAnimationFrame } = global;
+  global.requestAnimationFrame = jest.fn(() => 1);
+  global.cancelAnimationFrame = jest.fn();
+  jest.spyOn(performance, 'now').mockReturnValue(0);
+  const world = new World();
+  const sound = { cut() {}, sample: jest.fn() };
+  world.setResource('pauseState', { paused: false });
+  world.setResource('researchClock', { time: 0 });
+  world.setResource('renderSystem', { requestRender() {} });
+  world.setResource('motorSound', sound);
+  const elements = new Map();
+  const document = {
+    hidden: false,
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { setAttribute() {}, addEventListener(name, fn) { this[name] = fn; } });
+      return elements.get(id);
+    },
+  };
+  let clockTick;
+  const stopClock = jest.fn();
+  bindPrintReview({
+    document, world, runtime: { getGameControls: () => ({ pause() {} }) }, view: {},
+    startClock: onTick => { clockTick = onTick; return stopClock; },
+  });
+  document.getElementById('keepReplay').checked = true;
+  document.getElementById('replaySpeed').value = '1';
+  const review = world.getResource('printReview');
+  review.start();
+  world.getResource('researchClock').time = 1;
+  review.finish();
+  try {
+    document.getElementById('replayTime').value = 0;
+    document.getElementById('replayPlay').click();
+    const { calls } = sound.sample.mock;
+    const primed = calls.length;
+    clockTick(2000); // Frames drive a visible tab.
+    expect(calls).toHaveLength(primed);
+    document.hidden = true;
+    clockTick(2000);
+    expect(calls).toHaveLength(primed + 1);
+    expect(global.requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(stopClock).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.assign(global, { requestAnimationFrame, cancelAnimationFrame });
+    jest.restoreAllMocks();
+  }
+});
