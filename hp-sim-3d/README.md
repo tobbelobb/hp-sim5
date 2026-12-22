@@ -128,7 +128,9 @@ angular velocity. It checks the exposed tops, sides and undersides of the
 cells it crosses. A wall resists sideways penetration at the entry face.
 The bed can support the tip at the same time. Each surface applies friction
 in its own tangent plane. Within half a cell of a lip, the smaller indentation
-selects the face so tiny steps between adjacent samples do not catch the tip.
+selects the face. Only the exposed step above a compressed course counts
+toward the lip height. Sliding along a wall preserves the load as it cures,
+and the contact ends when the tip passes through to air.
 
 If the tip is already inside material and changes faces without crossing
 an exposed boundary, the new normal starts unloaded. Further compression
@@ -153,7 +155,8 @@ To replay the complete HP3 Benchy with browser Wasm, run
 Add `--drop-d` to interrupt D holding torque for 100 ms as the tip travels
 across the hull. The check covers the original wall strike and monitors
 mover rise on every tick. Its 1 mm per tick limit is a regression bound for
-this recording and installation.
+this recording and installation. The normal run also checks that no motor
+misses steps and that the final tip height is within one layer of 291.6 mm.
 
 ## Simulation settings
 

@@ -46,7 +46,7 @@ export class PrintSurface {
   // Walk the exact half-pitch boundaries of the same cells used by at().
   // Clip the segment against each occupied Z interval during its time in
   // that cell. Only an exposed face can start a new contact.
-  sweep(a, b) {
+  sweep(a, b, support) {
     const p = this.pitch;
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const sx = Math.sign(dx), sy = Math.sign(dy);
@@ -73,9 +73,18 @@ export class PrintSurface {
         }
         if (face && z >= layer.bottom && z < layer.top) {
           const from = this.inside(fromI, fromJ, z);
-          // A loaded tip can be slightly inside its support. A taller
-          // neighbour still exposes a wall above that compressed course.
-          if (!from || from.top < layer.top) return { face, plane, layer };
+          if (!from) return { face, plane, layer };
+          // Measure the exposed step from the uncompressed support,
+          // including a pillar projecting down from a bridge.
+          if (support?.layer === from && Math.abs(support.face) === 1) {
+            const underside = support.face === -1;
+            const lip = underside ? from.bottom - layer.bottom : layer.top - from.top;
+            if (lip > 0) {
+              const edge = underside ? -layer.bottom : layer.top;
+              return { face, plane, layer, lip: edge - (support.rest ?? support.plane), support: support.face };
+            }
+            support = { ...support, layer };
+          }
         }
       }
       if (underside) return underside;
@@ -130,8 +139,9 @@ export class PrintSurface {
     // substep must still resolve against its entry face.
     const depth = Math.min(this.pitch / 2, plane - project(predicted, face));
     if (depth <= 0) return hit;
-    const above = layer.top - predicted.z;
-    const below = layer.bottom > 0 ? predicted.z - layer.bottom : Infinity;
+    const above = Math.min(layer.top - predicted.z, hit.support === 1 ? hit.lip : Infinity);
+    const below = layer.bottom > 0
+      ? Math.min(predicted.z - layer.bottom, hit.support === -1 ? hit.lip : Infinity) : Infinity;
     if (above < depth && above <= below) return { face: 1, plane: layer.top, layer };
     if (below < depth) {
       return { face: -1, plane: -layer.bottom, layer };
@@ -139,26 +149,48 @@ export class PrintSurface {
     return hit;
   }
 
+  // Follow a compressed wall only through contiguous material. At an
+  // inside corner the old plane becomes internal. Sweep just outside it
+  // to find the perpendicular face obscured by the existing indentation.
+  followWall(tip, predicted, previous, last, i, j) {
+    const { face, plane } = last;
+    const p = this.pitch, sign = Math.sign(face);
+    const axis = Math.abs(face) === 2 ? 'x' : 'y';
+    const at = n => axis === 'x' ? this.inside(n, j, tip.z) : this.inside(i, n, tip.z);
+    const cell = Math.round(sign * (plane / p - .5));
+    const current = axis === 'x' ? i : j;
+    if ((cell - current) * sign < 0) return;
+    for (let n = current; n !== cell; n += sign) {
+      if (!at(n)) return;
+    }
+    const layer = at(cell);
+    if (!layer) return;
+    const internal = at(cell + sign);
+    const a = internal ? previous : tip, b = internal ? tip : predicted;
+    if (a && (axis === 'x' ? a.y !== b.y : a.x !== b.x)) {
+      const outside = (cell + sign) * p;
+      const corner = this.sweep({ ...a, [axis]: outside }, { ...b, [axis]: outside });
+      if (corner && Math.abs(corner.face) > 1) return corner;
+    }
+    if (!internal) return { face, plane, layer, rest: last.rest };
+  }
+
   entryFace(tip, predicted, previous, last) {
     if (!this.columns.size) return;
     const p = this.pitch;
     const i = Math.round(tip.x / p), j = Math.round(tip.y / p);
-    // Compression can cross several cells. Keep measuring from the entry
-    // plane while sliding along it, even past the centre of a thin wall.
-    if (last && Math.abs(last.face) > 1 && project(tip, last.face) <= last.plane) {
-      const { face, plane } = last;
-      const cell = Math.round(Math.sign(face) * (plane / p - .5));
-      const layer = Math.abs(face) === 2 ? this.inside(cell, j, tip.z) : this.inside(i, cell, tip.z);
-      if (layer) return { face, plane, layer, rest: last.rest };
-    }
     const inside = this.inside(i, j, tip.z);
+    if (inside && last && Math.abs(last.face) > 1 && project(tip, last.face) <= last.plane) {
+      const wall = this.followWall(tip, predicted, previous, last, i, j);
+      if (wall) return wall;
+    }
     if (inside && last?.layer === inside && Math.abs(last.face) === 1) {
-      return last.face === 1 ? this.sweep(tip, predicted) ?? last : last;
+      return this.sweep(tip, predicted, last) ?? last;
     }
     // Cable impulses can change the predicted path. Check the actual motion
     // too before recovering an already embedded tool from the nearest face.
     if (previous && inside) {
-      const hit = this.sweep(previous, tip);
+      const hit = this.sweep(previous, tip, last);
       if (hit) return hit;
     }
     // Material placed directly under a stationary tip starts in top
@@ -348,11 +380,12 @@ export class PrintContact {
         const deposited = inBacking ? layer.previousTime ?? layer.time : layer.time;
         const k = tool.surface.stiffness(deposited, this.time);
         const coordinate = project(tip, face);
-        const same = last?.face === face && last.plane === plane && last.layer === layer;
+        const same = last?.face === face && last.plane === plane;
         if (!same) tool.top = hit.rest ?? plane;
         if (same && tool.compliance * k > 1 && tool.top > coordinate) {
           tool.top = coordinate + (tool.top - coordinate) / (tool.compliance * k);
         }
+        if (tool.top < plane) hit.rest = tool.top;
         tool.compliance = k ? 1 / k : 0;
         tool.base = tool.backingCompliance = 0;
         continue;

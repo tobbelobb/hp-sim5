@@ -253,20 +253,19 @@ test.each(['native', 'wasm'])('HP3 stays near the bed after a side impact on a 4
   }
 });
 
-test('leaving a wall inside the adjacent course does not preload the top spring', () => {
+test('a wall becoming internal does not preload the top spring', () => {
   const { world } = createHeadlessWorld(fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8'), {
     printContact: { bead: { width: .0021, height: .0006 } },
   });
   try {
     const contact = world.getResource('printContact');
     const [machineId, tool] = [...contact.tools.entries()][0];
-    // The tip slides along the left edge of an upright, then reaches
-    // the wider section below it and moves back across that edge.
-    for (let n = 1; n <= 16; n++) {
-      for (const [x, y] of [[.0014, 0], [.02, .02], [0, -.0021], [.02, .02]]) {
-        contact.deposit({ machineId, pos: [x, y, n * .0006] });
+    const build = x => {
+      for (let n = 1; n <= 16; n++) {
+        for (const y of [0, .02]) contact.deposit({ machineId, pos: [x, y, n * .0006] });
       }
-    }
+    };
+    build(.0014);
     contact.advance(4);
     const move = (x, y, z) => {
       const tip = tool.orientation.transformVector(tool.local).add(tool.position);
@@ -278,12 +277,43 @@ test('leaving a wall inside the adjacent course does not preload the top spring'
     move(.0003, 0, .009);
     move(.00036, 0, .009);
     expect(tool.face).toBe(-2);
-    move(.00036, -.0021, .009);
-    move(.00034, -.0021, .009);
+    // The neighbouring strand fills the space behind the tip. It has
+    // not entered through any exposed face of the wider wall.
+    build(-.0007);
+    move(.00036, 0, .009);
     expect(tool.face).toBe(1);
     expect(tool.top).toBeCloseTo(.009, 10);
-    move(.00034, -.0021, .0089);
+    move(.00036, 0, .0089);
     expect(tool.top - .0089).toBeCloseTo(.0001, 10);
+  } finally {
+    world.getResource('cableSolverBackend').dispose();
+  }
+});
+
+test('sliding along a curing wall preserves the resting force across cells', () => {
+  const { world } = createHeadlessWorld(fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8'), {
+    printContact: { bead: { width: .0012, height: .0006 } },
+  });
+  try {
+    const contact = world.getResource('printContact');
+    const [machineId, tool] = [...contact.tools.entries()][0];
+    contact.deposit({ machineId, pos: [0, 0, .0006] });
+    const move = (x, y) => {
+      const tip = tool.orientation.transformVector(tool.local).add(tool.position);
+      tool.position.x += x - tip.x;
+      tool.position.y += y - tip.y;
+      tool.position.z += .0003 - tip.z;
+      contact.prepare();
+    };
+    move(-.001, 0);
+    move(-.0001, 0);
+    expect(tool.face).toBe(-2);
+    contact.advance(4);
+    contact.prepare();
+    expect((tool.top - .0001) / tool.compliance).toBeCloseTo(.5, 8);
+    move(-.0001, .0004);
+    expect(tool.face).toBe(-2);
+    expect((tool.top - .0001) / tool.compliance).toBeCloseTo(.5, 8);
   } finally {
     world.getResource('cableSolverBackend').dispose();
   }
