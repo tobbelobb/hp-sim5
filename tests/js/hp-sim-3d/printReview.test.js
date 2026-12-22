@@ -94,7 +94,9 @@ test('scrubbing restores display poses, material, forces and prefix without adva
   track.capture(.002);
   expect(track.frames).toHaveLength(1);
   track.capture(.04);
+  expect(track.seek(1).getResource('researchClock').time).toBe(.04);
   const d = track.seek(0);
+  expect(d.getResource('researchClock').time).toBe(0);
   expect(d.getComponent(id,PositionComponent).pos.x).toBe(1);
   expect(d.getComponent(id,OrientationComponent).quaternion.z).toBe(0);
   expect(d.getComponent(id,CableJointComponent).attachmentPointB_world.x).toBe(1);

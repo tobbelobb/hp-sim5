@@ -1372,8 +1372,10 @@ export class RenderSystem3D {
     spreadForceSignSpecs(forceSignSpecs, this.camera, viewportHeight);
 
     const positions = this._lineScratch;
+    const time = world.getResource('researchClock')?.time ?? 0;
     for (const spec of jointSpecs) {
       if (this.workshop) {
+        this.workshop.moveSpan(spec.joint, spec.start, time);
         const { spanPoints, spanLengths } = this.workshop;
         const count = this.workshop.writeSpan(spec.joint);
         lines.addPolyline(spanPoints, count, spec.color, spec.radiusOnLine, spec.start, spec.end, spanLengths);
