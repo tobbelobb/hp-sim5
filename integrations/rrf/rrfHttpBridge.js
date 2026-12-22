@@ -45,11 +45,11 @@ export class RrfHttpBridge {
         this._encoderReferences.clear();
     }
 
-    _playReply(lines, context) {
+    _playReply(lines, context, dwellMs) {
         const { player } = this;
         const reply = player.replies.then(() => {
             player.replyContext = context;
-            return player.playReply(lines);
+            return player.playReply(lines, dwellMs);
         });
         // Reject this G-code to its caller while keeping the reply queue usable.
         player.replies = reply.catch(() => {});
@@ -65,6 +65,7 @@ export class RrfHttpBridge {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeout);
 
+        let body;
         try {
             const response = await this.fetchImpl(`${this.baseUrl}/machine/code`, {
                 method: 'POST',
@@ -74,35 +75,36 @@ export class RrfHttpBridge {
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 
-            const body = await response.text();
-            clearTimeout(timeoutId);
-            const parsed = this._parseResponse(body);
-            if (parsed.motion.length > 0 && generation === this._referenceGeneration) {
-                await this._playReply(parsed.rawMotionLines, context);
-            }
-            if (simulatedEncoder) {
-                const directions = new Map();
-                for (const line of parsed.rawMotionLines) {
-                    const row = parseRrfDirectionRow(line);
-                    if (row) directions.set(row.motorId, row.forwards);
-                }
-                const simulated = this._applyEncoderDirections(await simulatedEncoder, directions);
-                if (simulated?.reply && !/^Error:\s*M569\.3:\s*Message not received/i.test(simulated.reply.trim())) {
-                    parsed.reply = simulated.reply;
-                    if (simulated.forceObservation && generation === this._referenceGeneration) {
-                        parsed.forceObservation = simulated.forceObservation;
-                    }
-                }
-            }
-            if (!suppressCallbacks && this.onGCodeReply) {
-                try { this.onGCodeReply(gcode, parsed.reply); } catch (_) {}
-            }
-            return parsed;
+            body = await response.text();
         } catch (error) {
-            clearTimeout(timeoutId);
             if (error.name === 'AbortError') throw new Error(`G-code command timed out after ${timeout}ms`);
             throw error;
+        } finally {
+            clearTimeout(timeoutId);
         }
+
+        const parsed = this._parseResponse(body);
+        if ((parsed.motion.length > 0 || parsed.dwellMs) && generation === this._referenceGeneration) {
+            await this._playReply(parsed.rawMotionLines, context, parsed.dwellMs);
+        }
+        if (simulatedEncoder) {
+            const directions = new Map();
+            for (const line of parsed.rawMotionLines) {
+                const row = parseRrfDirectionRow(line);
+                if (row) directions.set(row.motorId, row.forwards);
+            }
+            const simulated = this._applyEncoderDirections(await simulatedEncoder, directions);
+            if (simulated?.reply && !/^Error:\s*M569\.3:\s*Message not received/i.test(simulated.reply.trim())) {
+                parsed.reply = simulated.reply;
+                if (simulated.forceObservation && generation === this._referenceGeneration) {
+                    parsed.forceObservation = simulated.forceObservation;
+                }
+            }
+        }
+        if (!suppressCallbacks && this.onGCodeReply) {
+            try { this.onGCodeReply(gcode, parsed.reply); } catch (_) {}
+        }
+        return parsed;
     }
 
     async _handleEncoderQuery(gcode, { timeout = 30000 } = {}) {
@@ -159,7 +161,11 @@ export class RrfHttpBridge {
             const line = rawLine.trim();
             if (!line) continue;
             result.rawMotionLines.push(line);
-            if (line.startsWith('{')) continue;
+            if (line.startsWith('{')) {
+                const { dwell_ms: dwellMs } = JSON.parse(line);
+                if (Number.isSafeInteger(dwellMs) && dwellMs > 0) result.dwellMs = dwellMs;
+                continue;
+            }
             if (line.startsWith('T,')) {
                 const [, driver, torque] = line.split(',');
                 const d = parseRrfDriveSpecifier(driver);

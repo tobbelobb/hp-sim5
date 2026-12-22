@@ -1,3 +1,4 @@
+#include <HostTiming.h>
 #include "GCodeInjector.h"
 
 #include <chrono>
@@ -71,6 +72,7 @@ void GCodeInjector::ProcessPending()
     {
         if (httpBuffer != nullptr && HttpChannelFinished(httpBuffer))
         {
+            HostTiming::liveDwellMillis = 0;
             HostCanCapture::StartCapture();
 #if SUPPORT_CAN_EXPANSION
             HostCanCapture::LogRemoteDriverDirections();
@@ -91,10 +93,13 @@ void GCodeInjector::ProcessPending()
             HostCanCapture::StopCapture();
             std::string motionData = HostCanCapture::FlushCapture();
 
-            if (!motionData.empty())
+            if (!motionData.empty() || HostTiming::liveDwellMillis != 0)
             {
                 activeCommand_->response += "\n---MOTION---\n";
-                activeCommand_->response += "{\"capture_version\":1}\n";
+                activeCommand_->response += "{\"capture_version\":1";
+                if (HostTiming::liveDwellMillis != 0)
+                    activeCommand_->response += ",\"dwell_ms\":" + std::to_string(HostTiming::liveDwellMillis);
+                activeCommand_->response += "}\n";
                 activeCommand_->response += motionData;
             }
 

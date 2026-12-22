@@ -146,3 +146,18 @@ def test_direction_change_in_a_macro_is_stamped_in_order(job, tmp_path):
     _, rows = job('G28\nM98 P"flip.g"\n')
     (change,) = direction_rows(tmp_path)[5:]
     assert splits_motion(rows, int(change[3]))
+
+
+def test_meta_gcode_and_message_box(job):
+    output, rows = job('G28\nvar x = 1+2\nif true\n  while iterations < 1\n    G1 X{var.x}\n'
+                       'echo "finished", var.x\nM291 P"Done" S1\n')
+    assert final_x(output) == pytest.approx(3, abs=.05)
+    assert rows
+    assert 'finished 3' in output
+    assert 'M291: - [no title] - Done' in output
+
+
+def test_bad_expression_reports_line(job):
+    output, _ = job('G28\nG1 X{var.missing}\n', status=1)
+    assert 'line 2' in output
+    assert "unknown variable 'missing'" in output
