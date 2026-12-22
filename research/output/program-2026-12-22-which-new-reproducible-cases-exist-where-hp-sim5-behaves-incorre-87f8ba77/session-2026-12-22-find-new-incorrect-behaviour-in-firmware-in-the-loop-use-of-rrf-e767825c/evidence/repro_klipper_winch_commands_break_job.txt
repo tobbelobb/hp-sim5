@@ -1,0 +1,13 @@
+PASS  control, M400 between moves (hp4, klipper): exit 0, expected exit 0. 
+PASS  control, M666 F0 in the RRF fork (hp4, rrf): exit 0, expected exit 0. 
+PASS  control, WINCH_RESET_SPOOL_HISTORY before any move (hp4, klipper): exit 0, expected exit 0. 
+FAIL  WINCH_RESET_SPOOL_HISTORY after G1 X1 (hp4, klipper): exit 1, expected exit 0. stepcompress o=1 i=0 c=13 a=0: Invalid sequence
+FAIL  WINCH_RESET_SPOOL_HISTORY after G1 X50 (hp4, klipper): exit 1, expected exit 0. stepcompress o=0 i=0 c=14 a=0: Invalid sequence
+FAIL  WINCH_RESET_SPOOL_HISTORY after G1 X50 and G4 P2000 (hp4, klipper): exit 1, expected exit 0. stepcompress o=0 i=0 c=14 a=0: Invalid sequence
+FAIL  WINCH_RESET_SPOOL_HISTORY after G1 X50 (hp5, klipper): exit 1, expected exit 0. stepcompress o=0 i=0 c=10 a=0: Invalid sequence
+PASS  control, M666 F0 before any move (hp4, klipper): exit 0, expected exit 0. 
+FAIL  M666 F0 after G1 X1 (hp4, klipper): exit 1, expected exit 0. stepcompress o=0 i=0 c=13 a=0: Invalid sequence
+FAIL  M666 F0 after G1 X50 (hp4, klipper): exit 1, expected exit 0. stepcompress o=1 i=0 c=13 a=0: Invalid sequence
+FAIL  M666 F0 after G1 X50 and G4 P2000 (hp4, klipper): exit 1, expected exit 0. stepcompress o=0 i=0 c=13 a=0: Invalid sequence
+FAIL  M666 F0 after G1 X50 (hp5, klipper): exit 1, expected exit 0. stepcompress o=0 i=0 c=3 a=0: Invalid sequence
+FAIL  WINCH_RESET_SPOOL_HISTORY after G1 Z50 and G1 X100 (hp4, klipper): still running after 10 s, expected exit 0. stepcompress o=0 i=0 c=20 a=0: Invalid sequence

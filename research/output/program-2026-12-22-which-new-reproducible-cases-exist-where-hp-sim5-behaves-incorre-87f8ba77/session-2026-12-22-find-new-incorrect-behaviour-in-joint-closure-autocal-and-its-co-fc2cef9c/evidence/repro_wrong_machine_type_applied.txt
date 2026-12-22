@@ -1,0 +1,10 @@
+control: HP3 recording, --machine-type hangprinter_3, HP3 firmware: exit 0, saved True: PASS
+HP3 recording, --machine-type hangprinter_5, HP5 firmware: exit 0
+  A: (0.0, -1900.0, -280.0) -> (0.0, -1940.0, -290.0)
+  B: (1900.0, 0.0, -280.0) -> (1690.0, 870.0, -260.0)
+  C: (0.0, 1900.0, -280.0) -> (-1590.0, 1040.0, -310.0)
+  D: (-1900.0, 0.0, -280.0) -> (0.0, 0.0, 2020.0)
+  I: (0.0, 0.0, 1900.0) -> (0.0, 0.0, 1900.0)
+  M500 file written: True. Mismatch named on console: False. Mismatch in the .log file: True
+expected: refused, 0 mm change. measured: largest anchor change 2983 mm (tolerance 0): FAIL
+exit 1

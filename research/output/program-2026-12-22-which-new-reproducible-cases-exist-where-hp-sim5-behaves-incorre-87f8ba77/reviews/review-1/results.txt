@@ -1,0 +1,41 @@
+All at 7b74650b. HPREV selects a change in scratch_engine.patch (native, --no-pgo build): empty = shipped rules, S = exact winding step,
+K = knot correction above 1e-9 m instead of 1e-3 m, N = rebound arrest reads the nozzle's own load, C = friction not capped at zero slip.
+
+LAYERED SPOOLS: 0.4 m square, z 0.15 m (square_loop_drift.mjs), own path, own drum-angle calculation
+hp5 shipped addon   0.4 m/s 1 substep   20 loops   32 m  worst return 0.1265 mm
+hp5 shipped addon   0.4 m/s 1 substep  400 loops  640 m  worst return 1.7827 mm, largest loop-to-loop change 1.7943 mm; samples 0.322 0.646 0.972 1.295 1.616 0.139 0.462 0.791
+hp5 HPREV=S         0.4 m/s 1 substep   20 loops         worst return 0.0000 mm
+hp5 HPREV=K         0.4 m/s 1 substep   20 loops         worst return 0.0000 mm
+hp5 HPREV=          0.1 m/s 1 substep   10 loops         0.0214 mm (2.1 um per loop; 5.8 at 0.4 m/s)
+hp5 HPREV=          0.4 m/s 4 substeps  20 loops         0.0437 mm (2.0 um per loop)
+hp4 layering off    0.2 m/s             6 loops          0.0003 mm
+hp4 HPREV=          0.2 m/s            60 loops   96 m   0.2317 mm (3 missed steps, open loop)
+hp4 HPREV=S         0.2 m/s            20 loops          0.0189 mm, constant (1 missed step, open loop)
+Researchers' script, 40 circles: HPREV=S 0.0000 mm PASS; HPREV=K 0.0000 mm PASS
+
+HP4 with line layering, Hangprinter_logo6, 1038258 steps, closed-loop motors, no print contact (print_positions.mjs, compare_positions.py)
+shipped minus S: raw median 0.369, p95 1.095, max 2.500 mm; 1 s mean median 0.266, p95 0.966, max 1.442 mm; z max 0.393 mm; largest change between adjacent seconds 1.08 mm
+K minus S:       raw median 0.000, p95 0.000, max 1.097 mm; 1 s mean median 0.000, p95 0.001, max 0.160 mm  (control: two different fixes agree)
+
+FRICTION: drag ceiling m_eff*v/dt from scene mass, inertia and tip arm, m_eff = 1/(1/m + z^2/Iyy), m = 0.081 kg, dt = 2 ms
+           m_eff kg   ceiling at 10 mm/s   speed for full mu*N at 1 / 3 / 5.2 / 11.5 N
+hp3        0.0720     0.360 N              5.6 / 16.7 / 28.9 / 63.9 mm/s
+hp4        0.0737     0.368 N              5.4 / 16.3 / 28.2 / 62.4 mm/s
+hp5        0.0698     0.349 N              5.7 / 17.2 / 29.8 / 65.9 mm/s   (researchers measured 0.348-0.349 N)
+hp5r       0.0726     0.363 N              5.5 / 16.5 / 28.6 / 63.4 mm/s
+HPREV=C, researchers' script: 5.2 N 10 mm/s 1 substep 0.952 N (expected 1.035, PASS); 11.5 N 10 mm/s 4 substeps 2.255 N (2.299, PASS);
+  11.5 N 10 mm/s 1 substep 0.943 N (FAIL); 11.5 N 5 mm/s 0.000 N (FAIL); all three hold cases still slide 0.046-0.066 mm (FAIL)
+Shipped Squares with layering and contact, share of contact steps by total normal load and tip speed:
+  hp5: peak 3.8 N; <1 N 79.7 %, 1-3 N 20.3 %; over 50 mm/s 98.9 %; under 20 mm/s 0.6 %
+  hp4: peak 6.5 N; <1 N 71.1 %, 1-3 N 23.8 %, 3-10 N 5.2 %; over 50 mm/s 99.2 %; under 20 mm/s 0.3 %
+
+AIRBORNE NOZZLE: researchers' script with HPREV=N: every case 0.0 % loss, PASS.
+grab_corner.mjs, app grab spring, no slackened lines: hp3, corner pulled 1 m down and 0.8 m sideways in 1 s: nozzle rises 4.7 mm shipped, 20.1 mm with N; both rest at 0.00 mm afterwards.
+  Plain downward pull on hp5: nozzle over 0.5 mm up while loaded in 13 of 1500 steps. Pulls that lifted the whole tool: no difference.
+
+GYROSCOPIC: constant-omega law with HP5 inertia (0.0050625, 0.0050625, 0.010125) predicts |dL|/|L|: spin (5,0,5): 24.3 % at 1 s, 63.2 % maximum within 1 s; spin (1,0,1): 41.1 % at 1 s.
+
+FINISH ASAP SPEED: HP4 with layering, Benchy: native 12.5x (first 600000 steps), 12.0x (first 100000); Wasm in Node 10.3x (first 100000). 10 min then covers 53 / 51 / 44 % of 14038 s.
+
+BEADS: HP4 with layering, full pipeline with contact, beads more than 0.6 layer below the nozzle gap: Benchy 600000 steps (heights to 3.6 mm, 0.6 mm layers, 507385 deposits): 0. Logo 200000 steps (essentially one height): 0.
+Square perimeter, 0.8x0.4 mm: next layer starting where the last ended 0.40 mm low over 0.40 mm; starting 1 or 2 mm further on: 0. Skip rule limited to a nozzle that has not risen: 0 in all three.

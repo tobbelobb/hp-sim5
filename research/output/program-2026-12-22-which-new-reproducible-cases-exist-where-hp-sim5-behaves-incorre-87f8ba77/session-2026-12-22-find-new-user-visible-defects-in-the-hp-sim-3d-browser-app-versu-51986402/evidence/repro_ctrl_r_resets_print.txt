@@ -1,0 +1,8 @@
+$ node research/output/program-2026-12-22-which-new-reproducible-cases-exist-where-hp-sim5-behaves-incorre-87f8ba77/session-2026-12-22-find-new-user-visible-defects-in-the-hp-sim-3d-browser-app-versu-51986402/repro/repro_ctrl_r_resets_print.mjs
+PASS  control, plain R: Reset pressed: measured 1, expected 1 ± 0
+PASS  control, Ctrl+X: nothing pressed: measured 0, expected 0 ± 0
+FAIL  Ctrl+R: Reset pressed, discarding the print: measured 1, expected 0 ± 0
+FAIL  Ctrl+R: browser reload suppressed: measured 1, expected 0 ± 0
+FAIL  Cmd+R: Reset pressed, discarding the print: measured 1, expected 0 ± 0
+FAIL  Ctrl+S: reference path toggled: measured 1, expected 0 ± 0
+exit 1 after 0 s

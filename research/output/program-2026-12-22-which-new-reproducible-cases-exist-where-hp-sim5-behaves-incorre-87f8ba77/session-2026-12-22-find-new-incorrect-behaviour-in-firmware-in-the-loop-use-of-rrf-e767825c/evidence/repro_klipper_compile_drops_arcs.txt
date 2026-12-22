@@ -1,0 +1,12 @@
+rrf, control, same half circle as 180 G1 lines: compile_gcode.py exit 0
+PASS    added time: measured 6.300 s, expected 6.283 ± 0.5 s
+PASS    filament: measured 10.000 mm, expected 10.000 ± 0.1 mm
+rrf, G2 half circle: compile_gcode.py exit 0
+PASS    added time: measured 6.300 s, expected 6.283 ± 0.5 s
+PASS    filament: measured 10.000 mm, expected 10.000 ± 0.1 mm
+klipper, control, same half circle as 180 G1 lines: compile_gcode.py exit 0
+PASS    added time: measured 6.302 s, expected 6.283 ± 0.5 s
+PASS    filament: measured 9.998 mm, expected 10.000 ± 0.1 mm
+klipper, G2 half circle: compile_gcode.py exit 0
+FAIL    added time: measured 0.000 s, expected 6.283 ± 0.5 s
+FAIL    filament: measured 0.000 mm, expected 10.000 ± 0.1 mm

@@ -1,0 +1,9 @@
+stick,  1 substeps, N 11.5 N, peak side force 2 % of mu*N, 0.05 mm offset held 2 s, tip slid: 0.047 mm, expected 0.000, tolerance 0.005: FAIL
+stick,  4 substeps, N 11.5 N, peak side force 4 % of mu*N, 0.05 mm offset held 2 s, tip slid: 0.046 mm, expected 0.000, tolerance 0.005: FAIL
+stick,  16 substeps, N 11.5 N, peak side force 7 % of mu*N, 0.05 mm offset held 2 s, tip slid: 0.046 mm, expected 0.000, tolerance 0.005: FAIL
+drag control 50 mm/s, 1 substeps, N 1.9 N, mean side force: 0.382 N, expected 0.382, tolerance 0.038: PASS
+drag control 50 mm/s, 1 substeps, N 5.2 N, mean side force: 1.035 N, expected 1.035, tolerance 0.103: PASS
+drag  10 mm/s, 1 substeps, N 5.2 N, mean side force: 0.349 N, expected 1.035, tolerance 0.104: FAIL
+drag  10 mm/s, 1 substeps, N 11.5 N, mean side force: 0.348 N, expected 2.298, tolerance 0.230: FAIL
+drag  10 mm/s, 4 substeps, N 11.5 N, mean side force: 1.350 N, expected 2.298, tolerance 0.230: FAIL
+drag  5 mm/s, 1 substeps, N 11.5 N, mean side force: 0.174 N, expected 2.300, tolerance 0.230: FAIL

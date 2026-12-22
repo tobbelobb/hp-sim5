@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,6 +16,18 @@ def gcode_file(tmp_path, name='part.gcode'):
     path = tmp_path / name
     shutil.copyfile(SQUARES, path)
     return path
+
+
+def require(request, firmware):
+    """Build or find what the compiler needs. CI must have it, so a gap there is a failure."""
+    if firmware == 'rrf':
+        request.getfixturevalue('firmware_simulator')
+        return
+    problem = compile_gcode.missing_prerequisite(firmware)
+    if not problem and not shutil.which('node'):
+        problem = 'Playback needs Node'
+    if problem:
+        (pytest.fail if os.environ.get('CI') else pytest.skip)(problem)
 
 
 @pytest.mark.parametrize('firmware,output', [
@@ -44,10 +57,8 @@ def test_input_with_the_output_extension_is_not_overwritten(tmp_path):
 
 
 @pytest.mark.parametrize('firmware', ['rrf', 'klipper'])
-def test_compiles_gcode_from_anywhere_with_each_firmware(tmp_path, firmware):
-    problem = compile_gcode.missing_prerequisite(firmware)
-    if problem:
-        pytest.skip(problem)
+def test_compiles_gcode_from_anywhere_with_each_firmware(tmp_path, firmware, request):
+    require(request, firmware)
     gcode = gcode_file(tmp_path, 'my print.gcode')
     before = gcode.read_bytes()
     assert compile_gcode.main([str(gcode), '--machine', 'hp4', '--firmware', firmware]) == 0
@@ -56,10 +67,7 @@ def test_compiles_gcode_from_anywhere_with_each_firmware(tmp_path, firmware):
     assert gcode.read_bytes() == before
 
 
-def test_rrf_output_without_motor_commands_is_an_error(tmp_path):
-    problem = compile_gcode.missing_prerequisite('rrf')
-    if problem:
-        pytest.skip(problem)
+def test_rrf_output_without_motor_commands_is_an_error(tmp_path, firmware_simulator):
     gcode = tmp_path / 'unhomed.gcode'
     gcode.write_text('G90\nG1 X100 Y0 Z0 F3000\nG1 X100 Y100\nG1 X0 Y0\n')
     assert compile_gcode.main([str(gcode), '--firmware', 'rrf']) == 1
@@ -106,10 +114,8 @@ def test_rrf_interrupted_output_copy_preserves_previous_job(tmp_path, firmware_s
     ('G4 P200000', 200),
     ('G1 X190 F120', 95),  # Only the extruder waits for the entire travel.
 ])
-def test_klipper_preserves_long_idle_before_extrusion(tmp_path, motion, seconds):
-    problem = compile_gcode.missing_prerequisite('klipper')
-    if problem or not shutil.which('node'):
-        pytest.skip(problem or 'Playback needs Node')
+def test_klipper_preserves_long_idle_before_extrusion(tmp_path, motion, seconds, request):
+    require(request, 'klipper')
     job = tmp_path / 'idle.gcode'
     job.write_text(f'M109 S200\nM83\nG28\nG1 Z50 F6000\nG1 E1 F600\n{motion}\nG1 Y100 F3000 E20\n')
     assert compile_gcode.main([str(job), '--machine', 'hp4', '--firmware', 'klipper']) == 0
@@ -131,10 +137,8 @@ def test_klipper_preserves_long_idle_before_extrusion(tmp_path, motion, seconds)
     ('M666 F0', 'M666 F1'),
     ('G1 Z50 F6000', 'WINCH_RESET_SPOOL_HISTORY'),
 ])
-def test_klipper_winch_change_preserves_motor_angles(tmp_path, before, change):
-    problem = compile_gcode.missing_prerequisite('klipper')
-    if problem or not shutil.which('node'):
-        pytest.skip(problem or 'Playback needs Node')
+def test_klipper_winch_change_preserves_motor_angles(tmp_path, before, change, request):
+    require(request, 'klipper')
 
     def final_angles(name, barrier):
         job = tmp_path / f'{name}.gcode'
@@ -157,10 +161,8 @@ def test_klipper_winch_change_preserves_motor_angles(tmp_path, before, change):
 
 
 @pytest.mark.parametrize('command', ['G2', 'G3', 'M600'])
-def test_klipper_reports_unregistered_commands(tmp_path, capfd, command):
-    problem = compile_gcode.missing_prerequisite('klipper')
-    if problem:
-        pytest.skip(problem)
+def test_klipper_reports_unregistered_commands(tmp_path, capfd, command, request):
+    require(request, 'klipper')
     job = tmp_path / 'job.gcode'
     job.write_text(f'G28\nG1 X10 F600\n{command} X20 I5\n')
     target = job.with_suffix('.serial')

@@ -1,0 +1,6 @@
+M32, next at once: RRF 100.000,0.000  sim 47.53,49.79  E 9.87  replies ["File job.g selected for printing"]
+M32 then M400: RRF 50.000,50.000  sim 59.00,37.32  E 8.70  replies ["File job.g selected for printing",""]
+M32, 3 s: RRF 50.002,50.013  sim -0.00,0.00  E 0.00  replies ["File job.g selected for printing"]
+M23+M24, 3 s: RRF 50.002,50.013  sim -0.00,0.00  E 0.00  replies ["File job.g selected for printing",""]
+M98 shipped draw_squares.gcode: motor A total travel rad 0.00 duration s 0.00 ["","BRIDGE ERROR: terminated","X:0.000 Y:0.000 Z:0.000 U:0.000 E:400.000 Eu:400.0 Count -22"]
+M32 shipped draw_squares.gcode: motor A total travel rad 0.00 duration s 0.00 ["","File draw_squares.gcode selected for printing","X:-0.000 Y:-0.011 Z:0.003 U:0.000 E:400.000 Eu:400.0 Count -"]

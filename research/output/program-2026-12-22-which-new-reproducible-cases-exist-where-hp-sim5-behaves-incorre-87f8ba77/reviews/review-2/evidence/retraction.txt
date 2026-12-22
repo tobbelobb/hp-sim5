@@ -1,0 +1,3 @@
+{'positive': 263015.5991700155, 'net_peak': 252429.59917001464, 'final': 252427.59917001464, 'excess': 10586.000000000844, 'pct': 4.1936444992217545, 'retract_mm': 10588.0, 'retracts': 5294, 'stationary_prime_mm': 10586.0, 'primes': 5293}
+none events 117 sum mm 4.000 events at end point 10 mm there 0.112
+10x2mm in place events 437 sum mm 24.000 events at end point 330 mm there 20.112

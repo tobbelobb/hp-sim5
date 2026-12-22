@@ -1,0 +1,10 @@
+
+control, M98 macro: RRF M114 X50 Y50
+PASS    nozzle X: measured 50.007 mm, expected 50.000 ± 1 mm
+PASS    nozzle Y: measured 49.882 mm, expected 50.000 ± 1 mm
+PASS    filament fed: measured 10.000 mm, expected 10.000 ± 0.05 mm
+
+M32 SD print, next command 3 s later: RRF M114 X50.002 Y50.013
+FAIL    nozzle X: measured -0.000 mm, expected 50.002 ± 1 mm
+FAIL    nozzle Y: measured 0.000 mm, expected 50.013 ± 1 mm
+FAIL    filament fed: measured 0.000 mm, expected 10.000 ± 0.05 mm

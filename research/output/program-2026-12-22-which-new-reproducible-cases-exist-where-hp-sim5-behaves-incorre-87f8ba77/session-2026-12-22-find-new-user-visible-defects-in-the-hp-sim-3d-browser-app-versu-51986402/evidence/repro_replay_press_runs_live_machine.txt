@@ -1,0 +1,8 @@
+$ node research/output/program-2026-12-22-which-new-reproducible-cases-exist-where-hp-sim5-behaves-incorre-87f8ba77/session-2026-12-22-find-new-user-visible-defects-in-the-hp-sim-3d-browser-app-versu-51986402/repro/repro_replay_press_runs_live_machine.mjs
+PASS  control, no press: live simulated time during replay (s): measured 0, expected 0 ± 0
+PASS  control, no press: paused after Exit replay: measured 1, expected 1 ± 0
+PASS  drag in replay: replay still on screen: measured 1, expected 1 ± 0
+FAIL  drag in replay: live simulated time during replay (s): measured 1, expected 0 ± 0
+FAIL  drag in replay: live nozzle displacement (mm): measured 0.1022, expected 0 ± 0.001
+FAIL  drag in replay: paused after Exit replay: measured 0, expected 1 ± 0
+exit 1 after 2 s

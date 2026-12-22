@@ -1,0 +1,15 @@
+
+G4 P500: torque on 0.506 s, off 0.506 s; B move ends 1.064 s
+PASS    control, gap between the moves around the pulse: measured 0.550 s, expected 0.500 ± 0.1 s
+FAIL    torque pulse length: measured 0.000 s, expected 0.500 ± 0.1 s
+FAIL    torque start after the preceding move: measured -0.558 s, expected 0.000 ± 0.004 s
+
+G4 P1000: torque on 0.506 s, off 0.506 s; B move ends 1.064 s
+PASS    control, gap between the moves around the pulse: measured 1.050 s, expected 1.000 ± 0.1 s
+FAIL    torque pulse length: measured 0.000 s, expected 1.000 ± 0.1 s
+FAIL    torque start after the preceding move: measured -0.558 s, expected 0.000 ± 0.004 s
+
+G4 P2000: torque on 0.506 s, off 0.506 s; B move ends 1.064 s
+PASS    control, gap between the moves around the pulse: measured 2.050 s, expected 2.000 ± 0.1 s
+FAIL    torque pulse length: measured 0.000 s, expected 2.000 ± 0.1 s
+FAIL    torque start after the preceding move: measured -0.558 s, expected 0.000 ± 0.004 s

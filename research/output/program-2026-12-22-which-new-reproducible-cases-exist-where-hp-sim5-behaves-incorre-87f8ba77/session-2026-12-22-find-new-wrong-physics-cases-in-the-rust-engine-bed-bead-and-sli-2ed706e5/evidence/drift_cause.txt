@@ -1,0 +1,22 @@
+step 4508 travel m 1.7 err um -2.9 -2.2 -2.2 -1.9 -0.0 predicted by splitting error -3.0 -2.2 -2.2 -1.9 0.0
+step 9016 travel m 3.5 err um -6.2 -4.7 -6.0 -5.4 -0.0 predicted by splitting error -6.1 -4.9 -6.0 -5.1 0.0
+step 13524 travel m 5.3 err um -11.8 -7.3 -8.8 -7.5 -0.0 predicted by splitting error -11.1 -7.0 -9.1 -8.0 0.0
+step 18032 travel m 7.0 err um -13.4 -10.5 -14.1 -11.8 -0.0 predicted by splitting error -14.3 -10.9 -13.3 -11.1 0.0
+step 22540 travel m 8.8 err um -18.5 -14.1 -15.2 -13.4 -0.9 predicted by splitting error -17.4 -13.3 -16.4 -14.3 -0.9
+step 27048 travel m 10.6 err um -19.0 -15.2 -18.8 -18.5 -1.7 predicted by splitting error -19.5 -16.4 -18.4 -17.4 -1.7
+step 31556 travel m 12.4 err um -21.1 -21.9 -20.8 -20.3 -2.3 predicted by splitting error -22.5 -19.8 -20.4 -21.7 -2.4
+step 36064 travel m 14.2 err um -28.9 -21.6 -22.3 -25.8 -2.3 predicted by splitting error -25.9 -22.3 -23.8 -25.0 -2.4
+step 40572 travel m 15.9 err um -28.8 -24.2 -31.7 -28.7 -2.3 predicted by splitting error -30.6 -25.8 -28.5 -26.8 -2.4
+step 45080 travel m 17.7 err um -34.6 -30.3 -30.3 -34.6 -2.9 predicted by splitting error -33.5 -29.6 -29.6 -33.5 -2.8
+hp5_w_line_layers draw_squares steps 45083 travel m 17.7 max|err| um 0 0 0 0 0 snaps 0 0 0 0 0 max body move per step um 531 8s
+step 4508 travel m 1.7 err um -10.4 -11.1 -8.4 -0.0 predicted by splitting error -11.0 -10.7 -8.4 0.0
+step 9016 travel m 3.5 err um -19.8 -17.2 -17.1 -0.7 predicted by splitting error -19.6 -18.7 -16.0 -0.7
+step 13524 travel m 5.3 err um -31.2 -27.8 -20.0 -0.7 predicted by splitting error -29.2 -26.8 -23.5 -0.7
+step 18032 travel m 7.0 err um -33.7 -35.0 -36.5 -0.7 predicted by splitting error -37.9 -35.9 -31.5 -0.7
+step 22540 travel m 8.8 err um -53.2 -47.8 -32.8 -3.6 predicted by splitting error -47.5 -45.8 -40.6 -3.7
+step 27048 travel m 10.6 err um -51.0 -48.6 -58.0 -6.2 predicted by splitting error -54.4 -54.7 -49.7 -6.1
+step 31556 travel m 12.4 err um -55.9 -77.2 -53.6 -11.2 predicted by splitting error -61.4 -65.4 -60.2 -11.4
+step 36064 travel m 14.1 err um -82.2 -61.0 -70.9 -14.1 predicted by splitting error -70.0 -75.3 -70.3 -14.2
+step 40572 travel m 15.9 err um -66.8 -83.4 -92.7 -19.2 predicted by splitting error -81.6 -84.2 -79.2 -19.2
+step 45080 travel m 17.7 err um -91.8 -101.3 -93.4 -26.5 predicted by splitting error -87.7 -99.7 -90.3 -24.3
+hp4_w_line_layers draw_squares steps 45083 travel m 17.7 max|err| um 0 0 0 0 snaps 0 0 0 0 max body move per step um 468 10s

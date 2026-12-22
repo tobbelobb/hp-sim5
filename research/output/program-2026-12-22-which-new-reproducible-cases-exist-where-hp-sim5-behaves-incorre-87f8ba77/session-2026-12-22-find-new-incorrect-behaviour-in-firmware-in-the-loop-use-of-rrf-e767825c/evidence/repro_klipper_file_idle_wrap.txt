@@ -1,0 +1,15 @@
+
+idle 80 s (0.93 wraps)
+PASS    dwell job duration, Klipper file against RRF file: measured 82.962 s, expected 82.754 ± 1 s
+PASS    travel job, rrf: extrusion starts before job end by: measured 2.020 s, expected 2.000 ± 0.5 s
+PASS    travel job, klipper: extrusion starts before job end by: measured 2.010 s, expected 2.000 ± 0.5 s
+
+idle 95 s (1.11 wraps)
+FAIL    dwell job duration, Klipper file against RRF file: measured 12.062 s, expected 97.754 ± 1 s
+PASS    travel job, rrf: extrusion starts before job end by: measured 2.020 s, expected 2.000 ± 0.5 s
+FAIL    travel job, klipper: extrusion starts before job end by: measured 87.910 s, expected 2.000 ± 0.5 s
+
+idle 200 s (2.33 wraps)
+FAIL    dwell job duration, Klipper file against RRF file: measured 31.162 s, expected 202.754 ± 1 s
+PASS    travel job, rrf: extrusion starts before job end by: measured 2.018 s, expected 2.000 ± 0.5 s
+FAIL    travel job, klipper: extrusion starts before job end by: measured 173.810 s, expected 2.000 ± 0.5 s

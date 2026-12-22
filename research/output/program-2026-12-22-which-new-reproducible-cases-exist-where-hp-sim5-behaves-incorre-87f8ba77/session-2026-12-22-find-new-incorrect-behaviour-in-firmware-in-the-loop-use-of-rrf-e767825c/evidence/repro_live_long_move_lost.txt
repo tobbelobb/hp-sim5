@@ -1,0 +1,8 @@
+
+control, same path as two lines: replies to moves ["",""]; RRF M114 X400
+PASS    nozzle X: measured 400.019 mm, expected 400.000 ± 2 mm
+PASS    filament fed: measured 30.000 mm, expected 30.000 ± 0.1 mm
+
+one line: replies to moves ["BRIDGE ERROR: terminated"]; RRF M114 X400
+FAIL    nozzle X: measured -399.918 mm, expected 400.000 ± 2 mm
+FAIL    filament fed: measured 0.000 mm, expected 30.000 ± 0.1 mm

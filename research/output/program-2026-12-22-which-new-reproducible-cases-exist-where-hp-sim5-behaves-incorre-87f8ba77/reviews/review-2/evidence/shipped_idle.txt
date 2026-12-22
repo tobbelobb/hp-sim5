@@ -1,0 +1,3 @@
+3DBenchy_364x188x291_mm.gcode job 5099 s, longest E idle 2.4 s
+Hangprinter_logo6.gcode job 1589 s, longest E idle 6.9 s
+Hangprinter_logo6_less.gcode job 440 s, longest E idle 4.9 s

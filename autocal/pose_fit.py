@@ -105,7 +105,8 @@ def fit_sheave_friction_from_pairs(
     if not len(pairs):
         return None
     if str(dataset.get("machine_type")) not in SHEAVE_TOPOLOGY_VERIFIED:
-        warnings.warn(f"matched pairs ignored: sheave topology of {dataset.get('machine_type')!r} is not verified")
+        warnings.warn(f"matched pairs ignored: sheave topology of {dataset.get('machine_type')!r} is not verified",
+                      stacklevel=2)
         return None
     lengths = dataset_line_lengths(dataset, use_noise_mean=use_noise_mean)["lengths_mm"]
     swivel = swivel_geometry_from_m669((dataset.get("config") or {}).get("m669"), int(dataset["num_anchors"]))
@@ -136,7 +137,7 @@ def fit_sheave_friction_from_pairs(
                     & (np.abs(gap - np.median(gap[np.isfinite(gap)])) <= REJECT_SCALES * scale))
             information = float(np.sum(slope[kept] ** 2))
             if not information > 0.0:
-                warnings.warn("matched-pair gaps do not depend on sheave friction; Delta not fitted")
+                warnings.warn("matched-pair gaps do not depend on sheave friction; Delta not fitted", stacklevel=2)
                 return None
             delta = float(np.clip(delta - np.sum(gap[kept] * slope[kept]) / information, 0.0, SHEAVE_FRICTION_BOUND_N))
         sigma = float(np.sqrt(np.mean(gaps(delta)[kept] ** 2)))

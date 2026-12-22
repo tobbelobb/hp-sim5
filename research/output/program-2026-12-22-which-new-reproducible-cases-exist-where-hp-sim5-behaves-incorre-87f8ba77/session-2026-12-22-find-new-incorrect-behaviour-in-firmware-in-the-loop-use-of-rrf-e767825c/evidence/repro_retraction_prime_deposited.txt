@@ -1,0 +1,5 @@
+PASS  0 retractions of 2 mm, deposited filament: measured 4.000 mm, expected 4.000 ± 0.05 mm
+FAIL  5 retractions of 2 mm, deposited filament: measured 14.000 mm, expected 4.000 ± 0.05 mm
+FAIL  10 retractions of 2 mm, deposited filament: measured 24.000 mm, expected 4.000 ± 0.05 mm
+FAIL  10 retractions of 4 mm, deposited filament: measured 44.000 mm, expected 4.000 ± 0.05 mm
+FAIL  bundled HP4 Benchy, positive E that RemoteSpoolSystem deposits: measured 263014.965 mm, expected 252429.592 ± 100 mm

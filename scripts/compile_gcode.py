@@ -85,7 +85,7 @@ def missing_prerequisite(firmware):
         return None
     if not KLIPPY.is_file():
         return 'Klipper source is missing. Fetch it with:\n  git submodule update --init --depth 1 klipper'
-    if not all(importlib.util.find_spec(name) for name in ('cffi', 'greenlet', 'jinja2', 'msgspec')):
+    if not all(importlib.util.find_spec(name) for name in ('cffi', 'greenlet', 'jinja2', 'msgspec', 'serial')):
         return ("Klipper's Python packages are not installed for this Python. Install them once with:\n"
                 '  python3 -m venv .venv\n'
                 '  .venv/bin/pip install -r klipper/scripts/klippy-requirements.txt\n'

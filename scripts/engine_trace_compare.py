@@ -24,7 +24,7 @@ def load(path):
 
 def effector(meta):
     # the dynamic rigid body: gravity+body flags and positive mass
-    for i, (inv, flags, parent, haspos) in enumerate(meta["entities"]):
+    for i, (inv, flags, _parent, _haspos) in enumerate(meta["entities"]):
         f = int(flags)
         if f & 32 and f & 4 and inv > 0:
             return i

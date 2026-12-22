@@ -5,6 +5,7 @@
   "env": { "node": true },
   "rules": {
     "no-undef": "error",
+    "preserve-caught-error": "error",
     "no-unused-vars": ["error", {
       "args": "none",
       "varsIgnorePattern": "^_",

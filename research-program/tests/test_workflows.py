@@ -55,7 +55,7 @@ def test_parallel_commissions_do_not_lose_records(cli, repo, capsys):
         workers=list(pool.map(commission, range(8)))
     saved=read_json(Path(program['directory'])/'program.json')
     assert {w['id'] for w in workers} == {w['id'] for w in saved['agents']}
-    for index, worker in enumerate(workers):
+    for worker in workers:
         assert 'mode' not in worker
     assert len({w['session_dir'] for w in workers}) == 8
     assert all(not Path(w['session_dir']).exists() for w in workers)

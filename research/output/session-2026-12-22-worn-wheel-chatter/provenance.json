@@ -1,0 +1,10 @@
+{
+  "investigation_id": "session-2026-12-22-worn-wheel-chatter",
+  "date": "2026-12-22",
+  "source_revision": "33ea8b4d76b25a60094cb0d44cb694fc41e99ddf",
+  "baseline_revision": "2817abe5",
+  "machine": "hangprinter_5_pulley_reduced",
+  "evidence_type": "simulation",
+  "status": "reproduced",
+  "notes": "Native addons built with scripts/build_native_physics.mjs --no-pgo at each revision and selected with HP_SIM5_NATIVE_ENGINE. JavaScript and scene from source_revision."
+}

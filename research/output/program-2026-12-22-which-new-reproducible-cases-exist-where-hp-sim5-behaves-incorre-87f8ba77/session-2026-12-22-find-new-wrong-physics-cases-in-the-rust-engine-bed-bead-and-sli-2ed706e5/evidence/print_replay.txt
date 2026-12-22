@@ -1,0 +1,22 @@
+step 103825 travel m 45.9 geom-S(angle) um -324 -425 -145 -28
+step 207650 travel m 86.3 geom-S(angle) um -609 -686 -187 -44
+step 311475 travel m 129.6 geom-S(angle) um -15 -283 -254 -196
+step 415300 travel m 164.6 geom-S(angle) um -188 -374 -467 -211
+step 519125 travel m 195.2 geom-S(angle) um -448 -338 -691 -230
+step 622950 travel m 227.4 geom-S(angle) um -542 -458 -148 -304
+step 726775 travel m 264.2 geom-S(angle) um -884 -638 -249 -321
+step 830600 travel m 291.9 geom-S(angle) um -4 -902 -282 -342
+step 934425 travel m 319.2 geom-S(angle) um -104 -20 -260 -348
+step 1038250 travel m 346.5 geom-S(angle) um -197 -228 -347 -431
+hp4_w_line_layers logo6 steps 1038258 travel m 346.5 max|err| um 998 999 999 450 snaps 2 2 1 0 max body move per step um 797 211s
+step 103825 travel m 46.1 geom-S(angle) um -113 -69 -127 -107 13
+step 207650 travel m 86.6 geom-S(angle) um -178 -209 -313 -232 14
+step 311475 travel m 130.2 geom-S(angle) um -304 -298 -393 -351 14
+step 415300 travel m 165.6 geom-S(angle) um -360 -335 -514 -464 15
+step 519125 travel m 196.9 geom-S(angle) um -427 -348 -545 -596 -0
+step 622950 travel m 229.5 geom-S(angle) um -456 -451 -673 -608 6
+step 726775 travel m 266.5 geom-S(angle) um -575 -498 -678 -703 21
+step 830600 travel m 294.7 geom-S(angle) um -601 -514 -772 -767 15
+step 934425 travel m 322.3 geom-S(angle) um -618 -628 -831 -775 14
+step 1038250 travel m 350.2 geom-S(angle) um -614 -627 -935 -867 -0
+hp5_w_line_layers logo6 steps 1038258 travel m 350.2 max|err| um 661 640 938 903 38 snaps 0 0 0 0 0 max body move per step um 781 91s
