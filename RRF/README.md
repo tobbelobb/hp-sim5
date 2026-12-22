@@ -64,6 +64,14 @@ zero-length `G1` does not tension the lines. Motor counters are preserved, so
 the first real move still includes the initial stretch correction. Geometry
 changes invalidate this saved position and retain their existing rehome rule.
 
+`G28` and `G92` do not change what the lines hold either. If the config enables
+flex, the first real move after homing still reels in the stretch. If the lines
+are already stretched, homing again counts that stretch, so it is not added
+twice, also when flex is off while homing. `M666 T` is the tension the lines
+have when the motors are first zeroed. After changing the force model (for example
+`M666 F1` to `F2`, or `M666 S`), make a move before homing; homing directly
+counts the new stretch while the lines still hold the old one.
+
 A rejected Hangprinter `M666` or `M669`, for example an array with the wrong
 number of values or an unknown `M666 F` mode, changes nothing: values are
 parsed into local copies and applied only when the whole command is valid.
