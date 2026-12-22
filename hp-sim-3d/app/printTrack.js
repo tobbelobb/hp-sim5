@@ -47,9 +47,10 @@ export class PrintTrack {
       structureVersion: world.structureVersion,
       query: types => world.query(types).filter(id => snapshotIds.has(id)),
       getComponent: (id, type) => copies.get(type)?.get(id) ?? world.getComponent(id,type),
-      getResource: key => key === 'cableSolverBackend' ? this.backend : world.getResource(key),
+      getResource: key => key === 'cableSolverBackend' ? this.backend : key === 'researchClock' ? this.clock : world.getResource(key),
       visibleExtrusions: 0,
     };
+    this.clock = { time: 0 }; // Of the frame on display
     const occupancy = new Map();
     this.backend = { spoolGeomStored: (path, i) => occupancy.get(path)?.[i] };
 
@@ -137,7 +138,8 @@ export class PrintTrack {
   }
 
   seek(index) {
-    const { data, count } = this.frames[index];
+    const { time, data, count } = this.frames[index];
+    this.clock.time = time;
     for (let i=0; i<data.length; ++i) this.bindings[i][1](data[i]);
     this.display.visibleExtrusions = count;
     return this.display;

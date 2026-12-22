@@ -6,6 +6,7 @@ import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.j
 import { WorkshopMounts } from './workshop_mounts.js';
 import { Deposits, LINE_RADIUS, StrandBatch, TurnBatch } from './strand_batch.js';
 import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
+import { LooseLines } from './loose_line.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LIGHT_OFFSET = new THREE.Vector3(-2, 1.5, 3);
@@ -113,7 +114,10 @@ export class Workshop3D {
     this.axis = new THREE.Vector3();
     this.spanPoints = new Float32Array(MAX_DRAPE_POINTS * 3);
     this.spanLengths = new Float32Array(MAX_DRAPE_POINTS);
+    this.loose = new LooseLines();
+    // Where a line lies: as drawn, and as it moves whatever the camera does.
     this.rest = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
+    this.touch = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
     this.texture = stone();
     this.texture.repeat.set(28,28);
     this.texture.anisotropy = 4;
@@ -230,8 +234,10 @@ export class Workshop3D {
     // Lines are drawn at least a pixel or so wide. Lay them that much higher
     // too, or the surface hides half of a line seen from afar.
     const lift = Math.max(LINE_RADIUS, px*.67*r.camera.position.distanceTo(r._getViewTarget()));
-    this.rest.floorZ = this.floor.position.z + lift;
-    Object.assign(this.rest.bed, { z: lift, halfX: this.bed.scale.x/2 + lift, halfY: this.bed.scale.y/2 + lift });
+    for (const [surfaces, up] of [[this.rest, lift], [this.touch, LINE_RADIUS]]) {
+      surfaces.floorZ = this.floor.position.z + up;
+      Object.assign(surfaces.bed, { z: up, halfX: this.bed.scale.x/2 + up, halfY: this.bed.scale.y/2 + up });
+    }
     const reach = r.stage.floor.scale.x/6;
     this.pool.reach.value.set(reach*.75, reach*2.6);
     this._aimShadows(r);
@@ -252,15 +258,26 @@ export class Workshop3D {
     for (const {mesh} of Object.values(r.machineDetails.pools)) mesh.castShadow = true;
   }
 
+  // Lines between fixed guides below the surface run around or under the bed.
+  _under(joint, surfaces) {
+    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
+    const moving = this.render._stageMovingMembers;
+    const above = a.z > 0 || b.z > 0 || moving.has(joint.entityA) || moving.has(joint.entityB);
+    return above ? surfaces : { floorZ: surfaces.floorZ, bed: null };
+  }
+
+  // Let a loose line move on to `time`. Call once per picture, before writeSpan.
+  // `start` is where on the material the span begins.
+  moveSpan(joint, start, time) {
+    this.loose.advance(joint, start, time, this._under(joint, this.touch));
+  }
+
   // The free span of a line, resting on the bed and the floor where it reaches
   // them. Fills spanLengths to match, and returns the number of points.
   writeSpan(joint, points = this.spanPoints) {
-    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
-    const moving = this.render._stageMovingMembers;
-    // Lines between fixed guides below the surface run around or under the bed.
-    const above = a.z > 0 || b.z > 0 || moving.has(joint.entityA) || moving.has(joint.entityB);
-    return writeDrapedCable(points, this.spanLengths, a, b, joint.restLength,
-      { floorZ: this.rest.floorZ, bed: above ? this.rest.bed : null }, joint.entityA*31 + joint.entityB);
+    const surfaces = this._under(joint, this.rest), line = this.loose.get(joint);
+    if (line) return line.write(points, this.spanLengths, surfaces);
+    return writeDrapedCable(points, this.spanLengths, joint.attachmentPointA_world, joint.attachmentPointB_world, joint.restLength, surfaces);
   }
 
   dispose() {

@@ -62,10 +62,13 @@ same when comparing runs; quality checks and reference paths aid inspection.
 **Realistic** during a print, while paused, or during replay. The simulator
 embedded on hangprinter.org starts in Realistic. A style you choose is kept
 in this browser and overrides either default. The workshop loads on demand.
-In Realistic, slack lines rest on the bed, bend over its edge and lie on the floor.
-This is [drawing only](../src/js/cable_joints_3d/cable_drape.js): the solver has no contact between
-lines and surfaces, so a taut line drawn bent over the edge still pulls straight. Simple draws each
-span where the solver has it.
+In Realistic, slack lines rest on the bed, bend over its edge and lie on the floor. A
+[loose line](../src/js/cable_joints_3d/loose_line.js) has weight, stiffness and friction, so it stays
+where it lies until it is lifted, dragged or wound in. Its shape depends on what happened before: a
+replay or a seek can lay it differently from the live run.
+This is drawing only: the solver has no contact between lines and surfaces, so a
+[taut line](../src/js/cable_joints_3d/cable_drape.js) drawn bent over the edge still pulls straight.
+Simple draws each span where the solver has it.
 If motion is uneven on a display with a high pixel density, the simulator lowers
 the resolution while things move, and restores it for still pictures.
 
