@@ -425,3 +425,53 @@ fn windage_alone_slows_a_position_mode_rotor() {
         assert_eq!(w.entities[0][ent::DRIVE_TORQUE], 0.0);
     }
 }
+
+#[test]
+fn restoring_an_open_loop_field_cannot_pump_the_rotor() {
+    // HP3, 1 N m and 50 pole pairs. Re-energize a stopped rotor anywhere
+    // in the electrical cycle and hold the command constant. The rotor can
+    // only draw on the energy of the newly applied field.
+    for offset in [0.04, 0.02, 0.03, 0.05, 0.055, 0.06] {
+        for speed in [0.0, -2.284, 5.0, -20.0, 40.0] {
+            let mut e = motor(5e-5);
+            e[ent::HOLDING_TORQUE] = 1.0;
+            e[ent::MOTOR_DAMPING] = 0.011;
+            e[ent::COMMANDED_ANGLE] = offset;
+            e[ent::ANGULAR_VELOCITY + 2] = speed;
+            // Isolate the drive and its back-EMF damper.
+            e[ent::WINDAGE..=ent::COGGING_PERIODS].copy_from_slice(&[0.0, 0.0, 0.0, 1.0, 0.0, 1.0]);
+            let mut w = world(vec![e], vec![]);
+            let energy = |e: &Entity| {
+                0.5 * 5e-5 * e[ent::ANGULAR_VELOCITY + 2].powi(2)
+                    + (1.0 - (50.0 * (e[ent::ENCODER_ANGLE] - offset)).cos()) / 50.0
+            };
+            let mut last = energy(&e);
+            for tick in 1..=100 {
+                w.step(DT).unwrap();
+                let now = energy(&w.entities[0]);
+                assert!(now <= last + 1e-12, "offset {offset}, speed {speed}, tick {tick}: {last} -> {now} J");
+                last = now;
+            }
+            assert!(last < 1e-10, "offset {offset}, speed {speed}: {last} J left");
+        }
+    }
+}
+
+#[test]
+fn an_unpowered_rotor_keeps_damping_at_the_accepted_speed() {
+    // At this inertia explicit damping would alternate signs and grow.
+    let mut e = motor(1e-5);
+    e[ent::HOLDING_TORQUE] = 0.0;
+    e[ent::MOTOR_DAMPING] = 0.011;
+    e[ent::WINDAGE] = 0.0;
+    e[ent::ANGULAR_VELOCITY + 2] = 10.0;
+    let mut w = world(vec![e], vec![]);
+    for _ in 0..10 {
+        let start = w.entities[0][ent::ANGULAR_VELOCITY + 2];
+        w.step(DT).unwrap();
+        let e = &w.entities[0];
+        let speed = e[ent::ANGULAR_VELOCITY + 2];
+        assert!(speed > 0.0 && speed < start);
+        assert!((e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * speed).abs() < 1e-12);
+    }
+}
