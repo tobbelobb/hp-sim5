@@ -147,3 +147,67 @@ test('compression into a lower course does not hide a taller wall beside it', ()
   expect(surface.contact(a, b, a, loaded).face).toBe(-2);
   expect(surface.contact(b, b, a, loaded).face).toBe(-2);
 });
+
+test('the entry wall releases beyond its far face and across an air gap', () => {
+  const surface = curedWall();
+  const a = { x: -.002, y: 0, z: .005 };
+  const b = { ...a, x: -.001 };
+  const hit = surface.contact(a, b);
+  const air = { ...a, x: .003 };
+  expect(surface.contact(air, air, b, hit)).toBeUndefined();
+  for (let n = 1; n <= 10; n++) {
+    for (const y of [0, .02]) surface.deposit({ pos: [.006, y, .001 * n] }, n);
+  }
+  const far = { ...a, x: .005 };
+  expect(surface.contact(far, far, b, hit).plane).toBeCloseTo(-.0045, 12);
+});
+
+test('existing top compression does not turn a nanometre seam into a wall', () => {
+  const surface = new PrintSurface({ width: .0012, height: .0006 });
+  surface.deposit({ pos: [0, 0, .00058] }, 0);
+  surface.deposit({ pos: [.0012, 0, .00058 + 1e-9] }, 1);
+  const a = { x: .00059, y: 0, z: .00050 };
+  const b = { ...a, x: .00063 };
+  const last = { face: 1, plane: .00058, layer: surface.at(a.x, 0) };
+  expect(surface.contact(a, b, a, last).face).toBe(1);
+  expect(surface.contact(b, b, a, last).face).toBe(1);
+});
+
+test('sliding under a bridge encounters the side of its supporting pillar', () => {
+  const surface = new PrintSurface({ width: .003, height: .002 });
+  surface.deposit({ pos: [0, 0, .010] }, 0, false);
+  for (let n = 1; n <= 5; n++) {
+    for (const y of [0, .02]) surface.deposit({ pos: [.003, y, .002 * n] }, n, false);
+  }
+  const a = { x: .0014, y: 0, z: .00805 };
+  const b = { ...a, x: .0017 };
+  const last = { face: -1, plane: -.008, layer: surface.at(a.x, 0) };
+  expect(surface.contact(a, b, a, last).face).toBe(-2);
+  expect(surface.contact(b, b, a, last).face).toBe(-2);
+});
+
+test('the perpendicular wall at an inside corner stops a sliding tip', () => {
+  const surface = new PrintSurface({ width: .003, height: .001 });
+  const layer = { bottom: 0, top: .01 };
+  surface.columns.set(0, new Map([[0, layer], [1, layer]]));
+  surface.columns.set(-1, new Map([[1, layer]]));
+  const a = { x: -.00046, y: .0004, z: .005 };
+  const b = { ...a, y: .0007 };
+  const last = { face: -2, plane: .0005, layer };
+  expect(surface.contact(a, b, a, last).face).toBe(-3);
+  expect(surface.contact(b, b, a, last).face).toBe(-3);
+});
+
+test('a seam in an overhead span cannot preload its roof after leaving a lower course', () => {
+  const surface = new PrintSurface({ width: .003, height: .001 });
+  const floor = { bottom: 0, top: .004 };
+  const roof = { bottom: .0041, top: .007, below: floor };
+  surface.columns.set(0, new Map([[0, roof]]));
+  surface.columns.set(1, new Map([[0, { ...roof, top: .007001 }]]));
+  const last = { face: 1, plane: floor.top, layer: floor };
+  const a = { x: .0004, y: 0, z: .00415 };
+  const b = { ...a, x: .0007 };
+  const hit = surface.contact(b, b, a, last);
+  expect(hit.face).toBe(-1);
+  expect(hit.rest).toBeCloseTo(-b.z, 12);
+});

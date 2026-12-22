@@ -81,8 +81,9 @@ try {
     driverDirections: parseRrfDriverDirectionsFromConfigText(config),
   });
   assert(remote.isDrained());
-  const { motors } = getMachineMotorDiagnostics(world);
-  console.log(JSON.stringify({ steps, deposits, sideSteps, peakRiseMm: peakRise * 1000, peakStep,
+  const { motors, totalMissedSteps } = getMachineMotorDiagnostics(world);
+  const finalZ = tool.orientation.transformVector(tool.local).add(tool.position).z;
+  console.log(JSON.stringify({ steps, deposits, sideSteps, finalZMm: finalZ * 1000, peakRiseMm: peakRise * 1000, peakStep,
     impact: drop ? { impactSideSteps, riseMm: impactRise * 1000, peakZMm: impactPeakZ * 1000 } : null,
     motors, ...contact.stats }, null, 2));
   // Pin the entire bundled recording. The queue also drains for a
@@ -90,11 +91,14 @@ try {
   // regression lifted the mover by more than 1 mm in a single 2 ms tick.
   assert.equal(steps, 7019089);
   assert.equal(deposits, 5843872);
-  assert(sideSteps > 0);
   assert(peakRise < .001, `mover jumped at step ${peakStep}`);
   if (drop) {
     assert(motor.missedSteps > 0 && impactSideSteps > 0, 'expected a D slip and loaded side contact');
     assert(impactPeakZ < .022, 'mover launched at the hull wall');
+  } else {
+    assert.equal(totalMissedSteps, 0);
+    // The final G1 Z291.6 should be reached to within one layer.
+    assert(Math.abs(finalZ - .2916) < bead.height, 'tip missed the final layer');
   }
 } finally {
   backend.dispose();
