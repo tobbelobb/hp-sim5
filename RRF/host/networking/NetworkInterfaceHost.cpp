@@ -27,6 +27,21 @@
 namespace
 {
 NetworkInterfaceHost* gActiveHostInterface = nullptr;
+
+// Responders keep a raw pointer to their socket until they see it closed.
+bool IsHeldByResponder(const SocketHost* socket) noexcept
+{
+#if HAS_RESPONDERS
+    for (auto* responder = reprap.GetNetwork().responders; responder != nullptr; responder = responder->GetNext())
+    {
+        if (responder->skt == socket)
+        {
+            return true;
+        }
+    }
+#endif
+    return false;
+}
 }  // namespace
 
 bool NetworkInterfaceHost::WaitForActivity(int timeoutMs) noexcept
@@ -95,7 +110,6 @@ NetworkInterfaceHost::~NetworkInterfaceHost() noexcept
         gActiveHostInterface = nullptr;
     }
     StopListening();
-    CloseAllConnections();
 }
 
 void NetworkInterfaceHost::Init() noexcept
@@ -124,7 +138,7 @@ void NetworkInterfaceHost::Exit() noexcept
         gActiveHostInterface = nullptr;
     }
     StopListening();
-    CloseAllConnections();
+    closeConnections = true;
     enabled = false;
     SetState(NetworkState::disabled);
 }
@@ -148,14 +162,24 @@ void NetworkInterfaceHost::Spin() noexcept
 #endif
     HostIdle::PublishNetworkIdle(idle);
 
+    // Shutdown requests can come from other tasks; only NETWORK touches the sockets.
+    if (closeConnections.exchange(false))
+    {
+        for (auto& conn : connections)
+        {
+            conn.socket->TerminateAndDisable();
+        }
+    }
+
     AcceptConnections();
 
     for (auto it = connections.begin(); it != connections.end();)
     {
         SocketHost* socket = it->socket.get();
-        if (socket == nullptr || !socket->CanRead())
+        if (socket->IsClosed())
         {
-            it = connections.erase(it);
+            // The responder releases the socket on its own next pass.
+            it = IsHeldByResponder(socket) ? it + 1 : connections.erase(it);
             continue;
         }
 
@@ -171,14 +195,7 @@ void NetworkInterfaceHost::Spin() noexcept
             socket->Poll();
         }
 
-        if (socket->IsClosed())
-        {
-            it = connections.erase(it);
-        }
-        else
-        {
-            ++it;
-        }
+        ++it;
     }
 }
 
@@ -278,7 +295,7 @@ void NetworkInterfaceHost::IfaceShutdownProtocol(NetworkProtocol protocol,
     if (protocol == HttpProtocol)
     {
         StopListening();
-        CloseAllConnections();
+        closeConnections = true;
     }
 }
 
@@ -322,18 +339,6 @@ void NetworkInterfaceHost::AcceptConnections() noexcept
              false});
         HostIdle::NotifyActivity();
     }
-}
-
-void NetworkInterfaceHost::CloseAllConnections() noexcept
-{
-    for (auto& conn : connections)
-    {
-        if (conn.socket)
-        {
-            conn.socket->TerminateAndDisable();
-        }
-    }
-    connections.clear();
 }
 
 void NetworkInterfaceHost::StopListening() noexcept
