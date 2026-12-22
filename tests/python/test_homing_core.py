@@ -7,6 +7,7 @@ import ctypes
 import math
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -66,8 +67,9 @@ def start(core, table, weight=WEIGHT_N, low=3., high=100., reach=200.):
     return core.start(len(table), table, weight, low, high, reach)
 
 
-def home(core, table, late=lambda call: 1):
-    """Rigid lines, so the motors turn with the nozzle. Returns the last status and how far off the result is."""
+def home(core, table, late=lambda call: 1, nudge_at=None):
+    """Rigid lines, so the motors turn with the nozzle. late() says how many ticks have passed at each call.
+    At the call nudge_at, one motor turns a little more than the nozzle moved."""
     assert start(core, table) == 0
     anchors, step = table[:, :3].astype(float), .001
     at, speed = np.array([130., -90., 0.]), np.zeros(3)
@@ -75,10 +77,11 @@ def home(core, table, late=lambda call: 1):
     force, found = np.zeros(8, np.float32), np.zeros(3, np.float32)
     for call in range(2000):
         turns = ((np.linalg.norm(at - anchors, axis=1) - first) / MM_PER_TURN).astype(np.float32)
-        passed = late(call)
-        status = core.tick(turns, passed if call else 1, force, found)
+        if call == nudge_at:
+            turns[1] += .05
+        status = core.tick(turns, late(call), force, found)
         if status != RUNNING:
-            return status, np.linalg.norm(found - at)
+            return SimpleNamespace(status=status, off_mm=np.linalg.norm(found - at), found=found, calls=call + 1)
         for _ in range(20 * late(call + 1)):
             directions = (at - anchors) / np.linalg.norm(at - anchors, axis=1)[:, None]
             mass = WEIGHT_N / 9.81 * np.eye(3) + ROTOR_KG * directions.T @ directions
@@ -93,19 +96,30 @@ def home(core, table, late=lambda call: 1):
 
 @pytest.mark.parametrize('lines', range(4, 9))
 def test_the_nozzle_is_found_with_any_supported_number_of_lines(core, lines):
-    status, off_mm = home(core, machine(lines))
-    assert status == DONE, core.error()
-    assert off_mm < .5
+    result = home(core, machine(lines))
+    assert result.status == DONE, core.error()
+    assert result.off_mm < .5
 
 
-def test_ticks_that_come_late_are_filled_in(core):
-    status, off_mm = home(core, machine(5), late=lambda call: 3 if call % 7 == 0 else 1)
-    assert status == DONE, core.error()
-    assert off_mm < .5
+@pytest.mark.parametrize('late', [lambda call: 3 if call % 7 == 0 else 1, lambda call: 5 if call % 20 == 0 else 1, lambda call: 1 + call % 2])
+def test_some_ticks_may_come_late(core, late):
+    result = home(core, machine(5), late)
+    assert result.status == DONE, core.error()
+    assert result.off_mm < .5
+
+
+def test_the_result_belongs_to_the_newest_reading(core):
+    """The motors will be held where they were last seen, so that is what the position must be for"""
+    last = home(core, machine(4)).calls - 1
+    on_time = home(core, machine(4), nudge_at=last)
+    late = home(core, machine(4), late=lambda call: 5 if call == last else 1, nudge_at=last)
+    assert on_time.status == late.status == DONE
+    assert on_time.off_mm > 1
+    assert late.found == pytest.approx(on_time.found, abs=.01)
 
 
 def test_motors_are_not_left_pulling_unwatched_for_long(core):
-    assert home(core, machine(4), late=lambda call: 6 if call == 50 else 1)[0] == FAILED
+    assert home(core, machine(4), late=lambda call: 6 if call == 50 else 1).status == FAILED
     assert core.error() == TOO_LATE
 
 

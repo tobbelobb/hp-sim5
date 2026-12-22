@@ -12,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'klipper/klippy'))
 import reactor  # noqa: E402
+import cffi  # noqa: E402
 import chelper  # noqa: E402
 from extras import hangprinter_drives  # noqa: E402
 from kinematics import winch  # noqa: E402
@@ -218,13 +219,15 @@ def machine(bus, monkeypatch):
     printer, end = bus
     fake = SimpleNamespace(printer=printer, drives=FakeDrives(end), ticks=0, tick=lambda number: 0)
     module = fake.module = make_drives(printer)
+    monkeypatch.setattr(hangprinter_drives, 'HOLD_TIME', .001)
     module.toolhead = SimpleNamespace(
         mcu=SimpleNamespace(is_fileoutput=lambda: False), wait_moves=lambda: None, get_last_move_time=lambda: 0.)
     kin = fake.kin = object.__new__(winch.WinchKinematics)
     kin.use_homing_drives(module)
     kin.stepper_enable = SimpleNamespace(set_motors_enable=lambda names, enable: None)
     kin.flex_helper = SimpleNamespace(get_ptr=lambda: None, is_reachable=lambda pos: True)
-    ffi = chelper.get_ffi()[0]
+    ffi = cffi.FFI()
+    ffi.cdef('struct winch_homing;')
 
     def tick(_homing, _turns, passed, torque):
         fake.ticks += passed
@@ -310,6 +313,96 @@ def test_motors_hold_when_klipper_restarts_during_the_search(bus):
     assert [(can_id >> 5, can_id & 31) for can_id, _size, _data in frames] == [
         (40, 0x0c), (40, 0x0b), (41, 0x0c), (41, 0x0b)]
     assert [struct.unpack('<f', frames[i][2][:4])[0] for i in (0, 2)] == [1.25, -2.]
+
+
+def test_motors_hold_even_if_reading_the_encoders_breaks_down(machine):
+    def broken(can_ids):
+        raise OSError('something else')
+
+    def tick(number):
+        if number < 5:
+            return 0
+        machine.module.bus.request = broken
+        return 2
+    machine.tick = tick
+    with pytest.raises(RuntimeError, match='the nozzle went much too far'):
+        machine.home()
+    del machine.module.bus.request
+    assert_holding(machine)
+
+
+def test_no_motor_is_told_to_pull_after_a_shutdown_while_the_queue_is_full(bus):
+    printer, _drives = bus
+    module = make_drives(printer)
+    sent = []
+
+    def send(frame):
+        printer.shutdown = True
+        sent.append(frame)
+        raise OSError(errno.ENOBUFS, 'No buffer space available')
+
+    module.bus.sock = SimpleNamespace(send=send)
+    with pytest.raises(RuntimeError, match='interrupted'):
+        run(printer, lambda: module._set_torque(module.drives[0], .1))
+    assert len(sent) == 1
+    module.bus.sock = SimpleNamespace(send=sent.append)
+    run(printer, module._hold_all)  # but holding still works
+    assert len(sent) == 1 + 8
+
+
+def test_a_motor_that_does_not_hold_fails_the_homing(machine):
+    module = machine.module
+    module.in_torque_mode = True
+    with pytest.raises(RuntimeError, match='stepper_b does not hold'):
+        run(machine.printer, lambda: module._hand_over([1.25, 2.5]))
+    assert module.in_torque_mode
+    run(machine.printer, lambda: module._hand_over([1.25, 2.]))
+    assert not module.in_torque_mode
+
+
+@pytest.fixture
+def connect(bus):
+    """Connect to a machine whose winches have the given CAN addresses"""
+    printer, _drives = bus
+
+    def connect(addresses, **others):
+        steppers = [Stepper(f'stepper_{letter}', False) for letter in 'ab']
+        kin = object.__new__(winch.WinchKinematics)
+        kin.steppers = steppers
+        kin.m569_driver_descriptors = [{'motor_address': {'can_address': address, 'driver': 0}} for address in addresses]
+        callbacks = []
+        enable = SimpleNamespace(lookup_enable=lambda name: SimpleNamespace(register_state_callback=callbacks.append))
+        objects = {'toolhead': SimpleNamespace(get_kinematics=lambda: kin), 'stepper_enable': enable, **others}
+        printer.config_error = ValueError
+        printer.lookup_object = lambda name, *default: objects[name] if name in objects or not default else default[0]
+        printer.register_event_handler = lambda event, handler: None
+        section = SimpleNamespace(getlists=lambda *args, **kwargs: ())
+        config = SimpleNamespace(get_printer=lambda: printer, getsection=lambda name: section,
+                                 get=lambda option, default: 'can7' if option == 'can_interface' else default)
+        module = hangprinter_drives.load_config(config)
+        module._handle_connect()
+        return kin, callbacks
+    return connect
+
+
+def test_every_winch_needs_a_drive_of_its_own(connect):
+    for addresses in ([40, 40], [40, 64]):
+        with pytest.raises(ValueError, match='m569_address in section stepper_b'):
+            connect(addresses)
+
+
+def test_safe_z_home_is_refused(connect):
+    with pytest.raises(ValueError, match='safe_z_home'):
+        connect([40, 41], safe_z_home=object())
+
+
+def test_switching_off_one_motor_forgets_the_position(connect):
+    kin, callbacks = connect([40, 41])
+    kin._homed_axes = 'xyz'
+    callbacks[1](1., True)
+    assert kin._homed_axes == 'xyz'
+    callbacks[1](2., False)
+    assert kin._homed_axes == ''
 
 
 def test_only_homing_or_a_declared_position_allows_moves(machine):
