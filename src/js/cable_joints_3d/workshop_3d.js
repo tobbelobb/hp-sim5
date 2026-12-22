@@ -6,7 +6,7 @@ import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.j
 import { WorkshopMounts } from './workshop_mounts.js';
 import { Deposits, LINE_RADIUS, StrandBatch, TurnBatch } from './strand_batch.js';
 import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
-import { LooseLines } from './loose_line.js';
+import { MovingLines } from './loose_line.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LIGHT_OFFSET = new THREE.Vector3(-2, 1.5, 3);
@@ -114,7 +114,7 @@ export class Workshop3D {
     this.axis = new THREE.Vector3();
     this.spanPoints = new Float32Array(MAX_DRAPE_POINTS * 3);
     this.spanLengths = new Float32Array(MAX_DRAPE_POINTS);
-    this.loose = new LooseLines();
+    this.moving = new MovingLines();
     // Where a line lies: as drawn, and as it moves whatever the camera does.
     this.rest = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
     this.touch = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
@@ -266,16 +266,17 @@ export class Workshop3D {
     return above ? surfaces : { floorZ: surfaces.floorZ, bed: null };
   }
 
-  // Let a loose line move on to `time`. Call once per picture, before writeSpan.
-  // `start` is where on the material the span begins.
-  moveSpan(joint, start, time) {
-    this.loose.advance(joint, start, time, this._under(joint, this.touch));
+  // Let a line move on to `time`. Call once per picture, before writeSpan.
+  // `start` is where on the material the span begins, `stiffness` the line's EA
+  // and `force` its tension.
+  moveSpan(joint, start, time, stiffness, force) {
+    this.moving.advance(joint, start, time, this._under(joint, this.touch), stiffness, force);
   }
 
   // The free span of a line, resting on the bed and the floor where it reaches
   // them. Fills spanLengths to match, and returns the number of points.
   writeSpan(joint, points = this.spanPoints) {
-    const surfaces = this._under(joint, this.rest), line = this.loose.get(joint);
+    const surfaces = this._under(joint, this.rest), line = this.moving.get(joint);
     if (line) return line.write(points, this.spanLengths, surfaces);
     return writeDrapedCable(points, this.spanLengths, joint.attachmentPointA_world, joint.attachmentPointB_world, joint.restLength, surfaces);
   }

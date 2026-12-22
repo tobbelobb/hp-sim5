@@ -1,18 +1,18 @@
 import { MAX_DRAPE_POINTS } from '../../../src/js/cable_joints_3d/cable_drape.js';
-import { LooseLines } from '../../../src/js/cable_joints_3d/loose_line.js';
+import { MovingLines } from '../../../src/js/cable_joints_3d/loose_line.js';
 import { depth, distance, surfaces, v } from './lineSurfaces.js';
 
 const FRAME = 1 / 60;
 
 // A line from a carriage above the bed to a low guide outside it.
 function machine({ carriage = v(.25, -.15, .1), guide = v(2.1, .6, -.09), slack = .3, start = 5, on = surfaces } = {}) {
-  const lines = new LooseLines();
+  const lines = new MovingLines();
   const joint = { entityA: 3, entityB: 4, attachmentPointA_world: carriage, attachmentPointB_world: guide, restLength: distance(carriage, guide) + slack };
   const state = { joint, start, time: 0 };
   const xyz = new Float32Array(MAX_DRAPE_POINTS * 3), lengths = new Float32Array(MAX_DRAPE_POINTS);
   state.frame = (elapsed = FRAME) => {
     state.time += elapsed;
-    lines.advance(joint, state.start, state.time, on);
+    lines.advance(joint, state.start, state.time, on, 20000, state.force ?? 0);
     const line = lines.get(joint);
     if (!line) return null;
     const count = line.write(xyz, lengths, on);
@@ -105,17 +105,25 @@ test('a line moves smoothly while it is paid out and wound in, whatever the fram
   }
 });
 
-test('a line that is drawn tight leaves the model and comes back without a jump', () => {
-  const m = machine({ slack: .3 });
-  m.frame();
-  m.joint.restLength = distance(m.joint.attachmentPointA_world, m.joint.attachmentPointB_world);
-  expect(m.frame()).toBeNull();
-  const a = m.joint.attachmentPointA_world, b = m.joint.attachmentPointB_world;
-  while (!m.frame()) m.joint.restLength += .001;
-  const fresh = m.frame();
-  // Still a nearly straight line, seen from above.
-  const width = Math.hypot(b.x - a.x, b.y - a.y);
-  for (const p of fresh.points) expect(Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / width).toBeLessThan(.01);
+test('a loose line that is drawn tight and let out again never jumps', () => {
+  const m = machine({ slack: .1 }), { attachmentPointA_world: a, attachmentPointB_world: b } = m.joint, taut = distance(a, b);
+  let before = m.frame(), drop = 0;
+  for (let i = 0; i < 240; ++i) {
+    const tight = i > 30 && i < 120;
+    m.joint.restLength = taut + (tight ? 0 : .1);
+    m.force = tight ? 5 : 0;
+    const now = m.frame();
+    // A falling line reaches about 1 m/s here, which is 17 mm per picture.
+    for (const share of [.25, .5, .75]) {
+      const at = line => fromGuide(line, line.lengths.at(-1) * share);
+      expect(distance(at(now), at(before))).toBeLessThan(.025);
+      if (i === 119) drop = Math.max(drop, distance(at(now), v(...['x', 'y', 'z'].map(c => b[c] + (a[c] - b[c]) * share))));
+    }
+    // It may cut the edge of the bed a little while one shape gives way to the other.
+    expect(depth(now.points)).toBeLessThan(.006);
+    before = now;
+  }
+  expect(drop).toBeLessThan(.002);
 });
 
 test('a line between ends above each other hangs in a loop, then piles up on the bed', () => {

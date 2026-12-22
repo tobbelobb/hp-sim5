@@ -65,7 +65,9 @@ in this browser and overrides either default. The workshop loads on demand.
 In Realistic, slack lines rest on the bed, bend over its edge and lie on the floor. A
 [loose line](../src/js/cable_joints_3d/loose_line.js) has weight, stiffness and friction, so it stays
 where it lies until it is lifted, dragged or wound in. Its shape depends on what happened before: a
-replay or a seek can lay it differently from the live run.
+replay or a seek can lay it differently from the live run. A [tight or nearly tight line](../src/js/cable_joints_3d/line_sway.js)
+sags softly and swings a few millimetres when its ends jerk, at the pitch given by its length, its tension
+and an estimated 0.62 g/m: about 10 Hz for 2 m at 1 N.
 This is drawing only: the solver has no contact between lines and surfaces, so a
 [taut line](../src/js/cable_joints_3d/cable_drape.js) drawn bent over the edge still pulls straight.
 Simple draws each span where the solver has it.
