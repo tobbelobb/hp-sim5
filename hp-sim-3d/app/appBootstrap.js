@@ -17,6 +17,7 @@ import { createExternalCommandController, normalizeWsUrl } from './externalComma
 import { PrintContact } from './printContact.js';
 import { RustPhysicsEngine } from '../../src/js/cable_joints_3d/rust_physics_engine.js';
 import { bindPrintReview } from './printReview.js';
+import { bindPartLabel } from './partLabel.js';
 import { FlightRecorder } from './flightRecorder.js';
 import { createResearchControls, attachResearchControls } from './researchControls.js';
 
@@ -294,6 +295,7 @@ export function createHpSimApp({
     })();
     return defaultScenePromise;
   }
+  let partLabel = null;
   return {
     research,
     loadDefaultScene,
@@ -311,6 +313,7 @@ export function createHpSimApp({
       controllers.settingsMenu.bindUi();
       controllers.machines.bindUi();
       controllers.commands.bindUi();
+      partLabel = bindPartLabel({ document: ownerDocument, world, dom });
     },
     async start() {
       if (started) {
@@ -348,6 +351,8 @@ export function createHpSimApp({
       view.resetCanvasTapTracking();
       view.reapplyViewState({ clearExtrusions: true });
       view.setPanMode(false);
+      const renderSystem = world.getResource('renderSystem');
+      if (renderSystem && partLabel) renderSystem.onFrame = partLabel.update;
       view.syncCanvasDimensions();
       view.setSceneControlsEnabled(controllers.machines.getMachines().length > 0);
       controllers.external.connect();

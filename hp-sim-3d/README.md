@@ -43,10 +43,12 @@ starting at 1. Ticks is the full interval. This header is for simulator files
 only. Jobs without wraps still contain just the raw packets.
 
 **Controls** holds **Pause**, **Reset**, **Finish ASAP**, speed and view tools.
-**Finish ASAP** suspends drawing and shows simulated time. When the print has
+**Finish ASAP** draws up to ten pictures a second, so you can watch the print
+grow, and gives nearly all other time to the solver. When the print has
 a reference path, the progress bar estimates completion from the least advanced
 machine's extrusion. **Cancel ASAP** keeps the print and restores its previous
 speed and pause state. **Reset** stops the print on all machines and clears it.
+It leaves the camera alone if you have moved it.
 **0.5x**/**2x** halve or double the target speed. When the machine cannot reach
 the target, the readout shows **Max** and the simulator runs as fast as it can.
 **Show Forces** is a rendering overlay; the recorder logs forces independently.
@@ -59,15 +61,26 @@ same when comparing runs; quality checks and reference paths aid inspection.
 **Settings → Visual Style** switches between **Simple** (default) and
 **Realistic** during a print, while paused, or during replay. The simulator
 embedded on hangprinter.org starts in Realistic. A style you choose is kept
-in this browser and overrides either default. The workshop loads on demand. On slower hardware
-you can run the job in Simple, use Finish ASAP, then switch to Realistic.
+in this browser and overrides either default. The workshop loads on demand.
+If motion is uneven on a display with a high pixel density, the simulator lowers
+the resolution while things move, and restores it for still pictures.
+
+The camera starts on the whole machine and moves to the bed when a print starts.
+Once you orbit, pan, zoom or pick a view, it stays where you put it, until you
+choose **Installation** or change machines. Double-click a part to centre it.
+Camera moves become cuts if your system asks for reduced motion.
 Use **View** at the bottom left to frame the installation, carriage, print,
 nozzle, pulley or winch. The carriage, nozzle and pulley views follow their
 subject. Selecting **Follow nozzle** before starting a job keeps the camera
 on the nozzle as the machine resets for printing. Reset clears the selection.
 Choose Print or Installation to return to a fixed target. The presets
 use the first matching part in a multi-machine scene. Drag to orbit and scroll
-to zoom. Settings still controls the reference path, force labels and slack
+to zoom.
+
+Point at a line to see which axis it belongs to and its tension. The number is
+smoothed over about ten frames. Dragging a part of the tool frame pulls it, and
+the label shows the force. If a motor skips, a label at its winch counts the
+steps. Point at the winch to see the total. Settings still controls the reference path, force labels and slack
 highlighting.
 
 **Settings → Keep Print Replay** captures a preset or uploaded command job
@@ -96,8 +109,10 @@ The mounts, workshop, finishes and bead cross sections are illustrative.
 Line endpoints, wraps, slack and tool motion use the simulator's display
 data. Ink marks advance with material along free spans and intermediate
 wraps. Wound turns show occupancy without tracking individual ink marks.
-At a distance, lines have a minimum screen width and the print uses spaced
-points. Close views use raised strands. Explicit millimetre widths and heights
+At a distance, lines have a minimum screen width and strands are drawn flat.
+Consecutive samples share one straight strand while they stay within 3% of its
+width from it. Replay cuts the last strand to length, so the tip can be off by
+a sample's spacing along the strand. Explicit millimetre widths and heights
 in a matching PrusaSlicer reference set the nominal strand dimensions.
 When a standalone CAN file lacks these dimensions, the contact model estimates
 the height from the first positive feed at 0.1–1.5 mm above the bed, rounded

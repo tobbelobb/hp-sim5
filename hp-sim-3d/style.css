@@ -885,9 +885,31 @@ body {
   bottom: 56px;
 }
 
-#asapStatus {
+/* Follows the pointer or a winch. Never in the way of either. */
+.sim-part-label {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--glass-text);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.sim-part-label--skip {
+  border-color: var(--accent);
+}
+
+#asapStatus {
+  /* Below the print, which grows while you wait. */
+  position: absolute;
+  inset: auto 0 12px;
   margin: auto;
   width: min(280px, calc(100% - 24px));
   height: fit-content;
