@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  profile: quiet
+  high_level_summary: false
+  collapse_walkthrough: true
+  auto_review:
+    enabled: false # Trigger manually with "@coderabbitai review" when ready
+    drafts: false
+  path_filters:
+    - "!**/assets/**"
+    - "!**/*.lock"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        This repository is a physics simulator (XPBD) and calibration/kinematics
+        codebase for Cable-Driven Parallel Robots (CDPRs).
+        Read AGENTS.md and PHYSICS.md to understand what this repo is about.
+        - Only report high or critical issues: physics/math bugs, numerical
+          instability, constraint-solver regressions, coordinate-frame or sign
+          errors, memory/performance regressions, and broken invariants.
+        - Do not comment on code style, naming, docstrings, comments,
+          formatting, or minor refactoring nitpicks.
+        - If a PR has no high/critical issues, keep the review brief.
+
