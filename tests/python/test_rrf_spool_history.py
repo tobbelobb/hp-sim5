@@ -127,10 +127,11 @@ def test_rrf_gcode_homing_simulation_and_flex_toggle_preserve_spool_invariants(f
     binary = firmware_simulator
     # 1. Explicit M666 D1 (+ G28) resets winding history so identical second print matches first bit-for-bit,
     # whereas ordinary G28 alone preserves coils across re-homing.
+    # The first move stretches the lines, so make it before the first reset: both prints then start from equal drums.
     print_seq = 'G1 X400 Y-300 Z120 F6000\nG1 X-350 Y380 Z320\nG1 X200 Y200 Z80\nM400\nM114'
     pos, cnt, out = _run_gcode(
         binary,
-        f'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\n{print_seq}\nM666 D1\nG28\n{print_seq}\n',
+        f'M666 Q0 K0.05 V1 T40:40:40:40 Z12:12:12:12\nM666 F1\nG28\nG1 X10 F6000\nG1 X0\nM666 D1\nG28\n{print_seq}\nM666 D1\nG28\n{print_seq}\n',
     )
     assert len(pos) == 2, out
     assert cnt[0] == cnt[1]

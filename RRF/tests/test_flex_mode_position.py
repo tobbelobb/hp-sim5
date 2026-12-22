@@ -250,6 +250,59 @@ M114
             steps = sum(int(row[6]) for row in motion if int(row[1]) == drive)
             self.assertAlmostEqual(steps, endpoint, delta=1)
 
+    def test_first_move_stretches_the_lines_when_config_enables_flex(self):
+        move = 'M400\nM114\nG1 X100 Y-50 F1200\nM400\nM114\n'
+        for config in ('config_hp3.g', 'config_hp4.g', 'config_hp4_w_line_layers.g', 'config_hp5.g',
+                       'config_cubecorners.g', 'config_skycam.g', 'config_slideprinter.g'):
+            with self.subTest(config=config):
+                self.assertIn('F1', (ROOT / 'RRF/run/vsd/sys' / config).read_text())
+                expected = self.run_gcode(f'M666 F0\nG28\nM666 F1\n{move}', config)
+                for home in ('G28', 'G92 X0 Y0 Z0', 'G28\nM666 F1', 'G28\nG28'):
+                    positions, counts, motion, output = self.run_gcode(f'{home}\n{move}', config)
+                    self.assertEqual(len(positions), 2, output)
+                    self.assert_same_pose(positions[0], (0, 0, 0, 0))
+                    self.assertFalse(any(counts[0]), 'homing must not count a stretch that no motor has made')
+                    self.assertEqual(counts, expected[1])
+                    self.assertEqual(motion, expected[2])
+
+    def test_homing_again_does_not_stretch_the_lines_twice(self):
+        away, back = 'G1 X100 Y-50 F1200\nM400\nM114\n', 'G1 X0 Y0 F1200\nM400\nM114\n'
+        for config in ('config_hp4.g', 'config_hp4_w_line_layers.g', 'config_hp5.g', 'config_cubecorners.g'):
+            for home in ('G28', 'G92 X0 Y0 Z0', 'M666 F0\nG28\nM666 F1', 'M666 F0\nM666 F1\nG28'):
+                with self.subTest(config=config, home=home):
+                    positions, counts, _, output = self.run_gcode(
+                        f'G28\n{away}{back}{home}\nM400\nM114\n{away}{back}', config)
+                    self.assertEqual(len(positions), 5, output)
+                    self.assertTrue(any(counts[1]), 'the lines stay stretched at the origin')
+                    self.assert_same_pose(positions[2], (0, 0, 0, 0))
+                    # One microstep: spool history rounds differently after a second homing.
+                    for first, second in ((1, 2), (0, 3), (1, 4)):
+                        for a, b in zip(counts[first], counts[second]):
+                            self.assertAlmostEqual(a, b, delta=1)
+
+    def test_raw_moves_before_the_first_move_keep_the_position(self):
+        for config in ('config_hp3.g', 'config_hp4.g', 'config_hp4_w_line_layers.g', 'config_cubecorners.g'):
+            with self.subTest(config=config):
+                move = 'G1 X100 Y-50 F1200\nM400\nM114\nG1 X0 Y0\nM400\nM114\n'
+                expected = self.run_gcode(f'G28\n{move}', config)[1]
+                positions, counts, _, output = self.run_gcode(
+                    f'G28\nG91\nG1 H2 X1 F1200\nG1 H2 X-1\nG90\nM400\nM114\n{move}', config)
+                self.assertEqual(len(positions), 3, output)
+                self.assert_same_pose(positions[0], (0, 0, 0, 0))
+                self.assertFalse(any(counts[0]))
+                for actual, wanted in zip(counts[1:], expected):
+                    for a, b in zip(actual, wanted):
+                        self.assertAlmostEqual(a, b, delta=1)
+
+    def test_homing_with_flex_off_keeps_the_stretch_until_a_move_removes_it(self):
+        positions, counts, _, output = self.run_gcode(
+            'G28\nG1 X100 Y-50 F1200\nG1 X0 Y0\nM400\nM114\nM666 F0\nG28\nM400\nM114\n'
+            'G1 X100 Y-50\nG1 X0 Y0\nM400\nM114\n')
+        self.assertEqual(len(positions), 3, output)
+        for a, b in zip(counts[0], counts[1]):
+            self.assertAlmostEqual(a, b, delta=1)
+        self.assertEqual(counts[2], (0, 0, 0, 0))
+
     def test_disable_after_compensated_move_preserves_position(self):
         positions, _, motion, output = self.run_gcode('''G28
 M666 F1
@@ -270,14 +323,13 @@ M114
         self.assertTrue(motion)
 
     def test_geometry_changes_invalidate_saved_position(self):
-        for command in ('M666 S30000', 'M669 P1400'):
+        for command in ('M666 S10000', 'M669 D0:0:1800'):
             with self.subTest(command=command):
-                positions, _, motion, output = self.run_gcode(
-                    f'M666 F0\nG28\nM666 F1\nM400\nM114\n{command}\nM400\nM114')
+                positions, _, _, output = self.run_gcode(
+                    f'G28\nG1 X300 Y200 Z100 F6000\nM666 F0\nM400\nM114\n{command}\nM400\nM114')
                 self.assertEqual(len(positions), 2, output)
-                self.assertEqual(positions[0][2], 0)
-                self.assertGreater(positions[-1][2], 0.1)
-                self.assertEqual(motion, [])
+                self.assert_same_pose(positions[0], (300, 200, 100, 0))
+                self.assertGreater(math.dist(positions[0], positions[1]), 0.1)
 
     def test_attachments_balance_moments_on_the_mover(self):
         # A soft line makes each motor step a small force, so that step
