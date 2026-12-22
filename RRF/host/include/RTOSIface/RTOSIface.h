@@ -135,13 +135,7 @@ public:
     }
     static void Yield() noexcept { HostRTOS::Yield(); }
     static TaskBase* GetTaskList() noexcept { return nullptr; }
-    static const uint32_t* GetCurrentTaskStackBase() noexcept
-    {
-        TaskBase* cur = HostRTOS::GetCurrentTaskBase();
-        return (cur != nullptr && cur->stackPtr != nullptr)
-                   ? reinterpret_cast<const uint32_t*>(cur->stackPtr)
-                   : nullptr;
-    }
+    static const uint32_t* GetCurrentTaskStackBase() noexcept;
 
     static constexpr uint32_t TimeoutUnlimited = 0xFFFFFFFFu;
 

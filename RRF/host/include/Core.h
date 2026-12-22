@@ -122,7 +122,7 @@ inline uint32_t __get_BASEPRI() noexcept { return 0; }
 inline bool inInterrupt() noexcept { return false; }
 inline void __DMB() noexcept {}
 inline void __DSB() noexcept {}
-inline const uint32_t* GetStackPointer() noexcept { return nullptr; }
+inline const uint32_t* GetStackPointer() noexcept { return static_cast<const uint32_t*>(__builtin_frame_address(0)); }
 inline void NVIC_SetPriority(int, uint32_t) noexcept {}
 inline void NVIC_EnableIRQ(int) noexcept {}
 inline void NVIC_ClearPendingIRQ(int) noexcept {}

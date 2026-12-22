@@ -159,3 +159,20 @@ test('a torque-only reply starts immediately and keeps its internal dwell', asyn
     { type: 'SetTorqueMode', axis: 'B', torqueNm: 0.02 },
   ]);
 });
+
+test('standalone dwell replies accumulate fractions of a physics step', async () => {
+  const { bridge, entries } = liveBridge(Array.from({ length: 4 }, () => ['{"capture_version":1,"dwell_ms":1}']));
+  for (let i = 0; i < 4; ++i) await bridge.sendGCode('G4 P1');
+  expect(holds(entries)).toEqual([{ type: 'Idle', steps: 2 }]);
+});
+
+test('an HTTP error releases the request timeout', async () => {
+  jest.useFakeTimers();
+  try {
+    const bridge = new RrfHttpBridge({ fetchImpl: async () => ({ ok: false, status: 503 }) });
+    await expect(bridge.sendGCode('M115')).rejects.toThrow('HTTP 503');
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
