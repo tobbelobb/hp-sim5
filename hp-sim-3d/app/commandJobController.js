@@ -734,7 +734,7 @@ export function createCommandJobController({
       for (const button of dom.printMenu.querySelectorAll('[data-preset]')) {
         button.addEventListener('click', () => {
           menu.close({ focusToggle: true });
-          runPreset(button.dataset.preset);
+          runPreset(button.dataset.preset).catch(error => console.error('Failed to run preset', error));
         });
       }
     }

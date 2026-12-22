@@ -196,7 +196,7 @@ def test_untraced_held_axis_keeps_its_winding_history_across_level_pairs():
     whichever level pair an estimator selects. Per-step replays from an unknown start paid the
     second step out 1:1 (+11 mm) into a fictitious net of +1 mm.
     """
-    dataset, rows = _strip_trace_places(_traced_dataset()[0]), None
+    dataset = _strip_trace_places(_traced_dataset()[0])
     held = 0
     levels = dataset["sweeps"][0]["metadata"]["compliance_probes"][0]["levels"]
     for level, length in zip(levels, (0.0, -11.0, 0.0, 0.0)):

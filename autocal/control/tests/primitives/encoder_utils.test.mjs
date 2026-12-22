@@ -22,7 +22,7 @@ test('parses M666.1 L3 structural compliance vector without colliding with M666 
 });
 
 test('scientific encoder values near zero remain one value per motor', () => {
-  expect(parseEncoderReply('0 -5.684341886080802e-14 3.1E+2 +.25')).toEqual([0, -5.684341886080802e-14, 310, .25]);
+  expect(parseEncoderReply('0 -5.684341886080802e-14 3.1E+2 +.25')).toEqual([0, -(2 ** -44), 310, .25]);
 });
 
 describe('runMoveWithWait', () => {

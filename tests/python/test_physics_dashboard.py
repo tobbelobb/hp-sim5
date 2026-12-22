@@ -490,7 +490,7 @@ class PhysicsRegistryTests(unittest.TestCase):
         self.assertLess(main.index('id="ready"'), main.index('id="inventory"'))
         first = data["dependencies"]["ready"][0]
         self.assertIn(f'data-id="{first}"', page)
-        self.assertIn(f"| 1 | ", snapshot.split("## Ready to work on", 1)[1])
+        self.assertIn("| 1 | ", snapshot.split("## Ready to work on", 1)[1])
         self.assertIn(f"`{first}`", snapshot)
         self.assertLess(snapshot.index("## Ready to work on"), snapshot.index("## Coverage"))
         graph = page.split('<section id="dependencies">', 1)[1].split("</section>", 1)[0]

@@ -93,7 +93,7 @@ case "$1" in
     ;;
   push-history)
     dir=$2 message=$3
-    git -C "$dir" add measurements.json $(cd "$dir" && ls dashboard.* 2>/dev/null)
+    (cd "$dir" && shopt -s nullglob && git add -- measurements.json dashboard.*)
     if ! git -C "$dir" diff --cached --quiet; then
       git -C "$dir" -c user.name=github-actions -c user.email=github-actions@github.com commit -q -m "$message"
     fi

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Source this file in each shell; exported settings do not survive new tasks.
-export HP_SIM5_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+HP_SIM5_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || return 1
+export HP_SIM5_ROOT
 export HP_SIM5_CLOUD_TOOLS="${HP_SIM5_CLOUD_TOOLS:-/workspace/.tools}"
 export HP_SIM5_CLOUD_CACHE="${HP_SIM5_CLOUD_CACHE:-/workspace/.cache}"
 

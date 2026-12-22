@@ -16,7 +16,6 @@ import {
   calibrateEncoderNoise,
   computeStallSpeedThresholdDegPerSec,
   findEdgeForce,
-  findMinimumMovingForce,
   FORCE_TUNING_CONSTANTS,
   runForceTrial,
 } from '../../behaviors/force_tuning.mjs';

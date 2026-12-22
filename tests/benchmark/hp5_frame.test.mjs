@@ -9,13 +9,6 @@ import {
   resolveRenderPolylineMembers,
 } from '../../hp-sim-3d/app/scene/machineScenePipeline.js';
 
-const CORNERS = [
-  '/World/HangprinterScene/CornerSW',
-  '/World/HangprinterScene/CornerSE',
-  '/World/HangprinterScene/CornerNE',
-  '/World/HangprinterScene/CornerNW',
-];
-
 for (const [name, count] of [['hp5', 4], ['hp5_pulley_reduced', 44]]) {
   test(`${name} renders only the square between the four corners`, () => {
     const scene = fs.readFileSync(`public/usd_scenes/${name}.usda`, 'utf8');

@@ -880,7 +880,6 @@ def test_force_dependent_stiffness_detects_load_stiffening():
     sweeps = []
     for sw in ds["sweeps"]:
         p0 = sw["metadata"]["compliance_probes"][0]
-        sensor = p0["sensor_anchor"]
         base_mu = np.asarray(p0["levels"][0]["mu_deg"], dtype=float)
         el_deltas = [np.asarray(lv["mu_deg"], dtype=float) - base_mu for lv in p0["levels"]]
         forces = [float(lv["force_n"]) for lv in p0["levels"]]

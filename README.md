@@ -188,6 +188,22 @@ source .venv/bin/activate
 These commands cover hp-sim5-specific checks. Git submodules such as Klipper
 and ReprapFirmware also have their own upstream suites.
 
+### Run static checks first
+
+With Node LTS, a Python virtual environment at `.venv` and stable Rust with
+Clippy installed, run the following from the repository root.
+
+```bash
+npm ci
+.venv/bin/python -m pip install -r requirements-lint.txt
+npm run lint
+```
+
+Only the last command is needed after setup. It checks the working tree,
+including new files, and runs in CI on pull requests, merge groups and pushes
+to main. See [static analysis](human_docs/static-analysis.md) for what it catches
+and how to handle a false positive.
+
 ### Run the main local suite
 ```bash
 scripts/run_ci_tests.sh
