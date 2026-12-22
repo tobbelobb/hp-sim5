@@ -899,14 +899,6 @@ iframe {
     border-radius: 0;
 }
 
-.fixed-column video {
-    display: block;
-    margin: 1.8em 0;
-    width: min(58%, 225px);
-    aspect-ratio: 1;
-    border-radius: 0;
-}
-
 #MainContent .link-column h3 {
     margin: 0;
     font-size: 0.9em;
