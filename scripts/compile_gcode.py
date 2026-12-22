@@ -59,8 +59,17 @@ def compile_rrf(gcode, rrf_config, target, *, preheat=False):
 def compile_klipper(gcode, klipper_config, target):
     """Plan gcode with Klipper's batch mode and write its MCU serial traffic to target."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, str(KLIPPY), str(ROOT / klipper_config), '-i', str(Path(gcode).resolve()),
-        '-o', str(Path(target).resolve()), '-d', str(KLIPPER_DICT)], cwd=ROOT, check=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        timing, packets = Path(tmp) / 'timing', Path(tmp) / 'packets'
+        subprocess.run([sys.executable, str(ROOT / 'scripts/klipper_file.py'), str(timing),
+                        str(ROOT / klipper_config), '-i', str(Path(gcode).resolve()),
+                        '-o', str(packets), '-d', str(KLIPPER_DICT)], cwd=ROOT, check=True)
+        if timing.stat().st_size:
+            with timing.open('ab') as output, packets.open('rb') as source:
+                shutil.copyfileobj(source, output)
+            timing.replace(target)
+        else:
+            packets.replace(target)
 
 
 def missing_prerequisite(firmware):
