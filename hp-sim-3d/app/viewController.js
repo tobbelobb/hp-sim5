@@ -506,7 +506,7 @@ export function createViewController({
       mobileLayoutQuery.addListener(handleLayoutChange);
     }
     document.addEventListener('keydown', (e) => {
-      if (e.defaultPrevented || e.repeat) return;
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target;
       const tag = target?.tagName?.toUpperCase() || '';
       if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || target?.closest?.('dialog[open]')) return;

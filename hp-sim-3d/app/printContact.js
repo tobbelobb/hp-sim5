@@ -238,7 +238,10 @@ export class PrintSurface {
     this.previous = event.pos;
     const level = collisions ? Math.max(0, z) : z;
     const support = atOrBelow(this.at(x, y), level);
-    const nextPass = support && this.distance - support.last >= 2 * this.firstWidth;
+    // Compare with deposition Z, since a strand can land far below the tip.
+    const samePass = (cell, width) => this.distance - cell.last < 2 * width
+      && z - cell.nozzleZ < this.height / 2;
+    const nextPass = support && !samePass(support, this.firstWidth);
     const width = nextPass || support?.base ? this.width : this.firstWidth;
     // Each column receives material only once per pass. Track travel instead
     // of time so a stationary, vibrating nozzle cannot climb its own bead.
@@ -257,7 +260,7 @@ export class PrintSurface {
       for (let j = Math.ceil(v - dy); j <= v + dy; j++) {
         const old = atOrBelow(column.get(j), level);
         if (!old) continue;
-        const top = this.distance - old.last < 2 * width ? old.base : old.top;
+        const top = samePass(old, width) ? old.base : old.top;
         supportTop = Math.max(supportTop, top);
       }
     }
@@ -278,7 +281,7 @@ export class PrintSurface {
         // With no room for another course, the fresh extrusion spreads
         // alongside the existing strand. Never lift a hardened ridge on
         // every crossing of an infill line.
-        if (old && (this.distance - old.last < 2 * width || z <= old.top + (collisions ? nominal * .2 : 0))) {
+        if (old && (samePass(old, width) || z <= old.top + (collisions ? nominal * .2 : 0))) {
           old.last = this.distance;
           continue;
         }
@@ -288,7 +291,7 @@ export class PrintSurface {
         const height = Math.min(nominal, Math.max(base ? 0 : nominal * .4, z - base));
         const joined = old && base <= old.top + 1e-12;
         const course = {
-          base, top: base + height, time, last: this.distance,
+          base, top: base + height, nozzleZ: z, time, last: this.distance,
           previousTime: joined ? old.time : undefined,
           bottom: joined ? old.bottom : base,
           below: joined ? old.below : old,
