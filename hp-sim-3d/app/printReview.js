@@ -28,7 +28,7 @@ function depositedBounds(events = [], count = events.length) {
   return minX <= maxX ? { minX, minY, minZ, maxX, maxY, maxZ } : null;
 }
 
-export function bindPrintReview({ document, world, runtime, view }) {
+export function bindPrintReview({ document, world, runtime, view, startClock }) {
   const byId = id => document.getElementById(id);
   const record = byId('keepReplay');
   const focus = byId('focusView');
@@ -37,12 +37,14 @@ export function bindPrintReview({ document, world, runtime, view }) {
   const bar = byId('replayBar'), clock = byId('replayClock'), live = byId('replayLive');
   const warning = byId('replayWarning');
   const renderer = () => world.getResource('renderSystem');
-  let track, request, pausedByReview = false;
+  let track, request, stopClock, pausedByReview = false;
   const liveControls = new Map();
 
   function stop() {
     if (request != null) cancelAnimationFrame(request);
     request = null;
+    stopClock?.();
+    stopClock = null;
     play.textContent = renderer()?.replayWorld ? 'Play' : 'Replay';
   }
 
@@ -138,7 +140,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
     sound?.sample(renderer().replayWorld, 1); // Where the motors start from.
     let elapsed = track.frames[i].time;
     let last = performance.now();
-    function tick(now) {
+    function advance(now) {
       elapsed += (now-last)*Number(speed.value)/1000;
       last = now;
       const previous = i;
@@ -148,10 +150,18 @@ export function bindPrintReview({ document, world, runtime, view }) {
         sound?.sample(renderer().replayWorld, track.frames[i].time - track.frames[previous].time);
       }
       if (i+1 === track.frames.length) stop();
-      else request = requestAnimationFrame(tick);
+    }
+    function tick(now) {
+      advance(now);
+      if (request != null) request = requestAnimationFrame(tick);
     }
     play.textContent = 'Pause';
     request = requestAnimationFrame(tick);
+    // Hidden tabs get no frames. Keep playing there, for the sound.
+    stopClock = startClock(now => { if (document.hidden) advance(now); }, error => {
+      console.error('hp-sim-3d: replay failed.', error);
+      stop();
+    });
   }
 
   play.addEventListener('click',toggle);

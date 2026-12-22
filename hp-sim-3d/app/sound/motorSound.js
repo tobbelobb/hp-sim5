@@ -5,6 +5,10 @@ const STORAGE_KEY = 'hp-sim-3d.motorVolume';
 const MAX_VOICES = 16;
 // A target that jumps further than this in one step was set, not driven.
 const MAX_REV_PER_S = 40;
+// Slips in a row share one announcement, with room to breathe before the next.
+const PAUSE_S = 2;
+// The motors step back while the voice speaks.
+const DUCKED = .3;
 const GESTURES = ['click', 'keydown', 'pointerup'];
 
 // How a motor sounds from the camera. A motor at the edge of the picture is
@@ -21,12 +25,16 @@ export function hearFrom(camera, pos, scratch) {
 }
 
 const workletUrl = async () => (await import('./motorSound.worklet.js?worker&url')).default;
+const speechUrl = async () => (await import('./skippedStep.wav?url')).default;
 
 // Reads the motors after each physics step and lets a worklet voice them.
+// A recorded voice reports missed steps. It runs on the listener's clock, so it
+// stays intelligible at any simulation speed.
 // Off until someone asks for it, and costs nothing while off.
-export function createMotorSound({ document, window, world, slider, readout, loadWorklet = workletUrl }) {
+export function createMotorSound({ document, window, world, slider, readout, loadWorklet = workletUrl, loadSpeech = speechUrl }) {
   const Context = window?.AudioContext;
-  let context = null, node = null, output = null, starting = null;
+  let context = null, node = null, motorLevel = null, output = null, starting = null;
+  let speech = null, quietUntil = 0;
   let volume = 0;
   let motors = [], scene = null, version = null, voices = '';
   let batch = [], scheduled = false, scratch = null;
@@ -51,8 +59,9 @@ export function createMotorSound({ document, window, world, slider, readout, loa
     node.port.postMessage({ polePairs });
   }
 
-  // `next` is the live world or a replay's display copy.
-  function sample(next, dt) {
+  // `next` is the live world or a replay's display copy. Without `hum`, only
+  // missed steps are heard.
+  function sample(next, dt, { hum = true } = {}) {
     if (context?.state !== 'running' || !node || !volume || !(dt > 0)) return;
     if (next !== scene || next.structureVersion !== version) bind(next);
     let primed = false;
@@ -62,24 +71,40 @@ export function createMotorSound({ document, window, world, slider, readout, loa
       // The coils follow the command, whether or not the rotor keeps up.
       const target = stepper.commandedAngle - stepper.deltaAngle;
       const slips = stepper.missedSteps || 0;
-      let speed = 0, slipped = 0;
+      let speed = 0;
       if (motor.target != null) {
         primed = true;
         speed = (stepper.torqueMode ? motor.spin?.omega?.length?.() ?? 0 : (target - motor.target) / dt) / (2 * Math.PI);
-        slipped = Math.max(0, slips - motor.slips);
+        if (slips > motor.slips) announceSlip(motor);
         if (!(Math.abs(speed) <= MAX_REV_PER_S)) speed = 0;
       }
       motor.target = target;
       motor.slips = slips;
       const load = Math.abs(stepper.driveTorque) / stepper.holdingTorque;
-      values.push(speed, load >= 0 ? Math.min(1, load) : 0, slipped);
+      values.push(speed, load >= 0 ? Math.min(1, load) : 0);
     }
-    if (!primed) return;
+    if (!primed || !hum) return;
     for (const value of values) batch.push(value);
     if (scheduled) return;
     // Send all steps of a tick together.
     scheduled = true;
     queueMicrotask(flush);
+  }
+
+  // Which motor it was is heard from the direction. The level stays the same, so
+  // that a distant motor is not missed.
+  function announceSlip({ position }) {
+    const now = context.currentTime;
+    if (now < quietUntil) return;
+    const end = now + speech.duration;
+    quietUntil = end + PAUSE_S;
+    const camera = world.getResource('renderSystem')?.camera;
+    const pan = camera ? .6 * hearFrom(camera, position.pos, scratch ??= camera.position.clone()).pan : 0;
+    const source = new window.AudioBufferSourceNode(context, { buffer: speech });
+    source.connect(new window.StereoPannerNode(context, { pan })).connect(output);
+    source.start(now);
+    motorLevel.gain.setTargetAtTime(DUCKED, now, .02);
+    motorLevel.gain.setTargetAtTime(1, end, .12);
   }
 
   function flush() {
@@ -108,10 +133,15 @@ export function createMotorSound({ document, window, world, slider, readout, loa
     if (!Context || !window.AudioWorkletNode) throw new Error('This browser has no AudioWorklet here');
     context ??= new Context();
     if (!context.audioWorklet) throw new Error('Sound needs a secure page (https or localhost)');
-    await context.audioWorklet.addModule(await loadWorklet());
+    const [recording] = await Promise.all([
+      loadSpeech().then(url => window.fetch(url)).then(response => response.arrayBuffer()),
+      loadWorklet().then(url => context.audioWorklet.addModule(url)),
+    ]);
+    speech = await context.decodeAudioData(recording);
     node = new window.AudioWorkletNode(context, 'motor-sound', { numberOfInputs: 0, outputChannelCount: [2] });
     output = new window.GainNode(context, { gain: loudness() });
-    node.connect(output).connect(context.destination);
+    motorLevel = new window.GainNode(context);
+    node.connect(motorLevel).connect(output).connect(context.destination);
   }
 
   // Equal steps of the slider sound about equally large.
@@ -128,7 +158,7 @@ export function createMotorSound({ document, window, world, slider, readout, loa
       if (readout) readout.textContent = 'N/A';
     });
     starting.then(() => {
-      if (!node || !volume || document.hidden || context.state === 'running') return;
+      if (!node || !volume || context.state === 'running') return;
       cut();
       context.resume();
     });
@@ -152,9 +182,10 @@ export function createMotorSound({ document, window, world, slider, readout, loa
     // Dragging is `input`. Touch counts as a gesture only when it ends, at `change`.
     slider?.addEventListener('input', change);
     slider?.addEventListener('change', change);
+    // Sound goes on in a hidden tab, so the machine can be followed by ear.
+    // Some browsers stop it on their own, for instance during a phone call.
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) context?.suspend();
-      else if (context) wake();
+      if (!document.hidden && context) wake();
     });
     try { setVolume(window.localStorage.getItem(STORAGE_KEY)); } catch {}
     if (!volume) return;

@@ -168,7 +168,7 @@ export function runGame(world, internalSetupScene, options = {}) {
     clock.time += dt;
     world.setResource('researchClock', clock);
     world.getResource('activePrintTrack')?.capture(clock.time);
-    if (playbackMode !== 'asap') world.getResource('motorSound')?.sample(world, dt);
+    world.getResource('motorSound')?.sample(world, dt, { hum: playbackMode !== 'asap' });
     getRemoteSystem()?.afterPhysicsStep();
   };
 

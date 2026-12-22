@@ -9,7 +9,7 @@ import { createFeatureFlagsController } from './featureFlagsController.js';
 import { createQualityController } from './qualityController.js';
 import { createInspectionToolsController } from './inspectionToolsController.js';
 import { createViewController } from './viewController.js';
-import { createWorkerController } from './workerController.js';
+import { createWorkerController, startSimulationClock } from './workerController.js';
 import { createMachineMenuController } from './machineMenuController.js';
 import { createMachineSceneController } from './machineSceneController.js';
 import { createCommandJobController } from './commandJobController.js';
@@ -308,7 +308,7 @@ export function createHpSimApp({
       }
       bound = true;
       quality.bindUi();
-      bindPrintReview({ document: ownerDocument, world, runtime, view });
+      bindPrintReview({ document: ownerDocument, world, runtime, view, startClock: startSimulationClock });
       featureFlags.bindUi();
       inspectionTools.bindUi();
       view.bindUi();
