@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 8c471174dadaa73b8427 | 2026-12-22T11:33 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 2c40458434ad6f367678 | 2026-12-22T11:27 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 c1ac47c08df64ec0738b | 2026-12-22T11:15 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 882a2d22f5592b787cda | 2026-12-22T11:03 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
@@ -158,6 +159,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 2ec88717d59d65ea0306 | 2026-12-22T11:33 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 0990da81927e206db9bd | 2026-12-22T11:27 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 177231ac1796366232d7 | 2026-12-22T11:15 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 a9bc4a612cf2bf6ace46 | 2026-12-22T11:03 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
@@ -308,6 +310,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 724c296756a751fb9a84 | 2026-12-22T11:33 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 1371ccc10cf708b8d26d | 2026-12-22T11:27 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 4a4200f6def344f863a4 | 2026-12-22T11:15 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 4700c023ebc793423a1d | 2026-12-22T11:03 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
@@ -458,6 +461,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 765d118d6b267bf1b1ca | 2026-12-22T11:33 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 398e0d8b872c2c7386ab | 2026-12-22T11:27 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 60a1b51158b449777dd4 | 2026-12-22T11:15 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 318c586c49e125f96eed | 2026-12-22T11:03 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
@@ -608,6 +612,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 db36f8f95271355b1e9b | 2026-12-22T11:33 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 5187fb41cd5abae391ba | 2026-12-22T11:27 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 4bdf7cfee1924a00dcd5 | 2026-12-22T11:15 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 7872f1c3a1d8f80e32f4 | 2026-12-22T11:03 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
@@ -683,6 +688,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 7f69fb46b1d4c3ad6be4 | 2026-12-22T11:33 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 ed253587fd24b36f2707 | 2026-12-22T11:27 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 b12dda307db86671baf7 | 2026-12-22T11:15 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 c635a45cc418752b5a08 | 2026-12-22T11:03 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
@@ -758,6 +764,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| b6ce72ec86 | v2 f81e5f1aad82454c4ab5 | 2026-12-22T11:33 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
 | 3cddb543dd | v2 012b33e988f56a49cca6 | 2026-12-22T11:27 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #248 from tobbelobb/fix/rrf-host-and-compile-minor |
 | 78cbf68ec0 | v2 281538b5662fd719bfa4 | 2026-12-22T11:15 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #247 from tobbelobb/fix/contact-and-app-minor |
 | 494e981242 | v2 5c6bb7acd1a31b99f204 | 2026-12-22T11:03 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #246 from tobbelobb/fix/firmware-playback-gaps |
