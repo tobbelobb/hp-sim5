@@ -31,6 +31,8 @@ Runners whose Autocal APIs changed after they ran are listed in
   The unified cable solver above replaced it and closed A19 and A20.
   [Report](output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)
 
+- **Worn-wheel chatter at one substep.** Pulley friction on a moving HP5r can alternate by up to 17 % between steps while its mean stays within 0.1 %. It predates the open-loop motor fix in #240, and Autocal accuracy with the same friction does not change. [Measurements and probe](output/session-2026-12-22-worn-wheel-chatter/report.md)
+
 ## Hardware and firmware
 
 - **COPacabana PlaneA and cable characterization.** FARO and force measurements
