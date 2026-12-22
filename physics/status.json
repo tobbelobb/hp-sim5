@@ -154,6 +154,7 @@
         "winding",
         "parity",
         "spool-lab",
+        "layer-ramp",
         "s5-s6-contract",
         "s5-s6-unified",
         "s5-s6-defaults",
