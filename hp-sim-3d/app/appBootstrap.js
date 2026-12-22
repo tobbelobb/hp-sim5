@@ -18,6 +18,7 @@ import { PrintContact } from './printContact.js';
 import { RustPhysicsEngine } from '../../src/js/cable_joints_3d/rust_physics_engine.js';
 import { bindPrintReview } from './printReview.js';
 import { bindPartLabel } from './partLabel.js';
+import { createMotorSound } from './sound/motorSound.js';
 import { FlightRecorder } from './flightRecorder.js';
 import { createResearchControls, attachResearchControls } from './researchControls.js';
 
@@ -54,6 +55,8 @@ function collectDomRefs(ownerDocument, canvasArg, controlsRootArg) {
     zoomOutBtn: ownerDocument.getElementById('zoomOutBtn'),
     panModeBtn: ownerDocument.getElementById('panModeBtn'),
     speedSlowerBtn: ownerDocument.getElementById('speedSlowerBtn'),
+    motorVolume: ownerDocument.getElementById('motorVolume'),
+    motorVolumeValue: ownerDocument.getElementById('motorVolumeValue'),
     speedFasterBtn: ownerDocument.getElementById('speedFasterBtn'),
     secondaryControls: ownerDocument.getElementById('simSecondaryControls'),
     fullscreenBtn: ownerDocument.getElementById('fullscreenBtn'),
@@ -314,6 +317,9 @@ export function createHpSimApp({
       controllers.machines.bindUi();
       controllers.commands.bindUi();
       partLabel = bindPartLabel({ document: ownerDocument, world, dom });
+      const motorSound = createMotorSound({ document: ownerDocument, window: ownerWindow, world, slider: dom.motorVolume, readout: dom.motorVolumeValue });
+      world.setResource('motorSound', motorSound);
+      motorSound.bindUi();
     },
     async start() {
       if (started) {
