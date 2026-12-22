@@ -5,6 +5,8 @@ import {
   VelocityComponent,
   PrevFinalPosComponent,
   RenderableComponent,
+  MassComponent,
+  RigidBodyMemberComponent,
 } from '../../src/js/cable_joints_3d/ecs.js';
 import {
   CableLinkComponent,
@@ -369,6 +371,34 @@ export class InputSystem {
     this.setTouchScrollBlockActive(false);
   }
 
+  // The part a drag from here would pull, or null when it would orbit.
+  findGrabTarget(clientX, clientY, isTouchLike = false) {
+    // Replay uses display copies. Treat the whole canvas as camera space.
+    if (this.getRenderSystem()?.replayWorld) return null;
+    const planeNormal = this.getCameraPlaneNormal();
+    const extraClickableRadius = ((isTouchLike ? 1.5 : 1.0) * (96 / 2.54))
+      / ((this.canvas.height / this.world.getResource('simHeight')) * this.scaleMultiplier);
+    let best = null;
+    let closestDistSq = Infinity;
+    for (const entity of this.world.query([SpoolTagComponent, PositionComponent, RadiusComponent])) {
+      // A pull can't move what is bolted to the floor or ceiling.
+      const mass = this.world.getComponent(entity, MassComponent)?.mass;
+      if (mass <= 0 && !this.world.getComponent(entity, RigidBodyMemberComponent)) continue;
+      const pos = this.world.getComponent(entity, PositionComponent)?.pos;
+      const radius = this.world.getComponent(entity, RadiusComponent)?.radius;
+      if (!pos || !Number.isFinite(radius)) continue;
+      const pointerPos = this.projectClientToPlane(clientX, clientY, pos, planeNormal);
+      if (!pointerPos) continue;
+      const distSq = (pointerPos.x - pos.x) ** 2 + (pointerPos.y - pos.y) ** 2 + (pointerPos.z - pos.z) ** 2;
+      const limit = radius + extraClickableRadius;
+      if (distSq <= limit * limit && distSq < closestDistSq) {
+        closestDistSq = distSq;
+        best = { entity, pointerPos, planeNormal, onPart: distSq <= radius * radius };
+      }
+    }
+    return best;
+  }
+
   handlePointerDown(event) {
     if (event.target !== this.canvas) return;
     const wantsAuxPan = event.pointerType === 'mouse' && event.button === 1;
@@ -397,31 +427,8 @@ export class InputSystem {
 
     const measurePrimaryPointer = Boolean(this.getRenderSystem()?.measureEnabled)
       && ((event.pointerType === 'mouse' && event.button === 0) || isTouchLike);
-    const { x: simX, y: simY } = this.projectClientToSim(event.clientX, event.clientY);
-    const cameraPlaneNormal = this.getCameraPlaneNormal();
-    const extraClickableRadius = ((isTouchLike ? 1.5 : 1.0) * (96 / 2.54))
-      / ((this.canvas.height / this.world.getResource('simHeight')) * this.scaleMultiplier);
-
-    let closestBall = null;
-    let closestDistSq = Infinity;
-    let closestPointerPos = null;
-    // Replay uses display copies. Treat the whole canvas as camera space.
-    const targets = this.getRenderSystem()?.replayWorld
-      ? [] : this.world.query([SpoolTagComponent, PositionComponent, RadiusComponent]);
-    for (const entityId of targets) {
-      const pos = this.world.getComponent(entityId, PositionComponent)?.pos;
-      const radius = this.world.getComponent(entityId, RadiusComponent)?.radius;
-      if (!pos || !Number.isFinite(radius)) continue;
-      const pointerPos = this.projectClientToPlane(event.clientX, event.clientY, pos, cameraPlaneNormal);
-      if (!pointerPos) continue;
-      const distSq = (pointerPos.x - pos.x) ** 2 + (pointerPos.y - pos.y) ** 2 + (pointerPos.z - pos.z) ** 2;
-      const limit = radius + extraClickableRadius;
-      if (distSq <= limit * limit && distSq < closestDistSq) {
-        closestBall = entityId;
-        closestDistSq = distSq;
-        closestPointerPos = pointerPos;
-      }
-    }
+    const target = this.findGrabTarget(event.clientX, event.clientY, isTouchLike);
+    const closestBall = target?.entity ?? null;
 
     const shouldOrbit = (closestBall === null || measurePrimaryPointer)
       && ((event.pointerType === 'mouse' && event.button === 0)
@@ -442,9 +449,9 @@ export class InputSystem {
     }
 
     const ballPos = this.world.getComponent(closestBall, PositionComponent).pos.clone();
-    const ptrPos = closestPointerPos ? closestPointerPos.clone() : new Vector3(simX, simY, ballPos.z);
+    const ptrPos = target.pointerPos.clone();
     this.grabPlanePoint = ballPos.clone();
-    this.grabPlaneNormal = cameraPlaneNormal.clone();
+    this.grabPlaneNormal = target.planeNormal.clone();
 
     const ptrE = this.world.createEntity();
     this.world.addComponent(ptrE, new PositionComponent(ptrPos.x, ptrPos.y, ptrPos.z));

@@ -276,6 +276,8 @@ export function createMachineSceneController({
       quality?.resetQualityMonitors?.({ keepReference: true });
       commands?.setReferenceVisibilityForReset?.();
     }
+    // A different set of machines needs a different picture.
+    view?.frameInstallation?.({ cut: resetView });
   }
 
   function buildPresetMachineOptions() {
