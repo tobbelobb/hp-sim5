@@ -81,6 +81,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
     track.onInvalidated = () => {
       warning.hidden = false;
       world.setResource('activePrintTrack', null);
+      track = null; // Release the unusable recording during the rest of the job.
     };
     world.setResource('activePrintTrack',track);
   }
@@ -90,7 +91,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
     if (!track) return;
     world.setResource('activePrintTrack',null);
     track.capture(world.getResource('researchClock').time,true);
-    if (track.stopped || track.frames.length < 2) return;
+    if (!track || track.frames.length < 2) return; // The last sample can invalidate it.
     slider.max = track.frames.length - 1;
     slider.value = slider.max;
     clock.textContent = timestamp(track.frames.at(-1).time);
