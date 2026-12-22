@@ -93,14 +93,18 @@ and the browser remembers your choice.
 - Direction and loudness come from the camera. A motor at the left edge of the
   picture is mostly in the left ear, and moving closer brings it forward.
 - Load makes the tone brighter.
-- Each missed-step slip is a knock. A stalled motor rattles, while its coils
-  keep whining at the commanded speed.
+- A voice says "skipped step" when a motor misses steps, from the direction of
+  that motor. It speaks at normal pace at any playback speed, also during Finish
+  ASAP, and the motors step back while it does. Further slips stay unannounced
+  until 2 seconds after it finishes. The coils of a stalled motor keep whining at
+  the commanded speed.
 
 The sound is synthesized from the simulated motors, as a softer version of the
 one in the [films](../scripts/video/hp5r/drives.py), without its bearing noise.
-Mount resonances and knocks are illustrative. A flutter along a curve is real:
+Mount resonances are illustrative. The voice is [synthetic](../scripts/make_skipped_step_voice.py). A flutter along a curve is real:
 the firmware changes speed at each short segment. It trails the picture by about 40 ms plus the delay of your
-audio device. Finish ASAP and hidden tabs are silent. Browsers only allow it on
+audio device. Motors are silent during Finish ASAP. Sound
+continues while the tab is hidden. Browsers only allow it on
 https pages and localhost.
 
 **Settings → Keep Print Replay** captures a preset or uploaded command job
