@@ -386,7 +386,7 @@ def identify_compliance_system(
         step_h_list: List[float] = []
         step_k_el_list: List[float] = []
         step_k_set_list: List[float] = []
-        for m, tr in sorted(transients.items()):
+        for _, tr in sorted(transients.items()):
             fit = tr["fit"]
             d_force = float(tr["d_force"])
             if not fit["has_trace"]:

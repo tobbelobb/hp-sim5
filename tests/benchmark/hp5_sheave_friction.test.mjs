@@ -44,12 +44,15 @@ function run(physicsSubsteps, rise) {
       const pull = strands.reduce((sum, k) => sum + t[k], 0) - strands.length * t[0];
       return { T0: t[0], drops, pull: pull / (delta * strands.reduce((sum, k) => sum + n[k], 0)), top: t.length === 5 };
     });
-    // Speed over the last `window` steps, and the lines at its end.
+    // Speed over the last `window` steps, and each line's mean and per-step samples there.
     const travel = (count, torques, window = 100) => {
       step(count - window, torques);
       const z0 = z();
-      step(window, torques);
-      return { speed: (z() - z0) / (window * dt), z: z(), lines: sample() };
+      const samples = Array.from({ length: window }, () => { step(1, torques); return sample(); });
+      const mean = read => samples.reduce((sum, lines) => sum + read(lines), 0) / window;
+      const lines = samples[0].map(({ drops, top }, i) => ({ top, T0: mean(s => s[i].T0), pull: mean(s => s[i].pull),
+        drops: drops.map((_, k) => mean(s => s[i].drops[k])) }));
+      return { speed: (z() - z0) / (window * dt), z: z(), lines, samples };
     };
     // The lines tighten where the effector starts and it stays there.
     const settled = travel(600, SETTLE);
@@ -75,14 +78,18 @@ function report(label, { speed, lines }) {
     + `drops/Delta ${drops.map(d => d.toFixed(3)).join(' ')}, (F - U T0)/(Delta sum n) ${pull.toFixed(3)}`);
 }
 
-// s = +1 for the line reeling in. Tolerance on drop/(s*Delta) and on the effector pull.
-function checkTravel({ speed, lines }, sTop, tolerance) {
+// s = +1 for the line reeling in. Tolerance on the mean drop/(s*Delta) and the mean effector pull,
+// and on the drop in any single step.
+function checkTravel({ speed, lines, samples }, sTop, tolerance, stepTolerance) {
   assert(Math.abs(speed) > 1e-3, `the effector must travel, ${speed} m/s`);
   for (const { drops, pull, top } of lines) {
     const s = top ? sTop : -sTop;
     for (const d of drops) assert(Math.abs(d / s - 1) < tolerance, `${top ? 'top' : 'lower'} drop ${d} Delta, s = ${s}`);
     assert(Math.abs(pull / -s - 1) < tolerance, `${top ? 'top' : 'lower'} pull U T0 ${pull > 0 ? '+' : '-'} ${Math.abs(pull)} Delta sum n, s = ${s}`);
   }
+  const worst = Math.max(...samples.flat().flatMap(({ drops, top }) => drops.map(d => Math.abs(d / (top ? sTop : -sTop) - 1))));
+  console.log(`  largest single-step deviation ${worst.toFixed(3)} Delta`);
+  assert(worst < stepTolerance, `a wheel's drop left Delta by ${worst} in one step`);
 }
 
 function checkHeld({ moved, lines }) {
@@ -112,16 +119,19 @@ function checkStart({ settled, rise, descend }) {
   assert(descend.speed < -0.02 && descend.speed > -0.2, `descent at ${descend.speed} m/s`);
 }
 
+// At one substep the drops can alternate about Delta from step to step. Which starts lead there
+// changes with any change to the preceding motion, so one step says little. The mean stays exact.
+const STEP_TOLERANCE = { 4: 0.03, 1: 0.2 };
 for (const substeps of [4, 1]) {
-  test(`T1 HP5r, ${substeps} substep(s): every lossy wheel drops Delta while the effector rises and descends`, () => {
-    for (const rise of RISES) {
+  for (const rise of RISES) {
+    test(`T1 HP5r, ${substeps} substep(s), rise ${rise}: every lossy wheel drops Delta while the effector rises and descends`, () => {
       show(substeps, rise);
       const result = at(substeps, rise);
       checkStart(result);
-      checkTravel(result.rise, 1, 0.03);
-      checkTravel(result.descend, -1, 0.03);
-    }
-  });
+      checkTravel(result.rise, 1, 0.03, STEP_TOLERANCE[substeps]);
+      checkTravel(result.descend, -1, 0.03, STEP_TOLERANCE[substeps]);
+    });
+  }
 }
 
 test('T1 HP5r, 4 substeps: held, every wheel holds inside its band and the effector stays', () => {
@@ -129,8 +139,7 @@ test('T1 HP5r, 4 substeps: held, every wheel holds inside its band and the effec
 });
 
 // At one substep the slower rise stops the effector at z 0.13-0.14 m, where the hold torques
-// exceed what the bands hold at 4 substeps too (0.24 mm of creep from z 0.138 m). Sticking wheels
-// whose four state solves run out also hold more than their band.
-test('T1 HP5r, 1 substep: held', { todo: 'the held effector creeps 0.05-0.66 mm in 0.5 s; sticking top drops reach 1.63 Delta' }, () => {
+// exceed what the bands hold at 4 substeps too (0.24 mm of creep from z 0.138 m).
+test('T1 HP5r, 1 substep: held', { todo: 'the held effector creeps 0.06-0.76 mm in 0.5 s' }, () => {
   for (const rise of RISES) checkHeld(at(1, rise).held);
 });

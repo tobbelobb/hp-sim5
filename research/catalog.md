@@ -31,6 +31,8 @@ Runners whose Autocal APIs changed after they ran are listed in
   The unified cable solver above replaced it and closed A19 and A20.
   [Report](output/session-2026-12-10-investigate-whether-neural-deformable-optimizer-nedo-ideas-can-s-8fd34846/report.md)
 
+- **Worn-wheel chatter at one substep.** Pulley friction on a moving HP5r can alternate by up to 17 % between steps while its mean stays within 0.1 %. It predates the open-loop motor fix in #240, and Autocal accuracy with the same friction does not change. [Measurements and probe](output/session-2026-12-22-worn-wheel-chatter/report.md)
+
 ## Hardware and firmware
 
 - **COPacabana PlaneA and cable characterization.** FARO and force measurements
@@ -153,6 +155,13 @@ The following comparisons use simulated machines and datasets.
   apply cube-corner anchors, and the simulator ignores RRF's motor direction
   setting except in force mode. Each finding has a small failing reproducer.
   [Agenda with every finding and reproducer](output/program-2026-12-11-discover-new-reproducible-cases-where-hp-sim5-behaves-incorrectl-f4d1f219/agenda.md)
+- **Second failure hunt.** Four investigations found 20 more reproducible
+  defects, checked by two reviewers. The most serious were layered spools that
+  drifted and snapped back about 1 mm, live RRF replies over 393 kB that never
+  moved the simulator, and Klipper print files that lost 86 s in a long idle.
+  Pull requests 239 and 241–248 address them, and 250 fixes a server crash found
+  along the way. All evidence is from simulation and host firmware.
+  [Agenda with every finding, reproducer and fix](output/program-2026-12-22-which-new-reproducible-cases-exist-where-hp-sim5-behaves-incorre-87f8ba77/agenda.md)
 
 - [Physics development protocol audit](output/session-2026-12-09-physics-protocol-unhobbling-audit/report.md), including the explicit-read follow-up.
 

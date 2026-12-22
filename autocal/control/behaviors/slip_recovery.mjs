@@ -20,7 +20,7 @@ export async function collectWithSlipRecovery(send, collect, {
       if (!(error instanceof FixedAnchorDriftError)) throw error;
       await applyForceModeState(send, { motorIds, modes: motorIds.map(() => 'position') });
       if (Math.abs(error.driftDeg) > GROSS_DRIFT_DEG) {
-        throw new Error(`Stopping with all motors held: ${error.message}, more than one full turn, which no force reduction can explain`);
+        throw new Error(`Stopping with all motors held: ${error.message}, more than one full turn, which no force reduction can explain`, { cause: error });
       }
       const lower = force => Math.min(force, Math.max(forceLow, force * .5));
       const reduced = {
@@ -39,7 +39,7 @@ export async function collectWithSlipRecovery(send, collect, {
         if (profiled) {
           throw new UnmeasurableSweepError(message, { anchor: error.anchor, drift_deg: error.driftDeg, recoveries });
         }
-        throw new Error(message);
+        throw new Error(message, { cause: error });
       }
       const recovery = { discarded_attempt: attempt, anchor: error.anchor, drift_deg: error.driftDeg,
         previous_forces: forces, reduced_forces: reduced };

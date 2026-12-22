@@ -22,6 +22,7 @@
         "autocal/tests/test_contact_observation.py",
         "src/wasm/cable_solver/tests/sheave_friction.rs",
         "tests/benchmark/hp4_worn_bearings.test.mjs",
+        "tests/benchmark/hp5_sheave_friction.test.mjs",
         "tests/python/test_line_transforms.py",
         "tests/python/test_rrf_sheave_numeric.py",
         "tests/python/test_kinematics_contract.py",
