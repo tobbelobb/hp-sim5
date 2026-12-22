@@ -29,6 +29,19 @@ path until the page reloads: a later `.can` or `.serial` whose name contains the
 G-code's name (`benchy.can`, `benchy_klipper.serial` for `benchy.gcode`) uses it,
 so **Show Reference Path** in Settings compares the print with the original
 G-code. The guide's **Draw it now** button draws the G-code path right away.
+
+If an older Klipper print skips a wait or extrudes during travel, recompile the
+original G-code. A motor idle for 85.899 seconds or more at 50 MHz can lose
+whole clock wraps. Older raw `.serial` files play as before. Their intervals
+cannot distinguish a short wait from one with extra wraps, so playback cannot
+reliably detect or repair the loss.
+
+For affected jobs the compiler prefixes the unchanged Klipper packets with
+one ASCII line per wrapped gap, `HPWRAP <oid> <command> <ticks>`, ending in
+a newline. The command number counts `queue_step` messages for that motor
+starting at 1. Ticks is the full interval. This header is for simulator files
+only. Jobs without wraps still contain just the raw packets.
+
 **Controls** holds **Pause**, **Reset**, **Finish ASAP**, speed and view tools.
 **Finish ASAP** suspends drawing and shows simulated time. When the print has
 a reference path, the progress bar estimates completion from the least advanced

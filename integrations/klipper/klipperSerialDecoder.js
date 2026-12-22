@@ -240,16 +240,60 @@ export class SerialLineDecoder {
 export async function* iterateSerialLines(stream, decoder) {
   const reader = stream.getReader();
   const lineDecoder = new SerialLineDecoder(decoder || getSharedDecoder());
+  // Compiled files may prefix the raw packets with sparse timing records.
+  // 'H' (72) cannot be a Klipper packet length (at most 64 bytes).
+  const corrections = new Map();
+  let header = true;
+  let record = '';
+  function restore(line) {
+    if (!corrections.size || !line.startsWith('queue_step ')) return line;
+    const match = /oid=(\d+) interval=(\d+)/.exec(line);
+    const motor = corrections.get(match?.[1]);
+    if (!motor) return line;
+    const gap = motor.gaps.get(++motor.index);
+    if (gap === undefined) return line;
+    if (gap % 2 ** 32 !== Number(match[2]) || !line.includes(' count=1 ')) {
+      throw new Error('Klipper timing record does not match queue_step');
+    }
+    motor.gaps.delete(motor.index);
+    if (!motor.gaps.size) corrections.delete(match[1]);
+    return line.replace(/interval=\d+/, `interval=${gap}`);
+  }
   try {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      for (const line of lineDecoder.push(value)) yield line;
+      let data = asUint8Array(value);
+      if (!data) continue;
+      if (header) {
+        let pos = 0;
+        while (pos < data.length && (record || data[pos] === 'H'.charCodeAt(0))) {
+          const byte = data[pos++];
+          if (byte !== 10) {
+            if (record.length >= 64) throw new Error('Invalid Klipper timing record');
+            record += String.fromCharCode(byte);
+            continue;
+          }
+          const match = /^HPWRAP (\d+) (\d+) (\d+)$/.exec(record);
+          if (!match || !Number.isSafeInteger(Number(match[3])) || Number(match[3]) < 2 ** 32) {
+            throw new Error('Invalid Klipper timing record');
+          }
+          const [, oid, index, gap] = match;
+          if (!corrections.has(oid)) corrections.set(oid, { index: 0, gaps: new Map() });
+          corrections.get(oid).gaps.set(Number(index), Number(gap));
+          record = '';
+        }
+        if (pos === data.length) continue;
+        header = false;
+        data = data.subarray(pos);
+      }
+      for (const line of lineDecoder.push(data)) yield restore(line);
     }
   } finally {
     reader.releaseLock?.();
   }
-  for (const line of lineDecoder.flush()) yield line;
+  for (const line of lineDecoder.flush()) yield restore(line);
+  if (record || corrections.size) throw new Error('Incomplete Klipper timing data');
 }
 
 export function decodeBase64Chunk(b64) {
