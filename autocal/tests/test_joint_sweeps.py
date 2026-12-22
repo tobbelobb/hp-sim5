@@ -678,3 +678,55 @@ def test_slideprinter_joint_closure_fit_plan_and_cli_replay(tmp_path, capsys):
     rc = cli.main(["--sim", "--machine-type", "slideprinter", "--dataset", str(path), "--no-collect"])
     assert rc == 0
     assert "M669 A0.00:-1900.00:0.00" in capsys.readouterr().out
+
+
+@pytest.fixture
+def hp3_replay(tmp_path):
+    rough, profiles = measurements()
+    path = tmp_path / "sweeps.json"
+    initial = path.with_suffix(".rough_bootstrap.json")
+    cli._write_json(path, profiles)
+    cli._write_json(initial, rough)
+    write_bootstrap_state(path, "complete", checked_rough_path=initial, strategy=JOINT_SWEEPS)
+    return path
+
+
+def test_replay_machine_mismatch(hp3_replay, monkeypatch, capsys):
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", lambda *args: pytest.fail("unexpected firmware access"))
+    args = ["--machine-type", "hp5", "--dataset", str(hp3_replay)]
+    assert cli.main(["--no-collect", *args]) == 2
+    output = capsys.readouterr().out
+    assert "hangprinter_3" in output and "hangprinter_5" in output and "does not match" in output
+    assert cli.main(["--research-replay", *args]) == 0
+    assert "Using 'hangprinter_3'" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("machine,warning,headless", [
+    (["--machine-type", "hp3"], True, False),
+    ([], False, False),
+    (["--machine-type", "v3"], True, True),
+])
+def test_replay_save_notice(hp3_replay, monkeypatch, capsys, machine, warning, headless):
+    import json
+
+    anchors = "M669 A9:2:3 B6:1:0 C0:5:0 D0:0:8"
+
+    def send(self, server, command):
+        nonlocal anchors
+        if command.startswith("M669 "):
+            anchors = command
+        if command == "M500" and warning:
+            return "M500: No M501 command was executed in config.g\nok"
+        return anchors if command == "M669" else ""
+
+    monkeypatch.setattr(cli.RRFFirmwareProvider, "send_gcode", send)
+    args = ["--headless-sim"] if headless else []
+    assert cli.main([*args, *machine, "--no-collect", "--dataset", str(hp3_replay),
+                     "--collector-args", "--server", "http://localhost:12345"]) == 0
+    output = capsys.readouterr().out
+    assert ("M501" in output) == (warning and not headless)
+    if warning and not headless:
+        assert "config-override.g" in output and anchors in output.split("M501")[-1]
+    events = [json.loads(row) for row in hp3_replay.with_suffix(".full_auto_log.jsonl").read_text().splitlines()]
+    saved = next(event for event in events if event["event"] == "firmware_save")
+    assert saved["saved_parameters_permanent"] and saved["m501_missing"] is warning

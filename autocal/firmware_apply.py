@@ -56,6 +56,7 @@ def apply_calibration(send, commands, report, *, extra_readback=(), check_saved=
 
     names = [command.split()[0] for command in commands]
     report.pop("applied_parameters", None)
+    report.pop("m501_missing", None)
     report["saved_parameters_permanent"] = False
     before = {name: checked(name, "Firmware rejected") for name in dict.fromkeys(names)}
     restore = [_restore_command(command, before[name]) for name, command in zip(names, commands)]
@@ -101,3 +102,4 @@ def apply_calibration(send, commands, report, *, extra_readback=(), check_saved=
     report["applied_parameters"] = commands
     report["firmware_final"] = readbacks
     report["saved_parameters_permanent"] = True
+    report["m501_missing"] = "no m501 command was executed in config.g" in report["save_parameters_reply"].lower()

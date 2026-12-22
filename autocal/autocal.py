@@ -307,11 +307,19 @@ def _full_auto_loop(
 
     provider = get_firmware_provider(firmware)
     _log_console(f"Writing additional info to log: {text_log_path}")
-    if dataset_path.exists():
-        with _log_context():
-            machine_type = _require_machine_type(
-                load_observations(dataset_path), expected=machine_type, context=str(dataset_path), mismatch="warn"
-            )
+    if no_collect:
+        try:
+            recorded_type = _require_machine_type(load_observations(dataset_path), context=str(dataset_path))
+        except (OSError, ValueError) as error:
+            _log_console(f"; joint calibration stopped: {error}")
+            return _finalize(2)
+        if recorded_type != _normalize_machine_type(machine_type):
+            message = f"Recording machine type '{recorded_type}' does not match --machine-type '{machine_type}'."
+            if not research_replay:
+                _log_console(f"; {message} No settings applied.")
+                return _finalize(2)
+            _log_console(f"; {message} Using '{recorded_type}' for research replay.")
+        machine_type = recorded_type
 
     sim_config = _resolve_sim_config(
         machine_type=machine_type, firmware=firmware, config=config,
@@ -498,12 +506,25 @@ def _full_auto_loop(
                     _log_console(f"Sending {command} to {rrf_server}")
                     return provider.send_gcode(rrf_server, command)
                 try:
-                    apply_calibration(send_for_application, commands, {})
+                    report = {}
+                    apply_calibration(send_for_application, commands, report)
                 except Exception as exc:
                     _log_console(f"; failed to apply parameters: {exc}")
                     for note in getattr(exc, "__notes__", ()):
                         _log_console(f"; {note}")
                     return _finalize(1)
+                if report.get("saved_parameters_permanent"):
+                    _log_event({
+                        "event": "firmware_save", "timestamp": datetime.now().isoformat(), "dataset": str(dataset_path),
+                        "saved_parameters_permanent": report["saved_parameters_permanent"],
+                        "m501_missing": report["m501_missing"],
+                    })
+                if not sim and report.get("m501_missing"):
+                    _log_console("Anchors are active now and stored in config-override.g. "
+                                 "They will not load after restart unless you add M501 at the end of config.g.")
+                    _log_console("Alternatively, paste these settings into config.g:")
+                    for command in commands:
+                        _log_console(command)
         else:
             _log_console("Sending M669 skipped (no command available)")
         return _finalize(0)
@@ -581,7 +602,7 @@ def _full_auto_loop(
         try:
             rough, _ = recorded_validation_paths(dataset_path, research_replay=research_replay)
             profiles = load_observations(dataset_path)
-            if profiles["machine_type"] != machine_type:
+            if _normalize_machine_type(profiles["machine_type"]) != machine_type:
                 raise ValueError("Joint recording requires the original machine type")
             if not recorded_joint_strategy(dataset_path):
                 _normalize_dataset_point_roles(profiles)
@@ -892,6 +913,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.extended_reference and args.no_collect and not extended_reference.enabled():
         parser.error("--extended-reference requires collection; use --extended-reference-ws to record offline fitting events")
 
+    recording = args.dataset or Path("autocal/data/default_dataset.json")
+    if args.no_collect and not recording.exists():
+        parser.error("--no-collect needs an existing dataset; pass --dataset to one that exists")
+    if args.machine_type is None:
+        if not args.no_collect:
+            parser.error("--machine-type is required for collection")
+        try:
+            args.machine_type = _require_machine_type(load_observations(recording), context=str(recording))
+        except ValueError as error:
+            parser.error(str(error))
+
     from autocal.headless_sim import HeadlessSimulation
     if args.headless_sim:
         if args.firmware != "rrf":
@@ -904,7 +936,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.dataset is None:
             args.dataset = Path("autocal/data/default_dataset.json")
 
-    recording = args.dataset or Path("autocal/data/default_dataset.json")
     if error := bootstrap_state_error(recording, research_replay=args.research_replay):
         parser.error(error)
     if args.dataset is not None and args.dataset.exists() and not args.no_collect:
@@ -952,8 +983,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         collector_args.append("--redistribute-probe-forces")
     if args.compliance_probe_placement is not None and not _arg_has_flag(collector_args, "--compliance-probe-placement"):
         collector_args.extend(["--compliance-probe-placement", str(args.compliance_probe_placement)])
-    if args.no_collect and not recording.exists():
-        parser.error("--no-collect needs an existing dataset; pass --dataset to one that exists")
     if args.dataset is not None:
         args.dataset.parent.mkdir(parents=True, exist_ok=True)
 
