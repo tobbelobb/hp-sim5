@@ -56,7 +56,7 @@ export function createCommandJobController({
   // Bumped by every reset and new job, so a job still preparing can tell it was replaced.
   let jobRequest = 0;
   let asapState = null;
-  let suspendedAt = null;
+  let hostSuspended = false;
   let pausedByHost = null;
 
   function getRemoteSystem() {
@@ -168,20 +168,17 @@ export function createCommandJobController({
   }
 
   function setSuspended(suspended) {
-    if (suspended === (suspendedAt !== null)) return;
+    if (suspended === hostSuspended) return;
     if (suspended) {
-      suspendedAt = performance.now();
+      hostSuspended = true;
       pauseForHost();
       return;
     }
-    if (asapState) {
-      asapState.deadline += performance.now() - suspendedAt;
-      if (asapState.pollStopped) {
-        asapState.pollStopped = false;
-        asapState.channel.port2.postMessage(null);
-      }
+    if (asapState?.pollStopped) {
+      asapState.pollStopped = false;
+      asapState.channel.port2.postMessage(null);
     }
-    suspendedAt = null;
+    hostSuspended = false;
     // Never start an untouched, manually paused or replaced scene.
     if (pausedByHost && pausedByHost === world.getResource('pauseState')) runtime.resume();
     pausedByHost = null;
@@ -262,7 +259,7 @@ export function createCommandJobController({
     beginJob(jobDescriptor);
     world.getResource('printReview')?.start();
     // File and reference preparation may have finished after deactivation.
-    if (suspendedAt !== null) pauseForHost();
+    if (hostSuspended) pauseForHost();
     return true;
   }
 
@@ -636,7 +633,6 @@ export function createCommandJobController({
     const pauseState = world.getResource('pauseState');
     const run = {
       channel: new MessageChannel(),
-      deadline: performance.now() + 10 * 60 * 1000,
       pollStopped: false,
       previousTimeScale: runtime.getTimeScale(),
       previousQualityEnabled: quality?.enabled ?? false,
@@ -675,7 +671,7 @@ export function createCommandJobController({
     // cancelled run can never restore its settings over a new job.
     run.channel.port1.onmessage = () => {
       if (asapState !== run) return;
-      if (suspendedAt !== null) {
+      if (hostSuspended) {
         run.pollStopped = true;
         return;
       }
@@ -683,8 +679,6 @@ export function createCommandJobController({
       const now = performance.now();
       if (error) {
         console.error('hp-sim-3d: Finish ASAP failed.', error);
-      } else if (now >= run.deadline) {
-        console.warn('hp-sim-3d: Finish ASAP exceeded expected duration; returning to linear playback.');
       } else if (getRemoteSystem() === remoteSystem && !(jobEnded ? jobEnded() : remoteSystem.isDrained())) {
         if (now >= nextUpdate) {
           updateAsapProgress();
