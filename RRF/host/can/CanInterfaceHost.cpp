@@ -48,7 +48,8 @@ void EnsureHostExpansionBoard(CanAddress address) noexcept
 }  // namespace
 
 void Init() noexcept {}
-void Shutdown() noexcept {}
+static bool gShutDown = false;
+void Shutdown() noexcept { gShutDown = true; }
 CanAddress GetCanAddress() noexcept { return 0; }
 void WakeAsyncSender() noexcept {}
 CanRequestId AllocateRequestId(CanAddress, CanMessageBuffer*) noexcept { return 0; }
@@ -187,9 +188,20 @@ GCodeResult ConfigureRemoteDriver(DriverId driver, GCodeBuffer& gb, const String
 #if DUAL_CAN
 uint32_t SendPlainMessageNoFree(CanMessageBuffer* buf, uint32_t) noexcept
 {
-    if (buf != nullptr) HostDriveLink::Send(*buf);
-    return 0;
+    if (buf == nullptr || gShutDown) return 0;
+    switch (HostDriveLink::Send(*buf))
+    {
+    case HostDriveLink::Event::undelivered:
+        return buf->id.GetWholeId();  // the hardware reports the message that it gave up on
+    case HostDriveLink::Event::emergencyStop:
+        reprap.EmergencyStop();
+        return 0;
+    default:
+        return 0;
+    }
 }
+
+bool ReceivePlainMessage(CanMessageBuffer* buf, uint32_t) noexcept { return HostDriveLink::Receive(buf); }
 
 namespace ODrive
 {
@@ -207,12 +219,18 @@ CanMessageBuffer* PrepareSimpleMessage(DriverId const, const StringRef& reply) n
     return buf;
 }
 
-void FlushCanReceiveHardware() noexcept {}
+void FlushCanReceiveHardware() noexcept
+{
+    while (ReceivePlainMessage(nullptr, 0)) {}
+}
 
 bool GetExpectedSimpleMessage(CanMessageBuffer* buf, DriverId const driver, uint8_t const cmd,
                               const StringRef& reply) noexcept
 {
-    if (buf != nullptr && HostDriveLink::Receive(*buf, ArbitrationId(driver, cmd).GetWholeId())) return true;
+    while (ReceivePlainMessage(buf, 0))
+    {
+        if (buf->id == ArbitrationId(driver, cmd)) return true;
+    }
     reply.copy("Message not received");
     return false;
 }

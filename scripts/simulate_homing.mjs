@@ -15,6 +15,7 @@
 //   files       RRF only: extra files for /sys, by name
 //   config      extra lines at the end of the firmware's configuration
 //   gcode       the job, "G28" by default
+//   faults      what goes wrong on the CAN bus. See integrations/shared/driveLink.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -98,7 +99,7 @@ export async function simulateHoming(options) {
   for (let i = 0; i < 100; i++) sim.world.update(sim.dt);
   const result = { start: tip(), highestMm: 0, hardestHitMmS: 0 };
   let last = tip()[2], touching = true;
-  const drives = new SimulatedDrives(sim, { onStep: () => {
+  const drives = new SimulatedDrives(sim, { faults: options.faults, onStep: () => {
     const z = tip()[2];
     if (nozzle.bedN > 0 && !touching) result.hardestHitMmS = Math.max(result.hardestHitMmS, (last - z) / sim.dt);
     touching = nozzle.bedN > 0;
@@ -131,6 +132,7 @@ export async function simulateHoming(options) {
     drives.step();
     lineForces().forEach((force, axis) => { forces[axis] += force / samples; });
   }
+  result.driveModes = [...drives.drives.values()].map(({ mode }) => ({ 1: 'torque', 3: 'position' })[mode]);
   return { ...result, nozzle: tip(), lineForcesN: forces, bedForceN: nozzle.bedN };
 }
 
