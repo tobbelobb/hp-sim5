@@ -1,0 +1,12 @@
+{"fw": "rrf", "machine": "hp4", "prewind": 0.0, "before": [-0.321, -0.265, 20.004], "after": [-0.32, -0.376, 19.986], "change": [0.001, -0.111, -0.018], "farthestY": 279.7}
+{"fw": "rrf", "machine": "hp4", "prewind": 20.0, "before": [0.884, 0.264, 20.003], "after": [0.884, 0.061, 19.979], "change": [0.0, -0.203, -0.024], "farthestY": 280.3}
+{"fw": "rrf", "machine": "hp4", "prewind": 40.0, "before": [1.919, 0.875, 20.01], "after": [1.92, 0.58, 19.979], "change": [0.001, -0.296, -0.031], "farthestY": 280.8}
+{"fw": "rrf", "machine": "hp5", "prewind": 0.0, "before": [0.006, 0.033, 20.017], "after": [-0.022, -0.06, 20.021], "change": [-0.028, -0.093, 0.005], "farthestY": 280.1}
+{"fw": "rrf", "machine": "hp5", "prewind": 20.0, "before": [0.476, 0.543, 20.014], "after": [0.449, 0.385, 20.011], "change": [-0.028, -0.158, -0.003], "farthestY": 280.6}
+{"fw": "rrf", "machine": "hp5", "prewind": 40.0, "before": [1.184, 0.518, 20.009], "after": [1.155, 0.295, 19.997], "change": [-0.028, -0.223, -0.012], "farthestY": 280.4}
+{"fw": "klipper", "machine": "hp4", "prewind": 0.0, "before": [-0.325, -0.277, 20.007], "after": [-0.325, -0.377, 19.989], "change": [0.0, -0.1, -0.018], "farthestY": 279.9}
+{"fw": "klipper", "machine": "hp4", "prewind": 20.0, "before": [0.781, 0.191, 20.017], "after": [0.781, 0.029, 19.995], "change": [0.0, -0.162, -0.022], "farthestY": 280.1}
+{"fw": "klipper", "machine": "hp4", "prewind": 40.0, "before": [1.888, 0.888, 20.026], "after": [1.888, 0.659, 19.999], "change": [-0.001, -0.23, -0.027], "farthestY": 280.9}
+{"fw": "klipper", "machine": "hp5", "prewind": 0.0, "before": [0.05, 0.099, 20.024], "after": [0.052, 0.006, 20.024], "change": [0.002, -0.093, 0.0], "farthestY": 280.1}
+{"fw": "klipper", "machine": "hp5", "prewind": 20.0, "before": [0.503, 0.439, 20.022], "after": [0.505, 0.301, 20.017], "change": [0.002, -0.138, -0.005], "farthestY": 280.5}
+{"fw": "klipper", "machine": "hp5", "prewind": 40.0, "before": [1.035, 0.995, 19.963], "after": [1.037, 0.812, 19.954], "change": [0.002, -0.183, -0.009], "farthestY": 281.0}

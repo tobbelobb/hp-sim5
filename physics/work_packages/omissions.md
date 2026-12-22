@@ -19,7 +19,7 @@ This package covers effects that some layers leave out, mostly ones only the sim
 **Exception decisions** ([EX3](../../PHYSICS_implementation_map.md#ex3), [EX4](../../PHYSICS_implementation_map.md#ex4), [EX5](../../PHYSICS_implementation_map.md#ex5)).
 
 - EX3: firmware drives steppers and servos rather than modelling them (M1, M2).
-- EX4: the transforms are quasi-static (L5, B3, E3, M7). This does not cover calibration collection settling.
+- EX4: the transforms are quasi-static (L5, B3, E3, M7). This does not cover calibration collection settling. The maintainer approved it on 2026-12-22: take dynamics into account where DaRUS data or the simulator show that they matter. The first check found that G28 can record the winding from the commanded force: the stored rope is misjudged by at most 0.016 mm of line length at the mover on simulated HP4. [Strain storage tuning](../../research/output/session-2026-12-22-strain-storage-tuning/report.md)
 - EX5: the maintainer chose zero for unknown drum flattening. Calibration can use a value justified for the machine. [Default decision](S5-S6.md#maintainer-decision--2026-12-14)
 
 Record each decision in the map.

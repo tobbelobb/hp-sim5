@@ -1,0 +1,491 @@
+commit 555e8aea09670901c681808ecb6c626da52bae35
+Author: Torbjørn Ludvigsen <tobben@fastmail.fm>
+Date:   Tue Dec 22 21:18:12 2026 +0100
+
+    Hangprinter homing: tune the strain storage while searching
+    
+    With spool history compensation on, G28 winds every line at a known pull and
+    records it, so the spool history knows the rope that G28 wound. Paying out
+    beyond that rope marks the history uncertain again.
+    
+    - M666.2 H lifts the mover after the search, in segments, which winds more of
+      the lower lines. It stops at the M208 Z maximum and is skipped if out of
+      reach. The default H0 adds no time.
+    - A failed or interrupted G28 leaves the history uncertain.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/src/GCodes/GCodes.h b/src/GCodes/GCodes.h
+index 7c11e7b85..6136a7e11 100644
+--- a/src/GCodes/GCodes.h
++++ b/src/GCodes/GCodes.h
+@@ -714,6 +714,9 @@ private:
+ 	bool noMovesBeforeHoming;					// Don't allow movement prior to homing the associates axes
+ 
+ 	AxesBitmap toBeHomed;						// Bitmap of axes still to be homed
++#if SUPPORT_HANGPRINTER
++	bool hangprinterTuningLift = false;			// G28 is making a strain storage tuning lift (encoder homing over a second CAN bus)
++#endif
+ 	AxesBitmap axesHomed;						// Bitmap of which axes have been homed
+ 	AxesBitmap axesVirtuallyHomed;				// same as axesHomed except all bits are set when simulating
+ 
+diff --git a/src/GCodes/GCodes4.cpp b/src/GCodes/GCodes4.cpp
+index 9ac3aff20..2b6e69714 100644
+--- a/src/GCodes/GCodes4.cpp
++++ b/src/GCodes/GCodes4.cpp
+@@ -11,6 +11,11 @@
+ #include <Heating/Heat.h>
+ #include <Endstops/ZProbe.h>
+ 
++#if SUPPORT_HANGPRINTER && HANGPRINTER_DUAL_CAN
++constexpr float HangprinterLiftHeight = 3.0;				// mm, G28 lifts the nozzle off the bed before it goes to the origin
++constexpr float HangprinterTuningSpeed = 600.0;			// mm/s for a strain storage tuning lift, or less if M203 says so
++#endif
++
+ #if SUPPORT_CAN_EXPANSION
+ # include <CAN/CanMotion.h>
+ #endif
+@@ -452,13 +457,42 @@ void GCodes::RunStateMachine(GCodeBuffer& gb, const StringRef& reply) noexcept
+ 				platform.Message(gb.GetResponseMessageType(), "\n");
+ 				reply.Clear();
+ 
+-				// The nozzle rests on the bed, so lift it first
+-				constexpr float LiftHeight = 3.0;
++				// The nozzle rests on the bed, so lift it first. Strain storage tuning lifts it further, so that the lower lines
++				// pay out more and wind in again at a known pull
++				const float tuningLift = kin.StrainTuningLift();
+ 				SetMoveBufferDefaults(ms);
+-				ms.raw.coords[Z_AXIS] = max<float>(foundPos[Z_AXIS], 0.0) + LiftHeight;
+-				ms.raw.feedRate = ConvertSpeedFromMmPerSec(100.0);
++				const float bedZ = max<float>(foundPos[Z_AXIS], 0.0);
++				ms.raw.coords[Z_AXIS] = bedZ + HangprinterLiftHeight;
++				bool& tuningMove = hangprinterTuningLift;
++				tuningMove = false;
++				if (tuningLift > HangprinterLiftHeight)
++				{
++					// No higher than M208 allows and the anchors reach
++					float top[MaxAxes];
++					memcpyf(top, ms.raw.coords, MaxAxes);
++					top[Z_AXIS] = min<float>(bedZ + tuningLift, move.AxisMaximum(Z_AXIS));
++					if (top[Z_AXIS] > ms.raw.coords[Z_AXIS] + 1.0F && kin.IsReachable(top, XyzAxes))
++					{
++						ms.raw.coords[Z_AXIS] = top[Z_AXIS];
++						tuningMove = true;
++					}
++					else
++					{
++						platform.Message(WarningMessage, "G28 skipped the strain storage tuning lift: M666.2 H is out of reach\n");
++					}
++				}
+ 				ms.raw.linearAxesMentioned = true;
+-				NewSingleSegmentMoveAvailable(ms);
++				if (tuningMove)
++				{
++					// A long move: segment it, so that the lines keep their tension all the way
++					ms.raw.feedRate = ConvertSpeedFromMmPerSec(HangprinterTuningSpeed);
++					NewSegmentableMoveAvailable(ms);
++				}
++				else
++				{
++					ms.raw.feedRate = ConvertSpeedFromMmPerSec(100.0);
++					NewSingleSegmentMoveAvailable(ms);
++				}
+ 				gb.AdvanceState();
+ 			}
+ 		}
+@@ -467,12 +501,23 @@ void GCodes::RunStateMachine(GCodeBuffer& gb, const StringRef& reply) noexcept
+ 	case GCodeState::hangprinterHoming2:				// lifting the nozzle off the bed
+ 		if (!ms.segmentsLeft)
+ 		{
++			// After a strain storage tuning lift, come down quickly to where the usual lift would have been
++			const bool high = hangprinterTuningLift;
++			hangprinterTuningLift = false;
+ 			SetMoveBufferDefaults(ms);
+ 			memset((void*)ms.raw.coords, 0, 3 * sizeof(ms.raw.coords[0]));
+-			ms.raw.feedRate = ConvertSpeedFromMmPerSec(100.0);
++			ms.raw.coords[Z_AXIS] = (high) ? HangprinterLiftHeight : 0.0F;
++			ms.raw.feedRate = ConvertSpeedFromMmPerSec((high) ? HangprinterTuningSpeed : 100.0);
+ 			ms.raw.linearAxesMentioned = true;
+-			NewSingleSegmentMoveAvailable(ms);
+-			gb.AdvanceState();
++			if (high)
++			{
++				NewSegmentableMoveAvailable(ms);
++			}
++			else
++			{
++				NewSingleSegmentMoveAvailable(ms);
++				gb.AdvanceState();
++			}
+ 		}
+ 		break;
+ 
+diff --git a/src/Movement/Kinematics/HangprinterHoming.cpp b/src/Movement/Kinematics/HangprinterHoming.cpp
+index 9335d4819..12082a10c 100644
+--- a/src/Movement/Kinematics/HangprinterHoming.cpp
++++ b/src/Movement/Kinematics/HangprinterHoming.cpp
+@@ -41,6 +41,7 @@ struct HangprinterKinematics::Homing
+ 	float payoutSign[HANGPRINTER_MAX_ANCHORS];			// +1 if the drive's encoder counts up when line is paid out
+ 	float torquePerNewton[HANGPRINTER_MAX_ANCHORS];		// signed so that it winds line in
+ 	float turns[HANGPRINTER_MAX_ANCHORS];				// where the drives last said the motors are, and where they are told to hold
++	float startTurns[HANGPRINTER_MAX_ANCHORS];			// payout turns at the first tick, where the strain storage tuning counts from
+ 	uint32_t lastTick;
+ 	unsigned int torqueRounds = 0;						// how many times the motors were told to pull
+ 	bool torqueMode = false;							// may any motor be pulling?
+@@ -241,6 +242,10 @@ GCodeResult HangprinterKinematics::StartHoming(const StringRef& reply) noexcept
+ 	}
+ 	c.reach = 0.125F * nearest;
+ 	hph_start(&homing->state, &c);
++	if (homing->state.status == HPH_RUNNING)
++	{
++		StartStrainTuning(c.hold_force);
++	}
+ 	homing->lastTick = millis() - HomingTickMillis;
+ 	return GCodeResult::ok;
+ }
+@@ -323,6 +328,25 @@ GCodeResult HangprinterKinematics::ContinueHoming(float machinePos[3], const Str
+ 		homing->turns[i] = now[i];
+ 		payoutTurns[i] = now[i] * homing->payoutSign[i];
+ 	}
++	if (strainTuning)
++	{
++		// Record the rope each drum took in or let out since the last tick, at the pull it was told to keep up meanwhile. The
++		// search then sees rest length: rope wound at a known pull counts at its real length
++		float encMm[HPH_MAX_LINES] = { 0.0F }, restMm[HPH_MAX_LINES] = { 0.0F };
++		for (size_t i = 0; i < numAnchors; ++i)
++		{
++			if (homing->state.ticks == 0)
++			{
++				homing->startTurns[i] = payoutTurns[i];
++			}
++			encMm[i] = (payoutTurns[i] - homing->startTurns[i]) * homing->config.mm_per_turn[i];
++		}
++		RecordStrainTuning(encMm, homing->state.force, restMm);
++		for (size_t i = 0; i < numAnchors; ++i)
++		{
++			payoutTurns[i] = homing->startTurns[i] + restMm[i] / homing->config.mm_per_turn[i];
++		}
++	}
+ 	switch (hph_tick(&homing->state, payoutTurns, passed))
+ 	{
+ 	case HPH_RUNNING:
+@@ -356,6 +380,7 @@ GCodeResult HangprinterKinematics::ContinueHoming(float machinePos[3], const Str
+ // Stop searching. Motors that were pulling hold their position instead.
+ void HangprinterKinematics::StopHoming() noexcept
+ {
++	EndStrainTuning(false);
+ 	if (homing != nullptr && !reprap.IsStopped())
+ 	{
+ 		MutexLocker lock(homingMutex);
+@@ -401,6 +426,21 @@ void HangprinterKinematics::PrepareForHomedPosition(const float machinePos[3], c
+ 		StaticForces(origin, homeForce);
+ 		UpdateHomeFlex();
+ 	}
++	float lengths[HANGPRINTER_MAX_ANCHORS], corrections[HANGPRINTER_MAX_ANCHORS], modelForces[HANGPRINTER_MAX_ANCHORS];
++	RoutedLengths(machinePos, lengths);
++	if (strainTuning)
++	{
++		// The history knows where each motor stands
++		float declared[HANGPRINTER_MAX_ANCHORS];
++		AlignStrainTuning(machinePos, tension, declared);
++		for (size_t i = 0; i < numAnchors; ++i)
++		{
++			heldStretch[i] = homeFlex[i] - (declared[i] - hp_relative_payout(lengths[i], distancesOrigin[i], 0.0F));
++		}
++		heldStretchKnown = true;
++		plannedStretchApplied = executedStretchApplied = true;
++		return;
++	}
+ 	if (IsSpoolHistoryTracked())
+ 	{
+ 		// Some line was wound anew, and how tight is not known
+@@ -409,8 +449,6 @@ void HangprinterKinematics::PrepareForHomedPosition(const float machinePos[3], c
+ 	}
+ 
+ 	// Like the correction for the flex model's forces, but for the forces that are there
+-	float lengths[HANGPRINTER_MAX_ANCHORS], corrections[HANGPRINTER_MAX_ANCHORS], modelForces[HANGPRINTER_MAX_ANCHORS];
+-	RoutedLengths(machinePos, lengths);
+ 	PayoutCorrections(machinePos, corrections, nullptr, &plannedState);
+ 	StaticForces(machinePos, modelForces);
+ 	for (size_t i = 0; i < numAnchors; ++i)
+@@ -430,6 +468,7 @@ GCodeResult HangprinterKinematics::ReferenceEncodersAtOrigin(const StringRef& re
+ 	MutexLocker lock(homingMutex);
+ 	if (homing == nullptr || reprap.IsStopped())
+ 	{
++		EndStrainTuning(false);
+ 		reply.copy("Homing was interrupted");
+ 		return GCodeResult::error;
+ 	}
+@@ -437,12 +476,14 @@ GCodeResult HangprinterKinematics::ReferenceEncodersAtOrigin(const StringRef& re
+ 	const int silent = homing->ReadEncoders(now);
+ 	if (reprap.IsStopped())
+ 	{
++		EndStrainTuning(false);
+ 		reply.copy("Homing was interrupted");
+ 		return GCodeResult::error;
+ 	}
+ 	if (silent < 0)
+ 	{
+ 		SetEncoderReferences(homing->drivers, now);
++		EndStrainTuning(true);
+ 	}
+ 	else
+ 	{
+diff --git a/src/Movement/Kinematics/HangprinterKinematics.cpp b/src/Movement/Kinematics/HangprinterKinematics.cpp
+index b190dde35..4f160ea55 100644
+--- a/src/Movement/Kinematics/HangprinterKinematics.cpp
++++ b/src/Movement/Kinematics/HangprinterKinematics.cpp
+@@ -191,6 +191,7 @@ void HangprinterKinematics::Init(bool initializePhysicalState) noexcept
+ 		initialStorageTension[i] = 0.0F;
+ 		structuralCompliance[i] = 0.0F;
+ 	}
++	strainTuningHeight = 0.0F;
+ 	ARRAY_INIT(torqueConstants, DefaultTorqueConstants);
+ 
+ 	Recalc();
+@@ -317,6 +318,7 @@ void HangprinterKinematics::ResetPhysicsStatesToOrigin(bool uncertain) noexcept
+ 	plannedState = executedState;
+ 	executedHasMotion = false;
+ 	plannedHasMotion = false;
++	tunedFloorAxes = 0u;										// all the rope on the drums is at the baseline, or uncertain anyway
+ }
+ 
+ bool HangprinterKinematics::HasAccumulatedPhysicalHistory(const hp_physics_state& state, bool hasMotion) const noexcept
+@@ -412,15 +414,51 @@ bool HangprinterKinematics::ApplyMotorCommit(hp_physics_state& state, const int3
+ 			moved = true;
+ 		}
+ 	}
++	bool belowTuning = false;
+ 	if ((transition.active_flags & (uint32_t)HP_PHYSICS_FLAG_SPOOL_HISTORY) != 0u)
+ 	{
+ 		hp_physics_state_set_spool_active(&state, 1);
++		for (size_t i = 0; i < limit; ++i)
++		{
++			belowTuning = PaysBelowTuning(state.spool[i], i, encMm[i]) || belowTuning;
++		}
+ 	}
+ 	(void)hp_physics_state_commit_enc(&state, encMm, &transition);
++	if (belowTuning)
++	{
++		hp_physics_state_set_uncertain(&state, 1);
++	}
+ 	hp_physics_state_set_spool_active(&state, IsSpoolHistoryTracked() ? 1 : 0);
+ 	return moved;
+ }
+ 
++// Would moving this axis to targetEnc pay out more than the coils that the last strain storage tuning wound? Below them the
++// rope's history is unknown. Once the stack is used up, any payout is too much.
++// Until G28 ends, the tuning may still let a line out further: the rope that it winds in again on the way back is known,
++// and the floor moves with it.
++bool HangprinterKinematics::PaysBelowTuning(const hp_spool_axis_state& spool, size_t axis, double targetEnc) const noexcept
++{
++	if (strainTuningPending || (tunedFloorAxes & (1u << axis)) == 0u || !std::isfinite(targetEnc))
++	{
++		return false;
++	}
++	const double ahead = targetEnc - spool.enc_mm;
++	if (!(ahead > 0.0))
++	{
++		return false;
++	}
++	if (spool.count == 0u)
++	{
++		return true;
++	}
++	double known = 0.0;
++	for (uint16_t k = 0u; k < spool.count && k < (uint16_t)HP_SPOOL_MAX_COILS; ++k)
++	{
++		known += (double)spool.coils[k].geom_mm;
++	}
++	return ahead > known + 1.0e-6 * (1.0 + known);
++}
++
+ static inline float hyp3(float const a[3], float const b[3]) {
+ 	return fastSqrtf(fsquare(a[2] - b[2]) + fsquare(a[1] - b[1]) + fsquare(a[0] - b[0]));
+ }
+@@ -704,7 +742,28 @@ bool HangprinterKinematics::Configure(unsigned int mCode, GCodeBuffer& gb, const
+ 			}
+ 			return requiresRehome;
+ 		}
+-		else if (commandFraction > 1)
++		else if (commandFraction == 2)
++		{
++			// Strain storage tuning: how high G28 lifts the nozzle after the search, to wind more of the lower lines at a known pull
++			bool heightSeen = false;
++			float newHeight = strainTuningHeight;
++			gb.TryGetFValue('H', newHeight, heightSeen);
++			if (!heightSeen)
++			{
++				reply.printf("M666.2 H%.1f", (double)strainTuningHeight);
++			}
++			else if (!std::isfinite(newHeight) || newHeight < 0.0F)
++			{
++				reply.copy("Strain storage tuning height H must be finite and >= 0");
++				error = true;
++			}
++			else
++			{
++				strainTuningHeight = newHeight;
++			}
++			return false;
++		}
++		else if (commandFraction > 2)
+ 		{
+ 			reply.printf("Unsupported M666.%d subcommand", (int)commandFraction);
+ 			error = true;
+@@ -2061,6 +2120,8 @@ bool HangprinterKinematics::WriteCalibrationParameters(FileStore *f) const noexc
+ 		&& writeFloats("M666", 'Z', initialStorageTension, numAnchors, "%.2f")
+ 		&& writeFloats("M666.1", 'C', structuralCompliance, numAnchors, "%.6f");
+ 	if (!ok) return false;
++	line.printf("M666.2 H%.1f", (double)strainTuningHeight);
++	if (!write()) return false;
+ 	line.printf("M666 F%u B%u P%u", static_cast<unsigned int>(flexValue), ignoreGravity ? 1u : 0u, ignorePretension ? 1u : 0u);
+ 	return write();
+ }
+@@ -2220,6 +2281,102 @@ HangprinterKinematics::ODriveAnswer HangprinterKinematics::GetODrive3EncoderEsti
+ }
+ #endif // HANGPRINTER_DUAL_CAN
+ 
++#if HANGPRINTER_DUAL_CAN
++// Strain storage tuning. With spool history compensation on, G28 needs to know how much strain the rope on the drums holds.
++// The search winds every line in and out at a pull it commands, so it records that, in the history the motion planner uses
++// later. The lines are about to be wound anew: start a history that homing fills in, uncertain until it hands it over.
++void HangprinterKinematics::StartStrainTuning(const float holdForce[]) noexcept
++{
++	EndStrainTuning(false);
++	strainTuning = IsSpoolHistoryCompensated();
++	if (!strainTuning)
++	{
++		return;
++	}
++	ResetPhysicsStatesToOrigin(true);
++	// Rope that homing did not wind itself was most likely wound by an earlier session, at about the pull that holds the
++	// nozzle near the origin. Count it so while searching: that keeps the samples consistent with the rope homing winds.
++	for (size_t i = 0; i < numAnchors; ++i)
++	{
++		const double omr = hp_spool_axis_omr((double)holdForce[i], (double)mechanicalAdvantage[i], (double)linesPerAxis[i],
++											 (double)spoolRadii[i], (double)spoolFlattening, strainedSpoolStorage ? 1 : 0,
++											 (double)springKPerUnitLength);
++		if (std::isfinite(omr))
++		{
++			executedState.spool[i].omr_init = omr;
++			executedState.spool[i].rho_init = 1.0 - omr;
++		}
++	}
++	executedHasMotion = true;
++}
++
++// The motors have moved to encMm (mm of line since the search started) pulling with force[] (N). Returns the rest length that
++// the lines have let out since then: what the search must see to count rope at its real length.
++void HangprinterKinematics::RecordStrainTuning(const float encMm[], const float force[], float restMm[]) noexcept
++{
++	for (size_t i = 0; i < numAnchors; ++i)
++	{
++		hp_spool_axis_state& spool = executedState.spool[i];
++		const double omr = hp_spool_axis_omr((double)force[i], (double)mechanicalAdvantage[i], (double)linesPerAxis[i],
++											 (double)spoolRadii[i], (double)spoolFlattening, strainedSpoolStorage ? 1 : 0,
++											 (double)springKPerUnitLength);
++		if (std::isfinite(omr) && std::isfinite(encMm[i]))
++		{
++			(void)hp_spool_commit_enc(&spool, (double)encMm[i], omr);
++		}
++		restMm[i] = (float)spool.rest_mm;
++	}
++}
++
++// The nozzle has been found at machinePos, where the lines carry tension[]. Move the recorded history there: its rest length
++// is what that much stretch leaves of the line lengths. Fills in where each motor stands in that history. From here on the
++// history is known, unless G28 fails or rope of unknown history pays out.
++void HangprinterKinematics::AlignStrainTuning(const float machinePos[3], const float tension[], float declaredPayout[]) noexcept
++{
++	float lengths[HANGPRINTER_MAX_ANCHORS];
++	double rest[HANGPRINTER_MAX_ANCHORS] = {};
++	double omr0[HANGPRINTER_MAX_ANCHORS] = {};
++	RoutedLengths(machinePos, lengths);
++	ComputeInitialStorageOmr(omr0);
++	for (size_t i = 0; i < numAnchors; ++i)
++	{
++		const float springK = SpringK(lengths[i] * mechanicalAdvantage[i] + guyWireLengths[i]);
++		const float stretch = hp_total_span_extension(tension[i], springK, mechanicalAdvantage[i], linesPerAxis[i], structuralCompliance[i]);
++		rest[i] = (double)hp_relative_payout(lengths[i], distancesOrigin[i], homeFlex[i] - stretch);
++		// Below the coils that homing wound, the rope is what it was
++		executedState.spool[i].omr_init = omr0[i];
++		executedState.spool[i].rho_init = 1.0 - omr0[i];
++	}
++	(void)hp_physics_state_rebase_rest(&executedState, rest);
++	tunedFloorAxes = 0u;
++	for (size_t i = 0; i < numAnchors; ++i)
++	{
++		declaredPayout[i] = (float)executedState.spool[i].enc_mm;
++		tunedFloorAxes |= 1u << i;
++	}
++	hp_physics_state_set_uncertain(&executedState, 0);
++	plannedState = executedState;
++	plannedHasMotion = executedHasMotion = true;
++	strainTuningPending = true;
++}
++
++// G28 has ended. If it failed after the history was handed over, the motors may have moved without the history knowing.
++void HangprinterKinematics::EndStrainTuning(bool success) noexcept
++{
++	if (strainTuningPending && !success)
++	{
++		hp_physics_state_set_uncertain(&executedState, 1);
++		hp_physics_state_set_uncertain(&plannedState, 1);
++	}
++	strainTuningPending = strainTuning = false;
++}
++
++float HangprinterKinematics::StrainTuningLift() const noexcept
++{
++	return (strainTuningPending) ? strainTuningHeight : 0.0F;
++}
++#endif // HANGPRINTER_DUAL_CAN
++
+ namespace
+ {
+ bool TryGetDriverDirectionForwards(DriverId driver, bool& forwards) noexcept
+diff --git a/src/Movement/Kinematics/HangprinterKinematics.h b/src/Movement/Kinematics/HangprinterKinematics.h
+index 2d6a94be9..b89602679 100644
+--- a/src/Movement/Kinematics/HangprinterKinematics.h
++++ b/src/Movement/Kinematics/HangprinterKinematics.h
+@@ -85,6 +85,7 @@ public:
+ 	void StopHoming() noexcept;
+ 	void EmergencyStopHoming() noexcept;
+ 	GCodeResult ReferenceEncodersAtOrigin(const StringRef& reply) noexcept;
++	float StrainTuningLift() const noexcept;					// how high G28 lifts the nozzle after the search, if more than usual
+ #endif
+ 
+ 	GCodeResult ComputeODrive3TorqueFromForce(DriverId driver, float force_Newton, float& motorTorque_Nm,
+@@ -219,6 +220,12 @@ private:
+ 	uint32_t physicsGeneration = 1u;
+ 	bool executedHasMotion = false;
+ 	bool plannedHasMotion = false;
++	// Strain storage tuning (G28 with spool history compensation): the search winds every line at a known pull and records
++	// it. Below the coils it wound, the rope's history is unknown: paying out into it makes the history uncertain again
++	float strainTuningHeight = 0.0F;							// M666.2 H: lift this high after the search, mm. Up to 3 means not at all
++	uint32_t tunedFloorAxes = 0u;								// axes whose rope below the recorded coils is of unknown history
++	bool strainTuning = false;									// this G28 records the winding
++	bool strainTuningPending = false;							// it has handed the history over, but G28 has not ended yet
+ 
+ 	bool HasStructuralCompliance() const noexcept;
+ 	bool HasSpanCompliance() const noexcept;
+@@ -241,6 +248,7 @@ private:
+ 	void RebaseSinglePhysicsStateToPose(hp_physics_state& st, const float machinePos[], bool applyStretch) const noexcept;
+ 	MovementError PoseToMotorSteps(const float machinePos[], bool applyStretch, bool declaring, int32_t motorPos[], hp_physics_move_transition& transition) const noexcept;
+ 	bool ApplyMotorCommit(hp_physics_state& state, const int32_t motorPos[], const hp_physics_move_transition& transition) const noexcept;
++	bool PaysBelowTuning(const hp_spool_axis_state& spool, size_t axis, double targetEnc) const noexcept;
+ 
+ 	float SpringK(float const springLength) const noexcept;
+ 	void StaticForces(float const machinePos[3], float F[HANGPRINTER_MAX_ANCHORS]) const noexcept;
+@@ -324,6 +332,10 @@ private:
+ 	Homing *homing = nullptr;									// only allocated during G28
+ 	void SetEncoderReferences(const DriverId drivers[], const float motorTurns[]) const noexcept;
+ 	void PrepareForHomedPosition(const float machinePos[3], const float tension[]) noexcept;
++	void StartStrainTuning(const float holdForce[]) noexcept;
++	void RecordStrainTuning(const float encMm[], const float force[], float restMm[]) noexcept;
++	void AlignStrainTuning(const float machinePos[3], const float tension[], float declaredPayout[]) noexcept;
++	void EndStrainTuning(bool success) noexcept;
+ #endif
+ };
+ 

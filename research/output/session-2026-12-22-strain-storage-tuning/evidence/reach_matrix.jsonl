@@ -1,0 +1,18 @@
+{"machine": "hp3", "scale": 1.0, "prewind": 0.0, "torqueS": 4.462, "found": [["4.2", "0.3"]], "err": [-0.02, -0.17, 0.02], "highest": 216.0, "drumDepthMm": [361, 388, 591, 110]}
+{"machine": "hp3", "scale": 1.0, "prewind": 20.0, "torqueS": 4.482, "found": [["4.3", "0.3"]], "err": [1.04, 0.46, 0.02], "highest": 216.0, "drumDepthMm": [353, 391, 589, 110]}
+{"machine": "hp3", "scale": 1.5, "prewind": 0.0, "torqueS": 5.702, "found": [["5.5", "0.2"]], "err": [-0.06, -0.12, 0.03], "highest": 329.0, "drumDepthMm": [562, 593, 750, 110]}
+{"machine": "hp3", "scale": 1.5, "prewind": 20.0, "torqueS": 5.622, "found": [["5.4", "0.4"]], "err": [1.09, 0.48, 0.03], "highest": 328.0, "drumDepthMm": [556, 594, 748, 110]}
+{"machine": "hp3", "scale": 2.0, "prewind": 0.0, "torqueS": 7.202, "found": [["7.0", "0.1"]], "err": [-0.05, -0.07, -0.02], "highest": 432.0, "drumDepthMm": [792, 804, 843, 110]}
+{"machine": "hp3", "scale": 2.0, "prewind": 20.0, "torqueS": 7.322, "found": [["7.1", "0.3"]], "err": [0.8, 0.28, 0.09], "highest": 431.0, "drumDepthMm": [790, 805, 844, 110]}
+{"machine": "hp4", "scale": 1.0, "prewind": 0.0, "torqueS": 4.722, "found": [["4.5", "0.3"]], "err": [-0.34, -0.28, 0.0], "highest": 215.0, "drumDepthMm": [700, 774, 956, 367]}
+{"machine": "hp4", "scale": 1.0, "prewind": 20.0, "torqueS": 4.662, "found": [["4.4", "0.3"]], "err": [0.74, 0.12, 0.01], "highest": 215.0, "drumDepthMm": [694, 778, 953, 367]}
+{"machine": "hp4", "scale": 1.5, "prewind": 0.0, "torqueS": 5.922, "found": [["5.7", "0.2"]], "err": [-0.26, -0.23, -0.01], "highest": 327.0, "drumDepthMm": [1123, 1175, 1242, 367]}
+{"machine": "hp4", "scale": 1.5, "prewind": 20.0, "torqueS": 5.862, "found": [["5.6", "0.2"]], "err": [0.65, 0.27, 0.04], "highest": 326.0, "drumDepthMm": [1119, 1178, 1236, 368]}
+{"machine": "hp4", "scale": 2.0, "prewind": 0.0, "torqueS": 7.722, "found": [["7.5", "0.1"]], "err": [-0.14, -0.01, 0.02], "highest": 431.0, "drumDepthMm": [1582, 1599, 1531, 368]}
+{"machine": "hp4", "scale": 2.0, "prewind": 20.0, "torqueS": 7.682, "found": [["7.5", "0.3"]], "err": [0.7, 0.18, 0.02], "highest": 430.0, "drumDepthMm": [1586, 1600, 1528, 368]}
+{"machine": "hp5", "scale": 1.0, "prewind": 0.0, "torqueS": 4.282, "found": [["4.1", "0.2"]], "err": [0.02, 0.1, 0.02], "highest": 213.0, "drumDepthMm": [367, 499, 497, 494, 335]}
+{"machine": "hp5", "scale": 1.0, "prewind": 20.0, "torqueS": 4.2620000000000005, "found": [["4.0", "0.3"]], "err": [0.5, 0.43, 0.02], "highest": 210.0, "drumDepthMm": [365, 498, 496, 493, 335]}
+{"machine": "hp5", "scale": 1.5, "prewind": 0.0, "torqueS": 5.442, "found": [["5.2", "0.1"]], "err": [-0.05, -0.0, 0.03], "highest": 328.0, "drumDepthMm": [564, 775, 759, 679, 335]}
+{"machine": "hp5", "scale": 1.5, "prewind": 20.0, "torqueS": 5.442, "found": [["5.2", "0.3"]], "err": [0.56, 0.47, 0.03], "highest": 327.0, "drumDepthMm": [562, 776, 756, 677, 335]}
+{"machine": "hp5", "scale": 2.0, "prewind": 0.0, "torqueS": 7.242, "found": [["7.0", "0.1"]], "err": [-0.04, 0.08, 0.03], "highest": 436.0, "drumDepthMm": [775, 1041, 1004, 925, 335]}
+{"machine": "hp5", "scale": 2.0, "prewind": 20.0, "torqueS": 7.222, "found": [["7.0", "0.3"]], "err": [0.43, 0.42, 0.03], "highest": 435.0, "drumDepthMm": [773, 1040, 1003, 924, 335]}

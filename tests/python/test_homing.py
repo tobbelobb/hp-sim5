@@ -198,6 +198,69 @@ def test_rrf_tension_after_m666_t_on_a_homed_machine(home, declare, flex):
         assert result['lineForcesN'][:3] == pytest.approx([13] * 3, abs=3)
 
 
+SPOOL_MACRO = ('[gcode_macro SPOOL_UNCERTAIN]\ngcode:\n'
+               '  {action_respond_info("Spool history uncertain: %s" % printer.toolhead.spool_history.uncertain)}')
+# Klipper's file output has no clock to wait for, so its spool history lags behind the G-code. M666 A1 changes nothing
+# on these machines, but generates the steps of every queued move first.
+SHOW_UNCERTAIN = {'rrf': 'M400\nM409 K"move.kinematics.spoolUncertain"\n', 'klipper': 'M666 A1\nSPOOL_UNCERTAIN\n'}
+TUNING_CONFIG = {'rrf': lambda height: [f'M666.2 H{height}'],
+                 'klipper': lambda height: [f'strain_tuning_height: {height}', SPOOL_MACRO]}
+
+
+def uncertain(result):
+    """The spool history's uncertainty flag, each time the job asked for it"""
+    return [flag in ('true', 'True') for flag in
+            re.findall(r'Spool history uncertain: (\w+)|"result":(true|false)', result['output']) for flag in flag if flag]
+
+
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_homing_tunes_the_strain_storage_until_rope_of_unknown_history_pays_out(home, firmware):
+    # With spool history compensation on, the search winds every line at a known pull and records that. Rope that
+    # it did not wind is left over from before, of unknown history: the lower lines reach it about 150 mm beyond
+    # the origin, the top line as soon as the nozzle is lower or further out than at the origin.
+    show = SHOW_UNCERTAIN[firmware]
+    result = home(firmware, 'hp4', config=TUNING_CONFIG[firmware](0),
+                  gcode=f'G28\n{show}G1 Z300 F6000\nG1 X40 Y-40 Z5\n{show}G1 X0 Y280\n{show}',
+                  start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    [(seconds, _)] = found(result)
+    assert seconds < 6
+    assert uncertain(result) == [False, False, True]
+
+
+@pytest.mark.parametrize('firmware', FIRMWARE)
+@pytest.mark.parametrize('height', [0, 700])
+def test_a_strain_storage_tuning_lift_lets_the_lower_lines_out_further(home, firmware, height):
+    # Lifting by 650 mm lets the lower lines out by 190 mm or so, a bit more than the search alone
+    show = SHOW_UNCERTAIN[firmware]
+    result = home(firmware, 'hp4', config=TUNING_CONFIG[firmware](height),
+                  gcode=f'G28\nG4 P100\n{show}G1 Z650 F30000\n{UP}{show}',
+                  start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    assert len(found(result)) == 1
+    assert uncertain(result) == [False, height == 0]
+    assert result['highestMm'] == pytest.approx(max(height, 650), abs=5)
+    assert_at(result, (0, 0, 20), 1.2)
+
+
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_a_strain_storage_tuning_lift_out_of_reach_is_skipped(home, firmware):
+    # The top anchor is 1900 mm up
+    result = home(firmware, 'hp4', config=TUNING_CONFIG[firmware](5000), gcode=f'G28\n{UP}',
+                  start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    assert len(found(result)) == 1
+    assert 'skipped the strain storage tuning lift' in result['output']
+    assert result['highestMm'] < 260
+    assert_at(result, (0, 0, 20), 1.2)
+
+
+def test_rrf_strain_storage_tuning_lift_stops_at_the_m208_maximum(home):
+    result = home('rrf', 'hp4', config=['M208 Z500', 'M666.2 H700'], gcode=f'G28\n{UP}',
+                  start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    assert len(found(result)) == 1
+    assert 'skipped' not in result['output']
+    assert result['highestMm'] == pytest.approx(500, abs=5)
+    assert_at(result, (0, 0, 20), 1.2)
+
+
 def test_rrf_homing_file_can_add_steps_around_the_built_in_homing(home):
     result = home('rrf', 'hp3', files={'homeall.g': f'G28\n{UP}'}, start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
     assert len(found(result)) == 1

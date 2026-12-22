@@ -1,0 +1,9 @@
+{
+  "investigation_id": "session-2026-12-22-strain-storage-tuning",
+  "date": "2026-12-22",
+  "source_revision": "b193ccd198dc55725cc5562caccba2e2ae819561",
+  "machine": ["hp3", "hp4", "hp5"],
+  "evidence_type": "simulation",
+  "status": "exploratory",
+  "notes": "Firmware patches in evidence/: klipper.patch is tobbelobb/klipper commit c3d952f84 (parent 73860e14ff4531586b8669488eb77d5cb435580b) and rrf.patch is ReprapFirmware commit 555e8aea0 (parent d4b9de486feb89d0de72a5a503256617e0f2d823). Rows with mode/lift 'off' and the reach_matrix/two_pass results used temporary hooks described in the report."
+}
