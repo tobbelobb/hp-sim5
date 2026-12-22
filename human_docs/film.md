@@ -19,7 +19,9 @@ For an earlier example of visible cord travel and sheave rotation, see the [Runn
 Keep the exported films outside Git. Before building the homepage for deployment,
 place `hp5r.mp4`, `where-the-lines-meet.mp4` and `makers.mp4` in
 `hangprinter-org/images/`. A clean checkout builds without the exports, but
-visitors need the video files at those paths for playback.
+visitors need the video files at those paths for playback. The unlinked page
+`hangprinter-org/homing/` needs `homing-hp3.mp4`, `homing-hp4.mp4`,
+`homing-hp5.mp4` and `homing-guess.mp4` in the same place.
 
 ## Mechanical continuity
 
