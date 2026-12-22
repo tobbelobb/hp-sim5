@@ -16,6 +16,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 TEST_ROOTS = ('autocal/tests/', 'tests/python/', 'research-program/tests/')
 ENGINE = ('src/wasm/', 'src/js/cable_joints_3d/', 'public/usd_scenes/', 'hp-sim-3d/app/headlessWorld.js')
+NATIVE = ROOT / 'src/wasm/cable_solver/target/native/physics.node'
 FILE_NAME = re.compile(r'[\w./-]*[\w-]+\.(?:py|mjs|js|sh)\b')
 
 
@@ -98,6 +99,10 @@ def main():
     print(f'{len(changed)} changed files select {len(tests)} Python test files and '
           f'the Jest tests related to {len(scripts)} JavaScript files.', flush=True)
     status = 0
+    # Never test against a missing engine or one older than the edited source.
+    if not args.list and (scripts or tests) and (
+            not NATIVE.is_file() or any(path.startswith('src/wasm/') for path in changed)):
+        subprocess.run([sys.executable, 'scripts/build_test_artifacts.py', 'native'], cwd=ROOT, check=True)
     if scripts:
         jest = ['node_modules/.bin/jest', '--passWithNoTests', *(['--listTests'] if args.list else []),
                 '--findRelatedTests', *scripts]

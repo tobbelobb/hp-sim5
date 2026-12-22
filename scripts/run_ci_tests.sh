@@ -14,6 +14,10 @@ case "${1:-all}" in
 esac
 
 if [[ "${1:-all}" != services ]]; then
+  # Jest and the Python tests load the native engine.
+  echo "== Native physics build =="
+  (cd "$ROOT" && .venv/bin/python scripts/build_test_artifacts.py native)
+
   # Cheapest first, so ordinary mistakes fail within seconds.
   echo "== JS unit tests (jest) =="
   (cd "$ROOT" && npx jest)
