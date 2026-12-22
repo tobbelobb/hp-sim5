@@ -409,7 +409,7 @@ function buildRuntime(args, { cliArgv = process.argv.slice(2) } = {}) {
 
   const main = async () => {
     await ensureKlippyServerReady();
-    client.start();
+    await client.start();
     let primed = await waitForPrimedConnection();
     const recovered = await maybeRecoverLostMcuStartupState();
     if (recovered) primed = await recovered;

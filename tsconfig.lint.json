@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "noEmit": true,
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["autocal/control", "hp-sim-3d/app", "integrations", "scripts", "src/js", "tests", "hangprinter-org/assets"]
+}

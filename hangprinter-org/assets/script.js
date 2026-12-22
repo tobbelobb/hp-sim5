@@ -56,7 +56,7 @@ burger?.addEventListener("click", async () => {
         );
         await openMenu.finished;
         openMenu.commitStyles()
-        openMenu.cancel;
+        openMenu.cancel();
 
         menuIsClosed = false
     }
@@ -70,7 +70,7 @@ burger?.addEventListener("click", async () => {
         );
         await closeMenu.finished;
         closeMenu.commitStyles()
-        closeMenu.cancel;
+        closeMenu.cancel();
 
         menuIsClosed = true
     }
@@ -91,7 +91,7 @@ blurOverlay?.addEventListener("click", async () => {
         );
         await closeMenu.finished;
         closeMenu.commitStyles()
-        closeMenu.cancel;
+        closeMenu.cancel();
 
         menuIsClosed = true
     }

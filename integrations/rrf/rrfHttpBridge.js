@@ -108,7 +108,7 @@ export class RrfHttpBridge {
     }
 
     async _handleEncoderQuery(gcode, { timeout = 30000 } = {}) {
-        const { tokens, setReference } = parseM569Tokens(gcode, /^M569\.3\b/i, /P([0-9:\.]+)/i);
+        const { tokens, setReference } = parseM569Tokens(gcode, /^M569\.3\b/i, /P([0-9:.]+)/i);
         const descriptors = tokens.map(parseRrfDriveSpecifier).filter((d) => d && Number.isFinite(d.canAddress));
         if (descriptors.length === 0) return { reply: "Error: M569: missing parameter 'P'", motion: [], rawMotionLines: [] };
 

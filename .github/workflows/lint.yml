@@ -1,0 +1,29 @@
+name: Static analysis
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-node-lts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-lint.txt
+      - run: npm run lint

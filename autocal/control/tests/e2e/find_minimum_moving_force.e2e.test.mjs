@@ -12,12 +12,9 @@ import {
 } from '../../primitives/encoder_utils.mjs';
 import { normalizeMachineType } from '../../primitives/machine_type.mjs';
 import {
-  buildForceRampValues,
   buildMovementThresholds,
   calibrateEncoderNoise,
-  computeStallSpeedThresholdDegPerSec,
   findMinimumMovingForce,
-  FORCE_TUNING_CONSTANTS,
   runForceTrial,
 } from '../../behaviors/force_tuning.mjs';
 import { MACHINE_CONFIGS, MOTOR_IDS_BY_MACHINE } from '../../behaviors/sweep_data_collection.mjs';
@@ -200,9 +197,6 @@ async function main() {
       activeAnchor: driveAnchor,
       restAnchors,
     });
-
-    const intervalMs = Math.max(20, FORCE_TUNING_CONSTANTS.AUTO_TUNE_SAMPLE_INTERVAL_MS);
-    const stallSpeedDegPerSec = computeStallSpeedThresholdDegPerSec(thresholds.sigmaAct, intervalMs / 1000);
 
     const formatValue = (value, digits = 4) => (Number.isFinite(value) ? value.toFixed(digits) : 'n/a');
     const logTrial = (label, force, result) => {

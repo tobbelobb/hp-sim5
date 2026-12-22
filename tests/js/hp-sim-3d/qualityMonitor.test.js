@@ -102,6 +102,7 @@ describe('QualityMonitor 3D extrusion scoring', () => {
     const monitor = createMonitor([
       { start: [0, 0], end: [0.01, 0, 0], extrusion: 1 },
       { start: [0, 0, 0], end: [0.01, 0], extrusion: 1 },
+      // oxlint-disable-next-line no-sparse-arrays -- Missing coordinate in a sparse input.
       { start: [0, , 0], end: [0.01, 0, 0], extrusion: 1 },
       ...reference,
     ]);

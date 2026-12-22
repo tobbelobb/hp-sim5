@@ -29,14 +29,14 @@ from typing import Optional, TextIO
 
 try:
     import pysimulavr
-except Exception as e:
+except Exception:
     print("pysimulavr is required. Ensure PYTHONPATH points to pysimulavr.")
     raise
 
 try:
     import websockets
     from websockets.server import WebSocketServerProtocol
-except Exception as e:
+except Exception:
     websockets = None
     WebSocketServerProtocol = object  # type: ignore
 
@@ -606,7 +606,6 @@ async def main_async(argv=None):
                     return (i, l)
             return None
 
-        synced_once = False
         # Deduplicate recent packets to avoid processing host retransmissions
         # (common when early bytes are dropped and ACKs are missed). We keep a
         # small rolling window of raw packet bytes.

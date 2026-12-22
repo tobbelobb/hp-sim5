@@ -459,7 +459,9 @@ export class RustPhysicsEngine {
               })); version = this.observationVersion;
             }
             return map;
-          }, set: value => Object.defineProperty(world.resources, key, { configurable: true, enumerable: true, writable: true, value }),
+          }, set: value => {
+            Object.defineProperty(world.resources, key, { configurable: true, enumerable: true, writable: true, value });
+          },
         });
       }
     }

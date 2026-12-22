@@ -7,7 +7,7 @@ ITERATIONS="${1:-10}"
 
 # Resolve repo root (directory where this script lives)
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$ROOT_DIR"
+cd "$ROOT_DIR" || exit 1
 
 BUILD_DIR="$ROOT_DIR/RRF/build"
 VSD_DIR="$ROOT_DIR/RRF/run/vsd"

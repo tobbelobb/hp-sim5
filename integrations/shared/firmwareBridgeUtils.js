@@ -8,7 +8,7 @@ export function isEncoderQuery(gcode) {
   return typeof gcode === 'string' && /^M569\.3\b/i.test(gcode.trim());
 }
 
-export function parseM569Tokens(gcode, codeRegex, tokenRegex = /P([A-Za-z0-9_:\.]+)/i) {
+export function parseM569Tokens(gcode, codeRegex, tokenRegex = /P([A-Za-z0-9_:.]+)/i) {
   if (typeof gcode !== 'string' || !codeRegex.test(gcode.trim())) {
     return { tokens: [], setReference: false };
   }

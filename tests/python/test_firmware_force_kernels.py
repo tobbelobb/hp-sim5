@@ -75,7 +75,8 @@ def test_qp_continues_when_a_released_cable_reaches_its_opposite_bound(kernel):
         load = np.array([0., 0., mass*9.81])
         attachments = np.array([[0.,-200.,0.], [200.,0.,0.], [0.,200.,0.], [-200.,0.,0.], [0.,0.,100.]])
         moment = np.cross(attachments, matrix.T).T / 200.
-        for matrix, load in ((matrix, load), (np.ascontiguousarray(np.vstack([matrix, moment])), np.r_[load, np.zeros(3)])):
+        systems = ((matrix, load), (np.ascontiguousarray(np.vstack([matrix, moment])), np.r_[load, np.zeros(3)]))
+        for matrix, load in systems:
             if rrf:
                 matrix, load, lower, upper = [v.astype(np.float32).astype(np.float64) for v in (matrix, load, lower, upper)]
             result = np.zeros(5)

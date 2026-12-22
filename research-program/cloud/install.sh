@@ -11,7 +11,7 @@ for tool in python3 cc c++ curl git tar sha256sum; do
   command -v "$tool" >/dev/null || { echo "Missing prerequisite: $tool" >&2; exit 1; }
 done
 mkdir -p "$HP_SIM5_CLOUD_TOOLS/node" "$XDG_CACHE_HOME" "$MPLCONFIGDIR" \
-  "$PIP_CACHE_DIR" "$npm_config_cache" output/cloud
+  "$PIP_CACHE_DIR" "${npm_config_cache:?}" output/cloud
 
 bash research-program/cloud/install-node.sh
 if [[ ! -x .venv/bin/python ]]; then

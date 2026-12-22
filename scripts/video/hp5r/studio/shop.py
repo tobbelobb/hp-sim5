@@ -581,7 +581,6 @@ def relax(nm, rig, o, xyz, ticks, ndx, a, b, ft, travel, r, ignored):
     o.data.shape_keys.use_relative = False
     peak = 0
     contact = 0
-    points = o.data.splines[0].points
     sk = None
     after = np.clip(np.median(np.diff(ft)), 0.04, 0.22)
     for f in range(a, min(b + 25, s.frame_end)):
