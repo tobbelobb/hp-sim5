@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 da85e71036df745e4f30 | 2026-12-22T18:09 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 37d108971ac86bb51a2b | 2026-12-22T14:40 | 2/2 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 6b6a2f5ea007d5923422 | 2026-12-22T13:55 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 1abbf4a54ba9ede3ddc7 | 2026-12-22T13:27 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
@@ -163,6 +164,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 267062695bb45b50e120 | 2026-12-22T18:09 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 eb57f9e91bd1511ac2f2 | 2026-12-22T14:40 | 2/2 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 f0243696ea2eeeeca60c | 2026-12-22T13:55 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 eb8502502e0e71f513b2 | 2026-12-22T13:27 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
@@ -318,6 +320,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 094973c73523ee35e29f | 2026-12-22T18:09 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 0f087fbdd1ce5a212a25 | 2026-12-22T14:40 | 2/2 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 44139d11d6953add1c78 | 2026-12-22T13:55 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 aacc3882b19b5852635c | 2026-12-22T13:27 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
@@ -473,6 +476,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 7f66c4169a7f2e60c090 | 2026-12-22T18:09 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 0b575742114fc3c15575 | 2026-12-22T14:40 | 2/2 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 8af7aa0014d299047259 | 2026-12-22T13:55 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 bdbfc9b7a281a2d770c9 | 2026-12-22T13:27 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
@@ -628,6 +632,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 177417ada446da5c19e7 | 2026-12-22T18:09 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 8684afde85532465086a | 2026-12-22T14:40 | 2/2 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 55ea9ef7dc4e311ec84e | 2026-12-22T13:55 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 46e1d6249d59aa073cb6 | 2026-12-22T13:27 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
@@ -708,6 +713,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 6ae9d4686bffb0de11a6 | 2026-12-22T18:09 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 0fca99f9889fb2fbc4de | 2026-12-22T14:40 | 2/2 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 4063bd800f6497685e86 | 2026-12-22T13:55 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 faea44605cc9ad5bd1c8 | 2026-12-22T13:27 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
@@ -788,6 +794,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 2dc52674c0 | v2 bc62eeb2004d9fff5278 | 2026-12-22T18:09 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
 | 9190bb8122 | v2 5aef53d66ab355721288 | 2026-12-22T14:40 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #255 from tobbelobb/fix/startup-line-tension |
 | 33a8c33cd3 | v2 47a6d0cb63705a10a9a0 | 2026-12-22T13:55 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 576a8c12aec0926364d5 | 2026-12-22T13:27 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
