@@ -1,3 +1,4 @@
+import { InputSystem } from '../../../hp-sim-3d/app/hangprinter_input.js';
 import { BoxGeometry, Group } from 'three';
 import { World, PositionComponent, OrientationComponent, SceneEntityInfoComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 import Vector3 from '../../../src/js/cable_joints_3d/vector3.js';
@@ -261,4 +262,56 @@ test('WorkshopMounts rebuilds on structureVersion change and skips missing posit
   expect(() => mounts.update(world, 0)).not.toThrow();
   expect(mounts.stations).toHaveLength(0);
   mounts.dispose();
+});
+
+test('a replay drag orbits without hit-testing the live machine', () => {
+  const world = new World();
+  const renderer = { replayWorld: {}, rotateOrbitByPixels: jest.fn() };
+  world.setResource('renderSystem', renderer);
+  world.setResource('pauseState', { paused: true });
+  const query = jest.spyOn(world, 'query');
+  const input = Object.assign(Object.create(InputSystem.prototype), {
+    world, canvas: { height: 600 }, projectClientToSim: () => ({ x: 0, y: 0 }),
+    interactionMode: 'select', scaleMultiplier: 1,
+  });
+  const event = { target: input.canvas, pointerType: 'mouse', button: 0, pointerId: 1,
+    clientX: 10, clientY: 10, preventDefault() {} };
+  input.handlePointerDown(event);
+  input.handlePointerMove({ ...event, clientX: 30 });
+  expect(renderer.rotateOrbitByPixels).toHaveBeenCalledWith(20, 0);
+  expect(query).not.toHaveBeenCalled();
+  expect(world.getResource('pauseState').paused).toBe(true);
+});
+
+test.each([true, false])('replay locks live controls and restores paused=%s on exit', paused => {
+  const world = new World();
+  const pauseState = { paused };
+  world.setResource('pauseState', pauseState);
+  world.setResource('researchClock', { time: 1 });
+  world.setResource('renderSystem', { requestRender() {} });
+  const elements = new Map();
+  const getElementById = id => {
+    if (!elements.has(id)) elements.set(id, {
+      disabled: false, setAttribute() {}, addEventListener(name, fn) { this[name] = fn; },
+    });
+    return elements.get(id);
+  };
+  getElementById('keepReplay').checked = true;
+  getElementById('speedSlowerBtn').disabled = true;
+  const runtime = {
+    getGameControls: () => ({ pause() { pauseState.paused = true; } }),
+    resume() { pauseState.paused = false; },
+  };
+  bindPrintReview({ document: { getElementById }, world, runtime });
+  const review = world.getResource('printReview');
+  review.start();
+  world.getResource('researchClock').time = 2;
+  review.finish();
+  getElementById('replayTime').input();
+  const controls = ['pauseBtn', 'resetBtn', 'motorStrength', 'speedFasterBtn', 'speedSlowerBtn'].map(getElementById);
+  expect(controls.every(button => button.disabled)).toBe(true);
+  expect(pauseState.paused).toBe(true);
+  getElementById('replayLive').click();
+  expect(controls.map(button => button.disabled)).toEqual([false, false, false, false, true]);
+  expect(pauseState.paused).toBe(paused);
 });

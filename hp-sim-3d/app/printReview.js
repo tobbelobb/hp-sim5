@@ -38,6 +38,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
   const warning = byId('replayWarning');
   const renderer = () => world.getResource('renderSystem');
   let track, request, pausedByReview = false;
+  const liveControls = new Map();
 
   function stop() {
     if (request != null) cancelAnimationFrame(request);
@@ -52,8 +53,12 @@ export function bindPrintReview({ document, world, runtime, view }) {
       r.replayWorld = null;
       play.textContent = 'Replay';
       r.requestRender();
-      byId('pauseBtn').disabled = false;
-      if (resume && pausedByReview) runtime.resume();
+      for (const [button, disabled] of liveControls) button.disabled = disabled;
+      liveControls.clear();
+      if (resume) {
+        if (pausedByReview) runtime.resume();
+        else runtime.getGameControls().pause();
+      }
     }
     pausedByReview = false;
     live.hidden = true;
@@ -104,7 +109,15 @@ export function bindPrintReview({ document, world, runtime, view }) {
     if (!r.replayWorld) {
       pausedByReview = !world.getResource('pauseState').paused;
       runtime.getGameControls().pause();
-      byId('pauseBtn').disabled = true;
+      for (const id of [
+        'pauseBtn', 'resetBtn', 'stepBtn', 'speedSlowerBtn', 'speedFasterBtn',
+        'collisionsToggle', 'lineLayeringToggle', 'closedLoopMotorsToggle', 'motorStrength', 'physicsSubsteps',
+      ]) {
+        const button = byId(id);
+        if (!button) continue;
+        liveControls.set(button, button.disabled);
+        button.disabled = true;
+      }
       live.hidden = false;
       play.textContent = 'Play';
     }

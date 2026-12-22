@@ -75,7 +75,9 @@ in this tab. Enable it before starting the job. A connected **Rerun Recorder**
 also enables the local capture when the job starts. The local option on its
 own requires no receiver. On completion, press **Replay**, drag the timeline
 or focus it and use the arrow keys to step through samples. Choose a speed
-from ¼× to 24×. **Exit replay** restores the live view and prior pause state.
+from ¼× to 24×. During replay, dragging over the machine controls the
+camera. Live pause, reset, speed and physics controls are disabled.
+**Exit replay** restores the live view and prior pause state.
 Quality and missed-step summaries represent the finished job. Reset, a new
 job, changing machines or reloading the page discards the replay.
 
@@ -118,7 +120,9 @@ against the bed. Only the tip probes printed material. Contact loads affect
 both translation and rotation. The normal force is the position multiplier
 magnitude divided by the squared substep duration. After velocity reconstruction,
 each loaded contact receives a Coulomb friction impulse (coefficient 0.2)
-limited to the impulse needed to arrest slip. See
+limited to the impulse needed to arrest slip. Its change in velocity also
+corrects the position and orientation reached during the substep. This lets
+a loaded tip hold still below the friction limit. See
 [Müller et al. on rigid body XPBD](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
 
 Positive extrusion deposits a circular footprint on a sparse grid. Each
@@ -127,8 +131,9 @@ An overhanging wall can rest on the edge of the previous course. A continuous
 strand can carry that support across gaps. After a travel move, an unsupported
 strand drops onto the surface below. The nozzle gap limits the retained
 thickness. Repeated samples on the same pass and crossings at the same height
-share a layer. The rendered centre is stored as `landedPos`. The original
-tool observation stays in `pos`.
+share a layer. A rise of at least half a nominal layer from deposition height
+ends the same-pass check even where two courses meet. The rendered centre
+is stored as `landedPos`. The original tool observation stays in `pos`.
 
 Fresh material compresses against the tip. Effective stiffness increases from
 1,000 to 50,000 N/m over three simulated seconds, following a smooth cubic.

@@ -405,7 +405,10 @@ export class InputSystem {
     let closestBall = null;
     let closestDistSq = Infinity;
     let closestPointerPos = null;
-    for (const entityId of this.world.query([SpoolTagComponent, PositionComponent, RadiusComponent])) {
+    // Replay uses display copies. Treat the whole canvas as camera space.
+    const targets = this.getRenderSystem()?.replayWorld
+      ? [] : this.world.query([SpoolTagComponent, PositionComponent, RadiusComponent]);
+    for (const entityId of targets) {
       const pos = this.world.getComponent(entityId, PositionComponent)?.pos;
       const radius = this.world.getComponent(entityId, RadiusComponent)?.radius;
       if (!pos || !Number.isFinite(radius)) continue;

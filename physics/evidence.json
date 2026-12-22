@@ -296,10 +296,16 @@
       "scope": "Two original level poses on HP4 and HP5 pulley reduced put a straight span at bed height on an earlier Logo extrusion. These are commanded positions, with no measured motion or collision response."
     },
     {
+      "id": "free-rotation-test",
+      "kind": "solver regression",
+      "path": "src/wasm/cable_solver/tests/native_engine.rs",
+      "scope": "A freely tumbling symmetric body conserves world angular momentum and rotational energy over one second at 2 ms steps. This does not bound tilt under cable loads."
+    },
+    {
       "id": "print-contact-tests",
       "kind": "solver regression",
       "path": "src/wasm/cable_solver/tests/contact.rs",
-      "scope": "Isolated contact and sliding friction checks. They do not measure extended tool inertia, the moment on a tilted carriage or hardware contact parameters."
+      "scope": "Isolated contact, static hold and sliding friction checks at several step sizes. They do not measure extended tool inertia, the moment on a tilted carriage or hardware contact parameters."
     }
   ],
   "metrics": [

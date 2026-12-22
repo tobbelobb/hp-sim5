@@ -248,3 +248,32 @@ fn simultaneous_wall_and_bed_loads_have_independent_friction_limits() {
     assert!((e[ent::VELOCITY + 1] - 0.5 + 0.2 * wall).abs() < 1e-12);
     assert!(e[ent::VELOCITY + 2].abs() < 1e-12);
 }
+
+#[test]
+fn bed_holds_below_breakaway_and_removes_only_coulomb_work_in_sliding() {
+    for substeps in [1, 4, 16] {
+        for (drive, speed) in [(1.0, 0.0), (3.0, 0.01), (0.0, 0.3)] {
+            let mut e = tool_entity(0.0, 0.001, 0.0, 0.2);
+            e[ent::COMPONENTS] += component::GRAVITY as f64;
+            e[ent::ROTATES] = 0.0;
+            e[ent::MATERIAL_TOP] = 0.0;
+            e[ent::VELOCITY] = speed;
+            let mut w = world_with(vec![e], -10.0);
+            w.options[opt::GRAVITY] = drive;
+            w.options[opt::BED_FRICTION] = 0.2;
+            for _ in 0..50 * substeps {
+                let before = w.entities[0][ent::VELOCITY];
+                w.step(0.002 / substeps as f64).unwrap();
+                if drive == 0.0 {
+                    assert!(w.entities[0][ent::VELOCITY].abs() <= before.abs());
+                }
+            }
+            // 1 kg, 10 N normal load, so sliding costs 2 N.
+            let expected = (speed + (drive - 2.0_f64) * 0.1).max(0.0);
+            assert!((w.entities[0][ent::VELOCITY] - expected).abs() < 1e-9);
+            if speed == 0.0 {
+                assert!(w.entities[0][ent::POSITION].abs() < 1e-12);
+            }
+        }
+    }
+}

@@ -861,6 +861,17 @@ fn apply_friction(e: &mut Entity, arm: V, normal: V, load: f64, mu: f64, dt: f64
     let inverse_mass = e[ent::INV_MASS];
     let stop = speed / (inverse_mass + dot(torque, angular));
     let impulse = (mu * load * dt).min(stop);
-    put_v(e, ent::VELOCITY, sub(velocity, scale(direction, inverse_mass * impulse)));
+    // Apply the same impulse to the step's displacement. Otherwise even a
+    // stopped contact keeps the entire predicted tangential drift each step.
+    let dv = scale(direction, inverse_mass * impulse);
+    let pos = sub(v(e, ent::POSITION), scale(dv, dt));
+    put_v(e, ent::POSITION, pos);
+    let rate = length(angular);
+    if rate > EPS {
+        let turn = axis_angle(scale(angular, 1.0 / rate), -rate * impulse * dt);
+        let orientation = qnorm(mul(turn, q(e, ent::ORIENTATION)));
+        put_q(e, ent::ORIENTATION, orientation);
+    }
+    put_v(e, ent::VELOCITY, sub(velocity, dv));
     put_v(e, ent::ANGULAR_VELOCITY, sub(omega, scale(angular, impulse)));
 }
