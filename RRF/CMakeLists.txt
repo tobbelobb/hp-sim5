@@ -52,6 +52,7 @@ target_sources(rrf_simulator PRIVATE
     ${SIM_ROOT_DIR}/platform/FirmwareUpdateHost.cpp
     ${SIM_ROOT_DIR}/can/CanCapture.cpp
     ${SIM_ROOT_DIR}/can/CanInterfaceHost.cpp
+    ${SIM_ROOT_DIR}/can/DriveLink.cpp
     #${SIM_ROOT_DIR}/can/CanMotionHost.cpp
     ${SIM_ROOT_DIR}/storage/MassStorageHost.cpp
     ${SIM_ROOT_DIR}/storage/FileStoreHost.cpp
@@ -96,6 +97,7 @@ set(RRF_SOURCES_TO_USE
     Movement/Kinematics/RoundBedKinematics.cpp
     Movement/Kinematics/RotaryDeltaKinematics.cpp
     Movement/Kinematics/HangprinterKinematics.cpp
+    Movement/Kinematics/HangprinterHoming.cpp
     Movement/Kinematics/LinearDeltaKinematics.cpp
     Movement/Kinematics/ScaraKinematics.cpp
     Movement/Kinematics/PolarKinematics.cpp
@@ -194,6 +196,7 @@ set(RRF_HEADERS_TO_USE
     Movement/Kinematics/sheave_route.h
     Movement/Kinematics/spool_history.h
     Movement/Kinematics/physics_state.h
+    Movement/Kinematics/hangprinter_homing.h
     Movement/Kinematics/PhysicsStateConfig.h
     # Tier 3 Dependencies
     Movement/DriveMovement.h
@@ -420,6 +423,7 @@ set(HOST_HEADERS_TO_USE
     src/GCodeInjector.h
     rtos/host_rtos.h
     can/CanCapture.h
+    can/DriveLink.h
     networking/HostNetworkConfig.h
     networking/NetworkInterfaceHost.h
     networking/SocketHost.h

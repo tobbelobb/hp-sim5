@@ -1,0 +1,540 @@
+#usda 1.0
+
+(
+    doc = "A USD scene for Hangprinter v3"
+    defaultPrim = "HangprinterScene"
+    metersPerUnit = 1
+    startTimeCode = 0
+    timeCodesPerSecond = 500
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def Xform "HangprinterScene"
+    {
+        custom string machine:catalog = "hp3"
+        def Circle "SpoolA" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (0, -2.5, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1
+            float3 physics:angularVelocity = (0, 0, 0)
+            matrix3d physics:inertiaTensor = ((0.00005, 0, 0), (0, 0.00005, 0), (0, 0, 0.00005))
+            custom double stepper:holdingTorque = 1
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            vector3f physics:velocity = (0, 0, 0)
+        }
+        def Xform "AnchorAL"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-0.346410161513775, -2.1, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Xform "AnchorAR"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (0.346410161513775, -2.1, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Circle "AttachAL" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Attachment"]
+            double radius = 0.01
+            double3 xformOp:translate = (-0.546410162, -0.08, 0.1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = 0.027
+            vector3f physics:velocity = (0, 0, 0)
+            rel material:binding = </World/PhysicsScene/PinholeMaterial>
+        }
+        def Circle "AttachAR" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Attachment"]
+            double radius = 0.01
+            double3 xformOp:translate = (0.146410162, -0.08, 0.1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = 0.027
+            vector3f physics:velocity = (0, 0, 0)
+            rel material:binding = </World/PhysicsScene/PinholeMaterial>
+        }
+        def Circle "SpoolB" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (2.165063509461097, 1.25, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1
+            float3 physics:angularVelocity = (0, 0, 0)
+            matrix3d physics:inertiaTensor = ((0.00005, 0, 0), (0, 0.00005, 0), (0, 0, 0.00005))
+            custom double stepper:holdingTorque = 1
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            vector3f physics:velocity = (0, 0, 0)
+        }
+        def Xform "AnchorBL"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (1.991858428704209, 0.75, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Xform "AnchorBR"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (1.645448267190434, 1.35, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Circle "AttachBR" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Attachment"]
+            double radius = 0.01
+            double3 xformOp:translate = (-0.2, 0.52, 0.1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = 0.027
+            vector3f physics:velocity = (0, 0, 0)
+            rel material:binding = </World/PhysicsScene/PinholeMaterial>
+        }
+        def Circle "SpoolC" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (-2.165063509461097, 1.25, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1
+            float3 physics:angularVelocity = (0, 0, 0)
+            matrix3d physics:inertiaTensor = ((0.00005, 0, 0), (0, 0.00005, 0), (0, 0, 0.00005))
+            custom double stepper:holdingTorque = 1
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            vector3f physics:velocity = (0, 0, 0)
+        }
+        def Xform "AnchorCL"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-1.645448267190433, 1.35, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Xform "AnchorCR"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-1.991858428704209, 0.75, -0.18)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Circle "SpoolD" (
+            apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "MaterialBindingAPI"]
+        )
+        {
+            token[] ecs:tags = ["Spool", "Stepper"]
+            rel material:binding = </World/PhysicsScene/SpoolMaterial>
+            custom bool cable:linkable = 1
+            double radius = 0.03
+            quatf xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:translate = (0, 0, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient"]
+            float physics:mass = -1
+            float3 physics:angularVelocity = (0, 0, 0)
+            matrix3d physics:inertiaTensor = ((0.00005, 0, 0), (0, 0.00005, 0), (0, 0, 0.00005))
+            custom double stepper:holdingTorque = 1
+            custom int stepper:numPolePairs = 50
+            custom double stepper:dampingCoeff = 0.011
+            vector3f physics:velocity = (0, 0, 0)
+        }
+        def Xform "AnchorD0"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (-0.346410161513775, -0.2, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Xform "AnchorD1"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (0.346410161513775, -0.2, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Xform "AnchorD2"
+        {
+            token[] ecs:tags = ["Anchor"]
+            double3 xformOp:translate = (0, 0.4, 2)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+        }
+        def Xform "Extruder"
+        {
+            token[] ecs:tags = ["Extruder"]
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+            rel machine:centerSources = [</World/HangprinterScene/AttachAL>, </World/HangprinterScene/AttachAR>, </World/HangprinterScene/AttachBR>]
+            rel machine:rigidBody = </World/HangprinterScene/Effector>
+            rel material:binding = </World/PhysicsScene/AnchorMaterial>
+            def Xform "ColdEnd"
+            {
+                double3 xformOp:translate = (0, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+            def Xform "Tip"
+            {
+                double3 xformOp:translate = (0, 0, -0.1)
+                uniform token[] xformOpOrder = ["xformOp:translate"]
+            }
+        }
+        def RigidBody "Effector"
+        {
+            rel rigidBody:members = [</World/HangprinterScene/AttachAL>, </World/HangprinterScene/AttachAR>, </World/HangprinterScene/AttachBR>]
+        }
+        def CableJoint "JointAL_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolA>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorAL>
+            custom point3d localPos0 = (0.027519297248211366, 0.027634910511246336, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.5277110952026681
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointAL_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorAL>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAL>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 2.05909736230236
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointAR_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolA>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorAR>
+            custom point3d localPos0 = (0.031282796217228875, -0.02328919622553194, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.5277110952026682
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointAR_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorAR>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAR>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 2.0590973622074453
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointBL_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolB>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorBL>
+            custom point3d localPos0 = (-0.0357229892498907, 0.009636806475809445, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.5278550937520637
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointBL_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorBL>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAR>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 2.0877871414030316
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointBR_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolB>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorBR>
+            custom point3d localPos0 = (0.004434680643621736, 0.03673327657028547, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.5278550937520634
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointBR_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorBR>
+            custom rel physics:body1 = </World/HangprinterScene/AttachBR>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 2.087787141842286
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointCL_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolC>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorCL>
+            custom point3d localPos0 = (0.010844525253819182, -0.039539806170734826, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.5275594753200823
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointCL_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorCL>
+            custom rel physics:body1 = </World/HangprinterScene/AttachBR>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 1.7151540441994704
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointCR_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolC>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorCR>
+            custom point3d localPos0 = (-0.03758504108324745, -0.01638184015214983, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.5275594753200816
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointCR_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorCR>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAL>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 1.7151540437836432
+            custom token restLengthSource = "derived"
+        }
+        def Xform "CablePathAL" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointAL_0>, </World/HangprinterScene/JointAL_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.861423400407588, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def CableJoint "JointD0_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolD>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorD0>
+            custom point3d localPos0 = (-0.022700154333215237, 0.03171282064478355, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.39809420995538186
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointD1_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolD>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorD1>
+            custom point3d localPos0 = (-0.01611403113743459, -0.03551532064478355, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.3980942099553819
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointD2_0"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/SpoolD>
+            custom rel physics:body1 = </World/HangprinterScene/AnchorD2>
+            custom point3d localPos0 = (0.03881418547064978, 0.003802499999999996, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 0.39809420995538236
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointD0_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorD0>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAL>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 1.974262260035048
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointD1_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorD1>
+            custom rel physics:body1 = </World/HangprinterScene/AttachAR>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 1.9742622599334476
+            custom token restLengthSource = "derived"
+        }
+        def CableJoint "JointD2_1"
+        {
+            custom rel physics:body0 = </World/HangprinterScene/AnchorD2>
+            custom rel physics:body1 = </World/HangprinterScene/AttachBR>
+            custom point3d localPos0 = (0, 0, 0)
+            custom point3d localPos1 = (0, 0, 0)
+            custom double restLength = 1.9742622599842479
+            custom token restLengthSource = "derived"
+        }
+        def Xform "CablePathAR" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointAR_0>, </World/HangprinterScene/JointAR_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.8614234005025023, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathBL" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointBL_0>, </World/HangprinterScene/JointBL_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.8327336213069166, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathBR" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointBR_0>, </World/HangprinterScene/JointBR_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.8327336208676622, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathCL" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointCL_0>, </World/HangprinterScene/JointCL_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.205366718510477, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathCR" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointCR_0>, </World/HangprinterScene/JointCR_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [1.2053667189263049, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathD0" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointD0_0>, </World/HangprinterScene/JointD0_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.9257377399649522, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathD1" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointD1_0>, </World/HangprinterScene/JointD1_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.9257377400665523, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        def Xform "CablePathD2" (
+            apiSchemas = ["CablePathAPI"]
+        )
+        {
+            custom bool[] cablePath:clockwise = [1, 1, 1]
+            custom rel cablePath:joints = [</World/HangprinterScene/JointD2_0>, </World/HangprinterScene/JointD2_1>]
+            custom token[] cablePath:linkTypes = ["hybrid", "pinhole", "attachment"]
+            custom double[] cablePath:stored = [0.925737740015752, 0, 0]
+            custom double cablePath:stiffnessPerUnitLength = 20000
+            custom double cablePath:dampingPerUnitLength = 5
+            custom double cablePath:halfWidth = 0.001
+            custom token[] cablePath:storedMode = ["manual", "manual", "manual"]
+            custom token cablePath:initPolicy = "manual"
+        }
+        custom color3f machine:tintColor = (0.1, 0.1, 1)
+        custom color3f machine:extrusionColor = (1, 1, 0.5)
+    }
+    def PhysicsScene "PhysicsScene"
+    {
+        vector3f physics:gravityDirection = (0, 0, -1)
+        float physics:gravityMagnitude = 9.82
+        def Material "SpoolMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            def Shader "Shader"
+            {
+                color3f inputs:diffuseColor = (0.5, 0, 0.5)
+            }
+            float physics:staticFriction = 0.2
+            float physics:dynamicFriction = 0.2
+            float physics:restitution = 0.5
+        }
+        def Material "PinholeMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            float physics:staticFriction = 0.005
+            float physics:dynamicFriction = 0.005
+            float physics:restitution = 0.025
+        }
+        def Material "AnchorMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            def Shader "Shader"
+            {
+                color3f inputs:diffuseColor = (0.6, 0.6, 0.6)
+            }
+        }
+    }
+}

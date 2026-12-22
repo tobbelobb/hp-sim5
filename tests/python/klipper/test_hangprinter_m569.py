@@ -160,6 +160,28 @@ def test_m569_3_emits_placeholder_message_when_p_is_present():
     assert gcmd.responses == ["Error: M569.3: Message not received"]
 
 
+def test_m569_3_reports_the_encoders_of_configured_drives():
+    handler, commands = build_m569_with_runtime(
+        steppers=[FakeStepper(name, 188.5) for name in ("stepper_a", "stepper_b")],
+        mechanical_advantage=[1, 1],
+        m569_driver_descriptors=[
+            {"stepper_name": "stepper_a", "motor_address": {"can_address": 40, "driver": 0}},
+            {"stepper_name": "stepper_b", "motor_address": {"can_address": 41, "driver": 0}},
+        ],
+    )
+
+    class Drives:
+        def encoder_degrees(self):
+            return {40: 12.25, 41: -720.0}
+
+    lookup = handler.printer.lookup_object
+    handler.printer.lookup_object = lambda name, *default: (
+        Drives() if name == "hangprinter_drives" else lookup(name, *default))
+    gcmd = FakeGcmd({"P": "41.0:stepper_a"})
+    commands["M569.3"]["func"](gcmd)
+    assert gcmd.responses == ["[-720.00, 12.25,  ],"]
+
+
 def test_registers_m569_4_command():
     _handler, commands = build_m569_with_runtime()
     command = commands["M569.4"]

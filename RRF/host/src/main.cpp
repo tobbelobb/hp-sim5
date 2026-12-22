@@ -1,4 +1,5 @@
 #include <CanMessageBuffer.h>
+#include <can/DriveLink.h>
 #include <RepRapFirmware.h>
 #include <Storage/MassStorage.h>
 #include <can/CanCapture.h>
@@ -60,6 +61,7 @@ struct CommandLineOptions
     bool showHelp{false};
     bool serverMode{false};
     uint16_t serverPort{8080};
+    std::string driveLink;
 };
 
 constexpr unsigned int kDefaultCanBuffers = 64;
@@ -75,7 +77,8 @@ void PrintUsage() noexcept
 {
     std::cout << "Usage: rrf_simulator [--vsd|-s <path>] [--gcode|-g <file.gcode>] "
                  "[--config|-c <file>] [--can-log|-l <path|disable>]"
-                 " [--server|-S] [--port|-p <port>]\n";
+                 " [--server|-S] [--port|-p <port>]"
+                 " [--drive-link <host:port or socket path>]\n";
 }
 
 std::string ToLower(std::string value) noexcept
@@ -351,6 +354,15 @@ bool ParseCommandLine(int argc, char** argv, CommandLineOptions& options,
                 options.capture = CaptureSelection::enabled;
                 options.captureArgument = std::filesystem::path(rawValue);
             }
+        }
+        else if (arg == "--drive-link")
+        {
+            if (i + 1 >= argc)
+            {
+                error = "--drive-link requires host:port or a socket path";
+                return false;
+            }
+            options.driveLink = argv[++i];
         }
         else if (arg == "--server" || arg == "-S")
         {
@@ -814,6 +826,11 @@ int main(int argc, char** argv)
         HostTorqueMode::Instance().SetCallback(
             [](uint8_t driver, float torque) { HostCanCapture::LogTorqueModeChange(driver, torque); });
         reprap.GetGCodes().daemonRunning = false;  // Reset daemon state for deterministic timing
+        if (!options.driveLink.empty())
+        {
+            if (!HostDriveLink::Connect(options.driveLink)) { cleanup(); return 1; }
+            HostCanCapture::LogRemoteDriverDirections();
+        }
 
         bool success = true;
         std::optional<std::string> completedJob;
