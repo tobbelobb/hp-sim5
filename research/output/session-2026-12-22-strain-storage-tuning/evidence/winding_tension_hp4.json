@@ -1,0 +1,54 @@
+{
+ "machine": "hp4",
+ "steps": 2210,
+ "axes": [
+  {
+   "axis": "A",
+   "woundMm": 1664.3,
+   "deficitStaticMm": 0.5365,
+   "deficitTrueMm": 0.3916,
+   "netErrMm": 0.1449,
+   "absErrMm": 0.1467,
+   "finalStackMm": 763.0,
+   "finalDeficitTrueMm": 0.1727,
+   "finalDeficitErrMm": 0.0635,
+   "medianTrueOverCmd": 1.039
+  },
+  {
+   "axis": "B",
+   "woundMm": 1550.1,
+   "deficitStaticMm": 0.503,
+   "deficitTrueMm": 0.3955,
+   "netErrMm": 0.1075,
+   "absErrMm": 0.109,
+   "finalStackMm": 763.2,
+   "finalDeficitTrueMm": 0.2091,
+   "finalDeficitErrMm": 0.0307,
+   "medianTrueOverCmd": 1.0
+  },
+  {
+   "axis": "C",
+   "woundMm": 2681.4,
+   "deficitStaticMm": 0.8375,
+   "deficitTrueMm": 0.638,
+   "netErrMm": 0.1996,
+   "absErrMm": 0.2022,
+   "finalStackMm": 943.6,
+   "finalDeficitTrueMm": 0.2519,
+   "finalDeficitErrMm": 0.0528,
+   "medianTrueOverCmd": 0.93
+  },
+  {
+   "axis": "D",
+   "woundMm": 2668.4,
+   "deficitStaticMm": 0.216,
+   "deficitTrueMm": 0.1294,
+   "netErrMm": 0.0865,
+   "absErrMm": 0.0867,
+   "finalStackMm": 126.7,
+   "finalDeficitTrueMm": 0.0038,
+   "finalDeficitErrMm": 0.0014,
+   "medianTrueOverCmd": 0.702
+  }
+ ]
+}

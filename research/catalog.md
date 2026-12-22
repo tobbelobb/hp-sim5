@@ -44,6 +44,12 @@ Runners whose Autocal APIs changed after they ran are listed in
   COPacabana. The simulator plant then used the same flattening constant, so the
   gain shows model agreement, not hardware accuracy. Unknown flattening has
   defaulted to zero since 2026-12-14. [Firmware validation](output/session-2026-11-26-firmware-spool-storage/report.md)
+- **Strain storage tuning during G28.** Recording the winding during the encoder
+  search leaves the spool history known for 150–250 mm of lower-line payout, at no
+  cost in time or accuracy, in simulated HP3, HP4 and HP5 with both firmwares.
+  Commanded force is good enough to record stored strain (EX4). Older rope still
+  biases the found origin by up to about 1.3 mm at 20 N. A second lap would remove
+  that at about 3 s. [Report](output/session-2026-12-22-strain-storage-tuning/report.md)
 - **Anchor layout.** [Search within a 2 m radius](archive/session-anchor-layouts/report.md)
 
 ## Autocal physics and machine geometry

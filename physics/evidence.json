@@ -306,6 +306,12 @@
       "kind": "solver regression",
       "path": "src/wasm/cable_solver/tests/contact.rs",
       "scope": "Isolated contact, static hold and sliding friction checks at several step sizes. They do not measure extended tool inertia, the moment on a tilted carriage or hardware contact parameters."
+    },
+    {
+      "id": "strain-storage-tuning",
+      "kind": "simulation with real firmware",
+      "path": "research/output/session-2026-12-22-strain-storage-tuning/report.md",
+      "scope": "Encoder G28 in RRF and Klipper on HP3, HP4 and HP5, prewind 0, 20 and 40 N, two start positions. Tuning on against off, reach of the known winding state, and commanded against true winding tension in one HP4 trace."
     }
   ],
   "metrics": [

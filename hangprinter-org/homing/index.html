@@ -111,7 +111,8 @@
       <li><strong>Pull.</strong> The motors stop holding a position. Each one pulls its line with a small, steady
         force instead, and the slack is gone in a fraction of a second.</li>
       <li><strong>Fly.</strong> The nozzle lifts and flies a loop for about three seconds. The firmware reads the
-        motor encoders 50 times a second.</li>
+        motor encoders 50 times a second. With spool history compensation on, it also records how tightly each drum
+        winds in its line.</li>
       <li><strong>Work it out.</strong> The readings show how long the lines are, and with that, where the nozzle
         is.</li>
       <li><strong>Land.</strong> The nozzle comes down gently on the bed. The bed is at Z&nbsp;0, so this settles
@@ -179,6 +180,50 @@
     </table>
     <p>The search is <a href="https://gitlab.com/tobben/hangprinter-forward-transform/-/blob/main/hangprinter_homing.h">a
       single C file</a>, shared by both firmwares. It takes about 8&nbsp;KB of flash, and 2&nbsp;KB of memory while homing.</p>
+
+    <h3 id="strain-storage">It also tunes the strain storage</h3>
+    <p>Rope is wound onto a drum under tension, so it is stretched while it lies there. The firmware can correct
+      for that stored stretch. That is spool history compensation: <code>M666 F1</code> with <code>V1</code> or
+      <code>K</code> in RepRapFirmware, and <code>winch_strained_spool_storage</code> in Klipper. To do it, the
+      firmware needs to know how tightly each part of the rope was wound. Rope that was already on the drums at
+      switch-on has an unknown history.</p>
+    <p>G28 fixes most of that without any extra moves. During the search every motor pulls with a force the
+      firmware chose, so it can record each bit of rope that comes onto a drum, and how tightly. When the nozzle
+      has been found, the firmware knows the rope on each drum from its current length out to the longest that
+      line got during G28.</p>
+
+    <figure>
+      <video controls playsinline muted preload="none" width="1920" height="1080" src="../images/homing-tuning.mp4" poster="../images/homing-tuning.jpg"
+        aria-label="HP4 homes while bars show the rope that each drum wound at a known pull. After G28 a long move lets line A out further, and the spool history turns uncertain"></video>
+      <figcaption>HP4 with RepRapFirmware. The bars show rope that G28 wound at a known pull, in millimetres of rope on
+        each drum. After G28 the nozzle moves to and fro just above the bed, then to Y&nbsp;250. That lets line A out
+        further than the search did.</figcaption>
+    </figure>
+
+    <p><strong>How far it reaches.</strong> On HP4 the search lets each lower line out 150 to 250&nbsp;mm beyond
+      its length at the origin. The nozzle can go about that far away from a lower anchor, or up to about
+      Z&nbsp;500, on known rope. Near the bed the top line sets the limit. The search flies above the origin, so the
+      top line is never longer than when the nozzle sits at the origin, unless G28 started further out. From a start
+      in the middle, a first layer stays on known rope within 80 to 100&nbsp;mm of the origin.</p>
+    <p><strong>Beyond that.</strong> Rope from before G28 comes off the drum, and the firmware marks the spool
+      history as uncertain: <code>spoolUncertain</code> in RepRapFirmware's object model, and
+      <code>spool_history.uncertain</code> in Klipper. It is only a warning and stops nothing. Rope that is wound
+      in again afterwards is known again. The mark stays anyway, because the older rope may have left a small error
+      in the position. In our simulations, a move 280&nbsp;mm out and back over rope that had been wound at 20&nbsp;N
+      added 0.04 to 0.1&nbsp;mm of error, and at 40&nbsp;N up to 0.2&nbsp;mm. The next G28 clears the mark, and so
+      does <code>M666 D1</code> or <code>WINCH_RESET_SPOOL_HISTORY</code>.</p>
+    <p><strong>Why not reach further.</strong> To let the top line out, the nozzle would have to fly low and
+      wide, close to the bed. That risk is not worth it. Lifting the nozzle is safe, but it hardly lets the lower
+      lines out, because they run almost level: a 700&nbsp;mm lift lengthens them by about 220&nbsp;mm on HP4. For
+      tall prints, <code>M666.2 H700</code> in RepRapFirmware, or <code>strain_tuning_height: 700</code> in
+      Klipper, makes G28 lift the nozzle that high after the search, at up to 600&nbsp;mm/s, before it goes to
+      the origin. On HP4 that adds about 4.6&nbsp;s. It is off by default, and skipped if the nozzle cannot reach that
+      height.</p>
+    <p><strong>What it costs.</strong> Nothing. We ran 18 pairs of simulated G28s with Klipper on HP3, HP4 and
+      HP5. With the tuning, the search took as long as without it, give or take 0.05&nbsp;s, and found the
+      origin as precisely, give or take about 0.1&nbsp;mm. One thing the tuning cannot fix is the search's own guess about the old
+      rope. Rope that was wound at 20&nbsp;N moves the found origin by up to about 1.3&nbsp;mm, and at 40&nbsp;N by
+      up to 2.5&nbsp;mm.</p>
 
     <h3>Before you try it</h3>
     <ul>

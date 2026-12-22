@@ -1,0 +1,5 @@
+Line lengthening beyond the origin length during the search (torque mode), Klipper, prewind 20 N, from the trace (geometric, nozzle to anchor, mm):
+hp4 start (0,0,0)      search max beyond origin per line: [185.4, 191.3, 154.7, 0.0]
+hp4 start (150,-100,0) search max beyond origin per line: [177.0, 196.6, 241.8, 9.1]
+hp5 start (0,0,0)      search max beyond origin per line: [187.3, 253.7, 250.6, 234.8, 0.0]
+hp5 start (150,-100,0) search max beyond origin per line: [186.1, 251.7, 250.6, 250.3, 8.8]

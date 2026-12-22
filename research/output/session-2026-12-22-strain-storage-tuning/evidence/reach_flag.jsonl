@@ -1,0 +1,16 @@
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X40 Z0.3", "flag": "False"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X80 Z0.3", "flag": "False"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X120 Z0.3", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X160 Z0.3", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Y-80 Z0.3", "flag": "False"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Y-160 Z0.3", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Y120 Z0.3", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Y240 Z0.3", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Z500", "flag": "False"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Z700", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "Z900", "flag": "True"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 900, "move": "Z700", "flag": "False"}
+{"fw": "klipper", "machine": "hp4", "shift": [0, 0, 0], "lift": 900, "move": "Z900", "flag": "True"}
+{"fw": "rrf", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X40 Z0.3", "flag": "false"}
+{"fw": "rrf", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X80 Z0.3", "flag": "false"}
+{"fw": "rrf", "machine": "hp4", "shift": [0, 0, 0], "lift": 0, "move": "X120 Z0.3", "flag": "true"}

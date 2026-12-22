@@ -133,7 +133,7 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | L2 | Non-linear line flex (tension-dependent EA) | M COPacabana sag, cause unresolved | ○ | ○ | ○ | ○ | ○ | ◇ diag | T0 synthetic, T1 error | [A9](#a9) |
 | L3 | Structural compliance | S startup | ◐ `cablePath:seriesCompliance` (default 0) | ◐ `structuralCompliance` (default 0) | ◐ flex flag, `L3` snapshot | ◐ flex (`M666.1 C`, default 0) | ◐ flex (`winch_structural_compliance`, default 0) | ◐ cfg `M666.1 C`; ◇ joint L1/L3 diag (collinear on uniform workspace without independent rope EA); excluded from S4 | T0, T1 [line transforms](tests/python/test_line_transforms.py), [cross-layer parity](tests/python/test_swivel_pulleys.py), [startup](physics/work_packages/L1-L3-S3-S4.md#scene-initialization) | [A9](#a9), [A16](#a16) |
 | L4 | Static tension distribution | M DaRUS-4614 preload trials | ● emerges | ● | ◐ flex flag | ◐ flex; `P` drops the pretension target | ◐ flex; `ignore_pretension` drops it | ● force profile | T0, T2, T1 preload and [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7) |
-| L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | none found | [EX4](#ex4)? |
+| L5 | Viscous line damping | — | ● scene value 5 in machine scenes | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | none found | [EX4](#ex4) |
 | L6 | Line hysteresis | L | ◐ world-global; CI injection only | ○ | ○ | ○ | ○ | ◇ VarPro `hyst` ([gates](#varpro-selection-gates)); ◐ transient estimator | T0, T3 | [A12](#a12), [A4](#a4) |
 | L7 | Creep, permanent | L | ◐ hysteresis with recovery 0 | ○ | ○ | ○ | ○ | ○ VarPro `creep` removed (made anchors worse) | T0, T3 | [A12](#a12), [A4](#a4) |
 | L8 | Catenary sag | L | ⊘ massless lines | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | — | [EX1](#ex1), [A25](#a25) |
@@ -150,11 +150,11 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | S10 | Fleet-angle drag | L | ○ | ○ | ○ | ○ | ○ | ○ | — | P5 |
 | B1 | Bearing friction ΔT_sheave | R COPacabana guidance loss; S HP5r | ◐ `bearing:frictionTorque`, band min(Δ, (e^{μθ}−1)T_lo) on the step's tensions: hp4_worn_bearings, CI injection | ◐ frozen contact route | ◐ fixed branch in pose solve | ◇ fixed-state payout query | ◇ fixed-state payout query | ◐ `--matched-pairs`: Δ from pair gaps, carried through fit, VarPro and planning; its error widens the anchor covariance; D per axis in the summary | T0, T1, T2, T3 | [A2](#a2), [A4](#a4) |
 | B2 | Capstan friction at pinholes and rollers | — | ◐ per-material μ; HP5r pinholes μ = 0 | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
-| B3 | Pulley inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T0, negligible inertia only | [EX4](#ex4)? |
+| B3 | Pulley inertia | — | ● | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | T0, negligible inertia only | [EX4](#ex4) |
 | B4 | Pre-sliding friction (LuGre) | M DaRUS-5171 | ○ | ○ | ○ | ○ | ○ | ○ | — | P3 |
 | E1 | Gravity and mover weight | M | ● | ● | ● | ◐ flex, not `B` | ◐ flex, not `ignore_gravity` | ● cfg; VarPro `alpha_split` ([gates](#varpro-selection-gates)) | T0–T3 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A7](#a7), [A24](#a24) |
 | E2 | Effector rotation | S HP4, before `8aa519dc` | ● 6-DOF | ≈ moment balance, no rotation | ○ 3T | ○ 3T | ○ 3T | ○ 3T | T3 indirectly, T1 [CircPath](tests/fixtures/reference_data/circpath/contract.json) | [A8](#a8), [A24](#a24), [A25](#a25) |
-| E3 | Effector inertia | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)?, [A24](#a24) |
+| E3 | Effector inertia | — | ● | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | T2 | [EX4](#ex4), [A24](#a24) |
 | E4 | Bed and deposited-bead contact with Coulomb sticking and sliding friction | — | ◐ `printContact` (`collisionsEnabled`, illustrative unvalidated parameters) | ○ | ○ | ○ | ○ | ○ | T0 (`contact.rs`, `printContact.test.js`, `headlessWorld.test.js`) | [A23](#a23), [A24](#a24), [A25](#a25) |
 | M1 | Open-loop stepper, missed steps | — | ● position mode | ⊘? | ⊘? | ⊘? | ⊘? | ≈ slip recovery | T2 | [EX3](#ex3)? |
 | M2 | Closed-loop servo | — | ◐ closed-loop flag | ⊘? | ⊘? | ⊘? model; ODrive driver passthrough | ⊘? | ○ | T2 | [EX3](#ex3)? |
@@ -162,7 +162,7 @@ Read this inventory alongside the [implemented motion transform](Kinematics_spac
 | M4 | Motor Coulomb friction and stiction | R COPacabana 56–119 N | ● 0.2%/0.3% hold, all modes | ○ | ○ | ○ | ○ | ≈ collection force is tuned above the measured breakaway | T0, T2, T3 | [A21](#a21), [EX7](#ex7) |
 | M5 | Windage | — | ● all modes | ○ | ○ | ○ | ○ | ○ | T0 | [A10](#a10) |
 | M6 | Cogging and force ripple | S HP3/HP4 | ● 1% hold at the configured pole pairs, all modes | ○ | ○ | ↗ ODrive anticogging passthrough | ○ | ◇ VarPro `ripple` ([gates](#varpro-selection-gates)); ◐ `--fit-force-ripple` (HP3, needs home offsets) | T0, T2, T3 | [EX7](#ex7) |
-| M7 | Rotor inertia and mounted motors | — | ● | ⊘? | ⊘? | ⊘? | ⊘? | ⊘? | T2 | [EX4](#ex4)? |
+| M7 | Rotor inertia and mounted motors | — | ● | ⊘ | ⊘ | ⊘ | ⊘ | ⊘ | T2 | [EX4](#ex4) |
 | M8 | Force realisation, commanded vs actual tension | S probe bias ±4% (COPacabana √2 is X3) | ● emerges | — | — | ○ | ○ | ◇ `alpha_split` | T0, T3 | [A3](#a3), [EX8](#ex8) |
 | X1 | Encoder angle, unwrap and origin | M | ● exact | — | ● | ● | ● `M569.3` via simulator bridge | ● cfg; `--theta0-mode` | T0 | — |
 | X2 | Encoder noise and quantisation | M | ○ | — | — | — | — | ◇ measures encoder noise | T0 synthetic | [A6](#a6) |
@@ -283,7 +283,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
 - Simulator: Kelvin–Voigt `cablePath:dampingPerUnitLength`. The code default is 0. All catalog machine scenes and `hp4_worn_bearings` author 5.
 - No evidence sets the value.
 - `tests/solver.rs` checks the damping law: a slack rope carries no damping force, and a rope that becomes taut damps only its newly stretched length. No test checks the authored value. `cable_physics.rs`'s pendulum energy test deliberately uses zero damping.
-- Proposed [EX4](#ex4).
+- Left out under [EX4](#ex4).
 
 **L6 Line hysteresis.**
 - Simulator: `elongation_hysteresis()` in `engine.rs` relaxes a retained elongation towards `h·ε_el`.
@@ -424,7 +424,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
 **B3 Pulley inertia.**
 - Simulator only.
 - The free-wheel Atwood test uses negligible inertia. The bearing inertial term only applies to a passive wheel that has a bearing attribute (`friction()` in `engine.rs`).
-- No test validates finite-inertia tension transmission. Proposed [EX4](#ex4).
+- No test validates finite-inertia tension transmission. Left out under [EX4](#ex4).
 
 **B4 LuGre pre-sliding friction.** Not modelled; the simulator's Stribeck curve is memoryless. P3 proposes an opt-in attribute that works in both motor modes.
 
@@ -449,7 +449,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
 **E3 Effector inertia.**
 - The simulator uses rigid-body mass and inertia. The [raised print installation](hp-sim-3d/app/printInstallation.js) retains those values while extending the local tip offset. Added weight, balance, inertia and possible tool bending remain unbounded ([A24](#a24)).
 - Klipper's `flex_pretension_accel` is a ramp limit, not a force model.
-- Proposed [EX4](#ex4). It covers the static transforms and autocal's fitting models; collection settling and the transient estimator are dynamic and stay in scope.
+- Left out under [EX4](#ex4). It covers the static transforms and autocal's fitting models; collection settling and the transient estimator are dynamic and stay in scope.
 
 **E4 Bed and deposited-bead contact with Coulomb sticking and sliding friction.**
 - Simulator only, gated on `printContact` and `collisionsEnabled !== false` (`solver.rs`, `printContact.js`).
@@ -536,7 +536,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a
 - Tests: `native_engine.rs`, `position_mode_bound.rs`, `open_loop_torque_balance`, `machineScenePipeline.test.js`, `test_imperfect_machine.py`, `test_compliance.py`.
 - Provisionally approved [EX7](#ex7).
 
-**M7 Rotor inertia and mounted motors.** Simulator only (`mounted_rotor_dynamics`, `slideprinter_mounted_motors`). Proposed [EX4](#ex4).
+**M7 Rotor inertia and mounted motors.** Simulator only (`mounted_rotor_dynamics`, `slideprinter_mounted_motors`). Left out under [EX4](#ex4).
 
 **M8 Force realisation.**
 - This row is about the *actuator*: the line tension the motor actually produces for a commanded torque. Sensing the force is X3.
@@ -611,7 +611,7 @@ An approved row records which layers may omit a phenomenon and under what bound.
 | <a id="ex1"></a>EX1 | L8 Catenary sag | All | The payout error is ΔL ≈ w²L³/(24H²). For a solid 1 mm HMPE line (970 kg/m³, w ≈ 7.5 mN/m) at 2 N it is 0.005 mm over 2 m and 0.04 mm over 4 m. It reaches 0.1 mm at about 5.6 m span at 2 N, or at about 1.2 N on a 4 m span. The exception holds inside that envelope; outside it, model catenary. Use the real braid density when known. | Approved, bound restated |
 | <a id="ex2"></a>EX2 | L9 Thermal elongation | All | Operational heating ≤ 9 K with negligible slip (Reichenbach 2026). Ambient drift is not yet bounded; see L9. | **Proposed** |
 | <a id="ex3"></a>EX3 | M1, M2 Stepper and servo | Flex, Fwd, Klipper, firmware compensation | The hardware behaves this way; firmware drives it rather than modelling it. RRF's ODrive passthrough is a driver, not a model. | **Proposed** |
-| <a id="ex4"></a>EX4 | L5, B3, E3, M7 Dynamics | Flex, Fwd, RRF, Klipper, and autocal's fitting models | They are quasi-static, and motion settles before position matters. It does not cover autocal collection settling or the transient estimator, which are dynamic. | **Proposed** |
+| <a id="ex4"></a>EX4 | L5, B3, E3, M7 Dynamics | Flex, Fwd, RRF, Klipper, and autocal's fitting models | They are quasi-static, and motion settles before position matters. It does not cover autocal collection settling or the transient estimator, which are dynamic. Recording the winding during G28 from the commanded force misjudges the stored rope by at most 0.016 mm of line length at the mover on simulated HP4 ([strain storage tuning](research/output/session-2026-12-22-strain-storage-tuning/report.md)). | Approved 2026-12-22. The maintainer's rule: take dynamics into account where DaRUS data or the simulator show that they matter. |
 | <a id="ex5"></a>EX5 | S3 K identification | Autocal fitting | Use a machine-specific coefficient when known. Unknown flattening defaults to zero. | Approved 2026-12-14 for this scope. |
 | <a id="ex6"></a>EX6 | G6 Residual physical slack | Flex, Fwd, RRF, Klipper | Autocal reports fitted intercepts. The physical slack contribution and whether firmware needs to correct it remain unverified. See [A13](#a13). | **Proposed** |
 | <a id="ex7"></a>EX7 | M4 Motor friction and M6 Cogging; VarPro `ripple` | Flex, Fwd, Klipper, firmware compensation | The simulator models both in every mode. Torque-mode collection has recorded realised-force bias. Autocal has no friction term. The VarPro `ripple` block fits a per-sensor-motor sinusoid and exports nothing. In replay it lowered the anchor error in 7 of 11 fits (median −0.09 mm). Position-mode bound, measured 2026-12-11 ([report](research/output/session-2026-12-11-ex7-position-mode-bound/report.md)): while load, acceleration, back-EMF damper and losses stay below the holding torque, a held drum moves at most the loss torque over the drive's local stiffness (servo τ_h·p; an open-loop detent softens as the load nears τ_h). A moving drum reached 1.93 times that on the one-drum bench; the factor is an envelope for the tested line, load and damping, not a general bound, since cogging can excite line and load resonances. On the catalog 1 N·m motor that is 9–11 µm of line at the drum with catalog losses and 24–31 µm at the approved stress scales, up to 60% load. Without torque to spare, open loop skips 3.77 mm detents, permanently in every slip the engine's counters recorded, and a lifting servo whose load plus breakaway exceeds τ_h stays where it yielded. Complete HP3 and HP4 logo prints needed at most 41% of τ_h at ×10/×5 losses and missed no steps. Paired with lossless prints, stress losses moved the effector by at most 21 µm (HP4) and 50 µm (HP3), with no steady offset. The torque-mode force-error comparison is pending. | **Provisionally approved** 2026-12-03, pending the torque-mode comparison and the submitted envelope |
