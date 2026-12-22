@@ -96,9 +96,10 @@ and the browser remembers your choice.
 - Each missed-step slip is a knock. A stalled motor rattles, while its coils
   keep whining at the commanded speed.
 
-The sound is synthesized from the simulated motors, with the same timbre as the
-[films](../scripts/video/hp5r/drives.py). Mount resonances, bearings and knocks
-are illustrative. It trails the picture by about 40 ms plus the delay of your
+The sound is synthesized from the simulated motors, as a softer version of the
+one in the [films](../scripts/video/hp5r/drives.py), without its bearing noise.
+Mount resonances and knocks are illustrative. A flutter along a curve is real:
+the firmware changes speed at each short segment. It trails the picture by about 40 ms plus the delay of your
 audio device. Finish ASAP and hidden tabs are silent. Browsers only allow it on
 https pages and localhost.
 

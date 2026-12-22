@@ -57,6 +57,13 @@ test('the pitch is the electrical frequency of the shaft, in either direction an
   }
 });
 
+test('steady motion repeats each shaft turn without a bed of noise', () => {
+  const { left } = play(() => [[1, .5, 0]], 1.8);
+  const turn = left.slice(.5 * RATE, .75 * RATE);
+  const residual = turn.map((sample, i) => sample - left[1.5 * RATE + i]);
+  expect(level(residual)).toBeLessThan(.001 * level(turn));
+});
+
 test('a motor at rest is silent, and sound stops soon after the steps do', () => {
   expect(level(play(() => [[0, .5, 0]], .5).left)).toBeLessThan(1e-6);
   const { left, mixer } = play(() => [[1, .3, 0]], .6);
