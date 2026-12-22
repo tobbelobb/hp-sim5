@@ -40,6 +40,8 @@ function getJobLabel(descriptor) {
   return 'Program';
 }
 
+const ASAP_FRAME_MS = 100;
+
 export function createCommandJobController({
   window,
   world,
@@ -201,7 +203,7 @@ export function createCommandJobController({
     runtime.reset({ autoPause: true });
     setKinematicMotorMode(world, false);
     runtime.setTimeScale(1.0);
-    view?.resetViewStateDefaults?.();
+    view?.restoreFraming?.();
     view?.setNavigationCursorActive?.(false);
     view?.resetCanvasTapTracking?.();
     view?.setPanMode?.(false);
@@ -239,6 +241,7 @@ export function createCommandJobController({
       machines.setReferenceReplay?.(Boolean(jobDescriptor?.referenceReplay));
       runtime.reset({ autoPause: false, keepFollow: true });
       view?.reapplyViewState?.({ clearExtrusions: true });
+      view?.frameWork?.(inspectionTools?.getState?.()?.metadata?.bounds);
     }
     setKinematicMotorMode(world, Boolean(jobDescriptor?.kinematicMotors));
     if (world.query) {
@@ -592,10 +595,7 @@ export function createCommandJobController({
     }
     runtime.setRenderEveryNth(null);
     runtime.setAsapPlayback(false);
-    if (asapState.renderSuspended) {
-      renderSystem?.setDrawingSuspended?.(false);
-      renderSystem?.update?.(world, 0);
-    }
+    renderSystem?.update?.(world, 0);
     if (asapState.prevPauseDisabled !== null) {
       view?.setButtonDisabled?.(dom.pauseBtn, asapState.prevPauseDisabled);
     }
@@ -654,11 +654,6 @@ export function createCommandJobController({
       dom.qualityToggle.disabled = true;
       dom.qualityToggle.setAttribute('aria-disabled', 'true');
     }
-    const renderSystem = world.getResource('renderSystem');
-    if (renderSystem?.setDrawingSuspended) {
-      renderSystem.setDrawingSuspended(true);
-      asapState.renderSuspended = true;
-    }
     const asapScale = Math.min(512, Math.max(256, Math.max(1, asapState.previousTimeScale || 1) * 8));
     state.speedStatusArmed = false;
     applyTimeScaleChange(asapScale);
@@ -682,7 +677,10 @@ export function createCommandJobController({
       } else if (getRemoteSystem() === remoteSystem && !(jobEnded ? jobEnded() : remoteSystem.isDrained())) {
         if (now >= nextUpdate) {
           updateAsapProgress();
-          nextUpdate = now + 100;
+          // Show the print growing, but leave nearly all the time to the solver.
+          if (!globalThis.document?.hidden) world.getResource('renderSystem')?.update?.(world, 0);
+          const cost = performance.now() - now;
+          nextUpdate = now + Math.max(ASAP_FRAME_MS, 30 * cost);
         }
         run.channel.port2.postMessage(null);
         return;

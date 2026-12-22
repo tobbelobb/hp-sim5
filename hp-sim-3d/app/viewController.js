@@ -1,10 +1,16 @@
 import { DEFAULT_VIEW_SCALE } from './appState.js';
 import { InputSystem, getViewPlaneMetrics, computeViewPlaneShift } from './hangprinter_input.js';
+import {
+  OPENING_AZIMUTH, OPENING_POLAR, WORK_POLAR, fitCamera, installationPoints, interpolateCamera, moveDuration, workPoints,
+} from './cameraShots.js';
 
 export const MIN_VIEW_SCALE = 0.01;
 export const MAX_VIEW_SCALE = 200;
 export const ZOOM_FACTOR = 1.2;
 export const ZOOM_EPSILON = 1e-3;
+const ZOOM_STEP_MS = 130;
+// Trackpads already deliver a smooth stream of small steps.
+const SMOOTH_WHEEL_PX = 40;
 
 export function clampViewScale(value, min = MIN_VIEW_SCALE, max = MAX_VIEW_SCALE) {
   return Math.min(Math.max(value, min), max);
@@ -70,6 +76,7 @@ export function createViewController({
   const supportsMatchMedia = typeof window.matchMedia === 'function';
   const mobileLayoutQuery = supportsMatchMedia ? window.matchMedia('(max-width: 600px)') : null;
   const smallScreenQuery = supportsMatchMedia ? window.matchMedia('(max-width: 600px), (max-height: 500px)') : null;
+  const reducedMotion = supportsMatchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const isMobileLayout = () => (mobileLayoutQuery ? mobileLayoutQuery.matches : window.innerWidth <= 600);
   const isSmallScreen = () => (smallScreenQuery ? smallScreenQuery.matches : isMobileLayout());
 
@@ -78,6 +85,13 @@ export function createViewController({
   let secondaryControlsPreferenceBeforeSuppression;
   let qualityDetailsExpanded = false;
   let viewListenerSystem = null;
+  // Once the user frames something, the app leaves the camera alone until
+  // they ask for the whole installation again or load another machine.
+  let userFramed = false;
+  let cameraMove = null;
+  // What the app framed last, to compose again when the window changes shape.
+  let recompose = null;
+  let composedSize = '';
   const touchTapStarts = new Map();
   const activeCanvasTouchPointers = new Set();
   let touchGestureHadMultiplePointers = false;
@@ -189,16 +203,108 @@ export function createViewController({
     updateZoomButtonState();
   }
 
+  function currentCamera() {
+    const r = world.getResource('renderSystem');
+    return {
+      scale: state.view.scale, offsetX: state.view.offsetX, offsetY: state.view.offsetY, offsetZ: state.view.offsetZ,
+      azimuth: r?.orbitAzimuth ?? OPENING_AZIMUTH, polar: r?.orbitPolar ?? WORK_POLAR,
+    };
+  }
+
+  function placeCamera(camera) {
+    const r = world.getResource('renderSystem');
+    if (r) {
+      r.orbitAzimuth = camera.azimuth;
+      r.orbitPolar = camera.polar;
+    }
+    applyViewStateFromController(camera);
+  }
+
+  function stopCameraMove() {
+    cameraMove = null;
+    const r = world.getResource('renderSystem');
+    if (r) r.cameraMove = null;
+  }
+
+  // Travel to a framing so the viewer keeps their bearings. Any camera input
+  // takes over at once from wherever the move has got to.
+  function moveCamera(goal, { duration = null, ease = t => t * t * (3 - 2 * t) } = {}) {
+    if (machines.getMachines().length === 0) return;
+    const r = world.getResource('renderSystem');
+    const from = currentCamera();
+    const to = { ...from, ...goal };
+    to.scale = clampViewScale(to.scale);
+    stopCameraMove();
+    if (!r || r.drawingSuspended || document.hidden || reducedMotion?.matches) {
+      placeCamera(to);
+      return;
+    }
+    const move = { from, to, start: performance.now(), duration: duration ?? moveDuration(from, to, r._baseCameraDistance) };
+    cameraMove = move;
+    r.cameraMove = () => {
+      const t = Math.min(1, (performance.now() - move.start) / move.duration);
+      placeCamera(t < 1 ? interpolateCamera(move.from, move.to, ease(t)) : move.to);
+      if (t >= 1) stopCameraMove();
+    };
+    r.requestRender();
+  }
+
+  function takeCamera() {
+    userFramed = true;
+    stopCameraMove();
+  }
+
+  function frame(points, heading, margin, pivot) {
+    const r = world.getResource('renderSystem');
+    if (!r?.camera || !points.length) return null;
+    // Compose around the control panel, not underneath it.
+    const width = Math.max(1, dom.canvas?.clientWidth || 1);
+    composedSize = `${width}x${Math.max(1, dom.canvas?.clientHeight || 1)}`;
+    const panel = dom.secondaryControls && !dom.secondaryControls.classList.contains('sim-hidden')
+      ? 2 * (dom.secondaryControls.offsetWidth || 0) / width : 0;
+    const shot = fitCamera(points, {
+      ...heading, pivot, fov: r.camera.fov, aspect: r.camera.aspect,
+      margins: { left: margin, right: margin + Math.min(.4, panel), top: margin, bottom: margin },
+    });
+    return {
+      ...heading, scale: r._baseCameraDistance / shot.distance,
+      offsetX: shot.target.x, offsetY: shot.target.y, offsetZ: shot.target.z,
+    };
+  }
+
+  // The whole machine, and everything it hangs from.
+  function frameInstallation({ cut = false } = {}) {
+    userFramed = false;
+    recompose = () => frameInstallation({ cut: true });
+    const shot = frame(installationPoints(world), { azimuth: OPENING_AZIMUTH, polar: OPENING_POLAR }, .08);
+    if (!shot) return false;
+    if (cut) { stopCameraMove(); placeCamera(shot); } else moveCamera(shot);
+    return true;
+  }
+
+  // The story moves to the bed when a print starts. Go there too, unless the
+  // user has framed something else.
+  function frameWork(bounds = null, { cut = false } = {}) {
+    if (userFramed) return;
+    recompose = () => frameWork(bounds, { cut: true });
+    const shot = frame(workPoints(world, bounds), { azimuth: OPENING_AZIMUTH, polar: WORK_POLAR }, .22);
+    if (!shot) return;
+    if (cut) { stopCameraMove(); placeCamera(shot); } else moveCamera(shot);
+  }
+
   function handleInputViewChange(viewState = {}) {
+    takeCamera();
     if (typeof viewState.scale === 'number') state.view.scale = clampViewScale(viewState.scale);
     if (typeof viewState.offsetX === 'number') state.view.offsetX = viewState.offsetX;
     if (typeof viewState.offsetY === 'number') state.view.offsetY = viewState.offsetY;
     if (typeof viewState.offsetZ === 'number') state.view.offsetZ = viewState.offsetZ;
-    syncRenderSystem(currentViewTransform(), { clearExtrusions: true });
+    syncRenderSystem(currentViewTransform());
     updateZoomButtonState();
   }
 
   function attachInputViewListener() {
+    const renderSystem = world.getResource('renderSystem');
+    if (renderSystem) renderSystem.onUserOrbit = takeCamera;
     const inputSystem = getInputSystem();
     if (!inputSystem || typeof inputSystem.setViewChangeListener !== 'function' || viewListenerSystem === inputSystem) {
       return;
@@ -219,7 +325,12 @@ export function createViewController({
       canvas.height = height;
     }
     world.getResource('renderSystem')?.setCanvasSize?.(canvas.width, canvas.height);
-    if (resized) reapplyViewState({ clearExtrusions: true });
+    if (resized) reapplyViewState();
+    // The renderer may have resized the canvas already.
+    if (composedSize !== `${width}x${height}`) {
+      if (userFramed) composedSize = `${width}x${height}`;
+      else recompose?.();
+    }
   }
 
   function reapplyViewState(options = {}) {
@@ -234,6 +345,12 @@ export function createViewController({
     state.view.offsetX = 0;
     state.view.offsetY = 0;
     state.view.offsetZ = 0;
+    frameInstallation({ cut: true });
+  }
+
+  // Reset clears the print. It leaves a camera the user placed where it is.
+  function restoreFraming() {
+    if (!userFramed) frameInstallation();
   }
 
   function setNavigationCursorActive(active) {
@@ -272,17 +389,21 @@ export function createViewController({
   function focusNavigationCursorAtClientPoint(clientX, clientY) {
     if (!runtime.isStageReady() || machines.getMachines().length === 0) return false;
     const renderSystem = world.getResource('renderSystem');
-    const point = renderSystem?.projectClientToSim?.(clientX, clientY);
-    if (!isPointOnPrintSurface(renderSystem, point) || !Number.isFinite(point.z)) return false;
+    // A part under the pointer is a better subject than the bed behind it.
+    const part = renderSystem?.resolvePositionTracePoint?.(renderSystem.replayWorld ?? world, clientX, clientY);
+    const point = part?.snapped ? part.point : renderSystem?.projectClientToSim?.(clientX, clientY);
+    if (!part?.snapped && !isPointOnPrintSurface(renderSystem, point)) return false;
+    if (!Number.isFinite(point?.z)) return false;
     const target = getViewPlaneMetrics(dom.canvas, world, state.view.scale)?.target;
     const current = target && Number.isFinite(target.x) && Number.isFinite(target.y) && Number.isFinite(target.z)
       ? target
       : { x: state.view.offsetX, y: state.view.offsetY, z: state.view.offsetZ };
-    applyViewStateFromController({
+    userFramed = true;
+    moveCamera({
       offsetX: state.view.offsetX + point.x - current.x,
       offsetY: state.view.offsetY + point.y - current.y,
       offsetZ: state.view.offsetZ + point.z - current.z,
-    }, { clearExtrusions: true });
+    });
     setNavigationCursorActive(true);
     return true;
   }
@@ -357,20 +478,28 @@ export function createViewController({
     }
   }
 
-  function applyZoomAtScale(targetScale, anchor = null) {
+  function applyZoomAtScale(targetScale, anchor = null, { smooth = false } = {}) {
     if (!runtime.isStageReady() || machines.getMachines().length === 0) return;
+    // Steps that arrive during a zoom continue from where it was going.
+    const from = cameraMove?.zoom ? cameraMove.to : state.view;
     const clampedScale = clampViewScale(targetScale);
-    if (Math.abs(clampedScale - state.view.scale) < ZOOM_EPSILON) return;
+    if (Math.abs(clampedScale - from.scale) < ZOOM_EPSILON) return;
     const shift = anchor && dom.canvas
-      ? computeViewPlaneShift(dom.canvas, world, state.view.scale, anchor.x, anchor.y, anchor.x, anchor.y, clampedScale)
+      ? computeViewPlaneShift(dom.canvas, world, from.scale, anchor.x, anchor.y, anchor.x, anchor.y, clampedScale)
       : null;
-    applyViewStateFromController({
+    const goal = {
       scale: clampedScale,
-      offsetX: state.view.offsetX + (shift?.x ?? 0),
-      offsetY: state.view.offsetY + (shift?.y ?? 0),
-      offsetZ: state.view.offsetZ + (shift?.z ?? 0),
-    }, { clearExtrusions: true });
+      offsetX: from.offsetX + (shift?.x ?? 0),
+      offsetY: from.offsetY + (shift?.y ?? 0),
+      offsetZ: from.offsetZ + (shift?.z ?? 0),
+    };
+    takeCamera();
+    if (!smooth) { applyViewStateFromController(goal); return; }
+    moveCamera(goal, { duration: ZOOM_STEP_MS, ease: t => 1 - (1 - t) ** 2 });
+    if (cameraMove) cameraMove.zoom = true;
   }
+
+  const zoomGoalScale = () => (cameraMove?.zoom ? cameraMove.to.scale : state.view.scale);
 
   function handleCanvasWheel(event) {
     if (!runtime.isStageReady() || machines.getMachines().length === 0) return;
@@ -380,8 +509,9 @@ export function createViewController({
     if (normalized === 0) return;
     const factor = Math.pow(ZOOM_FACTOR, Math.min(4, Math.max(0.05, Math.abs(normalized) / 240)));
     applyZoomAtScale(
-      state.view.scale * (normalized < 0 ? factor : 1 / factor),
-      resolveNavigationCursorZoomAnchor({ x: event.clientX, y: event.clientY }, state.navigationCursorActive)
+      zoomGoalScale() * (normalized < 0 ? factor : 1 / factor),
+      resolveNavigationCursorZoomAnchor({ x: event.clientX, y: event.clientY }, state.navigationCursorActive),
+      { smooth: Math.abs(normalized) >= SMOOTH_WHEEL_PX },
     );
   }
 
@@ -390,7 +520,6 @@ export function createViewController({
 
   function handleFullscreenChange() {
     const isActive = getFullscreenElement() === dom.simApp;
-    const wasActive = state.fullscreenActive;
     state.fullscreenActive = isActive;
     dom.simApp?.classList.toggle('is-fullscreen', isActive);
     if (dom.fullscreenBtn) {
@@ -398,7 +527,6 @@ export function createViewController({
       dom.fullscreenBtn.setAttribute('aria-pressed', String(isActive));
       setButtonDisabled(dom.fullscreenBtn, false);
     }
-    if (wasActive !== isActive) applyZoomAtScale(state.view.scale * (isActive ? 0.5 : 2.0));
     requestAnimationFrame(() => syncCanvasDimensions());
   }
 
@@ -452,8 +580,8 @@ export function createViewController({
     dom.welcomeHint?.classList.toggle('sim-hidden', dismissed);
 
     dom.welcomeHintDismissBtn?.addEventListener('click', dismissWelcomeHint);
-    dom.zoomInBtn?.addEventListener('click', (e) => { e.preventDefault(); applyZoomAtScale(state.view.scale * ZOOM_FACTOR); });
-    dom.zoomOutBtn?.addEventListener('click', (e) => { e.preventDefault(); applyZoomAtScale(state.view.scale / ZOOM_FACTOR); });
+    dom.zoomInBtn?.addEventListener('click', (e) => { e.preventDefault(); applyZoomAtScale(zoomGoalScale() * ZOOM_FACTOR, null, { smooth: true }); });
+    dom.zoomOutBtn?.addEventListener('click', (e) => { e.preventDefault(); applyZoomAtScale(zoomGoalScale() / ZOOM_FACTOR, null, { smooth: true }); });
     dom.panModeBtn?.addEventListener('click', (e) => { e.preventDefault(); setPanMode(!state.panModeActive); });
     dom.fullscreenBtn?.addEventListener('click', (e) => { e.preventDefault(); toggleFullscreen(); });
     dom.secondaryToggleBtn?.addEventListener('click', (e) => {
@@ -465,6 +593,7 @@ export function createViewController({
     dom.canvas?.addEventListener('pointerdown', (e) => {
       // Canvas input handlers preventDefault, which also blocks the browser from clearing text selections.
       window.getSelection()?.removeAllRanges();
+      if (cameraMove) stopCameraMove(); // Hold still for whatever is being pointed at.
       inspectionTools?.handleMeasurePointerDown?.(e);
       handleCanvasTouchPointerDown(e);
     });
@@ -546,11 +675,25 @@ export function createViewController({
       state.view.offsetX += dx;
       state.view.offsetY += dy;
       state.view.offsetZ += dz;
+      // A subject that moves during a camera move takes both ends along.
+      for (const end of cameraMove ? [cameraMove.from, cameraMove.to] : []) {
+        end.offsetX += dx;
+        end.offsetY += dy;
+        end.offsetZ += dz;
+      }
       const transform = currentViewTransform();
       getInputSystem()?.setViewTransform?.(transform);
       world.getResource('renderSystem')?.setViewTransform(transform);
     },
     reapplyViewState,
+    moveCamera(goal) {
+      userFramed = true;
+      moveCamera(goal);
+    },
+    takeCamera,
+    frameInstallation,
+    frameWork,
+    restoreFraming,
     resetViewStateDefaults,
     setNavigationCursorActive,
     resetCanvasTapTracking,
