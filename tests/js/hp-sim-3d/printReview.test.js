@@ -178,7 +178,57 @@ test('timestamp includes hours above one hour and printReview respects keepRepla
   expect(world.getResource('activePrintTrack')).toBeNull();
   document.getElementById('keepReplay').checked = true;
   review.start();
-  expect(world.getResource('activePrintTrack')).toBeInstanceOf(PrintTrack);
+  const track = world.getResource('activePrintTrack');
+  expect(track).toBeInstanceOf(PrintTrack);
+  world.createEntity();
+  track.capture(.04);
+  expect(document.getElementById('replayWarning').hidden).toBe(false);
+  expect(world.getResource('activePrintTrack')).toBeNull();
+  review.reset();
+  expect(document.getElementById('replayWarning').hidden).toBe(true);
+
+  // The final sample can be the one that finds the changed machine.
+  world.setResource('researchClock', { time: .08 });
+  review.start();
+  world.createEntity();
+  document.getElementById('replayBar').hidden = true;
+  expect(() => review.finish()).not.toThrow();
+  expect(document.getElementById('replayWarning').hidden).toBe(false);
+  expect(document.getElementById('replayBar').hidden).toBe(true);
+});
+
+test('replay captures pulls on different parts, release and a grab still held at completion', () => {
+  const world = new World();
+  const input = {};
+  world.systems.push(input);
+  const parts = [world.createEntity(), world.createEntity()];
+  for (const id of parts) world.addComponent(id, new PositionComponent(0,0,0));
+  const tool = new ExtruderComponent();
+  world.addComponent(parts[0], tool);
+  const track = new PrintTrack(world);
+  const grab = ballE => {
+    const ptrE = world.createEntity(), jointE = world.createEntity(), pathE = world.createEntity();
+    world.addComponent(ptrE, new PositionComponent(1,0,0));
+    input.grabSpring = { ptrE, jointE, pathE, ballE };
+    world.getComponent(ballE, PositionComponent).pos.x = .1;
+  };
+  grab(parts[0]);
+  track.capture(.04);
+  const { ptrE, jointE, pathE } = input.grabSpring;
+  for (const id of [ptrE, jointE, pathE]) world.destroyEntity(id);
+  input.grabSpring = null;
+  world.getComponent(parts[0], PositionComponent).pos.x = 0;
+  track.capture(.08);
+  grab(parts[1]);
+  tool.extrusions.push({ pos: [0,0,0] });
+  track.capture(.09, true);
+  expect(track.frames).toHaveLength(4);
+  expect(track.seek(1).getComponent(parts[0], PositionComponent).pos.x).toBeCloseTo(.1);
+  expect(track.seek(2).getComponent(parts[0], PositionComponent).pos.x).toBe(0);
+  const end = track.seek(3);
+  expect(end.query([PositionComponent])).toEqual(parts);
+  expect(end.getComponent(parts[1], PositionComponent).pos.x).toBeCloseTo(.1);
+  expect(end.visibleExtrusions).toBe(1);
 });
 
 test('PrintTrack uses clock start time, stops capturing on topology changes and keeps even spacing after halving', () => {
@@ -191,7 +241,7 @@ test('PrintTrack uses clock start time, stops capturing on topology changes and 
     expect(track.frames[i].time - track.frames[i - 1].time).toBeCloseTo(track.interval, 8);
   }
   const before = track.frames.length;
-  world.structureVersion += 1;
+  world.createEntity();
   track.capture(10, true);
   expect(track.stopped).toBe(true);
   expect(track.frames.length).toBe(before);

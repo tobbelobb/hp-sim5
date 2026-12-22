@@ -454,7 +454,19 @@ test.each(['reset', 'clear queue', 'replacement', 'worker error'])('%s does not 
   expect(snapshots).toHaveLength(0);
 });
 
-test('host suspension stops ASAP polling and workers and excludes time away from the deadline', async () => {
+test('Finish ASAP stays active past ten minutes until cancelled', async () => {
+  const channels = trackChannels();
+  const h = await setupWorkerPrint([firstSegment]);
+  h.finishAsapBtn.click();
+  h.clock.now += 601_000;
+  channels[1].port1.onmessage();
+  expect(h.commands.isFinishAsapActive()).toBe(true);
+  h.cancelAsapBtn.click();
+  expect(h.commands.isFinishAsapActive()).toBe(false);
+  h.resetBtn.click();
+});
+
+test('host suspension stops ASAP polling and workers until resume', async () => {
   const channels = trackChannels();
   const h = await setupWorkerPrint([firstSegment]);
   const send = jest.spyOn(h.worker, 'postMessage');

@@ -35,6 +35,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
   if (!record) return;
   const slider = byId('replayTime'), play = byId('replayPlay'), speed = byId('replaySpeed');
   const bar = byId('replayBar'), clock = byId('replayClock'), live = byId('replayLive');
+  const warning = byId('replayWarning');
   const renderer = () => world.getResource('renderSystem');
   let track, request, pausedByReview = false;
 
@@ -65,6 +66,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
       focus.selectedIndex = 0;
     }
     bar.hidden = true;
+    warning.hidden = true;
     world.setResource('activePrintTrack', null);
     track = null;
     record.disabled = false;
@@ -76,6 +78,11 @@ export function bindPrintReview({ document, world, runtime, view }) {
     if (!record.checked) return;
     const mobile = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
     track = new PrintTrack(world, mobile ? 32 * 1024 * 1024 : undefined);
+    track.onInvalidated = () => {
+      warning.hidden = false;
+      world.setResource('activePrintTrack', null);
+      track = null; // Release the unusable recording during the rest of the job.
+    };
     world.setResource('activePrintTrack',track);
   }
 
@@ -84,7 +91,7 @@ export function bindPrintReview({ document, world, runtime, view }) {
     if (!track) return;
     world.setResource('activePrintTrack',null);
     track.capture(world.getResource('researchClock').time,true);
-    if (track.frames.length < 2) return;
+    if (!track || track.frames.length < 2) return; // The last sample can invalidate it.
     slider.max = track.frames.length - 1;
     slider.value = slider.max;
     clock.textContent = timestamp(track.frames.at(-1).time);
