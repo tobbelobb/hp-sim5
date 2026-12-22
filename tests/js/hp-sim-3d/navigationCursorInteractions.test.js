@@ -7,6 +7,24 @@ import {
 } from '../../../hp-sim-3d/app/viewController.js';
 
 describe('hp-sim navigation cursor interactions', () => {
+  test('zoom reprojects the scene without clearing the world-space position trace', () => {
+    const renderer = { setViewTransform: jest.fn(), clearPositionTrace: jest.fn() };
+    const zoomInBtn = { addEventListener(name, fn) { this[name] = fn; }, toggleAttribute() {} };
+    const controller = createViewController({
+      document: { addEventListener() {} },
+      window: { addEventListener() {} },
+      world: { systems: [], getResource: () => renderer },
+      dom: { zoomInBtn },
+      state: { view: { scale: 1, offsetX: 0, offsetY: 0, offsetZ: 0 } },
+      machines: { getMachines: () => [{}] },
+      runtime: { isStageReady: () => true },
+    });
+    controller.bindUi();
+    zoomInBtn.click({ preventDefault() {} });
+    expect(renderer.setViewTransform.mock.lastCall[0].scaleMultiplier).toBeGreaterThan(1);
+    expect(renderer.clearPositionTrace).not.toHaveBeenCalled();
+  });
+
   test.each(['modern', 'legacy'])('registers the mobile layout callback with the %s API', api => {
     const query = api === 'modern'
       ? { addEventListener: jest.fn(), addListener: jest.fn() }

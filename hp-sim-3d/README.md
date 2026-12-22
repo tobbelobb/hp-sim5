@@ -80,7 +80,8 @@ Quality and missed-step summaries represent the finished job. Reset, a new
 job, changing machines or reloading the page discards the replay.
 
 The replay samples simulated time at up to 25 Hz, including during Finish
-ASAP. It uses a separate display copy of poses, tool locations, cable contacts,
+ASAP. Dragging a machine part during printing records the resulting motion,
+including its return after release. Replay uses a separate display copy of poses, tool locations, cable contacts,
 forces and stored lengths. A count selects the visible prefix of the original
 extrusion events. To keep the whole duration, sample density halves when the
 pose buffer reaches its approximate budget (112 MiB, 32 MiB for coarse

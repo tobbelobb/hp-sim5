@@ -171,7 +171,6 @@ export function createViewController({
     if (clearExtrusions) {
       // Camera changes do not invalidate world-space deposits.
       if (!renderSystem.workshop && !renderSystem.replayWorld) renderSystem.clearExtrusions?.();
-      renderSystem.clearPositionTrace?.({ keepMarkers: true });
     }
   }
 

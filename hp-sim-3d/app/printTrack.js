@@ -4,6 +4,19 @@ import {
 } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { ExtruderComponent } from './hangprinter_extruder.js';
 
+// A grab adds a temporary pointer, joint and path. The sampled poses of the
+// machine already include their effect, even if the grab outlasts the job.
+function machineIds(world) {
+  const ids = new Set(world.entities.keys());
+  for (const { grabSpring } of world.systems) {
+    if (!grabSpring) continue;
+    ids.delete(grabSpring.ptrE);
+    ids.delete(grabSpring.jointE);
+    ids.delete(grabSpring.pathE);
+  }
+  return ids;
+}
+
 // A recording owns only display data. Static topology and the append-only
 // extrusion list stay in the current scene. Never seek the solver itself.
 export class PrintTrack {
@@ -14,7 +27,21 @@ export class PrintTrack {
     this.frames = [];
     this.interval = .04;
     const copies = new Map(), bindings = [];
-    const snapshotIds = new Set(world.entities.keys());
+    const snapshotIds = machineIds(world);
+    // Bindings retain component instances. Check their identity only on edits.
+    const layout = new Map();
+    for (const id of snapshotIds) {
+      layout.set(id, Array.from(world.entities.get(id), type => [type, world.getComponent(id,type)]));
+    }
+    this.layoutMatches = () => {
+      const ids = machineIds(world);
+      if (ids.size !== layout.size) return false;
+      for (const [id, components] of layout) {
+        if (!ids.has(id) || world.entities.get(id).size !== components.length) return false;
+        if (components.some(([type, src]) => world.getComponent(id,type) !== src)) return false;
+      }
+      return true;
+    };
     this.display = {
       structureVersion: world.structureVersion,
       query: types => world.query(types).filter(id => snapshotIds.has(id)),
@@ -36,7 +63,7 @@ export class PrintTrack {
     const bind = (type, setup) => {
       const byId = new Map();
       copies.set(type, byId);
-      for (const id of world.query([type])) {
+      for (const id of this.display.query([type])) {
         const src = world.getComponent(id,type);
         const dst = { ...src };
         byId.set(id,dst);
@@ -81,9 +108,14 @@ export class PrintTrack {
   }
 
   capture(time, final = false) {
-    if (this.stopped || this.world.structureVersion !== this.structureVersion) {
-      this.stopped = true;
-      return;
+    if (this.stopped) return;
+    if (this.world.structureVersion !== this.structureVersion) {
+      if (!this.layoutMatches()) {
+        this.stopped = true;
+        this.onInvalidated?.();
+        return;
+      }
+      this.structureVersion = this.world.structureVersion;
     }
     const previous = this.frames.at(-1);
     if (previous && (time <= previous.time || (!final && time - previous.time < this.interval - 1e-8))) return;
