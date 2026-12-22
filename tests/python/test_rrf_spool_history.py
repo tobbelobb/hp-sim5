@@ -63,6 +63,16 @@ def test_rrf_storage_defaults_follow_the_machine_profile(firmware_simulator):
 
 
 @pytest.mark.slow
+def test_rrf_strain_storage_tuning_height_is_set_reported_and_checked(firmware_simulator):
+    _, _, output = _run_gcode(firmware_simulator, 'M666.2\nM666.2 H400\nM666.2\n')
+    assert output.index('M666.2 H0.0') < output.index('M666.2 H400.0')
+    _, _, output = _run_gcode(firmware_simulator, 'M666.2 H-1\n', expect_error=True)
+    assert 'Strain storage tuning height H must be finite and >= 0' in output
+    _, _, output = _run_gcode(firmware_simulator, 'M666.3\n', expect_error=True)
+    assert 'Unsupported M666.3 subcommand' in output
+
+
+@pytest.mark.slow
 def test_rrf_storage_mode_changes_and_rollback_preserve_uncertainty(firmware_simulator):
     _, _, output = _run_gcode(
         firmware_simulator,
@@ -465,11 +475,9 @@ def test_rrf_m666_1_structural_compliance_decoupled_from_s4_spool_storage(firmwa
     assert max(abs(x) for x in st_l3['spoolCorrection']) < 0.01
     assert st_l3['spoolCorrection'] == pytest.approx(st_0['spoolCorrection'], abs=0.002)
 
-    # 3. Reject negative structural compliance and unsupported M666.2 subcommand.
+    # 3. Reject negative structural compliance. Unsupported subcommands are covered with M666.2 (strain storage tuning).
     _, _, out_neg = _run_gcode(binary, 'M666.1 C-0.1:0:0:0\n', expect_error=True)
     assert 'Structural compliance C must be finite and >= 0' in out_neg
-    _, _, out_bad_sub = _run_gcode(binary, 'M666.2 C0.1\n', expect_error=True)
-    assert 'Unsupported M666.2 subcommand' in out_bad_sub
 
 
 @pytest.mark.slow

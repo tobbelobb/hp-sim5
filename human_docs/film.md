@@ -21,7 +21,14 @@ place `hp5r.mp4`, `where-the-lines-meet.mp4` and `makers.mp4` in
 `hangprinter-org/images/`. A clean checkout builds without the exports, but
 visitors need the video files at those paths for playback. The unlinked page
 `hangprinter-org/homing/` needs `homing-hp3.mp4`, `homing-hp4.mp4`,
-`homing-hp5.mp4` and `homing-guess.mp4` in the same place.
+`homing-hp5.mp4`, `homing-guess.mp4` and `homing-tuning.mp4` in the same place.
+
+The strain storage clip `homing-tuning.mp4` is an RRF HP4 run on the unlayered
+scene with spool history compensation on, followed by moves within and beyond
+the recorded rope. Its bars come from the simulator's rope on each drum: rope
+that came onto a drum since that drum held the least rope during G28. Check that
+the first line to run out agrees with the firmware's `spoolUncertain` reports
+in the same recording.
 
 ## Mechanical continuity
 

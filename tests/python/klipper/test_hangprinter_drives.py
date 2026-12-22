@@ -226,7 +226,9 @@ def machine(bus, monkeypatch):
     kin = fake.kin = object.__new__(winch.WinchKinematics)
     kin.use_homing_drives(module)
     kin.stepper_enable = SimpleNamespace(set_motors_enable=lambda names, enable: None)
-    kin.flex_helper = SimpleNamespace(get_ptr=lambda: None, is_reachable=lambda pos: True)
+    fake.tuning_ended = []
+    kin.flex_helper = SimpleNamespace(get_ptr=lambda: None, is_reachable=lambda pos: True,
+                                      end_tuning=fake.tuning_ended.append)
     ffi = cffi.FFI()
     ffi.cdef('struct winch_homing;')
 
@@ -275,6 +277,8 @@ def test_motors_hold_after_a_failed_search(machine):
     with pytest.raises(RuntimeError, match='the nozzle went much too far'):
         machine.home()
     assert_holding(machine)
+    # A strain storage tuning that may have begun is not trusted
+    assert machine.tuning_ended == [False]
 
 
 def test_an_emergency_stop_ends_the_search_at_once(machine):
@@ -379,7 +383,8 @@ def connect(bus):
         printer.register_event_handler = lambda event, handler: None
         section = SimpleNamespace(getlists=lambda *args, **kwargs: ())
         config = SimpleNamespace(get_printer=lambda: printer, getsection=lambda name: section,
-                                 get=lambda option, default: 'can7' if option == 'can_interface' else default)
+                                 get=lambda option, default: 'can7' if option == 'can_interface' else default,
+                                 getfloat=lambda option, default, **limits: default)
         module = hangprinter_drives.load_config(config)
         module._handle_connect()
         return kin, callbacks

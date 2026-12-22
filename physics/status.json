@@ -149,7 +149,8 @@
         "tests/python/test_line_transforms.py",
         "tests/python/test_swivel_pulleys.py",
         "tests/python/test_rrf_spool_history.py",
-        "autocal/tests/test_material_payout.py"
+        "autocal/tests/test_material_payout.py",
+        "tests/python/test_homing.py"
       ],
       "evidence": [
         "winding",
@@ -161,7 +162,8 @@
         "s5-s6-defaults",
         "semantic-counterexamples",
         "home-reference-audit",
-        "a14-material-payout"
+        "a14-material-payout",
+        "strain-storage-tuning"
       ],
       "work_package": "physics/work_packages/S5-S6.md",
       "milestones": [
@@ -194,7 +196,9 @@
           "touches": [
             "RRF/ReprapFirmware/src/Movement/Kinematics/spool_history.h",
             "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterKinematics.cpp",
-            "autocal/control/primitives/spool_trace.mjs"
+            "autocal/control/primitives/spool_trace.mjs",
+            "klipper/klippy/chelper/kin_winch.c",
+            "RRF/ReprapFirmware/src/Movement/Kinematics/HangprinterHoming.cpp"
           ]
         },
         {
@@ -878,8 +882,7 @@
       },
       "exceptions": [
         "EX2",
-        "EX3",
-        "EX4"
+        "EX3"
       ],
       "open_gaps": [
         "A8",
@@ -898,7 +901,8 @@
         "print-contact-tests",
         "hp4-slack-strands",
         "exceptions",
-        "unified-cable-solver"
+        "unified-cable-solver",
+        "strain-storage-tuning"
       ],
       "work_package": "physics/work_packages/omissions.md",
       "milestones": [
@@ -943,7 +947,7 @@
         {
           "id": "ex4-decision",
           "title": "Decide whether the transforms may treat the machine as still",
-          "state": "open",
+          "state": "done",
           "decision": true,
           "gaps": [
             "EX4"
