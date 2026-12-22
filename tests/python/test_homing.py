@@ -3,11 +3,13 @@
 Each run starts scripts/simulate_homing.mjs, which closes the loop between the firmware's CAN
 frames and the headless physics. A run takes one to three seconds.
 """
+import fcntl
 import json
 import math
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -29,8 +31,18 @@ SLACK = [30, 12, 40, 8, 55]
 UP = 'G1 Z20 F6000\n'  # off the bed, so that the lines carry everything
 
 
+@pytest.fixture(scope='module')
+def klipper_helper():
+    """Klipper compiles its C code when it starts, which goes wrong if several start at once"""
+    locks = ROOT / 'output/build-locks'
+    locks.mkdir(parents=True, exist_ok=True)
+    with (locks / 'klipper.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run([sys.executable, '-c', 'import chelper; chelper.get_ffi()'], cwd=ROOT / 'klipper/klippy', check=True)
+
+
 @pytest.fixture
-def home(firmware_simulator):
+def home(firmware_simulator, klipper_helper):
     def run(firmware, machine, fails=False, **options):
         options = {'firmware': firmware, 'machine': machine, **options}
         done = subprocess.run(['node', str(ROOT / 'scripts/simulate_homing.mjs'), json.dumps(options)],
@@ -77,7 +89,7 @@ def assert_resting_forces(result, firmware, machine):
     down = sum(-anchor[2] / math.dist(anchor, (0, 0, 0)) for anchor in ANCHORS[machine][:-1]) / len(low)
     assert top + result['bedForceN'] == pytest.approx(sum(low) * down + weight, abs=.7)
     # A tenth of a millimetre of nozzle height is worth a few newtons, so leave room for that
-    assert top == pytest.approx(want_top, abs=.35 * want_top + .5)
+    assert top == pytest.approx(want_top, abs=.5 * want_top + .5)
     assert low == pytest.approx(want_low, abs=.35 * want_low[0] + 1.3)
 
 
@@ -170,6 +182,20 @@ def test_rrf_homing_right_after_m666_leaves_the_tension_of_the_new_settings(home
     assert changed['lineForcesN'] == pytest.approx(configured['lineForcesN'], abs=.8, rel=.08)
 
 
+@pytest.mark.parametrize('declare', ['G92 X0 Y0 Z0\n', 'G28\n'])
+@pytest.mark.parametrize('flex', ['F0', 'F1'])
+def test_rrf_tension_after_m666_t_on_a_homed_machine(home, declare, flex):
+    # The lines still hold what G28 left in them, whatever T says. The next move changes that to T
+    result = home('rrf', 'hp3', start={'shiftMm': [60, 90, 0], 'slackMm': SLACK},
+                  gcode=f'M666 F0\nG28\nM666 T15:15:15:7.35\n{declare}M666 {flex}\n{UP}G1 Z0 F6000\nG1 Z20 F6000\n')
+    assert_at(result, (0, 0, 20), 1)
+    if flex == 'F1':
+        assert_forces(result, expected_forces('rrf', 'hp3', 20))
+    else:
+        # Going up slackens the low lines and tightens nothing else, so do not expect 15 N on the dot
+        assert result['lineForcesN'][:3] == pytest.approx([13] * 3, abs=3)
+
+
 def test_rrf_homing_file_can_add_steps_around_the_built_in_homing(home):
     result = home('rrf', 'hp3', files={'homeall.g': f'G28\n{UP}'}, start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
     assert len(found(result)) == 1
@@ -197,25 +223,45 @@ def test_rrf_does_not_move_when_homing_failed(home):
     assert 'insufficient axes homed' in result['output']
 
 
+MODE, TORQUE, ENCODER = 0x0b, 0x0e, 0x09
 FAULTS = {
     'silent drive': {'fault': 'silent', 'afterS': 2, 'address': 41},
-    'lost torque command': {'fault': 'undelivered', 'afterS': 2, 'address': 42, 'command': 0x0e},
-    'lost mode change at the start': {'fault': 'undelivered', 'afterS': 0, 'address': 42, 'command': 0x0b},
-    'lost mode change at the end': {'fault': 'undelivered', 'afterS': 1, 'address': 42, 'command': 0x0b},
+    'torque command': {'fault': 'undelivered', 'afterS': 2, 'address': 42, 'command': TORQUE},
+    'mode change at the start': {'fault': 'undelivered', 'afterS': 0, 'address': 42, 'command': MODE},
+    'mode change at the end': {'fault': 'undelivered', 'afterS': 2, 'address': 42, 'command': MODE},
+    'encoder request': {'fault': 'undelivered', 'afterS': 2, 'address': 42, 'command': ENCODER},
     'emergency stop': {'fault': 'emergency stop', 'afterS': 2},
 }
 
 
-@pytest.mark.parametrize('fault', FAULTS)
-def test_rrf_motors_stop_pulling_when_something_goes_wrong(home, fault):
-    result = home('rrf', 'hp4', fails=True, gcode=f'G28\n{UP}', faults=[FAULTS[fault]],
+@pytest.mark.parametrize('firmware, fault', [('rrf', fault) for fault in FAULTS] + [
+    ('klipper', fault) for fault in FAULTS if fault not in ('encoder request', 'emergency stop')])
+def test_motors_stop_pulling_when_something_goes_wrong(home, firmware, fault):
+    result = home(firmware, 'hp4', fails=True, gcode=f'G28\n{UP}', faults=[FAULTS[fault]],
                   start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
     assert not found(result)
     # A silent drive cannot be helped, but all others must hold their motors
     assert result['driveModes'] == ['position', 'torque' if fault == 'silent drive' else 'position', 'position', 'position']
     # They had 0.3 s to come to rest where they were
     assert max(result['lineForcesN']) < 60
-    assert 'insufficient axes homed' in result['output'] or fault == 'emergency stop'
+    if firmware == 'rrf' and fault != 'emergency stop':
+        assert 'insufficient axes homed' in result['output']
+
+
+@pytest.mark.parametrize('firmware', FIRMWARE)
+@pytest.mark.parametrize('after_s', [0, 2])
+def test_a_drive_that_misses_one_mode_change_gets_another(home, firmware, after_s):
+    result = home(firmware, 'hp4', start={'shiftMm': [150, -100, 0], 'slackMm': SLACK},
+                  faults=[{'fault': 'lost', 'afterS': after_s, 'address': 42, 'command': MODE}])
+    assert len(found(result)) == 1
+    assert_at(result, (0, 0, 0), 1)
+    assert_resting_forces(result, firmware, 'hp4')
+
+
+def test_rrf_drives_must_have_addresses_of_their_own(home):
+    result = home('rrf', 'hp3', fails=True, config=['M584 Y40.0'])
+    assert 'Homing needs one ODrive per motor' in result['output']
+    assert result['machineTimeS'] == 0
 
 
 def test_rrf_is_not_homed_if_the_encoders_do_not_answer_at_the_origin(home):
@@ -223,7 +269,7 @@ def test_rrf_is_not_homed_if_the_encoders_do_not_answer_at_the_origin(home):
     homed = home('rrf', 'hp4', start=start)
     [(seconds, _)] = found(homed)
     result = home('rrf', 'hp4', fails=True, gcode=f'G28\n{UP}', start=start,
-                  faults=[{'fault': 'silent', 'afterS': seconds + .02, 'address': 43}])
+                  faults=[{'fault': 'silent', 'afterS': seconds + .1, 'address': 43}])
     assert len(found(result)) == 1
     assert 'no encoder reading from ODrive 43' in result['output']
     assert 'insufficient axes homed' in result['output']

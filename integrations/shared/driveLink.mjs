@@ -21,6 +21,7 @@ export class SimulatedDrives {
   // optional: a drive's CAN address and an ODrive command number. The faults are
   //   "silent"          the drive neither listens nor answers any more
   //   "undelivered"     one frame is not sent, and the firmware is told so
+  //   "lost"            one frame does not reach the drive, and nobody notices
   //   "emergency stop"  M112 arrives while the firmware is talking to a drive. RRF only
   constructor({ world, remote, dt }, { onStep = null, faults = [] } = {}) {
     Object.assign(this, { world, remote, dt, onStep, faults: [...faults] });
@@ -82,7 +83,7 @@ export class SimulatedDrives {
       const { fault } = this.faults[at];
       if (fault === 'silent') return '-';
       this.faults.splice(at, 1);
-      return fault;
+      return fault === 'lost' ? '' : fault;
     }
     if (!drive) return '-';
     return kind === 'R' ? this._read(drive, id & 31) : this._write(drive, id & 31, Buffer.from(rest[2] ?? '', 'hex'));

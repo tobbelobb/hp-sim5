@@ -80,15 +80,18 @@ Without a `homeall.g`, `G28` finds the nozzle by itself. It needs one ODrive per
 line on the second CAN bus, and works from slack lines and an unknown position:
 
 1. Tighten the lines in torque mode.
-2. Lift the nozzle and fly a loop of about four seconds within an eighth of the
-   distance to the nearest anchor, steered by line forces only. Encoder readings
-   along the way give the unknown line lengths and with them the position.
-3. Lower the nozzle onto the bed near the origin. This settles Z. The push on the
-   bed stays below twice `M666 I`. More than 4 mm above Z0 it can be half the
-   mover weight more, to get past friction.
+2. Lift the nozzle and fly a loop, steered by line forces only. Encoder readings
+   along the way give the unknown line lengths and with them the position. This
+   takes about three seconds. The loop reaches out from the origin by an eighth of
+   the distance to the nearest anchor. Until the position is known, the nozzle can
+   be further away than that.
+3. Lower the nozzle onto the bed near the origin. This settles Z. The motors aim to
+   push with less than twice `M666 I`, and with up to half the mover weight more
+   while Z is above 4 mm, to get past friction. The first contact, or a wrong
+   `M666 W`, can make the real push larger.
 4. Relax the lines to their resting tension, lift the nozzle, and move to the
    origin like any other move. The lines then carry what `M666 F`, `S`, `T`, `I`
-   and `W` ask for. With `F0` and no `M666 T` that is the lowest tension that
+   and `W` ask for, within a few newtons on a stiff machine. With `F0` and no `M666 T` that is the lowest tension that
    holds the nozzle still, with every line at `M666 I` or above.
 5. Make the encoder readings there the reference for `M569.3`.
 
@@ -105,11 +108,12 @@ because `M666 Q` describes a smooth spiral. The reply to `G28` says how well the
 readings agreed: `Found the nozzle at X1.0 Y-4.3 Z0.0 on the bed after 3.6 s, to
 about 0.3 mm`.
 
-If homing fails, the motors stop pulling and hold their positions, and the machine
-is not homed. That includes a drive that stops answering, a lost CAN message, a
-firmware that is held up for more than 0.1 s, and `M112`. A drive that has lost its
-CAN connection cannot be told to stop pulling, so keep a switch for the motor power
-within reach.
+If homing fails, the firmware tells all motors to stop pulling and to hold their
+positions, and the machine is not homed. It does so when a drive does not answer
+within 10 ms, when a CAN message cannot be sent, when the firmware was held up for
+more than about 0.1 s, and at `M112`. ODrives cannot be asked over CAN whether they
+switched modes, so that is sent twice. A drive that has lost its CAN connection
+cannot be told to stop pulling, so keep a switch for the motor power within reach.
 
 An existing `homeall.g` still decides what `G28` does. `G28` inside `homeall.g`
 runs the homing above, so the file can add steps before and after it. A
@@ -117,7 +121,7 @@ runs the homing above, so the file can add steps before and after it. A
 at the origin by hand. Delete it to home automatically.
 
 The search is in `hangprinter_homing.h`, shared with Klipper. Compiled for a
-Cortex-M4 or M7 with `-Os` it takes 8 KB of flash, 1.9 KB of heap while homing and
+Cortex-M4 or M7 with `-Os` it takes 8 KB of flash, 2.1 KB of heap while homing and
 1.5 KB of stack. Fitting the position on a five line machine takes at most about
 270,000 instructions, counted with Callgrind on a PC. That happens in about one of
 ten 20 ms ticks. It has not been timed on a Duet.
