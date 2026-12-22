@@ -1,0 +1,13 @@
+{
+  "investigation_id": "session-2026-12-22-find-new-incorrect-behaviour-in-joint-closure-autocal-and-its-co-fc2cef9c",
+  "date": "2026-12-22",
+  "source_revision": "7b74650ba13bccd769d1b63d4c09507c8ebb9aec",
+  "machine": "shared 2-vCPU, 4 GiB Linux VPS; prebuilt RRF/build/rrf_simulator (sha256 44e53d3629a1973d34213332bf22447a8e75dc374b70d79c4abe834f07b77962)",
+  "evidence_type": [
+    "synthetic",
+    "simulation",
+    "replay"
+  ],
+  "status": "reproduced",
+  "evidence_note": "synthetic observations, recorded simulator datasets, RRF host simulator"
+}

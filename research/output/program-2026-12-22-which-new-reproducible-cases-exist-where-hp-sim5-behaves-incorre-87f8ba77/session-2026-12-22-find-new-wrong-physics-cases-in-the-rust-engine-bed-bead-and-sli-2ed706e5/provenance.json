@@ -1,0 +1,10 @@
+{
+  "investigation_id": "session-2026-12-22-find-new-wrong-physics-cases-in-the-rust-engine-bed-bead-and-sli-2ed706e5",
+  "date": "2026-12-22",
+  "source_revision": "7b74650ba13bccd769d1b63d4c09507c8ebb9aec",
+  "machine": "mighty-fox (shared 2-vCPU x86-64 VPS, Node v26.13.0, prebuilt native addon)",
+  "evidence_type": [
+    "simulation"
+  ],
+  "status": "reproduced"
+}
