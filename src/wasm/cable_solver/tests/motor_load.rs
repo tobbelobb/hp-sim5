@@ -218,3 +218,32 @@ fn overloaded_open_loop_motor_leaves_its_detent() {
         assert!(w.entities[0][ent::ENCODER_ANGLE].abs() > 2.0 * PI / 50.0);
     }
 }
+
+#[test]
+fn a_loaded_open_loop_motor_bounds_the_field_separately_from_damping() {
+    let mut w = hanging(0.1);
+    w.entities[0][ent::CLOSED_LOOP] = 0.0;
+    w.entities[0][ent::MOTOR_DAMPING] = 0.011;
+    for _ in 0..200 {
+        w.step(0.002).unwrap();
+        let e = &w.entities[0];
+        let field = e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * e[ent::ANGULAR_VELOCITY + 2];
+        assert!(field.abs() <= e[ent::HOLDING_TORQUE] + 1e-12, "{field} N m");
+    }
+    assert!(w.entities[0][ent::ENCODER_ANGLE].abs() > 2.0 * PI / 50.0);
+}
+
+#[test]
+fn an_unexpected_cable_load_breaks_static_friction_in_the_same_step() {
+    // At rest the last reported torque is zero. The first cable solve
+    // pulls with 0.30 N m if held, far above 0.005 N m of breakaway.
+    let mut w = spool_on_line(HYBRID, 5e-5, false, 0.0);
+    let s = &mut w.entities[0];
+    s[ent::MOTOR_DAMPING] = 0.011;
+    s[ent::COULOMB_FRICTION] = 0.002;
+    s[ent::STICTION_TORQUE] = 0.003;
+    w.step(0.002).unwrap();
+    let e = &w.entities[0];
+    assert!(e[ent::ANGULAR_VELOCITY + 2] < -0.1);
+    assert!(e[ent::CABLE_LOAD_TORQUE] < -0.005);
+}
