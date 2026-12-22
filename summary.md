@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 1d5ae763b5df1597067f | 2026-12-22T10:54 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 682bcf9e816f824ccd31 | 2026-12-22T10:54 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 682bcf9e816f824ccd31 | 2026-12-22T10:54 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 1d372a70613cba896327 | 2026-12-22T10:53 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
@@ -176,6 +177,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 e08d0e20e6411cef3ae8 | 2026-12-22T10:54 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 688d56e002b9e44ee1d8 | 2026-12-22T10:54 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 688d56e002b9e44ee1d8 | 2026-12-22T10:54 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 aaa61c5cd0f628d0032f | 2026-12-22T10:53 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
@@ -344,6 +346,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 858460aba853de756894 | 2026-12-22T10:54 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 a06cc3dc8efc22e60551 | 2026-12-22T10:54 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 a06cc3dc8efc22e60551 | 2026-12-22T10:54 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 887dfa3be5a2d4b44f13 | 2026-12-22T10:53 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
@@ -511,6 +514,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 42973deb11e8b507127c | 2026-12-22T10:54 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 8f5d3acc57790a1ccbfb | 2026-12-22T10:54 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 8f5d3acc57790a1ccbfb | 2026-12-22T10:54 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 30ada4bcbbc537ab4590 | 2026-12-22T10:53 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
@@ -679,6 +683,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 77931116ba29674b2a2d | 2026-12-22T10:54 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 58798906b6b0ce2e578d | 2026-12-22T10:54 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 58798906b6b0ce2e578d | 2026-12-22T10:54 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 7beefe9548a599bdd4bd | 2026-12-22T10:53 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
@@ -769,6 +774,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 838a9c9a77924954e5f6 | 2026-12-22T10:54 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 81d4697470372cb1b297 | 2026-12-22T10:54 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 81d4697470372cb1b297 | 2026-12-22T10:54 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 f99d796f04b3adfda51a | 2026-12-22T10:53 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
@@ -858,6 +864,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 32fec61cbf | v2 922b174ff9fea09577bb | 2026-12-22T10:54 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #245 from tobbelobb/fix/autocal-apply-safeguards |
 | ef5e632713 | v2 f543461b51652f180891 | 2026-12-22T10:54 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #244 from tobbelobb/fix/app-asap-replay-trace |
 | 1e72da72bf | v2 f543461b51652f180891 | 2026-12-22T10:54 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 2a733420d4 | v2 dbdc15ddfffe341727eb | 2026-12-22T10:53 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #242 from tobbelobb/fix/rrf-live-long-moves |
