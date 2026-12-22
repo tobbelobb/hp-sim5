@@ -726,6 +726,11 @@ fn stored_theta(s: f64, base: f64, half: f64) -> f64 {
         stored_radius(s, base, half).1
     }
 }
+// A positive path shift winds the first drum and unwinds the last.
+// Both storage transforms are odd, so sign the angle in path coordinates.
+fn path_theta(theta: f64, side: usize) -> f64 {
+    if side == 0 { theta } else { -theta }
+}
 fn stored_delta(theta: f64, delta: f64, cw: bool, base: f64, half: f64, radius: f64) -> f64 {
     let d = if cw { delta } else { -delta };
     if !d.is_finite() || d.abs() <= EPS {
@@ -1189,7 +1194,7 @@ impl PhysicsWorld {
             (if cw_eff { 1.0 } else { -1.0 }) * plane_delta * (base + half)
         } else {
             let theta = stored_theta(geom_now, base, half);
-            stored_delta(theta, plane_delta, cw_eff, base, half, base + half)
+            stored_delta(path_theta(theta, side), plane_delta, cw_eff, base, half, base + half)
         };
         // In `update_attachments`, link 0 adds `shift` to stored while link `n` subtracts `shift`.
         let d_geom = if side == 0 { shift } else { -shift };
@@ -1918,6 +1923,7 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
             es[id][ent::HYBRID_KNOT_COUNT] += 1.0;
         }
         let mut geom_shifts = [0.0; 2];
+        let mut relative_turns = [ends[0].delta, ends[1].delta];
         for side in 0..2 {
             let e = ends[side];
             let (radius, theta) = radii[side];
@@ -1949,6 +1955,17 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
                 old_rel = swivel_turn(&es[ids[side]], prev, pos, old_rel);
             }
             let cw = c.cw(i + side, side == 0);
+            if hybrid(kind) && half > EPS {
+                // Integrate the drum turn relative to the exit tangent once.
+                // The radius can change during either motion on a layer ramp.
+                let tangent = arc(old_rel, new_rel, [0.0; 3], 1.0, false, normal, false);
+                relative_turns[side] = e.delta - tangent;
+                geom_shifts[side] = stored_delta(
+                    path_theta(theta, side), relative_turns[side], cw,
+                    es[ids[side]][ent::RADIUS], half, radius,
+                );
+                continue;
+            }
             geom_shifts[side] = arc(old_rel, new_rel, [0.0; 3], radius, cw, normal, false);
             // A wheel no motor turns follows the line; its rotation carries
             // no material (the row moves it, see `transport`).
@@ -2029,7 +2046,10 @@ fn update_attachments(c: &mut Cable, es: &mut [Entity], layering: bool, clamp: b
                     let cw = c.cw(i + side, side == 0);
                     let (r, t) = radii[side];
                     let angle = if hybrid(kind) {
-                        angle_shift(t, e.delta, cw, es[ids[side]][ent::RADIUS], half, shift, r)
+                        angle_shift(
+                            path_theta(t, side), relative_turns[side], cw,
+                            es[ids[side]][ent::RADIUS], half, shift, r,
+                        )
                     } else if r.abs() > EPS {
                         shift / ((if cw { 1.0 } else { -1.0 }) * r)
                     } else {
