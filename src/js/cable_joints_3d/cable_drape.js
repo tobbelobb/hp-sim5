@@ -8,7 +8,7 @@
 // one parameter a = horizontal tension / weight per length. Without friction, a
 // is the same all along the line. Lying on a surface and bending over the bed's
 // edge leave it unchanged. So the shape is a hull of catenaries over the
-// obstacles, and its length falls steadily as a grows. Bisect for a.
+// obstacles, and its length falls steadily as a grows. Search for a.
 
 export const MAX_DRAPE_POINTS = 640;
 
@@ -17,7 +17,9 @@ const TAUT = 1e4;
 // Friction and stiffness keep a real line from dropping straight down.
 const LIMP = .06;
 const BISECTIONS = 40;
+const CLOSE = 1e-4; // share of the spare length
 const RADIANS_PER_SEGMENT = .04;
+const MISS = 3e-4; // m between the curve and what is drawn. More, and sag comes and goes in jumps.
 const MAX_ARC_SEGMENTS = 24;
 const EPSILON = 1e-9;
 
@@ -122,18 +124,24 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
   const { ground, ux, uy, width, z0, z1 } = section(start, end, surfaces);
 
   let a = TAUT;
-  if (tryLayout(z0, width, z1, TAUT, ground) < length) {
+  const spare = length - tryLayout(z0, width, z1, TAUT, ground);
+  if (spare > 0) {
     // Limper than LIMP is only for narrow loops that hang free.
     const limpEnough = value => tryLayout(z0, width, z1, value, ground) >= length || (value <= LIMP && resting > 0);
     if (limpEnough(LIMP) && total <= length) {
       a = LIMP;
     } else {
       let low = total > length ? LIMP : width / 1000, high = total > length ? TAUT : LIMP;
+      let guess = 0;
       for (let i = 0; i < BISECTIONS; ++i) {
-        const middle = Math.sqrt(low * high);
+        const middle = i % 3 < 2 && guess > low && guess < high ? guess : Math.sqrt(low * high);
         if (limpEnough(middle)) low = middle; else high = middle;
+        a = middle;
+        if (Math.abs(total - length) < CLOSE * spare) break;
+        // The spare length of a line that hangs free goes as 1 / a^2.
+        guess = middle * Math.sqrt(Math.max(0, total - length + spare) / spare);
+        a = low;
       }
-      a = low;
     }
     tryLayout(z0, width, z1, a, ground);
   }
@@ -154,8 +162,8 @@ export function writeDrapedCable(points, lengths, start, end, length, surfaces) 
     }
     // Equal steps in slope put the points where the line curves.
     const from = Math.atan(Math.sinh((s0 - centre) / a)), to = Math.atan(Math.sinh((s1 - centre) / a));
-    const n = Math.min(MAX_ARC_SEGMENTS, Math.max(1, Math.ceil((to - from) / RADIANS_PER_SEGMENT)));
-    const first = Math.tan(from);
+    const first = Math.tan(from), turn = to - from, size = a * (Math.tan(to) - first);
+    const n = Math.min(MAX_ARC_SEGMENTS, Math.ceil(Math.max(turn / RADIANS_PER_SEGMENT, Math.sqrt(size * turn / (8 * MISS)))) || 1);
     for (let k = 1; k <= n; ++k) {
       const slope = Math.tan(from + (to - from) * k / n);
       put(centre + a * Math.asinh(slope), low + a * (Math.hypot(1, slope) - 1), along + a * (slope - first));

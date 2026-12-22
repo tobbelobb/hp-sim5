@@ -1291,6 +1291,7 @@ export class RenderSystem3D {
         jointSpecs.push(spec);
         if (guideStarts) {
           spec.radiusOnLine = radiusOnLine;
+          spec.stiffness = path.stiffnessPerUnitLength;
           spec.start = material;
           material += joint.restLength;
           spec.end = material;
@@ -1375,7 +1376,7 @@ export class RenderSystem3D {
     const time = world.getResource('researchClock')?.time ?? 0;
     for (const spec of jointSpecs) {
       if (this.workshop) {
-        this.workshop.moveSpan(spec.joint, spec.start, time);
+        this.workshop.moveSpan(spec.joint, spec.start, time, spec.stiffness, totalConstraintForceMagnitude(spec.joint));
         const { spanPoints, spanLengths } = this.workshop;
         const count = this.workshop.writeSpan(spec.joint);
         lines.addPolyline(spanPoints, count, spec.color, spec.radiusOnLine, spec.start, spec.end, spanLengths);
