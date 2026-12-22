@@ -14,12 +14,13 @@ import { PerformanceMonitor } from './performance-monitor.js';
 
 // The same scene construction and system order used by the production app.
 export function createHeadlessWorld(sceneText, { lineLayeringEnabled = true, closedLoopMotorsEnabled = false, kinematicMotors = false, physicsSubsteps = undefined, profiling = {}, cableSolverBackend = undefined,
-  printContact = false, scenePrimPath, requireRrfTimestep = true } = {}) {
+  printContact = false, scenePrimPath, requireRrfTimestep = true, baked = false } = {}) {
   const sceneName = sceneText.match(/defaultPrim\s*=\s*"([^"]+)"/)?.[1];
   if (!sceneName && !scenePrimPath) throw new Error('Scene has no defaultPrim');
   // Match the browser bake: changing only runtime flags leaves layered initial
-  // lengths in a supposedly unlayered world.
-  const bakedScene = bakeCableSceneUsdaSource(sceneText, lineLayeringEnabled
+  // lengths in a supposedly unlayered world. Baking without layers derives every
+  // rest length anew, so a scene with slack lines comes `baked` already.
+  const bakedScene = baked ? sceneText : bakeCableSceneUsdaSource(sceneText, lineLayeringEnabled
     ? {} : { cablePathHalfWidthOverride: 0, deriveAll: true }).source;
   const checked = validateMachineSceneSpec(readMachineSceneSpec(parseStage(OpenText(bakedScene)), scenePrimPath ?? `/World/${sceneName}`));
   if (!checked.valid) throw new Error(checked.warnings.join('\n'));

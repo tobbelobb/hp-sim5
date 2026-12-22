@@ -1,4 +1,5 @@
 #include "CanCapture.h"
+#include "DriveLink.h"
 
 #include <atomic>
 #include <chrono>
@@ -85,6 +86,11 @@ uint64_t NormaliseMasterClock(uint64_t absoluteMasterClock) noexcept
     return (absoluteMasterClock <= base) ? 0 : (absoluteMasterClock - base);
 }
 
+bool Listening() noexcept
+{
+    return gEnabled || gCaptureToMemory.load(std::memory_order_relaxed) || HostDriveLink::Connected();
+}
+
 void AppendEntry(const std::string& entry, bool flushStream = true) noexcept
 {
     if (gCaptureToMemory.load(std::memory_order_relaxed))
@@ -93,6 +99,7 @@ void AppendEntry(const std::string& entry, bool flushStream = true) noexcept
         gMemoryBuffer += entry;
         gMemoryBuffer += '\n';
     }
+    HostDriveLink::SendRow(entry);
     if (gEnabled)
     {
         std::lock_guard<std::mutex> lock(gMutex);
@@ -141,7 +148,7 @@ bool HostCanCapture::Configure(const std::filesystem::path& filePath) noexcept
 
 void HostCanCapture::LogMotion(const CanMessageBuffer& buffer) noexcept
 {
-    if (!gEnabled && !gCaptureToMemory.load(std::memory_order_relaxed)) return;
+    if (!Listening()) return;
     if (buffer.id.MsgType() != CanMessageType::movementLinearShaped)
     {
         std::cerr << "Got a MsgType that is not CanMessageType::movementLinearShaped: "
@@ -185,7 +192,7 @@ void HostCanCapture::LogMotion(const CanMessageBuffer& buffer) noexcept
 
 void HostCanCapture::LogTorqueModeChange(uint8_t driverAddress, float torqueNm) noexcept
 {
-    if (!gEnabled && !gCaptureToMemory.load(std::memory_order_relaxed)) return;
+    if (!Listening()) return;
     std::ostringstream oss;
     oss << "T," << static_cast<unsigned int>(driverAddress) << ',' << torqueNm
         << ',' << NormaliseMasterClock(ExtendNearLastTimestamp(StepTimer::GetTimerTicks()));
@@ -194,12 +201,17 @@ void HostCanCapture::LogTorqueModeChange(uint8_t driverAddress, float torqueNm) 
 
 void HostCanCapture::LogDriverDirection(uint8_t canAddress, uint8_t driver, bool forwards, uint32_t whenTicks) noexcept
 {
-    if (!gEnabled && !gCaptureToMemory.load(std::memory_order_relaxed)) return;
+    if (!Listening()) return;
     std::ostringstream oss;
     oss << "D," << static_cast<unsigned int>(canAddress) << '.' << static_cast<unsigned int>(driver)
         << ',' << (forwards ? 1 : 0)
         << ',' << NormaliseWithoutSettingBase(ExtendNearLastTimestamp(whenTicks));
     AppendEntry(oss.str(), true);
+}
+
+uint64_t HostCanCapture::Now() noexcept
+{
+    return NormaliseMasterClock(ExtendNearLastTimestamp(StepTimer::GetTimerTicks()));
 }
 
 void HostCanCapture::Reset() noexcept

@@ -1,0 +1,162 @@
+"""G28 on simulated Hangprinters: the real firmware, slack lines, and a bed that can be hit.
+
+Each run starts scripts/simulate_homing.mjs, which closes the loop between the firmware's CAN
+frames and the headless physics. A run takes one to three seconds.
+"""
+import json
+import math
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.slow
+
+ROOT = Path(__file__).resolve().parents[2]
+MACHINES = ('hp3', 'hp4', 'hp5')
+FIRMWARE = ('rrf', 'klipper')
+ANCHORS = {
+    'hp3': [(0, -1900, -280), (1645.448, 950, -280), (-1645.448, 950, -280), (0, 0, 1900)],
+    'hp5': [(0, -1900, -280), (1900, 0, -280), (0, 1900, -280), (-1900, 0, -280), (0, 0, 1900)],
+}
+ANCHORS['hp4'] = ANCHORS['hp3']
+MIN_FORCE = {('rrf', 'hp3'): 3., ('rrf', 'hp4'): 10., ('rrf', 'hp5'): 3.,
+             ('klipper', 'hp3'): 2.5, ('klipper', 'hp4'): 10., ('klipper', 'hp5'): 2.5}
+MOVER_KG = .081
+SLACK = [30, 12, 40, 8, 55]
+UP = 'G1 Z20 F6000\n'  # off the bed, so that the lines carry everything
+
+
+@pytest.fixture
+def home(firmware_simulator):
+    def run(firmware, machine, **options):
+        options = {'firmware': firmware, 'machine': machine, **options}
+        done = subprocess.run(['node', str(ROOT / 'scripts/simulate_homing.mjs'), json.dumps(options)],
+                              cwd=ROOT, env={**os.environ, 'RRF_SIMULATOR': str(firmware_simulator)},
+                              capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0, done.stderr[-3000:]
+        result = json.loads(done.stdout.splitlines()[-1])
+        print({key: value for key, value in result.items() if key != 'output'})
+        print(result['output'][-2000:])
+        return result
+    return run
+
+
+def found(result):
+    """Every time a nozzle was found: how long that took, and the expected error"""
+    return [(float(time), float(error)) for time, error in
+            re.findall(r'Found the nozzle at .* after ([\d.]+) s, to about ([\d.]+) mm', result['output'])]
+
+
+def assert_at(result, position, tolerance_mm):
+    assert math.dist(result['nozzle'][:2], position[:2]) < tolerance_mm
+    assert result['nozzle'][2] == pytest.approx(position[2], abs=.3)
+
+
+def expected_forces(firmware, machine, z, weight_kg=MOVER_KG):
+    """The lowest line forces that hold the mover still above the origin with every line at its
+    configured minimum or above, by balance of forces."""
+    minimum, weight = MIN_FORCE[firmware, machine], weight_kg * 9.81
+    *low, _top = ANCHORS[machine]
+    down = sum((z - anchor[2]) / math.dist(anchor, (0, 0, z)) for anchor in low)
+    top = max(minimum, minimum * down + weight)
+    return [(top - weight) / down] * len(low) + [top]
+
+
+def assert_forces(result, expected):
+    # One newton is a few hundredths of a millimetre of line
+    for force, wanted in zip(result['lineForcesN'], expected, strict=True):
+        assert force == pytest.approx(wanted, abs=max(1.3, .15 * wanted)), result['lineForcesN']
+
+
+@pytest.mark.parametrize('machine', MACHINES)
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_homing_from_slack_lines_with_rope_in_layers(home, firmware, machine):
+    # The firmware models layers as a smooth spiral, but the simulated radius grows in steps. That is
+    # worth up to 0.8 mm of line which no firmware setting explains.
+    result = home(firmware, machine, layered=True, scene=str(ROOT / f'tests/fixtures/homing/{machine}.usda'))
+    assert math.hypot(*result['start'][:2]) > 150 and result['start'][2] < 1
+    [(seconds, expected_error)] = found(result)
+    assert seconds < 6
+    assert expected_error < 5
+    assert_at(result, (0, 0, 0), 4)
+    assert min(result['lineForcesN']) > .5 * min(expected_forces(firmware, machine, 0))
+    # It flew high enough to see something and low enough to be safe, and did not crash into the bed
+    assert 100 < result['highestMm'] < 260
+    assert result['hardestHitMmS'] < 500
+    assert result['bedForceN'] < 4
+
+
+@pytest.mark.parametrize('machine', MACHINES)
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_a_heavy_mover_with_friction_and_wrong_weight_is_homed_precisely(home, firmware, machine):
+    result = home(firmware, machine, gcode=f'G28\n{UP}', weightKg=1.8, start={
+        'shiftMm': [60, 210, 0], 'slackMm': SLACK, 'moverMassKg': 1.5,
+    }, motor={'coulombFriction': .015, 'stictionTorque': .02, 'coggingTorque': .02})
+    [(seconds, _)] = found(result)
+    assert seconds < 6
+    assert_at(result, (0, 0, 20), 1.2)
+    assert_forces(result, expected_forces(firmware, machine, 20, 1.5))
+
+
+@pytest.mark.parametrize('machine', MACHINES)
+@pytest.mark.parametrize('firmware', FIRMWARE)
+@pytest.mark.parametrize('flex', ['F0', 'F1'])
+def test_line_tension_is_right_after_homing(home, firmware, machine, flex):
+    result = home(firmware, machine, gcode=f'M666 {flex}\nG28\n{UP}',
+                  start={'shiftMm': [-120, -150, 0], 'slackMm': SLACK})
+    assert_at(result, (0, 0, 20), 1)
+    assert_forces(result, expected_forces(firmware, machine, 20))
+
+
+@pytest.mark.parametrize('machine', MACHINES)
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_a_hanging_nozzle_is_homed_again_after_the_force_model_changed(home, firmware, machine):
+    result = home(firmware, machine, start={'shiftMm': [150, -100, 0], 'slackMm': SLACK},
+                  gcode='G28\nG1 X200 Y100 Z60 F12000\nM666 F0\nG28\nM666 F1\nG1 X0 Y0 Z20 F12000\n')
+    assert len(found(result)) == 2
+    assert_at(result, (0, 0, 20), 1)
+    assert_forces(result, expected_forces(firmware, machine, 20))
+
+
+@pytest.mark.parametrize('machine', ['hp3', 'hp4'])
+@pytest.mark.parametrize('setting', ['F2', 'S10000', 'I6:6:6:6 X60:60:60:60'])
+@pytest.mark.parametrize('by_hand', [True, False])
+def test_rrf_homing_right_after_m666_leaves_the_tension_of_the_new_settings(home, machine, setting, by_hand):
+    # By hand: homeall.g declares that the nozzle, placed at the origin, is there
+    options = {'files': {'homeall.g': 'G92 X0 Y0 Z0\n'}} if by_hand else {
+        'start': {'shiftMm': [150, -100, 0], 'slackMm': SLACK}}
+    moves = f'G28\n{UP}'
+    configured = home('rrf', machine, gcode=moves + 'G1 Z0 F6000\n' + moves, config=[f'M666 {setting}'], **options)
+    changed = home('rrf', machine, gcode=f'{moves}G1 Z0 F6000\nM666 {setting}\n{moves}', **options)
+    assert_at(changed, (0, 0, 20), 2)  # S10000 is half the real stiffness, so the position is off too
+    assert changed['lineForcesN'] == pytest.approx(configured['lineForcesN'], abs=.8, rel=.08)
+
+
+def test_rrf_homing_file_can_add_steps_around_the_built_in_homing(home):
+    result = home('rrf', 'hp3', files={'homeall.g': f'G28\n{UP}'}, start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    assert len(found(result)) == 1
+    assert 'rror' not in result['output'].split('Starting G-code')[1]
+    assert_at(result, (0, 0, 20), 1)
+
+
+@pytest.mark.parametrize('firmware', FIRMWARE)
+def test_homing_gives_up_when_the_mover_weight_is_nonsense(home, firmware):
+    # 18 times too much lifts the nozzle off, but it must not reach the top anchor
+    result = home(firmware, 'hp3', gcode=f'G28\n{UP}', weightKg=1.5,
+                  start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    assert not found(result)
+    weight_setting = {'rrf': 'M666 W', 'klipper': 'winch_mover_weight'}[firmware]
+    assert re.search(f'Homing failed: .*{weight_setting}', result['output'])
+    assert result['highestMm'] < 1750
+    assert result['machineTimeS'] < 20
+
+
+def test_rrf_does_not_move_when_homing_failed(home):
+    result = home('rrf', 'hp3', gcode=f'G28\n{UP}', config=['M569 P40.0 S0'],
+                  start={'shiftMm': [150, -100, 0], 'slackMm': SLACK})
+    assert not found(result)
+    assert 'Homing failed' in result['output']
+    assert 'insufficient axes homed' in result['output']
