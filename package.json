@@ -8,13 +8,16 @@
     "build:native": "node scripts/build_native_physics.mjs",
     "test:kinematics": "scripts/test_kinematics.sh",
     "test:physics": "node --test tests/benchmark/hp4_logo_stability.test.mjs tests/benchmark/hp4_stability.test.mjs tests/benchmark/hp4_pretension.test.mjs",
-    "test": "npm run test:physics && jest"
+    "test": "npm run test:physics && jest",
+    "lint": "bash scripts/lint.sh"
   },
   "devDependencies": {
     "@babel/core": "^7.27.1",
     "@babel/preset-env": "^7.27.2",
     "babel-jest": "^30.5.2",
     "jest": "^30.5.2",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "playwright": "^1.58.2",
     "puppeteer": "^25.19.0",
     "vite": "^6.3.5"

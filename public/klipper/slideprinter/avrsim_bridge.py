@@ -234,7 +234,7 @@ def main():
 
     # Do optional real-time pacing
     if options.pacing_rate:
-        pacing = Pacing(options.pacing_rate)
+        _pacing = Pacing(options.pacing_rate)
 
     # Setup terminal (with optional UDP mirror)
     io = TerminalIO(options.udp_host, options.udp_port)

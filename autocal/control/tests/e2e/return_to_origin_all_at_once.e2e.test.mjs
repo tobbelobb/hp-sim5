@@ -12,7 +12,7 @@ import {
   waitForRrfSimulator,
 } from '../../primitives/encoder_utils.mjs';
 import { normalizeMachineType } from '../../primitives/machine_type.mjs';
-import { applyForceModeState, returnMotorsToOriginOneAtATime, returnMotorsToOriginAllAtOnce, waitForStableEncoders } from '../../primitives/uncalibrated_actions.mjs';
+import { applyForceModeState, returnMotorsToOriginAllAtOnce, waitForStableEncoders } from '../../primitives/uncalibrated_actions.mjs';
 import { MACHINE_CONFIGS, MOTOR_IDS_BY_MACHINE, SWEEP_DEFAULTS } from '../../behaviors/sweep_data_collection.mjs';
 
 const LOW_FORCE_N = 0.001;

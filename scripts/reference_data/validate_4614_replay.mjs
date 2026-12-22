@@ -191,5 +191,8 @@ export async function runCopacabanaReplay(replay = 'planeATargets') {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   runCopacabanaReplay(process.argv[2] ?? 'planeATargets').then(result => {
     console.log(JSON.stringify(result, null, 2));
+  }).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
   });
 }

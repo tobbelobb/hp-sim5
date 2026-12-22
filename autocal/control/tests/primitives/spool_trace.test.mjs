@@ -104,7 +104,7 @@ describe('createSpoolTrace', () => {
   });
 
   test('keeps reads without a snapshot and later generations apart', () => {
-    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0);
     record('M569.3 P40.0:41.0', '[-1.00, 0.00]', 10, snapshot(1, 5, { A: [4], B: [6] }));
     record('M569.3 P40.0:41.0', '[-2.00, 0.00]', 20);
@@ -141,7 +141,7 @@ describe('createSpoolTrace', () => {
   });
 
   test('shares one location per generation across its timing clocks', () => {
-    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
+    const { record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'browser.researchClock' });
     const sampled = (step, tensions) => ({ ...snapshot(1, step, tensions),
       clock_sample: { source: 'browser.researchClock', time_ms: step * 2, generation: 1 } });
     // No reply sample: the snapshot's own clock. B has no motor yet.
@@ -178,7 +178,7 @@ describe('createSpoolTrace', () => {
 
   // Membership (which strands) is separate from availability (whether every member has a tension).
   test('fills a location once its membership is first observed, whatever tensions it had', () => {
-    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     const incomplete = snapshot(1, 1, { A: [4], B: [6, NaN] });
     incomplete.motors.push({ ...incomplete.motors[0], entity: 9 });
     record('M569.3 P40.0:41.0', '[0.00, 0.00]', 0, incomplete);
@@ -194,7 +194,7 @@ describe('createSpoolTrace', () => {
   });
 
   test('never takes a location from repeated strand identities', () => {
-    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     const repeated = snapshot(1, 1, { A: [4], B: [6, 6] });
     repeated.motors[1].strands[1].path = 0;
     repeated.motors[1].strands[1].segment = 10;
@@ -207,7 +207,7 @@ describe('createSpoolTrace', () => {
   });
 
   test('leaves an axis unread when its channels, strand identities or membership are ambiguous', () => {
-    const { trace, record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
+    const { record, forceReadings } = createSpoolTrace(['40.0', '41.0'], { clock: 'simulation', replyStamped: true });
     const strandsOfB = (step, edit) => {
       const value = snapshot(1, step, { A: [4], B: [6, 8] });
       edit(value.motors[1].strands);

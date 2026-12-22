@@ -529,7 +529,7 @@ def test_spool_history_continues_across_collector_restarts(tmp_path):
     args = Namespace(machine_type='hangprinter_3', find_radii='off', find_buildup_factor='off', rrf_config=None,
                      config=None, dataset=tmp_path / 'sweeps.json', buildup_factor=0, keep_sim_alive=False)
     collector_args = []
-    with HeadlessSimulation(args, collector_args) as service:
+    with HeadlessSimulation(args, collector_args):
         for k in (1, 2):  # each collector process is a new trace session
             subprocess.run(['node', 'autocal/control/cli/collect_sweep_data.mjs', '--machineType', 'hangprinter_3',
                             '--maxSweeps', '1', '--sweepPoints', '3', '--fixed-targets', '0', '--force-low', '1',

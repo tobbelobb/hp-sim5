@@ -2,7 +2,9 @@ import { scheduledCommandFromMessage } from '../../integrations/shared/scheduled
 
 // Keep these as Vite worker URL imports. Reverting to new URL(workerSource, import.meta.url)
 // broke preview/prod builds before by emitting worker files with unresolved relative imports.
+// oxlint-disable-next-line import/default -- Vite exports the worker URL.
 import klipperMcuCommandPlayerWorkerUrl from '../../integrations/klipper/klipperMcuCommandPlayer.js?worker&url';
+// oxlint-disable-next-line import/default -- Vite exports the worker URL.
 import rrfCanPlayerWorkerUrl from '../../integrations/rrf/rrfCanPlayer.js?worker&url';
 import simulationClockWorkerUrl from './workers/simulationClock.js?worker&url';
 

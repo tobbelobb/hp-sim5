@@ -39,8 +39,7 @@ export async function createBridge(firmware, options = {}) {
   klippyState.on('gcode-output', onGcodeOutput);
 
   try {
-    client.start();
-    await client.waitForConnection();
+    await client.start();
     await klippyState.prime();
     await klippyState.waitForReady();
   } catch (error) {

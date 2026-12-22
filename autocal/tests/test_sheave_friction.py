@@ -46,7 +46,7 @@ def _dataset(delta, *, pairs=False, sensor_bias_n=(0., 0., 0., 0.), noise_mm=0.)
         'mm_per_degree': [1.] * 5,
         'm666_before_data_collection': {'S': EA, 'W': .081, 'U': MA.tolist(), 'N': ROPES.tolist(), 'Y': GUY.tolist()},
         'force_tuning': {'force_low_n': PASSIVE_N}}, sweeps=[])
-    low, drive, sensor, passive, active = 0, 1, 3, 2, [0, 4, 1, 3]
+    low, drive, sensor, passive = 0, 1, 3, 2
     for (y, step), bias in zip(((-150., 40.), (-150., -40.), (-250., 40.), (-250., -40.)), sensor_bias_n):
         positions = [np.array([-200. * np.sign(step) + step * k, y, 300. + step * k]) for k in range(10)]
         distances = [np.linalg.norm(ANCHORS - p, axis=1) for p in positions]
