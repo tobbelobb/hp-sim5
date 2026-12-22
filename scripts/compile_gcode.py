@@ -137,7 +137,11 @@ def main(argv=None):
             print(f'RRF compilation failed (exit {error.returncode}). See diagnostics above.', file=sys.stderr)
             return 1
     else:
-        compile_klipper(args.gcode, machine['klipper_config'], target)
+        try:
+            compile_klipper(args.gcode, machine['klipper_config'], target)
+        except subprocess.CalledProcessError as error:
+            print(f'Klipper compilation failed (exit {error.returncode}). See diagnostics above.', file=sys.stderr)
+            return 1
     if target.stat().st_size == 0:
         target.unlink()
         print('The firmware sent no motor commands. Check that the job contains motion.',
