@@ -17,8 +17,13 @@ const TURN = 2 * Math.PI;
 
 export class SimulatedDrives {
   // sim: what createHeadlessWorld() returned. onStep(timeS) runs after every physics step.
-  constructor({ world, remote, dt }, { onStep = null } = {}) {
-    Object.assign(this, { world, remote, dt, onStep });
+  // faults: what goes wrong on the bus, as [{ fault, afterS, address, command }]. The last two are
+  // optional: a drive's CAN address and an ODrive command number. The faults are
+  //   "silent"          the drive neither listens nor answers any more
+  //   "undelivered"     one frame is not sent, and the firmware is told so
+  //   "emergency stop"  M112 arrives while the firmware is talking to a drive. RRF only
+  constructor({ world, remote, dt }, { onStep = null, faults = [] } = {}) {
+    Object.assign(this, { world, remote, dt, onStep, faults: [...faults] });
     this.ticksPerStep = computeTicksPerBucket(dt);
     this.stepsDone = 0;
     this.motion = new Map(); // physics step -> Map(drive -> radians)
@@ -71,6 +76,14 @@ export class SimulatedDrives {
     if (kind !== 'F' && kind !== 'R') throw new Error(`Unknown drive link line: ${line}`);
     this.advanceTo(Number(rest[0]));
     const id = parseInt(rest[1], 16), drive = this.drives.get(id >> 5);
+    const at = this.faults.findIndex(({ afterS, address, command }) => this.timeS >= afterS
+      && (address ?? id >> 5) === id >> 5 && (command ?? id & 31) === (id & 31));
+    if (at >= 0) {
+      const { fault } = this.faults[at];
+      if (fault === 'silent') return '-';
+      this.faults.splice(at, 1);
+      return fault;
+    }
     if (!drive) return '-';
     return kind === 'R' ? this._read(drive, id & 31) : this._write(drive, id & 31, Buffer.from(rest[2] ?? '', 'hex'));
   }
@@ -147,9 +160,9 @@ export class SimulatedDrives {
   }
 }
 
-// Serve the drives on a Unix socket path or a TCP port. Resolves to the net.Server; errors in the
+// Serve the drives on a Unix socket path. Resolves to the net.Server; errors in the
 // simulation reach onError, since the firmware only notices that its connection closed.
-export async function serveDriveLink(drives, address, onError = error => { throw error; }) {
+export async function serveDriveLink(drives, path, onError = error => { throw error; }) {
   const server = net.createServer(socket => {
     let pending = '';
     socket.setEncoding('latin1');
@@ -169,6 +182,6 @@ export async function serveDriveLink(drives, address, onError = error => { throw
       }
     });
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(address, resolve); });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(path, resolve); });
   return server;
 }
