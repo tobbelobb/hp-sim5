@@ -92,6 +92,12 @@ try {
         }
     }
     await bridge.sendGCode(origin);
+    await writeFile(join(vsd, 'gcodes/live.g'), 'G1 X80 F600\n');
+    const unsupported = /Live SD printing.*M98.*compile_gcode/;
+    assert.match((await bridge.sendGCode('M32 "live.g"')).reply, unsupported);
+    assert.doesNotMatch((await bridge.sendGCode('M23 "live.g"')).reply, /Error/);
+    assert.match((await bridge.sendGCode('M24')).reply, unsupported);
+    assert.match((await bridge.sendGCode('M114')).reply, /X:0\.000/);
     const move = await bridge.sendGCode(xyMove);
     assert.deepEqual(move.motion.map(command => [command.canAddress, command.driver, command.steps]), [
         [40, 0, 800],
@@ -130,6 +136,12 @@ try {
     assert.ok(directions(restored).some(([driver, forwards]) => driver === '40.1' && forwards === '1'));
     await bridge.sendGCode('G1 Y5 F600');
     near(physicalY(), -400, 'Y forwards again: back 800 steps from 400');
+
+    await writeFile(join(vsd, 'sys/pulse.g'), 'M569.4 P40.0 T0.05\nG4 P500\nM569.4 P40.0 T0\n');
+    const pulse = await bridge.sendGCode('M98 P"pulse.g"');
+    const ticks = pulse.rawMotionLines.filter(line => line.startsWith('T,')).map(line => Number(line.split(',')[3]));
+    assert.equal(ticks.length, 2);
+    near(ticks[1] - ticks[0], 375000, 'half-second pulse in firmware ticks', 1500);
 
     // Also exercise the full seven-bit address in a batch capture.
     const highAddressConfig = config.replaceAll('40.', '104.');

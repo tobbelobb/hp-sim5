@@ -168,6 +168,19 @@ test('RRF CSV and compressed .can encode the same 13-step timestamp gap, angles 
   }
 });
 
+test('timed torque waits for the second axis and lasts through a dwell even without later motion', async () => {
+  const csv = [
+    '0,40,0,3000,0,0,10,0,0',
+    '1,41,3000,3000,0,0,10,0,0',
+    'T,40.0,0.05,6000',
+    'T,40.0,0,381000',
+  ].join('\n');
+  const messages = await runRrfFixture(csv, FileFormat.RRF_CAN);
+  expect(messages[4]).toMatchObject({ command: { type: 'SetTorqueMode', axis: 'A' } });
+  expect(countSteps(messages.slice(5, -2))).toBe(249);
+  expect(messages.at(-2)).toMatchObject({ command: { type: 'SetPositionMode', axis: 'A' } });
+});
+
 test('untimestamped CSV torque/position rows attach to the frontier bucket without shifting moves', async () => {
   const csv = [
     'T,40.0,0.05',

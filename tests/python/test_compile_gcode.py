@@ -124,3 +124,33 @@ def test_klipper_preserves_long_idle_before_extrusion(tmp_path, motion, seconds)
         tick += entry['steps'] if entry['type'] == 'Idle' else 1
     assert tick * 0.002 == pytest.approx(seconds + 3, abs=0.3)
     assert max(b - a for a, b in zip(extrusion, extrusion[1:])) == pytest.approx(seconds, abs=0.2)
+
+
+@pytest.mark.parametrize('before,change', [
+    ('', 'M666 F0'),
+    ('M666 F0', 'M666 F1'),
+    ('G1 Z50 F6000', 'WINCH_RESET_SPOOL_HISTORY'),
+])
+def test_klipper_winch_change_preserves_motor_angles(tmp_path, before, change):
+    problem = compile_gcode.missing_prerequisite('klipper')
+    if problem or not shutil.which('node'):
+        pytest.skip(problem or 'Playback needs Node')
+
+    def final_angles(name, barrier):
+        job = tmp_path / f'{name}.gcode'
+        job.write_text(f'G28\n{before}\nG1 X100 F3000\n{barrier}\n{change}\nG1 X25\n')
+        assert compile_gcode.main([str(job), '--machine', 'hp4', '--firmware', 'klipper']) == 0
+        schedule = job.with_suffix('.json')
+        subprocess.run(['node', 'scripts/headless_commands.mjs', str(job.with_suffix('.serial')),
+                        str(schedule)], cwd=ROOT, check=True)
+        angles = {}
+        for entry in json.loads(schedule.read_text()):
+            for move in entry.get('commands', [entry]):
+                angles.update({axis: move[axis] for axis in 'ABCD' if axis in move})
+        assert set(angles) == set('ABCD')
+        return angles
+
+    # Re-enabling an already running motor forces Klipper to generate all
+    # pending steps without changing the winch model or commanding a move.
+    reference = final_angles('reference', 'SET_STEPPER_ENABLE STEPPER=stepper_a ENABLE=1')
+    assert final_angles('ordinary', '') == pytest.approx(reference, abs=1e-9)

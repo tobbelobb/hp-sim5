@@ -126,6 +126,11 @@ line-layering options. To launch HP3 with line layering, run
   remote driver adds another row stamped when it runs. CAN logs from `--gcode`
   runs carry the same rows (see `integrations/rrf/README.md`).
 
+Live capture covers one HTTP command, including any macros it runs. The
+server refuses background SD printing (`M32` or `M23` followed by `M24`)
+because motion after the reply would be lost. Run a macro with `M98` or
+compile a print file with `scripts/compile_gcode.py`.
+
 #### Example Usage
 
 ```bash

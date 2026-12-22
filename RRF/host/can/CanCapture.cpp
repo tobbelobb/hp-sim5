@@ -18,6 +18,7 @@
 #include <CanMessageFormats.h>
 #include <HostTiming.h>
 #include <RepRapFirmware.h>
+#include <Movement/StepTimer.h>
 
 namespace
 {
@@ -186,7 +187,8 @@ void HostCanCapture::LogTorqueModeChange(uint8_t driverAddress, float torqueNm) 
 {
     if (!gEnabled && !gCaptureToMemory.load(std::memory_order_relaxed)) return;
     std::ostringstream oss;
-    oss << "T," << static_cast<unsigned int>(driverAddress) << ',' << torqueNm;
+    oss << "T," << static_cast<unsigned int>(driverAddress) << ',' << torqueNm
+        << ',' << NormaliseMasterClock(ExtendNearLastTimestamp(StepTimer::GetTimerTicks()));
     AppendEntry(oss.str(), true);
 }
 
