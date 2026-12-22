@@ -16,6 +16,10 @@ A live reply and a recording are read the same way (`RrfCanPlayer._playCsvUnit`)
 
 `RrfHttpBridge` takes directions only from these rows. Each reply is the authority for its own G-code: nothing carries over from earlier replies or from the config. A live reply whose moves name a driver without a stated direction fails, and so does an `M569.3` whose own reply does not state the queried driver's direction. Nothing is assumed. For older recordings without `D` rows, playback (`headless_commands.mjs`, browser jobs) takes directions from the config's `M569 S` lines, and drivers the config never sets run forwards, as in RRF. The Klipper bridge applies `dir_pin: !` the same way on the live API path.
 
+# Torque changes
+
+`T,<driver>,<torque Nm>,<tick>` applies at the indicated step clock tick on the same timeline as moves. Zero torque returns the driver to position mode. Within a macro, a dwell between these rows holds the torque even if no motor moves. Live playback removes gaps between HTTP replies, so send the whole pulse in one macro. Older three-field rows apply at the next unplayed step. Use CSV for torque captures because the binary format cannot store these controls.
+
 # Lost live motion replies
 
 The host sends the complete CAN capture after the HTTP headers. Memory use grows with the largest command or macro in progress. If a reply is lost, cut short or times out, the live bridge stops sending G-code because RRF may already have moved. Discard the affected run. Restart RRF in its initial configuration and use `HPSIM_RESET` in the terminal with the simulator connected. Wait for acknowledgement before starting again. The reset clears simulator state only. Without a WebSocket link, restart the terminal as well.

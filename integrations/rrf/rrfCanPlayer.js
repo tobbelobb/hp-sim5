@@ -213,13 +213,17 @@ export class RrfCanPlayer extends StepBucketPlayer {
         await this.pacer.endStep(entry);
     }
 
-    _handleMovement(row) {
+    _playbackTick(when) {
         if (this.anchorPending) {
             // Start the live reply at the next bucket, preserving its phase within that bucket.
             this.anchorPending = false;
-            this.tickShift = (this.nextBucketToEmit - Math.floor(row.whenToExecute / this.ticksPerBucket)) * this.ticksPerBucket;
+            this.tickShift = (this.nextBucketToEmit - Math.floor(when / this.ticksPerBucket)) * this.ticksPerBucket;
         }
-        const startTick = row.whenToExecute + this.tickShift;
+        return when + this.tickShift;
+    }
+
+    _handleMovement(row) {
+        const startTick = this._playbackTick(row.whenToExecute);
         const { motorId, accelTicks, steadyTicks, decelTicks, steps: logicalSteps, isExtruder } = row;
         const steps = logicalSteps !== 0 && !this._directionAt(motorId, row.whenToExecute) ? -logicalSteps : logicalSteps;
         const axis = this._assignAxisName(motorId);
@@ -259,16 +263,19 @@ export class RrfCanPlayer extends StepBucketPlayer {
         const parts = line.split(',');
         const d = parts.length >= 3 ? parseRrfDriveSpecifier(parts[1]) : null;
         const torqueNm = parts.length >= 3 ? Number(parts[2]) : NaN;
-        return d && Number.isFinite(torqueNm) ? { motorId: rrfMotorId(d.canAddress, d.driver), torqueNm } : null;
+        const when = Number(parts[3]);
+        return d && Number.isFinite(torqueNm) ? { motorId: rrfMotorId(d.canAddress, d.driver), torqueNm, when } : null;
     }
 
-    // Untimestamped controls apply in order before a Move in the same bucket.
-    _handleTorque({ motorId, torqueNm }) {
+    _handleTorque({ motorId, torqueNm, when }) {
         const axis = this._assignAxisName(motorId);
         const cmd = Math.abs(torqueNm) < 1e-9
             ? { type: 'SetPositionMode', axis, driver: motorId }
             : { type: 'SetTorqueMode', axis, driver: motorId, torqueNm };
-        const bucketIdx = this.nextBucketToEmit;
+        // Legacy rows lack a tick and apply at the next unplayed step.
+        const bucketIdx = Number.isSafeInteger(when) && when >= 0
+            ? Math.max(this.nextBucketToEmit, Math.floor(this._playbackTick(when) / this.ticksPerBucket))
+            : this.nextBucketToEmit;
         const controls = this.bucketControls.get(bucketIdx) || [];
         controls.push(cmd);
         this.bucketControls.set(bucketIdx, controls);
