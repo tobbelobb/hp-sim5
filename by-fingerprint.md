@@ -8,6 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 afc992632da76e5441d5 | 2026-12-22T10:30 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 16d4a91c047b831b95ce | 2026-12-22T09:56 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 3ec472b4a16ee235ea64 | 2026-12-21T15:38 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 84c3615c644e7e5b57e4 | 2026-12-21T14:54 | 2/2 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
@@ -150,6 +151,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:30 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 e41fc84a571fefeb2fc6 | 2026-12-22T09:56 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 fbbb64f6a9be3d36cc5f | 2026-12-21T15:38 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 0f3d4134fbf86e2c9c73 | 2026-12-21T14:54 | 2/2 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
@@ -292,6 +294,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 2063f467cb22ada38a7c | 2026-12-22T10:30 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 08b23a0714b20933ab9d | 2026-12-22T09:56 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 7812e42f52a0255065ca | 2026-12-21T15:38 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 8bcc8e5d6684e6d2bb19 | 2026-12-21T14:54 | 2/2 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
@@ -434,6 +437,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:30 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 2068432cc5ba72ef9d92 | 2026-12-22T09:56 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 e53c99fe48d6d52a3e2e | 2026-12-21T15:38 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 9ab1410ecb7a1e06b9f7 | 2026-12-21T14:54 | 2/2 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
@@ -576,6 +580,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 8a202c5c41d263f26c12 | 2026-12-22T10:30 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 4eea55fd0e4d08e3251f | 2026-12-22T09:56 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 ef041b306dc77e9d6205 | 2026-12-21T15:38 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 6a89eb6b742a0fe0e3f6 | 2026-12-21T14:54 | 2/2 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
@@ -643,6 +648,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 9d213e59cd4f7e373f15 | 2026-12-22T10:30 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 1c5f5d5808d043ebedd5 | 2026-12-22T09:56 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 b35cc716821fdb944523 | 2026-12-21T15:38 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 9c02f7f6361e33031d7c | 2026-12-21T14:54 | 2/2 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
@@ -710,6 +716,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 120416e4c9 | v2 244b5ba91fbf3bd315b3 | 2026-12-22T10:30 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 5e8248a26f6a3c8591c7 | 2026-12-22T09:56 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
 | 65b18a3662 | v2 17769504bc10f95f5594 | 2026-12-21T15:38 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Check bed clearance and cable geometry across all print installations |
 | 80b51deeb4 | v2 6a31a8b96365559bc41c | 2026-12-21T14:54 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #237 from tobbelobb/t3/fix-unreviewed-main-commits |
