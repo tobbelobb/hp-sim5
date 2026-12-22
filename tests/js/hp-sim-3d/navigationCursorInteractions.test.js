@@ -129,3 +129,21 @@ describe('hp-sim navigation cursor interactions', () => {
     expect(shouldHideNavigationCursorOnClick({ navigationCursorActive: false, clickDetail: 3 })).toBe(false);
   });
 });
+
+test('browser modifiers leave shortcuts and their default actions alone', () => {
+  const document = { addEventListener(name, fn) { this[name] = fn; } };
+  const resetBtn = { click: jest.fn() };
+  createViewController({
+    document, window: { addEventListener() {} }, dom: { resetBtn },
+    state: { view: { scale: 1 } }, runtime: { isStageReady: () => false },
+  }).bindUi();
+  const event = { key: 'r', preventDefault: jest.fn() };
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+    document.keydown({ ...event, [modifier]: true });
+  }
+  expect(resetBtn.click).not.toHaveBeenCalled();
+  expect(event.preventDefault).not.toHaveBeenCalled();
+  document.keydown(event);
+  expect(resetBtn.click).toHaveBeenCalledTimes(1);
+  expect(event.preventDefault).toHaveBeenCalledTimes(1);
+});

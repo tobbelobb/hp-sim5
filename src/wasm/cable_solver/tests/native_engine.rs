@@ -475,3 +475,38 @@ fn an_unpowered_rotor_keeps_damping_at_the_accepted_speed() {
         assert!((e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * speed).abs() < 1e-12);
     }
 }
+
+#[test]
+fn torque_free_tumbling_conserves_world_momentum_and_energy() {
+    for speed in [5.0, 250.0] {
+        let mut e = entity(0.0, 0.0);
+        e[ent::COMPONENTS] = (comp::BODY | comp::OMEGA | comp::INERTIA) as f64;
+        e[ent::ROTATES] = 1.0;
+        for (i, inertia) in [1.0, 1.0, 2.0].into_iter().enumerate() {
+            e[ent::INERTIA + 4 * i] = inertia;
+            e[ent::INV_INERTIA + 4 * i] = 1.0 / inertia;
+        }
+        e[ent::ANGULAR_VELOCITY] = speed;
+        e[ent::ANGULAR_VELOCITY + 2] = speed;
+        let mut w = world(vec![e], vec![]);
+        for _ in 0..500 {
+            w.step(0.002).unwrap();
+            let e = &w.entities[0];
+            let q = &e[ent::ORIENTATION..];
+            let omega = &e[ent::ANGULAR_VELOCITY..];
+            // I_world = identity + n nᵀ for the rotated symmetry axis n.
+            let n = [
+                2.0 * (q[0] * q[2] + q[1] * q[3]),
+                2.0 * (q[1] * q[2] - q[0] * q[3]),
+                1.0 - 2.0 * (q[0] * q[0] + q[1] * q[1]),
+            ];
+            let axial = (0..3).map(|i| n[i] * omega[i]).sum::<f64>();
+            let momentum = [0, 1, 2].map(|i| omega[i] + axial * n[i]);
+            for (l, expected) in momentum.iter().zip([speed, 0.0, 2.0 * speed]) {
+                assert!((l - expected).abs() < 1e-9 * speed);
+            }
+            let twice_energy = (0..3).map(|i| momentum[i] * omega[i]).sum::<f64>();
+            assert!((twice_energy / (3.0 * speed * speed) - 1.0).abs() < 1e-9);
+        }
+    }
+}

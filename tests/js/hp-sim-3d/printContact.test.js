@@ -211,3 +211,12 @@ test('a seam in an overhead span cannot preload its roof after leaving a lower c
   expect(hit.face).toBe(-1);
   expect(hit.rest).toBeCloseTo(-b.z, 12);
 });
+
+test('a nozzle rise starts a new course within the previous footprint', () => {
+  const bed = new PrintSurface({ width: .002, height: .001 });
+  bed.deposit({ pos: [0, 0, .001] }, 0);
+  const next = { pos: [.0001, 0, .002] };
+  bed.deposit(next, .002);
+  expect(next.landedPos[2]).toBeCloseTo(.0015, 9);
+  expect(bed.at(0, 0).top).toBeCloseTo(.002, 9);
+});
