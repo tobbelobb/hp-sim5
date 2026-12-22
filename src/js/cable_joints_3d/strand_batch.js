@@ -3,6 +3,7 @@ import * as THREE from 'three';
 // Expand a unit tube on the GPU. The two w components are material coordinates
 // along the line, so the weave moves with paid-out material even on a fixed span.
 const STRIDE = 12;
+export const LINE_RADIUS = .00078;
 
 // Shared by lines and beads. RIBBON draws one quad that faces the viewer (or
 // the light, in the shadow map). At a few pixels wide it looks like the tube.
@@ -224,12 +225,14 @@ export class StrandBatch {
     if (chunk.box) this._grow(chunk, x, y, z, a[i+11]);
   }
 
-  addPolyline(points, count, color, radius, start, end) {
-    const step = (end - start) / (count - 1);
+  // `lengths` holds the length of line up to each point, if they are uneven.
+  addPolyline(points, count, color, radius, start, end, lengths = null) {
+    const scale = (end - start) / (lengths ? lengths[count-1] || 1 : count - 1);
+    const at = i => start + scale * (lengths ? lengths[i] : i);
     for (let i = 1; i < count; ++i) {
       const j = i * 3;
-      this.add(points[j-3], points[j-2], points[j-1], start + (i-1)*step,
-        points[j], points[j+1], points[j+2], start + i*step, radius || .00078, color);
+      this.add(points[j-3], points[j-2], points[j-1], at(i-1),
+        points[j], points[j+1], points[j+2], at(i), radius || LINE_RADIUS, color);
     }
   }
 
@@ -319,7 +322,7 @@ export class TurnBatch {
     }
     const a = this.buffer.array, i = this.count++ * STRIDE;
     const rgb = this.palette.rgb(color);
-    const next = [centre.x, centre.y, centre.z, ringRadius, normal.x, normal.y, normal.z, 0, rgb[0], rgb[1], rgb[2], radius || .00078];
+    const next = [centre.x, centre.y, centre.z, ringRadius, normal.x, normal.y, normal.z, 0, rgb[0], rgb[1], rgb[2], radius || LINE_RADIUS];
     for (let k = 0; k < STRIDE; ++k) {
       const value = Math.fround(next[k]);
       if (a[i+k] !== value) { a[i+k] = value; this.changed = true; }

@@ -1,5 +1,6 @@
 import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
+import { MAX_DRAPE_POINTS } from '../../src/js/cable_joints_3d/cable_drape.js';
 import { SpoolStateComponent } from './hangprinter_spools.js';
 import { InputSystem } from './hangprinter_input.js';
 import { FULL_STEPS_PER_SLIP } from './motor-diagnostics.js';
@@ -58,7 +59,7 @@ export function bindPartLabel({ document, world, dom, now = () => performance.no
   };
   const label = add('');
   const skips = new Map();
-  const span = new Float32Array(3 * 256);
+  const span = new Float32Array(3 * MAX_DRAPE_POINTS);
   let from, to;
   const inputs = () => world.systems.find(system => system instanceof InputSystem);
   let pointer = null, force = null, subject = null, lastText = 0, lastSkipCheck = 0, generation;

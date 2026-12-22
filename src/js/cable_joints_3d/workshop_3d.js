@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PositionComponent } from './ecs.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
 import { WorkshopMounts } from './workshop_mounts.js';
-import { Deposits, StrandBatch, TurnBatch } from './strand_batch.js';
+import { Deposits, LINE_RADIUS, StrandBatch, TurnBatch } from './strand_batch.js';
+import { MAX_DRAPE_POINTS, writeDrapedCable } from './cable_drape.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LIGHT_OFFSET = new THREE.Vector3(-2, 1.5, 3);
@@ -110,6 +111,9 @@ export class Workshop3D {
     this.aluminium = new THREE.MeshStandardMaterial({ color: 0xb8bec2, metalness: .74, roughness: .37 });
     this.parts = [];
     this.axis = new THREE.Vector3();
+    this.spanPoints = new Float32Array(MAX_DRAPE_POINTS * 3);
+    this.spanLengths = new Float32Array(MAX_DRAPE_POINTS);
+    this.rest = { floorZ: 0, bed: { z: 0, halfX: 0, halfY: 0 } };
     this.texture = stone();
     this.texture.repeat.set(28,28);
     this.texture.anisotropy = 4;
@@ -223,6 +227,11 @@ export class Workshop3D {
       this.plinth.position.z = this.floor.position.z + height/2;
       this.plinth.scale.set(this.bed.scale.x*.86, this.bed.scale.y*.86, height);
     }
+    // Lines are drawn at least a pixel or so wide. Lay them that much higher
+    // too, or the surface hides half of a line seen from afar.
+    const lift = Math.max(LINE_RADIUS, px*.67*r.camera.position.distanceTo(r._getViewTarget()));
+    this.rest.floorZ = this.floor.position.z + lift;
+    Object.assign(this.rest.bed, { z: lift, halfX: this.bed.scale.x/2 + lift, halfY: this.bed.scale.y/2 + lift });
     const reach = r.stage.floor.scale.x/6;
     this.pool.reach.value.set(reach*.75, reach*2.6);
     this._aimShadows(r);
@@ -241,6 +250,17 @@ export class Workshop3D {
     }
     for (let i = this.used; i < this.parts.length; ++i) this.parts[i].visible = false;
     for (const {mesh} of Object.values(r.machineDetails.pools)) mesh.castShadow = true;
+  }
+
+  // The free span of a line, resting on the bed and the floor where it reaches
+  // them. Fills spanLengths to match, and returns the number of points.
+  writeSpan(joint, points = this.spanPoints) {
+    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
+    const moving = this.render._stageMovingMembers;
+    // Lines between fixed guides below the surface run around or under the bed.
+    const above = a.z > 0 || b.z > 0 || moving.has(joint.entityA) || moving.has(joint.entityB);
+    return writeDrapedCable(points, this.spanLengths, a, b, joint.restLength,
+      { floorZ: this.rest.floorZ, bed: above ? this.rest.bed : null }, joint.entityA*31 + joint.entityB);
   }
 
   dispose() {
