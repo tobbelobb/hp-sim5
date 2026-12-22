@@ -323,3 +323,40 @@ test('rejected motion fails the collection until hp-sim acknowledges a reset, ig
     context.close();
   }
 });
+
+test.each([
+  ['lost', async () => { throw new Error('fetch failed'); }],
+  ['truncated', async () => ({ ok: true, text: async () => { throw new Error('terminated'); } })],
+  ['timed out in firmware', async () => ({ ok: true, text: async () => 'Error: Command timed out' })],
+])('a reply that was %s stops firmware commands until reset acknowledgement', async (_, fail) => {
+  const context = createGcodeBridge({ wsPort: 0, quiet: true });
+  let calls = 0;
+  context.bridge.fetchImpl = async () => {
+    calls += 1;
+    return calls === 1 ? fail() : { ok: true, text: async () => 'ok' };
+  };
+  try {
+    await expect(context.sendGcodeLine('G1 X400')).rejects.toThrow(/RRF reply failed.*HPSIM_RESET/);
+    await expect(context.sendGcodeLine('G1 X0')).rejects.toThrow(context.motionGuard.fault);
+    expect(calls).toBe(1);
+    const { session } = context.motionGuard.prepare({ type: 'reset' });
+    context.motionGuard.observe({ type: 'reset_ack', session });
+    expect((await context.sendGcodeLine('M114')).reply).toBe('ok');
+  } finally {
+    context.close();
+  }
+});
+
+test('a refused connection leaves the terminal free to start RRF and retry', async () => {
+  const context = createGcodeBridge({ wsPort: 0, quiet: true });
+  try {
+    context.bridge.fetchImpl = async () => {
+      throw new Error('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    };
+    await expect(context.sendGcodeLine('M115')).rejects.toThrow('fetch failed');
+    context.bridge.fetchImpl = async () => ({ ok: true, text: async () => 'ready' });
+    expect((await context.sendGcodeLine('M115')).reply).toBe('ready');
+  } finally {
+    context.close();
+  }
+});

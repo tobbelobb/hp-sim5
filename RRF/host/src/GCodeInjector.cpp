@@ -1,6 +1,7 @@
 #include "GCodeInjector.h"
 
 #include <chrono>
+#include <utility>
 
 #include <GCodes/GCodes.h>
 #include <GCodes/GCodeBuffer/GCodeBuffer.h>
@@ -42,7 +43,7 @@ std::string GCodeInjector::ExecuteBlocking(const std::string& gcode, uint32_t ti
         return "Error: Command timed out";
     }
 
-    return cmd->response;
+    return std::move(cmd->response);
 }
 
 void GCodeInjector::ProcessPending()

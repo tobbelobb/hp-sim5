@@ -177,7 +177,7 @@ async function handleGcodeLine(line) {
     try {
       result = await bridgeContext.sendGcodeLine(trimmed);
     } catch (err) {
-      if (!isRrfServerUnavailableError(err)) throw err;
+      if (bridgeContext.motionGuard.fault || !isRrfServerUnavailableError(err)) throw err;
       await ensureRrfServerReady({ forceStart: true });
       result = await bridgeContext.sendGcodeLine(trimmed);
     }
