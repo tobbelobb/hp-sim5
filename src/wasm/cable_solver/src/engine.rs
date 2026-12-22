@@ -1500,7 +1500,7 @@ impl PhysicsWorld {
         self.sync_shared(None);
         self.previous();
         self.motors(dt, false);
-        self.integrate(dt);
+        let free = self.integrate(dt)?;
         self.sync_bodies(false);
         let layering = self.options[opt::LAYERING] != 0.0;
         for c in &self.cables {
@@ -1550,7 +1550,7 @@ impl PhysicsWorld {
         self.constraints(solver_dt)?;
         self.elongation_hysteresis(solver_dt);
         self.sync_bodies(true);
-        self.velocities(dt);
+        self.velocities(dt, &free);
         solver::arrest_bed_rebound(&mut self.entities);
         solver::contact_friction(&mut self.entities, dt, self.options[opt::BED_FRICTION]);
         self.motors(dt, true);
@@ -1599,14 +1599,15 @@ impl PhysicsWorld {
             }
         }
     }
-    fn integrate(&mut self, dt: f64) {
+    fn integrate(&mut self, dt: f64) -> Result<Vec<(usize, Q)>, StepError> {
+        let mut free = Vec::new();
         let gravity = v(&self.options, opt::GRAVITY);
         let frames: Vec<Q> = self
             .entities
             .iter()
             .map(|e| if e[ent::HAS_PREV_ORIENTATION] != 0.0 { q(e, ent::PREV_ORIENTATION) } else { q(e, ent::ORIENTATION) })
             .collect();
-        for e in &mut self.entities {
+        for (id, e) in self.entities.iter_mut().enumerate() {
             if e[ent::PARENT] < 0.0 {
                 if has(e, VEL | GRAVITY) && has(e, VEL) && has(e, GRAVITY) {
                     let vel = add(v(e, ent::VELOCITY), scale(gravity, dt));
@@ -1638,6 +1639,14 @@ impl PhysicsWorld {
             let omega = v(e, ent::ANGULAR_VELOCITY);
             let speed = length(omega);
             if speed > 1e-12 {
+                if e[ent::PARENT] < 0.0 && has(e, BODY) && has(e, INERTIA) && !has(e, SPOOL)
+                    && [0, 4, 8].iter().all(|i| e[ent::INV_INERTIA + i] > 0.0)
+                {
+                    let orientation = free_rotation(e, omega, dt)?;
+                    put_q(e, ent::ORIENTATION, orientation);
+                    free.push((id, orientation));
+                    continue;
+                }
                 let a = qnorm(mul(
                     axis_angle(scale(omega, 1.0 / speed), speed * dt),
                     q(e, ent::ORIENTATION),
@@ -1645,6 +1654,7 @@ impl PhysicsWorld {
                 put_q(e, ent::ORIENTATION, a);
             }
         }
+        Ok(free)
     }
     fn sync_bodies(&mut self, mounted_only: bool) {
         for e in &mut self.entities {
@@ -1726,12 +1736,14 @@ impl PhysicsWorld {
             }
         }
     }
-    fn velocities(&mut self, dt: f64) {
+    fn velocities(&mut self, dt: f64, free: &[(usize, Q)]) {
+        let mut predictions = free.iter().copied().peekable();
         if dt <= EPS {
             return;
         }
         for id in 0..self.entities.len() {
             let mut e = self.entities[id];
+            let predicted = predictions.next_if(|&(body, _)| body == id);
             let parent = e[ent::PARENT];
             if parent >= 0.0 && !has(&e, SPOOL) {
                 continue;
@@ -1758,13 +1770,20 @@ impl PhysicsWorld {
                 } else {
                     (q(&e, ent::ORIENTATION), q(&e, ent::PREV_ORIENTATION))
                 };
-                let mut delta = qnorm(mul(current, qnorm(conj(previous))));
+                // Recover only the constraint correction on top of the free
+                // end velocity. The total turn gives a step average instead.
+                let start = predicted.map_or(previous, |(_, orientation)| orientation);
+                let mut delta = qnorm(mul(current, qnorm(conj(start))));
                 if delta[3] < 0.0 {
                     delta = delta.map(|x| -x);
                 }
                 let sine = length([delta[0], delta[1], delta[2]]);
                 let angle = 2.0 * atan2(sine, delta[3].clamp(-1.0, 1.0));
-                let mut omega = if sine <= 1e-12 || angle <= EPS {
+                // Even a tiny constraint turn can cancel the predicted spin.
+                // Use the small-angle limit instead of discarding that impulse.
+                let mut omega = if predicted.is_some() && angle <= EPS {
+                    scale([delta[0], delta[1], delta[2]], 2.0 / dt)
+                } else if sine <= 1e-12 || angle <= EPS {
                     [0.0; 3]
                 } else {
                     scale([delta[0], delta[1], delta[2]], angle / (dt * sine))
@@ -1772,12 +1791,52 @@ impl PhysicsWorld {
                 if parent >= 0.0 {
                     omega = rotate(q(&self.entities[parent as usize], ent::ORIENTATION), omega);
                 }
+                if predicted.is_some() {
+                    omega = add(omega, v(&e, ent::ANGULAR_VELOCITY));
+                }
                 put_v(&mut e, ent::ANGULAR_VELOCITY, omega);
             }
             self.entities[id] = e;
         }
     }
 }
+/// Implicit midpoint for body momentum p' = p × I⁻¹p preserves both
+/// quadratic invariants. The matching Cayley turn keeps R p fixed in space.
+fn free_rotation(e: &mut Entity, omega: V, dt: f64) -> Result<Q, StepError> {
+    let mut orientation = q(e, ent::ORIENTATION);
+    let mut p = matrix_vec(e, ent::INERTIA, rotate(conj(orientation), omega));
+    let mut remaining = dt;
+    let mut h = dt;
+    while remaining > 0.0 {
+        let mut mid = p;
+        let mut turn = None;
+        for _ in 0..24 {
+            let half = scale(matrix_vec(e, ent::INV_INERTIA, mid), 0.5 * h);
+            let next = add(p, cross(mid, half));
+            if length(sub(next, mid)) <= 1e-14 * length(p) {
+                turn = Some(qnorm([half[0], half[1], half[2], 1.0]));
+                break;
+            }
+            mid = next;
+        }
+        let Some(delta) = turn else {
+            // Fast spins may need smaller rotation steps for convergence.
+            h *= 0.5;
+            if h < dt / 1024.0 {
+                return Err(StepError::Unconverged);
+            }
+            continue;
+        };
+        orientation = qnorm(mul(orientation, delta));
+        p = rotate(conj(delta), p);
+        remaining -= h;
+        h = h.min(remaining);
+    }
+    let end = rotate(orientation, matrix_vec(e, ent::INV_INERTIA, p));
+    put_v(e, ent::ANGULAR_VELOCITY, end);
+    Ok(orientation)
+}
+
 fn project_spool(e: &mut Entity) {
     // Project the relative quaternion onto the shaft's twist directly.
     let reference = qnorm(q(e, ent::SPOOL_REFERENCE_ORIENTATION));
