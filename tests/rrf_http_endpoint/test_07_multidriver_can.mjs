@@ -91,6 +91,11 @@ try {
             await delay(100);
         }
     }
+    await writeFile(join(vsd, 'sys/bad.g'), 'G1 X{var.missing}\n');
+    assert.match((await bridge.sendGCode('M98 P"bad.g"')).reply, /bad.g line 1.*unknown variable/);
+    await bridge.sendGCode('G4 P200');
+    await bridge.sendGCode('G4 S{1+1}');
+    assert.deepEqual(spoolCommands.splice(0), [{ type: 'Idle', steps: 100 }, { type: 'Idle', steps: 1000 }]);
     await bridge.sendGCode(origin);
     await writeFile(join(vsd, 'gcodes/live.g'), 'G1 X80 F600\n');
     const unsupported = /Live SD printing.*M98.*compile_gcode/;
@@ -139,6 +144,7 @@ try {
 
     await writeFile(join(vsd, 'sys/pulse.g'), 'M569.4 P40.0 T0.05\nG4 P500\nM569.4 P40.0 T0\n');
     const pulse = await bridge.sendGCode('M98 P"pulse.g"');
+    assert.equal(pulse.dwellMs, undefined);
     const ticks = pulse.rawMotionLines.filter(line => line.startsWith('T,')).map(line => Number(line.split(',')[3]));
     assert.equal(ticks.length, 2);
     near(ticks[1] - ticks[0], 375000, 'half-second pulse in firmware ticks', 1500);
