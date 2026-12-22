@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PositionComponent } from './ecs.js';
 import { ExtruderComponent } from '../../../hp-sim-3d/app/hangprinter_extruder.js';
 import { WorkshopMounts } from './workshop_mounts.js';
-import { Deposits, StrandBatch } from './strand_batch.js';
+import { Deposits, StrandBatch, TurnBatch } from './strand_batch.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const LIGHT_OFFSET = new THREE.Vector3(-2, 1.5, 3);
+const SHADOW_MAP_SIZE = 2048;
+// Quiet, neutral surroundings. The lines, the tool and the print carry the colour.
+const WORKSHOP_BACKDROP = 0x30363b;
 
 // A tileable aggregate texture. Generate it once when entering the workshop.
 function stone() {
@@ -24,7 +29,7 @@ function stone() {
     }
   }
   for (let i = 0; i < field.length; ++i) {
-    const c = THREE.MathUtils.clamp(194 + field[i] - (noise() > .494 ? 80 : 0), 0, 255);
+    const c = THREE.MathUtils.clamp(205 + field[i]*.7 - (noise() > .497 ? 34 : 0), 0, 255);
     data.fill(c, i*4, i*4+3);
     data[i*4+3] = 255;
   }
@@ -38,22 +43,31 @@ function stone() {
 }
 
 // One mesh per rotating part. Colour bands, groove and axle share its transform.
+// The mark is a sector of its own with sharp edges, so rotation is easy to read.
 function turned(profile, mark = false) {
-  const sides = 28;
-  const g = new THREE.LatheGeometry(profile.map(([r,y]) => new THREE.Vector2(r,y)), sides);
-  const colors = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3);
+  const outline = profile.map(([r,y]) => new THREE.Vector2(r,y));
   const c = new THREE.Color();
-  for (let i = 0; i < colors.count; ++i) {
-    const [r,,color] = profile[i % profile.length];
-    c.set(mark && r > .72 && Math.floor(i/profile.length) === 3 ? 0xf28038 : color);
-    colors.setXYZ(i, c.r, c.g, c.b);
-  }
-  g.setAttribute('color', colors);
-  return g;
+  const sector = (sides, from, sweep, marked) => {
+    const g = new THREE.LatheGeometry(outline, sides, from, sweep);
+    const colors = new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3);
+    for (let i = 0; i < colors.count; ++i) {
+      const [r,,color] = profile[i % profile.length];
+      c.set(marked && r > .3 ? 0xf28038 : color);
+      colors.setXYZ(i, c.r, c.g, c.b);
+    }
+    g.setAttribute('color', colors);
+    return g;
+  };
+  if (!mark) return sector(28, 0, Math.PI*2, false);
+  const width = Math.PI/14;
+  const parts = [sector(27, width, Math.PI*2 - width, false), sector(1, 0, width, true)];
+  const merged = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return merged;
 }
 
 function wheel() {
-  const rubber = 0x27323b, steel = 0xb7bdbe, alloy = 0x707c84;
+  const rubber = 0x3d4a54, steel = 0xc3c9ca, alloy = 0x87939b;
   const half = [[0,-.68,rubber],[.21,-.68,steel],[.23,-.52,alloy],[.35,-.52,steel],
     [.36,-.45,rubber],[.74,-.45,rubber],[.76,-.5,alloy],[1.14,-.5,steel],
     [1.16,-.39,alloy],[1.03,-.21,alloy],[.96,-.13,rubber]];
@@ -61,7 +75,7 @@ function wheel() {
 }
 
 function nozzle() {
-  const brass = 0xe59a42, dark = 0x2a353d, steel = 0xbfc3c5;
+  const brass = 0xe8a552, dark = 0x46535c, steel = 0xc6cacc;
   const profile = [[0,0,brass],[.0005,0,brass],[.002,.036,brass],[.002,.07,brass],
     [.004,.08,brass],[.004,.12,brass],[.006,.12,dark],[.006,.16,dark]];
   for (let i = 0; i < 5; ++i) {
@@ -76,6 +90,7 @@ function nozzle() {
 export class Workshop3D {
   constructor(render) {
     this.render = render;
+    this.backdrop = WORKSHOP_BACKDROP;
     const { scene, renderer, stage } = render;
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -83,6 +98,7 @@ export class Workshop3D {
     render.axes.visible = false;
     render.cableLines.object.visible = false;
     this.lines = new StrandBatch(this.group);
+    this.turns = new TurnBatch(this.group, this.lines);
     this.deposits = new Deposits(this.group);
     this.wheel = wheel();
     this.tool = nozzle();
@@ -96,6 +112,7 @@ export class Workshop3D {
     this.axis = new THREE.Vector3();
     this.texture = stone();
     this.texture.repeat.set(28,28);
+    this.texture.anisotropy = 4;
     this.bedMap = this.texture.clone();
     this.bedMap.repeat.set(5,5);
     this.bedMap.needsUpdate = true;
@@ -105,38 +122,42 @@ export class Workshop3D {
       this.group.add(mesh);
       return mesh;
     };
-    this.floor = surface(0x928779, this.texture, new THREE.PlaneGeometry(48,48));
-    this.bed = surface(0xe4d2b7, this.bedMap, new RoundedBoxGeometry(1,1,.022,2,.002));
+    this.floor = surface(0x74787a, this.texture, new THREE.PlaneGeometry(48,48));
+    this.bed = surface(0xe6dfd2, this.bedMap, new RoundedBoxGeometry(1,1,.022,2,.002));
     this.bed.position.z = -.011;
     this.bed.castShadow = true;
-    // Broad window light on the work surface. Keep it in world coordinates
-    // so the pattern stays fixed while orbiting or changing the print bounds.
-    for (const surface of [this.floor, this.bed]) {
-      surface.material.onBeforeCompile = shader => {
-        shader.vertexShader = 'varying vec2 site;\n' + shader.vertexShader.replace(
-          '#include <worldpos_vertex>',
-          '#include <worldpos_vertex>\nsite = (modelMatrix*vec4(transformed,1.)).xy;');
-        shader.fragmentShader = 'varying vec2 site;\n' + shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-           vec2 p = vec2(dot(site,vec2(.89,.46)),dot(site,vec2(-.2,.98)));
-           vec2 panes = abs(fract((p+.22)/vec2(1.71,2.38))-.5);
-           float light = smoothstep(.015,.083,panes.x)*smoothstep(.01,.054,panes.y);
-           diffuseColor.rgb *= mix(vec3(.59,.65,.73),vec3(1.15,1.10,1.03),light);`);
-      };
-    }
-    this.light = new THREE.DirectionalLight(0xffeddb, 2.45);
-    const sky = new THREE.HemisphereLight(0xfffaf3,0xb6aaaa,.92);
+    // The bed stands on something. Set back so its own edge stays readable.
+    this.plinth = surface(0x7d868b, null, new THREE.BoxGeometry(1,1,1));
+    this.plinth.castShadow = true;
+    // A pool of light on the installation that falls off into the backdrop.
+    // The eye goes to the machine, and the floor has no visible end.
+    this.pool = { reach: { value: new THREE.Vector2(3,8) }, backdrop: { value: new THREE.Color(WORKSHOP_BACKDROP).convertLinearToSRGB() } };
+    this.floor.material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, this.pool);
+      shader.vertexShader = 'varying vec2 site;\n' + shader.vertexShader.replace(
+        '#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nsite = (modelMatrix*vec4(transformed,1.)).xy;');
+      shader.fragmentShader = 'varying vec2 site;\nuniform vec2 reach;\nuniform vec3 backdrop;\n' + shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `float falloff = smoothstep(reach.x, reach.y, length(site));
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, backdrop, falloff);
+         #include <dithering_fragment>`);
+    };
+    this.light = new THREE.DirectionalLight(0xfff1e2, 2.15);
+    const sky = new THREE.HemisphereLight(0xf5f8fb,0xb9b7b4,1.35);
     sky.position.set(0,0,1);
     this.group.add(this.light, this.light.target, sky);
     // Software rasterizers spend most of their time on the shadow pass.
     this.light.castShadow = stage.floor.visible;
-    this.light.shadow.mapSize.set(1024,1024);
+    this.light.shadow.mapSize.set(SHADOW_MAP_SIZE,SHADOW_MAP_SIZE);
     this.light.shadow.bias = -.00012;
     this.light.shadow.normalBias = .00032;
     this.shadows = renderer.shadowMap.enabled;
     renderer.shadowMap.enabled = this.light.castShadow;
-    scene.background.set(0xbfb8ab);
+    const ray = LIGHT_OFFSET.clone().normalize();
+    this.lightRight = new THREE.Vector3(0,0,1).cross(ray).normalize();
+    this.lightUp = ray.clone().cross(this.lightRight);
+    scene.background.set(WORKSHOP_BACKDROP);
   }
 
   _part(geometry, material, a, b, width) {
@@ -158,12 +179,33 @@ export class Workshop3D {
     mesh.scale.set(width,length,width);
   }
 
+  // Fit the shadow map to the view in steps, and move it by whole texels.
+  // Otherwise shadow edges crawl whenever the camera zooms or follows a part.
+  _aimShadows(r) {
+    const target = this.light.target.position.copy(r._getViewTarget());
+    const wanted = THREE.MathUtils.clamp(r.camera.position.distanceTo(target)*.68,.22,6);
+    const size = Math.min(6, 2 ** (Math.ceil(Math.log2(wanted)*2)/2));
+    if (size !== this.extent) {
+      this.extent = size;
+      const camera = this.light.shadow.camera;
+      Object.assign(camera,{left:-size,right:size,bottom:-size,top:size,near:.01,far:12});
+      camera.updateProjectionMatrix();
+    }
+    const texel = 2*size/SHADOW_MAP_SIZE;
+    for (const axis of [this.lightRight, this.lightUp]) {
+      const along = target.dot(axis);
+      target.addScaledVector(axis, Math.round(along/texel)*texel - along);
+    }
+    this.light.position.copy(target).add(LIGHT_OFFSET);
+  }
+
   update(world) {
     const r = this.render;
     const px = 2 * Math.tan(r.camera.fov*Math.PI/360) / r._viewportHeight();
     this.lines.material.uniforms.pixelScale.value = px*.67;
     this.deposits.material.uniforms.pixelScale.value = px*.92;
     this.lines.count = 0;
+    this.turns.begin();
     this.floor.position.z = r.stage.floor.position.z - .006;
     this.mounts.update(world,this.floor.position.z);
     const eye = r.machineDetails.pools.eyelet.mesh;
@@ -175,15 +217,15 @@ export class Workshop3D {
     // Keep low floor anchors accessible when inspecting from underneath.
     this.bed.visible = r.camera.position.z > 0;
     this.floor.visible = r.camera.position.z > this.floor.position.z;
-    const target = this.light.target.position.copy(r._getViewTarget());
-    this.light.position.set(target.x-2, target.y+1.5, target.z+3);
-    const size = THREE.MathUtils.clamp(r.camera.position.distanceTo(target)*.68,.22,6);
-    if (size !== this.extent) {
-      this.extent = size;
-      const camera = this.light.shadow.camera;
-      Object.assign(camera,{left:-size,right:size,bottom:-size,top:size,near:.01,far:12});
-      camera.updateProjectionMatrix();
+    const height = -.022 - this.floor.position.z;
+    this.plinth.visible = this.bed.visible && height > .004;
+    if (this.plinth.visible) {
+      this.plinth.position.z = this.floor.position.z + height/2;
+      this.plinth.scale.set(this.bed.scale.x*.86, this.bed.scale.y*.86, height);
     }
+    const reach = r.stage.floor.scale.x/6;
+    this.pool.reach.value.set(reach*.75, reach*2.6);
+    this._aimShadows(r);
     this.used = 0;
     const [id] = world.query([ExtruderComponent]);
     const ext = world.getComponent(id, ExtruderComponent);
@@ -213,10 +255,12 @@ export class Workshop3D {
     this.ring.dispose();
     this.ceramic.dispose();
     this.mounts.dispose();
+    this.turns.dispose();
     this.lines.dispose();
     this.deposits.dispose();
     this.light.dispose();
     for (const item of [this.wheel,this.tool,this.beam,this.metal,this.aluminium,this.texture,
-      this.bedMap,this.floor.geometry,this.bed.geometry,this.floor.material,this.bed.material]) item.dispose();
+      this.bedMap,this.floor.geometry,this.bed.geometry,this.floor.material,this.bed.material,
+      this.plinth.geometry,this.plinth.material]) item.dispose();
   }
 }

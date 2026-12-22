@@ -29,7 +29,7 @@ test('Follow nozzle survives the print rebuild and tracks the replacement tool u
   world.setResource('renderSystem', renderer);
   const shifts = [];
   let camera;
-  const view = { shiftView(...delta) { shifts.push(delta); }, applyViewStateFromController(state) { camera = state; } };
+  const view = { shiftView(...delta) { shifts.push(delta); }, moveCamera(goal) { camera = goal; } };
   bindPrintReview({ document, world, view });
   const focus = document.getElementById('focusView');
   focus.value = 'nozzle';
@@ -62,7 +62,9 @@ test('sparse extrusion pulses still draw the perimeter without joining travel mo
   for (const [step,x] of [[1,0],[3,.0006],[5,.0012],[20,.003]]) {
     batch.append({x,y:0,z:.0003},{machineId:'a',step,beadWidth:.0021},'#ff0000');
   }
-  expect(batch.ends).toEqual([0,1,2,2]);
+  // One straight bead, extended by the third pulse. The travel starts no bead.
+  expect(batch.ends).toEqual([0,1,1,1]);
+  expect(Array.from(batch.chunks[0].buffer.array.slice(4,5))[0]).toBeCloseTo(.0012);
   batch.dispose();
 });
 
@@ -143,20 +145,28 @@ test('raised beads respect travel, machine identity, dimensions and reversible d
   expect(scene.children).toHaveLength(0);
 });
 
-test('the overview samples each machine independently and maps every event to a visible prefix', () => {
+test('straight runs share a bead, corners do not, and seeking cuts each machine\'s open bead', () => {
   const batch = new Deposits(new Group());
-  const cloud = { totalPoints: 0, appendPoint() { this.totalPoints++; } };
-  const emit = (x, machineId, color = '#ff0000') =>
-    batch.overview(cloud, { x, y: 0, z: 0 }, { machineId }, color, { width: .001 });
-  emit(0,'a');
-  emit(0,'b');
-  emit(.0001,'a');
-  emit(.0001,'b','#ffffff');
-  emit(.0009,'a');
-  expect(batch.pointEnds).toEqual([1,2,2,3,4]);
+  const emit = (x, y, step, machineId) =>
+    batch.append({ x, y, z: 0 }, { machineId, step, beadWidth: .001 }, '#ff0000');
+  const endX = bead => batch.chunks[0].buffer.array[bead * 12 + 4];
+  // Two machines take turns. Each draws its own line of ten steps.
+  for (let i = 0; i <= 10; ++i) { emit(i * .001, 0, i, 'a'); emit(i * .001, 1, i, 'b'); }
+  expect(batch.count).toBe(2);
+  emit(.01, .001, 11, 'a');
+  emit(.01, .002, 12, 'a');
+  expect(batch.count).toBe(3);
+
+  batch.showEvents(12); // Six samples from each machine: x reached .005.
+  expect(batch.chunks[0].mesh.geometry.instanceCount).toBe(2);
+  expect(endX(0)).toBeCloseTo(.005, 3);
+  expect(endX(1)).toBeCloseTo(.005, 3);
+  batch.showEvents(24);
+  expect(endX(0)).toBeCloseTo(.01, 6);
+  expect(endX(1)).toBeCloseTo(.01, 6);
   batch.clear();
-  expect(batch.pointEnds).toEqual([]);
-  expect(batch.coarseHeads.size).toBe(0);
+  expect(batch.ends).toEqual([]);
+  expect(batch.heads.size).toBe(0);
   batch.dispose();
 });
 
