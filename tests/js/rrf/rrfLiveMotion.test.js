@@ -144,3 +144,18 @@ test('overlapping G-code keeps each reply\'s output with the context it was sent
   expect(tagged.slice(0, last + 1).every((session) => session === 's:1')).toBe(true);
   expect(tagged.slice(last + 1)).toEqual(['s:2']);
 });
+
+test('a torque-only reply starts immediately and keeps its internal dwell', async () => {
+  const { bridge, entries } = liveBridge([
+    ['T,40,0.05,7500000', 'T,40,0,7875000'],
+    ['T,41,0.02,12000000'],
+  ]);
+  await bridge.sendGCode('M98 P"pulse.g"');
+  await bridge.sendGCode('M569.4 P41.0 T0.02');
+  expect(holds(entries)).toMatchObject([
+    { type: 'SetTorqueMode', axis: 'A', torqueNm: 0.05 },
+    { type: 'Idle', steps: 249 },
+    { type: 'SetPositionMode', axis: 'A' },
+    { type: 'SetTorqueMode', axis: 'B', torqueNm: 0.02 },
+  ]);
+});
