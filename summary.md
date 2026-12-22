@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 6b6a2f5ea007d5923422 | 2026-12-22T13:55 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 1abbf4a54ba9ede3ddc7 | 2026-12-22T13:27 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 dafa1b8efd90e49129e5 | 2026-12-22T11:34 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 8c471174dadaa73b8427 | 2026-12-22T11:33 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
@@ -183,6 +184,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 f0243696ea2eeeeca60c | 2026-12-22T13:55 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 eb8502502e0e71f513b2 | 2026-12-22T13:27 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 fa957e16e94ac797702f | 2026-12-22T11:34 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 2ec88717d59d65ea0306 | 2026-12-22T11:33 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
@@ -358,6 +360,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 44139d11d6953add1c78 | 2026-12-22T13:55 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 aacc3882b19b5852635c | 2026-12-22T13:27 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 a5814bb4f3584baf9bc9 | 2026-12-22T11:34 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 724c296756a751fb9a84 | 2026-12-22T11:33 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
@@ -532,6 +535,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 8af7aa0014d299047259 | 2026-12-22T13:55 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 bdbfc9b7a281a2d770c9 | 2026-12-22T13:27 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 d2afd9a5177183433c21 | 2026-12-22T11:34 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 765d118d6b267bf1b1ca | 2026-12-22T11:33 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
@@ -707,6 +711,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 55ea9ef7dc4e311ec84e | 2026-12-22T13:55 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 46e1d6249d59aa073cb6 | 2026-12-22T13:27 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 4affa45a08f18d464fd6 | 2026-12-22T11:34 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 db36f8f95271355b1e9b | 2026-12-22T11:33 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
@@ -804,6 +809,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 4063bd800f6497685e86 | 2026-12-22T13:55 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 faea44605cc9ad5bd1c8 | 2026-12-22T13:27 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 7da8fbb778df5e40ddb6 | 2026-12-22T11:34 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 7f69fb46b1d4c3ad6be4 | 2026-12-22T11:33 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
@@ -900,6 +906,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 33a8c33cd3 | v2 47a6d0cb63705a10a9a0 | 2026-12-22T13:55 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #254 from tobbelobb/fix/hp4-junction-speed |
 | 167983ec1a | v2 576a8c12aec0926364d5 | 2026-12-22T13:27 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #252 from tobbelobb/ci/left-shift-tests |
 | 69214017e7 | v2 e33ffb2a66d7d9620853 | 2026-12-22T11:34 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #249 from tobbelobb/ci/fast-static-analysis |
 | b6ce72ec86 | v2 f81e5f1aad82454c4ab5 | 2026-12-22T11:33 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #250 from tobbelobb/fix/rrf-disconnect-crash |
