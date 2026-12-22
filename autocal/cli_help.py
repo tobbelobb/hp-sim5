@@ -43,7 +43,7 @@ class CalibrationArgumentParser(argparse.ArgumentParser):
 
     def __init__(self, **kwargs):
         super().__init__(
-            usage="%(prog)s --machine-type TYPE [--dataset PATH] [options]",
+            usage="%(prog)s [--machine-type TYPE] [--dataset PATH] [options]",
             epilog="Use --help-research for all tuning, diagnostics and advanced options.",
             **kwargs,
         )
