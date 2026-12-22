@@ -935,6 +935,16 @@ pub enum StepError {
     Unconverged,
 }
 
+// Starting conditions for testing the open-loop drive after the cable solve.
+struct OpenLoopTrial {
+    id: usize,
+    phase: f64,
+    limit: f64,
+    inertia: f64,
+    // Torque needed to stop without cable load, and static friction limit.
+    sticking: Option<(f64, f64)>,
+}
+
 /// One continuing world, usable directly from native Rust as well as the C ABI.
 pub struct PhysicsWorld {
     solver: solver::Workspace,
@@ -950,7 +960,12 @@ pub struct PhysicsWorld {
     pub topology_version: u32,
     // Entities before the cable solve, restored when it is repeated.
     snapshot: Vec<Entity>,
-    // Closed-loop motors whose step is re-run at this signed current limit.
+    open_loop: Vec<OpenLoopTrial>,
+    // Cable torque measured on a trial where static friction could not hold.
+    breakaway_loads: Vec<(usize, f64)>,
+    // Open-loop motors retried with a conservative field stiffness.
+    conservative: Vec<usize>,
+    // Motors whose step is re-run at this signed current limit.
     saturated: Vec<(usize, f64)>,
     // Reusable per-step scratch buffers for constraints().
     firsts: Vec<usize>,
@@ -1019,6 +1034,9 @@ impl PhysicsWorld {
             shared,
             topology_version: 0,
             snapshot: Vec::new(),
+            open_loop: Vec::new(),
+            breakaway_loads: Vec::new(),
+            conservative: Vec::new(),
             saturated: Vec::new(),
             firsts: Vec::new(),
             weights: Vec::new(),
@@ -1041,6 +1059,9 @@ impl PhysicsWorld {
             shared: self.shared.clone(),
             topology_version: self.topology_version,
             snapshot: self.snapshot.clone(),
+            open_loop: Vec::new(),
+            breakaway_loads: Vec::new(),
+            conservative: Vec::new(),
             saturated: self.saturated.clone(),
             firsts: Vec::new(),
             weights: Vec::new(),
@@ -1366,13 +1387,9 @@ impl PhysicsWorld {
         // ends with can exceed it: the step is then re-run with that motor on
         // its saturated branch. The motors are coupled through the cables (one
         // that yields loads the others), so each re-run tests every motor
-        // again and adds those over their limit. A saturated motor stays
-        // saturated for the rest of the step, so the set only grows and the
-        // step takes at most one retry per position motor. The same final-state
-        // check bounds the linearized open-loop detent at its holding torque.
+        // again. Each motor can trigger one saturation retry. Open-loop
+        // motors can also retry once for breakaway and once for field work.
         let all_closed = self.options[opt::ALL_CLOSED_LOOP] != 0.0;
-        let open_scale = self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0);
-        let position_motor = |e: &Entity| has(e, MOTOR) && e[ent::TORQUE_MODE] == 0.0;
         if !(dt * dt).is_finite() || (!self.options[opt::SOLVER_DT].is_nan() && !self.options[opt::SOLVER_DT].powi(2).is_finite()) {
             return Err(StepError::NonFinite);
         }
@@ -1389,27 +1406,23 @@ impl PhysicsWorld {
             }
         }
         let result = loop {
+            self.open_loop.clear();
             let result = self.advance(dt);
-            // Unsaturated, the drive keeps its stiffness (`ent::DRIVE_STIFFNESS`).
-            let previous_count = self.saturated.len();
             if result.is_ok() {
+                let mut retry = self.check_open_loop(dt);
                 for (id, e) in self.entities.iter().enumerate() {
-                    if !position_motor(e) || e[ent::DRIVE_STIFFNESS] == 0.0 {
+                    if !has(e, MOTOR) || e[ent::TORQUE_MODE] != 0.0 || e[ent::DRIVE_STIFFNESS] == 0.0
+                        || !(all_closed || e[ent::CLOSED_LOOP] != 0.0)
+                    {
                         continue;
                     }
-                    let closed = all_closed || e[ent::CLOSED_LOOP] != 0.0;
-                    // The detent's holding torque bounds the electromagnetic
-                    // contribution. The open-loop speed damper is separate.
-                    let (torque, limit) = if closed {
-                        (e[ent::DRIVE_TORQUE], e[ent::HOLDING_TORQUE].max(0.0))
-                    } else {
-                        (e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * e[ent::START_SPEED], e[ent::HOLDING_TORQUE].max(0.0) * open_scale)
-                    };
+                    let (torque, limit) = (e[ent::DRIVE_TORQUE], e[ent::HOLDING_TORQUE].max(0.0));
                     if torque.abs() > limit && !self.saturated.iter().any(|s| s.0 == id) {
                         self.saturated.push((id, limit.copysign(torque)));
+                        retry = true;
                     }
                 }
-                if self.saturated.len() == previous_count {
+                if !retry {
                     break Ok(());
                 }
             }
@@ -1432,8 +1445,52 @@ impl PhysicsWorld {
             }
         }
         self.saturated.clear();
+        self.conservative.clear();
+        self.breakaway_loads.clear();
         result
     }
+
+    fn check_open_loop(&mut self, dt: f64) -> bool {
+        let mut retry = false;
+        for trial in &self.open_loop {
+            let OpenLoopTrial { id, phase, limit, inertia, sticking } = *trial;
+            let e = &self.entities[id];
+            if let Some((stop, breakaway)) = sticking {
+                // A trial that held the shaft tells us what the cable actually
+                // pulled at rest. Use that load to estimate sliding friction.
+                let load = e[ent::CABLE_LOAD_TORQUE];
+                if (stop - load).abs() > breakaway {
+                    self.breakaway_loads.push((id, load));
+                    retry = true;
+                    continue;
+                }
+            }
+            if limit == 0.0 || self.saturated.iter().any(|s| s.0 == id) {
+                continue;
+            }
+            let (orientation, _, _) = spool_frame(&self.entities, id);
+            let speed = dot(v(e, ent::ANGULAR_VELOCITY), spool_axis(e, orientation));
+            // With a fixed command the field releases mean torque × sweep.
+            // End-speed integration dissipates ½I(Δω)². Check the drive work
+            // alone so a falling load can still accelerate the rotor.
+            let sweep = speed * dt;
+            let mean = swept(limit, e[ent::POLE_PAIRS], phase, sweep).0;
+            let loss = 0.5 * inertia * (speed - e[ent::START_SPEED]).powi(2);
+            if (e[ent::DRIVE_TORQUE] - mean) * sweep > loss + 1e-14 && !self.conservative.contains(&id) {
+                self.conservative.push(id);
+                retry = true;
+                continue;
+            }
+            // Only the electromagnetic part is limited by holding torque.
+            let field = e[ent::DRIVE_TORQUE] + e[ent::MOTOR_DAMPING] * speed;
+            if field.abs() > limit {
+                self.saturated.push((id, limit.copysign(field)));
+                retry = true;
+            }
+        }
+        retry
+    }
+
     fn advance(&mut self, dt: f64) -> Result<(), StepError> {
         self.sync_shared(None);
         self.previous();
@@ -2722,11 +2779,26 @@ impl PhysicsWorld {
                 // rotor sweeps this step: sampled once per step, a slipping
                 // rotor would alias the field into a net drive and spin away.
                 let sweep = if valid_dt { omega * dt } else { 0.0 };
-                let (detent, slope) = swept(e[ent::HOLDING_TORQUE] * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0), e[ent::POLE_PAIRS], wrap(angle - target), sweep);
-                match self.saturated.iter().find(|s| s.0 == id) {
-                    Some(&(_, bounded)) => (bounded - e[ent::MOTOR_DAMPING] * omega, 0.0),
-                    None => (detent - e[ent::MOTOR_DAMPING] * omega, slope),
-                }
+                let limit = e[ent::HOLDING_TORQUE].max(0.0) * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0);
+                let poles = e[ent::POLE_PAIRS];
+                let phase = wrap(angle - target);
+                let (field, k) = if let Some(&(_, bounded)) = self.saturated.iter().find(|s| s.0 == id) {
+                    (bounded, 0.0)
+                } else if self.conservative.contains(&id) {
+                    // |dτ/dθ| ≤ limit·p, so the exact mean over any sweep s
+                    // differs from the initial torque by at most limit·p·|s|/2.
+                    // The resulting work cannot exceed the field energy released.
+                    let k = 0.5 * limit * poles.abs();
+                    (-limit * sin(poles * phase) - k * sweep, k)
+                } else {
+                    // Linearize the midpoint phase: it moves half as far
+                    // as the endpoint. Keep the predicted sinc factor fixed.
+                    let (mean, slope) = swept(limit, poles, phase, sweep);
+                    (mean, 0.5 * slope)
+                };
+                // Damping must oppose the accepted speed even on a reversal.
+                let damping = if valid_dt { e[ent::MOTOR_DAMPING] / dt } else { 0.0 };
+                (field - e[ent::MOTOR_DAMPING] * omega, k + damping)
             };
             let (delta, drive) = if torque_mode {
                 self.entities[id][ent::DRIVE_TORQUE] = drive;
@@ -2755,12 +2827,14 @@ impl PhysicsWorld {
                 // (stiction).
                 let sweep = if valid_dt { omega * dt } else { 0.0 };
                 let (cogging, _) = swept(cog, periods, angle, sweep);
+                let measured = self.breakaway_loads.iter().find(|s| s.0 == id);
+                let load = measured.map_or(e[ent::CABLE_LOAD_TORQUE], |s| s.1);
                 let losses = |drive: f64, k: f64| {
                     if !valid_dt {
                         return 0.0;
                     }
                     let reach = compliance / (1.0 + k * compliance);
-                    let free = omega + reach * (drive + cogging + e[ent::CABLE_LOAD_TORQUE]) / dt;
+                    let free = omega + reach * (drive + cogging + load) / dt;
                     damper(windage * omega.abs(), coulomb, stiction, stribeck, free, reach / dt)
                 };
                 let mut c = losses(drive, stiffness);
@@ -2795,6 +2869,20 @@ impl PhysicsWorld {
                 } else {
                     (drive, stiffness)
                 };
+                if !closed && valid_dt {
+                    let breakaway = (coulomb + stiction).max(0.0);
+                    let sticking = if measured.is_none() && breakaway > 0.0 && c == breakaway / STICK_CREEP {
+                        let at_rest = drive + stiffness * sweep - cog * sin(periods * angle);
+                        Some((-omega * dt / compliance - at_rest, breakaway))
+                    } else {
+                        None
+                    };
+                    self.open_loop.push(OpenLoopTrial {
+                        id, inertia, sticking,
+                        phase: wrap(angle - target),
+                        limit: e[ent::HOLDING_TORQUE].max(0.0) * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0),
+                    });
+                }
                 let passive = if valid_dt { c / dt } else { 0.0 };
                 let stiffness = if valid_dt { stiffness + passive } else { 0.0 };
                 let e = &mut self.entities[id];
