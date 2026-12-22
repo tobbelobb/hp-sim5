@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-for video in hp5r.mp4 where-the-lines-meet.mp4 makers.mp4 homing-{hp3,hp4,hp5,guess}.mp4; do
+for video in hp5r.mp4 where-the-lines-meet.mp4 makers.mp4 homing-{hp3,hp4,hp5,guess,tuning}.mp4; do
   if [[ ! -s "hangprinter-org/images/${video}" ]]; then
     echo "ERROR: missing video hangprinter-org/images/${video}; aborting before build/rsync." >&2
     exit 1

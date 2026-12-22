@@ -116,6 +116,31 @@ depends on its firmware version, so homing does not check that. It sends every m
 change more than once instead. A drive that has lost its CAN connection
 cannot be told to stop pulling, so keep a switch for the motor power within reach.
 
+With spool history compensation on (`M666 F1` with `V1` or `K` above 0, `Q0`
+and `S` above 0), `G28` also tunes the strain storage. The rope that was on the
+drums before has an unknown history, so homing starts the history afresh. During
+the search the motors pull with forces the firmware chose, and it records the
+rope that each drum takes in or lets out, and how tightly it was wound. The search
+counts the rope at its rest length, using the homing pull for rope it did not wind
+itself. When the nozzle has been found, the history is moved to that position, and
+`spoolUncertain` turns false once `G28` has ended well. It turns true again if a
+line lets out more rope than G28 wound onto its drum, if `G28` fails after the
+search, or at the next start of G28 until it ends. Nothing reads the flag
+automatically; it is a warning. The lower lines usually get 150 to 250 mm of known
+rope beyond their origin lengths. The top line gets none beyond its origin length
+unless G28 started further out, so a wide first layer turns the flag true. In
+simulation, a move 280 mm out and back over rope that had been wound at 20 N
+added 0.04 to 0.1 mm of error, and at 40 N up to 0.2 mm. See
+[hangprinter.org/homing](https://hangprinter.org/homing/#strain-storage).
+
+`M666.2 H<mm>` makes `G28` lift the nozzle that high after the search, at up to
+600 mm/s (`M203` limits apply), in segments, before it goes to the origin. A
+height above `M208` Z or out of the anchors' reach is skipped with a warning. The lower lines then
+let out more rope, and wind it in again at a known pull, so that taller prints stay
+on known rope. Up to 3 mm, the default being 0, there is no extra lift. Lifting by
+`H` lengthens a lower line by about H²/2r for an anchor r away, so a 700 mm lift
+adds roughly 220 mm on HP4, at about 4.6 s. `M666.2` alone reports the setting, and `M500` saves it.
+
 An existing `homeall.g` still decides what `G28` does. `G28` inside `homeall.g`
 runs the homing above, so the file can add steps before and after it. A
 `homeall.g` that only has `G92 X0 Y0 Z0` declares that you have placed the nozzle
