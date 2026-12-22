@@ -13,7 +13,7 @@ test('homepage scrolling, simulator activation, logo printing and site themes', 
   t.after(() => server.close());
   await server.listen();
   const browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || executablePath(),
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || await executablePath(),
     args: ['--enable-unsafe-swiftshader'],
   });
   t.after(() => browser.close());
