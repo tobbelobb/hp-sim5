@@ -64,15 +64,77 @@ zero-length `G1` does not tension the lines. Motor counters are preserved, so
 the first real move still includes the initial stretch correction. Geometry
 changes invalidate this saved position and retain their existing rehome rule.
 
-`G28` and `G92` do not change what the lines hold either. If the config enables
+A `homeall.g` with `G92` does not change what the lines hold either. If the config enables
 flex, the first real move after homing still reels in the stretch. If the lines
 are already stretched, homing again counts that stretch, so it is not added
-twice, also when flex is off while homing. Raw moves (`G1 H2`) never count as
+twice, also when flex is off while homing, or when `M666` has changed the force
+model since the last move. The next move then leaves the tension that the new
+settings ask for. Raw moves (`G1 H2`) never count as
 reeling in the stretch: until a normal move has done it, `M114` reads raw
 positions as unstretched lines. `M666 T` is the tension the lines have when the
-motors are first zeroed. After changing the force model (for example `M666 F1`
-to `F2`, or `M666 S`), make a move before homing; homing directly counts the
-new stretch while the lines still hold the old one.
+motors are first zeroed.
+
+### Homing a Hangprinter
+
+Without a `homeall.g`, `G28` finds the nozzle by itself. It needs one ODrive per
+line on the second CAN bus, with addresses up to 62, and works from slack lines and an unknown position:
+
+1. Tighten the lines in torque mode.
+2. Lift the nozzle and fly a loop, steered by line forces only. Encoder readings
+   along the way give the unknown line lengths and with them the position. This
+   takes about three seconds. The loop reaches out from the origin by an eighth of
+   the distance to the nearest anchor. Until the position is known, the nozzle can
+   be further away than that.
+3. Lower the nozzle onto the bed near the origin. This settles Z. The motors aim to
+   push with less than twice `M666 I`, and with up to half the mover weight more
+   while Z is above 4 mm, to get past friction. The first contact, or a wrong
+   `M666 W`, can make the real push larger.
+4. Relax the lines to their resting tension, lift the nozzle, and move to the
+   origin like any other move. The lines then carry what `M666 F`, `S`, `T`, `I`
+   and `W` ask for, within a few newtons on a stiff machine. With `F0` and no `M666 T` that is the lowest tension that
+   holds the nozzle still, with every line at `M666 I` or above.
+5. Make the encoder readings there the reference for `M569.3`.
+
+The motors are never told to pull a line harder than `M666 X`, and start far
+below that. They pull with `M666 I` or more, except while they take up slack, and
+down to 60 % of it to make up for drag. These are the forces that the motors aim
+for: friction and acceleration come on top. Find a good `I` with force tuning: it
+must overcome the friction in the motors. `M666 W` may be wrong by 20 % or so. A
+`W` that is many times too high makes the nozzle fly up; homing then gives up.
+
+How precise it is depends on the machine's settings. With good ones the nozzle
+ends up within 1 mm. Rope that lies in thick layers on the spools costs a few mm,
+because `M666 Q` describes a smooth spiral. The reply to `G28` says how well the
+readings agreed: `Found the nozzle at X1.0 Y-4.3 Z0.0 on the bed after 3.6 s, to
+about 0.3 mm`.
+
+If homing fails, the firmware tells all motors to stop pulling and to hold their
+positions, and the machine is not homed. It does so when a drive does not answer
+within 10 ms, when a CAN message cannot be sent, when the firmware was held up for
+more than about 0.1 s, and at `M112`. How to ask an ODrive for its control mode
+depends on its firmware version, so homing does not check that. It sends every mode
+change more than once instead. A drive that has lost its CAN connection
+cannot be told to stop pulling, so keep a switch for the motor power within reach.
+
+An existing `homeall.g` still decides what `G28` does. `G28` inside `homeall.g`
+runs the homing above, so the file can add steps before and after it. A
+`homeall.g` that only has `G92 X0 Y0 Z0` declares that you have placed the nozzle
+at the origin by hand. Delete it to home automatically.
+
+The search is in `hangprinter_homing.h`, shared with Klipper. Compiled for a
+Cortex-M4 or M7 with `-Os` it takes 8 KB of flash, 2.1 KB of heap while homing and
+1.5 KB of stack. Fitting the position on a five line machine takes at most about
+270,000 instructions, counted with Callgrind on a PC. That happens in about one of
+ten 20 ms ticks. It has not been timed on a Duet.
+
+`rrf_simulator --drive-link <socket>` connects the CAN bus of the drives to
+simulated ones (`integrations/shared/driveLink.mjs`). To home a simulated
+machine with a bed that the nozzle can hit, run from the repository root:
+
+```sh
+node scripts/simulate_homing.mjs '{"firmware": "rrf", "machine": "hp3", "start": {"shiftMm": [150, -100, 0], "slackMm": [30]}}'
+.venv/bin/python -m pytest -m slow tests/python/test_homing.py -n 8
+```
 
 A rejected Hangprinter `M666` or `M669`, for example an array with the wrong
 number of values or an unknown `M666 F` mode, changes nothing: values are

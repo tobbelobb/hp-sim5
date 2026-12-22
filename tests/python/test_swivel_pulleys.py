@@ -46,6 +46,9 @@ def test_firmware_copies_of_the_geometry_header_are_identical():
         canonical = (ROOT / 'flex-compensation-dev/hangprinter-flex-compensation' / header).read_bytes()
         assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics' / header).read_bytes() == canonical
         assert (ROOT / 'klipper/klippy/chelper' / header).read_bytes() == canonical
+    homing = (ROOT / 'forward-transform-dev/hangprinter-forward-transform/hangprinter_homing.h').read_bytes()
+    assert (ROOT / 'RRF/ReprapFirmware/src/Movement/Kinematics/hangprinter_homing.h').read_bytes() == homing
+    assert (ROOT / 'klipper/klippy/chelper/hangprinter_homing.h').read_bytes() == homing
 
 
 @pytest.fixture(scope='module')
