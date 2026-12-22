@@ -11,7 +11,7 @@ export class WorkshopMounts {
   constructor(parent, geometry) {
     this.parent = parent;
     this.geometry = geometry;
-    this.material = new THREE.MeshStandardMaterial({ roughness: .41, metalness: .58 });
+    this.material = new THREE.MeshStandardMaterial({ roughness: .48, metalness: .35 });
     this.pose = new THREE.Object3D();
     this.color = new THREE.Color();
     this.holders = new Map();
@@ -86,16 +86,22 @@ export class WorkshopMounts {
       mesh.position.copy(p);
       mesh.quaternion.copy(q);
     }
+    let ceiling = -Infinity;
+    for (const [id] of this.stations) ceiling = Math.max(ceiling, (pos(id)?.z ?? -Infinity) + .09);
     for (const [id,spool] of this.stations) {
       const p = pos(id);
       if (!p) continue;
       const h = p.z-floor;
-      // Leave high returns unobstructed. A floor stand would cross the work.
-      if (h < .015 || h > .6) continue;
+      if (h < .015) continue;
+      // High returns hang from the ceiling. A floor stand would cross the work.
+      if (h > .6) {
+        this._hang(p, ceiling, spool ? world.getComponent(id,RadiusComponent)?.radius || .01 : 0);
+        continue;
+      }
       const r = world.getComponent(id,RadiusComponent)?.radius || .01;
       const width = spool ? Math.max(.048,1.8*r) : .014;
       const z = p.z - (spool ? r*1.22 : .006);
-      if (z > floor) this._box(p.x,p.y,(z+floor)/2,width,width,z-floor,0x2a3339);
+      if (z > floor) this._box(p.x,p.y,(z+floor)/2,width,width,z-floor,0x4d585f);
       const base = width*2;
       this._box(p.x,p.y,floor+.003,base,base,.006,0xa7aeb0);
       if (spool) {
@@ -108,6 +114,14 @@ export class WorkshopMounts {
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  _hang(p, ceiling, r) {
+    const width = r ? Math.max(.048,1.8*r) : .014;
+    const z = p.z + (r ? r*1.22 : .006);
+    if (ceiling > z) this._box(p.x,p.y,(z+ceiling)/2,width,width,ceiling-z,0x4d585f);
+    if (r) this._box(p.x,p.y,p.z+.85*r,.3*r,.3*r,r,0x92999c);
+    this._box(p.x,p.y,ceiling+.003,width*2+.03,width*2+.03,.006,0xa7aeb0);
   }
 
   dispose() {

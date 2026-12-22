@@ -1,3 +1,4 @@
+import { ResolutionGovernor } from './resolution_governor.js';
 import * as THREE from 'three';
 
 import Vector3 from './vector3.js';
@@ -32,6 +33,8 @@ const JOINT_LINE_SEGMENTS = 24;
 const CABLE_LINE_WIDTH_PX = 1.6;
 const AXIS_HALF_LENGTH = 2.5;
 const DEFAULT_CABLE_COLOR = '#ffd34d';
+const WORKSHOP_LINE_COLOR = '#e0a64f';
+const HIGHLIGHT_COLOR = '#ffe9a8';
 const DEFAULT_PLANE_NORMAL = new Vector3(0, 0, 1);
 const ORIENTATION_BACK_COLOR = '#2a3542';
 const KNOT_MARKER_COLOR = '#ff3b30';
@@ -58,6 +61,9 @@ const DEFAULT_NAV_CURSOR_COLOR = '#ffd34d';
 const DEFAULT_TRACE_POINT_SIZE = 3;
 const EXTRUSION_BEAD_WIDTH = 0.0008;
 const EXTRUSION_MIN_PIXEL_SIZE = 3;
+// Below this width on screen, a raised bead and a flat ribbon look the same.
+const RIBBON_BELOW_PIXELS = 3;
+const WORKSHOP_PRINT_COLOR = '#af4c2b';
 const DEFAULT_TRACE_Z = 0.0;
 const DEFAULT_MARKER_Z = 0.005;
 const TRACE_LABEL_WIDTH_PX = 163.8;
@@ -122,7 +128,8 @@ function angleOnPlane(point, center, basis) {
   return Math.atan2(rel.dot(basis.v), rel.dot(basis.u));
 }
 
-function appendStoredWrapArcSpecs(world, arcSpecs, path, linkIndex, center, bodyRadius, attachmentPoint, basis, color, layering) {
+// Complete layers go to `turns` when given. They look the same from any start angle.
+function appendStoredWrapArcSpecs(world, arcSpecs, path, linkIndex, center, bodyRadius, attachmentPoint, basis, color, layering, turns = null, normal = null) {
   if (!center || !Number.isFinite(bodyRadius) || bodyRadius <= EPSILON || !attachmentPoint) return;
   const stored = Math.max(0.0, cableGeometricStoredLength(world, path, linkIndex));
   if (!(stored > EPSILON)) return;
@@ -148,6 +155,12 @@ function appendStoredWrapArcSpecs(world, arcSpecs, path, linkIndex, center, body
     const circumference = 2.0 * Math.PI * radius;
     const arcLen = Math.min(remaining, circumference);
     if (!(arcLen > EPSILON)) break;
+    if (turns && arcLen >= circumference - 1e-6) {
+      turns.add(center, radius, normal, halfWidth, color);
+      remaining -= arcLen;
+      if (!(fullWidth > EPSILON)) break;
+      continue;
+    }
     const deltaTheta = arcLen >= circumference - 1e-6 ? 2.0 * Math.PI : Math.min(arcLen / radius, maxAngle);
     arcSpecs.push({ center, radius, basis, startAngle, endAngle: cw ? startAngle - deltaTheta : startAngle + deltaTheta, cw, color });
     remaining -= arcLen;
@@ -409,7 +422,9 @@ export class RenderSystem3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: options.antialias ?? true, powerPreference: 'high-performance' });
     const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
     const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-    this.renderer.setPixelRatio(Math.min(dpr, /Android|iPhone|iPad|iPod/i.test(ua) ? 1.5 : 2));
+    this.resolution = new ResolutionGovernor(Math.min(dpr, /Android|iPhone|iPad|iPod/i.test(ua) ? 1.5 : 2));
+    this.renderer.setPixelRatio(this.resolution.full);
+    this._stillTimer = null;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const width = Math.max(1, canvas.clientWidth || canvas.width || 1);
@@ -459,6 +474,11 @@ export class RenderSystem3D {
     this._animationLoopActive = false;
     this._requestRenderHandle = null;
     this._lastWorld = null;
+    // Set by the application: a step of a camera move in progress, and a
+    // notice that the user has taken the camera.
+    this.cameraMove = null;
+    this.onFrame = null; // Labels drawn in HTML follow the picture.
+    this.onUserOrbit = null;
 
     this.extrusionPointCloud = new AppendOnlyPointCloud(this.scene, {
       chunkSize: 65536, color: DEFAULT_CABLE_COLOR, beadWidth: EXTRUSION_BEAD_WIDTH,
@@ -518,6 +538,7 @@ export class RenderSystem3D {
     this.forceSigns = [];
     this.forceSignConnectors = [];
     this._activeCircleIds = new Set();
+    this.highlightedPath = null;
 
     this._raycaster = new THREE.Raycaster();
     this._rayNdc = new THREE.Vector2();
@@ -594,6 +615,28 @@ export class RenderSystem3D {
     else draw();
   }
 
+  _setPixelRatio(ratio) {
+    if (this.renderer.getPixelRatio() === ratio) return;
+    this.renderer.setPixelRatio(ratio);
+    this.extrusionPointCloud.setViewport(this._lastHeight, ratio);
+  }
+
+  // Motion may run with fewer pixels. A picture that stands still never does.
+  _governResolution() {
+    const { full } = this.resolution;
+    clearTimeout(this._stillTimer);
+    if (this._drawingStill) { this._setPixelRatio(full); return; }
+    if (!this._animationLoopActive) this.resolution.pause();
+    const ratio = this._animationLoopActive ? this.resolution.frame(performance.now()) : this.resolution.ratio;
+    this._setPixelRatio(ratio);
+    if (ratio === full) return;
+    this._stillTimer = setTimeout(() => {
+      if (this._animationLoopActive || this.drawingSuspended || !this._lastWorld) return;
+      this._drawingStill = true;
+      try { this.update(this._lastWorld, 0); } finally { this._drawingStill = false; }
+    }, 250);
+  }
+
   setCanvasSize(width, height) {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
     this.renderer.setSize(width, height, false);
@@ -601,6 +644,7 @@ export class RenderSystem3D {
     this.extrusionPointCloud.setViewport(height, this.renderer.getPixelRatio());
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (width !== this._lastWidth || height !== this._lastHeight) this.resolution.reset();
     this._lastWidth = width;
     this._lastHeight = height;
     this.requestRender();
@@ -621,6 +665,7 @@ export class RenderSystem3D {
   }
 
   setReferencePaths(segments, options = {}) {
+    const before = [this.referencePaths, this.referenceColor, this.referenceVisible];
     this.referencePaths = Array.isArray(segments) ? segments : [];
     if (options && typeof options === 'object') {
       if (options.metadata !== undefined) this.referenceMetadata = options.metadata || null;
@@ -628,7 +673,10 @@ export class RenderSystem3D {
       if (typeof options.color === 'string' && options.color.length > 0) this.referenceColor = options.color;
     }
     this.referenceVisible = Boolean(this.referenceRequestedVisible) && this.referencePaths.length > 0;
-    this.referenceDirty = true;
+    // Every camera change passes through here. Benchy's half a million
+    // segments need new buffers only when the path itself changes.
+    const after = [this.referencePaths, this.referenceColor, this.referenceVisible];
+    this.referenceDirty ||= after.some((value, i) => value !== before[i]);
     this.requestRender();
   }
 
@@ -843,13 +891,9 @@ export class RenderSystem3D {
     const extrusions = Array.isArray(extruderComp?.extrusions) ? extruderComp.extrusions : [];
     const visible = world.visibleExtrusions ?? extrusions.length;
     const deposits = this.workshop?.deposits;
-    // At room scale the round bead is subpixel. Keep using the cheap
-    // point shader there and build raised strands only for inspection.
     const bead = this.referenceMetadata?.bead ?? world.getResource('printContact')?.primarySurface;
-    const detailed = deposits && this.getViewPlaneMetrics().worldUnitsPerPixel < (bead?.width || .0008) * 1.25;
-    if (extrusions.length === this.drawnExtrusionCount && this.visibleExtrusions === visible &&
-        detailed === this.detailedPrint) return;
-    this.detailedPrint = detailed;
+    deposits?.setRibbon(this.getViewPlaneMetrics().worldUnitsPerPixel > (bead?.width || EXTRUSION_BEAD_WIDTH) / RIBBON_BELOW_PIXELS);
+    if (extrusions.length === this.drawnExtrusionCount && this.visibleExtrusions === visible) return;
     this.visibleExtrusions = visible;
 
     if (this.drawnExtrusionCount > extrusions.length) {
@@ -860,24 +904,21 @@ export class RenderSystem3D {
     // A theme switch redraws old beads too. Their recorded colour belongs to
     // the previous theme, while the machine's current swatch follows the new one.
     const machineColors = world.getResource('machineColors');
-    const begin = detailed ? deposits.ends.length : this.drawnExtrusionCount;
-    for (let i = begin; i < extrusions.length; ++i) {
+    for (let i = this.drawnExtrusionCount; i < extrusions.length; ++i) {
       const ext = extrusions[i];
       const pt = getExtrusionPoint(ext, extruderComp);
-      const color = ext?.qualityColor || (deposits && !(machineColors?.size > 1) ? '#af4c2b'
+      const color = ext?.qualityColor || (deposits && !(machineColors?.size > 1) ? WORKSHOP_PRINT_COLOR
         : machineColors?.get(ext?.machineId)?.extrusionColor || ext?.color || DEFAULT_CABLE_COLOR);
       if (deposits) {
-        if (i >= this.drawnExtrusionCount) deposits.overview(this.extrusionPointCloud, pt, ext, color, bead);
-        if (detailed) {
-          if (pt) deposits.append(pt, ext, color, bead);
-          else deposits.ends.push(deposits.count);
-        }
+        if (pt) deposits.append(pt, ext, color, bead);
+        else deposits.ends.push(deposits.count);
       } else if (pt) this.extrusionPointCloud.appendPoint(pt.x, pt.y, pt.z, color);
     }
-    deposits?.flush(detailed ? deposits.ends[visible - 1] ?? 0 : 0);
-    this.extrusionPointCloud.flushUpdates();
-    const points = deposits ? deposits.pointEnds[visible - 1] ?? 0 : visible;
-    if (deposits || this.replayWorld || this.wasReplaying) this.extrusionPointCloud.showPrefix(detailed ? 0 : points);
+    if (deposits) deposits.showEvents(visible);
+    else {
+      this.extrusionPointCloud.flushUpdates();
+      if (this.replayWorld || this.wasReplaying) this.extrusionPointCloud.showPrefix(visible);
+    }
     this.wasReplaying = Boolean(this.replayWorld);
     this.drawnExtrusionCount = extrusions.length;
   }
@@ -947,7 +988,7 @@ export class RenderSystem3D {
 
   _syncPositionTracePreview() {
     if (!this.positionTracePreview) {
-      this._updatePointObject(this.positionTracePreviewObject, [], DEFAULT_MARKER_Z);
+      if (this.positionTracePreviewObject.visible) this._updatePointObject(this.positionTracePreviewObject, [], DEFAULT_MARKER_Z);
       if (this.positionTracePreviewLabel) this.positionTracePreviewLabel.visible = false;
       return;
     }
@@ -998,7 +1039,7 @@ export class RenderSystem3D {
     this.colorThemeId = themeId;
     const theme = resolveColorTheme(themeId);
     this.colorTheme = theme;
-    this.stage.setColors(this.workshop ? 0xbfb8ab : theme.backdrop, theme.floor);
+    this.stage.setColors(this.workshop?.backdrop ?? theme.backdrop, theme.floor);
     const axisColors = this.axes.geometry.attributes.color;
     const color = new THREE.Color();
     theme.axes.forEach((hex, axis) => {
@@ -1041,6 +1082,7 @@ export class RenderSystem3D {
 
     world = this.replayWorld ?? world;
     this.followPart?.(world);
+    this.cameraMove?.();
     this.measureRenderBlock(world, '_syncStage', () => this._syncStage(world));
     this.measureRenderBlock(world, '_syncMachineDetails', () => this.machineDetails.update(world));
     this.measureRenderBlock(world, '_syncCircles', () => this._syncCircles(world));
@@ -1050,7 +1092,7 @@ export class RenderSystem3D {
       this.measureRenderBlock(world, '_syncExtruder', () => this._syncExtruder(world));
     }
     this.measureRenderBlock(world, '_syncCable', () => this._syncCable(world));
-    if (this.workshop) this.workshop.lines.flush();
+    if (this.workshop) { this.workshop.lines.flush(); this.workshop.turns.end(); }
     else this.cableLines.end();
     this.measureRenderBlock(world, '_syncReferencePaths', () => this._syncReferencePaths());
     this.measureRenderBlock(world, '_syncExtrusions', () => this._syncExtrusions(world));
@@ -1062,7 +1104,10 @@ export class RenderSystem3D {
       this.camera.quaternion.copy(this._fixedCameraQuaternion);
       this.camera.updateMatrixWorld();
     });
+    this._governResolution();
     this.measureRenderBlock(world, 'this.renderer.render', () => this.renderer.render(this.scene, this.camera));
+    this.onFrame?.();
+    if (this.cameraMove) this.requestRender();
   }
 
   resetVisuals() {
@@ -1083,6 +1128,7 @@ export class RenderSystem3D {
   }
 
   dispose() {
+    clearTimeout(this._stillTimer);
     this.clearAnimationLoop();
     this.resetVisuals();
     for (const cache of [this.sphereMaterialCache, this.orientedSphereGeometryCache, this.orientedCylinderGeometryCache]) {
@@ -1199,6 +1245,15 @@ export class RenderSystem3D {
     }
   }
 
+  // The free span of a line as it is drawn: straight when taut, sagging when
+  // slack. Writes xyz triples and returns the number of points.
+  writeSpan(world, joint, positions) {
+    const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
+    const segments = a.distanceTo(b) > joint.restLength + 1e-6 ? 1 : JOINT_LINE_SEGMENTS;
+    writeSlackCablePositions(positions, a, b, joint.restLength, getUpDirection(world), segments);
+    return segments + 1;
+  }
+
   _syncCable(world) {
     const pathEntities = world.query([CablePathComponent]);
     if (pathEntities.length === 0) {
@@ -1213,7 +1268,7 @@ export class RenderSystem3D {
     const highlightSlack = world.getResource('highlightSlackLines') === true;
     const theme = this.colorTheme;
     const lines = this.workshop?.lines ?? this.cableLines;
-    const lineColor = (entityId) => this.workshop ? '#c8934d' : theme.line ?? world.getComponent(entityId, RenderableComponent)?.color ?? DEFAULT_CABLE_COLOR;
+    const lineColor = (entityId, pathId) => pathId === this.highlightedPath ? HIGHLIGHT_COLOR : this.workshop ? WORKSHOP_LINE_COLOR : theme.line ?? world.getComponent(entityId, RenderableComponent)?.color ?? DEFAULT_CABLE_COLOR;
     const upDirection = getUpDirection(world);
 
     const jointSpecs = [], arcSpecs = [], knotSpecs = [], forceSignSpecs = [];
@@ -1230,7 +1285,7 @@ export class RenderSystem3D {
         const joint = world.getComponent(jointId, CableJointComponent);
         if (!joint) continue;
         const taut = joint.attachmentPointA_world.distanceTo(joint.attachmentPointB_world) > joint.restLength + 1e-6;
-        const spec = { joint, color: taut || !highlightSlack ? lineColor(jointId) : theme.slack, taut };
+        const spec = { joint, color: taut || !highlightSlack ? lineColor(jointId, pathId) : theme.slack, taut };
         jointSpecs.push(spec);
         if (guideStarts) {
           spec.radiusOnLine = radiusOnLine;
@@ -1263,7 +1318,7 @@ export class RenderSystem3D {
           startAngle: angleOnPlane(prevJoint.attachmentPointB_world, center, basis),
           endAngle: angleOnPlane(nextJoint.attachmentPointA_world, center, basis),
           cw: Boolean(path.cw[i]),
-          color: tautBoth || !highlightSlack ? lineColor(path.jointEntities[i]) : theme.slack,
+          color: tautBoth || !highlightSlack ? lineColor(path.jointEntities[i], pathId) : theme.slack,
         });
       }
 
@@ -1279,9 +1334,10 @@ export class RenderSystem3D {
             const center = world.getComponent(rollerId, PositionComponent)?.pos;
             const bodyRadius = world.getComponent(rollerId, RadiusComponent)?.radius;
             if (center && Number.isFinite(bodyRadius) && bodyRadius > EPSILON) {
-              const basis = buildPlaneBasis(getRenderPlaneNormal(world, rollerId, this.defaultPlaneNormal));
+              const normal = getRenderPlaneNormal(world, rollerId, this.defaultPlaneNormal);
+              const basis = buildPlaneBasis(normal);
               const first = arcSpecs.length;
-              appendStoredWrapArcSpecs(world, arcSpecs, path, endIdx, center, bodyRadius, isStart ? joint.attachmentPointA_world : joint.attachmentPointB_world, basis, lineColor(jointId), layering);
+              appendStoredWrapArcSpecs(world, arcSpecs, path, endIdx, center, bodyRadius, isStart ? joint.attachmentPointA_world : joint.attachmentPointB_world, basis, lineColor(jointId, pathId), layering, this.workshop?.turns, normal);
               if (this.workshop) {
                 for (let j = first; j < arcSpecs.length; ++j) {
                   const arc = arcSpecs[j];
@@ -1323,6 +1379,8 @@ export class RenderSystem3D {
       const count = writeArcPositions(positions, spec.center, spec.radius, spec.basis, spec.startAngle, spec.endAngle, spec.cw);
       lines.addPolyline(positions, count, spec.color, spec.radiusOnLine, spec.start, spec.end);
     }
+    // A knot is a lump in the line. Simple marks it in red instead.
+    this.knotMarkerMaterial.color.set(this.workshop ? WORKSHOP_LINE_COLOR : KNOT_MARKER_COLOR).multiplyScalar(this.workshop ? .7 : 1);
     for (let i = 0; i < this.knotMarkers.length; i += 1) {
       const marker = this.knotMarkers[i], spec = knotSpecs[i];
       marker.visible = Boolean(spec);
@@ -1461,6 +1519,7 @@ export class RenderSystem3D {
 
   rotateOrbitByPixels(deltaX, deltaY) {
     if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return;
+    this.onUserOrbit?.();
     const width = Math.max(1, this.canvas.clientWidth || this.canvas.width || 1);
     const height = Math.max(1, this.canvas.clientHeight || this.canvas.height || 1);
     this.orbitAzimuth -= (deltaX / width) * Math.PI * this.orbitRotateSpeed;
