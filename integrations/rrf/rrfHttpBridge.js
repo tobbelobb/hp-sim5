@@ -72,10 +72,11 @@ export class RrfHttpBridge {
                 body: gcode,
                 signal: controller.signal,
             });
-            clearTimeout(timeoutId);
             if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 
-            const parsed = this._parseResponse(await response.text());
+            const body = await response.text();
+            clearTimeout(timeoutId);
+            const parsed = this._parseResponse(body);
             if (parsed.motion.length > 0 && generation === this._referenceGeneration) {
                 await this._playReply(parsed.rawMotionLines, context);
             }

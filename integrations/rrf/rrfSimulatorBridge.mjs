@@ -64,7 +64,19 @@ export function createGcodeBridge({
     // Firmware runs only in a healthy session, never while a reset is outstanding.
     await helpers.motionGuard.ready();
     const context = { gcode: trimmed, session: helpers.motionGuard.session };
-    const result = await bridge.sendGCode(trimmed, { ...options, context });
+    let result;
+    try {
+      result = await bridge.sendGCode(trimmed, { ...options, context });
+      // The injector can time out while the firmware is still executing.
+      if (result.reply === 'Error: Command timed out') throw new Error(result.reply);
+    } catch (error) {
+      // A refused connection is safe for the terminal to start RRF and retry.
+      // Otherwise the firmware may already have moved without us seeing it.
+      if ((error.cause?.code ?? error.code) === 'ECONNREFUSED'
+          || context.session !== helpers.motionGuard.session) throw error;
+      helpers.motionGuard.fail(`RRF reply failed: ${error.message}`);
+      throw helpers.motionGuard.fault;
+    }
     // A fault reported meanwhile means this command's motion did not run as sent.
     helpers.motionGuard.check();
     helpers.broadcast({ type: 'reply', gcode: trimmed, reply: result.reply });
