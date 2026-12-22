@@ -203,7 +203,6 @@ export function createCommandJobController({
     runtime.reset({ autoPause: true });
     setKinematicMotorMode(world, false);
     runtime.setTimeScale(1.0);
-    view?.restoreFraming?.();
     view?.setNavigationCursorActive?.(false);
     view?.resetCanvasTapTracking?.();
     view?.setPanMode?.(false);
@@ -241,7 +240,6 @@ export function createCommandJobController({
       machines.setReferenceReplay?.(Boolean(jobDescriptor?.referenceReplay));
       runtime.reset({ autoPause: false, keepFollow: true });
       view?.reapplyViewState?.({ clearExtrusions: true });
-      view?.frameWork?.(inspectionTools?.getState?.()?.metadata?.bounds);
     }
     setKinematicMotorMode(world, Boolean(jobDescriptor?.kinematicMotors));
     if (world.query) {

@@ -72,7 +72,7 @@ function setup({ reduced = true } = {}) {
   return { view, state, renderer, canvas };
 }
 
-test('the app frames the machine and the work until the user takes the camera', () => {
+test('the app keeps the whole machine in the picture until the user takes the camera', () => {
   const { view, state, renderer, canvas } = setup();
   view.resetViewStateDefaults();
   view.reapplyViewState();
@@ -80,14 +80,8 @@ test('the app frames the machine and the work until the user takes the camera', 
   canvas.clientWidth = 400;
   view.syncCanvasDimensions();
   expect(state.view.scale).toBeLessThan(opening);
-  view.frameWork({ minX: -.1, maxX: .1, minY: -.1, maxY: .1, minZ: 0, maxZ: .1 });
-  const work = state.view.scale;
-  expect(work).toBeGreaterThan(opening);
-
   renderer.onUserOrbit();
   const own = { ...state.view };
-  view.frameWork({ minX: -1, maxX: 1, minY: -1, maxY: 1, minZ: 0, maxZ: 1 });
-  view.restoreFraming();
   canvas.clientWidth = 1600;
   view.syncCanvasDimensions();
   expect(state.view).toEqual(own);

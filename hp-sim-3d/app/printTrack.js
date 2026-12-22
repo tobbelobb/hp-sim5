@@ -3,6 +3,7 @@ import {
   CableJointComponent, CablePathComponent, CableLinkComponent, cableGeometricStoredLength,
 } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { ExtruderComponent } from './hangprinter_extruder.js';
+import { StepperMotorComponent } from './hangprinter_stepper_motor.js';
 
 // A grab adds a temporary pointer, joint and path. The sampled poses of the
 // machine already include their effect, even if the grab outlasts the job.
@@ -90,6 +91,10 @@ export class PrintTrack {
           bindings.push([() => cableGeometricStoredLength(world,s,i), x => { lengths[i] = x; }]);
         }
       }
+    });
+    // What the motors sound like.
+    bind(StepperMotorComponent, (s,d) => {
+      for (const key of ['commandedAngle','deltaAngle','driveTorque','missedSteps']) scalar(s,d,key);
     });
     bind(ExtruderComponent, (s,d) => {
       this.extruder = s;

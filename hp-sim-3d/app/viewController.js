@@ -1,7 +1,7 @@
 import { DEFAULT_VIEW_SCALE } from './appState.js';
 import { InputSystem, getViewPlaneMetrics, computeViewPlaneShift } from './hangprinter_input.js';
 import {
-  OPENING_AZIMUTH, OPENING_POLAR, WORK_POLAR, fitCamera, installationPoints, interpolateCamera, moveDuration, workPoints,
+  OPENING_AZIMUTH, OPENING_POLAR, fitCamera, installationPoints, interpolateCamera, moveDuration,
 } from './cameraShots.js';
 
 export const MIN_VIEW_SCALE = 0.01;
@@ -207,7 +207,7 @@ export function createViewController({
     const r = world.getResource('renderSystem');
     return {
       scale: state.view.scale, offsetX: state.view.offsetX, offsetY: state.view.offsetY, offsetZ: state.view.offsetZ,
-      azimuth: r?.orbitAzimuth ?? OPENING_AZIMUTH, polar: r?.orbitPolar ?? WORK_POLAR,
+      azimuth: r?.orbitAzimuth ?? OPENING_AZIMUTH, polar: r?.orbitPolar ?? OPENING_POLAR,
     };
   }
 
@@ -282,16 +282,6 @@ export function createViewController({
     return true;
   }
 
-  // The story moves to the bed when a print starts. Go there too, unless the
-  // user has framed something else.
-  function frameWork(bounds = null, { cut = false } = {}) {
-    if (userFramed) return;
-    recompose = () => frameWork(bounds, { cut: true });
-    const shot = frame(workPoints(world, bounds), { azimuth: OPENING_AZIMUTH, polar: WORK_POLAR }, .22);
-    if (!shot) return;
-    if (cut) { stopCameraMove(); placeCamera(shot); } else moveCamera(shot);
-  }
-
   function handleInputViewChange(viewState = {}) {
     takeCamera();
     if (typeof viewState.scale === 'number') state.view.scale = clampViewScale(viewState.scale);
@@ -346,11 +336,6 @@ export function createViewController({
     state.view.offsetY = 0;
     state.view.offsetZ = 0;
     frameInstallation({ cut: true });
-  }
-
-  // Reset clears the print. It leaves a camera the user placed where it is.
-  function restoreFraming() {
-    if (!userFramed) frameInstallation();
   }
 
   function setNavigationCursorActive(active) {
@@ -692,8 +677,6 @@ export function createViewController({
     },
     takeCamera,
     frameInstallation,
-    frameWork,
-    restoreFraming,
     resetViewStateDefaults,
     setNavigationCursorActive,
     resetCanvasTapTracking,

@@ -133,6 +133,9 @@ export function bindPrintReview({ document, world, runtime, view }) {
     let i = Number(slider.value);
     if (i === track.frames.length - 1) i = 0;
     seek(i);
+    const sound = world.getResource('motorSound');
+    sound?.cut();
+    sound?.sample(renderer().replayWorld, 1); // Where the motors start from.
     let elapsed = track.frames[i].time;
     let last = performance.now();
     function tick(now) {
@@ -140,7 +143,10 @@ export function bindPrintReview({ document, world, runtime, view }) {
       last = now;
       const previous = i;
       while (i+1 < track.frames.length && track.frames[i+1].time <= elapsed) ++i;
-      if (previous !== i) seek(i);
+      if (previous !== i) {
+        seek(i);
+        sound?.sample(renderer().replayWorld, track.frames[i].time - track.frames[previous].time);
+      }
       if (i+1 === track.frames.length) stop();
       else request = requestAnimationFrame(tick);
     }
