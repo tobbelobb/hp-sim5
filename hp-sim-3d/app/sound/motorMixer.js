@@ -1,9 +1,9 @@
-// Stepper motor voices from shaft speed, load and slips. No microphone
+// Stepper motor voices from shaft speed and load. No microphone
 // recording is involved. Started from the films, see voice() in
 // scripts/video/hp5r/drives.py, but softer and without its noise, which
 // tires the ear when it never stops. Runs in an AudioWorklet and in tests.
 
-export const FIELDS = 3; // Per motor and step: speed (rev/s), load (0-1), slips.
+export const FIELDS = 2; // Per motor and step: speed (rev/s), load (0-1).
 
 const TAU = 2 * Math.PI;
 // Harmonics of the electrical cycle and their levels.
@@ -11,8 +11,6 @@ const LOW = [[1, .39], [2, .48], [4, .56], [6, .096]];
 const HIGH = [[8, .262], [12, .159], [16, .103], [20, .071], [24, .05], [32, .038], [40, .022], [48, .018]];
 const TABLE = 2048;
 const LEVELS = 6;
-// A slip lets the rotor drop into the next detent. The mount rings: frequency, level, decay time.
-const CLUNK = [[159, 1, .032], [460, .7, .016], [1180, .52, .009], [2680, .16, .004]];
 // Sound trails the motion by this much, to ride out uneven frames.
 const LAG_S = .04;
 const STARVED_S = .12;
@@ -84,39 +82,23 @@ class Voice {
     this.rate = rate;
     this.index = index;
     this.polePairs = polePairs;
-    this.random = random;
-    this.speed = this.load = this.slipping = 0;
+    this.speed = this.load = 0;
     this.turn = random();
     this.offset = random();
     this.left = this.right = 0;
     this.targetLeft = this.targetRight = Math.SQRT1_2;
-    this.pendingSlips = 0;
     const centre = 494 + 49 * (index % 8);
     this.high = Biquad.pass(rate, 49, 'high');
     this.low = Biquad.pass(rate, 3100, 'low');
     this.mount = Biquad.band(rate, .913 * centre, 1.076 * centre);
     this.shell = Biquad.band(rate, 1100, 1920);
-    this.clunk = CLUNK.map(([frequency, level, decay]) => {
-      const r = Math.exp(-1 / (decay * rate)), w = TAU * frequency * (1 + .045 * (index % 8)) / rate;
-      return { a1: 2 * r * Math.cos(w), a2: r * r, kick: level * Math.sin(w), y1: 0, y2: 0 };
-    });
-  }
-
-  strike(slips) {
-    // Many slips in a row merge into a rattle instead of piling up.
-    const variation = Math.min(.76, .12 + .14 * this.slipping);
-    const strength = 2.6 * Math.sqrt(Math.min(4, slips)) / (1 + .59 * this.slipping)
-      * (1 + variation * (2 * this.random() - 1));
-    this.slipping = Math.min(6, this.slipping + 1);
-    for (const mode of this.clunk) mode.y1 += mode.kick * strength;
   }
 
   // Adds one block. `speed` and `load` are the values at its end.
-  render(left, right, tables, speed, load, slips) {
+  render(left, right, tables, speed, load) {
     const { rate, index, polePairs } = this, n = left.length;
     const speedStep = (speed - this.speed) / n;
     const settle = 1 - Math.exp(-1 / (.03 * rate));
-    this.slipping *= Math.exp(-n / (.06 * rate));
     // Speed and load change little within a block, so shape the tone once.
     const mid = Math.abs(this.speed + speedStep * n / 2), torque = (this.load + Math.min(1, load)) / 2;
     const at = Math.min(LEVELS - 1.001, Math.max(0, Math.log(Math.max(1e-9, mid * polePairs) / tables.from) / tables.span * (LEVELS - 1)));
@@ -127,7 +109,6 @@ class Voice {
     let lag = .62 * Math.asin(this.load);
     const lagStep = (.62 * Math.asin(Math.min(1, load)) - lag) / n;
     const audible = Math.abs(this.speed) > 1e-4 || Math.abs(speed) > 1e-4;
-    let struck = 0;
     for (let i = 0; i < n; ++i) {
       this.speed += speedStep;
       this.left += (this.targetLeft - this.left) * settle;
@@ -147,20 +128,6 @@ class Voice {
         y += .39 * this.mount.run(y) + .18 * this.shell.run(y);
         const pace = Math.abs(this.speed);
         y *= ease(pace / .162) * (.405 + .595 * Math.sqrt(Math.min(1, pace / 2.09)));
-      }
-      if (slips > 0) {
-        this.pendingSlips += slips / n;
-        if (this.pendingSlips >= 1 - 1e-6 && i - struck >= 24) {
-          this.strike(this.pendingSlips);
-          this.pendingSlips = 0;
-          struck = i;
-        }
-      }
-      for (const mode of this.clunk) {
-        const next = mode.a1 * mode.y1 - mode.a2 * mode.y2;
-        mode.y2 = mode.y1;
-        mode.y1 = next;
-        y += next;
       }
       left[i] += this.left * y;
       right[i] += this.right * y;
@@ -247,18 +214,11 @@ export class MotorMixer {
     if (last >= 0) this.position += (last - from) * (1 - Math.exp(-n / this.rate / LAG_S));
     const index = Math.min(Math.floor(this.position), Math.max(0, last)), share = this.position - index;
     const a = this.steps[index], b = this.steps[Math.min(index + 1, last)];
-    const first = Math.floor(from);
     this.voices.forEach((voice, v) => {
       const o = v * FIELDS;
       const speed = a ? a[o] + (b[o] - a[o]) * share : 0;
       const load = a ? a[o + 1] + (b[o + 1] - a[o + 1]) * share : 0;
-      // Slips of a step are spread over the time that leads up to it.
-      let slips = 0;
-      for (let s = first; s <= index && s < last; ++s) {
-        const part = Math.min(this.position, s + 1) - Math.max(from, s);
-        if (part > 0) slips += part * this.steps[s + 1][o + 2];
-      }
-      voice.render(left, right, this.tables, speed, load, slips);
+      voice.render(left, right, this.tables, speed, load);
     });
     if (index > 64) {
       this.steps.splice(0, index);
