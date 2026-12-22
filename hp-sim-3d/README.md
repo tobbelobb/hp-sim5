@@ -48,7 +48,7 @@ grow, and gives nearly all other time to the solver. When the print has
 a reference path, the progress bar estimates completion from the least advanced
 machine's extrusion. **Cancel ASAP** keeps the print and restores its previous
 speed and pause state. **Reset** stops the print on all machines and clears it.
-It leaves the camera alone if you have moved it.
+It leaves the camera alone.
 **0.5x**/**2x** halve or double the target speed. When the machine cannot reach
 the target, the readout shows **Max** and the simulator runs as fast as it can.
 **Show Forces** is a rendering overlay; the recorder logs forces independently.
@@ -65,9 +65,9 @@ in this browser and overrides either default. The workshop loads on demand.
 If motion is uneven on a display with a high pixel density, the simulator lowers
 the resolution while things move, and restores it for still pictures.
 
-The camera starts on the whole machine and moves to the bed when a print starts.
-Once you orbit, pan, zoom or pick a view, it stays where you put it, until you
-choose **Installation** or change machines. Double-click a part to centre it.
+The camera starts on the whole machine. Printing, resetting and finishing never
+move it. It frames the machine again when you choose **Installation** or change
+machines, and when the window changes shape before you have moved it. Double-click a part to centre it.
 Camera moves become cuts if your system asks for reduced motion.
 Use **View** at the bottom left to frame the installation, carriage, print,
 nozzle, pulley or winch. The carriage, nozzle and pulley views follow their
@@ -82,6 +82,25 @@ smoothed over about ten frames. Dragging a part of the tool frame pulls it, and
 the label shows the force. If a motor skips, a label at its winch counts the
 steps. Point at the winch to see the total. Settings still controls the reference path, force labels and slack
 highlighting.
+
+### Hear the motors
+
+Turn up **Settings → Motor Volume** to hear every winch motor. It starts at Off,
+and the browser remembers your choice.
+
+- Pitch follows the speed the motor is commanded to run at. A rising pitch is a
+  motor speeding up. Pitch stays true at any playback speed, also in replay.
+- Direction and loudness come from the camera. A motor at the left edge of the
+  picture is mostly in the left ear, and moving closer brings it forward.
+- Load makes the tone brighter.
+- Each missed-step slip is a knock. A stalled motor rattles, while its coils
+  keep whining at the commanded speed.
+
+The sound is synthesized from the simulated motors, with the same timbre as the
+[films](../scripts/video/hp5r/drives.py). Mount resonances, bearings and knocks
+are illustrative. It trails the picture by about 40 ms plus the delay of your
+audio device. Finish ASAP and hidden tabs are silent. Browsers only allow it on
+https pages and localhost.
 
 **Settings → Keep Print Replay** captures a preset or uploaded command job
 in this tab. Enable it before starting the job. A connected **Rerun Recorder**

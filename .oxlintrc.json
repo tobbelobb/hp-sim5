@@ -17,6 +17,10 @@
   },
   "overrides": [
     {
+      "files": ["**/*.worklet.js"],
+      "globals": { "AudioWorkletProcessor": "readonly", "registerProcessor": "readonly", "sampleRate": "readonly" }
+    },
+    {
       "files": ["autocal/control/{behaviors,primitives,cli}/**", "hp-sim-3d/**", "integrations/**", "scripts/**", "src/js/**", "hangprinter-org/**"],
       "plugins": ["eslint", "import", "typescript"],
       "rules": { "typescript/no-floating-promises": "error" }
