@@ -585,16 +585,22 @@ pub(crate) fn solve(
         if probe && z > 0.005 {
             continue;
         }
-        let normal = [0.0, 0.0, 1.0];
-        let torque = cross(offset, normal);
+        let tip = add(v(e, ent::POSITION), offset);
         for (slot, top, compliance) in [
             (ent::BED_FORCE, 0.0, 0.0),
             (ent::MATERIAL_FORCE, e[ent::MATERIAL_TOP], e[ent::MATERIAL_COMPLIANCE]),
             (ent::MATERIAL_FORCE, e[ent::BACKING_TOP], e[ent::BACKING_COMPLIANCE]),
         ] {
-            if slot == ent::MATERIAL_FORCE && (probe || top <= 0.0 || compliance <= 0.0) {
-                continue;
-            }
+            let (normal, gap) = if slot == ent::BED_FORCE {
+                ([0.0, 0.0, 1.0], z)
+            } else {
+                if probe || compliance <= 0.0 {
+                    continue;
+                }
+                let normal = material_normal(e);
+                (normal, dot(tip, normal) - top)
+            };
+            let torque = cross(offset, normal);
             let mut st = RowState::default();
             st.bodies.push(Body {
                 id, gc: normal, gf: normal, ac: torque, af: torque, arm: torque, coupled: false,
@@ -608,7 +614,7 @@ pub(crate) fn solve(
                 continue;
             }
             st.compliance = compliance / (dt * dt);
-            ws.rhs.push(z - top);
+            ws.rhs.push(gap);
             ws.states.push(st);
             reactions.push((id, slot, index));
         }
@@ -700,7 +706,9 @@ pub(crate) fn solve(
     for (i, &(id, slot, index)) in reactions.iter().enumerate() {
         let load = -ws.lambda[n + i] / (dt * dt);
         es[id][slot] += load;
-        es[index][ent::CONTACT_LOAD] += load;
+        if slot == ent::BED_FORCE {
+            es[index][ent::CONTACT_LOAD] += load;
+        }
     }
     for (k, (j, r)) in bounds.into_iter().enumerate() {
         let reaction = ws.lambda[n + reactions.len() + k];
@@ -755,14 +763,7 @@ pub(crate) fn arrest_bed_rebound(es: &mut [Entity]) {
             let probe = &es[index];
             let radius = probe[ent::BED_RADIUS];
             let is_probe = radius > 0.0 && probe[ent::PARENT] >= 0.0;
-            let bed_load = if is_probe {
-                probe[ent::CONTACT_LOAD]
-            } else if probe[ent::NOZZLE_ACTIVE] != 0.0 {
-                probe[ent::BED_FORCE]
-            } else {
-                0.0
-            };
-            if bed_load <= 0.0 {
+            if probe[ent::CONTACT_LOAD] <= 0.0 {
                 continue;
             }
             let (id, local, arm_radius) = if is_probe {
@@ -799,17 +800,27 @@ pub(crate) fn arrest_bed_rebound(es: &mut [Entity]) {
     }
 }
 
-/// One Coulomb impulse per loaded contact, after velocity reconstruction.
-/// The effective mass includes the lever arm. Limit to the impulse that
-/// arrests slip so friction cannot accelerate a slow point backwards.
-pub(crate) fn contact_friction(es: &mut [Entity], dt: f64) {
+fn material_normal(e: &Entity) -> V {
+    let face = e[ent::NOZZLE_ACTIVE];
+    let sign = face.signum();
+    match face.abs() as u8 {
+        2 => [sign, 0.0, 0.0],
+        3 => [0.0, sign, 0.0],
+        _ => [0.0, 0.0, sign],
+    }
+}
+
+/// Keep the bed and material impulses separate. At the foot of a wall
+/// their tangent planes are perpendicular, even on the same nozzle.
+pub(crate) fn contact_friction(es: &mut [Entity], dt: f64, bed_mu: f64) {
     for index in 0..es.len() {
         let probe = &es[index];
-        let normal = probe[ent::CONTACT_LOAD];
-        let mu = probe[ent::CONTACT_FRICTION];
-        if normal <= 0.0 || !mu.is_finite() || mu <= 0.0 {
+        let bed = probe[ent::CONTACT_LOAD];
+        let material = probe[ent::MATERIAL_FORCE];
+        if bed <= 0.0 && material <= 0.0 {
             continue;
         }
+        let mu = probe[ent::CONTACT_FRICTION];
         let radius = probe[ent::BED_RADIUS];
         let is_probe = radius > 0.0 && probe[ent::PARENT] >= 0.0;
         if !is_probe && probe[ent::NOZZLE_ACTIVE] == 0.0 {
@@ -823,21 +834,33 @@ pub(crate) fn contact_friction(es: &mut [Entity], dt: f64) {
         let e = &mut es[id];
         let mut arm = rotate(q(e, ent::ORIENTATION), local);
         arm[2] -= arm_radius;
-        let velocity = v(e, ent::VELOCITY);
-        let omega = v(e, ent::ANGULAR_VELOCITY);
-        let mut slip = add(velocity, cross(omega, arm));
-        slip[2] = 0.0;
-        let speed = length(slip);
-        if speed <= EPS || e[ent::INV_MASS] <= 0.0 {
-            continue;
+        let bed_friction = if is_probe || !bed_mu.is_finite() { mu } else { bed_mu };
+        apply_friction(e, arm, [0.0, 0.0, 1.0], bed, bed_friction, dt);
+        if !is_probe && material > 0.0 {
+            apply_friction(e, arm, material_normal(e), material, mu, dt);
         }
-        let direction = scale(slip, 1.0 / speed);
-        let torque = cross(arm, direction);
-        let angular = if e[ent::ROTATES] != 0.0 { world_inverse(e, torque) } else { [0.0; 3] };
-        let inverse_mass = e[ent::INV_MASS];
-        let stop = speed / (inverse_mass + dot(torque, angular));
-        let impulse = (mu * normal * dt).min(stop);
-        put_v(e, ent::VELOCITY, sub(velocity, scale(direction, inverse_mass * impulse)));
-        put_v(e, ent::ANGULAR_VELOCITY, sub(omega, scale(angular, impulse)));
     }
+}
+
+/// Limit the impulse to the one that arrests slip at the contact point.
+fn apply_friction(e: &mut Entity, arm: V, normal: V, load: f64, mu: f64, dt: f64) {
+    if load <= 0.0 || !mu.is_finite() || mu <= 0.0 {
+        return;
+    }
+    let velocity = v(e, ent::VELOCITY);
+    let omega = v(e, ent::ANGULAR_VELOCITY);
+    let point_velocity = add(velocity, cross(omega, arm));
+    let slip = sub(point_velocity, scale(normal, dot(point_velocity, normal)));
+    let speed = length(slip);
+    if speed <= EPS || e[ent::INV_MASS] <= 0.0 {
+        return;
+    }
+    let direction = scale(slip, 1.0 / speed);
+    let torque = cross(arm, direction);
+    let angular = if e[ent::ROTATES] != 0.0 { world_inverse(e, torque) } else { [0.0; 3] };
+    let inverse_mass = e[ent::INV_MASS];
+    let stop = speed / (inverse_mass + dot(torque, angular));
+    let impulse = (mu * load * dt).min(stop);
+    put_v(e, ent::VELOCITY, sub(velocity, scale(direction, inverse_mass * impulse)));
+    put_v(e, ent::ANGULAR_VELOCITY, sub(omega, scale(angular, impulse)));
 }

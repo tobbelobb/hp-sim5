@@ -171,3 +171,80 @@ fn orphan_bed_probe_without_parent_does_not_panic() {
     w.step(0.002).unwrap();
     assert!(w.entities[0][ent::BED_FORCE] > 0.0);
 }
+
+#[test]
+fn wall_contact_uses_signed_distance_and_the_rotated_tip_lever_arm() {
+    let dt = 0.002;
+    for sign in [-1.0, 1.0] {
+        let mut e = tool_entity(0.01, 1.0 / 50000.0, 0.0, 0.0);
+        e[ent::NOZZLE_ACTIVE] = sign * 2.0;
+        e[ent::MATERIAL_TOP] = -0.02;
+        e[ent::POSITION] = -sign * 0.0195;
+        e[ent::VELOCITY] = -sign * 0.5;
+        let mut w = world_with(vec![e], 0.0);
+        w.step(dt).unwrap();
+        let e = &w.entities[0];
+        // Predicted overlap 0.5 mm, unit mass and Iy, 100 mm below the COM.
+        let force = 0.0005 / (1.0 / 50000.0 + dt * dt * (1.0 + 0.1 * 0.1));
+        assert!((e[ent::MATERIAL_FORCE] - force).abs() < 1e-9);
+        assert!((e[ent::VELOCITY] - sign * (force * dt - 0.5)).abs() < 1e-10);
+        assert!((e[ent::ANGULAR_VELOCITY + 1] + sign * 0.1 * force * dt).abs() < 1e-10);
+        assert!(e[ent::VELOCITY + 2].abs() < 1e-12);
+        assert_eq!(e[ent::BED_FORCE], 0.0);
+    }
+}
+
+#[test]
+fn wall_friction_opposes_vertical_slip_without_damping_the_normal() {
+    let dt = 0.002;
+    let mut e = tool_entity(0.01, 0.001, 0.0, 0.2);
+    e[ent::ROTATES] = 0.0;
+    e[ent::NOZZLE_ACTIVE] = 3.0;
+    e[ent::MATERIAL_TOP] = 0.0;
+    e[ent::VELOCITY + 1] = -0.2;
+    e[ent::VELOCITY + 2] = -0.1;
+    let mut w = world_with(vec![e], 0.0);
+    w.step(dt).unwrap();
+    let e = &w.entities[0];
+    let impulse = e[ent::MATERIAL_FORCE] * dt;
+    assert!(impulse > 0.0);
+    assert!((e[ent::VELOCITY + 1] + 0.2 - impulse).abs() < 1e-12);
+    assert!((e[ent::VELOCITY + 2] + 0.1 - 0.2 * impulse).abs() < 1e-12);
+}
+
+#[test]
+fn frame_bed_load_does_not_arrest_a_clear_nozzle() {
+    let mut body = tool_entity(0.05, 0.0, 0.0, 0.0);
+    body[ent::VELOCITY + 2] = 0.1;
+    body[ent::ANGULAR_VELOCITY + 1] = 2.0;
+    let mut probe = [0.0; E];
+    probe[ent::PARENT] = 0.0;
+    probe[ent::BED_RADIUS] = 0.004;
+    probe[ent::LOCAL_POSITION] = 0.1;
+    probe[ent::LOCAL_POSITION + 2] = -0.146;
+    let mut w = world_with(vec![body, probe], 0.0);
+    w.step(0.002).unwrap();
+    assert!(w.entities[0][ent::BED_FORCE] > 0.0);
+    assert_eq!(w.entities[0][ent::CONTACT_LOAD], 0.0);
+    assert!(w.entities[0][ent::VELOCITY + 2] >= 0.1);
+}
+
+#[test]
+fn simultaneous_wall_and_bed_loads_have_independent_friction_limits() {
+    let dt = 0.002;
+    let mut e = tool_entity(-0.0001, 0.001, 0.0, 0.2);
+    e[ent::ROTATES] = 0.0;
+    e[ent::NOZZLE_ACTIVE] = -2.0;
+    e[ent::MATERIAL_TOP] = 0.0;
+    e[ent::VELOCITY] = 0.3;
+    e[ent::VELOCITY + 1] = 0.5;
+    let mut w = world_with(vec![e], 0.0);
+    w.options[opt::BED_FRICTION] = 0.0;
+    w.step(dt).unwrap();
+    let e = &w.entities[0];
+    let wall = e[ent::MATERIAL_FORCE] * dt;
+    assert!(wall > 0.0 && e[ent::BED_FORCE] > 0.0);
+    assert!((e[ent::VELOCITY] - 0.3 + wall).abs() < 1e-12);
+    assert!((e[ent::VELOCITY + 1] - 0.5 + 0.2 * wall).abs() < 1e-12);
+    assert!(e[ent::VELOCITY + 2].abs() < 1e-12);
+}

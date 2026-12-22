@@ -470,6 +470,7 @@ export class RustPhysicsEngine {
     const data = this.entityRegion.data;
     for (const tool of this.activeContact?.tools.values() ?? []) {
       tool.bedN = tool.materialN = 0;
+      tool.hit = tool.previousTip = undefined;
       const index = this.index.get(tool.body);
       if (index != null) {
         data[index * E + CONTACT_LAYOUT.NOZZLE_ACTIVE] = 0;
@@ -500,13 +501,14 @@ export class RustPhysicsEngine {
     const contact = world.resources.collisionsEnabled === false ? null : model;
     this._syncActiveContact(contact);
     if (contact) {
-      contact.prepare();
+      contact.prepare(dt);
+      this.optionsRegion.data[19] = contact.bedFriction;
       const data = this.entityRegion.data;
       for (const tool of contact.tools.values()) {
         const index = this.index.get(tool.body);
         if (index == null) continue;
         const o = index * E;
-        data[o + CONTACT_LAYOUT.NOZZLE_ACTIVE] = 1;
+        data[o + CONTACT_LAYOUT.NOZZLE_ACTIVE] = tool.face;
         data[o + CONTACT_LAYOUT.TIP_LOCAL] = tool.local.x;
         data[o + CONTACT_LAYOUT.TIP_LOCAL + 1] = tool.local.y;
         data[o + CONTACT_LAYOUT.TIP_LOCAL + 2] = tool.local.z;

@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHeadlessWorld } from '../../../hp-sim-3d/app/headlessWorld.js';
+import { printInstallation } from '../../../hp-sim-3d/app/printInstallation.js';
 import { bakeCableSceneUsdaSource } from '../../../src/js/usd/cable_scene_baker.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
-import { AngularVelocityComponent, layeringEnabled, PositionComponent, EncoderComponent, SceneEntityInfoComponent } from '../../../src/js/cable_joints_3d/ecs.js';
+import { AngularVelocityComponent, VelocityComponent, layeringEnabled, PositionComponent, EncoderComponent, SceneEntityInfoComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
 
 test('HP5 SpoolC starts at rest when angular velocity is omitted', () => {
@@ -212,5 +213,108 @@ test('stepBatch still batches via stepMany when printContact is installed with c
     expect(batchedCalls).toBeGreaterThan(callsBefore);
   } finally {
     backend.dispose();
+  }
+});
+
+test.each(['native', 'wasm'])('HP3 stays near the bed after a side impact on a 48 mm wall (%s)', backend => {
+  const scene = printInstallation('hp3.usda', fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8'));
+  const { world, dt } = createHeadlessWorld(scene, {
+    printContact: { bead: { width: .0012, height: .0006 } },
+    cableSolverBackend: backend === 'wasm'
+      ? new WasmPhysicsEngine(new WebAssembly.Module(fs.readFileSync('public/wasm/cable_solver.wasm')))
+      : undefined,
+  });
+  try {
+    const contact = world.getResource('printContact');
+    const [machineId, tool] = [...contact.tools.entries()][0];
+    for (let i = 0; i < 100; i++) world.update(dt);
+    // Build a cured wall starting 0.6 mm from the settled tip, then drive
+    // the dropped tool into it with the raised installation's full lever arm.
+    for (let n = 1; n <= 80; n++) {
+      for (const y of [0, .01]) contact.deposit({ machineId, pos: [.0012, y, n * .0006] });
+    }
+    expect(tool.surface.at(.0012, 0).top).toBeCloseTo(.048, 10);
+    contact.advance(4);
+    world.getComponent(tool.body, VelocityComponent).vel.x = .5;
+    let peakZ = 0, peakX = 0;
+    for (let i = 0; i < 20; i++) {
+      world.update(dt);
+      const tip = tool.orientation.transformVector(tool.local).add(tool.position);
+      peakZ = Math.max(peakZ, tip.z);
+      peakX = Math.max(peakX, tip.x);
+    }
+    expect(peakX).toBeGreaterThan(.0006);
+    expect(peakX).toBeLessThan(.0008);
+    expect(peakZ).toBeLessThan(.0001);
+    expect(contact.stats.peakMaterialN).toBeGreaterThan(0);
+    expect(contact.stats.peakMaterialN).toBeLessThan(50);
+  } finally {
+    world.getResource('cableSolverBackend').dispose();
+  }
+});
+
+test('a wall becoming internal does not preload the top spring', () => {
+  const { world } = createHeadlessWorld(fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8'), {
+    printContact: { bead: { width: .0021, height: .0006 } },
+  });
+  try {
+    const contact = world.getResource('printContact');
+    const [machineId, tool] = [...contact.tools.entries()][0];
+    const build = x => {
+      for (let n = 1; n <= 16; n++) {
+        for (const y of [0, .02]) contact.deposit({ machineId, pos: [x, y, n * .0006] });
+      }
+    };
+    build(.0014);
+    contact.advance(4);
+    const move = (x, y, z) => {
+      const tip = tool.orientation.transformVector(tool.local).add(tool.position);
+      tool.position.x += x - tip.x;
+      tool.position.y += y - tip.y;
+      tool.position.z += z - tip.z;
+      contact.prepare();
+    };
+    move(.0003, 0, .009);
+    move(.00036, 0, .009);
+    expect(tool.face).toBe(-2);
+    // The neighbouring strand fills the space behind the tip. It has
+    // not entered through any exposed face of the wider wall.
+    build(-.0007);
+    move(.00036, 0, .009);
+    expect(tool.face).toBe(1);
+    expect(tool.top).toBeCloseTo(.009, 10);
+    move(.00036, 0, .0089);
+    expect(tool.top - .0089).toBeCloseTo(.0001, 10);
+  } finally {
+    world.getResource('cableSolverBackend').dispose();
+  }
+});
+
+test('sliding along a curing wall preserves the resting force across cells', () => {
+  const { world } = createHeadlessWorld(fs.readFileSync('public/usd_scenes/hp3.usda', 'utf8'), {
+    printContact: { bead: { width: .0012, height: .0006 } },
+  });
+  try {
+    const contact = world.getResource('printContact');
+    const [machineId, tool] = [...contact.tools.entries()][0];
+    contact.deposit({ machineId, pos: [0, 0, .0006] });
+    const move = (x, y) => {
+      const tip = tool.orientation.transformVector(tool.local).add(tool.position);
+      tool.position.x += x - tip.x;
+      tool.position.y += y - tip.y;
+      tool.position.z += .0003 - tip.z;
+      contact.prepare();
+    };
+    move(-.001, 0);
+    move(-.0001, 0);
+    expect(tool.face).toBe(-2);
+    contact.advance(4);
+    contact.prepare();
+    expect((tool.top - .0001) / tool.compliance).toBeCloseTo(.5, 8);
+    move(-.0001, .0004);
+    expect(tool.face).toBe(-2);
+    expect((tool.top - .0001) / tool.compliance).toBeCloseTo(.5, 8);
+  } finally {
+    world.getResource('cableSolverBackend').dispose();
   }
 });

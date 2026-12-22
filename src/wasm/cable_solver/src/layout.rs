@@ -143,7 +143,9 @@ pub mod entity {
     pub const DRIVE_STIFFNESS: usize = 146;
     /// A position motor's speed when its step starts.
     pub const START_SPEED: usize = 147;
-    /// Optional point tool in the carrier frame. Surface heights in world metres,
+    /// Optional point tool. Zero disables it. The signed face code gives the
+    /// outward material normal: ±1 = ±Z, ±2 = ±X, ±3 = ±Y. The default +1
+    /// preserves top contact. Plane offsets are signed along that normal (m),
     /// normal compliance in m/N, output reactions in N.
     pub const NOZZLE_ACTIVE: usize = 148;
     pub const TIP_LOCAL: usize = 149;
@@ -155,7 +157,7 @@ pub mod entity {
     pub const BACKING_COMPLIANCE: usize = 157;
     /// Optional spherical bed probe on a rigid member (metres, zero disables).
     pub const BED_RADIUS: usize = 158;
-    /// Total normal force at this probe only, for the tangential impulse.
+    /// Rigid bed load at this probe alone (BED_FORCE also includes frame probes).
     pub const CONTACT_LOAD: usize = 159;
     pub const LEN: usize = 160;
 }
@@ -207,6 +209,8 @@ pub mod options {
     pub const SOLVER_DT: usize = 15;
     /// Encoder axis of entities without one.
     pub const DEFAULT_PLANE_NORMAL: usize = 16;
+    /// Nozzle/bed friction override (NaN uses the tool coefficient).
+    pub const BED_FRICTION: usize = 19;
     pub const LEN: usize = 20;
 }
 

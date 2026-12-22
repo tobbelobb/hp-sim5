@@ -107,7 +107,8 @@ each loaded contact receives a Coulomb friction impulse (coefficient 0.2)
 limited to the impulse needed to arrest slip. See
 [Müller et al. on rigid body XPBD](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
 
-Positive extrusion deposits a circular footprint on a sparse height grid.
+Positive extrusion deposits a circular footprint on a sparse grid. Each
+cell stores solid vertical intervals, leaving air gaps below bridges.
 An overhanging wall can rest on the edge of the previous course. A continuous
 strand can carry that support across gaps. After a travel move, an unsupported
 strand drops onto the surface below. The nozzle gap limits the retained
@@ -120,15 +121,43 @@ Fresh material compresses against the tip. Effective stiffness increases from
 A second contact adds the older layer's extra stiffness below the new course.
 The values are illustrative. Time-dependent stiffness is a simplification
 inspired by [early-age extrusion experiments](https://link.springer.com/article/10.1617/s11527-021-01800-z).
-There is no calibrated thermal or rheological model. The point probe samples
-XY at substep start. Fast travel can skip fine features. Landing is immediate
-and vertical. The model omits sag, volume conservation and lateral flow.
+There is no calibrated thermal or rheological model.
+
+The point tip sweeps a straight segment each substep using its linear and
+angular velocity. It checks the exposed tops, sides and undersides of the
+cells it crosses. A wall resists sideways penetration at the entry face.
+The bed can support the tip at the same time. Each surface applies friction
+in its own tangent plane. Within half a cell of a lip, the smaller indentation
+selects the face. Only the exposed step above a compressed course counts
+toward the lip height. Sliding along a wall preserves the load as it cures,
+and the contact ends when the tip passes through to air.
+
+If the tip is already inside material and changes faces without crossing
+an exposed boundary, the new normal starts unloaded. Further compression
+then meets the usual stiffness. This prevents a sideways slide between
+cells from storing the full wall height as spring compression.
+
+One material face is active at a time. The grid approximates curved walls
+with aligned faces. A cable impulse can change the predicted path. The next
+substep checks actual entry if the tip ends inside material, but a deflection
+through an entire feature can still escape detection. Landing is immediate
+and vertical. The model omits nozzle body geometry, sag, volume conservation
+and lateral flow.
 
 Headless JS callers opt in with `createHeadlessWorld(scene, { printContact: true })`
 or supply `printContact: { bead: { width, height, firstWidth, firstHeight },
 material: { hot, solid, setTime } }` in metres, N/m and seconds. Use a single
 rigid body per tool with authored centre sources. Kinematic reference playback
 and ordinary calibration runs omit this model.
+
+To replay the complete HP3 Benchy with browser Wasm, run
+`node tests/benchmark/hp3_benchy_contact.mjs` from the repository root.
+Add `--drop-d` to interrupt D holding torque for 70 ms as the tip travels
+across the hull. The check requires four missed D steps and loaded side
+contact at the original wall strike. Both runs monitor mover rise on
+every tick. The 1 mm per tick limit is a regression bound for
+this recording and installation. The normal run also checks that no motor
+misses steps and that the final tip height is within one layer of 291.6 mm.
 
 ## Simulation settings
 

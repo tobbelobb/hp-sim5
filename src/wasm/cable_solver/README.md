@@ -119,7 +119,7 @@ complete schema implementation. Entity fields are:
 | 128–136 | Public ID, machine index, servo integral torque, member order, servo error, knot presence, drive torque, count of path-specific knots, servo engaged |
 | 137–143 | Bearing friction torque, swivel entry point and axis |
 | 144–147 | Swivel feed entity, motor passive damping, drive stiffness and start speed (Rust) |
-| 148–159 | Optional tool/frame contact: 148 `NOZZLE_ACTIVE` (flag), 149–151 `TIP_LOCAL` (tip offset in carrier frame, m), 152 `MATERIAL_TOP` (bead effective top height, world m), 153 `MATERIAL_COMPLIANCE` (bead normal compliance, m/N), 154 `BED_FORCE` (output normal bed load, N), 155 `MATERIAL_FORCE` (output normal bead load, N), 156 `BACKING_TOP` (underlying course effective top height, world m), 157 `BACKING_COMPLIANCE` (backing incremental normal compliance, m/N), 158 `BED_RADIUS` (spherical bed-probe radius on a rigid member, m; 0 disables), 159 `CONTACT_LOAD` (output total normal load on this probe for tangential friction, N) |
+| 148–159 | Optional tool/frame contact: 148 `NOZZLE_ACTIVE` (0 disables, ±1 for ±Z, ±2 for ±X, ±3 for ±Y), 149–151 `TIP_LOCAL` (tip offset in carrier frame, m), 152 `MATERIAL_TOP` (effective plane offset along the outward material normal, m), 153 `MATERIAL_COMPLIANCE` (bead normal compliance, m/N), 154 `BED_FORCE` (output normal bed load, N), 155 `MATERIAL_FORCE` (output normal bead load, N), 156 `BACKING_TOP` (underlying course effective top height, world m), 157 `BACKING_COMPLIANCE` (backing incremental normal compliance, m/N), 158 `BED_RADIUS` (spherical bed-probe radius on a rigid member, m; 0 disables), 159 `CONTACT_LOAD` (output rigid bed load at this probe alone, N) |
 
 Optional motor friction parameters and absent missed-step reference offsets use
 NaN sentinels internally; these are not non-finite physical observations.
@@ -140,7 +140,7 @@ clamping; 6 merging; 7 splitting; 8 hybrid transitions; 9 reserved;
 10 next public ID; 11 rope hysteresis fraction; 12 hysteresis recovery time;
 13 open-loop holding torque scale; 14 global closed-loop mode;
 15 constraint timestep (NaN selects the `step` argument); 16–18 default encoder
-axis. Slot 19 is reserved and ignored. Merge and split remain disabled by default.
+axis. Slot 19 sets nozzle friction on the bed (NaN uses the tool coefficient). Merge and split remain disabled by default.
 
 ## Cable model
 
@@ -192,8 +192,12 @@ the cable rows: each active nozzle (`NOZZLE_ACTIVE != 0`) adds a rigid bed row a
 `z = 0` (`BED_FORCE`) and, when configured, compliant bead and backing rows
 (`MATERIAL_TOP`/`MATERIAL_COMPLIANCE`, `BACKING_TOP`/`BACKING_COMPLIANCE`, reporting
 `MATERIAL_FORCE`), while rigid-frame members with `BED_RADIUS > 0` and `PARENT >= 0`
-add culled rigid bed-probe rows. Contact rows with no mobile degrees of freedom are
-skipped. After velocity reconstruction, active rigid bed contacts arrest upward
+add culled rigid bed-probe rows. The material gap is the dot product of the
+world tip and the signed face normal minus the effective plane offset. Both
+the force direction and moment arm use that normal. The bed stays horizontal.
+Each probe retains its own bed load for rebound and friction even when the
+reported body total includes frame probes. Contact rows with no mobile degrees
+of freedom are skipped. After velocity reconstruction, active rigid bed contacts arrest upward
 separation velocity (`arrest_bed_rebound`) so pre-existing penetration does not launch
 the effector, and each loaded contact with `CONTACT_FRICTION > 0` applies one
 clamped Coulomb tangential friction impulse (`contact_friction`) without reversing
