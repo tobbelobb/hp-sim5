@@ -18,6 +18,7 @@ from extras import hangprinter_drives  # noqa: E402
 from kinematics import winch  # noqa: E402
 
 FRAME = hangprinter_drives.CanBus.FRAME
+HOLD = (0x0c, 0x0c, 0x0b, 0x0b)  # what a drive is told to make it hold a position
 RTR = hangprinter_drives.CanBus.RTR_FLAG
 
 
@@ -135,12 +136,12 @@ def test_commands_are_odrive_frames(bus):
     module._set_torque(module.drives[1], .125)
     module._hold_at(module.drives[0], 3.)
     module._hold_at(module.drives[1], 4.)
-    frames = [FRAME.unpack(drives.recv(64)) for _ in range(5)]
+    frames = [FRAME.unpack(drives.recv(64)) for _ in range(9)]
     assert [(can_id >> 5, can_id & 31) for can_id, _size, _data in frames] == [
-        (41, 0x0e), (40, 0x0c), (40, 0x0b), (41, 0x0c), (41, 0x0b)]
+        (41, 0x0e), *[(40, command) for command in HOLD], *[(41, command) for command in HOLD]]
     assert struct.unpack('<f', frames[0][2][:4]) == (-.125,)
-    assert struct.unpack('<fhh', frames[3][2]) == (-4., 0, 0)
-    assert struct.unpack('<II', frames[4][2]) == (3, 1)
+    assert struct.unpack('<fhh', frames[5][2]) == struct.unpack('<fhh', frames[6][2]) == (-4., 0, 0)
+    assert struct.unpack('<II', frames[7][2]) == struct.unpack('<II', frames[8][2]) == (3, 1)
 
 
 def test_an_old_or_short_answer_is_not_a_reading(bus):
@@ -309,10 +310,10 @@ def test_motors_hold_when_klipper_restarts_during_the_search(bus):
     module.in_torque_mode = True
     module.drives[0].turns, module.drives[1].turns = 1.25, 2.
     module._handle_disconnect()
-    frames = [FRAME.unpack(drives.recv(64)) for _ in range(4)]
+    frames = [FRAME.unpack(drives.recv(64)) for _ in range(8)]
     assert [(can_id >> 5, can_id & 31) for can_id, _size, _data in frames] == [
-        (40, 0x0c), (40, 0x0b), (41, 0x0c), (41, 0x0b)]
-    assert [struct.unpack('<f', frames[i][2][:4])[0] for i in (0, 2)] == [1.25, -2.]
+        *[(40, command) for command in HOLD], *[(41, command) for command in HOLD]]
+    assert [struct.unpack('<f', frames[i][2][:4])[0] for i in (0, 4)] == [1.25, -2.]
 
 
 def test_motors_hold_even_if_reading_the_encoders_breaks_down(machine):
@@ -386,7 +387,7 @@ def connect(bus):
 
 
 def test_every_winch_needs_a_drive_of_its_own(connect):
-    for addresses in ([40, 40], [40, 64]):
+    for addresses in ([40, 40], [40, 63]):
         with pytest.raises(ValueError, match='m569_address in section stepper_b'):
             connect(addresses)
 

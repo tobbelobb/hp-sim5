@@ -77,7 +77,7 @@ motors are first zeroed.
 ### Homing a Hangprinter
 
 Without a `homeall.g`, `G28` finds the nozzle by itself. It needs one ODrive per
-line on the second CAN bus, and works from slack lines and an unknown position:
+line on the second CAN bus, with addresses up to 62, and works from slack lines and an unknown position:
 
 1. Tighten the lines in torque mode.
 2. Lift the nozzle and fly a loop, steered by line forces only. Encoder readings
@@ -111,8 +111,9 @@ about 0.3 mm`.
 If homing fails, the firmware tells all motors to stop pulling and to hold their
 positions, and the machine is not homed. It does so when a drive does not answer
 within 10 ms, when a CAN message cannot be sent, when the firmware was held up for
-more than about 0.1 s, and at `M112`. ODrives cannot be asked over CAN whether they
-switched modes, so that is sent twice. A drive that has lost its CAN connection
+more than about 0.1 s, and at `M112`. How to ask an ODrive for its control mode
+depends on its firmware version, so homing does not check that. It sends every mode
+change more than once instead. A drive that has lost its CAN connection
 cannot be told to stop pulling, so keep a switch for the motor power within reach.
 
 An existing `homeall.g` still decides what `G28` does. `G28` inside `homeall.g`
