@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 30f348f677 | v2 afc992632da76e5441d5 | 2026-12-22T10:38 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 afc992632da76e5441d5 | 2026-12-22T10:32 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 afc992632da76e5441d5 | 2026-12-22T10:30 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 16d4a91c047b831b95ce | 2026-12-22T09:56 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
@@ -171,6 +172,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 30f348f677 | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:38 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:32 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:30 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 e41fc84a571fefeb2fc6 | 2026-12-22T09:56 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
@@ -497,6 +499,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 30f348f677 | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:38 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:32 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:30 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 2068432cc5ba72ef9d92 | 2026-12-22T09:56 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
@@ -660,6 +663,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 30f348f677 | v2 8a202c5c41d263f26c12 | 2026-12-22T10:38 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 8a202c5c41d263f26c12 | 2026-12-22T10:32 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 8a202c5c41d263f26c12 | 2026-12-22T10:30 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 4eea55fd0e4d08e3251f | 2026-12-22T09:56 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
