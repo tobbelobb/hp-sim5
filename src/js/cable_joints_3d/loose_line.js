@@ -1,4 +1,5 @@
 import { MAX_DRAPE_POINTS, tautLength, writeDrapedCable } from './cable_drape.js';
+import { LineSway, follow } from './line_sway.js';
 
 // A loose line that moves like one: a chain of points with weight, a little
 // stiffness, and friction against the bed and the floor. What lies on a surface
@@ -18,15 +19,18 @@ const MAX_SPEED = 4;
 // A line that has been on a spool is never quite straight.
 const CURL = 2.5; // 1/m
 
-// Less slack than this looks the same as a line at rest. The gap between the
-// two keeps a line from switching back and forth.
-const SLACK_ON = .002, SLACK_OFF = .001;
+// With less slack than this a line only sags: see line_sway.js. During a print
+// the short lines at the winches flicker between 0 and 5 mm. They stay there.
+const SLACK_ON = .006, SLACK_OFF = .002;
 const SHORTEST = .06;
+// The least slack to keep in a loose line.
+const SPARE = .003;
 // A line that comes loose starts with less than this.
 const NEW_SLACK = .02;
 const FINEST = .0125, MAX_LINKS = 128;
 const SUBSTEP = 1 / 120, MAX_SUBSTEPS = 8, PASSES = 4;
-// The solver can shift slack between spans in one step. Let it run through.
+// The solver can move slack to another span and back within a moment. Here it
+// comes and goes softly.
 const PAYOUT = 1.2, GENTLE_PAYOUT = .5;
 const REST_SPEED = .004, REST_STEPS = 30, SAME = 2e-5;
 const LAYING_TIME = 1, SETTLING_TIME = 1, LAYING_STEP = 1 / 100;
@@ -85,13 +89,21 @@ function cutsBed(p, i, j, bed) {
 }
 
 export class LooseLine {
-  // `start` and `end` are positions along the material, in metres.
-  constructor(seed, a, b, start, end, time, surfaces) {
+  // `start` and `end` are positions along the material, in metres. `sway` is
+  // the tight line that this one was until now, if any.
+  constructor(seed, a, b, start, end, time, surfaces, sway) {
     this.phase = [2 * Math.PI * random(seed, 1), 2 * Math.PI * random(seed, 2)];
     this.x = vectors();
     this.v = vectors();
     this.time = time;
     this.still = 0;
+    if (sway) {
+      // Go on from the shape on screen. The rest of the slack follows.
+      const count = sway.write(shape, shapeLengths, surfaces);
+      this._lay(a, b, start, start + Math.min(end - start, shapeLengths[count-1]), surfaces, count);
+      this._throw(sway);
+      return;
+    }
     const slack = end - start - tautLength(a, b, surfaces);
     if (slack < NEW_SLACK) return this._lay(a, b, start, end, surfaces);
     // Seen for the first time with slack in it. Give it a past: someone pushed
@@ -101,24 +113,23 @@ export class LooseLine {
     const dx = (far.x - near.x) * reach, dy = (far.y - near.y) * reach;
     const from = { x: far.x + dx * Math.cos(angle) - dy * Math.sin(angle), y: far.y + dx * Math.sin(angle) + dy * Math.cos(angle), z: far.z };
     const ends = p => flip ? [near, p] : [p, near];
-    const length = Math.min(end - start, tautLength(...ends(from), surfaces) + SLACK_ON);
+    const length = Math.min(end - start, tautLength(...ends(from), surfaces) + SPARE);
     this._lay(...ends(from), flip ? start + (end - start - length) : start, flip ? end : start + length, surfaces);
     const payout = Math.max(GENTLE_PAYOUT, 1.5 * (end - start - length) / LAYING_TIME);
     for (let t = 0; t < LAYING_TIME + SETTLING_TIME && this.still < REST_STEPS; t += LAYING_STEP) {
       const u = Math.min(1, t / LAYING_TIME), ease = u * u * (3 - 2 * u);
       const p = { x: from.x + (far.x - from.x) * ease, y: from.y + (far.y - from.y) * ease, z: far.z };
-      this._feed(start, end, ...ends(p), surfaces, LAYING_STEP, payout);
+      this._feed(start, end, ...ends(p), surfaces, LAYING_STEP, payout, Infinity);
       this._step(LAYING_STEP, surfaces);
     }
   }
 
   // Start out as a nearly tight line.
-  _lay(a, b, start, end, surfaces) {
+  _lay(a, b, start, end, surfaces, count = writeDrapedCable(shape, shapeLengths, a, b, end - start, surfaces)) {
     this.start = start;
     this.end = end;
     this.link = FINEST;
     while ((end - start) / this.link > MAX_LINKS * .75) this.link *= 2;
-    const count = writeDrapedCable(shape, shapeLengths, a, b, end - start, surfaces);
     this.first = Math.floor(start / this.link) + 1;
     this.count = Math.max(1, Math.ceil(end / this.link) - this.first);
     this._place(a, b);
@@ -130,17 +141,38 @@ export class LooseLine {
     }
   }
 
+  _throw({ sagSpeed, swingSpeed, endSpeeds }) {
+    for (let i = 1; i <= this.count; ++i) {
+      const t = i / (this.count + 1), share = Math.sin(Math.PI * t);
+      for (let c = 0; c < 3; ++c) {
+        this.v[3*i+c] = share * (sagSpeed[c] + swingSpeed[c]) + (endSpeeds ? endSpeeds[c] * (1 - t) + endSpeeds[c+3] * t : 0);
+      }
+    }
+  }
+
+  // How far the line is from a straight one, at equal steps from end to end.
+  bulge(steps) {
+    const { x, count } = this, end = 3 * (count + 1), out = new Float32Array(3 * (steps + 1));
+    for (let i = 0; i <= steps; ++i) {
+      const t = i / steps, k = 3 * Math.round(t * (count + 1)), u = k / end;
+      for (let c = 0; c < 3; ++c) out[3*i+c] = x[k+c] - x[c] * (1 - u) - x[end+c] * u;
+    }
+    return out;
+  }
+
   _place(a, b) {
     const x = this.x, k = 3 * (this.count + 1);
     x[0] = a.x; x[1] = a.y; x[2] = a.z;
     x[k] = b.x; x[k+1] = b.y; x[k+2] = b.z;
   }
 
-  advance(a, b, start, end, time, surfaces) {
+  advance(a, b, start, end, time, surfaces, force) {
     const x = this.x, k = 3 * (this.count + 1);
     const moved = Math.max(Math.hypot(a.x - x[0], a.y - x[1], a.z - x[2]), Math.hypot(b.x - x[k], b.y - x[k+1], b.z - x[k+2])) > SAME;
     // Follow the ends also if they are moved while the clock stands still.
     const elapsed = Math.abs(time - this.time) || (moved ? SUBSTEP : 0);
+    // Back in time: the length of that moment, at once
+    const [payout, rate] = time < this.time ? [Infinity, Infinity] : [PAYOUT, follow(force)];
     this.time = time;
     if (!elapsed) return;
     const { floorZ, bed } = surfaces, ground = `${floorZ} ${bed?.z} ${bed?.halfX} ${bed?.halfY}`;
@@ -153,22 +185,22 @@ export class LooseLine {
     const start0 = this.start, end0 = this.end;
     for (let i = 1; i <= steps; ++i) {
       const t = i / steps;
-      this._feed(start0 + (start - start0) * t, end0 + (end - end0) * t, between(from, a, t), between(to, b, t), surfaces, elapsed / steps);
+      this._feed(start0 + (start - start0) * t, end0 + (end - end0) * t, between(from, a, t), between(to, b, t), surfaces, elapsed / steps, payout, rate);
       this._step(dt, surfaces);
     }
   }
 
   // Move the ends in space and along the material.
-  _feed(start, end, a, b, surfaces, dt, payout = PAYOUT) {
-    const x = this.x, v = this.v;
-    this.start = Math.max(start, this.start - payout * dt);
-    this.end = Math.min(end, this.end + payout * dt);
-    if (this.start > start || this.end < end) {
-      // Never keep back what the line needs to reach.
-      const lack = Math.min(end - start, tautLength(a, b, surfaces) + SLACK_ON) - (this.end - this.start);
-      const more = clamp(lack, 0, this.start - start);
+  _feed(start, end, a, b, surfaces, dt, payout, rate) {
+    const x = this.x, v = this.v, share = 1 - Math.exp(-rate * dt);
+    this.start += Math.max((start - this.start) * share, -payout * dt);
+    this.end += Math.min((end - this.end) * share, payout * dt);
+    // Never keep back what the line needs to reach.
+    const lack = Math.min(end - start, tautLength(a, b, surfaces) + SPARE) - (this.end - this.start);
+    if (lack > 0) {
+      const more = clamp(lack, 0, Math.max(0, this.start - start));
       this.start -= more;
-      this.end += Math.max(0, lack - more);
+      this.end += lack - more;
     }
     while (this.end - this.start > this.link * MAX_LINKS * .95) this._coarsen();
     const h = this.link;
@@ -380,25 +412,31 @@ export class LooseLine {
   }
 }
 
-// The loose lines of a scene, by the joint they are drawn for. A new scene or a
-// replay has joints of its own, so its lines start afresh.
-export class LooseLines {
+// The lines of a scene as they move, by the joint they are drawn for. A new
+// scene or a replay has joints of its own, so its lines start afresh.
+export class MovingLines {
   constructor() { this.lines = new WeakMap(); }
 
-  // Call once per picture. `start` is where on the material the span begins.
-  advance(joint, start, time, surfaces) {
+  // Call once per picture. `start` is where on the material the span begins,
+  // `stiffness` the line's EA and `force` its tension according to the solver.
+  advance(joint, start, time, surfaces, stiffness, force) {
     const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world, length = joint.restLength;
+    if (length < SHORTEST) return this.lines.delete(joint);
     let line = this.lines.get(joint);
-    const slack = length < SHORTEST ? 0 : length - tautLength(a, b, surfaces);
-    if (slack < (line ? SLACK_OFF : SLACK_ON)) {
-      if (line) this.lines.delete(joint);
-    } else if (line) {
-      line.advance(a, b, start, start + length, time, surfaces);
-    } else {
-      line = new LooseLine(joint.entityA * 31 + joint.entityB, a, b, start, start + length, time, surfaces);
-      this.lines.set(joint, line);
+    const taut = tautLength(a, b, surfaces), slack = length - taut;
+    if (line instanceof LooseLine) {
+      const back = time < line.time;
+      line.advance(a, b, start, start + length, time, surfaces, force);
+      if (Math.max(slack, line.end - line.start - taut) >= SLACK_OFF) return;
+      if (back) line = undefined;
+    } else if (slack >= SLACK_ON) {
+      this.lines.set(joint, new LooseLine(joint.entityA * 31 + joint.entityB, a, b, start, start + length, time, surfaces, line));
+      return;
     }
+    if (!(line instanceof LineSway)) this.lines.set(joint, line = new LineSway(joint, line));
+    line.advance(slack, stiffness, force, time);
   }
 
+  // Undefined for very short lines, and for those not seen yet
   get(joint) { return this.lines.get(joint); }
 }
