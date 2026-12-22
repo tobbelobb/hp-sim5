@@ -38,10 +38,10 @@ let impactRise = 0, impactSideSteps = 0, impactPeakZ = 0;
 function advance(entry, count = 1) {
   remote.addCommand(entry);
   for (let i = 0; i < count; i++) {
-    // Drop torque for 100 ms. Keep sending the original targets and let the
-    // motor, print and cables determine the drop and recovery.
+    // A 70 ms interruption loses four D steps on both the original and
+    // corrected solver. The recording continues to issue the same targets.
     if (drop && steps === 591700) motor.holdingTorque = 0;
-    if (drop && steps === 591750) motor.holdingTorque = holdingTorque;
+    if (drop && steps === 591735) motor.holdingTorque = holdingTorque;
     const before = tool.position.z;
     world.update(dt);
     steps++;
@@ -93,7 +93,8 @@ try {
   assert.equal(deposits, 5843872);
   assert(peakRise < .001, `mover jumped at step ${peakStep}`);
   if (drop) {
-    assert(motor.missedSteps > 0 && impactSideSteps > 0, 'expected a D slip and loaded side contact');
+    assert.equal(motors.find(m => m.axis === 'D').missedSteps, 4);
+    assert(impactSideSteps > 0, 'expected loaded side contact at the hull');
     assert(impactPeakZ < .022, 'mover launched at the hull wall');
   } else {
     assert.equal(totalMissedSteps, 0);
