@@ -1005,6 +1005,7 @@ impl PhysicsWorld {
             .collect();
         let mut options = [0.0; OPTIONS];
         options[opt::SOLVER_DT] = f64::NAN;
+        options[opt::BED_FRICTION] = f64::NAN;
         Self {
             solver: solver::Workspace::default(),
             saved_entities: Vec::new(),
@@ -1489,7 +1490,7 @@ impl PhysicsWorld {
         self.sync_bodies(true);
         self.velocities(dt);
         solver::arrest_bed_rebound(&mut self.entities);
-        solver::contact_friction(&mut self.entities, dt);
+        solver::contact_friction(&mut self.entities, dt, self.options[opt::BED_FRICTION]);
         self.motors(dt, true);
         self.readback(dt);
         self.encoders();
