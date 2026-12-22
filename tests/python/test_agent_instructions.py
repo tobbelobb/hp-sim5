@@ -108,9 +108,16 @@ def test_no_broken_or_circular_symlinks_in_agent_dirs():
     assert not errors, "\n".join(errors)
 
 
+def _tracked_skills(directory: str) -> list[Path]:
+    """Skills in Git, not the ones installed on this machine or caches left behind by removed ones."""
+    files = subprocess.check_output(["git", "ls-files", "-z", directory], cwd=ROOT, text=True)
+    depth = len(Path(directory).parts) + 1
+    return sorted({ROOT.joinpath(*Path(file).parts[:depth]) for file in files.split("\0") if file})
+
+
 def test_skills_frontmatter_and_claude_symlinks():
     skills_dir = ROOT / ".agents/skills"
-    skill_dirs = sorted(p for p in skills_dir.iterdir() if p.is_dir())
+    skill_dirs = _tracked_skills(".agents/skills")
     assert skill_dirs, "expected at least one skill under .agents/skills"
     names = set()
     for skill_dir in skill_dirs:
@@ -123,10 +130,8 @@ def test_skills_frontmatter_and_claude_symlinks():
         assert meta.get("description"), f"{skill_md.relative_to(ROOT)}: missing description"
         names.add(skill_dir.name)
 
-    claude_skills = ROOT / ".claude/skills"
-    assert claude_skills.is_dir()
     claude_names = set()
-    for entry in sorted(claude_skills.iterdir()):
+    for entry in _tracked_skills(".claude/skills"):
         assert entry.is_symlink(), f"{entry.relative_to(ROOT)} should symlink to .agents/skills/{entry.name}"
         target = entry.resolve(strict=True)
         expected = (skills_dir / entry.name).resolve(strict=True)

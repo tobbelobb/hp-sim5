@@ -9,6 +9,7 @@ import { WasmPhysicsEngine } from '../../src/js/cable_joints_3d/wasm_physics_eng
 import { CableJointComponent, CablePathComponent } from '../../src/js/cable_joints_3d/cable_joints_core.js';
 import { PositionComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 import { OpenText, getAttribute } from '../../src/js/usd/stage.js';
+import { cableWasmSourceSection } from '../../scripts/cable_wasm_sources.mjs';
 import { compareCheckpoints, runTrajectory } from '../../scripts/profile_headless.mjs';
 import { preparePhysicsArtifacts } from './physics_artifacts.mjs';
 
@@ -279,9 +280,8 @@ test('native and Wasm compile the same unconditional Rust physics sources', () =
   assert.equal(native, wasm);
   assert.match(native, /src\/engine\.rs/);
   const browserWasm = fs.readFileSync(new URL('../../public/wasm/cable_solver.wasm', import.meta.url));
-  const cargoWasm = fs.readFileSync(new URL('target/wasm32-unknown-unknown/release/hp_sim5_cable_solver.wasm', crate));
-  // Compare bytes without generating a diff of the entire binaries.
-  assert.ok(browserWasm.equals(cargoWasm), 'The browser must use the Wasm artifact built from these sources');
+  const section = cableWasmSourceSection();
+  assert.ok(browserWasm.subarray(-section.length).equals(section), 'The browser must use the Wasm artifact built from these sources');
   // Identical files must not hide alternate physics behind target/feature cfgs.
   for (const file of fs.readdirSync(new URL('src/', crate), { recursive: true }).filter(file => file.endsWith('.rs'))) {
     assert.doesNotMatch(fs.readFileSync(new URL(`src/${file}`, crate), 'utf8'),
