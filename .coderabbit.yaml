@@ -3,6 +3,10 @@ reviews:
   profile: quiet
   high_level_summary: false
   collapse_walkthrough: true
+  # Post nothing until asked: no "Review skipped" comment, check run or commit status
+  review_status: false
+  review_progress: false
+  commit_status: false
   auto_review:
     enabled: false # Trigger manually with "@coderabbitai review" when ready
     drafts: false
