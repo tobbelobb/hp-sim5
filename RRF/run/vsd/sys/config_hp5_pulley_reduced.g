@@ -69,7 +69,7 @@ M569 P48.0 S1 ; Drive 48.0 (E) goes forwards
 M201 X3000 Y3000 Z3000 E3000       ; Max accelerations (mm/s^2)
 M203 X18000 Y18000 Z18000 E18000   ; Max speeds (mm/min)
 M204 P3000 T3000                   ; Accelerations while printing and for travel moves
-M566 X300 Y300 Z300 E1200          ; Maximum instant speed changes mm/minute
+M566 X1200 Y1200 Z300 E1200        ; Maximum instant speed changes mm/minute. Lower X and Y make curves of short segments stutter
 
 ; Currents
 M906 E1400 I60                     ; Set motor currents (mA) and increase idle current to 60%
