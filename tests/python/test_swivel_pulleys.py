@@ -193,7 +193,8 @@ def test_motor_commands_and_pose(tmp_path, firmware_simulator, klipper_api, case
     gcode = (f'M666 K{flattening} V{strained} Q{buildup} Z{axes(storage_init)}\n'
              f'M666 U{axes(ma)} N{axes(lines)} I{axes(force)} X{axes(force)}\n'
              f'G28\nM666 F{int(elastic)}\n')
-    raw_moves = gcode
+    # Raw moves do not count as reeling in the stretch, so let a normal move do that first.
+    raw_moves = gcode + 'G1 X1 F1200\nG1 X0\n'
     for x, y, z in poses:
         gcode += f'G1 X{x} Y{y} Z{z} F1200\nM400\nM114\n'
     output = rrf(gcode, tmp_path, firmware_simulator)
@@ -911,6 +912,8 @@ int main() {
         f"M666 I{':'.join(map(str, force))} X{':'.join(map(str, force))}\n"
         f"M666.1 C{':'.join(map(str, c_struct))}\n"
         "G28\nM666 F1\n"
+        # Raw moves do not count as reeling in the stretch, so let a normal move do that first.
+        "G1 X1 F1200\nG1 X0\n"
         f"G1 H2 {axes_mm} F1200\nM400\nM114\n"
     )
     raw_out = rrf(raw_gcode, tmp_path / "rrf_l3_raw", firmware_simulator)
