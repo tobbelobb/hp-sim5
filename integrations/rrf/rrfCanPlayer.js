@@ -115,6 +115,7 @@ export class RrfCanPlayer extends StepBucketPlayer {
 
     _resetState() {
         this._resetBaseState();
+        this.dwellRemainder = 0;
         this.bucketControls = new Map();
         this.tickShift = 0;
         this.anchorPending = false;
@@ -389,11 +390,17 @@ export class RrfCanPlayer extends StepBucketPlayer {
 
     // The host replies after all motion finishes. Every reply carries its own
     // driver directions, and its internal idle gaps and torque rows are replayed.
-    async playReply(lines) {
+    async playReply(lines, dwellMs = 0) {
         this.anchorPending = true;
         this.requireFirmwareDirections = true;
         const rows = Array.isArray(lines) ? lines : Array.from(lines);
         await this._playCsvUnit(() => rows, new Map());
+        // Count only time explicitly requested by G4. Carry fractional steps
+        // across replies so a sequence of short dwells keeps its duration.
+        const steps = dwellMs / (1000 * this.pacer.dt) + this.dwellRemainder;
+        const whole = Math.round(steps);
+        this.dwellRemainder = steps - whole;
+        this.pacer.pendingIdleSteps += whole;
         await this.pacer.flushIdle();
     }
 

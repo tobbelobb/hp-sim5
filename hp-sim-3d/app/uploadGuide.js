@@ -88,10 +88,11 @@ function firmwareSteps({ firmware, gcodeName, machine }) {
         },
       {
         title: `Compile ${gcodeName}`,
-        note: machine.known
+        note: (machine.known
           ? `Writes ${output} next to your G-code. Adjust the path if it isn't in Downloads.`
           : `Writes ${output} next to your G-code. Your scene isn't in the machine catalogue: `
-            + `swap ${machine.nickname} for the closest machine from --list.`,
+            + `swap ${machine.nickname} for the closest machine from --list.`)
+          + (rrf ? '' : ' Turn off arc fitting in your slicer. Bundled Klipper configs reject G2/G3 arcs.'),
         commands: [`${python} scripts/compile_gcode.py ${gcodePath} --machine ${machine.nickname} --firmware ${firmware}`],
       },
       {

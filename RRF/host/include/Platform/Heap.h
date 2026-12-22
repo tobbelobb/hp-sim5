@@ -4,18 +4,7 @@
 
 namespace Heap
 {
-inline IndexSlot* AllocateHandle() noexcept
-{
-    return nullptr;
-}
-inline StorageSpace* AllocateSpace(size_t) noexcept
-{
-    return nullptr;
-}
 inline void CheckSlotGood(IndexSlot*) noexcept
-{
-}
-inline void DeleteSlot(IndexSlot*) noexcept
 {
 }
 inline void GarbageCollect() noexcept

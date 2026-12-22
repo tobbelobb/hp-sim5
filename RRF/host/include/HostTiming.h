@@ -25,6 +25,8 @@ private:
     ClockStatKind previous;
 };
 
+// Only standalone HTTP dwells. Macro gaps are already present in CAN timestamps.
+inline thread_local uint64_t liveDwellMillis = 0;
 uint64_t StepClocks64() noexcept;
 uint32_t Millis() noexcept;
 uint64_t Millis64() noexcept;

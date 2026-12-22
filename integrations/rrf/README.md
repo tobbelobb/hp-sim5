@@ -18,7 +18,7 @@ A live reply and a recording are read the same way (`RrfCanPlayer._playCsvUnit`)
 
 # Torque changes
 
-`T,<driver>,<torque Nm>,<tick>` applies at the indicated step clock tick on the same timeline as moves. Zero torque returns the driver to position mode. Within a macro, a dwell between these rows holds the torque even if no motor moves. Live playback removes gaps between HTTP replies, so send the whole pulse in one macro. Older three-field rows apply at the next unplayed step. Use CSV for torque captures because the binary format cannot store these controls.
+`T,<driver>,<torque Nm>,<tick>` applies at the indicated step clock tick on the same timeline as moves. Zero torque returns the driver to position mode. Within a macro, a dwell between these rows holds the torque even if no motor moves. Live playback ignores time spent waiting between HTTP replies. A standalone `G4` adds the firmware-reported `dwell_ms` from the capture header as an idle run. Fractional steps carry over to the next dwell. Macro dwells already appear in the timestamps and are counted once. Older three-field rows apply at the next unplayed step. Use CSV for torque captures because the binary format cannot store these controls.
 
 # Lost live motion replies
 

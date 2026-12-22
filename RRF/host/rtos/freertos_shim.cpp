@@ -195,3 +195,20 @@ TaskBase* GetCurrentTaskBase() noexcept
     return (currentTask != nullptr) ? currentTask->taskBase : nullptr;
 }
 }  // namespace HostRTOS
+
+// Host tasks run on pthread stacks, not the buffers supplied to xTaskCreateStatic.
+const uint32_t* TaskBase::GetCurrentTaskStackBase() noexcept
+{
+    static thread_local const auto base = [] {
+        pthread_attr_t attr;
+        void* address = nullptr;
+        size_t size;
+        if (pthread_getattr_np(pthread_self(), &attr) == 0)
+        {
+            pthread_attr_getstack(&attr, &address, &size);
+            pthread_attr_destroy(&attr);
+        }
+        return static_cast<const uint32_t*>(address);
+    }();
+    return base;
+}

@@ -154,3 +154,25 @@ def test_klipper_winch_change_preserves_motor_angles(tmp_path, before, change):
     # pending steps without changing the winch model or commanding a move.
     reference = final_angles('reference', 'SET_STEPPER_ENABLE STEPPER=stepper_a ENABLE=1')
     assert final_angles('ordinary', '') == pytest.approx(reference, abs=1e-9)
+
+
+@pytest.mark.parametrize('command', ['G2', 'G3', 'M600'])
+def test_klipper_reports_unregistered_commands(tmp_path, capfd, command):
+    problem = compile_gcode.missing_prerequisite('klipper')
+    if problem:
+        pytest.skip(problem)
+    job = tmp_path / 'job.gcode'
+    job.write_text(f'G28\nG1 X10 F600\n{command} X20 I5\n')
+    target = job.with_suffix('.serial')
+    target.write_bytes(b'previous')
+    status = compile_gcode.main([str(job), '--firmware', 'klipper'])
+    out, err = capfd.readouterr()
+    if command == 'M600':
+        assert status == 0
+        assert 'Warning: Klipper skipped unknown command M600' in err
+        assert target.read_bytes() != b'previous'
+    else:
+        assert status == 1
+        assert f'Klipper rejected {command}' in err
+        assert 'Wrote' not in out
+        assert target.read_bytes() == b'previous'
