@@ -143,7 +143,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         for map_id, layer, state in (("L6", "autocal", "mixed"),
                                      ("M8", "autocal", "diagnostic"),
                                      ("L8", "flex", "exception"),
-                                     ("L5", "flex", "proposed-exception")):
+                                     ("M1", "flex", "proposed-exception"),
+                                     ("L5", "flex", "exception")):
             with self.subTest(map_id=map_id, layer=layer):
                 status["packages"][0]["map_ids"] = [map_id]
                 path.write_text(json.dumps(status))
@@ -410,9 +411,8 @@ class PhysicsRegistryTests(unittest.TestCase):
         data = load_registry(self.root)
         nodes = {n["key"]: n for n in data["dependencies"]["milestones"]}
         decisions = [k for k in data["dependencies"]["ready"] if nodes[k]["decision"]]
-        self.assertEqual(set(decisions), {"M4-M6/yield-decision", "omissions/ex3-decision",
-                                          "omissions/ex4-decision"})
-        for key in ("S5-S6/default-decision", "omissions/ex5-decision"):
+        self.assertEqual(set(decisions), {"M4-M6/yield-decision", "omissions/ex3-decision"})
+        for key in ("S5-S6/default-decision", "omissions/ex4-decision", "omissions/ex5-decision"):
             self.assertTrue(nodes[key]["decision"])
             self.assertEqual(nodes[key]["status"], "done")
         self.assertEqual(nodes["S5-S6/default-gates"]["status"], "done")
