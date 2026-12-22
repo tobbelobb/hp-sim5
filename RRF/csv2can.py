@@ -68,6 +68,8 @@ def convert_csv_to_highly_compressed(input_path):
         for row in csv.reader(source):
             if not row:
                 continue
+            if row[0] == 'T':
+                raise ValueError("The .can format cannot carry torque changes. Play the CSV capture directly.")
             if row[0] == 'D':
                 forwards = row[2] == '1'
                 if expected_index > 0 and directions.get(row[1], True) != forwards:
