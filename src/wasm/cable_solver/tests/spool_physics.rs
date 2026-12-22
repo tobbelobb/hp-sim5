@@ -13,6 +13,50 @@ use common::*;
 
 const SPOOL_END: f64 = 3.0;
 
+/// A moving exit tangent winds line even on a stationary drum. Start at the
+/// first ramp and traverse half of it, where the mean radius is r + half/2.
+#[test]
+fn moving_tangent_integrates_the_layer_ramp() {
+    use std::f64::consts::{PI, TAU};
+    let base = 0.03;
+    let half = 0.0015;
+    let r = base + half;
+    let ramp = base * (PI / 30.0) / (r + half);
+    let turn = ramp / 2.0;
+    let initial = r * (TAU - ramp);
+    for side in 0..2 {
+        let spool = wheel(0, [0.0; 3], base, 0.5, 1e6, None);
+        let end = [1.5, r, 0.0];
+        let anchor = fixed(1, end, 0.0);
+        let mut seg = Seg {
+            a: 0,
+            b: 1,
+            rest: 1.6,
+            pa: [-r * turn.sin(), r * turn.cos(), 0.0],
+            pb: end,
+        };
+        let mut links = [(SPOOL_END, false, initial), (ATTACHMENT, false, 0.0)];
+        if side == 1 {
+            links.reverse();
+            std::mem::swap(&mut seg.a, &mut seg.b);
+            std::mem::swap(&mut seg.pa, &mut seg.pb);
+        }
+        let mut p = path(&links, &[seg], 30_000.0, 0.0);
+        p[hdr::HALF_WIDTH] = half;
+        let mut w = world(vec![spool, anchor], vec![p]);
+        w.options[opt::GRAVITY + 1] = 0.0;
+        w.options[opt::LAYERING] = 1.0;
+        let total = material(&mut w, 0);
+        let preview = w.predict_spool_stored_after_rotation(0, side, turn, true);
+        w.step(0.002).unwrap();
+        let wound = stored(&mut w, 0, side) - initial;
+        let expected = turn * (r + half / 2.0);
+        assert!((wound - expected).abs() < 1e-12, "{wound} vs {expected}");
+        assert!((preview - initial - expected).abs() < 1e-12);
+        assert!((material(&mut w, 0) - total).abs() < 1e-12);
+    }
+}
+
 fn run_two_drum_wind_unwind(
     base_r: f64,
     half_w: f64,

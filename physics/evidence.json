@@ -115,6 +115,12 @@
       "scope": "Simulation and configured firmware defaults, legacy migration, Autocal save and rollback tests, and documented squared-radius buildup units. The six paired Autocal runs separate stock defaults from controlled stress inputs. COPacabana reference metrics match main. A combined buildup and winding model still needs verification."
     },
     {
+      "id": "layer-ramp",
+      "kind": "analytic regression",
+      "path": "src/wasm/cable_solver/tests/spool_physics.rs",
+      "scope": "A moving exit tangent crosses half of the first layer ramp. Both cable ends store the integrated arc length and conserve line material."
+    },
+    {
       "id": "s5-s6-contract",
       "kind": "synthetic reference",
       "path": "tests/fixtures/kinematics/spool_history.json",
