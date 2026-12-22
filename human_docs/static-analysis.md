@@ -8,9 +8,10 @@ solver's targets, including examples and tests, without running them.
 
 | Check | What to look for |
 | --- | --- |
-| [Oxlint](../.oxlintrc.json) | Undefined names, unused bindings, missing exports, expressions with no effect, focused Jest tests and incomplete assertions |
+| [Oxlint](../.oxlintrc.json) | Undefined names, unused bindings, missing exports, expressions with no effect, focused Jest tests, incomplete assertions and rethrown errors that lose their cause |
 | [Type-aware JavaScript checks](../tsconfig.lint.json) | Unhandled promises in the app, site, integrations, Autocal control code and scripts. Inference can miss calls through untyped callbacks. Node test registration intentionally returns a promise that the runner manages. |
-| [Ruff](../ruff.toml) | Pyflakes, Pylint errors and Bugbear checks for problems such as unbound names, mutable defaults and loop variables overwriting their input |
+| [Ruff](../ruff.toml) | Pyflakes, Pylint errors and Bugbear checks for problems such as unbound names, mutable defaults, loop variables overwriting their input and asyncio tasks that nothing holds |
+| Actionlint | GitHub workflow syntax and expressions, and ShellCheck warnings in `run` steps |
 | ShellCheck | Warnings and errors in shell scripts, including unchecked directory changes and accidental word splitting |
 | Clippy | Correctness and suspicious code in the Rust cable solver |
 

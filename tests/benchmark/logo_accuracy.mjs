@@ -88,7 +88,7 @@ try {
   const wallSeconds = (performance.now() - started) / 1000;
   monitor.setEnabled(true);
   monitor.runFinalCheck();
-  console.log(JSON.stringify({ machine: args.machine, firmware: args.firmware, solver: args.solver, gcode, substeps: world.getResource('physicsSubsteps'),
+  console.log(JSON.stringify({ machine: args.machine, firmware: args.firmware, solver: args.solver, gcode, substeps: world.getResource('physicsSubsteps') ?? 1,
     scene: args.scene ?? machine.scene, closedLoop: !args['open-loop'], steps, wallSeconds, peaks, peakDriveFraction: authority,
     metrics: monitor.getMetrics(),
     motors: getMachineMotorDiagnostics(world) }));

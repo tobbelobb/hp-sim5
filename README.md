@@ -199,7 +199,13 @@ npm ci
 npm run lint
 ```
 
-Only the last command is needed after setup. It checks the working tree,
+Only the last command is needed after setup. While editing, `npm run check`
+runs it and then the Jest and pytest files that import or name the files you
+changed since `origin/main`. Use `npm run test:changed -- --list` to see the
+selection. It cannot follow effects through compiled physics or data, so run
+the main local suite before relying on a change.
+
+`npm run lint` checks the working tree,
 including new files, and runs in CI on pull requests, merge groups and pushes
 to main. See [static analysis](human_docs/static-analysis.md) for what it catches
 and how to handle a false positive.
@@ -244,7 +250,10 @@ acquisition and stopping, final parameter application, and calibration accuracy
 on newly collected data. On the scheduled or manual full run, the job summary
 shows the fast-check result alongside the full benchmark review.
 
-`scripts/run_ci_tests.sh` runs the fast CI lane locally. Simulator tests and
+`scripts/run_ci_tests.sh` runs the fast CI lane locally, quickest suites first,
+with one pytest worker per CPU (`PYTEST_WORKERS=0` for serial). A new
+`tests/benchmark/*.test.mjs` file runs there automatically unless the script
+excludes it by name. Simulator tests and
 headless autocal use the incremental CMake and Cargo builds, with two build jobs
 and a lock shared with direct native and Wasm builds. Native preparation retains
 the installed profile, including PGO. A build failure stops the test before motion. Use `HP_SIM5_NATIVE_ENGINE`, `HP_SIM5_WASM_PATH`, or

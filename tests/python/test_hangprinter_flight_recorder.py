@@ -284,11 +284,11 @@ def test_live_recorder_negotiates_sampling_and_drains_collector_events(tmp_path)
             try:
                 browser = connect(url, open_timeout=1)
                 break
-            except OSError:
+            except OSError as error:
                 if process.poll() is not None:
-                    raise AssertionError(process.stdout.read())
+                    raise AssertionError(process.stdout.read()) from error
                 if time.monotonic() >= deadline:
-                    raise AssertionError('Recorder startup timed out')
+                    raise AssertionError('Recorder startup timed out') from error
                 time.sleep(.05)
         with browser:
             # Autocal metadata is emitted before its collector starts the browser recorder.
@@ -367,9 +367,9 @@ def test_live_recorder_rejects_invalid_batches_without_acknowledging(tmp_path, e
             try:
                 browser = connect(f'ws://127.0.0.1:{port}', open_timeout=1)
                 break
-            except OSError:
+            except OSError as error:
                 if process.poll() is not None or time.monotonic() >= deadline:
-                    raise AssertionError('Recorder startup failed')
+                    raise AssertionError('Recorder startup failed') from error
                 time.sleep(.05)
         with browser:
             browser.send(json.dumps(dict(version=1, type='autocal_event_batch', events=events)))

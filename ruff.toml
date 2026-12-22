@@ -1,11 +1,11 @@
 target-version = "py312"
 
 [lint]
-# Pyflakes, syntax errors, Pylint errors and Bugbear. Some modules re-export
+# Pyflakes, syntax errors, Pylint errors, Bugbear and dropped asyncio tasks. Some modules re-export
 # imports as public API. Numerical loops often zip adjacent slices or evaluate
 # callbacks synchronously within one iteration.
-select = ["E9", "F", "PLE", "B"]
-ignore = ["F401", "B007", "B008", "B023", "B028", "B904", "B905"]
+select = ["E9", "F", "PLE", "B", "RUF006"]
+ignore = ["F401", "B008", "B023", "B905"]
 
 [lint.per-file-ignores]
 # Blender loads these fragments with exec(..., globals()) in a shared scene.

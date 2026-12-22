@@ -3,6 +3,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CARGO_BUILD_JOBS=2
+# One worker per CPU, each with single-threaded linear algebra. loadfile keeps
+# a file's module fixtures on one worker. PYTEST_WORKERS=0 runs serially.
+export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}"
+PYTEST_PARALLEL=(-n "${PYTEST_WORKERS:-auto}" --dist loadfile)
 
 case "${1:-all}" in
   all|core|services) ;;
@@ -10,35 +14,37 @@ case "${1:-all}" in
 esac
 
 if [[ "${1:-all}" != services ]]; then
-  echo "== HP4 production motion and settling =="
-  (cd "$ROOT" && npm run test:physics)
-
-  echo "== Native build without system Node headers =="
-  (cd "$ROOT" && node --test tests/benchmark/native_build_headers.test.mjs)
-
-  echo "== Native Rust smoke tests =="
-  (cd "$ROOT" && cargo test --manifest-path src/wasm/cable_solver/Cargo.toml --locked)
-
-  echo "== Rust source contract, JS parity and host integration =="
-  (cd "$ROOT" && node --expose-gc --test tests/benchmark/native_physics_engine.test.mjs \
-    tests/benchmark/autocal_headless.test.mjs \
-    tests/benchmark/physics_engine_ui.test.mjs \
-    tests/benchmark/profile_headless.test.mjs tests/benchmark/hp4_open_loop_substeps.test.mjs \
-    tests/benchmark/slideprinter_mounted_motors.test.mjs tests/benchmark/mounted_rotor_dynamics.test.mjs \
-    tests/benchmark/open_loop_torque_balance.test.mjs)
-
+  # Cheapest first, so ordinary mistakes fail within seconds.
   echo "== JS unit tests (jest) =="
   (cd "$ROOT" && npx jest)
 
   echo ""
   echo "== Python unit tests (autocal) =="
-  (cd "$ROOT" && .venv/bin/python -m pytest autocal/tests)
+  (cd "$ROOT" && .venv/bin/python -m pytest "${PYTEST_PARALLEL[@]}" autocal/tests)
+
+  echo "== HP4 production motion and settling =="
+  (cd "$ROOT" && npm run test:physics)
+
+  echo "== Native Rust smoke tests =="
+  (cd "$ROOT" && cargo test --manifest-path src/wasm/cable_solver/Cargo.toml --locked)
+
+  echo "== Rust source contract, JS parity and host integration =="
+  # New files run by default. Every exclusion must name where it runs instead.
+  benchmark_tests=()
+  for file in "$ROOT"/tests/benchmark/*.test.mjs; do
+    case "${file##*/}" in
+      hp4_logo_stability.test.mjs|hp4_stability.test.mjs|hp4_pretension.test.mjs) ;; # npm run test:physics
+      copacabana_circpath.test.mjs|hp5_print.test.mjs) ;; # Slow integration lane in nodejs.yml
+      *) benchmark_tests+=("$file") ;;
+    esac
+  done
+  (cd "$ROOT" && node --expose-gc --test "${benchmark_tests[@]}")
 fi
 
 if [[ "${1:-all}" != core ]]; then
   echo ""
   echo "== Python research, service and integration tests =="
-  (cd "$ROOT" && .venv/bin/python -m pytest tests/python research-program/tests)
+  (cd "$ROOT" && .venv/bin/python -m pytest "${PYTEST_PARALLEL[@]}" -rs tests/python research-program/tests)
 
   echo ""
   echo "== Firmware kinematics and batch output tests =="

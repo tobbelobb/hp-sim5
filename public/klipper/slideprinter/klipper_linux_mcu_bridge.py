@@ -380,6 +380,7 @@ class FDBridge:
         self.ba_buf = bytearray()  # B -> A
         self._a_writer = False
         self._b_writer = False
+        self._feed_tasks: set[asyncio.Task] = set()
 
     def start(self):
         self.loop.add_reader(self.fd_a, self._on_read_a)
@@ -422,8 +423,19 @@ class FDBridge:
         # Feed parser (host->MCU path)
         if self.parser_ab is not None:
             # Schedule feed without blocking reader
-            ts = time.monotonic()
-            asyncio.ensure_future(self.parser_ab.feed(data, ts))
+            self._schedule_feed(self.parser_ab, data)
+
+    def _schedule_feed(self, parser, data):
+        # The event loop only keeps weak references to tasks. Hold each one until
+        # it finishes, and report parser failures instead of dropping them.
+        task = asyncio.ensure_future(parser.feed(data, time.monotonic()))
+        self._feed_tasks.add(task)
+        task.add_done_callback(self._feed_done)
+
+    def _feed_done(self, task):
+        self._feed_tasks.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            print(f"Parser failed: {task.exception()!r}", file=sys.stderr, flush=True)
 
     def _on_read_b(self):
         try:
@@ -439,8 +451,7 @@ class FDBridge:
         self.ba_buf += data
         self._ensure_writer_a()
         if self.parser_ba is not None:
-            ts = time.monotonic()
-            asyncio.ensure_future(self.parser_ba.feed(data, ts))
+            self._schedule_feed(self.parser_ba, data)
 
     def _ensure_writer_a(self):
         if self._a_writer:

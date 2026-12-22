@@ -9,7 +9,9 @@
     "test:kinematics": "scripts/test_kinematics.sh",
     "test:physics": "node --test tests/benchmark/hp4_logo_stability.test.mjs tests/benchmark/hp4_stability.test.mjs tests/benchmark/hp4_pretension.test.mjs",
     "test": "npm run test:physics && jest",
-    "lint": "bash scripts/lint.sh"
+    "lint": "bash scripts/lint.sh",
+    "test:changed": ".venv/bin/python scripts/test_changed.py",
+    "check": "npm run lint && npm run test:changed"
   },
   "devDependencies": {
     "@babel/core": "^7.27.1",

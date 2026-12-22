@@ -390,7 +390,8 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
   - HP5r (T1, `hp5_sheave_friction`). The effector settles at rest at z = 0.087 m, then rises; three rise lengths vary where the hold and the descent start.
     - Rise: 36–46 mm/s at 4 substeps, 15 mm/s at one.
     - Descent: 145–165 mm/s at 4 substeps, 33–35 mm/s at one.
-    - Every lossy wheel drops 0.98–1.02 Δ while travelling, at both substep counts and in every variant.
+    - Every lossy wheel drops 0.97–1.03 Δ while travelling, at both substep counts, except in one variant.
+    - Open (todo): at one substep with 1500 steps of rise, a lower wheel drops 0.937 Δ since `916bc5c5` (open-loop rotor recovery). The test did not run in CI until 2026-12-22.
     - At 4 substeps the held effector moves under 1e-11 m and every wheel holds inside its band.
   - Open (todo): at one substep the slower rise stops the effector at z 0.13–0.14 m, where the hold torques exceed what the bands hold at 4 substeps too. The held effector creeps 0.05–0.66 mm in 0.5 s (0.66, 0.14 and 0.05 mm for rises of 1300, 1500 and 1700 steps), and sticking top drops reach 1.63 Δ when the state solves run out.
   - Cost on HP5r with every wheel worn, per update (native, no PGO, T1 phases, rise 1500): 295–316 µs at one substep and 0.95–1.01 ms at 4. The on-step convergence added under 10 µs at one substep and nothing measurable at 4.

@@ -77,7 +77,7 @@ export class RrfHttpBridge {
 
             body = await response.text();
         } catch (error) {
-            if (error.name === 'AbortError') throw new Error(`G-code command timed out after ${timeout}ms`);
+            if (error.name === 'AbortError') throw new Error(`G-code command timed out after ${timeout}ms`, { cause: error });
             throw error;
         } finally {
             clearTimeout(timeoutId);
