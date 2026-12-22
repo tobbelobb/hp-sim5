@@ -80,9 +80,7 @@ def _normalize_machine_type(machine_type: Optional[str]) -> Optional[str]:
     return _MACHINE_TYPE_ALIASES.get(normalized, normalized) if normalized else normalized
 
 
-def _require_machine_type(
-    dataset: dict, *, expected: Optional[str] = None, context: str = "dataset", mismatch: str = "error"
-) -> str:
+def _require_machine_type(dataset: dict, *, context: str = "dataset") -> str:
     raw = dataset.get("machine_type")
     if not raw:
         raise ValueError(f"{context} missing machine_type. Expected one of: {MACHINE_TYPE_CHOICES_STR}")
@@ -91,16 +89,6 @@ def _require_machine_type(
         raise ValueError(
             f"{context} machine_type '{machine_type}' is not supported. Expected one of: {MACHINE_TYPE_CHOICES_STR}"
         )
-    expected_norm = _normalize_machine_type(expected)
-    if expected_norm is not None and expected_norm != machine_type:
-        message = (
-            f"{context} machine_type '{machine_type}' does not match --machine-type '{expected}'. "
-            f"Using '{machine_type}'. Expected one of: {MACHINE_TYPE_CHOICES_STR}"
-        )
-        if mismatch == "warn":
-            print(f"; warning: {message}", file=sys.stderr)
-        else:
-            raise ValueError(message)
     return machine_type
 
 
@@ -709,8 +697,8 @@ def build_semi_auto_parser() -> argparse.ArgumentParser:
     from autocal.cli_help import CalibrationArgumentParser
 
     parser = CalibrationArgumentParser(description="Non-interactive joint closure autocalibration.")
-    parser.add_argument("--machine-type", choices=MACHINE_TYPE_INPUT_CHOICES, required=True, metavar="TYPE",
-                        help="Machine geometry: slideprinter, hangprinter_3/4/5, hangprinter_5_pulley_reduced (aliases accepted).")
+    parser.add_argument("--machine-type", choices=MACHINE_TYPE_INPUT_CHOICES, metavar="TYPE",
+                        help="Required for collection, inferred on replay: slideprinter, hangprinter_3/4/5, hangprinter_5_pulley_reduced (aliases accepted).")
     parser.add_argument("--no-collect", action="store_true", help="Replay saved sweeps without collecting new measurements.")
     parser.add_argument("--research-replay", action="store_true",
                         help="Replay an archive for analysis. Accept legacy bootstrap hashes as archival metadata and report parameters without sending them.")

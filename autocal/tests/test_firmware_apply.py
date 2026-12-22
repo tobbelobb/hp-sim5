@@ -43,3 +43,16 @@ def test_failed_configuration_restores_live_mode_and_retains_history_uncertainty
     assert not report["saved_parameters_permanent"]
     assert not report.get("applied_parameters")
     assert ("M500" in writes) == (failure == "save")
+
+
+def test_headless_save_records_missing_m501_silently(capsys):
+    from autocal.headless_sim import HeadlessSimulation
+
+    service = HeadlessSimulation.__new__(HeadlessSimulation)
+    service.manifest = {}
+    replies = {"M669": "M669 A0:1:2", "M666": "M666 S16000", "M500": "No M501 command was executed in config.g"}
+    service.request = lambda kind, line: {"result": {"reply": replies.get(line, "")}}
+    service.apply_parameters(["M669 A0:1:2"])
+    assert service.manifest["saved_parameters_permanent"]
+    assert service.manifest["m501_missing"]
+    assert "M501" not in capsys.readouterr().out

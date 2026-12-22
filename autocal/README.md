@@ -48,6 +48,19 @@ An interrupted run or a run that exhausts this budget without a validated fit
 keeps the measurements and exits before application. Successful RRF application
 verifies the fitted settings by readback before sending `M500`.
 
+### Keeping the calibration after an RRF restart
+
+`M500` stores the active calibration in `config-override.g`. If RRF reports
+that `config.g` did not execute `M501`, the anchors are active now but will
+not load at restart. On a real printer, add `M501` at the end of `config.g`
+to load the override file, or paste the printed `M669` and any `M666` or
+`M666.1` lines after the existing geometry settings in `config.g`.
+Simulator configs intentionally start each run from the configured anchors.
+
+The hardware JSONL `firmware_save` event and headless manifest use
+`saved_parameters_permanent` for a successful save. `m501_missing` records
+whether RRF warned about missing `M501`. A silent reply does not verify a restart.
+
 ## What the fit can identify
 
 | Quantity | Treatment |
@@ -79,7 +92,10 @@ run, reestablish the encoder origin and use a fresh path.
 ```
 
 `--research-replay` uses the ordinary hardware observation allowlist and leaves
-the firmware alone. `--no-collect` alone can still send settings to RRF. Keep
+the firmware alone. `--no-collect` alone can still send settings to RRF.
+Replay infers the machine type from the recording if omitted. An explicit
+type must match the recording (aliases accepted) for application. Autocal
+does not identify the connected printer. Keep
 the original machine setup, encoder origin and spool parameters when applying
 a recording. Older profiled recordings can be replayed if they contain the
 required motor angles, commanded forces, encoder scale and stiffness inputs.
