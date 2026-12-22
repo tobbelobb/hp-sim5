@@ -1246,8 +1246,10 @@ export class RenderSystem3D {
   }
 
   // The free span of a line as it is drawn: straight when taut, sagging when
-  // slack. Writes xyz triples and returns the number of points.
+  // slack. Realistic also rests it on the bed and the floor. Writes xyz triples
+  // and returns the number of points, at most MAX_DRAPE_POINTS.
   writeSpan(world, joint, positions) {
+    if (this.workshop) return this.workshop.writeSpan(joint, positions);
     const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
     const segments = a.distanceTo(b) > joint.restLength + 1e-6 ? 1 : JOINT_LINE_SEGMENTS;
     writeSlackCablePositions(positions, a, b, joint.restLength, getUpDirection(world), segments);
@@ -1371,6 +1373,12 @@ export class RenderSystem3D {
 
     const positions = this._lineScratch;
     for (const spec of jointSpecs) {
+      if (this.workshop) {
+        const { spanPoints, spanLengths } = this.workshop;
+        const count = this.workshop.writeSpan(spec.joint);
+        lines.addPolyline(spanPoints, count, spec.color, spec.radiusOnLine, spec.start, spec.end, spanLengths);
+        continue;
+      }
       const segments = spec.taut ? 1 : JOINT_LINE_SEGMENTS;
       writeSlackCablePositions(positions, spec.joint.attachmentPointA_world, spec.joint.attachmentPointB_world, spec.joint.restLength, upDirection, segments);
       lines.addPolyline(positions, segments + 1, spec.color, spec.radiusOnLine, spec.start, spec.end);
