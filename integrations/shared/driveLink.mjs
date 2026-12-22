@@ -27,6 +27,7 @@ export class SimulatedDrives {
     Object.assign(this, { world, remote, dt, onStep, faults: [...faults] });
     this.ticksPerStep = computeTicksPerBucket(dt);
     this.stepsDone = 0;
+    this.commands = 0; // how many frames told a drive to do something
     this.motion = new Map(); // physics step -> Map(drive -> radians)
     this.lastMotionStep = -1;
     this.directions = new Map(); // CAN address -> [{ when, forwards }]
@@ -75,6 +76,7 @@ export class SimulatedDrives {
     if (kind === 'C') { this._row(rest.join(' ')); return null; }
     if (kind === 'S') { this._turn(...rest.map(Number)); return null; }
     if (kind !== 'F' && kind !== 'R') throw new Error(`Unknown drive link line: ${line}`);
+    if (kind === 'F') this.commands++;
     this.advanceTo(Number(rest[0]));
     const id = parseInt(rest[1], 16), drive = this.drives.get(id >> 5);
     const at = this.faults.findIndex(({ afterS, address, command }) => this.timeS >= afterS

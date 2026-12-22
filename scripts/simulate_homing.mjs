@@ -132,6 +132,7 @@ export async function simulateHoming(options) {
     drives.step();
     lineForces().forEach((force, axis) => { forces[axis] += force / samples; });
   }
+  result.commands = drives.commands;
   result.driveModes = [...drives.drives.values()].map(({ mode }) => ({ 1: 'torque', 3: 'position' })[mode]);
   return { ...result, nozzle: tip(), lineForcesN: forces, bedForceN: nozzle.bedN };
 }
