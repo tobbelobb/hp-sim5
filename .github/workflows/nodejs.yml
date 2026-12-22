@@ -192,9 +192,9 @@ jobs:
         id: wasm
         if: github.event_name == 'push' && matrix.suite == 'slow'
         run: npm run build:wasm
-      - name: Measured COPacabana circular paths against the rebuilt simulator
+      - name: Measured COPacabana paths and complete HP5 prints against the rebuilt simulator
         if: steps.wasm.outcome == 'success' && matrix.lane == 'integration'
-        run: node --test tests/benchmark/copacabana_circpath.test.mjs
+        run: node --test tests/benchmark/copacabana_circpath.test.mjs tests/benchmark/hp5_print.test.mjs
       - name: Autocal fit checks under the Sandy Bridge OpenBLAS kernel
         if: github.event_name == 'push' && matrix.suite == 'fast'
         env:

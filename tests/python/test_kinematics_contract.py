@@ -227,7 +227,7 @@ def test_spool_history_reference_contract_across_layers(tmp_path):
     # Conflating omr0 = omr(t_home=35) instead of omr(t_storage=15) shifts the recovered pose measurably.
     bad_omr0 = (t_home / ea + 0.05 * t_home / 900.0) / (1.0 + t_home / ea)
     bad_states = []
-    for ax in range(4):
+    for _ in range(4):
         st_pre = SpoolStack(rho_init=rho0, max_coils=64)
         st_pre.move(-40.0, 0.995)
         coils_str = ' '.join(f'{c[0]:.10f} {c[0] * (1.0 - c[1]):.10f}' for c in st_pre.coils)

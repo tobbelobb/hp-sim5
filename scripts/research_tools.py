@@ -244,7 +244,7 @@ def main(argv=None):
         try:
             asyncio.run(serve(args.connection))
         except asyncio.CancelledError:
-            raise SystemExit(130)
+            raise SystemExit(130) from None
         return
     if args.operation in ('list', 'schema'):
         tools = call(args.connection, args.server, 'list_tools', timeout=args.timeout)

@@ -1,5 +1,7 @@
 Use `.venv/bin/python` for Python commands.
 
+Run `npm run check` after editing. It lints and runs the tests that reference the changed files, before any longer suite.
+
 In T3 Code, pass the verified branch as `head` when opening a PR from a side worktree. Use `list_thread_pull_requests` to look up linked PRs on an earlier thread.
 
 Reuse [pinned verification evidence](human_docs/verify-change.md) when it covers the revisions and checks in question. Run live tests needed to verify the change.

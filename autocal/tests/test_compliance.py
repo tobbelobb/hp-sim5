@@ -1205,7 +1205,7 @@ def test_compliance_separates_intrinsic_rope_stiffness_from_structural_complianc
         (2, np.array([-550.0, 600.0, 750.0])),
     ]
     sweeps = []
-    for sw_idx, (sensor, pos) in enumerate(poses):
+    for _sw_idx, (sensor, pos) in enumerate(poses):
         held = [a for a in range(n) if a != sensor]
         dist = np.linalg.norm(anchors - pos[None, :], axis=1)
         unit = (anchors - pos[None, :]) / dist[:, None]
