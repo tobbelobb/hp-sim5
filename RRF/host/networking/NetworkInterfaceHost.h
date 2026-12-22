@@ -2,6 +2,7 @@
 
 #ifdef RRF_HOST_BUILD
 
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -73,7 +74,6 @@ private:
     };
 
     void AcceptConnections() noexcept;
-    void CloseAllConnections() noexcept;
     void StopListening() noexcept;
     bool StartListening(TcpPort port) noexcept;
 
@@ -88,6 +88,7 @@ private:
     MacAddress macAddress;
     String<16> hostname;
     std::vector<PendingConnection> connections;
+    std::atomic<bool> closeConnections{false};
 };
 
 #endif
