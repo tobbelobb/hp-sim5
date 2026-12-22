@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="author" content="Torbjorn Ludvigsen">
+  <meta name="keywords" content="Hangprinter, open source, hardware, technology, software, Reprap, development">
+  <meta name="description" content="How a Hangprinter finds its origin from slack lines, in about five seconds">
+  <meta name="robots" content="noindex">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hangprinter: homing from slack lines">
+  <meta property="og:url" content="https://hangprinter.org/homing">
+  <meta property="og:description" content="Cable Driven RepRap">
+  <meta property="og:image" content="https://hangprinter.org/hangprinter4_small.jpeg">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:site" content="@tobbelobb">
+  <meta name="twitter:creator" content="@tobbelobb">
+  <link rel="stylesheet" href="../style.css?v=0" type="text/css">
+  <link rel="stylesheet" href="../assets/homing.css" type="text/css">
+  <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16x16.png">
+  <link rel="manifest" href="../site.webmanifest">
+  <link rel="mask-icon" href="../safari-pinned-tab.svg" color="#5bbad5">
+  <meta name="msapplication-TileColor" content="#00aba9">
+  <title>Hangprinter|Homing</title>
+</head>
+
+<body style="width:100%;">
+  <div class="masthead">
+    <h3 class="masthead-brand">
+      <a href="../">
+        <img class="logotype" src="../images/hangprinter_logotype.svg" />
+        <!-- <img src="./logo-orange.svg" style="height:50px;width:50px;" /> -->
+      </a>
+    </h3>
+    <nav>
+      <ul>
+        <li>
+          <div class="dropdown">
+            <button class="dropbtn">Documentation</button>
+            <div class="dropdown-content">
+              <div class="link-column">
+                <p>Here you can find the complete resources for the latest and previous versions of the Hangprinter.
+                </p>
+                <div class="links">
+                  <a href="../doc/v4/">Hangprinter Version 4</a>
+                  <a href="../doc/v3/">Hangprinter Version 3</a>
+                </div>
+              </div>
+              <div class="img-column">
+                <img src="../images/menu_img_1.png" alt="">
+                <img src="../images/menu_img_2.png" alt="">
+                <img src="../images/menu_img_3.png" alt="">
+              </div>
+            </div>
+          </div>
+        </li>
+        <li><a href="../about/">About</a></li>
+        <li><a href="../FAQ/">FAQ</a></li>
+        <li><a href="../resources/">Resources</a></li>
+        <li><a href="../status/">Status</a></li>
+        <li><a href="../newsletter/">Newsletter</a></li>
+        <li><a id="donate" href="../donate/">Donate</a></li>
+      </ul>
+    </nav>
+
+    <div class="burger">
+      <img src="../images/menu.svg" alt="">
+    </div>
+  </div>
+
+  <div class="blur-overlay"></div>
+  <nav id="mobile-menu">
+    <ul>
+      <li><span>Documentation</span>
+        <div class="sublinks">
+          <a href="../doc/v4/">Hangprinter V4</a>
+          <a href="../doc/v3/">Hangprinter V3</a>
+        </div>
+      </li>
+      <li><a href="../about/">About</a></li>
+      <li><a href="../FAQ/">FAQ</a></li>
+      <li><a href="../resources/">Resources</a></li>
+      <li><a href="../status/">Status</a></li>
+      <li><a href="../newsletter/">Newsletter</a></li>
+      <li><a href="../donate/">Donate</a></li>
+    </ul>
+  </nav>
+
+  <div id="MainContent" class="homing">
+    <h1 id="SiteName">Homing from slack lines</h1>
+    <p class="lead">Switch on a Hangprinter and it knows almost nothing. The lines hang slack, the nozzle could be
+      anywhere, and there is no endstop to drive into. <code>G28</code> now sorts that out in about five
+      seconds, with only the motors, their encoders and the print bed.</p>
+
+    <figure>
+      <video controls playsinline muted preload="none" width="1920" height="1080" src="../images/homing-hp5.mp4" poster="../images/homing-hp5.jpg"
+        aria-label="HP5 starts with slack lines, tightens them, flies a loop, lands on the bed and moves to the origin"></video>
+      <figcaption>HP5 finding its origin. Amber lines are slack, pink lines are taut, and the yellow curve is the path of the nozzle. RepRapFirmware goes first, then Klipper. Each run plays in real time and then at 40&nbsp;% speed.</figcaption>
+    </figure>
+
+    <p class="notice"><strong>This is a simulation.</strong> The films show the real firmware code running against our
+      physics simulator. It has not homed a real machine yet.</p>
+
+    <h3>What happens during G28</h3>
+    <ol class="steps">
+      <li><strong>Pull.</strong> The motors stop holding a position. Each one pulls its line with a small, steady
+        force instead, and the slack is gone in a fraction of a second.</li>
+      <li><strong>Fly.</strong> The nozzle lifts and flies a loop for about three seconds. The firmware reads the
+        motor encoders 50 times a second.</li>
+      <li><strong>Work it out.</strong> The readings show how long the lines are, and with that, where the nozzle
+        is.</li>
+      <li><strong>Land.</strong> The nozzle comes down gently on the bed. The bed is at Z&nbsp;0, so this settles
+        the height.</li>
+      <li><strong>Go home.</strong> The motors hold their positions again, the lines get their normal tension, and
+        the nozzle moves to the origin. The encoder readings there become the new reference.</li>
+    </ol>
+
+    <h3>How it works out where it is</h3>
+    <p>An encoder only counts from where it woke up. It can tell how much line the motor has wound in, but not how
+      much line there was to begin with. That leaves one unknown per line: its length at the start.</p>
+    <p>Now look at any one pose along the loop. Where the nozzle is adds three more unknowns: X, Y and Z. But every
+      line gives one measurement. With four lines that is four measurements for three unknowns, so each pose has
+      one to spare. Four well-spread poses have four to spare, enough to pay for the four unknown lengths.</p>
+    <p>You can watch it happen. For three poses the guess is more than 100&nbsp;mm off. At the fourth, it
+      falls into place.</p>
+
+    <figure class="wide">
+      <video id="guess" controls playsinline muted loop preload="none" width="1280" height="720" src="../images/homing-guess.mp4" poster="../images/homing-guess.jpg"
+        aria-label="HP4 flying its loop. A blue ghost nozzle shows where the firmware thinks it is. It jumps onto the real nozzle at the fourth pose"></video>
+      <svg class="chart" viewBox="0 0 900 330" role="img" data-start="78.0" data-end="882.0" data-seconds="4.26"
+        aria-label="The error of the position guess over time, in millimetres on a logarithmic scale. It stays above 100 millimetres for the first three poses, drops to 5 millimetres at the fourth, and ends below 1 millimetre.">
+        <path class="grid" d="M78 286.0H882"/><text x="68" y="292.0" text-anchor="end">0.1</text><path class="grid" d="M78 208.9H882"/><text x="68" y="214.9" text-anchor="end">1</text><path class="grid" d="M78 131.8H882"/><text x="68" y="137.8" text-anchor="end">10</text><path class="grid" d="M78 54.8H882"/><text x="68" y="60.8" text-anchor="end">100</text><text x="78.0" y="316" text-anchor="middle">0 s</text><text x="266.7" y="316" text-anchor="middle">1 s</text><text x="455.5" y="316" text-anchor="middle">2 s</text><text x="644.2" y="316" text-anchor="middle">3 s</text><text x="832.9" y="316" text-anchor="middle">4 s</text>
+        <path class="guess" d="M138.4 40.6L142.2 40.6L145.9 40.6L149.7 40.6L153.5 40.6L157.3 40.6L161.0 40.6L164.8 40.5L168.6 40.5L172.4 40.5L176.1 40.5L179.9 40.5L183.7 40.5L187.5 40.4L191.2 40.4L195.0 40.4L198.8 40.4L202.6 40.3L206.3 40.2L210.1 40.2L213.9 40.1L217.7 40.1L221.4 40.0L225.2 39.9L229.0 40.1L232.8 40.0L236.5 40.0L240.3 39.9L244.1 40.0L247.9 40.0L251.6 51.5L255.4 51.4L259.2 51.4L263.0 51.4L266.7 51.3L270.5 51.3L274.3 51.2L278.1 51.3L281.8 51.3L285.6 51.3L289.4 51.3L293.2 51.3L296.9 51.3L300.7 51.3L304.5 51.3L308.3 51.3L312.0 51.3L315.8 51.3L319.6 51.3L323.4 51.2L327.1 51.3L330.9 51.2L334.7 51.2L338.5 51.3L342.2 51.3L346.0 51.2L349.8 51.3L353.5 51.3L357.3 51.3L361.1 51.3L364.9 51.2L368.6 51.2L372.4 51.1L376.2 155.0L380.0 154.2L383.7 154.0L387.5 152.6L391.3 151.1L395.1 150.2L398.8 149.5L402.6 148.9L406.4 142.1L410.2 141.5L413.9 141.7L417.7 141.2L421.5 140.3L425.3 139.7L429.0 139.6L432.8 139.2L436.6 131.9L440.4 131.5L444.1 132.1L447.9 132.6L451.7 133.0L455.5 133.3L459.2 133.6L463.0 134.1L466.8 134.5L470.6 169.6L474.3 167.6L478.1 165.8L481.9 165.5L485.7 166.0L489.4 166.7L493.2 167.4L497.0 166.3L500.8 164.1L504.5 162.5L508.3 161.7L512.1 161.1L515.9 161.2L519.6 175.0L523.4 175.5L527.2 175.9L531.0 175.6L534.7 175.9L538.5 175.9L542.3 176.1L546.1 176.0L549.8 175.5L553.6 175.9L557.4 175.1L561.2 160.2L564.9 159.0L568.7 158.6L572.5 158.4L576.3 158.3L580.0 158.3L583.8 158.1L587.6 158.4L591.4 171.6L595.1 172.2L598.9 172.4L602.7 172.9L606.5 173.1L610.2 172.7L614.0 173.2L617.8 169.8L621.5 169.8L625.3 170.8L629.1 172.0L632.9 173.6L636.6 175.0L640.4 176.3L644.2 177.5L648.0 178.9L651.7 180.4L655.5 189.5L659.3 190.0L663.1 191.0L666.8 191.2L670.6 191.5L674.4 190.6L678.2 189.2L681.9 186.4L685.7 183.7L689.5 181.4L693.3 179.5L697.0 176.9L700.8 175.2L704.6 174.4L708.4 174.0L712.1 173.1L715.9 172.9L719.7 172.3L723.5 172.3L727.2 172.6L731.0 176.3L734.8 179.2L738.6 181.7L742.3 184.9L746.1 180.1L749.9 180.6L753.7 181.4L757.4 182.7L761.2 184.1L765.0 186.4L768.8 187.8L772.5 190.6L776.3 191.2L780.1 195.3L783.9 194.7L787.6 192.8L791.4 189.2L795.2 187.5L799.0 188.4L802.7 189.3L806.5 189.0L810.3 188.9L814.1 189.1L817.8 189.5L821.6 189.5L825.4 196.1L829.2 194.3L832.9 193.9L836.7 194.2L840.5 194.4L844.3 194.7L848.0 194.8L851.8 227.0L855.6 231.1L859.4 231.5L863.1 231.4L866.9 230.7L870.7 226.4L874.5 226.4L878.2 226.4L882.0 245.9"/>
+        <g class="poses"><circle cx="138.4" cy="40.6" r="5"/><circle cx="229.0" cy="40.1" r="5"/><circle cx="251.6" cy="51.5" r="5"/><circle cx="376.2" cy="155.0" r="5"/><circle cx="406.4" cy="142.1" r="5"/><circle cx="436.6" cy="131.9" r="5"/><circle cx="470.6" cy="169.6" r="5"/><circle cx="519.6" cy="175.0" r="5"/><circle cx="561.2" cy="160.2" r="5"/><circle cx="591.4" cy="171.6" r="5"/><circle cx="617.8" cy="169.8" r="5"/><circle cx="655.5" cy="189.5" r="5"/><circle cx="715.9" cy="172.9" r="5"/><circle cx="746.1" cy="180.1" r="5"/></g>
+        <text class="note" x="390.2" y="97.4">Fourth pose: 111 mm becomes 5 mm</text>
+        <path class="playhead" d="M0 18V286" hidden/>
+      </svg>
+      <figcaption>HP4 with Klipper at 40&nbsp;% speed. White dots are the poses that the firmware uses. The chart shows
+        how far off its guess is, in millimetres. Each step up the scale is ten times more.</figcaption>
+    </figure>
+
+    <p>HP5 has five lines, so each pose has two measurements to spare and three poses are enough. The firmware
+      keeps reading after that and uses up to 14 poses, to average out friction and stretch. It also estimates its own
+      error. If that is too large it flies another lap, and it gives up rather than go near the bed on a bad guess.</p>
+
+    <h3>How it steers before it knows</h3>
+    <p>It steers with force, not position. Pull on every line so that the forces balance at one point, and the
+      nozzle is drawn towards that point from wherever it is. A wrong guess bends the path a little, but it does not
+      make the nozzle run away. Each time a pose improves the guess, the firmware plans the rest of the loop again.</p>
+
+    <h3>HP3 and HP4</h3>
+    <p>The same code homes all three machines, in both firmwares.</p>
+    <figure>
+      <video controls playsinline muted preload="none" width="1920" height="1080" src="../images/homing-hp4.mp4" poster="../images/homing-hp4.jpg"
+        aria-label="HP4 homing from slack lines"></video>
+      <figcaption>HP4 has pulleys on the mover and pulls harder: close to 20&nbsp;N towards each lower anchor, against about 4&nbsp;N on HP3 and HP5.</figcaption>
+    </figure>
+    <figure>
+      <video controls playsinline muted preload="none" width="1920" height="1080" src="../images/homing-hp3.mp4" poster="../images/homing-hp3.jpg"
+        aria-label="HP3 homing from slack lines"></video>
+      <figcaption>HP3 slides the furthest while its lines tighten, almost 3&nbsp;cm.</figcaption>
+    </figure>
+
+    <h3>How well it does</h3>
+    <p>We ran it 60 times from random places on all three machines, with both firmwares. The nozzle started up to
+      220&nbsp;mm off in X and in Y, with up to 80&nbsp;mm of slack. All 60 runs found the origin.</p>
+    <table>
+      <thead><tr><td></td><th scope="col">Typical</th><th scope="col">Worst</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Sideways error at the origin</th><td>0.2&nbsp;mm</td><td>2.2&nbsp;mm</td></tr>
+        <tr><th scope="row">Time from start to finish</th><td>4.5&nbsp;s</td><td>5.5&nbsp;s</td></tr>
+        <tr><th scope="row">Speed when the nozzle meets the bed</th><td>37&nbsp;mm/s</td><td>195&nbsp;mm/s</td></tr>
+      </tbody>
+    </table>
+    <p>The search is <a href="https://gitlab.com/tobben/hangprinter-forward-transform/-/blob/main/hangprinter_homing.h">a
+      single C file</a>, shared by both firmwares. It takes about 8&nbsp;KB of flash, and 2&nbsp;KB of memory while homing.</p>
+
+    <h3>Before you try it</h3>
+    <ul>
+      <li>You need one ODrive per line, connected over CAN.</li>
+      <li>Clear the bed. The nozzle can slide a few centimetres while the lines tighten, and then flies a loop about
+        half a metre across and 20&nbsp;cm high.</li>
+      <li>Keep a switch for the motor power within reach. A drive that loses its CAN connection cannot be told to
+        stop pulling.</li>
+      <li>Set the weight of the mover to within about 20&nbsp;%. The firmware needs it to fly.</li>
+      <li><strong>RepRapFirmware:</strong> remove <code>homeall.g</code>, or put <code>G28</code> inside it.
+        <a href="https://github.com/tobbelobb/hp-sim5/blob/main/RRF/README.md#homing-a-hangprinter">Read the details</a>.</li>
+      <li><strong>Klipper:</strong> add a <code>[hangprinter_drives]</code> section.
+        <a href="https://github.com/tobbelobb/klipper/blob/master/docs/Config_Reference.md#hangprinter_drives">Read the details</a>.</li>
+    </ul>
+  </div>
+
+  <footer class="site-footer">
+    <a class="footer-mark" href="#" aria-label="Back to top">
+      <img src="../images/hangprinter_logotype.svg" alt="Hangprinter">
+    </a>
+
+    <div class="footer-links">
+      <div class="link-column">
+        <span>The Project</span>
+        <a href="../donate/">Donate</a>
+        <a href="../doc/v3/">Hangprinter v3</a>
+        <a href="../doc/v4/">Hangprinter v4</a>
+      </div>
+
+      <div class="link-column">
+        <span>Follow</span>
+        <a href="https://www.facebook.com/groups/hangprinter">Facebook</a>
+        <a href="https://twitter.com/tobbelobb">X</a>
+        <a href="https://www.youtube.com/channel/UCw1Nz0VCw4z-dfq4WjSkFzQ">Youtube</a>
+        <a href="https://torbjornludvigsen.com/blog">Dev Blog</a>
+      </div>
+
+      <div class="link-column">
+        <span>Community</span>
+        <a href="https://discord.gg/KAV7x3hgRX">Discord Channel</a>
+        <a href="../resources/">Relevant Repos</a>
+        <a href="../newsletter/">Newsletter</a>
+      </div>
+    </div>
+
+    <span class="copyright">© Torbjørn Ludvigsen 2023. All rights reserved.</span>
+  </footer>
+
+  <script data-goatcounter="https://hangprinter.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+  <script type="module" src="../assets/script.js"></script>
+  <script type="module" src="../assets/homing.js"></script>
+</body>
+
+</html>
