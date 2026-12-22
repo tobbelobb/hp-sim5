@@ -186,6 +186,15 @@ test('timestamp includes hours above one hour and printReview respects keepRepla
   expect(world.getResource('activePrintTrack')).toBeNull();
   review.reset();
   expect(document.getElementById('replayWarning').hidden).toBe(true);
+
+  // The final sample can be the one that finds the changed machine.
+  world.setResource('researchClock', { time: .08 });
+  review.start();
+  world.createEntity();
+  document.getElementById('replayBar').hidden = true;
+  expect(() => review.finish()).not.toThrow();
+  expect(document.getElementById('replayWarning').hidden).toBe(false);
+  expect(document.getElementById('replayBar').hidden).toBe(true);
 });
 
 test('replay captures pulls on different parts, release and a grab still held at completion', () => {
