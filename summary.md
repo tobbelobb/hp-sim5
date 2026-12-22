@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 682bcf9e816f824ccd31 | 2026-12-22T10:54 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 30f348f677 | v2 afc992632da76e5441d5 | 2026-12-22T10:38 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 afc992632da76e5441d5 | 2026-12-22T10:32 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 afc992632da76e5441d5 | 2026-12-22T10:30 | 1/1 | 0.72 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
@@ -172,6 +173,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 688d56e002b9e44ee1d8 | 2026-12-22T10:54 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 30f348f677 | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:38 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:32 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 d0b9ec67d7c650cf7e8c | 2026-12-22T10:30 | 1/1 | 0.97 | 1.43 | 998 | 1008 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
@@ -336,6 +338,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 a06cc3dc8efc22e60551 | 2026-12-22T10:54 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 417356c6ce | v2 2063f467cb22ada38a7c | 2026-12-22T10:32 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 2063f467cb22ada38a7c | 2026-12-22T10:30 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 08b23a0714b20933ab9d | 2026-12-22T09:56 | 1/1 | 0.53 | 0.61 | 724 | 734 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
@@ -499,6 +502,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 8f5d3acc57790a1ccbfb | 2026-12-22T10:54 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 30f348f677 | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:38 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:32 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 8eeb20eff82e9a23d0eb | 2026-12-22T10:30 | 1/1 | 0.75 | 0.51 | 741 | 752 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
@@ -663,6 +667,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 58798906b6b0ce2e578d | 2026-12-22T10:54 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 30f348f677 | v2 8a202c5c41d263f26c12 | 2026-12-22T10:38 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Adds config for the auto gemini code assist thing. Don't review by default... |
 | 417356c6ce | v2 8a202c5c41d263f26c12 | 2026-12-22T10:32 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 8a202c5c41d263f26c12 | 2026-12-22T10:30 | 1/1 | 1.06 | 0.83 | 958 | 965 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
@@ -749,6 +754,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 81d4697470372cb1b297 | 2026-12-22T10:54 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 417356c6ce | v2 9d213e59cd4f7e373f15 | 2026-12-22T10:32 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 9d213e59cd4f7e373f15 | 2026-12-22T10:30 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 1c5f5d5808d043ebedd5 | 2026-12-22T09:56 | 1/1 | 1.93 | 0.93 | 650 | 661 | 7 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
@@ -834,6 +840,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 1e72da72bf | v2 f543461b51652f180891 | 2026-12-22T10:54 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #243 from tobbelobb/fix/klipper-idle-wrap |
 | 417356c6ce | v2 244b5ba91fbf3bd315b3 | 2026-12-22T10:32 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Adds .coderabbit.yaml |
 | 120416e4c9 | v2 244b5ba91fbf3bd315b3 | 2026-12-22T10:30 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #240 from tobbelobb/investigate/hp3-d-recovery |
 | 2817abe508 | v2 5e8248a26f6a3c8591c7 | 2026-12-22T09:56 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #239 from tobbelobb/fix/hp3-print-side-contact |
