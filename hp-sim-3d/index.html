@@ -114,6 +114,12 @@
                     <span>Highlight Slack Lines</span>
                     <span id="highlightSlackToggleHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Uses a contrasting color to make it easier to spot slack cables.</span>
                   </label>
+                  <label class="sim-toggle sim-select sim-range" for="motorVolume">
+                    <span>Motor Volume</span>
+                    <input id="motorVolume" aria-describedby="motorVolumeHelp" type="range" min="0" max="100" step="5" value="0">
+                    <output id="motorVolumeValue" for="motorVolume">Off</output>
+                    <span id="motorVolumeHelp" class="sim-setting-help" role="tooltip" aria-hidden="true">Pitch follows motor speed. Knocks are missed steps. Direction and loudness follow the view.</span>
+                  </label>
                   <span class="sim-menu-section-title">Simulation</span>
                   <p class="sim-menu-note">These change the physics. Keep them the same when comparing runs.</p>
                   <label class="sim-toggle" for="collisionsToggle">
@@ -178,7 +184,7 @@
               <p>
                 <strong>Watch a simulated Hangprinter print.</strong>
                 Press <b>Print</b> for Squares, use the arrow for Logo or Benchy, or <b>Upload</b> your own print.
-                <b>Machines</b> picks the printer. <b>Controls</b> pauses, changes speed and measures.
+                <b>Machines</b> picks the printer. <b>Controls</b> pauses, changes speed and measures. <b>Settings</b> has the motor volume.
               </p>
               <button id="welcomeHintDismiss" type="button" class="sim-welcome-dismiss" aria-label="Dismiss hint">×</button>
             </div>

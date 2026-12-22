@@ -1,11 +1,10 @@
-import { PositionComponent, RadiusComponent, RigidBodyComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
+import { PositionComponent, RadiusComponent, SceneEntityInfoComponent } from '../../src/js/cable_joints_3d/ecs.js';
 
 // Where to put the camera so that a subject fills the frame. No motion here.
 
 export const OPENING_AZIMUTH = -Math.PI * 0.3;
 // Low enough to see that the machine hangs, high enough to see the print.
 export const OPENING_POLAR = 1.2;
-export const WORK_POLAR = 1.05;
 
 // The closest camera with this heading that keeps every point inside the
 // margins (shares of the half frame). Exact for a perspective camera: each
@@ -72,25 +71,6 @@ export function installationPoints(world) {
     const r = world.getComponent(id, RadiusComponent)?.radius || 0;
     for (const s of [-r, r]) {
       points.push({ x: pos.x + s, y: pos.y, z: pos.z }, { x: pos.x, y: pos.y + s, z: pos.z }, { x: pos.x, y: pos.y, z: pos.z + s });
-    }
-  }
-  return points;
-}
-
-// The moving frames, and the volume they are about to fill or have filled.
-export function workPoints(world, bounds = null) {
-  const points = [];
-  for (const id of world.query([RigidBodyComponent])) {
-    for (const member of world.getComponent(id, RigidBodyComponent).members ?? []) {
-      const pos = world.getComponent(member, PositionComponent)?.pos;
-      if (pos) points.push({ x: pos.x, y: pos.y, z: pos.z });
-    }
-  }
-  if (bounds) {
-    for (const x of [bounds.minX, bounds.maxX]) {
-      for (const y of [bounds.minY, bounds.maxY]) {
-        for (const z of [Math.min(0, bounds.minZ), bounds.maxZ]) points.push({ x, y, z });
-      }
     }
   }
   return points;
