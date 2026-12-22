@@ -47,8 +47,8 @@ rsync -av --delete \
   --exclude='hangprinter4_small.jpeg' \
   dist-hangprinter-org/ ../hangprinter-org/
 
-# Get latest commit message + short hash from hp-sim5
-COMMIT_HASH=$(git rev-parse --short=6 HEAD)
+# Get latest commit message + short hash from hp-sim5, marked -dirty with uncommitted changes
+COMMIT_HASH=$(git describe --always --dirty --exclude='*' --abbrev=6)
 COMMIT_MSG=$(git log -1 --pretty=%B)
 FULL_MSG="hp-sim5 ${COMMIT_HASH}: ${COMMIT_MSG}"
 

@@ -33,7 +33,7 @@ UP = 'G1 Z20 F6000\n'  # off the bed, so that the lines carry everything
 
 @pytest.fixture(scope='module')
 def klipper_helper():
-    """Klipper compiles its C code when it starts, which goes wrong if several start at once"""
+    """Compile Klipper's C code once, not in every simulation that starts"""
     locks = ROOT / 'output/build-locks'
     locks.mkdir(parents=True, exist_ok=True)
     with (locks / 'klipper.lock').open('a') as lock:
