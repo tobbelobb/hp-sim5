@@ -1,17 +1,18 @@
 // Stepper motor voices from shaft speed, load and slips. No microphone
-// recording is involved. The timbre follows the films, see voice() in
-// scripts/video/hp5r/drives.py. Runs in an AudioWorklet and in tests.
+// recording is involved. Started from the films, see voice() in
+// scripts/video/hp5r/drives.py, but softer and without its noise, which
+// tires the ear when it never stops. Runs in an AudioWorklet and in tests.
 
 export const FIELDS = 3; // Per motor and step: speed (rev/s), load (0-1), slips.
 
 const TAU = 2 * Math.PI;
 // Harmonics of the electrical cycle and their levels.
-const LOW = [[1, .31], [2, .57], [4, .68], [6, .096]];
+const LOW = [[1, .39], [2, .48], [4, .56], [6, .096]];
 const HIGH = [[8, .262], [12, .159], [16, .103], [20, .071], [24, .05], [32, .038], [40, .022], [48, .018]];
 const TABLE = 2048;
 const LEVELS = 6;
 // A slip lets the rotor drop into the next detent. The mount rings: frequency, level, decay time.
-const CLUNK = [[148, 1, .05], [437, .62, .03], [1280, .42, .012], [3350, .2, .005]];
+const CLUNK = [[159, 1, .032], [460, .7, .016], [1180, .52, .009], [2680, .16, .004]];
 // Sound trails the motion by this much, to ride out uneven frames.
 const LAG_S = .04;
 const STARVED_S = .12;
@@ -50,14 +51,6 @@ class Biquad {
   }
 }
 
-// Scales white noise from random() * 2 - 1 to a level of one after the filter.
-function noiseLevel(filter) {
-  let sum = 0;
-  for (let i = 0; i < 4000; ++i) sum += filter.run(i ? 0 : 1) ** 2;
-  filter.s1 = filter.s2 = 0;
-  return 1 / Math.sqrt(sum / 3);
-}
-
 // One electrical cycle, with fewer harmonics at each higher speed level.
 function buildTables(rate) {
   const from = .23 * rate / 48, to = .36 * rate; // Below `from`, every harmonic is far from the limit.
@@ -82,6 +75,10 @@ function buildTables(rate) {
   return { levels, from, span: Math.log(to / from) };
 }
 
+function read(table, j, f) {
+  return table[j] + (table[j + 1] - table[j]) * f;
+}
+
 class Voice {
   constructor(rate, index, polePairs, random) {
     this.rate = rate;
@@ -94,16 +91,11 @@ class Voice {
     this.left = this.right = 0;
     this.targetLeft = this.targetRight = Math.SQRT1_2;
     this.pendingSlips = 0;
-    const centre = 731 + 57 * (index % 8);
+    const centre = 494 + 49 * (index % 8);
     this.high = Biquad.pass(rate, 49, 'high');
-    this.low = Biquad.pass(rate, 10800, 'low');
+    this.low = Biquad.pass(rate, 3100, 'low');
     this.mount = Biquad.band(rate, .913 * centre, 1.076 * centre);
-    this.shell = Biquad.band(rate, 2250, 3560);
-    this.growl = Biquad.band(rate, 1550, 4800);
-    this.hiss = Biquad.band(rate, 1130, 7700);
-    this.bearing = Biquad.band(rate, 175, 724);
-    this.hissLevel = noiseLevel(this.hiss);
-    this.bearingLevel = noiseLevel(this.bearing);
+    this.shell = Biquad.band(rate, 1100, 1920);
     this.clunk = CLUNK.map(([frequency, level, decay]) => {
       const r = Math.exp(-1 / (decay * rate)), w = TAU * frequency * (1 + .045 * (index % 8)) / rate;
       return { a1: 2 * r * Math.cos(w), a2: r * r, kick: level * Math.sin(w), y1: 0, y2: 0 };
@@ -112,14 +104,16 @@ class Voice {
 
   strike(slips) {
     // Many slips in a row merge into a rattle instead of piling up.
-    const strength = 2.6 * Math.sqrt(Math.min(4, slips)) / (1 + .8 * this.slipping) * (.8 + .4 * this.random());
+    const variation = Math.min(.76, .12 + .14 * this.slipping);
+    const strength = 2.6 * Math.sqrt(Math.min(4, slips)) / (1 + .59 * this.slipping)
+      * (1 + variation * (2 * this.random() - 1));
     this.slipping = Math.min(6, this.slipping + 1);
     for (const mode of this.clunk) mode.y1 += mode.kick * strength;
   }
 
   // Adds one block. `speed` and `load` are the values at its end.
   render(left, right, tables, speed, load, slips) {
-    const { rate, index, polePairs, random } = this, n = left.length;
+    const { rate, index, polePairs } = this, n = left.length;
     const speedStep = (speed - this.speed) / n;
     const settle = 1 - Math.exp(-1 / (.03 * rate));
     this.slipping *= Math.exp(-n / (.06 * rate));
@@ -128,8 +122,10 @@ class Voice {
     const at = Math.min(LEVELS - 1.001, Math.max(0, Math.log(Math.max(1e-9, mid * polePairs) / tables.from) / tables.span * (LEVELS - 1)));
     const level = Math.floor(at), blend = at - level;
     const [lowA, highA] = tables.levels[level], [lowB, highB] = tables.levels[level + 1];
-    const lag = .62 * Math.asin(torque), lowGain = .9 + .42 * torque, highGain = .76 + .89 * torque;
-    const hissGain = (.018 + .011 * mid) * this.hissLevel, bearingGain = .066 * Math.sqrt(mid) * this.bearingLevel;
+    // Ease the upper partials back as the full-step tone rises.
+    const lowGain = .9 + .42 * torque, highGain = (.54 + .74 * torque) / (1 + .45 * mid);
+    let lag = .62 * Math.asin(this.load);
+    const lagStep = (.62 * Math.asin(Math.min(1, load)) - lag) / n;
     const audible = Math.abs(this.speed) > 1e-4 || Math.abs(speed) > 1e-4;
     let struck = 0;
     for (let i = 0; i < n; ++i) {
@@ -138,6 +134,7 @@ class Voice {
       this.right += (this.targetRight - this.right) * settle;
       let y = 0;
       if (audible) {
+        lag += lagStep;
         this.turn += this.speed / rate;
         this.turn -= Math.floor(this.turn);
         const shaft = TAU * this.turn;
@@ -145,13 +142,9 @@ class Voice {
         let cycle = angle / TAU + this.offset;
         cycle -= Math.floor(cycle);
         const p = cycle * TABLE, j = Math.floor(p), f = p - j;
-        const read = table => table[j] + (table[j + 1] - table[j]) * f;
-        const tone = lowGain * (read(lowA) * (1 - blend) + read(lowB) * blend) + highGain * (read(highA) * (1 - blend) + read(highB) * blend);
+        const tone = lowGain * (read(lowA, j, f) * (1 - blend) + read(lowB, j, f) * blend) + highGain * (read(highA, j, f) * (1 - blend) + read(highB, j, f) * blend);
         y = this.low.run(this.high.run(tone));
-        y += .57 * this.mount.run(y) + .32 * this.shell.run(y);
-        y += .148 * this.growl.run((torque + .17) * Math.sin(16 * TAU * cycle + .31));
-        const noise = random() * 2 - 1;
-        y += hissGain * this.hiss.run(noise) + bearingGain * this.bearing.run(noise);
+        y += .39 * this.mount.run(y) + .18 * this.shell.run(y);
         const pace = Math.abs(this.speed);
         y *= ease(pace / .162) * (.405 + .595 * Math.sqrt(Math.min(1, pace / 2.09)));
       }
