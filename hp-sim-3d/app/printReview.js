@@ -162,6 +162,12 @@ export function bindPrintReview({ document, world, runtime, view }) {
     const display = r.replayWorld ?? world;
     const ext = display.getComponent(display.query([ExtruderComponent])[0],ExtruderComponent);
     const target = focus.value;
+    if (target === 'installation') {
+      r.followPart = null;
+      focus.selectedIndex = 0;
+      view.frameInstallation();
+      return;
+    }
     const follow = ['nozzle', 'Wheel', 'carriage'].includes(target);
     if (!follow) focus.selectedIndex = 0;
     r.followPart = null;
@@ -174,7 +180,6 @@ export function bindPrintReview({ document, world, runtime, view }) {
     // Fit the bounding sphere even when orbiting around a tall print.
     const size = bounds ? Math.hypot(bounds.maxX-bounds.minX, bounds.maxY-bounds.minY, bounds.maxZ-minZ) : .45;
     const subjects = {
-      installation: [{ x:0, y:0, z:.5 }, r.stage.floor.scale.x/6 * 2.8],
       carriage: [ext?.effectorCenterPos,1.35],
       print: [bounds ? { x:(bounds.minX+bounds.maxX)/2, y:(bounds.minY+bounds.maxY)/2, z:(minZ+bounds.maxZ)/2 } : {x:0,y:0,z:0}, Math.max(.08,size*1.35)],
       nozzle: [ext?.tipPos,.095],
@@ -194,9 +199,9 @@ export function bindPrintReview({ document, world, runtime, view }) {
         x = current.x; y = current.y; z = current.z;
       };
     }
-    r.orbitAzimuth = -Math.PI*.38;
-    r.orbitPolar = target === 'nozzle' ? 1.28 : 1.03;
-    view.applyViewStateFromController({
+    // Keep the side the user is looking from. Low at the nozzle, to see the bead go down.
+    view.moveCamera({
+      polar: target === 'nozzle' ? 1.28 : 1.03,
       offsetX: point.x, offsetY: point.y, offsetZ: point.z,
       scale: r._baseCameraDistance*Math.min(1,r.camera.aspect)/distance,
     });

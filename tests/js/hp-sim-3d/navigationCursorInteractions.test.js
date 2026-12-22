@@ -8,7 +8,7 @@ import {
 
 describe('hp-sim navigation cursor interactions', () => {
   test('zoom reprojects the scene without clearing the world-space position trace', () => {
-    const renderer = { setViewTransform: jest.fn(), clearPositionTrace: jest.fn() };
+    const renderer = { setViewTransform: jest.fn(), clearPositionTrace: jest.fn(), requestRender: jest.fn() };
     const zoomInBtn = { addEventListener(name, fn) { this[name] = fn; }, toggleAttribute() {} };
     const controller = createViewController({
       document: { addEventListener() {} },
@@ -20,7 +20,19 @@ describe('hp-sim navigation cursor interactions', () => {
       runtime: { isStageReady: () => true },
     });
     controller.bindUi();
+    const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
     zoomInBtn.click({ preventDefault() {} });
+    now.mockReturnValue(1060);
+    renderer.cameraMove();
+    const halfway = renderer.setViewTransform.mock.lastCall[0].scaleMultiplier;
+    zoomInBtn.click({ preventDefault() {} }); // Continues from where the zoom was going.
+    now.mockReturnValue(2000);
+    renderer.cameraMove();
+    now.mockRestore();
+    expect(halfway).toBeGreaterThan(1);
+    expect(halfway).toBeLessThan(1.2);
+    expect(renderer.setViewTransform.mock.lastCall[0].scaleMultiplier).toBeCloseTo(1.44);
+    expect(renderer.cameraMove).toBeNull();
     expect(renderer.setViewTransform.mock.lastCall[0].scaleMultiplier).toBeGreaterThan(1);
     expect(renderer.clearPositionTrace).not.toHaveBeenCalled();
   });
