@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'klipper/klippy'))
+import gcode  # noqa: E402
 import klippy  # noqa: E402
 from extras.motion_queuing import PrinterMotionQueuing  # noqa: E402
 
@@ -11,6 +12,26 @@ def main():
     timing_path = Path(sys.argv.pop(1))
     initialize = PrinterMotionQueuing.__init__
     progress = {}
+    default_handler = gcode.GCodeDispatch.cmd_default
+    warned = set()
+
+    def handle_unregistered(dispatch, command):
+        # Klippy routes only unregistered commands here. Let its default
+        # handler decide which compatibility commands to silently accept.
+        name = command.get_command()
+        if name in ('G2', 'G3', 'G02', 'G03'):
+            raise command.error(f'Klipper rejected {name}: arc motion is unavailable. '
+                                'Turn off arc fitting in your slicer or enable [gcode_arcs].')
+        respond = command.respond_info
+
+        def warn_if_unknown(message, *args, **kwargs):
+            if message == f'Unknown command:"{name}"' and name not in warned:
+                print(f'Warning: Klipper skipped unknown command {name}', file=sys.stderr)
+                warned.add(name)
+            respond(message, *args, **kwargs)
+
+        command.respond_info = warn_if_unknown
+        default_handler(dispatch, command)
 
     def initialize_capture(queue, *args, **kwargs):
         initialize(queue, *args, **kwargs)
@@ -50,6 +71,7 @@ def main():
 
     with timing_path.open('w', encoding='ascii') as timing:
         PrinterMotionQueuing.__init__ = initialize_capture
+        gcode.GCodeDispatch.cmd_default = handle_unregistered
         klippy.main()
 
 
