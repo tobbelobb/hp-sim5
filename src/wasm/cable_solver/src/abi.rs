@@ -158,9 +158,10 @@ pub unsafe extern "C" fn engine_set_cable_series_compliance(
 /// `world` must be live.
 #[no_mangle]
 pub unsafe extern "C" fn engine_set_line_contact(world: *mut PhysicsWorld, half_x: f64, half_y: f64, top: f64, friction: f64) {
-    let bed = (half_x > 0.0 && half_y > 0.0 && top.is_finite())
-        .then_some(Block { low: [-half_x, -half_y], high: [half_x, half_y], top });
-    (*world).set_line_contact(bed, friction);
+    (*world).set_line_contact(bed(half_x, half_y, top), friction);
+}
+fn bed(half_x: f64, half_y: f64, top: f64) -> Option<Block> {
+    (half_x > 0.0 && half_y > 0.0 && top.is_finite()).then_some(Block { low: [-half_x, -half_y], high: [half_x, half_y], top })
 }
 /// Writes up to `cap` values of `PhysicsWorld::line_contacts` and returns how
 /// many there are.
@@ -174,6 +175,42 @@ pub unsafe extern "C" fn engine_line_contacts(world: *const PhysicsWorld, out: *
         std::ptr::copy_nonoverlapping(contacts.as_ptr(), out, n);
     }
     contacts.len()
+}
+/// Like `engine_set_line_contact`, for lines as they are drawn.
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn engine_show_line_contact(world: *mut PhysicsWorld, half_x: f64, half_y: f64, top: f64, friction: f64) {
+    (*world).show_line_contact(bed(half_x, half_y, top), friction);
+}
+/// Raises `len` / 3 cells of the print: see `PhysicsWorld::raise_print`.
+/// # Safety
+/// `world` must be live and `cells` must point to `len` readable f64s.
+#[no_mangle]
+pub unsafe extern "C" fn engine_raise_print(world: *mut PhysicsWorld, cells: *const f64, len: usize) {
+    if len > 0 && !cells.is_null() {
+        (*world).raise_print(std::slice::from_raw_parts(cells, len));
+    }
+}
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn engine_clear_print(world: *mut PhysicsWorld) {
+    (*world).clear_print();
+}
+/// Finds `PhysicsWorld::line_bends` and returns how many values there are.
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn engine_line_bends(world: *mut PhysicsWorld) -> usize {
+    (*world).line_bends().len()
+}
+/// The values that `engine_line_bends` found, valid until its next call.
+/// # Safety
+/// `world` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn engine_line_bends_data(world: *const PhysicsWorld) -> *const f64 {
+    (*world).last_line_bends().as_ptr()
 }
 /// # Safety
 /// `world` must be live; `index` is in `0..path_count`.

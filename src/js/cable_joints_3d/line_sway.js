@@ -116,7 +116,7 @@ export class LineSway {
     const [sx, sy, sz] = X.map(c => this.free * (sag[c] - depth * down[c] + this.shown * swing[c]));
     if (Math.hypot(sx, sy, sz) < UNSEEN && !left) return count;
 
-    const { floorZ, bed } = surfaces, total = lengths[count - 1] || 1;
+    const { floorZ, bed, print } = surfaces, total = lengths[count - 1] || 1;
     shape.set(points.subarray(0, 3 * count));
     along.set(lengths.subarray(0, count));
     let used = 1;
@@ -134,7 +134,10 @@ export class LineSway {
           py += (a.y + (b.y - a.y) * t + before[n+1] * (1 - r) + before[n+4] * r - py) * left;
           pz += (a.z + (b.z - a.z) * t + before[n+2] * (1 - r) + before[n+5] * r - pz) * left;
         }
-        const ground = bed && z >= bed.z - 1e-4 && Math.abs(px) < bed.halfX && Math.abs(py) < bed.halfY ? bed.z : floorZ;
+        let ground = bed && z >= bed.z - 1e-4 && Math.abs(px) < bed.halfX && Math.abs(py) < bed.halfY ? bed.z : floorZ;
+        const top = print ? print.heights.at(px, py) : 0;
+        // Beside the print, a line does not jump onto it.
+        if (top && z >= top + print.up - 1e-3) ground = Math.max(ground, top + print.up);
         points[3*used] = px; points[3*used+1] = py; points[3*used+2] = Math.max(pz, Math.min(z, ground));
         lengths[used] = s;
       }

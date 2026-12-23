@@ -1266,12 +1266,12 @@ export class RenderSystem3D {
   }
 
   // The free span of a line as it is drawn: straight when taut, sagging when
-  // slack. Realistic also rests it on the bed and the floor. So does Simple when
-  // the solver lets lines touch things. Writes xyz triples and returns the
-  // number of points, at most MAX_DRAPE_POINTS.
+  // slack. Realistic also rests it on the print, the bed and the floor. Simple
+  // rests it on the bed and the floor when the solver lets lines touch things.
+  // Writes xyz triples and returns the number of points, at most MAX_DRAPE_POINTS.
   writeSpan(world, jointId, positions) {
     const joint = world.getComponent(jointId, CableJointComponent);
-    const bends = world.getResource('cableSolverBackend')?.lineContacts?.().get(jointId);
+    const bends = drawnBends(world, this.workshop)?.get(jointId);
     if (this.workshop) return this.workshop.writeSpan(joint, bends, positions);
     const a = joint.attachmentPointA_world, b = joint.attachmentPointB_world;
     if (linesTouch(world)) {
@@ -1299,8 +1299,7 @@ export class RenderSystem3D {
     const lines = this.workshop?.lines ?? this.cableLines;
     const lineColor = (entityId, pathId) => pathId === this.highlightedPath ? HIGHLIGHT_COLOR : this.workshop ? WORKSHOP_LINE_COLOR : theme.line ?? world.getComponent(entityId, RenderableComponent)?.color ?? DEFAULT_CABLE_COLOR;
     const upDirection = getUpDirection(world);
-    // Joint to the points where the solver bends its span over something
-    const bends = world.getResource('cableSolverBackend')?.lineContacts?.();
+    const bends = drawnBends(world, this.workshop), solverBends = world.getResource('cableSolverBackend')?.lineContacts?.();
 
     const jointSpecs = [], arcSpecs = [], knotSpecs = [], forceSignSpecs = [];
 
@@ -1315,7 +1314,7 @@ export class RenderSystem3D {
         const jointId = path.jointEntities[index];
         const joint = world.getComponent(jointId, CableJointComponent);
         if (!joint) continue;
-        const taut = spanLength(joint, bends?.get(jointId)) > joint.restLength + 1e-6;
+        const taut = spanLength(joint, solverBends?.get(jointId)) > joint.restLength + 1e-6;
         const spec = { joint, jointId, straight: path.touchesNothing, color: taut || !highlightSlack ? lineColor(jointId, pathId) : theme.slack, taut };
         jointSpecs.push(spec);
         if (guideStarts) {
@@ -1344,7 +1343,7 @@ export class RenderSystem3D {
         if (!center || !Number.isFinite(radius) || radius <= EPSILON) continue;
         const basis = buildPlaneBasis(getRenderPlaneNormal(world, rollerId, this.defaultPlaneNormal));
         const tautBoth = [[prevJoint, i - 1], [nextJoint, i]]
-          .every(([joint, k]) => spanLength(joint, bends?.get(path.jointEntities[k])) > joint.restLength + 1e-6);
+          .every(([joint, k]) => spanLength(joint, solverBends?.get(path.jointEntities[k])) > joint.restLength + 1e-6);
         arcSpecs.push({
           center, radius, basis, radiusOnLine, start: guideStarts?.[i], end: guideStarts ? guideStarts[i] + path.stored[i] : 0,
           startAngle: angleOnPlane(prevJoint.attachmentPointB_world, center, basis),
@@ -1572,6 +1571,13 @@ export class RenderSystem3D {
     this._applyCameraFromViewTransform();
     this.requestRender();
   }
+}
+
+// Joint to the points where its span is drawn bent over something. Realistic
+// keeps lines out of things always, and Simple when the solver does.
+function drawnBends(world, realistic) {
+  const backend = world.getResource('cableSolverBackend');
+  return realistic ? backend?.lineBends?.() : backend?.lineContacts?.();
 }
 
 function getExtrusionPoint(extrusion, extruderComp = null) {
