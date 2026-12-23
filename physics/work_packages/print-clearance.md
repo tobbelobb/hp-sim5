@@ -18,7 +18,7 @@ Start here independently of the dynamics work. Build an offline Tier 0–1 check
 2. Sweep between successive tangent-point pairs. Compare a cable of finite radius against only the material deposited by that time. Use [landed bead positions and dimensions](../../hp-sim-3d/app/printContact.js). Keep the commanded toolpath as a separate reference. Include travel, crossings between samples and changes in routing. Refine near minima and report the bound on missed separation.
 3. Test a span entirely outside the bed, an edge graze, a crossing between clear samples and a move over a bead before and after deposition. Reproduce both original Logo centre-line crossings with the documented nominal geometry. At the same level poses the raised span must move up by the installation lift. Compare the accelerated search with a brute-force check on small fixtures.
 
-Finish with deterministic tests for both signs, a documented distance tolerance and a reproducible fixture for each failure. This is diagnostic work. A contact response would alter the motion and needs separate justification.
+Finish with deterministic tests for both signs, a documented distance tolerance and a reproducible fixture for each failure. This is diagnostic work. The simulator's own contact between lines and the bed edge ([E4](../../PHYSICS_implementation_map.md#a23)) alters the motion, so measure clearance with Collisions off.
 
 ## Bound sag and slack · print-clearance/sag
 

@@ -308,6 +308,12 @@
       "scope": "Isolated contact, static hold and sliding friction checks at several step sizes. They do not measure extended tool inertia, the moment on a tilted carriage or hardware contact parameters."
     },
     {
+      "id": "line-contact-tests",
+      "kind": "solver regression",
+      "path": "src/wasm/cable_solver/tests/line_contact.rs",
+      "scope": "A line bent over the edge of a block, against closed-form tension, friction limit and sliding, with material conservation, release, and restored and failed steps. The friction coefficient and the bed are assumed, not measured."
+    },
+    {
       "id": "strain-storage-tuning",
       "kind": "simulation with real firmware",
       "path": "research/output/session-2026-12-22-strain-storage-tuning/report.md",

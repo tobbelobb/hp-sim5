@@ -48,7 +48,7 @@ move together, preserving relative cable geometry, payout and force directions.
 
 For a nominal check, move each carriage endpoint to the opposite side of
 the workspace from its guide, up to 600 mm in each horizontal axis. Follow
-the span to its first exit from the 1.6 m square bed. This maximizes the
+the span to its first exit from a 1.6 m square bed. This maximizes the
 fraction of the downward slope over the bed. The HP4 limiting span at
 PinholeBR_bottom originally reached about 130 mm below the surface.
 It now clears the surface by about 20 mm, or 36 mm on the smaller Squares

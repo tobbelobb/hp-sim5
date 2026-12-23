@@ -1,4 +1,4 @@
-import { MAX_DRAPE_POINTS, tautLength, writeDrapedCable } from './cable_drape.js';
+import { MAX_DRAPE_POINTS, sagShare, tautLength, writeDrapedCable } from './cable_drape.js';
 
 // How a tight or nearly tight line moves. The solver's lines have no mass, so
 // their slack and tension can change from one step to the next, and a hair of
@@ -35,6 +35,7 @@ export class LineSway {
     this.joint = joint;
     this.time = null;
     this.pitch = this.shown = 0;
+    this.free = 1; // to swing, unless something holds the line on the way
     this.sag = [0, 0, 0]; // of the middle of the line, across it
     this.sagSpeed = [0, 0, 0];
     this.swing = [0, 0, 0];
@@ -48,7 +49,8 @@ export class LineSway {
   }
 
   // `slack` is the length beyond the shortest way, `force` the solver's tension.
-  advance(slack, stiffness, force, time) {
+  // `held` tells whether the line bends over something on the way.
+  advance(slack, stiffness, force, time, held = false) {
     const { sag, sagSpeed, swing, swingSpeed } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
     const d = [b.x - a.x, b.y - a.y, b.z - a.z], chord = Math.hypot(...d) || 1e-9;
     for (const c of X) d[c] /= chord;
@@ -62,6 +64,7 @@ export class LineSway {
     if (this.time === null || dt < 0) { // Seen for the first time, or back in time: at rest
       for (const c of X) { sag[c] = goal * this.down[c]; sagSpeed[c] = swing[c] = swingSpeed[c] = 0; }
       this.pitch = pitch;
+      this.free = held ? 0 : 1;
       this.ends = this.endSpeeds = null;
       if (dt < 0 && this.time !== null) this.before = null;
       this.left = this.before ? 1 : 0;
@@ -69,6 +72,7 @@ export class LineSway {
       this.pitch += (pitch - this.pitch) * (1 - Math.exp(-dt / PITCH_TIME));
       const k = follow(force), fade = Math.exp(-k * dt);
       const w = this.pitch, most = MOST_SWING * chord;
+      this.free += ((held ? 0 : 1) - this.free) * (1 - fade);
       if (this.before) {
         this.age += k * dt;
         this.left = (1 + this.age) * Math.exp(-this.age);
@@ -107,9 +111,9 @@ export class LineSway {
   write(points, lengths, surfaces) {
     const { sag, swing, down, before, left } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
     const taut = tautLength(a, b, surfaces), depth = Math.max(0, sag[0] * down[0] + sag[1] * down[1] + sag[2] * down[2]);
-    const count = writeDrapedCable(points, lengths, a, b, taut + 8 / 3 * depth * depth / taut, surfaces);
+    const count = writeDrapedCable(points, lengths, a, b, taut + sagShare(a, b, surfaces.bends) * 8 / 3 * depth * depth / taut, surfaces);
     // What is not sag: added as half a wave, or as the shape from before
-    const [sx, sy, sz] = X.map(c => sag[c] - depth * down[c] + this.shown * swing[c]);
+    const [sx, sy, sz] = X.map(c => this.free * (sag[c] - depth * down[c] + this.shown * swing[c]));
     if (Math.hypot(sx, sy, sz) < UNSEEN && !left) return count;
 
     const { floorZ, bed } = surfaces, total = lengths[count - 1] || 1;

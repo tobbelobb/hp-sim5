@@ -7,6 +7,9 @@ pub const LINK: usize = link::LEN;
 pub const SEGMENT: usize = seg::LEN;
 pub const OPTIONS: usize = opt::LEN;
 use crate::layout::component::*;
+#[path = "line_contact.rs"]
+mod line_contact;
+pub use line_contact::{Block, OBSERVED};
 const IDENTITY: Q = [0.0, 0.0, 0.0, 1.0];
 const Z: V = [0.0, 0.0, 1.0];
 const TAU: f64 = 2.0 * PI;
@@ -149,6 +152,8 @@ const SPOOL_COIL_MERGE_TOL: f64 = 1e-6;
 /// hysteretic strain and worn wheels' rim travel and speed. Version 3
 /// records whether a completed solve supplied the checkpoint's reactions.
 const SPOOL_STATE_VERSION: f64 = 3.0;
+/// The same, followed by where the line bends over things it touches.
+const TOUCHING_STATE_VERSION: f64 = 4.0;
 
 /// Coiled rope history on one spool end (`end = 0` for link `0`, `end = 1` for link `count`).
 ///
@@ -567,6 +572,24 @@ impl Cable {
     fn count(&self) -> usize {
         self.data[path::COUNT] as usize
     }
+    /// Starts the state kept per link and span afresh where it is not from
+    /// this path's shape.
+    fn fit(&mut self) {
+        let n = self.count();
+        if self.slip.len() != n + 1 {
+            self.slip = vec![STICK; n + 1];
+            self.wheels = vec![None; n + 1];
+        }
+        if self.strain.len() != n {
+            self.strain = (0..n)
+                .map(|i| {
+                    let d = self.span(i);
+                    if d > EPS { (d - self.rest(i)).max(0.0) / d } else { 0.0 }
+                })
+                .collect();
+        }
+        self.reaction_valid.resize(n, false);
+    }
     fn lo(&self, i: usize) -> usize {
         HEADER + i * LINK
     }
@@ -870,7 +893,7 @@ fn geometry(c: &Cable, i: usize, es: &[Entity], layering: bool) -> AttachmentGeo
         let e = endpoints[side];
         let o = side * attach::END;
         let kind = c.kind(i + side);
-        if let Some(pos) = e.pos {
+        if let Some(pos) = if kind == link_kind::CONTACT { Some(c.point(i, side)) } else { e.pos } {
             put_v(&mut buf, o + attach::POSITION, pos);
         }
         if let Some(prev) = e.prev {
@@ -977,10 +1000,14 @@ pub struct PhysicsWorld {
     weights: Vec<f64>,
     kinematic: Vec<bool>,
     members: Vec<Vec<usize>>,
+    contacts: line_contact::Contacts,
 }
 impl PhysicsWorld {
     /// Entity records and path records are prepared once by the scene adapter.
-    pub fn new(entities: Vec<Entity>, paths: Vec<Vec<f64>>) -> Self {
+    pub fn new(mut entities: Vec<Entity>, paths: Vec<Vec<f64>>) -> Self {
+        // Hosts keep views of the entities. Leave room for the one that
+        // `step` adds for lines that touch something.
+        entities.reserve_exact(1);
         let mut children = vec![Vec::new(); entities.len()];
         for (id, e) in entities.iter().enumerate() {
             // A parent link alone does not opt a member into body sync/inertia.
@@ -1047,15 +1074,18 @@ impl PhysicsWorld {
             weights: Vec::new(),
             kinematic: Vec::new(),
             members: Vec::new(),
+            contacts: line_contact::Contacts::default(),
         }
     }
     /// Deep copy of all persistent state, for comparing solver variants from identical states.
     pub fn fork(&self) -> Self {
+        let mut entities = Vec::with_capacity(self.entities.len() + 1);
+        entities.extend_from_slice(&self.entities);
         Self {
             solver: solver::Workspace::default(),
             saved_entities: Vec::new(),
             saved_cables: Vec::new(),
-            entities: self.entities.clone(),
+            entities,
             options: self.options,
             cables: self.cables.clone(),
             children: self.children.clone(),
@@ -1072,7 +1102,22 @@ impl PhysicsWorld {
             weights: Vec::new(),
             kinematic: Vec::new(),
             members: Vec::new(),
+            contacts: self.contacts.clone(),
         }
+    }
+    /// Lets the lines touch the print bed, a block centred on the origin and
+    /// solid from `top` down to the floor. None, the default, lets them pass
+    /// through. Heights and extents are those of the centre of a line lying
+    /// there. `friction` is the Coulomb coefficient of line against edge.
+    pub fn set_line_contact(&mut self, bed: Option<Block>, friction: f64) {
+        self.contacts.configure(bed, friction.max(0.0), &self.entities, &self.cables, &self.shared);
+    }
+    /// Where lines bend over things they touch, in order along each path:
+    /// `OBSERVED` values each, the path, the segment and the point.
+    pub fn line_contacts(&self) -> Vec<f64> {
+        let mut out = Vec::new();
+        self.contacts.observe(&mut out);
+        out
     }
     pub fn path_data(&mut self, index: usize) -> &mut [f64] {
         &mut self.cables[index].data
@@ -1255,8 +1300,10 @@ impl PhysicsWorld {
             Some(false) => 0.0,
             Some(true) => 1.0,
         };
+        let mut touching = Vec::new();
+        self.contacts.export(index, &mut touching);
         let mut out = vec![
-            SPOOL_STATE_VERSION,
+            if touching.is_empty() { SPOOL_STATE_VERSION } else { TOUCHING_STATE_VERSION },
             kr_tag,
             strained_tag,
             c.init_storage_tension,
@@ -1282,6 +1329,7 @@ impl PhysicsWorld {
             out.extend([worn, travel, speed]);
         }
         out.push(f64::from(c.reaction_valid.len() == c.count() && c.reaction_valid.iter().all(|&valid| valid)));
+        out.extend(touching);
         out
     }
     /// Import winding history. Only set `reactions_restored` when the caller
@@ -1290,7 +1338,7 @@ impl PhysicsWorld {
         let Some(c) = self.cables.get_mut(index) else {
             return false;
         };
-        if data.len() < 4 || (data[0] != 2.0 && data[0] != SPOOL_STATE_VERSION) {
+        if data.len() < 4 || ![2.0, SPOOL_STATE_VERSION, TOUCHING_STATE_VERSION].contains(&data[0]) {
             return false;
         }
         if !data.iter().all(|v| v.is_finite()) {
@@ -1352,11 +1400,15 @@ impl PhysicsWorld {
         let wheels_end = cursor + 1 + 3 * slip.len();
         let solved = if data[0] == 2.0 && data.len() == wheels_end {
             !strain.is_empty()
-        } else if data[0] == SPOOL_STATE_VERSION && data.len() == wheels_end + 1
+        } else if (data[0] == SPOOL_STATE_VERSION && data.len() == wheels_end + 1
+            || data[0] == TOUCHING_STATE_VERSION && data.len() > wheels_end + 1)
             && matches!(data[wheels_end], 0.0 | 1.0)
         {
             data[wheels_end] == 1.0
         } else {
+            return false;
+        };
+        let Some(spans) = self.contacts.import(index, c, data.get(wheels_end + 1..).unwrap_or_default()) else {
             return false;
         };
         let hyst_strain = data[cursor];
@@ -1376,6 +1428,7 @@ impl PhysicsWorld {
         c.strained_spool = strained_spool;
         c.init_storage_tension = init_storage_tension;
         c.spool_ends = ends;
+        self.contacts.restore(index, spans);
         true
     }
     /// Advances one full step or restores its starting state on numerical failure.
@@ -1399,6 +1452,11 @@ impl PhysicsWorld {
             return Err(StepError::NonFinite);
         }
         let can_resize = self.options[opt::MERGE_JOINTS] != 0.0 || self.options[opt::SPLIT_JOINTS] != 0.0;
+        let mut touching = !can_resize && self.contacts.find(&mut self.cables, dt);
+        if touching {
+            self.contacts.split(&mut self.cables, self.entities.len());
+            self.entities.push(self.contacts.surface());
+        }
         let (topology_version, options) = (self.topology_version, self.options);
         self.saved_entities.clone_from(&self.entities);
         self.saved_cables
@@ -1437,10 +1495,22 @@ impl PhysicsWorld {
                 saved.restore(cable);
             }
             (self.topology_version, self.options) = (topology_version, options);
+            if result == Err(StepError::Unconverged) && touching {
+                // Lines that neither stick nor slip on what they touch may
+                // slide freely for one step. That must not stop the machine.
+                touching = false;
+                for entities in [&mut self.entities, &mut self.saved_entities] {
+                    entities.last_mut().unwrap()[ent::FRICTION] = 0.0;
+                }
+                continue;
+            }
             if result.is_err() {
                 break result;
             }
         };
+        if self.contacts.join(&mut self.cables) {
+            self.entities.pop();
+        }
         if can_resize {
             for (saved, cable) in self.saved_cables.iter_mut().zip(&mut self.cables) {
                 if cable.data.len() == saved.data.len() {
@@ -3164,18 +3234,7 @@ impl PhysicsWorld {
         let layering = self.options[opt::LAYERING] != 0.0;
         for c in &mut self.cables {
             let n = c.count();
-            if c.slip.len() != n + 1 {
-                c.slip = vec![STICK; n + 1];
-                c.wheels = vec![None; n + 1];
-            }
-            if c.strain.len() != n {
-                c.strain = (0..n)
-                    .map(|i| {
-                        let d = length(sub(c.point(i, 0), c.point(i, 1)));
-                        if d > EPS { (d - c.rest(i)).max(0.0) / d } else { 0.0 }
-                    })
-                    .collect();
-            }
+            c.fit();
             c.ratio.clear();
             c.ratio.resize(n+1, f64::INFINITY);
             for li in 1..n {
@@ -3391,10 +3450,10 @@ impl PhysicsWorld {
                                 f64::from(joint::SPIN_STORED_GRAD | joint::SPIN_STORED_LOAD | joint::SPIN_COEFFICIENTS);
                         }
                     }
-                    if c.kind(i) == link_kind::PINHOLE && i > 0 {
+                    if matches!(c.kind(i), link_kind::PINHOLE | link_kind::CONTACT) && i > 0 {
                         j[joint::TRANSFER_PREV] = (first + i - 1) as f64;
                     }
-                    if c.kind(i + 1) == link_kind::PINHOLE && i + 1 < count {
+                    if matches!(c.kind(i + 1), link_kind::PINHOLE | link_kind::CONTACT) && i + 1 < count {
                         j[joint::TRANSFER_NEXT] = (first + i + 1) as f64;
                     }
                     self.joints.push(j);
@@ -3929,7 +3988,7 @@ fn capstan(c: &Cable, li: usize, es: &[Entity], layering: bool) -> Option<f64> {
             return Some(1.0);
         }
     }
-    if !(kind == link_kind::ROLLING || kind == link_kind::PINHOLE) || e[ent::FRICTION] <= EPS {
+    if !matches!(kind, link_kind::ROLLING | link_kind::PINHOLE | link_kind::CONTACT) || e[ent::FRICTION] <= EPS {
         return Some(1.0);
     }
     let angle = if kind == link_kind::ROLLING {

@@ -23,6 +23,8 @@ extern uint32_t engine_topology_version(const PhysicsWorld *);
 extern size_t engine_options_len(void);
 extern void engine_set_cable_spool_params(PhysicsWorld *, size_t, double, double, double);
 extern void engine_set_cable_series_compliance(PhysicsWorld *, size_t, double);
+extern void engine_set_line_contact(PhysicsWorld *, double, double, double, double);
+extern size_t engine_line_contacts(const PhysicsWorld *, double *, size_t);
 extern size_t engine_spool_state_len(const PhysicsWorld *, size_t);
 extern size_t engine_export_spool_state(const PhysicsWorld *, size_t, double *, size_t);
 extern uint32_t engine_import_spool_state(PhysicsWorld *, size_t, const double *, size_t, uint32_t);
@@ -220,6 +222,26 @@ static napi_value set_cable_series_compliance(napi_env env, napi_callback_info i
     engine_set_cable_series_compliance(host->world, (size_t)index, series_compliance);
     CHECK(napi_get_undefined(env, &result)); return result;
 }
+static napi_value set_line_contact(napi_env env, napi_callback_info info) {
+    size_t argc = 4; napi_value args[4], result;
+    Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
+    double values[4];
+    for (size_t i = 0; i < 4; i++) if (argc != 4 || napi_get_value_double(env, args[i], &values[i]) != napi_ok || !isfinite(values[i])) {
+        napi_throw_range_error(env, NULL, "Invalid native line contact"); return NULL;
+    }
+    engine_set_line_contact(host->world, values[0], values[1], values[2], values[3]);
+    CHECK(napi_get_undefined(env, &result)); return result;
+}
+static napi_value line_contacts(napi_env env, napi_callback_info info) {
+    size_t argc = 0; napi_value buffer, array;
+    Host *host = receiver(env, info, &argc, NULL); if (!host) return NULL;
+    size_t len = engine_line_contacts(host->world, NULL, 0);
+    double *data = NULL;
+    CHECK(napi_create_arraybuffer(env, len * sizeof(double), (void **)&data, &buffer));
+    if (len > 0) engine_line_contacts(host->world, data, len);
+    CHECK(napi_create_typedarray(env, napi_float64_array, len, buffer, 0, &array));
+    return array;
+}
 static napi_value export_spool_state(napi_env env, napi_callback_info info) {
     size_t argc = 1; napi_value args[1], buffer, array;
     Host *host = receiver(env, info, &argc, args); if (!host) return NULL;
@@ -336,12 +358,14 @@ static napi_value create(napi_env env, napi_callback_info info) {
         {"dispose", NULL, dispose, NULL, NULL, NULL, napi_default, NULL},
         {"setCableSpoolParams", NULL, set_cable_spool_params, NULL, NULL, NULL, napi_default, NULL},
         {"setCableSeriesCompliance", NULL, set_cable_series_compliance, NULL, NULL, NULL, napi_default, NULL},
+        {"setLineContact", NULL, set_line_contact, NULL, NULL, NULL, napi_default, NULL},
+        {"lineContacts", NULL, line_contacts, NULL, NULL, NULL, napi_default, NULL},
         {"exportSpoolState", NULL, export_spool_state, NULL, NULL, NULL, napi_default, NULL},
         {"importSpoolState", NULL, import_spool_state, NULL, NULL, NULL, napi_default, NULL},
         {"spoolGeomStored", NULL, spool_geom_stored, NULL, NULL, NULL, napi_default, NULL},
         {"predictSpoolStoredAfterRotation", NULL, predict_spool_stored_after_rotation, NULL, NULL, NULL, napi_default, NULL},
     };
-    CHECK(napi_define_properties(env, object, 12, properties)); return object;
+    CHECK(napi_define_properties(env, object, sizeof properties / sizeof *properties, properties)); return object;
 invalid:
     napi_throw_range_error(env, NULL, "Invalid prepared native cable path"); return NULL;
 }

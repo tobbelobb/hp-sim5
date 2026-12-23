@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { LINE_RADIUS } from './print_bed.js';
 
 // Expand a unit tube on the GPU. The two w components are material coordinates
 // along the line, so the weave moves with paid-out material even on a fixed span.
 const STRIDE = 12;
-export const LINE_RADIUS = .00078;
 
 // Shared by lines and beads. RIBBON draws one quad that faces the viewer (or
 // the light, in the shadow map). At a few pixels wide it looks like the tube.

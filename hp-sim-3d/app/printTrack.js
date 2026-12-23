@@ -52,7 +52,11 @@ export class PrintTrack {
     };
     this.clock = { time: 0 }; // Of the frame on display
     const occupancy = new Map();
-    this.backend = { spoolGeomStored: (path, i) => occupancy.get(path)?.[i] };
+    const none = new Map();
+    this.backend = {
+      spoolGeomStored: (path, i) => occupancy.get(path)?.[i],
+      lineContacts: () => this.bends ?? none,
+    };
 
     // Compile the layout once per scene. Read each vector via its owner,
     // since the tool and solver can replace vectors between steps.
@@ -134,11 +138,14 @@ export class PrintTrack {
     }
     const data = new Float32Array(this.bindings.length);
     for (let i=0; i<data.length; ++i) data[i] = this.bindings[i][0]();
-    this.frames.push({ time, data, count: this.extruder?.extrusions.length ?? 0 });
+    // Where lines bend over things. Usually nowhere.
+    const bends = this.world.getResource?.('cableSolverBackend')?.lineContacts?.();
+    this.frames.push({ time, data, count: this.extruder?.extrusions.length ?? 0, bends: bends?.size ? bends : null });
   }
 
   seek(index) {
-    const { time, data, count } = this.frames[index];
+    const { time, data, count, bends } = this.frames[index];
+    this.bends = bends;
     this.clock.time = time;
     for (let i=0; i<data.length; ++i) this.bindings[i][1](data[i]);
     this.display.visibleExtrusions = count;

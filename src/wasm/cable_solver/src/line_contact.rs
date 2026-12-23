@@ -1,0 +1,738 @@
+//! Lines that touch things: the engine's own, temporary cable links.
+//!
+//! Where a free span meets the edge of a solid block, the block pulls on the
+//! line as a pinhole with friction would. So for the length of a step the span
+//! is split there, with a `link_kind::CONTACT` link on the edge, and the solver
+//! needs to know nothing else. Before the step returns, the pieces are joined
+//! again: the host never sees them in its path records, and its views of those
+//! records stay valid.
+//!
+//! Almost no line touches anything almost all the time. A clear span records
+//! how far its ends can move before it can touch, and until then costs one
+//! comparison per end and step.
+use super::*;
+
+/// Lines closer to a surface than this are not lifted out of it (m).
+const SLOP: f64 = 1e-5;
+/// A line found cutting through a block is laid over its edge with the tension
+/// it had, by lending it the length that takes. The loan is called in with
+/// this time constant (s), so the line tightens without a jerk.
+const LOAN_TIME: f64 = 0.25;
+/// No more contacts than this on one span.
+const MOST: usize = 8;
+/// Values per contact in `PhysicsWorld::line_contacts`: path, segment, point.
+pub const OBSERVED: usize = 5;
+
+/// An upright block, solid from its top all the way down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Block {
+    pub low: [f64; 2],
+    pub high: [f64; 2],
+    pub top: f64,
+}
+impl Block {
+    /// How far inside the block a point is, 0 outside.
+    fn depth(&self, p: V) -> f64 {
+        (0..2).fold(self.top - p[2], |depth, k| depth.min(p[k] - self.low[k]).min(self.high[k] - p[k])).max(0.0)
+    }
+    /// A lower bound for the distance from the block to the straight line from
+    /// `a` to `b`, negative where they overlap: the widest gap along any axis
+    /// that can separate them.
+    fn clearance(&self, a: V, b: V) -> f64 {
+        let d = sub(b, a);
+        let mut gap = a[2].min(b[2]) - self.top;
+        for k in 0..2 {
+            gap = gap.max(a[k].min(b[k]) - self.high[k]).max(self.low[k] - a[k].max(b[k]));
+            // Square to the line and to the two top edges that cross axis `k`.
+            let (n, up) = if d[k] < 0.0 { (d[2], -d[k]) } else { (-d[2], d[k]) };
+            let size = n.hypot(up);
+            if size > EPS {
+                let reach = (n * self.low[k]).max(n * self.high[k]) + up * self.top;
+                gap = gap.max((n * a[k] + up * a[2] - reach) / size);
+            }
+        }
+        // Square to the line and to the upright edges.
+        let n = [-d[1], d[0]];
+        let size = n[0].hypot(n[1]);
+        if size > EPS {
+            let at = n[0] * a[0] + n[1] * a[1];
+            let (x, y) = ([n[0] * self.low[0], n[0] * self.high[0]], [n[1] * self.low[1], n[1] * self.high[1]]);
+            gap = gap
+                .max((at - x[0].max(x[1]) - y[0].max(y[1])) / size)
+                .max((x[0].min(x[1]) + y[0].min(y[1]) - at) / size);
+        }
+        gap
+    }
+    /// The edge that the straight line from `a` to `b` must bend over first to
+    /// stay out of the block, or None when it is clear. Of the ways over the
+    /// top and round either side, the shortest move out of the block wins.
+    fn crossing(&self, a: V, b: V) -> Option<Contact> {
+        let d = sub(b, a);
+        // The stretch above or in the block, and the side faces it enters and
+        // leaves by: (how far along, axis, outward sign).
+        let mut enter = (f64::NEG_INFINITY, 0, 0.0);
+        let mut leave = (f64::INFINITY, 0, 0.0);
+        for k in 0..2 {
+            if d[k].abs() <= EPS {
+                if a[k] <= self.low[k] || a[k] >= self.high[k] {
+                    return None;
+                }
+                continue;
+            }
+            let (low, high) = ((self.low[k] - a[k]) / d[k], (self.high[k] - a[k]) / d[k]);
+            let (near, far) = if d[k] > 0.0 { ((low, k, -1.0), (high, k, 1.0)) } else { ((high, k, 1.0), (low, k, -1.0)) };
+            if near.0 > enter.0 {
+                enter = near;
+            }
+            if far.0 < leave.0 {
+                leave = far;
+            }
+        }
+        if enter.0 >= leave.0 || leave.0 <= 0.0 || enter.0 >= 1.0 {
+            return None;
+        }
+        // An end on a side face counts as outside the block.
+        let through = enter.0 >= -1e-9 && leave.0 <= 1.0 + 1e-9;
+        let mut over: Option<(f64, Contact)> = None;
+        for (along, k, sign) in [enter, leave] {
+            if !(-1e-9..=1.0 + 1e-9).contains(&along) {
+                continue;
+            }
+            let height = self.top - a[2] - along * d[2];
+            let depth = height * d[k].abs() / d[k].hypot(d[2]);
+            if depth <= SLOP || over.as_ref().is_some_and(|best| best.0 >= depth) {
+                continue;
+            }
+            let mut at = add(a, scale(d, along));
+            at[k] = if sign > 0.0 { self.high[k] } else { self.low[k] };
+            at[2] = self.top;
+            let mut edge = [0.0; 3];
+            edge[1 - k] = 1.0;
+            let mut out = [0.0, 0.0, 1.0];
+            out[k] = sign;
+            over = Some((depth, Contact::new(at, edge, out, [self.low[1 - k], self.high[1 - k]])));
+        }
+        let (depth, over) = over?;
+        if !through {
+            return Some(over);
+        }
+        let flat = d[0].hypot(d[1]);
+        let mut round: [Option<(f64, Option<Contact>)>; 2] = [None, None];
+        for (x, sx) in [(self.low[0], -1.0), (self.high[0], 1.0)] {
+            for (y, sy) in [(self.low[1], -1.0), (self.high[1], 1.0)] {
+                let (rx, ry) = (x - a[0], y - a[1]);
+                let off = (d[0] * ry - d[1] * rx) / flat;
+                let side = &mut round[usize::from(off > 0.0)];
+                if side.as_ref().is_some_and(|best| best.0 >= off.abs()) {
+                    continue;
+                }
+                let along = (d[0] * rx + d[1] * ry) / (flat * flat);
+                let z = a[2] + along * d[2];
+                let fits = along > 0.0 && along < 1.0 && z < self.top;
+                *side = Some((off.abs(), fits.then(|| {
+                    Contact::new([x, y, z], [0.0, 0.0, 1.0], [sx, sy, 0.0], [f64::NEG_INFINITY, self.top])
+                })));
+            }
+        }
+        let mut best = (depth, over);
+        for (off, contact) in round.into_iter().flatten() {
+            if let (true, Some(contact)) = (off < best.0, contact) {
+                best = (off, contact);
+            }
+        }
+        (best.0 > SLOP).then_some(best.1)
+    }
+}
+
+/// Where a line bends over an edge.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Contact {
+    at: V,
+    /// The edge's direction, and its two ends measured along it.
+    edge: V,
+    ends: [f64; 2],
+    /// Out of the block, between its two faces that meet here.
+    out: V,
+    /// The link's slip state between steps.
+    slip: f64,
+}
+impl Contact {
+    fn new(at: V, edge: V, out: V, ends: [f64; 2]) -> Self {
+        Self { at, edge, ends, out, slip: STICK }
+    }
+    /// Moves the line along the edge until friction holds it, given its
+    /// neighbouring points. False when it comes off the edge.
+    fn hold(&mut self, before: V, after: V, friction: f64) -> bool {
+        let here = dot(self.at, self.edge);
+        // Each neighbour as its distance from the edge and its place along it.
+        let legs = [before, after].map(|p| {
+            let rel = sub(p, self.at);
+            let along = dot(rel, self.edge);
+            let off = sub(rel, scale(self.edge, along));
+            (off, length(off), here + along)
+        });
+        // Pull per unit tension along the edge, and against it.
+        let pull = |s: f64| {
+            let (mut along, mut across) = (0.0, [0.0; 3]);
+            for &(off, distance, place) in &legs {
+                let size = distance.hypot(place - s).max(EPS);
+                along += (place - s) / size;
+                across = add(across, scale(off, 1.0 / size));
+            }
+            (along, across)
+        };
+        let (along, across) = pull(here);
+        // Pressed into the corner, the line pulls against both faces. Faces
+        // are square to the axes.
+        if (0..3).any(|k| self.out[k] != 0.0 && across[k] * self.out[k] >= 0.0) {
+            return false;
+        }
+        if along.abs() <= friction * length(across) {
+            return true;
+        }
+        // Without friction the line would run straight if the two faces were
+        // unfolded into one. Friction stops it on the way there.
+        let (near, far) = (legs[0].1, legs[1].1);
+        let straight = (legs[0].2 * far + legs[1].2 * near) / (near + far);
+        let (mut slips, mut holds) = (here, straight);
+        if friction > 0.0 {
+            for _ in 0..40 {
+                let middle = 0.5 * (slips + holds);
+                let (along, across) = pull(middle);
+                if along.abs() <= friction * length(across) { holds = middle } else { slips = middle }
+            }
+        }
+        if holds <= self.ends[0] || holds >= self.ends[1] {
+            return false;
+        }
+        self.at = add(self.at, scale(self.edge, holds - here));
+        true
+    }
+}
+
+/// A stretch of line between contacts, with what it carries between steps.
+#[derive(Clone, Copy, Debug)]
+struct Piece {
+    record: [f64; SEGMENT],
+    strain: f64,
+    solved: bool,
+}
+impl Piece {
+    fn rest(&mut self) -> &mut f64 {
+        &mut self.record[seg::REST]
+    }
+}
+
+/// A span that something can carry into a block.
+#[derive(Clone, Debug)]
+pub(super) struct Span {
+    path: usize,
+    segment: usize,
+    /// Start of the segment's record in the host's path data.
+    offset: usize,
+    /// The ends when the span was last found clear, and the square of how far
+    /// both can move from there before it can touch.
+    seen: [V; 2],
+    reach: f64,
+    contacts: Vec<Contact>,
+    /// One more than there are contacts, or none.
+    pieces: Vec<Piece>,
+    /// Length lent to the pieces beyond the host's (see `LOAN_TIME`).
+    loan: f64,
+    /// The block has changed since the contacts were found.
+    stale: bool,
+}
+impl Span {
+    fn new(path: usize, segment: usize, offset: usize) -> Self {
+        Self {
+            path, segment, offset, seen: [[f64::NAN; 3]; 2], reach: 0.0,
+            contacts: Vec::new(), pieces: Vec::new(), loan: 0.0, stale: false,
+        }
+    }
+    fn point(&self, k: usize, ends: &[V; 2]) -> V {
+        if k == 0 { ends[0] } else if k <= self.contacts.len() { self.contacts[k - 1].at } else { ends[1] }
+    }
+    fn len(&self, piece: usize, ends: &[V; 2]) -> f64 {
+        length(sub(self.point(piece + 1, ends), self.point(piece, ends)))
+    }
+    fn total(&self, ends: &[V; 2]) -> f64 {
+        (0..self.pieces.len()).map(|k| self.len(k, ends)).sum()
+    }
+    fn release(&mut self, k: usize, ends: &[V; 2]) {
+        let sizes = [self.len(k, ends), self.len(k + 1, ends)];
+        self.contacts.remove(k);
+        let next = self.pieces.remove(k + 1);
+        let piece = &mut self.pieces[k];
+        piece.strain = (piece.strain * sizes[0] + next.strain * sizes[1]) / (sizes[0] + sizes[1]).max(EPS);
+        piece.solved &= next.solved;
+        let rest = *piece.rest() + next.record[seg::REST];
+        if next.record[seg::TENSION] > piece.record[seg::TENSION] {
+            piece.record = next.record;
+        }
+        *piece.rest() = rest;
+    }
+    /// Bends the line over the edges it cuts through between points `k` and
+    /// `k + 1`. The pieces share the line's material by length.
+    fn bend(&mut self, k: usize, ends: &[V; 2], block: &Block) {
+        if self.contacts.len() >= MOST {
+            return;
+        }
+        let (a, b) = (self.point(k, ends), self.point(k + 1, ends));
+        let Some(contact) = block.crossing(a, b) else { return };
+        let sizes = [length(sub(contact.at, a)), length(sub(b, contact.at))];
+        if sizes[0].min(sizes[1]) <= SLOP {
+            return;
+        }
+        let mut piece = self.pieces[k];
+        let share = sizes[1] / (sizes[0] + sizes[1]);
+        *self.pieces[k].rest() *= 1.0 - share;
+        *piece.rest() *= share;
+        self.contacts.insert(k, contact);
+        self.pieces.insert(k + 1, piece);
+        self.bend(k + 1, ends, block);
+        self.bend(k, ends, block);
+    }
+    /// Brings the contacts up to date with where the span's ends are now.
+    fn follow(&mut self, cable: &mut Cable, block: &Block, friction: f64, dt: f64) {
+        let i = self.segment;
+        let ends = [cable.point(i, 0), cable.point(i, 1)];
+        // An end inside the block leaves nothing to bend round.
+        let sunk = block.depth(ends[0]).max(block.depth(ends[1]));
+        let held = !self.contacts.is_empty();
+        if !held {
+            let clear = if sunk > 0.0 { sunk } else { block.clearance(ends[0], ends[1]) };
+            if clear > 0.0 {
+                self.seen = ends;
+                self.reach = clear * clear;
+                return;
+            }
+            self.reach = 0.0;
+            if clear > -SLOP || block.crossing(ends[0], ends[1]).is_none() {
+                return;
+            }
+            let record = cable.data[self.offset..self.offset + SEGMENT].try_into().unwrap();
+            cable.fit();
+            self.pieces.push(Piece { record, strain: cable.strain[i], solved: cable.reaction_valid[i] });
+            self.loan = 0.0;
+        } else {
+            // The host may have moved material since the last step.
+            let known: f64 = self.pieces.iter().map(|piece| piece.record[seg::REST]).sum();
+            let edited = cable.rest(i) + self.loan - known;
+            *self.pieces[0].rest() += edited;
+        }
+        let before = self.total(&ends);
+        if sunk > 0.0 || std::mem::take(&mut self.stale) {
+            while !self.contacts.is_empty() {
+                self.release(0, &ends);
+            }
+        }
+        if sunk <= 0.0 {
+            let mut k = 0;
+            while k < self.contacts.len() {
+                let (before, after) = (self.point(k, &ends), self.point(k + 2, &ends));
+                if self.contacts[k].hold(before, after, friction) { k += 1 } else { self.release(k, &ends) }
+            }
+            for k in (0..=self.contacts.len()).rev() {
+                self.bend(k, &ends, block);
+            }
+        }
+        if self.contacts.is_empty() {
+            // The host's record holds the whole length again.
+            cable.fit();
+            cable.strain[i] = self.pieces[0].strain;
+            cable.reaction_valid[i] = self.pieces[0].solved;
+            self.pieces.clear();
+            self.loan = 0.0;
+            return;
+        }
+        // Edges found on the way make the line longer than its ends did.
+        let total = self.total(&ends);
+        let rest: f64 = self.pieces.iter().map(|piece| piece.record[seg::REST]).sum();
+        let lent = (total * (rest / before).min(1.0) - rest).max(0.0);
+        let detour = (total - length(sub(ends[1], ends[0]))).max(0.0);
+        let loan = ((self.loan + lent) * (-dt / LOAN_TIME).exp()).min(detour);
+        for k in 0..self.pieces.len() {
+            *self.pieces[k].rest() += (loan - self.loan) * self.len(k, &ends) / total;
+        }
+        self.loan = loan;
+    }
+}
+
+/// The blocks lines can touch, and the spans that can reach them.
+#[derive(Clone, Default)]
+pub(super) struct Contacts {
+    bed: Option<Block>,
+    friction: f64,
+    spans: Vec<Span>,
+    /// Contacts from another world's state, until its bed is set too.
+    imported: Vec<Span>,
+    /// The host's records of the paths split in this step.
+    host: Vec<(usize, Vec<f64>)>,
+    spare: Vec<Vec<f64>>,
+}
+impl Contacts {
+    pub fn configure(&mut self, bed: Option<Block>, friction: f64, entities: &[Entity], cables: &[Cable], shared: &[Vec<(usize, usize)>]) {
+        let was = std::mem::replace(&mut self.bed, bed);
+        self.friction = friction;
+        if bed.is_none() {
+            self.spans.clear();
+        } else if was.is_none() {
+            self.watch(entities, cables, shared);
+        } else if was != bed {
+            for span in &mut self.spans {
+                span.reach = 0.0;
+                span.stale = true;
+            }
+        }
+    }
+    /// Lists the free spans that move. Spans between fixed guides are routed
+    /// clear of the bed, and those within one body are part of the machine.
+    fn watch(&mut self, entities: &[Entity], cables: &[Cable], shared: &[Vec<(usize, usize)>]) {
+        let moves = |id: usize| {
+            let parent = entities[id][ent::PARENT];
+            has(&entities[if parent >= 0.0 { parent as usize } else { id }], VEL)
+        };
+        self.spans.clear();
+        let imported = std::mem::take(&mut self.imported);
+        for (p, c) in cables.iter().enumerate() {
+            if c.data[path::TOUCHES] < 0.0 || shared.iter().flatten().any(|owner| owner.0 == p) {
+                continue;
+            }
+            for i in 0..c.count() {
+                let (a, b) = (c.entity(i, 0), c.entity(i, 1));
+                if (moves(a) || moves(b)) && !internal(entities, a, b) {
+                    let known = imported.iter().find(|span| (span.path, span.segment) == (p, i));
+                    self.spans.push(known.cloned().unwrap_or_else(|| Span::new(p, i, c.jo(i))));
+                }
+            }
+        }
+    }
+    /// Finds this step's contacts. True when there are any.
+    #[inline]
+    pub fn find(&mut self, cables: &mut [Cable], dt: f64) -> bool {
+        let Some(bed) = self.bed else {
+            self.imported.clear();
+            return false;
+        };
+        let mut any = false;
+        for span in &mut self.spans {
+            let cable = &mut cables[span.path];
+            let ends = &cable.data[span.offset + seg::POINT_A..span.offset + seg::POINT_A + 6];
+            let near = |side: usize| {
+                let seen = &span.seen[side];
+                (0..3).map(|k| (ends[3 * side + k] - seen[k]).powi(2)).sum::<f64>() < span.reach
+            };
+            if near(0) && near(1) {
+                continue;
+            }
+            span.follow(cable, &bed, self.friction, dt);
+            any |= !span.contacts.is_empty();
+        }
+        any
+    }
+    /// Splits the touching spans for a step. `surface` is the entity that
+    /// stands for everything they touch.
+    pub fn split(&mut self, cables: &mut [Cable], surface: usize) {
+        let mut next = 0;
+        while next < self.spans.len() {
+            let p = self.spans[next].path;
+            let last = next + self.spans[next..].iter().take_while(|span| span.path == p).count();
+            let spans = &self.spans[next..last];
+            next = last;
+            let extra: usize = spans.iter().map(|span| span.contacts.len()).sum();
+            if extra == 0 {
+                continue;
+            }
+            let c = &mut cables[p];
+            c.fit();
+            let n = c.count();
+            let mut data = self.spare.pop().unwrap_or_default();
+            data.clear();
+            data.extend_from_slice(&c.data[..HEADER]);
+            data[path::COUNT] = (n + extra) as f64;
+            let bends = |i: usize| spans.iter().find(|span| span.segment == i && !span.contacts.is_empty());
+            let (mut slip, mut wheels) = (Vec::with_capacity(n + extra + 1), Vec::with_capacity(n + extra + 1));
+            let (mut strain, mut solved) = (Vec::with_capacity(n + extra), Vec::with_capacity(n + extra));
+            for li in 0..=n {
+                let o = c.lo(li);
+                data.extend_from_slice(&c.data[o..o + LINK]);
+                slip.push(c.slip[li]);
+                wheels.push(c.wheels[li]);
+                for contact in (li < n).then(|| bends(li)).flatten().map_or(&[][..], |span| &span.contacts) {
+                    let mut link = [0.0; LINK];
+                    link[link::KIND] = f64::from(link_kind::CONTACT);
+                    link[link::KNOT_ANGLE] = f64::NAN;
+                    data.extend_from_slice(&link);
+                    slip.push(contact.slip);
+                    wheels.push(None);
+                }
+            }
+            for i in 0..n {
+                let o = c.jo(i);
+                let host = &c.data[o..o + SEGMENT];
+                let Some(span) = bends(i) else {
+                    data.extend_from_slice(host);
+                    strain.push(c.strain[i]);
+                    solved.push(c.reaction_valid[i]);
+                    continue;
+                };
+                for (k, piece) in span.pieces.iter().enumerate() {
+                    let mut record = piece.record;
+                    record[seg::ID] = host[seg::ID];
+                    record[seg::ENTITY_A] = if k == 0 { host[seg::ENTITY_A] } else { surface as f64 };
+                    record[seg::ENTITY_B] = if k == span.contacts.len() { host[seg::ENTITY_B] } else { surface as f64 };
+                    put_v(&mut record, seg::POINT_A, if k == 0 { v(host, seg::POINT_A) } else { span.contacts[k - 1].at });
+                    put_v(&mut record, seg::POINT_B, span.contacts.get(k).map_or(v(host, seg::POINT_B), |contact| contact.at));
+                    data.extend_from_slice(&record);
+                    strain.push(piece.strain);
+                    solved.push(piece.solved);
+                }
+            }
+            (c.slip, c.wheels, c.strain, c.reaction_valid) = (slip, wheels, strain, solved);
+            self.host.push((p, std::mem::replace(&mut c.data, data)));
+        }
+    }
+    /// Joins the split spans again, into the records the host has views of.
+    /// A step that failed left them as they were before it. True if any were.
+    pub fn join(&mut self, cables: &mut [Cable]) -> bool {
+        let split = !self.host.is_empty();
+        for (p, mut host) in self.host.drain(..) {
+            let c = &mut cables[p];
+            let n = host[path::COUNT] as usize;
+            let bent = c.count();
+            let (mut slip, mut wheels) = (Vec::with_capacity(n + 1), Vec::with_capacity(n + 1));
+            let (mut strain, mut solved) = (Vec::with_capacity(n), Vec::with_capacity(n));
+            host[..HEADER].copy_from_slice(&c.data[..HEADER]);
+            host[path::COUNT] = n as f64;
+            let first = self.spans.iter().position(|span| span.path == p).unwrap();
+            let mut at = 0;
+            for li in 0..=n {
+                let o = c.lo(at);
+                host[HEADER + li * LINK..HEADER + (li + 1) * LINK].copy_from_slice(&c.data[o..o + LINK]);
+                slip.push(c.slip[at]);
+                wheels.push(c.wheels[at]);
+                if li == n {
+                    break;
+                }
+                let o = HEADER + (n + 1) * LINK + li * SEGMENT;
+                let span = self.spans[first..]
+                    .iter_mut()
+                    .take_while(|span| span.path == p)
+                    .find(|span| span.segment == li && !span.contacts.is_empty());
+                let Some(span) = span else {
+                    let jo = c.jo(at);
+                    host[o..o + SEGMENT].copy_from_slice(&c.data[jo..jo + SEGMENT]);
+                    strain.push(c.strain[at]);
+                    solved.push(c.reaction_valid[at]);
+                    at += 1;
+                    continue;
+                };
+                let entities = [host[o + seg::ENTITY_A], host[o + seg::ENTITY_B]];
+                let count = span.pieces.len();
+                for (k, piece) in span.pieces.iter_mut().enumerate() {
+                    let jo = c.jo(at + k);
+                    piece.record.copy_from_slice(&c.data[jo..jo + SEGMENT]);
+                    piece.strain = c.strain[at + k];
+                    piece.solved = c.reaction_valid[at + k];
+                    if k > 0 {
+                        span.contacts[k - 1].slip = c.slip[at + k];
+                    }
+                }
+                // The host sees one span, at its tightest piece's tension.
+                let pieces = &span.pieces;
+                let tightest = pieces.iter().max_by(|a, b| a.record[seg::TENSION].total_cmp(&b.record[seg::TENSION])).unwrap();
+                let mut record = tightest.record;
+                record[seg::REST] = pieces.iter().map(|piece| piece.record[seg::REST]).sum::<f64>() - span.loan;
+                [record[seg::ENTITY_A], record[seg::ENTITY_B]] = entities;
+                record[seg::TRANSFER] = pieces.iter().fold(0.0, |most: f64, piece| most.max(piece.record[seg::TRANSFER]));
+                put_v(&mut record, seg::POINT_A, v(&pieces[0].record, seg::POINT_A));
+                put_v(&mut record, seg::POINT_B, v(&pieces[count - 1].record, seg::POINT_B));
+                host[o..o + SEGMENT].copy_from_slice(&record);
+                strain.push(tightest.strain);
+                solved.push(pieces.iter().all(|piece| piece.solved));
+                at += count;
+            }
+            debug_assert_eq!(at, bent);
+            (c.slip, c.wheels, c.strain, c.reaction_valid) = (slip, wheels, strain, solved);
+            self.spare.push(std::mem::replace(&mut c.data, host));
+        }
+        split
+    }
+    /// The entity that stands for everything lines touch: fixed, at the
+    /// origin, with no other part in the physics.
+    pub fn surface(&self) -> Entity {
+        let mut e = [0.0; ent::LEN];
+        e[ent::PARENT] = -1.0;
+        e[ent::HAS_POSITION] = 1.0;
+        for quat in [ent::ORIENTATION, ent::PREV_ORIENTATION, ent::LOCAL_ORIENTATION, ent::SPIN_REFERENCE] {
+            e[quat + 3] = 1.0;
+        }
+        e[ent::RADIUS] = f64::NAN;
+        e[ent::FRICTION] = self.friction;
+        e
+    }
+    /// The contacts on path `p`, with what each piece carries between steps.
+    pub fn export(&self, p: usize, out: &mut Vec<f64>) {
+        for span in self.spans.iter().filter(|span| span.path == p && !span.contacts.is_empty()) {
+            out.extend([span.segment as f64, span.contacts.len() as f64, span.loan]);
+            for contact in &span.contacts {
+                out.extend(contact.at.iter().chain(&contact.edge).chain(&contact.out).chain(&contact.ends).map(|&x| finite(x)));
+                out.push(contact.slip);
+            }
+            for piece in &span.pieces {
+                out.extend([
+                    piece.record[seg::REST], piece.record[seg::LAMBDA], piece.record[seg::TENSION], piece.record[seg::TRANSFER],
+                    piece.strain, f64::from(piece.solved),
+                ]);
+            }
+        }
+    }
+    /// Reads `export`'s values back. None if they are not from this path.
+    pub fn import(&self, p: usize, cable: &Cable, mut data: &[f64]) -> Option<Vec<Span>> {
+        const CONTACT: usize = 12;
+        const PIECE: usize = 6;
+        let mut spans = Vec::new();
+        while !data.is_empty() {
+            let (&[segment, count, loan], rest) = data.split_first_chunk::<3>()?;
+            if !(0.0..cable.count() as f64).contains(&segment) || segment.fract() != 0.0
+                || !(1.0..=MOST as f64).contains(&count) || count.fract() != 0.0 || loan < 0.0
+            {
+                return None;
+            }
+            let (segment, count) = (segment as usize, count as usize);
+            let size = count * CONTACT + (count + 1) * PIECE;
+            if rest.len() < size {
+                return None;
+            }
+            let (own, after) = rest.split_at(size);
+            data = after;
+            let mut span = Span::new(p, segment, cable.jo(segment));
+            span.loan = loan;
+            for c in own[..count * CONTACT].chunks(CONTACT) {
+                if ![STICK, LEFT, RIGHT, FREE].contains(&c[11]) {
+                    return None;
+                }
+                let mut contact = Contact::new(v(c, 0), v(c, 3), v(c, 6), [c[9], c[10]]);
+                contact.slip = c[11];
+                span.contacts.push(contact);
+            }
+            for value in own[count * CONTACT..].chunks(PIECE) {
+                let mut record: [f64; SEGMENT] = cable.data[span.offset..span.offset + SEGMENT].try_into().unwrap();
+                (record[seg::REST], record[seg::LAMBDA], record[seg::TENSION], record[seg::TRANSFER]) =
+                    (value[0], value[1], value[2], value[3]);
+                span.pieces.push(Piece { record, strain: value[4], solved: value[5] != 0.0 });
+            }
+            spans.push(span);
+        }
+        Some(spans)
+    }
+    /// Takes over the contacts that path `p` had.
+    pub fn restore(&mut self, p: usize, spans: Vec<Span>) {
+        if self.bed.is_none() {
+            self.imported.retain(|span| span.path != p);
+            self.imported.extend(spans);
+            return;
+        }
+        for span in self.spans.iter_mut().filter(|span| span.path == p) {
+            *span = spans.iter().find(|s| s.segment == span.segment).cloned()
+                .unwrap_or_else(|| Span::new(p, span.segment, span.offset));
+        }
+    }
+    pub fn observe(&self, out: &mut Vec<f64>) {
+        for span in &self.spans {
+            for contact in &span.contacts {
+                out.extend([span.path as f64, span.segment as f64, contact.at[0], contact.at[1], contact.at[2]]);
+            }
+        }
+    }
+}
+/// An upright edge has no lower end. Exported state has only finite values.
+fn finite(x: f64) -> f64 {
+    x.clamp(-f64::MAX, f64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BED: Block = Block { low: [-1.0, -0.5], high: [1.0, 0.5], top: 0.0 };
+
+    /// The least distance from the block to points along the line.
+    fn sampled(block: &Block, a: V, b: V) -> f64 {
+        (0..=2000).map(|i| {
+            let p = add(a, scale(sub(b, a), i as f64 / 2000.0));
+            let out = [0, 1].map(|k| (block.low[k] - p[k]).max(p[k] - block.high[k]).max(0.0));
+            let up = (p[2] - block.top).max(0.0);
+            (out[0] * out[0] + out[1] * out[1] + up * up).sqrt()
+        }).fold(f64::INFINITY, f64::min)
+    }
+
+    #[test]
+    fn clearance_never_overestimates_the_distance_and_agrees_on_contact() {
+        let mut seed = 7u64;
+        let mut random = |span: f64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as f64 / (1u64 << 31) as f64 * 2.0 - 1.0) * span
+        };
+        let (mut clear, mut cut) = (0, 0);
+        for _ in 0..4000 {
+            let a = [random(2.0), random(2.0), random(1.0)];
+            let b = [random(2.0), random(2.0), random(1.0)];
+            if BED.depth(a) > 0.0 || BED.depth(b) > 0.0 {
+                continue;
+            }
+            let (bound, distance) = (BED.clearance(a, b), sampled(&BED, a, b));
+            assert!(bound <= distance + 1e-9, "{bound} > {distance}");
+            if distance > 2e-3 {
+                assert!(bound > 0.0, "{a:?} {b:?} is {distance} away");
+                assert!(BED.crossing(a, b).is_none());
+                clear += 1;
+            } else if bound < -1e-3 {
+                let contact = BED.crossing(a, b).expect("a line through the block bends round it");
+                // The bend moves the line no further than it has to.
+                assert!(contact.at[2] <= BED.top && BED.depth(contact.at) == 0.0);
+                cut += 1;
+            }
+        }
+        assert!(clear > 500 && cut > 500, "{clear} {cut}");
+    }
+
+    #[test]
+    fn a_line_takes_the_shorter_way_round() {
+        // Just below the top, across the whole block: over it.
+        let over = BED.crossing([-2.0, 0.0, -0.01], [2.0, 0.1, -0.02]).unwrap();
+        assert_eq!((over.at[0], over.at[2], over.edge), (1.0, 0.0, [0.0, 1.0, 0.0]));
+        // Deep down past a corner: round it.
+        let round = BED.crossing([0.8, 0.8, -0.6], [1.4, -0.2, -0.5]).unwrap();
+        assert_eq!((round.at[0], round.at[1], round.edge), (1.0, 0.5, [0.0, 0.0, 1.0]));
+        // From below to a point above the bed there is no way round.
+        let up = BED.crossing([0.95, 0.9, -0.6], [0.95, 0.4, 0.1]).unwrap();
+        assert_eq!((up.at[1], up.at[2]), (0.5, 0.0));
+    }
+
+    #[test]
+    fn friction_holds_a_line_on_the_edge_up_to_its_limit() {
+        let contact = |x: f64| Contact::new([x, 0.5, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0], [-1.0, 1.0]);
+        let (before, after) = ([0.0, -0.5, 0.5], [0.0, 1.0, -0.5]);
+        // Straight over the edge, and a little to the side: it stays.
+        for x in [0.0, 0.05] {
+            let mut held = contact(x);
+            assert!(held.hold(before, after, 0.4));
+            assert_eq!(held.at[0], x);
+        }
+        // Far to the side it slides back to the limit, and no further.
+        let mut slid = contact(0.9);
+        assert!(slid.hold(before, after, 0.4));
+        assert!(slid.at[0] > 0.05 && slid.at[0] < 0.9);
+        let at = slid.at;
+        assert!(slid.hold(before, after, 0.4));
+        assert!((slid.at[0] - at[0]).abs() < 1e-9);
+        // Without friction it runs to the shortest way over.
+        let mut free = contact(0.9);
+        assert!(free.hold(before, after, 0.0));
+        assert!(free.at[0].abs() < 1e-12);
+        // Lifted, or pulled past the end of the edge, it comes off.
+        assert!(!contact(0.0).hold(before, [0.0, 1.0, 1.5], 0.4));
+        assert!(!contact(0.9).hold([3.0, -0.5, 0.5], [3.0, 1.0, -0.5], 0.1));
+    }
+}

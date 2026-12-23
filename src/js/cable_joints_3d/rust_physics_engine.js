@@ -1,4 +1,5 @@
 import * as ecs from './ecs.js';
+import { bedSize, LINE_FRICTION, LINE_RADIUS } from './print_bed.js';
 import { CableLinkComponent, CableJointComponent, CablePathComponent, SwivelPulleyComponent } from './cable_joints_core.js';
 import { SpoolStateComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -25,6 +26,7 @@ export const CONTACT_LAYOUT = Object.freeze({
 const kinds = ['attachment', 'rolling', 'pinhole', 'hybrid', 'hybrid-attachment'];
 const putV = (a, o, v) => { if (v) a.set([v.x, v.y, v.z], o); };
 const putQ = (a, o, q) => { if (q) a.set([q.x, q.y, q.z, q.w], o); };
+const NO_CONTACTS = new Map();
 export class RustPhysicsEngine {
   fullEngine = true;
   update(world, dt = world.getResource('dt')) { this.stepPhysics(world, dt); }
@@ -36,6 +38,7 @@ export class RustPhysicsEngine {
     this.dirty = false;
     this._spoolParamCache = null;
     this._lazyResourcesInstalled = false;
+    this.lineBed = undefined;
   }
   refreshMemory() { this.transport.refresh?.(this.regions); }
   region(data, read) {
@@ -183,7 +186,7 @@ export class RustPhysicsEngine {
     this.syncSpoolHistory(this.world);
     this.unbind();
     this.transport.destroy();
-    this.activeContact = null;
+    this.activeContact = null; this.lineBed = undefined; this.lineBends = null;
     this.regions = []; this.revision = -1; this.world = null; this.pathIds = []; this.pathIndices = new WeakMap();
     this._spoolParamCache = null; this._lazyResourcesInstalled = false;
   }
@@ -260,8 +263,7 @@ export class RustPhysicsEngine {
       const data = new Float64Array(H + (n + 1) * L + n * J);
       const machine = get(id, ecs.MachineTagComponent)?.id ?? null;
       if (!machines.has(machine)) machines.set(machine, machines.size);
-      // Slot 5 is reserved (formerly a per-path solver iteration count).
-      data.set([n, id, c.stiffnessPerUnitLength, c.compliancePerUnitLength, c.dampingPerUnitLength, 0, c.cableHalfWidth, c.totalRestLength, machines.get(machine)]);
+      data.set([n, id, c.stiffnessPerUnitLength, c.compliancePerUnitLength, c.dampingPerUnitLength, c.touchesNothing ? -1 : 0, c.cableHalfWidth, c.totalRestLength, machines.get(machine)]);
       for (let li = 0; li <= n; li++) {
         const j = n ? get(c.jointEntities[li === n ? n - 1 : li], CableJointComponent) : null;
         const entity = j ? (li === n ? j.entityB : j.entityA) : null;
@@ -496,12 +498,38 @@ export class RustPhysicsEngine {
     }
     this.activeContact = contact;
   }
+  // Lines touch the bed when tools do. The engine finds and holds the contacts
+  // itself (line_contact.rs), so this only has to tell it about the bed. `lineBed`
+  // is the bounds of the part the bed is made for, or undefined without a bed.
+  _syncLineContact(world, contact) {
+    const bounds = contact ? world.resources.partBounds ?? null : undefined;
+    if (bounds === this.lineBed) return;
+    this.lineBed = bounds;
+    const { x, y } = contact ? bedSize(bounds) : { x: 0, y: 0 };
+    this.transport.setLineContact?.(contact ? x / 2 + LINE_RADIUS : 0, contact ? y / 2 + LINE_RADIUS : 0, LINE_RADIUS, LINE_FRICTION);
+  }
+  // Where the solver bends free spans over things they touch: by joint, the
+  // points in order from end A to end B as flat xyz. Never changed afterwards.
+  lineContacts() {
+    if (!this.world || this.lineBed === undefined) return NO_CONTACTS;
+    if (this.lineBends?.version !== this.observationVersion) {
+      const values = this.transport.lineContacts?.() ?? [], bends = new Map();
+      for (let i = 0; i < values.length; i += 5) {
+        const joint = this.pathShapes[values[i]].path.jointEntities[values[i+1]];
+        if (!bends.has(joint)) bends.set(joint, []);
+        bends.get(joint).push(values[i+2], values[i+3], values[i+4]);
+      }
+      this.lineBends = { version: this.observationVersion, bends };
+    }
+    return this.lineBends.bends;
+  }
   stepPhysics(world, dt) {
     this._prepareStepOptions(world);
     // Optional tool rows use the contact slots of the packed entity (layout.rs).
     const model = world.resources.printContact;
     const contact = world.resources.collisionsEnabled === false ? null : model;
     this._syncActiveContact(contact);
+    this._syncLineContact(world, contact);
     if (contact) {
       contact.prepare(dt);
       this.optionsRegion.data[19] = contact.bedFriction;
@@ -555,6 +583,7 @@ export class RustPhysicsEngine {
     while (remaining > 0) {
       this._prepareStepOptions(world);
       if (this.activeContact) this._syncActiveContact(null);
+      this._syncLineContact(world, contact);
       const batchResult = this.transport.stepMany(dt, remaining);
       if (!batchResult) {
         for (let i = 0; i < remaining; i++) this.stepPhysics(world, dt);

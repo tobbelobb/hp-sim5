@@ -68,9 +68,10 @@ where it lies until it is lifted, dragged or wound in. Its shape depends on what
 replay or a seek can lay it differently from the live run. A [tight or nearly tight line](../src/js/cable_joints_3d/line_sway.js)
 sags softly and swings a few millimetres when its ends jerk, at the pitch given by its length, its tension
 and an estimated 0.62 g/m: about 10 Hz for 2 m at 1 N.
-This is drawing only: the solver has no contact between lines and surfaces, so a
-[taut line](../src/js/cable_joints_3d/cable_drape.js) drawn bent over the edge still pulls straight.
-Simple draws each span where the solver has it.
+That is drawing. Whether the bed edge also pulls on the machine is up to
+[Collisions](#bed-and-material-contact). With Collisions on, Simple too shows lines resting on the bed
+and floor, with a thin outline of the bed. With it off, Simple draws each span where the solver has it,
+and a [taut line](../src/js/cable_joints_3d/cable_drape.js) that Realistic draws bent over the edge still pulls straight.
 If motion is uneven on a display with a high pixel density, the simulator lowers
 the resolution while things move, and restores it for still pictures.
 
@@ -172,6 +173,13 @@ limited to the impulse needed to arrest slip. Its change in velocity also
 corrects the position and orientation reached during the substep. This lets
 a loaded tip hold still below the friction limit. See
 [Müller et al. on rigid body XPBD](https://matthias-research.github.io/pages/publications/PBDBodies.pdf).
+
+A line that meets the edge of the bed [bends over it](../src/wasm/cable_solver/README.md#lines-that-touch-things):
+it gets longer, pulls on the carriage from the edge, and grips it with friction (coefficient 0.45, an
+estimate). The bed is as wide as it is drawn: the loaded part plus 75 mm on each side, or 1 m without a
+part, which the lines of every machine in the menu clear at home. Slack lines have no weight in the
+solver, so one that only rests on the bed or floor is drawn there and pulls on nothing. Lines do
+not touch printed parts yet.
 
 Positive extrusion deposits a circular footprint on a sparse grid. Each
 cell stores solid vertical intervals, leaving air gaps below bridges.
