@@ -393,7 +393,7 @@ In joint closure calibration, [closure_fit.py](autocal/closure_fit.py) and [clos
     - Averaged over the last 0.1–0.2 s, every lossy wheel drops 0.97–1.03 Δ while travelling, at both substep counts and in every variant. At 4 substeps every single step does.
     - At one substep the drops can alternate about Δ, by up to 0.17 Δ in one step, with the mean within 0.1 %. Accepted: Autocal accuracy with this friction is unaffected, and two substeps remove it. [Measurements](research/output/session-2026-12-22-worn-wheel-chatter/report.md)
     - At 4 substeps the held effector moves under 1e-11 m and every wheel holds inside its band.
-  - Open (todo): at one substep the slower rise stops the effector at z 0.13–0.14 m, where the hold torques exceed what the bands hold at 4 substeps too. The held effector creeps 0.06–0.76 mm in 0.5 s (0.76, 0.27 and 0.06 mm for rises of 1300, 1500 and 1700 steps).
+  - Open: at one substep the slower rise stops the effector at z 0.13–0.14 m, where the hold torques exceed what the bands hold at 4 substeps too. The held effector creeps 0.06–0.76 mm in 0.5 s (0.76, 0.27 and 0.06 mm for rises of 1300, 1500 and 1700 steps). A test keeps it below 1 mm.
   - Cost on HP5r with every wheel worn, per update (native, no PGO, T1 phases, rise 1500): 295–316 µs at one substep and 0.95–1.01 ms at 4. The on-step convergence added under 10 µs at one substep and nothing measurable at 4.
   - Only `hp4_worn_bearings.usda` authors it (25 wheels).
   - `hp5_pulley_reduced` gets 0.002 Nm only through `imperfect_machine.py --bearing-friction` in the `hangprinter_5_pulley_reduced_hyst_stickslip` benchmark.

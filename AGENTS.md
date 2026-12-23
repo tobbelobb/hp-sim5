@@ -1,4 +1,4 @@
-Use `.venv/bin/python` for Python commands.
+Use `.venv/bin/python` for Python commands. In a new worktree, run `scripts/setup_checkout.sh` first.
 
 Run `npm run check` after editing. It lints and runs the tests that reference the changed files, before any longer suite.
 

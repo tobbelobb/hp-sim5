@@ -233,7 +233,7 @@ and ordinary calibration runs omit this model.
 To replay the complete HP3 Benchy with browser Wasm, run
 `node tests/benchmark/hp3_benchy_contact.mjs` from the repository root.
 Add `--drop-d` to interrupt D holding torque for 70 ms as the tip travels
-across the hull. The check requires four missed D steps and loaded side
+across the hull. The check requires missed D steps and loaded side
 contact at the original wall strike. Both runs monitor mover rise on
 every tick. The 1 mm per tick limit is a regression bound for
 this recording and installation. The normal run also checks that no motor

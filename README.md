@@ -165,7 +165,8 @@ browser recorder, viewer and locating the effector marker. The
 
 ## Python dependencies
 
-Use environment management to install Python dependencies before running Python code. Here's how it might look with Ubuntu + venv:
+[`scripts/setup_checkout.sh`](scripts/setup_checkout.sh) does this for you, together with
+[everything else the tests need](#set-up-a-clone-or-worktree). By hand, it might look like this with Ubuntu + venv:
 
 ```
 sudo apt install python3-venv
@@ -188,22 +189,27 @@ source .venv/bin/activate
 These commands cover hp-sim5-specific checks. Git submodules such as Klipper
 and ReprapFirmware also have their own upstream suites.
 
-### Run static checks first
+### Set up a clone or worktree
 
-With Node LTS, a Python virtual environment at `.venv` and stable Rust with
-Clippy installed, run the following from the repository root.
+A new clone or Git worktree lacks `.venv`, `node_modules`, the submodules and
+the compiled physics, and many tests fail without them. With Node LTS, Python 3
+and stable Rust with Clippy and the `wasm32-unknown-unknown` target installed, run:
 
 ```bash
-npm ci
-.venv/bin/python -m pip install -r requirements-lint.txt
-npm run lint
+scripts/setup_checkout.sh
 ```
 
-Only the last command is needed after setup. While editing, `npm run check`
-runs it and then the Jest and pytest files that import or name the files you
-changed since `origin/main`. Use `npm run test:changed -- --list` to see the
-selection. It cannot follow effects through compiled physics or data, so run
-the main local suite before relying on a change.
+It adds what is missing and leaves the rest alone. A worktree links to the main
+checkout's `.venv` and copies its submodules, which takes about half a minute.
+
+### Run quick checks while editing
+
+`npm run check` runs `npm run lint` and then the Jest and pytest files that
+import or name the files you changed since `origin/main`. It first rebuilds the
+native engine if needed, for example after a branch switch. Use
+`npm run test:changed -- --list` to see the selection. It cannot follow effects
+through compiled physics or data, so run the main local suite before relying on
+a change.
 
 `npm run lint` checks the working tree,
 including new files, and runs in CI on pull requests, merge groups and pushes
@@ -215,17 +221,24 @@ and how to handle a false positive.
 scripts/run_ci_tests.sh
 ```
 
-The non-E2E parts can also be run separately:
+CI runs its two halves as separate jobs, and you can too:
 
 ```bash
-npm test
-.venv/bin/python -m pytest autocal/tests
-.venv/bin/python -m pytest tests/python
+npm test                          # or scripts/run_ci_tests.sh core
+scripts/run_ci_tests.sh services
 ```
 
-`npm test` rebuilds native/Wasm physics, runs the headless HP4 production-motion
-and loaded-state stability regressions, then runs Jest. For physics failures,
-see the [regression test notes](tests/benchmark/README.md).
+`npm test` rebuilds the native engine, then runs Jest, the autocal Python tests,
+the headless HP4 motion and stability regressions, the Rust tests and the other
+engine tests in `tests/benchmark`. `services` runs the Python research, service
+and firmware tests. For physics failures, see the
+[regression test notes](tests/benchmark/README.md). For a single file, use
+`npx jest <file>`, `node --test <file>` or `.venv/bin/python -m pytest <file>`.
+
+No suite runs the browser tests `tests/hp-sim-3d-browser-smoke.mjs`,
+`tests/homepage-simulator-browser.mjs` and `tests/homepage-video-browser.mjs`, or the
+4-minute print `tests/benchmark/hp3_benchy_contact.mjs`. Run them with
+`node --test <file>` after changing what they cover.
 
 Default Python runs exclude tests marked `slow` (simulators, recorders, MCP
 servers and research hosts) and `heavy` (multi-minute full auto-calibration).
