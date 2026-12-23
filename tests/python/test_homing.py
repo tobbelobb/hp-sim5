@@ -103,14 +103,17 @@ def assert_forces(result, expected):
 @pytest.mark.parametrize('machine', MACHINES)
 @pytest.mark.parametrize('firmware', FIRMWARE)
 def test_homing_from_slack_lines_with_rope_in_layers(home, firmware, machine):
-    # The firmware models layers as a smooth spiral, but the simulated radius grows in steps. That is
-    # worth up to 0.8 mm of line which no firmware setting explains.
+    # The firmware models layers as a smooth spiral, but the simulated radius grows in steps of one
+    # layer per spool turn. Between steps the line drifts off the spiral by up to a quarter of the
+    # buildup coefficient: 1.6 mm on HP3 and HP5, 0.8 mm on HP4 with its 2:1 advantage. No firmware
+    # setting explains that, and it leaves up to 1.6 mm from these starts. The homing search itself
+    # follows the spiral exactly (test_homing_core.py).
     result = home(firmware, machine, layered=True, scene=str(ROOT / f'tests/fixtures/homing/{machine}.usda'))
     assert math.hypot(*result['start'][:2]) > 150 and result['start'][2] < 1
     [(seconds, expected_error)] = found(result)
     assert seconds < 6
     assert expected_error < 5
-    assert_at(result, (0, 0, 0), 4)
+    assert_at(result, (0, 0, 0), 2)
     assert min(result['lineForcesN']) > .5 * min(expected_forces(firmware, machine, 0))
     # It flew high enough to see something and low enough to be safe, and did not crash into the bed
     assert 100 < result['highestMm'] < 260

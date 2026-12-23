@@ -517,7 +517,7 @@ Here `s(ω) = ω/(|ω| + 1e-3)`, used in torque mode only; position modes hold a
 **M3 Torque-mode electromechanics.**
 - RRF `M569.4` sets ODrive torque mode from the requested force.
 - Klipper's `M569.4` in `hangprinter_m569.py` computes the commanded torque and stores placeholder state. On hardware it drives nothing yet.
-- `G28` homes in torque mode in both firmwares (`hangprinter_homing.h`): it estimates each rotor's drag in flight and drops it afterwards. `tests/python/test_homing.py` runs it in the simulator from slack lines with bed contact, at 16 substeps. No hardware run yet.
+- `G28` homes in torque mode in both firmwares (`hangprinter_homing.h`): it estimates each rotor's drag in flight and drops it afterwards. `tests/python/test_homing.py` runs it in the simulator from slack lines with bed contact, at 16 substeps. The search counts spool buildup exactly (`mm = a t + b t^2` from the origin, solved for the start's turns; `tests/python/test_homing_core.py`). On the layered presets about 1-2 mm remains, because the simulated radius grows in steps and the firmware models a smooth spiral. No hardware run yet.
 - Autocal treats the commanded-to-realised scale as VarPro `alpha_split`.
 
 **M4 Motor friction.**
