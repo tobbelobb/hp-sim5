@@ -241,3 +241,41 @@ fn a_line_from_inside_a_ring_goes_over_its_wall() {
         }
     }
 }
+
+#[test]
+fn a_line_that_cannot_dip_below_the_bed_touches_only_the_print() {
+    // Level across the whole bed, lower than a line that lies on it.
+    let low = 0.5 * RADIUS;
+    let across = |anchor: f64, kind: f64, radius: f64, held: bool| {
+        let (a, b) = ([-0.7, 0.0, low], [0.7, 0.0, low]);
+        let line = path(&[(kind, false, 0.0), (ATTACHMENT, false, 0.0)], &[Seg { a: 0, b: 1, rest: 1.4, pa: a, pb: b }], 20000.0, 0.0);
+        let mut guide = pulley(0, [a[0], a[1], anchor], radius, 0.0, 0.0);
+        guide[ent::HAS_POSITION] = 1.0;
+        let mut end = fixed(1, b, 0.0);
+        end[ent::PARENT] = 2.0;
+        end[ent::BED_RADIUS] = if held { 0.004 } else { 0.0 };
+        let mut w = world(vec![guide, end, mass(2, [0.7, 0.0, 0.1], 1.0)], vec![line]);
+        if kind != ROLLING {
+            w.path_data(0)[HEADER + 2 * LINK + seg::POINT_A + 2] = anchor;
+        }
+        w.show_line_contact(Some(BED), 0.45);
+        w
+    };
+    let count = |mut w: PhysicsWorld| w.line_bends().len() / OBSERVED;
+    // Straight between ends above the surface, it is above it all the way.
+    assert_eq!(count(across(low, ATTACHMENT, 0.0, true)), 0);
+    assert_eq!(count(across(0.03, ROLLING, 0.02, true)), 0);
+    // It can dip if its anchor is lower, or if nothing holds up the other end.
+    assert!(count(across(-low, ATTACHMENT, 0.0, true)) > 0);
+    assert!(count(across(0.01, ROLLING, 0.02, true)) > 0);
+    assert!(count(across(low, ATTACHMENT, 0.0, false)) > 0);
+    // What is printed is in its way all the same.
+    let mut w = across(low, ATTACHMENT, 0.0, true);
+    assert!(w.line_bends().is_empty());
+    let post: Vec<f64> = (-5..5).flat_map(|i| (-60..60).flat_map(move |j| [f64::from(i), f64::from(j), 0.01])).collect();
+    w.raise_shown_print(&post);
+    let bends: Vec<_> = w.line_bends().chunks(OBSERVED).map(|c| c[4]).collect();
+    assert!(!bends.is_empty() && bends.iter().all(|z| (z - 0.01 - RADIUS).abs() < 1e-9), "{bends:?}");
+    w.clear_shown_print();
+    assert!(w.line_bends().is_empty());
+}

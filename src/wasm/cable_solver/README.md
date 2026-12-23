@@ -188,6 +188,12 @@ move before it can touch, and until then costs one comparison per end and step. 
 prints with every span clear, this adds less than 0.1% to the instruction count.
 A step with every low line of an HP4 bent costs up to a half more, as the solver gets more segments.
 
+Before the first step, the engine settles which spans can meet the bed at all. A straight line
+between ends above its surface, at height 0, cannot. So a span needs a fixed end below it, or a
+moving end that no bed probe (`BED_RADIUS`) holds up. The other spans leave the bed out, and are
+not looked at until something is printed: the lines to the ceiling of a Hangprinter, and all
+lines of a machine with its anchors no lower than the bed.
+
 There is no floor here. A tight line is straight between the parts and edges it runs over, so
 it gets no lower than the lowest of them, and hp-sim-3d has its floor 2 cm below the lowest
 fixed part. Only a carriage that is forced through the bed can take a line end down there, and

@@ -95,6 +95,17 @@ test.each([
   for (const bounds of [null, WIDE]) expect(heightWhenPushed(machine(name, { bounds }), down, turn)).toBeGreaterThan(.01);
 });
 
+test.each(['four_high_anchors', 'slideprinter_hexagon', 'slideprinter_multi_unit', 'slideprinter_single_pinholes'])('%s has no line that can meet the bed, whatever its size', name => {
+  for (const half of [.03, .3, .725]) {
+    const made = machine(name, { bounds: { minX: -half, maxX: half, minY: -half, maxY: half } }), backend = made.world.getResource('cableSolverBackend');
+    const read = backend.lineContacts.bind(backend);
+    let bent = 0;
+    made.bends = () => { const bends = read(); bent += bends.size; return bends; };
+    heightWhenPushed(made, 2, 3);
+    expect(bent).toBe(0);
+  }
+});
+
 test('a restored checkpoint leaves the carriage on the bed, or off it, as Collisions is set now', () => {
   const made = machine('four_high_anchors', { bounds: null, collisions: false }).step(), { world } = made;
   const backend = world.getResource('cableSolverBackend'), without = backend.exportCheckpoint();
