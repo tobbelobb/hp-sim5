@@ -181,8 +181,7 @@ a loaded tip hold still below the friction limit. See
 A line that meets the edge of the bed or a printed part [bends round it](../src/wasm/cable_solver/README.md#lines-that-touch-things):
 it gets longer, pulls on the carriage from there, and grips it with friction (coefficient 0.45, an
 estimate). The bed is as wide as it is drawn: the loaded part plus 75 mm on each side, or 1 m without a
-part, which the lines of every machine in the menu clear at home. Lines that cannot get below the bed,
-because of where their anchors are, leave it out from the start. The print is the same grid of 1 mm that
+part, which the lines of every machine in the menu clear at home. The print is the same grid of 1 mm that
 Realistic draws lines on, solid from its top down to the bed. It does not give way, and new material reaches the lines
 within 128 steps. Slack lines have no weight in the solver, so one that only rests on something is drawn there and
 pulls on nothing. The floor lies below everything that lines run over, so tight lines clear it as long as the bed
