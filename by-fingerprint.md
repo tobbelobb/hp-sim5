@@ -8,7 +8,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 d79082ee8dc163623694 | 2026-12-23T09:13 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 d79082ee8dc163623694 | 2026-12-23T09:13 | 2/2 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 5f60265440bf16833e33 | 2026-12-22T21:38 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 39b32ada2e51843c9e4e | 2026-12-22T19:02 | 2/2 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 da85e71036df745e4f30 | 2026-12-22T18:09 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
@@ -167,7 +167,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 4533316c3114cd987cdb | 2026-12-23T09:13 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 4533316c3114cd987cdb | 2026-12-23T09:13 | 2/2 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 31fe2857cf361caf7aab | 2026-12-22T21:38 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 d9af7e95e087c45a804b | 2026-12-22T19:02 | 2/2 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 267062695bb45b50e120 | 2026-12-22T18:09 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
@@ -326,7 +326,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 7c9d96779cbf8947283c | 2026-12-23T09:13 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 7c9d96779cbf8947283c | 2026-12-23T09:13 | 2/2 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 2069719d38c919579756 | 2026-12-22T21:38 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 f52bcc65b87a64821eef | 2026-12-22T19:02 | 2/2 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 094973c73523ee35e29f | 2026-12-22T18:09 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
@@ -485,7 +485,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 506cb20df13b355ce694 | 2026-12-23T09:13 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 506cb20df13b355ce694 | 2026-12-23T09:13 | 2/2 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 c6dbf8f089e41f21f57a | 2026-12-22T21:38 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 e0375f1c7f59bbd81982 | 2026-12-22T19:02 | 2/2 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 7f66c4169a7f2e60c090 | 2026-12-22T18:09 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
@@ -644,7 +644,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 19c12d3027fde0bc67a6 | 2026-12-23T09:13 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 19c12d3027fde0bc67a6 | 2026-12-23T09:13 | 2/2 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 f8dcfcfcd6b7f9143b60 | 2026-12-22T21:38 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 25e98e3e1b84ef2b5103 | 2026-12-22T19:02 | 2/2 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 177417ada446da5c19e7 | 2026-12-22T18:09 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
@@ -728,7 +728,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 31895e34000568e72d6d | 2026-12-23T09:13 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 31895e34000568e72d6d | 2026-12-23T09:13 | 2/2 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 4b08fae9cf07f77d7660 | 2026-12-22T21:38 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 c34fb3207b95f7b72850 | 2026-12-22T19:02 | 2/2 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 6ae9d4686bffb0de11a6 | 2026-12-22T18:09 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
@@ -812,7 +812,7 @@ Rows group measurements by runtime fingerprint and scoring protocol. Values are 
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
-| ddc085bce8 | v2 c9e399e834df2a0d02ae | 2026-12-23T09:13 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
+| ddc085bce8 | v2 c9e399e834df2a0d02ae | 2026-12-23T09:13 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #266 from tobbelobb/perf/realistic-lines |
 | 0c3cd7a883 | v2 168cd501ca9d0823397c | 2026-12-22T21:38 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #262 from tobbelobb/feat/strain-storage-tuning |
 | e6230e1fa1 | v2 8a5639e526f974e2f1bb | 2026-12-22T19:02 | 2/2 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #259 from tobbelobb/fix/footguns |
 | 2dc52674c0 | v2 bc62eeb2004d9fff5278 | 2026-12-22T18:09 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #257 from tobbelobb/feat/g28-torque-homing |
