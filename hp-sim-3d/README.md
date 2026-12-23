@@ -297,8 +297,8 @@ score measures tool tracking. It cannot certify [cable clearance](CABLE_CLEARANC
 
 To rebuild a machine's presets, run
 `.venv/bin/python scripts/compile_machine_commands.py --machine hp4_w_line_layers`.
-The catalogue compiler preheats the temporary RRF host's virtual tool because
-the example jobs assume a hot nozzle. The hangprinter.org build compresses
+Like `scripts/compile_gcode.py`, it preheats the temporary RRF host's virtual
+tool because the example jobs assume a hot nozzle. The hangprinter.org build compresses
 CAN streams for hosting. Local development uses the original `.can` files.
 
 Initial-construction differentials cover these catalog scenes. The complete
