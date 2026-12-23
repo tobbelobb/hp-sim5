@@ -5,7 +5,7 @@ import { sampleForceObservation } from '../../../hp-sim-3d/app/forceObservation.
 import { PrintTrack } from '../../../hp-sim-3d/app/printTrack.js';
 import { MAX_DRAPE_POINTS } from '../../../src/js/cable_joints_3d/cable_drape.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
-import { RigidBodyComponent, VelocityComponent } from '../../../src/js/cable_joints_3d/ecs.js';
+import { AngularVelocityComponent, RigidBodyComponent, VelocityComponent } from '../../../src/js/cable_joints_3d/ecs.js';
 import { LineSurfaces } from '../../../src/js/cable_joints_3d/line_surfaces.js';
 import { bedSize, LINE_RADIUS, linesTouch } from '../../../src/js/cable_joints_3d/print_bed.js';
 import { RenderSystem3D } from '../../../src/js/cable_joints_3d/render_system_3d.js';
@@ -60,33 +60,54 @@ test.each(['cubecorners', 'four_high_anchors', 'hp3', 'hp4', 'hp5', 'hp5_pulley_
   expect(machine(name, { bounds: null }).step(5).bends().size).toBe(0);
 });
 
-// The solver has no contact with the floor, because none can happen: it is drawn
-// below all that lines hang from, and a line only ever bends over higher things.
-test.each([
-  ...['cubecorners', 'four_high_anchors', 'hp3', 'hp4', 'hp5', 'hp5_pulley_reduced', 'copacabana'].map(name => [name, 2]),
-  // The nozzle alone holds these carriages up, so a push down would tip them.
-  ...['slideprinter', 'slideprinter_hexagon', 'slideprinter_multi_unit'].map(name => [name, 0]),
-])('no line of %s gets down to the floor, however the carriage is pushed', (name, down) => {
-  for (const bounds of [null, WIDE]) {
-    const { world, step, bends, joint } = machine(name, { bounds });
-    let floor;
-    const setLayout = ({ floorZ }) => { floor = floorZ; };
-    const lookAtFloor = () => RenderSystem3D.prototype._syncStage.call({ stage: { setLayout }, _stageMovingMembers: new Set(), workshop: {} }, world);
-    const joints = world.query([CableJointComponent]), pushed = world.query([RigidBodyComponent, VelocityComponent]);
-    expect(pushed.length).toBeGreaterThan(0);
-    for (let push = 0; push < 8; ++push) {
-      const angle = 2.4 * push, speed = [1.5 * Math.cos(angle), 1.5 * Math.sin(angle), -down * (push % 3) / 2];
-      for (let i = 0; i < 100; ++i) {
-        for (const id of i < 60 ? pushed : []) Object.assign(world.getComponent(id, VelocityComponent).vel, { x: speed[0], y: speed[1], z: speed[2] });
-        step();
-        if (i % 5) continue;
-        lookAtFloor();
-        const ends = joints.flatMap(id => [joint(id).attachmentPointA_world.z, joint(id).attachmentPointB_world.z]);
-        const lowest = Math.min(...ends, ...[...bends().values()].flatMap(points).map(point => point[2]));
-        expect(lowest).toBeGreaterThan(floor + .01);
+// Shoves the carriage about, and returns how far the lowest line end or bend is
+// above the floor at worst.
+function heightWhenPushed(made, down, turn, pushes = 8) {
+  const { world, step, bends, joint } = made;
+  const joints = world.query([CableJointComponent]), pushed = world.query([RigidBodyComponent, VelocityComponent, AngularVelocityComponent]);
+  expect(pushed.length).toBeGreaterThan(0);
+  let least = Infinity, floor;
+  const view = { stage: { setLayout: ({ floorZ }) => { floor = floorZ; } }, _stageMovingMembers: new Set(), workshop: {} };
+  for (let push = 0; push < pushes; ++push) {
+    const angle = 2.4 * push, x = Math.cos(angle), y = Math.sin(angle);
+    for (let i = 0; i < 100; ++i) {
+      for (const id of i < 60 ? pushed : []) {
+        Object.assign(world.getComponent(id, VelocityComponent).vel, { x: 1.5 * x, y: 1.5 * y, z: -down * (push % 3) / 2 });
+        Object.assign(world.getComponent(id, AngularVelocityComponent).omega, { x: -turn * y, y: turn * x, z: 0 });
       }
+      step();
+      RenderSystem3D.prototype._syncStage.call(view, world);
+      const ends = joints.flatMap(id => [joint(id).attachmentPointA_world.z, joint(id).attachmentPointB_world.z]);
+      least = Math.min(least, ...ends.map(z => z - floor), ...[...bends().values()].flatMap(points).map(point => point[2] - floor));
     }
   }
+  return least;
+}
+
+// The solver has no contact between lines and the floor. That is drawn below all
+// that lines run over, as long as the bed holds up the carriage.
+test.each([
+  ...['cubecorners', 'four_high_anchors', 'hp3', 'hp4', 'hp5', 'hp5_pulley_reduced', 'copacabana',
+    'slideprinter_hexagon', 'slideprinter_multi_unit', 'slideprinter_single_pinholes'].map(name => [name, 2, 3]),
+  // Only the nozzle holds this carriage up, so a push down could tip it through the bed.
+  ['slideprinter', 0, 0],
+])('tight lines of %s stay above the floor when the carriage is shoved about', (name, down, turn) => {
+  for (const bounds of [null, WIDE]) expect(heightWhenPushed(machine(name, { bounds }), down, turn)).toBeGreaterThan(.01);
+});
+
+test('a restored checkpoint leaves the carriage on the bed, or off it, as Collisions is set now', () => {
+  const made = machine('four_high_anchors', { bounds: null, collisions: false }).step(), { world } = made;
+  const backend = world.getResource('cableSolverBackend'), without = backend.exportCheckpoint();
+  world.setResource('collisionsEnabled', true);
+  const withBed = made.step() && backend.exportCheckpoint();
+  backend.importCheckpoint(withBed);
+  expect(backend.exportCheckpoint()).toEqual(withBed);
+  backend.importCheckpoint(without);
+  expect(heightWhenPushed(made, 2, 8)).toBeGreaterThan(.01);
+  world.setResource('collisionsEnabled', false);
+  made.step();
+  backend.importCheckpoint(withBed);
+  expect(heightWhenPushed(made, 2, 8)).toBeLessThan(-.05);
 });
 
 test('without lines on the bed, contact changes nothing at all', () => {
