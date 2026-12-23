@@ -3,6 +3,7 @@ import { PRESET_GCODE_MAP } from './commandPresetResolver.js';
 const GCODE_MM_TO_SIM_SCALE = 0.001;
 const GCODE_EXTRUSION_EPSILON = 1e-6;
 const GCODE_INLINE_COMMENT_RE = /\(.*?\)/g;
+const GCODE_LINE_NUMBER_RE = /^N\d+\s*/i;
 
 // Use explicit PrusaSlicer millimetres only. Percentages, auto widths
 // and missing metadata fall back to the renderer's nominal bead.
@@ -20,11 +21,126 @@ export function readBeadDimensions(text) {
   };
 }
 
-export function parseGcodeText(text, { includeTravel = false } = {}) {
+// What the firmware that runs the compiled job does with G-code the job leaves
+// unsaid, so the reference path follows the motion actually printed.
+// RRF: every shipped RRF/run/*/sys/config*.g sets M83 and the job inherits it;
+// RRF executes G2/G3 arcs, honours G20 inches and checks line checksums.
+// Klipper: absolute E by default; no shipped printer cfg enables [gcode_arcs]
+// (scripts/klipper_file.py rejects G2/G3) and Klipper rejects G20.
+export const GCODE_FIRMWARE_DIALECTS = Object.freeze({
+  rrf: Object.freeze({ extrusionAbsolute: false, arcs: true, inches: true, checksums: true }),
+  klipper: Object.freeze({ extrusionAbsolute: true, arcs: false, inches: false, checksums: false }),
+});
+export const DEFAULT_GCODE_FIRMWARE = 'rrf';
+
+// RRF drops a numbered line whose XOR checksum, of every character before the
+// '*', differs from the 1 to 3 digits after it. Klipper ignores checksums.
+// RRF's 5-digit CRC-16 form is passed through unchecked.
+function hasBadXorChecksum(rawLine) {
+  const star = rawLine.indexOf('*');
+  const declared = /^\*(\d+)/.exec(rawLine.slice(star))?.[1];
+  if (star < 0 || declared == null || declared.length === 5) return false;
+  if (declared.length > 3) return true;
+  let checksum = 0;
+  for (let k = 0; k < star; k++) checksum ^= rawLine.charCodeAt(k);
+  return checksum !== Number(declared);
+}
+
+// RRF's arc segmentation (ReprapFirmware/src/Config/Configuration.h, GCodes::DoArcMove).
+const ARC_MAX_DEVIATION_MM = 0.005;
+const ARC_MIN_SEGMENT_MM = 0.02;
+const ARC_MAX_SEGMENT_MM = 1.0;
+const ARC_MAX_SEGMENTS_PER_SEC = 200;
+const ARC_MAX_RADIUS_ERROR_MM = 0.05;
+const INCH_TO_MM = 25.4;
+const LINEAR_AXES = ['X', 'Y', 'Z'];
+// G17, G18, G19 arc planes as RRF orders them: XY, ZX, YZ.
+const ARC_PLANE_FIRST_AXIS = [0, 2, 1];
+
+// Points after `start` along a G2/G3 arc, ending at the commanded end, or null
+// where RRF rejects the arc and leaves the position unchanged.
+function interpolateArc(start, words, { clockwise, plane, positionAbsolute, unitScale, feedRateMmPerMin }) {
+  const a0 = ARC_PLANE_FIRST_AXIS[plane];
+  const a1 = (a0 + 1) % 3;
+  const a2 = 3 - a0 - a1;
+  const distance = (letter) => (Number.isFinite(words[letter]) ? words[letter] * unitScale : null);
+  const target = (axis) => {
+    const value = distance(LINEAR_AXES[axis]);
+    if (value == null) return start[axis];
+    return positionAbsolute ? value : start[axis] + value;
+  };
+  const end = [0, 1, 2].map(target);
+  const d0 = end[a0] - start[a0];
+  const d1 = end[a1] - start[a1];
+  let i;
+  let j;
+  let radius;
+  const r = distance('R');
+  if (r != null) {
+    const dSquared = d0 * d0 + d1 * d1;
+    if (dSquared === 0) return null;
+    const hSquared = r * r - dSquared / 4;
+    let hDivD = 0;
+    if (hSquared >= 0) hDivD = Math.sqrt(hSquared / dSquared);
+    else if (hSquared < -0.02 * r * r) return null;
+    // Positive R takes the shorter arc, negative R the longer one.
+    if ((clockwise && r < 0) || (!clockwise && r > 0)) hDivD = -hDivD;
+    i = d0 / 2 + d1 * hDivD;
+    j = d1 / 2 - d0 * hDivD;
+    radius = Math.abs(r);
+  } else {
+    // Centre offsets are relative to the start point in G90 and G91 alike.
+    i = distance(String.fromCharCode(73 + a0)) ?? 0;
+    j = distance(String.fromCharCode(73 + a1)) ?? 0;
+    if (i === 0 && j === 0) return null;
+    radius = Math.hypot(i, j);
+    const finalRadius = Math.hypot(end[a0] - start[a0] - i, end[a1] - start[a1] - j);
+    if (Math.abs(finalRadius - radius) > ARC_MAX_RADIUS_ERROR_MM) return null;
+  }
+  const c0 = start[a0] + i;
+  const c1 = start[a1] + j;
+  const startAngle = Math.atan2(-j, -i);
+  let totalArc = 2 * Math.PI;
+  if (d0 !== 0 || d1 !== 0) {
+    const finalAngle = Math.atan2(end[a1] - c1, end[a0] - c0);
+    totalArc = clockwise ? startAngle - finalAngle : finalAngle - startAngle;
+    if (totalArc < 0) totalArc += 2 * Math.PI;
+  }
+  let segmentLength = Math.sqrt(8 * radius * ARC_MAX_DEVIATION_MM);
+  if (Number.isFinite(feedRateMmPerMin) && feedRateMmPerMin > 0) {
+    segmentLength = Math.min(segmentLength, feedRateMmPerMin / 60 / ARC_MAX_SEGMENTS_PER_SEC);
+  }
+  segmentLength = Math.min(ARC_MAX_SEGMENT_MM, Math.max(ARC_MIN_SEGMENT_MM, segmentLength));
+  const count = Math.max(1, Math.floor((radius * totalArc) / segmentLength + 0.8));
+  const step = (clockwise ? -totalArc : totalArc) / count;
+  const points = [];
+  for (let k = 1; k < count; k++) {
+    const point = [0, 0, 0];
+    const angle = startAngle + k * step;
+    point[a0] = c0 + radius * Math.cos(angle);
+    point[a1] = c1 + radius * Math.sin(angle);
+    point[a2] = start[a2] + (end[a2] - start[a2]) * (k / count);
+    points.push(point);
+  }
+  points.push(end);
+  return points;
+}
+
+export function parseGcodeText(text, { includeTravel = false, firmware = DEFAULT_GCODE_FIRMWARE } = {}) {
   if (typeof text !== 'string' || text.length === 0) return { segments: [], bounds: null };
+  const dialect = GCODE_FIRMWARE_DIALECTS[firmware] ?? GCODE_FIRMWARE_DIALECTS[DEFAULT_GCODE_FIRMWARE];
   const bounds = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
   const segments = [];
-  const state = { position: { X: 0, Y: 0, Z: 0 }, extruder: 0, positionAbsolute: true, extrusionAbsolute: true, feedRate: null };
+  const state = {
+    position: [0, 0, 0],
+    extruder: 0,
+    positionAbsolute: true,
+    extrusionAbsolute: dialect.extrusionAbsolute,
+    // Raw F word; RRF converts it with the units in force at each move.
+    feedRate: null,
+    unitScale: 1,
+    plane: 0,
+  };
 
   const recordPoint = ([x, y, z]) => {
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
@@ -40,66 +156,92 @@ export function parseGcodeText(text, { includeTravel = false } = {}) {
     const semi = line.indexOf(';');
     if (semi >= 0) line = line.slice(0, semi);
     line = line.trim();
+    // Both firmwares skip a leading line number; after one, '*' starts the checksum.
+    const numbered = GCODE_LINE_NUMBER_RE.exec(line);
+    if (numbered) {
+      line = line.slice(numbered[0].length);
+      const star = line.indexOf('*');
+      if (star >= 0) {
+        if (dialect.checksums && hasBadXorChecksum(rawLine)) continue;
+        line = line.slice(0, star);
+      }
+      line = line.trim();
+    }
     if (!line) continue;
 
     const tokens = line.split(/\s+/);
     const primary = tokens[0].toUpperCase();
     const letter = primary.charAt(0);
     const code = Number.parseInt(primary.slice(1), 10);
-
-    if (letter === 'M' && (code === 82 || code === 83)) { state.extrusionAbsolute = code === 82; continue; }
-    if (letter === 'G' && (code === 90 || code === 91)) { state.positionAbsolute = code === 90; continue; }
-    if (letter === 'G' && code === 92) {
-      for (const token of tokens.slice(1)) {
-        const axis = token.charAt(0).toUpperCase();
-        const val = Number.parseFloat(token.slice(1));
-        if (!Number.isFinite(val)) continue;
-        if (axis === 'X' || axis === 'Y' || axis === 'Z') state.position[axis] = val;
-        else if (axis === 'E') state.extruder = val;
-      }
-      continue;
-    }
-    if (!(letter === 'G' && (code === 0 || code === 1))) continue;
-
-    const startPos = { ...state.position };
-    const nextPos = { ...state.position };
-    let rawE = null;
-    let feedRate = state.feedRate;
-
+    const words = {};
     for (const token of tokens.slice(1)) {
       if (token.length < 2) continue;
-      const axis = token.charAt(0).toUpperCase();
-      const val = Number.parseFloat(token.slice(1));
-      if (!Number.isFinite(val)) continue;
-      if (axis === 'X' || axis === 'Y' || axis === 'Z') {
-        nextPos[axis] = state.positionAbsolute ? val : state.position[axis] + val;
-      } else if (axis === 'E') {
-        rawE = val;
-      } else if (axis === 'F') {
-        feedRate = val;
-      }
+      const value = Number.parseFloat(token.slice(1));
+      if (Number.isFinite(value)) words[token.charAt(0).toUpperCase()] = value;
     }
 
+    if (letter === 'M' && (code === 82 || code === 83)) { state.extrusionAbsolute = code === 82; continue; }
+    if (letter !== 'G') continue;
+    if (code === 90 || code === 91) { state.positionAbsolute = code === 90; continue; }
+    if (code === 20 || code === 21) { if (dialect.inches) state.unitScale = code === 20 ? INCH_TO_MM : 1; continue; }
+    if (code >= 17 && code <= 19) { state.plane = code - 17; continue; }
+    if (code === 92) {
+      LINEAR_AXES.forEach((axis, index) => {
+        if (axis in words) state.position[index] = words[axis] * state.unitScale;
+      });
+      if ('E' in words) state.extruder = words.E * state.unitScale;
+      continue;
+    }
+    const arc = code === 2 || code === 3;
+    if (!(code === 0 || code === 1 || (arc && dialect.arcs))) continue;
+
+    const startPos = state.position;
+    const rawFeed = 'F' in words ? words.F : state.feedRate;
+    const feedRate = Number.isFinite(rawFeed) ? rawFeed * state.unitScale : null;
+    let points;
+    if (arc) {
+      points = interpolateArc(startPos, words, {
+        clockwise: code === 2,
+        plane: state.plane,
+        positionAbsolute: state.positionAbsolute,
+        unitScale: state.unitScale,
+        feedRateMmPerMin: feedRate,
+      });
+      if (!points) continue;
+    } else {
+      points = [LINEAR_AXES.map((axis, index) => {
+        if (!(axis in words)) return startPos[index];
+        const value = words[axis] * state.unitScale;
+        return state.positionAbsolute ? value : startPos[index] + value;
+      })];
+    }
+
+    const rawE = 'E' in words ? words.E * state.unitScale : null;
     const extrusionDelta = rawE == null ? 0 : (state.extrusionAbsolute ? rawE - state.extruder : rawE);
     const nextExtruder = rawE == null ? state.extruder : (state.extrusionAbsolute ? rawE : state.extruder + rawE);
-    const moveDistance = Math.hypot(nextPos.X - startPos.X, nextPos.Y - startPos.Y, nextPos.Z - startPos.Z);
     // Zero-length extrusion segments (prime after retract) stay so the reference accounts for all filament.
-    if (extrusionDelta > GCODE_EXTRUSION_EPSILON || (includeTravel && moveDistance > 0)) {
-      const segment = {
-        start: [startPos.X, startPos.Y, startPos.Z],
-        end: [nextPos.X, nextPos.Y, nextPos.Z],
-        extrusion: extrusionDelta,
-        feedRate: Number.isFinite(feedRate) ? feedRate : null,
-        length: moveDistance,
-      };
-      segments.push(segment);
-      recordPoint(segment.start);
-      recordPoint(segment.end);
+    const extruding = extrusionDelta > GCODE_EXTRUSION_EPSILON;
+    let from = startPos;
+    for (const to of points) {
+      const moveDistance = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+      if (extruding || (includeTravel && moveDistance > 0)) {
+        const segment = {
+          start: [...from],
+          end: [...to],
+          extrusion: extrusionDelta / points.length,
+          feedRate,
+          length: moveDistance,
+        };
+        segments.push(segment);
+        recordPoint(segment.start);
+        recordPoint(segment.end);
+      }
+      from = to;
     }
 
-    state.position = nextPos;
+    state.position = [...from];
     state.extruder = nextExtruder;
-    state.feedRate = feedRate;
+    state.feedRate = rawFeed;
   }
 
   return { segments, bounds: Number.isFinite(bounds.minX) ? bounds : null };
@@ -186,6 +328,7 @@ export function createInspectionToolsController({ world, state, dom, quality } =
 
   async function loadReferencePath(cacheKey, loader, {
     includeTravel = false,
+    firmware = DEFAULT_GCODE_FIRMWARE,
     metadataOverrides = {},
     color = null,
     setActive = false,
@@ -195,13 +338,14 @@ export function createInspectionToolsController({ world, state, dom, quality } =
     let record = cacheKey ? referencePathCache.get(cacheKey) : null;
     if (!record) {
       const text = await loader();
-      const parsed = parseGcodeText(text, { includeTravel });
+      const parsed = parseGcodeText(text, { includeTravel, firmware });
       let totalLengthMm = 0;
       let totalExtrusionMm = 0;
       for (const s of parsed.segments) { totalLengthMm += s.length; totalExtrusionMm += s.extrusion; }
       const converted = scaleParsedGcode(parsed);
       const metadata = {
         ...metadataOverrides,
+        firmware,
         bounds: converted.bounds,
         originalBounds: parsed.bounds,
         bead: readBeadDimensions(text),
@@ -223,10 +367,11 @@ export function createInspectionToolsController({ world, state, dom, quality } =
     return record;
   }
 
-  async function loadForPreset(presetKey, { setActive = true, makeVisible = false } = {}) {
+  // firmware names the dialect that runs the job (see GCODE_FIRMWARE_DIALECTS).
+  async function loadForPreset(presetKey, { setActive = true, makeVisible = false, firmware = DEFAULT_GCODE_FIRMWARE } = {}) {
     const descriptor = PRESET_GCODE_MAP[presetKey];
     if (!descriptor?.url) return null;
-    const cacheKey = `preset:${presetKey}`;
+    const cacheKey = `preset:${presetKey}:${firmware}`;
     try {
       return await loadReferencePath(cacheKey, async () => {
         const res = await fetch(descriptor.url, { cache: 'no-cache' });
@@ -235,6 +380,7 @@ export function createInspectionToolsController({ world, state, dom, quality } =
       }, {
         metadataOverrides: { key: cacheKey, label: descriptor.label || presetKey, source: { type: 'preset', presetKey, href: descriptor.url } },
         includeTravel: descriptor.includeTravel,
+        firmware,
         color: descriptor.color,
         setActive,
         makeVisible,
@@ -245,9 +391,9 @@ export function createInspectionToolsController({ world, state, dom, quality } =
     }
   }
 
-  async function loadFromFile(file, { setActive = true, makeVisible = false } = {}) {
+  async function loadFromFile(file, { setActive = true, makeVisible = false, firmware = DEFAULT_GCODE_FIRMWARE } = {}) {
     if (!file) return null;
-    const cacheKey = `upload:${file.name}:${file.size}:${file.lastModified}`;
+    const cacheKey = `upload:${file.name}:${file.size}:${file.lastModified}:${firmware}`;
     try {
       return await loadReferencePath(cacheKey, () => file.text(), {
         metadataOverrides: {
@@ -256,6 +402,7 @@ export function createInspectionToolsController({ world, state, dom, quality } =
           source: { type: 'upload', name: file.name, size: file.size },
           uploadedAt: Date.now(),
         },
+        firmware,
         color: '#76c5bb',
         setActive,
         makeVisible,
