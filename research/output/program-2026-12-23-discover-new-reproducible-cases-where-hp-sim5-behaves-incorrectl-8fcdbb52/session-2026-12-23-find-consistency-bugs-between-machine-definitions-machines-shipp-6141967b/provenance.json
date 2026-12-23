@@ -1,0 +1,16 @@
+{
+  "investigation_id": "session-2026-12-23-find-consistency-bugs-between-machine-definitions-machines-shipp-6141967b",
+  "date": "2026-12-23",
+  "source_revision": "480087892310407c15b087ca8f45bf78e74c915a",
+  "machine": [
+    "hangprinter_4",
+    "hangprinter_4_line_layers",
+    "hangprinter_5_pulley_reduced",
+    "skycam"
+  ],
+  "evidence_type": [
+    "simulation"
+  ],
+  "status": "reproduced",
+  "notes": "Reproducers re-run independently by the program manager at the source revision; each exits 1 while the defect is present."
+}
