@@ -29,16 +29,17 @@ KLIPPER_DICT = ROOT / 'public/klipper/linux_mcu/klipper.dict'
 SUFFIX = {'rrf': '.can', 'klipper': '.serial'}
 
 
-def compile_rrf(gcode, rrf_config, target, *, preheat=False):
+def compile_rrf(gcode, rrf_config, target):
     """Plan gcode with the host build of ReprapFirmware and write its CAN packets to target."""
     with tempfile.TemporaryDirectory(prefix='compile-gcode-') as temporary:
         work = Path(temporary)
         shutil.copytree(ROOT / 'RRF/run/vsd/sys', work / 'sys')
-        # The catalogue prints assume an already hot tool. Only warm the
-        # virtual heater in this temporary VSD, never edit the printer config.
-        if preheat:
-            with (work / 'sys' / Path(rrf_config).name).open('a') as config:
-                config.write('\nM109 S200\n')
+        # Many jobs, including the example prints, assume an already hot tool,
+        # and RRF silently skips cold extrusion. Warm the virtual heater in this
+        # temporary VSD only, never in the printer config. A job's own
+        # M104/M109 still sets its temperature afterwards.
+        with (work / 'sys' / Path(rrf_config).name).open('a') as config:
+            config.write('\nM109 S200\n')
         (work / 'gcodes').mkdir()
         shutil.copyfile(gcode, work / 'gcodes/job.gcode')
         capture = work / 'job.csv'
