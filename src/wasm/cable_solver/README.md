@@ -188,9 +188,10 @@ move before it can touch, and until then costs one comparison per end and step. 
 prints with every span clear, this adds less than 0.1% to the instruction count.
 A step with every low line of an HP4 bent costs up to a half more, as the solver gets more segments.
 
-There is no floor here, as no tight line can reach it. A tight line is straight between the
-parts and edges it runs over, so it gets no lower than the lowest of them. hp-sim-3d has its
-floor 2 cm below the lowest fixed part, and the bed holds up the moving ones. A loose line
+There is no floor here. A tight line is straight between the parts and edges it runs over, so
+it gets no lower than the lowest of them, and hp-sim-3d has its floor 2 cm below the lowest
+fixed part. Only a carriage that is forced through the bed can take a line end down there, and
+then it is the carriage that lacks a contact: a line has no edge to bend over. A loose line
 does lie on the floor, but could pull with no more than its friction there, 3 mN per metre
 (0.45 times the weight at 0.62 g/m), which the solver leaves out with the weight.
 
