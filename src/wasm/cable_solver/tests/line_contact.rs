@@ -357,3 +357,70 @@ fn each_side_of_a_bend_has_its_own_tension() {
     assert!(up <= down * (1.0 + 1e-6) && up >= down * (-MU * PI).exp(), "{up} {down}");
     assert_eq!(tension(&mut w, 0, 0), up.max(down));
 }
+
+/// Where a line between two points that stay in place is bent.
+fn bends(a: [f64; 3], b: [f64; 3]) -> Vec<[f64; 3]> {
+    let line = path(&[(ATTACHMENT, false, 0.0); 2], &[Seg { a: 0, b: 1, rest: 100.0, pa: a, pb: b }], EA, 0.0);
+    let mut w = world(vec![fixed(0, a, 0.0), mass(1, b, 1.0)], vec![line]);
+    w.options[opt::GRAVITY..opt::GRAVITY + 3].fill(0.0);
+    w.set_line_contact(Some(BED), MU);
+    w.step(DT).unwrap();
+    w.line_contacts().chunks(OBSERVED).map(|c| [c[2], c[3], c[4]]).collect()
+}
+/// How far a point is from the bed, and how far inside it.
+fn off_bed(p: [f64; 3]) -> (f64, f64) {
+    let out = [0, 1].map(|k| (BED.low[k] - p[k]).max(p[k] - BED.high[k]));
+    let up = p[2] - BED.top;
+    let far = out[0].max(0.0).hypot(out[1].max(0.0)).hypot(up.max(0.0));
+    (far, (-out[0].max(out[1]).max(up)).max(0.0))
+}
+
+#[test]
+fn clearance_never_overestimates_the_distance_and_agrees_on_contact() {
+    let mut seed = 7_u64;
+    let mut random = |span: f64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 33) as f64 / (1_u64 << 31) as f64 * 2.0 - 1.0) * span
+    };
+    let (mut clear, mut cut) = (0, 0);
+    for _ in 0..4000 {
+        let a = [random(2.0), random(2.0), random(1.0)];
+        let b = [random(2.0), random(2.0), random(1.0)];
+        if off_bed(a).1 > 0.0 || off_bed(b).1 > 0.0 {
+            continue;
+        }
+        let between = |i: i32| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * f64::from(i) / 2000.0);
+        let far = (0..=2000).map(|i| off_bed(between(i)).0).fold(f64::INFINITY, f64::min);
+        let bound = BED.clearance(a, b);
+        assert!(bound <= far + 1e-9, "{bound} > {far}");
+        if far > 2e-3 {
+            assert!(bound > 0.0, "{a:?} {b:?} is {far} away");
+            assert!(bends(a, b).is_empty());
+            clear += 1;
+        } else if bound < -1e-3 {
+            // It bends round the bed, on its edges.
+            let bends = bends(a, b);
+            assert!(!bends.is_empty(), "{a:?} {b:?}");
+            for at in bends {
+                let (far, deep) = off_bed(at);
+                assert!(far < 1e-9 && deep < 1e-9, "{at:?}");
+            }
+            cut += 1;
+        }
+    }
+    assert!(clear > 500 && cut > 500, "{clear} {cut}");
+}
+
+#[test]
+fn a_line_takes_the_shorter_way_round() {
+    // Just below the top, across the whole bed: over it.
+    let over = bends([-2.0, 0.0, -0.01], [2.0, 0.1, -0.02]);
+    assert_eq!(over.iter().map(|at| (at[0], at[2])).collect::<Vec<_>>(), [(-1.0, 0.0), (1.0, 0.0)]);
+    // Deep down past a corner: round it.
+    let round = bends([0.8, 0.8, -0.6], [1.4, -0.2, -0.5]);
+    assert_eq!(round.iter().map(|at| (at[0], at[1])).collect::<Vec<_>>(), [(1.0, 0.5)]);
+    assert!(round[0][2] < -0.5);
+    // From below to a point above the bed there is no way round.
+    let up = bends([0.95, 0.9, -0.6], [0.95, 0.4, 0.1]);
+    assert_eq!(up.iter().map(|at| (at[1], at[2])).collect::<Vec<_>>(), [(0.5, 0.0)]);
+}
