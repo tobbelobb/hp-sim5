@@ -247,18 +247,19 @@ fn a_line_that_cannot_dip_below_the_bed_touches_only_the_print() {
     // Level across the whole bed, lower than a line that lies on it.
     let low = 0.5 * RADIUS;
     const HALF: f64 = 0.0005;
-    let across = |anchor: f64, kind: f64, radius: f64, held: bool| {
+    const WHEEL: f64 = 0.02;
+    let across = |anchor: f64, kind: f64, held: f64| {
         let (a, b) = ([-0.7, 0.0, low], [0.7, 0.0, low]);
         let mut line = path(&[(kind, false, 0.0), (ATTACHMENT, false, 0.0)], &[Seg { a: 0, b: 1, rest: 1.4, pa: a, pb: b }], 20000.0, 0.0);
         line[hdr::HALF_WIDTH] = HALF;
-        let mut guide = pulley(0, [a[0], a[1], anchor], radius, 0.0, 0.0);
+        let mut guide = pulley(0, [a[0], a[1], anchor], WHEEL, 0.0, 0.0);
         // Hosts give fixed parts a velocity and a mass that stands for none.
         guide[ent::COMPONENTS] += f64::from(comp::VEL | comp::MASS);
         guide[ent::MASS] = -1.0;
         guide[ent::HAS_POSITION] = 1.0;
         let mut end = fixed(1, b, 0.0);
         end[ent::PARENT] = 2.0;
-        end[ent::BED_RADIUS] = if held { 0.004 } else { 0.0 };
+        end[ent::BED_RADIUS] = held;
         let mut w = world(vec![guide, end, mass(2, [0.7, 0.0, 0.1], 1.0)], vec![line]);
         if kind == ATTACHMENT {
             w.path_data(0)[HEADER + 2 * LINK + seg::POINT_A + 2] = anchor;
@@ -274,17 +275,29 @@ fn a_line_that_cannot_dip_below_the_bed_touches_only_the_print() {
         lines
     };
     // Straight between ends above the surface, it is above it all the way.
-    assert_eq!(count(across(low, ATTACHMENT, 0.0, true)), 0);
-    assert_eq!(count(across(0.02 + 1.1 * HALF, ROLLING, 0.02, true)), 0);
+    assert_eq!(count(across(low, ATTACHMENT, 0.004)), 0);
+    assert_eq!(count(across(WHEEL + 1.1 * HALF, ROLLING, 0.004)), 0);
     // It can dip if its anchor is lower, or if nothing holds up the other end.
-    assert_eq!(count(across(-low, ATTACHMENT, 0.0, true)), 1);
-    assert_eq!(count(across(low, ATTACHMENT, 0.0, false)), 1);
+    assert_eq!(count(across(-low, ATTACHMENT, 0.004)), 1);
+    assert_eq!(count(across(low, ATTACHMENT, 0.0)), 1);
     // The line on a wheel is outside its rim, and further out on a spool as that fills.
-    assert_eq!(count(across(0.02 + 0.9 * HALF, ROLLING, 0.02, true)), 1);
-    assert_eq!(count(across(0.02 + 5.0 * HALF, f64::from(link_kind::HYBRID), 0.02, true)), 1);
-    assert_eq!(count(across(0.05, f64::from(link_kind::HYBRID), 0.02, true)), 0);
+    assert_eq!(count(across(WHEEL + 0.9 * HALF, ROLLING, 0.004)), 1);
+    assert_eq!(count(across(0.1, f64::from(link_kind::HYBRID), 0.004)), 1);
+    // So a moving wheel is held up when its probe reaches out to the line.
+    let carried = |probe: f64| {
+        let (a, b) = ([-0.7, 0.0, 0.05], [0.7, 0.0, 0.05]);
+        let mut line = path(&[(ATTACHMENT, false, 0.0), (ROLLING, false, 0.0)], &[Seg { a: 0, b: 1, rest: 1.4, pa: a, pb: b }], 20000.0, 0.0);
+        line[hdr::HALF_WIDTH] = HALF;
+        let mut wheel = pulley(1, b, WHEEL, 0.0, 0.0);
+        wheel[ent::PARENT] = 2.0;
+        wheel[ent::BED_RADIUS] = probe;
+        let mut w = world(vec![fixed(0, a, 0.0), wheel, mass(2, [0.7, 0.0, 0.1], 1.0)], vec![line]);
+        w.set_line_contact(Some(BED), 0.45);
+        w.bed_lines()
+    };
+    assert_eq!((carried(WHEEL), carried(WHEEL + 1.1 * HALF)), (1, 0));
     // What is printed is in its way all the same.
-    let mut w = across(low, ATTACHMENT, 0.0, true);
+    let mut w = across(low, ATTACHMENT, 0.004);
     w.set_line_contact(None, 0.45);
     assert!(w.line_bends().is_empty());
     let post: Vec<f64> = (-5..5).flat_map(|i| (-60..60).flat_map(move |j| [f64::from(i), f64::from(j), 0.01])).collect();

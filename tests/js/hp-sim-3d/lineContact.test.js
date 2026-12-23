@@ -96,7 +96,9 @@ test.each([
 });
 
 test.each([
-  ['copacabana', 4], ['cubecorners', 4], ['four_high_anchors', 0], ['hp3', 6], ['hp4', 12], ['hp5', 8], ['hp5_pulley_reduced', 16],
+  ['copacabana', 4], ['cubecorners', 4], ['four_high_anchors', 0], ['hp3', 6], ['hp5', 8],
+  // The line on a wheel is outside the rim that the bed holds up.
+  ['hp4', 24], ['hp5_pulley_reduced', 32],
   // Nothing but the nozzle holds up the carriage of the first.
   ['slideprinter', 3], ['slideprinter_hexagon', 0], ['slideprinter_multi_unit', 0], ['slideprinter_single_pinholes', 0],
 ])('it is settled before the first step that %s has %i lines that can meet the bed', (name, count) => {
