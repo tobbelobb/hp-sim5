@@ -192,7 +192,8 @@ Before the first step, the engine settles which spans can meet the bed at all. A
 between ends above its surface, at height 0, cannot. So a span needs a fixed end below it, or a
 moving end that no bed probe (`BED_RADIUS`) holds up. The other spans leave the bed out, and are
 not looked at until something is printed: the lines to the ceiling of a Hangprinter, and all
-lines of a machine with its anchors no lower than the bed.
+lines of a machine with its anchors no lower than the bed. `bed_lines` tells how many spans can
+meet it.
 
 There is no floor here. A tight line is straight between the parts and edges it runs over, so
 it gets no lower than the lowest of them, and hp-sim-3d has its floor 2 cm below the lowest

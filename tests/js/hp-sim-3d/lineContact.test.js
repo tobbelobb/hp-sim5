@@ -95,10 +95,31 @@ test.each([
   for (const bounds of [null, WIDE]) expect(heightWhenPushed(machine(name, { bounds }), down, turn)).toBeGreaterThan(.01);
 });
 
+test.each([
+  ['copacabana', 4], ['cubecorners', 4], ['four_high_anchors', 0], ['hp3', 6], ['hp4', 12], ['hp5', 8], ['hp5_pulley_reduced', 16],
+  // Nothing but the nozzle holds up the carriage of the first.
+  ['slideprinter', 3], ['slideprinter_hexagon', 0], ['slideprinter_multi_unit', 0], ['slideprinter_single_pinholes', 0],
+])('it is settled before the first step that %s has %i lines that can meet the bed', (name, count) => {
+  const { world, step } = machine(name), backend = world.getResource('cableSolverBackend');
+  const settled = jest.spyOn(backend.transport, 'setLineContact');
+  step();
+  expect(backend.bedLines()).toBe(count);
+  step(20);
+  expect(settled).toHaveBeenCalledTimes(1);
+  // Also for the same world when it is set up anew
+  backend.prepare(world);
+  step();
+  expect(backend.bedLines()).toBe(count);
+  world.setResource('collisionsEnabled', false);
+  step();
+  expect(backend.bedLines()).toBe(0);
+});
+
 test.each(['four_high_anchors', 'slideprinter_hexagon', 'slideprinter_multi_unit', 'slideprinter_single_pinholes'])('%s has no line that can meet the bed, whatever its size', name => {
   for (const half of [.03, .3, .725]) {
     const made = machine(name, { bounds: { minX: -half, maxX: half, minY: -half, maxY: half } }), backend = made.world.getResource('cableSolverBackend');
     const read = backend.lineContacts.bind(backend);
+    if (half === .3) backend.prepare(made.step().world);
     let bent = 0;
     made.bends = () => { const bends = read(); bent += bends.size; return bends; };
     heightWhenPushed(made, 2, 3);
