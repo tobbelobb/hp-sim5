@@ -678,11 +678,32 @@ impl Contacts {
     }
     /// Whether a line that can touch things may be inside `block`.
     pub fn inside(&self, cables: &[Cable], block: &Block) -> bool {
-        self.bed.is_some() && (self.outdated || self.spans.iter().any(|span| {
+        let Some(bed) = self.bed else { return false };
+        self.outdated || self.spans.iter().any(|span| {
             let (a, b) = (cables[span.path].point(span.segment, 0), cables[span.path].point(span.segment, 1));
             let beside = |k: usize| a[k].min(b[k]) > block.high[k] || a[k].max(b[k]) < block.low[k];
-            !(beside(0) || beside(1) || a[2].min(b[2]) > block.top) && block.clearance(a, b) <= 0.0
-        }))
+            !(beside(0) || beside(1) || a[2].min(b[2]) > block.top)
+                && block.clearance(a, b) <= 0.0
+                // Lines that end inside the bed touch nothing.
+                && bed.depth(a).max(bed.depth(b)) <= 0.0
+        })
+    }
+    /// These contacts as a start for `look`, to show where the lines bend now
+    /// and round what the solver has not been told of yet. None without a bed.
+    pub fn seen(&self) -> Option<Self> {
+        let spans = |list: &[Span]| {
+            let mut spans = list.to_vec();
+            for span in &mut spans {
+                span.leg = UNSEEN;
+                span.legs.fill(UNSEEN);
+                span.pieces.clear();
+            }
+            spans
+        };
+        self.bed.map(|_| Self {
+            bed: self.bed, friction: self.friction, outdated: self.outdated,
+            spans: spans(&self.spans), imported: spans(&self.imported), ..Self::default()
+        })
     }
     /// The print has grown inside `block`.
     pub fn beware(&mut self, block: &Block) {
@@ -871,9 +892,10 @@ impl Contacts {
             }
         }
     }
-    /// Reads `export`'s values back. None if they are not from this path.
-    pub fn import(&self, p: usize, cable: &Cable, mut data: &[f64]) -> Option<Vec<Span>> {
-        const CONTACT: usize = 13;
+    /// Reads `export`'s values back. None if they are not from this path. The
+    /// first version did not tell which contacts are on the print: none were.
+    pub fn import(&self, p: usize, cable: &Cable, mut data: &[f64], first_version: bool) -> Option<Vec<Span>> {
+        let contact_len = if first_version { 12 } else { 13 };
         const PIECE: usize = 6;
         let mut spans = Vec::new();
         while !data.is_empty() {
@@ -884,7 +906,7 @@ impl Contacts {
                 return None;
             }
             let (segment, count) = (segment as usize, count as usize);
-            let size = count * CONTACT + (count + 1) * PIECE;
+            let size = count * contact_len + (count + 1) * PIECE;
             if rest.len() < size {
                 return None;
             }
@@ -892,16 +914,16 @@ impl Contacts {
             data = after;
             let mut span = Span::new(p, segment, cable.jo(segment));
             span.loan = loan;
-            for c in own[..count * CONTACT].chunks(CONTACT) {
+            for c in own[..count * contact_len].chunks(contact_len) {
                 if ![STICK, LEFT, RIGHT, FREE].contains(&c[11]) {
                     return None;
                 }
                 let mut contact = Contact::new(v(c, 0), v(c, 3), v(c, 6), [c[9], c[10]]);
                 contact.slip = c[11];
-                contact.printed = c[12] != 0.0;
+                contact.printed = c.get(12).is_some_and(|&printed| printed != 0.0);
                 span.contacts.push(contact);
             }
-            for value in own[count * CONTACT..].chunks(PIECE) {
+            for value in own[count * contact_len..].chunks(PIECE) {
                 let mut record: [f64; SEGMENT] = cable.data[span.offset..span.offset + SEGMENT].try_into().unwrap();
                 (record[seg::REST], record[seg::LAMBDA], record[seg::TENSION], record[seg::TRANSFER]) =
                     (value[0], value[1], value[2], value[3]);

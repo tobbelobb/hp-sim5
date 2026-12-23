@@ -170,8 +170,8 @@ profiling, for example under callgrind with the `profiling` cargo profile.
 touch: an upright block with a friction coefficient. Without one, nothing below runs.
 `raise_print` adds what is printed on it, as the height of each 1 mm cell that got higher
 (`print_relief.rs`), solid from there down to the bed. `lines_inside` tells whether a line is in a
-given block. hp-sim-3d raises the print only once a line is within 10 cm of it, and until then a
-print costs about 0.1 µs per step.
+given block. hp-sim-3d raises the print only once a line is less than 10 cm beside it and 3 cm
+above it, and until then a print costs about 0.1 µs per step.
 
 `line_contact.rs` splits a free span where it meets an edge of these, for the length
 of a step. The new link acts as a guide with friction, so the solver needs no new
@@ -201,9 +201,12 @@ tension against capstan friction, sliding, release and material conservation.
 over random prints without a failed step or a gain in energy.
 
 Pictures can show lines bent over things that they do not touch in the solver.
-`show_line_contact` gives the bed for that, and `line_bends` finds where the lines bend, by the
-same rules. This runs only when it is called, once per picture, and never touches the physics. A picture where no line has come near anything new takes 1–2 µs. `tests/line_print.rs`
-moves 1000 lines over random prints and finds none deeper in than two cells.
+`show_line_contact` gives the bed for that and `raise_shown_print` the print, and `line_bends`
+finds where the lines bend, by the same rules. Lines that touch things in the solver go the same
+way there, and also round what the solver has not been told of yet. This runs only when it is
+called, once per picture, and never touches the physics. A picture where no line has come near
+anything new takes 1–2 µs, or 6 µs where lines can touch things in the solver.
+`tests/line_print.rs` moves 1000 lines over random prints and finds none deeper in than two cells.
 
 ## Numerical methods
 

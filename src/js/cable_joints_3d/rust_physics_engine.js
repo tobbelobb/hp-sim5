@@ -1,6 +1,6 @@
 import * as ecs from './ecs.js';
 import { bedSize, LINE_FRICTION, LINE_RADIUS } from './print_bed.js';
-import { printOn, printRelief } from './print_relief.js';
+import { highest, printOn, printRelief } from './print_relief.js';
 import { CableLinkComponent, CableJointComponent, CablePathComponent, SwivelPulleyComponent } from './cable_joints_core.js';
 import { SpoolStateComponent } from '../../../hp-sim-3d/app/hangprinter_spools.js';
 import { StepperMotorComponent } from '../../../hp-sim-3d/app/hangprinter_stepper_motor.js';
@@ -27,10 +27,10 @@ export const CONTACT_LAYOUT = Object.freeze({
 const kinds = ['attachment', 'rolling', 'pinhole', 'hybrid', 'hybrid-attachment'];
 const putV = (a, o, v) => { if (v) a.set([v.x, v.y, v.z], o); };
 const putQ = (a, o, q) => { if (q) a.set([q.x, q.y, q.z, q.w], o); };
-// The solver takes in what is printed only when a line is this close to it (m).
-// It looks once in so many steps, so that a run comes out the same however it is
-// drawn or batched.
-const NEAR = .1, LOOK_STEPS = 64, PRINT_STEPS = 128;
+// The solver takes in what is printed only when a line is this close beside or
+// above it (m). It looks once in so many steps, and then more seldom, so that a
+// run comes out the same however it is drawn or batched.
+const BESIDE = .1, ABOVE = .03, LOOK_STEPS = 32, PRINT_STEPS = 128;
 const NO_CONTACTS = { bends: new Map(), tensions: new Map() };
 export class RustPhysicsEngine {
   fullEngine = true;
@@ -46,7 +46,8 @@ export class RustPhysicsEngine {
     this.lineBed = undefined;
     this.contactsRead = null; // see _readLineContacts
     this.bendsRead = null; // see lineBends
-    this.printSent = null; // see _sendPrint
+    this.print = null; // the one the solver looks at
+    this.printSent = this.printShown = null; // see _sendPrint
     this.printDue = 0; // steps until the solver takes in the print again
   }
   refreshMemory() { this.transport.refresh?.(this.regions); }
@@ -124,8 +125,7 @@ export class RustPhysicsEngine {
     const encode = arr => Array.from(arr, v => Number.isFinite(v) ? v : String(v));
     const regions = this.regions.map(region => encode(region.data));
     const spoolStates = this.pathIds.map((_, p) => encode(this.transport.exportSpoolState?.(p) ?? []));
-    const print = this.lineBed === undefined ? undefined : { raises: this.printSent?.count ?? 0, due: this.printDue };
-    return { formatVersion: 4, regions, spoolStates, print };
+    return { formatVersion: 4, regions, spoolStates, print: this._savePrint() };
   }
   // Restore a checkpoint produced by `exportCheckpoint()`. Throws on mismatched shapes or corrupt spool state.
   importCheckpoint(checkpoint) {
@@ -137,6 +137,10 @@ export class RustPhysicsEngine {
     if (checkpoint.regions.length !== this.regions.length) {
       throw new Error(`Checkpoint region count mismatch: ${checkpoint.regions.length} vs ${this.regions.length}`);
     }
+    if (checkpoint.print && !(Array.isArray(checkpoint.print.cells) && checkpoint.print.cells.length % 3 === 0
+        && checkpoint.print.cells.every(Number.isFinite) && Number.isInteger(checkpoint.print.due))) {
+      throw new Error('Invalid print in checkpoint');
+    }
     const decode = arr => Float64Array.from(arr, v => typeof v === 'string' ? Number(v) : v);
     for (let i = 0; i < this.regions.length; i++) {
       if (checkpoint.regions[i].length !== this.regions[i].data.length) {
@@ -145,12 +149,7 @@ export class RustPhysicsEngine {
       this.regions[i].data.set(decode(checkpoint.regions[i]));
     }
     // The spool states hold the contacts of lines with this bed and print.
-    this._syncLineContact(this.world, this._touchable(this.world));
-    this.contactsRead = this.bendsRead = null;
-    if (this.printSent) this.transport.clearPrint();
-    this.printSent = null;
-    this.printDue = checkpoint.print?.due ?? 0;
-    if (checkpoint.print && this.lineBed !== undefined) this._sendPrint(printRelief(this.world), checkpoint.print.raises);
+    this._restorePrint(checkpoint.print);
     if (Array.isArray(checkpoint.spoolStates)) {
       if (checkpoint.spoolStates.length !== this.pathIds.length) {
         throw new Error(`Checkpoint spoolStates count mismatch: ${checkpoint.spoolStates.length} vs ${this.pathIds.length}`);
@@ -203,11 +202,12 @@ export class RustPhysicsEngine {
     this.syncSpoolHistory(this.world);
     this.unbind();
     this.transport.destroy();
-    this.activeContact = null; this.lineBed = undefined; this.contactsRead = this.bendsRead = this.printSent = null; this.printDue = 0;
+    this.activeContact = null; this.lineBed = undefined; this.contactsRead = this.bendsRead = this.print = this.printSent = this.printShown = null; this.printDue = 0;
     this.regions = []; this.revision = -1; this.world = null; this.pathIds = []; this.pathIndices = new WeakMap();
     this._spoolParamCache = null; this._lazyResourcesInstalled = false;
   }
   prepare(world) {
+    const print = world === this.world ? this._savePrint() : undefined;
     this.dispose(); this.world = world;
     // Cable/path entities have no body record. All physical entities, including
     // bodies, sensors and potential splitters, belong to the Rust world.
@@ -319,6 +319,7 @@ export class RustPhysicsEngine {
     this.optionsRegion = this.region(this.transport.options(), () => this.transport.options());
     this.bindingRegion = this.entityRegion;
     this.bindEntities(); this.syncPaths(world);
+    if (print) this._restorePrint(print);
     this.topologyVersion = 0;
     this.revision = world.structureVersion; this.dirty = false;
   }
@@ -530,23 +531,46 @@ export class RustPhysicsEngine {
   }
   // Before a step in which lines touch things.
   _syncPrint(world) {
-    if (this.printDue > 0) return;
-    const print = printOn(world), [x0, y0, x1, y1, top] = print.glance();
-    const near = top > 0 && this.transport.linesInside?.(x0 - NEAR, y0 - NEAR, x1 + NEAR, y1 + NEAR, top + NEAR);
+    if (this.printDue > 0 && !this.print?.replaced) return;
+    if (!this.print?.extruder || this.print.replaced) this.print = printOn(world);
+    const { print, printSent } = this, [x0, y0, x1, y1, top] = print.glance();
+    const near = top > 0 && this.transport.linesInside?.(x0 - BESIDE, y0 - BESIDE, x1 + BESIDE, y1 + BESIDE, top + ABOVE);
     this.printDue = near ? PRINT_STEPS : LOOK_STEPS;
-    if (near || (this.printSent && this.printSent.relief !== print)) this._sendPrint(print.follow());
+    if (near || (printSent && printSent.relief !== print)) this._sendPrint(print.follow());
   }
-  // Brings the engine's print up to the first `count` raises of this one.
-  _sendPrint(relief, count = relief.count) {
-    const { transport, printSent } = this;
+  // Brings a print in the engine up to this one: the solver's, or the one shown.
+  _sendPrint(relief, shown = false) {
+    const { transport } = this, key = shown ? 'printShown' : 'printSent', sent = this[key], known = sent?.relief === relief;
     if (!transport.raisePrint) return;
-    if (printSent && printSent.relief !== relief) transport.clearPrint();
-    const from = printSent?.relief === relief ? printSent.count : 0, to = Math.min(count, relief.count);
-    if (to > from) {
-      transport.raisePrint(relief.since(from, to));
+    if (sent && !known) transport.clearPrint(shown);
+    const { count } = relief, from = known ? sent.count : 0;
+    if (count > from) {
+      transport.raisePrint(relief.since(from), shown);
       this.refreshMemory();
     }
-    if (printSent?.relief !== relief || to > from) this.printSent = { relief, count: to };
+    if (!known || count > from) this[key] = { relief, count, cells: known ? sent.cells : undefined };
+  }
+  // The print that the solver has, and when it looks again, so that another
+  // engine can go on from here. The scene there may have none of the beads.
+  _savePrint() {
+    if (this.lineBed === undefined) return undefined;
+    const { relief, count, cells = [] } = this.printSent ?? {};
+    return { cells: highest(cells, relief?.since(0, count) ?? []), due: this.printDue };
+  }
+  _restorePrint(saved) {
+    const { transport, world } = this;
+    this._syncLineContact(world, this._touchable(world));
+    this.contactsRead = this.bendsRead = null;
+    if (this.printSent) transport.clearPrint(false);
+    this.printSent = null;
+    this.printDue = saved?.due ?? 0;
+    if (!saved?.cells.length || this.lineBed === undefined || !transport.raisePrint) return;
+    const relief = printOn(world), { cells } = saved;
+    if (this.printShown) transport.clearPrint(true);
+    for (const shown of [false, true]) transport.raisePrint(Float64Array.from(cells), shown);
+    this.refreshMemory();
+    this.printSent = { relief, count: 0, cells };
+    this.printShown = { relief, count: 0 };
   }
   // Where the solver bends free spans over things they touch: by joint, the
   // points in order from end A to end B as flat xyz. Never changed afterwards.
@@ -573,20 +597,19 @@ export class RustPhysicsEngine {
     return { bends, tensions };
   }
   // Like lineContacts, for pictures: where lines bend over the bed and the
-  // print, also when they touch nothing in the solver. It costs nothing until
-  // asked for, and changes no physics.
+  // print as they are now, also when they touch nothing in the solver. It costs
+  // nothing until asked for, and changes no physics.
   lineBends() {
-    if (this.lineBed !== undefined) return this.lineContacts();
     const { world, observationVersion: version, transport } = this;
     if (!world || !transport.lineBends) return NO_CONTACTS.bends;
     const bounds = world.resources.partBounds ?? null, relief = printRelief(world), { count } = relief, last = this.bendsRead;
     if (last?.version === version && last.bounds === bounds && last.relief === relief && last.count === count) return last.bends;
-    if (!last || last.bounds !== bounds) {
+    if (this.lineBed === undefined && (!last || last.bounds !== bounds)) {
       const { x, y } = bedSize(bounds);
       if (!last) transport.showLineContact(0, 0, 0, 0);
       transport.showLineContact(x / 2 + LINE_RADIUS, y / 2 + LINE_RADIUS, LINE_RADIUS, LINE_FRICTION);
     }
-    this._sendPrint(relief);
+    this._sendPrint(relief, true);
     const { bends } = this._decodeBends(transport.lineBends());
     this.refreshMemory();
     this.bendsRead = { version, bounds, relief, count, bends };

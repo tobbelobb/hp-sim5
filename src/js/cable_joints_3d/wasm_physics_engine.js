@@ -50,14 +50,14 @@ export class WasmPhysicsEngine extends RustPhysicsEngine {
         exports.engine_show_line_contact?.(handle, halfX, halfY, top, friction);
       },
       linesInside: (...block) => exports.engine_lines_inside?.(handle, ...block) !== 0,
-      raisePrint(cells) {
+      raisePrint(cells, shown = false) {
         if (!exports.engine_raise_print || !cells.length) return;
         const ptr = exports.alloc_buffer(cells.length);
         new Float64Array(exports.memory.buffer, ptr, cells.length).set(cells);
-        exports.engine_raise_print(handle, ptr, cells.length);
+        exports.engine_raise_print(handle, ptr, cells.length, +shown);
         exports.free_buffer(ptr, cells.length);
       },
-      clearPrint() { exports.engine_clear_print?.(handle); },
+      clearPrint(shown = false) { exports.engine_clear_print?.(handle, +shown); },
       lineBends() {
         const len = exports.engine_line_bends?.(handle) >>> 0;
         return len ? new Float64Array(exports.memory.buffer, exports.engine_line_bends_data(handle), len).slice() : new Float64Array(0);

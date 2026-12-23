@@ -42,7 +42,7 @@ impl Line {
                 }
             }
         }
-        self.w.raise_print(&cells);
+        self.w.raise_shown_print(&cells);
     }
     /// The line as it is shown, with its ends moved there in small steps.
     fn go(&mut self, a: P, b: P) -> Vec<P> {
@@ -218,7 +218,7 @@ fn stray_cells_are_left_out() {
     let mut line = Line::new([-0.3, 0.0, 0.05], [0.3, 0.0, 0.05]);
     line.raise(|x, y| if x.abs() < 0.01 && y.abs() < 0.1 { 0.06 } else { 0.0 });
     for cell in [[2097120.0, 2097120.0, 0.1], [-1e30, 0.0, 0.1], [0.0, f64::NAN, 0.1], [0.0, 0.0, f64::NAN], [0.0, 0.0, f64::INFINITY]] {
-        line.w.raise_print(&cell);
+        line.w.raise_shown_print(&cell);
     }
     let shown = line.go([-0.3, 0.0, 0.05], [0.3, 0.0, 0.05]);
     let highest = shown.iter().map(|p| p[2]).fold(0.0, f64::max);

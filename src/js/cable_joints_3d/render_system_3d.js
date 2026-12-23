@@ -1582,7 +1582,7 @@ export class RenderSystem3D {
 // keeps lines out of things always, and Simple when the solver does.
 function drawnBends(world, realistic) {
   const backend = world.getResource('cableSolverBackend');
-  return realistic ? backend?.lineBends?.() : backend?.lineContacts?.();
+  return realistic || linesTouch(world) ? backend?.lineBends?.() : backend?.lineContacts?.();
 }
 
 function getExtrusionPoint(extrusion, extruderComp = null) {
