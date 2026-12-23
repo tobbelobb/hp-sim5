@@ -7,12 +7,12 @@ import { LINE_RADIUS } from './print_bed.js';
 
 export const CELL = .001; // m
 const SIDE = 32, TILE = SIDE * CELL, LEAST = 2e-5, WIDTH = .0008;
-// Beads farther out (m) or wider than this are mistakes.
-const FAR = 16, WIDEST = .05;
+// Beads farther out (m), higher or wider than this are mistakes.
+const FAR = 16, TALLEST = 1e3, WIDEST = .05;
 const key = (x, y) => (x + 32768) * 65536 + y + 32768;
 
 const topOf = ({ pos, landedPos, beadHeight }) => (landedPos ? landedPos[2] + beadHeight / 2 : pos[2]);
-const sound = (x, y, top) => top > 0 && top < 1e3 && Math.abs(x) < FAR && Math.abs(y) < FAR;
+const sound = (x, y, top) => top > 0 && top < TALLEST && Math.abs(x) < FAR && Math.abs(y) < FAR;
 
 // The heights at one moment.
 export class Heights {
@@ -126,6 +126,12 @@ export class PrintRelief {
     }
   }
 
+  // Takes in raises from elsewhere, as column, row and height.
+  _take(cells) {
+    for (let i = 0; i < cells.length; i += 3) if (this.now.raise(cells[i], cells[i+1], cells[i+2])) this._note(cells[i], cells[i+1], cells[i+2]);
+    return this.count;
+  }
+
   _note(i, j, top) {
     const at = 4 * (this.count - 1);
     if (at === this.raises.length) {
@@ -183,17 +189,27 @@ export function cutsPrint(print, points, count) {
 
 const reliefs = new WeakMap(), nothing = new PrintRelief([]);
 
-// The highest raise of each cell among these, as column, row and height.
-export function highest(...lists) {
+// The highest of these raises for each cell, as column, row and height.
+export function highest(raises) {
   const cells = new Map();
-  for (const list of lists) {
-    for (let i = 0; i < list.length; i += 3) {
-      const at = key(list[i], list[i+1]), cell = cells.get(at);
-      if (!cell) cells.set(at, [list[i], list[i+1], list[i+2]]);
-      else cell[2] = Math.max(cell[2], list[i+2]);
-    }
-  }
+  for (let i = 0; i < raises.length; i += 3) cells.set(key(raises[i], raises[i+1]), [raises[i], raises[i+1], raises[i+2]]);
   return [...cells.values()].flat();
+}
+export const areCells = list => Array.isArray(list) && list.length % 3 === 0
+  && list.every((value, i) => (i % 3 === 2 ? value > 0 && value < TALLEST : Number.isInteger(value) && Math.abs(value) < 16384)); // as in the engine
+export const areBounds = list => list === null || Array.isArray(list) && list.length === 5 && list.every(Number.isFinite);
+
+// Gives a scene the print of a checkpoint: what the solver had, and the rest. The
+// scene may have the beads behind it, or not. `count` tells how many raises the
+// solver had.
+export function restorePrint(world, { sent, rest, bounds }) {
+  const { beads, extruder } = printOn(world);
+  if (!extruder) return { relief: nothing, count: 0 };
+  const relief = Object.assign(new PrintRelief(beads), { extruder }), count = relief._take(sent);
+  relief._take(rest);
+  if (bounds) relief.bounds.set(bounds);
+  reliefs.set(beads, relief);
+  return { relief, count };
 }
 
 // The print in a scene, up to now.

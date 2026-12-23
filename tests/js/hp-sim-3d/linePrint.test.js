@@ -405,22 +405,54 @@ test('a restored machine goes on exactly as it did, with lines on a growing prin
     }
     expect(after.pop()).toEqual(after.pop());
   }
-  expect(() => hp4.backend.importCheckpoint({ ...copy, print: { cells: [1, 2], due: 0 } })).toThrow('Invalid print');
+  const { print } = copy;
+  for (const bad of [{ sent: [1, 2] }, { rest: [1.5, 2, .1] }, { rest: [1, 2, -3] }, { bounds: [1] }, { due: 1e20 }, { due: -1 }, { due: .5 }]) {
+    expect(() => hp4.backend.importCheckpoint({ ...copy, print: { ...print, ...bad } })).toThrow('Invalid print');
+  }
 });
 
-test('a checkpoint takes the print along to a machine without one', () => {
-  const hp4 = machine({ collisions: true, bounds: null }).step(5), id = postAt(hp4);
-  hp4.step(130);
-  const bends = new Map(hp4.backend.lineContacts()), saved = JSON.parse(JSON.stringify(hp4.backend.exportCheckpoint()));
-  expect(bends.size).toBe(2);
-  for (const options of [{}, { cableSolverBackend: new WasmPhysicsEngine(wasm) }]) {
-    const other = machine({ collisions: true, bounds: null, ...options }).step();
-    other.backend.importCheckpoint(saved);
-    expect(other.backend.lineContacts().get(id)).toEqual(bends.get(id));
-    expect(other.bends().size).toBe(2);
-    expect(other.backend.exportCheckpoint().print).toEqual(saved.print);
-    for (let i = 0; i < 200; ++i) other.backend.stepPhysics(other.world, other.dt);
-    expect(other.backend.lineContacts().size).toBe(2);
+const onWasm = () => ({ cableSolverBackend: new WasmPhysicsEngine(wasm) });
+const saved = hp4 => JSON.parse(JSON.stringify(hp4.backend.exportCheckpoint()));
+// Lines that bend in the solver, and in pictures
+const bent = hp4 => [hp4.backend.lineContacts().size, hp4.bends().size];
+
+test.each([['the solver had', 130], ['the solver was not told of yet', 0]])('a checkpoint takes a print that %s along to a machine without one', (_, steps) => {
+  const hp4 = machine({ collisions: true, bounds: null }).step(5);
+  postAt(hp4);
+  hp4.step(steps);
+  const checkpoint = saved(hp4), others = [{}, onWasm()].map(options => {
+    const other = machine({ collisions: true, bounds: null, ...options }).step(3);
+    other.backend.importCheckpoint(checkpoint);
+    expect(saved(other).print).toEqual(checkpoint.print);
+    expect(bent(other)).toEqual([steps ? 2 : 0, 2]);
+    return other;
+  });
+  const [own, native, wasmOne] = [hp4, ...others].map(({ backend, world, dt }) => {
+    for (let i = 0; i < 200; ++i) backend.stepPhysics(world, dt);
+    return [lines({ world, joint: id => world.getComponent(id, CableJointComponent) }), backend.lineContacts()];
+  });
+  expect(own[1].size).toBe(2);
+  expect(native).toEqual(own);
+  expect(wasmOne[1].size).toBe(2);
+  // One without a print takes it away again.
+  others[0].backend.importCheckpoint(saved(machine({ collisions: true, bounds: null }).step(3)));
+  expect(bent(others[0])).toEqual([0, 0]);
+  expect(bent(others[0].step(200))).toEqual([0, 0]);
+});
+
+test('a print is kept while Collisions is off', () => {
+  const hp4 = machine({ collisions: true, bounds: null }).step(5);
+  postAt(hp4);
+  const checkpoint = saved(hp4.step(130)), other = machine({ bounds: null }).step(3), third = machine({ bounds: null }).step(3);
+  other.backend.importCheckpoint(checkpoint);
+  expect(bent(other)).toEqual([0, 2]);
+  other.backend.prepare(other.world);
+  expect(bent(other)).toEqual([0, 2]);
+  third.backend.importCheckpoint(saved(other));
+  for (const machine of [other, third]) {
+    expect(bent(machine.step(50))).toEqual([0, 2]);
+    machine.world.setResource('collisionsEnabled', true);
+    expect(bent(machine.step(50))).toEqual([2, 2]);
   }
 });
 
@@ -439,6 +471,14 @@ test('an engine that is prepared again goes on with the same print, at the same 
   expect(counts[0]).toBe(0);
   expect(counts[99]).toBe(2);
   expect(run(true)).toEqual(counts);
+  // It does not bring back a print that is gone.
+  const hp4 = machine({ collisions: true, bounds: null }).step(5);
+  postAt(hp4);
+  expect(bent(hp4.step(130))).toEqual([2, 2]);
+  hp4.world.getComponent(hp4.world.query([ExtruderComponent])[0], ExtruderComponent).extrusions = [];
+  hp4.backend.prepare(hp4.world);
+  expect(bent(hp4.step())).toEqual([0, 0]);
+  expect(bent(hp4.step(200))).toEqual([0, 0]);
 });
 
 test.each([true, false])('Realistic shows lines out of a print at once, also before the solver knows: %s', collisions => {
