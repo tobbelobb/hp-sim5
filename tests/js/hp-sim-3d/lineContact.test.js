@@ -6,7 +6,7 @@ import { PrintTrack } from '../../../hp-sim-3d/app/printTrack.js';
 import { MAX_DRAPE_POINTS } from '../../../src/js/cable_joints_3d/cable_drape.js';
 import { CableJointComponent, CablePathComponent } from '../../../src/js/cable_joints_3d/cable_joints_core.js';
 import { LineSurfaces } from '../../../src/js/cable_joints_3d/line_surfaces.js';
-import { bedSize, LINE_RADIUS } from '../../../src/js/cable_joints_3d/print_bed.js';
+import { bedSize, LINE_RADIUS, linesTouch } from '../../../src/js/cable_joints_3d/print_bed.js';
 import { RenderSystem3D } from '../../../src/js/cable_joints_3d/render_system_3d.js';
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
 
@@ -96,8 +96,9 @@ test('the bed edge pulls on the machine: a bent line is longer, and its tension 
   expect(Math.hypot(...segment.force_vector_n)).toBeCloseTo(tensions[0], 9);
 });
 
-test('a restored checkpoint shows its own bends at once', () => {
-  const hp4 = machine('hp4').step(50), backend = hp4.world.getResource('cableSolverBackend');
+test.each(['native', 'Wasm'])('a restored checkpoint shows its own bends at once: %s', kind => {
+  const hp4 = machine('hp4', kind === 'Wasm' ? { cableSolverBackend: new WasmPhysicsEngine(wasm) } : {}).step(50);
+  const backend = hp4.world.getResource('cableSolverBackend');
   const checkpoint = backend.exportCheckpoint(), bends = new Map(hp4.bends());
   hp4.world.setResource('collisionsEnabled', false);
   hp4.step();
@@ -106,6 +107,14 @@ test('a restored checkpoint shows its own bends at once', () => {
   expect(hp4.bends()).not.toEqual(bends);
   backend.importCheckpoint(checkpoint);
   expect(hp4.bends()).toEqual(bends);
+  // Also when the lines could not touch the bed until now
+  hp4.world.setResource('collisionsEnabled', false);
+  hp4.step();
+  expect(hp4.bends().size).toBe(0);
+  hp4.world.setResource('collisionsEnabled', true);
+  backend.importCheckpoint(checkpoint);
+  expect(hp4.bends()).toEqual(bends);
+  expect(backend.exportCheckpoint().spoolStates).toEqual(checkpoint.spoolStates);
 });
 
 test('the pull that a mover reports points at the nearest bend', () => {
@@ -135,10 +144,16 @@ test('a replay shows each line bent as it was', () => {
   hp4.world.setResource('collisionsEnabled', false);
   hp4.step(20);
   track.capture(.08, true);
-  const shown = index => track.seek(index).getResource('cableSolverBackend').lineContacts();
-  expect(shown(1)).toEqual(before);
-  expect(before.size).toBeGreaterThan(0);
-  expect(shown(2).size).toBe(0);
+  // Whatever the setting is now
+  for (const now of [false, true]) {
+    hp4.world.setResource('collisionsEnabled', now);
+    const shown = index => track.seek(index).getResource('cableSolverBackend').lineContacts();
+    expect(shown(1)).toEqual(before);
+    expect(linesTouch(track.seek(1))).toBe(true);
+    expect(before.size).toBeGreaterThan(0);
+    expect(shown(2).size).toBe(0);
+    expect(linesTouch(track.seek(2))).toBe(false);
+  }
 });
 
 test('a line that touches nothing passes through', () => {
