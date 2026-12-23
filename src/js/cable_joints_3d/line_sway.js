@@ -1,4 +1,5 @@
 import { MAX_DRAPE_POINTS, sagShare, tautLength, writeDrapedCable } from './cable_drape.js';
+import { cutsPrint } from './print_relief.js';
 
 // How a tight or nearly tight line moves. The solver's lines have no mass, so
 // their slack and tension can change from one step to the next, and a hair of
@@ -109,16 +110,26 @@ export class LineSway {
 
   // Like writeDrapedCable
   write(points, lengths, surfaces) {
-    const { sag, swing, down, before, left } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
+    const { sag, swing, down, left } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint;
     const taut = tautLength(a, b, surfaces), depth = Math.max(0, sag[0] * down[0] + sag[1] * down[1] + sag[2] * down[2]);
     const count = writeDrapedCable(points, lengths, a, b, taut + sagShare(a, b, surfaces.bends) * 8 / 3 * depth * depth / taut, surfaces);
     // What is not sag: added as half a wave, or as the shape from before
     const [sx, sy, sz] = X.map(c => this.free * (sag[c] - depth * down[c] + this.shown * swing[c]));
     if (Math.hypot(sx, sy, sz) < UNSEEN && !left) return count;
 
-    const { floorZ, bed, print } = surfaces, total = lengths[count - 1] || 1;
     shape.set(points.subarray(0, 3 * count));
     along.set(lengths.subarray(0, count));
+    // A wall beside the line leaves less room for it.
+    for (let share = 1; ; share = share > .2 ? share / 2 : 0) {
+      const used = this._move(points, lengths, count, surfaces, share * sx, share * sy, share * sz, share * left);
+      if (!share || !surfaces.print || !cutsPrint(surfaces.print, points, used)) return used;
+    }
+  }
+
+  // Writes the `count` points in `shape`, moved sideways and towards the shape
+  // from before by the share `left`.
+  _move(points, lengths, count, { floorZ, bed, print }, sx, sy, sz, left) {
+    const { before } = this, { attachmentPointA_world: a, attachmentPointB_world: b } = this.joint, total = along[count - 1] || 1;
     let used = 1;
     for (let i = 1, k = 3; i < count; ++i, k += 3) {
       const from = along[i-1], parts = Math.ceil(PARTS * (along[i] - from) / total) || 1;

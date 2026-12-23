@@ -179,8 +179,8 @@ impl Contact {
     pub(super) fn on_print(at: V, out: V) -> Self {
         Self { printed: true, ..Self::new(at, [0.0; 3], out, [f64::NEG_INFINITY, f64::INFINITY]) }
     }
-    /// Like `hold`, on the print. False when the line no longer presses on it,
-    /// or has slid off.
+    /// Holds the line on the print. False when it no longer presses on it, or has
+    /// slid off.
     fn cling(&mut self, before: V, after: V, ground: &Ground) -> bool {
         let along = norm(sub(after, before));
         let out = sub(self.out, scale(along, dot(self.out, along)));
@@ -195,7 +195,7 @@ impl Contact {
         }
         self.edge = norm(cross(along, out));
         let was = self.at;
-        if !self.slide(before, after, ground.friction) {
+        if !self.hold(before, after, ground.friction) {
             return false;
         }
         // The print that holds it is right below a top, and right behind a side.
@@ -218,12 +218,6 @@ impl Contact {
     /// Moves the line along the edge until friction holds it, given its
     /// neighbouring points. False when it comes off the edge.
     fn hold(&mut self, before: V, after: V, friction: f64) -> bool {
-        // Pressed into the corner, the line pulls against both faces. Faces
-        // are square to the axes.
-        let pull = add(norm(sub(before, self.at)), norm(sub(after, self.at)));
-        (0..3).all(|k| self.out[k] == 0.0 || pull[k] * self.out[k] < 0.0) && self.slide(before, after, friction)
-    }
-    fn slide(&mut self, before: V, after: V, friction: f64) -> bool {
         let here = dot(self.at, self.edge);
         // Each neighbour as its distance from the edge and its place along it.
         let legs = [before, after].map(|p| {
@@ -243,6 +237,11 @@ impl Contact {
             (along, across)
         };
         let (along, across) = pull(here);
+        // Pressed into the corner, the line pulls against both faces. Faces
+        // of the bed are square to the axes, and `cling` looks after the print.
+        if !self.printed && (0..3).any(|k| self.out[k] != 0.0 && across[k] * self.out[k] >= 0.0) {
+            return false;
+        }
         if along.abs() <= friction * length(across) {
             return true;
         }
@@ -411,17 +410,26 @@ impl Span {
         self.bend(k + 1, ends, ground);
         self.bend(k, ends, ground);
     }
-    /// Whether the straight line between the ends is clear of everything. If
-    /// so, notes how far they can move before it can touch.
+    /// Whether the straight line between the ends is clear of everything, or
+    /// at most grazes it. Notes how far they can move before it can touch.
     fn clear(&mut self, ends: &[V; 2], ground: &Ground) -> bool {
+        self.leg = UNSEEN;
         let sunk = ground.sunk(ends);
         let mut clear = if sunk > 0.0 { sunk } else { ground.bed.clearance(ends[0], ends[1]) };
-        if clear > 0.0 && sunk <= 0.0 && !ground.print.is_empty() {
-            let probe = ground.print.probe(ends[0], ends[1], [true; 2], ground.radius);
-            clear = if probe.contact.is_some() { 0.0 } else { clear.min(probe.clear) };
+        if clear <= -SLOP && ground.bed.crossing(ends[0], ends[1]).is_some() {
+            return false;
         }
-        self.leg = if clear > 0.0 { Leg { seen: *ends, reach: clear * clear } } else { UNSEEN };
-        clear > 0.0
+        if sunk <= 0.0 && !ground.print.is_empty() {
+            let probe = ground.print.probe(ends[0], ends[1], [true; 2], ground.radius);
+            if probe.contact.is_some() {
+                return false;
+            }
+            clear = clear.min(probe.clear);
+        }
+        if clear > 0.0 {
+            self.leg = Leg { seen: *ends, reach: clear * clear };
+        }
+        true
     }
     /// Moves, drops and adds contacts to suit where the ends are now.
     fn trace(&mut self, ends: &[V; 2], ground: &Ground) {

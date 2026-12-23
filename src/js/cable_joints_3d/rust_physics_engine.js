@@ -140,6 +140,9 @@ export class RustPhysicsEngine {
     // The spool states hold the contacts of lines with this bed.
     this._syncLineContact(this.world, this._touchable(this.world));
     this.contactsRead = null;
+    // Pictures start afresh, print and all.
+    if (this.bendsRead) this.transport.clearPrint();
+    this.bendsRead = null;
     if (Array.isArray(checkpoint.spoolStates)) {
       if (checkpoint.spoolStates.length !== this.pathIds.length) {
         throw new Error(`Checkpoint spoolStates count mismatch: ${checkpoint.spoolStates.length} vs ${this.pathIds.length}`);

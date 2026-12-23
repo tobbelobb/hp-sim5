@@ -7,6 +7,8 @@ import { LINE_RADIUS } from './print_bed.js';
 
 export const CELL = .001; // m
 const SIDE = 32, TILE = SIDE * CELL, LEAST = 2e-5, WIDTH = .0008;
+// Beads farther out (m) or wider than this are mistakes.
+const FAR = 16, WIDEST = .05;
 const key = (x, y) => (x + 32768) * 65536 + y + 32768;
 
 // The heights at one moment.
@@ -78,7 +80,7 @@ export class PrintRelief {
   }
 
   _add(x, y, width, top) {
-    if (!(top > 0) || !Number.isFinite(x + y + width + top)) return;
+    if (!(top > 0 && top < 1e3 && Math.abs(x) < FAR && Math.abs(y) < FAR && width >= 0 && width <= WIDEST)) return;
     // A line is just its centre on this grid, so the bead is wider by its radius.
     const r = width / 2 + LINE_RADIUS, from = Math.floor((y - r) / CELL), to = Math.floor((y + r) / CELL);
     for (let j = from; j <= to; ++j) {
@@ -112,13 +114,36 @@ export class PrintRelief {
   after(beads) {
     if (beads >= this.used) return this.now;
     const { raises, count } = this;
-    if (!this.then || this.then.beads > beads) this.then = new Heights();
-    for (let at = 4 * this.then.count; at < 4 * count && raises[at+3] < beads; at += 4) {
-      this.then.raise(raises[at], raises[at+1], raises[at+2]);
+    if (!this.then || this.then.beads > beads) Object.assign(this.then = new Heights(), { read: 0 });
+    const { then } = this;
+    for (; then.read < 4 * count && raises[then.read + 3] < beads; then.read += 4) {
+      then.raise(raises[then.read], raises[then.read + 1], raises[then.read + 2]);
     }
-    this.then.beads = beads;
-    return this.then;
+    then.beads = beads;
+    return then;
   }
+}
+
+// Steps on the print that a line slides over. Higher ones stop it. In m
+export const CLIMB = .002;
+
+// Whether a point of a line is in the print, by more than a small step.
+// `print` is { heights, up }, with how far above the print the line lies.
+export function inPrint({ heights, up }, x, y, z) {
+  const top = heights.at(x, y);
+  return top > 0 && top + up > z + CLIMB;
+}
+
+// The same for any part of a polyline of xyz triples.
+export function cutsPrint(print, points, count) {
+  const { minX, maxX, minY, maxY, top } = print.heights;
+  for (let i = 1, k = 0; i < count; ++i, k += 3) {
+    const x = points[k], y = points[k+1], z = points[k+2], dx = points[k+3] - x, dy = points[k+4] - y, dz = points[k+5] - z;
+    if (Math.min(z, z + dz) > top || Math.max(x, x + dx) < minX || Math.min(x, x + dx) > maxX || Math.max(y, y + dy) < minY || Math.min(y, y + dy) > maxY) continue;
+    const n = Math.ceil(Math.hypot(dx, dy) / (2 * CELL)) || 1;
+    for (let j = 0; j <= n; ++j) if (inPrint(print, x + dx * j / n, y + dy * j / n, z + dz * j / n)) return true;
+  }
+  return false;
 }
 
 const reliefs = new WeakMap(), nothing = new PrintRelief([]);

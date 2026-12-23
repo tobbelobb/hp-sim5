@@ -24,8 +24,6 @@ const RADIANS_PER_SEGMENT = .04;
 const MISS = 3e-4; // m between the curve and what is drawn. More, and sag comes and goes in jumps.
 const MAX_ARC_SEGMENTS = 24;
 const EPSILON = 1e-9, GRAZE = 1e-7;
-// Prints this far below a straight line can still hold it up when it sags.
-const SAG_ROOM = .1;
 // Steps on the print lower than this are taken as level.
 const LEVEL = 3e-4;
 
@@ -108,12 +106,12 @@ function cross(x, y, ux, uy, width, minX, minY, maxX, maxY) {
 
 // What is printed below the line, as level steps. They are never higher than the
 // straight line: the solver keeps that out of the print, and knows on which side
-// it goes round.
-function crossPrint({ x, y }, ux, uy, width, z0, z1, { heights, up }) {
+// it goes round. The line sags at most `sag`.
+function crossPrint({ x, y }, ux, uy, width, z0, z1, { heights, up }, sag) {
   const steps = [], over = cross(x, y, ux, uy, width, heights.minX, heights.minY, heights.maxX, heights.maxY);
   if (!over) return steps;
   const from = Math.max(0, over.enter), to = Math.min(width, over.leave), chord = s => z0 + (z1 - z0) * s / width;
-  if (Math.min(chord(from), chord(to)) > heights.top + up + SAG_ROOM) return steps;
+  if (Math.min(chord(from), chord(to)) > heights.top + up + sag) return steps;
   let step = null;
   const close = () => {
     if (step) step.z = Math.min(step.z, chord(Math.max(0, step.enter)), chord(Math.min(width, step.leave)));
@@ -163,8 +161,8 @@ function outline(floorZ, bed, steps) {
 }
 
 // The vertical plane through both ends. An end inside the bed or the floor
-// starts from the surface above it.
-function section(start, end, { floorZ, bed, print }) {
+// starts from the surface above it. `spare` is the length beyond straight ones.
+function section(start, end, { floorZ, bed, print }, spare) {
   const dx = end.x - start.x, dy = end.y - start.y;
   const flat = Math.hypot(dx, dy);
   const ux = flat > EPSILON ? dx / flat : 1, uy = flat > EPSILON ? dy / flat : 0;
@@ -172,19 +170,21 @@ function section(start, end, { floorZ, bed, print }) {
   const over = bed && cross(start.x, start.y, ux, uy, width, -bed.halfX, -bed.halfY, bed.halfX, bed.halfY);
   const z0 = Math.max(start.z, over?.enter <= 0 ? bed.z : floorZ);
   const z1 = Math.max(end.z, over?.leave >= width ? bed.z : floorZ);
-  const steps = print ? crossPrint(start, ux, uy, width, z0, z1, print) : [];
+  // As deep as a line pulled down in the middle, with straight legs
+  const sag = Math.sqrt(spare * (2 * Math.hypot(width, z1 - z0) + spare)) / 2 + CELL;
+  const steps = print ? crossPrint(start, ux, uy, width, z0, z1, print, sag) : [];
   return { corners: outline(floorZ, over && { ...over, z: bed.z }, steps), start, end, ux, uy, width, z0, z1 };
 }
 
 // Lays out the shortest line. Returns the length it needs besides that, to
 // come up through the surface where an end is below it.
-function reachAcross(start, end, surfaces) {
+function reachAcross(start, end, surfaces, length = 0) {
   legs = [];
-  const bends = surfaces.bends ?? [];
+  const bends = surfaces.bends ?? [], spare = Math.max(0, length - Math.hypot(end.x - start.x, end.y - start.y, end.z - start.z));
   let from = start, below = 0;
   for (let i = 0; i <= bends.length; i += 3) {
     const to = i < bends.length ? { x: bends[i], y: bends[i+1], z: bends[i+2] } : end;
-    const next = section(from, to, surfaces);
+    const next = section(from, to, surfaces, spare);
     below += next.z0 - from.z + next.z1 - to.z;
     legs.push(next);
     from = to;
@@ -222,7 +222,7 @@ export function sagShare(start, end, bends) {
 //             { heights, up }: see print_relief.js, and how far above the print
 //             the line lies.
 export function writeDrapedCable(points, lengths, start, end, length, surfaces) {
-  reachAcross(start, end, surfaces);
+  reachAcross(start, end, surfaces, length);
 
   let a = TAUT;
   const spare = length - total;

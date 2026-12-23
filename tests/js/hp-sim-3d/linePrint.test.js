@@ -7,7 +7,8 @@ import { CableJointComponent } from '../../../src/js/cable_joints_3d/cable_joint
 import { LineSurfaces } from '../../../src/js/cable_joints_3d/line_surfaces.js';
 import { MovingLines } from '../../../src/js/cable_joints_3d/loose_line.js';
 import { LINE_RADIUS } from '../../../src/js/cable_joints_3d/print_bed.js';
-import { CELL, printRelief } from '../../../src/js/cable_joints_3d/print_relief.js';
+import { CELL, PrintRelief, printRelief } from '../../../src/js/cable_joints_3d/print_relief.js';
+import Vector3 from '../../../src/js/cable_joints_3d/vector3.js';
 import { WasmPhysicsEngine } from '../../../src/js/cable_joints_3d/wasm_physics_engine.js';
 
 const scene = name => fs.readFileSync(`public/usd_scenes/${name}.usda`, 'utf8');
@@ -213,4 +214,59 @@ test('a replay shows each moment with its own print and lines', () => {
     expect(printRelief(shown).after(shown.visibleExtrusions).top).toBeCloseTo(tops[i], 6);
   }
   expect(seen[4].size).toBe(12);
+});
+
+// A line of a scene without an engine, over a print of its own.
+function drawn(a, b, top, inside) {
+  const beads = [], heights = new PrintRelief(beads), surfaces = new LineSurfaces(), lines = new MovingLines();
+  block(beads, ...inside, top);
+  surfaces.update(-.3, WIDE, undefined, heights.follow().now);
+  const line = { entityA: 1, entityB: 2, attachmentPointA_world: new Vector3(...a), attachmentPointB_world: new Vector3(...b), restLength: 0 };
+  const xyz = new Float32Array(3 * MAX_DRAPE_POINTS), along = new Float32Array(MAX_DRAPE_POINTS);
+  return { line, draw(time, slack, force) {
+    line.restLength = line.attachmentPointA_world.distanceTo(line.attachmentPointB_world) + slack;
+    lines.advance(line, 0, time, surfaces.touch, 2e4, force);
+    const count = lines.get(line).write(xyz, along, surfaces.touch);
+    return { count, xyz, deep: depth(xyz, count, heights.now) };
+  } };
+}
+
+test('a long line sags onto a print far below it', () => {
+  const { draw } = drawn([-3, 0, .2], [3, 0, .2], .098, [-.05, -.05, .05, .05]);
+  let shown;
+  for (let i = 0; i < 120; ++i) shown = draw(i / 60, .0059, 0);
+  expect(shown.deep).toBeLessThan(1e-4);
+  // It does lie on it.
+  const over = Array.from({ length: shown.count }, (_, i) => shown.xyz.subarray(3 * i, 3 * i + 3)).filter(([x]) => Math.abs(x) < .06);
+  expect(Math.min(...over.map(([, , z]) => z))).toBeCloseTo(.098 + LINE_RADIUS, 3);
+});
+
+test('a line that swings stops at a wall beside it', () => {
+  const { line, draw } = drawn([-1, -.01, .05], [1, -.01, .05], .1, [-.2, .0015, .2, .01]);
+  draw(0, 0, 1);
+  let deepest = 0;
+  for (let i = 1; i <= 120; ++i) {
+    line.attachmentPointA_world.y = line.attachmentPointB_world.y = -.01 + .0085 * Math.min(1, i / 3);
+    deepest = Math.max(deepest, draw(i / 60, 0, 1).deep);
+  }
+  expect(deepest).toBeLessThan(5e-4);
+});
+
+test('a restored machine shows its own bends, not those from before', () => {
+  const hp4 = machine().step(5), backend = hp4.world.getResource('cableSolverBackend');
+  const home = backend.exportCheckpoint(), before = new Map(hp4.bends());
+  growUnder(hp4, { half: .04, thick: .004, above: .003 }, 4);
+  expect(hp4.bends().size).toBe(12);
+  hp4.beads.length = 0;
+  backend.importCheckpoint(home);
+  expect(hp4.bends()).toEqual(before);
+});
+
+test('a print is read once, however it is rounded, and stray beads are left out', () => {
+  const at = (x, top) => ({ pos: [x, 0, top] }), beads = [at(0, .1), at(0, Math.fround(.1) + .00002000001), at(0, .2), at(1e9, .1), at(NaN, .1), at(0, Infinity)];
+  const relief = new PrintRelief(beads).follow(), { count } = relief;
+  expect(count).toBeGreaterThan(20);
+  for (const n of [1, 2, 3, 1, 2, 5]) expect(relief.after(n).top).toBeCloseTo(n > 2 ? .2 : .1, 4);
+  expect(relief.then.read).toBe(4 * count);
+  expect(relief.now.maxX).toBeLessThan(.1);
 });
