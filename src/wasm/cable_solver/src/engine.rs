@@ -975,7 +975,10 @@ pub enum StepError {
 // Starting conditions for testing the open-loop drive after the cable solve.
 struct OpenLoopTrial {
     id: usize,
+    // The rotor's phase against the field when the step starts, and how far
+    // the field turns during the step.
     phase: f64,
+    shift: f64,
     limit: f64,
     inertia: f64,
     // Torque needed to stop without cable load, and static friction limit.
@@ -1004,6 +1007,11 @@ pub struct PhysicsWorld {
     conservative: Vec<usize>,
     // Motors whose step is re-run at this signed current limit.
     saturated: Vec<(usize, f64)>,
+    // Each position motor's target and rotor angle when the last step ended
+    // (NaN: none). The driver turns the field on from that target during the
+    // next step, unless the host has since moved the rotor (a restored
+    // checkpoint, a kinematic pose).
+    field_starts: Vec<(f64, f64)>,
     // Reusable per-step scratch buffers for constraints().
     firsts: Vec<usize>,
     weights: Vec<f64>,
@@ -1084,6 +1092,7 @@ impl PhysicsWorld {
             breakaway_loads: Vec::new(),
             conservative: Vec::new(),
             saturated: Vec::new(),
+            field_starts: Vec::new(),
             firsts: Vec::new(),
             weights: Vec::new(),
             kinematic: Vec::new(),
@@ -1116,6 +1125,7 @@ impl PhysicsWorld {
             breakaway_loads: Vec::new(),
             conservative: Vec::new(),
             saturated: self.saturated.clone(),
+            field_starts: self.field_starts.clone(),
             firsts: Vec::new(),
             weights: Vec::new(),
             kinematic: Vec::new(),
@@ -1592,6 +1602,15 @@ impl PhysicsWorld {
         }
         if result.is_ok() {
             self.contacts.join(&mut self.cables);
+            self.field_starts.clear();
+            self.field_starts.extend((0..self.entities.len()).map(|id| {
+                let e = &self.entities[id];
+                if !has(e, MOTOR) || !has(e, SPOOL) || e[ent::HAS_ORIENTATION] == 0.0 || e[ent::TORQUE_MODE] != 0.0 {
+                    return (f64::NAN, f64::NAN);
+                }
+                let (_, reference, local) = spool_frame(&self.entities, id);
+                (e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE], spool_angle(reference, local, v(e, ent::SPOOL_AXIS_LOCAL)))
+            }));
         } else {
             self.contacts.undo(&mut self.cables);
         }
@@ -1612,7 +1631,7 @@ impl PhysicsWorld {
     fn check_open_loop(&mut self, dt: f64) -> bool {
         let mut retry = false;
         for trial in &self.open_loop {
-            let OpenLoopTrial { id, phase, limit, inertia, sticking } = *trial;
+            let OpenLoopTrial { id, phase, shift, limit, inertia, sticking } = *trial;
             let e = &self.entities[id];
             if let Some((stop, breakaway)) = sticking {
                 // A trial that held the shaft tells us what the cable actually
@@ -1631,9 +1650,11 @@ impl PhysicsWorld {
             let speed = dot(v(e, ent::ANGULAR_VELOCITY), spool_axis(e, orientation));
             // With a fixed command the field releases mean torque × sweep.
             // End-speed integration dissipates ½I(Δω)². Check the drive work
-            // alone so a falling load can still accelerate the rotor.
+            // alone so a falling load can still accelerate the rotor. A
+            // turning field is averaged over the phase the rotor sweeps
+            // against it.
             let sweep = speed * dt;
-            let mean = swept(limit, e[ent::POLE_PAIRS], phase, sweep).0;
+            let mean = swept(limit, e[ent::POLE_PAIRS], phase, sweep - shift).0;
             let loss = 0.5 * inertia * (speed - e[ent::START_SPEED]).powi(2);
             if (e[ent::DRIVE_TORQUE] - mean) * sweep > loss + 1e-14 && !self.conservative.contains(&id) {
                 self.conservative.push(id);
@@ -2973,6 +2994,14 @@ impl PhysicsWorld {
             }
             let valid_dt = dt.is_finite() && dt > 0.0;
             let target = e[ent::COMMANDED_ANGLE] - e[ent::DELTA_ANGLE];
+            // The driver issues its steps through the step, not all at its
+            // start: the field turns at an even rate from last step's target
+            // to this one. Without one (a new world, a motor leaving torque
+            // mode, a rotor the host has moved) it is at this one throughout.
+            let start = match self.field_starts.get(id) {
+                Some(&(start, at)) if valid_dt && start.is_finite() && at == angle => start,
+                _ => target,
+            };
             let housing = if e[ent::PARENT] >= 0.0 {
                 let moi = self.aggregate_inertia(e[ent::PARENT] as usize);
                 dot(axis, world_inverse(&moi, axis)).max(0.0)
@@ -3009,12 +3038,14 @@ impl PhysicsWorld {
                 // Open loop: the rotor sits in a detent of the stator field and
                 // skips to the next one when pulled past its holding torque.
                 // The detent torque is averaged over the electrical phase the
-                // rotor sweeps this step: sampled once per step, a slipping
-                // rotor would alias the field into a net drive and spin away.
-                let sweep = if valid_dt { omega * dt } else { 0.0 };
+                // rotor sweeps against the turning field this step: sampled
+                // once per step, a slipping rotor would alias the field into a
+                // net drive and spin away, and a field jumped to its end would
+                // pull a fast rotor back by the steps it takes during the step.
+                let sweep = if valid_dt { omega * dt - (target - start) } else { 0.0 };
                 let limit = e[ent::HOLDING_TORQUE].max(0.0) * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0);
                 let poles = e[ent::POLE_PAIRS];
-                let phase = wrap(angle - target);
+                let phase = wrap(angle - start);
                 let (field, k) = if let Some(&(_, bounded)) = self.saturated.iter().find(|s| s.0 == id) {
                     (bounded, 0.0)
                 } else if self.conservative.contains(&id) {
@@ -3112,7 +3143,8 @@ impl PhysicsWorld {
                     };
                     self.open_loop.push(OpenLoopTrial {
                         id, inertia, sticking,
-                        phase: wrap(angle - target),
+                        phase: wrap(angle - start),
+                        shift: target - start,
                         limit: e[ent::HOLDING_TORQUE].max(0.0) * self.options[opt::OPEN_LOOP_TORQUE_SCALE].max(0.0),
                     });
                 }
