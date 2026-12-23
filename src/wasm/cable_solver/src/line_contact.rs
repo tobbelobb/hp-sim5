@@ -42,7 +42,7 @@ impl Block {
     /// A lower bound for the distance from the block to the straight line from
     /// `a` to `b`, negative where they overlap: the widest gap along any axis
     /// that can separate them.
-    pub(super) fn clearance(&self, a: V, b: V) -> f64 {
+    pub fn clearance(&self, a: V, b: V) -> f64 {
         let d = sub(b, a);
         let mut gap = a[2].min(b[2]) - self.top;
         for k in 0..2 {
@@ -871,90 +871,4 @@ impl Contacts {
 /// An upright edge has no lower end. Exported state has only finite values.
 fn finite(x: f64) -> f64 {
     x.clamp(-f64::MAX, f64::MAX)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const BED: Block = Block { low: [-1.0, -0.5], high: [1.0, 0.5], top: 0.0 };
-
-    /// The least distance from the block to points along the line.
-    fn sampled(block: &Block, a: V, b: V) -> f64 {
-        (0..=2000).map(|i| {
-            let p = add(a, scale(sub(b, a), i as f64 / 2000.0));
-            let out = [0, 1].map(|k| (block.low[k] - p[k]).max(p[k] - block.high[k]).max(0.0));
-            let up = (p[2] - block.top).max(0.0);
-            (out[0] * out[0] + out[1] * out[1] + up * up).sqrt()
-        }).fold(f64::INFINITY, f64::min)
-    }
-
-    #[test]
-    fn clearance_never_overestimates_the_distance_and_agrees_on_contact() {
-        let mut seed = 7u64;
-        let mut random = |span: f64| {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            ((seed >> 33) as f64 / (1u64 << 31) as f64 * 2.0 - 1.0) * span
-        };
-        let (mut clear, mut cut) = (0, 0);
-        for _ in 0..4000 {
-            let a = [random(2.0), random(2.0), random(1.0)];
-            let b = [random(2.0), random(2.0), random(1.0)];
-            if BED.depth(a) > 0.0 || BED.depth(b) > 0.0 {
-                continue;
-            }
-            let (bound, distance) = (BED.clearance(a, b), sampled(&BED, a, b));
-            assert!(bound <= distance + 1e-9, "{bound} > {distance}");
-            if distance > 2e-3 {
-                assert!(bound > 0.0, "{a:?} {b:?} is {distance} away");
-                assert!(BED.crossing(a, b).is_none());
-                clear += 1;
-            } else if bound < -1e-3 {
-                let contact = BED.crossing(a, b).expect("a line through the block bends round it");
-                // The bend moves the line no further than it has to.
-                assert!(contact.at[2] <= BED.top && BED.depth(contact.at) == 0.0);
-                cut += 1;
-            }
-        }
-        assert!(clear > 500 && cut > 500, "{clear} {cut}");
-    }
-
-    #[test]
-    fn a_line_takes_the_shorter_way_round() {
-        // Just below the top, across the whole block: over it.
-        let over = BED.crossing([-2.0, 0.0, -0.01], [2.0, 0.1, -0.02]).unwrap();
-        assert_eq!((over.at[0], over.at[2], over.edge), (1.0, 0.0, [0.0, 1.0, 0.0]));
-        // Deep down past a corner: round it.
-        let round = BED.crossing([0.8, 0.8, -0.6], [1.4, -0.2, -0.5]).unwrap();
-        assert_eq!((round.at[0], round.at[1], round.edge), (1.0, 0.5, [0.0, 0.0, 1.0]));
-        // From below to a point above the bed there is no way round.
-        let up = BED.crossing([0.95, 0.9, -0.6], [0.95, 0.4, 0.1]).unwrap();
-        assert_eq!((up.at[1], up.at[2]), (0.5, 0.0));
-    }
-
-    #[test]
-    fn friction_holds_a_line_on_the_edge_up_to_its_limit() {
-        let contact = |x: f64| Contact::new([x, 0.5, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0], [-1.0, 1.0]);
-        let (before, after) = ([0.0, -0.5, 0.5], [0.0, 1.0, -0.5]);
-        // Straight over the edge, and a little to the side: it stays.
-        for x in [0.0, 0.05] {
-            let mut held = contact(x);
-            assert!(held.hold(before, after, 0.4));
-            assert_eq!(held.at[0], x);
-        }
-        // Far to the side it slides back to the limit, and no further.
-        let mut slid = contact(0.9);
-        assert!(slid.hold(before, after, 0.4));
-        assert!(slid.at[0] > 0.05 && slid.at[0] < 0.9);
-        let at = slid.at;
-        assert!(slid.hold(before, after, 0.4));
-        assert!((slid.at[0] - at[0]).abs() < 1e-9);
-        // Without friction it runs to the shortest way over.
-        let mut free = contact(0.9);
-        assert!(free.hold(before, after, 0.0));
-        assert!(free.at[0].abs() < 1e-12);
-        // Lifted, or pulled past the end of the edge, it comes off.
-        assert!(!contact(0.0).hold(before, [0.0, 1.0, 1.5], 0.4));
-        assert!(!contact(0.9).hold([3.0, -0.5, 0.5], [3.0, 1.0, -0.5], 0.1));
-    }
 }
