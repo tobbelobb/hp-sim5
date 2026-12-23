@@ -168,7 +168,8 @@ back on preserves the deposition history.
 The bed is a horizontal plane at Z = 0. Each machine has its own print surface.
 The solver handles contact at the rigid tool tip alongside the cable constraints.
 Small spheres at wheels, guides and attachments also support a tilted frame
-against the bed. Only the tip probes printed material. Contact loads affect
+against the bed. A Slideprinter's carriage has only its tip to stand on, so a hard
+pull down on a corner can tip it through. Only the tip probes printed material. Contact loads affect
 both translation and rotation. The normal force is the position multiplier
 magnitude divided by the squared substep duration. After velocity reconstruction,
 each loaded contact receives a Coulomb friction impulse (coefficient 0.2)
@@ -183,7 +184,7 @@ estimate). The bed is as wide as it is drawn: the loaded part plus 75 mm on each
 part, which the lines of every machine in the menu clear at home. The print is the same grid of 1 mm that
 Realistic draws lines on, solid from its top down to the bed. It does not give way, and new material reaches the lines
 within 128 steps. Slack lines have no weight in the solver, so one that only rests on something is drawn there and
-pulls on nothing.
+pulls on nothing. The floor lies below everything that lines run over, so a tight line never reaches it.
 
 Positive extrusion deposits a circular footprint on a sparse grid. Each
 cell stores solid vertical intervals, leaving air gaps below bridges.
