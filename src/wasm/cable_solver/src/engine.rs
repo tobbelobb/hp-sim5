@@ -1148,8 +1148,14 @@ impl PhysicsWorld {
     /// got higher. Column 0 and row 0 start at the origin.
     pub fn raise_print(&mut self, cells: &[f64]) {
         if let Some(block) = self.print.raise(cells) {
+            self.contacts.beware(&block);
             self.shown.beware(&block);
         }
+    }
+    /// Whether a line may be inside `block`. While none is near the print, the
+    /// host need not raise it.
+    pub fn lines_inside(&self, block: &Block) -> bool {
+        self.contacts.inside(&self.cables, block)
     }
     pub fn clear_print(&mut self) {
         self.print = print_relief::Relief::default();
@@ -1505,7 +1511,7 @@ impl PhysicsWorld {
             self.contacts.forget();
             self.shown.forget();
         }
-        let mut touching = !can_resize && self.contacts.find(&self.entities, &mut self.cables, &self.shared, dt);
+        let mut touching = !can_resize && self.contacts.find(&self.entities, &mut self.cables, &self.shared, &self.print, dt);
         let split = touching;
         if split {
             self.contacts.split(&mut self.cables, self.entities.len());
