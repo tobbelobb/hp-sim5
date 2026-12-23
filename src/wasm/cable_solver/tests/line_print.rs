@@ -182,7 +182,14 @@ fn lines_stay_out_of_any_print() {
         line.raise(|x, y| {
             shapes.iter().fold(0.0, |top, &(cx, cy, r, h, slope, kind)| {
                 let (x, y) = (x - cx, y - cy);
-                let inside = if kind < 0.5 { x.hypot(y) < r } else { x.abs() < r && y.abs() < 0.5 * r };
+                // Rings, some of them open on one side, rounds and boxes
+                let inside = if kind < 0.3 {
+                    (x.hypot(y) - r).abs() < 0.004 && (kind < 0.15 || x < 0.5 * r)
+                } else if kind < 0.6 {
+                    x.hypot(y) < r
+                } else {
+                    x.abs() < r && y.abs() < 0.5 * r
+                };
                 if inside { top.max(h + slope * x) } else { top }
             })
         });
@@ -216,4 +223,21 @@ fn stray_cells_are_left_out() {
     let shown = line.go([-0.3, 0.0, 0.05], [0.3, 0.0, 0.05]);
     let highest = shown.iter().map(|p| p[2]).fold(0.0, f64::max);
     assert!((highest - 0.06 - RADIUS).abs() < 1e-6, "{highest}");
+}
+
+#[test]
+fn a_line_from_inside_a_ring_goes_over_its_wall() {
+    for radius in [0.02, 0.05, 0.1] {
+        for turn in 0..24 {
+            let (sin, cos) = (f64::from(turn) * PI / 12.0 + 0.01).sin_cos();
+            let (a, b) = ([0.0, 0.0, 0.05], [0.35 * cos, 0.35 * sin, 0.05]);
+            let mut line = Line::new([0.0, 0.0, 0.3], [0.35 * cos, 0.35 * sin, 0.3]);
+            line.raise(|x, y| if (x.hypot(y) - radius).abs() < 0.005 { 0.25 } else { 0.0 });
+            // Laid there at once, so that the line has not come from above.
+            let shown = line.put(a, b);
+            assert!(line.depth(&shown) < 1e-3, "{radius} {turn}: {shown:?}");
+            let highest = shown.iter().map(|p| p[2]).fold(0.0, f64::max);
+            assert!((highest - 0.25 - RADIUS).abs() < 1e-6 && shown.len() < 10, "{radius} {turn}: {shown:?}");
+        }
+    }
 }

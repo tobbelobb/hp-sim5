@@ -379,7 +379,8 @@ impl Span {
     }
     /// Bends the line over what it cuts through between points `k` and `k + 1`.
     /// The pieces share the line's material by length.
-    fn bend(&mut self, k: usize, ends: &[V; 2], ground: &Ground) {
+    /// On the print, only a `round` one goes round the sides.
+    fn bend(&mut self, k: usize, ends: &[V; 2], ground: &Ground, round: bool) {
         if self.contacts.len() >= MOST {
             return;
         }
@@ -389,7 +390,7 @@ impl Span {
             if ground.print.is_empty() || leg.covers(&[a, b]) {
                 return None;
             }
-            let probe = ground.print.probe(a, b, [k == 0, k == self.contacts.len()], ground.radius);
+            let probe = ground.print.probe(a, b, [k == 0, k == self.contacts.len()], ground.radius, round);
             *leg = Leg { seen: [a, b], reach: probe.clear * probe.clear };
             probe.contact
         }) else { return };
@@ -407,8 +408,8 @@ impl Span {
             *piece.rest() *= share;
             self.pieces.insert(k + 1, piece);
         }
-        self.bend(k + 1, ends, ground);
-        self.bend(k, ends, ground);
+        self.bend(k + 1, ends, ground, round);
+        self.bend(k, ends, ground, round);
     }
     /// Whether the straight line between the ends is clear of everything, or
     /// at most grazes it. Notes how far they can move before it can touch.
@@ -420,7 +421,7 @@ impl Span {
             return false;
         }
         if sunk <= 0.0 && !ground.print.is_empty() {
-            let probe = ground.print.probe(ends[0], ends[1], [true; 2], ground.radius);
+            let probe = ground.print.probe(ends[0], ends[1], [true; 2], ground.radius, true);
             if probe.contact.is_some() {
                 return false;
             }
@@ -451,8 +452,16 @@ impl Span {
             let holds = if contact.printed { contact.cling(before, after, ground) } else { contact.hold(before, after, ground.friction) };
             if holds { k += 1 } else { self.release(k, ends) }
         }
+        let full = self.contacts.len() == MOST;
         for k in (0..=self.contacts.len()).rev() {
-            self.bend(k, ends, ground);
+            self.bend(k, ends, ground, true);
+        }
+        if self.contacts.len() == MOST && !full {
+            // Lost in a maze of walls. There is always a way over them.
+            while !self.contacts.is_empty() {
+                self.release(0, ends);
+            }
+            self.bend(0, ends, ground, false);
         }
     }
     /// Brings the contacts up to date with where the span's ends are now.

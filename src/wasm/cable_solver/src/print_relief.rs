@@ -158,8 +158,9 @@ impl Relief {
     }
     /// Looks at the straight line from `a` to `b`, whose centre lies `radius`
     /// above what it rests on. An end that is `free` and inside the print, as
-    /// after an edit, has no way out and is let be.
-    pub fn probe(&self, a: V, b: V, free: [bool; 2], radius: f64) -> Probe {
+    /// after an edit, has no way out and is let be. `round` tells whether the
+    /// line may also go round the sides, and not just over the top.
+    pub fn probe(&self, a: V, b: V, free: [bool; 2], radius: f64, round: bool) -> Probe {
         let above = radius - GIVE;
         let block = |low: [i32; 2], size: [i32; 2], top: f64| Block {
             low: low.map(|t| f64::from(t) * TILE),
@@ -208,7 +209,7 @@ impl Relief {
         let (mut run, mut worst): (Vec<Cut>, Option<(f64, Contact)>) = (Vec::new(), None);
         let mut finish = |run: &mut Vec<Cut>| {
             let stuck = free[0] && run.first().is_some_and(|cut| cut.from <= 1e-9) || free[1] && run.last().is_some_and(|cut| cut.to >= 1.0 - 1e-9);
-            let way = if stuck { None } else { self.way_out(run, a, d, radius) };
+            let way = if stuck { None } else { self.way_out(run, a, d, radius, round) };
             if let Some((depth, contact)) = way {
                 if worst.as_ref().is_none_or(|worst| depth > worst.0) {
                     worst = Some((depth, contact));
@@ -240,7 +241,7 @@ impl Relief {
     }
     /// The shortest move out of the print for a run of cells the line cuts
     /// through: over the top, or round either side. None if it is hardly in it.
-    fn way_out(&self, run: &[Cut], a: V, d: V, radius: f64) -> Option<(f64, Contact)> {
+    fn way_out(&self, run: &[Cut], a: V, d: V, radius: f64, round: bool) -> Option<(f64, Contact)> {
         let flat = d[0].hypot(d[1]);
         let incline = flat / length(d);
         let (mut up, mut over) = (0.0, None);
@@ -258,7 +259,7 @@ impl Relief {
         if least <= GIVE {
             return None;
         }
-        for sign in [-1.0, 1.0] {
+        for sign in if round { &[-1.0, 1.0][..] } else { &[] } {
             let out = [sign * d[1] / flat, -sign * d[0] / flat];
             // Move the line out until it is clear. The last cell to let go is
             // the one that sticks out most on this side.
@@ -291,6 +292,10 @@ impl Relief {
                 most = most.max(start);
                 let off = most + OFF;
                 self.beside([a[0] + off * out[0], a[1] + off * out[1], a[2] - radius + GIVE], d, &mut around, &mut cuts);
+                // What reaches past an end of the line shuts it in on this side.
+                if cuts.iter().any(|cut| cut.from <= 1e-9 || cut.to >= 1.0 - 1e-9) {
+                    most = f64::INFINITY;
+                }
             }
             let Some((edge, s)) = corner.filter(|_| most < least) else { continue };
             let s = s + ((edge[0] - a[0] - s * d[0]) * d[0] + (edge[1] - a[1] - s * d[1]) * d[1]) / (flat * flat);
