@@ -8,6 +8,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 fb6ddcb24b8bd10ba3e7 | 2026-12-23T10:29 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 0ff2c1fe57b4c0f36752 | 2026-12-23T10:28 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 497bb0e04a93a9292b36 | 2026-12-23T10:27 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 497bb0e04a93a9292b36 | 2026-12-23T10:20 | 1/1 | 0.71 | 1.15 | 956 | 965 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
@@ -196,6 +197,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 ecf67f9c186798e2083c | 2026-12-23T10:29 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 287d21f4d38d7f2f6760 | 2026-12-23T10:28 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 e8194a6efea987534647 | 2026-12-23T10:27 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 e8194a6efea987534647 | 2026-12-23T10:20 | 1/1 | 0.84 | 1.54 | 1000 | 1010 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
@@ -384,6 +386,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 2893debae111232109c1 | 2026-12-23T10:29 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 c037f4749650abb58596 | 2026-12-23T10:28 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 e54b569b8058ac274a06 | 2026-12-23T10:27 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 e54b569b8058ac274a06 | 2026-12-23T10:20 | 1/1 | 0.54 | 0.52 | 723 | 733 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
@@ -571,6 +574,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 e91ccab391daeb180e68 | 2026-12-23T10:29 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 1ff0fbcf50c207830898 | 2026-12-23T10:28 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 8d8046ce34b863546cd1 | 2026-12-23T10:27 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 8d8046ce34b863546cd1 | 2026-12-23T10:20 | 1/1 | 0.74 | 0.51 | 743 | 753 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
@@ -759,6 +763,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 4523997081e8cab8d3d7 | 2026-12-23T10:29 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 1b3d3f2b1ddaea897624 | 2026-12-23T10:28 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 9b2cb4d1c1388e761dd7 | 2026-12-23T10:27 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 9b2cb4d1c1388e761dd7 | 2026-12-23T10:20 | 1/1 | 1.08 | 0.73 | 950 | 957 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
@@ -869,6 +874,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 f6207e4da53b701e1918 | 2026-12-23T10:29 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 4e016f8648d2ca660484 | 2026-12-23T10:28 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 12ce79c9ca1765b88884 | 2026-12-23T10:27 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 12ce79c9ca1765b88884 | 2026-12-23T10:20 | 1/1 | 2.15 | 0.98 | unavailable | 664 | 7 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
@@ -978,6 +984,7 @@ Rows group measurements by tested commit and scoring protocol. Values are median
 
 | Commit | Fingerprint | Date | OK / runs | Accuracy | Precision | Converged | Total | Sweeps | Stop | Status | Subject |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| a2f0691a2d | v2 b060b90fbda70fba673d | 2026-12-23T10:29 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #271 from tobbelobb/t3/line-collision-bed-reach |
 | fb4be8425d | v2 7923e640e00a73c3d4f3 | 2026-12-23T10:28 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #270 from tobbelobb/t3/line-collision-prints-solver |
 | 5302fed099 | v2 f0ec318383eda5712dc2 | 2026-12-23T10:27 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #273 from tobbelobb/t3/fewer-trip-wires |
 | 0e96e5b4d7 | v2 f0ec318383eda5712dc2 | 2026-12-23T10:20 | 1/1 | 0.30 | 1.81 | 973 | 983 | 6 | joint-validation | ok | Merge pull request #268 from tobbelobb/t3/line-collision-prints-visual |
